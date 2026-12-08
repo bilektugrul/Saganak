@@ -28,7 +28,9 @@ import dev.saganak.ui.DetailScreen
 import dev.saganak.ui.MainScreen
 import dev.saganak.ui.MainViewModel
 import dev.saganak.ui.PauseConfirmDialog
-import dev.saganak.ui.SettingsScreen
+import dev.saganak.ui.SettingsCategory
+import dev.saganak.ui.SettingsCategoryScreen
+import dev.saganak.ui.SettingsHomeScreen
 import dev.saganak.ui.theme.SaganakTheme
 
 class MainActivity : ComponentActivity() {
@@ -67,7 +69,11 @@ class MainActivity : ComponentActivity() {
                             onAdd = { vm.addRequest.value = it ?: "" },
                         )
                         is Screen.Detail -> DetailScreen(vm, screen.id) { stack.removeAt(stack.lastIndex) }
-                        Screen.Settings -> SettingsScreen(vm) { stack.removeAt(stack.lastIndex) }
+                        Screen.Settings -> SettingsHomeScreen(
+                            onBack = { stack.removeAt(stack.lastIndex) },
+                            onCategory = { stack.add(Screen.SettingsPage(it)) },
+                        )
+                        is Screen.SettingsPage -> SettingsCategoryScreen(vm, screen.category) { stack.removeAt(stack.lastIndex) }
                     }
                 }
                 addRequest?.let { text ->
@@ -117,6 +123,7 @@ class MainActivity : ComponentActivity() {
         data object Main : Screen
         data class Detail(val id: Long) : Screen
         data object Settings : Screen
+        data class SettingsPage(val category: SettingsCategory) : Screen
     }
 
     companion object {

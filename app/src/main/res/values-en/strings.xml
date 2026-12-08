@@ -178,6 +178,24 @@
     <string name="picker_limited">Right now only the Downloads folder is writable. Grant all files access to download anywhere.</string>
 
     <string name="settings">Settings</string>
+    <string name="settings_colors">Colors</string>
+    <string name="settings_network">Network</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_permissions">Permissions &amp; background</string>
+    <string name="settings_about">About</string>
+    <string name="settings_summary_appearance">Theme, language, list density, corners</string>
+    <string name="settings_summary_colors">Dynamic color and accent color</string>
+    <string name="settings_summary_downloads">Simultaneous downloads, connections, retries</string>
+    <string name="settings_summary_network">Speed limit, Wi-Fi only, HTTP/2</string>
+    <string name="settings_summary_storage">Location, hidden folder, name conflicts</string>
+    <string name="settings_summary_notifications">Progress and completion notifications</string>
+    <string name="settings_summary_permissions">Battery, file access, exact alarms</string>
+    <string name="settings_summary_about">Version</string>
+    <string name="settings_reset_category">Reset to defaults</string>
+    <string name="settings_reset_category_confirm">Reset %1$s settings to their defaults?</string>
+    <string name="settings_accent_dynamic_note">While dynamic color is on, the accent comes from the wallpaper.</string>
+    <string name="settings_notify_each_desc">Show a separate progress notification for each download</string>
+    <string name="settings_version">Version %1$s</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_theme">Theme</string>
     <string name="theme_system">System</string>
@@ -221,7 +239,6 @@
     <string name="settings_conflict">If a file with the same name exists</string>
     <string name="conflict_rename">Rename</string>
     <string name="conflict_overwrite">Overwrite</string>
-    <string name="settings_behavior">Behavior &amp; permissions</string>
     <string name="settings_clipboard">Clipboard detection</string>
     <string name="settings_clipboard_desc">Offer to download a link on the clipboard</string>
     <string name="perm_battery">Battery optimization exemption</string>
