@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import dev.saganak.app
 import dev.saganak.core.LiveStats
 import dev.saganak.core.RefreshResult
+import dev.saganak.core.StatsPeriod
+import dev.saganak.core.StatsReport
 import dev.saganak.data.DownloadItem
 import dev.saganak.data.DownloadStatus
 import dev.saganak.data.Settings
@@ -115,6 +117,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     suspend fun verifyChecksum(id: Long, type: ChecksumType, expected: String?): String? =
         controller.verifyChecksum(id, type, expected)
+
+    val statsVersion: StateFlow<Long> = app.stats.version
+    suspend fun stats(period: StatsPeriod): StatsReport = app.stats.report(period)
+    fun clearStats() = app.stats.clear()
 
     fun setSpeedLimit(id: Long, bytesPerSecond: Long) = controller.setSpeedLimit(id, bytesPerSecond)
     fun setConnections(id: Long, n: Int) = controller.setConnections(id, n)

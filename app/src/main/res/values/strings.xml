@@ -207,6 +207,34 @@
     <string name="settings_accent_dynamic_note">Dinamik renk açıkken vurgu rengi duvar kâğıdından alınır.</string>
     <string name="settings_notify_each_desc">Her indirme için ayrı ilerleme bildirimi göster</string>
     <string name="settings_version">Sürüm %1$s</string>
+    <string name="settings_stats">İstatistikler</string>
+    <string name="settings_summary_stats">Toplam indirme, alan adları, günlük ve aylık grafikler</string>
+    <string name="period_today">Bugün</string>
+    <string name="period_week">7 gün</string>
+    <string name="period_month">30 gün</string>
+    <string name="period_year">12 ay</string>
+    <string name="period_all">Tümü</string>
+    <string name="stats_downloaded_in">indirildi (%1$s)</string>
+    <string name="stats_completed">Tamamlanan</string>
+    <string name="stats_failed">Başarısız</string>
+    <string name="stats_avg_speed">Ortalama hız</string>
+    <string name="stats_peak_speed">En yüksek hız</string>
+    <string name="stats_active_time">İndirme süresi</string>
+    <string name="stats_busiest_day">En yoğun gün</string>
+    <string name="stats_over_time">Zaman içinde</string>
+    <string name="stats_chart_hint">En yüksek: %1$s · ayrıntı için çubuğa dokunun</string>
+    <string name="stats_top_domains">En çok indirilen alan adları</string>
+    <string name="stats_categories">Kategoriler</string>
+    <string name="stats_records">Rekorlar</string>
+    <string name="stats_largest">En büyük dosya</string>
+    <string name="stats_fastest">En hızlı indirme</string>
+    <string name="stats_all_time">Tüm zamanlar</string>
+    <string name="stats_total_downloaded">Toplam indirilen</string>
+    <string name="stats_total_files">Toplam dosya</string>
+    <string name="stats_since">İlk kayıt</string>
+    <string name="stats_empty">Bu dönemde veri yok</string>
+    <string name="stats_clear">İstatistikleri sıfırla</string>
+    <string name="stats_clear_confirm">Tüm istatistikler silinsin mi? İndirmeleriniz etkilenmez.</string>
     <string name="settings_appearance">Görünüm</string>
     <string name="settings_theme">Tema</string>
     <string name="theme_system">Sistem</string>
@@ -293,6 +321,10 @@
     <plurals name="pause_confirm_text">
         <item quantity="one">Bu sunucu kaldığı yerden devam etmeyi desteklemiyor. Durdurursanız indirilen %2$s kaybolur ve indirme sonra baştan başlar.</item>
         <item quantity="other">Bu %1$d indirmenin sunucusu kaldığı yerden devam etmeyi desteklemiyor. Durdurursanız indirilen %2$s kaybolur ve indirmeler sonra baştan başlar.</item>
+    </plurals>
+    <plurals name="stats_files">
+        <item quantity="one">%1$d dosya</item>
+        <item quantity="other">%1$d dosya</item>
     </plurals>
     <plurals name="connections">
         <item quantity="one">%1$d bağlantı</item>

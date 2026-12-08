@@ -1,0 +1,345 @@
+package dev.saganak.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.saganak.R
+import dev.saganak.core.StatsBucket
+import dev.saganak.core.StatsPeriod
+import dev.saganak.core.StatsReport
+import dev.saganak.data.FileRow
+import dev.saganak.engine.FileCategory
+import dev.saganak.engine.Format
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.time.temporal.ChronoUnit
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun StatsSection(vm: MainViewModel) {
+    var period by rememberSaveable { mutableStateOf(StatsPeriod.WEEK) }
+    val version by vm.statsVersion.collectAsStateWithLifecycle()
+    var report by remember { mutableStateOf<StatsReport?>(null) }
+    var confirmClear by remember { mutableStateOf(false) }
+    LaunchedEffect(period, version) { report = vm.stats(period) }
+
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        StatsPeriod.entries.forEachIndexed { i, p ->
+            SegmentedButton(
+                selected = p == period,
+                onClick = { period = p },
+                shape = SegmentedButtonDefaults.itemShape(i, StatsPeriod.entries.size),
+                label = { Text(periodLabel(p), maxLines = 1, style = MaterialTheme.typography.labelMedium) },
+            )
+        }
+    }
+
+    val r = report
+    if (r == null || r.period != period) {
+        Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        return
+    }
+
+    // Başlık sayısı
+    Column {
+        Text(Format.bytes(r.bytes), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
+        Text(stringResource(R.string.stats_downloaded_in, periodLabel(period).lowercase()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Tile(stringResource(R.string.stats_completed), r.completed.toString(), Modifier.weight(1f))
+        Tile(stringResource(R.string.stats_failed), r.failed.toString(), Modifier.weight(1f))
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Tile(stringResource(R.string.stats_avg_speed), if (r.averageSpeed > 0) speedText(r.averageSpeed) else "—", Modifier.weight(1f))
+        Tile(stringResource(R.string.stats_peak_speed), if (r.peakSpeed > 0) speedText(r.peakSpeed) else "—", Modifier.weight(1f))
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Tile(stringResource(R.string.stats_active_time), if (r.activeMs > 0) durationText(r.activeMs / 1000) else "—", Modifier.weight(1f))
+        Tile(
+            stringResource(R.string.stats_busiest_day),
+            r.busiestDay?.let { (day, bytes) -> day.format(DateTimeFormatter.ofPattern("d MMM", locale())) + " · " + Format.bytes(bytes) } ?: "—",
+            Modifier.weight(1f),
+        )
+    }
+
+    StatsCard(stringResource(R.string.stats_over_time)) {
+        BytesBarChart(r.buckets, r.unit, period)
+    }
+
+    StatsCard(stringResource(R.string.stats_top_domains)) {
+        if (r.domains.isEmpty()) Empty()
+        val max = r.domains.maxOfOrNull { it.bytes }?.coerceAtLeast(1) ?: 1
+        r.domains.forEach { d ->
+            RankRow(
+                title = d.domain,
+                value = Format.bytes(d.bytes),
+                subtitle = pluralStringResource(R.plurals.stats_files, d.files, d.files),
+                fraction = d.bytes.toFloat() / max,
+            )
+        }
+    }
+
+    StatsCard(stringResource(R.string.stats_categories)) {
+        if (r.categories.isEmpty()) Empty()
+        val max = r.categories.maxOfOrNull { it.bytes }?.coerceAtLeast(1) ?: 1
+        r.categories.forEach { c ->
+            val cat = FileCategory.entries.firstOrNull { it.name == c.category } ?: FileCategory.OTHER
+            RankRow(
+                title = categoryLabel(cat),
+                value = Format.bytes(c.bytes),
+                subtitle = pluralStringResource(R.plurals.stats_files, c.files, c.files),
+                fraction = c.bytes.toFloat() / max,
+                icon = { Icon(categoryIcon(cat), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+            )
+        }
+    }
+
+    StatsCard(stringResource(R.string.stats_records)) {
+        RecordRow(stringResource(R.string.stats_largest), r.largest) { Format.bytes(it.size) }
+        RecordRow(stringResource(R.string.stats_fastest), r.fastest) { speedText(it.size * 1000 / it.activeMs) }
+    }
+
+    StatsCard(stringResource(R.string.stats_all_time)) {
+        ValueRow(stringResource(R.string.stats_total_downloaded), Format.bytes(r.allTimeBytes))
+        ValueRow(stringResource(R.string.stats_total_files), r.allTimeFiles.toString())
+        ValueRow(
+            stringResource(R.string.stats_since),
+            r.firstRecord?.let { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale()).format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())) } ?: "—",
+        )
+    }
+
+    TextButton(onClick = { confirmClear = true }, modifier = Modifier.padding(bottom = 16.dp)) {
+        Text(stringResource(R.string.stats_clear), color = MaterialTheme.colorScheme.error)
+    }
+
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            text = { Text(stringResource(R.string.stats_clear_confirm)) },
+            confirmButton = { TextButton(onClick = { vm.clearStats(); confirmClear = false }) { Text(stringResource(R.string.stats_clear)) } },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    }
+}
+
+@Composable
+private fun locale(): Locale = LocalConfiguration.current.locales[0]
+
+@Composable
+private fun periodLabel(p: StatsPeriod) = stringResource(
+    when (p) {
+        StatsPeriod.TODAY -> R.string.period_today
+        StatsPeriod.WEEK -> R.string.period_week
+        StatsPeriod.MONTH -> R.string.period_month
+        StatsPeriod.YEAR -> R.string.period_year
+        StatsPeriod.ALL -> R.string.period_all
+    }
+)
+
+@Composable
+private fun StatsCard(title: String, content: @Composable () -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun Tile(label: String, value: String, modifier: Modifier) {
+    Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun Empty() {
+    Text(stringResource(R.string.stats_empty), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun RankRow(title: String, value: String, subtitle: String, fraction: Float, icon: (@Composable () -> Unit)? = null) {
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                icon()
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(value, style = MaterialTheme.typography.labelLarge)
+        }
+        Spacer(Modifier.height(4.dp))
+        Box(Modifier.fillMaxWidth().height(6.dp).clip(MaterialTheme.shapes.extraSmall).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+            Box(
+                Modifier.fillMaxWidth(fraction.coerceIn(0.01f, 1f)).height(6.dp)
+                    .clip(MaterialTheme.shapes.extraSmall).background(MaterialTheme.colorScheme.primary)
+            )
+        }
+        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun RecordRow(label: String, row: FileRow?, value: @Composable (FileRow) -> String) {
+    Column {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (row == null) {
+            Text("—", style = MaterialTheme.typography.bodyMedium)
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(row.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.width(8.dp))
+                Text(value(row), style = MaterialTheme.typography.labelLarge)
+            }
+            Text(row.domain, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun ValueRow(label: String, value: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Text(value, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/** Zaman içinde indirilen bayt: tek seri, tabana oturan yuvarlak uçlu çubuklar; dokununca ayrıntı. */
+@Composable
+private fun BytesBarChart(buckets: List<StatsBucket>, unit: ChronoUnit, period: StatsPeriod) {
+    val loc = locale()
+    val zone = ZoneId.systemDefault()
+    val shortFmt = DateTimeFormatter.ofPattern(
+        when (unit) {
+            ChronoUnit.HOURS -> "HH"
+            ChronoUnit.DAYS -> if (period == StatsPeriod.WEEK) "EEE" else "d"
+            ChronoUnit.MONTHS -> "MMM"
+            else -> "yyyy"
+        },
+        loc,
+    )
+    val longFmt = DateTimeFormatter.ofPattern(
+        when (unit) {
+            ChronoUnit.HOURS -> "HH:00"
+            ChronoUnit.DAYS -> "d MMMM, EEEE"
+            ChronoUnit.MONTHS -> "MMMM yyyy"
+            else -> "yyyy"
+        },
+        loc,
+    )
+    fun fmt(f: DateTimeFormatter, ms: Long) = f.format(Instant.ofEpochMilli(ms).atZone(zone))
+
+    var selected by remember(buckets.size, period) { mutableIntStateOf(-1) }
+    val max = buckets.maxOfOrNull { it.bytes }?.coerceAtLeast(1) ?: 1
+    val colors = MaterialTheme.colorScheme
+
+    Text(
+        if (selected in buckets.indices) "${fmt(longFmt, buckets[selected].start)} · ${Format.bytes(buckets[selected].bytes)}"
+        else stringResource(R.string.stats_chart_hint, Format.bytes(buckets.maxOfOrNull { it.bytes } ?: 0)),
+        style = MaterialTheme.typography.bodySmall,
+        color = colors.onSurfaceVariant,
+    )
+    Canvas(
+        Modifier.fillMaxWidth().height(140.dp).pointerInput(buckets.size) {
+            detectTapGestures { pos ->
+                if (buckets.isEmpty()) return@detectTapGestures
+                val index = (pos.x / (size.width.toFloat() / buckets.size)).toInt().coerceIn(0, buckets.lastIndex)
+                selected = if (selected == index) -1 else index
+            }
+        },
+    ) {
+        if (buckets.isEmpty()) return@Canvas
+        val slot = size.width / buckets.size
+        val gap = 2.dp.toPx()
+        val barW = (slot - gap).coerceAtLeast(1f)
+        val radius = minOf(4.dp.toPx(), barW / 2)
+        buckets.forEachIndexed { i, b ->
+            if (b.bytes <= 0) return@forEachIndexed
+            val h = (b.bytes.toFloat() / max * size.height).coerceAtLeast(2.dp.toPx())
+            val left = i * slot + gap / 2
+            val path = Path().apply {
+                addRoundRect(
+                    RoundRect(
+                        left = left, top = size.height - h, right = left + barW, bottom = size.height,
+                        topLeftCornerRadius = CornerRadius(radius), topRightCornerRadius = CornerRadius(radius),
+                        bottomRightCornerRadius = CornerRadius.Zero, bottomLeftCornerRadius = CornerRadius.Zero,
+                    )
+                )
+            }
+            val alpha = if (selected < 0 || selected == i) 1f else 0.35f
+            drawPath(path, colors.primary.copy(alpha = alpha))
+        }
+        drawLine(colors.outlineVariant, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 1.dp.toPx())
+    }
+    // Eksen etiketleri: kalabalık olmasın diye en fazla ~6 tane
+    val step = ((buckets.size + 5) / 6).coerceAtLeast(1)
+    Row(Modifier.fillMaxWidth()) {
+        buckets.forEachIndexed { i, b ->
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                if (i % step == 0) {
+                    Text(
+                        fmt(shortFmt, b.start),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.wrapContentWidth(unbounded = true),
+                    )
+                }
+            }
+        }
+    }
+}

@@ -41,6 +41,7 @@ import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.RestartAlt
@@ -93,6 +94,7 @@ import dev.saganak.ui.theme.Accents
 import dev.saganak.ui.theme.LocalSettings
 
 enum class SettingsCategory {
+    STATS,
     APPEARANCE,
     COLORS,
     DOWNLOADS,
@@ -123,7 +125,7 @@ enum class SettingsCategory {
                 categorySubfolders = d.categorySubfolders, conflictPolicy = d.conflictPolicy,
             )
             NOTIFICATIONS -> settings.copy(notifyPerDownload = d.notifyPerDownload)
-            PERMISSIONS, ABOUT -> null
+            STATS, PERMISSIONS, ABOUT -> null
         }
     }
 
@@ -133,6 +135,7 @@ enum class SettingsCategory {
 }
 
 private fun SettingsCategory.titleRes() = when (this) {
+    SettingsCategory.STATS -> R.string.settings_stats
     SettingsCategory.APPEARANCE -> R.string.settings_appearance
     SettingsCategory.COLORS -> R.string.settings_colors
     SettingsCategory.DOWNLOADS -> R.string.settings_downloads
@@ -144,6 +147,7 @@ private fun SettingsCategory.titleRes() = when (this) {
 }
 
 private fun SettingsCategory.summaryRes() = when (this) {
+    SettingsCategory.STATS -> R.string.settings_summary_stats
     SettingsCategory.APPEARANCE -> R.string.settings_summary_appearance
     SettingsCategory.COLORS -> R.string.settings_summary_colors
     SettingsCategory.DOWNLOADS -> R.string.settings_summary_downloads
@@ -155,6 +159,7 @@ private fun SettingsCategory.summaryRes() = when (this) {
 }
 
 private fun SettingsCategory.icon(): ImageVector = when (this) {
+    SettingsCategory.STATS -> Icons.Outlined.Insights
     SettingsCategory.APPEARANCE -> Icons.Outlined.DarkMode
     SettingsCategory.COLORS -> Icons.Outlined.Palette
     SettingsCategory.DOWNLOADS -> Icons.Outlined.Download
@@ -225,6 +230,7 @@ fun SettingsCategoryScreen(vm: MainViewModel, category: SettingsCategory, onBack
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             when (category) {
+                SettingsCategory.STATS -> StatsSection(vm)
                 SettingsCategory.APPEARANCE -> AppearanceSection(s, vm::updateSettings)
                 SettingsCategory.COLORS -> ColorsSection(s, vm::updateSettings)
                 SettingsCategory.DOWNLOADS -> DownloadsSection(s, vm::updateSettings)

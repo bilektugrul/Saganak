@@ -56,6 +56,8 @@ data class DownloadItem(
     val scheduledAt: Long = 0,
     val createdAt: Long = System.currentTimeMillis(),
     val finishedAt: Long = 0,
+    /** Bağlantı kurulu geçen toplam süre; duraklatmalar dahil değil. */
+    val activeMs: Long = 0,
 ) {
     val category: FileCategory get() = FileNames.categoryOf(fileName, mimeType)
     val segmentStates: List<SegmentState> get() = SegmentState.decodeAll(segments)

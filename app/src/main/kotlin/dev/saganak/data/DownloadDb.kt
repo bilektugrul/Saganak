@@ -51,13 +51,16 @@ class DownloadDb(context: Context) : SQLiteOpenHelper(context, "downloads.db", n
                 error_message TEXT,
                 scheduled_at INTEGER NOT NULL DEFAULT 0,
                 created_at INTEGER NOT NULL,
-                finished_at INTEGER NOT NULL DEFAULT 0
+                finished_at INTEGER NOT NULL DEFAULT 0,
+                active_ms INTEGER NOT NULL DEFAULT 0
             )
             """.trimIndent()
         )
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) db.execSQL("ALTER TABLE downloads ADD COLUMN active_ms INTEGER NOT NULL DEFAULT 0")
+    }
 
     fun loadAll(): List<DownloadItem> =
         readableDatabase.query("downloads", null, null, null, null, null, "created_at DESC").use { c ->
@@ -107,6 +110,7 @@ class DownloadDb(context: Context) : SQLiteOpenHelper(context, "downloads.db", n
         put("scheduled_at", scheduledAt)
         put("created_at", createdAt)
         put("finished_at", finishedAt)
+        put("active_ms", activeMs)
     }
 
     private fun Cursor.toItem() = DownloadItem(
@@ -142,6 +146,7 @@ class DownloadDb(context: Context) : SQLiteOpenHelper(context, "downloads.db", n
         scheduledAt = long("scheduled_at"),
         createdAt = long("created_at"),
         finishedAt = long("finished_at"),
+        activeMs = long("active_ms"),
     )
 
     private fun Cursor.str(col: String): String? = getColumnIndexOrThrow(col).let { if (isNull(it)) null else getString(it) }
@@ -152,7 +157,7 @@ class DownloadDb(context: Context) : SQLiteOpenHelper(context, "downloads.db", n
         enumValues<E>().firstOrNull { it.name == name } ?: fallback
 
     companion object {
-        private const val VERSION = 1
+        private const val VERSION = 2
 
         fun RequestOptions.toJson(): String = JSONObject().apply {
             userAgent?.let { put("ua", it) }

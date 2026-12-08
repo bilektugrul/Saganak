@@ -81,6 +81,7 @@ class DownloadController(
     private val network: NetworkMonitor,
     private val scheduler: Scheduler,
     private val notifier: Notifier,
+    private val stats: StatsRecorder,
 ) {
     private enum class StopReason { USER_PAUSE, SYSTEM_TIMEOUT, BACKGROUND, DISCARD }
 
@@ -92,6 +93,12 @@ class DownloadController(
         val meter = SpeedMeter()
         val history = ArrayDeque<Long>()
         val threadMeters = HashMap<Long, SpeedMeter>()
+        @Volatile var url: String = ""
+        @Volatile var lastDownloaded = 0L
+        @Volatile var baseActiveMs = 0L
+        @Volatile var sessionStart = 0L
+
+        fun activeMs(): Long = baseActiveMs + if (sessionStart > 0) System.currentTimeMillis() - sessionStart else 0
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -361,7 +368,12 @@ class DownloadController(
     }
 
     private fun fail(id: Long, kind: ErrorKind, message: String?) {
-        val item = repo.update(id) { it.copy(status = DownloadStatus.FAILED, errorKind = kind, errorMessage = message) } ?: return
+        val r = running[id]
+        if (r != null) publishLive(r)
+        val item = repo.update(id) {
+            it.copy(status = DownloadStatus.FAILED, errorKind = kind, errorMessage = message, activeMs = r?.activeMs() ?: it.activeMs)
+        } ?: return
+        stats.fileFinished(item, completed = false)
         notifier.failed(item)
     }
 
@@ -413,12 +425,16 @@ class DownloadController(
             StopReason.BACKGROUND -> ErrorKind.BACKGROUND_RESTRICTED
             StopReason.USER_PAUSE, null -> null
         }
-        repo.update(r.id) { it.copy(status = DownloadStatus.PAUSED, errorKind = kind, errorMessage = null) }
+        publishLive(r)
+        stats.flush()
+        repo.update(r.id) { it.copy(status = DownloadStatus.PAUSED, errorKind = kind, errorMessage = null, activeMs = r.activeMs()) }
     }
 
     private suspend fun runOnce(r: Running) {
         val id = r.id
         var item = repo.get(id) ?: return
+        r.baseActiveMs = maxOf(item.activeMs, r.activeMs())
+        r.sessionStart = 0
         setStatus(id, DownloadStatus.CONNECTING)
         awaitNetwork(r)
 
@@ -473,6 +489,7 @@ class DownloadController(
                         segments = SegmentState.encodeAll(segs),
                         downloadedBytes = segs.sumOf { s -> s.downloaded },
                         totalBytes = if (known > 0) known else it.totalBytes,
+                        activeMs = r.activeMs(),
                     )
                 }
             },
@@ -480,6 +497,9 @@ class DownloadController(
         )
         r.downloader = downloader
         r.meter.reset()
+        r.url = item.url
+        r.lastDownloaded = downloader.downloadedBytes
+        r.sessionStart = System.currentTimeMillis()
         setStatus(id, DownloadStatus.DOWNLOADING)
         val ticker = scope.launch {
             while (isActive) {
@@ -492,9 +512,13 @@ class DownloadController(
         } finally {
             ticker.cancel()
         }
+        publishLive(r)
+        val active = r.activeMs()
+        r.baseActiveMs = active
+        r.sessionStart = 0
 
         val finalTotal = downloader.totalBytes.takeIf { it >= 0 } ?: downloader.downloadedBytes
-        item = repo.update(id) { it.copy(totalBytes = finalTotal, downloadedBytes = finalTotal) } ?: return
+        item = repo.update(id) { it.copy(totalBytes = finalTotal, downloadedBytes = finalTotal, activeMs = active) } ?: return
         val checksumType = item.checksumType
         val expected = item.checksumExpected
         var actual: String? = null
@@ -511,6 +535,7 @@ class DownloadController(
                 errorMessage = null, finishedAt = System.currentTimeMillis(),
             )
         } ?: return
+        stats.fileFinished(completed, completed = true)
         notifier.completed(completed)
     }
 
@@ -531,6 +556,9 @@ class DownloadController(
         val downloaded = d.downloadedBytes
         val total = d.totalBytes
         val speed = r.meter.sample(downloaded)
+        val delta = downloaded - r.lastDownloaded
+        r.lastDownloaded = downloaded
+        stats.addBytes(r.url, delta, speed)
         val history = synchronized(r.history) {
             r.history.addLast(speed)
             while (r.history.size > HISTORY) r.history.removeFirst()
