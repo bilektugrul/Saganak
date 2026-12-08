@@ -1,0 +1,541 @@
+package dev.saganak.core
+
+import android.content.Context
+import dev.saganak.data.DownloadItem
+import dev.saganak.data.DownloadRepository
+import dev.saganak.data.DownloadStatus
+import dev.saganak.data.ErrorKind
+import dev.saganak.data.Prefs
+import dev.saganak.engine.ChecksumType
+import dev.saganak.engine.Checksums
+import dev.saganak.engine.DownloadError
+import dev.saganak.engine.DownloadSpec
+import dev.saganak.engine.Http
+import dev.saganak.engine.ProbeResult
+import dev.saganak.engine.Prober
+import dev.saganak.engine.SegmentState
+import dev.saganak.engine.SegmentedDownloader
+import dev.saganak.engine.SpeedMeter
+import dev.saganak.engine.Throttle
+import dev.saganak.service.DownloadService
+import dev.saganak.service.Notifier
+import dev.saganak.storage.StorageManager
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.min
+
+/** Çalışan bir indirmenin anlık (kalıcı olmayan) istatistikleri. */
+data class LiveStats(
+    val downloaded: Long,
+    val total: Long,
+    val speed: Long,
+    val eta: Long,
+    val connections: Int,
+    val segments: List<SegmentState>,
+    val history: List<Long>,
+)
+
+sealed interface RefreshResult {
+    data object Ok : RefreshResult
+    data class SizeMismatch(val expected: Long, val actual: Long) : RefreshResult
+    data object FileChanged : RefreshResult
+    data class Error(val message: String) : RefreshResult
+}
+
+/**
+ * Kuyruk, eşzamanlılık, yeniden deneme, ağ bekleme ve zamanlama mantığı.
+ * Çalışan her indirme kendi coroutine'inde [SegmentedDownloader] ile yürütülür.
+ */
+class DownloadController(
+    private val context: Context,
+    private val repo: DownloadRepository,
+    private val prefs: Prefs,
+    private val storage: StorageManager,
+    private val network: NetworkMonitor,
+    private val scheduler: Scheduler,
+    private val notifier: Notifier,
+) {
+    private enum class StopReason { USER_PAUSE, SYSTEM_TIMEOUT, BACKGROUND, DISCARD }
+
+    private class Running(val id: Long) {
+        lateinit var job: Job
+        @Volatile var stopReason: StopReason? = null
+        @Volatile var downloader: SegmentedDownloader? = null
+        val throttle = Throttle(0)
+        val meter = SpeedMeter()
+        val history = ArrayDeque<Long>()
+    }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val pumpLock = Mutex()
+    private val running = ConcurrentHashMap<Long, Running>()
+
+    private val _live = MutableStateFlow<Map<Long, LiveStats>>(emptyMap())
+    val live: StateFlow<Map<Long, LiveStats>> = _live.asStateFlow()
+
+    private val _activeIds = MutableStateFlow<Set<Long>>(emptySet())
+    val activeIds: StateFlow<Set<Long>> = _activeIds.asStateFlow()
+
+    private val globalThrottle = Throttle(prefs.current.globalSpeedLimit)
+    @Volatile private var client = Http.newClient(useHttp2 = prefs.current.useHttp2)
+    private var clientHttp2 = prefs.current.useHttp2
+
+    val httpClient get() = client
+
+    init {
+        val resume = prefs.current.autoResume
+        repo.items.value.filter { it.status.isRunning }.forEach { item ->
+            repo.update(item.id) { it.copy(status = if (resume) DownloadStatus.QUEUED else DownloadStatus.PAUSED) }
+        }
+        scope.launch {
+            prefs.settings.drop(1).collect { s ->
+                if (globalThrottle.bytesPerSecond != s.globalSpeedLimit) globalThrottle.bytesPerSecond = s.globalSpeedLimit
+                if (clientHttp2 != s.useHttp2) {
+                    clientHttp2 = s.useHttp2
+                    client = Http.newClient(useHttp2 = s.useHttp2)
+                }
+                pump()
+            }
+        }
+    }
+
+    /** Kuyruktakileri başlatır. Ön planda (etkinlik, bildirim eylemi, alarm) çağrılmalıdır. */
+    fun start() = pump()
+
+    suspend fun probe(url: String, item: DownloadItem): ProbeResult = Prober(client).probe(url, item.options)
+
+    suspend fun enqueue(items: List<DownloadItem>): List<DownloadItem> {
+        val saved = repo.insert(items)
+        saved.filter { it.status == DownloadStatus.SCHEDULED }.forEach { scheduler.schedule(it.id, it.scheduledAt) }
+        pump()
+        return saved
+    }
+
+    fun pause(ids: Collection<Long>) {
+        for (id in ids) {
+            val r = running[id]
+            if (r != null) {
+                r.stopReason = StopReason.USER_PAUSE
+                r.job.cancel()
+            } else {
+                repo.update(id) {
+                    if (it.status.isPending) {
+                        scheduler.cancel(id)
+                        it.copy(status = DownloadStatus.PAUSED)
+                    } else it
+                }
+            }
+        }
+    }
+
+    fun pauseAll() = pause(repo.items.value.filter { it.status.canPause }.map { it.id })
+
+    fun resume(ids: Collection<Long>) {
+        val restartIds = mutableListOf<Long>()
+        for (id in ids) {
+            if (running.containsKey(id)) continue
+            val item = repo.get(id) ?: continue
+            if (!item.status.canResume && item.status != DownloadStatus.SCHEDULED) continue
+            if (item.errorKind == ErrorKind.FILE_CHANGED || item.errorKind == ErrorKind.RESUME_UNSUPPORTED) {
+                restartIds += id
+                continue
+            }
+            scheduler.cancel(id)
+            repo.update(id) { it.copy(status = DownloadStatus.QUEUED, errorKind = null, errorMessage = null) }
+        }
+        if (restartIds.isNotEmpty()) restart(restartIds) else pump()
+    }
+
+    fun resumeAll() = resume(repo.items.value.filter { it.status.canResume }.map { it.id })
+
+    fun restart(ids: Collection<Long>) {
+        scope.launch {
+            for (id in ids) {
+                stopAndJoin(id)
+                val item = repo.get(id) ?: continue
+                item.partRef?.let { ref -> runCatching { storage.target(item).delete(ref) } }
+                scheduler.cancel(id)
+                repo.update(id) {
+                    it.copy(
+                        status = DownloadStatus.QUEUED, downloadedBytes = 0, segments = null, partRef = null,
+                        fileRef = null, probed = false, errorKind = null, errorMessage = null, finishedAt = 0,
+                        checksumActual = null,
+                    )
+                }
+                notifier.cancel(id)
+            }
+            pump()
+        }
+    }
+
+    fun delete(ids: Collection<Long>, deleteFiles: Boolean) {
+        scope.launch {
+            for (id in ids) {
+                stopAndJoin(id)
+                scheduler.cancel(id)
+                notifier.cancel(id)
+                val item = repo.get(id) ?: continue
+                withContext(Dispatchers.IO) {
+                    if (deleteFiles) storage.deleteFiles(item)
+                    else item.partRef?.let { ref -> runCatching { storage.target(item).delete(ref) } }
+                }
+            }
+            repo.delete(ids)
+            pump()
+        }
+    }
+
+    fun setSpeedLimit(id: Long, bytesPerSecond: Long) {
+        repo.update(id) { it.copy(speedLimit = bytesPerSecond) }
+        running[id]?.throttle?.bytesPerSecond = bytesPerSecond
+    }
+
+    fun setConnections(id: Long, connections: Int) {
+        repo.update(id) { it.copy(connections = connections.coerceIn(1, 32)) }
+    }
+
+    /**
+     * Süresi dolan bağlantıyı yenisiyle değiştirir. Yeni bağlantının aynı dosyayı gösterdiği boyut
+     * ve ETag ile doğrulanır; [force] açıksa uyuşmazlıkta indirme yeni bağlantıyla baştan başlar.
+     */
+    suspend fun refreshLink(id: Long, newUrl: String, force: Boolean = false): RefreshResult {
+        val item = repo.get(id) ?: return RefreshResult.Error("not found")
+        val probe = try {
+            Prober(client).probe(newUrl, item.options)
+        } catch (e: DownloadError) {
+            return RefreshResult.Error(e.message ?: e.javaClass.simpleName)
+        }
+        val sizeMismatch = item.totalBytes > 0 && probe.contentLength >= 0 && probe.contentLength != item.totalBytes
+        val etagMismatch = Http.isStrongEtag(item.etag) && Http.isStrongEtag(probe.etag) && item.etag != probe.etag
+        if (!force && sizeMismatch) return RefreshResult.SizeMismatch(item.totalBytes, probe.contentLength)
+        if (!force && etagMismatch) return RefreshResult.FileChanged
+        stopAndJoin(id)
+        if (sizeMismatch || etagMismatch) {
+            repo.update(id) { it.copy(url = newUrl) }
+            restart(listOf(id))
+            return RefreshResult.Ok
+        }
+        repo.update(id) {
+            it.copy(
+                url = newUrl, finalUrl = probe.finalUrl, etag = probe.etag, lastModified = probe.lastModified,
+                resumeSupport = probe.resumeSupport, status = DownloadStatus.QUEUED, errorKind = null, errorMessage = null,
+            )
+        }
+        pump()
+        return RefreshResult.Ok
+    }
+
+    /** Bitmiş dosyanın özetini hesaplar ve kaydeder. */
+    suspend fun verifyChecksum(id: Long, type: ChecksumType, expected: String?): String? {
+        val item = repo.get(id) ?: return null
+        val ref = item.fileRef ?: return null
+        val actual = withContext(Dispatchers.IO) {
+            runCatching { Checksums.compute(storage.target(item).openInput(ref), type) }.getOrNull()
+        } ?: return null
+        repo.update(id) {
+            val mismatch = !expected.isNullOrBlank() && !Checksums.matches(expected, actual)
+            it.copy(
+                checksumType = type, checksumExpected = expected?.trim()?.ifBlank { null }, checksumActual = actual,
+                errorKind = if (mismatch) ErrorKind.CHECKSUM_MISMATCH else it.errorKind.takeIf { k -> k != ErrorKind.CHECKSUM_MISMATCH },
+            )
+        }
+        return actual
+    }
+
+    fun onScheduleFired(id: Long) {
+        repo.update(id) { if (it.status == DownloadStatus.SCHEDULED) it.copy(status = DownloadStatus.QUEUED) else it }
+        pump()
+    }
+
+    fun rescheduleAlarms() {
+        repo.items.value.filter { it.status == DownloadStatus.SCHEDULED }.forEach {
+            if (it.scheduledAt <= System.currentTimeMillis()) onScheduleFired(it.id) else scheduler.schedule(it.id, it.scheduledAt)
+        }
+    }
+
+    /** Android 15+ ön plan servis süresi doldu: güvenle duraklat. */
+    fun onSystemTimeout() {
+        stopAllRunning(StopReason.SYSTEM_TIMEOUT)
+        notifier.resumeNeeded(timeout = true)
+    }
+
+    /** Servis ön plana alınamadı: süreç her an öldürülebilir, indirmeleri güvenle duraklat. */
+    fun onForegroundDenied() {
+        stopAllRunning(StopReason.BACKGROUND)
+        notifier.resumeNeeded(timeout = false)
+    }
+
+    private fun stopAllRunning(reason: StopReason) {
+        running.values.forEach {
+            it.stopReason = reason
+            it.job.cancel()
+        }
+    }
+
+    private suspend fun stopAndJoin(id: Long) {
+        val r = running[id] ?: return
+        r.stopReason = StopReason.DISCARD
+        r.job.cancel()
+        r.job.join()
+    }
+
+    private fun pump() {
+        scope.launch {
+            pumpLock.withLock {
+                val max = prefs.current.maxConcurrent.coerceAtLeast(1)
+                val queued = repo.items.value
+                    .filter { it.status == DownloadStatus.QUEUED && !running.containsKey(it.id) }
+                    .sortedBy { it.createdAt }
+                val launched = mutableListOf<Running>()
+                var slots = max - running.size
+                for (item in queued) {
+                    if (slots <= 0) break
+                    launched += launchJob(item.id)
+                    slots--
+                }
+                publishActive()
+                if (running.isNotEmpty() && !DownloadService.isRunning && !DownloadService.start(context)) {
+                    launched.forEach {
+                        it.stopReason = StopReason.BACKGROUND
+                        it.job.cancel()
+                    }
+                    notifier.resumeNeeded(timeout = false)
+                }
+            }
+        }
+    }
+
+    private fun launchJob(id: Long): Running {
+        val r = Running(id)
+        running[id] = r
+        r.job = scope.launch(start = CoroutineStart.LAZY) { execute(r) }
+        r.job.invokeOnCompletion {
+            running.remove(id, r)
+            _live.update { it - id }
+            publishActive()
+            pump()
+        }
+        r.job.start()
+        return r
+    }
+
+    private fun publishActive() {
+        _activeIds.value = running.keys.toSet()
+    }
+
+    private fun setStatus(id: Long, status: DownloadStatus) {
+        repo.update(id) { if (it.status == status) it else it.copy(status = status) }
+    }
+
+    private fun fail(id: Long, kind: ErrorKind, message: String?) {
+        val item = repo.update(id) { it.copy(status = DownloadStatus.FAILED, errorKind = kind, errorMessage = message) } ?: return
+        notifier.failed(item)
+    }
+
+    private suspend fun execute(r: Running) {
+        val id = r.id
+        var attempt = 0
+        try {
+            while (true) {
+                try {
+                    runOnce(r)
+                    return
+                } catch (e: DownloadError.Network) {
+                    attempt++
+                    if (attempt > prefs.current.autoRetries) {
+                        fail(id, ErrorKind.NETWORK, e.message)
+                        return
+                    }
+                    repo.update(id) { it.copy(status = DownloadStatus.CONNECTING, errorMessage = e.message) }
+                    awaitNetwork(r)
+                    delay(min(60_000L, 2_000L shl min(attempt - 1, 5)))
+                }
+            }
+        } catch (e: CancellationException) {
+            withContext(NonCancellable) { onStopped(r) }
+            throw e
+        } catch (e: DownloadError.Http) {
+            fail(id, if (e.linkExpired) ErrorKind.LINK_EXPIRED else ErrorKind.HTTP, e.message)
+        } catch (e: DownloadError.FileChanged) {
+            fail(id, ErrorKind.FILE_CHANGED, e.message)
+        } catch (e: DownloadError.ResumeUnsupported) {
+            fail(id, ErrorKind.RESUME_UNSUPPORTED, e.message)
+        } catch (e: DownloadError.Storage) {
+            fail(id, ErrorKind.STORAGE, e.message)
+        } catch (e: DownloadError) {
+            fail(id, ErrorKind.UNKNOWN, e.message)
+        } catch (e: IOException) {
+            fail(id, ErrorKind.STORAGE, e.message ?: e.javaClass.simpleName)
+        } catch (e: SecurityException) {
+            fail(id, ErrorKind.STORAGE, e.message ?: e.javaClass.simpleName)
+        } catch (e: Exception) {
+            fail(id, ErrorKind.UNKNOWN, e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    private fun onStopped(r: Running) {
+        val kind = when (r.stopReason) {
+            StopReason.DISCARD -> return
+            StopReason.SYSTEM_TIMEOUT -> ErrorKind.SYSTEM_TIMEOUT
+            StopReason.BACKGROUND -> ErrorKind.BACKGROUND_RESTRICTED
+            StopReason.USER_PAUSE, null -> null
+        }
+        repo.update(r.id) { it.copy(status = DownloadStatus.PAUSED, errorKind = kind, errorMessage = null) }
+    }
+
+    private suspend fun runOnce(r: Running) {
+        val id = r.id
+        var item = repo.get(id) ?: return
+        setStatus(id, DownloadStatus.CONNECTING)
+        awaitNetwork(r)
+
+        if (!item.probed) {
+            val p = Prober(client).probe(item.url, item.options)
+            item = repo.update(id) {
+                it.copy(
+                    finalUrl = p.finalUrl, totalBytes = p.contentLength, resumeSupport = p.resumeSupport,
+                    etag = p.etag, lastModified = p.lastModified, mimeType = p.mimeType ?: it.mimeType,
+                    fileName = if (it.userNamed) it.fileName else p.fileName, probed = true,
+                )
+            } ?: return
+        }
+
+        val policy = prefs.current.conflictPolicy
+        val existingPart = item.partRef
+        if (existingPart == null || !storage.target(item).exists(existingPart)) {
+            val sub = item.subDir ?: if (item.categorySubfolder) storage.categoryFolder(item.category) else null
+            val prepared = withContext(Dispatchers.IO) { storage.target(item.copy(subDir = sub)).prepare(item.fileName, policy) }
+            item = repo.update(id) {
+                it.copy(subDir = sub, fileName = prepared.name, partRef = prepared.ref, segments = null, downloadedBytes = 0)
+            } ?: return
+        }
+        val target = storage.target(item)
+        val partRef = item.partRef!!
+
+        val total = item.totalBytes
+        val sink = withContext(Dispatchers.IO) {
+            target.openSink(partRef, if (prefs.current.preallocate && total > 0) total else -1)
+        }
+        val spec = DownloadSpec(
+            url = item.url,
+            options = item.options,
+            totalLength = total,
+            resumeSupport = item.resumeSupport,
+            etag = item.etag,
+            lastModified = item.lastModified,
+            connections = item.connections.coerceIn(1, 32),
+        )
+        r.throttle.bytesPerSecond = item.speedLimit
+        val downloader = SegmentedDownloader(
+            client = client,
+            spec = spec,
+            initialSegments = item.segmentStates,
+            sink = sink,
+            throttles = listOf(r.throttle, globalThrottle),
+            networkGate = { awaitNetwork(r) },
+            onCheckpoint = { segs ->
+                val known = r.downloader?.totalBytes ?: total
+                repo.update(id) {
+                    it.copy(
+                        segments = SegmentState.encodeAll(segs),
+                        downloadedBytes = segs.sumOf { s -> s.downloaded },
+                        totalBytes = if (known > 0) known else it.totalBytes,
+                    )
+                }
+            },
+            restartIfNotResumable = prefs.current.restartNonResumable,
+        )
+        r.downloader = downloader
+        r.meter.reset()
+        setStatus(id, DownloadStatus.DOWNLOADING)
+        val ticker = scope.launch {
+            while (isActive) {
+                publishLive(r)
+                delay(500)
+            }
+        }
+        try {
+            sink.use { downloader.run() }
+        } finally {
+            ticker.cancel()
+        }
+
+        val finalTotal = downloader.totalBytes.takeIf { it >= 0 } ?: downloader.downloadedBytes
+        item = repo.update(id) { it.copy(totalBytes = finalTotal, downloadedBytes = finalTotal) } ?: return
+        val checksumType = item.checksumType
+        val expected = item.checksumExpected
+        var actual: String? = null
+        if (checksumType != null && !expected.isNullOrBlank()) {
+            setStatus(id, DownloadStatus.VERIFYING)
+            actual = withContext(Dispatchers.IO) { Checksums.compute(target.openInput(partRef), checksumType) }
+        }
+        val done = withContext(NonCancellable + Dispatchers.IO) { target.finish(partRef, item.fileName, policy) }
+        val mismatch = actual != null && !Checksums.matches(expected!!, actual)
+        val completed = repo.update(id) {
+            it.copy(
+                status = DownloadStatus.COMPLETED, fileName = done.name, fileRef = done.ref, partRef = null,
+                checksumActual = actual, errorKind = if (mismatch) ErrorKind.CHECKSUM_MISMATCH else null,
+                errorMessage = null, finishedAt = System.currentTimeMillis(),
+            )
+        } ?: return
+        notifier.completed(completed)
+    }
+
+    private suspend fun awaitNetwork(r: Running) {
+        val id = r.id
+        val itemWifi = repo.get(id)?.wifiOnly == true
+        if (network.state.value.allows(itemWifi || prefs.current.wifiOnly)) return
+        setStatus(id, DownloadStatus.WAITING_NETWORK)
+        combine(network.state, prefs.settings) { n, s -> n.allows(itemWifi || s.wifiOnly) }.first { it }
+        repo.update(id) {
+            if (it.status != DownloadStatus.WAITING_NETWORK) it
+            else it.copy(status = if (r.downloader != null) DownloadStatus.DOWNLOADING else DownloadStatus.CONNECTING)
+        }
+    }
+
+    private fun publishLive(r: Running) {
+        val d = r.downloader ?: return
+        val downloaded = d.downloadedBytes
+        val total = d.totalBytes
+        val speed = r.meter.sample(downloaded)
+        val history = synchronized(r.history) {
+            r.history.addLast(speed)
+            while (r.history.size > HISTORY) r.history.removeFirst()
+            r.history.toList()
+        }
+        val stats = LiveStats(
+            downloaded = downloaded,
+            total = total,
+            speed = speed,
+            eta = if (total > 0) SpeedMeter.eta(total - downloaded, speed) else -1,
+            connections = d.connectionCount,
+            segments = d.segmentsSnapshot(),
+            history = history,
+        )
+        _live.update { it + (r.id to stats) }
+    }
+
+    companion object {
+        const val HISTORY = 120
+    }
+}
