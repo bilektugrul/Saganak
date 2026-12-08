@@ -1,0 +1,235 @@
+package dev.saganak.engine
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.file.Files
+import kotlin.random.Random
+
+class MemorySink(size: Int) : RandomAccessSink {
+    var bytes = ByteArray(size)
+    @Synchronized override fun write(position: Long, buffer: ByteBuffer) {
+        val n = buffer.remaining()
+        if (position + n > bytes.size) bytes = bytes.copyOf((position + n).toInt())
+        buffer.get(bytes, position.toInt(), n)
+    }
+    override fun sync() {}
+    @Synchronized override fun truncate(size: Long) { bytes = bytes.copyOf(size.toInt()) }
+    override fun close() {}
+}
+
+class EngineTest {
+    private val client = Http.newClient(readTimeoutSec = 10)
+    private val data = Random(42).nextBytes(3 * 1024 * 1024 + 123)
+    private val servers = ArrayList<TestServer>()
+
+    private fun server(configure: TestServer.() -> Unit = {}) = TestServer(data).apply(configure).also { servers += it }
+
+    @After fun tearDown() { servers.forEach { it.close() } }
+
+    private fun spec(p: ProbeResult, connections: Int = 8) = DownloadSpec(
+        url = p.finalUrl, totalLength = p.contentLength, resumeSupport = p.resumeSupport,
+        etag = p.etag, lastModified = p.lastModified, connections = connections,
+        minSplitSize = 64 * 1024, maxRetries = 5,
+    )
+
+    @Test fun probeDetectsResumable(): Unit = runBlocking {
+        val s = server { contentDisposition = "attachment; filename*=UTF-8''%C3%87i%C3%A7ek%20dosya.bin" }
+        val p = Prober(client).probe(s.url)
+        assertEquals(ResumeSupport.SUPPORTED, p.resumeSupport)
+        assertEquals(data.size.toLong(), p.contentLength)
+        assertEquals("Çiçek dosya.bin", p.fileName)
+        assertTrue(p.supportsSegmentation)
+    }
+
+    @Test fun probeDetectsNonResumable(): Unit = runBlocking {
+        val s = server { supportRange = false }
+        val p = Prober(client).probe(s.url)
+        assertEquals(ResumeSupport.NOT_SUPPORTED, p.resumeSupport)
+        assertEquals(data.size.toLong(), p.contentLength)
+        assertEquals("test file.bin", p.fileName)
+    }
+
+    @Test fun probeHttpError(): Unit = runBlocking {
+        val s = server { status = 404 }
+        try { Prober(client).probe(s.url); fail() } catch (e: DownloadError.Http) {
+            assertEquals(404, e.code); assertTrue(e.linkExpired)
+        }
+    }
+
+    @Test fun multiSegmentDownloadIsByteExact(): Unit = runBlocking {
+        val s = server { chunkDelayMs = 1 }
+        val p = Prober(client).probe(s.url)
+        val sink = MemorySink(0)
+        val d = SegmentedDownloader(client, spec(p, 8), emptyList(), sink)
+        val result = d.run()
+        assertArrayEquals(data, sink.bytes)
+        assertTrue(result.all { it.done })
+        assertTrue("çok bağlantı kullanılmalı", s.rangeRequests.get() >= 8)
+    }
+
+    @Test fun dynamicSplittingHandsWorkToIdleConnections(): Unit = runBlocking {
+        val s = server { chunkDelayMs = 2 }
+        val p = Prober(client).probe(s.url)
+        val sink = MemorySink(0)
+        // Tek parça ile başlayan kaydedilmiş durum: diğer bağlantılar bölerek iş almalı
+        val initial = listOf(SegmentState(0, data.size - 1L, 0))
+        val d = SegmentedDownloader(client, spec(p, 6), initial, sink)
+        val result = d.run()
+        assertArrayEquals(data, sink.bytes)
+        assertTrue("bölünme olmalı: ${result.size}", result.size >= 4)
+    }
+
+    @Test fun recoversFromDroppedConnections(): Unit = runBlocking {
+        val s = server { cutAfterBytes = 50_000; cutResponses = 6 }
+        val p = Prober(client).probe(s.url)
+        val sink = MemorySink(0)
+        SegmentedDownloader(client, spec(p, 4), emptyList(), sink).run()
+        assertArrayEquals(data, sink.bytes)
+    }
+
+    @Test fun pauseAndResumeFromCheckpoint(): Unit = runBlocking {
+        val s = server { chunkDelayMs = 40 }
+        val p = Prober(client).probe(s.url)
+        val tmp = Files.createTempFile("sgk", ".part").toFile()
+        var saved: List<SegmentState> = emptyList()
+        val sink1 = FileChannelSink.open(tmp, p.contentLength)
+        val d1 = SegmentedDownloader(client, spec(p, 4), emptyList(), sink1, onCheckpoint = { saved = it }, checkpointIntervalMs = 100)
+        val job = launch { d1.run() }
+        delay(400)
+        job.cancel(); job.join()
+        sink1.close()
+        val partial = saved.sumOf { it.downloaded }
+        assertTrue("kısmi indirme olmalı: $partial", partial in 1 until data.size)
+        val before = s.requests.size
+
+        val sink2 = FileChannelSink.open(tmp, p.contentLength)
+        s.chunkDelayMs = 0
+        SegmentedDownloader(client, spec(p, 4), saved, sink2).run()
+        sink2.close()
+        assertArrayEquals(data, tmp.readBytes())
+        // Devam eden istekler baştan değil kaldığı yerden başlamalı
+        val resumedFromZero = s.requests.drop(before).count { it["range"]?.startsWith("bytes=0-") == true }
+        assertEquals(if (saved.first().position > 0) 0 else 1, resumedFromZero)
+        tmp.delete()
+    }
+
+    @Test fun nonResumableRestartsAfterDrop(): Unit = runBlocking {
+        val s = server { supportRange = false; cutAfterBytes = 100_000; cutResponses = 2 }
+        val p = Prober(client).probe(s.url)
+        // Probe isteği de kesilmiş sayılır; tutarlılık için sayaçları sıfırla
+        val sink = MemorySink(0)
+        SegmentedDownloader(client, spec(p, 8), emptyList(), sink).run()
+        assertArrayEquals(data, sink.bytes)
+    }
+
+    @Test fun nonResumableFailsWhenRestartDisabled(): Unit = runBlocking {
+        val s = server { supportRange = false }
+        val p = Prober(client).probe(s.url)
+        s.cutAfterBytes = 100_000; s.cutResponses = 5
+        try {
+            SegmentedDownloader(client, spec(p), emptyList(), MemorySink(0), restartIfNotResumable = false).run()
+            fail()
+        } catch (e: DownloadError.ResumeUnsupported) { }
+    }
+
+    @Test fun detectsFileChangedOnServer(): Unit = runBlocking {
+        val s = server { chunkDelayMs = 40 }
+        val p = Prober(client).probe(s.url)
+        var saved: List<SegmentState> = emptyList()
+        val d1 = SegmentedDownloader(client, spec(p, 4), emptyList(), MemorySink(0), onCheckpoint = { saved = it }, checkpointIntervalMs = 100)
+        val job = launch { d1.run() }
+        delay(300); job.cancel(); job.join()
+        s.etag = "\"v2\""
+        try {
+            SegmentedDownloader(client, spec(p, 4), saved, MemorySink(0)).run()
+            fail()
+        } catch (e: DownloadError.FileChanged) { }
+    }
+
+    @Test fun unknownLengthStream(): Unit = runBlocking {
+        val s = server { supportRange = false; sendLength = false }
+        val p = Prober(client).probe(s.url)
+        assertEquals(-1L, p.contentLength)
+        val sink = MemorySink(0)
+        val d = SegmentedDownloader(client, spec(p), emptyList(), sink)
+        d.run()
+        assertArrayEquals(data, sink.bytes)
+        assertEquals(data.size.toLong(), d.totalBytes)
+    }
+
+    @Test fun throttleLimitsSpeed(): Unit = runBlocking {
+        val small = data.copyOf(300 * 1024)
+        val s = TestServer(small).also { servers += it }
+        val p = Prober(client).probe(s.url)
+        val t = Throttle(200 * 1024)
+        val start = System.currentTimeMillis()
+        SegmentedDownloader(client, spec(p, 4), emptyList(), MemorySink(0), throttles = listOf(t)).run()
+        val elapsed = System.currentTimeMillis() - start
+        assertTrue("çok hızlı: $elapsed ms", elapsed >= 400)
+    }
+
+    @Test fun cancellationStopsQuickly(): Unit = runBlocking {
+        val s = server { chunkDelayMs = 50 }
+        val p = Prober(client).probe(s.url)
+        val d = SegmentedDownloader(client, spec(p, 4), emptyList(), MemorySink(0))
+        val job = launch { d.run() }
+        delay(300)
+        val t0 = System.currentTimeMillis()
+        withTimeout(3000) { job.cancel(); job.join() }
+        assertTrue(System.currentTimeMillis() - t0 < 2000)
+        assertTrue(job.isCancelled)
+    }
+}
+
+class UtilTest {
+    @Test fun contentDisposition() {
+        assertEquals("a b.zip", FileNames.fromContentDisposition("attachment; filename=\"a b.zip\""))
+        assertEquals("rapor.pdf", FileNames.fromContentDisposition("inline; filename=rapor.pdf"))
+        assertEquals("€ rates.txt", FileNames.fromContentDisposition("attachment; filename=\"x.txt\"; filename*=UTF-8''%E2%82%AC%20rates.txt"))
+    }
+
+    @Test fun resolveAddsExtensionFromMime() {
+        assertEquals("watch.mp4", FileNames.resolve(null, "https://v.example.com/watch?id=1", "video/mp4"))
+        assertEquals("example.com", FileNames.resolve(null, "https://example.com/", null))
+        assertEquals("a_b.txt", FileNames.sanitize("a/b.txt"))
+    }
+
+    @Test fun uniqueName() {
+        val existing = setOf("a.zip", "a (1).zip")
+        assertEquals("a (2).zip", FileNames.uniqueName("a.zip") { it in existing })
+    }
+
+    @Test fun categories() {
+        assertEquals(FileCategory.VIDEO, FileNames.categoryOf("x.MKV"))
+        assertEquals(FileCategory.APP, FileNames.categoryOf("x.apk"))
+        assertEquals(FileCategory.MUSIC, FileNames.categoryOf("x", "audio/mpeg"))
+    }
+
+    @Test fun patterns() {
+        val list = UrlPatterns.expand("https://h/img[01-12].jpg")
+        assertEquals(12, list.size); assertEquals("https://h/img01.jpg", list[0]); assertEquals("https://h/img12.jpg", list[11])
+        assertEquals(6, UrlPatterns.expand("https://h/[a-c]/[1-2]").size)
+        assertEquals(listOf("https://a.com/x.zip", "http://b.org/y"), UrlPatterns.extractUrls("bak: https://a.com/x.zip, ve http://b.org/y."))
+    }
+
+    @Test fun contentRange() {
+        assertEquals(Triple(0L, 99L, 1000L), Http.parseContentRange("bytes 0-99/1000"))
+        assertEquals(-1L, Http.parseContentRange("bytes 5-9/*")!!.third)
+    }
+
+    @Test fun format() {
+        assertEquals("1.00 KB", Format.bytes(1024, java.util.Locale.US))
+        assertEquals("1 dk 15 sn", Format.duration(75))
+    }
+}

@@ -1,0 +1,93 @@
+package dev.saganak.engine
+
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.ConnectionPool
+import okhttp3.Credentials
+import okhttp3.Dispatcher
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+object Http {
+
+    const val DEFAULT_USER_AGENT =
+        "Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36"
+
+    /**
+     * İndirme için ayarlanmış istemci.
+     *
+     * [useHttp2] kapalıyken yalnızca HTTP/1.1 kullanılır: her segment ayrı bir TCP bağlantısı açar.
+     * HTTP/2'de tüm segmentler tek TCP bağlantısında çoğullanacağından çok bağlantının hız kazancı kaybolur.
+     */
+    fun newClient(
+        useHttp2: Boolean = false,
+        connectTimeoutSec: Long = 20,
+        readTimeoutSec: Long = 30,
+        maxConnectionsPerHost: Int = 64,
+    ): OkHttpClient {
+        val dispatcher = Dispatcher().apply {
+            maxRequests = 256
+            maxRequestsPerHost = maxConnectionsPerHost
+        }
+        return OkHttpClient.Builder()
+            .dispatcher(dispatcher)
+            .connectionPool(ConnectionPool(maxConnectionsPerHost, 5, TimeUnit.MINUTES))
+            .protocols(if (useHttp2) listOf(Protocol.HTTP_2, Protocol.HTTP_1_1) else listOf(Protocol.HTTP_1_1))
+            .connectTimeout(connectTimeoutSec, TimeUnit.SECONDS)
+            .readTimeout(readTimeoutSec, TimeUnit.SECONDS)
+            .writeTimeout(readTimeoutSec, TimeUnit.SECONDS)
+            .callTimeout(0, TimeUnit.SECONDS)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .retryOnConnectionFailure(true)
+            .build()
+    }
+
+    fun requestBuilder(url: String, options: RequestOptions): Request.Builder {
+        val b = Request.Builder().url(url)
+        b.header("User-Agent", options.userAgent?.takeIf { it.isNotBlank() } ?: DEFAULT_USER_AGENT)
+        // Sıkıştırma kapalı: aksi halde boyut ve bayt konumları gerçek dosyayla uyuşmaz.
+        b.header("Accept-Encoding", "identity")
+        b.header("Accept", "*/*")
+        options.referer?.takeIf { it.isNotBlank() }?.let { b.header("Referer", it) }
+        options.cookies?.takeIf { it.isNotBlank() }?.let { b.header("Cookie", it) }
+        options.basicAuth?.takeIf { it.contains(':') }?.let {
+            b.header("Authorization", Credentials.basic(it.substringBefore(':'), it.substringAfter(':')))
+        }
+        for ((k, v) in options.headers) {
+            if (k.isNotBlank()) b.header(k.trim(), v.trim())
+        }
+        return b
+    }
+
+    /** OkHttp çağrısını iptal edilebilir şekilde askıya alır. */
+    suspend fun Call.await(): Response = suspendCancellableCoroutine { cont ->
+        cont.invokeOnCancellation { runCatching { cancel() } }
+        enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                if (cont.isActive) cont.resumeWithException(e)
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                if (cont.isActive) cont.resume(response) else response.close()
+            }
+        })
+    }
+
+    /** "bytes 0-99/1000" → (0, 99, 1000). Toplam bilinmiyorsa -1. */
+    fun parseContentRange(header: String?): Triple<Long, Long, Long>? {
+        if (header == null) return null
+        val m = Regex("""bytes\s+(\d+)-(\d+)/(\d+|\*)""", RegexOption.IGNORE_CASE).find(header) ?: return null
+        val total = m.groupValues[3].let { if (it == "*") -1L else it.toLongOrNull() ?: -1L }
+        return Triple(m.groupValues[1].toLong(), m.groupValues[2].toLong(), total)
+    }
+
+    fun isStrongEtag(etag: String?): Boolean = etag != null && etag.isNotBlank() && !etag.startsWith("W/")
+}

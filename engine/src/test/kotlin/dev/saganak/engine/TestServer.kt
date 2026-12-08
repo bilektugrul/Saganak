@@ -1,0 +1,106 @@
+package dev.saganak.engine
+
+import java.io.BufferedInputStream
+import java.io.OutputStream
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
+
+/** Testler için Range destekli, hata enjekte edilebilen minimal HTTP/1.1 sunucusu. */
+class TestServer(
+    @Volatile var data: ByteArray,
+    @Volatile var supportRange: Boolean = true,
+    @Volatile var etag: String? = "\"v1\"",
+    @Volatile var contentDisposition: String? = null,
+    @Volatile var contentType: String = "application/octet-stream",
+    /** İlk N yanıtta bu kadar bayttan sonra bağlantıyı kopar. */
+    @Volatile var cutAfterBytes: Int = -1,
+    @Volatile var cutResponses: Int = 0,
+    /** Her 16 KB'lık yazımdan sonra bekleme (ms). */
+    @Volatile var chunkDelayMs: Long = 0,
+    @Volatile var status: Int = 0,
+    @Volatile var sendLength: Boolean = true,
+) : AutoCloseable {
+    private val server = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
+    val requests = CopyOnWriteArrayList<Map<String, String>>()
+    val rangeRequests = AtomicInteger()
+    private val cuts = AtomicInteger()
+    @Volatile private var running = true
+
+    val url: String get() = "http://127.0.0.1:${server.localPort}/files/test%20file.bin"
+
+    init {
+        thread(isDaemon = true) {
+            while (running) {
+                val s = try { server.accept() } catch (e: Exception) { break }
+                thread(isDaemon = true) { runCatching { handle(s) }; runCatching { s.close() } }
+            }
+        }
+    }
+
+    private fun handle(s: Socket) {
+        val input = BufferedInputStream(s.getInputStream())
+        val lines = ArrayList<String>()
+        val sb = StringBuilder()
+        while (true) {
+            val c = input.read()
+            if (c < 0) return
+            if (c == '\n'.code) {
+                val line = sb.toString().trimEnd('\r'); sb.clear()
+                if (line.isEmpty()) break
+                lines += line
+            } else sb.append(c.toChar())
+        }
+        val headers = lines.drop(1).associate { it.substringBefore(':').trim().lowercase() to it.substringAfter(':').trim() }
+        requests += headers + ("_line" to lines.first())
+        val out = s.getOutputStream()
+        val body = data
+        if (status != 0) {
+            write(out, "HTTP/1.1 $status Err\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()); return
+        }
+        val range = headers["range"]
+        val ifRange = headers["if-range"]
+        var from = 0L
+        var to = body.size - 1L
+        var partial = false
+        if (range != null && supportRange && (ifRange == null || ifRange == etag)) {
+            rangeRequests.incrementAndGet()
+            val m = Regex("bytes=(\\d+)-(\\d*)").find(range)!!
+            from = m.groupValues[1].toLong()
+            to = m.groupValues[2].toLongOrNull()?.coerceAtMost(body.size - 1L) ?: (body.size - 1L)
+            if (from >= body.size) {
+                write(out, "HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */${body.size}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()); return
+            }
+            partial = true
+        }
+        val h = StringBuilder()
+        h.append(if (partial) "HTTP/1.1 206 Partial Content\r\n" else "HTTP/1.1 200 OK\r\n")
+        h.append("Content-Type: $contentType\r\n")
+        if (sendLength) h.append("Content-Length: ${to - from + 1}\r\n")
+        if (partial) h.append("Content-Range: bytes $from-$to/${body.size}\r\n")
+        if (supportRange) h.append("Accept-Ranges: bytes\r\n")
+        etag?.let { h.append("ETag: $it\r\n") }
+        contentDisposition?.let { h.append("Content-Disposition: $it\r\n") }
+        h.append("Connection: close\r\n\r\n")
+        out.write(h.toString().toByteArray())
+        val cut = if (cutAfterBytes >= 0 && cuts.incrementAndGet() <= cutResponses) cutAfterBytes else -1
+        var pos = from
+        var sent = 0
+        while (pos <= to) {
+            val n = minOf(16 * 1024L, to - pos + 1).toInt()
+            val len = if (cut >= 0) minOf(n, cut - sent) else n
+            if (len <= 0) { out.flush(); s.close(); return }
+            out.write(body, pos.toInt(), len)
+            pos += len; sent += len
+            if (chunkDelayMs > 0) { out.flush(); Thread.sleep(chunkDelayMs) }
+        }
+        out.flush()
+    }
+
+    private fun write(out: OutputStream, b: ByteArray) { out.write(b); out.flush() }
+
+    override fun close() { running = false; server.close() }
+}
