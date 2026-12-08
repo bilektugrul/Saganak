@@ -1,0 +1,123 @@
+package dev.saganak
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.saganak.engine.UrlPatterns
+import dev.saganak.ui.AddSheet
+import dev.saganak.ui.DetailScreen
+import dev.saganak.ui.MainScreen
+import dev.saganak.ui.MainViewModel
+import dev.saganak.ui.SettingsScreen
+import dev.saganak.ui.theme.SaganakTheme
+
+class MainActivity : ComponentActivity() {
+
+    private val vm: MainViewModel by viewModels()
+    private val openDetail = mutableStateListOf<Long>()
+
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) handleIntent(intent)
+        askNotificationPermission()
+
+        setContent {
+            val settings by vm.settings.collectAsStateWithLifecycle()
+            val addRequest by vm.addRequest.collectAsStateWithLifecycle()
+            val stack = remember { mutableStateListOf<Screen>(Screen.Main) }
+            LaunchedEffect(Unit) {
+                snapshotFlow { openDetail.toList() }.collect { ids ->
+                    if (ids.isEmpty()) return@collect
+                    openDetail.clear()
+                    ids.forEach { id -> if (stack.last() != Screen.Detail(id)) stack.add(Screen.Detail(id)) }
+                }
+            }
+
+            SaganakTheme(settings) {
+                BackHandler(stack.size > 1) { stack.removeAt(stack.lastIndex) }
+                AnimatedContent(stack.last(), transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "nav") { screen ->
+                    when (screen) {
+                        Screen.Main -> MainScreen(
+                            vm = vm,
+                            onOpenDetail = { stack.add(Screen.Detail(it)) },
+                            onOpenSettings = { stack.add(Screen.Settings) },
+                            onAdd = { vm.addRequest.value = it ?: "" },
+                        )
+                        is Screen.Detail -> DetailScreen(vm, screen.id) { stack.removeAt(stack.lastIndex) }
+                        Screen.Settings -> SettingsScreen(vm) { stack.removeAt(stack.lastIndex) }
+                    }
+                }
+                addRequest?.let { text ->
+                    AddSheet(vm, text) { vm.addRequest.value = null }
+                }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        vm.controller.start()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        intent ?: return
+        val openId = intent.getLongExtra(EXTRA_OPEN_ID, -1)
+        if (openId >= 0) {
+            openDetail.add(openId)
+            return
+        }
+        val text = when (intent.action) {
+            Intent.ACTION_VIEW -> intent.dataString
+            Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
+            else -> null
+        } ?: return
+        val urls = UrlPatterns.extractUrls(text)
+        if (urls.isNotEmpty()) vm.addRequest.value = urls.joinToString("\n")
+    }
+
+    private fun askNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        val sp = getSharedPreferences("settings", MODE_PRIVATE)
+        if (sp.getBoolean("asked_notifications", false)) return
+        sp.edit().putBoolean("asked_notifications", true).apply()
+        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    private sealed interface Screen {
+        data object Main : Screen
+        data class Detail(val id: Long) : Screen
+        data object Settings : Screen
+    }
+
+    companion object {
+        const val EXTRA_OPEN_ID = "open_id"
+    }
+}

@@ -1,0 +1,160 @@
+package dev.saganak.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
+import androidx.compose.material.icons.outlined.Android
+import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import dev.saganak.R
+import dev.saganak.core.DownloadController
+import dev.saganak.core.LiveStats
+import dev.saganak.data.DownloadItem
+import dev.saganak.data.DownloadStatus
+import dev.saganak.engine.FileCategory
+import dev.saganak.engine.Format
+import dev.saganak.engine.SegmentState
+import dev.saganak.ui.theme.LocalSettings
+
+fun categoryIcon(category: FileCategory): ImageVector = when (category) {
+    FileCategory.VIDEO -> Icons.Outlined.Movie
+    FileCategory.MUSIC -> Icons.Outlined.MusicNote
+    FileCategory.DOCUMENT -> Icons.Outlined.Description
+    FileCategory.ARCHIVE -> Icons.Outlined.Archive
+    FileCategory.APP -> Icons.Outlined.Android
+    FileCategory.IMAGE -> Icons.Outlined.Image
+    FileCategory.OTHER -> Icons.AutoMirrored.Outlined.InsertDriveFile
+}
+
+@Composable
+fun categoryLabel(category: FileCategory?): String = stringResource(
+    when (category) {
+        null -> R.string.filter_all
+        FileCategory.VIDEO -> R.string.cat_video
+        FileCategory.MUSIC -> R.string.cat_music
+        FileCategory.DOCUMENT -> R.string.cat_document
+        FileCategory.ARCHIVE -> R.string.cat_archive
+        FileCategory.APP -> R.string.cat_app
+        FileCategory.IMAGE -> R.string.cat_image
+        FileCategory.OTHER -> R.string.cat_other
+    }
+)
+
+@Composable
+fun statusLabel(status: DownloadStatus): String = stringResource(
+    when (status) {
+        DownloadStatus.QUEUED -> R.string.status_queued
+        DownloadStatus.SCHEDULED -> R.string.status_scheduled
+        DownloadStatus.CONNECTING -> R.string.status_connecting
+        DownloadStatus.DOWNLOADING -> R.string.status_downloading
+        DownloadStatus.WAITING_NETWORK -> R.string.status_waiting_network
+        DownloadStatus.VERIFYING -> R.string.status_verifying
+        DownloadStatus.PAUSED -> R.string.status_paused
+        DownloadStatus.COMPLETED -> R.string.status_completed
+        DownloadStatus.FAILED -> R.string.status_failed
+    }
+)
+
+@Composable
+fun speedText(bytesPerSecond: Long): String = Format.speed(bytesPerSecond, LocalSettings.current.speedInBits)
+
+@Composable
+fun durationText(seconds: Long): String = Format.duration(
+    seconds, stringResource(R.string.unit_hour), stringResource(R.string.unit_minute), stringResource(R.string.unit_second),
+)
+
+/** Kalıcı kayıt ile canlı istatistiği birleştirir. */
+fun downloadedOf(item: DownloadItem, live: LiveStats?) = live?.downloaded ?: item.downloadedBytes
+fun totalOf(item: DownloadItem, live: LiveStats?) = live?.total?.takeIf { it > 0 } ?: item.totalBytes
+
+/** Her bağlantının indirdiği aralığı gösteren yatay harita. */
+@Composable
+fun SegmentMap(
+    segments: List<SegmentState>,
+    total: Long,
+    modifier: Modifier = Modifier,
+    done: Boolean = false,
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    val track = MaterialTheme.colorScheme.surfaceContainerHighest
+    val edge = MaterialTheme.colorScheme.tertiary
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val r = CornerRadius(h / 2, h / 2)
+        drawRoundRect(track, cornerRadius = r)
+        if (done) {
+            drawRoundRect(primary, cornerRadius = r)
+            return@Canvas
+        }
+        if (total <= 0) return@Canvas
+        for (s in segments) {
+            val x0 = s.start.toFloat() / total * w
+            val x1 = (s.position.coerceAtMost(total)).toFloat() / total * w
+            if (x1 > x0) drawRect(primary, Offset(x0, 0f), Size(x1 - x0, h))
+            if (!s.done && s.end >= 0) {
+                drawLine(edge, Offset(x1, 0f), Offset(x1, h), strokeWidth = 2.dp.toPx())
+            }
+        }
+    }
+}
+
+/** Son hız örneklerinin çizgi grafiği. */
+@Composable
+fun SpeedGraph(history: List<Long>, modifier: Modifier = Modifier) {
+    val line = MaterialTheme.colorScheme.primary
+    Canvas(modifier) {
+        if (history.size < 2) return@Canvas
+        val max = (history.max().coerceAtLeast(1)).toFloat()
+        val step = size.width / (DownloadController.HISTORY - 1)
+        val offset = size.width - step * (history.size - 1)
+        val path = Path()
+        history.forEachIndexed { i, v ->
+            val x = offset + i * step
+            val y = size.height - v / max * size.height * 0.92f
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        val fill = Path().apply {
+            addPath(path)
+            lineTo(size.width, size.height)
+            lineTo(offset, size.height)
+            close()
+        }
+        drawPath(fill, Brush.verticalGradient(listOf(line.copy(alpha = 0.35f), Color.Transparent)))
+        drawPath(path, line, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
+    }
+}
+
+@Composable
+fun Pill(text: String, container: Color, content: Color, icon: ImageVector? = null) {
+    Surface(color = container, contentColor = content, shape = MaterialTheme.shapes.small) {
+        Row(Modifier.padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) Icon(icon, null, Modifier.size(14.dp).padding(end = 4.dp))
+            Text(text, style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}

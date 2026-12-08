@@ -1,0 +1,542 @@
+package dev.saganak.ui
+
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import dev.saganak.R
+import dev.saganak.data.DownloadItem
+import dev.saganak.data.DownloadStatus
+import dev.saganak.data.Settings
+import dev.saganak.data.StorageKind
+import dev.saganak.engine.ChecksumType
+import dev.saganak.engine.DownloadError
+import dev.saganak.engine.FileNames
+import dev.saganak.engine.Format
+import dev.saganak.engine.Http
+import dev.saganak.engine.ProbeResult
+import dev.saganak.engine.RequestOptions
+import dev.saganak.engine.ResumeSupport
+import dev.saganak.engine.UrlPatterns
+import dev.saganak.ui.theme.LocalSettings
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import java.text.DateFormat
+import java.util.Calendar
+import java.util.Date
+
+val UserAgents: List<Pair<String, String?>> = listOf(
+    "Android (Chrome)" to Http.DEFAULT_USER_AGENT,
+    "Windows (Chrome)" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
+    "Windows (Firefox)" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:143.0) Gecko/20100101 Firefox/143.0",
+    "iPhone (Safari)" to "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1",
+    "Wget" to "Wget/1.25.0",
+    "curl" to "curl/8.15.0",
+)
+
+@Stable
+class AddForm(settings: Settings, initial: String) {
+    var text by mutableStateOf(initial)
+    var fileName by mutableStateOf("")
+    var nameEdited by mutableStateOf(false)
+    var probe by mutableStateOf<ProbeResult?>(null)
+    var probing by mutableStateOf(false)
+    var probeError by mutableStateOf<String?>(null)
+    var acceptNoResume by mutableStateOf(false)
+    var connections by mutableFloatStateOf(settings.defaultConnections.toFloat())
+    var kind by mutableStateOf(settings.storageKind)
+    var dirRef by mutableStateOf(settings.storageDir)
+    var speedLimitKb by mutableStateOf("")
+    var scheduleAt by mutableLongStateOf(0L)
+    var wifiOnly by mutableStateOf(settings.wifiOnly)
+    var startPaused by mutableStateOf(false)
+    var checksumType by mutableStateOf<ChecksumType?>(null)
+    var checksum by mutableStateOf("")
+    var uaIndex by mutableStateOf(0)
+    var customUa by mutableStateOf("")
+    var referer by mutableStateOf("")
+    var cookies by mutableStateOf("")
+    var authUser by mutableStateOf("")
+    var authPass by mutableStateOf("")
+    var headers by mutableStateOf("")
+    var advanced by mutableStateOf(false)
+
+    val urls: List<String>
+        get() = text.lines().map { it.trim() }.filter { it.isNotEmpty() }.flatMap { line ->
+            when {
+                UrlPatterns.isHttpUrl(line) && UrlPatterns.hasPattern(line) -> UrlPatterns.expand(line)
+                UrlPatterns.isHttpUrl(line) -> listOf(line)
+                else -> UrlPatterns.extractUrls(line)
+            }
+        }.distinct()
+
+    fun options() = RequestOptions(
+        userAgent = if (uaIndex == UserAgents.size) customUa.ifBlank { null } else UserAgents[uaIndex].second,
+        referer = referer.ifBlank { null },
+        cookies = cookies.ifBlank { null },
+        basicAuth = if (authUser.isNotBlank()) "$authUser:$authPass" else null,
+        headers = headers.lines().mapNotNull { line ->
+            val i = line.indexOf(':')
+            if (i <= 0) null else line.substring(0, i).trim() to line.substring(i + 1).trim()
+        }.toMap(),
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AddSheet(vm: MainViewModel, initialText: String?, onDismiss: () -> Unit) {
+    val settings = LocalSettings.current
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val form = remember { AddForm(settings, initialText.orEmpty()) }
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val urls by remember { derivedStateOf { form.urls } }
+    val single = urls.size == 1
+    var chooseLocation by remember { mutableStateOf(false) }
+    var pickSchedule by remember { mutableStateOf(false) }
+    var probeKey by remember { mutableStateOf(0) }
+
+    LaunchedEffect(urls.singleOrNull(), probeKey) {
+        val url = urls.singleOrNull()
+        form.probe = null
+        form.probeError = null
+        form.acceptNoResume = false
+        if (url == null) return@LaunchedEffect
+        delay(500)
+        form.probing = true
+        try {
+            val result = vm.probe(url, form.options())
+            form.probe = result
+            if (!form.nameEdited) form.fileName = result.fileName
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: DownloadError.Http) {
+            form.probeError = resources.getString(if (e.linkExpired) R.string.error_link_expired else R.string.error_http) + " (HTTP ${e.code})"
+        } catch (e: Exception) {
+            form.probeError = e.message ?: e.javaClass.simpleName
+        } finally {
+            form.probing = false
+        }
+    }
+
+    fun submit() {
+        val options = form.options()
+        val limit = (form.speedLimitKb.toLongOrNull() ?: 0L) * 1024
+        val now = System.currentTimeMillis()
+        val status = when {
+            form.scheduleAt > now -> DownloadStatus.SCHEDULED
+            form.startPaused -> DownloadStatus.PAUSED
+            else -> DownloadStatus.QUEUED
+        }
+        val dirRef = vm.storage.resolveDirRef(form.kind, form.dirRef, settings.hideDefaultFolder)
+        val items = urls.map { url ->
+            val base = DownloadItem(
+                url = url,
+                fileName = FileNames.fromUrl(url)?.let { FileNames.sanitize(it) } ?: "download",
+                connections = form.connections.toInt(),
+                speedLimit = limit,
+                wifiOnly = form.wifiOnly,
+                storageKind = form.kind,
+                dirRef = dirRef,
+                categorySubfolder = settings.categorySubfolders && form.kind != StorageKind.VAULT,
+                options = options,
+                checksumType = form.checksumType.takeIf { form.checksum.isNotBlank() && single },
+                checksumExpected = form.checksum.trim().takeIf { it.isNotEmpty() && single },
+                scheduledAt = if (status == DownloadStatus.SCHEDULED) form.scheduleAt else 0,
+                status = status,
+            )
+            val p = form.probe
+            if (single && p != null) base.copy(
+                finalUrl = p.finalUrl,
+                fileName = FileNames.sanitize(form.fileName.ifBlank { p.fileName }),
+                userNamed = form.nameEdited,
+                mimeType = p.mimeType,
+                totalBytes = p.contentLength,
+                resumeSupport = p.resumeSupport,
+                probed = true,
+                etag = p.etag,
+                lastModified = p.lastModified,
+            ) else if (single && form.nameEdited && form.fileName.isNotBlank()) {
+                base.copy(fileName = FileNames.sanitize(form.fileName), userNamed = true)
+            } else base
+        }
+        vm.enqueue(items)
+        onDismiss()
+    }
+
+    val legacyPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { submit() }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).imePadding().navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(stringResource(R.string.add_title), style = MaterialTheme.typography.titleLarge)
+            OutlinedTextField(
+                value = form.text,
+                onValueChange = { form.text = it },
+                label = { Text(stringResource(R.string.add_url_label)) },
+                supportingText = {
+                    Text(
+                        if (urls.size > 1) pluralStringResource(R.plurals.add_url_count, urls.size, urls.size)
+                        else stringResource(R.string.add_url_hint)
+                    )
+                },
+                trailingIcon = {
+                    IconButton(onClick = {
+                        val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+                        cm.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()?.let { form.text = it }
+                    }) { Icon(Icons.Default.ContentPaste, stringResource(R.string.action_paste)) }
+                },
+                minLines = 2,
+                maxLines = 6,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            if (single) ProbeCard(form, onRetry = { probeKey++ })
+
+            if (single) {
+                OutlinedTextField(
+                    value = form.fileName,
+                    onValueChange = { form.fileName = it; form.nameEdited = true },
+                    label = { Text(stringResource(R.string.add_file_name)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            // Bağlantı sayısı
+            val segmentable = form.probe?.supportsSegmentation != false
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.add_connections), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        if (segmentable) form.connections.toInt().toString() else "1",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Slider(
+                    value = form.connections,
+                    onValueChange = { form.connections = it },
+                    valueRange = 1f..32f,
+                    steps = 30,
+                    enabled = segmentable,
+                )
+            }
+
+            // Konum
+            Card(
+                onClick = { chooseLocation = true },
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+            ) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Folder, null)
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                        Text(stringResource(R.string.add_location), style = MaterialTheme.typography.labelLarge)
+                        Text(
+                            vm.storage.describe(form.kind, vm.storage.resolveDirRef(form.kind, form.dirRef, settings.hideDefaultFolder)),
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Text(stringResource(R.string.action_change), color = MaterialTheme.colorScheme.primary)
+                }
+            }
+
+            ToggleRow(stringResource(R.string.add_wifi_only), form.wifiOnly) { form.wifiOnly = it }
+            ToggleRow(stringResource(R.string.add_start_paused), form.startPaused) { form.startPaused = it }
+
+            OutlinedButton(onClick = { pickSchedule = true }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Outlined.Schedule, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    if (form.scheduleAt > 0) stringResource(
+                        R.string.add_scheduled_at,
+                        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(form.scheduleAt)),
+                    ) else stringResource(R.string.add_schedule)
+                )
+            }
+
+            // Gelişmiş
+            Row(
+                Modifier.fillMaxWidth().clickable { form.advanced = !form.advanced }.padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.add_advanced), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                Icon(if (form.advanced) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
+            }
+            AnimatedVisibility(form.advanced) {
+                AdvancedOptions(form, single)
+            }
+
+            val blocked = single && form.probe?.resumeSupport == ResumeSupport.NOT_SUPPORTED && !form.acceptNoResume
+            Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+                Spacer(Modifier.width(8.dp))
+                Button(
+                    enabled = urls.isNotEmpty() && !blocked,
+                    onClick = {
+                        if (vm.storage.needsLegacyWritePermission(form.kind)) legacyPermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                        else submit()
+                    },
+                ) {
+                    Text(
+                        if (urls.size > 1) pluralStringResource(R.plurals.add_start_many, urls.size, urls.size)
+                        else stringResource(R.string.action_download)
+                    )
+                }
+            }
+        }
+    }
+
+    if (chooseLocation) {
+        LocationChooser(
+            storage = vm.storage,
+            hideDefault = settings.hideDefaultFolder,
+            onChosen = { kind, ref -> form.kind = kind; form.dirRef = ref; chooseLocation = false },
+            onDismiss = { chooseLocation = false },
+        )
+    }
+    if (pickSchedule) {
+        ScheduleDialog(
+            onPicked = { form.scheduleAt = it; pickSchedule = false },
+            onClear = { form.scheduleAt = 0; pickSchedule = false },
+            onDismiss = { pickSchedule = false },
+        )
+    }
+}
+
+@Composable
+private fun ProbeCard(form: AddForm, onRetry: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val p = form.probe
+    when {
+        form.probing -> Row(verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            Spacer(Modifier.width(12.dp))
+            Text(stringResource(R.string.add_probing), style = MaterialTheme.typography.bodyMedium)
+        }
+        form.probeError != null -> Card(colors = CardDefaults.cardColors(containerColor = colors.errorContainer)) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(form.probeError.orEmpty(), Modifier.weight(1f), color = colors.onErrorContainer)
+                TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
+            }
+        }
+        p != null -> {
+            val (container, content, icon, title, desc) = when (p.resumeSupport) {
+                ResumeSupport.SUPPORTED -> Quint(colors.primaryContainer, colors.onPrimaryContainer, Icons.Outlined.CheckCircle, R.string.resume_supported, R.string.resume_supported_desc)
+                ResumeSupport.NOT_SUPPORTED -> Quint(colors.errorContainer, colors.onErrorContainer, Icons.Outlined.WarningAmber, R.string.resume_not_supported, R.string.resume_not_supported_desc)
+                ResumeSupport.UNKNOWN -> Quint(colors.tertiaryContainer, colors.onTertiaryContainer, Icons.AutoMirrored.Outlined.HelpOutline, R.string.resume_unknown, R.string.resume_unknown_desc)
+            }
+            Card(colors = CardDefaults.cardColors(containerColor = container, contentColor = content)) {
+                Column(Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(icon, null)
+                        Spacer(Modifier.width(10.dp))
+                        Text(stringResource(title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                        Text(if (p.sizeKnown) Format.bytes(p.contentLength) else stringResource(R.string.size_unknown), style = MaterialTheme.typography.labelLarge)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(stringResource(desc), style = MaterialTheme.typography.bodySmall)
+                    p.mimeType?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    if (p.resumeSupport == ResumeSupport.NOT_SUPPORTED) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(top = 8.dp).clickable { form.acceptNoResume = !form.acceptNoResume },
+                        ) {
+                            Checkbox(form.acceptNoResume, { form.acceptNoResume = it })
+                            Text(stringResource(R.string.resume_accept), style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private data class Quint<A, B, C, D, E>(val a: A, val b: B, val c: C, val d: D, val e: E)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AdvancedOptions(form: AddForm, single: Boolean) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        OutlinedTextField(
+            value = form.speedLimitKb,
+            onValueChange = { v -> form.speedLimitKb = v.filter { it.isDigit() }.take(8) },
+            label = { Text(stringResource(R.string.add_speed_limit)) },
+            supportingText = { Text(stringResource(R.string.add_speed_limit_hint)) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        var uaOpen by remember { mutableStateOf(false) }
+        ExposedDropdownMenuBox(expanded = uaOpen, onExpandedChange = { uaOpen = it }) {
+            OutlinedTextField(
+                value = if (form.uaIndex == UserAgents.size) stringResource(R.string.add_ua_custom) else UserAgents[form.uaIndex].first,
+                onValueChange = {},
+                readOnly = true,
+                label = { Text(stringResource(R.string.add_user_agent)) },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(uaOpen) },
+                modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+            )
+            ExposedDropdownMenu(expanded = uaOpen, onDismissRequest = { uaOpen = false }) {
+                UserAgents.forEachIndexed { i, (name, _) ->
+                    DropdownMenuItem(text = { Text(name) }, onClick = { form.uaIndex = i; uaOpen = false })
+                }
+                DropdownMenuItem(text = { Text(stringResource(R.string.add_ua_custom)) }, onClick = { form.uaIndex = UserAgents.size; uaOpen = false })
+            }
+        }
+        if (form.uaIndex == UserAgents.size) {
+            OutlinedTextField(form.customUa, { form.customUa = it }, label = { Text(stringResource(R.string.add_user_agent)) }, modifier = Modifier.fillMaxWidth())
+        }
+        OutlinedTextField(form.referer, { form.referer = it }, label = { Text("Referer") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(form.cookies, { form.cookies = it }, label = { Text("Cookie") }, maxLines = 3, modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(form.authUser, { form.authUser = it }, label = { Text(stringResource(R.string.add_auth_user)) }, singleLine = true, modifier = Modifier.weight(1f))
+            OutlinedTextField(
+                form.authPass, { form.authPass = it }, label = { Text(stringResource(R.string.add_auth_pass)) }, singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                modifier = Modifier.weight(1f),
+            )
+        }
+        OutlinedTextField(
+            form.headers, { form.headers = it },
+            label = { Text(stringResource(R.string.add_headers)) },
+            placeholder = { Text("X-Token: abc") },
+            minLines = 2, maxLines = 6, modifier = Modifier.fillMaxWidth(),
+        )
+        if (single) {
+            OutlinedTextField(
+                value = form.checksum,
+                onValueChange = { v -> form.checksum = v.trim(); form.checksumType = ChecksumType.guess(v) ?: form.checksumType },
+                label = { Text(stringResource(R.string.add_checksum)) },
+                supportingText = { Text(form.checksumType?.algorithm ?: stringResource(R.string.add_checksum_hint)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+fun ToggleRow(title: String, checked: Boolean, subtitle: String? = null, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(enabled = enabled) { onChange(!checked) }.padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ScheduleDialog(onPicked: (Long) -> Unit, onClear: () -> Unit, onDismiss: () -> Unit) {
+    val dateState = rememberDatePickerState(initialSelectedDateMillis = System.currentTimeMillis())
+    var dateChosen by remember { mutableStateOf<Long?>(null) }
+    val now = Calendar.getInstance()
+    val timeState = rememberTimePickerState(initialHour = (now.get(Calendar.HOUR_OF_DAY) + 1) % 24, initialMinute = 0)
+    if (dateChosen == null) {
+        DatePickerDialog(
+            onDismissRequest = onDismiss,
+            confirmButton = { TextButton(onClick = { dateChosen = dateState.selectedDateMillis ?: System.currentTimeMillis() }) { Text(stringResource(R.string.action_next)) } },
+            dismissButton = { TextButton(onClick = onClear) { Text(stringResource(R.string.action_clear)) } },
+        ) { DatePicker(dateState) }
+    } else {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(R.string.add_schedule)) },
+            text = { TimePicker(timeState) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val utc = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply { timeInMillis = dateChosen!! }
+                    val local = Calendar.getInstance().apply {
+                        set(utc.get(Calendar.YEAR), utc.get(Calendar.MONTH), utc.get(Calendar.DAY_OF_MONTH), timeState.hour, timeState.minute, 0)
+                        set(Calendar.MILLISECOND, 0)
+                    }
+                    onPicked(local.timeInMillis)
+                }) { Text(stringResource(R.string.action_ok)) }
+            },
+            dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    }
+}

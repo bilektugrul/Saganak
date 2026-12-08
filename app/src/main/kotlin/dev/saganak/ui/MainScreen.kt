@@ -1,0 +1,523 @@
+package dev.saganak.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SelectAll
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.SyncDisabled
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.saganak.R
+import dev.saganak.core.LiveStats
+import dev.saganak.data.DownloadItem
+import dev.saganak.data.DownloadStatus
+import dev.saganak.data.ErrorKind
+import dev.saganak.data.ListDensity
+import dev.saganak.data.SortOrder
+import dev.saganak.engine.FileCategory
+import dev.saganak.engine.Format
+import dev.saganak.engine.ResumeSupport
+import dev.saganak.engine.UrlPatterns
+import dev.saganak.service.Notifier
+import dev.saganak.ui.theme.LocalSettings
+import java.text.DateFormat
+import java.util.Date
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MainScreen(
+    vm: MainViewModel,
+    onOpenDetail: (Long) -> Unit,
+    onOpenSettings: () -> Unit,
+    onAdd: (String?) -> Unit,
+) {
+    val items by vm.visible.collectAsStateWithLifecycle()
+    val all by vm.all.collectAsStateWithLifecycle()
+    val live by vm.live.collectAsStateWithLifecycle()
+    val filter by vm.filter.collectAsStateWithLifecycle()
+    val selection by vm.selection.collectAsStateWithLifecycle()
+    val settings = LocalSettings.current
+    val context = LocalContext.current
+    val selecting = selection.isNotEmpty()
+
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    var sortMenu by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf<Set<Long>?>(null) }
+    var clipUrl by remember { mutableStateOf<String?>(null) }
+
+    val windowInfo = LocalWindowInfo.current
+    LaunchedEffect(settings.clipboardDetection) {
+        if (!settings.clipboardDetection) return@LaunchedEffect
+        snapshotFlow { windowInfo.isWindowFocused }.collect { focused ->
+            if (!focused) return@collect
+            val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+            val text = runCatching { cm.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString() }.getOrNull().orEmpty()
+            val url = UrlPatterns.extractUrls(text).firstOrNull()
+            if (url != null && url != vm.prefs.lastClipboardUrl && vm.all.value.none { it.url == url }) clipUrl = url
+        }
+    }
+
+    val scroll = TopAppBarDefaults.pinnedScrollBehavior()
+    Scaffold(
+        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+        topBar = {
+            if (selecting) {
+                TopAppBar(
+                    title = { Text(pluralStringResource(R.plurals.selected_count, selection.size, selection.size)) },
+                    navigationIcon = { IconButton(onClick = vm::clearSelection) { Icon(Icons.Default.Close, stringResource(R.string.action_close)) } },
+                    actions = {
+                        IconButton(onClick = vm::selectAll) { Icon(Icons.Default.SelectAll, stringResource(R.string.action_select_all)) }
+                        IconButton(onClick = { vm.resume(selection); vm.clearSelection() }) { Icon(Icons.Default.PlayArrow, stringResource(R.string.action_resume)) }
+                        IconButton(onClick = { vm.pause(selection); vm.clearSelection() }) { Icon(Icons.Default.Pause, stringResource(R.string.action_pause)) }
+                        IconButton(onClick = { vm.restart(selection); vm.clearSelection() }) { Icon(Icons.Default.Refresh, stringResource(R.string.action_restart)) }
+                        IconButton(onClick = { confirmDelete = selection }) { Icon(Icons.Default.Delete, stringResource(R.string.action_delete)) }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                )
+            } else {
+                TopAppBar(
+                    title = {
+                        if (searching) {
+                            TextField(
+                                value = filter.query,
+                                onValueChange = { q -> vm.filter.value = filter.copy(query = q) },
+                                placeholder = { Text(stringResource(R.string.search_hint)) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = TextFieldDefaults.colors(
+                                    focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                                ),
+                            )
+                        } else {
+                            Text(stringResource(R.string.app_name), fontWeight = FontWeight.SemiBold)
+                        }
+                    },
+                    navigationIcon = {
+                        if (searching) IconButton(onClick = { searching = false; vm.filter.value = filter.copy(query = "") }) {
+                            Icon(Icons.Default.Close, stringResource(R.string.action_close))
+                        }
+                    },
+                    actions = {
+                        if (!searching) IconButton(onClick = { searching = true }) { Icon(Icons.Default.Search, stringResource(R.string.action_search)) }
+                        Box {
+                            IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Filled.Sort, stringResource(R.string.action_sort)) }
+                            DropdownMenu(sortMenu, onDismissRequest = { sortMenu = false }) {
+                                SortOrder.entries.forEach { order ->
+                                    DropdownMenuItem(
+                                        text = { Text(sortLabel(order)) },
+                                        leadingIcon = { RadioButton(selected = settings.sortOrder == order, onClick = null) },
+                                        onClick = { vm.updateSettings { it.copy(sortOrder = order) }; sortMenu = false },
+                                    )
+                                }
+                            }
+                        }
+                        Box {
+                            IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.action_more)) }
+                            DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.action_resume_all)) },
+                                    leadingIcon = { Icon(Icons.Default.PlayArrow, null) },
+                                    onClick = { vm.resumeAll(); menu = false },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.action_pause_all)) },
+                                    leadingIcon = { Icon(Icons.Default.Pause, null) },
+                                    onClick = { vm.pauseAll(); menu = false },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.action_clear_completed)) },
+                                    leadingIcon = { Icon(Icons.Default.Delete, null) },
+                                    onClick = {
+                                        vm.delete(all.filter { it.status == DownloadStatus.COMPLETED }.map { it.id }, deleteFiles = false)
+                                        menu = false
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.settings)) },
+                                    leadingIcon = { Icon(Icons.Default.Settings, null) },
+                                    onClick = { onOpenSettings(); menu = false },
+                                )
+                            }
+                        }
+                    },
+                    scrollBehavior = scroll,
+                )
+            }
+        },
+        floatingActionButton = {
+            if (!selecting) ExtendedFloatingActionButton(
+                onClick = { onAdd(null) },
+                icon = { Icon(Icons.Default.Add, null) },
+                text = { Text(stringResource(R.string.action_add)) },
+            )
+        },
+    ) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            AnimatedVisibility(clipUrl != null) {
+                ClipboardBanner(
+                    url = clipUrl.orEmpty(),
+                    onDownload = { vm.prefs.lastClipboardUrl = clipUrl; onAdd(clipUrl); clipUrl = null },
+                    onDismiss = { vm.prefs.lastClipboardUrl = clipUrl; clipUrl = null },
+                )
+            }
+            FilterRows(
+                filter = filter,
+                counts = all,
+                onCategory = { vm.filter.value = filter.copy(category = it) },
+                onStatus = { vm.filter.value = filter.copy(status = it) },
+            )
+            if (items.isEmpty()) {
+                EmptyState(Modifier.weight(1f).fillMaxWidth())
+            } else {
+                val gap = if (settings.density == ListDensity.COMPACT) 6.dp else 10.dp
+                LazyColumn(
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 96.dp),
+                    verticalArrangement = Arrangement.spacedBy(gap),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    items(items, key = { it.id }) { item ->
+                        DownloadRow(
+                            item = item,
+                            live = live[item.id],
+                            selected = item.id in selection,
+                            onClick = { if (selecting) vm.toggleSelection(item.id) else onOpenDetail(item.id) },
+                            onLongClick = { vm.toggleSelection(item.id) },
+                            onPrimaryAction = {
+                                when {
+                                    item.status == DownloadStatus.COMPLETED -> FileActions.open(context, vm.storage, item)
+                                    item.status.canPause -> vm.pause(listOf(item.id))
+                                    else -> vm.resume(listOf(item.id))
+                                }
+                            },
+                            modifier = Modifier.animateItem(),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    confirmDelete?.let { ids ->
+        DeleteDialog(
+            count = ids.size,
+            onConfirm = { withFiles ->
+                vm.delete(ids, withFiles)
+                vm.clearSelection()
+                confirmDelete = null
+            },
+            onDismiss = { confirmDelete = null },
+        )
+    }
+}
+
+@Composable
+fun sortLabel(order: SortOrder) = stringResource(
+    when (order) {
+        SortOrder.DATE_DESC -> R.string.sort_newest
+        SortOrder.DATE_ASC -> R.string.sort_oldest
+        SortOrder.NAME -> R.string.sort_name
+        SortOrder.SIZE -> R.string.sort_size
+        SortOrder.PROGRESS -> R.string.sort_progress
+    }
+)
+
+@Composable
+private fun ClipboardBanner(url: String, onDownload: () -> Unit, onDismiss: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+    ) {
+        Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.ContentPaste, null)
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text(stringResource(R.string.clipboard_found), style = MaterialTheme.typography.labelLarge)
+                Text(url, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+            }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_ignore)) }
+            TextButton(onClick = onDownload) { Text(stringResource(R.string.action_download)) }
+        }
+    }
+}
+
+@Composable
+private fun FilterRows(
+    filter: ListFilter,
+    counts: List<DownloadItem>,
+    onCategory: (FileCategory?) -> Unit,
+    onStatus: (StatusFilter) -> Unit,
+) {
+    val present = remember(counts) { counts.map { it.category }.toSet() }
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            FilterChip(selected = filter.category == null, onClick = { onCategory(null) }, label = { Text(categoryLabel(null)) })
+        }
+        items(FileCategory.entries.filter { it in present || it == filter.category }) { cat ->
+            FilterChip(
+                selected = filter.category == cat,
+                onClick = { onCategory(if (filter.category == cat) null else cat) },
+                label = { Text(categoryLabel(cat)) },
+                leadingIcon = { Icon(categoryIcon(cat), null, Modifier.size(18.dp)) },
+            )
+        }
+    }
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(bottom = 4.dp),
+    ) {
+        items(StatusFilter.entries) { s ->
+            FilterChip(
+                selected = filter.status == s,
+                onClick = { onStatus(s) },
+                label = {
+                    Text(
+                        stringResource(
+                            when (s) {
+                                StatusFilter.ALL -> R.string.filter_all
+                                StatusFilter.ACTIVE -> R.string.filter_active
+                                StatusFilter.COMPLETED -> R.string.filter_completed
+                                StatusFilter.PAUSED -> R.string.filter_paused
+                                StatusFilter.FAILED -> R.string.filter_failed
+                            }
+                        )
+                    )
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun EmptyState(modifier: Modifier) {
+    Column(modifier.padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Icon(Icons.Outlined.CloudDownload, null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.height(16.dp))
+        Text(stringResource(R.string.empty_title), style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            stringResource(R.string.empty_text),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun DownloadRow(
+    item: DownloadItem,
+    live: LiveStats?,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onPrimaryAction: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val settings = LocalSettings.current
+    val compact = settings.density == ListDensity.COMPACT
+    val colors = MaterialTheme.colorScheme
+    val downloaded = downloadedOf(item, live)
+    val total = totalOf(item, live)
+    Card(
+        modifier = modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        colors = CardDefaults.cardColors(containerColor = if (selected) colors.secondaryContainer else colors.surfaceContainerLow),
+        shape = MaterialTheme.shapes.large,
+    ) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = if (compact) 8.dp else 14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    shape = CircleShape,
+                    color = if (selected) colors.primary else colors.primaryContainer,
+                    contentColor = if (selected) colors.onPrimary else colors.onPrimaryContainer,
+                    modifier = Modifier.size(if (compact) 34.dp else 42.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(if (selected) Icons.Default.Check else categoryIcon(item.category), null, Modifier.size(if (compact) 18.dp else 22.dp))
+                    }
+                }
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text(
+                        item.fileName.ifBlank { item.url },
+                        style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleSmall,
+                        maxLines = if (compact) 1 else 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        subtitle(item, live, downloaded, total),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (item.status == DownloadStatus.FAILED) colors.error else colors.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                IconButton(onClick = onPrimaryAction) {
+                    Icon(
+                        when {
+                            item.status == DownloadStatus.COMPLETED -> Icons.Outlined.FolderOpen
+                            item.status.canPause -> Icons.Default.Pause
+                            item.status == DownloadStatus.FAILED -> Icons.Default.Refresh
+                            else -> Icons.Default.PlayArrow
+                        },
+                        contentDescription = null,
+                    )
+                }
+            }
+            if (item.status != DownloadStatus.COMPLETED) {
+                Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
+                val segments = live?.segments ?: item.segmentStates
+                if (settings.showSegmentMap && !compact && segments.size > 1 && total > 0) {
+                    SegmentMap(segments, total, Modifier.fillMaxWidth().height(6.dp))
+                } else if (total > 0 || !item.status.isRunning) {
+                    LinearProgressIndicator(
+                        progress = { if (total > 0) (downloaded.toFloat() / total).coerceIn(0f, 1f) else 0f },
+                        modifier = Modifier.fillMaxWidth(),
+                        drawStopIndicator = {},
+                    )
+                } else {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+            }
+            val badges = item.resumeSupport == ResumeSupport.NOT_SUPPORTED && item.status != DownloadStatus.COMPLETED ||
+                item.errorKind == ErrorKind.CHECKSUM_MISMATCH || item.status == DownloadStatus.SCHEDULED
+            if (badges && !compact) {
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (item.resumeSupport == ResumeSupport.NOT_SUPPORTED && item.status != DownloadStatus.COMPLETED) {
+                        Pill(stringResource(R.string.badge_no_resume), colors.errorContainer, colors.onErrorContainer, Icons.Outlined.SyncDisabled)
+                    }
+                    if (item.errorKind == ErrorKind.CHECKSUM_MISMATCH) {
+                        Pill(stringResource(R.string.badge_checksum_bad), colors.errorContainer, colors.onErrorContainer, Icons.Outlined.ErrorOutline)
+                    }
+                    if (item.status == DownloadStatus.SCHEDULED) {
+                        Pill(
+                            DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(item.scheduledAt)),
+                            colors.tertiaryContainer, colors.onTertiaryContainer, Icons.Outlined.Schedule,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun subtitle(item: DownloadItem, live: LiveStats?, downloaded: Long, total: Long): String {
+    val size = if (total > 0) "${Format.bytes(downloaded)} / ${Format.bytes(total)}" else Format.bytes(downloaded)
+    return when (item.status) {
+        DownloadStatus.DOWNLOADING -> buildString {
+            append(size)
+            if (live != null) {
+                append(" · ").append(speedText(live.speed))
+                if (live.eta >= 0) append(" · ").append(durationText(live.eta))
+                if (live.connections > 0) append(" · ").append(pluralStringResource(R.plurals.connections, live.connections, live.connections))
+            }
+        }
+        DownloadStatus.COMPLETED -> Format.bytes(item.totalBytes) + " · " + statusLabel(item.status)
+        DownloadStatus.FAILED -> stringResource(Notifier.errorText(item.errorKind))
+        DownloadStatus.PAUSED -> if (item.errorKind != null) stringResource(Notifier.errorText(item.errorKind)) else "$size · ${statusLabel(item.status)}"
+        else -> "$size · ${statusLabel(item.status)}"
+    }
+}
+
+@Composable
+fun DeleteDialog(count: Int, onConfirm: (Boolean) -> Unit, onDismiss: () -> Unit) {
+    var withFiles by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Default.Delete, null) },
+        title = { Text(pluralStringResource(R.plurals.delete_title, count, count)) },
+        text = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
+                    .combinedClickable(onClick = { withFiles = !withFiles }),
+            ) {
+                Checkbox(checked = withFiles, onCheckedChange = { withFiles = it })
+                Spacer(Modifier.width(4.dp))
+                Text(stringResource(R.string.delete_files_too))
+            }
+        },
+        confirmButton = { TextButton(onClick = { onConfirm(withFiles) }) { Text(stringResource(R.string.action_delete)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}

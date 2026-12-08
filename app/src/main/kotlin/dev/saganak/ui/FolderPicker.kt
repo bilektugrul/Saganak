@@ -1,0 +1,241 @@
+package dev.saganak.ui
+
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.FolderOff
+import androidx.compose.material.icons.outlined.FolderSpecial
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.SdStorage
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import dev.saganak.R
+import dev.saganak.data.StorageKind
+import dev.saganak.storage.StorageManager
+import java.io.File
+
+/** Konum seçenekleri: varsayılan, uygulama içi klasör seçici, sistem seçicisi (SAF), özel kasa. */
+@Composable
+fun LocationChooser(
+    storage: StorageManager,
+    hideDefault: Boolean,
+    onChosen: (StorageKind, String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var picker by remember { mutableStateOf(false) }
+    val saf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            storage.persistTree(uri)
+            onChosen(StorageKind.SAF, uri.toString())
+        }
+    }
+    if (picker) {
+        FolderPickerDialog(
+            storage = storage,
+            onPick = { onChosen(StorageKind.PATH, it.absolutePath) },
+            onDismiss = { picker = false },
+        )
+        return
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.location_title)) },
+        text = {
+            Column {
+                LocationOption(Icons.Outlined.FolderSpecial, stringResource(R.string.location_default), storage.describe(StorageKind.DEFAULT, storage.defaultDir(hideDefault).absolutePath)) {
+                    onChosen(StorageKind.DEFAULT, null)
+                }
+                LocationOption(Icons.Outlined.Folder, stringResource(R.string.location_browse), stringResource(R.string.location_browse_desc)) {
+                    picker = true
+                }
+                LocationOption(Icons.Outlined.SdStorage, stringResource(R.string.location_saf), stringResource(R.string.location_saf_desc)) {
+                    saf.launch(null)
+                }
+                LocationOption(Icons.Outlined.Lock, stringResource(R.string.location_vault), stringResource(R.string.location_vault_desc)) {
+                    onChosen(StorageKind.VAULT, null)
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+@Composable
+private fun LocationOption(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, desc: String, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(title) },
+        supportingContent = { Text(desc, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        leadingContent = { Icon(icon, null) },
+        colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+        modifier = Modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onClick),
+    )
+}
+
+/** Gizli (nokta ile başlayan) klasörleri de gösteren tam ekran klasör seçici. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FolderPickerDialog(storage: StorageManager, onPick: (File) -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val fullAccess = storage.hasAllFilesAccess()
+    val root = if (fullAccess) storage.externalRoot() else storage.downloadsDir()
+    var dir by remember { mutableStateOf(if (fullAccess) storage.downloadsDir() else root) }
+    var showHidden by remember { mutableStateOf(true) }
+    var newFolder by remember { mutableStateOf(false) }
+    var refresh by remember { mutableIntStateOf(0) }
+
+    val children = remember(dir, showHidden, refresh) {
+        (dir.listFiles()?.filter { it.isDirectory } ?: emptyList())
+            .filter { showHidden || !it.name.startsWith(".") }
+            .sortedWith(compareBy({ it.name.startsWith(".") }, { it.name.lowercase() }))
+    }
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.picker_title)) },
+                    navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } },
+                    actions = {
+                        IconButton(onClick = { showHidden = !showHidden }) {
+                            Icon(if (showHidden) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff, stringResource(R.string.picker_show_hidden))
+                        }
+                        IconButton(onClick = { newFolder = true }) { Icon(Icons.Default.CreateNewFolder, stringResource(R.string.picker_new_folder)) }
+                    },
+                )
+            },
+            bottomBar = {
+                Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+                    Spacer(Modifier.width(8.dp))
+                    Button(onClick = { onPick(dir) }) { Text(stringResource(R.string.picker_select_here)) }
+                }
+            },
+        ) { padding ->
+            Column(Modifier.padding(padding).fillMaxSize()) {
+                if (!fullAccess && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    Card(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text(stringResource(R.string.picker_limited), style = MaterialTheme.typography.bodyMedium)
+                            TextButton(onClick = { storage.allFilesAccessIntent()?.let { runCatching { context.startActivity(it) } } }) {
+                                Text(stringResource(R.string.action_grant_all_files))
+                            }
+                        }
+                    }
+                }
+                ListItem(
+                    headlineContent = { Text(storage.describe(StorageKind.PATH, dir.absolutePath), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                    leadingContent = {
+                        IconButton(enabled = dir.absolutePath != root.absolutePath, onClick = { dir.parentFile?.let { dir = it } }) {
+                            Icon(Icons.Default.ArrowUpward, stringResource(R.string.picker_up))
+                        }
+                    },
+                )
+                HorizontalDivider()
+                if (children.isEmpty()) {
+                    Text(
+                        stringResource(R.string.picker_empty),
+                        Modifier.padding(24.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                LazyColumn(Modifier.weight(1f)) {
+                    items(children, key = { it.absolutePath }) { child ->
+                        val hidden = child.name.startsWith(".")
+                        ListItem(
+                            headlineContent = { Text(child.name) },
+                            supportingContent = if (hidden) ({ Text(stringResource(R.string.picker_hidden_folder)) }) else null,
+                            leadingContent = {
+                                Icon(
+                                    if (hidden) Icons.Outlined.FolderOff else Icons.Outlined.Folder, null,
+                                    tint = if (hidden) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                                )
+                            },
+                            modifier = Modifier.clickable { dir = child },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (newFolder) {
+        var name by remember { mutableStateOf("") }
+        var hidden by remember { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { newFolder = false },
+            title = { Text(stringResource(R.string.picker_new_folder)) },
+            text = {
+                Column {
+                    OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.picker_folder_name)) }, singleLine = true)
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp).clickable { hidden = !hidden }) {
+                        Checkbox(hidden, { hidden = it })
+                        Column {
+                            Text(stringResource(R.string.picker_make_hidden))
+                            Text(stringResource(R.string.picker_make_hidden_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = name.isNotBlank(), onClick = {
+                    StorageManager.createFolder(dir, name, hidden)?.let { dir = it }
+                    refresh++
+                    newFolder = false
+                }) { Text(stringResource(R.string.action_create)) }
+            },
+            dismissButton = { TextButton(onClick = { newFolder = false }) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    }
+}

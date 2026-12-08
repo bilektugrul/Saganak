@@ -1,0 +1,416 @@
+package dev.saganak.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.saganak.R
+import dev.saganak.core.RefreshResult
+import dev.saganak.data.DownloadItem
+import dev.saganak.data.DownloadStatus
+import dev.saganak.data.ErrorKind
+import dev.saganak.engine.ChecksumType
+import dev.saganak.engine.Format
+import dev.saganak.engine.ResumeSupport
+import dev.saganak.service.Notifier
+import kotlinx.coroutines.launch
+import java.text.DateFormat
+import java.util.Date
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun DetailScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
+    val all by vm.all.collectAsStateWithLifecycle()
+    val liveMap by vm.live.collectAsStateWithLifecycle()
+    val item = all.firstOrNull { it.id == id }
+    val context = LocalContext.current
+    var confirmDelete by remember { mutableStateOf(false) }
+    var refresh by remember { mutableStateOf(false) }
+    var checksum by remember { mutableStateOf(false) }
+    var limit by remember { mutableStateOf(false) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.detail_title)) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } },
+                actions = {
+                    if (item != null) {
+                        IconButton(onClick = { FileActions.share(context, vm.storage, item) }) { Icon(Icons.Default.Share, stringResource(R.string.action_share)) }
+                        IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, stringResource(R.string.action_delete)) }
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        if (item == null) {
+            Text(stringResource(R.string.detail_missing), Modifier.padding(padding).padding(24.dp))
+            return@Scaffold
+        }
+        val live = liveMap[item.id]
+        val downloaded = downloadedOf(item, live)
+        val total = totalOf(item, live)
+        Column(
+            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(categoryIcon(item.category), null, Modifier.size(36.dp), tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    SelectionContainer { Text(item.fileName, style = MaterialTheme.typography.titleMedium) }
+                    Text(
+                        if (item.status == DownloadStatus.FAILED || item.errorKind != null) stringResource(Notifier.errorText(item.errorKind))
+                        else statusLabel(item.status),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (item.errorKind != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            // İlerleme ve segment haritası
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Column(Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            if (total > 0) "${(downloaded * 100 / total)}%" else Format.bytes(downloaded),
+                            style = MaterialTheme.typography.displaySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            if (total > 0) "${Format.bytes(downloaded)} / ${Format.bytes(total)}" else stringResource(R.string.size_unknown),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    val segments = live?.segments ?: item.segmentStates
+                    SegmentMap(segments, total, Modifier.fillMaxWidth().height(14.dp), done = item.status == DownloadStatus.COMPLETED)
+                    if (segments.size > 1 && item.status != DownloadStatus.COMPLETED) {
+                        Spacer(Modifier.height(10.dp))
+                        Text(stringResource(R.string.detail_segments), style = MaterialTheme.typography.labelMedium)
+                        Spacer(Modifier.height(6.dp))
+                        segments.sortedBy { it.start }.forEachIndexed { i, s ->
+                            val len = (s.end - s.start + 1).coerceAtLeast(1)
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
+                                Text("#${i + 1}", Modifier.width(36.dp), style = MaterialTheme.typography.labelSmall)
+                                SegmentMap(listOf(s.copy(start = 0, end = len - 1, position = s.downloaded)), len, Modifier.weight(1f).height(6.dp))
+                                Text(
+                                    "${(s.downloaded * 100 / len).coerceIn(0, 100)}%",
+                                    Modifier.width(44.dp).padding(start = 8.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                            }
+                        }
+                    }
+                    if (live != null) {
+                        Spacer(Modifier.height(12.dp))
+                        Row {
+                            Stat(stringResource(R.string.detail_speed), speedText(live.speed), Modifier.weight(1f))
+                            Stat(stringResource(R.string.detail_eta), if (live.eta >= 0) durationText(live.eta) else "—", Modifier.weight(1f))
+                            Stat(stringResource(R.string.detail_connections), live.connections.toString(), Modifier.weight(1f))
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        SpeedGraph(live.history, Modifier.fillMaxWidth().height(80.dp))
+                    }
+                }
+            }
+
+            // Eylemler
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                when {
+                    item.status == DownloadStatus.COMPLETED -> Button(onClick = { FileActions.open(context, vm.storage, item) }) {
+                        Icon(Icons.Outlined.FolderOpen, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.action_open))
+                    }
+                    item.status.canPause -> Button(onClick = { vm.pause(listOf(item.id)) }) {
+                        Icon(Icons.Default.Pause, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.action_pause))
+                    }
+                    else -> Button(onClick = { vm.resume(listOf(item.id)) }) {
+                        Icon(Icons.Default.PlayArrow, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.action_resume))
+                    }
+                }
+                FilledTonalButton(onClick = { vm.restart(listOf(item.id)) }) {
+                    Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.action_restart))
+                }
+                if (item.status != DownloadStatus.COMPLETED) {
+                    FilledTonalButton(onClick = { refresh = true }) {
+                        Icon(Icons.Default.Link, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.action_refresh_link))
+                    }
+                    FilledTonalButton(onClick = { limit = true }) {
+                        Icon(Icons.Outlined.Speed, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.action_limits))
+                    }
+                } else {
+                    FilledTonalButton(onClick = { checksum = true }) {
+                        Icon(Icons.Outlined.VerifiedUser, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.action_verify))
+                    }
+                }
+                AssistChip(onClick = { FileActions.copy(context, item.url) }, label = { Text(stringResource(R.string.action_copy_url)) }, leadingIcon = { Icon(Icons.Default.ContentCopy, null, Modifier.size(16.dp)) })
+            }
+
+            if (item.errorKind == ErrorKind.LINK_EXPIRED) {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+                    Text(stringResource(R.string.detail_link_expired_hint), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onErrorContainer)
+                }
+            }
+
+            // Bilgiler
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Column(Modifier.padding(vertical = 8.dp)) {
+                    InfoRow(stringResource(R.string.info_url), item.url, mono = true)
+                    if (item.finalUrl != null && item.finalUrl != item.url) InfoRow(stringResource(R.string.info_final_url), item.finalUrl, mono = true)
+                    InfoRow(stringResource(R.string.info_size), if (item.totalBytes >= 0) "${Format.bytes(item.totalBytes)} (${item.totalBytes} B)" else stringResource(R.string.size_unknown))
+                    InfoRow(stringResource(R.string.info_type), item.mimeType ?: "—")
+                    InfoRow(
+                        stringResource(R.string.info_resume), stringResource(
+                            when (item.resumeSupport) {
+                                ResumeSupport.SUPPORTED -> R.string.resume_supported
+                                ResumeSupport.NOT_SUPPORTED -> R.string.resume_not_supported
+                                ResumeSupport.UNKNOWN -> R.string.resume_unknown
+                            }
+                        )
+                    )
+                    InfoRow(stringResource(R.string.info_connections), pluralStringResource(R.plurals.connections, item.connections, item.connections))
+                    InfoRow(stringResource(R.string.info_speed_limit), if (item.speedLimit > 0) speedText(item.speedLimit) else stringResource(R.string.unlimited))
+                    InfoRow(stringResource(R.string.info_location), vm.storage.describe(item.storageKind, item.dirRef) + (item.subDir?.let { "/$it" } ?: ""))
+                    item.etag?.let { InfoRow("ETag", it, mono = true) }
+                    item.lastModified?.let { InfoRow("Last-Modified", it) }
+                    InfoRow(stringResource(R.string.info_created), formatDate(item.createdAt))
+                    if (item.finishedAt > 0) InfoRow(stringResource(R.string.info_finished), formatDate(item.finishedAt))
+                    if (item.checksumActual != null) {
+                        InfoRow(item.checksumType?.algorithm ?: "Hash", item.checksumActual, mono = true)
+                        item.checksumVerified?.let {
+                            InfoRow(stringResource(R.string.info_checksum), stringResource(if (it) R.string.checksum_ok else R.string.checksum_bad))
+                        }
+                    }
+                    item.errorMessage?.let { InfoRow(stringResource(R.string.info_error), it) }
+                }
+            }
+        }
+
+        if (confirmDelete) {
+            DeleteDialog(1, onConfirm = { vm.delete(listOf(item.id), it); confirmDelete = false; onBack() }, onDismiss = { confirmDelete = false })
+        }
+        if (refresh) RefreshLinkDialog(vm, item) { refresh = false }
+        if (checksum) ChecksumDialog(vm, item) { checksum = false }
+        if (limit) LimitsDialog(vm, item) { limit = false }
+    }
+}
+
+private fun formatDate(ms: Long): String = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(ms))
+
+@Composable
+private fun Stat(label: String, value: String, modifier: Modifier) {
+    Column(modifier) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.titleSmall)
+    }
+}
+
+@Composable
+private fun InfoRow(label: String, value: String, mono: Boolean = false) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SelectionContainer {
+            Text(value, style = if (mono) MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace) else MaterialTheme.typography.bodyMedium)
+        }
+    }
+    HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+}
+
+@Composable
+private fun RefreshLinkDialog(vm: MainViewModel, item: DownloadItem, onDone: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val resources = LocalResources.current
+    var url by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var mismatch by remember { mutableStateOf(false) }
+
+    fun run(force: Boolean) {
+        busy = true
+        message = null
+        scope.launch {
+            when (val r = vm.refreshLink(item.id, url.trim(), force)) {
+                RefreshResult.Ok -> onDone()
+                is RefreshResult.SizeMismatch -> {
+                    mismatch = true
+                    message = resources.getString(R.string.refresh_size_mismatch, Format.bytes(r.expected), Format.bytes(r.actual))
+                }
+                RefreshResult.FileChanged -> {
+                    mismatch = true
+                    message = resources.getString(R.string.refresh_file_changed)
+                }
+                is RefreshResult.Error -> message = r.message
+            }
+            busy = false
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text(stringResource(R.string.action_refresh_link)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.refresh_desc), style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(url, { url = it; mismatch = false }, label = { Text(stringResource(R.string.refresh_new_url)) }, maxLines = 4, modifier = Modifier.fillMaxWidth())
+                if (busy) CircularProgressIndicator(Modifier.padding(top = 12.dp).size(24.dp))
+                message?.let { Text(it, Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            if (mismatch) TextButton(enabled = !busy, onClick = { run(force = true) }) { Text(stringResource(R.string.refresh_restart_anyway)) }
+            else TextButton(enabled = !busy && url.isNotBlank(), onClick = { run(force = false) }) { Text(stringResource(R.string.action_apply)) }
+        },
+        dismissButton = { TextButton(onClick = onDone) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+@Composable
+private fun ChecksumDialog(vm: MainViewModel, item: DownloadItem, onDone: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var type by remember { mutableStateOf(item.checksumType ?: ChecksumType.SHA256) }
+    var expected by remember { mutableStateOf(item.checksumExpected.orEmpty()) }
+    var busy by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text(stringResource(R.string.action_verify)) },
+        text = {
+            Column {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    ChecksumType.entries.forEachIndexed { i, t ->
+                        SegmentedButton(
+                            selected = type == t,
+                            onClick = { type = t },
+                            shape = SegmentedButtonDefaults.itemShape(i, ChecksumType.entries.size),
+                        ) { Text(t.algorithm.replace("SHA-", "SHA"), style = MaterialTheme.typography.labelSmall) }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    expected, { v -> expected = v.trim(); ChecksumType.guess(v)?.let { type = it } },
+                    label = { Text(stringResource(R.string.add_checksum)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                )
+                if (busy) CircularProgressIndicator(Modifier.padding(top = 12.dp).size(24.dp))
+                result?.let { actual ->
+                    Spacer(Modifier.height(12.dp))
+                    SelectionContainer { Text(actual, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)) }
+                    if (expected.isNotBlank()) {
+                        val ok = expected.equals(actual, ignoreCase = true)
+                        Text(
+                            stringResource(if (ok) R.string.checksum_ok else R.string.checksum_bad),
+                            color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !busy, onClick = {
+                busy = true
+                scope.launch {
+                    result = vm.verifyChecksum(item.id, type, expected) ?: "—"
+                    busy = false
+                }
+            }) { Text(stringResource(R.string.action_calculate)) }
+        },
+        dismissButton = { TextButton(onClick = onDone) { Text(stringResource(R.string.action_close)) } },
+    )
+}
+
+@Composable
+private fun LimitsDialog(vm: MainViewModel, item: DownloadItem, onDone: () -> Unit) {
+    var kb by remember { mutableStateOf(if (item.speedLimit > 0) (item.speedLimit / 1024).toString() else "") }
+    var connections by remember { mutableFloatStateOf(item.connections.toFloat()) }
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text(stringResource(R.string.action_limits)) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    kb, { v -> kb = v.filter { it.isDigit() }.take(8) },
+                    label = { Text(stringResource(R.string.add_speed_limit)) },
+                    supportingText = { Text(stringResource(R.string.add_speed_limit_hint)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.add_connections) + ": " + connections.toInt())
+                Slider(connections, { connections = it }, valueRange = 1f..32f, steps = 30)
+                Text(stringResource(R.string.limits_connections_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                vm.setSpeedLimit(item.id, (kb.toLongOrNull() ?: 0) * 1024)
+                vm.setConnections(item.id, connections.toInt())
+                onDone()
+            }) { Text(stringResource(R.string.action_apply)) }
+        },
+        dismissButton = { TextButton(onClick = onDone) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}

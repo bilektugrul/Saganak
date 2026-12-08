@@ -1,0 +1,103 @@
+package dev.saganak.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import dev.saganak.app
+import dev.saganak.core.LiveStats
+import dev.saganak.core.RefreshResult
+import dev.saganak.data.DownloadItem
+import dev.saganak.data.DownloadStatus
+import dev.saganak.data.Settings
+import dev.saganak.data.SortOrder
+import dev.saganak.engine.ChecksumType
+import dev.saganak.engine.FileCategory
+import dev.saganak.engine.ProbeResult
+import dev.saganak.engine.RequestOptions
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+enum class StatusFilter { ALL, ACTIVE, COMPLETED, PAUSED, FAILED }
+
+data class ListFilter(
+    val query: String = "",
+    val category: FileCategory? = null,
+    val status: StatusFilter = StatusFilter.ALL,
+)
+
+class MainViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val app = application.app
+    val controller = app.controller
+    val storage = app.storage
+    val prefs = app.prefs
+    val scheduler = app.scheduler
+
+    val settings: StateFlow<Settings> = prefs.settings
+    val live: StateFlow<Map<Long, LiveStats>> = controller.live
+    val all: StateFlow<List<DownloadItem>> = app.repository.items
+
+    val filter = MutableStateFlow(ListFilter())
+    val selection = MutableStateFlow<Set<Long>>(emptySet())
+
+    /** Paylaşım/pano/tarayıcıdan gelen ve ekleme sayfasında açılacak metin. */
+    val addRequest = MutableStateFlow<String?>(null)
+
+    val visible: StateFlow<List<DownloadItem>> = combine(all, filter, settings) { items, f, s ->
+        val q = f.query.trim()
+        items.asSequence()
+            .filter { f.category == null || it.category == f.category }
+            .filter {
+                when (f.status) {
+                    StatusFilter.ALL -> true
+                    StatusFilter.ACTIVE -> it.status.isRunning || it.status.isPending
+                    StatusFilter.COMPLETED -> it.status == DownloadStatus.COMPLETED
+                    StatusFilter.PAUSED -> it.status == DownloadStatus.PAUSED
+                    StatusFilter.FAILED -> it.status == DownloadStatus.FAILED
+                }
+            }
+            .filter { q.isEmpty() || it.fileName.contains(q, ignoreCase = true) || it.url.contains(q, ignoreCase = true) }
+            .let { seq ->
+                when (s.sortOrder) {
+                    SortOrder.DATE_DESC -> seq.sortedByDescending { it.createdAt }
+                    SortOrder.DATE_ASC -> seq.sortedBy { it.createdAt }
+                    SortOrder.NAME -> seq.sortedBy { it.fileName.lowercase() }
+                    SortOrder.SIZE -> seq.sortedByDescending { it.totalBytes }
+                    SortOrder.PROGRESS -> seq.sortedByDescending { it.progress }
+                }
+            }
+            .toList()
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    fun updateSettings(transform: (Settings) -> Settings) = prefs.update(transform)
+
+    fun toggleSelection(id: Long) = selection.value.let { selection.value = if (id in it) it - id else it + id }
+    fun clearSelection() { selection.value = emptySet() }
+    fun selectAll() { selection.value = visible.value.map { it.id }.toSet() }
+
+    fun pause(ids: Collection<Long>) = controller.pause(ids)
+    fun resume(ids: Collection<Long>) { controller.start(); controller.resume(ids) }
+    fun restart(ids: Collection<Long>) = controller.restart(ids)
+    fun delete(ids: Collection<Long>, deleteFiles: Boolean) = controller.delete(ids, deleteFiles)
+    fun pauseAll() = controller.pauseAll()
+    fun resumeAll() { controller.start(); controller.resumeAll() }
+
+    suspend fun probe(url: String, options: RequestOptions): ProbeResult =
+        controller.probe(url, DownloadItem(url = url, fileName = "", options = options))
+
+    fun enqueue(items: List<DownloadItem>) {
+        viewModelScope.launch { controller.enqueue(items) }
+    }
+
+    suspend fun refreshLink(id: Long, url: String, force: Boolean): RefreshResult = controller.refreshLink(id, url, force)
+
+    suspend fun verifyChecksum(id: Long, type: ChecksumType, expected: String?): String? =
+        controller.verifyChecksum(id, type, expected)
+
+    fun setSpeedLimit(id: Long, bytesPerSecond: Long) = controller.setSpeedLimit(id, bytesPerSecond)
+    fun setConnections(id: Long, n: Int) = controller.setConnections(id, n)
+}
