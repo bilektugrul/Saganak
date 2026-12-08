@@ -1,6 +1,8 @@
 package dev.saganak.engine
 
 import dev.saganak.engine.Http.await
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import java.io.IOException
@@ -15,7 +17,10 @@ import java.io.IOException
  */
 class Prober(private val client: OkHttpClient) {
 
-    suspend fun probe(url: String, options: RequestOptions = RequestOptions()): ProbeResult {
+    suspend fun probe(url: String, options: RequestOptions = RequestOptions()): ProbeResult =
+        withContext(Dispatchers.IO) { probeBlocking(url, options) }
+
+    private suspend fun probeBlocking(url: String, options: RequestOptions): ProbeResult {
         val first = execute(url, options, "bytes=0-")
         first.use { resp ->
             if (resp.code == 416) {
