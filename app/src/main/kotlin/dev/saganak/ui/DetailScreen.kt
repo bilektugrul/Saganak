@@ -1,5 +1,8 @@
 package dev.saganak.ui
 
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -261,16 +264,35 @@ private fun Stat(label: String, value: String, modifier: Modifier) {
     }
 }
 
+/** Uzun değerler (imzalı bağlantılar vb.) iki satıra kısaltılır; "Tamamını gör" ile açılıp kapanır. */
 @Composable
 private fun InfoRow(label: String, value: String, mono: Boolean = false) {
+    var expanded by remember(value) { mutableStateOf(false) }
+    var overflows by remember(value) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SelectionContainer {
-            Text(value, style = if (mono) MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace) else MaterialTheme.typography.bodyMedium)
+            Text(
+                value,
+                style = if (mono) MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace) else MaterialTheme.typography.bodyMedium,
+                maxLines = if (expanded) Int.MAX_VALUE else COLLAPSED_LINES,
+                overflow = TextOverflow.Ellipsis,
+                onTextLayout = { if (!expanded) overflows = it.hasVisualOverflow },
+            )
+        }
+        if (overflows || expanded) {
+            Text(
+                stringResource(if (expanded) R.string.action_collapse else R.string.action_show_all),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.clip(MaterialTheme.shapes.small).clickable { expanded = !expanded }.padding(vertical = 4.dp),
+            )
         }
     }
     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 }
+
+private const val COLLAPSED_LINES = 2
 
 @Composable
 private fun RefreshLinkDialog(vm: MainViewModel, item: DownloadItem, onDone: () -> Unit) {
