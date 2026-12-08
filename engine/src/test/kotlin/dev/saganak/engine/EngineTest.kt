@@ -60,6 +60,13 @@ class EngineTest {
         assertEquals("test file.bin", p.fileName)
     }
 
+    @Test fun probeVerifiesRangesDespiteAcceptRangesNone(): Unit = runBlocking {
+        val s = server { misreportRanges = true }
+        val p = Prober(client).probe(s.url)
+        assertEquals(ResumeSupport.SUPPORTED, p.resumeSupport)
+        assertEquals(data.size.toLong(), p.contentLength)
+    }
+
     @Test fun probeHttpError(): Unit = runBlocking {
         val s = server { status = 404 }
         try { Prober(client).probe(s.url); fail() } catch (e: DownloadError.Http) {

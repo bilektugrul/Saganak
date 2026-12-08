@@ -23,6 +23,8 @@ class TestServer(
     @Volatile var chunkDelayMs: Long = 0,
     @Volatile var status: Int = 0,
     @Volatile var sendLength: Boolean = true,
+    /** Aralık destekli olduğu halde `bytes=0-` isteğini yok sayıp `Accept-Ranges: none` gönderir. */
+    @Volatile var misreportRanges: Boolean = false,
 ) : AutoCloseable {
     private val server = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
     val requests = CopyOnWriteArrayList<Map<String, String>>()
@@ -66,7 +68,8 @@ class TestServer(
         var from = 0L
         var to = body.size - 1L
         var partial = false
-        if (range != null && supportRange && (ifRange == null || ifRange == etag)) {
+        val ignored = misreportRanges && range != null && range.trim() == "bytes=0-"
+        if (range != null && supportRange && !ignored && (ifRange == null || ifRange == etag)) {
             rangeRequests.incrementAndGet()
             val m = Regex("bytes=(\\d+)-(\\d*)").find(range)!!
             from = m.groupValues[1].toLong()
@@ -81,7 +84,7 @@ class TestServer(
         h.append("Content-Type: $contentType\r\n")
         if (sendLength) h.append("Content-Length: ${to - from + 1}\r\n")
         if (partial) h.append("Content-Range: bytes $from-$to/${body.size}\r\n")
-        if (supportRange) h.append("Accept-Ranges: bytes\r\n")
+        if (misreportRanges) h.append("Accept-Ranges: none\r\n") else if (supportRange) h.append("Accept-Ranges: bytes\r\n")
         etag?.let { h.append("ETag: $it\r\n") }
         contentDisposition?.let { h.append("Content-Disposition: $it\r\n") }
         h.append("Connection: close\r\n\r\n")

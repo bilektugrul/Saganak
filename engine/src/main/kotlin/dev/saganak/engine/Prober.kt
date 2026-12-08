@@ -49,9 +49,8 @@ class Prober(private val client: OkHttpClient) {
 
             // 200: aralık yok sayıldı
             val length = resp.body.contentLength()
-            val acceptRanges = resp.header("Accept-Ranges")?.lowercase()
+            // "Accept-Ranges: none" diyen bazı sunucular yine de aralık verir; başlığa değil gerçek isteğe güvenilir.
             val support = when {
-                acceptRanges == "none" -> ResumeSupport.NOT_SUPPORTED
                 length > 1 -> if (verifyRange(finalUrl, options)) ResumeSupport.SUPPORTED else ResumeSupport.NOT_SUPPORTED
                 else -> ResumeSupport.NOT_SUPPORTED
             }
