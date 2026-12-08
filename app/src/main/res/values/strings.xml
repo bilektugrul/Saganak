@@ -123,6 +123,11 @@
     <string name="detail_title">Ayrıntılar</string>
     <string name="detail_missing">İndirme bulunamadı.</string>
     <string name="detail_segments">Bağlantılar</string>
+    <string name="threads_active">%1$d / %2$d aktif</string>
+    <string name="thread_receiving">Veri alınıyor</string>
+    <string name="thread_connecting">Bağlanıyor</string>
+    <string name="thread_idle">Bekliyor</string>
+    <string name="thread_done">Bitti</string>
     <string name="detail_speed">Hız</string>
     <string name="detail_eta">Kalan süre</string>
     <string name="detail_connections">Bağlantı</string>

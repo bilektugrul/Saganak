@@ -105,6 +105,7 @@ class SegmentedDownloader(
     val totalBytes: Long get() = knownTotal
     val connectionCount: Int get() = activeConnections.get()
     fun segmentsSnapshot(): List<SegmentState> = segments.map { it.state() }
+    fun segmentInfos(): List<SegmentInfo> = segments.map { SegmentInfo(it.state(), it.active, it.connected) }
 
     // --- Çalıştırma ---
 

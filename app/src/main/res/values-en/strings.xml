@@ -114,6 +114,11 @@
     <string name="detail_title">Details</string>
     <string name="detail_missing">Download not found.</string>
     <string name="detail_segments">Connections</string>
+    <string name="threads_active">%1$d / %2$d active</string>
+    <string name="thread_receiving">Receiving data</string>
+    <string name="thread_connecting">Connecting</string>
+    <string name="thread_idle">Waiting</string>
+    <string name="thread_done">Done</string>
     <string name="detail_speed">Speed</string>
     <string name="detail_eta">Time left</string>
     <string name="detail_connections">Connections</string>

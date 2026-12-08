@@ -68,6 +68,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.saganak.R
 import dev.saganak.core.RefreshResult
+import dev.saganak.core.ThreadState
+import dev.saganak.core.ThreadStats
 import dev.saganak.data.DownloadItem
 import dev.saganak.data.DownloadStatus
 import dev.saganak.data.ErrorKind
@@ -148,23 +150,6 @@ fun DetailScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
                     Spacer(Modifier.height(12.dp))
                     val segments = live?.segments ?: item.segmentStates
                     SegmentMap(segments, total, Modifier.fillMaxWidth().height(14.dp), done = item.status == DownloadStatus.COMPLETED)
-                    if (segments.size > 1 && item.status != DownloadStatus.COMPLETED) {
-                        Spacer(Modifier.height(10.dp))
-                        Text(stringResource(R.string.detail_segments), style = MaterialTheme.typography.labelMedium)
-                        Spacer(Modifier.height(6.dp))
-                        segments.sortedBy { it.start }.forEachIndexed { i, s ->
-                            val len = (s.end - s.start + 1).coerceAtLeast(1)
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
-                                Text("#${i + 1}", Modifier.width(36.dp), style = MaterialTheme.typography.labelSmall)
-                                SegmentMap(listOf(s.copy(start = 0, end = len - 1, position = s.downloaded)), len, Modifier.weight(1f).height(6.dp))
-                                Text(
-                                    "${(s.downloaded * 100 / len).coerceIn(0, 100)}%",
-                                    Modifier.width(44.dp).padding(start = 8.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                )
-                            }
-                        }
-                    }
                     if (live != null) {
                         Spacer(Modifier.height(12.dp))
                         Row {
@@ -176,6 +161,14 @@ fun DetailScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
                         SpeedGraph(live.history, Modifier.fillMaxWidth().height(80.dp))
                     }
                 }
+            }
+
+            if (item.status != DownloadStatus.COMPLETED) {
+                val threads = live?.threads?.takeIf { it.isNotEmpty() }
+                    ?: item.segmentStates.sortedBy { it.start }.map {
+                        ThreadStats(it, 0, if (it.done) ThreadState.DONE else ThreadState.IDLE)
+                    }
+                if (threads.isNotEmpty()) ConnectionTable(threads)
             }
 
             // Eylemler
@@ -413,4 +406,62 @@ private fun LimitsDialog(vm: MainViewModel, item: DownloadItem, onDone: () -> Un
         },
         dismissButton = { TextButton(onClick = onDone) { Text(stringResource(R.string.action_cancel)) } },
     )
+}
+
+/** IDM tarzı bağlantı tablosu: her bağlantının aralığı, ilerlemesi, hızı ve durumu. */
+@Composable
+private fun ConnectionTable(threads: List<ThreadStats>) {
+    val colors = MaterialTheme.colorScheme
+    val receiving = threads.count { it.state == ThreadState.RECEIVING }
+    Card(colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.detail_segments), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text(
+                    stringResource(R.string.threads_active, receiving, threads.size),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            threads.forEachIndexed { i, t ->
+                val s = t.segment
+                val len = if (s.end >= 0) (s.end - s.start + 1).coerceAtLeast(1) else -1L
+                val (stateText, stateColor) = when (t.state) {
+                    ThreadState.RECEIVING -> stringResource(R.string.thread_receiving) to colors.primary
+                    ThreadState.CONNECTING -> stringResource(R.string.thread_connecting) to colors.tertiary
+                    ThreadState.IDLE -> stringResource(R.string.thread_idle) to colors.onSurfaceVariant
+                    ThreadState.DONE -> stringResource(R.string.thread_done) to colors.onSurfaceVariant
+                }
+                Column(Modifier.padding(vertical = 6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("#${i + 1}", Modifier.width(36.dp), style = MaterialTheme.typography.labelMedium)
+                        if (len > 0) {
+                            SegmentMap(listOf(s.copy(start = 0, end = len - 1, position = s.downloaded)), len, Modifier.weight(1f).height(8.dp), done = t.state == ThreadState.DONE)
+                        } else {
+                            androidx.compose.material3.LinearProgressIndicator(Modifier.weight(1f))
+                        }
+                        Text(
+                            if (len > 0) "${(s.downloaded * 100 / len).coerceIn(0, 100)}%" else "—",
+                            Modifier.width(48.dp).padding(start = 8.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
+                    Row(Modifier.padding(start = 36.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            Format.bytes(s.downloaded) + (if (len > 0) " / " + Format.bytes(len) else ""),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (t.state == ThreadState.RECEIVING) {
+                            Text(speedText(t.speed), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(end = 8.dp))
+                        }
+                        Text(stateText, style = MaterialTheme.typography.labelSmall, color = stateColor)
+                    }
+                }
+                if (i < threads.lastIndex) HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.4f))
+            }
+        }
+    }
 }

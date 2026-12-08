@@ -68,6 +68,13 @@ data class SegmentState(
     }
 }
 
+/** Bir bağlantının anlık durumu: parçası, iş alıp almadığı ve sunucudan veri okuyup okumadığı. */
+data class SegmentInfo(
+    val state: SegmentState,
+    val active: Boolean,
+    val connected: Boolean,
+)
+
 /** İndirme görevinin tanımı. */
 data class DownloadSpec(
     val url: String,

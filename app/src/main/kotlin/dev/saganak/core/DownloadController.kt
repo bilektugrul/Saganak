@@ -53,7 +53,13 @@ data class LiveStats(
     val connections: Int,
     val segments: List<SegmentState>,
     val history: List<Long>,
+    val threads: List<ThreadStats> = emptyList(),
 )
+
+enum class ThreadState { RECEIVING, CONNECTING, IDLE, DONE }
+
+/** Tek bir bağlantının parçası, ilerlemesi ve hızı. */
+data class ThreadStats(val segment: SegmentState, val speed: Long, val state: ThreadState)
 
 sealed interface RefreshResult {
     data object Ok : RefreshResult
@@ -84,6 +90,7 @@ class DownloadController(
         val throttle = Throttle(0)
         val meter = SpeedMeter()
         val history = ArrayDeque<Long>()
+        val threadMeters = HashMap<Long, SpeedMeter>()
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -523,14 +530,32 @@ class DownloadController(
             while (r.history.size > HISTORY) r.history.removeFirst()
             r.history.toList()
         }
+        val infos = d.segmentInfos().sortedBy { it.state.start }
+        val now = System.currentTimeMillis()
+        val threads = synchronized(r.threadMeters) {
+            r.threadMeters.keys.retainAll(infos.map { it.state.start }.toSet())
+            infos.map { info ->
+                val s = info.state
+                val state = when {
+                    s.done -> ThreadState.DONE
+                    info.connected -> ThreadState.RECEIVING
+                    info.active -> ThreadState.CONNECTING
+                    else -> ThreadState.IDLE
+                }
+                val meter = r.threadMeters.getOrPut(s.start) { SpeedMeter() }
+                val sampled = meter.sample(s.downloaded, now)
+                ThreadStats(s, if (state == ThreadState.RECEIVING) sampled else 0, state)
+            }
+        }
         val stats = LiveStats(
             downloaded = downloaded,
             total = total,
             speed = speed,
             eta = if (total > 0) SpeedMeter.eta(total - downloaded, speed) else -1,
             connections = d.connectionCount,
-            segments = d.segmentsSnapshot(),
+            segments = infos.map { it.state },
             history = history,
+            threads = threads,
         )
         _live.update { it + (r.id to stats) }
     }
