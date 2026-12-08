@@ -223,7 +223,7 @@
     <string name="settings_segment_map">Segment haritası</string>
     <string name="settings_segment_map_desc">Listede her bağlantının ilerlemesini göster</string>
     <string name="settings_bits">Hızı bit/s olarak göster</string>
-    <string name="settings_bits_desc">Örn. 80 Mbit/s yerine 10 MB/s</string>
+    <string name="settings_bits_desc">Örn. 10 MB/s yerine 80 Mbit/s</string>
     <string name="settings_language">Dil</string>
     <string name="settings_downloads">İndirmeler</string>
     <string name="settings_max_concurrent">Aynı anda indirme</string>
