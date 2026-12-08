@@ -278,7 +278,8 @@ fun AddSheet(vm: MainViewModel, initialText: String?, onDismiss: () -> Unit) {
             }
 
             // Bağlantı sayısı
-            val segmentable = form.probe?.supportsSegmentation != false
+            val singleReason = form.probe?.let { singleConnectionReason(it.resumeSupport, it.contentLength, it.contentEncoding) }
+            val segmentable = singleReason == null
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.add_connections), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
@@ -295,6 +296,13 @@ fun AddSheet(vm: MainViewModel, initialText: String?, onDismiss: () -> Unit) {
                     steps = 30,
                     enabled = segmentable,
                 )
+                if (singleReason != null) {
+                    Text(
+                        stringResource(R.string.single_title) + ". " + singleReasonText(singleReason),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
             }
 
             // Konum

@@ -27,6 +27,7 @@ import dev.saganak.ui.AddSheet
 import dev.saganak.ui.DetailScreen
 import dev.saganak.ui.MainScreen
 import dev.saganak.ui.MainViewModel
+import dev.saganak.ui.PauseConfirmDialog
 import dev.saganak.ui.SettingsScreen
 import dev.saganak.ui.theme.SaganakTheme
 
@@ -72,6 +73,7 @@ class MainActivity : ComponentActivity() {
                 addRequest?.let { text ->
                     AddSheet(vm, text) { vm.addRequest.value = null }
                 }
+                PauseConfirmDialog(vm)
             }
         }
     }

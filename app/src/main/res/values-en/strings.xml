@@ -65,6 +65,16 @@
     <string name="resume_unknown">Resume support unknown</string>
     <string name="resume_unknown_desc">The server did not answer clearly. The download will still be attempted.</string>
     <string name="resume_accept">I understand, download anyway</string>
+    <string name="single_title">Multi-connection download is not supported</string>
+    <string name="single_no_range">The server does not allow requesting the file in parts (HTTP Range); it will be downloaded over a single connection.</string>
+    <string name="single_unknown_size">The server does not report the file size, so it cannot be split; it will be downloaded over a single connection.</string>
+    <string name="single_encoded">The server sends the file compressed, so byte positions are unknown; it will be downloaded over a single connection.</string>
+    <string name="badge_single">Single connection</string>
+    <string name="info_multi">Multi-connection download</string>
+    <string name="multi_supported">Supported</string>
+    <string name="pause_confirm_title">Can\'t be resumed</string>
+    <string name="pause_confirm_yes">Stop anyway</string>
+    <string name="pause_confirm_no">Keep downloading</string>
     <string name="size_unknown">Size unknown</string>
 
     <string name="cat_video">Video</string>
@@ -250,6 +260,10 @@
     <plurals name="selected_count">
         <item quantity="one">%1$d selected</item>
         <item quantity="other">%1$d selected</item>
+    </plurals>
+    <plurals name="pause_confirm_text">
+        <item quantity="one">This server does not support resuming. If you stop, the %2$s downloaded so far is lost and the download starts over later.</item>
+        <item quantity="other">The servers of these %1$d downloads do not support resuming. If you stop, the %2$s downloaded so far is lost and the downloads start over later.</item>
     </plurals>
     <plurals name="connections">
         <item quantity="one">%1$d connection</item>

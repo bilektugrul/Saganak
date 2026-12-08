@@ -14,6 +14,7 @@ import dev.saganak.engine.ChecksumType
 import dev.saganak.engine.FileCategory
 import dev.saganak.engine.ProbeResult
 import dev.saganak.engine.RequestOptions
+import dev.saganak.engine.ResumeSupport
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -79,11 +80,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun clearSelection() { selection.value = emptySet() }
     fun selectAll() { selection.value = visible.value.map { it.id }.toSet() }
 
-    fun pause(ids: Collection<Long>) = controller.pause(ids)
+    /** Onay bekleyen, devam edemeyecek indirmeler. */
+    val pauseConfirm = MutableStateFlow<List<Long>?>(null)
+
+    /** Devam edemeyecek ve veri kaybedecek indirmeler için önce onay ister; diğerlerini hemen duraklatır. */
+    fun pause(ids: Collection<Long>) {
+        val lossy = all.value.filter { it.id in ids && losesProgressOnPause(it) }.map { it.id }
+        controller.pause(ids - lossy.toSet())
+        if (lossy.isNotEmpty()) pauseConfirm.value = lossy
+    }
+
+    fun confirmPause() {
+        pauseConfirm.value?.let { controller.pause(it) }
+        pauseConfirm.value = null
+    }
+
+    private fun losesProgressOnPause(item: DownloadItem): Boolean =
+        item.status.isRunning && item.resumeSupport == ResumeSupport.NOT_SUPPORTED &&
+            (live.value[item.id]?.downloaded ?: item.downloadedBytes) > 0
     fun resume(ids: Collection<Long>) { controller.start(); controller.resume(ids) }
     fun restart(ids: Collection<Long>) = controller.restart(ids)
     fun delete(ids: Collection<Long>, deleteFiles: Boolean) = controller.delete(ids, deleteFiles)
-    fun pauseAll() = controller.pauseAll()
+    fun pauseAll() = pause(all.value.filter { it.status.canPause }.map { it.id })
     fun resumeAll() { controller.start(); controller.resumeAll() }
 
     suspend fun probe(url: String, options: RequestOptions): ProbeResult =

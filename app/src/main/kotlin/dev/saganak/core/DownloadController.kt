@@ -12,6 +12,7 @@ import dev.saganak.engine.DownloadError
 import dev.saganak.engine.DownloadSpec
 import dev.saganak.engine.Http
 import dev.saganak.engine.ProbeResult
+import dev.saganak.engine.ResumeSupport
 import dev.saganak.engine.Prober
 import dev.saganak.engine.SegmentState
 import dev.saganak.engine.SegmentedDownloader
@@ -155,7 +156,12 @@ class DownloadController(
         }
     }
 
-    fun pauseAll() = pause(repo.items.value.filter { it.status.canPause }.map { it.id })
+    /** [skipNonResumable]: devam edemeyecek indirmeler soru sorulamayan yerlerden (bildirim) durdurulmaz. */
+    fun pauseAll(skipNonResumable: Boolean = false) = pause(
+        repo.items.value
+            .filter { it.status.canPause && !(skipNonResumable && it.resumeSupport == ResumeSupport.NOT_SUPPORTED) }
+            .map { it.id }
+    )
 
     fun resume(ids: Collection<Long>) {
         val restartIds = mutableListOf<Long>()

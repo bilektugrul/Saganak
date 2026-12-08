@@ -37,6 +37,7 @@ import dev.saganak.data.DownloadItem
 import dev.saganak.data.DownloadStatus
 import dev.saganak.engine.FileCategory
 import dev.saganak.engine.Format
+import dev.saganak.engine.ResumeSupport
 import dev.saganak.engine.SegmentState
 import dev.saganak.ui.theme.LocalSettings
 
@@ -85,6 +86,27 @@ fun speedText(bytesPerSecond: Long): String = Format.speed(bytesPerSecond, Local
 @Composable
 fun durationText(seconds: Long): String = Format.duration(
     seconds, stringResource(R.string.unit_hour), stringResource(R.string.unit_minute), stringResource(R.string.unit_second),
+)
+
+/** Çok bağlantılı indirmenin neden mümkün olmadığı; mümkünse null. */
+enum class SingleReason { NO_RANGE, UNKNOWN_SIZE, ENCODED }
+
+fun singleConnectionReason(resume: ResumeSupport, total: Long, encoding: String? = null): SingleReason? = when {
+    resume != ResumeSupport.SUPPORTED -> SingleReason.NO_RANGE
+    total <= 0 -> SingleReason.UNKNOWN_SIZE
+    !encoding.isNullOrEmpty() -> SingleReason.ENCODED
+    else -> null
+}
+
+fun DownloadItem.singleReason(): SingleReason? = if (!probed) null else singleConnectionReason(resumeSupport, totalBytes)
+
+@Composable
+fun singleReasonText(reason: SingleReason): String = stringResource(
+    when (reason) {
+        SingleReason.NO_RANGE -> R.string.single_no_range
+        SingleReason.UNKNOWN_SIZE -> R.string.single_unknown_size
+        SingleReason.ENCODED -> R.string.single_encoded
+    }
 )
 
 /** Kalıcı kayıt ile canlı istatistiği birleştirir. */

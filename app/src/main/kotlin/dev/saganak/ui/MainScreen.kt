@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.LinearScale
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.SyncDisabled
 import androidx.compose.material3.AlertDialog
@@ -457,11 +458,15 @@ fun DownloadRow(
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
             }
-            val badges = item.resumeSupport == ResumeSupport.NOT_SUPPORTED && item.status != DownloadStatus.COMPLETED ||
+            val single = item.singleReason() != null && item.status != DownloadStatus.COMPLETED
+            val badges = single || item.resumeSupport == ResumeSupport.NOT_SUPPORTED && item.status != DownloadStatus.COMPLETED ||
                 item.errorKind == ErrorKind.CHECKSUM_MISMATCH || item.status == DownloadStatus.SCHEDULED
             if (badges && !compact) {
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (single) {
+                        Pill(stringResource(R.string.badge_single), colors.secondaryContainer, colors.onSecondaryContainer, Icons.Outlined.LinearScale)
+                    }
                     if (item.resumeSupport == ResumeSupport.NOT_SUPPORTED && item.status != DownloadStatus.COMPLETED) {
                         Pill(stringResource(R.string.badge_no_resume), colors.errorContainer, colors.onErrorContainer, Icons.Outlined.SyncDisabled)
                     }
@@ -519,5 +524,32 @@ fun DeleteDialog(count: Int, onConfirm: (Boolean) -> Unit, onDismiss: () -> Unit
         },
         confirmButton = { TextButton(onClick = { onConfirm(withFiles) }) { Text(stringResource(R.string.action_delete)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+/** Devam desteklemeyen indirmeyi duraklatmadan önce, ilerlemenin kaybolacağını söyleyip onay ister. */
+@Composable
+fun PauseConfirmDialog(vm: MainViewModel) {
+    val ids by vm.pauseConfirm.collectAsStateWithLifecycle()
+    val pending = ids ?: return
+    val all by vm.all.collectAsStateWithLifecycle()
+    val live by vm.live.collectAsStateWithLifecycle()
+    val items = all.filter { it.id in pending }
+    val lost = items.sumOf { live[it.id]?.downloaded ?: it.downloadedBytes }
+    AlertDialog(
+        onDismissRequest = { vm.pauseConfirm.value = null },
+        icon = { Icon(Icons.Outlined.SyncDisabled, null) },
+        title = { Text(stringResource(R.string.pause_confirm_title)) },
+        text = {
+            Column {
+                Text(pluralStringResource(R.plurals.pause_confirm_text, items.size, items.size, Format.bytes(lost)))
+                if (items.size == 1) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(items[0].fileName, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = vm::confirmPause) { Text(stringResource(R.string.pause_confirm_yes)) } },
+        dismissButton = { TextButton(onClick = { vm.pauseConfirm.value = null }) { Text(stringResource(R.string.pause_confirm_no)) } },
     )
 }

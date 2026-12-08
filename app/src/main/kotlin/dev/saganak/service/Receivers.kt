@@ -13,7 +13,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
             ACTION_PAUSE -> controller.pause(listOf(id))
             ACTION_RESUME -> controller.resume(listOf(id))
             ACTION_CANCEL -> controller.delete(listOf(id), deleteFiles = true)
-            ACTION_PAUSE_ALL -> controller.pauseAll()
+            ACTION_PAUSE_ALL -> controller.pauseAll(skipNonResumable = true)
             ACTION_RESUME_ALL -> controller.resumeAll()
         }
     }

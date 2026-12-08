@@ -70,6 +70,16 @@
     <string name="resume_unknown">Devam desteği belirsiz</string>
     <string name="resume_unknown_desc">Sunucu net yanıt vermedi. İndirme yine de denenir.</string>
     <string name="resume_accept">Anladım, yine de indir</string>
+    <string name="single_title">Çok bağlantılı indirme desteklenmiyor</string>
+    <string name="single_no_range">Sunucu dosyanın parça parça istenmesine (HTTP Range) izin vermiyor; tek bağlantıyla indirilecek.</string>
+    <string name="single_unknown_size">Sunucu dosya boyutunu bildirmiyor; parçalara bölünemediği için tek bağlantıyla indirilecek.</string>
+    <string name="single_encoded">Sunucu dosyayı sıkıştırarak gönderiyor; bayt konumları belli olmadığı için tek bağlantıyla indirilecek.</string>
+    <string name="badge_single">Tek bağlantı</string>
+    <string name="info_multi">Çok bağlantılı indirme</string>
+    <string name="multi_supported">Destekleniyor</string>
+    <string name="pause_confirm_title">Devam edemeyecek</string>
+    <string name="pause_confirm_yes">Yine de durdur</string>
+    <string name="pause_confirm_no">İndirmeye devam et</string>
     <string name="size_unknown">Boyut bilinmiyor</string>
 
     <!-- Kategoriler ve filtreler -->
@@ -262,6 +272,10 @@
     <plurals name="selected_count">
         <item quantity="one">%1$d seçili</item>
         <item quantity="other">%1$d seçili</item>
+    </plurals>
+    <plurals name="pause_confirm_text">
+        <item quantity="one">Bu sunucu kaldığı yerden devam etmeyi desteklemiyor. Durdurursanız indirilen %2$s kaybolur ve indirme sonra baştan başlar.</item>
+        <item quantity="other">Bu %1$d indirmenin sunucusu kaldığı yerden devam etmeyi desteklemiyor. Durdurursanız indirilen %2$s kaybolur ve indirmeler sonra baştan başlar.</item>
     </plurals>
     <plurals name="connections">
         <item quantity="one">%1$d bağlantı</item>

@@ -227,6 +227,13 @@ fun DetailScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
                             }
                         )
                     )
+                    if (item.probed) {
+                        InfoRow(
+                            stringResource(R.string.info_multi),
+                            item.singleReason()?.let { stringResource(R.string.single_title) + ". " + singleReasonText(it) }
+                                ?: stringResource(R.string.multi_supported),
+                        )
+                    }
                     InfoRow(stringResource(R.string.info_connections), pluralStringResource(R.plurals.connections, item.connections, item.connections))
                     InfoRow(stringResource(R.string.info_speed_limit), if (item.speedLimit > 0) speedText(item.speedLimit) else stringResource(R.string.unlimited))
                     InfoRow(stringResource(R.string.info_location), vm.storage.describe(item.storageKind, item.dirRef) + (item.subDir?.let { "/$it" } ?: ""))

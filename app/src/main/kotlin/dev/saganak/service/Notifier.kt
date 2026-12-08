@@ -18,6 +18,7 @@ import dev.saganak.data.DownloadStatus
 import dev.saganak.data.ErrorKind
 import dev.saganak.data.Prefs
 import dev.saganak.engine.Format
+import dev.saganak.engine.ResumeSupport
 import dev.saganak.storage.StorageManager
 
 class Notifier(
@@ -115,7 +116,7 @@ class Notifier(
                     if (stats != null && stats.eta >= 0) append(" · ").append(Format.duration(stats.eta))
                 }
             }
-            val n = NotificationCompat.Builder(context, CH_ACTIVE)
+            val b = NotificationCompat.Builder(context, CH_ACTIVE)
                 .setSmallIcon(R.drawable.ic_stat_download)
                 .setContentTitle(item.fileName)
                 .setContentText(text)
@@ -125,10 +126,12 @@ class Notifier(
                 .setGroup(GROUP_ACTIVE)
                 .setProgress(100, if (total > 0) (done * 100 / total).toInt() else 0, total <= 0)
                 .setContentIntent(openApp(item.id))
-                .addAction(0, context.getString(R.string.action_pause), action(NotificationActionReceiver.ACTION_PAUSE, item.id))
-                .addAction(0, context.getString(R.string.action_cancel), action(NotificationActionReceiver.ACTION_CANCEL, item.id))
-                .build()
-            nm.notify(notifId(item.id), n)
+            // Devam edemeyen indirme bildirimden sorusuz duraklatılmasın; onay uygulama içinde istenir.
+            if (item.resumeSupport != ResumeSupport.NOT_SUPPORTED) {
+                b.addAction(0, context.getString(R.string.action_pause), action(NotificationActionReceiver.ACTION_PAUSE, item.id))
+            }
+            b.addAction(0, context.getString(R.string.action_cancel), action(NotificationActionReceiver.ACTION_CANCEL, item.id))
+            nm.notify(notifId(item.id), b.build())
         }
     }
 
