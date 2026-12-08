@@ -1,0 +1,275 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Sağanak</string>
+
+    <!-- Eylemler -->
+    <string name="action_add">Ekle</string>
+    <string name="action_apply">Uygula</string>
+    <string name="action_back">Geri</string>
+    <string name="action_calculate">Hesapla</string>
+    <string name="action_cancel">İptal</string>
+    <string name="action_change">Değiştir</string>
+    <string name="action_clear">Temizle</string>
+    <string name="action_clear_completed">Bitenleri listeden kaldır</string>
+    <string name="action_close">Kapat</string>
+    <string name="action_copy_url">Bağlantıyı kopyala</string>
+    <string name="action_create">Oluştur</string>
+    <string name="action_delete">Sil</string>
+    <string name="action_download">İndir</string>
+    <string name="action_grant_all_files">Tüm dosyalara erişim izni ver</string>
+    <string name="action_ignore">Yoksay</string>
+    <string name="action_limits">Hız ve bağlantı</string>
+    <string name="action_more">Diğer</string>
+    <string name="action_next">İleri</string>
+    <string name="action_ok">Tamam</string>
+    <string name="action_open">Aç</string>
+    <string name="action_paste">Yapıştır</string>
+    <string name="action_pause">Duraklat</string>
+    <string name="action_pause_all">Tümünü duraklat</string>
+    <string name="action_refresh_link">Bağlantıyı yenile</string>
+    <string name="action_restart">Yeniden başlat</string>
+    <string name="action_resume">Devam et</string>
+    <string name="action_resume_all">Tümünü sürdür</string>
+    <string name="action_retry">Yeniden dene</string>
+    <string name="action_search">Ara</string>
+    <string name="action_select_all">Tümünü seç</string>
+    <string name="action_share">Paylaş</string>
+    <string name="action_sort">Sırala</string>
+    <string name="action_verify">Özeti doğrula</string>
+
+    <!-- Ekle sayfası -->
+    <string name="add_title">Yeni indirme</string>
+    <string name="add_url_label">Bağlantı(lar)</string>
+    <string name="add_url_hint">Her satıra bir bağlantı. Desen: dosya[001-120].jpg, [a-z]</string>
+    <string name="add_file_name">Dosya adı</string>
+    <string name="add_probing">Bağlantı analiz ediliyor…</string>
+    <string name="add_connections">Bağlantı sayısı</string>
+    <string name="add_location">Konum</string>
+    <string name="add_wifi_only">Yalnızca Wi-Fi\'da indir</string>
+    <string name="add_start_paused">Kuyruğa ekle, şimdi başlatma</string>
+    <string name="add_schedule">Zamanla</string>
+    <string name="add_scheduled_at">Başlangıç: %1$s</string>
+    <string name="add_advanced">Gelişmiş seçenekler</string>
+    <string name="add_speed_limit">Hız sınırı (KB/s)</string>
+    <string name="add_speed_limit_hint">Boş ya da 0 = sınırsız</string>
+    <string name="add_user_agent">Kullanıcı ajanı (User-Agent)</string>
+    <string name="add_ua_custom">Özel</string>
+    <string name="add_auth_user">Kullanıcı adı</string>
+    <string name="add_auth_pass">Parola</string>
+    <string name="add_headers">Ek başlıklar (Ad: değer)</string>
+    <string name="add_checksum">Beklenen özet (MD5/SHA)</string>
+    <string name="add_checksum_hint">Bitince dosya bu özetle doğrulanır</string>
+
+    <!-- Resume desteği -->
+    <string name="resume_supported">Kaldığı yerden devam destekleniyor</string>
+    <string name="resume_supported_desc">Duraklatıp sürdürebilir, çok bağlantıyla hızlandırabilirsiniz.</string>
+    <string name="resume_not_supported">Kaldığı yerden devam DESTEKLENMİYOR</string>
+    <string name="resume_not_supported_desc">Sunucu aralık isteklerini kabul etmiyor. Yalnızca tek bağlantı kullanılır; bağlantı koparsa veya duraklatırsanız indirme baştan başlar.</string>
+    <string name="resume_unknown">Devam desteği belirsiz</string>
+    <string name="resume_unknown_desc">Sunucu net yanıt vermedi. İndirme yine de denenir.</string>
+    <string name="resume_accept">Anladım, yine de indir</string>
+    <string name="size_unknown">Boyut bilinmiyor</string>
+
+    <!-- Kategoriler ve filtreler -->
+    <string name="cat_video">Video</string>
+    <string name="cat_music">Müzik</string>
+    <string name="cat_document">Belge</string>
+    <string name="cat_archive">Arşiv</string>
+    <string name="cat_app">Uygulama</string>
+    <string name="cat_image">Görsel</string>
+    <string name="cat_other">Diğer</string>
+    <string name="filter_all">Tümü</string>
+    <string name="filter_active">Etkin</string>
+    <string name="filter_completed">Biten</string>
+    <string name="filter_paused">Duraklatılan</string>
+    <string name="filter_failed">Hatalı</string>
+    <string name="search_hint">İndirmelerde ara</string>
+    <string name="sort_newest">En yeni</string>
+    <string name="sort_oldest">En eski</string>
+    <string name="sort_name">Ada göre</string>
+    <string name="sort_size">Boyuta göre</string>
+    <string name="sort_progress">İlerlemeye göre</string>
+    <string name="empty_title">Henüz indirme yok</string>
+    <string name="empty_text">Bir bağlantı ekleyin ya da tarayıcıdan “Sağanak ile aç”ı seçin.</string>
+    <string name="clipboard_found">Panoda bir bağlantı var</string>
+    <string name="badge_no_resume">Devam yok</string>
+    <string name="badge_checksum_bad">Özet uyuşmuyor</string>
+    <string name="delete_files_too">Dosyaları da sil</string>
+
+    <!-- Durumlar -->
+    <string name="status_queued">Sırada</string>
+    <string name="status_scheduled">Zamanlandı</string>
+    <string name="status_connecting">Bağlanıyor</string>
+    <string name="status_downloading">İndiriliyor</string>
+    <string name="status_waiting_network">Ağ bekleniyor</string>
+    <string name="status_verifying">Doğrulanıyor</string>
+    <string name="status_paused">Duraklatıldı</string>
+    <string name="status_completed">Tamamlandı</string>
+    <string name="status_failed">Başarısız</string>
+
+    <!-- Hatalar -->
+    <string name="error_network">Ağ hatası; yeniden deneme sınırı aşıldı</string>
+    <string name="error_link_expired">Bağlantının süresi dolmuş olabilir; bağlantıyı yenileyin</string>
+    <string name="error_http">Sunucu hata döndürdü</string>
+    <string name="error_file_changed">Sunucudaki dosya değişmiş; baştan indirilecek</string>
+    <string name="error_resume_unsupported">Sunucu devam ettirmeyi desteklemiyor</string>
+    <string name="error_storage">Depolama hatası (yer veya izin)</string>
+    <string name="error_checksum">Özet uyuşmuyor; dosya bozuk olabilir</string>
+    <string name="error_system_timeout">Sistem arka plan süresini doldurdu</string>
+    <string name="error_background">Sistem arka planda başlatmaya izin vermedi</string>
+    <string name="error_unknown">Beklenmeyen hata</string>
+
+    <!-- Detay -->
+    <string name="detail_title">Ayrıntılar</string>
+    <string name="detail_missing">İndirme bulunamadı.</string>
+    <string name="detail_segments">Bağlantılar</string>
+    <string name="detail_speed">Hız</string>
+    <string name="detail_eta">Kalan süre</string>
+    <string name="detail_connections">Bağlantı</string>
+    <string name="detail_link_expired_hint">Sunucu erişimi reddetti. İmzalı/süreli bir bağlantıysa sayfayı yeniden açıp yeni bağlantıyı “Bağlantıyı yenile” ile verin; indirme kaldığı yerden sürer.</string>
+    <string name="info_url">Bağlantı</string>
+    <string name="info_final_url">Son adres (yönlendirme sonrası)</string>
+    <string name="info_size">Boyut</string>
+    <string name="info_type">Tür</string>
+    <string name="info_resume">Devam desteği</string>
+    <string name="info_connections">Bağlantılar</string>
+    <string name="info_speed_limit">Hız sınırı</string>
+    <string name="info_location">Konum</string>
+    <string name="info_created">Eklendi</string>
+    <string name="info_finished">Bitti</string>
+    <string name="info_checksum">Doğrulama</string>
+    <string name="info_error">Hata ayrıntısı</string>
+    <string name="checksum_ok">Özet eşleşiyor ✓</string>
+    <string name="checksum_bad">Özet uyuşmuyor ✗</string>
+    <string name="unlimited">Sınırsız</string>
+    <string name="limits_connections_note">Bağlantı sayısı bir sonraki başlatmada uygulanır.</string>
+    <string name="refresh_desc">Süresi dolan bağlantının yerine aynı dosyanın yeni bağlantısını yapıştırın. Boyut ve ETag eşleşirse indirme kaldığı yerden sürer.</string>
+    <string name="refresh_new_url">Yeni bağlantı</string>
+    <string name="refresh_size_mismatch">Boyut uyuşmuyor (%1$s yerine %2$s). Bu farklı bir dosya olabilir.</string>
+    <string name="refresh_file_changed">ETag farklı; sunucudaki dosya değişmiş.</string>
+    <string name="refresh_restart_anyway">Yeni bağlantıyla baştan başlat</string>
+
+    <!-- Konum ve klasör seçici -->
+    <string name="location_title">İndirme konumu</string>
+    <string name="location_default">Varsayılan klasör</string>
+    <string name="location_browse">Klasör seç…</string>
+    <string name="location_browse_desc">Gizli klasörler dahil, uygulama içi seçici</string>
+    <string name="location_saf">Sistem seçicisi</string>
+    <string name="location_saf_desc">SD kart ve diğer depolama sağlayıcıları</string>
+    <string name="location_vault">Özel kasa</string>
+    <string name="location_vault_desc">Yalnızca Sağanak görebilir; uygulama silinince silinir</string>
+    <string name="picker_title">Klasör seç</string>
+    <string name="picker_show_hidden">Gizli klasörleri göster</string>
+    <string name="picker_new_folder">Yeni klasör</string>
+    <string name="picker_select_here">Bu klasörü seç</string>
+    <string name="picker_up">Üst klasör</string>
+    <string name="picker_empty">Alt klasör yok</string>
+    <string name="picker_hidden_folder">Gizli klasör</string>
+    <string name="picker_folder_name">Klasör adı</string>
+    <string name="picker_make_hidden">Gizli klasör</string>
+    <string name="picker_make_hidden_desc">Adın başına nokta eklenir ve .nomedia konur; galeri ve müzik uygulamaları göstermez.</string>
+    <string name="picker_limited">Şu an yalnızca İndirilenler klasörüne yazılabilir. Her yere indirmek için tüm dosyalara erişim izni verin.</string>
+
+    <!-- Ayarlar -->
+    <string name="settings">Ayarlar</string>
+    <string name="settings_appearance">Görünüm</string>
+    <string name="settings_theme">Tema</string>
+    <string name="theme_system">Sistem</string>
+    <string name="theme_light">Açık</string>
+    <string name="theme_dark">Koyu</string>
+    <string name="theme_amoled">AMOLED</string>
+    <string name="settings_dynamic">Dinamik renk</string>
+    <string name="settings_dynamic_desc">Renkleri duvar kâğıdından al (Material You)</string>
+    <string name="settings_accent">Vurgu rengi</string>
+    <string name="settings_density">Liste yoğunluğu</string>
+    <string name="density_comfortable">Rahat</string>
+    <string name="density_compact">Sıkı</string>
+    <string name="settings_corner">Köşe yuvarlaklığı</string>
+    <string name="settings_segment_map">Segment haritası</string>
+    <string name="settings_segment_map_desc">Listede her bağlantının ilerlemesini göster</string>
+    <string name="settings_bits">Hızı bit/s olarak göster</string>
+    <string name="settings_bits_desc">Örn. 80 Mbit/s yerine 10 MB/s</string>
+    <string name="settings_language">Dil</string>
+    <string name="settings_downloads">İndirmeler</string>
+    <string name="settings_max_concurrent">Aynı anda indirme</string>
+    <string name="settings_default_connections">Varsayılan bağlantı sayısı</string>
+    <string name="settings_global_limit">Toplam hız sınırı (KB/s)</string>
+    <string name="settings_wifi_only">Yalnızca Wi-Fi</string>
+    <string name="settings_wifi_only_desc">Mobil veride tüm indirmeler bekler</string>
+    <string name="settings_retries">Otomatik yeniden deneme</string>
+    <string name="settings_restart_nonresumable">Devam desteklemeyenleri baştan başlat</string>
+    <string name="settings_restart_nonresumable_desc">Bağlantı koparsa indirme kendiliğinden baştan başlar</string>
+    <string name="settings_auto_resume">Yarım kalanları sürdür</string>
+    <string name="settings_auto_resume_desc">Uygulama ya da telefon yeniden açıldığında</string>
+    <string name="settings_preallocate">Alanı önceden ayır</string>
+    <string name="settings_preallocate_desc">Yer yoksa indirme başında hata verir</string>
+    <string name="settings_http2">HTTP/2 kullan</string>
+    <string name="settings_http2_desc">Kapalıyken her bağlantı ayrı TCP bağlantısı açar (genelde daha hızlı)</string>
+    <string name="settings_notify_each">Her indirme için bildirim</string>
+    <string name="settings_storage">Depolama</string>
+    <string name="settings_location">Varsayılan konum</string>
+    <string name="settings_hide_default">Sağanak klasörünü gizle</string>
+    <string name="settings_hide_default_desc">Download/.Sağanak kullanılır; medya uygulamaları göstermez</string>
+    <string name="settings_category_dirs">Kategori alt klasörleri</string>
+    <string name="settings_category_dirs_desc">Video, Müzik, Belgeler… klasörlerine ayır</string>
+    <string name="settings_conflict">Aynı adlı dosya varsa</string>
+    <string name="conflict_rename">Yeniden adlandır</string>
+    <string name="conflict_overwrite">Üzerine yaz</string>
+    <string name="settings_behavior">Davranış ve izinler</string>
+    <string name="settings_clipboard">Pano algılama</string>
+    <string name="settings_clipboard_desc">Panodaki bağlantıyı indirmeyi öner</string>
+    <string name="perm_battery">Pil optimizasyonu muafiyeti</string>
+    <string name="perm_battery_desc">Uzun indirmeler arka planda kesilmesin</string>
+    <string name="perm_notifications">Bildirimler</string>
+    <string name="perm_notifications_desc">İlerleme ve tamamlanma bildirimleri</string>
+    <string name="perm_all_files">Tüm dosyalara erişim</string>
+    <string name="perm_all_files_desc">Herhangi bir klasöre indirme</string>
+    <string name="perm_alarms">Tam zamanlı alarmlar</string>
+    <string name="perm_alarms_desc">Zamanlanmış indirmeler dakikasında başlasın</string>
+    <string name="perm_granted">Verildi</string>
+    <string name="perm_denied">Verilmedi</string>
+
+    <!-- Bildirimler -->
+    <string name="channel_active">Süren indirmeler</string>
+    <string name="channel_done">Tamamlanan indirmeler</string>
+    <string name="channel_alert">Hatalar ve uyarılar</string>
+    <string name="notif_preparing">Hazırlanıyor…</string>
+    <string name="notif_completed">%1$s indirildi</string>
+    <string name="notif_checksum_mismatch">İndirildi, ancak özet uyuşmuyor</string>
+    <string name="notif_paused_by_system">İndirmeler duraklatıldı</string>
+    <string name="notif_timeout_text">Android arka plan indirme süresini doldurdu. Devam etmek için dokunun.</string>
+    <string name="notif_background_text">Android arka planda başlatmaya izin vermedi. Devam etmek için dokunun.</string>
+
+    <string name="toast_copied">Kopyalandı</string>
+    <string name="toast_file_missing">Dosya bulunamadı</string>
+    <string name="toast_no_app">Bu dosyayı açacak uygulama yok</string>
+
+    <string name="unit_hour">sa</string>
+    <string name="unit_minute">dk</string>
+    <string name="unit_second">sn</string>
+
+    <plurals name="notif_downloading_count">
+        <item quantity="one">%1$d dosya indiriliyor</item>
+        <item quantity="other">%1$d dosya indiriliyor</item>
+    </plurals>
+    <plurals name="selected_count">
+        <item quantity="one">%1$d seçili</item>
+        <item quantity="other">%1$d seçili</item>
+    </plurals>
+    <plurals name="connections">
+        <item quantity="one">%1$d bağlantı</item>
+        <item quantity="other">%1$d bağlantı</item>
+    </plurals>
+    <plurals name="add_url_count">
+        <item quantity="one">%1$d bağlantı bulundu</item>
+        <item quantity="other">%1$d bağlantı bulundu</item>
+    </plurals>
+    <plurals name="add_start_many">
+        <item quantity="one">%1$d dosyayı indir</item>
+        <item quantity="other">%1$d dosyayı indir</item>
+    </plurals>
+    <plurals name="delete_title">
+        <item quantity="one">İndirme silinsin mi?</item>
+        <item quantity="other">%1$d indirme silinsin mi?</item>
+    </plurals>
+</resources>
