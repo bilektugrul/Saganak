@@ -115,6 +115,7 @@ class Notifier(
                 DownloadStatus.WAITING_NETWORK -> str(Res.string.status_waiting_network)
                 DownloadStatus.CONNECTING -> str(Res.string.status_connecting)
                 DownloadStatus.VERIFYING -> str(Res.string.status_verifying)
+                DownloadStatus.MERGING -> str(Res.string.status_merging)
                 else -> buildString {
                     append(Format.bytes(done))
                     if (total > 0) append(" / ").append(Format.bytes(total))

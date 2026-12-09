@@ -7,6 +7,15 @@ import java.io.IOException
 
 sealed interface HlsPlaylist
 
+data class HlsTrack(val url: String, val media: HlsMedia, val name: String? = null, val language: String? = null)
+
+/** İndirilecek izler: görüntü (sesi içinde olabilir) ve varsa ayrı ses izleri. */
+data class HlsStream(val video: HlsTrack, val audio: List<HlsTrack>) {
+    val tracks: List<HlsTrack> get() = listOf(video) + audio
+    val needsMux: Boolean get() = audio.isNotEmpty()
+    val extension: String get() = if (needsMux) "mp4" else video.media.extension
+}
+
 data class HlsVariant(
     val url: String,
     val bandwidth: Long,
@@ -15,7 +24,14 @@ data class HlsVariant(
     val audioGroup: String?,
 )
 
-data class HlsRendition(val type: String, val groupId: String?, val name: String?, val url: String?)
+data class HlsRendition(
+    val type: String,
+    val groupId: String?,
+    val name: String?,
+    val url: String?,
+    val language: String? = null,
+    val isDefault: Boolean = false,
+)
 
 data class HlsMaster(val variants: List<HlsVariant>, val renditions: List<HlsRendition>) : HlsPlaylist
 
@@ -78,7 +94,10 @@ object Hls {
                 line.startsWith("#EXT-X-STREAM-INF") -> pending = attrs(line)
                 line.startsWith("#EXT-X-MEDIA:") -> {
                     val a = attrs(line)
-                    renditions += HlsRendition(a["TYPE"].orEmpty(), a["GROUP-ID"], a["NAME"], a["URI"]?.let { resolve(base, it) })
+                    renditions += HlsRendition(
+                        a["TYPE"].orEmpty(), a["GROUP-ID"], a["NAME"], a["URI"]?.let { resolve(base, it) },
+                        a["LANGUAGE"], a["DEFAULT"].equals("YES", ignoreCase = true),
+                    )
                 }
                 line.startsWith("#") -> Unit
                 pending != null -> {
@@ -150,6 +169,14 @@ object Hls {
         return listOf("mp4a", "ac-3", "ec-3", "opus", "mp3").none { codecs.contains(it) }
     }
 
+    /** Ayrı ses izleri (varsayılan önce). */
+    fun audioTracks(v: HlsVariant, master: HlsMaster): List<HlsRendition> {
+        val group = v.audioGroup ?: return emptyList()
+        return master.renditions.filter { it.type == "AUDIO" && it.groupId == group && it.url != null }
+            .distinctBy { it.url }
+            .sortedByDescending { it.isDefault }
+    }
+
     /** En yüksek bant genişliğindeki, sesi kendi içinde olan kalite. */
     fun bestVariant(master: HlsMaster): HlsVariant? {
         val usable = master.variants.filterNot { needsSeparateAudio(it, master) }
@@ -180,6 +207,35 @@ object Hls {
      * Adresteki listeyi okur; ana listeyse en iyi kaliteyi seçer. HLS değilse null döner.
      * Döndürülen adres medya listesinin adresidir (parça adresleri ona göre çözülür).
      */
+    private suspend fun loadTrack(client: OkHttpClient, url: String, options: RequestOptions, name: String? = null, language: String? = null): HlsTrack {
+        val media = fetchText(client, url, options)?.let { parse(it, url) } as? HlsMedia
+            ?: throw DownloadError.Unknown("Kalite listesi okunamadı: $url")
+        return HlsTrack(url, media, name, language)
+    }
+
+    /**
+     * Adresteki akışı indirilecek izlere çevirir; HLS değilse null döner. [canMux] açıksa ses izi ayrı olan en iyi
+     * kalite seçilir ve grubun tüm ses izleri eklenir (birleştirme için ffmpeg gerekir); kapalıysa yalnızca sesi
+     * kendi içinde olan kaliteler kullanılabilir.
+     */
+    suspend fun loadStream(client: OkHttpClient, url: String, options: RequestOptions, canMux: Boolean): HlsStream? {
+        val text = fetchText(client, url, options) ?: return null
+        return when (val p = parse(text, url)) {
+            is HlsMedia -> HlsStream(HlsTrack(url, p), emptyList())
+            is HlsMaster -> {
+                val best = p.variants.maxByOrNull { it.bandwidth }
+                    ?: throw DownloadError.Unknown("Listede kalite yok")
+                if (canMux && needsSeparateAudio(best, p)) {
+                    val audio = audioTracks(best, p).map { loadTrack(client, it.url!!, options, it.name, it.language) }
+                    HlsStream(loadTrack(client, best.url, options), audio)
+                } else {
+                    val v = bestVariant(p) ?: throw DownloadError.Unknown("Ses ve görüntüsü ayrı akışlar için ffmpeg gerekli")
+                    HlsStream(loadTrack(client, v.url, options), emptyList())
+                }
+            }
+        }
+    }
+
     suspend fun loadMedia(client: OkHttpClient, url: String, options: RequestOptions): Pair<String, HlsMedia>? {
         val text = fetchText(client, url, options) ?: return null
         return when (val p = parse(text, url)) {

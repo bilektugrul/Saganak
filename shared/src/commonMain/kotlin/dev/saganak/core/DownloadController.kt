@@ -19,7 +19,10 @@ import dev.saganak.engine.SegmentState
 import dev.saganak.engine.Downloader
 import dev.saganak.engine.Hls
 import dev.saganak.engine.HlsDownloader
-import dev.saganak.engine.HlsMedia
+import dev.saganak.engine.CombinedDownloader
+import dev.saganak.engine.Ffmpeg
+import dev.saganak.engine.FileChannelSink
+import dev.saganak.engine.HlsStream
 import dev.saganak.engine.HlsProgress
 import dev.saganak.engine.SegmentedDownloader
 import dev.saganak.engine.SpeedMeter
@@ -39,6 +42,9 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -51,6 +57,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.min
@@ -242,6 +249,7 @@ class DownloadController(
                 stopAndJoin(id)
                 val item = repo.get(id) ?: continue
                 item.partRef?.let { ref -> runCatching { storage.target(item).delete(ref) } }
+                runCatching { deleteTrackFiles(item) }
                 scheduler.cancel(id)
                 log.log(LogLevel.INFO, LogCategory.QUEUE, Res.string.log_restarted, item = item)
                 repo.update(id) {
@@ -275,6 +283,7 @@ class DownloadController(
                 withContext(Dispatchers.IO) {
                     if (mode == DeleteMode.RECORD) item.partRef?.let { ref -> runCatching { storage.target(item).delete(ref) } }
                     else storage.deleteFiles(item)
+                    runCatching { deleteTrackFiles(item) }
                 }
                 if (mode == DeleteMode.FILES) {
                     repo.update(id) {
@@ -580,9 +589,9 @@ class DownloadController(
             } ?: return
         }
 
-        val stream = if (mayBeHls(item)) Hls.loadMedia(client, item.finalUrl ?: item.url, item.options)?.second else null
+        val stream = if (mayBeHls(item)) Hls.loadStream(client, item.finalUrl ?: item.url, item.options, platform.ffmpeg != null) else null
         if (stream != null) {
-            val fresh = HlsProgress.decode(item.segments) == null
+            val fresh = HlsProgress.decodeAll(item.segments) == null
             item = repo.update(id) {
                 it.copy(
                     mimeType = Hls.MIME, resumeSupport = ResumeSupport.SUPPORTED,
@@ -592,7 +601,7 @@ class DownloadController(
             } ?: return
             log.log(
                 LogLevel.INFO, LogCategory.PROBE, Res.string.log_stream_detected,
-                stream.segments.size, log.duration(stream.duration.toLong()), stream.extension.uppercase(), item = item,
+                stream.video.media.segments.size, log.duration(stream.video.media.duration.toLong()), stream.extension.uppercase(), item = item,
             )
         }
 
@@ -669,30 +678,53 @@ class DownloadController(
         finish(r, item, downloader, target, partRef)
     }
 
-    /** HLS akışı: parçalar sırayla tek dosyada birleşir; ilerleme "hls:parça:bayt" olarak saklanır. */
-    private suspend fun runStream(r: Running, item: DownloadItem, stream: HlsMedia, sink: RandomAccessSink) {
+    /**
+     * HLS akışı: her izin parçaları sırayla kendi dosyasında birleşir; ilerleme iz başına "hls:parça:bayt" olarak saklanır.
+     * Ses ayrı geliyorsa izler paralel indirilir ve ffmpeg ile tek MP4 dosyasında birleştirilir.
+     */
+    private suspend fun runStream(r: Running, item: DownloadItem, stream: HlsStream, sink: RandomAccessSink) {
         val id = r.id
+        val partRef = item.partRef!!
+        val tracks = stream.tracks
+        val saved = HlsProgress.decodeAll(item.segments)?.takeIf { it.size == tracks.size }
+        val progress = Array(tracks.size) { saved?.get(it) ?: HlsProgress(0, 0) }
+        val trackFiles = if (stream.needsMux) tracks.indices.map { trackFile(partRef, id, it) } else emptyList()
+        val sinks = if (stream.needsMux) {
+            withContext(Dispatchers.IO) {
+                sink.close()
+                trackFiles.map { f -> f.parentFile?.mkdirs(); FileChannelSink.open(f, -1) }
+            }
+        } else {
+            listOf(sink)
+        }
         val connections = item.connections.coerceIn(1, 16)
-        val downloader = HlsDownloader(
-            client = client,
-            media = stream,
-            options = item.options,
-            connections = connections,
-            sink = sink,
-            resume = HlsProgress.decode(item.segments),
-            throttles = listOf(r.throttle, globalThrottle),
-            networkGate = { awaitNetwork(r) },
-            onCheckpoint = { p ->
-                val estimate = r.downloader?.totalBytes ?: -1
-                repo.update(id) {
-                    it.copy(
-                        segments = p.encode(), downloadedBytes = p.bytes,
-                        totalBytes = if (estimate > 0) estimate else it.totalBytes, activeMs = r.activeMs(),
-                    )
-                }
-            },
-            onEvent = { onEngineEvent(item, it) },
-        )
+        val downloaders = tracks.mapIndexed { i, track ->
+            HlsDownloader(
+                client = client,
+                media = track.media,
+                options = item.options,
+                connections = if (i == 0) connections else 2,
+                sink = sinks[i],
+                resume = saved?.get(i),
+                throttles = listOf(r.throttle, globalThrottle),
+                networkGate = { awaitNetwork(r) },
+                onCheckpoint = { p ->
+                    val estimate = r.downloader?.totalBytes ?: -1
+                    val all = synchronized(progress) {
+                        progress[i] = p
+                        progress.toList()
+                    }
+                    repo.update(id) {
+                        it.copy(
+                            segments = HlsProgress.encodeAll(all), downloadedBytes = all.sumOf { s -> s.bytes },
+                            totalBytes = if (estimate > 0) estimate else it.totalBytes, activeMs = r.activeMs(),
+                        )
+                    }
+                },
+                onEvent = { onEngineEvent(item, it) },
+            )
+        }
+        val downloader = if (downloaders.size == 1) downloaders.single() else CombinedDownloader(downloaders)
         log.log(LogLevel.INFO, LogCategory.CONNECTION, Res.string.log_connections, connections, item = item)
         r.downloader = downloader
         r.meter.reset()
@@ -707,17 +739,71 @@ class DownloadController(
             }
         }
         try {
-            sink.use { downloader.run() }
+            coroutineScope {
+                downloaders.mapIndexed { i, d -> async { sinks[i].use { d.run() } } }.awaitAll()
+            }
         } finally {
             ticker.cancel()
+            if (stream.needsMux) withContext(NonCancellable + Dispatchers.IO) { sinks.forEach { runCatching { it.close() } } }
         }
+        val merged = if (stream.needsMux) mux(r, item, stream, trackFiles, partRef) else null
         val target = storage.target(item)
-        finish(r, item, downloader, target, item.partRef!!)
+        finish(r, item, downloader, target, partRef, merged)
+    }
+
+    /** Ayrı izlerin dosyaları: .part dosyasının yanında, o bir dosya değilse önbellekte. */
+    private fun trackFile(partRef: String, id: Long, index: Int): File {
+        val part = File(partRef)
+        return if (part.isAbsolute && part.parentFile?.isDirectory == true) File(part.parentFile, "${part.name}.t$index")
+        else File(platform.cacheDir, "hls/$id.t$index")
+    }
+
+    private fun deleteTrackFiles(item: DownloadItem) {
+        val partRef = item.partRef ?: return
+        for (i in 0 until 16) {
+            val f = trackFile(partRef, item.id, i)
+            if (!f.exists()) break
+            f.delete()
+        }
+    }
+
+    /** Birleşmiş dosyanın boyutunu döndürür. */
+    private suspend fun mux(r: Running, item: DownloadItem, stream: HlsStream, files: List<File>, partRef: String): Long {
+        val ffmpeg = platform.ffmpeg ?: throw DownloadError.Unknown("Ses ve görüntüsü ayrı akışlar için ffmpeg gerekli")
+        setStatus(r.id, DownloadStatus.MERGING)
+        log.log(LogLevel.INFO, LogCategory.STORAGE, Res.string.log_merging, stream.audio.size, item = item)
+        val audio = stream.audio.mapIndexed { i, t -> Ffmpeg.Input(files[i + 1], t.name, t.language) }
+        val part = File(partRef)
+        val direct = part.isAbsolute && part.isFile
+        val output = if (direct) part else File(platform.cacheDir, "hls/${item.id}.mp4")
+        Ffmpeg.mux(ffmpeg, files[0], audio, output)
+        val size = output.length()
+        if (!direct) {
+            withContext(Dispatchers.IO) {
+                storage.target(item).openSink(partRef, -1).use { out ->
+                    out.truncate(0)
+                    output.inputStream().use { input ->
+                        val buf = ByteArray(1 shl 20)
+                        var pos = 0L
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            out.write(pos, java.nio.ByteBuffer.wrap(buf, 0, n))
+                            pos += n
+                        }
+                    }
+                }
+                output.delete()
+            }
+        }
+        withContext(Dispatchers.IO) { files.forEach { it.delete() } }
+        repo.update(r.id) { it.copy(segments = null) }
+        return size
     }
 
     private fun mayBeHls(item: DownloadItem): Boolean {
         val mime = item.mimeType?.lowercase()
-        if (HlsProgress.decode(item.segments) != null || Hls.looksLikeHls(item.finalUrl ?: item.url, mime)) return true
+        if (HlsProgress.decodeAll(item.segments) != null || Hls.looksLikeHls(item.finalUrl ?: item.url, mime)) return true
         // Listeler çoğu zaman ".txt" ya da uzantısız adla, metin ya da ikili türle sunulur; küçük dosyaların başına bakılır.
         val small = item.totalBytes in 0..(8L shl 20) || item.totalBytes < 0
         return small && (mime == null || mime.startsWith("text/") || mime.contains("octet-stream") || mime.contains("json"))
@@ -729,7 +815,7 @@ class DownloadController(
         return "${base.ifBlank { "video" }}.$ext"
     }
 
-    private suspend fun finish(r: Running, started: DownloadItem, downloader: Downloader, target: DownloadTarget, partRef: String) {
+    private suspend fun finish(r: Running, started: DownloadItem, downloader: Downloader, target: DownloadTarget, partRef: String, size: Long? = null) {
         val id = r.id
         var item = started
         val policy = prefs.current.conflictPolicy
@@ -738,7 +824,7 @@ class DownloadController(
         r.baseActiveMs = active
         r.sessionStart = 0
 
-        val finalTotal = downloader.totalBytes.takeIf { it >= 0 } ?: downloader.downloadedBytes
+        val finalTotal = size ?: downloader.totalBytes.takeIf { it >= 0 } ?: downloader.downloadedBytes
         item = repo.update(id) { it.copy(totalBytes = finalTotal, downloadedBytes = finalTotal, activeMs = active) } ?: return
         val checksumType = item.checksumType
         val expected = item.checksumExpected

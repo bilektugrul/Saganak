@@ -19,4 +19,7 @@ interface Platform {
     fun keepAlive(): Boolean = true
 
     fun releaseMemory() = Unit
+
+    /** Ayrı ses izli akışları birleştirmek için ffmpeg; yoksa null. */
+    val ffmpeg: File? get() = null
 }

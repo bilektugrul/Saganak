@@ -32,6 +32,23 @@ interface Downloader {
     fun segmentInfos(): List<SegmentInfo>
 }
 
+/** Birden fazla izi aynı anda indiren indiricilerin toplam durumu. */
+class CombinedDownloader(private val parts: List<Downloader>) : Downloader {
+    override val downloadedBytes: Long get() = parts.sumOf { it.downloadedBytes }
+    override val totalBytes: Long
+        get() {
+            val totals = parts.map { it.totalBytes }
+            return if (totals.any { it < 0 }) -1 else totals.sum()
+        }
+    override val connectionCount: Int get() = parts.sumOf { it.connectionCount }
+    override val serverConnectionLimit: Int get() = 0
+    override fun segmentInfos(): List<SegmentInfo> {
+        val total = totalBytes
+        val state = SegmentState(0, if (total > 0) total - 1 else -1, downloadedBytes)
+        return listOf(SegmentInfo(state, active = true, connected = connectionCount > 0, worker = 0))
+    }
+}
+
 /** HLS indirmesinin kalıcı durumu: baştan kaç parça ve kaç bayt diske yazıldı. */
 data class HlsProgress(val segments: Int, val bytes: Long) {
     fun encode() = "hls:$segments:$bytes"
@@ -42,6 +59,12 @@ data class HlsProgress(val segments: Int, val bytes: Long) {
             if (p.size != 3 || p[0] != "hls") return null
             return HlsProgress(p[1].toIntOrNull() ?: return null, p[2].toLongOrNull() ?: return null)
         }
+
+        /** İz başına ilerleme, ";" ile ayrılır; tek izli eski kayıtlar da okunur. */
+        fun decodeAll(text: String?): List<HlsProgress>? =
+            text?.split(';')?.map { decode(it) ?: return null }?.takeIf { it.isNotEmpty() }
+
+        fun encodeAll(list: List<HlsProgress>) = list.joinToString(";") { it.encode() }
     }
 }
 

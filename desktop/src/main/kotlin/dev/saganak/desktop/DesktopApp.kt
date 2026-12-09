@@ -22,6 +22,7 @@ import dev.saganak.data.Prefs
 import dev.saganak.data.PropertiesStore
 import dev.saganak.data.StatsDb
 import dev.saganak.data.StorageKind
+import dev.saganak.engine.Ffmpeg
 import dev.saganak.engine.Format
 import dev.saganak.resources.*
 import dev.saganak.resources.Res
@@ -92,6 +93,7 @@ class DesktopPlatform(dataDir: File) : Platform {
         "${System.getProperty("os.name")} ${System.getProperty("os.version")} (${System.getProperty("os.arch")}) · Java ${System.getProperty("java.version")}"
     override val cacheDir = File(dataDir, "cache")
     override val debug = System.getProperty("saganak.debug") != null
+    override val ffmpeg: File? by lazy { Ffmpeg.find(System.getProperty("saganak.ffmpeg")) }
 
     override fun debugLog(level: LogLevel, message: String, error: Throwable?) {
         System.err.println("[${level.name}] $message")

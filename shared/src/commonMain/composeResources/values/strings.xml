@@ -482,4 +482,6 @@
     <string name="desktop_select_download">Ayrıntıları görmek için bir indirme seçin</string>
     <string name="location_browse_desc_desktop">Bilgisayardaki herhangi bir klasör</string>
     <string name="log_stream_detected">HLS akışı: %1$d parça, %2$s, %3$s</string>
+    <string name="status_merging">Birleştiriliyor</string>
+    <string name="log_merging">Görüntü ve %1$d ses izi ffmpeg ile birleştiriliyor</string>
 </resources>

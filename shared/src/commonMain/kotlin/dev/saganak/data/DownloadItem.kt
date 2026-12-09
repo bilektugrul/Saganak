@@ -8,9 +8,9 @@ import dev.saganak.engine.ResumeSupport
 import dev.saganak.engine.SegmentState
 
 enum class DownloadStatus {
-    QUEUED, SCHEDULED, CONNECTING, DOWNLOADING, WAITING_NETWORK, VERIFYING, PAUSED, COMPLETED, FAILED;
+    QUEUED, SCHEDULED, CONNECTING, DOWNLOADING, WAITING_NETWORK, VERIFYING, MERGING, PAUSED, COMPLETED, FAILED;
 
-    val isRunning: Boolean get() = this == CONNECTING || this == DOWNLOADING || this == WAITING_NETWORK || this == VERIFYING
+    val isRunning: Boolean get() = this == CONNECTING || this == DOWNLOADING || this == WAITING_NETWORK || this == VERIFYING || this == MERGING
     val isPending: Boolean get() = this == QUEUED || this == SCHEDULED
     val canResume: Boolean get() = this == PAUSED || this == FAILED
     val canPause: Boolean get() = isRunning || isPending

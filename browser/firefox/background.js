@@ -486,7 +486,7 @@ async function cookieHeader(url, tabUrl) {
 function streamRequest(item) {
   if (item.drm || item.streamType !== "HLS") return null;
   const separateAudio = (item.audioTracks || []).some((a) => a.url);
-  // Ayrı ses izi varsa ana liste gönderilir; uygulama sesi içinde olan en iyi kaliteyi seçer.
+  // Ayrı ses izi varsa ana liste gönderilir; uygulama en iyi kaliteyi ve tüm ses izlerini indirip ffmpeg ile birleştirir.
   const url = separateAudio ? item.url : item.variantUrl || item.url;
   return { url, fileName: item.name ? `${item.name}.ts` : null };
 }
