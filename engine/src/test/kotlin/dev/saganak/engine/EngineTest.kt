@@ -92,10 +92,13 @@ class EngineTest {
             // Analiz bağlantısı sunucuda bir yuvayı tutmasın
             while (s.activeCount > 0) delay(10)
             val sink = MemorySink(0)
-            val d = SegmentedDownloader(client, spec(p, 8), emptyList(), sink)
+            val events = java.util.concurrent.CopyOnWriteArrayList<EngineEvent>()
+            val d = SegmentedDownloader(client, spec(p, 8), emptyList(), sink, onEvent = { events += it })
             d.run()
             assertArrayEquals("HTTP $status", data, sink.bytes)
             assertEquals("HTTP $status", 2, d.serverConnectionLimit)
+            assertTrue(events.any { it is EngineEvent.ConnectionRefused })
+            assertEquals(2, events.filterIsInstance<EngineEvent.ServerLimit>().last().limit)
             assertTrue(s.peakConcurrent.get() <= 2)
         }
     }

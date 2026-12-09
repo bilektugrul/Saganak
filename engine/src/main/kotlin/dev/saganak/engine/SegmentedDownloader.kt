@@ -45,7 +45,7 @@ class SegmentedDownloader(
     private val onCheckpoint: (List<SegmentState>) -> Unit = {},
     private val checkpointIntervalMs: Long = 2_000,
     private val restartIfNotResumable: Boolean = true,
-    private val log: (String) -> Unit = {},
+    private val onEvent: (EngineEvent) -> Unit = {},
 ) {
     private class Seg(start: Long, end: Long, pos: Long) {
         @Volatile var start: Long = start
@@ -70,6 +70,7 @@ class SegmentedDownloader(
     @Volatile private var failed = false
     @Volatile private var knownTotal: Long = spec.totalLength
     @Volatile private var refusedAny = false
+    @Volatile private var reportedLimit = 0
     private val peakReceiving = AtomicInteger(0)
     /** Gönderilmiş ama yanıt başlığı henüz gelmemiş istekler. */
     private val inFlight = AtomicInteger(0)
@@ -169,7 +170,7 @@ class SegmentedDownloader(
             try {
                 sink.sync()
             } catch (e: IOException) {
-                log("sync hatası: ${e.message}")
+                onEvent(EngineEvent.CheckpointFailed(e.message ?: e.javaClass.simpleName))
                 return
             }
             segmentsSnapshot()
@@ -191,8 +192,16 @@ class SegmentedDownloader(
             val fresh = Seg(mid, victim.end, mid).also { it.active = true }
             victim.end = mid - 1
             segments += fresh
-            log("bölündü: [${victim.start}-${victim.end}] + [${fresh.start}-${fresh.end}]")
+            onEvent(EngineEvent.SegmentSplit(victim.start, fresh.start, fresh.end))
             fresh
+        }
+    }
+
+    private fun reportLimit() {
+        val limit = serverConnectionLimit
+        if (limit > 0 && limit != reportedLimit) {
+            reportedLimit = limit
+            onEvent(EngineEvent.ServerLimit(limit))
         }
     }
 
@@ -217,6 +226,7 @@ class SegmentedDownloader(
                 val wait = (retryAfterMs.takeIf { it > 0 } ?: min(15_000L, 2_000L * refusals)).coerceAtMost(MAX_RETRY_AFTER_MS)
                 val until = System.currentTimeMillis() + wait
                 seg.retryAt = until
+                onEvent(EngineEvent.ConnectionRefused(seg.start, seg.lastError.orEmpty(), activeConnections.get(), wait))
                 // Beklerken kalan işin hepsini çalışan bağlantılar bitirirse indirme bu bekleyişi beklemeden tamamlanır.
                 while (hasUnclaimedWork()) {
                     val left = until - System.currentTimeMillis()
@@ -259,7 +269,7 @@ class SegmentedDownloader(
                 if (isConnectionRefusal(e)) {
                     seg.lastError = e.message
                     refusedAny = true
-                    log("bağlantı reddedildi (${seg.start}): ${e.message}, açık bağlantı ${activeConnections.get()}")
+                    reportLimit()
                     return true
                 }
                 if (!e.retryable) {
@@ -273,7 +283,7 @@ class SegmentedDownloader(
             currentCoroutineContext().ensureActive()
             seg.lastError = error.message
             if (seg.pos > before) attempts = 0 else attempts++
-            log("parça hatası (${seg.start}): ${error.message}, deneme $attempts")
+            onEvent(EngineEvent.SegmentRetry(seg.start, error.message ?: error.javaClass.simpleName, attempts, spec.maxRetries))
             if (attempts > spec.maxRetries) {
                 throw (error as? DownloadError) ?: DownloadError.Network(error.message ?: "Ağ hatası", error)
             }
@@ -282,6 +292,7 @@ class SegmentedDownloader(
                 if (!restartIfNotResumable) {
                     throw DownloadError.ResumeUnsupported("Sunucu devam ettirmeyi desteklemiyor; bağlantı koptu")
                 }
+                onEvent(EngineEvent.RestartingFromZero)
                 resetToStart(seg)
             }
             delay(backoffMs(attempts))
@@ -393,6 +404,8 @@ class SegmentedDownloader(
         seg.connected = true
         val receiving = activeConnections.incrementAndGet()
         peakReceiving.accumulateAndGet(receiving) { a, b -> maxOf(a, b) }
+        onEvent(EngineEvent.ConnectionOpened(seg.start, resp.code))
+        if (refusedAny) reportLimit()
         try {
             while (true) {
                 currentCoroutineContext().ensureActive()
