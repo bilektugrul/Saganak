@@ -56,10 +56,37 @@ class DesktopAppTest {
             }
             ex.close()
         }
+        createContext("/hls/") { ex ->
+            val name = ex.requestURI.path.substringAfterLast('/')
+            val body = if (name == "list.txt") playlist.toByteArray()
+            else segments.getOrNull(name.removePrefix("s").removeSuffix(".jpg").toInt())?.let { jpeg + it }
+            if (body == null) {
+                ex.sendResponseHeaders(404, -1)
+            } else {
+                ex.responseHeaders.add("Content-Type", if (name.endsWith(".txt")) "text/plain" else "image/jpeg")
+                if (name != "list.txt") Thread.sleep(150)
+                ex.sendResponseHeaders(200, body.size.toLong())
+                ex.responseBody.use { it.write(body) }
+            }
+            ex.close()
+        }
         executor = java.util.concurrent.Executors.newCachedThreadPool()
         start()
     }
     private val url = "http://127.0.0.1:${server.address.port}/file.bin"
+
+    private val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte()) + Random(3).nextBytes(120)
+    private val segments = List(40) { i ->
+        ByteArray(188 * 300).also { b ->
+            Random(i).nextBytes(b)
+            for (p in 0 until 300) b[p * 188] = 0x47
+        }
+    }
+    private val playlist = buildString {
+        append("#EXTM3U\n#EXT-X-TARGETDURATION:4\n")
+        segments.indices.forEach { append("#EXTINF:4.0,\ns$it.jpg\n") }
+        append("#EXT-X-ENDLIST\n")
+    }
 
     @After fun stop() {
         server.stop(0)
@@ -94,6 +121,28 @@ class DesktopAppTest {
         val file = File(done.fileRef!!)
         assertEquals(File(target, "file.bin").canonicalPath, file.canonicalPath)
         assertArrayEquals(data, file.readBytes())
+    }
+
+    @Test fun downloadsDisguisedHlsStreamAndResumes() = runBlocking {
+        val dataDir = File(root, "hls-data")
+        val target = File(root, "hls-out")
+        val first = DesktopApp(dataDir, File(root, "dl"))
+        val list = "http://127.0.0.1:${server.address.port}/hls/list.txt"
+        first.controller.enqueue(listOf(DownloadItem(url = list, fileName = "Film (720p).ts", userNamed = true, connections = 4, storageKind = StorageKind.PATH, dirRef = target.path)))
+
+        val running = waitFor(first) { (first.controller.live.value[it.id]?.downloaded ?: 0) > 200_000 }
+        first.controller.pause(listOf(running.id))
+        val paused = waitFor(first) { it.status == DownloadStatus.PAUSED }
+        assertTrue("duraklatınca ilerleme kaydedilmeli: ${paused.segments}", paused.segments?.startsWith("hls:") == true && paused.downloadedBytes > 0)
+
+        val second = DesktopApp(dataDir, File(root, "dl"))
+        second.controller.resume(listOf(paused.id))
+        val done = waitFor(second) { it.status == DownloadStatus.COMPLETED }
+
+        val file = File(done.fileRef!!)
+        assertEquals("Film (720p).ts", file.name)
+        assertArrayEquals(segments.fold(ByteArray(0)) { a, b -> a + b }, file.readBytes())
+        assertEquals(file.length(), done.totalBytes)
     }
 
     @Test fun rendersWindow() = runBlocking {

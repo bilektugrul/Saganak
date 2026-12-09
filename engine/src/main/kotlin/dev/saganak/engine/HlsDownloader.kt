@@ -3,6 +3,7 @@ package dev.saganak.engine
 import dev.saganak.engine.Http.await
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -109,39 +110,44 @@ class HlsDownloader(
         val ordered = Channel<Pair<Int, CompletableDeferred<Fetched>>>(workers * 2)
         val work = Channel<Pair<Int, CompletableDeferred<Fetched>>>(Channel.UNLIMITED)
         var lastCheckpoint = System.currentTimeMillis()
-        coroutineScope {
-            launch {
-                for (i in startIndex until segments.size) {
-                    val d = CompletableDeferred<Fetched>()
-                    ordered.send(i to d)
-                    work.send(i to d)
-                }
-                ordered.close()
-                work.close()
-            }
-            repeat(workers) {
+        try {
+            coroutineScope {
                 launch {
-                    for ((i, d) in work) {
-                        try {
-                            d.complete(segment(i))
-                        } catch (e: Throwable) {
-                            d.completeExceptionally(e)
-                            throw e
+                    for (i in startIndex until segments.size) {
+                        val d = CompletableDeferred<Fetched>()
+                        ordered.send(i to d)
+                        work.send(i to d)
+                    }
+                    ordered.close()
+                    work.close()
+                }
+                repeat(workers) {
+                    launch {
+                        for ((i, d) in work) {
+                            try {
+                                d.complete(segment(i))
+                            } catch (e: Throwable) {
+                                d.completeExceptionally(e)
+                                throw e
+                            }
                         }
                     }
                 }
-            }
-            for ((i, d) in ordered) {
-                val f = d.await()
-                write(f.data)
-                pending.addAndGet(-f.raw.toLong())
-                doneCount.set(i + 1)
-                val now = System.currentTimeMillis()
-                if (now - lastCheckpoint >= checkpointIntervalMs) {
-                    checkpoint()
-                    lastCheckpoint = now
+                for ((i, d) in ordered) {
+                    val f = d.await()
+                    write(f.data)
+                    pending.addAndGet(-f.raw.toLong())
+                    doneCount.set(i + 1)
+                    val now = System.currentTimeMillis()
+                    if (now - lastCheckpoint >= checkpointIntervalMs) {
+                        checkpoint()
+                        lastCheckpoint = now
+                    }
                 }
             }
+        } catch (e: Throwable) {
+            withContext(NonCancellable) { checkpoint() }
+            throw e
         }
         finished = true
         checkpoint()
