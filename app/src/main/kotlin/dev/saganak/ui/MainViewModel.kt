@@ -103,7 +103,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         item.status.isRunning && item.resumeSupport == ResumeSupport.NOT_SUPPORTED &&
             (live.value[item.id]?.downloaded ?: item.downloadedBytes) > 0
     fun resume(ids: Collection<Long>) { controller.start(); controller.resume(ids) }
+    /** Bu oturumda doğrulaması geçilmiş indirmeler. */
+    val verified = MutableStateFlow<Set<Long>>(emptySet())
+
     fun applyVerification(id: Long, cookies: String, userAgent: String) {
+        verified.value += id
         controller.start()
         viewModelScope.launch { controller.applyVerification(id, cookies, userAgent) }
     }

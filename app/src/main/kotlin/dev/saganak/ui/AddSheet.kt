@@ -76,6 +76,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.saganak.R
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Dialog
 import dev.saganak.data.DownloadItem
 import dev.saganak.data.DownloadStatus
 import dev.saganak.data.Settings
@@ -113,6 +115,7 @@ class AddForm(settings: Settings, initial: String) {
     var probe by mutableStateOf<ProbeResult?>(null)
     var probing by mutableStateOf(false)
     var probeError by mutableStateOf<String?>(null)
+    var challenge by mutableStateOf(false)
     var acceptNoResume by mutableStateOf(false)
     var connections by mutableFloatStateOf(settings.defaultConnections.toFloat())
     var kind by mutableStateOf(settings.storageKind)
@@ -166,11 +169,13 @@ fun AddSheet(vm: MainViewModel, initialText: String?, onDismiss: () -> Unit) {
     var chooseLocation by remember { mutableStateOf(false) }
     var pickSchedule by remember { mutableStateOf(false) }
     var probeKey by remember { mutableStateOf(0) }
+    var verifying by remember { mutableStateOf(false) }
 
     LaunchedEffect(urls.singleOrNull(), probeKey) {
         val url = urls.singleOrNull()
         form.probe = null
         form.probeError = null
+        form.challenge = false
         form.acceptNoResume = false
         if (url == null) return@LaunchedEffect
         delay(500)
@@ -181,6 +186,10 @@ fun AddSheet(vm: MainViewModel, initialText: String?, onDismiss: () -> Unit) {
             if (!form.nameEdited) form.fileName = result.fileName
         } catch (e: CancellationException) {
             throw e
+        } catch (e: DownloadError.Challenge) {
+            form.probeError = resources.getString(R.string.error_challenge)
+            form.challenge = true
+            verifying = true
         } catch (e: DownloadError.Http) {
             form.probeError = resources.getString(if (e.linkExpired) R.string.error_link_expired else R.string.error_http) + " (HTTP ${e.code})"
         } catch (e: Exception) {
@@ -237,6 +246,25 @@ fun AddSheet(vm: MainViewModel, initialText: String?, onDismiss: () -> Unit) {
 
     val legacyPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { submit() }
 
+    val verifyUrl = urls.singleOrNull()
+    if (verifying && verifyUrl != null) {
+        Dialog(
+            onDismissRequest = { verifying = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        ) {
+            VerifyPage(verifyUrl, onResult = { r ->
+                verifying = false
+                if (r.cookies.isNotBlank()) form.cookies = r.cookies
+                if (r.userAgent.isNotBlank()) {
+                    form.uaIndex = UserAgents.size
+                    form.customUa = r.userAgent
+                }
+                // Doğrulama sayfası asıl dosyaya yönlendirdiyse onun adresiyle devam edilir.
+                if (r.url != null && r.url != verifyUrl) form.text = r.url else probeKey++
+            }, onBack = { verifying = false })
+        }
+    }
+
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).imePadding().navigationBarsPadding(),
@@ -265,7 +293,7 @@ fun AddSheet(vm: MainViewModel, initialText: String?, onDismiss: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            if (single) ProbeCard(form, onRetry = { probeKey++ })
+            if (single) ProbeCard(form, onRetry = { probeKey++ }, onVerify = { verifying = true })
 
             if (single) {
                 OutlinedTextField(
@@ -389,7 +417,7 @@ fun AddSheet(vm: MainViewModel, initialText: String?, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun ProbeCard(form: AddForm, onRetry: () -> Unit) {
+private fun ProbeCard(form: AddForm, onRetry: () -> Unit, onVerify: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val p = form.probe
     when {
@@ -401,7 +429,8 @@ private fun ProbeCard(form: AddForm, onRetry: () -> Unit) {
         form.probeError != null -> Card(colors = CardDefaults.cardColors(containerColor = colors.errorContainer)) {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(form.probeError.orEmpty(), Modifier.weight(1f), color = colors.onErrorContainer)
-                TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
+                if (form.challenge) TextButton(onClick = onVerify) { Text(stringResource(R.string.verify_open)) }
+                else TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
             }
         }
         p != null -> {

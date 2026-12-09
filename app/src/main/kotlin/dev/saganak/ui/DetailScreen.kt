@@ -131,6 +131,8 @@ fun DetailScreen(vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: (
             return@Scaffold
         }
         val live = liveMap[item.id]
+        val verifiedIds by vm.verified.collectAsStateWithLifecycle()
+        val verified = item.id in verifiedIds || item.options.cookies?.contains("cf_clearance=") == true
         val downloaded = downloadedOf(item, live)
         val total = totalOf(item, live)
         Column(
@@ -189,7 +191,7 @@ fun DetailScreen(vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: (
                     }
                 if (threads.isNotEmpty()) PartsTable(
                     threads, connections = if (item.singleReason() != null) 1 else item.connections, running = live != null,
-                    serverLimit = live?.serverLimit ?: 0, onVerify = onVerify,
+                    serverLimit = live?.serverLimit ?: 0, onVerify = onVerify.takeUnless { verified },
                 )
             }
 
@@ -223,7 +225,7 @@ fun DetailScreen(vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: (
                 }
             }
 
-            ErrorCard(item, onVerify)
+            ErrorCard(item, verified, onVerify)
 
             // Bilgiler
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
@@ -498,7 +500,7 @@ private fun LimitsDialog(vm: MainViewModel, item: DownloadItem, onDone: () -> Un
  * Katlıyken yalnızca çalışan parçalar görünür; sağ üstteki düğme hepsini gösterir.
  */
 @Composable
-private fun PartsTable(threads: List<ThreadStats>, connections: Int, running: Boolean, serverLimit: Int, onVerify: () -> Unit) {
+private fun PartsTable(threads: List<ThreadStats>, connections: Int, running: Boolean, serverLimit: Int, onVerify: (() -> Unit)?) {
     val colors = MaterialTheme.colorScheme
     val isWorking = { t: ThreadStats -> t.state == ThreadState.RECEIVING || t.state == ThreadState.CONNECTING }
     val indexed = threads.withIndex().toList()
@@ -598,7 +600,7 @@ private fun DoneSummary(parts: List<ThreadStats>, modifier: Modifier = Modifier)
 
 /** Çalışmayan (reddedilen, sırada bekleyen ya da durdurulan) parçaların tek kartta özeti. */
 @Composable
-private fun WaitingSummary(parts: List<ThreadStats>, running: Boolean, onVerify: () -> Unit, modifier: Modifier = Modifier) {
+private fun WaitingSummary(parts: List<ThreadStats>, running: Boolean, onVerify: (() -> Unit)?, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val now = System.currentTimeMillis()
     val nextRetry = parts.filter { it.state == ThreadState.REFUSED && it.retryAt > now }.minOfOrNull { it.retryAt }
@@ -623,7 +625,7 @@ private fun WaitingSummary(parts: List<ThreadStats>, running: Boolean, onVerify:
         if (reply != null) {
             Text(stringResource(R.string.error_server_reply), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
             Text(reply, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), color = colors.onSurface)
-            if (asksVerification(reply)) VerifyButton(onVerify)
+            if (onVerify != null && asksVerification(reply)) VerifyButton(onVerify)
         }
     }
 }
@@ -692,7 +694,7 @@ private fun ThreadRow(index: Int, t: ThreadStats, running: Boolean) {
 
 /** Hatanın ne olduğunu sade bir dille ve sunucunun kendi yanıtıyla açıklar. */
 @Composable
-private fun ErrorCard(item: DownloadItem, onVerify: () -> Unit) {
+private fun ErrorCard(item: DownloadItem, verified: Boolean, onVerify: () -> Unit) {
     val retrying = item.status == DownloadStatus.CONNECTING && item.errorMessage != null
     if (item.errorKind == null && !retrying) return
     val code = httpCodeOf(item.errorMessage)
@@ -717,7 +719,7 @@ private fun ErrorCard(item: DownloadItem, onVerify: () -> Unit) {
                     Text(it, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), color = onColor)
                 }
             }
-            if (item.errorKind == ErrorKind.CHALLENGE || asksVerification(item.errorMessage)) VerifyButton(onVerify)
+            if (item.errorKind == ErrorKind.CHALLENGE || !verified && asksVerification(item.errorMessage)) VerifyButton(onVerify)
         }
     }
 }

@@ -33,14 +33,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.saganak.R
-import kotlinx.coroutines.delay
 
-/**
- * İndirme adresini uygulama içi tarayıcıda açar; kullanıcı Cloudflare doğrulamasını kendisi geçer.
- * Doğrulama verdiği çerez ve tarayıcı kimliği indirmeye aktarılır.
- */
-@SuppressLint("SetJavaScriptEnabled")
-@OptIn(ExperimentalMaterial3Api::class)
+/** Doğrulamadan sonra tarayıcının indirmeye başladığı adres (yoksa null), çerezleri ve tarayıcı kimliği. */
+data class VerifyResult(val url: String?, val cookies: String, val userAgent: String)
+
+/** Var olan bir indirmenin doğrulaması: sonuç indirmeye aktarılır ve indirme sürer. */
 @Composable
 fun VerifyScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
     val all by vm.all.collectAsStateWithLifecycle()
@@ -49,25 +46,29 @@ fun VerifyScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
         LaunchedEffect(Unit) { onBack() }
         return
     }
-    val url = item.finalUrl ?: item.url
+    VerifyPage(item.finalUrl ?: item.url, onResult = {
+        vm.applyVerification(id, it.cookies, it.userAgent)
+        onBack()
+    }, onBack = onBack)
+}
+
+/**
+ * Adresi uygulama içi tarayıcıda açar; kullanıcı Cloudflare doğrulamasını kendisi geçer. Sayfa doğrulamadan sonra
+ * bir dosya indirmeye başlarsa (doğrudan ya da yönlendirmeyle) o adresle birlikte kendiliğinden dönülür.
+ */
+@SuppressLint("SetJavaScriptEnabled")
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun VerifyPage(url: String, onResult: (VerifyResult) -> Unit, onBack: () -> Unit) {
     var loading by remember { mutableStateOf(true) }
     var webView by remember { mutableStateOf<WebView?>(null) }
     var finished by remember { mutableStateOf(false) }
-    val finish = {
+    val finish = { target: String? ->
         if (!finished) {
             finished = true
-            val cookies = CookieManager.getInstance().getCookie(url).orEmpty()
-            val agent = webView?.settings?.userAgentString.orEmpty()
-            vm.applyVerification(id, cookies, agent)
-            onBack()
-        }
-    }
-    // Doğrulama geçilince Cloudflare "cf_clearance" çerezini verir; o an kendiliğinden dönülür.
-    LaunchedEffect(url) {
-        while (!finished) {
-            delay(700)
-            val cookies = CookieManager.getInstance().getCookie(url).orEmpty()
-            if (cookies.split(';').any { it.trim().startsWith("cf_clearance=") } && !loading) finish()
+            webView?.stopLoading()
+            val cookies = CookieManager.getInstance().getCookie(target ?: webView?.url ?: url).orEmpty()
+            onResult(VerifyResult(target, cookies, webView?.settings?.userAgentString.orEmpty()))
         }
     }
     DisposableEffect(Unit) {
@@ -81,7 +82,7 @@ fun VerifyScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
             TopAppBar(
                 title = { Text(stringResource(R.string.verify_title)) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } },
-                actions = { TextButton(onClick = finish) { Text(stringResource(R.string.verify_done)) } },
+                actions = { TextButton(onClick = { finish(null) }) { Text(stringResource(R.string.verify_done)) } },
             )
         },
     ) { padding ->
@@ -105,8 +106,8 @@ fun VerifyScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
                             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) { loading = true }
                             override fun onPageFinished(view: WebView, url: String?) { loading = false }
                         }
-                        // Doğrulama geçilince adres dosyanın kendisini vermeye başlar; tarayıcı indirmez, biz devralırız.
-                        setDownloadListener { _, _, _, _, _ -> finish() }
+                        // Tarayıcı dosyayı indirmez; adresi ve çerezleri alıp indirmeyi biz yaparız.
+                        setDownloadListener { target, _, _, _, _ -> finish(target) }
                         loadUrl(url)
                         webView = this
                     }
