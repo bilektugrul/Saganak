@@ -3,7 +3,7 @@
 Sayfadaki video, ses, resim, akış ve dosyaları yakalar; listeler, süzdürür ve seçilenleri Sağanak masaüstü
 uygulamasına gönderir (sayfa adresi, çerezler ve tarayıcı kimliğiyle birlikte). Uygulama kapalıysa açılır;
 kurulu değilse seçilenler Firefox'un kendi indiricisiyle, sayfa başlığı adlı bir klasöre indirilir.
-Akışlar (HLS/DASH) henüz gönderilmez.
+DRM'siz akışlar (HLS/DASH) da gönderilir; ayrı gelen görüntü ve ses izlerini uygulama ffmpeg ile birleştirir.
 
 ## Sağanak'a bağlantı
 

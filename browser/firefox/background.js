@@ -485,9 +485,12 @@ async function cookieHeader(url, tabUrl) {
   }
 }
 
-/** Sağanak'ın indirebildiği akışlar: DRM'siz HLS. DASH ve ayrı ses izli akışlar birleştirme ister. */
+/** Sağanak'ın indirebildiği akışlar: DRM'siz HLS ve DASH. Ayrı ses izleri uygulamada ffmpeg ile birleştirilir. */
 function streamRequest(item) {
-  if (item.drm || item.streamType !== "HLS") return null;
+  if (item.drm) return null;
+  // DASH'te görüntü ve ses hep ayrıdır: tanım gönderilir, uygulama en iyi kaliteyi ve tüm ses izlerini indirip birleştirir.
+  if (item.streamType === "DASH") return { url: item.url, fileName: item.name ? `${item.name}.mp4` : null };
+  if (item.streamType !== "HLS") return null;
   const separateAudio = (item.audioTracks || []).some((a) => a.url);
   // Ayrı ses izi varsa ana liste gönderilir; uygulama en iyi kaliteyi ve tüm ses izlerini indirip ffmpeg ile birleştirir.
   const url = separateAudio ? item.url : item.variantUrl || item.url;
