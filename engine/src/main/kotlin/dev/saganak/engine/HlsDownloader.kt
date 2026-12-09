@@ -60,7 +60,9 @@ class RateGate(
     }
 
     private val lock = Any()
-    private var allowed = (initial?.concurrent ?: maxConcurrent).coerceIn(1, maxConcurrent.coerceAtLeast(1))
+    /** Sınırı bilinmeyen sunucuya iki bağlantıyla başlanır, parçalar geldikçe artar (ani istek yağmuru yasak getirir). */
+    private var allowed = (initial?.concurrent ?: SLOW_START).coerceIn(1, maxConcurrent.coerceAtLeast(1))
+    private var everLimited = initial != null
     private var intervalMs = initial?.intervalMs ?: 0L
     private var longBan = initial?.longBan ?: false
     private var nextStart = 0L
@@ -74,25 +76,40 @@ class RateGate(
     val limited: Boolean get() = synchronized(lock) { intervalMs > 0 || allowed < maxConcurrent }
     val interval: Long get() = synchronized(lock) { intervalMs }
 
-    suspend fun acquire() {
-        while (true) {
-            val wait = synchronized(lock) {
-                val now = System.currentTimeMillis()
-                when {
-                    now < pauseUntil -> pauseUntil - now
-                    now < nextStart -> nextStart - now
-                    running < allowed -> {
-                        running++
-                        nextStart = now + intervalMs
-                        starts.addLast(now)
-                        while (starts.size > 20) starts.removeFirst()
-                        0L
+    /** Bekleyenlerin öncelikleri (parça sırası) ve sayıları; sıra küçük olan önce geçer. */
+    private val waiting = java.util.TreeMap<Long, Int>()
+
+    /**
+     * Bağlantı hakkı alır. Hak, bekleyenler arasında [priority] değeri en küçük olana verilir: parçalar dosyaya sırayla
+     * yazıldığından öndeki parçanın geride kalması tüm indirmeyi bekletir.
+     */
+    suspend fun acquire(priority: Long = Long.MAX_VALUE) {
+        synchronized(lock) { waiting.merge(priority, 1, Int::plus) }
+        try {
+            while (true) {
+                val wait = synchronized(lock) {
+                    val now = System.currentTimeMillis()
+                    when {
+                        now < pauseUntil -> pauseUntil - now
+                        priority > waiting.firstKey() -> 20L
+                        now < nextStart -> nextStart - now
+                        running < allowed -> {
+                            running++
+                            nextStart = now + intervalMs
+                            starts.addLast(now)
+                            while (starts.size > 20) starts.removeFirst()
+                            0L
+                        }
+                        else -> 20L
                     }
-                    else -> 50L
                 }
+                if (wait == 0L) return
+                delay(wait.coerceAtMost(1_000))
             }
-            if (wait == 0L) return
-            delay(wait.coerceAtMost(1_000))
+        } finally {
+            synchronized(lock) {
+                waiting.computeIfPresent(priority) { _, n -> if (n > 1) n - 1 else null }
+            }
         }
     }
 
@@ -100,6 +117,10 @@ class RateGate(
 
     fun succeeded() {
         val learned = synchronized(lock) {
+            if (!everLimited) {
+                if (++successes % SLOW_START_STEP == 0 && allowed < maxConcurrent) allowed++
+                return
+            }
             if (++successes < RECOVER_EVERY || (allowed >= maxConcurrent && (longBan || intervalMs == 0L))) return
             successes = 0
             if (allowed < maxConcurrent) allowed++
@@ -114,14 +135,16 @@ class RateGate(
         val result = synchronized(lock) {
             val now = System.currentTimeMillis()
             if (now < pauseUntil) return null
+            everLimited = true
             strikes++
             successes = 0
-            val backoff = if (retryAfterMs > 0) retryAfterMs.coerceAtMost(10 * 60_000L)
+            val backoff = if (retryAfterMs > 0) retryAfterMs.coerceAtMost(60 * 60_000L)
             else minOf(baseBackoffMs * 12, baseBackoffMs shl minOf(strikes - 1, 4))
             longBan = longBan || backoff >= 60_000
             val observed = if (starts.size >= 2) (starts.last() - starts.first()) / (starts.size - 1) else 0
-            val factor = if (longBan) 8 else 2
-            intervalMs = maxOf(intervalMs * 2, observed * factor, minIntervalMs).coerceAtMost(60_000)
+            // Uzun yasak koyan sunucuda deneme pahalıdır: en fazla saniyede bir istek.
+            val floor = if (longBan) maxOf(minIntervalMs, LONG_BAN_INTERVAL_MS) else minIntervalMs
+            intervalMs = maxOf(intervalMs * 2, observed * if (longBan) 8 else 2, floor).coerceAtMost(60_000)
             allowed = (allowed / 2).coerceAtLeast(1)
             pauseUntil = now + backoff
             backoff to Limits(allowed, intervalMs, longBan)
@@ -135,6 +158,9 @@ class RateGate(
 
     companion object {
         const val RECOVER_EVERY = 50
+        const val SLOW_START = 2
+        const val SLOW_START_STEP = 4
+        const val LONG_BAN_INTERVAL_MS = 1_000L
     }
 }
 
@@ -335,7 +361,7 @@ class HlsDownloader(
             var received = 0L
             var retryIn = 0L
             val gated = index >= 0
-            if (gated) gate.acquire()
+            if (gated) gate.acquire(index)
             active.incrementAndGet()
             try {
                 val b = Http.requestBuilder(url, options)
@@ -376,8 +402,7 @@ class HlsDownloader(
                 if (e.httpCode == 429 || e.httpCode == 503) {
                     if (System.currentTimeMillis() - lastProgressAt > rateLimitGiveUpMs) throw e
                     gate.limited(e.retryAfterMs)?.let { wait ->
-                        onEvent(EngineEvent.ServerLimit(gate.limit))
-                        onEvent(EngineEvent.ConnectionRefused(index, e.message ?: "", gate.limit, wait))
+                        onEvent(EngineEvent.RequestLimit(gate.interval, gate.limit, wait, e.message ?: ""))
                     }
                     retryIn = 500
                 } else {

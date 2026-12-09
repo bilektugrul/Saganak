@@ -729,7 +729,10 @@ class DownloadController(
             )
         }
         val downloader = if (downloaders.size == 1) downloaders.single() else CombinedDownloader(downloaders)
-        log.log(LogLevel.INFO, LogCategory.CONNECTION, Res.string.log_connections, connections, item = item)
+        log.log(LogLevel.INFO, LogCategory.CONNECTION, Res.string.log_connections, minOf(connections, gate.limit), item = item)
+        gate.waitingMs().takeIf { it > 0 }?.let {
+            log.log(LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_request_wait, log.duration(it / 1000), item = item)
+        }
         r.downloader = downloader
         r.meter.reset()
         r.url = item.url
@@ -935,6 +938,12 @@ class DownloadController(
                 log.log(LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_server_limit, e.limit, item = item)
                 if (item.mimeType != Hls.MIME) rememberLimit(item.finalUrl ?: item.url, e.limit)
             }
+            is EngineEvent.RequestLimit ->
+                log.log(
+                    LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_request_limit,
+                    "%.1f".format(e.intervalMs / 1000.0), e.connections, log.duration(e.retryInMs / 1000),
+                    item = item, detail = e.message,
+                )
             is EngineEvent.SegmentRetry ->
                 log.log(LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_segment_retry, e.attempt, e.maxAttempts, item = item, detail = e.message)
             EngineEvent.RestartingFromZero ->

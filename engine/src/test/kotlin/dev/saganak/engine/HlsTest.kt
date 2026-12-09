@@ -160,14 +160,19 @@ class HlsTest {
         ).run()
         assertArrayEquals(segs.fold(ByteArray(0)) { a, b -> a + b }, sink.bytes)
         assertTrue("sınıra takılmış olmalı", refused.get() > 0)
-        assertEquals("sınıra takılınca bağlantı yarıya inmeli", 4, learned.first().concurrent)
+        assertTrue("sınıra takılınca bağlantı azalmalı: ${learned.first()}", learned.first().concurrent < 8)
         assertTrue("istekler aralıklanmalı: ${learned.first()}", learned.first().intervalMs >= 20)
         assertTrue("istek sınırı denemeleri yeniden deneme hakkını tüketmemeli", events.none { it is EngineEvent.SegmentRetry })
     }
 
     @Test fun gateSlowsOnLimitAndRecovers(): Unit = runBlocking {
         val learned = ArrayList<RateGate.Limits>()
-        val gate = RateGate(8, baseBackoffMs = 1, minIntervalMs = 1) { learned += it }
+        val fresh = RateGate(8)
+        assertEquals("bilinmeyen sunucuya iki bağlantıyla başlanır", RateGate.SLOW_START, fresh.limit)
+        repeat(RateGate.SLOW_START_STEP) { fresh.succeeded() }
+        assertEquals(RateGate.SLOW_START + 1, fresh.limit)
+
+        val gate = RateGate(8, baseBackoffMs = 1, initial = RateGate.Limits(8, 0), minIntervalMs = 1) { learned += it }
         repeat(20) { gate.acquire(); gate.release(); delay(10) }
         gate.limited(0)
         assertEquals(4, gate.limit)
@@ -181,7 +186,8 @@ class HlsTest {
         val banned = RateGate(8, minIntervalMs = 1)
         repeat(20) { banned.acquire(); banned.release(); delay(10) }
         assertEquals(5 * 60_000L, banned.limited(5 * 60_000L))
-        assertTrue("uzun yasakta çok daha yavaş: ${banned.interval}", banned.interval >= 70)
+        assertTrue("uzun yasakta en fazla saniyede bir istek: ${banned.interval}", banned.interval >= RateGate.LONG_BAN_INTERVAL_MS)
+        assertEquals("Retry-After tam uygulanır", 30 * 60_000L, RateGate(8, minIntervalMs = 1).limited(30 * 60_000L))
         val before = banned.interval
         repeat(RateGate.RECOVER_EVERY) { banned.succeeded() }
         assertEquals("uzun yasak koyan sunucuda aralık kısalmamalı", before, banned.interval)
