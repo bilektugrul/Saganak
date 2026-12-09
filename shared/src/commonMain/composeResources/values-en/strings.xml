@@ -469,4 +469,5 @@
     <string name="verify_unavailable">Bot check isn't available on desktop yet</string>
     <string name="desktop_select_download">Select a download to see its details</string>
     <string name="location_browse_desc_desktop">Any folder on this computer</string>
+    <string name="log_stream_detected">HLS stream: %1$d segments, %2$s, %3$s</string>
 </resources>

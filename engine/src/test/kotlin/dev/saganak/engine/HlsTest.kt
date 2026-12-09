@@ -1,0 +1,138 @@
+package dev.saganak.engine
+
+import com.sun.net.httpserver.HttpServer
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.net.InetSocketAddress
+import java.util.concurrent.atomic.AtomicInteger
+import javax.crypto.Cipher
+import javax.crypto.spec.IvParameterSpec
+import javax.crypto.spec.SecretKeySpec
+import kotlin.random.Random
+
+class HlsTest {
+
+    private val client = Http.newClient(readTimeoutSec = 10)
+    private val random = Random(5)
+    private val key = random.nextBytes(16)
+    private val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A) + random.nextBytes(300)
+
+    /** Gerçeğe benzer TS parçası: her 188 baytlık paket 0x47 ile başlar. */
+    private fun tsSegment(packets: Int) = ByteArray(packets * 188).also { b ->
+        random.nextBytes(b)
+        for (p in 0 until packets) b[p * 188] = 0x47
+    }
+
+    private val plain = List(6) { tsSegment(200 + it) }
+    private val files = HashMap<String, ByteArray>()
+    private val hits = AtomicInteger()
+    private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+        createContext("/") { ex ->
+            hits.incrementAndGet()
+            val body = files[ex.requestURI.path]
+            if (body == null) {
+                ex.sendResponseHeaders(404, -1)
+            } else {
+                ex.responseHeaders.add("Content-Type", if (ex.requestURI.path.endsWith(".txt")) "text/plain" else "image/png")
+                ex.sendResponseHeaders(200, body.size.toLong())
+                ex.responseBody.use { it.write(body) }
+            }
+            ex.close()
+        }
+        executor = java.util.concurrent.Executors.newCachedThreadPool()
+        start()
+    }
+    private val base = "http://127.0.0.1:${server.address.port}"
+
+    @After fun stop() = server.stop(0)
+
+    private fun encrypt(data: ByteArray, sequence: Long): ByteArray {
+        val iv = java.nio.ByteBuffer.allocate(16).putLong(8, sequence).array()
+        return Cipher.getInstance("AES/CBC/PKCS5Padding").apply { init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), IvParameterSpec(iv)) }.doFinal(data)
+    }
+
+    /** Ana liste ".txt", kalite listesi ve parçalar resim kılığında; parçalar AES-128 ile şifreli. */
+    private fun publish() {
+        files["/key.bin"] = key
+        files["/master.txt"] = """
+            #EXTM3U
+            #EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360
+            low/list.txt
+            #EXT-X-STREAM-INF:BANDWIDTH=5000000,RESOLUTION=1920x1080,CODECS="avc1.640028,mp4a.40.2"
+            high/list.txt
+        """.trimIndent().toByteArray()
+        files["/low/list.txt"] = "#EXTM3U\n#EXTINF:4,\nnope.png\n#EXT-X-ENDLIST\n".toByteArray()
+        val list = StringBuilder("#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:10\n#EXT-X-KEY:METHOD=AES-128,URI=\"/key.bin\"\n")
+        plain.forEachIndexed { i, seg ->
+            list.append("#EXTINF:4.0,\nseg$i.png\n")
+            files["/high/seg$i.png"] = png + encrypt(seg, 10L + i)
+        }
+        list.append("#EXT-X-ENDLIST\n")
+        files["/high/list.txt"] = list.toString().toByteArray()
+    }
+
+    @Test fun parsesMasterAndMediaDetails() {
+        val master = Hls.parse(
+            "#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",NAME=\"Türkçe\",URI=\"aud.m3u8\"\n" +
+                "#EXT-X-STREAM-INF:BANDWIDTH=9000000,CODECS=\"avc1.640028\",AUDIO=\"a\"\nvideo-only.m3u8\n" +
+                "#EXT-X-STREAM-INF:BANDWIDTH=3000000,CODECS=\"avc1.4d401f,mp4a.40.2\",AUDIO=\"a\"\nmuxed.m3u8\n",
+            "https://cdn.example/path/master.m3u8",
+        ) as HlsMaster
+        assertEquals(2, master.variants.size)
+        assertEquals("https://cdn.example/path/muxed.m3u8", Hls.bestVariant(master)!!.url)
+
+        val media = Hls.parse(
+            "#EXTM3U\n#EXT-X-MAP:URI=\"init.mp4\"\n#EXT-X-KEY:METHOD=AES-128,URI=\"k\",IV=0x000000000000000000000000000000FF\n" +
+                "#EXT-X-BYTERANGE:1000@0\n#EXTINF:6,\nall.m4s\n#EXT-X-BYTERANGE:500\n#EXTINF:6,\nall.m4s\n#EXT-X-ENDLIST",
+            "https://cdn.example/v/list.m3u8",
+        ) as HlsMedia
+        assertEquals("mp4", media.extension)
+        assertEquals(0L..999L, media.segments[0].range)
+        assertEquals(1000L..1499L, media.segments[1].range)
+        assertEquals(0xFF.toByte(), media.segments[0].key!!.iv!![15])
+        assertEquals(12.0, media.duration, 0.001)
+    }
+
+    @Test fun disguisedEncryptedStreamIsJoinedByteExact(): Unit = runBlocking {
+        publish()
+        val (url, media) = Hls.loadMedia(client, "$base/master.txt", RequestOptions())!!
+        assertEquals("$base/high/list.txt", url)
+        val sink = MemorySink(0)
+        val checkpoints = ArrayList<HlsProgress>()
+        val d = HlsDownloader(client, media, RequestOptions(), 4, sink, onCheckpoint = { checkpoints += it }, checkpointIntervalMs = 0)
+        val result = d.run()
+        val expected = plain.fold(ByteArray(0)) { a, b -> a + b }
+        assertArrayEquals(expected, sink.bytes)
+        assertEquals(HlsProgress(6, expected.size.toLong()), result)
+        assertEquals(expected.size.toLong(), d.totalBytes)
+        assertEquals(result, checkpoints.last())
+    }
+
+    @Test fun resumesAfterWrittenSegments(): Unit = runBlocking {
+        publish()
+        val (_, media) = Hls.loadMedia(client, "$base/high/list.txt", RequestOptions())!!
+        val firstTwo = plain[0] + plain[1]
+        val sink = MemorySink(0).apply { bytes = firstTwo + ByteArray(1234) }
+        hits.set(0)
+        HlsDownloader(client, media, RequestOptions(), 2, sink, resume = HlsProgress(2, firstTwo.size.toLong())).run()
+        assertArrayEquals(plain.fold(ByteArray(0)) { a, b -> a + b }, sink.bytes)
+        assertEquals("yalnızca kalan 4 parça ve anahtar", 5, hits.get())
+    }
+
+    @Test fun plainFilesAreNotPlaylists(): Unit = runBlocking {
+        files["/doc.txt"] = "merhaba".toByteArray()
+        assertNull(Hls.loadMedia(client, "$base/doc.txt", RequestOptions()))
+        assertTrue(Hls.isPlaylist("﻿\n#EXTM3U\n"))
+    }
+
+    @Test fun liveStreamsAreRejected(): Unit = runBlocking {
+        val media = Hls.parse("#EXTM3U\n#EXTINF:4,\na.ts\n", "$base/live.m3u8") as HlsMedia
+        val error = runCatching { HlsDownloader(client, media, RequestOptions(), 1, MemorySink(0)).run() }.exceptionOrNull()
+        assertTrue(error is DownloadError.Unknown)
+    }
+}

@@ -1,0 +1,316 @@
+package dev.saganak.engine
+
+import dev.saganak.engine.Http.await
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.nio.ByteBuffer
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
+import javax.crypto.Cipher
+import javax.crypto.spec.IvParameterSpec
+import javax.crypto.spec.SecretKeySpec
+
+/** İndirmenin arayüze ve denetleyiciye gösterdiği ortak durum. */
+interface Downloader {
+    val downloadedBytes: Long
+    /** Bilinen ya da tahmin edilen toplam; bilinmiyorsa -1. */
+    val totalBytes: Long
+    val connectionCount: Int
+    val serverConnectionLimit: Int
+    fun segmentInfos(): List<SegmentInfo>
+}
+
+/** HLS indirmesinin kalıcı durumu: baştan kaç parça ve kaç bayt diske yazıldı. */
+data class HlsProgress(val segments: Int, val bytes: Long) {
+    fun encode() = "hls:$segments:$bytes"
+
+    companion object {
+        fun decode(text: String?): HlsProgress? {
+            val p = text?.split(':') ?: return null
+            if (p.size != 3 || p[0] != "hls") return null
+            return HlsProgress(p[1].toIntOrNull() ?: return null, p[2].toLongOrNull() ?: return null)
+        }
+    }
+}
+
+/**
+ * HLS medya listesini tek dosyada birleştirir. Parçalar [connections] bağlantıyla paralel indirilir ama dosyaya sırayla
+ * yazılır; böylece kaldığı yerden devam için yalnızca yazılmış parça sayısı ve bayt konumu yeterlidir.
+ * AES-128 şifreli parçalar çözülür; resim kılığına sokulmuş (başına PNG/JPEG başlığı eklenmiş) TS parçaları ayıklanır.
+ */
+class HlsDownloader(
+    private val client: OkHttpClient,
+    private val media: HlsMedia,
+    private val options: RequestOptions,
+    private val connections: Int,
+    private val sink: RandomAccessSink,
+    resume: HlsProgress? = null,
+    private val throttles: List<Throttle> = emptyList(),
+    private val networkGate: suspend () -> Unit = {},
+    private val onCheckpoint: (HlsProgress) -> Unit = {},
+    private val checkpointIntervalMs: Long = 2_000,
+    private val maxRetries: Int = 8,
+    private val onEvent: (EngineEvent) -> Unit = {},
+) : Downloader {
+
+    private val segments = media.segments
+    private val startIndex = resume?.segments?.coerceIn(0, segments.size) ?: 0
+    private val written = AtomicLong(if (startIndex > 0) resume!!.bytes else 0)
+    private val doneCount = AtomicInteger(startIndex)
+    /** Alınmış ama henüz dosyaya yazılmamış baytlar. */
+    private val pending = AtomicLong(0)
+    private val active = AtomicInteger(0)
+    private val keys = ConcurrentHashMap<String, ByteArray>()
+    private val keyLock = Mutex()
+    @Volatile private var finished = false
+
+    override val downloadedBytes: Long get() = written.get() + pending.get()
+
+    override val totalBytes: Long
+        get() {
+            if (finished) return written.get()
+            val done = doneCount.get()
+            if (done == 0) return -1
+            val estimate = written.get() * segments.size / done
+            return maxOf(estimate, downloadedBytes + 1)
+        }
+
+    override val connectionCount: Int get() = active.get()
+    override val serverConnectionLimit: Int get() = 0
+
+    override fun segmentInfos(): List<SegmentInfo> {
+        val total = totalBytes
+        val state = SegmentState(0, if (total > 0) total - 1 else -1, downloadedBytes)
+        return listOf(SegmentInfo(state, active = !finished, connected = active.get() > 0, worker = 0))
+    }
+
+    suspend fun run(): HlsProgress = withContext(Dispatchers.IO) {
+        if (!media.endList) throw DownloadError.Unknown("Canlı yayınlar henüz indirilemiyor")
+        if (segments.isEmpty()) throw DownloadError.Unknown("Listede parça yok")
+        sink.truncate(written.get())
+        if (startIndex == 0) {
+            media.init?.let { init ->
+                val data = fetch(init.url, init.range, -1)
+                write(data)
+            }
+        }
+        val workers = connections.coerceIn(1, 16)
+        val ordered = Channel<Pair<Int, CompletableDeferred<Fetched>>>(workers * 2)
+        val work = Channel<Pair<Int, CompletableDeferred<Fetched>>>(Channel.UNLIMITED)
+        var lastCheckpoint = System.currentTimeMillis()
+        coroutineScope {
+            launch {
+                for (i in startIndex until segments.size) {
+                    val d = CompletableDeferred<Fetched>()
+                    ordered.send(i to d)
+                    work.send(i to d)
+                }
+                ordered.close()
+                work.close()
+            }
+            repeat(workers) {
+                launch {
+                    for ((i, d) in work) {
+                        try {
+                            d.complete(segment(i))
+                        } catch (e: Throwable) {
+                            d.completeExceptionally(e)
+                            throw e
+                        }
+                    }
+                }
+            }
+            for ((i, d) in ordered) {
+                val f = d.await()
+                write(f.data)
+                pending.addAndGet(-f.raw.toLong())
+                doneCount.set(i + 1)
+                val now = System.currentTimeMillis()
+                if (now - lastCheckpoint >= checkpointIntervalMs) {
+                    checkpoint()
+                    lastCheckpoint = now
+                }
+            }
+        }
+        finished = true
+        checkpoint()
+        HlsProgress(segments.size, written.get())
+    }
+
+    private fun checkpoint() {
+        try {
+            sink.sync()
+            onCheckpoint(HlsProgress(doneCount.get(), written.get()))
+        } catch (e: IOException) {
+            onEvent(EngineEvent.CheckpointFailed(e.message ?: e.javaClass.simpleName))
+        }
+    }
+
+    private fun write(data: ByteArray) {
+        try {
+            sink.write(written.get(), ByteBuffer.wrap(data))
+        } catch (e: IOException) {
+            throw DownloadError.Storage(e.message ?: e.javaClass.simpleName, e)
+        }
+        written.addAndGet(data.size.toLong())
+    }
+
+    private class Fetched(val raw: Int, val data: ByteArray)
+
+    private suspend fun segment(i: Int): Fetched {
+        val seg = segments[i]
+        val raw = fetch(seg.url, seg.range, i.toLong())
+        val key = seg.key
+        val plain = if (key == null) raw else decrypt(raw, key, seg.sequence)
+        return Fetched(raw.size, if (media.init == null) stripDisguise(plain) else plain)
+    }
+
+    private suspend fun fetch(url: String, range: LongRange?, index: Long): ByteArray {
+        var attempt = 0
+        while (true) {
+            networkGate()
+            var received = 0L
+            active.incrementAndGet()
+            try {
+                val b = Http.requestBuilder(url, options)
+                range?.let { b.header("Range", "bytes=${it.first}-${it.last}") }
+                val resp = try {
+                    client.newCall(b.build()).await()
+                } catch (e: IOException) {
+                    throw DownloadError.Network(e.message ?: e.javaClass.simpleName, e)
+                }
+                resp.use {
+                    if (Http.isChallenge(resp)) throw DownloadError.Challenge(resp.code, Http.describe(resp))
+                    if (!resp.isSuccessful) {
+                        if (resp.code == 408 || resp.code == 429 || resp.code >= 500) {
+                            throw DownloadError.Network(Http.describe(resp), httpCode = resp.code, retryAfterMs = Http.retryAfterMs(resp.header("Retry-After")) ?: 0)
+                        }
+                        throw DownloadError.Http(resp.code, Http.describe(resp))
+                    }
+                    val out = ByteArrayOutputStream(resp.body.contentLength().takeIf { it in 1..(64L shl 20) }?.toInt() ?: (256 * 1024))
+                    val buf = ByteArray(64 * 1024)
+                    val input = resp.body.byteStream()
+                    try {
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            for (t in throttles) t.acquire(n)
+                            out.write(buf, 0, n)
+                            received += n
+                            pending.addAndGet(n.toLong())
+                        }
+                    } catch (e: IOException) {
+                        throw DownloadError.Network(e.message ?: e.javaClass.simpleName, e)
+                    }
+                    if (index < 0) pending.addAndGet(-received)
+                    return out.toByteArray()
+                }
+            } catch (e: DownloadError.Network) {
+                pending.addAndGet(-received)
+                attempt++
+                if (attempt > maxRetries) throw e
+                onEvent(EngineEvent.SegmentRetry(index, e.message ?: "", attempt, maxRetries))
+                delay(maxOf(minOf(30_000L, 1_000L shl minOf(attempt - 1, 5)), e.retryAfterMs))
+            } finally {
+                active.decrementAndGet()
+            }
+        }
+    }
+
+    private suspend fun keyBytes(key: HlsKey): ByteArray {
+        val uri = key.uri ?: throw DownloadError.Unknown("Şifre anahtarının adresi yok")
+        keys[uri]?.let { return it }
+        return keyLock.withLock {
+            keys[uri] ?: fetch(uri, null, -1).also { data ->
+                if (data.size != 16) throw DownloadError.Unknown("Şifre anahtarı geçersiz (${data.size} bayt)")
+                keys[uri] = data
+            }
+        }
+    }
+
+    private suspend fun decrypt(data: ByteArray, key: HlsKey, sequence: Long): ByteArray {
+        if (key.method != "AES-128") throw DownloadError.Unknown("${key.method} şifreli (DRM) akışlar indirilemez")
+        val secret = SecretKeySpec(keyBytes(key), "AES")
+        val iv = key.iv ?: ByteBuffer.allocate(16).putLong(8, sequence).array()
+        val direct = if (data.size % 16 == 0) decryptFrom(data, 0, secret, iv) else null
+        if (direct != null && (media.init != null || direct.firstOrNull() == SYNC)) return direct
+        // Şifreli verinin başına sahte resim başlığı eklenmiş olabilir: şifreli kısmın başladığı yer aranır.
+        if (media.init == null) {
+            findCipherStart(data, secret, iv)?.let { start -> decryptFrom(data, start, secret, iv)?.let { return it } }
+        }
+        return direct ?: throw DownloadError.Unknown("Parça çözülemedi (${data.size} bayt)")
+    }
+
+    private fun decryptFrom(data: ByteArray, start: Int, secret: SecretKeySpec, iv: ByteArray): ByteArray? {
+        val len = data.size - start
+        if (len <= 0 || len % 16 != 0) return null
+        return runCatching {
+            Cipher.getInstance("AES/CBC/PKCS5Padding").apply { init(Cipher.DECRYPT_MODE, secret, IvParameterSpec(iv)) }.doFinal(data, start, len)
+        }.recoverCatching {
+            // Bazı sunucular dolgusuz şifreler.
+            Cipher.getInstance("AES/CBC/NoPadding").apply { init(Cipher.DECRYPT_MODE, secret, IvParameterSpec(iv)) }.doFinal(data, start, len)
+        }.getOrNull()
+    }
+
+    /**
+     * CBC'de her blok, bir önceki şifreli blokla çözülebilir; bu yüzden aday başlangıçlarda yalnızca birkaç blok çözülüp
+     * TS eşzaman baytları (0., 188. ve 376. konumda 0x47) aranır.
+     */
+    private fun findCipherStart(data: ByteArray, secret: SecretKeySpec, iv: ByteArray): Int? {
+        val ecb = Cipher.getInstance("AES/ECB/NoPadding").apply { init(Cipher.DECRYPT_MODE, secret) }
+        fun plainByte(start: Int, offset: Int): Byte? {
+            val block = offset / 16
+            val at = start + block * 16
+            if (at + 16 > data.size) return null
+            val decrypted = ecb.doFinal(data, at, 16)
+            val previous = if (block == 0) iv[offset % 16] else data[at - 16 + offset % 16]
+            return (decrypted[offset % 16].toInt() xor previous.toInt()).toByte()
+        }
+        var start = data.size % 16
+        val limit = minOf(data.size - 16, 256 * 1024)
+        while (start <= limit) {
+            if (plainByte(start, 0) == SYNC && plainByte(start, TS_PACKET).let { it == null || it == SYNC } &&
+                plainByte(start, 2 * TS_PACKET).let { it == null || it == SYNC }
+            ) return start
+            start += 16
+        }
+        return null
+    }
+
+    companion object {
+        private const val TS_PACKET = 188
+        private const val SYNC = 0x47.toByte()
+
+        /**
+         * MPEG-TS paketleri 0x47 ile başlar ve 188 baytta bir tekrarlar. Başına sahte resim başlığı eklenmiş parçalarda
+         * gerçek akışın başladığı ilk konum aranır; bulunamazsa veri olduğu gibi bırakılır.
+         */
+        fun stripDisguise(data: ByteArray): ByteArray {
+            if (data.isEmpty() || isTsAt(data, 0)) return data
+            val limit = minOf(data.size - 1, 256 * 1024)
+            for (o in 1..limit) {
+                if (isTsAt(data, o)) return data.copyOfRange(o, data.size)
+            }
+            return data
+        }
+
+        private fun isTsAt(data: ByteArray, o: Int): Boolean {
+            if (data[o] != SYNC) return false
+            val checks = minOf(3, (data.size - o - 1) / TS_PACKET)
+            if (checks == 0) return data.size - o == TS_PACKET || data.size - o < TS_PACKET && o == 0
+            for (k in 1..checks) if (data[o + k * TS_PACKET] != SYNC) return false
+            return true
+        }
+    }
+}

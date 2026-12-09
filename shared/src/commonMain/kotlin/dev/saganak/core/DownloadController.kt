@@ -16,9 +16,16 @@ import dev.saganak.engine.ProbeResult
 import dev.saganak.engine.ResumeSupport
 import dev.saganak.engine.Prober
 import dev.saganak.engine.SegmentState
+import dev.saganak.engine.Downloader
+import dev.saganak.engine.Hls
+import dev.saganak.engine.HlsDownloader
+import dev.saganak.engine.HlsMedia
+import dev.saganak.engine.HlsProgress
 import dev.saganak.engine.SegmentedDownloader
 import dev.saganak.engine.SpeedMeter
 import dev.saganak.engine.Throttle
+import dev.saganak.engine.RandomAccessSink
+import dev.saganak.storage.DownloadTarget
 import dev.saganak.storage.Storage
 import kotlinx.coroutines.CancellationException
 import dev.saganak.data.LogCategory
@@ -101,7 +108,7 @@ class DownloadController(
     private class Running(val id: Long) {
         lateinit var job: Job
         @Volatile var stopReason: StopReason? = null
-        @Volatile var downloader: SegmentedDownloader? = null
+        @Volatile var downloader: Downloader? = null
         val throttle = Throttle(0)
         val meter = SpeedMeter()
         val history = ArrayDeque<Long>()
@@ -573,6 +580,22 @@ class DownloadController(
             } ?: return
         }
 
+        val stream = if (mayBeHls(item)) Hls.loadMedia(client, item.finalUrl ?: item.url, item.options)?.second else null
+        if (stream != null) {
+            val fresh = HlsProgress.decode(item.segments) == null
+            item = repo.update(id) {
+                it.copy(
+                    mimeType = Hls.MIME, resumeSupport = ResumeSupport.SUPPORTED,
+                    fileName = if (it.partRef == null) streamFileName(it.fileName, stream.extension) else it.fileName,
+                    totalBytes = if (fresh) -1 else it.totalBytes,
+                )
+            } ?: return
+            log.log(
+                LogLevel.INFO, LogCategory.PROBE, Res.string.log_stream_detected,
+                stream.segments.size, log.duration(stream.duration.toLong()), stream.extension.uppercase(), item = item,
+            )
+        }
+
         val policy = prefs.current.conflictPolicy
         val existingPart = item.partRef
         if (existingPart == null || !storage.target(item).exists(existingPart)) {
@@ -588,7 +611,12 @@ class DownloadController(
 
         val total = item.totalBytes
         val sink = withContext(Dispatchers.IO) {
-            target.openSink(partRef, if (prefs.current.preallocate && total > 0) total else -1)
+            target.openSink(partRef, if (stream == null && prefs.current.preallocate && total > 0) total else -1)
+        }
+        r.throttle.bytesPerSecond = item.speedLimit
+        if (stream != null) {
+            runStream(r, item, stream, sink)
+            return
         }
         val spec = DownloadSpec(
             url = item.url,
@@ -599,7 +627,6 @@ class DownloadController(
             lastModified = item.lastModified,
             connections = item.connections.coerceIn(1, 32),
         )
-        r.throttle.bytesPerSecond = item.speedLimit
         val downloader = SegmentedDownloader(
             client = client,
             spec = spec,
@@ -639,6 +666,73 @@ class DownloadController(
         } finally {
             ticker.cancel()
         }
+        finish(r, item, downloader, target, partRef)
+    }
+
+    /** HLS akışı: parçalar sırayla tek dosyada birleşir; ilerleme "hls:parça:bayt" olarak saklanır. */
+    private suspend fun runStream(r: Running, item: DownloadItem, stream: HlsMedia, sink: RandomAccessSink) {
+        val id = r.id
+        val connections = item.connections.coerceIn(1, 16)
+        val downloader = HlsDownloader(
+            client = client,
+            media = stream,
+            options = item.options,
+            connections = connections,
+            sink = sink,
+            resume = HlsProgress.decode(item.segments),
+            throttles = listOf(r.throttle, globalThrottle),
+            networkGate = { awaitNetwork(r) },
+            onCheckpoint = { p ->
+                val estimate = r.downloader?.totalBytes ?: -1
+                repo.update(id) {
+                    it.copy(
+                        segments = p.encode(), downloadedBytes = p.bytes,
+                        totalBytes = if (estimate > 0) estimate else it.totalBytes, activeMs = r.activeMs(),
+                    )
+                }
+            },
+            onEvent = { onEngineEvent(item, it) },
+        )
+        log.log(LogLevel.INFO, LogCategory.CONNECTION, Res.string.log_connections, connections, item = item)
+        r.downloader = downloader
+        r.meter.reset()
+        r.url = item.url
+        r.lastDownloaded = downloader.downloadedBytes
+        r.sessionStart = System.currentTimeMillis()
+        setStatus(id, DownloadStatus.DOWNLOADING)
+        val ticker = scope.launch {
+            while (isActive) {
+                publishLive(r)
+                delay(500)
+            }
+        }
+        try {
+            sink.use { downloader.run() }
+        } finally {
+            ticker.cancel()
+        }
+        val target = storage.target(item)
+        finish(r, item, downloader, target, item.partRef!!)
+    }
+
+    private fun mayBeHls(item: DownloadItem): Boolean {
+        val mime = item.mimeType?.lowercase()
+        if (HlsProgress.decode(item.segments) != null || Hls.looksLikeHls(item.finalUrl ?: item.url, mime)) return true
+        // Listeler çoğu zaman ".txt" ya da uzantısız adla, metin ya da ikili türle sunulur; küçük dosyaların başına bakılır.
+        val small = item.totalBytes in 0..(8L shl 20) || item.totalBytes < 0
+        return small && (mime == null || mime.startsWith("text/") || mime.contains("octet-stream") || mime.contains("json"))
+    }
+
+    private fun streamFileName(name: String, ext: String): String {
+        val dot = name.lastIndexOf('.')
+        val base = if (dot > 0) name.substring(0, dot) else name
+        return "${base.ifBlank { "video" }}.$ext"
+    }
+
+    private suspend fun finish(r: Running, started: DownloadItem, downloader: Downloader, target: DownloadTarget, partRef: String) {
+        val id = r.id
+        var item = started
+        val policy = prefs.current.conflictPolicy
         publishLive(r)
         val active = r.activeMs()
         r.baseActiveMs = active

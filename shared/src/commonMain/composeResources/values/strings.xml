@@ -481,4 +481,5 @@
     <string name="verify_unavailable">Bot doğrulaması masaüstünde henüz yok</string>
     <string name="desktop_select_download">Ayrıntıları görmek için bir indirme seçin</string>
     <string name="location_browse_desc_desktop">Bilgisayardaki herhangi bir klasör</string>
+    <string name="log_stream_detected">HLS akışı: %1$d parça, %2$s, %3$s</string>
 </resources>

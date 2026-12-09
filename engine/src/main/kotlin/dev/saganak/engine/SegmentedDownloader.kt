@@ -47,7 +47,7 @@ class SegmentedDownloader(
     private val checkpointIntervalMs: Long = 2_000,
     private val restartIfNotResumable: Boolean = true,
     private val onEvent: (EngineEvent) -> Unit = {},
-) {
+) : Downloader {
     private class Seg(start: Long, end: Long, pos: Long) {
         @Volatile var start: Long = start
         @Volatile var end: Long = end
@@ -114,17 +114,17 @@ class SegmentedDownloader(
 
     // --- Gözlem (UI) ---
 
-    val downloadedBytes: Long get() = downloaded.get()
-    val totalBytes: Long get() = knownTotal
-    val connectionCount: Int get() = activeConnections.get()
+    override val downloadedBytes: Long get() = downloaded.get()
+    override val totalBytes: Long get() = knownTotal
+    override val connectionCount: Int get() = activeConnections.get()
     fun segmentsSnapshot(): List<SegmentState> = segments.map { it.state() }
-    fun segmentInfos(): List<SegmentInfo> = segments.map { SegmentInfo(it.state(), it.active, it.connected, it.lastError, it.retryAt, it.worker) }
+    override fun segmentInfos(): List<SegmentInfo> = segments.map { SegmentInfo(it.state(), it.active, it.connected, it.lastError, it.retryAt, it.worker) }
 
     /**
      * Sunucu fazladan bağlantıları reddettiyse o anda veri alan bağlantı sayısı (sunucunun sınırı); yoksa 0.
      * Birçok dosya sunucusu aynı istemciye aynı anda yalnızca birkaç bağlantı açtırır.
      */
-    val serverConnectionLimit: Int get() = if (refusedAny) peakReceiving.get() else 0
+    override val serverConnectionLimit: Int get() = if (refusedAny) peakReceiving.get() else 0
 
     // --- Çalıştırma ---
 

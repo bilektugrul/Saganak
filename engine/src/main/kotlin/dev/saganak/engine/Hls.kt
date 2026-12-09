@@ -1,0 +1,197 @@
+package dev.saganak.engine
+
+import dev.saganak.engine.Http.await
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import java.io.IOException
+
+sealed interface HlsPlaylist
+
+data class HlsVariant(
+    val url: String,
+    val bandwidth: Long,
+    val resolution: String?,
+    val codecs: String?,
+    val audioGroup: String?,
+)
+
+data class HlsRendition(val type: String, val groupId: String?, val name: String?, val url: String?)
+
+data class HlsMaster(val variants: List<HlsVariant>, val renditions: List<HlsRendition>) : HlsPlaylist
+
+class HlsKey(val method: String, val uri: String?, val iv: ByteArray?)
+
+data class HlsInit(val url: String, val range: LongRange?)
+
+data class HlsSegment(val url: String, val duration: Double, val sequence: Long, val key: HlsKey?, val range: LongRange?)
+
+data class HlsMedia(
+    val segments: List<HlsSegment>,
+    val endList: Boolean,
+    val init: HlsInit?,
+) : HlsPlaylist {
+    val duration: Double get() = segments.sumOf { it.duration }
+    /** fMP4 parçaları (EXT-X-MAP) birleşince MP4, MPEG-TS parçaları birleşince TS olur. */
+    val extension: String get() = if (init != null) "mp4" else "ts"
+}
+
+/** HLS (m3u8) listeleri: ayrıştırma ve indirilecek medya listesinin seçimi. */
+object Hls {
+
+    const val MIME = "application/vnd.apple.mpegurl"
+
+    /** Liste adları çoğu zaman gizlenir (".txt", uzantısız); içerik "#EXTM3U" ile başlar. */
+    fun isPlaylist(text: String): Boolean = text.trimStart('﻿', ' ', '\t', '\r', '\n').startsWith("#EXTM3U")
+
+    fun looksLikeHls(url: String, mimeType: String?): Boolean {
+        val path = url.substringBefore('?').substringBefore('#').lowercase()
+        val mime = mimeType?.lowercase().orEmpty()
+        return path.endsWith(".m3u8") || path.endsWith(".m3u") || mime.contains("mpegurl")
+    }
+
+    private val ATTR = Regex("""([A-Z0-9-]+)=("[^"]*"|[^,]*)""")
+
+    private fun attrs(line: String): Map<String, String> =
+        ATTR.findAll(line.substringAfter(':')).associate { it.groupValues[1] to it.groupValues[2].trim('"') }
+
+    private fun resolve(base: String, ref: String): String =
+        base.toHttpUrlOrNull()?.resolve(ref.trim())?.toString() ?: ref.trim()
+
+    private fun hex(text: String): ByteArray? {
+        val h = text.removePrefix("0x").removePrefix("0X")
+        if (h.isEmpty() || h.length % 2 != 0) return null
+        return runCatching { ByteArray(h.length / 2) { h.substring(it * 2, it * 2 + 2).toInt(16).toByte() } }.getOrNull()
+            ?.let { if (it.size < 16) ByteArray(16 - it.size) + it else it }
+    }
+
+    fun parse(text: String, baseUrl: String): HlsPlaylist {
+        val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        return if (lines.any { it.startsWith("#EXT-X-STREAM-INF") }) parseMaster(lines, baseUrl) else parseMedia(lines, baseUrl)
+    }
+
+    private fun parseMaster(lines: List<String>, base: String): HlsMaster {
+        val variants = ArrayList<HlsVariant>()
+        val renditions = ArrayList<HlsRendition>()
+        var pending: Map<String, String>? = null
+        for (line in lines) {
+            when {
+                line.startsWith("#EXT-X-STREAM-INF") -> pending = attrs(line)
+                line.startsWith("#EXT-X-MEDIA:") -> {
+                    val a = attrs(line)
+                    renditions += HlsRendition(a["TYPE"].orEmpty(), a["GROUP-ID"], a["NAME"], a["URI"]?.let { resolve(base, it) })
+                }
+                line.startsWith("#") -> Unit
+                pending != null -> {
+                    val a = pending
+                    variants += HlsVariant(
+                        url = resolve(base, line),
+                        bandwidth = a["BANDWIDTH"]?.toLongOrNull() ?: a["AVERAGE-BANDWIDTH"]?.toLongOrNull() ?: 0,
+                        resolution = a["RESOLUTION"],
+                        codecs = a["CODECS"],
+                        audioGroup = a["AUDIO"],
+                    )
+                    pending = null
+                }
+            }
+        }
+        return HlsMaster(variants, renditions)
+    }
+
+    private fun parseRange(value: String, previousEnd: Long): LongRange? {
+        val length = value.substringBefore('@').toLongOrNull() ?: return null
+        val offset = value.substringAfter('@', "").toLongOrNull() ?: previousEnd
+        return offset until offset + length
+    }
+
+    private fun parseMedia(lines: List<String>, base: String): HlsMedia {
+        val segments = ArrayList<HlsSegment>()
+        var sequence = 0L
+        var duration = 0.0
+        var key: HlsKey? = null
+        var init: HlsInit? = null
+        var range: LongRange? = null
+        var lastRangeEnd = 0L
+        var endList = false
+        for (line in lines) {
+            when {
+                line.startsWith("#EXT-X-MEDIA-SEQUENCE:") -> sequence = line.substringAfter(':').trim().toLongOrNull() ?: 0
+                line.startsWith("#EXTINF:") -> duration = line.substringAfter(':').substringBefore(',').trim().toDoubleOrNull() ?: 0.0
+                line.startsWith("#EXT-X-KEY:") -> {
+                    val a = attrs(line)
+                    val method = a["METHOD"].orEmpty().uppercase()
+                    key = if (method == "NONE" || method.isEmpty()) null
+                    else HlsKey(method, a["URI"]?.let { resolve(base, it) }, a["IV"]?.let(::hex))
+                }
+                line.startsWith("#EXT-X-MAP:") -> {
+                    val a = attrs(line)
+                    a["URI"]?.let { uri -> init = HlsInit(resolve(base, uri), a["BYTERANGE"]?.let { parseRange(it, 0) }) }
+                }
+                line.startsWith("#EXT-X-BYTERANGE:") -> range = parseRange(line.substringAfter(':').trim(), lastRangeEnd)
+                line.startsWith("#EXT-X-ENDLIST") -> endList = true
+                line.startsWith("#") -> Unit
+                else -> {
+                    segments += HlsSegment(resolve(base, line), duration, sequence, key, range)
+                    range?.let { lastRangeEnd = it.last + 1 }
+                    sequence++
+                    duration = 0.0
+                    range = null
+                }
+            }
+        }
+        return HlsMedia(segments, endList, init)
+    }
+
+    /** Ayrı ses izi isteyen (görüntüsü sessiz) bir kalite mi? Bunları birleştirmek için ffmpeg gerekir. */
+    private fun needsSeparateAudio(v: HlsVariant, master: HlsMaster): Boolean {
+        val group = v.audioGroup ?: return false
+        val separate = master.renditions.any { it.type == "AUDIO" && it.groupId == group && it.url != null }
+        if (!separate) return false
+        val codecs = v.codecs?.lowercase() ?: return true
+        return listOf("mp4a", "ac-3", "ec-3", "opus", "mp3").none { codecs.contains(it) }
+    }
+
+    /** En yüksek bant genişliğindeki, sesi kendi içinde olan kalite. */
+    fun bestVariant(master: HlsMaster): HlsVariant? {
+        val usable = master.variants.filterNot { needsSeparateAudio(it, master) }
+        return usable.maxByOrNull { it.bandwidth }
+    }
+
+    suspend fun fetchText(client: OkHttpClient, url: String, options: RequestOptions, limit: Int = 8 * 1024 * 1024): String? {
+        val resp = try {
+            client.newCall(Http.requestBuilder(url, options).build()).await()
+        } catch (e: IOException) {
+            throw DownloadError.Network(e.message ?: e.javaClass.simpleName, e)
+        }
+        resp.use {
+            if (Http.isChallenge(resp)) throw DownloadError.Challenge(resp.code, Http.describe(resp))
+            if (!resp.isSuccessful) {
+                if (resp.code == 429 || resp.code >= 500) throw DownloadError.Network(Http.describe(resp), httpCode = resp.code)
+                throw DownloadError.Http(resp.code, Http.describe(resp))
+            }
+            val source = resp.body.source()
+            if (!source.request(7)) return null
+            if (!isPlaylist(source.buffer.snapshot(minOf(source.buffer.size, 64L).toInt()).utf8())) return null
+            source.request(limit.toLong())
+            return source.buffer.readUtf8(minOf(source.buffer.size, limit.toLong()))
+        }
+    }
+
+    /**
+     * Adresteki listeyi okur; ana listeyse en iyi kaliteyi seçer. HLS değilse null döner.
+     * Döndürülen adres medya listesinin adresidir (parça adresleri ona göre çözülür).
+     */
+    suspend fun loadMedia(client: OkHttpClient, url: String, options: RequestOptions): Pair<String, HlsMedia>? {
+        val text = fetchText(client, url, options) ?: return null
+        return when (val p = parse(text, url)) {
+            is HlsMedia -> url to p
+            is HlsMaster -> {
+                val v = bestVariant(p) ?: throw DownloadError.Unknown(
+                    if (p.variants.isEmpty()) "Listede kalite yok" else "Ses ve görüntüsü ayrı akışlar henüz indirilemiyor"
+                )
+                val media = fetchText(client, v.url, options)?.let { parse(it, v.url) } as? HlsMedia
+                    ?: throw DownloadError.Unknown("Kalite listesi okunamadı: ${v.url}")
+                v.url to media
+            }
+        }
+    }
+}
