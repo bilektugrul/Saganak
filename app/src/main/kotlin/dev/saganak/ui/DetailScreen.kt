@@ -231,8 +231,9 @@ fun DetailScreen(vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: (
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                 Column(Modifier.padding(vertical = 8.dp)) {
                     InfoRow(stringResource(R.string.info_url), item.url, mono = true, onLongClick = { FileActions.copy(context, item.url) })
-                    if (item.finalUrl != null && item.finalUrl != item.url) {
-                        InfoRow(stringResource(R.string.info_final_url), item.finalUrl, mono = true, onLongClick = { FileActions.copy(context, item.finalUrl) })
+                    val finalUrl = item.finalUrl
+                    if (finalUrl != null && finalUrl != item.url) {
+                        InfoRow(stringResource(R.string.info_final_url), finalUrl, mono = true, onLongClick = { FileActions.copy(context, finalUrl) })
                     }
                     InfoRow(stringResource(R.string.info_size), if (item.totalBytes >= 0) "${Format.bytes(item.totalBytes)} (${item.totalBytes} B)" else stringResource(R.string.size_unknown))
                     InfoRow(stringResource(R.string.info_type), item.mimeType ?: "—")
@@ -259,8 +260,9 @@ fun DetailScreen(vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: (
                     item.lastModified?.let { InfoRow("Last-Modified", it) }
                     InfoRow(stringResource(R.string.info_created), formatDate(item.createdAt))
                     if (item.finishedAt > 0) InfoRow(stringResource(R.string.info_finished), formatDate(item.finishedAt))
-                    if (item.checksumActual != null) {
-                        InfoRow(item.checksumType?.algorithm ?: "Hash", item.checksumActual, mono = true)
+                    val checksumActual = item.checksumActual
+                    if (checksumActual != null) {
+                        InfoRow(item.checksumType?.algorithm ?: "Hash", checksumActual, mono = true)
                         item.checksumVerified?.let {
                             InfoRow(stringResource(R.string.info_checksum), stringResource(if (it) R.string.checksum_ok else R.string.checksum_bad))
                         }

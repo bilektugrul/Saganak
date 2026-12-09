@@ -77,8 +77,6 @@ data class ThreadStats(
     val worker: Int = -1,
 )
 
-enum class DeleteMode { RECORD, RECORD_AND_FILES, FILES }
-
 sealed interface RefreshResult {
     data object Ok : RefreshResult
     data class SizeMismatch(val expected: Long, val actual: Long) : RefreshResult
