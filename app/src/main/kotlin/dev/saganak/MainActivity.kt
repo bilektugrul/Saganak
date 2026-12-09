@@ -26,6 +26,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.saganak.engine.UrlPatterns
+import dev.saganak.ui.AddRequest
 import dev.saganak.ui.AddSheet
 import dev.saganak.ui.AndroidPlatformUi
 import dev.saganak.ui.LocalPlatformUi
@@ -79,7 +80,7 @@ class MainActivity : ComponentActivity() {
                             onOpenDetail = { stack.add(Screen.Detail(it)) },
                             onOpenSettings = { stack.add(Screen.Settings) },
                             onOpenStats = { stack.add(Screen.Stats) },
-                            onAdd = { vm.addRequest.value = it ?: "" },
+                            onAdd = { vm.addRequest.value = AddRequest(it.orEmpty()) },
                         )
                         is Screen.Detail -> DetailScreen(
                             vm, screen.id,
@@ -96,8 +97,8 @@ class MainActivity : ComponentActivity() {
                         is Screen.Verify -> VerifyScreen(vm, screen.id) { stack.removeAt(stack.lastIndex) }
                     }
                 }
-                addRequest?.let { text ->
-                    AddSheet(vm, text) { vm.addRequest.value = null }
+                addRequest?.let { request ->
+                    AddSheet(vm, request) { vm.addRequest.value = null }
                 }
                 PauseConfirmDialog(vm)
             }
@@ -128,7 +129,7 @@ class MainActivity : ComponentActivity() {
             else -> null
         } ?: return
         val urls = UrlPatterns.extractUrls(text)
-        if (urls.isNotEmpty()) vm.addRequest.value = urls.joinToString("\n")
+        if (urls.isNotEmpty()) vm.addRequest.value = AddRequest(urls.joinToString("\n"))
     }
 
     private fun askNotificationPermission() {

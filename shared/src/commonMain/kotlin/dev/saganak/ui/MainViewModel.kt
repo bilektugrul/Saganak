@@ -28,6 +28,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+/** Ekleme sayfasında açılacak bağlantılar; tarayıcıdan gelenler istek seçenekleri ve dosya adıyla gelir. */
+data class AddRequest(val text: String = "", val options: RequestOptions = RequestOptions(), val fileName: String? = null)
+
 enum class StatusFilter { ALL, ACTIVE, COMPLETED, PAUSED, FAILED }
 
 data class ListFilter(
@@ -52,7 +55,7 @@ class MainViewModel(
     val selection = MutableStateFlow<Set<Long>>(emptySet())
 
     /** Paylaşım/pano/tarayıcıdan gelen ve ekleme sayfasında açılacak metin. */
-    val addRequest = MutableStateFlow<String?>(null)
+    val addRequest = MutableStateFlow<AddRequest?>(null)
 
     val visible: StateFlow<List<DownloadItem>> = combine(all, filter, settings) { items, f, s ->
         val q = f.query.trim()

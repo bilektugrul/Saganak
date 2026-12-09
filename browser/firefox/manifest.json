@@ -15,7 +15,9 @@
     "tabs",
     "downloads",
     "clipboardWrite",
-    "scripting"
+    "scripting",
+    "nativeMessaging",
+    "cookies"
   ],
   "host_permissions": [
     "<all_urls>"

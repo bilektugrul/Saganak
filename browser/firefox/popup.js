@@ -206,10 +206,13 @@ async function init() {
   };
   $("download").onclick = async () => {
     const chosen = filtered().filter((i) => state.selected.has(i.url));
-    const res = await browser.runtime.sendMessage({ type: "download", items: chosen.map(target), folder: state.title });
-    $("download").textContent = res.skipped
-      ? `${res.started} indirme başladı · ${res.skipped} akış Sağanak'a gönderilince inecek`
-      : `${res.started} indirme başladı`;
+    $("download").disabled = true;
+    const res = await browser.runtime.sendMessage({ type: "download", items: chosen.map(target), folder: state.title, tabId: state.tabId });
+    $("download").disabled = false;
+    const head = res.via === "saganak" ? `${res.started} öğe Sağanak'a gönderildi`
+      : res.via === "firefox" ? `Sağanak'a ulaşılamadı · ${res.started} indirme Firefox ile başladı`
+      : "İndirilecek dosya yok";
+    $("download").textContent = res.skipped ? `${head} · ${res.skipped} akış henüz indirilemiyor` : head;
   };
   await load();
   // Ağdan ve boyut sorgularından gelenler için liste açıkken tazelenir.

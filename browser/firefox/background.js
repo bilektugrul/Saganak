@@ -169,7 +169,7 @@ browser.runtime.onMessage.addListener((msg, sender) => {
     case "autoscroll":
       return browser.tabs.sendMessage(msg.tabId, { type: "autoscroll" }, { frameId: 0 }).catch(() => ({ ok: false }));
     case "download":
-      return downloadWithFirefox(msg.items, msg.folder);
+      return download(msg.items, msg.folder, msg.tabId);
   }
   return undefined;
 });
@@ -362,7 +362,40 @@ function stripRange(url) {
   }
 }
 
-/** Sağanak köprüsü (E2) gelene kadar seçilenler Firefox'un indiricisiyle indirilir. */
+const NATIVE_HOST = "dev.saganak";
+
+async function cookieHeader(url) {
+  try {
+    const cookies = await browser.cookies.getAll({ url, firstPartyDomain: null });
+    return cookies.map((c) => `${c.name}=${c.value}`).join("; ") || null;
+  } catch (e) {
+    return null;
+  }
+}
+
+/** Seçilenleri Sağanak'a gönderir; Sağanak kurulu değilse ya da yanıt vermezse Firefox'un indiricisine düşer. */
+async function download(items, folder, tabId) {
+  const files = items.filter((i) => !i.url.startsWith("blob:") && i.kind !== "stream");
+  const skipped = items.length - files.length;
+  if (!files.length) return { via: "none", started: 0, skipped };
+  let referer = null;
+  try { referer = tabId != null ? (await browser.tabs.get(tabId)).url : null; } catch (e) { /* sekme kapanmış */ }
+  const payload = await Promise.all(files.map(async (i) => ({
+    url: i.url,
+    fileName: i.name || null,
+    referer,
+    cookies: await cookieHeader(i.url),
+  })));
+  try {
+    const res = await browser.runtime.sendNativeMessage(NATIVE_HOST, { type: "add", items: payload, userAgent: navigator.userAgent });
+    if (res && res.ok) return { via: "saganak", started: files.length, skipped };
+  } catch (e) {
+    console.warn("Sağanak: uygulamaya ulaşılamadı", e);
+  }
+  const res = await downloadWithFirefox(files, folder);
+  return { via: "firefox", started: res.started, skipped };
+}
+
 async function downloadWithFirefox(items, folder) {
   const safeFolder = (folder || "").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80);
   let started = 0;

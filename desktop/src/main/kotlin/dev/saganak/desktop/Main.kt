@@ -51,6 +51,7 @@ import dev.saganak.core.str
 import dev.saganak.engine.UrlPatterns
 import dev.saganak.resources.*
 import dev.saganak.resources.Res
+import dev.saganak.ui.AddRequest
 import dev.saganak.ui.AddSheet
 import dev.saganak.ui.DetailScreen
 import dev.saganak.ui.LocalPlatformUi
@@ -68,7 +69,15 @@ import java.io.File
 import java.nio.channels.FileChannel
 import java.nio.channels.FileLock
 import java.nio.file.StandardOpenOption
+import javax.swing.SwingUtilities
 import javax.swing.UIManager
+import kotlin.concurrent.thread
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlin.system.exitProcess
 
 enum class Section(val label: StringResource, val icon: ImageVector) {
@@ -85,10 +94,25 @@ private fun lockInstance(dir: File): FileLock? {
     return runCatching { channel.tryLock() }.getOrNull() ?: run { channel.close(); null }
 }
 
+/** Komut satırındaki bağlantılar ya da yalnızca pencereyi öne getirme isteği. */
+private fun launchMessage(args: Array<String>): JsonObject {
+    val urls = UrlPatterns.extractUrls(args.joinToString("\n"))
+    return if (urls.isEmpty()) buildJsonObject { put("type", "show") }
+    else buildJsonObject {
+        put("type", "add")
+        put("items", JsonArray(urls.map { url -> buildJsonObject { put("url", url) } }))
+    }
+}
+
 fun main(args: Array<String>) {
+    if ("--native-host" in args) {
+        runNativeHost(Dirs.data)
+        exitProcess(0)
+    }
     val lock = lockInstance(Dirs.data)
     if (lock == null) {
-        System.err.println("Sağanak zaten çalışıyor")
+        // Zaten açık olan kopya öne getirilir, bağlantılar ona iletilir.
+        IpcClient.send(Dirs.data, launchMessage(args))
         exitProcess(0)
     }
     runCatching { UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName()) }
@@ -97,12 +121,24 @@ fun main(args: Array<String>) {
     val ui = DesktopPlatformUi(services)
     DesktopPlatformUi.applyLanguage(ui.currentLanguage())
     val vm = services.run { MainViewModel(controller, prefs, logger, repository, stats) }
-    UrlPatterns.extractUrls(args.joinToString("\n")).takeIf { it.isNotEmpty() }?.let { vm.addRequest.value = it.joinToString("\n") }
+    val visible = mutableStateOf(true)
+    val raise = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    fun handle(msg: JsonObject) = SwingUtilities.invokeLater {
+        val type = (msg["type"] as? JsonPrimitive)?.content
+        if (type == "ping") return@invokeLater
+        if (type == "add") addRequestOf(msg)?.let { vm.addRequest.value = it }
+        visible.value = true
+        raise.tryEmit(Unit)
+    }
+
+    launchMessage(args).takeIf { (it["type"] as? JsonPrimitive)?.content == "add" }?.let { handle(it) }
+    IpcServer(Dirs.data, ::handle).start()
+    thread(isDaemon = true) { NativeHostRegistration.register(Dirs.data) }
     services.controller.rescheduleAlarms()
     services.controller.start()
 
     application {
-        var visible by remember { mutableStateOf(true) }
         val settings by vm.settings.collectAsState()
         val state = rememberWindowState(size = DpSize(1180.dp, 760.dp))
         val tray = isTraySupported
@@ -112,21 +148,31 @@ fun main(args: Array<String>) {
                 state = services.trayState,
                 icon = rememberVectorPainter(Icons.Filled.Download),
                 tooltip = "Sağanak",
-                onAction = { visible = true },
+                onAction = { visible.value = true },
                 menu = {
-                    Item(stringResource(Res.string.tray_show), onClick = { visible = true })
+                    Item(stringResource(Res.string.tray_show), onClick = { visible.value = true })
                     Item(stringResource(Res.string.tray_quit), onClick = ::exitApplication)
                 },
             )
         }
 
         Window(
-            onCloseRequest = { if (tray) visible = false else exitApplication() },
-            visible = visible,
+            onCloseRequest = { if (tray) visible.value = false else exitApplication() },
+            visible = visible.value,
             state = state,
             title = "Sağanak",
         ) {
             window.minimumSize = java.awt.Dimension(720, 480)
+            LaunchedEffect(Unit) {
+                raise.collect {
+                    state.isMinimized = false
+                    // Windows arka plandaki pencerenin kendini öne almasına izin vermez; kısa süreli "her zaman üstte" bunu aşar.
+                    window.isAlwaysOnTop = true
+                    window.toFront()
+                    window.isAlwaysOnTop = false
+                    window.requestFocus()
+                }
+            }
             CompositionLocalProvider(LocalPlatformUi provides ui) {
                 key(ui.languageVersion) {
                     SaganakTheme(settings) {
@@ -172,7 +218,7 @@ fun App(vm: MainViewModel, ui: DesktopPlatformUi, initialSelection: Long? = null
                                 onOpenDetail = { selected = it; logFor = null },
                                 onOpenSettings = { section = Section.SETTINGS; settingsPage = null },
                                 onOpenStats = { section = Section.STATS },
-                                onAdd = { vm.addRequest.value = it ?: "" },
+                                onAdd = { vm.addRequest.value = AddRequest(it.orEmpty()) },
                             )
                         }
                         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
@@ -205,7 +251,7 @@ fun App(vm: MainViewModel, ui: DesktopPlatformUi, initialSelection: Long? = null
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(16.dp))
         }
     }
-    addRequest?.let { text -> AddSheet(vm, text) { vm.addRequest.value = null } }
+    addRequest?.let { request -> AddSheet(vm, request) { vm.addRequest.value = null } }
     PauseConfirmDialog(vm)
 }
 

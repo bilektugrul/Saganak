@@ -107,10 +107,10 @@ val UserAgents: List<Pair<String, String?>> = listOf(
 )
 
 @Stable
-class AddForm(settings: Settings, initial: String) {
-    var text by mutableStateOf(initial)
-    var fileName by mutableStateOf("")
-    var nameEdited by mutableStateOf(false)
+class AddForm(settings: Settings, initial: AddRequest) {
+    var text by mutableStateOf(initial.text)
+    var fileName by mutableStateOf(initial.fileName.orEmpty())
+    var nameEdited by mutableStateOf(initial.fileName != null)
     var probe by mutableStateOf<ProbeResult?>(null)
     var probing by mutableStateOf(false)
     var probeError by mutableStateOf<String?>(null)
@@ -125,10 +125,10 @@ class AddForm(settings: Settings, initial: String) {
     var startPaused by mutableStateOf(false)
     var checksumType by mutableStateOf<ChecksumType?>(null)
     var checksum by mutableStateOf("")
-    var uaIndex by mutableStateOf(0)
-    var customUa by mutableStateOf("")
-    var referer by mutableStateOf("")
-    var cookies by mutableStateOf("")
+    var uaIndex by mutableStateOf(if (initial.options.userAgent != null) UserAgents.size else 0)
+    var customUa by mutableStateOf(initial.options.userAgent.orEmpty())
+    var referer by mutableStateOf(initial.options.referer.orEmpty())
+    var cookies by mutableStateOf(initial.options.cookies.orEmpty())
     var authUser by mutableStateOf("")
     var authPass by mutableStateOf("")
     var headers by mutableStateOf("")
@@ -157,10 +157,10 @@ class AddForm(settings: Settings, initial: String) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddSheet(vm: MainViewModel, initialText: String?, onDismiss: () -> Unit) {
+fun AddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Unit) {
     val settings = LocalSettings.current
     val platform = LocalPlatformUi.current
-    val form = remember { AddForm(settings, initialText.orEmpty()) }
+    val form = remember { AddForm(settings, request) }
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val urls by remember { derivedStateOf { form.urls } }
     val single = urls.size == 1

@@ -1,8 +1,16 @@
 # Sağanak Firefox eklentisi
 
-Sayfadaki video, ses, resim, akış ve dosyaları yakalar; listeler, süzdürür ve seçilenleri indirir.
-Sağanak masaüstü uygulamasına gönderme henüz yok (plan: `docs/DESKTOP_IMPL.md`, E2); şimdilik seçilenler
-Firefox'un kendi indiricisiyle, sayfa başlığı adlı bir klasöre indirilir.
+Sayfadaki video, ses, resim, akış ve dosyaları yakalar; listeler, süzdürür ve seçilenleri Sağanak masaüstü
+uygulamasına gönderir (sayfa adresi, çerezler ve tarayıcı kimliğiyle birlikte). Uygulama kapalıysa açılır;
+kurulu değilse seçilenler Firefox'un kendi indiricisiyle, sayfa başlığı adlı bir klasöre indirilir.
+Akışlar (HLS/DASH) henüz gönderilmez.
+
+## Sağanak'a bağlantı
+
+Masaüstü uygulaması her açılışta kendini Firefox'a "native messaging" aracısı olarak kaydeder
+(`dev.saganak`; Windows'ta `HKCU\Software\Mozilla\NativeMessagingHosts`, diğer sistemlerde kullanıcı klasöründeki
+`native-messaging-hosts`). Uygulamayı bir kez açmak yeterlidir; eklentinin izinleri değiştiyse eklentiyi
+`about:debugging` sayfasından yeniden yükle.
 
 ## Geçici olarak yükleme
 
