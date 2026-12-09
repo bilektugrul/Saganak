@@ -1,6 +1,7 @@
 package dev.saganak.core
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import dev.saganak.data.DownloadItem
 import dev.saganak.data.DownloadRepository
 import dev.saganak.data.DownloadStatus
@@ -157,6 +158,13 @@ class DownloadController(
                 pump()
             }
         }
+    }
+
+    /** Arayüz gizlendiğinde ve indirme yokken boştaki bağlantıları ve SQLite önbelleklerini bırakır. */
+    fun trimMemory() {
+        if (running.isNotEmpty()) return
+        client.connectionPool.evictAll()
+        SQLiteDatabase.releaseMemory()
     }
 
     /** Kuyruktakileri başlatır. Ön planda (etkinlik, bildirim eylemi, alarm) çağrılmalıdır. */

@@ -28,6 +28,11 @@ class SaganakApp : Application() {
         )
     }
 
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_UI_HIDDEN) controller.trimMemory()
+    }
+
     val prefs by lazy { Prefs(this) }
     val repository by lazy { DownloadRepository(DownloadDb(this)) }
     val storage by lazy { StorageManager(this) }
