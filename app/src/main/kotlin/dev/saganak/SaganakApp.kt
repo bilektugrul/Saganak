@@ -5,6 +5,7 @@ import dev.saganak.resources.Res
 import android.app.Application
 import android.content.Context
 import android.os.Build
+import androidx.sqlite.driver.AndroidSQLiteDriver
 import dev.saganak.core.Logger
 import dev.saganak.data.LogCategory
 import dev.saganak.data.LogDb
@@ -36,13 +37,13 @@ class SaganakApp : Application() {
     }
 
     val prefs by lazy { Prefs(this) }
-    val repository by lazy { DownloadRepository(DownloadDb(this)) }
+    val repository by lazy { DownloadRepository(DownloadDb(AndroidSQLiteDriver(), getDatabasePath("downloads.db").path)) }
     val storage by lazy { StorageManager(this) }
     val network by lazy { NetworkMonitor(this) }
     val scheduler by lazy { Scheduler(this) }
     val notifier by lazy { Notifier(this, storage, prefs) }
-    val stats by lazy { StatsRecorder(StatsDb(this)) }
-    val logger by lazy { Logger(this, LogDb(this), prefs) }
+    val stats by lazy { StatsRecorder(StatsDb(AndroidSQLiteDriver(), getDatabasePath("stats.db").path)) }
+    val logger by lazy { Logger(this, LogDb(AndroidSQLiteDriver(), getDatabasePath("logs.db").path), prefs) }
     val controller by lazy { DownloadController(this, repository, prefs, storage, network, scheduler, notifier, stats, logger) }
 }
 

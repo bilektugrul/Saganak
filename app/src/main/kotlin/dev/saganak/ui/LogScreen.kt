@@ -296,9 +296,10 @@ private fun LogRow(e: LogEntry, showTitle: Boolean, compact: Boolean = false) {
                     Text("×${e.repeat}", style = MaterialTheme.typography.labelSmall, color = colors.primary)
                 }
             }
-            if (showTitle && e.title != null) {
+            val title = e.title
+            if (showTitle && title != null) {
                 Text(
-                    e.title, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant,
+                    title, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp),
                 )
             }
@@ -308,11 +309,12 @@ private fun LogRow(e: LogEntry, showTitle: Boolean, compact: Boolean = false) {
                 color = if (e.level == LogLevel.ERROR) colors.error else colors.onSurface,
                 modifier = Modifier.padding(top = 2.dp),
             )
-            if (e.detail != null) {
+            val detail = e.detail
+            if (detail != null) {
                 if (expanded) {
                     SelectionContainer {
                         Text(
-                            e.detail,
+                            detail,
                             style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                             color = colors.onSurfaceVariant,
                             modifier = Modifier.padding(top = 6.dp).fillMaxWidth().clip(MaterialTheme.shapes.small)
@@ -321,7 +323,7 @@ private fun LogRow(e: LogEntry, showTitle: Boolean, compact: Boolean = false) {
                     }
                 } else {
                     Text(
-                        e.detail.lineSequence().first(),
+                        detail.lineSequence().first(),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
                         maxLines = 1,

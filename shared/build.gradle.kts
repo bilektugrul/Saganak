@@ -27,6 +27,14 @@ kotlin {
             api(libs.compose.foundation)
             api(libs.compose.material3)
             api(libs.compose.resources)
+            api(libs.androidx.sqlite)
+            implementation(libs.kotlinx.serialization.json)
+        }
+        val desktopTest by getting {
+            dependencies {
+                implementation(libs.junit)
+                implementation(libs.androidx.sqlite.bundled)
+            }
         }
     }
 }
