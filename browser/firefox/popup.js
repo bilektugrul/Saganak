@@ -212,7 +212,7 @@ async function init() {
     const head = res.via === "saganak" ? `${res.started} öğe Sağanak'a gönderildi`
       : res.via === "firefox" ? `Sağanak'a ulaşılamadı (${res.error}) · ${res.started} indirme Firefox ile başladı`
       : "İndirilecek dosya yok";
-    $("download").textContent = res.skipped ? `${head} · ${res.skipped} akış henüz indirilemiyor` : head;
+    $("download").textContent = res.skipped ? `${head} · ${res.skipped} akış indirilemiyor (DRM, DASH ya da Firefox ile)` : head;
   };
   await load();
   // Ağdan ve boyut sorgularından gelenler için liste açıkken tazelenir.

@@ -22,8 +22,86 @@ function tabState(tabId) {
     t = newTab();
     tabs.set(tabId, t);
   }
+  markDirty(tabId);
   return t;
 }
+
+// --- Kalıcılık ---
+// Arka plan betiği boşta kalınca kapatılır ve bellekteki her şey kaybolur; bulunanlar oturum deposunda saklanır.
+
+const dirty = new Set();
+let saveTimer = null;
+
+function markDirty(tabId) {
+  dirty.add(tabId);
+  if (!saveTimer) saveTimer = setTimeout(saveDirty, 400);
+}
+
+function serialize(t) {
+  const s = t.streams;
+  return {
+    page: t.page,
+    title: t.title,
+    items: [...t.items.values()],
+    streams: {
+      manifests: [...s.manifests.keys()],
+      parents: [...s.parents],
+      segmentIndex: [...s.segmentIndex],
+      sources: [...s.sources],
+      appended: [...s.appended],
+      last: s.last,
+    },
+  };
+}
+
+function deserialize(data) {
+  const t = newTab(data.page, data.title);
+  for (const item of data.items || []) t.items.set(item.url, item);
+  const s = data.streams || {};
+  for (const url of s.manifests || []) t.streams.manifests.set(url, true);
+  t.streams.parents = new Map(s.parents || []);
+  t.streams.segmentIndex = new Map(s.segmentIndex || []);
+  t.streams.sources = new Map(s.sources || []);
+  t.streams.appended = new Set(s.appended || []);
+  t.streams.last = s.last || null;
+  return t;
+}
+
+async function saveDirty() {
+  saveTimer = null;
+  const ids = [...dirty];
+  dirty.clear();
+  const values = {};
+  const gone = [];
+  for (const id of ids) {
+    const t = tabs.get(id);
+    if (t) values[`tab:${id}`] = serialize(t);
+    else gone.push(`tab:${id}`);
+  }
+  try {
+    if (Object.keys(values).length) await browser.storage.session.set(values);
+    if (gone.length) await browser.storage.session.remove(gone);
+  } catch (e) {
+    console.warn("Sağanak: liste saklanamadı", e);
+  }
+}
+
+const ready = (async () => {
+  try {
+    const [stored, open] = await Promise.all([browser.storage.session.get(null), browser.tabs.query({})]);
+    const alive = new Set(open.map((x) => x.id));
+    const stale = [];
+    for (const [key, data] of Object.entries(stored)) {
+      if (!key.startsWith("tab:")) continue;
+      const id = Number(key.slice(4));
+      if (!alive.has(id)) { stale.push(key); continue; }
+      if (!tabs.has(id)) tabs.set(id, deserialize(data));
+    }
+    if (stale.length) await browser.storage.session.remove(stale);
+  } catch (e) {
+    console.warn("Sağanak: saklanan liste okunamadı", e);
+  }
+})();
 
 function upsert(tabId, item) {
   const t = tabState(tabId);
@@ -86,6 +164,7 @@ function pumpSizes() {
       })
       .catch(() => { item.size = -1; })
       .finally(() => {
+        markDirty(job.tabId);
         sizeActive--;
         pumpSizes();
       });
@@ -102,43 +181,53 @@ function header(headers, name) {
 browser.webRequest.onHeadersReceived.addListener(
   (details) => {
     if (details.tabId < 0 || details.statusCode >= 400) return;
-    const mime = header(details.responseHeaders, "content-type");
-    const disposition = header(details.responseHeaders, "content-disposition");
-    const length = parseInt(header(details.responseHeaders, "content-length") || "", 10);
-    const attachment = disposition && /attachment/i.test(disposition);
-    let kind = kindOf(details.url, mime);
-    if (!kind && !attachment) return;
-    if (kind === "image" && details.type === "image" && !(length >= MIN_NETWORK_IMAGE)) return;
-    if (kind === "image" && details.type === "xmlhttprequest") return;
-    if (kind !== "stream" && SEGMENT.test(details.url) && (kind === "video" || kind === "audio" || !kind)) return;
-    if (details.type === "main_frame" && !attachment && kind !== "video" && kind !== "audio") return;
-    upsert(details.tabId, {
-      url: details.url.split("#")[0],
-      kind: kind || "other",
-      mime: mime ? mime.split(";")[0] : null,
-      size: Number.isFinite(length) ? length : null,
-      name: fileNameOf(details.url, disposition),
-      source: "network",
-    });
+    ready.then(() => onResponse(details));
   },
   { urls: ["<all_urls>"], types: ["media", "image", "xmlhttprequest", "object", "sub_frame", "main_frame", "other"] },
   ["responseHeaders"],
 );
 
+function onResponse(details) {
+  const mime = header(details.responseHeaders, "content-type");
+  const disposition = header(details.responseHeaders, "content-disposition");
+  const length = parseInt(header(details.responseHeaders, "content-length") || "", 10);
+  const attachment = disposition && /attachment/i.test(disposition);
+  let kind = kindOf(details.url, mime);
+  if (!kind && !attachment) return;
+  if (kind === "image" && details.type === "image" && !(length >= MIN_NETWORK_IMAGE)) return;
+  if (kind === "image" && details.type === "xmlhttprequest") return;
+  if (kind !== "stream" && SEGMENT.test(details.url) && (kind === "video" || kind === "audio" || !kind)) return;
+  if (details.type === "main_frame" && !attachment && kind !== "video" && kind !== "audio") return;
+  upsert(details.tabId, {
+    url: details.url.split("#")[0],
+    kind: kind || "other",
+    mime: mime ? mime.split(";")[0] : null,
+    size: Number.isFinite(length) ? length : null,
+    name: fileNameOf(details.url, disposition),
+    source: "network",
+  });
+}
+
 // --- Sekme yaşam döngüsü ---
 
-browser.tabs.onUpdated.addListener((tabId, change, tab) => {
+browser.tabs.onUpdated.addListener((tabId, change, tab) => ready.then(() => {
   if (change.status === "loading" && change.url) {
     tabs.set(tabId, newTab(change.url, tab.title || ""));
+    markDirty(tabId);
     updateBadge(tabId);
   }
   if (change.title) tabState(tabId).title = change.title;
-});
-browser.tabs.onRemoved.addListener((tabId) => tabs.delete(tabId));
+}));
+browser.tabs.onRemoved.addListener((tabId) => ready.then(() => {
+  tabs.delete(tabId);
+  markDirty(tabId);
+}));
 
 // --- Mesajlar ---
 
-browser.runtime.onMessage.addListener((msg, sender) => {
+browser.runtime.onMessage.addListener((msg, sender) => ready.then(() => onMessage(msg, sender)));
+
+function onMessage(msg, sender) {
   switch (msg.type) {
     case "found": {
       const tabId = sender.tab && sender.tab.id;
@@ -172,7 +261,7 @@ browser.runtime.onMessage.addListener((msg, sender) => {
       return download(msg.items, msg.folder, msg.tabId);
   }
   return undefined;
-});
+}
 
 // --- Akışların gerçek kaynağı ---
 
@@ -373,19 +462,26 @@ async function cookieHeader(url) {
   }
 }
 
+/** Sağanak'ın indirebildiği akışlar: DRM'siz HLS. DASH ve ayrı ses izli akışlar birleştirme ister. */
+function streamRequest(item) {
+  if (item.drm || item.streamType !== "HLS") return null;
+  const separateAudio = (item.audioTracks || []).some((a) => a.url);
+  // Ayrı ses izi varsa ana liste gönderilir; uygulama sesi içinde olan en iyi kaliteyi seçer.
+  const url = separateAudio ? item.url : item.variantUrl || item.url;
+  return { url, fileName: item.name ? `${item.name}.ts` : null };
+}
+
 /** Seçilenleri Sağanak'a gönderir; Sağanak kurulu değilse ya da yanıt vermezse Firefox'un indiricisine düşer. */
 async function download(items, folder, tabId) {
-  const files = items.filter((i) => !i.url.startsWith("blob:") && i.kind !== "stream");
+  const files = items.filter((i) => !i.url.startsWith("blob:") && (i.kind !== "stream" || streamRequest(i)));
   const skipped = items.length - files.length;
   if (!files.length) return { via: "none", started: 0, skipped };
   let referer = null;
   try { referer = tabId != null ? (await browser.tabs.get(tabId)).url : null; } catch (e) { /* sekme kapanmış */ }
-  const payload = await Promise.all(files.map(async (i) => ({
-    url: i.url,
-    fileName: i.name || null,
-    referer,
-    cookies: await cookieHeader(i.url),
-  })));
+  const payload = await Promise.all(files.map(async (i) => {
+    const req = i.kind === "stream" ? streamRequest(i) : { url: i.url, fileName: i.name || null };
+    return { url: req.url, fileName: req.fileName, referer, cookies: await cookieHeader(req.url) };
+  }));
   let error;
   try {
     const res = await browser.runtime.sendNativeMessage(NATIVE_HOST, { type: "add", items: payload, userAgent: navigator.userAgent });
