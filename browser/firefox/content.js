@@ -1,0 +1,251 @@
+"use strict";
+
+(() => {
+  if (window.__saganakScanner) return;
+  window.__saganakScanner = true;
+
+  const LAZY_ATTRIBUTES = [
+    "data-src", "data-srcset", "data-original", "data-lazy", "data-lazy-src", "data-full", "data-full-src",
+    "data-zoom", "data-zoom-image", "data-large", "data-large-file", "data-hi-res", "data-hires", "data-image",
+    "data-video", "data-video-src", "data-url", "data-href", "data-mp4", "data-webm", "data-poster",
+  ];
+  const FILE_LINK = /\.(mp4|m4v|mkv|webm|mov|avi|wmv|flv|mpe?g|3gp|ts|ogv|mp3|m4a|aac|flac|wav|ogg|oga|opus|wma|jpe?g|png|gif|webp|avif|bmp|svg|tiff?|heic|jxl|m3u8|mpd|pdf|epub|docx?|xlsx?|pptx?|zip|rar|7z|tar|gz|tgz|bz2|xz|iso|exe|msi|apk|deb|rpm|dmg)(\?|$)/i;
+
+  const seen = new Set();
+  let pending = [];
+  let flushTimer = 0;
+
+  function absolute(raw) {
+    if (!raw) return null;
+    const value = String(raw).trim();
+    if (!value || value.startsWith("data:") || value.startsWith("javascript:")) return null;
+    try {
+      const u = new URL(value, document.baseURI);
+      if (u.protocol !== "http:" && u.protocol !== "https:" && u.protocol !== "blob:") return null;
+      u.hash = "";
+      return u.href;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /** srcset içinden en büyük adayı seçer ("a.jpg 320w, b.jpg 1080w" ya da "1x, 2x"). */
+  function largestFromSrcset(srcset) {
+    if (!srcset) return null;
+    let best = null;
+    let bestScore = -1;
+    for (const part of srcset.split(/,\s+(?=\S)/)) {
+      const [url, descriptor] = part.trim().split(/\s+/);
+      if (!url) continue;
+      const n = parseFloat(descriptor) || 1;
+      const score = descriptor && descriptor.endsWith("w") ? n : n * 1000;
+      if (score > bestScore) { bestScore = score; best = url; }
+    }
+    return best;
+  }
+
+  function add(raw, info) {
+    const url = absolute(raw);
+    if (!url || seen.has(url)) return;
+    seen.add(url);
+    pending.push(Object.assign({ url, source: "page" }, info));
+    if (!flushTimer) flushTimer = setTimeout(flush, 250);
+  }
+
+  function flush() {
+    flushTimer = 0;
+    if (!pending.length) return;
+    const items = pending;
+    pending = [];
+    browser.runtime.sendMessage({ type: "found", items, page: location.href, title: document.title }).catch(() => {});
+  }
+
+  function scanImage(img) {
+    const info = {
+      kind: "image",
+      width: img.naturalWidth || img.width || 0,
+      height: img.naturalHeight || img.height || 0,
+      title: img.alt || img.title || "",
+    };
+    // Önce en büyük srcset adayı; küçük kopyalar ayrıca eklenmez.
+    const big = largestFromSrcset(img.getAttribute("srcset")) || largestFromSrcset(img.getAttribute("data-srcset"));
+    if (big) add(big, Object.assign({}, info, { width: 0, height: 0 }));
+    else add(img.currentSrc || img.src, info);
+    for (const attr of LAZY_ATTRIBUTES) {
+      const v = img.getAttribute(attr);
+      if (v) add(attr.endsWith("srcset") ? largestFromSrcset(v) : v, { kind: "image", title: info.title });
+    }
+    const link = img.closest("a[href]");
+    if (link && FILE_LINK.test(link.href)) add(link.href, { title: info.title, thumb: img.currentSrc || img.src });
+  }
+
+  function scanMedia(el) {
+    const kind = el.tagName === "AUDIO" ? "audio" : "video";
+    const info = {
+      kind,
+      width: el.videoWidth || 0,
+      height: el.videoHeight || 0,
+      duration: Number.isFinite(el.duration) ? Math.round(el.duration) : 0,
+      title: el.title || document.title,
+      thumb: el.poster ? absolute(el.poster) : null,
+    };
+    add(el.currentSrc || el.src, info);
+    for (const source of el.querySelectorAll("source[src]")) add(source.src, Object.assign({}, info, { mime: source.type || null }));
+    for (const track of el.querySelectorAll("track[src]")) add(track.src, { kind: "document", title: track.label || "" });
+    if (el.poster) add(el.poster, { kind: "image", title: info.title });
+  }
+
+  function scanElement(el) {
+    switch (el.tagName) {
+      case "IMG":
+        scanImage(el);
+        break;
+      case "VIDEO":
+      case "AUDIO":
+        scanMedia(el);
+        break;
+      case "SOURCE":
+        if (el.parentElement && el.parentElement.tagName === "PICTURE") {
+          add(largestFromSrcset(el.getAttribute("srcset")), { kind: "image" });
+        }
+        break;
+      case "A": {
+        const href = el.getAttribute("href");
+        if (href && (FILE_LINK.test(href) || el.hasAttribute("download"))) {
+          const download = (el.getAttribute("download") || "").trim();
+          add(el.href, { name: download || undefined, title: (download || el.textContent || "").trim().slice(0, 200) });
+        }
+        break;
+      }
+      case "EMBED":
+      case "OBJECT":
+        add(el.getAttribute("src") || el.getAttribute("data"), {});
+        break;
+    }
+    if (el.tagName !== "IMG") {
+      for (const attr of LAZY_ATTRIBUTES) {
+        const v = el.getAttribute && el.getAttribute(attr);
+        if (v && (FILE_LINK.test(v) || attr.includes("video") || attr.includes("image"))) {
+          add(attr.endsWith("srcset") ? largestFromSrcset(v) : v, {});
+        }
+      }
+    }
+  }
+
+  function scanBackground(el) {
+    const bg = getComputedStyle(el).backgroundImage;
+    if (!bg || bg === "none") return;
+    for (const m of bg.matchAll(/url\(["']?([^"')]+)["']?\)/g)) {
+      const rect = el.getBoundingClientRect();
+      add(m[1], { kind: "image", width: Math.round(rect.width), height: Math.round(rect.height), background: true });
+    }
+  }
+
+  function scanMeta() {
+    const props = {
+      "og:image": "image", "og:image:url": "image", "og:image:secure_url": "image", "twitter:image": "image",
+      "og:video": "video", "og:video:url": "video", "og:video:secure_url": "video", "twitter:player:stream": "video",
+      "og:audio": "audio", "og:audio:url": "audio",
+    };
+    for (const meta of document.querySelectorAll("meta[property], meta[name]")) {
+      const key = (meta.getAttribute("property") || meta.getAttribute("name") || "").toLowerCase();
+      if (props[key]) add(meta.content, { kind: props[key], title: document.title });
+    }
+    for (const link of document.querySelectorAll("link[rel~='image_src'], link[rel='preload'][as='image'], link[rel='preload'][as='video']")) {
+      add(link.href, { kind: link.getAttribute("as") === "video" ? "video" : "image" });
+    }
+    for (const script of document.querySelectorAll("script[type='application/ld+json']")) {
+      try {
+        walkJsonLd(JSON.parse(script.textContent));
+      } catch (e) { /* bozuk JSON-LD yok sayılır */ }
+    }
+  }
+
+  function walkJsonLd(node, depth = 0) {
+    if (!node || depth > 8) return;
+    if (Array.isArray(node)) {
+      for (const n of node) walkJsonLd(n, depth + 1);
+      return;
+    }
+    if (typeof node !== "object") return;
+    const type = String(node["@type"] || "").toLowerCase();
+    const kind = type.includes("video") ? "video" : type.includes("audio") ? "audio" : type.includes("image") ? "image" : null;
+    for (const key of ["contentUrl", "embedUrl"]) {
+      if (typeof node[key] === "string" && (kind || FILE_LINK.test(node[key]))) add(node[key], { kind, title: node.name || "" });
+    }
+    if (typeof node.thumbnailUrl === "string") add(node.thumbnailUrl, { kind: "image" });
+    for (const value of Object.values(node)) if (value && typeof value === "object") walkJsonLd(value, depth + 1);
+  }
+
+  /** Belgeyi ve açık Shadow DOM'ları dolaşır. */
+  function scanTree(root) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+    let el = walker.currentNode;
+    let count = 0;
+    while (el) {
+      if (el.nodeType === 1) {
+        scanElement(el);
+        // Hesaplanmış stil pahalı; yalnızca makul sayıda öğede bakılır.
+        if (count++ < 4000) scanBackground(el);
+        if (el.shadowRoot) scanTree(el.shadowRoot);
+      }
+      el = walker.nextNode();
+    }
+  }
+
+  function scanAll() {
+    scanTree(document.documentElement);
+    scanMeta();
+    flush();
+  }
+
+  let mutationTimer = 0;
+  const observer = new MutationObserver((mutations) => {
+    for (const m of mutations) {
+      for (const node of m.addedNodes) if (node.nodeType === 1) pendingRoots.add(node);
+      if (m.type === "attributes" && m.target.nodeType === 1) pendingRoots.add(m.target);
+    }
+    if (!mutationTimer) mutationTimer = setTimeout(scanPendingRoots, 500);
+  });
+  const pendingRoots = new Set();
+
+  function scanPendingRoots() {
+    mutationTimer = 0;
+    const roots = [...pendingRoots];
+    pendingRoots.clear();
+    for (const root of roots) if (root.isConnected) scanTree(root);
+    flush();
+  }
+
+  async function autoScroll(maxSteps = 60) {
+    let lastHeight = -1;
+    let still = 0;
+    for (let i = 0; i < maxSteps && still < 3; i++) {
+      window.scrollBy(0, Math.max(400, window.innerHeight * 0.9));
+      await new Promise((r) => setTimeout(r, 450));
+      const h = document.documentElement.scrollHeight;
+      if (window.innerHeight + window.scrollY >= h - 4 && h === lastHeight) still++;
+      else still = 0;
+      lastHeight = h;
+    }
+    scanAll();
+  }
+
+  browser.runtime.onMessage.addListener((msg) => {
+    if (msg.type === "rescan") {
+      seen.clear();
+      scanAll();
+    } else if (msg.type === "autoscroll" && window === window.top) {
+      return autoScroll().then(() => ({ ok: true }));
+    }
+    return undefined;
+  });
+
+  scanAll();
+  observer.observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["src", "srcset", "href", "poster", ...LAZY_ATTRIBUTES],
+  });
+})();

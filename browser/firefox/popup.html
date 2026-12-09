@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <div class="title">
+      <h1>Sağanak</h1>
+      <span id="page" class="muted"></span>
+    </div>
+    <div class="actions">
+      <button id="scroll" class="icon" title="Sayfayı kaydırarak tara">⇣</button>
+      <button id="rescan" class="icon" title="Yeniden tara">↻</button>
+    </div>
+  </header>
+
+  <nav id="kinds"></nav>
+
+  <section class="filters">
+    <input id="search" type="search" placeholder="Ad, adres ya da alan adında ara">
+    <label>En az
+      <select id="minSize">
+        <option value="0">her boyut</option>
+        <option value="102400">100 KB</option>
+        <option value="1048576">1 MB</option>
+        <option value="10485760">10 MB</option>
+        <option value="104857600">100 MB</option>
+      </select>
+    </label>
+    <label>Çözünürlük
+      <select id="minDim">
+        <option value="0">hepsi</option>
+        <option value="200">200 px</option>
+        <option value="500">500 px</option>
+        <option value="1000">1000 px</option>
+      </select>
+    </label>
+  </section>
+
+  <div class="selectbar">
+    <label><input id="all" type="checkbox"> <span id="summary"></span></label>
+  </div>
+
+  <ul id="list"></ul>
+  <p id="empty" class="empty" hidden>Bu sayfada indirilebilir bir şey bulunamadı. Sayfayı kaydırarak taramayı deneyin.</p>
+
+  <footer>
+    <button id="copy" class="tonal">Bağlantıları kopyala</button>
+    <button id="download" class="filled">Seçilenleri indir</button>
+  </footer>
+
+  <script src="common.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

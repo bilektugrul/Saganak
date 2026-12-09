@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <title>Tarama testi</title>
+  <meta property="og:image" content="https://cdn.example.com/og/cover.jpg">
+  <meta property="og:video" content="https://cdn.example.com/og/trailer.mp4">
+  <link rel="preload" as="image" href="https://cdn.example.com/preload/hero.webp">
+  <script type="application/ld+json">
+    {"@type": "VideoObject", "name": "Tanıtım", "contentUrl": "https://cdn.example.com/ld/intro.mp4",
+     "thumbnailUrl": "https://cdn.example.com/ld/intro.jpg"}
+  </script>
+  <style>.bg { width: 300px; height: 200px; background-image: url("https://cdn.example.com/bg/banner.png"); }</style>
+  <script>
+    // content.js için en küçük browser API taklidi; bulunanlar window.__found'a yazılır.
+    window.__found = [];
+    window.browser = {
+      runtime: {
+        sendMessage(msg) { if (msg.type === "found") window.__found.push(...msg.items); return Promise.resolve(); },
+        onMessage: { addListener() {} },
+      },
+    };
+  </script>
+</head>
+<body>
+  <img src="https://cdn.example.com/img/small.jpg"
+       srcset="https://cdn.example.com/img/small.jpg 320w, https://cdn.example.com/img/large.jpg 1920w" alt="Galeri 1">
+  <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" data-src="https://cdn.example.com/lazy/photo-2.jpg" alt="Tembel">
+  <picture>
+    <source srcset="https://cdn.example.com/pic/a.avif 1x, https://cdn.example.com/pic/a@2x.avif 2x" type="image/avif">
+    <img src="https://cdn.example.com/pic/a.jpg">
+  </picture>
+  <a href="https://cdn.example.com/full/photo-3.jpg"><img src="https://cdn.example.com/thumb/photo-3.jpg"></a>
+  <video poster="https://cdn.example.com/v/poster.jpg">
+    <source src="https://cdn.example.com/v/clip-1080.mp4" type="video/mp4">
+    <source src="https://cdn.example.com/v/clip.webm" type="video/webm">
+    <track src="https://cdn.example.com/v/clip.tr.vtt" label="Türkçe">
+  </video>
+  <audio src="https://cdn.example.com/a/song.mp3"></audio>
+  <a href="/files/archive.zip">Arşiv</a>
+  <a href="https://example.com/report" download="rapor.pdf">Rapor</a>
+  <a href="https://example.com/about">Sıradan bağlantı</a>
+  <div class="bg"></div>
+  <div id="host"></div>
+  <script>
+    const root = document.getElementById("host").attachShadow({ mode: "open" });
+    root.innerHTML = '<img src="https://cdn.example.com/shadow/inside.png">';
+    setTimeout(() => {
+      const late = document.createElement("img");
+      late.src = "https://cdn.example.com/late/loaded-later.jpg";
+      document.body.append(late);
+    }, 300);
+  </script>
+  <script src="../content.js"></script>
+</body>
+</html>
