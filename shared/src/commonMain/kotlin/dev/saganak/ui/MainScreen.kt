@@ -125,6 +125,15 @@ fun MainScreen(
     var confirmRestart by remember { mutableStateOf<Set<Long>?>(null) }
     var clipUrl by remember { mutableStateOf<String?>(null) }
 
+    LaunchedEffect(Unit) {
+        vm.commands.collect {
+            when (it) {
+                MainViewModel.Command.DELETE_SELECTION -> vm.selection.value.takeIf { s -> s.isNotEmpty() }?.let { s -> confirmDelete = s }
+                MainViewModel.Command.SEARCH -> searching = true
+            }
+        }
+    }
+
     val windowInfo = LocalWindowInfo.current
     LaunchedEffect(settings.clipboardDetection) {
         if (!settings.clipboardDetection) return@LaunchedEffect

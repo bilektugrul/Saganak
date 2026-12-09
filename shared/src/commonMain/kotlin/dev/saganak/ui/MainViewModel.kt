@@ -21,6 +21,7 @@ import dev.saganak.engine.FileCategory
 import dev.saganak.engine.ProbeResult
 import dev.saganak.engine.RequestOptions
 import dev.saganak.engine.ResumeSupport
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -54,6 +55,11 @@ class MainViewModel(
 
     val filter = MutableStateFlow(ListFilter())
     val selection = MutableStateFlow<Set<Long>>(emptySet())
+
+    /** Klavye kısayolu gibi ekran dışından gelen ve ana ekranın kendi durumunu değiştiren istekler. */
+    enum class Command { DELETE_SELECTION, SEARCH }
+
+    val commands = MutableSharedFlow<Command>(extraBufferCapacity = 8)
 
     init {
         viewModelScope.launch {

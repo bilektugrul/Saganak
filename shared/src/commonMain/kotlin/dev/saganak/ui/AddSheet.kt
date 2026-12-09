@@ -8,6 +8,10 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -155,9 +159,10 @@ class AddForm(settings: Settings, initial: AddRequest) {
     )
 }
 
+/** Ekleme formu: telefonda alttan açılan sayfa, masaüstünde ([dialog]) ortada bir pencere. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Unit) {
+fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, onDismiss: () -> Unit) {
     val settings = LocalSettings.current
     val platform = LocalPlatformUi.current
     val form = remember { AddForm(settings, request) }
@@ -264,7 +269,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Unit) {
             }, onDismiss = { verifying = false })
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
+    val body: @Composable () -> Unit = {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).imePadding().navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -392,6 +397,19 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Unit) {
                 }
             }
         }
+    }
+    if (dialog) {
+        Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                tonalElevation = 6.dp,
+                modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth(0.92f).heightIn(max = 760.dp),
+            ) {
+                Box(Modifier.padding(vertical = 20.dp)) { body() }
+            }
+        }
+    } else {
+        ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) { body() }
     }
 
     if (chooseLocation) {

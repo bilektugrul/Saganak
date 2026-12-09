@@ -1,6 +1,8 @@
 package dev.saganak.desktop
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,7 +38,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draganddrop.DragAndDropEvent
+import androidx.compose.ui.draganddrop.DragAndDropTarget
+import androidx.compose.ui.draganddrop.awtTransferable
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.unit.DpSize
@@ -64,6 +77,7 @@ import dev.saganak.ui.SettingsHomeScreen
 import dev.saganak.ui.StatsScreen
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import java.awt.datatransfer.DataFlavor
 import java.io.File
 import java.nio.channels.FileChannel
 import java.nio.channels.FileLock
@@ -162,6 +176,7 @@ fun main(args: Array<String>) {
             state = state,
             title = "Sağanak",
             icon = icon,
+            onKeyEvent = { shortcut(it, vm, ui) },
         ) {
             window.minimumSize = java.awt.Dimension(720, 480)
             LaunchedEffect(Unit) {
@@ -185,6 +200,41 @@ fun main(args: Array<String>) {
     }
 }
 
+/** Odaktaki bileşenin kullanmadığı tuşlar; metin kutusunda yazarken çalışmaz. */
+fun shortcut(e: KeyEvent, vm: MainViewModel, ui: DesktopPlatformUi): Boolean {
+    if (e.type != KeyEventType.KeyDown) return false
+    val ctrl = e.isCtrlPressed || e.isMetaPressed
+    when {
+        ctrl && e.key == Key.N -> vm.addRequest.value = AddRequest()
+        ctrl && e.key == Key.V -> {
+            val text = ui.clipboardText()?.takeIf { UrlPatterns.extractUrls(it).isNotEmpty() } ?: return false
+            vm.addRequest.value = AddRequest(text)
+        }
+        ctrl && e.key == Key.A -> vm.selectAll()
+        ctrl && e.key == Key.F -> vm.commands.tryEmit(MainViewModel.Command.SEARCH)
+        e.key == Key.Delete -> vm.commands.tryEmit(MainViewModel.Command.DELETE_SELECTION)
+        e.key == Key.Escape && vm.selection.value.isNotEmpty() -> vm.clearSelection()
+        else -> return false
+    }
+    return true
+}
+
+/** Pencereye bırakılan metin ya da dosyalardaki bağlantılar; yoksa null. */
+@OptIn(ExperimentalComposeUiApi::class)
+fun droppedText(event: DragAndDropEvent): String? {
+    val t = event.awtTransferable
+    val text = when {
+        t.isDataFlavorSupported(DataFlavor.javaFileListFlavor) ->
+            (t.getTransferData(DataFlavor.javaFileListFlavor) as List<*>).filterIsInstance<File>()
+                .filter { it.isFile && it.length() < 1_000_000 }
+                .joinToString("\n") { runCatching { it.readText() }.getOrDefault("") }
+        t.isDataFlavorSupported(DataFlavor.stringFlavor) -> t.getTransferData(DataFlavor.stringFlavor) as String
+        else -> return null
+    }
+    return text.takeIf { UrlPatterns.extractUrls(it).isNotEmpty() }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun App(vm: MainViewModel, ui: DesktopPlatformUi, initialSelection: Long? = null) {
     var section by remember { mutableStateOf(Section.DOWNLOADS) }
@@ -194,8 +244,20 @@ fun App(vm: MainViewModel, ui: DesktopPlatformUi, initialSelection: Long? = null
     val addRequest by vm.addRequest.collectAsState()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(Unit) { ui.messages.collect { snackbar.showSnackbar(it) } }
+    val drop = remember {
+        object : DragAndDropTarget {
+            override fun onDrop(event: DragAndDropEvent): Boolean {
+                val text = droppedText(event) ?: return false
+                vm.addRequest.value = AddRequest(text)
+                return true
+            }
+        }
+    }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(
+        Modifier.fillMaxSize().dragAndDropTarget(shouldStartDragAndDrop = { true }, target = drop),
+        color = MaterialTheme.colorScheme.background,
+    ) {
         Box {
             Row {
                 NavigationRail(
@@ -252,7 +314,7 @@ fun App(vm: MainViewModel, ui: DesktopPlatformUi, initialSelection: Long? = null
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(16.dp))
         }
     }
-    addRequest?.let { request -> AddSheet(vm, request) { vm.addRequest.value = null } }
+    addRequest?.let { request -> AddSheet(vm, request, dialog = true) { vm.addRequest.value = null } }
     PauseConfirmDialog(vm)
 }
 
