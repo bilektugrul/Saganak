@@ -16,8 +16,13 @@ Eklenti Firefox kapanınca kalkar. Eklentinin "tüm sitelerdeki verilere erişim
 ## Dosyalar
 
 - `content.js` — sayfa taraması (tüm çerçeveler, Shadow DOM, tembel yükleme, sonradan eklenen öğeler)
-- `background.js` — ağdan medya ve akış yakalama, sekme başına liste, boyut sorguları, rozet
+- `inject.js` — sayfanın kendi bağlamında çalışır; `MediaSource`, `fetch` ve `XMLHttpRequest`'i izleyerek `blob:`
+  videoların gerçek kaynağını (HLS/DASH manifesti, parçalar ya da bayt aralıklarıyla okunan dosya) bulur
+- `manifest.js` — HLS ve DASH manifestlerini çözer: kaliteler, ses ve altyazı izleri, süre, tahmini boyut, şifre/DRM
+- `background.js` — ağdan medya ve akış yakalama, blob ile akış eşleştirme, sekme başına liste, boyut sorguları, rozet
 - `popup.*` — liste, gruplar, süzgeçler, seçim, indirme
 - `common.js` — tür belirleme ve adres yardımcıları
 - `test/scan.html` — tarayıcının yakalaması gereken durumları içeren deneme sayfası
   (`python -m http.server` ile bu klasörü sunup açınca bulunanlar `window.__found` içinde görülür)
+- `test/stream.html` — MediaSource ile oynatılan sahte bir HLS akışı ve DRM'li bir DASH manifesti; kanca, içerik
+  betiği ve arka plan aynı sayfada çalışır, sonuç `await window.__done` ile okunur

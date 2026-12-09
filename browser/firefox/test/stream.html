@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <title>Akış testi</title>
+  <!-- Sayfa bağlamı kancası, oynatıcıdan önce yüklenir (eklentide world: MAIN, document_start). -->
+  <script src="../inject.js"></script>
+  <script>
+    // Eklentinin arka planı ve içerik betiği aynı sayfada, sahte browser API'siyle çalışır.
+    window.__listeners = [];
+    window.browser = {
+      runtime: {
+        onMessage: { addListener(fn) { window.__listeners.push(fn); } },
+        sendMessage(msg) {
+          const sender = { tab: { id: 1 }, frameId: 0 };
+          for (const fn of window.__listeners) {
+            const r = fn(msg, sender);
+            if (r !== undefined) return Promise.resolve(r);
+          }
+          return Promise.resolve();
+        },
+      },
+      webRequest: { onHeadersReceived: { addListener() {} } },
+      tabs: { onUpdated: { addListener() {} }, onRemoved: { addListener() {} }, sendMessage() { return Promise.resolve(); } },
+      action: { setBadgeText() { return Promise.resolve(); }, setBadgeBackgroundColor() { return Promise.resolve(); } },
+      downloads: { download() { return Promise.resolve(); } },
+    };
+  </script>
+  <script src="../common.js"></script>
+  <script src="../manifest.js"></script>
+  <script src="../background.js"></script>
+</head>
+<body>
+  <video id="player" muted></video>
+  <script src="../content.js"></script>
+  <script>
+    // hls.js benzeri oynatıcı: ana liste fetch ile, kalite listesi XHR ile, parçalar arraybuffer olarak.
+    window.__done = (async () => {
+      const ms = new MediaSource();
+      const video = document.getElementById("player");
+      video.src = URL.createObjectURL(ms);
+      await new Promise((r) => ms.addEventListener("sourceopen", r, { once: true }));
+      const sb = ms.addSourceBuffer('video/mp4; codecs="avc1.640028"');
+      sb.addEventListener("error", () => {});
+      await (await fetch("stream/master.m3u8")).text();
+      await new Promise((r) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("GET", "stream/1080/index.m3u8");
+        xhr.onload = r;
+        xhr.send();
+      });
+      for (const name of ["seg0.ts", "seg1.ts"]) {
+        const buf = await (await fetch("stream/1080/" + name)).arrayBuffer();
+        try { sb.appendBuffer(buf); } catch (e) { /* sahte veri; yalnızca kanca test ediliyor */ }
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      // DASH (DRM) manifesti de ağdan gelmiş gibi işlenir.
+      await (await fetch("stream/drm.mpd")).text();
+      await new Promise((r) => setTimeout(r, 800));
+      return (await browser.runtime.sendMessage({ type: "list", tabId: 1 })).items;
+    })();
+  </script>
+</body>
+</html>

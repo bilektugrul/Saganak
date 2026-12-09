@@ -79,6 +79,9 @@ ve uygulama telefonda çalışır durumda kalır; adımlar ayrı ayrı commit ed
   nitelikleri, CSS arka planları, meta etiketleri, JSON-LD, Shadow DOM), `MutationObserver`, tüm çerçeveler.
 * `background.js`: `webRequest.onHeadersReceived` ile ağdan medya ve akış (HLS/DASH) yakalama, sekme başına
   liste, rozet sayısı, adres ayıklama ve tekrar eleme, boyut için `HEAD` (sınırlı eşzamanlılık).
+* `inject.js` (sayfa bağlamı, `document_start`): `URL.createObjectURL`, `MediaSource.addSourceBuffer`,
+  `SourceBuffer.appendBuffer`, `fetch` ve `XMLHttpRequest` sarılır; `blob:` videonun hangi manifest ve parçalardan
+  beslendiği bulunur. `manifest.js`: HLS/DASH kaliteleri, ses/altyazı izleri, süre, tahmini boyut, şifre ve DRM.
 * `popup.html/js/css`: gruplar, küçük resimler, boyut/çözünürlük, süzgeçler, seçim, "Bağlantıları kopyala",
   "Firefox ile indir" (köprü gelene kadar).
 * Doğrulama: `web-ext lint`; `about:debugging` ile geçici yükleyip galeri, video ve tembel yüklemeli

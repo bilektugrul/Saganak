@@ -241,11 +241,23 @@
     return undefined;
   });
 
-  scanAll();
-  observer.observe(document.documentElement, {
-    childList: true,
-    subtree: true,
-    attributes: true,
-    attributeFilter: ["src", "srcset", "href", "poster", ...LAZY_ATTRIBUTES],
+  // inject.js (sayfa bağlamı) MediaSource, manifest ve parça olaylarını buraya iletir.
+  window.addEventListener("message", (e) => {
+    if (e.source !== window || !e.data || e.data.__saganak_stream__ !== true) return;
+    const { __saganak_stream__, ...event } = e.data;
+    browser.runtime.sendMessage({ type: "stream-event", event, page: location.href }).catch(() => {});
   });
+
+  function start() {
+    scanAll();
+    observer.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["src", "srcset", "href", "poster", ...LAZY_ATTRIBUTES],
+    });
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
+  else start();
 })();

@@ -12,6 +12,7 @@ const state = {
   items: [],
   kind: "all",
   selected: new Set(),
+  variant: new Map(),
 };
 
 const $ = (id) => document.getElementById(id);
@@ -25,6 +26,7 @@ function filtered(ignoreKind = false) {
   const minSize = Number($("minSize").value);
   const minDim = Number($("minDim").value);
   return state.items.filter((i) => {
+    if (i.resolved) return false;
     if (!ignoreKind && state.kind !== "all" && i.kind !== state.kind) return false;
     if (minSize && i.size != null && i.size >= 0 && i.size < minSize) return false;
     if (minDim && i.kind === "image" && i.width && i.height && Math.max(i.width, i.height) < minDim) return false;
@@ -51,11 +53,30 @@ function renderKinds() {
   }
 }
 
+function duration(sec) {
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = String(sec % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+}
+
 function describe(i) {
   const parts = [];
+  if (i.kind === "stream") {
+    parts.push(i.streamType || "Akış");
+    if (i.playing) parts.push(i.playingLabel ? `oynatılan: ${i.playingLabel}` : "sayfada oynatılıyor");
+    if (i.duration) parts.push(duration(i.duration));
+    if (i.size > 0) parts.push("~" + formatBytes(i.size));
+    if (i.segments) parts.push(`${i.segments} parça`);
+    if (i.drm) parts.push("DRM korumalı");
+    else if (i.encrypted) parts.push("AES şifreli");
+    parts.push(host(i.url));
+    return parts.join(" · ");
+  }
   if (i.size > 0) parts.push(formatBytes(i.size));
   if (i.width && i.height) parts.push(`${i.width}×${i.height}`);
-  if (i.duration) parts.push(`${Math.floor(i.duration / 60)}:${String(i.duration % 60).padStart(2, "0")}`);
+  if (i.duration) parts.push(duration(i.duration));
+  if (i.via === "mse") parts.push("oynatıcıdan bulundu");
   if (i.url.startsWith("blob:")) parts.push("akış (doğrudan indirilemez)");
   parts.push(host(i.url));
   if (i.source === "network") parts.push("ağdan");
@@ -87,6 +108,7 @@ function renderList() {
     sub.className = "sub";
     sub.textContent = describe(i);
     meta.append(name, sub);
+    if (i.kind === "stream" && i.variants && i.variants.length > 1) meta.append(variantPicker(i));
     li.append(box, thumb, meta);
     li.onclick = (e) => {
       if (state.selected.has(i.url)) state.selected.delete(i.url);
@@ -99,6 +121,30 @@ function renderList() {
   }
   $("empty").hidden = items.length > 0;
   renderSelection();
+}
+
+function variantPicker(item) {
+  const select = document.createElement("select");
+  select.className = "variant";
+  for (const v of item.variants) {
+    const o = document.createElement("option");
+    o.value = v.url;
+    o.textContent = v.label;
+    select.append(o);
+  }
+  select.value = state.variant.get(item.url) || item.variants[0].url;
+  select.onclick = (e) => e.stopPropagation();
+  select.onchange = () => state.variant.set(item.url, select.value);
+  return select;
+}
+
+/** Gönderilecek adres: akışta seçilen kalite (seçilmediyse en iyisi), diğerlerinde kendisi. */
+function target(item) {
+  if (item.kind !== "stream" || !item.variants || !item.variants.length) return item;
+  const chosen = state.variant.get(item.url) || item.variants[0].url;
+  const v = item.variants.find((x) => x.url === chosen) || item.variants[0];
+  // Tek dosyalı DASH temsili doğrudan indirilebilir; değilse ana liste ve seçilen kalite birlikte gider.
+  return Object.assign({}, item, { url: v.direct ? v.url : item.url, variantUrl: v.url, variantLabel: v.label, kind: v.direct ? "video" : "stream" });
 }
 
 function renderSelection() {
@@ -154,14 +200,16 @@ async function init() {
   };
   $("copy").onclick = async () => {
     const chosen = filtered().filter((i) => state.selected.has(i.url));
-    const urls = (chosen.length ? chosen : filtered()).map((i) => i.url);
+    const urls = (chosen.length ? chosen : filtered()).map((i) => { const t = target(i); return t.variantUrl || t.url; });
     await navigator.clipboard.writeText(urls.join("\n"));
     $("copy").textContent = `${urls.length} bağlantı kopyalandı`;
   };
   $("download").onclick = async () => {
     const chosen = filtered().filter((i) => state.selected.has(i.url));
-    const res = await browser.runtime.sendMessage({ type: "download", items: chosen, folder: state.title });
-    $("download").textContent = `${res.started} indirme başladı`;
+    const res = await browser.runtime.sendMessage({ type: "download", items: chosen.map(target), folder: state.title });
+    $("download").textContent = res.skipped
+      ? `${res.started} indirme başladı · ${res.skipped} akış Sağanak'a gönderilince inecek`
+      : `${res.started} indirme başladı`;
   };
   await load();
   // Ağdan ve boyut sorgularından gelenler için liste açıkken tazelenir.

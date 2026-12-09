@@ -8,10 +8,18 @@ const MIN_NETWORK_IMAGE = 40 * 1024;
 /** HLS/DASH parçaları tek tek listelenmez; akış manifestleri listelenir. */
 const SEGMENT = /\.(ts|m4s|m4v|m4a|aac|cmfv|cmfa|vtt)(\?|$)|\/seg(ment)?[-_]?\d+|[?&](range|bytestart)=/i;
 
+function newTab(page = "", title = "") {
+  return {
+    page, title, items: new Map(),
+    // Akış çözümlemesi: manifestler, ana-alt liste ilişkisi, parça → liste dizini, MediaSource'lar.
+    streams: { manifests: new Map(), parents: new Map(), segmentIndex: new Map(), sources: new Map(), fetching: new Set(), last: null },
+  };
+}
+
 function tabState(tabId) {
   let t = tabs.get(tabId);
   if (!t) {
-    t = { page: "", title: "", items: new Map() };
+    t = newTab();
     tabs.set(tabId, t);
   }
   return t;
@@ -19,6 +27,8 @@ function tabState(tabId) {
 
 function upsert(tabId, item) {
   const t = tabState(tabId);
+  // Ana listesi bilinen alt listeler (kaliteler) ayrı öğe olmaz.
+  if (item.kind === "stream" && t.streams.parents.has(item.url)) return;
   const old = t.items.get(item.url);
   if (old) {
     // Sayfa ve ağdan gelen bilgiler birleştirilir; dolu alanlar korunur.
@@ -29,14 +39,18 @@ function upsert(tabId, item) {
   if (!item.kind) item.kind = kindOf(item.url, item.mime) || "other";
   if (!item.name) item.name = fileNameOf(item.url);
   t.items.set(item.url, item);
-  if (item.size == null && !item.url.startsWith("blob:")) sizeQueue.push({ tabId, url: item.url });
+  if (item.kind === "stream") {
+    if (!t.streams.manifests.has(item.url)) fetchManifest(tabId, item.url);
+  } else if (item.size == null && !item.url.startsWith("blob:")) {
+    sizeQueue.push({ tabId, url: item.url });
+  }
   pumpSizes();
   updateBadge(tabId);
 }
 
 function updateBadge(tabId) {
   const t = tabs.get(tabId);
-  const n = t ? [...t.items.values()].filter((i) => i.kind !== "image" || !i.small).length : 0;
+  const n = t ? [...t.items.values()].filter((i) => !i.resolved).length : 0;
   browser.action.setBadgeText({ tabId, text: n ? String(n > 999 ? "999+" : n) : "" }).catch(() => {});
   browser.action.setBadgeBackgroundColor({ tabId, color: "#3D6BFF" }).catch(() => {});
 }
@@ -109,7 +123,7 @@ browser.webRequest.onHeadersReceived.addListener(
 
 browser.tabs.onUpdated.addListener((tabId, change, tab) => {
   if (change.status === "loading" && change.url) {
-    tabs.set(tabId, { page: change.url, title: tab.title || "", items: new Map() });
+    tabs.set(tabId, newTab(change.url, tab.title || ""));
     updateBadge(tabId);
   }
   if (change.title) tabState(tabId).title = change.title;
@@ -131,6 +145,11 @@ browser.runtime.onMessage.addListener((msg, sender) => {
       for (const item of msg.items) upsert(tabId, item);
       return undefined;
     }
+    case "stream-event": {
+      const tabId = sender.tab && sender.tab.id;
+      if (tabId != null) handleStreamEvent(tabId, msg.event);
+      return undefined;
+    }
     case "list": {
       const t = tabs.get(msg.tabId);
       return Promise.resolve({
@@ -149,12 +168,195 @@ browser.runtime.onMessage.addListener((msg, sender) => {
   return undefined;
 });
 
+// --- Akışların gerçek kaynağı ---
+
+function handleStreamEvent(tabId, ev) {
+  const s = tabState(tabId).streams;
+  switch (ev.kind) {
+    case "manifest":
+      handleManifest(tabId, ev.url, ev.text);
+      break;
+    case "mediasource":
+    case "sourcebuffer": {
+      const src = source(s, ev.id);
+      if (ev.blob) src.blob = ev.blob;
+      if (ev.mime && !src.mimes.includes(ev.mime)) src.mimes.push(ev.mime);
+      if (src.linked) annotateLink(tabId, src);
+      break;
+    }
+    case "segment": {
+      const src = source(s, ev.id);
+      if (ev.blob) src.blob = ev.blob;
+      src.segments.push(ev.url);
+      linkSource(tabId, src, ev.url);
+      break;
+    }
+  }
+}
+
+function source(s, id) {
+  let src = s.sources.get(id);
+  if (!src) {
+    src = { id, blob: null, mimes: [], segments: [], linked: null, playing: null };
+    s.sources.set(id, src);
+  }
+  return src;
+}
+
+async function fetchManifest(tabId, url) {
+  const t = tabState(tabId);
+  if (t.streams.fetching.has(url) || t.streams.manifests.has(url)) return;
+  t.streams.fetching.add(url);
+  try {
+    const resp = await fetch(url, { credentials: "include", referrer: t.page || undefined });
+    if (resp.ok) handleManifest(tabId, url, await resp.text());
+  } catch (e) {
+    console.warn("Sağanak: manifest alınamadı", url, e);
+  } finally {
+    t.streams.fetching.delete(url);
+  }
+}
+
+function handleManifest(tabId, url, text) {
+  const t = tabState(tabId);
+  const s = t.streams;
+  let parsed;
+  try { parsed = parseManifest(text, url); } catch (e) { parsed = null; }
+  if (!parsed) return;
+  s.manifests.set(url, parsed);
+  s.last = { url, at: Date.now() };
+
+  if (parsed.master) {
+    for (const child of [...parsed.variants, ...parsed.audio, ...parsed.subtitles]) {
+      if (child.url === url) continue;
+      s.parents.set(child.url, url);
+      // Ana liste gelmeden alt liste ayrıca listelenmişse kaldırılır; tek öğe kalır.
+      const listed = t.items.get(child.url);
+      if (listed && listed.kind === "stream") t.items.delete(child.url);
+    }
+  } else {
+    for (const seg of parsed.segmentUrls || []) if (s.segmentIndex.size < 20000) s.segmentIndex.set(seg, url);
+  }
+
+  const top = s.parents.get(url) || url;
+  if (top !== url) {
+    // Alt liste: ana listenin süresini ve şifre durumunu tamamlar.
+    const master = t.items.get(top);
+    if (master) applyMediaPlaylist(master, parsed);
+    updateBadge(tabId);
+    return;
+  }
+
+  let item = t.items.get(url);
+  if (!item) {
+    item = { url, kind: "stream", source: "network", name: "" };
+    t.items.set(url, item);
+  }
+  item.kind = "stream";
+  item.streamType = parsed.type.toUpperCase();
+  item.variants = parsed.variants.map(({ url: u, label, width, height, bandwidth, codecs, direct }) => ({ url: u, label, width, height, bandwidth, codecs, direct }));
+  item.audioTracks = parsed.audio.map(({ url: u, label, bandwidth }) => ({ url: u, label, bandwidth }));
+  item.subtitles = parsed.subtitles.map(({ url: u, label }) => ({ url: u, label }));
+  item.drm = item.drm || parsed.drm;
+  item.encrypted = item.encrypted || parsed.encrypted;
+  const best = item.variants[0];
+  if (best) { item.width = best.width; item.height = best.height; }
+  if (parsed.duration) item.duration = parsed.duration;
+  if (!parsed.master) applyMediaPlaylist(item, parsed);
+  item.name = streamName(t, item);
+  refreshEstimate(item);
+  // Ana listede süre yoksa en iyi kalitenin listesi okunur.
+  if (!item.duration && best && best.url !== url && parsed.type === "hls") fetchManifest(tabId, best.url);
+  updateBadge(tabId);
+}
+
+function applyMediaPlaylist(item, parsed) {
+  if (parsed.duration && !item.duration) item.duration = parsed.duration;
+  if (parsed.segments) item.segments = parsed.segments;
+  item.drm = item.drm || parsed.drm;
+  item.encrypted = item.encrypted || parsed.encrypted;
+  refreshEstimate(item);
+}
+
+function refreshEstimate(item) {
+  const best = item.variants && item.variants[0];
+  const audio = item.audioTracks && item.audioTracks[0];
+  const bandwidth = (best ? best.bandwidth : 0) + (audio && audio.bandwidth ? audio.bandwidth : 0);
+  const size = estimateSize(bandwidth, item.duration);
+  if (size) { item.size = size; item.sizeEstimated = true; }
+}
+
+function streamName(t, item) {
+  const title = (t.title || "").trim() || fileNameOf(item.url).replace(/\.(m3u8|mpd)$/i, "");
+  return item.height ? `${title} (${item.height}p)` : title;
+}
+
+/** Oynatıcının SourceBuffer'a eklediği parçadan blob'un hangi akışa ait olduğunu bulur. */
+function linkSource(tabId, src, segmentUrl) {
+  const t = tabState(tabId);
+  const s = t.streams;
+  const playlist = s.segmentIndex.get(segmentUrl);
+  let top = null;
+  if (playlist) {
+    top = s.parents.get(playlist) || playlist;
+    src.playing = playlist;
+  } else if (src.linked) {
+    return;
+  } else if (s.last && Date.now() - s.last.at < 120000 && src.segments.length >= 2) {
+    // DASH şablonlu parçalar listede yazmaz; aynı sekmede son görülen manifest kullanılır.
+    top = s.parents.get(s.last.url) || s.last.url;
+  } else if (src.segments.length >= 2) {
+    // Manifestsiz MSE: aynı dosyanın bayt aralıkları isteniyorsa gerçek kaynak o dosyadır.
+    const bases = new Set(src.segments.map(stripRange));
+    if (bases.size === 1) {
+      const url = [...bases][0];
+      upsert(tabId, { url, kind: kindOf(url) === "audio" ? "audio" : "video", source: "network", via: "mse", name: t.title || fileNameOf(url) });
+      top = url;
+    }
+  }
+  if (!top) return;
+  src.linked = top;
+  annotateLink(tabId, src);
+}
+
+function annotateLink(tabId, src) {
+  const t = tabState(tabId);
+  const item = t.items.get(src.linked);
+  if (!item) return;
+  item.playing = true;
+  if (src.blob) item.blob = src.blob;
+  if (src.playing && item.variants) {
+    const v = item.variants.find((x) => x.url === src.playing);
+    if (v) item.playingLabel = v.label;
+  }
+  if (src.mimes.length) item.codecs = src.mimes.join(", ");
+  // Sayfa taramasında bulunan blob: öğesi gerçek kaynağa bağlanır ve listede onun yerine akış gösterilir.
+  if (src.blob) {
+    const blobItem = t.items.get(src.blob);
+    if (blobItem) blobItem.resolved = src.linked;
+  }
+  updateBadge(tabId);
+}
+
+function stripRange(url) {
+  try {
+    const u = new URL(url);
+    for (const key of ["range", "bytes", "bytestart", "byteend", "rn", "rbuf"]) u.searchParams.delete(key);
+    u.pathname = u.pathname.replace(/\/range\/\d+-\d+/, "");
+    return u.href;
+  } catch (e) {
+    return url;
+  }
+}
+
 /** Sağanak köprüsü (E2) gelene kadar seçilenler Firefox'un indiricisiyle indirilir. */
 async function downloadWithFirefox(items, folder) {
   const safeFolder = (folder || "").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80);
   let started = 0;
+  let skipped = 0;
   for (const item of items) {
-    if (item.url.startsWith("blob:")) continue;
+    // Akışlar parça parça indirilir; Firefox'un indiricisi bunu yapamaz (Sağanak'a gönderilince indirilecek).
+    if (item.url.startsWith("blob:") || item.kind === "stream") { skipped++; continue; }
     const name = (item.name || fileNameOf(item.url)).replace(/[\\/:*?"<>|]+/g, "_");
     try {
       await browser.downloads.download({
@@ -168,5 +370,5 @@ async function downloadWithFirefox(items, folder) {
       console.warn("Sağanak: indirilemedi", item.url, e);
     }
   }
-  return { started };
+  return { started, skipped };
 }

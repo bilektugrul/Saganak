@@ -148,6 +148,8 @@ li.checked { background: var(--surface-high); }
 .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
 .sub { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+select.variant { margin-top: 4px; padding: 3px 6px; font-size: 12px; max-width: 100%; }
+
 .empty { color: var(--muted); padding: 24px 20px; text-align: center; }
 
 footer {
