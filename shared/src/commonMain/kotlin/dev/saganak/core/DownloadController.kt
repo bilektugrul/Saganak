@@ -23,6 +23,7 @@ import dev.saganak.engine.CombinedDownloader
 import dev.saganak.engine.Ffmpeg
 import dev.saganak.engine.FileChannelSink
 import dev.saganak.engine.HlsStream
+import dev.saganak.engine.RateGate
 import dev.saganak.engine.HlsProgress
 import dev.saganak.engine.SegmentedDownloader
 import dev.saganak.engine.SpeedMeter
@@ -698,12 +699,14 @@ class DownloadController(
             listOf(sink)
         }
         val connections = item.connections.coerceIn(1, 16)
+        val gate = RateGate(connections + 2 * stream.audio.size)
         val downloaders = tracks.mapIndexed { i, track ->
             HlsDownloader(
                 client = client,
                 media = track.media,
                 options = item.options,
                 connections = if (i == 0) connections else 2,
+                gate = gate,
                 sink = sinks[i],
                 resume = saved?.get(i),
                 throttles = listOf(r.throttle, globalThrottle),

@@ -32,6 +32,66 @@ interface Downloader {
     fun segmentInfos(): List<SegmentInfo>
 }
 
+/**
+ * Sunucunun istek sınırı (HTTP 429/503) için ortak kapı. Sınıra takılınca tüm bağlantılar birlikte bekler ve izin
+ * verilen eşzamanlı istek yarıya iner; sorunsuz parçalar geldikçe yavaşça yeniden artar. Aynı sunucudan inen
+ * izler (görüntü ve ses) aynı kapıyı paylaşır.
+ */
+class RateGate(private val maxConcurrent: Int, private val baseBackoffMs: Long = 10_000) {
+    private val lock = Any()
+    private var allowed = maxConcurrent.coerceAtLeast(1)
+    private var running = 0
+    private var pauseUntil = 0L
+    private var strikes = 0
+    private var streak = 0
+
+    @Volatile var lastProgressAt = System.currentTimeMillis()
+        private set
+
+    val limit: Int get() = synchronized(lock) { allowed }
+
+    suspend fun acquire() {
+        while (true) {
+            val wait = synchronized(lock) {
+                val now = System.currentTimeMillis()
+                when {
+                    now < pauseUntil -> pauseUntil - now
+                    running < allowed -> { running++; 0L }
+                    else -> 100L
+                }
+            }
+            if (wait == 0L) return
+            delay(wait.coerceAtMost(1_000))
+        }
+    }
+
+    fun release() = synchronized(lock) { running-- }
+
+    fun succeeded() = synchronized(lock) {
+        lastProgressAt = System.currentTimeMillis()
+        if (++streak >= 20 && allowed < maxConcurrent) {
+            allowed++
+            streak = 0
+        }
+        if (streak >= 10) strikes = 0
+    }
+
+    /** Yeni bir sınır olayıysa beklenecek süreyi döndürür; süren bir beklemenin parçasıysa null. */
+    fun limited(retryAfterMs: Long): Long? = synchronized(lock) {
+        val now = System.currentTimeMillis()
+        if (now < pauseUntil) return null
+        strikes++
+        streak = 0
+        allowed = (allowed / 2).coerceAtLeast(1)
+        val backoff = if (retryAfterMs > 0) retryAfterMs.coerceAtMost(10 * 60_000L)
+        else minOf(baseBackoffMs * 12, baseBackoffMs shl minOf(strikes - 1, 4))
+        pauseUntil = now + backoff
+        backoff
+    }
+
+    fun waitingMs(): Long = synchronized(lock) { (pauseUntil - System.currentTimeMillis()).coerceAtLeast(0) }
+}
+
 /** Birden fazla izi aynı anda indiren indiricilerin toplam durumu. */
 class CombinedDownloader(private val parts: List<Downloader>) : Downloader {
     override val downloadedBytes: Long get() = parts.sumOf { it.downloadedBytes }
@@ -85,6 +145,9 @@ class HlsDownloader(
     private val onCheckpoint: (HlsProgress) -> Unit = {},
     private val checkpointIntervalMs: Long = 2_000,
     private val maxRetries: Int = 8,
+    private val gate: RateGate = RateGate(connections),
+    /** İstek sınırı yüzünden bu kadar süre hiç parça inmezse vazgeçilir. */
+    private val rateLimitGiveUpMs: Long = 15 * 60_000L,
     private val onEvent: (EngineEvent) -> Unit = {},
 ) : Downloader {
 
@@ -200,6 +263,7 @@ class HlsDownloader(
     private suspend fun segment(i: Int): Fetched {
         val seg = segments[i]
         val raw = fetch(seg.url, seg.range, i.toLong())
+        gate.succeeded()
         val key = seg.key
         val plain = if (key == null) raw else decrypt(raw, key, seg.sequence)
         return Fetched(raw.size, if (media.init == null) stripDisguise(plain) else plain)
@@ -210,6 +274,9 @@ class HlsDownloader(
         while (true) {
             networkGate()
             var received = 0L
+            var retryIn = 0L
+            val gated = index >= 0
+            if (gated) gate.acquire()
             active.incrementAndGet()
             try {
                 val b = Http.requestBuilder(url, options)
@@ -247,13 +314,24 @@ class HlsDownloader(
                 }
             } catch (e: DownloadError.Network) {
                 pending.addAndGet(-received)
-                attempt++
-                if (attempt > maxRetries) throw e
-                onEvent(EngineEvent.SegmentRetry(index, e.message ?: "", attempt, maxRetries))
-                delay(maxOf(minOf(30_000L, 1_000L shl minOf(attempt - 1, 5)), e.retryAfterMs))
+                if (e.httpCode == 429 || e.httpCode == 503) {
+                    if (System.currentTimeMillis() - gate.lastProgressAt > rateLimitGiveUpMs) throw e
+                    gate.limited(e.retryAfterMs)?.let { wait ->
+                        onEvent(EngineEvent.ConnectionRefused(index, e.message ?: "", gate.limit, wait))
+                    }
+                    retryIn = 500
+                } else {
+                    attempt++
+                    if (attempt > maxRetries) throw e
+                    onEvent(EngineEvent.SegmentRetry(index, e.message ?: "", attempt, maxRetries))
+                    retryIn = maxOf(minOf(30_000L, 1_000L shl minOf(attempt - 1, 5)), e.retryAfterMs)
+                }
             } finally {
                 active.decrementAndGet()
+                if (gated) gate.release()
             }
+            // Bekleme sırasında bağlantı hakkı bırakılır; istek sınırı beklemesi gate.acquire() içinde sürer.
+            delay(retryIn)
         }
     }
 

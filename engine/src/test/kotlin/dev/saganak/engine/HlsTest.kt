@@ -124,6 +124,45 @@ class HlsTest {
         assertEquals("yalnızca kalan 4 parça ve anahtar", 5, hits.get())
     }
 
+    @Test fun backsOffWhenServerLimitsRequests(): Unit = runBlocking {
+        val segs = List(40) { tsSegment(50) }
+        val list = StringBuilder("#EXTM3U\n")
+        segs.forEachIndexed { i, s -> list.append("#EXTINF:2,\nr$i.ts\n"); files["/rate/r$i.ts"] = s }
+        list.append("#EXT-X-ENDLIST\n")
+        val media = Hls.parse(list.toString(), "$base/rate/list.m3u8") as HlsMedia
+        // Cloudflare gibi: 300 ms içinde 6'dan fazla istek gelirse 1 saniye boyunca herkese 429.
+        val times = java.util.concurrent.ConcurrentLinkedDeque<Long>()
+        val blockedUntil = java.util.concurrent.atomic.AtomicLong(0)
+        val refused = AtomicInteger()
+        server.createContext("/rate/") { ex ->
+            val now = System.currentTimeMillis()
+            times.addLast(now)
+            while ((times.peekFirst() ?: now) < now - 300) times.pollFirst()
+            if (times.size > 6) blockedUntil.set(now + 1_000)
+            val body = files[ex.requestURI.path]
+            if (now < blockedUntil.get() || body == null) {
+                refused.incrementAndGet()
+                ex.sendResponseHeaders(429, -1)
+            } else {
+                Thread.sleep(30)
+                ex.sendResponseHeaders(200, body.size.toLong())
+                ex.responseBody.use { it.write(body) }
+            }
+            ex.close()
+        }
+        val events = java.util.concurrent.CopyOnWriteArrayList<EngineEvent>()
+        val sink = MemorySink(0)
+        HlsDownloader(
+            client, media, RequestOptions(), 8, sink, maxRetries = 2,
+            gate = RateGate(8, baseBackoffMs = 300), onEvent = { events += it },
+        ).run()
+        assertArrayEquals(segs.fold(ByteArray(0)) { a, b -> a + b }, sink.bytes)
+        assertTrue("sınıra takılmış olmalı", refused.get() > 0)
+        val limits = events.filterIsInstance<EngineEvent.ConnectionRefused>().map { it.open }
+        assertTrue("bağlantılar azalmalı: $limits", limits.isNotEmpty() && limits.first() < 8)
+        assertTrue("istek sınırı denemeleri yeniden deneme hakkını tüketmemeli", events.none { it is EngineEvent.SegmentRetry })
+    }
+
     @Test fun plainFilesAreNotPlaylists(): Unit = runBlocking {
         files["/doc.txt"] = "merhaba".toByteArray()
         assertNull(Hls.loadMedia(client, "$base/doc.txt", RequestOptions()))
