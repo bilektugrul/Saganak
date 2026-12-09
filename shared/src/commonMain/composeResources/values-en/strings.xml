@@ -474,4 +474,5 @@
     <string name="log_merging">Merging video and %1$d audio tracks with ffmpeg</string>
     <string name="log_request_limit">Server limited requests · %1$s s between requests, %2$d connections · continuing in %3$s</string>
     <string name="log_request_wait">Server ban still active · continuing in %1$s</string>
+    <string name="log_slowdown">Server seems to be throttling: speed dropped from %1$s/s to %2$s/s</string>
 </resources>

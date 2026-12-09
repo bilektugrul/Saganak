@@ -79,3 +79,52 @@ class SpeedMeter(private val windowMs: Long = 3_000) {
             if (speed <= 0 || remaining < 0) -1 else (remaining + speed - 1) / speed
     }
 }
+
+/**
+ * Sunucunun hızı zamanla kısıp kısmadığını izler. Son [windowMs] içindeki ortalama hız, görülen en yüksek ortalamanın
+ * [dropRatio] katının altında [sustainMs] boyunca kalırsa bir kez uyarır; hız bundan sonra yeniden yarıya inerse tekrar
+ * uyarır. Hız sınırı, yasak ya da ağ beklemesi gibi bizim kaynaklı yavaşlamalarda [sample]'a `excluded = true` verilir.
+ */
+class SlowdownDetector(
+    private val windowMs: Long = 20_000,
+    private val sustainMs: Long = 30_000,
+    private val dropRatio: Double = 0.4,
+    private val minPeak: Long = 256 * 1024,
+) {
+    data class Slowdown(val peak: Long, val current: Long)
+
+    private val samples = ArrayDeque<Pair<Long, Long>>()
+    private var peak = 0L
+    private var lowSince = 0L
+    private var warnedAt = 0L
+
+    @Synchronized
+    fun sample(speed: Long, nowMs: Long = System.currentTimeMillis(), excluded: Boolean = false): Slowdown? {
+        if (excluded) {
+            samples.clear()
+            lowSince = 0
+            return null
+        }
+        samples.addLast(nowMs to speed)
+        while (samples.isNotEmpty() && nowMs - samples.first().first > windowMs) samples.removeFirst()
+        if (nowMs - samples.first().first < windowMs * 3 / 4) return null
+        val average = samples.sumOf { it.second } / samples.size
+        if (average > peak) peak = average
+        val threshold = if (warnedAt > 0) warnedAt / 2 else (peak * dropRatio).toLong()
+        if (peak < minPeak || average >= threshold) {
+            lowSince = 0
+            return null
+        }
+        if (lowSince == 0L) lowSince = nowMs
+        if (nowMs - lowSince < sustainMs) return null
+        lowSince = 0
+        warnedAt = average
+        return Slowdown(peak, average)
+    }
+
+    @Synchronized
+    fun reset() {
+        samples.clear()
+        lowSince = 0
+    }
+}

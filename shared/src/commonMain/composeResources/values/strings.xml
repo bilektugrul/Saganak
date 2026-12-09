@@ -486,4 +486,5 @@
     <string name="log_merging">Görüntü ve %1$d ses izi ffmpeg ile birleştiriliyor</string>
     <string name="log_request_limit">Sunucu istek sınırı koydu · istekler arası %1$s sn, %2$d bağlantı · %3$s sonra devam edilecek</string>
     <string name="log_request_wait">Sunucunun yasağı sürüyor · %1$s sonra devam edilecek</string>
+    <string name="log_slowdown">Sunucu hızı kısıyor gibi: %1$s/sn iken %2$s/sn'ye düştü</string>
 </resources>

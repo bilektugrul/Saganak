@@ -26,6 +26,7 @@ import dev.saganak.engine.HlsStream
 import dev.saganak.engine.RateGate
 import dev.saganak.engine.HlsProgress
 import dev.saganak.engine.SegmentedDownloader
+import dev.saganak.engine.SlowdownDetector
 import dev.saganak.engine.SpeedMeter
 import dev.saganak.engine.Throttle
 import dev.saganak.engine.RandomAccessSink
@@ -119,6 +120,7 @@ class DownloadController(
         @Volatile var downloader: Downloader? = null
         val throttle = Throttle(0)
         val meter = SpeedMeter()
+        val slowdown = SlowdownDetector()
         val history = ArrayDeque<Long>()
         val threadMeters = HashMap<Long, SpeedMeter>()
         @Volatile var url: String = ""
@@ -662,6 +664,7 @@ class DownloadController(
         log.log(LogLevel.INFO, LogCategory.CONNECTION, Res.string.log_connections, spec.connections, item = item)
         r.downloader = downloader
         r.meter.reset()
+        r.slowdown.reset()
         r.url = item.url
         r.lastDownloaded = downloader.downloadedBytes
         r.sessionStart = System.currentTimeMillis()
@@ -735,6 +738,7 @@ class DownloadController(
         }
         r.downloader = downloader
         r.meter.reset()
+        r.slowdown.reset()
         r.url = item.url
         r.lastDownloaded = downloader.downloadedBytes
         r.sessionStart = System.currentTimeMillis()
@@ -1000,6 +1004,14 @@ class DownloadController(
                 val sampled = meter.sample(s.downloaded, now)
                 ThreadStats(s, if (state == ThreadState.RECEIVING) sampled else 0, state, info.lastError, info.retryAt, info.worker)
             }
+        }
+        // Hız sınırı, sunucu yasağı ya da bağlantı bekleme gibi bizden kaynaklanan yavaşlamalar sayılmaz.
+        val excluded = r.throttle.bytesPerSecond > 0 || globalThrottle.bytesPerSecond > 0 || infos.any { it.lastError != null }
+        r.slowdown.sample(speed, now, excluded)?.let { s ->
+            log.log(
+                LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_slowdown,
+                log.bytes(s.peak), log.bytes(s.current), item = repo.get(r.id),
+            )
         }
         val stats = LiveStats(
             downloaded = downloaded,
