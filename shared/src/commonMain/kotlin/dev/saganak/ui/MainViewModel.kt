@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Ekleme sayfasında açılacak bağlantılar; tarayıcıdan gelenler istek seçenekleri ve dosya adıyla gelir. */
@@ -53,6 +54,15 @@ class MainViewModel(
 
     val filter = MutableStateFlow(ListFilter())
     val selection = MutableStateFlow<Set<Long>>(emptySet())
+
+    init {
+        viewModelScope.launch {
+            all.collect { items ->
+                val ids = items.mapTo(HashSet()) { it.id }
+                selection.update { current -> if (current.all { it in ids }) current else current.filterTo(HashSet()) { it in ids } }
+            }
+        }
+    }
 
     /** Paylaşım/pano/tarayıcıdan gelen ve ekleme sayfasında açılacak metin. */
     val addRequest = MutableStateFlow<AddRequest?>(null)
