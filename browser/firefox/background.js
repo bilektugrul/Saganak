@@ -261,6 +261,9 @@ function onMessage(msg, sender) {
       return browser.tabs.sendMessage(msg.tabId, { type: "autoscroll" }, { frameId: 0 }).catch(() => ({ ok: false }));
     case "download":
       return download(msg.items, msg.folder, msg.tabId);
+    case "bypass":
+      bypassUntil = Date.now() + 5000;
+      return undefined;
   }
   return undefined;
 }
@@ -502,17 +505,21 @@ async function download(items, folder, tabId) {
     const req = i.kind === "stream" ? streamRequest(i) : { url: i.url, fileName: i.name || null };
     return { url: req.url, fileName: req.fileName, referer: i.referer || tabUrl, cookies: await cookieHeader(req.url, tabUrl) };
   }));
-  let error;
-  try {
-    const res = await browser.runtime.sendNativeMessage(NATIVE_HOST, { type: "add", items: payload, userAgent: navigator.userAgent, title: folder || null });
-    if (res && res.ok) return { via: "saganak", started: files.length, skipped };
-    error = "uygulama isteği kabul etmedi";
-  } catch (e) {
-    error = (e && e.message) || String(e);
-    console.warn("Sağanak: uygulamaya ulaşılamadı", e);
-  }
+  const error = await sendToApp(payload, folder);
+  if (!error) return { via: "saganak", started: files.length, skipped };
   const res = await downloadWithFirefox(files, folder);
   return { via: "firefox", started: res.started, skipped, error };
+}
+
+/** Öğeleri uygulamaya iletir; başarılıysa null, değilse hata iletisi. */
+async function sendToApp(items, title) {
+  try {
+    const res = await browser.runtime.sendNativeMessage(NATIVE_HOST, { type: "add", items, userAgent: navigator.userAgent, title: title || null });
+    return res && res.ok ? null : "uygulama isteği kabul etmedi";
+  } catch (e) {
+    console.warn("Sağanak: uygulamaya ulaşılamadı", e);
+    return (e && e.message) || String(e);
+  }
 }
 
 async function downloadWithFirefox(items, folder) {
@@ -536,4 +543,57 @@ async function downloadWithFirefox(items, folder) {
     }
   }
   return { started, skipped };
+}
+
+// --- Sağ tık menüsü ---
+
+browser.menus.removeAll().then(() => {
+  browser.menus.create({ id: "saganak-link", title: "Sağanak ile indir", contexts: ["link"] });
+  browser.menus.create({ id: "saganak-media", title: "Sağanak ile indir", contexts: ["image", "video", "audio"] });
+  browser.menus.create({ id: "saganak-page", title: "Sayfadaki tüm medyayı yakala", contexts: ["page"] });
+});
+
+browser.menus.onClicked.addListener((info, tab) => {
+  if (info.menuItemId === "saganak-page") {
+    // Açılır pencere yalnızca kullanıcı eyleminin içinde, beklemeden açılabilir.
+    browser.action.openPopup().catch(() => {});
+    browser.tabs.sendMessage(tab.id, { type: "autoscroll" }, { frameId: 0 }).catch(() => {});
+    return;
+  }
+  const url = info.menuItemId === "saganak-link" ? info.linkUrl : info.srcUrl;
+  if (!url || url.startsWith("blob:") || url.startsWith("data:")) {
+    // Oynatıcıya bağlı videonun asıl kaynağı listede; onu göstermek en doğrusu.
+    browser.action.openPopup().catch(() => {});
+    return;
+  }
+  ready.then(() => {
+    const ext = extensionOf(url);
+    const item = { url, name: null, kind: kindOf(url), referer: info.frameUrl || info.pageUrl };
+    if (ext === "m3u8") Object.assign(item, { kind: "stream", streamType: "HLS" });
+    if (ext === "mpd") Object.assign(item, { kind: "stream", streamType: "DASH" });
+    const t = tabs.get(tab.id);
+    return download([item], (t && t.title) || tab.title, tab.id);
+  });
+});
+
+// --- Firefox indirmelerini devralma ---
+
+let bypassUntil = 0;
+
+browser.downloads.onCreated.addListener((d) => ready.then(() => takeOver(d)));
+
+async function takeOver(d) {
+  if (!shouldTakeOver(d, await loadSettings(), browser.runtime.id, Date.now(), bypassUntil)) return;
+  // Uygulama kabul edene kadar Firefox'un indirmesi bekletilir; kabul etmezse sürdürülür.
+  await browser.downloads.pause(d.id).catch(() => {});
+  const url = d.finalUrl || d.url;
+  const name = (d.filename || "").split(/[\\/]/).pop() || null;
+  const referer = d.referrer || null;
+  const error = await sendToApp([{ url, fileName: name, referer, cookies: await cookieHeader(url, referer) }], null);
+  if (error) {
+    browser.downloads.resume(d.id).catch(() => {});
+    return;
+  }
+  await browser.downloads.cancel(d.id).catch(() => {});
+  await browser.downloads.erase({ id: d.id }).catch(() => {});
 }

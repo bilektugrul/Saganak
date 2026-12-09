@@ -17,7 +17,8 @@
     "clipboardWrite",
     "scripting",
     "nativeMessaging",
-    "cookies"
+    "cookies",
+    "menus"
   ],
   "host_permissions": [
     "<all_urls>"
@@ -25,6 +26,7 @@
   "background": {
     "scripts": [
       "common.js",
+      "settings.js",
       "manifest.js",
       "background.js"
     ]
@@ -55,5 +57,9 @@
   "action": {
     "default_title": "Sağanak",
     "default_popup": "popup.html"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
   }
 }

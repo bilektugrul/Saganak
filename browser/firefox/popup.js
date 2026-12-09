@@ -178,6 +178,10 @@ async function load() {
 async function init() {
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
   state.tabId = tab.id;
+  const settings = await loadSettings();
+  $("minSize").value = String(settings.popupMinSize);
+  $("minDim").value = String(settings.popupMinDim);
+  $("options").onclick = () => browser.runtime.openOptionsPage();
   for (const id of ["search", "minSize", "minDim"]) $(id).addEventListener("input", render);
   $("all").onchange = () => {
     const visible = filtered();

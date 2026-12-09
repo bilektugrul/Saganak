@@ -241,6 +241,13 @@
     return undefined;
   });
 
+  // Alt ya da Shift ile tıklanan bağlantının indirmesi Firefox'ta kalır.
+  document.addEventListener("click", (e) => {
+    if ((e.altKey || e.shiftKey) && e.target instanceof Element && e.target.closest("a[href]")) {
+      browser.runtime.sendMessage({ type: "bypass" }).catch(() => {});
+    }
+  }, true);
+
   // inject.js (sayfa bağlamı) MediaSource, manifest ve parça olaylarını buraya iletir.
   window.addEventListener("message", (e) => {
     if (e.source !== window || !e.data || e.data.__saganak_stream__ !== true) return;

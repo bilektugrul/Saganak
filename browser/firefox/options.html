@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <h2>İndirmeleri devralma</h2>
+  <label class="row"><input id="takeover" type="checkbox"> Firefox'un başlattığı indirmeleri Sağanak'a aktar</label>
+  <p class="muted">Bağlantıya Alt ya da Shift basılıyken tıklayınca indirme Firefox'ta kalır. Sağanak'a ulaşılamazsa
+    indirme Firefox'ta sürer.</p>
+  <label>Uzantılar
+    <textarea id="takeoverExtensions" rows="4"></textarea>
+  </label>
+  <label>En küçük boyut (MB, 0: sınır yok)
+    <input id="takeoverMinSizeMb" type="number" min="0" step="1">
+  </label>
+  <label>Devralınmayacak alan adları
+    <textarea id="takeoverExcluded" rows="3" placeholder="ornek.com"></textarea>
+  </label>
+
+  <h2>Liste süzgeçlerinin varsayılanı</h2>
+  <label>En az boyut
+    <select id="popupMinSize">
+      <option value="0">her boyut</option>
+      <option value="102400">100 KB</option>
+      <option value="1048576">1 MB</option>
+      <option value="10485760">10 MB</option>
+      <option value="104857600">100 MB</option>
+    </select>
+  </label>
+  <label>Çözünürlük
+    <select id="popupMinDim">
+      <option value="0">hepsi</option>
+      <option value="200">200 px</option>
+      <option value="500">500 px</option>
+      <option value="1000">1000 px</option>
+    </select>
+  </label>
+
+  <div class="actions">
+    <button id="reset" type="button">Varsayılanlara dön</button>
+    <span id="saved" class="muted"></span>
+  </div>
+
+  <script src="common.js"></script>
+  <script src="settings.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>
