@@ -140,6 +140,7 @@ class DownloadController(
     val activeIds: StateFlow<Set<Long>> = _activeIds.asStateFlow()
 
     private val globalThrottle = Throttle(prefs.current.globalSpeedLimit)
+    private val rateGates = HashMap<String, RateGate>()
     @Volatile private var client = Http.newClient(useHttp2 = prefs.current.useHttp2)
     private var clientHttp2 = prefs.current.useHttp2
 
@@ -635,7 +636,7 @@ class DownloadController(
             resumeSupport = item.resumeSupport,
             etag = item.etag,
             lastModified = item.lastModified,
-            connections = item.connections.coerceIn(1, 32),
+            connections = item.connections.coerceIn(1, 32).coerceAtMost(knownLimit(item.finalUrl ?: item.url) ?: 32),
         )
         val downloader = SegmentedDownloader(
             client = client,
@@ -699,7 +700,7 @@ class DownloadController(
             listOf(sink)
         }
         val connections = item.connections.coerceIn(1, 16)
-        val gate = RateGate(connections + 2 * stream.audio.size)
+        val gate = rateGate(stream.video.media.segments.firstOrNull()?.url ?: item.url, connections + 2 * stream.audio.size)
         val downloaders = tracks.mapIndexed { i, track ->
             HlsDownloader(
                 client = client,
@@ -752,6 +753,29 @@ class DownloadController(
         val merged = if (stream.needsMux) mux(r, item, stream, trackFiles, partRef) else null
         val target = storage.target(item)
         finish(r, item, downloader, target, partRef, merged)
+    }
+
+    /** Sunucu başına ortak istek kapısı; daha önce sınır koymuş sunucuya baştan tek bağlantıyla gidilir. */
+    private fun rateGate(url: String, connections: Int): RateGate {
+        val host = runCatching { java.net.URI(url).host }.getOrNull() ?: return RateGate(connections)
+        return synchronized(rateGates) {
+            rateGates.getOrPut(host) {
+                RateGate(connections, initial = RateGate.Limits.decode(prefs.hostLimit(host))) { prefs.setHostLimit(host, it.encode()) }
+            }
+        }
+    }
+
+    private fun hostOf(url: String): String? = runCatching { java.net.URI(url).host }.getOrNull()
+
+    /** Sunucunun daha önce izin verdiği en fazla bağlantı; bilinmiyorsa null. */
+    private fun knownLimit(url: String): Int? = hostOf(url)?.let { RateGate.Limits.decode(prefs.hostLimit(it))?.concurrent }
+
+    private fun rememberLimit(url: String, limit: Int) {
+        val host = hostOf(url) ?: return
+        if (limit <= 0) return
+        val old = RateGate.Limits.decode(prefs.hostLimit(host))
+        val merged = old?.copy(concurrent = minOf(old.concurrent, limit)) ?: RateGate.Limits(limit, 0)
+        prefs.setHostLimit(host, merged.encode())
     }
 
     /** Ayrı izlerin dosyaları: .part dosyasının yanında, o bir dosya değilse önbellekte. */
@@ -908,8 +932,10 @@ class DownloadController(
                     LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_refused, log.duration(e.retryInMs / 1000),
                     item = item, detail = e.message,
                 )
-            is EngineEvent.ServerLimit ->
+            is EngineEvent.ServerLimit -> {
                 log.log(LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_server_limit, e.limit, item = item)
+                rememberLimit(item.finalUrl ?: item.url, e.limit)
+            }
             is EngineEvent.SegmentRetry ->
                 log.log(LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_segment_retry, e.attempt, e.maxAttempts, item = item, detail = e.message)
             EngineEvent.RestartingFromZero ->

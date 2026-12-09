@@ -23,6 +23,11 @@ class Prefs(private val sp: KeyValueStore) {
         get() = sp.getString("last_clip", null)
         set(value) = sp.edit { putString("last_clip", value) }
 
+    /** Sunucunun daha önce koyduğu istek sınırı ("bağlantı:aralıkMs"), adres sahibine göre. */
+    fun hostLimit(host: String): String? = sp.getString("host_limit.$host", null)
+
+    fun setHostLimit(host: String, value: String) = sp.edit { putString("host_limit.$host", value) }
+
     private fun read(): Settings {
         val d = Settings()
         return Settings(

@@ -151,16 +151,37 @@ class HlsTest {
             ex.close()
         }
         val events = java.util.concurrent.CopyOnWriteArrayList<EngineEvent>()
+        val learned = java.util.concurrent.CopyOnWriteArrayList<RateGate.Limits>()
         val sink = MemorySink(0)
         HlsDownloader(
             client, media, RequestOptions(), 8, sink, maxRetries = 2,
-            gate = RateGate(8, baseBackoffMs = 300), onEvent = { events += it },
+            gate = RateGate(8, baseBackoffMs = 300, minIntervalMs = 20) { learned += it }, onEvent = { events += it },
         ).run()
         assertArrayEquals(segs.fold(ByteArray(0)) { a, b -> a + b }, sink.bytes)
         assertTrue("sınıra takılmış olmalı", refused.get() > 0)
-        val limits = events.filterIsInstance<EngineEvent.ConnectionRefused>().map { it.open }
-        assertTrue("bağlantılar azalmalı: $limits", limits.isNotEmpty() && limits.first() < 8)
+        assertEquals("sınıra takılınca tek bağlantıya inmeli", 1, learned.first().concurrent)
+        assertTrue(learned.first().intervalMs >= 20)
         assertTrue("istek sınırı denemeleri yeniden deneme hakkını tüketmemeli", events.none { it is EngineEvent.SegmentRetry })
+    }
+
+    @Test fun knownLimitedServerGetsOneConnectionFromStart(): Unit = runBlocking {
+        publish()
+        val (_, media) = Hls.loadMedia(client, "$base/high/list.txt", RequestOptions())!!
+        val now = AtomicInteger()
+        val peak = AtomicInteger()
+        server.createContext("/high/") { ex ->
+            val n = now.incrementAndGet()
+            peak.accumulateAndGet(n) { a, b -> maxOf(a, b) }
+            val body = files[ex.requestURI.path]!!
+            Thread.sleep(40)
+            ex.sendResponseHeaders(200, body.size.toLong())
+            ex.responseBody.use { it.write(body) }
+            now.decrementAndGet()
+            ex.close()
+        }
+        val gate = RateGate(8, initial = RateGate.Limits.decode("1:0"))
+        HlsDownloader(client, media, RequestOptions(), 8, MemorySink(0), gate = gate).run()
+        assertEquals(1, peak.get())
     }
 
     @Test fun plainFilesAreNotPlaylists(): Unit = runBlocking {

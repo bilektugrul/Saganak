@@ -33,22 +33,40 @@ interface Downloader {
 }
 
 /**
- * Sunucunun istek sınırı (HTTP 429/503) için ortak kapı. Sınıra takılınca tüm bağlantılar birlikte bekler ve izin
- * verilen eşzamanlı istek yarıya iner; sorunsuz parçalar geldikçe yavaşça yeniden artar. Aynı sunucudan inen
- * izler (görüntü ve ses) aynı kapıyı paylaşır.
+ * Sunucunun istek sınırı (HTTP 429/503) için ortak kapı. Sunucu bir kez sınır koyduğunda o sunucuya yalnızca tek
+ * bağlantı açılır ve istekler arasına bekleme konur (her yeni sınırda iki katına çıkar); süren bir yasak bitene kadar
+ * hiç istek gönderilmez. Aynı sunucudan inen izler ve indirmeler aynı kapıyı paylaşır; öğrenilen sınır [onLearned]
+ * ile saklanıp sonraki indirmelere [initial] olarak verilir.
  */
-class RateGate(private val maxConcurrent: Int, private val baseBackoffMs: Long = 10_000) {
+class RateGate(
+    private val maxConcurrent: Int,
+    private val baseBackoffMs: Long = 10_000,
+    initial: Limits? = null,
+    private val minIntervalMs: Long = 1_000,
+    private val onLearned: (Limits) -> Unit = {},
+) {
+    data class Limits(val concurrent: Int, val intervalMs: Long) {
+        fun encode() = "$concurrent:$intervalMs"
+
+        companion object {
+            fun decode(text: String?): Limits? {
+                val p = text?.split(':') ?: return null
+                if (p.size != 2) return null
+                return Limits(p[0].toIntOrNull() ?: return null, p[1].toLongOrNull() ?: return null)
+            }
+        }
+    }
+
     private val lock = Any()
-    private var allowed = maxConcurrent.coerceAtLeast(1)
+    private var allowed = (initial?.concurrent ?: maxConcurrent).coerceIn(1, maxConcurrent.coerceAtLeast(1))
+    private var intervalMs = initial?.intervalMs ?: 0L
+    private var nextStart = 0L
     private var running = 0
     private var pauseUntil = 0L
     private var strikes = 0
-    private var streak = 0
-
-    @Volatile var lastProgressAt = System.currentTimeMillis()
-        private set
 
     val limit: Int get() = synchronized(lock) { allowed }
+    val limited: Boolean get() = synchronized(lock) { intervalMs > 0 || allowed < maxConcurrent }
 
     suspend fun acquire() {
         while (true) {
@@ -56,7 +74,12 @@ class RateGate(private val maxConcurrent: Int, private val baseBackoffMs: Long =
                 val now = System.currentTimeMillis()
                 when {
                     now < pauseUntil -> pauseUntil - now
-                    running < allowed -> { running++; 0L }
+                    now < nextStart -> nextStart - now
+                    running < allowed -> {
+                        running++
+                        nextStart = now + intervalMs
+                        0L
+                    }
                     else -> 100L
                 }
             }
@@ -67,28 +90,21 @@ class RateGate(private val maxConcurrent: Int, private val baseBackoffMs: Long =
 
     fun release() = synchronized(lock) { running-- }
 
-    fun succeeded() = synchronized(lock) {
-        lastProgressAt = System.currentTimeMillis()
-        if (++streak >= 20 && allowed < maxConcurrent) {
-            allowed++
-            streak = 0
-        }
-        if (streak >= 10) strikes = 0
-    }
-
     /** Yeni bir sınır olayıysa beklenecek süreyi döndürür; süren bir beklemenin parçasıysa null. */
     fun limited(retryAfterMs: Long): Long? = synchronized(lock) {
         val now = System.currentTimeMillis()
         if (now < pauseUntil) return null
         strikes++
-        streak = 0
-        allowed = (allowed / 2).coerceAtLeast(1)
+        allowed = 1
+        intervalMs = (intervalMs * 2).coerceAtLeast(minIntervalMs).coerceAtMost(60_000)
         val backoff = if (retryAfterMs > 0) retryAfterMs.coerceAtMost(10 * 60_000L)
         else minOf(baseBackoffMs * 12, baseBackoffMs shl minOf(strikes - 1, 4))
         pauseUntil = now + backoff
+        onLearned(Limits(allowed, intervalMs))
         backoff
     }
 
+    fun waitingUntil(): Long = synchronized(lock) { pauseUntil }
     fun waitingMs(): Long = synchronized(lock) { (pauseUntil - System.currentTimeMillis()).coerceAtLeast(0) }
 }
 
@@ -101,11 +117,15 @@ class CombinedDownloader(private val parts: List<Downloader>) : Downloader {
             return if (totals.any { it < 0 }) -1 else totals.sum()
         }
     override val connectionCount: Int get() = parts.sumOf { it.connectionCount }
-    override val serverConnectionLimit: Int get() = 0
+    override val serverConnectionLimit: Int get() = parts.maxOf { it.serverConnectionLimit }
+
     override fun segmentInfos(): List<SegmentInfo> {
         val total = totalBytes
         val state = SegmentState(0, if (total > 0) total - 1 else -1, downloadedBytes)
-        return listOf(SegmentInfo(state, active = true, connected = connectionCount > 0, worker = 0))
+        val first = parts.first().segmentInfos().firstOrNull()
+        return listOf(
+            SegmentInfo(state, active = true, connected = first?.connected ?: false, lastError = first?.lastError, retryAt = first?.retryAt ?: 0, worker = 0)
+        )
     }
 }
 
@@ -161,6 +181,7 @@ class HlsDownloader(
     private val keys = ConcurrentHashMap<String, ByteArray>()
     private val keyLock = Mutex()
     @Volatile private var finished = false
+    @Volatile private var lastProgressAt = System.currentTimeMillis()
 
     override val downloadedBytes: Long get() = written.get() + pending.get()
 
@@ -174,12 +195,19 @@ class HlsDownloader(
         }
 
     override val connectionCount: Int get() = active.get()
-    override val serverConnectionLimit: Int get() = 0
+    override val serverConnectionLimit: Int get() = if (gate.limited) gate.limit else 0
 
     override fun segmentInfos(): List<SegmentInfo> {
         val total = totalBytes
         val state = SegmentState(0, if (total > 0) total - 1 else -1, downloadedBytes)
-        return listOf(SegmentInfo(state, active = !finished, connected = active.get() > 0, worker = 0))
+        val waitUntil = gate.waitingUntil()
+        val waiting = waitUntil > System.currentTimeMillis()
+        return listOf(
+            SegmentInfo(
+                state, active = !finished, connected = !waiting && active.get() > 0,
+                lastError = if (waiting) "Sunucunun istek sınırı" else null, retryAt = if (waiting) waitUntil else 0, worker = 0,
+            )
+        )
     }
 
     suspend fun run(): HlsProgress = withContext(Dispatchers.IO) {
@@ -263,7 +291,7 @@ class HlsDownloader(
     private suspend fun segment(i: Int): Fetched {
         val seg = segments[i]
         val raw = fetch(seg.url, seg.range, i.toLong())
-        gate.succeeded()
+        lastProgressAt = System.currentTimeMillis()
         val key = seg.key
         val plain = if (key == null) raw else decrypt(raw, key, seg.sequence)
         return Fetched(raw.size, if (media.init == null) stripDisguise(plain) else plain)
@@ -315,8 +343,9 @@ class HlsDownloader(
             } catch (e: DownloadError.Network) {
                 pending.addAndGet(-received)
                 if (e.httpCode == 429 || e.httpCode == 503) {
-                    if (System.currentTimeMillis() - gate.lastProgressAt > rateLimitGiveUpMs) throw e
+                    if (System.currentTimeMillis() - lastProgressAt > rateLimitGiveUpMs) throw e
                     gate.limited(e.retryAfterMs)?.let { wait ->
+                        onEvent(EngineEvent.ServerLimit(gate.limit))
                         onEvent(EngineEvent.ConnectionRefused(index, e.message ?: "", gate.limit, wait))
                     }
                     retryIn = 500
