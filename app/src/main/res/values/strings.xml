@@ -458,4 +458,11 @@
     </plurals>
     <string name="settings_delete_default">Silme onayında varsayılan seçim</string>
     <string name="settings_delete_default_desc">Silmeye bastığında hangi seçeneğin işaretli geleceği; pencerede yine değiştirebilirsin.</string>
+    <string name="error_challenge">Robot doğrulaması gerekiyor</string>
+    <string name="detail_challenge_hint">Sunucu (Cloudflare) devam etmeden önce insan olduğunu doğrulamanı istiyor. Doğrulama sayfasını aç ve onayla; indirme kendiliğinden sürer.</string>
+    <string name="verify_open">Doğrulamayı aç</string>
+    <string name="verify_title">Robot doğrulaması</string>
+    <string name="verify_done">Bitti</string>
+    <string name="verify_hint">Sayfadaki doğrulamayı tamamla. Geçince indirme kendiliğinden sürer; dönmezse «Bitti» düğmesine bas.</string>
+    <string name="log_verified">Robot doğrulaması geçildi, çerezler indirmeye aktarıldı</string>
 </resources>

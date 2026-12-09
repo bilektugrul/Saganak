@@ -33,6 +33,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -293,6 +294,33 @@ class DownloadController(
         running[id]?.throttle?.bytesPerSecond = bytesPerSecond
     }
 
+    /** Uygulama içi tarayıcıda geçilen doğrulamanın çerezini ve tarayıcı kimliğini indirmeye aktarıp sürdürür. */
+    suspend fun applyVerification(id: Long, cookies: String, userAgent: String) {
+        val item = repo.update(id) {
+            it.copy(
+                options = it.options.copy(
+                    cookies = mergeCookies(it.options.cookies, cookies),
+                    userAgent = userAgent.ifBlank { it.options.userAgent },
+                ),
+            )
+        } ?: return
+        log.log(LogLevel.INFO, LogCategory.HTTP, R.string.log_verified, item = item)
+        running[id]?.let { r ->
+            r.stopReason = StopReason.USER_PAUSE
+            r.job.cancelAndJoin()
+        }
+        resume(listOf(id))
+    }
+
+    private fun mergeCookies(old: String?, new: String): String {
+        val map = LinkedHashMap<String, String>()
+        for (part in listOf(old.orEmpty(), new).flatMap { it.split(';') }) {
+            val p = part.trim()
+            if (p.contains('=')) map[p.substringBefore('=').trim()] = p.substringAfter('=').trim()
+        }
+        return map.entries.joinToString("; ") { "${it.key}=${it.value}" }
+    }
+
     fun setConnections(id: Long, connections: Int) {
         repo.update(id) { it.copy(connections = connections.coerceIn(1, 32)) }
     }
@@ -485,6 +513,8 @@ class DownloadController(
         } catch (e: CancellationException) {
             withContext(NonCancellable) { onStopped(r) }
             throw e
+        } catch (e: DownloadError.Challenge) {
+            fail(id, ErrorKind.CHALLENGE, e.message)
         } catch (e: DownloadError.Http) {
             fail(id, if (e.linkExpired) ErrorKind.LINK_EXPIRED else ErrorKind.HTTP, e.message)
         } catch (e: DownloadError.FileChanged) {
@@ -713,7 +743,7 @@ class DownloadController(
 
     private fun ErrorKind.logCategory() = when (this) {
         ErrorKind.NETWORK -> LogCategory.NETWORK
-        ErrorKind.HTTP, ErrorKind.LINK_EXPIRED -> LogCategory.HTTP
+        ErrorKind.HTTP, ErrorKind.LINK_EXPIRED, ErrorKind.CHALLENGE -> LogCategory.HTTP
         ErrorKind.STORAGE, ErrorKind.CHECKSUM_MISMATCH -> LogCategory.STORAGE
         ErrorKind.SYSTEM_TIMEOUT, ErrorKind.BACKGROUND_RESTRICTED -> LogCategory.SYSTEM
         ErrorKind.FILE_CHANGED, ErrorKind.RESUME_UNSUPPORTED, ErrorKind.UNKNOWN -> LogCategory.CONNECTION

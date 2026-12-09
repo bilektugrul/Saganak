@@ -103,6 +103,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         item.status.isRunning && item.resumeSupport == ResumeSupport.NOT_SUPPORTED &&
             (live.value[item.id]?.downloaded ?: item.downloadedBytes) > 0
     fun resume(ids: Collection<Long>) { controller.start(); controller.resume(ids) }
+    fun applyVerification(id: Long, cookies: String, userAgent: String) {
+        controller.start()
+        viewModelScope.launch { controller.applyVerification(id, cookies, userAgent) }
+    }
     fun restart(ids: Collection<Long>) = controller.restart(ids)
     fun delete(ids: Collection<Long>, mode: DeleteMode) = controller.delete(ids, mode)
     fun pauseAll() = pause(all.value.filter { it.status.canPause }.map { it.id })

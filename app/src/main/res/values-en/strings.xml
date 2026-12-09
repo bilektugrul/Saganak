@@ -446,4 +446,11 @@
     </plurals>
     <string name="settings_delete_default">Default choice when deleting</string>
     <string name="settings_delete_default_desc">Which option is preselected when you delete; you can still change it in the dialog.</string>
+    <string name="error_challenge">Bot check required</string>
+    <string name="detail_challenge_hint">The server (Cloudflare) wants you to confirm you are human before continuing. Open the check page and confirm; the download continues on its own.</string>
+    <string name="verify_open">Open the check</string>
+    <string name="verify_title">Bot check</string>
+    <string name="verify_done">Done</string>
+    <string name="verify_hint">Complete the check on the page. Once it passes, the download continues on its own; tap Done if it does not return.</string>
+    <string name="log_verified">Bot check passed, cookies passed to the download</string>
 </resources>

@@ -215,6 +215,7 @@ class Notifier(
             ErrorKind.NETWORK -> R.string.error_network
             ErrorKind.LINK_EXPIRED -> R.string.error_link_expired
             ErrorKind.HTTP -> R.string.error_http
+            ErrorKind.CHALLENGE -> R.string.error_challenge
             ErrorKind.FILE_CHANGED -> R.string.error_file_changed
             ErrorKind.RESUME_UNSUPPORTED -> R.string.error_resume_unsupported
             ErrorKind.STORAGE -> R.string.error_storage
