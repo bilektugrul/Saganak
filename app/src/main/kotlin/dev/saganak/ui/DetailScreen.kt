@@ -181,7 +181,7 @@ fun DetailScreen(vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onBack: () 
                     ?: item.segmentStates.sortedBy { it.start }.map {
                         ThreadStats(it, 0, if (it.done) ThreadState.DONE else ThreadState.IDLE)
                     }
-                if (threads.isNotEmpty()) ConnectionTable(threads, running = live != null, serverLimit = live?.serverLimit ?: 0)
+                if (threads.isNotEmpty()) PartsTable(threads, connections = if (item.singleReason() != null) 1 else item.connections, running = live != null, serverLimit = live?.serverLimit ?: 0)
             }
 
             // Eylemler
@@ -484,17 +484,18 @@ private fun LimitsDialog(vm: MainViewModel, item: DownloadItem, onDone: () -> Un
 }
 
 /**
- * IDM tarzı bağlantı tablosu: her bağlantının aralığı, ilerlemesi, hızı ve durumu.
- * Çalışan bağlantılar varken çalışmayanlar gizlenir; sağ üstteki düğme hepsini gösterir.
+ * IDM tarzı parça tablosu: her parçanın aralığı, ilerlemesi, hızı, durumu ve o an hangi bağlantıda olduğu.
+ * Bağlantılar boşa çıktıkça parçalar bölünür; bu yüzden parça sayısı bağlantı sayısını geçebilir.
+ * Katlıyken yalnızca çalışan parçalar görünür; sağ üstteki düğme hepsini gösterir.
  */
 @Composable
-private fun ConnectionTable(threads: List<ThreadStats>, running: Boolean, serverLimit: Int) {
+private fun PartsTable(threads: List<ThreadStats>, connections: Int, running: Boolean, serverLimit: Int) {
     val colors = MaterialTheme.colorScheme
     val working = threads.count { it.state == ThreadState.RECEIVING || it.state == ThreadState.CONNECTING }
     val receiving = threads.count { it.state == ThreadState.RECEIVING }
     val idle = threads.size - working
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val collapsible = working > 0 && idle > 0
+    val collapsible = idle > 0 && threads.size > 1
     val shown = threads.withIndex().filter { (_, t) ->
         !collapsible || expanded || t.state == ThreadState.RECEIVING || t.state == ThreadState.CONNECTING
     }
@@ -503,7 +504,7 @@ private fun ConnectionTable(threads: List<ThreadStats>, running: Boolean, server
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 40.dp)) {
                 Text(stringResource(R.string.detail_segments), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 Text(
-                    stringResource(R.string.threads_active, receiving, threads.size),
+                    stringResource(R.string.threads_active, receiving, connections),
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.onSurfaceVariant,
                     modifier = Modifier.padding(end = if (collapsible) 0.dp else 8.dp),
@@ -541,7 +542,7 @@ private fun ConnectionTable(threads: List<ThreadStats>, running: Boolean, server
                     if (row < shown.lastIndex) HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.4f))
                 }
                 if (collapsible && !expanded) {
-                    HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.4f))
+                    if (shown.isNotEmpty()) HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.4f))
                     Text(
                         pluralStringResource(R.plurals.threads_hidden, idle, idle),
                         style = MaterialTheme.typography.labelMedium,
@@ -555,13 +556,17 @@ private fun ConnectionTable(threads: List<ThreadStats>, running: Boolean, server
 }
 
 @Composable
+private fun onConnection(worker: Int, text: String): String =
+    if (worker >= 0) stringResource(R.string.part_on_connection, worker + 1, text) else text
+
+@Composable
 private fun ThreadRow(index: Int, t: ThreadStats, running: Boolean) {
     val colors = MaterialTheme.colorScheme
     val s = t.segment
     val len = if (s.end >= 0) (s.end - s.start + 1).coerceAtLeast(1) else -1L
     val (stateText, stateColor) = when (t.state) {
-        ThreadState.RECEIVING -> speedText(t.speed) to colors.primary
-        ThreadState.CONNECTING -> stringResource(R.string.thread_connecting) to colors.tertiary
+        ThreadState.RECEIVING -> onConnection(t.worker, speedText(t.speed)) to colors.primary
+        ThreadState.CONNECTING -> onConnection(t.worker, stringResource(R.string.thread_connecting)) to colors.tertiary
         ThreadState.REFUSED -> {
             val left = (t.retryAt - System.currentTimeMillis()) / 1000
             (if (left > 0) stringResource(R.string.thread_refused_wait, durationText(left)) else stringResource(R.string.thread_refused)) to colors.error

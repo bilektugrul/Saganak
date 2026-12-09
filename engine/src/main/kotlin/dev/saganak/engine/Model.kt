@@ -77,6 +77,8 @@ data class SegmentInfo(
     val lastError: String? = null,
     /** Reddedilen bağlantının yeniden deneneceği an (epoch ms); yoksa 0. */
     val retryAt: Long = 0,
+    /** Parçayı o an indiren bağlantının sırası (0'dan); sahipsizse -1. */
+    val worker: Int = -1,
 )
 
 /** İndirme görevinin tanımı. */

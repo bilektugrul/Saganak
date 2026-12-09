@@ -132,8 +132,8 @@
     <!-- Detay -->
     <string name="detail_title">Ayrıntılar</string>
     <string name="detail_missing">İndirme bulunamadı.</string>
-    <string name="detail_segments">Bağlantılar</string>
-    <string name="threads_active">%1$d / %2$d aktif</string>
+    <string name="detail_segments">Parçalar</string>
+    <string name="threads_active">%1$d / %2$d bağlantı çalışıyor</string>
     <string name="thread_connecting">Bağlanıyor</string>
     <string name="thread_done">Bitti</string>
     <string name="detail_speed">Hız</string>
@@ -370,8 +370,8 @@
         <item quantity="other">%1$d indirme baştan başlatılsın mı?</item>
     </plurals>
     <plurals name="threads_hidden">
-        <item quantity="one">%1$d çalışmayan bağlantı gizli</item>
-        <item quantity="other">%1$d çalışmayan bağlantı gizli</item>
+        <item quantity="one">%1$d çalışmayan parça gizli</item>
+        <item quantity="other">%1$d çalışmayan parça gizli</item>
     </plurals>
     <string name="thread_refused_wait">Reddedildi · %1$s sonra tekrar</string>
     <string name="log_net_state">Ağ durumu: %1$s</string>
@@ -444,4 +444,5 @@
     <string name="log_single_range">tek bağlantı: sunucu Range desteklemiyor</string>
     <string name="log_single_size">tek bağlantı: boyut bilinmiyor</string>
     <string name="log_single_encoded">tek bağlantı: sıkıştırılmış yanıt</string>
+    <string name="part_on_connection">Bağlantı %1$d · %2$s</string>
 </resources>

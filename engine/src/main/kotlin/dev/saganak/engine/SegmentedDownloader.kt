@@ -56,6 +56,7 @@ class SegmentedDownloader(
         @Volatile var connected = false
         @Volatile var lastError: String? = null
         @Volatile var retryAt = 0L
+        @Volatile var worker = -1
 
         val done: Boolean get() = end >= 0 && pos > end
         val remaining: Long get() = if (end < 0) Long.MAX_VALUE else end - pos + 1
@@ -117,7 +118,7 @@ class SegmentedDownloader(
     val totalBytes: Long get() = knownTotal
     val connectionCount: Int get() = activeConnections.get()
     fun segmentsSnapshot(): List<SegmentState> = segments.map { it.state() }
-    fun segmentInfos(): List<SegmentInfo> = segments.map { SegmentInfo(it.state(), it.active, it.connected, it.lastError, it.retryAt) }
+    fun segmentInfos(): List<SegmentInfo> = segments.map { SegmentInfo(it.state(), it.active, it.connected, it.lastError, it.retryAt, it.worker) }
 
     /**
      * Sunucu fazladan bağlantıları reddettiyse o anda veri alan bağlantı sayısı (sunucunun sınırı); yoksa 0.
@@ -217,9 +218,11 @@ class SegmentedDownloader(
         var refusals = 0
         while (true) {
             val seg = nextWork() ?: return
+            seg.worker = index
             val refused = try {
                 downloadSegment(seg)
             } finally {
+                seg.worker = -1
                 seg.active = false
             }
             // Reddedilen bağlantı parçasını bırakır; veri alan bir bağlantı bitince onu devralabilir.

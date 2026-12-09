@@ -73,6 +73,7 @@ data class ThreadStats(
     val state: ThreadState,
     val error: String? = null,
     val retryAt: Long = 0,
+    val worker: Int = -1,
 )
 
 enum class DeleteMode { RECORD, RECORD_AND_FILES, FILES }
@@ -746,7 +747,7 @@ class DownloadController(
                 }
                 val meter = r.threadMeters.getOrPut(s.start) { SpeedMeter() }
                 val sampled = meter.sample(s.downloaded, now)
-                ThreadStats(s, if (state == ThreadState.RECEIVING) sampled else 0, state, info.lastError, info.retryAt)
+                ThreadStats(s, if (state == ThreadState.RECEIVING) sampled else 0, state, info.lastError, info.retryAt, info.worker)
             }
         }
         val stats = LiveStats(

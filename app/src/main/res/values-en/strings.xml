@@ -123,8 +123,8 @@
 
     <string name="detail_title">Details</string>
     <string name="detail_missing">Download not found.</string>
-    <string name="detail_segments">Connections</string>
-    <string name="threads_active">%1$d / %2$d active</string>
+    <string name="detail_segments">Parts</string>
+    <string name="threads_active">%1$d / %2$d connections working</string>
     <string name="thread_connecting">Connecting</string>
     <string name="thread_done">Done</string>
     <string name="detail_speed">Speed</string>
@@ -358,8 +358,8 @@
         <item quantity="other">Restart %1$d downloads?</item>
     </plurals>
     <plurals name="threads_hidden">
-        <item quantity="one">%1$d idle connection hidden</item>
-        <item quantity="other">%1$d idle connections hidden</item>
+        <item quantity="one">%1$d idle part hidden</item>
+        <item quantity="other">%1$d idle parts hidden</item>
     </plurals>
     <string name="thread_refused_wait">Refused · retry in %1$s</string>
     <string name="log_net_state">Network: %1$s</string>
@@ -432,4 +432,5 @@
     <string name="log_single_range">single connection: no Range support</string>
     <string name="log_single_size">single connection: size unknown</string>
     <string name="log_single_encoded">single connection: compressed response</string>
+    <string name="part_on_connection">Connection %1$d · %2$s</string>
 </resources>
