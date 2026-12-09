@@ -357,10 +357,6 @@
         <item quantity="one">Restart download?</item>
         <item quantity="other">Restart %1$d downloads?</item>
     </plurals>
-    <plurals name="threads_hidden">
-        <item quantity="one">%1$d idle part hidden</item>
-        <item quantity="other">%1$d idle parts hidden</item>
-    </plurals>
     <string name="thread_refused_wait">Refused · retry in %1$s</string>
     <string name="log_net_state">Network: %1$s</string>
     <string name="log_net_none">disconnected</string>
@@ -433,4 +429,20 @@
     <string name="log_single_size">single connection: size unknown</string>
     <string name="log_single_encoded">single connection: compressed response</string>
     <string name="part_on_connection">Connection %1$d · %2$s</string>
+    <string name="parts_show_all">Show all parts</string>
+    <string name="parts_retry_in">Retrying in %1$s at the earliest. Working connections take these parts over as they finish.</string>
+    <string name="parts_takeover">Working connections take these parts over as they finish.</string>
+    <string name="parts_progress">%1$s / %2$s downloaded</string>
+    <plurals name="parts_waiting">
+        <item quantity="one">%1$d part waiting</item>
+        <item quantity="other">%1$d parts waiting</item>
+    </plurals>
+    <plurals name="parts_stopped">
+        <item quantity="one">%1$d part stopped</item>
+        <item quantity="other">%1$d parts stopped</item>
+    </plurals>
+    <plurals name="parts_done">
+        <item quantity="one">%1$d part finished</item>
+        <item quantity="other">%1$d parts finished</item>
+    </plurals>
 </resources>

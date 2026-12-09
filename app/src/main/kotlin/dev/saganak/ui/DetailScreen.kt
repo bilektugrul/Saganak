@@ -68,13 +68,18 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.saganak.R
+import androidx.compose.material.icons.filled.CheckCircle
+import kotlinx.coroutines.delay
+import androidx.compose.ui.draw.rotate
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import dev.saganak.core.DeleteMode
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.animation.animateContentSize
@@ -88,6 +93,7 @@ import dev.saganak.data.ErrorKind
 import dev.saganak.engine.ChecksumType
 import dev.saganak.engine.Format
 import dev.saganak.engine.ResumeSupport
+import dev.saganak.engine.SegmentState
 import dev.saganak.service.Notifier
 import kotlinx.coroutines.launch
 import java.text.DateFormat
@@ -491,15 +497,31 @@ private fun LimitsDialog(vm: MainViewModel, item: DownloadItem, onDone: () -> Un
 @Composable
 private fun PartsTable(threads: List<ThreadStats>, connections: Int, running: Boolean, serverLimit: Int) {
     val colors = MaterialTheme.colorScheme
-    val working = threads.count { it.state == ThreadState.RECEIVING || it.state == ThreadState.CONNECTING }
-    val receiving = threads.count { it.state == ThreadState.RECEIVING }
-    val idle = threads.size - working
+    val isWorking = { t: ThreadStats -> t.state == ThreadState.RECEIVING || t.state == ThreadState.CONNECTING }
+    val indexed = threads.withIndex().toList()
+    val working = indexed.filter { isWorking(it.value) }
+    val done = indexed.filter { it.value.state == ThreadState.DONE }
+    val waiting = indexed.filter { !isWorking(it.value) && it.value.state != ThreadState.DONE }
+    val refused = waiting.filter { it.value.state == ThreadState.REFUSED }
+    val otherWaiting = waiting - refused.toSet()
+    val receiving = working.count { it.value.state == ThreadState.RECEIVING }
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val collapsible = idle > 0 && threads.size > 1
-    val shown = threads.withIndex().filter { (_, t) ->
-        !collapsible || expanded || t.state == ThreadState.RECEIVING || t.state == ThreadState.CONNECTING
+    val collapsible = otherWaiting.isNotEmpty()
+    val bring = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    val arrow by animateFloatAsState(if (expanded) 180f else 0f, label = "partsArrow")
+    val toggle = {
+        expanded = !expanded
+        // Açılan tablo animasyon bitince tamamen görünecek şekilde kaydırılır.
+        if (expanded) scope.launch { delay(350); bring.bringIntoView() }
     }
-    Card(colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
+    // Reddedilen ve biten parçalar her zaman özet kartlarda toplanır; açık hal yalnızca sırada bekleyen ya da
+    // durmuş parçaları tek tek gösterir.
+    val open = !collapsible || expanded
+    val shown = working
+    val listedAfterCard = if (open) otherWaiting else emptyList()
+    val summarized = if (open) refused else waiting
+    Card(Modifier.bringIntoViewRequester(bring), colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
         Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 40.dp)) {
                 Text(stringResource(R.string.detail_segments), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
@@ -510,10 +532,11 @@ private fun PartsTable(threads: List<ThreadStats>, connections: Int, running: Bo
                     modifier = Modifier.padding(end = if (collapsible) 0.dp else 8.dp),
                 )
                 if (collapsible) {
-                    IconButton(onClick = { expanded = !expanded }) {
+                    IconButton(onClick = toggle) {
                         Icon(
-                            if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            Icons.Default.ExpandMore,
                             stringResource(if (expanded) R.string.action_collapse else R.string.action_show_all),
+                            Modifier.rotate(arrow),
                         )
                     }
                 }
@@ -526,31 +549,90 @@ private fun PartsTable(threads: List<ThreadStats>, connections: Int, running: Bo
                     modifier = Modifier.padding(end = 8.dp, bottom = 4.dp),
                 )
             }
-            val reply = threads.firstOrNull { it.state == ThreadState.REFUSED && it.error != null }?.error
-            if (reply != null) {
-                Column(
-                    Modifier.padding(end = 8.dp, bottom = 6.dp).fillMaxWidth().clip(MaterialTheme.shapes.small)
-                        .background(colors.surfaceContainerHighest).padding(10.dp),
-                ) {
-                    Text(stringResource(R.string.error_server_reply), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-                    Text(reply, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), color = colors.onSurface)
-                }
-            }
             Column(Modifier.padding(end = 8.dp).animateContentSize()) {
                 shown.forEachIndexed { row, (i, t) ->
                     ThreadRow(i, t, running)
                     if (row < shown.lastIndex) HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.4f))
                 }
-                if (collapsible && !expanded) {
-                    if (shown.isNotEmpty()) HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.4f))
+                if (summarized.isNotEmpty()) {
+                    WaitingSummary(summarized.map { it.value }, running, Modifier.padding(top = if (shown.isEmpty()) 0.dp else 8.dp, bottom = 4.dp))
+                }
+                listedAfterCard.forEachIndexed { row, (i, t) ->
+                    if (row > 0 || shown.isNotEmpty() && summarized.isEmpty()) HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.4f))
+                    ThreadRow(i, t, running)
+                }
+                if (done.isNotEmpty()) {
+                    DoneSummary(done.map { it.value }, Modifier.padding(top = 8.dp))
+                }
+                if (!open) {
                     Text(
-                        pluralStringResource(R.plurals.threads_hidden, idle, idle),
+                        stringResource(R.string.parts_show_all),
                         style = MaterialTheme.typography.labelMedium,
                         color = colors.primary,
-                        modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { expanded = true }.padding(vertical = 10.dp),
+                        modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { toggle() }.padding(vertical = 10.dp),
                     )
                 }
             }
+        }
+    }
+}
+
+/** Biten parçaların tek kartta özeti. */
+@Composable
+private fun DoneSummary(parts: List<ThreadStats>, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val bytes = parts.sumOf { if (it.segment.end >= 0) it.segment.end - it.segment.start + 1 else it.segment.downloaded }
+    Row(
+        modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(colors.surfaceContainerHighest).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Default.CheckCircle, null, Modifier.size(20.dp), tint = colors.primary)
+        Spacer(Modifier.width(10.dp))
+        Text(pluralStringResource(R.plurals.parts_done, parts.size, parts.size), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        Text(Format.bytes(bytes), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+    }
+}
+
+/** Çalışmayan (reddedilen, sırada bekleyen ya da durdurulan) parçaların tek kartta özeti. */
+@Composable
+private fun WaitingSummary(parts: List<ThreadStats>, running: Boolean, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val downloaded = parts.sumOf { it.segment.downloaded }
+    val total = parts.sumOf { if (it.segment.end >= 0) it.segment.end - it.segment.start + 1 else 0L }
+    val now = System.currentTimeMillis()
+    val nextRetry = parts.filter { it.state == ThreadState.REFUSED && it.retryAt > now }.minOfOrNull { it.retryAt }
+    val reply = parts.firstOrNull { it.state == ThreadState.REFUSED && it.error != null }?.error
+    Column(
+        modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(colors.surfaceContainerHighest).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            pluralStringResource(if (running) R.plurals.parts_waiting else R.plurals.parts_stopped, parts.size, parts.size),
+            style = MaterialTheme.typography.titleSmall,
+            color = if (reply != null) colors.error else colors.onSurface,
+        )
+        if (running) {
+            Text(
+                if (nextRetry != null) stringResource(R.string.parts_retry_in, durationText((nextRetry - now) / 1000))
+                else stringResource(R.string.parts_takeover),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
+        }
+        if (total > 0) {
+            SegmentMap(
+                listOf(SegmentState(0, total - 1, downloaded)), total,
+                Modifier.fillMaxWidth().height(6.dp), done = false,
+            )
+            Text(
+                stringResource(R.string.parts_progress, Format.bytes(downloaded), Format.bytes(total)),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
+        }
+        if (reply != null) {
+            Text(stringResource(R.string.error_server_reply), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+            Text(reply, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), color = colors.onSurface)
         }
     }
 }

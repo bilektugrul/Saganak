@@ -369,10 +369,6 @@
         <item quantity="one">Baştan başlatılsın mı?</item>
         <item quantity="other">%1$d indirme baştan başlatılsın mı?</item>
     </plurals>
-    <plurals name="threads_hidden">
-        <item quantity="one">%1$d çalışmayan parça gizli</item>
-        <item quantity="other">%1$d çalışmayan parça gizli</item>
-    </plurals>
     <string name="thread_refused_wait">Reddedildi · %1$s sonra tekrar</string>
     <string name="log_net_state">Ağ durumu: %1$s</string>
     <string name="log_net_none">bağlantı yok</string>
@@ -445,4 +441,20 @@
     <string name="log_single_size">tek bağlantı: boyut bilinmiyor</string>
     <string name="log_single_encoded">tek bağlantı: sıkıştırılmış yanıt</string>
     <string name="part_on_connection">Bağlantı %1$d · %2$s</string>
+    <string name="parts_show_all">Tüm parçaları göster</string>
+    <string name="parts_retry_in">En erken %1$s sonra yeniden denenecek. Çalışan bağlantılar bitirdikçe bu parçaları devralır.</string>
+    <string name="parts_takeover">Çalışan bağlantılar bitirdikçe bu parçaları devralır.</string>
+    <string name="parts_progress">%1$s / %2$s indirildi</string>
+    <plurals name="parts_waiting">
+        <item quantity="one">%1$d parça bekliyor</item>
+        <item quantity="other">%1$d parça bekliyor</item>
+    </plurals>
+    <plurals name="parts_stopped">
+        <item quantity="one">%1$d parça durduruldu</item>
+        <item quantity="other">%1$d parça durduruldu</item>
+    </plurals>
+    <plurals name="parts_done">
+        <item quantity="one">%1$d parça bitti</item>
+        <item quantity="other">%1$d parça bitti</item>
+    </plurals>
 </resources>
