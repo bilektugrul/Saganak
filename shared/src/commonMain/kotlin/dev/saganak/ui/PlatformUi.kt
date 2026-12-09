@@ -52,6 +52,12 @@ interface PlatformUi {
 
     @Composable
     fun VerifyDialog(url: String, onResult: (VerifyResult) -> Unit, onDismiss: () -> Unit)
+
+    /** Tarayıcı eklentisinin uygulamaya ulaşıp ulaşamayacağı; bu platformda eklenti yoksa null. */
+    fun browserLinkOk(): Boolean? = null
+
+    /** Eklentinin uygulamayı bulması için gereken kaydı yeniden yazar. */
+    fun repairBrowserLink(): Boolean = false
 }
 
 val LocalPlatformUi = staticCompositionLocalOf<PlatformUi> { error("PlatformUi sağlanmadı") }

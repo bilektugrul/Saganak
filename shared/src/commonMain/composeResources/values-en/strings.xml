@@ -191,6 +191,11 @@
     <string name="settings_accent_dynamic_note">While dynamic color is on, the accent comes from the wallpaper.</string>
     <string name="settings_notify_each_desc">Show a separate progress notification for each download</string>
     <string name="settings_version">Version %1$s</string>
+    <string name="browser_link_repair">Repair Firefox connection</string>
+    <string name="browser_link_ok">The extension can reach the app</string>
+    <string name="browser_link_broken">The extension cannot reach the app; click to repair</string>
+    <string name="browser_link_repaired">Firefox connection renewed; restart Firefox</string>
+    <string name="browser_link_failed">Could not write the Firefox connection</string>
     <string name="settings_stats">Statistics</string>
     <string name="period_today">Today</string>
     <string name="period_week">7 days</string>

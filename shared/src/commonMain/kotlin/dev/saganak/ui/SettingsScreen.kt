@@ -436,7 +436,20 @@ private fun PermissionsSection() {
 
 @Composable
 private fun AboutSection() {
-    NavRow(stringResource(Res.string.app_name), stringResource(Res.string.settings_version, LocalPlatformUi.current.appVersion), enabled = false) {}
+    val platform = LocalPlatformUi.current
+    NavRow(stringResource(Res.string.app_name), stringResource(Res.string.settings_version, platform.appVersion), enabled = false) {}
+    var linkOk by remember { mutableStateOf(platform.browserLinkOk()) }
+    linkOk?.let { ok ->
+        val repaired = stringResource(Res.string.browser_link_repaired)
+        val failed = stringResource(Res.string.browser_link_failed)
+        NavRow(
+            stringResource(Res.string.browser_link_repair),
+            stringResource(if (ok) Res.string.browser_link_ok else Res.string.browser_link_broken),
+        ) {
+            platform.toast(if (platform.repairBrowserLink()) repaired else failed)
+            linkOk = platform.browserLinkOk()
+        }
+    }
 }
 
 /** İzin durumları sistem ayarlarından dönünce yenilensin. */

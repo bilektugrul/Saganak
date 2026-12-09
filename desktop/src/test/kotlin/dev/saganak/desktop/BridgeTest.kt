@@ -47,6 +47,26 @@ class BridgeTest {
         assertNull(received.poll(500, TimeUnit.MILLISECONDS))
     }
 
+    @Test fun fiftyItemsArriveAsOneList() {
+        val dir = Files.createTempDirectory("saganak-ipc").toFile()
+        val received = LinkedBlockingQueue<JsonObject>()
+        IpcServer(dir) { received.put(it) }.start()
+        val cookies = "session=" + "x".repeat(2000)
+        val items = (1..50).map { item("https://cdn.example/galeri/resim-$it.jpg?imza=" + "a".repeat(200), cookies) }
+
+        val frame = ByteArrayOutputStream().also { NativeFrames.write(it, add(*items.toTypedArray())) }
+        val relayed = NativeFrames.read(ByteArrayInputStream(frame.toByteArray()))!!
+        assertTrue(IpcClient.send(dir, relayed))
+
+        val request = addRequestOf(received.poll(5, TimeUnit.SECONDS)!!)!!
+        assertEquals(50, request.text.lines().size)
+        assertEquals(cookies, request.options.cookies)
+    }
+
+    @Test fun unregisteredDataDirIsNotLinked() {
+        assertFalse(NativeHostRegistration.isRegistered(Files.createTempDirectory("saganak-link").toFile()))
+    }
+
     @Test fun noRunningAppIsReported() {
         assertFalse(IpcClient.send(Files.createTempDirectory("saganak-ipc").toFile(), add(item("https://a.example/x.zip"))))
     }

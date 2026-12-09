@@ -92,6 +92,10 @@ class DesktopPlatformUi(private val app: DesktopApp) : PlatformUi {
         messages.tryEmit(text)
     }
 
+    override fun browserLinkOk(): Boolean = NativeHostRegistration.isRegistered(app.dataDir)
+
+    override fun repairBrowserLink(): Boolean = NativeHostRegistration.register(app.dataDir)
+
     override fun clipboardText(): String? = runCatching {
         Toolkit.getDefaultToolkit().systemClipboard.getData(DataFlavor.stringFlavor) as? String
     }.getOrNull()

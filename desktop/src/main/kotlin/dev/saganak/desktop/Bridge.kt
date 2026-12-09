@@ -202,8 +202,9 @@ object Launcher {
         return listOf(java.replace("java.exe", "javaw.exe"), "@${args.path}")
     }
 
-    /** Firefox'un çalıştıracağı betik. */
-    fun writeHostScript(dataDir: File): File? {
+    fun hostScriptFile(dataDir: File) = File(dataDir, if (windows) "native-host.bat" else "native-host.sh")
+
+    fun hostScriptText(dataDir: File): String? {
         val packaged = packaged()
         val java = javaCommand()
         val command = when {
@@ -211,13 +212,15 @@ object Launcher {
             java != null -> "\"$java\" @\"${File(dataDir, "native-host.args").path}\""
             else -> return null
         }
-        return if (windows) {
-            File(dataDir, "native-host.bat").apply { writeText("@echo off\r\n$command\r\n") }
-        } else {
-            File(dataDir, "native-host.sh").apply {
-                writeText("#!/bin/sh\nexec $command\n")
-                setExecutable(true)
-            }
+        return if (windows) "@echo off\r\n$command\r\n" else "#!/bin/sh\nexec $command\n"
+    }
+
+    /** Firefox'un çalıştıracağı betik. */
+    fun writeHostScript(dataDir: File): File? {
+        val text = hostScriptText(dataDir) ?: return null
+        return hostScriptFile(dataDir).apply {
+            writeText(text)
+            if (!windows) setExecutable(true)
         }
     }
 }
@@ -248,6 +251,28 @@ object NativeHostRegistration {
             os.startsWith("mac") -> writeTo(File(home, "Library/Application Support/Mozilla/NativeMessagingHosts"), manifest)
             else -> writeTo(File(home, ".mozilla/native-messaging-hosts"), manifest)
         }
+    }.getOrDefault(false)
+
+    /** Kayıtlı bildirim dosyası var mı ve gösterdiği betik bu uygulamayı mı çalıştırıyor. */
+    fun isRegistered(dataDir: File): Boolean = runCatching {
+        val os = System.getProperty("os.name").lowercase()
+        val home = File(System.getProperty("user.home"))
+        val manifestFile = when {
+            os.startsWith("windows") -> {
+                val key = "HKCU\\Software\\Mozilla\\NativeMessagingHosts\\$NATIVE_HOST_NAME"
+                val p = ProcessBuilder("reg", "query", key, "/ve").redirectErrorStream(true).start()
+                val out = p.inputStream.bufferedReader().readText()
+                if (p.waitFor() != 0) return false
+                val path = out.lines().firstOrNull { "REG_SZ" in it }?.substringAfter("REG_SZ")?.trim() ?: return false
+                File(path)
+            }
+            os.startsWith("mac") -> File(home, "Library/Application Support/Mozilla/NativeMessagingHosts/$NATIVE_HOST_NAME.json")
+            else -> File(home, ".mozilla/native-messaging-hosts/$NATIVE_HOST_NAME.json")
+        }
+        if (!manifestFile.isFile) return false
+        val script = File(Json.parseToJsonElement(manifestFile.readText()).jsonObject["path"]!!.jsonPrimitive.content)
+        if (!script.isFile) return false
+        script.canonicalFile == Launcher.hostScriptFile(dataDir).canonicalFile && script.readText() == Launcher.hostScriptText(dataDir)
     }.getOrDefault(false)
 
     private fun writeTo(dir: File, manifest: String): Boolean {
