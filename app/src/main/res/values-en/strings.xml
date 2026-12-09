@@ -444,4 +444,6 @@
         <item quantity="one">%1$d part finished</item>
         <item quantity="other">%1$d parts finished</item>
     </plurals>
+    <string name="settings_delete_default">Default choice when deleting</string>
+    <string name="settings_delete_default_desc">Which option is preselected when you delete; you can still change it in the dialog.</string>
 </resources>

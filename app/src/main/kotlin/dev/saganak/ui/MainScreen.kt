@@ -529,7 +529,8 @@ private fun subtitle(item: DownloadItem, live: LiveStats?, downloaded: Long, tot
 
 @Composable
 fun DeleteDialog(count: Int, onConfirm: (DeleteMode) -> Unit, onDismiss: () -> Unit) {
-    var mode by remember { mutableStateOf(DeleteMode.RECORD) }
+    val default = LocalSettings.current.deleteMode
+    var mode by remember { mutableStateOf(default) }
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Default.Delete, null) },
@@ -557,13 +558,13 @@ fun DeleteDialog(count: Int, onConfirm: (DeleteMode) -> Unit, onDismiss: () -> U
     )
 }
 
-private fun deleteModeTitle(m: DeleteMode) = when (m) {
+fun deleteModeTitle(m: DeleteMode) = when (m) {
     DeleteMode.RECORD -> R.string.delete_mode_record
     DeleteMode.RECORD_AND_FILES -> R.string.delete_mode_both
     DeleteMode.FILES -> R.string.delete_mode_files
 }
 
-private fun deleteModeDesc(m: DeleteMode) = when (m) {
+fun deleteModeDesc(m: DeleteMode) = when (m) {
     DeleteMode.RECORD -> R.string.delete_mode_record_desc
     DeleteMode.RECORD_AND_FILES -> R.string.delete_mode_both_desc
     DeleteMode.FILES -> R.string.delete_mode_files_desc

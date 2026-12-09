@@ -3,6 +3,7 @@ package dev.saganak.data
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import dev.saganak.core.DeleteMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,6 +38,7 @@ data class Settings(
     val clipboardDetection: Boolean = true,
     val notifyPerDownload: Boolean = true,
     val verboseLog: Boolean = false,
+    val deleteMode: DeleteMode = DeleteMode.RECORD,
     val sortOrder: SortOrder = SortOrder.DATE_DESC,
 )
 
@@ -87,6 +89,7 @@ class Prefs(context: Context) {
             clipboardDetection = sp.getBoolean("clipboard", d.clipboardDetection),
             notifyPerDownload = sp.getBoolean("notify_each", d.notifyPerDownload),
             verboseLog = sp.getBoolean("verbose_log", d.verboseLog),
+            deleteMode = enumOr(sp.getString("delete_mode", null), d.deleteMode),
             sortOrder = enumOr(sp.getString("sort", null), d.sortOrder),
         )
     }
@@ -116,6 +119,7 @@ class Prefs(context: Context) {
         putBoolean("clipboard", s.clipboardDetection)
         putBoolean("notify_each", s.notifyPerDownload)
         putBoolean("verbose_log", s.verboseLog)
+        putString("delete_mode", s.deleteMode.name)
         putString("sort", s.sortOrder.name)
     }
 

@@ -85,6 +85,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import dev.saganak.BuildConfig
 import dev.saganak.R
+import androidx.compose.material3.RadioButton
+import dev.saganak.core.DeleteMode
 import dev.saganak.data.ConflictPolicy
 import dev.saganak.data.ListDensity
 import dev.saganak.data.Settings
@@ -117,7 +119,7 @@ enum class SettingsCategory {
             DOWNLOADS -> settings.copy(
                 maxConcurrent = d.maxConcurrent, defaultConnections = d.defaultConnections, autoRetries = d.autoRetries,
                 restartNonResumable = d.restartNonResumable, autoResume = d.autoResume, preallocate = d.preallocate,
-                clipboardDetection = d.clipboardDetection,
+                clipboardDetection = d.clipboardDetection, deleteMode = d.deleteMode,
             )
             NETWORK -> settings.copy(globalSpeedLimit = d.globalSpeedLimit, wifiOnly = d.wifiOnly, useHttp2 = d.useHttp2)
             STORAGE -> settings.copy(
@@ -349,6 +351,31 @@ private fun DownloadsSection(s: Settings, update: Update) {
     }
     ToggleRow(stringResource(R.string.settings_clipboard), s.clipboardDetection, stringResource(R.string.settings_clipboard_desc)) { v ->
         update { it.copy(clipboardDetection = v) }
+    }
+    Column {
+        Label(stringResource(R.string.settings_delete_default))
+        Text(
+            stringResource(R.string.settings_delete_default_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        for (m in DeleteMode.entries) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
+                    .clickable { update { it.copy(deleteMode = m) } }.padding(vertical = 4.dp),
+            ) {
+                RadioButton(selected = s.deleteMode == m, onClick = null, modifier = Modifier.padding(horizontal = 12.dp))
+                Column {
+                    Text(stringResource(deleteModeTitle(m)), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        stringResource(deleteModeDesc(m)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
     }
 }
 

@@ -456,4 +456,6 @@
         <item quantity="one">%1$d parça bitti</item>
         <item quantity="other">%1$d parça bitti</item>
     </plurals>
+    <string name="settings_delete_default">Silme onayında varsayılan seçim</string>
+    <string name="settings_delete_default_desc">Silmeye bastığında hangi seçeneğin işaretli geleceği; pencerede yine değiştirebilirsin.</string>
 </resources>
