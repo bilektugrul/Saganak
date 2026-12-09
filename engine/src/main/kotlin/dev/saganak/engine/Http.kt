@@ -111,6 +111,19 @@ object Http {
         return if (text.isNullOrEmpty()) head else "$head: $text"
     }
 
+    /** Yanıt, Cloudflare'in tarayıcıda çözülmesi gereken robot doğrulama sayfası mı? */
+    fun isChallenge(resp: Response): Boolean {
+        if (resp.header("cf-mitigated").equals("challenge", ignoreCase = true)) return true
+        if (resp.code !in CHALLENGE_CODES) return false
+        if (!resp.header("Server").orEmpty().contains("cloudflare", ignoreCase = true)) return false
+        if (!resp.header("Content-Type").orEmpty().contains("html", ignoreCase = true)) return false
+        val body = runCatching { resp.peekBody(32 * 1024).string() }.getOrNull() ?: return false
+        return CHALLENGE_MARKERS.any { body.contains(it) }
+    }
+
+    private val CHALLENGE_CODES = setOf(403, 429, 503)
+    private val CHALLENGE_MARKERS = listOf("challenge-platform", "cf-chl-", "cf_chl_", "Just a moment...")
+
     /** "Retry-After: 60" ya da HTTP tarihi → bekleme süresi (ms). */
     fun retryAfterMs(header: String?): Long? {
         val value = header?.trim()?.takeIf { it.isNotEmpty() } ?: return null

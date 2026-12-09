@@ -119,6 +119,9 @@ sealed class DownloadError(message: String, cause: Throwable? = null) : Exceptio
         val linkExpired: Boolean get() = code == 401 || code == 403 || code == 404 || code == 410
     }
 
+    /** Cloudflare gibi bir koruma, insan doğrulaması (robot kontrolü) istiyor. */
+    class Challenge(val code: Int, message: String) : DownloadError(message)
+
     /** Sunucudaki dosya indirme sırasında değişti (ETag/Last-Modified uyuşmuyor). */
     class FileChanged(message: String) : DownloadError(message)
 

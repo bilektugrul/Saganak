@@ -122,6 +122,17 @@ class EngineTest {
         assertEquals(q, opened.first())
     }
 
+    @Test fun cloudflareChallengeIsReportedAndClearanceCookiePasses(): Unit = runBlocking {
+        val s = server { clearanceCookie = "cf_clearance=ok" }
+        val e = runCatching { Prober(client).probe(s.url) }.exceptionOrNull()
+        assertTrue(e is DownloadError.Challenge)
+        val options = RequestOptions(cookies = "a=1; cf_clearance=ok")
+        val p = Prober(client).probe(s.url, options)
+        val sink = MemorySink(0)
+        SegmentedDownloader(client, spec(p, 4).copy(options = options), emptyList(), sink).run()
+        assertArrayEquals(data, sink.bytes)
+    }
+
     @Test fun noLimitReportedWhenServerAcceptsAll(): Unit = runBlocking {
         val s = server { chunkDelayMs = 1 }
         val p = Prober(client).probe(s.url)

@@ -395,6 +395,7 @@ class SegmentedDownloader(
                 }
                 throw DownloadError.Http(code, "HTTP 416 Aralık karşılanamıyor")
             }
+            code >= 400 && Http.isChallenge(resp) -> throw DownloadError.Challenge(code, "HTTP $code: Cloudflare robot doğrulaması")
             code == 408 || code == 425 || code == 429 || code in 500..599 -> {
                 val wait = Http.retryAfterMs(resp.header("Retry-After"))
                 wait?.let { retryAfterMs = it }

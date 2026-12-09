@@ -99,6 +99,7 @@ class Prober(private val client: OkHttpClient) {
 
     private fun throwIfError(resp: Response) {
         val code = resp.code
+        if (code >= 400 && Http.isChallenge(resp)) throw DownloadError.Challenge(code, "HTTP $code: Cloudflare robot doğrulaması")
         if (code == 408 || code == 425 || code == 429 || code in 500..599) {
             val wait = Http.retryAfterMs(resp.header("Retry-After")) ?: 0
             throw DownloadError.Network(Http.describe(resp), httpCode = code, retryAfterMs = wait)

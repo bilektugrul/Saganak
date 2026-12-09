@@ -28,6 +28,8 @@ class TestServer(
     /** Aynı anda bundan fazla istek gelirse fazlası [limitStatus] ile reddedilir (0 = sınırsız). */
     @Volatile var maxConcurrent: Int = 0,
     @Volatile var limitStatus: Int = 429,
+    /** Doluysa bu çerezi göndermeyen istekler Cloudflare doğrulama sayfasıyla (403) karşılanır. */
+    @Volatile var clearanceCookie: String? = null,
 ) : AutoCloseable {
     private val server = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
     val requests = CopyOnWriteArrayList<Map<String, String>>()
@@ -79,6 +81,17 @@ class TestServer(
         val body = data
         if (refuse) {
             write(out, "HTTP/1.1 $limitStatus Too Many\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()); return
+        }
+        clearanceCookie?.let { need ->
+            if (headers["cookie"].orEmpty().split(';').none { it.trim() == need }) {
+                val page = "<html><title>Just a moment...</title><script src=\"/cdn-cgi/challenge-platform/x\"></script></html>".toByteArray()
+                val head = listOf(
+                    "HTTP/1.1 403 Forbidden", "Server: cloudflare", "cf-mitigated: challenge", "Content-Type: text/html",
+                    "Content-Length: ${page.size}", "Connection: close", "", "",
+                ).joinToString("\r\n")
+                write(out, head.toByteArray() + page)
+                return
+            }
         }
         if (status != 0) {
             write(out, "HTTP/1.1 $status Err\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()); return
