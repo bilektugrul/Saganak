@@ -93,7 +93,6 @@ import dev.saganak.data.ErrorKind
 import dev.saganak.engine.ChecksumType
 import dev.saganak.engine.Format
 import dev.saganak.engine.ResumeSupport
-import dev.saganak.engine.SegmentState
 import dev.saganak.service.Notifier
 import kotlinx.coroutines.launch
 import java.text.DateFormat
@@ -597,8 +596,6 @@ private fun DoneSummary(parts: List<ThreadStats>, modifier: Modifier = Modifier)
 @Composable
 private fun WaitingSummary(parts: List<ThreadStats>, running: Boolean, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    val downloaded = parts.sumOf { it.segment.downloaded }
-    val total = parts.sumOf { if (it.segment.end >= 0) it.segment.end - it.segment.start + 1 else 0L }
     val now = System.currentTimeMillis()
     val nextRetry = parts.filter { it.state == ThreadState.REFUSED && it.retryAt > now }.minOfOrNull { it.retryAt }
     val reply = parts.firstOrNull { it.state == ThreadState.REFUSED && it.error != null }?.error
@@ -615,17 +612,6 @@ private fun WaitingSummary(parts: List<ThreadStats>, running: Boolean, modifier:
             Text(
                 if (nextRetry != null) stringResource(R.string.parts_retry_in, durationText((nextRetry - now) / 1000))
                 else stringResource(R.string.parts_takeover),
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant,
-            )
-        }
-        if (total > 0) {
-            SegmentMap(
-                listOf(SegmentState(0, total - 1, downloaded)), total,
-                Modifier.fillMaxWidth().height(6.dp), done = false,
-            )
-            Text(
-                stringResource(R.string.parts_progress, Format.bytes(downloaded), Format.bytes(total)),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
             )

@@ -444,7 +444,6 @@
     <string name="parts_show_all">Tüm parçaları göster</string>
     <string name="parts_retry_in">En erken %1$s sonra yeniden denenecek. Çalışan bağlantılar bitirdikçe bu parçaları devralır.</string>
     <string name="parts_takeover">Çalışan bağlantılar bitirdikçe bu parçaları devralır.</string>
-    <string name="parts_progress">%1$s / %2$s indirildi</string>
     <plurals name="parts_waiting">
         <item quantity="one">%1$d parça bekliyor</item>
         <item quantity="other">%1$d parça bekliyor</item>

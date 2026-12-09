@@ -432,7 +432,6 @@
     <string name="parts_show_all">Show all parts</string>
     <string name="parts_retry_in">Retrying in %1$s at the earliest. Working connections take these parts over as they finish.</string>
     <string name="parts_takeover">Working connections take these parts over as they finish.</string>
-    <string name="parts_progress">%1$s / %2$s downloaded</string>
     <plurals name="parts_waiting">
         <item quantity="one">%1$d part waiting</item>
         <item quantity="other">%1$d parts waiting</item>
