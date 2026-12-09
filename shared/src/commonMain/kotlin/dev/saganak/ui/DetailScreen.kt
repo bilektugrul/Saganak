@@ -303,7 +303,7 @@ private fun InfoRow(label: String, value: String, mono: Boolean = false, onLongC
     var expanded by remember(value) { mutableStateOf(false) }
     var overflows by remember(value) { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
-    val rowModifier = if (onLongClick == null) Modifier else Modifier.combinedClickable(
+    val rowModifier = if (onLongClick == null) Modifier else Modifier.onSecondaryClick(onLongClick).combinedClickable(
         onClick = {},
         onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onLongClick() },
     )

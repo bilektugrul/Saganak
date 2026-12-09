@@ -250,17 +250,23 @@ private fun LogRow(e: LogEntry, showTitle: Boolean, compact: Boolean = false) {
     val haptics = LocalHapticFeedback.current
     var expanded by rememberSaveable(e.id) { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
+    val copyEntry = remember(e.id) {
+        {
+            platform.copy(buildString {
+                append(TIME.format(Date(e.time))).append(' ').append(e.message)
+                e.detail?.let { append('\n').append(it) }
+            })
+        }
+    }
     Row(
         Modifier.fillMaxWidth()
+            .onSecondaryClick(copyEntry)
             .combinedClickable(
                 enabled = true,
                 onClick = { if (e.detail != null) expanded = !expanded },
                 onLongClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    platform.copy(buildString {
-                        append(TIME.format(Date(e.time))).append(' ').append(e.message)
-                        e.detail?.let { append('\n').append(it) }
-                    })
+                    copyEntry()
                 },
             )
             .padding(horizontal = 16.dp, vertical = if (compact) 6.dp else 10.dp)

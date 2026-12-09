@@ -421,7 +421,7 @@ fun DownloadRow(
     val downloaded = downloadedOf(item, live)
     val total = totalOf(item, live)
     Card(
-        modifier = modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        modifier = modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).onSecondaryClick(onLongClick).combinedClickable(onClick = onClick, onLongClick = onLongClick),
         colors = CardDefaults.cardColors(containerColor = if (selected) colors.secondaryContainer else colors.surfaceContainerLow),
         shape = MaterialTheme.shapes.large,
     ) {

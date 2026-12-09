@@ -31,6 +31,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import dev.saganak.core.DownloadController
 import dev.saganak.core.LiveStats
@@ -200,4 +204,17 @@ fun httpExplanation(code: Int): String = when (code) {
     503 -> stringResource(Res.string.http_503)
     in 500..599 -> stringResource(Res.string.http_5xx, code)
     else -> stringResource(Res.string.http_other, code)
+}
+
+/** Fareyle sağ tık; masaüstünde uzun basmanın karşılığı. Tıklama işleyicisinden önce gelmeli. */
+fun Modifier.onSecondaryClick(action: () -> Unit): Modifier = pointerInput(action) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                event.changes.forEach { it.consume() }
+                action()
+            }
+        }
+    }
 }
