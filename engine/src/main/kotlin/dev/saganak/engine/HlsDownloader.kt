@@ -33,26 +33,28 @@ interface Downloader {
 }
 
 /**
- * Sunucunun istek sınırı (HTTP 429/503) için ortak kapı. Sunucu bir kez sınır koyduğunda o sunucuya yalnızca tek
- * bağlantı açılır ve istekler arasına bekleme konur (her yeni sınırda iki katına çıkar); süren bir yasak bitene kadar
- * hiç istek gönderilmez. Aynı sunucudan inen izler ve indirmeler aynı kapıyı paylaşır; öğrenilen sınır [onLearned]
- * ile saklanıp sonraki indirmelere [initial] olarak verilir.
+ * Sunucunun istek sınırı (HTTP 429/503) için ortak kapı. Sınır sayılan istek sayısı olduğundan asıl ayar istekler
+ * arasındaki en kısa süredir: sınıra takılınca bu süre, takıldığı andaki hızın yarısına (uzun yasak koyan sunucularda
+ * sekizde birine) iner, bağlantı sayısı da yarıya iner; süren bir yasak bitene kadar hiç istek gönderilmez.
+ * Sorunsuz geçen her [RECOVER_EVERY] istekte bağlantı bir artar ve kısa yasak koyan sunucularda aralık %10 kısalır.
+ * Aynı sunucudan inen izler ve indirmeler aynı kapıyı paylaşır; öğrenilen sınır [onLearned] ile saklanıp sonraki
+ * indirmelere [initial] olarak verilir.
  */
 class RateGate(
     private val maxConcurrent: Int,
     private val baseBackoffMs: Long = 10_000,
     initial: Limits? = null,
-    private val minIntervalMs: Long = 1_000,
+    private val minIntervalMs: Long = 20,
     private val onLearned: (Limits) -> Unit = {},
 ) {
-    data class Limits(val concurrent: Int, val intervalMs: Long) {
-        fun encode() = "$concurrent:$intervalMs"
+    data class Limits(val concurrent: Int, val intervalMs: Long, val longBan: Boolean = false) {
+        fun encode() = "$concurrent:$intervalMs:${if (longBan) 1 else 0}"
 
         companion object {
             fun decode(text: String?): Limits? {
                 val p = text?.split(':') ?: return null
-                if (p.size != 2) return null
-                return Limits(p[0].toIntOrNull() ?: return null, p[1].toLongOrNull() ?: return null)
+                if (p.size !in 2..3) return null
+                return Limits(p[0].toIntOrNull() ?: return null, p[1].toLongOrNull() ?: return null, p.getOrNull(2) == "1")
             }
         }
     }
@@ -60,13 +62,17 @@ class RateGate(
     private val lock = Any()
     private var allowed = (initial?.concurrent ?: maxConcurrent).coerceIn(1, maxConcurrent.coerceAtLeast(1))
     private var intervalMs = initial?.intervalMs ?: 0L
+    private var longBan = initial?.longBan ?: false
     private var nextStart = 0L
     private var running = 0
     private var pauseUntil = 0L
     private var strikes = 0
+    private var successes = 0
+    private val starts = ArrayDeque<Long>()
 
     val limit: Int get() = synchronized(lock) { allowed }
     val limited: Boolean get() = synchronized(lock) { intervalMs > 0 || allowed < maxConcurrent }
+    val interval: Long get() = synchronized(lock) { intervalMs }
 
     suspend fun acquire() {
         while (true) {
@@ -78,9 +84,11 @@ class RateGate(
                     running < allowed -> {
                         running++
                         nextStart = now + intervalMs
+                        starts.addLast(now)
+                        while (starts.size > 20) starts.removeFirst()
                         0L
                     }
-                    else -> 100L
+                    else -> 50L
                 }
             }
             if (wait == 0L) return
@@ -90,22 +98,44 @@ class RateGate(
 
     fun release() = synchronized(lock) { running-- }
 
+    fun succeeded() {
+        val learned = synchronized(lock) {
+            if (++successes < RECOVER_EVERY || (allowed >= maxConcurrent && (longBan || intervalMs == 0L))) return
+            successes = 0
+            if (allowed < maxConcurrent) allowed++
+            if (!longBan && intervalMs > 0) intervalMs = (intervalMs * 9 / 10).let { if (it < minIntervalMs) 0 else it }
+            Limits(allowed, intervalMs, longBan)
+        }
+        onLearned(learned)
+    }
+
     /** Yeni bir sınır olayıysa beklenecek süreyi döndürür; süren bir beklemenin parçasıysa null. */
-    fun limited(retryAfterMs: Long): Long? = synchronized(lock) {
-        val now = System.currentTimeMillis()
-        if (now < pauseUntil) return null
-        strikes++
-        allowed = 1
-        intervalMs = (intervalMs * 2).coerceAtLeast(minIntervalMs).coerceAtMost(60_000)
-        val backoff = if (retryAfterMs > 0) retryAfterMs.coerceAtMost(10 * 60_000L)
-        else minOf(baseBackoffMs * 12, baseBackoffMs shl minOf(strikes - 1, 4))
-        pauseUntil = now + backoff
-        onLearned(Limits(allowed, intervalMs))
-        backoff
+    fun limited(retryAfterMs: Long): Long? {
+        val result = synchronized(lock) {
+            val now = System.currentTimeMillis()
+            if (now < pauseUntil) return null
+            strikes++
+            successes = 0
+            val backoff = if (retryAfterMs > 0) retryAfterMs.coerceAtMost(10 * 60_000L)
+            else minOf(baseBackoffMs * 12, baseBackoffMs shl minOf(strikes - 1, 4))
+            longBan = longBan || backoff >= 60_000
+            val observed = if (starts.size >= 2) (starts.last() - starts.first()) / (starts.size - 1) else 0
+            val factor = if (longBan) 8 else 2
+            intervalMs = maxOf(intervalMs * 2, observed * factor, minIntervalMs).coerceAtMost(60_000)
+            allowed = (allowed / 2).coerceAtLeast(1)
+            pauseUntil = now + backoff
+            backoff to Limits(allowed, intervalMs, longBan)
+        }
+        onLearned(result.second)
+        return result.first
     }
 
     fun waitingUntil(): Long = synchronized(lock) { pauseUntil }
     fun waitingMs(): Long = synchronized(lock) { (pauseUntil - System.currentTimeMillis()).coerceAtLeast(0) }
+
+    companion object {
+        const val RECOVER_EVERY = 50
+    }
 }
 
 /** Birden fazla izi aynı anda indiren indiricilerin toplam durumu. */
@@ -292,6 +322,7 @@ class HlsDownloader(
         val seg = segments[i]
         val raw = fetch(seg.url, seg.range, i.toLong())
         lastProgressAt = System.currentTimeMillis()
+        gate.succeeded()
         val key = seg.key
         val plain = if (key == null) raw else decrypt(raw, key, seg.sequence)
         return Fetched(raw.size, if (media.init == null) stripDisguise(plain) else plain)

@@ -760,7 +760,7 @@ class DownloadController(
         val host = runCatching { java.net.URI(url).host }.getOrNull() ?: return RateGate(connections)
         return synchronized(rateGates) {
             rateGates.getOrPut(host) {
-                RateGate(connections, initial = RateGate.Limits.decode(prefs.hostLimit(host))) { prefs.setHostLimit(host, it.encode()) }
+                RateGate(connections, initial = RateGate.Limits.decode(prefs.hostRate(host))) { prefs.setHostRate(host, it.encode()) }
             }
         }
     }
@@ -768,14 +768,13 @@ class DownloadController(
     private fun hostOf(url: String): String? = runCatching { java.net.URI(url).host }.getOrNull()
 
     /** Sunucunun daha önce izin verdiği en fazla bağlantı; bilinmiyorsa null. */
-    private fun knownLimit(url: String): Int? = hostOf(url)?.let { RateGate.Limits.decode(prefs.hostLimit(it))?.concurrent }
+    private fun knownLimit(url: String): Int? = hostOf(url)?.let { prefs.hostConnections(it) }?.takeIf { it > 0 }
 
     private fun rememberLimit(url: String, limit: Int) {
         val host = hostOf(url) ?: return
         if (limit <= 0) return
-        val old = RateGate.Limits.decode(prefs.hostLimit(host))
-        val merged = old?.copy(concurrent = minOf(old.concurrent, limit)) ?: RateGate.Limits(limit, 0)
-        prefs.setHostLimit(host, merged.encode())
+        val old = prefs.hostConnections(host)
+        prefs.setHostConnections(host, if (old > 0) minOf(old, limit) else limit)
     }
 
     /** Ayrı izlerin dosyaları: .part dosyasının yanında, o bir dosya değilse önbellekte. */
@@ -934,7 +933,7 @@ class DownloadController(
                 )
             is EngineEvent.ServerLimit -> {
                 log.log(LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_server_limit, e.limit, item = item)
-                rememberLimit(item.finalUrl ?: item.url, e.limit)
+                if (item.mimeType != Hls.MIME) rememberLimit(item.finalUrl ?: item.url, e.limit)
             }
             is EngineEvent.SegmentRetry ->
                 log.log(LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_segment_retry, e.attempt, e.maxAttempts, item = item, detail = e.message)
