@@ -15,6 +15,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -22,8 +23,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.saganak.engine.UrlPatterns
 import dev.saganak.ui.AddSheet
+import dev.saganak.ui.AndroidPlatformUi
+import dev.saganak.ui.LocalPlatformUi
 import dev.saganak.ui.DetailScreen
 import dev.saganak.ui.LogScreen
 import dev.saganak.ui.StatsScreen
@@ -38,7 +43,10 @@ import dev.saganak.ui.theme.SaganakTheme
 
 class MainActivity : ComponentActivity() {
 
-    private val vm: MainViewModel by viewModels()
+    private val vm: MainViewModel by viewModels {
+        viewModelFactory { initializer { app.run { MainViewModel(controller, prefs, logger, repository, stats) } } }
+    }
+    private val platformUi by lazy { AndroidPlatformUi(this, app.storage, app.scheduler, app.logger) }
     private val openDetail = mutableStateListOf<Long>()
 
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -61,6 +69,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            CompositionLocalProvider(LocalPlatformUi provides platformUi) {
             SaganakTheme(settings) {
                 BackHandler(stack.size > 1) { stack.removeAt(stack.lastIndex) }
                 AnimatedContent(stack.last(), transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "nav") { screen ->
@@ -91,6 +100,7 @@ class MainActivity : ComponentActivity() {
                     AddSheet(vm, text) { vm.addRequest.value = null }
                 }
                 PauseConfirmDialog(vm)
+            }
             }
         }
     }

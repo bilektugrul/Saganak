@@ -65,8 +65,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -87,7 +85,6 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.animation.animateContentSize
-import android.widget.Toast
 import dev.saganak.core.RefreshResult
 import dev.saganak.core.ThreadState
 import dev.saganak.core.ThreadStats
@@ -107,7 +104,7 @@ fun DetailScreen(vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: (
     val all by vm.all.collectAsStateWithLifecycle()
     val liveMap by vm.live.collectAsStateWithLifecycle()
     val item = all.firstOrNull { it.id == id }
-    val context = LocalContext.current
+    val platform = LocalPlatformUi.current
     var confirmDelete by remember { mutableStateOf(false) }
     var refresh by remember { mutableStateOf(false) }
     var checksum by remember { mutableStateOf(false) }
@@ -121,7 +118,7 @@ fun DetailScreen(vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: (
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.action_back)) } },
                 actions = {
                     if (item != null) {
-                        IconButton(onClick = { FileActions.share(context, vm.storage, item) }) { Icon(Icons.Default.Share, stringResource(Res.string.action_share)) }
+                        IconButton(onClick = { platform.share(item) }) { Icon(Icons.Default.Share, stringResource(Res.string.action_share)) }
                         IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, stringResource(Res.string.action_delete)) }
                     }
                 },
@@ -200,7 +197,7 @@ fun DetailScreen(vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: (
             // Eylemler
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when {
-                    item.status == DownloadStatus.COMPLETED -> Button(onClick = { FileActions.open(context, vm.storage, item) }) {
+                    item.status == DownloadStatus.COMPLETED -> Button(onClick = { platform.open(item) }) {
                         Icon(Icons.Outlined.FolderOpen, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_open))
                     }
                     item.status.canPause -> Button(onClick = { vm.pause(listOf(item.id)) }) {
@@ -232,10 +229,10 @@ fun DetailScreen(vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: (
             // Bilgiler
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                 Column(Modifier.padding(vertical = 8.dp)) {
-                    InfoRow(stringResource(Res.string.info_url), item.url, mono = true, onLongClick = { FileActions.copy(context, item.url) })
+                    InfoRow(stringResource(Res.string.info_url), item.url, mono = true, onLongClick = { platform.copy(item.url) })
                     val finalUrl = item.finalUrl
                     if (finalUrl != null && finalUrl != item.url) {
-                        InfoRow(stringResource(Res.string.info_final_url), finalUrl, mono = true, onLongClick = { FileActions.copy(context, finalUrl) })
+                        InfoRow(stringResource(Res.string.info_final_url), finalUrl, mono = true, onLongClick = { platform.copy(finalUrl) })
                     }
                     InfoRow(stringResource(Res.string.info_size), if (item.totalBytes >= 0) "${Format.bytes(item.totalBytes)} (${item.totalBytes} B)" else stringResource(Res.string.size_unknown))
                     InfoRow(stringResource(Res.string.info_type), item.mimeType ?: "—")
@@ -257,7 +254,7 @@ fun DetailScreen(vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: (
                     }
                     InfoRow(stringResource(Res.string.info_connections), pluralStringResource(Res.plurals.connections, item.connections, item.connections))
                     InfoRow(stringResource(Res.string.info_speed_limit), if (item.speedLimit > 0) speedText(item.speedLimit) else stringResource(Res.string.unlimited))
-                    InfoRow(stringResource(Res.string.info_location), vm.storage.describe(item.storageKind, item.dirRef) + (item.subDir?.let { "/$it" } ?: ""))
+                    InfoRow(stringResource(Res.string.info_location), platform.describeLocation(item.storageKind, item.dirRef) + (item.subDir?.let { "/$it" } ?: ""))
                     item.etag?.let { InfoRow("ETag", it, mono = true) }
                     item.lastModified?.let { InfoRow("Last-Modified", it) }
                     InfoRow(stringResource(Res.string.info_created), formatDate(item.createdAt))
@@ -348,13 +345,12 @@ private const val COLLAPSED_LINES = 2
 @Composable
 private fun RefreshLinkDialog(vm: MainViewModel, item: DownloadItem, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
-    val resources = LocalResources.current
     var url by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var mismatch by remember { mutableStateOf(false) }
     var confirming by remember { mutableStateOf(false) }
-    val context = LocalContext.current
+    val platform = LocalPlatformUi.current
 
     fun run(force: Boolean) {
         busy = true
@@ -363,7 +359,7 @@ private fun RefreshLinkDialog(vm: MainViewModel, item: DownloadItem, onDone: () 
         scope.launch {
             when (val r = vm.refreshLink(item.id, url.trim(), force)) {
                 RefreshResult.Ok -> {
-                    Toast.makeText(context, str(Res.string.refresh_done), Toast.LENGTH_SHORT).show()
+                    platform.toast(str(Res.string.refresh_done))
                     onDone()
                 }
                 is RefreshResult.SizeMismatch -> {

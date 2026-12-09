@@ -80,7 +80,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -116,7 +115,7 @@ fun MainScreen(
     val filter by vm.filter.collectAsStateWithLifecycle()
     val selection by vm.selection.collectAsStateWithLifecycle()
     val settings = LocalSettings.current
-    val context = LocalContext.current
+    val platform = LocalPlatformUi.current
     val selecting = selection.isNotEmpty()
 
     var searching by rememberSaveable { mutableStateOf(false) }
@@ -131,8 +130,7 @@ fun MainScreen(
         if (!settings.clipboardDetection) return@LaunchedEffect
         snapshotFlow { windowInfo.isWindowFocused }.collect { focused ->
             if (!focused) return@collect
-            val cm = context.getSystemService(android.content.ClipboardManager::class.java)
-            val text = runCatching { cm.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString() }.getOrNull().orEmpty()
+            val text = runCatching { platform.clipboardText() }.getOrNull().orEmpty()
             val url = UrlPatterns.extractUrls(text).firstOrNull()
             if (url != null && url != vm.prefs.lastClipboardUrl && vm.all.value.none { it.url == url }) clipUrl = url
         }
@@ -271,7 +269,7 @@ fun MainScreen(
                             onLongClick = { vm.toggleSelection(item.id) },
                             onPrimaryAction = {
                                 when {
-                                    item.status == DownloadStatus.COMPLETED -> FileActions.open(context, vm.storage, item)
+                                    item.status == DownloadStatus.COMPLETED -> platform.open(item)
                                     item.status.canPause -> vm.pause(listOf(item.id))
                                     else -> vm.resume(listOf(item.id))
                                 }

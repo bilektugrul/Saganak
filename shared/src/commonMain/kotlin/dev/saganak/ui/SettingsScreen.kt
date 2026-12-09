@@ -3,19 +3,6 @@ package dev.saganak.ui
 import dev.saganak.resources.*
 import dev.saganak.resources.Res
 import org.jetbrains.compose.resources.stringResource
-import android.Manifest
-import android.annotation.SuppressLint
-import android.app.LocaleManager
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
-import android.os.Build
-import android.os.LocaleList
-import android.os.PowerManager
-import android.provider.Settings as AndroidSettings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -78,14 +65,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import dev.saganak.BuildConfig
 import androidx.compose.material3.RadioButton
 import dev.saganak.core.DeleteMode
 import dev.saganak.data.ConflictPolicy
@@ -176,6 +160,7 @@ private fun SettingsCategory.icon(): ImageVector = when (this) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsHomeScreen(onBack: () -> Unit, onCategory: (SettingsCategory) -> Unit) {
+    val platform = LocalPlatformUi.current
     Scaffold(
         topBar = {
             TopAppBar(
@@ -185,7 +170,7 @@ fun SettingsHomeScreen(onBack: () -> Unit, onCategory: (SettingsCategory) -> Uni
         },
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding)) {
-            items(SettingsCategory.entries) { category ->
+            items(SettingsCategory.entries.filter { it != SettingsCategory.PERMISSIONS || platform.hasSystemPermissions }) { category ->
                 CategoryRow(category.icon(), stringResource(category.titleRes()), stringResource(category.summaryRes())) {
                     onCategory(category)
                 }
@@ -216,7 +201,7 @@ private fun CategoryRow(icon: ImageVector, title: String, summary: String, onCli
 @Composable
 fun SettingsCategoryScreen(vm: MainViewModel, category: SettingsCategory, onBack: () -> Unit) {
     val s = LocalSettings.current
-    val context = LocalContext.current
+    val platform = LocalPlatformUi.current
     var confirmReset by remember { mutableStateOf(false) }
     val title = stringResource(category.titleRes())
 
@@ -240,7 +225,7 @@ fun SettingsCategoryScreen(vm: MainViewModel, category: SettingsCategory, onBack
                 SettingsCategory.NETWORK -> NetworkSection(s, vm::updateSettings)
                 SettingsCategory.STORAGE -> StorageSection(vm, s)
                 SettingsCategory.NOTIFICATIONS -> NotificationsSection(s, vm::updateSettings)
-                SettingsCategory.PERMISSIONS -> PermissionsSection(vm)
+                SettingsCategory.PERMISSIONS -> PermissionsSection()
                 SettingsCategory.ABOUT -> AboutSection()
             }
             if (category.reset(s) != null) {
@@ -260,9 +245,7 @@ fun SettingsCategoryScreen(vm: MainViewModel, category: SettingsCategory, onBack
                 TextButton(onClick = {
                     confirmReset = false
                     vm.updateSettings { category.reset(it) ?: it }
-                    if (category == SettingsCategory.APPEARANCE && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        context.getSystemService(LocaleManager::class.java).applicationLocales = LocaleList.getEmptyLocaleList()
-                    }
+                    if (category == SettingsCategory.APPEARANCE && platform.languageSelectable) platform.setLanguage("")
                 }) { Text(stringResource(Res.string.settings_reset_category)) }
             },
             dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(stringResource(Res.string.action_cancel)) } },
@@ -290,7 +273,7 @@ private fun AppearanceSection(s: Settings, update: Update) {
         },
         onSelect = { m -> update { it.copy(themeMode = m) } },
     )
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) LanguagePicker()
+    if (LocalPlatformUi.current.languageSelectable) LanguagePicker()
     Label(stringResource(Res.string.settings_density))
     Segmented(
         options = ListDensity.entries,
@@ -310,7 +293,7 @@ private fun AppearanceSection(s: Settings, update: Update) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ColorsSection(s: Settings, update: Update) {
-    val dynamicAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val dynamicAvailable = LocalPlatformUi.current.dynamicColorAvailable
     if (dynamicAvailable) {
         ToggleRow(stringResource(Res.string.settings_dynamic), s.dynamicColor, stringResource(Res.string.settings_dynamic_desc)) { v ->
             update { it.copy(dynamicColor = v) }
@@ -405,10 +388,11 @@ private fun NetworkSection(s: Settings, update: Update) {
 
 @Composable
 private fun StorageSection(vm: MainViewModel, s: Settings) {
+    val platform = LocalPlatformUi.current
     var chooseLocation by remember { mutableStateOf(false) }
     NavRow(
         stringResource(Res.string.settings_location),
-        vm.storage.describe(s.storageKind, vm.storage.resolveDirRef(s.storageKind, s.storageDir, s.hideDefaultFolder)),
+        platform.describeLocation(s.storageKind, platform.resolveDirRef(s.storageKind, s.storageDir, s.hideDefaultFolder)),
     ) { chooseLocation = true }
     ToggleRow(stringResource(Res.string.settings_hide_default), s.hideDefaultFolder, stringResource(Res.string.settings_hide_default_desc)) { v ->
         vm.updateSettings { it.copy(hideDefaultFolder = v) }
@@ -424,8 +408,7 @@ private fun StorageSection(vm: MainViewModel, s: Settings) {
         onSelect = { p -> vm.updateSettings { it.copy(conflictPolicy = p) } },
     )
     if (chooseLocation) {
-        LocationChooser(
-            storage = vm.storage,
+        platform.LocationChooser(
             hideDefault = s.hideDefaultFolder,
             onChosen = { kind, ref ->
                 vm.updateSettings { it.copy(storageKind = kind, storageDir = if (kind == StorageKind.PATH || kind == StorageKind.SAF) ref else null) }
@@ -439,53 +422,21 @@ private fun StorageSection(vm: MainViewModel, s: Settings) {
 @Composable
 private fun NotificationsSection(s: Settings, update: Update) {
     val tick = rememberResumeTick()
-    val context = LocalContext.current
     ToggleRow(stringResource(Res.string.settings_notify_each), s.notifyPerDownload, stringResource(Res.string.settings_notify_each_desc)) { v ->
         update { it.copy(notifyPerDownload = v) }
     }
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        var granted by remember(tick) {
-            mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
-        }
-        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
-        PermissionRow(stringResource(Res.string.perm_notifications), stringResource(Res.string.perm_notifications_desc), granted) {
-            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-    }
+    LocalPlatformUi.current.notificationPermission(tick)?.let { PermissionRow(it) }
 }
 
-@SuppressLint("BatteryLife")
 @Composable
-private fun PermissionsSection(vm: MainViewModel) {
+private fun PermissionsSection() {
     val tick = rememberResumeTick()
-    val context = LocalContext.current
-    val power = context.getSystemService(PowerManager::class.java)
-    val batteryOk = remember(tick) { power.isIgnoringBatteryOptimizations(context.packageName) }
-    val filesOk = remember(tick) { vm.storage.hasAllFilesAccess() }
-    val alarmsOk = remember(tick) { vm.scheduler.canScheduleExact() }
-
-    fun launch(intent: Intent?) {
-        intent?.let { runCatching { context.startActivity(it) } }
-    }
-
-    PermissionRow(stringResource(Res.string.perm_battery), stringResource(Res.string.perm_battery_desc), batteryOk) {
-        launch(Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}")))
-    }
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-        PermissionRow(stringResource(Res.string.perm_all_files), stringResource(Res.string.perm_all_files_desc), filesOk) {
-            launch(vm.storage.allFilesAccessIntent())
-        }
-    }
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        PermissionRow(stringResource(Res.string.perm_alarms), stringResource(Res.string.perm_alarms_desc), alarmsOk) {
-            launch(vm.scheduler.exactAlarmSettingsIntent())
-        }
-    }
+    LocalPlatformUi.current.systemPermissions(tick).forEach { PermissionRow(it) }
 }
 
 @Composable
 private fun AboutSection() {
-    NavRow(stringResource(Res.string.app_name), stringResource(Res.string.settings_version, BuildConfig.VERSION_NAME), enabled = false) {}
+    NavRow(stringResource(Res.string.app_name), stringResource(Res.string.settings_version, LocalPlatformUi.current.appVersion), enabled = false) {}
 }
 
 /** İzin durumları sistem ayarlarından dönünce yenilensin. */
@@ -498,16 +449,19 @@ private fun rememberResumeTick(): Int {
 }
 
 @Composable
-private fun PermissionRow(title: String, desc: String, granted: Boolean, onClick: () -> Unit) {
-    NavRow(title, desc + " · " + stringResource(if (granted) Res.string.perm_granted else Res.string.perm_denied), enabled = !granted, onClick = onClick)
+private fun PermissionRow(p: PermissionInfo) {
+    NavRow(
+        stringResource(p.title),
+        stringResource(p.description) + " · " + stringResource(if (p.granted) Res.string.perm_granted else Res.string.perm_denied),
+        enabled = !p.granted,
+        onClick = p.request,
+    )
 }
 
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
 private fun LanguagePicker() {
-    val context = LocalContext.current
-    val lm = context.getSystemService(LocaleManager::class.java)
-    var current by remember { mutableStateOf(lm.applicationLocales.toLanguageTags().substringBefore('-')) }
+    val platform = LocalPlatformUi.current
+    var current by remember { mutableStateOf(platform.currentLanguage()) }
     Label(stringResource(Res.string.settings_language))
     Segmented(
         options = listOf("", "tr", "en"),
@@ -521,7 +475,7 @@ private fun LanguagePicker() {
         },
         onSelect = { tag ->
             current = tag
-            lm.applicationLocales = if (tag.isEmpty()) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(tag)
+            platform.setLanguage(tag)
         },
     )
 }

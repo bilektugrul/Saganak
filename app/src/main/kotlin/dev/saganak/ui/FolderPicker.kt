@@ -66,7 +66,7 @@ import java.io.File
 
 /** Konum seçenekleri: varsayılan, uygulama içi klasör seçici, sistem seçicisi (SAF), özel kasa. */
 @Composable
-fun LocationChooser(
+fun LocationChooserDialog(
     storage: StorageManager,
     hideDefault: Boolean,
     onChosen: (StorageKind, String?) -> Unit,

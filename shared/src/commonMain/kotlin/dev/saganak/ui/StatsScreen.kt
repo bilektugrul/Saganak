@@ -54,7 +54,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -200,7 +199,7 @@ private fun StatsSection(vm: MainViewModel) {
 }
 
 @Composable
-private fun locale(): Locale = LocalConfiguration.current.locales[0]
+private fun locale(): Locale = Locale.forLanguageTag(androidx.compose.ui.text.intl.Locale.current.toLanguageTag())
 
 @Composable
 private fun periodLabel(p: StatsPeriod) = stringResource(

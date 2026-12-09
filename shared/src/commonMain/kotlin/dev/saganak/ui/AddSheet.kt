@@ -5,9 +5,6 @@ import dev.saganak.resources.*
 import dev.saganak.resources.Res
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import android.Manifest
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -72,8 +69,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -164,8 +159,7 @@ class AddForm(settings: Settings, initial: String) {
 @Composable
 fun AddSheet(vm: MainViewModel, initialText: String?, onDismiss: () -> Unit) {
     val settings = LocalSettings.current
-    val context = LocalContext.current
-    val resources = LocalResources.current
+    val platform = LocalPlatformUi.current
     val form = remember { AddForm(settings, initialText.orEmpty()) }
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val urls by remember { derivedStateOf { form.urls } }
@@ -218,7 +212,7 @@ fun AddSheet(vm: MainViewModel, initialText: String?, onDismiss: () -> Unit) {
             form.startPaused -> DownloadStatus.PAUSED
             else -> DownloadStatus.QUEUED
         }
-        val dirRef = vm.storage.resolveDirRef(form.kind, form.dirRef, settings.hideDefaultFolder)
+        val dirRef = platform.resolveDirRef(form.kind, form.dirRef, settings.hideDefaultFolder)
         val items = urls.map { url ->
             val base = DownloadItem(
                 url = url,
@@ -254,15 +248,11 @@ fun AddSheet(vm: MainViewModel, initialText: String?, onDismiss: () -> Unit) {
         onDismiss()
     }
 
-    val legacyPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { submit() }
+    val storageAccess = platform.rememberStorageAccess()
 
     val verifyUrl = urls.singleOrNull()
     if (verifying && verifyUrl != null) {
-        Dialog(
-            onDismissRequest = { verifying = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-        ) {
-            VerifyPage(vm.logger, verifyUrl, null, onResult = { r ->
+        platform.VerifyDialog(verifyUrl, onResult = { r ->
                 verifying = false
                 if (r.cookies.isNotBlank()) form.cookies = r.cookies
                 if (r.userAgent.isNotBlank()) {
@@ -271,8 +261,7 @@ fun AddSheet(vm: MainViewModel, initialText: String?, onDismiss: () -> Unit) {
                 }
                 // Doğrulama sayfası asıl dosyaya yönlendirdiyse onun adresiyle devam edilir.
                 if (r.url != null && r.url != verifyUrl) form.text = r.url else probeKey++
-            }, onBack = { verifying = false })
-        }
+            }, onDismiss = { verifying = false })
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
@@ -292,10 +281,7 @@ fun AddSheet(vm: MainViewModel, initialText: String?, onDismiss: () -> Unit) {
                     )
                 },
                 trailingIcon = {
-                    IconButton(onClick = {
-                        val cm = context.getSystemService(android.content.ClipboardManager::class.java)
-                        cm.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()?.let { form.text = it }
-                    }) { Icon(Icons.Default.ContentPaste, stringResource(Res.string.action_paste)) }
+                    IconButton(onClick = { platform.clipboardText()?.let { form.text = it } }) { Icon(Icons.Default.ContentPaste, stringResource(Res.string.action_paste)) }
                 },
                 minLines = 2,
                 maxLines = 6,
@@ -353,7 +339,7 @@ fun AddSheet(vm: MainViewModel, initialText: String?, onDismiss: () -> Unit) {
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                         Text(stringResource(Res.string.add_location), style = MaterialTheme.typography.labelLarge)
                         Text(
-                            vm.storage.describe(form.kind, vm.storage.resolveDirRef(form.kind, form.dirRef, settings.hideDefaultFolder)),
+                            platform.describeLocation(form.kind, platform.resolveDirRef(form.kind, form.dirRef, settings.hideDefaultFolder)),
                             style = MaterialTheme.typography.bodySmall,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
@@ -396,8 +382,7 @@ fun AddSheet(vm: MainViewModel, initialText: String?, onDismiss: () -> Unit) {
                 Button(
                     enabled = urls.isNotEmpty() && !blocked,
                     onClick = {
-                        if (vm.storage.needsLegacyWritePermission(form.kind)) legacyPermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                        else submit()
+                        storageAccess(form.kind) { submit() }
                     },
                 ) {
                     Text(
@@ -410,8 +395,7 @@ fun AddSheet(vm: MainViewModel, initialText: String?, onDismiss: () -> Unit) {
     }
 
     if (chooseLocation) {
-        LocationChooser(
-            storage = vm.storage,
+        platform.LocationChooser(
             hideDefault = settings.hideDefaultFolder,
             onChosen = { kind, ref -> form.kind = kind; form.dirRef = ref; chooseLocation = false },
             onDismiss = { chooseLocation = false },

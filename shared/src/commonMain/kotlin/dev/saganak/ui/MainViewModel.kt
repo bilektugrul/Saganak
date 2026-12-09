@@ -1,9 +1,12 @@
 package dev.saganak.ui
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dev.saganak.app
+import dev.saganak.core.DownloadController
+import dev.saganak.core.Logger
+import dev.saganak.core.StatsRecorder
+import dev.saganak.data.DownloadRepository
+import dev.saganak.data.Prefs
 import dev.saganak.core.DeleteMode
 import dev.saganak.core.LiveStats
 import dev.saganak.core.RefreshResult
@@ -33,18 +36,17 @@ data class ListFilter(
     val status: StatusFilter = StatusFilter.ALL,
 )
 
-class MainViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val app = application.app
-    val controller = app.controller
-    val storage = app.storage
-    val prefs = app.prefs
-    val scheduler = app.scheduler
-    val logger = app.logger
+class MainViewModel(
+    val controller: DownloadController,
+    val prefs: Prefs,
+    val logger: Logger,
+    repository: DownloadRepository,
+    private val stats: StatsRecorder,
+) : ViewModel() {
 
     val settings: StateFlow<Settings> = prefs.settings
     val live: StateFlow<Map<Long, LiveStats>> = controller.live
-    val all: StateFlow<List<DownloadItem>> = app.repository.items
+    val all: StateFlow<List<DownloadItem>> = repository.items
 
     val filter = MutableStateFlow(ListFilter())
     val selection = MutableStateFlow<Set<Long>>(emptySet())
@@ -128,9 +130,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     suspend fun verifyChecksum(id: Long, type: ChecksumType, expected: String?): String? =
         controller.verifyChecksum(id, type, expected)
 
-    val statsVersion: StateFlow<Long> = app.stats.version
-    suspend fun stats(period: StatsPeriod): StatsReport = app.stats.report(period)
-    fun clearStats() = app.stats.clear()
+    val statsVersion: StateFlow<Long> = stats.version
+    suspend fun stats(period: StatsPeriod): StatsReport = stats.report(period)
+    fun clearStats() = stats.clear()
 
     fun setSpeedLimit(id: Long, bytesPerSecond: Long) = controller.setSpeedLimit(id, bytesPerSecond)
     fun setConnections(id: Long, n: Int) = controller.setConnections(id, n)

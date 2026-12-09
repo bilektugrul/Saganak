@@ -1,10 +1,11 @@
 package dev.saganak.ui
 
+import java.time.ZoneId
+import java.time.LocalDate
+import java.time.Instant
 import dev.saganak.resources.*
 import dev.saganak.resources.Res
 import org.jetbrains.compose.resources.stringResource
-import android.content.Intent
-import android.text.format.DateUtils
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -62,14 +63,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.saganak.BuildConfig
 import dev.saganak.data.LogCategory
 import dev.saganak.data.LogEntry
 import dev.saganak.data.LogFilter
@@ -85,7 +83,7 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LogScreen(vm: MainViewModel, downloadId: Long?, onBack: () -> Unit) {
-    val context = LocalContext.current
+    val platform = LocalPlatformUi.current
     val scope = rememberCoroutineScope()
     val version by vm.logger.version.collectAsStateWithLifecycle()
     val all by vm.all.collectAsStateWithLifecycle()
@@ -122,13 +120,7 @@ fun LogScreen(vm: MainViewModel, downloadId: Long?, onBack: () -> Unit) {
                     }
                     IconButton(onClick = {
                         scope.launch {
-                            val file = vm.logger.export(filter, item?.fileName)
-                            val uri = FileProvider.getUriForFile(context, "${BuildConfig.APPLICATION_ID}.files", file)
-                            val intent = Intent(Intent.ACTION_SEND).setType("text/plain")
-                                .putExtra(Intent.EXTRA_STREAM, uri)
-                                .putExtra(Intent.EXTRA_SUBJECT, file.name)
-                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            context.startActivity(Intent.createChooser(intent, file.name))
+                            platform.shareLog(vm.logger.export(filter, item?.fileName))
                         }
                     }) { Icon(Icons.Default.Share, stringResource(Res.string.logs_share)) }
                     Box {
@@ -254,7 +246,7 @@ fun LogCard(vm: MainViewModel, downloadId: Long, onOpen: () -> Unit) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LogRow(e: LogEntry, showTitle: Boolean, compact: Boolean = false) {
-    val context = LocalContext.current
+    val platform = LocalPlatformUi.current
     val haptics = LocalHapticFeedback.current
     var expanded by rememberSaveable(e.id) { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
@@ -265,7 +257,7 @@ private fun LogRow(e: LogEntry, showTitle: Boolean, compact: Boolean = false) {
                 onClick = { if (e.detail != null) expanded = !expanded },
                 onLongClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    FileActions.copy(context, buildString {
+                    platform.copy(buildString {
                         append(TIME.format(Date(e.time))).append(' ').append(e.message)
                         e.detail?.let { append('\n').append(it) }
                     })
@@ -338,9 +330,11 @@ private fun LogRow(e: LogEntry, showTitle: Boolean, compact: Boolean = false) {
 
 @Composable
 private fun DayHeader(day: Long) {
-    val text = when {
-        DateUtils.isToday(day) -> stringResource(Res.string.logs_today)
-        DateUtils.isToday(day + DateUtils.DAY_IN_MILLIS) -> stringResource(Res.string.logs_yesterday)
+    val date = Instant.ofEpochMilli(day).atZone(ZoneId.systemDefault()).toLocalDate()
+    val today = LocalDate.now()
+    val text = when (date) {
+        today -> stringResource(Res.string.logs_today)
+        today.minusDays(1) -> stringResource(Res.string.logs_yesterday)
         else -> DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(day))
     }
     Text(

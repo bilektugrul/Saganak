@@ -45,7 +45,6 @@ private fun cookieNames(cookies: String): String =
     cookies.split(';').map { it.substringBefore('=').trim() }.filter { it.isNotEmpty() }.joinToString(", ").ifEmpty { "-" }
 
 /** Doğrulamadan sonra tarayıcının indirmeye başladığı adres (yoksa null), çerezleri ve tarayıcı kimliği. */
-data class VerifyResult(val url: String?, val cookies: String, val userAgent: String)
 
 /** Var olan bir indirmenin doğrulaması: sonuç indirmeye aktarılır ve indirme sürer. */
 @Composable

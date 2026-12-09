@@ -27,7 +27,10 @@ kotlin {
             api(libs.compose.foundation)
             api(libs.compose.material3)
             api(libs.compose.resources)
+            api(libs.compose.material.icons)
             api(libs.androidx.sqlite)
+            api(libs.jb.lifecycle.runtime.compose)
+            api(libs.jb.lifecycle.viewmodel.compose)
             implementation(libs.kotlinx.serialization.json)
         }
         val desktopTest by getting {
