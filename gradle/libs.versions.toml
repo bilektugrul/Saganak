@@ -15,6 +15,7 @@ composeIconsExtended = "1.7.3"
 sqlite = "2.6.2"
 serialization = "1.13.0"
 jbLifecycle = "2.11.0"
+skiko = "0.150.2"
 
 [libraries]
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }

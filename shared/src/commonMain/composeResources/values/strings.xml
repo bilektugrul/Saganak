@@ -476,4 +476,9 @@
     <string name="log_challenge_probe">Dosya bilgisi alınırken Cloudflare doğrulaması istendi (HTTP %1$d) · cf_clearance gönderildi: %2$s</string>
     <string name="log_yes">evet</string>
     <string name="log_no">hayır</string>
+    <string name="tray_show">Göster</string>
+    <string name="tray_quit">Çıkış</string>
+    <string name="verify_unavailable">Bot doğrulaması masaüstünde henüz yok</string>
+    <string name="desktop_select_download">Ayrıntıları görmek için bir indirme seçin</string>
+    <string name="location_browse_desc_desktop">Bilgisayardaki herhangi bir klasör</string>
 </resources>

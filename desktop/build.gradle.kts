@@ -16,7 +16,18 @@ kotlin {
     compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
 }
 
+val skikoTarget = run {
+    val os = System.getProperty("os.name").lowercase()
+    val arch = if (System.getProperty("os.arch") in setOf("aarch64", "arm64")) "arm64" else "x64"
+    when {
+        os.startsWith("windows") -> "windows"
+        os.startsWith("mac") -> "macos"
+        else -> "linux"
+    } + "-$arch"
+}
+
 dependencies {
+    implementation("org.jetbrains.skiko:skiko-awt-runtime-$skikoTarget:${libs.versions.skiko.get()}")
     implementation(project(":shared"))
     implementation(libs.androidx.sqlite.bundled)
     implementation(libs.compose.ui)
@@ -24,6 +35,7 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.compose.material.icons)
     implementation(libs.kotlinx.coroutines.swing)
+    testImplementation(libs.junit)
 }
 
 compose.desktop {
@@ -37,4 +49,8 @@ compose.desktop {
             vendor = "Sağanak"
         }
     }
+}
+
+tasks.test {
+    systemProperty("saganak.renderDir", layout.buildDirectory.dir("render").get().asFile.path)
 }

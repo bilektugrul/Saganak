@@ -464,4 +464,9 @@
     <string name="log_challenge_probe">Cloudflare check requested while reading file info (HTTP %1$d) · cf_clearance sent: %2$s</string>
     <string name="log_yes">yes</string>
     <string name="log_no">no</string>
+    <string name="tray_show">Show</string>
+    <string name="tray_quit">Quit</string>
+    <string name="verify_unavailable">Bot check isn't available on desktop yet</string>
+    <string name="desktop_select_download">Select a download to see its details</string>
+    <string name="location_browse_desc_desktop">Any folder on this computer</string>
 </resources>
