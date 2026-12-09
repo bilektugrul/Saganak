@@ -33,6 +33,25 @@
     return head.startsWith("#EXTM3U") || /^<\?xml[^>]*>\s*<MPD|^<MPD/i.test(head);
   }
 
+  /** Adı ve türü manifest demese de içeriğine bakılacak yanıtlar (ör. ".txt", "text/plain", uzantısız adres). */
+  function worthSniffing(type, length) {
+    if (length > 2_000_000) return false;
+    return !type || /text\/|json|mpegurl|dash|xml/i.test(type);
+  }
+
+  const MANIFEST_MAGIC = [0x23, 0x45, 0x58, 0x54, 0x4d, 0x33, 0x55]; // "#EXTM3U"
+
+  /** İkili olarak okunan bir yanıt aslında HLS listesi mi? (Bazı oynatıcılar listeyi de arraybuffer ile alır.) */
+  function sniffBuffer(url, buf) {
+    try {
+      if (!buf || buf.byteLength < 7 || buf.byteLength > 5_000_000) return;
+      const head = new Uint8Array(buf, 0, Math.min(16, buf.byteLength));
+      let i = head[0] === 0xef ? 3 : 0;
+      for (const b of MANIFEST_MAGIC) if (head[i++] !== b) return;
+      reportManifest(url, new TextDecoder().decode(buf));
+    } catch (e) { /* yok say */ }
+  }
+
   function reportManifest(url, text) {
     post({ kind: "manifest", url, text: text.length > 2_000_000 ? text.slice(0, 2_000_000) : text });
   }
@@ -92,13 +111,15 @@
     return promise.then((resp) => {
       try {
         const type = resp.headers.get("content-type") || "";
-        if (looksLikeManifest(url, type)) {
+        const length = parseInt(resp.headers.get("content-length") || "0", 10) || 0;
+        if (looksLikeManifest(url, type) || worthSniffing(type, length)) {
           resp.clone().text().then((text) => { if (looksLikeManifest(url, type, text)) reportManifest(url, text); }).catch(() => {});
         }
         const origArrayBuffer = resp.arrayBuffer;
         resp.arrayBuffer = function () {
           return origArrayBuffer.apply(this, arguments).then((buf) => {
             bufferUrls.set(buf, url);
+            sniffBuffer(url, buf);
             return buf;
           });
         };
@@ -122,13 +143,34 @@
         const url = xhr.responseURL || xhr.__saganakUrl;
         if (!url) return;
         const type = xhr.getResponseHeader("content-type") || "";
-        if (xhr.responseType === "arraybuffer" && xhr.response) {
-          bufferUrls.set(xhr.response, url);
-        } else if ((xhr.responseType === "" || xhr.responseType === "text") && looksLikeManifest(url, type, xhr.responseText)) {
+        if ((xhr.responseType === "" || xhr.responseType === "text") && looksLikeManifest(url, type, xhr.responseText)) {
           reportManifest(url, xhr.responseText);
         }
       } catch (e) { /* yok say */ }
     });
     return origSend.apply(this, arguments);
   };
+
+  // Sayfanın kendi "load" işleyicisi bizimkinden önce çalışıp veriyi hemen videoya ekleyebilir; bu yüzden ikili yanıtın
+  // adresi, sayfa yanıtı okuduğu anda kaydedilir.
+  const responseGetter = Object.getOwnPropertyDescriptor(XMLHttpRequest.prototype, "response");
+  if (responseGetter && responseGetter.get) {
+    Object.defineProperty(XMLHttpRequest.prototype, "response", {
+      configurable: true,
+      enumerable: responseGetter.enumerable,
+      get() {
+        const value = responseGetter.get.call(this);
+        try {
+          if (value instanceof ArrayBuffer && !bufferUrls.has(value)) {
+            const url = this.responseURL || this.__saganakUrl;
+            if (url) {
+              bufferUrls.set(value, url);
+              sniffBuffer(url, value);
+            }
+          }
+        } catch (e) { /* yok say */ }
+        return value;
+      },
+    });
+  }
 })();

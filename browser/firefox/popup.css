@@ -41,6 +41,9 @@ body {
   color: var(--on-surface);
 }
 
+/* Yalnızca liste kayar; üstteki satırlar sıkışıp üst üste binmez. */
+body > * { flex: none; }
+
 header {
   display: flex;
   align-items: center;
@@ -79,6 +82,7 @@ nav {
   overflow-x: auto;
 }
 nav button {
+  flex: none;
   padding: 5px 12px;
   border: 1px solid var(--outline);
   background: transparent;
@@ -116,7 +120,8 @@ ul {
   margin: 0;
   padding: 0 10px;
   overflow-y: auto;
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 li {

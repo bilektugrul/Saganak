@@ -12,7 +12,7 @@ function newTab(page = "", title = "") {
   return {
     page, title, items: new Map(),
     // Akış çözümlemesi: manifestler, ana-alt liste ilişkisi, parça → liste dizini, MediaSource'lar.
-    streams: { manifests: new Map(), parents: new Map(), segmentIndex: new Map(), sources: new Map(), fetching: new Set(), last: null },
+    streams: { manifests: new Map(), parents: new Map(), segmentIndex: new Map(), sources: new Map(), fetching: new Set(), appended: new Set(), last: null },
   };
 }
 
@@ -27,14 +27,19 @@ function tabState(tabId) {
 
 function upsert(tabId, item) {
   const t = tabState(tabId);
-  // Ana listesi bilinen alt listeler (kaliteler) ayrı öğe olmaz.
+  // Ana listesi bilinen alt listeler (kaliteler) ve akış parçaları ayrı öğe olmaz.
   if (item.kind === "stream" && t.streams.parents.has(item.url)) return;
+  if (t.streams.segmentIndex.has(item.url) || t.streams.appended.has(item.url)) return;
   const old = t.items.get(item.url);
   if (old) {
     // Sayfa ve ağdan gelen bilgiler birleştirilir; dolu alanlar korunur.
     for (const [k, v] of Object.entries(item)) if (v != null && v !== "" && v !== 0 && (old[k] == null || old[k] === "" || old[k] === 0)) old[k] = v;
     if (item.source === "network" && old.source === "page") old.source = "both";
     return;
+  }
+  if (item.url.startsWith("blob:")) {
+    // Kaynağı daha önce bulunmuş bir blob sonradan sayfada görünürse doğrudan bağlanır.
+    for (const src of t.streams.sources.values()) if (src.blob === item.url && src.linked) item.resolved = src.linked;
   }
   if (!item.kind) item.kind = kindOf(item.url, item.mime) || "other";
   if (!item.name) item.name = fileNameOf(item.url);
@@ -104,6 +109,7 @@ browser.webRequest.onHeadersReceived.addListener(
     let kind = kindOf(details.url, mime);
     if (!kind && !attachment) return;
     if (kind === "image" && details.type === "image" && !(length >= MIN_NETWORK_IMAGE)) return;
+    if (kind === "image" && details.type === "xmlhttprequest") return;
     if (kind !== "stream" && SEGMENT.test(details.url) && (kind === "video" || kind === "audio" || !kind)) return;
     if (details.type === "main_frame" && !attachment && kind !== "video" && kind !== "audio") return;
     upsert(details.tabId, {
@@ -188,6 +194,9 @@ function handleStreamEvent(tabId, ev) {
       const src = source(s, ev.id);
       if (ev.blob) src.blob = ev.blob;
       src.segments.push(ev.url);
+      // Oynatıcının videoya eklediği veri, adı ne olursa olsun bir akış parçasıdır.
+      s.appended.add(ev.url);
+      tabState(tabId).items.delete(ev.url);
       linkSource(tabId, src, ev.url);
       break;
     }
@@ -235,7 +244,11 @@ function handleManifest(tabId, url, text) {
       if (listed && listed.kind === "stream") t.items.delete(child.url);
     }
   } else {
-    for (const seg of parsed.segmentUrls || []) if (s.segmentIndex.size < 20000) s.segmentIndex.set(seg, url);
+    for (const seg of parsed.segmentUrls || []) {
+      if (s.segmentIndex.size < 20000) s.segmentIndex.set(seg, url);
+      // Parçalar çoğu zaman .jpg/.png kılığındadır; resim olarak listelendiyse kaldırılır.
+      if (t.items.has(seg)) t.items.delete(seg);
+    }
   }
 
   const top = s.parents.get(url) || url;

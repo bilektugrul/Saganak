@@ -54,6 +54,28 @@
         try { sb.appendBuffer(buf); } catch (e) { /* sahte veri; yalnızca kanca test ediliyor */ }
         await new Promise((r) => setTimeout(r, 100));
       }
+      // Gizlenmiş akış: liste ".txt" (text/plain), parçalar ".jpg" ve XHR ile arraybuffer olarak alınır.
+      // Parçalar önce ağdan resim olarak yakalanmış gibi listeye girer; kancadan sonra listeden çıkmalıdır.
+      for (const n of [0, 1, 2]) upsert(1, { url: new URL(`stream/disguised/s${n}.jpg`, location.href).href, kind: "image", source: "network", size: 3000 });
+      const ms2 = new MediaSource();
+      const video2 = document.createElement("video");
+      document.body.append(video2);
+      video2.src = URL.createObjectURL(ms2);
+      await new Promise((r) => ms2.addEventListener("sourceopen", r, { once: true }));
+      const sb2 = ms2.addSourceBuffer('video/mp4; codecs="avc1.640028"');
+      sb2.addEventListener("error", () => {});
+      await (await fetch("stream/disguised/playlist.txt")).text();
+      for (const n of [0, 1]) {
+        const buf = await new Promise((r) => {
+          const xhr = new XMLHttpRequest();
+          xhr.open("GET", `stream/disguised/s${n}.jpg`);
+          xhr.responseType = "arraybuffer";
+          xhr.onload = () => r(xhr.response);
+          xhr.send();
+        });
+        try { sb2.appendBuffer(buf); } catch (e) { /* sahte veri */ }
+        await new Promise((r) => setTimeout(r, 100));
+      }
       // DASH (DRM) manifesti de ağdan gelmiş gibi işlenir.
       await (await fetch("stream/drm.mpd")).text();
       await new Promise((r) => setTimeout(r, 800));
