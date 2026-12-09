@@ -249,7 +249,7 @@ async function init() {
       : res.via === "firefox" ? `Sağanak'a ulaşılamadı (${res.error}) · ${res.started} indirme Firefox ile başladı`
       : "İndirilecek dosya yok";
     $("install").hidden = res.via !== "firefox";
-    $("download").textContent = res.skipped ? `${head} · ${res.skipped} akış indirilemiyor (DRM, DASH ya da Firefox ile)` : head;
+    $("download").textContent = res.skipped ? `${head} · ${res.skipped} akış indirilemiyor (DRM, canlı yayın ya da Firefox ile)` : head;
   };
   await load();
   // Ağdan ve boyut sorgularından gelenler için liste açıkken tazelenir.
