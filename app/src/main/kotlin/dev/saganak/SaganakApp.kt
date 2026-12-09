@@ -1,5 +1,7 @@
 package dev.saganak
 
+import dev.saganak.resources.*
+import dev.saganak.resources.Res
 import android.app.Application
 import android.content.Context
 import android.os.Build
@@ -23,7 +25,7 @@ class SaganakApp : Application() {
     override fun onCreate() {
         super.onCreate()
         logger.log(
-            LogLevel.INFO, LogCategory.SYSTEM, R.string.log_app_started,
+            LogLevel.INFO, LogCategory.SYSTEM, Res.string.log_app_started,
             BuildConfig.VERSION_NAME, Build.VERSION.RELEASE, "${Build.MANUFACTURER} ${Build.MODEL}",
         )
     }

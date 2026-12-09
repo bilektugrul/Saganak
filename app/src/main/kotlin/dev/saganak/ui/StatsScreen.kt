@@ -1,5 +1,9 @@
 package dev.saganak.ui
 
+import dev.saganak.resources.*
+import dev.saganak.resources.Res
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,12 +55,9 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.saganak.R
 import dev.saganak.core.StatsBucket
 import dev.saganak.core.StatsPeriod
 import dev.saganak.core.StatsReport
@@ -76,8 +77,8 @@ fun StatsScreen(vm: MainViewModel, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.settings_stats)) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } },
+                title = { Text(stringResource(Res.string.settings_stats)) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.action_back)) } },
             )
         },
     ) { padding ->
@@ -118,44 +119,44 @@ private fun StatsSection(vm: MainViewModel) {
     // Başlık sayısı
     Column {
         Text(Format.bytes(r.bytes), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
-        Text(stringResource(R.string.stats_downloaded_in, periodLabel(period).lowercase()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(Res.string.stats_downloaded_in, periodLabel(period).lowercase()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Tile(stringResource(R.string.stats_completed), r.completed.toString(), Modifier.weight(1f))
-        Tile(stringResource(R.string.stats_failed), r.failed.toString(), Modifier.weight(1f))
+        Tile(stringResource(Res.string.stats_completed), r.completed.toString(), Modifier.weight(1f))
+        Tile(stringResource(Res.string.stats_failed), r.failed.toString(), Modifier.weight(1f))
     }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Tile(stringResource(R.string.stats_avg_speed), if (r.averageSpeed > 0) speedText(r.averageSpeed) else "—", Modifier.weight(1f))
-        Tile(stringResource(R.string.stats_peak_speed), if (r.peakSpeed > 0) speedText(r.peakSpeed) else "—", Modifier.weight(1f))
+        Tile(stringResource(Res.string.stats_avg_speed), if (r.averageSpeed > 0) speedText(r.averageSpeed) else "—", Modifier.weight(1f))
+        Tile(stringResource(Res.string.stats_peak_speed), if (r.peakSpeed > 0) speedText(r.peakSpeed) else "—", Modifier.weight(1f))
     }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Tile(stringResource(R.string.stats_active_time), if (r.activeMs > 0) durationText(r.activeMs / 1000) else "—", Modifier.weight(1f))
+        Tile(stringResource(Res.string.stats_active_time), if (r.activeMs > 0) durationText(r.activeMs / 1000) else "—", Modifier.weight(1f))
         Tile(
-            stringResource(R.string.stats_busiest_day),
+            stringResource(Res.string.stats_busiest_day),
             r.busiestDay?.let { (day, bytes) -> day.format(DateTimeFormatter.ofPattern("d MMM", locale())) + " · " + Format.bytes(bytes) } ?: "—",
             Modifier.weight(1f),
         )
     }
 
-    StatsCard(stringResource(R.string.stats_over_time)) {
+    StatsCard(stringResource(Res.string.stats_over_time)) {
         BytesBarChart(r.buckets, r.unit, period)
     }
 
-    StatsCard(stringResource(R.string.stats_top_domains)) {
+    StatsCard(stringResource(Res.string.stats_top_domains)) {
         if (r.domains.isEmpty()) Empty()
         val max = r.domains.maxOfOrNull { it.bytes }?.coerceAtLeast(1) ?: 1
         r.domains.forEach { d ->
             RankRow(
                 title = d.domain,
                 value = Format.bytes(d.bytes),
-                subtitle = pluralStringResource(R.plurals.stats_files, d.files, d.files),
+                subtitle = pluralStringResource(Res.plurals.stats_files, d.files, d.files),
                 fraction = d.bytes.toFloat() / max,
             )
         }
     }
 
-    StatsCard(stringResource(R.string.stats_categories)) {
+    StatsCard(stringResource(Res.string.stats_categories)) {
         if (r.categories.isEmpty()) Empty()
         val max = r.categories.maxOfOrNull { it.bytes }?.coerceAtLeast(1) ?: 1
         r.categories.forEach { c ->
@@ -163,37 +164,37 @@ private fun StatsSection(vm: MainViewModel) {
             RankRow(
                 title = categoryLabel(cat),
                 value = Format.bytes(c.bytes),
-                subtitle = pluralStringResource(R.plurals.stats_files, c.files, c.files),
+                subtitle = pluralStringResource(Res.plurals.stats_files, c.files, c.files),
                 fraction = c.bytes.toFloat() / max,
                 icon = { Icon(categoryIcon(cat), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) },
             )
         }
     }
 
-    StatsCard(stringResource(R.string.stats_records)) {
-        RecordRow(stringResource(R.string.stats_largest), r.largest) { Format.bytes(it.size) }
-        RecordRow(stringResource(R.string.stats_fastest), r.fastest) { speedText(it.size * 1000 / it.activeMs) }
+    StatsCard(stringResource(Res.string.stats_records)) {
+        RecordRow(stringResource(Res.string.stats_largest), r.largest) { Format.bytes(it.size) }
+        RecordRow(stringResource(Res.string.stats_fastest), r.fastest) { speedText(it.size * 1000 / it.activeMs) }
     }
 
-    StatsCard(stringResource(R.string.stats_all_time)) {
-        ValueRow(stringResource(R.string.stats_total_downloaded), Format.bytes(r.allTimeBytes))
-        ValueRow(stringResource(R.string.stats_total_files), r.allTimeFiles.toString())
+    StatsCard(stringResource(Res.string.stats_all_time)) {
+        ValueRow(stringResource(Res.string.stats_total_downloaded), Format.bytes(r.allTimeBytes))
+        ValueRow(stringResource(Res.string.stats_total_files), r.allTimeFiles.toString())
         ValueRow(
-            stringResource(R.string.stats_since),
+            stringResource(Res.string.stats_since),
             r.firstRecord?.let { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale()).format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())) } ?: "—",
         )
     }
 
     TextButton(onClick = { confirmClear = true }, modifier = Modifier.padding(bottom = 16.dp)) {
-        Text(stringResource(R.string.stats_clear), color = MaterialTheme.colorScheme.error)
+        Text(stringResource(Res.string.stats_clear), color = MaterialTheme.colorScheme.error)
     }
 
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
-            text = { Text(stringResource(R.string.stats_clear_confirm)) },
-            confirmButton = { TextButton(onClick = { vm.clearStats(); confirmClear = false }) { Text(stringResource(R.string.stats_clear)) } },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.action_cancel)) } },
+            text = { Text(stringResource(Res.string.stats_clear_confirm)) },
+            confirmButton = { TextButton(onClick = { vm.clearStats(); confirmClear = false }) { Text(stringResource(Res.string.stats_clear)) } },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(Res.string.action_cancel)) } },
         )
     }
 }
@@ -204,11 +205,11 @@ private fun locale(): Locale = LocalConfiguration.current.locales[0]
 @Composable
 private fun periodLabel(p: StatsPeriod) = stringResource(
     when (p) {
-        StatsPeriod.TODAY -> R.string.period_today
-        StatsPeriod.WEEK -> R.string.period_week
-        StatsPeriod.MONTH -> R.string.period_month
-        StatsPeriod.YEAR -> R.string.period_year
-        StatsPeriod.ALL -> R.string.period_all
+        StatsPeriod.TODAY -> Res.string.period_today
+        StatsPeriod.WEEK -> Res.string.period_week
+        StatsPeriod.MONTH -> Res.string.period_month
+        StatsPeriod.YEAR -> Res.string.period_year
+        StatsPeriod.ALL -> Res.string.period_all
     }
 )
 
@@ -234,7 +235,7 @@ private fun Tile(label: String, value: String, modifier: Modifier) {
 
 @Composable
 private fun Empty() {
-    Text(stringResource(R.string.stats_empty), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(stringResource(Res.string.stats_empty), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
@@ -315,7 +316,7 @@ private fun BytesBarChart(buckets: List<StatsBucket>, unit: ChronoUnit, period: 
 
     Text(
         if (selected in buckets.indices) "${fmt(longFmt, buckets[selected].start)} · ${Format.bytes(buckets[selected].bytes)}"
-        else stringResource(R.string.stats_chart_hint, Format.bytes(buckets.maxOfOrNull { it.bytes } ?: 0)),
+        else stringResource(Res.string.stats_chart_hint, Format.bytes(buckets.maxOfOrNull { it.bytes } ?: 0)),
         style = MaterialTheme.typography.bodySmall,
         color = colors.onSurfaceVariant,
     )

@@ -1,5 +1,7 @@
 package dev.saganak.core
 
+import dev.saganak.resources.*
+import dev.saganak.resources.Res
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import dev.saganak.data.DownloadItem
@@ -23,7 +25,6 @@ import dev.saganak.service.DownloadService
 import dev.saganak.service.Notifier
 import dev.saganak.storage.StorageManager
 import kotlinx.coroutines.CancellationException
-import dev.saganak.R
 import dev.saganak.data.LogCategory
 import dev.saganak.data.LogLevel
 import dev.saganak.engine.EngineEvent
@@ -141,11 +142,11 @@ class DownloadController(
         scope.launch {
             network.state.collect { n ->
                 val text = when {
-                    !n.connected -> context.getString(R.string.log_net_none)
-                    n.unmetered -> context.getString(R.string.log_net_unmetered)
-                    else -> context.getString(R.string.log_net_metered)
+                    !n.connected -> str(Res.string.log_net_none)
+                    n.unmetered -> str(Res.string.log_net_unmetered)
+                    else -> str(Res.string.log_net_metered)
                 }
-                log.log(LogLevel.DEBUG, LogCategory.NETWORK, R.string.log_net_state, text)
+                log.log(LogLevel.DEBUG, LogCategory.NETWORK, Res.string.log_net_state, text)
             }
         }
         scope.launch {
@@ -178,10 +179,10 @@ class DownloadController(
     suspend fun enqueue(items: List<DownloadItem>): List<DownloadItem> {
         val saved = repo.insert(items)
         for (item in saved) {
-            log.log(LogLevel.INFO, LogCategory.QUEUE, R.string.log_added, item.connections, item = item, detail = item.url)
+            log.log(LogLevel.INFO, LogCategory.QUEUE, Res.string.log_added, item.connections, item = item, detail = item.url)
             if (item.status == DownloadStatus.SCHEDULED) {
                 scheduler.schedule(item.id, item.scheduledAt)
-                log.log(LogLevel.INFO, LogCategory.QUEUE, R.string.log_scheduled, formatTime(item.scheduledAt), item = item)
+                log.log(LogLevel.INFO, LogCategory.QUEUE, Res.string.log_scheduled, formatTime(item.scheduledAt), item = item)
             }
         }
         pump()
@@ -198,7 +199,7 @@ class DownloadController(
                 repo.update(id) {
                     if (it.status.isPending) {
                         scheduler.cancel(id)
-                        log.log(LogLevel.INFO, LogCategory.QUEUE, R.string.log_paused_user, item = it)
+                        log.log(LogLevel.INFO, LogCategory.QUEUE, Res.string.log_paused_user, item = it)
                         it.copy(status = DownloadStatus.PAUSED)
                     } else it
                 }
@@ -225,7 +226,7 @@ class DownloadController(
             }
             scheduler.cancel(id)
             repo.update(id) { it.copy(status = DownloadStatus.QUEUED, errorKind = null, errorMessage = null) }
-            log.log(LogLevel.INFO, LogCategory.QUEUE, R.string.log_resumed, item = item)
+            log.log(LogLevel.INFO, LogCategory.QUEUE, Res.string.log_resumed, item = item)
         }
         if (restartIds.isNotEmpty()) restart(restartIds) else pump()
     }
@@ -239,7 +240,7 @@ class DownloadController(
                 val item = repo.get(id) ?: continue
                 item.partRef?.let { ref -> runCatching { storage.target(item).delete(ref) } }
                 scheduler.cancel(id)
-                log.log(LogLevel.INFO, LogCategory.QUEUE, R.string.log_restarted, item = item)
+                log.log(LogLevel.INFO, LogCategory.QUEUE, Res.string.log_restarted, item = item)
                 repo.update(id) {
                     it.copy(
                         status = DownloadStatus.QUEUED, downloadedBytes = 0, segments = null, partRef = null,
@@ -260,14 +261,14 @@ class DownloadController(
                 scheduler.cancel(id)
                 notifier.cancel(id)
                 val item = repo.get(id) ?: continue
-                val modeText = context.getString(
+                val modeText = str(
                     when (mode) {
-                        DeleteMode.RECORD -> R.string.delete_mode_record
-                        DeleteMode.RECORD_AND_FILES -> R.string.delete_mode_both
-                        DeleteMode.FILES -> R.string.delete_mode_files
+                        DeleteMode.RECORD -> Res.string.delete_mode_record
+                        DeleteMode.RECORD_AND_FILES -> Res.string.delete_mode_both
+                        DeleteMode.FILES -> Res.string.delete_mode_files
                     }
                 )
-                log.log(LogLevel.INFO, LogCategory.QUEUE, R.string.log_deleted, modeText, item = item)
+                log.log(LogLevel.INFO, LogCategory.QUEUE, Res.string.log_deleted, modeText, item = item)
                 withContext(Dispatchers.IO) {
                     if (mode == DeleteMode.RECORD) item.partRef?.let { ref -> runCatching { storage.target(item).delete(ref) } }
                     else storage.deleteFiles(item)
@@ -302,7 +303,7 @@ class DownloadController(
                 ),
             )
         } ?: return
-        log.log(LogLevel.INFO, LogCategory.HTTP, R.string.log_verified, item = item)
+        log.log(LogLevel.INFO, LogCategory.HTTP, Res.string.log_verified, item = item)
         running[id]?.let { r ->
             r.stopReason = StopReason.USER_PAUSE
             r.job.cancelAndJoin()
@@ -332,7 +333,7 @@ class DownloadController(
         val probe = try {
             Prober(client).probe(newUrl, item.options)
         } catch (e: DownloadError) {
-            log.log(LogLevel.WARN, LogCategory.HTTP, R.string.log_link_refresh_failed, item = item, detail = e.message)
+            log.log(LogLevel.WARN, LogCategory.HTTP, Res.string.log_link_refresh_failed, item = item, detail = e.message)
             return RefreshResult.Error(e.message ?: e.javaClass.simpleName)
         }
         val sizeMismatch = item.totalBytes > 0 && probe.contentLength >= 0 && probe.contentLength != item.totalBytes
@@ -341,7 +342,7 @@ class DownloadController(
         if (!force && etagMismatch) return RefreshResult.FileChanged
         stopAndJoin(id)
         if (sizeMismatch || etagMismatch) {
-            log.log(LogLevel.WARN, LogCategory.QUEUE, R.string.log_link_refreshed_restart, item = item, detail = newUrl)
+            log.log(LogLevel.WARN, LogCategory.QUEUE, Res.string.log_link_refreshed_restart, item = item, detail = newUrl)
             repo.update(id) { it.copy(url = newUrl) }
             restart(listOf(id))
             return RefreshResult.Ok
@@ -352,7 +353,7 @@ class DownloadController(
                 resumeSupport = probe.resumeSupport, status = DownloadStatus.QUEUED, errorKind = null, errorMessage = null,
             )
         }
-        log.log(LogLevel.INFO, LogCategory.QUEUE, R.string.log_link_refreshed, item = item, detail = newUrl)
+        log.log(LogLevel.INFO, LogCategory.QUEUE, Res.string.log_link_refreshed, item = item, detail = newUrl)
         pump()
         return RefreshResult.Ok
     }
@@ -368,7 +369,7 @@ class DownloadController(
             val ok = Checksums.matches(expected, actual)
             log.log(
                 if (ok) LogLevel.INFO else LogLevel.ERROR, LogCategory.STORAGE,
-                if (ok) R.string.log_checksum_ok else R.string.log_checksum_bad, type.algorithm, item = item, detail = actual,
+                if (ok) Res.string.log_checksum_ok else Res.string.log_checksum_bad, type.algorithm, item = item, detail = actual,
             )
         }
         repo.update(id) {
@@ -394,14 +395,14 @@ class DownloadController(
 
     /** Android 15+ ön plan servis süresi doldu: güvenle duraklat. */
     fun onSystemTimeout() {
-        log.log(LogLevel.WARN, LogCategory.SYSTEM, R.string.log_system_timeout)
+        log.log(LogLevel.WARN, LogCategory.SYSTEM, Res.string.log_system_timeout)
         stopAllRunning(StopReason.SYSTEM_TIMEOUT)
         notifier.resumeNeeded(timeout = true)
     }
 
     /** Servis ön plana alınamadı: süreç her an öldürülebilir, indirmeleri güvenle duraklat. */
     fun onForegroundDenied() {
-        log.log(LogLevel.ERROR, LogCategory.SYSTEM, R.string.log_fg_denied)
+        log.log(LogLevel.ERROR, LogCategory.SYSTEM, Res.string.log_fg_denied)
         stopAllRunning(StopReason.BACKGROUND)
         notifier.resumeNeeded(timeout = false)
     }
@@ -436,7 +437,7 @@ class DownloadController(
                 }
                 publishActive()
                 if (running.isNotEmpty() && !DownloadService.isRunning && !DownloadService.start(context)) {
-                    log.log(LogLevel.ERROR, LogCategory.SYSTEM, R.string.log_fg_denied)
+                    log.log(LogLevel.ERROR, LogCategory.SYSTEM, Res.string.log_fg_denied)
                     launched.forEach {
                         it.stopReason = StopReason.BACKGROUND
                         it.job.cancel()
@@ -476,7 +477,7 @@ class DownloadController(
             it.copy(status = DownloadStatus.FAILED, errorKind = kind, errorMessage = message, activeMs = r?.activeMs() ?: it.activeMs)
         } ?: return
         log.log(
-            LogLevel.ERROR, kind.logCategory(), R.string.log_failed, context.getString(Notifier.errorText(kind)),
+            LogLevel.ERROR, kind.logCategory(), Res.string.log_failed, str(Notifier.errorText(kind)),
             item = item, detail = message,
         )
         stats.fileFinished(item, completed = false)
@@ -501,7 +502,7 @@ class DownloadController(
                     val wait = maxOf(min(60_000L, 2_000L shl min(attempt - 1, 5)), e.retryAfterMs.coerceAtMost(MAX_RETRY_AFTER_MS))
                     log.log(
                         LogLevel.WARN, if (e.httpCode > 0) LogCategory.HTTP else LogCategory.NETWORK,
-                        R.string.log_retry, log.duration(wait / 1000), attempt, prefs.current.autoRetries,
+                        Res.string.log_retry, log.duration(wait / 1000), attempt, prefs.current.autoRetries,
                         item = item, detail = e.message,
                     )
                     awaitNetwork(r)
@@ -543,9 +544,9 @@ class DownloadController(
         stats.flush()
         val item = repo.update(r.id) { it.copy(status = DownloadStatus.PAUSED, errorKind = kind, errorMessage = null, activeMs = r.activeMs()) }
         when (r.stopReason) {
-            StopReason.SYSTEM_TIMEOUT -> log.log(LogLevel.WARN, LogCategory.SYSTEM, R.string.log_paused_timeout, item = item)
-            StopReason.BACKGROUND -> log.log(LogLevel.WARN, LogCategory.SYSTEM, R.string.log_paused_background, item = item)
-            else -> log.log(LogLevel.INFO, LogCategory.QUEUE, R.string.log_paused_user, item = item)
+            StopReason.SYSTEM_TIMEOUT -> log.log(LogLevel.WARN, LogCategory.SYSTEM, Res.string.log_paused_timeout, item = item)
+            StopReason.BACKGROUND -> log.log(LogLevel.WARN, LogCategory.SYSTEM, Res.string.log_paused_background, item = item)
+            else -> log.log(LogLevel.INFO, LogCategory.QUEUE, Res.string.log_paused_user, item = item)
         }
     }
 
@@ -555,15 +556,15 @@ class DownloadController(
         r.baseActiveMs = maxOf(item.activeMs, r.activeMs())
         r.sessionStart = 0
         setStatus(id, DownloadStatus.CONNECTING)
-        if (item.downloadedBytes > 0) log.log(LogLevel.INFO, LogCategory.QUEUE, R.string.log_resumed_at, log.bytes(item.downloadedBytes), item = item)
-        else log.log(LogLevel.INFO, LogCategory.QUEUE, R.string.log_started, item = item)
+        if (item.downloadedBytes > 0) log.log(LogLevel.INFO, LogCategory.QUEUE, Res.string.log_resumed_at, log.bytes(item.downloadedBytes), item = item)
+        else log.log(LogLevel.INFO, LogCategory.QUEUE, Res.string.log_started, item = item)
         awaitNetwork(r)
 
         if (!item.probed) {
             val p = try {
                 Prober(client).probe(item.url, item.options)
             } catch (e: DownloadError) {
-                log.log(LogLevel.WARN, LogCategory.PROBE, R.string.log_probe_failed, item = item, detail = e.message)
+                log.log(LogLevel.WARN, LogCategory.PROBE, Res.string.log_probe_failed, item = item, detail = e.message)
                 throw e
             }
             logProbe(item, p)
@@ -581,7 +582,7 @@ class DownloadController(
         if (existingPart == null || !storage.target(item).exists(existingPart)) {
             val sub = item.subDir ?: if (item.categorySubfolder) storage.categoryFolder(item.category) else null
             val prepared = withContext(Dispatchers.IO) { storage.target(item.copy(subDir = sub)).prepare(item.fileName, policy) }
-            log.log(LogLevel.DEBUG, LogCategory.STORAGE, R.string.log_file_prepared, prepared.name, item = item)
+            log.log(LogLevel.DEBUG, LogCategory.STORAGE, Res.string.log_file_prepared, prepared.name, item = item)
             item = repo.update(id) {
                 it.copy(subDir = sub, fileName = prepared.name, partRef = prepared.ref, segments = null, downloadedBytes = 0)
             } ?: return
@@ -624,7 +625,7 @@ class DownloadController(
             restartIfNotResumable = prefs.current.restartNonResumable,
             onEvent = { onEngineEvent(item, it) },
         )
-        log.log(LogLevel.INFO, LogCategory.CONNECTION, R.string.log_connections, spec.connections, item = item)
+        log.log(LogLevel.INFO, LogCategory.CONNECTION, Res.string.log_connections, spec.connections, item = item)
         r.downloader = downloader
         r.meter.reset()
         r.url = item.url
@@ -667,13 +668,13 @@ class DownloadController(
         } ?: return
         val seconds = (active / 1000).coerceAtLeast(1)
         log.log(
-            LogLevel.INFO, LogCategory.QUEUE, R.string.log_completed,
+            LogLevel.INFO, LogCategory.QUEUE, Res.string.log_completed,
             log.bytes(finalTotal), log.duration(seconds), log.bytes(finalTotal / seconds), item = completed,
         )
         if (actual != null) {
             log.log(
                 if (mismatch) LogLevel.ERROR else LogLevel.INFO, LogCategory.STORAGE,
-                if (mismatch) R.string.log_checksum_bad else R.string.log_checksum_ok, checksumType!!.algorithm,
+                if (mismatch) Res.string.log_checksum_bad else Res.string.log_checksum_ok, checksumType!!.algorithm,
                 item = completed, detail = actual,
             )
         }
@@ -689,10 +690,10 @@ class DownloadController(
         val waiting = repo.get(id)
         log.log(
             LogLevel.WARN, LogCategory.NETWORK,
-            if (network.state.value.connected) R.string.log_waiting_wifi else R.string.log_waiting_network, item = waiting,
+            if (network.state.value.connected) Res.string.log_waiting_wifi else Res.string.log_waiting_network, item = waiting,
         )
         combine(network.state, prefs.settings) { n, s -> n.allows(itemWifi || s.wifiOnly) }.first { it }
-        log.log(LogLevel.INFO, LogCategory.NETWORK, R.string.log_network_back, item = waiting)
+        log.log(LogLevel.INFO, LogCategory.NETWORK, Res.string.log_network_back, item = waiting)
         repo.update(id) {
             if (it.status != DownloadStatus.WAITING_NETWORK) it
             else it.copy(status = if (r.downloader != null) DownloadStatus.DOWNLOADING else DownloadStatus.CONNECTING)
@@ -700,42 +701,42 @@ class DownloadController(
     }
 
     private fun logProbe(item: DownloadItem, p: ProbeResult) {
-        val size = if (p.contentLength >= 0) log.bytes(p.contentLength) else context.getString(R.string.size_unknown)
+        val size = if (p.contentLength >= 0) log.bytes(p.contentLength) else str(Res.string.size_unknown)
         val multi = when {
-            p.supportsSegmentation -> context.getString(R.string.log_multi)
-            p.resumeSupport != ResumeSupport.SUPPORTED -> context.getString(R.string.log_single_range)
-            !p.sizeKnown -> context.getString(R.string.log_single_size)
-            else -> context.getString(R.string.log_single_encoded)
+            p.supportsSegmentation -> str(Res.string.log_multi)
+            p.resumeSupport != ResumeSupport.SUPPORTED -> str(Res.string.log_single_range)
+            !p.sizeKnown -> str(Res.string.log_single_size)
+            else -> str(Res.string.log_single_encoded)
         }
         val detail = buildString {
-            if (p.finalUrl != p.requestUrl) appendLine(context.getString(R.string.log_probe_redirect, p.finalUrl))
+            if (p.finalUrl != p.requestUrl) appendLine(str(Res.string.log_probe_redirect, p.finalUrl))
             appendLine("MIME: ${p.mimeType ?: "—"}")
             appendLine("ETag: ${if (p.etag != null) "✓" else "—"} · Last-Modified: ${p.lastModified ?: "—"}")
             append("Range: ${p.resumeSupport.name}")
             p.contentEncoding?.let { append(" · Content-Encoding: $it") }
         }
-        log.log(LogLevel.INFO, LogCategory.PROBE, R.string.log_probe, p.httpCode, size, multi, item = item, detail = detail)
+        log.log(LogLevel.INFO, LogCategory.PROBE, Res.string.log_probe, p.httpCode, size, multi, item = item, detail = detail)
     }
 
     private fun onEngineEvent(item: DownloadItem, e: EngineEvent) {
         when (e) {
             is EngineEvent.ConnectionOpened ->
-                log.log(LogLevel.DEBUG, LogCategory.CONNECTION, R.string.log_conn_opened, log.bytes(e.segment), e.code, item = item)
+                log.log(LogLevel.DEBUG, LogCategory.CONNECTION, Res.string.log_conn_opened, log.bytes(e.segment), e.code, item = item)
             is EngineEvent.SegmentSplit ->
-                log.log(LogLevel.DEBUG, LogCategory.CONNECTION, R.string.log_split, log.bytes(e.newSegment), item = item)
+                log.log(LogLevel.DEBUG, LogCategory.CONNECTION, Res.string.log_split, log.bytes(e.newSegment), item = item)
             is EngineEvent.ConnectionRefused ->
                 log.log(
-                    LogLevel.WARN, LogCategory.CONNECTION, R.string.log_refused, log.duration(e.retryInMs / 1000),
+                    LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_refused, log.duration(e.retryInMs / 1000),
                     item = item, detail = e.message,
                 )
             is EngineEvent.ServerLimit ->
-                log.log(LogLevel.WARN, LogCategory.CONNECTION, R.string.log_server_limit, e.limit, item = item)
+                log.log(LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_server_limit, e.limit, item = item)
             is EngineEvent.SegmentRetry ->
-                log.log(LogLevel.WARN, LogCategory.CONNECTION, R.string.log_segment_retry, e.attempt, e.maxAttempts, item = item, detail = e.message)
+                log.log(LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_segment_retry, e.attempt, e.maxAttempts, item = item, detail = e.message)
             EngineEvent.RestartingFromZero ->
-                log.log(LogLevel.WARN, LogCategory.CONNECTION, R.string.log_restart_zero, item = item)
+                log.log(LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_restart_zero, item = item)
             is EngineEvent.CheckpointFailed ->
-                log.log(LogLevel.WARN, LogCategory.STORAGE, R.string.log_checkpoint_failed, item = item, detail = e.message)
+                log.log(LogLevel.WARN, LogCategory.STORAGE, Res.string.log_checkpoint_failed, item = item, detail = e.message)
         }
     }
 

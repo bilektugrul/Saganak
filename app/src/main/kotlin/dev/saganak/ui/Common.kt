@@ -1,5 +1,8 @@
 package dev.saganak.ui
 
+import dev.saganak.resources.*
+import dev.saganak.resources.Res
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -28,9 +31,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import dev.saganak.R
 import dev.saganak.core.DownloadController
 import dev.saganak.core.LiveStats
 import dev.saganak.data.DownloadItem
@@ -54,29 +55,29 @@ fun categoryIcon(category: FileCategory): ImageVector = when (category) {
 @Composable
 fun categoryLabel(category: FileCategory?): String = stringResource(
     when (category) {
-        null -> R.string.filter_all
-        FileCategory.VIDEO -> R.string.cat_video
-        FileCategory.MUSIC -> R.string.cat_music
-        FileCategory.DOCUMENT -> R.string.cat_document
-        FileCategory.ARCHIVE -> R.string.cat_archive
-        FileCategory.APP -> R.string.cat_app
-        FileCategory.IMAGE -> R.string.cat_image
-        FileCategory.OTHER -> R.string.cat_other
+        null -> Res.string.filter_all
+        FileCategory.VIDEO -> Res.string.cat_video
+        FileCategory.MUSIC -> Res.string.cat_music
+        FileCategory.DOCUMENT -> Res.string.cat_document
+        FileCategory.ARCHIVE -> Res.string.cat_archive
+        FileCategory.APP -> Res.string.cat_app
+        FileCategory.IMAGE -> Res.string.cat_image
+        FileCategory.OTHER -> Res.string.cat_other
     }
 )
 
 @Composable
 fun statusLabel(status: DownloadStatus): String = stringResource(
     when (status) {
-        DownloadStatus.QUEUED -> R.string.status_queued
-        DownloadStatus.SCHEDULED -> R.string.status_scheduled
-        DownloadStatus.CONNECTING -> R.string.status_connecting
-        DownloadStatus.DOWNLOADING -> R.string.status_downloading
-        DownloadStatus.WAITING_NETWORK -> R.string.status_waiting_network
-        DownloadStatus.VERIFYING -> R.string.status_verifying
-        DownloadStatus.PAUSED -> R.string.status_paused
-        DownloadStatus.COMPLETED -> R.string.status_completed
-        DownloadStatus.FAILED -> R.string.status_failed
+        DownloadStatus.QUEUED -> Res.string.status_queued
+        DownloadStatus.SCHEDULED -> Res.string.status_scheduled
+        DownloadStatus.CONNECTING -> Res.string.status_connecting
+        DownloadStatus.DOWNLOADING -> Res.string.status_downloading
+        DownloadStatus.WAITING_NETWORK -> Res.string.status_waiting_network
+        DownloadStatus.VERIFYING -> Res.string.status_verifying
+        DownloadStatus.PAUSED -> Res.string.status_paused
+        DownloadStatus.COMPLETED -> Res.string.status_completed
+        DownloadStatus.FAILED -> Res.string.status_failed
     }
 )
 
@@ -85,7 +86,7 @@ fun speedText(bytesPerSecond: Long): String = Format.speed(bytesPerSecond, Local
 
 @Composable
 fun durationText(seconds: Long): String = Format.duration(
-    seconds, stringResource(R.string.unit_hour), stringResource(R.string.unit_minute), stringResource(R.string.unit_second),
+    seconds, stringResource(Res.string.unit_hour), stringResource(Res.string.unit_minute), stringResource(Res.string.unit_second),
 )
 
 /** Çok bağlantılı indirmenin neden mümkün olmadığı; mümkünse null. */
@@ -103,9 +104,9 @@ fun DownloadItem.singleReason(): SingleReason? = if (!probed) null else singleCo
 @Composable
 fun singleReasonText(reason: SingleReason): String = stringResource(
     when (reason) {
-        SingleReason.NO_RANGE -> R.string.single_no_range
-        SingleReason.UNKNOWN_SIZE -> R.string.single_unknown_size
-        SingleReason.ENCODED -> R.string.single_encoded
+        SingleReason.NO_RANGE -> Res.string.single_no_range
+        SingleReason.UNKNOWN_SIZE -> Res.string.single_unknown_size
+        SingleReason.ENCODED -> Res.string.single_encoded
     }
 )
 
@@ -188,14 +189,14 @@ fun httpCodeOf(message: String?): Int? = message?.let { HTTP_CODE.find(it)?.grou
 /** HTTP hata kodunun kullanıcıya dönük açıklaması. */
 @Composable
 fun httpExplanation(code: Int): String = when (code) {
-    400 -> stringResource(R.string.http_400)
-    401 -> stringResource(R.string.http_401)
-    403 -> stringResource(R.string.http_403)
-    404 -> stringResource(R.string.http_404)
-    410 -> stringResource(R.string.http_410)
-    416 -> stringResource(R.string.http_416)
-    429 -> stringResource(R.string.http_429)
-    503 -> stringResource(R.string.http_503)
-    in 500..599 -> stringResource(R.string.http_5xx, code)
-    else -> stringResource(R.string.http_other, code)
+    400 -> stringResource(Res.string.http_400)
+    401 -> stringResource(Res.string.http_401)
+    403 -> stringResource(Res.string.http_403)
+    404 -> stringResource(Res.string.http_404)
+    410 -> stringResource(Res.string.http_410)
+    416 -> stringResource(Res.string.http_416)
+    429 -> stringResource(Res.string.http_429)
+    503 -> stringResource(Res.string.http_503)
+    in 500..599 -> stringResource(Res.string.http_5xx, code)
+    else -> stringResource(Res.string.http_other, code)
 }

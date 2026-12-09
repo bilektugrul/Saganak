@@ -1,5 +1,10 @@
 package dev.saganak.service
 
+import dev.saganak.core.plural
+import dev.saganak.core.str
+import dev.saganak.resources.*
+import dev.saganak.resources.Res
+import org.jetbrains.compose.resources.StringResource
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -32,10 +37,10 @@ class Notifier(
     init {
         nm.createNotificationChannels(
             listOf(
-                NotificationChannel(CH_ACTIVE, context.getString(R.string.channel_active), NotificationManager.IMPORTANCE_LOW)
+                NotificationChannel(CH_ACTIVE, str(Res.string.channel_active), NotificationManager.IMPORTANCE_LOW)
                     .apply { setShowBadge(false) },
-                NotificationChannel(CH_DONE, context.getString(R.string.channel_done), NotificationManager.IMPORTANCE_DEFAULT),
-                NotificationChannel(CH_ALERT, context.getString(R.string.channel_alert), NotificationManager.IMPORTANCE_DEFAULT),
+                NotificationChannel(CH_DONE, str(Res.string.channel_done), NotificationManager.IMPORTANCE_DEFAULT),
+                NotificationChannel(CH_ALERT, str(Res.string.channel_alert), NotificationManager.IMPORTANCE_DEFAULT),
             )
         )
     }
@@ -65,15 +70,15 @@ class Notifier(
     fun foreground(items: List<DownloadItem>, live: Map<Long, LiveStats>): Notification {
         val running = items.filter { it.status.isRunning }
         val speed = running.sumOf { live[it.id]?.speed ?: 0L }
-        val title = if (running.isEmpty()) context.getString(R.string.notif_preparing)
-        else context.resources.getQuantityString(R.plurals.notif_downloading_count, running.size, running.size)
+        val title = if (running.isEmpty()) str(Res.string.notif_preparing)
+        else plural(Res.plurals.notif_downloading_count, running.size, running.size)
         val totalBytes = running.sumOf { (live[it.id]?.total ?: it.totalBytes).coerceAtLeast(0) }
         val doneBytes = running.sumOf { live[it.id]?.downloaded ?: it.downloadedBytes }
         val waiting = running.count { it.status == DownloadStatus.WAITING_NETWORK }
         val text = buildString {
             append(speedText(speed))
             if (totalBytes > 0) append(" · ").append(Format.bytes(doneBytes)).append(" / ").append(Format.bytes(totalBytes))
-            if (waiting > 0) append(" · ").append(context.getString(R.string.status_waiting_network))
+            if (waiting > 0) append(" · ").append(str(Res.string.status_waiting_network))
         }
         return NotificationCompat.Builder(context, CH_ACTIVE)
             .setSmallIcon(R.drawable.ic_stat_download)
@@ -87,7 +92,7 @@ class Notifier(
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setProgress(100, if (totalBytes > 0) (doneBytes * 100 / totalBytes).toInt() else 0, totalBytes <= 0 && running.isNotEmpty())
             .setContentIntent(openApp())
-            .addAction(0, context.getString(R.string.action_pause_all), action(NotificationActionReceiver.ACTION_PAUSE_ALL, -1))
+            .addAction(0, str(Res.string.action_pause_all), action(NotificationActionReceiver.ACTION_PAUSE_ALL, -1))
             .build()
     }
 
@@ -106,9 +111,9 @@ class Notifier(
             val total = stats?.total ?: item.totalBytes
             val done = stats?.downloaded ?: item.downloadedBytes
             val text = when (item.status) {
-                DownloadStatus.WAITING_NETWORK -> context.getString(R.string.status_waiting_network)
-                DownloadStatus.CONNECTING -> context.getString(R.string.status_connecting)
-                DownloadStatus.VERIFYING -> context.getString(R.string.status_verifying)
+                DownloadStatus.WAITING_NETWORK -> str(Res.string.status_waiting_network)
+                DownloadStatus.CONNECTING -> str(Res.string.status_connecting)
+                DownloadStatus.VERIFYING -> str(Res.string.status_verifying)
                 else -> buildString {
                     append(Format.bytes(done))
                     if (total > 0) append(" / ").append(Format.bytes(total))
@@ -128,9 +133,9 @@ class Notifier(
                 .setContentIntent(openApp(item.id))
             // Devam edemeyen indirme bildirimden sorusuz duraklatılmasın; onay uygulama içinde istenir.
             if (item.resumeSupport != ResumeSupport.NOT_SUPPORTED) {
-                b.addAction(0, context.getString(R.string.action_pause), action(NotificationActionReceiver.ACTION_PAUSE, item.id))
+                b.addAction(0, str(Res.string.action_pause), action(NotificationActionReceiver.ACTION_PAUSE, item.id))
             }
-            b.addAction(0, context.getString(R.string.action_cancel), action(NotificationActionReceiver.ACTION_CANCEL, item.id))
+            b.addAction(0, str(Res.string.action_cancel), action(NotificationActionReceiver.ACTION_CANCEL, item.id))
             nm.notify(notifId(item.id), b.build())
         }
     }
@@ -150,8 +155,8 @@ class Notifier(
             .setSmallIcon(R.drawable.ic_stat_done)
             .setContentTitle(item.fileName)
             .setContentText(
-                if (item.errorKind == ErrorKind.CHECKSUM_MISMATCH) context.getString(R.string.notif_checksum_mismatch)
-                else context.getString(R.string.notif_completed, Format.bytes(item.totalBytes))
+                if (item.errorKind == ErrorKind.CHECKSUM_MISMATCH) str(Res.string.notif_checksum_mismatch)
+                else str(Res.string.notif_completed, Format.bytes(item.totalBytes))
             )
             .setAutoCancel(true)
             .setContentIntent(openApp(item.id))
@@ -163,7 +168,7 @@ class Notifier(
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
             b.setContentIntent(open)
-            b.addAction(0, context.getString(R.string.action_open), open)
+            b.addAction(0, str(Res.string.action_open), open)
         }
         nm.notify(notifId(item.id), b.build())
     }
@@ -174,10 +179,10 @@ class Notifier(
         val n = NotificationCompat.Builder(context, CH_ALERT)
             .setSmallIcon(R.drawable.ic_stat_error)
             .setContentTitle(item.fileName)
-            .setContentText(context.getString(errorText(item.errorKind)))
+            .setContentText(str(errorText(item.errorKind)))
             .setAutoCancel(true)
             .setContentIntent(openApp(item.id))
-            .addAction(0, context.getString(R.string.action_retry), action(NotificationActionReceiver.ACTION_RESUME, item.id))
+            .addAction(0, str(Res.string.action_retry), action(NotificationActionReceiver.ACTION_RESUME, item.id))
             .build()
         nm.notify(notifId(item.id), n)
     }
@@ -187,11 +192,11 @@ class Notifier(
         if (!canPost()) return
         val n = NotificationCompat.Builder(context, CH_ALERT)
             .setSmallIcon(R.drawable.ic_stat_download)
-            .setContentTitle(context.getString(R.string.notif_paused_by_system))
-            .setContentText(context.getString(if (timeout) R.string.notif_timeout_text else R.string.notif_background_text))
+            .setContentTitle(str(Res.string.notif_paused_by_system))
+            .setContentText(str(if (timeout) Res.string.notif_timeout_text else Res.string.notif_background_text))
             .setAutoCancel(true)
             .setContentIntent(openApp())
-            .addAction(0, context.getString(R.string.action_resume_all), action(NotificationActionReceiver.ACTION_RESUME_ALL, -1))
+            .addAction(0, str(Res.string.action_resume_all), action(NotificationActionReceiver.ACTION_RESUME_ALL, -1))
             .build()
         nm.notify(ID_NOTICE, n)
     }
@@ -211,18 +216,18 @@ class Notifier(
         const val ID_FOREGROUND = 1
         const val ID_NOTICE = 2
 
-        fun errorText(kind: ErrorKind?): Int = when (kind) {
-            ErrorKind.NETWORK -> R.string.error_network
-            ErrorKind.LINK_EXPIRED -> R.string.error_link_expired
-            ErrorKind.HTTP -> R.string.error_http
-            ErrorKind.CHALLENGE -> R.string.error_challenge
-            ErrorKind.FILE_CHANGED -> R.string.error_file_changed
-            ErrorKind.RESUME_UNSUPPORTED -> R.string.error_resume_unsupported
-            ErrorKind.STORAGE -> R.string.error_storage
-            ErrorKind.CHECKSUM_MISMATCH -> R.string.error_checksum
-            ErrorKind.SYSTEM_TIMEOUT -> R.string.error_system_timeout
-            ErrorKind.BACKGROUND_RESTRICTED -> R.string.error_background
-            ErrorKind.UNKNOWN, null -> R.string.error_unknown
+        fun errorText(kind: ErrorKind?): StringResource = when (kind) {
+            ErrorKind.NETWORK -> Res.string.error_network
+            ErrorKind.LINK_EXPIRED -> Res.string.error_link_expired
+            ErrorKind.HTTP -> Res.string.error_http
+            ErrorKind.CHALLENGE -> Res.string.error_challenge
+            ErrorKind.FILE_CHANGED -> Res.string.error_file_changed
+            ErrorKind.RESUME_UNSUPPORTED -> Res.string.error_resume_unsupported
+            ErrorKind.STORAGE -> Res.string.error_storage
+            ErrorKind.CHECKSUM_MISMATCH -> Res.string.error_checksum
+            ErrorKind.SYSTEM_TIMEOUT -> Res.string.error_system_timeout
+            ErrorKind.BACKGROUND_RESTRICTED -> Res.string.error_background
+            ErrorKind.UNKNOWN, null -> Res.string.error_unknown
         }
     }
 }

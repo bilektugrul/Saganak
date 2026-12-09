@@ -13,6 +13,7 @@ kotlin {
         compileSdk = 37
         minSdk = 26
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+        androidResources { enable = true }
     }
     jvm("desktop") {
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
@@ -25,6 +26,13 @@ kotlin {
             api(libs.compose.ui)
             api(libs.compose.foundation)
             api(libs.compose.material3)
+            api(libs.compose.resources)
         }
     }
+}
+
+compose.resources {
+    publicResClass = true
+    packageOfResClass = "dev.saganak.resources"
+    generateResClass = always
 }

@@ -1,5 +1,9 @@
 package dev.saganak.ui
 
+import dev.saganak.resources.*
+import dev.saganak.resources.Res
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -77,13 +81,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.saganak.R
 import dev.saganak.core.DeleteMode
 import dev.saganak.core.LiveStats
 import dev.saganak.data.DownloadItem
@@ -143,14 +144,14 @@ fun MainScreen(
         topBar = {
             if (selecting) {
                 TopAppBar(
-                    title = { Text(pluralStringResource(R.plurals.selected_count, selection.size, selection.size)) },
-                    navigationIcon = { IconButton(onClick = vm::clearSelection) { Icon(Icons.Default.Close, stringResource(R.string.action_close)) } },
+                    title = { Text(pluralStringResource(Res.plurals.selected_count, selection.size, selection.size)) },
+                    navigationIcon = { IconButton(onClick = vm::clearSelection) { Icon(Icons.Default.Close, stringResource(Res.string.action_close)) } },
                     actions = {
-                        IconButton(onClick = vm::selectAll) { Icon(Icons.Default.SelectAll, stringResource(R.string.action_select_all)) }
-                        IconButton(onClick = { vm.resume(selection); vm.clearSelection() }) { Icon(Icons.Default.PlayArrow, stringResource(R.string.action_resume)) }
-                        IconButton(onClick = { vm.pause(selection); vm.clearSelection() }) { Icon(Icons.Default.Pause, stringResource(R.string.action_pause)) }
-                        IconButton(onClick = { confirmRestart = selection }) { Icon(Icons.Default.Refresh, stringResource(R.string.action_restart)) }
-                        IconButton(onClick = { confirmDelete = selection }) { Icon(Icons.Default.Delete, stringResource(R.string.action_delete)) }
+                        IconButton(onClick = vm::selectAll) { Icon(Icons.Default.SelectAll, stringResource(Res.string.action_select_all)) }
+                        IconButton(onClick = { vm.resume(selection); vm.clearSelection() }) { Icon(Icons.Default.PlayArrow, stringResource(Res.string.action_resume)) }
+                        IconButton(onClick = { vm.pause(selection); vm.clearSelection() }) { Icon(Icons.Default.Pause, stringResource(Res.string.action_pause)) }
+                        IconButton(onClick = { confirmRestart = selection }) { Icon(Icons.Default.Refresh, stringResource(Res.string.action_restart)) }
+                        IconButton(onClick = { confirmDelete = selection }) { Icon(Icons.Default.Delete, stringResource(Res.string.action_delete)) }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
                 )
@@ -161,7 +162,7 @@ fun MainScreen(
                             TextField(
                                 value = filter.query,
                                 onValueChange = { q -> vm.filter.value = filter.copy(query = q) },
-                                placeholder = { Text(stringResource(R.string.search_hint)) },
+                                placeholder = { Text(stringResource(Res.string.search_hint)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = TextFieldDefaults.colors(
@@ -170,18 +171,18 @@ fun MainScreen(
                                 ),
                             )
                         } else {
-                            Text(stringResource(R.string.app_name), fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(Res.string.app_name), fontWeight = FontWeight.SemiBold)
                         }
                     },
                     navigationIcon = {
                         if (searching) IconButton(onClick = { searching = false; vm.filter.value = filter.copy(query = "") }) {
-                            Icon(Icons.Default.Close, stringResource(R.string.action_close))
+                            Icon(Icons.Default.Close, stringResource(Res.string.action_close))
                         }
                     },
                     actions = {
-                        if (!searching) IconButton(onClick = { searching = true }) { Icon(Icons.Default.Search, stringResource(R.string.action_search)) }
+                        if (!searching) IconButton(onClick = { searching = true }) { Icon(Icons.Default.Search, stringResource(Res.string.action_search)) }
                         Box {
-                            IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Filled.Sort, stringResource(R.string.action_sort)) }
+                            IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Filled.Sort, stringResource(Res.string.action_sort)) }
                             DropdownMenu(sortMenu, onDismissRequest = { sortMenu = false }) {
                                 SortOrder.entries.forEach { order ->
                                     DropdownMenuItem(
@@ -193,20 +194,20 @@ fun MainScreen(
                             }
                         }
                         Box {
-                            IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.action_more)) }
+                            IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.action_more)) }
                             DropdownMenu(menu, onDismissRequest = { menu = false }) {
                                 DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.action_resume_all)) },
+                                    text = { Text(stringResource(Res.string.action_resume_all)) },
                                     leadingIcon = { Icon(Icons.Default.PlayArrow, null) },
                                     onClick = { vm.resumeAll(); menu = false },
                                 )
                                 DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.action_pause_all)) },
+                                    text = { Text(stringResource(Res.string.action_pause_all)) },
                                     leadingIcon = { Icon(Icons.Default.Pause, null) },
                                     onClick = { vm.pauseAll(); menu = false },
                                 )
                                 DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.action_clear_completed)) },
+                                    text = { Text(stringResource(Res.string.action_clear_completed)) },
                                     leadingIcon = { Icon(Icons.Default.Delete, null) },
                                     onClick = {
                                         vm.delete(all.filter { it.status == DownloadStatus.COMPLETED }.map { it.id }, DeleteMode.RECORD)
@@ -214,12 +215,12 @@ fun MainScreen(
                                     },
                                 )
                                 DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.settings_stats)) },
+                                    text = { Text(stringResource(Res.string.settings_stats)) },
                                     leadingIcon = { Icon(Icons.Outlined.Insights, null) },
                                     onClick = { onOpenStats(); menu = false },
                                 )
                                 DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.settings)) },
+                                    text = { Text(stringResource(Res.string.settings)) },
                                     leadingIcon = { Icon(Icons.Default.Settings, null) },
                                     onClick = { onOpenSettings(); menu = false },
                                 )
@@ -234,7 +235,7 @@ fun MainScreen(
             if (!selecting) ExtendedFloatingActionButton(
                 onClick = { onAdd(null) },
                 icon = { Icon(Icons.Default.Add, null) },
-                text = { Text(stringResource(R.string.action_add)) },
+                text = { Text(stringResource(Res.string.action_add)) },
             )
         },
     ) { padding ->
@@ -313,11 +314,11 @@ fun MainScreen(
 @Composable
 fun sortLabel(order: SortOrder) = stringResource(
     when (order) {
-        SortOrder.DATE_DESC -> R.string.sort_newest
-        SortOrder.DATE_ASC -> R.string.sort_oldest
-        SortOrder.NAME -> R.string.sort_name
-        SortOrder.SIZE -> R.string.sort_size
-        SortOrder.PROGRESS -> R.string.sort_progress
+        SortOrder.DATE_DESC -> Res.string.sort_newest
+        SortOrder.DATE_ASC -> Res.string.sort_oldest
+        SortOrder.NAME -> Res.string.sort_name
+        SortOrder.SIZE -> Res.string.sort_size
+        SortOrder.PROGRESS -> Res.string.sort_progress
     }
 )
 
@@ -330,11 +331,11 @@ private fun ClipboardBanner(url: String, onDownload: () -> Unit, onDismiss: () -
         Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.ContentPaste, null)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(stringResource(R.string.clipboard_found), style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(Res.string.clipboard_found), style = MaterialTheme.typography.labelLarge)
                 Text(url, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
             }
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_ignore)) }
-            TextButton(onClick = onDownload) { Text(stringResource(R.string.action_download)) }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_ignore)) }
+            TextButton(onClick = onDownload) { Text(stringResource(Res.string.action_download)) }
         }
     }
 }
@@ -376,11 +377,11 @@ private fun FilterRows(
                     Text(
                         stringResource(
                             when (s) {
-                                StatusFilter.ALL -> R.string.filter_all
-                                StatusFilter.ACTIVE -> R.string.filter_active
-                                StatusFilter.COMPLETED -> R.string.filter_completed
-                                StatusFilter.PAUSED -> R.string.filter_paused
-                                StatusFilter.FAILED -> R.string.filter_failed
+                                StatusFilter.ALL -> Res.string.filter_all
+                                StatusFilter.ACTIVE -> Res.string.filter_active
+                                StatusFilter.COMPLETED -> Res.string.filter_completed
+                                StatusFilter.PAUSED -> Res.string.filter_paused
+                                StatusFilter.FAILED -> Res.string.filter_failed
                             }
                         )
                     )
@@ -395,10 +396,10 @@ private fun EmptyState(modifier: Modifier) {
     Column(modifier.padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Icon(Icons.Outlined.CloudDownload, null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.height(16.dp))
-        Text(stringResource(R.string.empty_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(Res.string.empty_title), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(4.dp))
         Text(
-            stringResource(R.string.empty_text),
+            stringResource(Res.string.empty_text),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -488,13 +489,13 @@ fun DownloadRow(
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (single) {
-                        Pill(stringResource(R.string.badge_single), colors.secondaryContainer, colors.onSecondaryContainer, Icons.Outlined.LinearScale)
+                        Pill(stringResource(Res.string.badge_single), colors.secondaryContainer, colors.onSecondaryContainer, Icons.Outlined.LinearScale)
                     }
                     if (item.resumeSupport == ResumeSupport.NOT_SUPPORTED && item.status != DownloadStatus.COMPLETED) {
-                        Pill(stringResource(R.string.badge_no_resume), colors.errorContainer, colors.onErrorContainer, Icons.Outlined.SyncDisabled)
+                        Pill(stringResource(Res.string.badge_no_resume), colors.errorContainer, colors.onErrorContainer, Icons.Outlined.SyncDisabled)
                     }
                     if (item.errorKind == ErrorKind.CHECKSUM_MISMATCH) {
-                        Pill(stringResource(R.string.badge_checksum_bad), colors.errorContainer, colors.onErrorContainer, Icons.Outlined.ErrorOutline)
+                        Pill(stringResource(Res.string.badge_checksum_bad), colors.errorContainer, colors.onErrorContainer, Icons.Outlined.ErrorOutline)
                     }
                     if (item.status == DownloadStatus.SCHEDULED) {
                         Pill(
@@ -517,7 +518,7 @@ private fun subtitle(item: DownloadItem, live: LiveStats?, downloaded: Long, tot
             if (live != null) {
                 append(" · ").append(speedText(live.speed))
                 if (live.eta >= 0) append(" · ").append(durationText(live.eta))
-                if (live.connections > 0) append(" · ").append(pluralStringResource(R.plurals.connections, live.connections, live.connections))
+                if (live.connections > 0) append(" · ").append(pluralStringResource(Res.plurals.connections, live.connections, live.connections))
             }
         }
         DownloadStatus.COMPLETED -> Format.bytes(item.totalBytes) + " · " + statusLabel(item.status)
@@ -534,7 +535,7 @@ fun DeleteDialog(count: Int, onConfirm: (DeleteMode) -> Unit, onDismiss: () -> U
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Default.Delete, null) },
-        title = { Text(pluralStringResource(R.plurals.delete_title, count, count)) },
+        title = { Text(pluralStringResource(Res.plurals.delete_title, count, count)) },
         text = {
             Column {
                 for (m in DeleteMode.entries) {
@@ -553,21 +554,21 @@ fun DeleteDialog(count: Int, onConfirm: (DeleteMode) -> Unit, onDismiss: () -> U
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onConfirm(mode) }) { Text(stringResource(R.string.action_delete)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        confirmButton = { TextButton(onClick = { onConfirm(mode) }) { Text(stringResource(Res.string.action_delete)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
     )
 }
 
 fun deleteModeTitle(m: DeleteMode) = when (m) {
-    DeleteMode.RECORD -> R.string.delete_mode_record
-    DeleteMode.RECORD_AND_FILES -> R.string.delete_mode_both
-    DeleteMode.FILES -> R.string.delete_mode_files
+    DeleteMode.RECORD -> Res.string.delete_mode_record
+    DeleteMode.RECORD_AND_FILES -> Res.string.delete_mode_both
+    DeleteMode.FILES -> Res.string.delete_mode_files
 }
 
 fun deleteModeDesc(m: DeleteMode) = when (m) {
-    DeleteMode.RECORD -> R.string.delete_mode_record_desc
-    DeleteMode.RECORD_AND_FILES -> R.string.delete_mode_both_desc
-    DeleteMode.FILES -> R.string.delete_mode_files_desc
+    DeleteMode.RECORD -> Res.string.delete_mode_record_desc
+    DeleteMode.RECORD_AND_FILES -> Res.string.delete_mode_both_desc
+    DeleteMode.FILES -> Res.string.delete_mode_files_desc
 }
 
 /** Baştan başlatmadan önce indirilen verinin silineceğini söyleyip onay ister. */
@@ -576,15 +577,15 @@ fun RestartDialog(count: Int, lostBytes: Long, onConfirm: () -> Unit, onDismiss:
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Default.Refresh, null) },
-        title = { Text(pluralStringResource(R.plurals.restart_title, count, count)) },
+        title = { Text(pluralStringResource(Res.plurals.restart_title, count, count)) },
         text = {
             Text(
-                if (lostBytes > 0) stringResource(R.string.restart_desc, Format.bytes(lostBytes))
-                else stringResource(R.string.restart_desc_none)
+                if (lostBytes > 0) stringResource(Res.string.restart_desc, Format.bytes(lostBytes))
+                else stringResource(Res.string.restart_desc_none)
             )
         },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.action_restart)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(Res.string.action_restart)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
     )
 }
 
@@ -600,17 +601,17 @@ fun PauseConfirmDialog(vm: MainViewModel) {
     AlertDialog(
         onDismissRequest = { vm.pauseConfirm.value = null },
         icon = { Icon(Icons.Outlined.SyncDisabled, null) },
-        title = { Text(stringResource(R.string.pause_confirm_title)) },
+        title = { Text(stringResource(Res.string.pause_confirm_title)) },
         text = {
             Column {
-                Text(pluralStringResource(R.plurals.pause_confirm_text, items.size, items.size, Format.bytes(lost)))
+                Text(pluralStringResource(Res.plurals.pause_confirm_text, items.size, items.size, Format.bytes(lost)))
                 if (items.size == 1) {
                     Spacer(Modifier.height(8.dp))
                     Text(items[0].fileName, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         },
-        confirmButton = { TextButton(onClick = vm::confirmPause) { Text(stringResource(R.string.pause_confirm_yes)) } },
-        dismissButton = { TextButton(onClick = { vm.pauseConfirm.value = null }) { Text(stringResource(R.string.pause_confirm_no)) } },
+        confirmButton = { TextButton(onClick = vm::confirmPause) { Text(stringResource(Res.string.pause_confirm_yes)) } },
+        dismissButton = { TextButton(onClick = { vm.pauseConfirm.value = null }) { Text(stringResource(Res.string.pause_confirm_no)) } },
     )
 }

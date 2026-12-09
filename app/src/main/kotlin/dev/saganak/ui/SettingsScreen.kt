@@ -1,5 +1,8 @@
 package dev.saganak.ui
 
+import dev.saganak.resources.*
+import dev.saganak.resources.Res
+import org.jetbrains.compose.resources.stringResource
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.LocaleManager
@@ -76,7 +79,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -84,7 +86,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import dev.saganak.BuildConfig
-import dev.saganak.R
 import androidx.compose.material3.RadioButton
 import dev.saganak.core.DeleteMode
 import dev.saganak.data.ConflictPolicy
@@ -137,27 +138,27 @@ enum class SettingsCategory {
 }
 
 private fun SettingsCategory.titleRes() = when (this) {
-    SettingsCategory.LOGS -> R.string.settings_logs
-    SettingsCategory.APPEARANCE -> R.string.settings_appearance
-    SettingsCategory.COLORS -> R.string.settings_colors
-    SettingsCategory.DOWNLOADS -> R.string.settings_downloads
-    SettingsCategory.NETWORK -> R.string.settings_network
-    SettingsCategory.STORAGE -> R.string.settings_storage
-    SettingsCategory.NOTIFICATIONS -> R.string.settings_notifications
-    SettingsCategory.PERMISSIONS -> R.string.settings_permissions
-    SettingsCategory.ABOUT -> R.string.settings_about
+    SettingsCategory.LOGS -> Res.string.settings_logs
+    SettingsCategory.APPEARANCE -> Res.string.settings_appearance
+    SettingsCategory.COLORS -> Res.string.settings_colors
+    SettingsCategory.DOWNLOADS -> Res.string.settings_downloads
+    SettingsCategory.NETWORK -> Res.string.settings_network
+    SettingsCategory.STORAGE -> Res.string.settings_storage
+    SettingsCategory.NOTIFICATIONS -> Res.string.settings_notifications
+    SettingsCategory.PERMISSIONS -> Res.string.settings_permissions
+    SettingsCategory.ABOUT -> Res.string.settings_about
 }
 
 private fun SettingsCategory.summaryRes() = when (this) {
-    SettingsCategory.LOGS -> R.string.settings_summary_logs
-    SettingsCategory.APPEARANCE -> R.string.settings_summary_appearance
-    SettingsCategory.COLORS -> R.string.settings_summary_colors
-    SettingsCategory.DOWNLOADS -> R.string.settings_summary_downloads
-    SettingsCategory.NETWORK -> R.string.settings_summary_network
-    SettingsCategory.STORAGE -> R.string.settings_summary_storage
-    SettingsCategory.NOTIFICATIONS -> R.string.settings_summary_notifications
-    SettingsCategory.PERMISSIONS -> R.string.settings_summary_permissions
-    SettingsCategory.ABOUT -> R.string.settings_summary_about
+    SettingsCategory.LOGS -> Res.string.settings_summary_logs
+    SettingsCategory.APPEARANCE -> Res.string.settings_summary_appearance
+    SettingsCategory.COLORS -> Res.string.settings_summary_colors
+    SettingsCategory.DOWNLOADS -> Res.string.settings_summary_downloads
+    SettingsCategory.NETWORK -> Res.string.settings_summary_network
+    SettingsCategory.STORAGE -> Res.string.settings_summary_storage
+    SettingsCategory.NOTIFICATIONS -> Res.string.settings_summary_notifications
+    SettingsCategory.PERMISSIONS -> Res.string.settings_summary_permissions
+    SettingsCategory.ABOUT -> Res.string.settings_summary_about
 }
 
 private fun SettingsCategory.icon(): ImageVector = when (this) {
@@ -178,8 +179,8 @@ fun SettingsHomeScreen(onBack: () -> Unit, onCategory: (SettingsCategory) -> Uni
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.settings)) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } },
+                title = { Text(stringResource(Res.string.settings)) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.action_back)) } },
             )
         },
     ) { padding ->
@@ -223,7 +224,7 @@ fun SettingsCategoryScreen(vm: MainViewModel, category: SettingsCategory, onBack
         topBar = {
             TopAppBar(
                 title = { Text(title) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.action_back)) } },
             )
         },
     ) { padding ->
@@ -245,7 +246,7 @@ fun SettingsCategoryScreen(vm: MainViewModel, category: SettingsCategory, onBack
             if (category.reset(s) != null) {
                 OutlinedButton(onClick = { confirmReset = true }, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
                     Icon(Icons.Outlined.RestartAlt, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
-                    Text(stringResource(R.string.settings_reset_category))
+                    Text(stringResource(Res.string.settings_reset_category))
                 }
             }
         }
@@ -254,7 +255,7 @@ fun SettingsCategoryScreen(vm: MainViewModel, category: SettingsCategory, onBack
     if (confirmReset) {
         AlertDialog(
             onDismissRequest = { confirmReset = false },
-            text = { Text(stringResource(R.string.settings_reset_category_confirm, title)) },
+            text = { Text(stringResource(Res.string.settings_reset_category_confirm, title)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmReset = false
@@ -262,9 +263,9 @@ fun SettingsCategoryScreen(vm: MainViewModel, category: SettingsCategory, onBack
                     if (category == SettingsCategory.APPEARANCE && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         context.getSystemService(LocaleManager::class.java).applicationLocales = LocaleList.getEmptyLocaleList()
                     }
-                }) { Text(stringResource(R.string.settings_reset_category)) }
+                }) { Text(stringResource(Res.string.settings_reset_category)) }
             },
-            dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(stringResource(R.string.action_cancel)) } },
+            dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(stringResource(Res.string.action_cancel)) } },
         )
     }
 }
@@ -273,35 +274,35 @@ private typealias Update = ((Settings) -> Settings) -> Unit
 
 @Composable
 private fun AppearanceSection(s: Settings, update: Update) {
-    Label(stringResource(R.string.settings_theme))
+    Label(stringResource(Res.string.settings_theme))
     Segmented(
         options = ThemeMode.entries,
         selected = s.themeMode,
         label = {
             stringResource(
                 when (it) {
-                    ThemeMode.SYSTEM -> R.string.theme_system
-                    ThemeMode.LIGHT -> R.string.theme_light
-                    ThemeMode.DARK -> R.string.theme_dark
-                    ThemeMode.AMOLED -> R.string.theme_amoled
+                    ThemeMode.SYSTEM -> Res.string.theme_system
+                    ThemeMode.LIGHT -> Res.string.theme_light
+                    ThemeMode.DARK -> Res.string.theme_dark
+                    ThemeMode.AMOLED -> Res.string.theme_amoled
                 }
             )
         },
         onSelect = { m -> update { it.copy(themeMode = m) } },
     )
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) LanguagePicker()
-    Label(stringResource(R.string.settings_density))
+    Label(stringResource(Res.string.settings_density))
     Segmented(
         options = ListDensity.entries,
         selected = s.density,
-        label = { stringResource(if (it == ListDensity.COMFORTABLE) R.string.density_comfortable else R.string.density_compact) },
+        label = { stringResource(if (it == ListDensity.COMFORTABLE) Res.string.density_comfortable else Res.string.density_compact) },
         onSelect = { d -> update { it.copy(density = d) } },
     )
-    SliderRow(stringResource(R.string.settings_corner), s.cornerRadius, 0..32, suffix = " dp") { v -> update { it.copy(cornerRadius = v) } }
-    ToggleRow(stringResource(R.string.settings_segment_map), s.showSegmentMap, stringResource(R.string.settings_segment_map_desc)) { v ->
+    SliderRow(stringResource(Res.string.settings_corner), s.cornerRadius, 0..32, suffix = " dp") { v -> update { it.copy(cornerRadius = v) } }
+    ToggleRow(stringResource(Res.string.settings_segment_map), s.showSegmentMap, stringResource(Res.string.settings_segment_map_desc)) { v ->
         update { it.copy(showSegmentMap = v) }
     }
-    ToggleRow(stringResource(R.string.settings_bits), s.speedInBits, stringResource(R.string.settings_bits_desc)) { v ->
+    ToggleRow(stringResource(Res.string.settings_bits), s.speedInBits, stringResource(Res.string.settings_bits_desc)) { v ->
         update { it.copy(speedInBits = v) }
     }
 }
@@ -311,12 +312,12 @@ private fun AppearanceSection(s: Settings, update: Update) {
 private fun ColorsSection(s: Settings, update: Update) {
     val dynamicAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     if (dynamicAvailable) {
-        ToggleRow(stringResource(R.string.settings_dynamic), s.dynamicColor, stringResource(R.string.settings_dynamic_desc)) { v ->
+        ToggleRow(stringResource(Res.string.settings_dynamic), s.dynamicColor, stringResource(Res.string.settings_dynamic_desc)) { v ->
             update { it.copy(dynamicColor = v) }
         }
     }
     val enabled = !(s.dynamicColor && dynamicAvailable)
-    Label(stringResource(R.string.settings_accent))
+    Label(stringResource(Res.string.settings_accent))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Accents.forEachIndexed { i, color ->
             Box(
@@ -331,31 +332,31 @@ private fun ColorsSection(s: Settings, update: Update) {
         }
     }
     if (!enabled) {
-        Text(stringResource(R.string.settings_accent_dynamic_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(Res.string.settings_accent_dynamic_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
 private fun DownloadsSection(s: Settings, update: Update) {
-    SliderRow(stringResource(R.string.settings_max_concurrent), s.maxConcurrent, 1..10) { v -> update { it.copy(maxConcurrent = v) } }
-    SliderRow(stringResource(R.string.settings_default_connections), s.defaultConnections, 1..32) { v -> update { it.copy(defaultConnections = v) } }
-    SliderRow(stringResource(R.string.settings_retries), s.autoRetries, 0..20) { v -> update { it.copy(autoRetries = v) } }
-    ToggleRow(stringResource(R.string.settings_restart_nonresumable), s.restartNonResumable, stringResource(R.string.settings_restart_nonresumable_desc)) { v ->
+    SliderRow(stringResource(Res.string.settings_max_concurrent), s.maxConcurrent, 1..10) { v -> update { it.copy(maxConcurrent = v) } }
+    SliderRow(stringResource(Res.string.settings_default_connections), s.defaultConnections, 1..32) { v -> update { it.copy(defaultConnections = v) } }
+    SliderRow(stringResource(Res.string.settings_retries), s.autoRetries, 0..20) { v -> update { it.copy(autoRetries = v) } }
+    ToggleRow(stringResource(Res.string.settings_restart_nonresumable), s.restartNonResumable, stringResource(Res.string.settings_restart_nonresumable_desc)) { v ->
         update { it.copy(restartNonResumable = v) }
     }
-    ToggleRow(stringResource(R.string.settings_auto_resume), s.autoResume, stringResource(R.string.settings_auto_resume_desc)) { v ->
+    ToggleRow(stringResource(Res.string.settings_auto_resume), s.autoResume, stringResource(Res.string.settings_auto_resume_desc)) { v ->
         update { it.copy(autoResume = v) }
     }
-    ToggleRow(stringResource(R.string.settings_preallocate), s.preallocate, stringResource(R.string.settings_preallocate_desc)) { v ->
+    ToggleRow(stringResource(Res.string.settings_preallocate), s.preallocate, stringResource(Res.string.settings_preallocate_desc)) { v ->
         update { it.copy(preallocate = v) }
     }
-    ToggleRow(stringResource(R.string.settings_clipboard), s.clipboardDetection, stringResource(R.string.settings_clipboard_desc)) { v ->
+    ToggleRow(stringResource(Res.string.settings_clipboard), s.clipboardDetection, stringResource(Res.string.settings_clipboard_desc)) { v ->
         update { it.copy(clipboardDetection = v) }
     }
     Column {
-        Label(stringResource(R.string.settings_delete_default))
+        Label(stringResource(Res.string.settings_delete_default))
         Text(
-            stringResource(R.string.settings_delete_default_desc),
+            stringResource(Res.string.settings_delete_default_desc),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -388,16 +389,16 @@ private fun NetworkSection(s: Settings, update: Update) {
             limit = v.filter { it.isDigit() }.take(8)
             update { it.copy(globalSpeedLimit = (limit.toLongOrNull() ?: 0) * 1024) }
         },
-        label = { Text(stringResource(R.string.settings_global_limit)) },
-        supportingText = { Text(stringResource(R.string.add_speed_limit_hint)) },
+        label = { Text(stringResource(Res.string.settings_global_limit)) },
+        supportingText = { Text(stringResource(Res.string.add_speed_limit_hint)) },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
     )
-    ToggleRow(stringResource(R.string.settings_wifi_only), s.wifiOnly, stringResource(R.string.settings_wifi_only_desc)) { v ->
+    ToggleRow(stringResource(Res.string.settings_wifi_only), s.wifiOnly, stringResource(Res.string.settings_wifi_only_desc)) { v ->
         update { it.copy(wifiOnly = v) }
     }
-    ToggleRow(stringResource(R.string.settings_http2), s.useHttp2, stringResource(R.string.settings_http2_desc)) { v ->
+    ToggleRow(stringResource(Res.string.settings_http2), s.useHttp2, stringResource(Res.string.settings_http2_desc)) { v ->
         update { it.copy(useHttp2 = v) }
     }
 }
@@ -406,20 +407,20 @@ private fun NetworkSection(s: Settings, update: Update) {
 private fun StorageSection(vm: MainViewModel, s: Settings) {
     var chooseLocation by remember { mutableStateOf(false) }
     NavRow(
-        stringResource(R.string.settings_location),
+        stringResource(Res.string.settings_location),
         vm.storage.describe(s.storageKind, vm.storage.resolveDirRef(s.storageKind, s.storageDir, s.hideDefaultFolder)),
     ) { chooseLocation = true }
-    ToggleRow(stringResource(R.string.settings_hide_default), s.hideDefaultFolder, stringResource(R.string.settings_hide_default_desc)) { v ->
+    ToggleRow(stringResource(Res.string.settings_hide_default), s.hideDefaultFolder, stringResource(Res.string.settings_hide_default_desc)) { v ->
         vm.updateSettings { it.copy(hideDefaultFolder = v) }
     }
-    ToggleRow(stringResource(R.string.settings_category_dirs), s.categorySubfolders, stringResource(R.string.settings_category_dirs_desc)) { v ->
+    ToggleRow(stringResource(Res.string.settings_category_dirs), s.categorySubfolders, stringResource(Res.string.settings_category_dirs_desc)) { v ->
         vm.updateSettings { it.copy(categorySubfolders = v) }
     }
-    Label(stringResource(R.string.settings_conflict))
+    Label(stringResource(Res.string.settings_conflict))
     Segmented(
         options = ConflictPolicy.entries,
         selected = s.conflictPolicy,
-        label = { stringResource(if (it == ConflictPolicy.RENAME) R.string.conflict_rename else R.string.conflict_overwrite) },
+        label = { stringResource(if (it == ConflictPolicy.RENAME) Res.string.conflict_rename else Res.string.conflict_overwrite) },
         onSelect = { p -> vm.updateSettings { it.copy(conflictPolicy = p) } },
     )
     if (chooseLocation) {
@@ -439,7 +440,7 @@ private fun StorageSection(vm: MainViewModel, s: Settings) {
 private fun NotificationsSection(s: Settings, update: Update) {
     val tick = rememberResumeTick()
     val context = LocalContext.current
-    ToggleRow(stringResource(R.string.settings_notify_each), s.notifyPerDownload, stringResource(R.string.settings_notify_each_desc)) { v ->
+    ToggleRow(stringResource(Res.string.settings_notify_each), s.notifyPerDownload, stringResource(Res.string.settings_notify_each_desc)) { v ->
         update { it.copy(notifyPerDownload = v) }
     }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -447,7 +448,7 @@ private fun NotificationsSection(s: Settings, update: Update) {
             mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
         }
         val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
-        PermissionRow(stringResource(R.string.perm_notifications), stringResource(R.string.perm_notifications_desc), granted) {
+        PermissionRow(stringResource(Res.string.perm_notifications), stringResource(Res.string.perm_notifications_desc), granted) {
             launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
@@ -467,16 +468,16 @@ private fun PermissionsSection(vm: MainViewModel) {
         intent?.let { runCatching { context.startActivity(it) } }
     }
 
-    PermissionRow(stringResource(R.string.perm_battery), stringResource(R.string.perm_battery_desc), batteryOk) {
+    PermissionRow(stringResource(Res.string.perm_battery), stringResource(Res.string.perm_battery_desc), batteryOk) {
         launch(Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}")))
     }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-        PermissionRow(stringResource(R.string.perm_all_files), stringResource(R.string.perm_all_files_desc), filesOk) {
+        PermissionRow(stringResource(Res.string.perm_all_files), stringResource(Res.string.perm_all_files_desc), filesOk) {
             launch(vm.storage.allFilesAccessIntent())
         }
     }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        PermissionRow(stringResource(R.string.perm_alarms), stringResource(R.string.perm_alarms_desc), alarmsOk) {
+        PermissionRow(stringResource(Res.string.perm_alarms), stringResource(Res.string.perm_alarms_desc), alarmsOk) {
             launch(vm.scheduler.exactAlarmSettingsIntent())
         }
     }
@@ -484,7 +485,7 @@ private fun PermissionsSection(vm: MainViewModel) {
 
 @Composable
 private fun AboutSection() {
-    NavRow(stringResource(R.string.app_name), stringResource(R.string.settings_version, BuildConfig.VERSION_NAME), enabled = false) {}
+    NavRow(stringResource(Res.string.app_name), stringResource(Res.string.settings_version, BuildConfig.VERSION_NAME), enabled = false) {}
 }
 
 /** İzin durumları sistem ayarlarından dönünce yenilensin. */
@@ -498,7 +499,7 @@ private fun rememberResumeTick(): Int {
 
 @Composable
 private fun PermissionRow(title: String, desc: String, granted: Boolean, onClick: () -> Unit) {
-    NavRow(title, desc + " · " + stringResource(if (granted) R.string.perm_granted else R.string.perm_denied), enabled = !granted, onClick = onClick)
+    NavRow(title, desc + " · " + stringResource(if (granted) Res.string.perm_granted else Res.string.perm_denied), enabled = !granted, onClick = onClick)
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -507,7 +508,7 @@ private fun LanguagePicker() {
     val context = LocalContext.current
     val lm = context.getSystemService(LocaleManager::class.java)
     var current by remember { mutableStateOf(lm.applicationLocales.toLanguageTags().substringBefore('-')) }
-    Label(stringResource(R.string.settings_language))
+    Label(stringResource(Res.string.settings_language))
     Segmented(
         options = listOf("", "tr", "en"),
         selected = current,
@@ -515,7 +516,7 @@ private fun LanguagePicker() {
             when (it) {
                 "tr" -> "Türkçe"
                 "en" -> "English"
-                else -> stringResource(R.string.theme_system)
+                else -> stringResource(Res.string.theme_system)
             }
         },
         onSelect = { tag ->

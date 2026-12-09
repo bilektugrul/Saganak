@@ -1,11 +1,12 @@
 package dev.saganak.core
 
+import dev.saganak.resources.*
+import dev.saganak.resources.Res
+import org.jetbrains.compose.resources.StringResource
 import android.content.Context
 import android.os.Build
 import android.util.Log
-import androidx.annotation.StringRes
 import dev.saganak.BuildConfig
-import dev.saganak.R
 import dev.saganak.data.DownloadItem
 import dev.saganak.data.LogCategory
 import dev.saganak.data.LogDb
@@ -73,19 +74,19 @@ class Logger(private val context: Context, private val db: LogDb, private val pr
     fun log(
         level: LogLevel,
         category: LogCategory,
-        @StringRes res: Int,
+        res: StringResource,
         vararg args: Any?,
         item: DownloadItem? = null,
         detail: String? = null,
     ) {
         if (level == LogLevel.DEBUG && !prefs.current.verboseLog) return
-        log(level, category, context.getString(res, *args), item, detail)
+        log(level, category, str(res, *args), item, detail)
     }
 
     fun bytes(n: Long): String = Format.bytes(n)
 
     fun duration(seconds: Long): String = Format.duration(
-        seconds, context.getString(R.string.unit_hour), context.getString(R.string.unit_minute), context.getString(R.string.unit_second),
+        seconds, str(Res.string.unit_hour), str(Res.string.unit_minute), str(Res.string.unit_second),
     )
 
     suspend fun query(filter: LogFilter): List<LogEntry> = withContext(Dispatchers.IO) { db.query(filter) }

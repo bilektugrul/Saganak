@@ -1,5 +1,8 @@
 package dev.saganak.ui
 
+import dev.saganak.resources.*
+import dev.saganak.resources.Res
+import org.jetbrains.compose.resources.stringResource
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.webkit.CookieManager
@@ -28,11 +31,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.saganak.R
 import dev.saganak.data.LogLevel
 import dev.saganak.data.LogCategory
 import dev.saganak.data.DownloadItem
@@ -80,7 +81,7 @@ fun VerifyPage(log: Logger, url: String, item: DownloadItem?, onResult: (VerifyR
             val agent = webView?.settings?.userAgentString.orEmpty()
             log.log(
                 LogLevel.INFO, LogCategory.HTTP,
-                if (target != null) R.string.log_verify_result_auto else R.string.log_verify_result_manual,
+                if (target != null) Res.string.log_verify_result_auto else Res.string.log_verify_result_manual,
                 cookieNames(cookies), item = item, detail = listOfNotNull(target, agent).joinToString("\n"),
             )
             onResult(VerifyResult(target, cookies, agent))
@@ -88,11 +89,11 @@ fun VerifyPage(log: Logger, url: String, item: DownloadItem?, onResult: (VerifyR
     }
     LaunchedEffect(Unit) {
         val known = cookieNames(CookieManager.getInstance().getCookie(url).orEmpty())
-        log.log(LogLevel.INFO, LogCategory.HTTP, R.string.log_verify_open, known, item = item, detail = url)
+        log.log(LogLevel.INFO, LogCategory.HTTP, Res.string.log_verify_open, known, item = item, detail = url)
     }
     DisposableEffect(Unit) {
         onDispose {
-            if (!finished) log.log(LogLevel.INFO, LogCategory.HTTP, R.string.log_verify_closed, item = item)
+            if (!finished) log.log(LogLevel.INFO, LogCategory.HTTP, Res.string.log_verify_closed, item = item)
             CookieManager.getInstance().flush()
             webView?.destroy()
         }
@@ -100,15 +101,15 @@ fun VerifyPage(log: Logger, url: String, item: DownloadItem?, onResult: (VerifyR
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.verify_title)) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } },
-                actions = { TextButton(onClick = { finish(null) }) { Text(stringResource(R.string.verify_done)) } },
+                title = { Text(stringResource(Res.string.verify_title)) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.action_back)) } },
+                actions = { TextButton(onClick = { finish(null) }) { Text(stringResource(Res.string.verify_done)) } },
             )
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             Text(
-                stringResource(R.string.verify_hint),
+                stringResource(Res.string.verify_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -126,7 +127,7 @@ fun VerifyPage(log: Logger, url: String, item: DownloadItem?, onResult: (VerifyR
                             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) { loading = true }
                             override fun onPageFinished(view: WebView, url: String?) {
                                 loading = false
-                                log.log(LogLevel.INFO, LogCategory.HTTP, R.string.log_verify_page, view.title.orEmpty(), item = item, detail = url)
+                                log.log(LogLevel.INFO, LogCategory.HTTP, Res.string.log_verify_page, view.title.orEmpty(), item = item, detail = url)
                             }
 
                             override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
@@ -134,7 +135,7 @@ fun VerifyPage(log: Logger, url: String, item: DownloadItem?, onResult: (VerifyR
                                 val challenge = response.responseHeaders.orEmpty().any { (k, v) -> k.equals("cf-mitigated", true) && v.equals("challenge", true) }
                                 log.log(
                                     LogLevel.INFO, LogCategory.HTTP,
-                                    if (challenge) R.string.log_verify_challenge_page else R.string.log_verify_http_error,
+                                    if (challenge) Res.string.log_verify_challenge_page else Res.string.log_verify_http_error,
                                     response.statusCode, item = item, detail = request.url.toString(),
                                 )
                             }
@@ -142,7 +143,7 @@ fun VerifyPage(log: Logger, url: String, item: DownloadItem?, onResult: (VerifyR
                         // Tarayıcı dosyayı indirmez; adresi ve çerezleri alıp indirmeyi biz yaparız.
                         setDownloadListener { target, _, _, mime, length ->
                             log.log(
-                                LogLevel.INFO, LogCategory.HTTP, R.string.log_verify_download,
+                                LogLevel.INFO, LogCategory.HTTP, Res.string.log_verify_download,
                                 mime.orEmpty(), if (length > 0) log.bytes(length) else "?", item = item, detail = target,
                             )
                             finish(target)

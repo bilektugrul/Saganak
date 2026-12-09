@@ -1,5 +1,10 @@
 package dev.saganak.ui
 
+import dev.saganak.core.str
+import dev.saganak.resources.*
+import dev.saganak.resources.Res
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,13 +66,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.saganak.R
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.CheckCircle
 import kotlinx.coroutines.delay
@@ -115,19 +117,19 @@ fun DetailScreen(vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: (
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.detail_title)) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } },
+                title = { Text(stringResource(Res.string.detail_title)) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.action_back)) } },
                 actions = {
                     if (item != null) {
-                        IconButton(onClick = { FileActions.share(context, vm.storage, item) }) { Icon(Icons.Default.Share, stringResource(R.string.action_share)) }
-                        IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, stringResource(R.string.action_delete)) }
+                        IconButton(onClick = { FileActions.share(context, vm.storage, item) }) { Icon(Icons.Default.Share, stringResource(Res.string.action_share)) }
+                        IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, stringResource(Res.string.action_delete)) }
                     }
                 },
             )
         },
     ) { padding ->
         if (item == null) {
-            Text(stringResource(R.string.detail_missing), Modifier.padding(padding).padding(24.dp))
+            Text(stringResource(Res.string.detail_missing), Modifier.padding(padding).padding(24.dp))
             return@Scaffold
         }
         val live = liveMap[item.id]
@@ -164,7 +166,7 @@ fun DetailScreen(vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: (
                         )
                         Spacer(Modifier.weight(1f))
                         Text(
-                            if (total > 0) "${Format.bytes(downloaded)} / ${Format.bytes(total)}" else stringResource(R.string.size_unknown),
+                            if (total > 0) "${Format.bytes(downloaded)} / ${Format.bytes(total)}" else stringResource(Res.string.size_unknown),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
@@ -174,9 +176,9 @@ fun DetailScreen(vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: (
                     if (live != null) {
                         Spacer(Modifier.height(12.dp))
                         Row {
-                            Stat(stringResource(R.string.detail_speed), speedText(live.speed), Modifier.weight(1f))
-                            Stat(stringResource(R.string.detail_eta), if (live.eta >= 0) durationText(live.eta) else "—", Modifier.weight(1f))
-                            Stat(stringResource(R.string.detail_connections), live.connections.toString(), Modifier.weight(1f))
+                            Stat(stringResource(Res.string.detail_speed), speedText(live.speed), Modifier.weight(1f))
+                            Stat(stringResource(Res.string.detail_eta), if (live.eta >= 0) durationText(live.eta) else "—", Modifier.weight(1f))
+                            Stat(stringResource(Res.string.detail_connections), live.connections.toString(), Modifier.weight(1f))
                         }
                         Spacer(Modifier.height(8.dp))
                         SpeedGraph(live.history, Modifier.fillMaxWidth().height(80.dp))
@@ -199,28 +201,28 @@ fun DetailScreen(vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: (
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when {
                     item.status == DownloadStatus.COMPLETED -> Button(onClick = { FileActions.open(context, vm.storage, item) }) {
-                        Icon(Icons.Outlined.FolderOpen, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.action_open))
+                        Icon(Icons.Outlined.FolderOpen, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_open))
                     }
                     item.status.canPause -> Button(onClick = { vm.pause(listOf(item.id)) }) {
-                        Icon(Icons.Default.Pause, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.action_pause))
+                        Icon(Icons.Default.Pause, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_pause))
                     }
                     else -> Button(onClick = { vm.resume(listOf(item.id)) }) {
-                        Icon(Icons.Default.PlayArrow, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.action_resume))
+                        Icon(Icons.Default.PlayArrow, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_resume))
                     }
                 }
                 FilledTonalButton(onClick = { confirmRestart = true }) {
-                    Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.action_restart))
+                    Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_restart))
                 }
                 if (item.status != DownloadStatus.COMPLETED) {
                     FilledTonalButton(onClick = { refresh = true }) {
-                        Icon(Icons.Default.Link, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.action_refresh_link))
+                        Icon(Icons.Default.Link, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_refresh_link))
                     }
                     FilledTonalButton(onClick = { limit = true }) {
-                        Icon(Icons.Outlined.Speed, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.action_limits))
+                        Icon(Icons.Outlined.Speed, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_limits))
                     }
                 } else {
                     FilledTonalButton(onClick = { checksum = true }) {
-                        Icon(Icons.Outlined.VerifiedUser, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.action_verify))
+                        Icon(Icons.Outlined.VerifiedUser, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_verify))
                     }
                 }
             }
@@ -230,41 +232,41 @@ fun DetailScreen(vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: (
             // Bilgiler
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                 Column(Modifier.padding(vertical = 8.dp)) {
-                    InfoRow(stringResource(R.string.info_url), item.url, mono = true, onLongClick = { FileActions.copy(context, item.url) })
+                    InfoRow(stringResource(Res.string.info_url), item.url, mono = true, onLongClick = { FileActions.copy(context, item.url) })
                     val finalUrl = item.finalUrl
                     if (finalUrl != null && finalUrl != item.url) {
-                        InfoRow(stringResource(R.string.info_final_url), finalUrl, mono = true, onLongClick = { FileActions.copy(context, finalUrl) })
+                        InfoRow(stringResource(Res.string.info_final_url), finalUrl, mono = true, onLongClick = { FileActions.copy(context, finalUrl) })
                     }
-                    InfoRow(stringResource(R.string.info_size), if (item.totalBytes >= 0) "${Format.bytes(item.totalBytes)} (${item.totalBytes} B)" else stringResource(R.string.size_unknown))
-                    InfoRow(stringResource(R.string.info_type), item.mimeType ?: "—")
+                    InfoRow(stringResource(Res.string.info_size), if (item.totalBytes >= 0) "${Format.bytes(item.totalBytes)} (${item.totalBytes} B)" else stringResource(Res.string.size_unknown))
+                    InfoRow(stringResource(Res.string.info_type), item.mimeType ?: "—")
                     InfoRow(
-                        stringResource(R.string.info_resume), stringResource(
+                        stringResource(Res.string.info_resume), stringResource(
                             when (item.resumeSupport) {
-                                ResumeSupport.SUPPORTED -> R.string.resume_supported
-                                ResumeSupport.NOT_SUPPORTED -> R.string.resume_not_supported
-                                ResumeSupport.UNKNOWN -> R.string.resume_unknown
+                                ResumeSupport.SUPPORTED -> Res.string.resume_supported
+                                ResumeSupport.NOT_SUPPORTED -> Res.string.resume_not_supported
+                                ResumeSupport.UNKNOWN -> Res.string.resume_unknown
                             }
                         )
                     )
                     if (item.probed) {
                         InfoRow(
-                            stringResource(R.string.info_multi),
-                            item.singleReason()?.let { stringResource(R.string.single_title) + ". " + singleReasonText(it) }
-                                ?: stringResource(R.string.multi_supported),
+                            stringResource(Res.string.info_multi),
+                            item.singleReason()?.let { stringResource(Res.string.single_title) + ". " + singleReasonText(it) }
+                                ?: stringResource(Res.string.multi_supported),
                         )
                     }
-                    InfoRow(stringResource(R.string.info_connections), pluralStringResource(R.plurals.connections, item.connections, item.connections))
-                    InfoRow(stringResource(R.string.info_speed_limit), if (item.speedLimit > 0) speedText(item.speedLimit) else stringResource(R.string.unlimited))
-                    InfoRow(stringResource(R.string.info_location), vm.storage.describe(item.storageKind, item.dirRef) + (item.subDir?.let { "/$it" } ?: ""))
+                    InfoRow(stringResource(Res.string.info_connections), pluralStringResource(Res.plurals.connections, item.connections, item.connections))
+                    InfoRow(stringResource(Res.string.info_speed_limit), if (item.speedLimit > 0) speedText(item.speedLimit) else stringResource(Res.string.unlimited))
+                    InfoRow(stringResource(Res.string.info_location), vm.storage.describe(item.storageKind, item.dirRef) + (item.subDir?.let { "/$it" } ?: ""))
                     item.etag?.let { InfoRow("ETag", it, mono = true) }
                     item.lastModified?.let { InfoRow("Last-Modified", it) }
-                    InfoRow(stringResource(R.string.info_created), formatDate(item.createdAt))
-                    if (item.finishedAt > 0) InfoRow(stringResource(R.string.info_finished), formatDate(item.finishedAt))
+                    InfoRow(stringResource(Res.string.info_created), formatDate(item.createdAt))
+                    if (item.finishedAt > 0) InfoRow(stringResource(Res.string.info_finished), formatDate(item.finishedAt))
                     val checksumActual = item.checksumActual
                     if (checksumActual != null) {
                         InfoRow(item.checksumType?.algorithm ?: "Hash", checksumActual, mono = true)
                         item.checksumVerified?.let {
-                            InfoRow(stringResource(R.string.info_checksum), stringResource(if (it) R.string.checksum_ok else R.string.checksum_bad))
+                            InfoRow(stringResource(Res.string.info_checksum), stringResource(if (it) Res.string.checksum_ok else Res.string.checksum_bad))
                         }
                     }
                 }
@@ -313,7 +315,7 @@ private fun InfoRow(label: String, value: String, mono: Boolean = false, onLongC
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (onLongClick != null) {
                 Text(
-                    " · " + stringResource(R.string.hold_to_copy),
+                    " · " + stringResource(Res.string.hold_to_copy),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                 )
@@ -331,7 +333,7 @@ private fun InfoRow(label: String, value: String, mono: Boolean = false, onLongC
         if (onLongClick == null) SelectionContainer { text() } else text()
         if (overflows || expanded) {
             Text(
-                stringResource(if (expanded) R.string.action_collapse else R.string.action_show_all),
+                stringResource(if (expanded) Res.string.action_collapse else Res.string.action_show_all),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.clip(MaterialTheme.shapes.small).clickable { expanded = !expanded }.padding(vertical = 4.dp),
@@ -361,16 +363,16 @@ private fun RefreshLinkDialog(vm: MainViewModel, item: DownloadItem, onDone: () 
         scope.launch {
             when (val r = vm.refreshLink(item.id, url.trim(), force)) {
                 RefreshResult.Ok -> {
-                    Toast.makeText(context, R.string.refresh_done, Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, str(Res.string.refresh_done), Toast.LENGTH_SHORT).show()
                     onDone()
                 }
                 is RefreshResult.SizeMismatch -> {
                     mismatch = true
-                    message = resources.getString(R.string.refresh_size_mismatch, Format.bytes(r.expected), Format.bytes(r.actual))
+                    message = str(Res.string.refresh_size_mismatch, Format.bytes(r.expected), Format.bytes(r.actual))
                 }
                 RefreshResult.FileChanged -> {
                     mismatch = true
-                    message = resources.getString(R.string.refresh_file_changed)
+                    message = str(Res.string.refresh_file_changed)
                 }
                 is RefreshResult.Error -> message = r.message
             }
@@ -380,30 +382,30 @@ private fun RefreshLinkDialog(vm: MainViewModel, item: DownloadItem, onDone: () 
 
     AlertDialog(
         onDismissRequest = onDone,
-        title = { Text(stringResource(R.string.action_refresh_link)) },
+        title = { Text(stringResource(Res.string.action_refresh_link)) },
         text = {
             if (confirming) {
-                Text(stringResource(R.string.refresh_confirm), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(Res.string.refresh_confirm), style = MaterialTheme.typography.bodyMedium)
                 return@AlertDialog
             }
             Column {
-                Text(stringResource(R.string.refresh_desc), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(Res.string.refresh_desc), style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(12.dp))
-                OutlinedTextField(url, { url = it; mismatch = false }, label = { Text(stringResource(R.string.refresh_new_url)) }, maxLines = 4, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(url, { url = it; mismatch = false }, label = { Text(stringResource(Res.string.refresh_new_url)) }, maxLines = 4, modifier = Modifier.fillMaxWidth())
                 if (busy) CircularProgressIndicator(Modifier.padding(top = 12.dp).size(24.dp))
                 message?.let { Text(it, Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
             when {
-                confirming -> TextButton(onClick = { run(force = false) }) { Text(stringResource(R.string.refresh_confirm_yes)) }
-                mismatch -> TextButton(enabled = !busy, onClick = { run(force = true) }) { Text(stringResource(R.string.refresh_restart_anyway)) }
-                else -> TextButton(enabled = !busy && url.isNotBlank(), onClick = { confirming = true }) { Text(stringResource(R.string.action_apply)) }
+                confirming -> TextButton(onClick = { run(force = false) }) { Text(stringResource(Res.string.refresh_confirm_yes)) }
+                mismatch -> TextButton(enabled = !busy, onClick = { run(force = true) }) { Text(stringResource(Res.string.refresh_restart_anyway)) }
+                else -> TextButton(enabled = !busy && url.isNotBlank(), onClick = { confirming = true }) { Text(stringResource(Res.string.action_apply)) }
             }
         },
         dismissButton = {
             TextButton(onClick = { if (confirming) confirming = false else onDone() }) {
-                Text(stringResource(if (confirming) R.string.action_back else R.string.action_cancel))
+                Text(stringResource(if (confirming) Res.string.action_back else Res.string.action_cancel))
             }
         },
     )
@@ -418,7 +420,7 @@ private fun ChecksumDialog(vm: MainViewModel, item: DownloadItem, onDone: () -> 
     var result by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = onDone,
-        title = { Text(stringResource(R.string.action_verify)) },
+        title = { Text(stringResource(Res.string.action_verify)) },
         text = {
             Column {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -433,7 +435,7 @@ private fun ChecksumDialog(vm: MainViewModel, item: DownloadItem, onDone: () -> 
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     expected, { v -> expected = v.trim(); ChecksumType.guess(v)?.let { type = it } },
-                    label = { Text(stringResource(R.string.add_checksum)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(Res.string.add_checksum)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
                 if (busy) CircularProgressIndicator(Modifier.padding(top = 12.dp).size(24.dp))
                 result?.let { actual ->
@@ -442,7 +444,7 @@ private fun ChecksumDialog(vm: MainViewModel, item: DownloadItem, onDone: () -> 
                     if (expected.isNotBlank()) {
                         val ok = expected.equals(actual, ignoreCase = true)
                         Text(
-                            stringResource(if (ok) R.string.checksum_ok else R.string.checksum_bad),
+                            stringResource(if (ok) Res.string.checksum_ok else Res.string.checksum_bad),
                             color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.titleSmall,
                         )
@@ -457,9 +459,9 @@ private fun ChecksumDialog(vm: MainViewModel, item: DownloadItem, onDone: () -> 
                     result = vm.verifyChecksum(item.id, type, expected) ?: "—"
                     busy = false
                 }
-            }) { Text(stringResource(R.string.action_calculate)) }
+            }) { Text(stringResource(Res.string.action_calculate)) }
         },
-        dismissButton = { TextButton(onClick = onDone) { Text(stringResource(R.string.action_close)) } },
+        dismissButton = { TextButton(onClick = onDone) { Text(stringResource(Res.string.action_close)) } },
     )
 }
 
@@ -469,20 +471,20 @@ private fun LimitsDialog(vm: MainViewModel, item: DownloadItem, onDone: () -> Un
     var connections by remember { mutableFloatStateOf(item.connections.toFloat()) }
     AlertDialog(
         onDismissRequest = onDone,
-        title = { Text(stringResource(R.string.action_limits)) },
+        title = { Text(stringResource(Res.string.action_limits)) },
         text = {
             Column {
                 OutlinedTextField(
                     kb, { v -> kb = v.filter { it.isDigit() }.take(8) },
-                    label = { Text(stringResource(R.string.add_speed_limit)) },
-                    supportingText = { Text(stringResource(R.string.add_speed_limit_hint)) },
+                    label = { Text(stringResource(Res.string.add_speed_limit)) },
+                    supportingText = { Text(stringResource(Res.string.add_speed_limit_hint)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                 )
                 Spacer(Modifier.height(8.dp))
-                Text(stringResource(R.string.add_connections) + ": " + connections.toInt())
+                Text(stringResource(Res.string.add_connections) + ": " + connections.toInt())
                 Slider(connections, { connections = it }, valueRange = 1f..32f, steps = 30)
-                Text(stringResource(R.string.limits_connections_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(Res.string.limits_connections_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = {
@@ -490,9 +492,9 @@ private fun LimitsDialog(vm: MainViewModel, item: DownloadItem, onDone: () -> Un
                 vm.setSpeedLimit(item.id, (kb.toLongOrNull() ?: 0) * 1024)
                 vm.setConnections(item.id, connections.toInt())
                 onDone()
-            }) { Text(stringResource(R.string.action_apply)) }
+            }) { Text(stringResource(Res.string.action_apply)) }
         },
-        dismissButton = { TextButton(onClick = onDone) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { TextButton(onClick = onDone) { Text(stringResource(Res.string.action_cancel)) } },
     )
 }
 
@@ -531,9 +533,9 @@ private fun PartsTable(threads: List<ThreadStats>, connections: Int, running: Bo
     Card(Modifier.bringIntoViewRequester(bring), colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
         Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 40.dp)) {
-                Text(stringResource(R.string.detail_segments), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text(stringResource(Res.string.detail_segments), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 Text(
-                    stringResource(R.string.threads_active, receiving, connections),
+                    stringResource(Res.string.threads_active, receiving, connections),
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.onSurfaceVariant,
                     modifier = Modifier.padding(end = if (collapsible) 0.dp else 8.dp),
@@ -542,7 +544,7 @@ private fun PartsTable(threads: List<ThreadStats>, connections: Int, running: Bo
                     IconButton(onClick = toggle) {
                         Icon(
                             Icons.Default.ExpandMore,
-                            stringResource(if (expanded) R.string.action_collapse else R.string.action_show_all),
+                            stringResource(if (expanded) Res.string.action_collapse else Res.string.action_show_all),
                             Modifier.rotate(arrow),
                         )
                     }
@@ -550,7 +552,7 @@ private fun PartsTable(threads: List<ThreadStats>, connections: Int, running: Bo
             }
             if (serverLimit > 0) {
                 Text(
-                    stringResource(R.string.server_limit_note, serverLimit),
+                    stringResource(Res.string.server_limit_note, serverLimit),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.tertiary,
                     modifier = Modifier.padding(end = 8.dp, bottom = 4.dp),
@@ -573,7 +575,7 @@ private fun PartsTable(threads: List<ThreadStats>, connections: Int, running: Bo
                 }
                 if (!open) {
                     Text(
-                        stringResource(R.string.parts_show_all),
+                        stringResource(Res.string.parts_show_all),
                         style = MaterialTheme.typography.labelMedium,
                         color = colors.primary,
                         modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { toggle() }.padding(vertical = 10.dp),
@@ -595,7 +597,7 @@ private fun DoneSummary(parts: List<ThreadStats>, modifier: Modifier = Modifier)
     ) {
         Icon(Icons.Default.CheckCircle, null, Modifier.size(20.dp), tint = colors.primary)
         Spacer(Modifier.width(10.dp))
-        Text(pluralStringResource(R.plurals.parts_done, parts.size, parts.size), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        Text(pluralStringResource(Res.plurals.parts_done, parts.size, parts.size), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
         Text(Format.bytes(bytes), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
     }
 }
@@ -612,20 +614,20 @@ private fun WaitingSummary(parts: List<ThreadStats>, running: Boolean, modifier:
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
-            pluralStringResource(if (running) R.plurals.parts_waiting else R.plurals.parts_stopped, parts.size, parts.size),
+            pluralStringResource(if (running) Res.plurals.parts_waiting else Res.plurals.parts_stopped, parts.size, parts.size),
             style = MaterialTheme.typography.titleSmall,
             color = if (reply != null) colors.error else colors.onSurface,
         )
         if (running) {
             Text(
-                if (nextRetry != null) stringResource(R.string.parts_retry_in, durationText((nextRetry - now) / 1000))
-                else stringResource(R.string.parts_takeover),
+                if (nextRetry != null) stringResource(Res.string.parts_retry_in, durationText((nextRetry - now) / 1000))
+                else stringResource(Res.string.parts_takeover),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
             )
         }
         if (reply != null) {
-            Text(stringResource(R.string.error_server_reply), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+            Text(stringResource(Res.string.error_server_reply), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
             Text(reply, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), color = colors.onSurface)
         }
     }
@@ -633,7 +635,7 @@ private fun WaitingSummary(parts: List<ThreadStats>, running: Boolean, modifier:
 
 @Composable
 private fun onConnection(worker: Int, text: String): String =
-    if (worker >= 0) stringResource(R.string.part_on_connection, worker + 1, text) else text
+    if (worker >= 0) stringResource(Res.string.part_on_connection, worker + 1, text) else text
 
 @Composable
 private fun ThreadRow(index: Int, t: ThreadStats, running: Boolean) {
@@ -642,19 +644,19 @@ private fun ThreadRow(index: Int, t: ThreadStats, running: Boolean) {
     val len = if (s.end >= 0) (s.end - s.start + 1).coerceAtLeast(1) else -1L
     val (stateText, stateColor) = when (t.state) {
         ThreadState.RECEIVING -> onConnection(t.worker, speedText(t.speed)) to colors.primary
-        ThreadState.CONNECTING -> onConnection(t.worker, stringResource(R.string.thread_connecting)) to colors.tertiary
+        ThreadState.CONNECTING -> onConnection(t.worker, stringResource(Res.string.thread_connecting)) to colors.tertiary
         ThreadState.REFUSED -> {
             val left = (t.retryAt - System.currentTimeMillis()) / 1000
-            (if (left > 0) stringResource(R.string.thread_refused_wait, durationText(left)) else stringResource(R.string.thread_refused)) to colors.error
+            (if (left > 0) stringResource(Res.string.thread_refused_wait, durationText(left)) else stringResource(Res.string.thread_refused)) to colors.error
         }
         ThreadState.IDLE -> stringResource(
             when {
-                !running -> R.string.thread_stopped
-                s.downloaded > 0 -> R.string.thread_handover
-                else -> R.string.thread_queued
+                !running -> Res.string.thread_stopped
+                s.downloaded > 0 -> Res.string.thread_handover
+                else -> Res.string.thread_queued
             }
         ) to colors.onSurfaceVariant
-        ThreadState.DONE -> stringResource(R.string.thread_done) to colors.onSurfaceVariant
+        ThreadState.DONE -> stringResource(Res.string.thread_done) to colors.onSurfaceVariant
     }
     val dim = t.state != ThreadState.RECEIVING && t.state != ThreadState.CONNECTING
     Column(Modifier.padding(vertical = 6.dp)) {
@@ -700,9 +702,9 @@ private fun ErrorCard(item: DownloadItem, verified: Boolean, onVerify: () -> Uni
     if (item.errorKind == null && !retrying) return
     val code = httpCodeOf(item.errorMessage)
     val explanation = when {
-        item.errorKind == ErrorKind.CHALLENGE -> stringResource(R.string.detail_challenge_hint)
+        item.errorKind == ErrorKind.CHALLENGE -> stringResource(Res.string.detail_challenge_hint)
         code != null -> httpExplanation(code)
-        item.errorKind == ErrorKind.LINK_EXPIRED -> stringResource(R.string.detail_link_expired_hint)
+        item.errorKind == ErrorKind.LINK_EXPIRED -> stringResource(Res.string.detail_link_expired_hint)
         else -> null
     }
     val colors = MaterialTheme.colorScheme
@@ -710,12 +712,12 @@ private fun ErrorCard(item: DownloadItem, verified: Boolean, onVerify: () -> Uni
         val onColor = if (retrying) colors.onTertiaryContainer else colors.onErrorContainer
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                if (retrying) stringResource(R.string.error_retrying) else stringResource(Notifier.errorText(item.errorKind)),
+                if (retrying) stringResource(Res.string.error_retrying) else stringResource(Notifier.errorText(item.errorKind)),
                 style = MaterialTheme.typography.titleSmall, color = onColor,
             )
             explanation?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = onColor) }
             item.errorMessage?.let {
-                Text(stringResource(R.string.error_server_reply), style = MaterialTheme.typography.labelMedium, color = onColor.copy(alpha = 0.8f))
+                Text(stringResource(Res.string.error_server_reply), style = MaterialTheme.typography.labelMedium, color = onColor.copy(alpha = 0.8f))
                 SelectionContainer {
                     Text(it, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), color = onColor)
                 }
@@ -733,6 +735,6 @@ private fun VerifyButton(onClick: () -> Unit) {
     FilledTonalButton(onClick = onClick) {
         Icon(Icons.Default.VerifiedUser, null, Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text(stringResource(R.string.verify_open))
+        Text(stringResource(Res.string.verify_open))
     }
 }

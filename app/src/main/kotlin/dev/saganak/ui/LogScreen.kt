@@ -1,5 +1,8 @@
 package dev.saganak.ui
 
+import dev.saganak.resources.*
+import dev.saganak.resources.Res
+import org.jetbrains.compose.resources.stringResource
 import android.content.Intent
 import android.text.format.DateUtils
 import androidx.compose.animation.animateContentSize
@@ -61,14 +64,12 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.saganak.BuildConfig
-import dev.saganak.R
 import dev.saganak.data.LogCategory
 import dev.saganak.data.LogEntry
 import dev.saganak.data.LogFilter
@@ -108,16 +109,16 @@ fun LogScreen(vm: MainViewModel, downloadId: Long?, onBack: () -> Unit) {
             TopAppBar(
                 title = {
                     Column {
-                        Text(stringResource(R.string.logs_title))
+                        Text(stringResource(Res.string.logs_title))
                         item?.let {
                             Text(it.fileName, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.action_back)) } },
                 actions = {
                     IconButton(onClick = { searching = !searching; if (!searching) search = "" }) {
-                        Icon(Icons.Default.Search, stringResource(R.string.logs_search))
+                        Icon(Icons.Default.Search, stringResource(Res.string.logs_search))
                     }
                     IconButton(onClick = {
                         scope.launch {
@@ -129,17 +130,17 @@ fun LogScreen(vm: MainViewModel, downloadId: Long?, onBack: () -> Unit) {
                                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             context.startActivity(Intent.createChooser(intent, file.name))
                         }
-                    }) { Icon(Icons.Default.Share, stringResource(R.string.logs_share)) }
+                    }) { Icon(Icons.Default.Share, stringResource(Res.string.logs_share)) }
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, null) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.logs_verbose)) },
+                                text = { Text(stringResource(Res.string.logs_verbose)) },
                                 trailingIcon = { Checkbox(checked = settings.verboseLog, onCheckedChange = null) },
                                 onClick = { vm.updateSettings { it.copy(verboseLog = !it.verboseLog) } },
                             )
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.logs_clear)) },
+                                text = { Text(stringResource(Res.string.logs_clear)) },
                                 onClick = { menu = false; confirmClear = true },
                             )
                         }
@@ -152,7 +153,7 @@ fun LogScreen(vm: MainViewModel, downloadId: Long?, onBack: () -> Unit) {
             if (searching) {
                 OutlinedTextField(
                     search, { search = it },
-                    placeholder = { Text(stringResource(R.string.logs_search)) },
+                    placeholder = { Text(stringResource(Res.string.logs_search)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                 )
@@ -175,10 +176,10 @@ fun LogScreen(vm: MainViewModel, downloadId: Long?, onBack: () -> Unit) {
                 list == null -> Unit
                 list.isEmpty() -> Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(stringResource(R.string.logs_empty), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(Res.string.logs_empty), style = MaterialTheme.typography.titleMedium)
                         Spacer(Modifier.padding(4.dp))
                         Text(
-                            stringResource(R.string.logs_retention), style = MaterialTheme.typography.bodySmall,
+                            stringResource(Res.string.logs_retention), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -198,7 +199,7 @@ fun LogScreen(vm: MainViewModel, downloadId: Long?, onBack: () -> Unit) {
                         }
                         item(key = "footer") {
                             Text(
-                                stringResource(R.string.logs_retention),
+                                stringResource(Res.string.logs_retention),
                                 Modifier.padding(16.dp),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -213,12 +214,12 @@ fun LogScreen(vm: MainViewModel, downloadId: Long?, onBack: () -> Unit) {
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
-            title = { Text(stringResource(R.string.logs_clear)) },
-            text = { Text(stringResource(R.string.logs_clear_confirm)) },
+            title = { Text(stringResource(Res.string.logs_clear)) },
+            text = { Text(stringResource(Res.string.logs_clear_confirm)) },
             confirmButton = {
-                TextButton(onClick = { vm.logger.clear(downloadId); confirmClear = false }) { Text(stringResource(R.string.logs_clear)) }
+                TextButton(onClick = { vm.logger.clear(downloadId); confirmClear = false }) { Text(stringResource(Res.string.logs_clear)) }
             },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.action_cancel)) } },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(Res.string.action_cancel)) } },
         )
     }
 }
@@ -235,12 +236,12 @@ fun LogCard(vm: MainViewModel, downloadId: Long, onOpen: () -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
         Column(Modifier.padding(vertical = 8.dp)) {
             Text(
-                stringResource(R.string.logs_title), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                stringResource(Res.string.logs_title), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 style = MaterialTheme.typography.titleSmall,
             )
             entries.forEach { LogRow(it, showTitle = false, compact = true) }
             Text(
-                stringResource(R.string.logs_show_all),
+                stringResource(Res.string.logs_show_all),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(horizontal = 8.dp).clip(MaterialTheme.shapes.small)
@@ -336,8 +337,8 @@ private fun LogRow(e: LogEntry, showTitle: Boolean, compact: Boolean = false) {
 @Composable
 private fun DayHeader(day: Long) {
     val text = when {
-        DateUtils.isToday(day) -> stringResource(R.string.logs_today)
-        DateUtils.isToday(day + DateUtils.DAY_IN_MILLIS) -> stringResource(R.string.logs_yesterday)
+        DateUtils.isToday(day) -> stringResource(Res.string.logs_today)
+        DateUtils.isToday(day + DateUtils.DAY_IN_MILLIS) -> stringResource(Res.string.logs_yesterday)
         else -> DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(day))
     }
     Text(
@@ -362,20 +363,20 @@ private fun levelColor(level: LogLevel): Color = when (level) {
 }
 
 private fun levelFilterLabel(level: LogLevel) = when (level) {
-    LogLevel.DEBUG -> R.string.logs_level_all
-    LogLevel.INFO -> R.string.logs_level_info
-    LogLevel.WARN -> R.string.logs_level_warn
-    LogLevel.ERROR -> R.string.logs_level_error
+    LogLevel.DEBUG -> Res.string.logs_level_all
+    LogLevel.INFO -> Res.string.logs_level_info
+    LogLevel.WARN -> Res.string.logs_level_warn
+    LogLevel.ERROR -> Res.string.logs_level_error
 }
 
 private fun categoryLabel(c: LogCategory) = when (c) {
-    LogCategory.QUEUE -> R.string.log_cat_queue
-    LogCategory.PROBE -> R.string.log_cat_probe
-    LogCategory.CONNECTION -> R.string.log_cat_connection
-    LogCategory.HTTP -> R.string.log_cat_http
-    LogCategory.NETWORK -> R.string.log_cat_network
-    LogCategory.STORAGE -> R.string.log_cat_storage
-    LogCategory.SYSTEM -> R.string.log_cat_system
+    LogCategory.QUEUE -> Res.string.log_cat_queue
+    LogCategory.PROBE -> Res.string.log_cat_probe
+    LogCategory.CONNECTION -> Res.string.log_cat_connection
+    LogCategory.HTTP -> Res.string.log_cat_http
+    LogCategory.NETWORK -> Res.string.log_cat_network
+    LogCategory.STORAGE -> Res.string.log_cat_storage
+    LogCategory.SYSTEM -> Res.string.log_cat_system
 }
 
 private fun dayStart(time: Long): Long = java.util.Calendar.getInstance().apply {

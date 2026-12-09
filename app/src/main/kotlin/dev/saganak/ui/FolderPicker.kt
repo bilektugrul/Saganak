@@ -1,5 +1,8 @@
 package dev.saganak.ui
 
+import dev.saganak.resources.*
+import dev.saganak.resources.Res
+import org.jetbrains.compose.resources.stringResource
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -52,12 +55,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import dev.saganak.R
 import dev.saganak.data.StorageKind
 import dev.saganak.storage.StorageManager
 import java.io.File
@@ -87,25 +88,25 @@ fun LocationChooser(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.location_title)) },
+        title = { Text(stringResource(Res.string.location_title)) },
         text = {
             Column {
-                LocationOption(Icons.Outlined.FolderSpecial, stringResource(R.string.location_default), storage.describe(StorageKind.DEFAULT, storage.defaultDir(hideDefault).absolutePath)) {
+                LocationOption(Icons.Outlined.FolderSpecial, stringResource(Res.string.location_default), storage.describe(StorageKind.DEFAULT, storage.defaultDir(hideDefault).absolutePath)) {
                     onChosen(StorageKind.DEFAULT, null)
                 }
-                LocationOption(Icons.Outlined.Folder, stringResource(R.string.location_browse), stringResource(R.string.location_browse_desc)) {
+                LocationOption(Icons.Outlined.Folder, stringResource(Res.string.location_browse), stringResource(Res.string.location_browse_desc)) {
                     picker = true
                 }
-                LocationOption(Icons.Outlined.SdStorage, stringResource(R.string.location_saf), stringResource(R.string.location_saf_desc)) {
+                LocationOption(Icons.Outlined.SdStorage, stringResource(Res.string.location_saf), stringResource(Res.string.location_saf_desc)) {
                     saf.launch(null)
                 }
-                LocationOption(Icons.Outlined.Lock, stringResource(R.string.location_vault), stringResource(R.string.location_vault_desc)) {
+                LocationOption(Icons.Outlined.Lock, stringResource(Res.string.location_vault), stringResource(Res.string.location_vault_desc)) {
                     onChosen(StorageKind.VAULT, null)
                 }
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
     )
 }
 
@@ -142,21 +143,21 @@ fun FolderPickerDialog(storage: StorageManager, onPick: (File) -> Unit, onDismis
         Scaffold(
             topBar = {
                 TopAppBar(
-                    title = { Text(stringResource(R.string.picker_title)) },
-                    navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } },
+                    title = { Text(stringResource(Res.string.picker_title)) },
+                    navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.action_back)) } },
                     actions = {
                         IconButton(onClick = { showHidden = !showHidden }) {
-                            Icon(if (showHidden) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff, stringResource(R.string.picker_show_hidden))
+                            Icon(if (showHidden) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff, stringResource(Res.string.picker_show_hidden))
                         }
-                        IconButton(onClick = { newFolder = true }) { Icon(Icons.Default.CreateNewFolder, stringResource(R.string.picker_new_folder)) }
+                        IconButton(onClick = { newFolder = true }) { Icon(Icons.Default.CreateNewFolder, stringResource(Res.string.picker_new_folder)) }
                     },
                 )
             },
             bottomBar = {
                 Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+                    TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) }
                     Spacer(Modifier.width(8.dp))
-                    Button(onClick = { onPick(dir) }) { Text(stringResource(R.string.picker_select_here)) }
+                    Button(onClick = { onPick(dir) }) { Text(stringResource(Res.string.picker_select_here)) }
                 }
             },
         ) { padding ->
@@ -167,9 +168,9 @@ fun FolderPickerDialog(storage: StorageManager, onPick: (File) -> Unit, onDismis
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
                     ) {
                         Column(Modifier.padding(16.dp)) {
-                            Text(stringResource(R.string.picker_limited), style = MaterialTheme.typography.bodyMedium)
+                            Text(stringResource(Res.string.picker_limited), style = MaterialTheme.typography.bodyMedium)
                             TextButton(onClick = { storage.allFilesAccessIntent()?.let { runCatching { context.startActivity(it) } } }) {
-                                Text(stringResource(R.string.action_grant_all_files))
+                                Text(stringResource(Res.string.action_grant_all_files))
                             }
                         }
                     }
@@ -178,14 +179,14 @@ fun FolderPickerDialog(storage: StorageManager, onPick: (File) -> Unit, onDismis
                     headlineContent = { Text(storage.describe(StorageKind.PATH, dir.absolutePath), maxLines = 2, overflow = TextOverflow.Ellipsis) },
                     leadingContent = {
                         IconButton(enabled = dir.absolutePath != root.absolutePath, onClick = { dir.parentFile?.let { dir = it } }) {
-                            Icon(Icons.Default.ArrowUpward, stringResource(R.string.picker_up))
+                            Icon(Icons.Default.ArrowUpward, stringResource(Res.string.picker_up))
                         }
                     },
                 )
                 HorizontalDivider()
                 if (children.isEmpty()) {
                     Text(
-                        stringResource(R.string.picker_empty),
+                        stringResource(Res.string.picker_empty),
                         Modifier.padding(24.dp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -195,7 +196,7 @@ fun FolderPickerDialog(storage: StorageManager, onPick: (File) -> Unit, onDismis
                         val hidden = child.name.startsWith(".")
                         ListItem(
                             headlineContent = { Text(child.name) },
-                            supportingContent = if (hidden) ({ Text(stringResource(R.string.picker_hidden_folder)) }) else null,
+                            supportingContent = if (hidden) ({ Text(stringResource(Res.string.picker_hidden_folder)) }) else null,
                             leadingContent = {
                                 Icon(
                                     if (hidden) Icons.Outlined.FolderOff else Icons.Outlined.Folder, null,
@@ -215,15 +216,15 @@ fun FolderPickerDialog(storage: StorageManager, onPick: (File) -> Unit, onDismis
         var hidden by remember { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { newFolder = false },
-            title = { Text(stringResource(R.string.picker_new_folder)) },
+            title = { Text(stringResource(Res.string.picker_new_folder)) },
             text = {
                 Column {
-                    OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.picker_folder_name)) }, singleLine = true)
+                    OutlinedTextField(name, { name = it }, label = { Text(stringResource(Res.string.picker_folder_name)) }, singleLine = true)
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp).clickable { hidden = !hidden }) {
                         Checkbox(hidden, { hidden = it })
                         Column {
-                            Text(stringResource(R.string.picker_make_hidden))
-                            Text(stringResource(R.string.picker_make_hidden_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(Res.string.picker_make_hidden))
+                            Text(stringResource(Res.string.picker_make_hidden_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -233,9 +234,9 @@ fun FolderPickerDialog(storage: StorageManager, onPick: (File) -> Unit, onDismis
                     StorageManager.createFolder(dir, name, hidden)?.let { dir = it }
                     refresh++
                     newFolder = false
-                }) { Text(stringResource(R.string.action_create)) }
+                }) { Text(stringResource(Res.string.action_create)) }
             },
-            dismissButton = { TextButton(onClick = { newFolder = false }) { Text(stringResource(R.string.action_cancel)) } },
+            dismissButton = { TextButton(onClick = { newFolder = false }) { Text(stringResource(Res.string.action_cancel)) } },
         )
     }
 }

@@ -1,5 +1,10 @@
 package dev.saganak.ui
 
+import dev.saganak.core.str
+import dev.saganak.resources.*
+import dev.saganak.resources.Res
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -69,13 +74,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import dev.saganak.R
 import dev.saganak.data.LogLevel
 import dev.saganak.data.LogCategory
 import androidx.compose.ui.window.DialogProperties
@@ -191,15 +193,15 @@ fun AddSheet(vm: MainViewModel, initialText: String?, onDismiss: () -> Unit) {
         } catch (e: DownloadError.Challenge) {
             val sent = form.options()
             vm.logger.log(
-                LogLevel.WARN, LogCategory.PROBE, R.string.log_challenge_probe, e.code,
-                if (sent.cookies?.contains("cf_clearance=") == true) resources.getString(R.string.log_yes) else resources.getString(R.string.log_no),
+                LogLevel.WARN, LogCategory.PROBE, Res.string.log_challenge_probe, e.code,
+                if (sent.cookies?.contains("cf_clearance=") == true) str(Res.string.log_yes) else str(Res.string.log_no),
                 detail = listOfNotNull(url, sent.userAgent).joinToString("\n"),
             )
-            form.probeError = resources.getString(R.string.error_challenge)
+            form.probeError = str(Res.string.error_challenge)
             form.challenge = true
             verifying = true
         } catch (e: DownloadError.Http) {
-            form.probeError = resources.getString(if (e.linkExpired) R.string.error_link_expired else R.string.error_http) + " (HTTP ${e.code})"
+            form.probeError = str(if (e.linkExpired) Res.string.error_link_expired else Res.string.error_http) + " (HTTP ${e.code})"
         } catch (e: Exception) {
             form.probeError = e.message ?: e.javaClass.simpleName
         } finally {
@@ -278,22 +280,22 @@ fun AddSheet(vm: MainViewModel, initialText: String?, onDismiss: () -> Unit) {
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).imePadding().navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.add_title), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(Res.string.add_title), style = MaterialTheme.typography.titleLarge)
             OutlinedTextField(
                 value = form.text,
                 onValueChange = { form.text = it },
-                label = { Text(stringResource(R.string.add_url_label)) },
+                label = { Text(stringResource(Res.string.add_url_label)) },
                 supportingText = {
                     Text(
-                        if (urls.size > 1) pluralStringResource(R.plurals.add_url_count, urls.size, urls.size)
-                        else stringResource(R.string.add_url_hint)
+                        if (urls.size > 1) pluralStringResource(Res.plurals.add_url_count, urls.size, urls.size)
+                        else stringResource(Res.string.add_url_hint)
                     )
                 },
                 trailingIcon = {
                     IconButton(onClick = {
                         val cm = context.getSystemService(android.content.ClipboardManager::class.java)
                         cm.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()?.let { form.text = it }
-                    }) { Icon(Icons.Default.ContentPaste, stringResource(R.string.action_paste)) }
+                    }) { Icon(Icons.Default.ContentPaste, stringResource(Res.string.action_paste)) }
                 },
                 minLines = 2,
                 maxLines = 6,
@@ -307,7 +309,7 @@ fun AddSheet(vm: MainViewModel, initialText: String?, onDismiss: () -> Unit) {
                 OutlinedTextField(
                     value = form.fileName,
                     onValueChange = { form.fileName = it; form.nameEdited = true },
-                    label = { Text(stringResource(R.string.add_file_name)) },
+                    label = { Text(stringResource(Res.string.add_file_name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -318,7 +320,7 @@ fun AddSheet(vm: MainViewModel, initialText: String?, onDismiss: () -> Unit) {
             val segmentable = singleReason == null
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.add_connections), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(Res.string.add_connections), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                     Text(
                         if (segmentable) form.connections.toInt().toString() else "1",
                         style = MaterialTheme.typography.titleMedium,
@@ -334,7 +336,7 @@ fun AddSheet(vm: MainViewModel, initialText: String?, onDismiss: () -> Unit) {
                 )
                 if (singleReason != null) {
                     Text(
-                        stringResource(R.string.single_title) + ". " + singleReasonText(singleReason),
+                        stringResource(Res.string.single_title) + ". " + singleReasonText(singleReason),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -349,7 +351,7 @@ fun AddSheet(vm: MainViewModel, initialText: String?, onDismiss: () -> Unit) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Folder, null)
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                        Text(stringResource(R.string.add_location), style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(Res.string.add_location), style = MaterialTheme.typography.labelLarge)
                         Text(
                             vm.storage.describe(form.kind, vm.storage.resolveDirRef(form.kind, form.dirRef, settings.hideDefaultFolder)),
                             style = MaterialTheme.typography.bodySmall,
@@ -357,21 +359,21 @@ fun AddSheet(vm: MainViewModel, initialText: String?, onDismiss: () -> Unit) {
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    Text(stringResource(R.string.action_change), color = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(Res.string.action_change), color = MaterialTheme.colorScheme.primary)
                 }
             }
 
-            ToggleRow(stringResource(R.string.add_wifi_only), form.wifiOnly) { form.wifiOnly = it }
-            ToggleRow(stringResource(R.string.add_start_paused), form.startPaused) { form.startPaused = it }
+            ToggleRow(stringResource(Res.string.add_wifi_only), form.wifiOnly) { form.wifiOnly = it }
+            ToggleRow(stringResource(Res.string.add_start_paused), form.startPaused) { form.startPaused = it }
 
             OutlinedButton(onClick = { pickSchedule = true }, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Outlined.Schedule, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(
                     if (form.scheduleAt > 0) stringResource(
-                        R.string.add_scheduled_at,
+                        Res.string.add_scheduled_at,
                         DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(form.scheduleAt)),
-                    ) else stringResource(R.string.add_schedule)
+                    ) else stringResource(Res.string.add_schedule)
                 )
             }
 
@@ -380,7 +382,7 @@ fun AddSheet(vm: MainViewModel, initialText: String?, onDismiss: () -> Unit) {
                 Modifier.fillMaxWidth().clickable { form.advanced = !form.advanced }.padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(stringResource(R.string.add_advanced), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(Res.string.add_advanced), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                 Icon(if (form.advanced) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
             }
             AnimatedVisibility(form.advanced) {
@@ -389,7 +391,7 @@ fun AddSheet(vm: MainViewModel, initialText: String?, onDismiss: () -> Unit) {
 
             val blocked = single && form.probe?.resumeSupport == ResumeSupport.NOT_SUPPORTED && !form.acceptNoResume
             Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) }
                 Spacer(Modifier.width(8.dp))
                 Button(
                     enabled = urls.isNotEmpty() && !blocked,
@@ -399,8 +401,8 @@ fun AddSheet(vm: MainViewModel, initialText: String?, onDismiss: () -> Unit) {
                     },
                 ) {
                     Text(
-                        if (urls.size > 1) pluralStringResource(R.plurals.add_start_many, urls.size, urls.size)
-                        else stringResource(R.string.action_download)
+                        if (urls.size > 1) pluralStringResource(Res.plurals.add_start_many, urls.size, urls.size)
+                        else stringResource(Res.string.action_download)
                     )
                 }
             }
@@ -432,20 +434,20 @@ private fun ProbeCard(form: AddForm, onRetry: () -> Unit, onVerify: () -> Unit) 
         form.probing -> Row(verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
             Spacer(Modifier.width(12.dp))
-            Text(stringResource(R.string.add_probing), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(Res.string.add_probing), style = MaterialTheme.typography.bodyMedium)
         }
         form.probeError != null -> Card(colors = CardDefaults.cardColors(containerColor = colors.errorContainer)) {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(form.probeError.orEmpty(), Modifier.weight(1f), color = colors.onErrorContainer)
-                if (form.challenge) TextButton(onClick = onVerify) { Text(stringResource(R.string.verify_open)) }
-                else TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
+                if (form.challenge) TextButton(onClick = onVerify) { Text(stringResource(Res.string.verify_open)) }
+                else TextButton(onClick = onRetry) { Text(stringResource(Res.string.action_retry)) }
             }
         }
         p != null -> {
             val (container, content, icon, title, desc) = when (p.resumeSupport) {
-                ResumeSupport.SUPPORTED -> Quint(colors.primaryContainer, colors.onPrimaryContainer, Icons.Outlined.CheckCircle, R.string.resume_supported, R.string.resume_supported_desc)
-                ResumeSupport.NOT_SUPPORTED -> Quint(colors.errorContainer, colors.onErrorContainer, Icons.Outlined.WarningAmber, R.string.resume_not_supported, R.string.resume_not_supported_desc)
-                ResumeSupport.UNKNOWN -> Quint(colors.tertiaryContainer, colors.onTertiaryContainer, Icons.AutoMirrored.Outlined.HelpOutline, R.string.resume_unknown, R.string.resume_unknown_desc)
+                ResumeSupport.SUPPORTED -> Quint(colors.primaryContainer, colors.onPrimaryContainer, Icons.Outlined.CheckCircle, Res.string.resume_supported, Res.string.resume_supported_desc)
+                ResumeSupport.NOT_SUPPORTED -> Quint(colors.errorContainer, colors.onErrorContainer, Icons.Outlined.WarningAmber, Res.string.resume_not_supported, Res.string.resume_not_supported_desc)
+                ResumeSupport.UNKNOWN -> Quint(colors.tertiaryContainer, colors.onTertiaryContainer, Icons.AutoMirrored.Outlined.HelpOutline, Res.string.resume_unknown, Res.string.resume_unknown_desc)
             }
             Card(colors = CardDefaults.cardColors(containerColor = container, contentColor = content)) {
                 Column(Modifier.padding(16.dp)) {
@@ -453,7 +455,7 @@ private fun ProbeCard(form: AddForm, onRetry: () -> Unit, onVerify: () -> Unit) 
                         Icon(icon, null)
                         Spacer(Modifier.width(10.dp))
                         Text(stringResource(title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                        Text(if (p.sizeKnown) Format.bytes(p.contentLength) else stringResource(R.string.size_unknown), style = MaterialTheme.typography.labelLarge)
+                        Text(if (p.sizeKnown) Format.bytes(p.contentLength) else stringResource(Res.string.size_unknown), style = MaterialTheme.typography.labelLarge)
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(stringResource(desc), style = MaterialTheme.typography.bodySmall)
@@ -464,7 +466,7 @@ private fun ProbeCard(form: AddForm, onRetry: () -> Unit, onVerify: () -> Unit) 
                             modifier = Modifier.padding(top = 8.dp).clickable { form.acceptNoResume = !form.acceptNoResume },
                         ) {
                             Checkbox(form.acceptNoResume, { form.acceptNoResume = it })
-                            Text(stringResource(R.string.resume_accept), style = MaterialTheme.typography.bodyMedium)
+                            Text(stringResource(Res.string.resume_accept), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
@@ -482,8 +484,8 @@ private fun AdvancedOptions(form: AddForm, single: Boolean) {
         OutlinedTextField(
             value = form.speedLimitKb,
             onValueChange = { v -> form.speedLimitKb = v.filter { it.isDigit() }.take(8) },
-            label = { Text(stringResource(R.string.add_speed_limit)) },
-            supportingText = { Text(stringResource(R.string.add_speed_limit_hint)) },
+            label = { Text(stringResource(Res.string.add_speed_limit)) },
+            supportingText = { Text(stringResource(Res.string.add_speed_limit_hint)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
@@ -492,10 +494,10 @@ private fun AdvancedOptions(form: AddForm, single: Boolean) {
         var uaOpen by remember { mutableStateOf(false) }
         ExposedDropdownMenuBox(expanded = uaOpen, onExpandedChange = { uaOpen = it }) {
             OutlinedTextField(
-                value = if (form.uaIndex == UserAgents.size) stringResource(R.string.add_ua_custom) else UserAgents[form.uaIndex].first,
+                value = if (form.uaIndex == UserAgents.size) stringResource(Res.string.add_ua_custom) else UserAgents[form.uaIndex].first,
                 onValueChange = {},
                 readOnly = true,
-                label = { Text(stringResource(R.string.add_user_agent)) },
+                label = { Text(stringResource(Res.string.add_user_agent)) },
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(uaOpen) },
                 modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
             )
@@ -503,18 +505,18 @@ private fun AdvancedOptions(form: AddForm, single: Boolean) {
                 UserAgents.forEachIndexed { i, (name, _) ->
                     DropdownMenuItem(text = { Text(name) }, onClick = { form.uaIndex = i; uaOpen = false })
                 }
-                DropdownMenuItem(text = { Text(stringResource(R.string.add_ua_custom)) }, onClick = { form.uaIndex = UserAgents.size; uaOpen = false })
+                DropdownMenuItem(text = { Text(stringResource(Res.string.add_ua_custom)) }, onClick = { form.uaIndex = UserAgents.size; uaOpen = false })
             }
         }
         if (form.uaIndex == UserAgents.size) {
-            OutlinedTextField(form.customUa, { form.customUa = it }, label = { Text(stringResource(R.string.add_user_agent)) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(form.customUa, { form.customUa = it }, label = { Text(stringResource(Res.string.add_user_agent)) }, modifier = Modifier.fillMaxWidth())
         }
         OutlinedTextField(form.referer, { form.referer = it }, label = { Text("Referer") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(form.cookies, { form.cookies = it }, label = { Text("Cookie") }, maxLines = 3, modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(form.authUser, { form.authUser = it }, label = { Text(stringResource(R.string.add_auth_user)) }, singleLine = true, modifier = Modifier.weight(1f))
+            OutlinedTextField(form.authUser, { form.authUser = it }, label = { Text(stringResource(Res.string.add_auth_user)) }, singleLine = true, modifier = Modifier.weight(1f))
             OutlinedTextField(
-                form.authPass, { form.authPass = it }, label = { Text(stringResource(R.string.add_auth_pass)) }, singleLine = true,
+                form.authPass, { form.authPass = it }, label = { Text(stringResource(Res.string.add_auth_pass)) }, singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 modifier = Modifier.weight(1f),
@@ -522,7 +524,7 @@ private fun AdvancedOptions(form: AddForm, single: Boolean) {
         }
         OutlinedTextField(
             form.headers, { form.headers = it },
-            label = { Text(stringResource(R.string.add_headers)) },
+            label = { Text(stringResource(Res.string.add_headers)) },
             placeholder = { Text("X-Token: abc") },
             minLines = 2, maxLines = 6, modifier = Modifier.fillMaxWidth(),
         )
@@ -530,8 +532,8 @@ private fun AdvancedOptions(form: AddForm, single: Boolean) {
             OutlinedTextField(
                 value = form.checksum,
                 onValueChange = { v -> form.checksum = v.trim(); form.checksumType = ChecksumType.guess(v) ?: form.checksumType },
-                label = { Text(stringResource(R.string.add_checksum)) },
-                supportingText = { Text(form.checksumType?.algorithm ?: stringResource(R.string.add_checksum_hint)) },
+                label = { Text(stringResource(Res.string.add_checksum)) },
+                supportingText = { Text(form.checksumType?.algorithm ?: stringResource(Res.string.add_checksum_hint)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -563,13 +565,13 @@ fun ScheduleDialog(onPicked: (Long) -> Unit, onClear: () -> Unit, onDismiss: () 
     if (dateChosen == null) {
         DatePickerDialog(
             onDismissRequest = onDismiss,
-            confirmButton = { TextButton(onClick = { dateChosen = dateState.selectedDateMillis ?: System.currentTimeMillis() }) { Text(stringResource(R.string.action_next)) } },
-            dismissButton = { TextButton(onClick = onClear) { Text(stringResource(R.string.action_clear)) } },
+            confirmButton = { TextButton(onClick = { dateChosen = dateState.selectedDateMillis ?: System.currentTimeMillis() }) { Text(stringResource(Res.string.action_next)) } },
+            dismissButton = { TextButton(onClick = onClear) { Text(stringResource(Res.string.action_clear)) } },
         ) { DatePicker(dateState) }
     } else {
         AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text(stringResource(R.string.add_schedule)) },
+            title = { Text(stringResource(Res.string.add_schedule)) },
             text = { TimePicker(timeState) },
             confirmButton = {
                 TextButton(onClick = {
@@ -579,9 +581,9 @@ fun ScheduleDialog(onPicked: (Long) -> Unit, onClear: () -> Unit, onDismiss: () 
                         set(Calendar.MILLISECOND, 0)
                     }
                     onPicked(local.timeInMillis)
-                }) { Text(stringResource(R.string.action_ok)) }
+                }) { Text(stringResource(Res.string.action_ok)) }
             },
-            dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+            dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
         )
     }
 }
