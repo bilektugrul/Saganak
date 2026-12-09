@@ -390,7 +390,7 @@
     <string name="log_connections">%1$d bağlantıyla indiriliyor</string>
     <string name="log_conn_opened">Bağlantı açıldı · %1$s konumu · HTTP %2$d</string>
     <string name="log_split">Parça bölündü · %1$s konumundan yeni bağlantı</string>
-    <string name="log_refused">Bağlantı reddedildi · %1$s sonra yeniden denenecek (%2$d bağlantı veri alıyor)</string>
+    <string name="log_refused">Bağlantı reddedildi · %1$s sonra yeniden denenecek</string>
     <string name="log_server_limit">Sunucu aynı anda en fazla %1$d bağlantıya izin veriyor</string>
     <string name="log_segment_retry">Parça hatası, yeniden deneniyor (%1$d/%2$d)</string>
     <string name="log_restart_zero">Sunucu kaldığı yerden devamı desteklemiyor; indirme baştan başlıyor</string>

@@ -95,7 +95,7 @@ import java.util.Date
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun DetailScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
+fun DetailScreen(vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onBack: () -> Unit) {
     val all by vm.all.collectAsStateWithLifecycle()
     val liveMap by vm.live.collectAsStateWithLifecycle()
     val item = all.firstOrNull { it.id == id }
@@ -256,6 +256,7 @@ fun DetailScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
                     }
                 }
             }
+            LogCard(vm, item.id, onOpenLog)
         }
 
         if (confirmDelete) {

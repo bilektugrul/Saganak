@@ -40,6 +40,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val storage = app.storage
     val prefs = app.prefs
     val scheduler = app.scheduler
+    val logger = app.logger
 
     val settings: StateFlow<Settings> = prefs.settings
     val live: StateFlow<Map<Long, LiveStats>> = controller.live

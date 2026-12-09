@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
@@ -95,6 +96,7 @@ import dev.saganak.ui.theme.LocalSettings
 
 enum class SettingsCategory {
     STATS,
+    LOGS,
     APPEARANCE,
     COLORS,
     DOWNLOADS,
@@ -125,7 +127,7 @@ enum class SettingsCategory {
                 categorySubfolders = d.categorySubfolders, conflictPolicy = d.conflictPolicy,
             )
             NOTIFICATIONS -> settings.copy(notifyPerDownload = d.notifyPerDownload)
-            STATS, PERMISSIONS, ABOUT -> null
+            STATS, LOGS, PERMISSIONS, ABOUT -> null
         }
     }
 
@@ -136,6 +138,7 @@ enum class SettingsCategory {
 
 private fun SettingsCategory.titleRes() = when (this) {
     SettingsCategory.STATS -> R.string.settings_stats
+    SettingsCategory.LOGS -> R.string.settings_logs
     SettingsCategory.APPEARANCE -> R.string.settings_appearance
     SettingsCategory.COLORS -> R.string.settings_colors
     SettingsCategory.DOWNLOADS -> R.string.settings_downloads
@@ -148,6 +151,7 @@ private fun SettingsCategory.titleRes() = when (this) {
 
 private fun SettingsCategory.summaryRes() = when (this) {
     SettingsCategory.STATS -> R.string.settings_summary_stats
+    SettingsCategory.LOGS -> R.string.settings_summary_logs
     SettingsCategory.APPEARANCE -> R.string.settings_summary_appearance
     SettingsCategory.COLORS -> R.string.settings_summary_colors
     SettingsCategory.DOWNLOADS -> R.string.settings_summary_downloads
@@ -160,6 +164,7 @@ private fun SettingsCategory.summaryRes() = when (this) {
 
 private fun SettingsCategory.icon(): ImageVector = when (this) {
     SettingsCategory.STATS -> Icons.Outlined.Insights
+    SettingsCategory.LOGS -> Icons.AutoMirrored.Outlined.ReceiptLong
     SettingsCategory.APPEARANCE -> Icons.Outlined.DarkMode
     SettingsCategory.COLORS -> Icons.Outlined.Palette
     SettingsCategory.DOWNLOADS -> Icons.Outlined.Download
@@ -231,6 +236,7 @@ fun SettingsCategoryScreen(vm: MainViewModel, category: SettingsCategory, onBack
         ) {
             when (category) {
                 SettingsCategory.STATS -> StatsSection(vm)
+                SettingsCategory.LOGS -> Unit
                 SettingsCategory.APPEARANCE -> AppearanceSection(s, vm::updateSettings)
                 SettingsCategory.COLORS -> ColorsSection(s, vm::updateSettings)
                 SettingsCategory.DOWNLOADS -> DownloadsSection(s, vm::updateSettings)

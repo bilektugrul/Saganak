@@ -378,7 +378,7 @@
     <string name="log_connections">Downloading with %1$d connections</string>
     <string name="log_conn_opened">Connection opened · at %1$s · HTTP %2$d</string>
     <string name="log_split">Part split · new connection from %1$s</string>
-    <string name="log_refused">Connection refused · retrying in %1$s (%2$d connections receiving)</string>
+    <string name="log_refused">Connection refused · retrying in %1$s</string>
     <string name="log_server_limit">Server allows at most %1$d concurrent connections</string>
     <string name="log_segment_retry">Part error, retrying (%1$d/%2$d)</string>
     <string name="log_restart_zero">Server can\'t resume; download restarts from the beginning</string>

@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.saganak.engine.UrlPatterns
 import dev.saganak.ui.AddSheet
 import dev.saganak.ui.DetailScreen
+import dev.saganak.ui.LogScreen
 import dev.saganak.ui.MainScreen
 import dev.saganak.ui.MainViewModel
 import dev.saganak.ui.PauseConfirmDialog
@@ -68,12 +69,13 @@ class MainActivity : ComponentActivity() {
                             onOpenSettings = { stack.add(Screen.Settings) },
                             onAdd = { vm.addRequest.value = it ?: "" },
                         )
-                        is Screen.Detail -> DetailScreen(vm, screen.id) { stack.removeAt(stack.lastIndex) }
+                        is Screen.Detail -> DetailScreen(vm, screen.id, onOpenLog = { stack.add(Screen.Logs(screen.id)) }) { stack.removeAt(stack.lastIndex) }
                         Screen.Settings -> SettingsHomeScreen(
                             onBack = { stack.removeAt(stack.lastIndex) },
-                            onCategory = { stack.add(Screen.SettingsPage(it)) },
+                            onCategory = { stack.add(if (it == SettingsCategory.LOGS) Screen.Logs(null) else Screen.SettingsPage(it)) },
                         )
                         is Screen.SettingsPage -> SettingsCategoryScreen(vm, screen.category) { stack.removeAt(stack.lastIndex) }
+                        is Screen.Logs -> LogScreen(vm, screen.downloadId) { stack.removeAt(stack.lastIndex) }
                     }
                 }
                 addRequest?.let { text ->
@@ -124,6 +126,7 @@ class MainActivity : ComponentActivity() {
         data class Detail(val id: Long) : Screen
         data object Settings : Screen
         data class SettingsPage(val category: SettingsCategory) : Screen
+        data class Logs(val downloadId: Long?) : Screen
     }
 
     companion object {

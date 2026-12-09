@@ -685,7 +685,7 @@ class DownloadController(
                 log.log(LogLevel.DEBUG, LogCategory.CONNECTION, R.string.log_split, log.bytes(e.newSegment), item = item)
             is EngineEvent.ConnectionRefused ->
                 log.log(
-                    LogLevel.WARN, LogCategory.CONNECTION, R.string.log_refused, log.duration(e.retryInMs / 1000), e.open,
+                    LogLevel.WARN, LogCategory.CONNECTION, R.string.log_refused, log.duration(e.retryInMs / 1000),
                     item = item, detail = e.message,
                 )
             is EngineEvent.ServerLimit ->
