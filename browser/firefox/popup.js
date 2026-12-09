@@ -210,7 +210,7 @@ async function init() {
     const res = await browser.runtime.sendMessage({ type: "download", items: chosen.map(target), folder: state.title, tabId: state.tabId });
     $("download").disabled = false;
     const head = res.via === "saganak" ? `${res.started} öğe Sağanak'a gönderildi`
-      : res.via === "firefox" ? `Sağanak'a ulaşılamadı · ${res.started} indirme Firefox ile başladı`
+      : res.via === "firefox" ? `Sağanak'a ulaşılamadı (${res.error}) · ${res.started} indirme Firefox ile başladı`
       : "İndirilecek dosya yok";
     $("download").textContent = res.skipped ? `${head} · ${res.skipped} akış henüz indirilemiyor` : head;
   };

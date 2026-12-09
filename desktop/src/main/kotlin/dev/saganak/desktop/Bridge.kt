@@ -136,10 +136,16 @@ object NativeFrames {
 }
 
 /** Firefox'un başlattığı aracı süreç: iletiyi çalışan uygulamaya iletir, uygulama kapalıysa başlatır. */
-fun runNativeHost(dataDir: File) {
+fun runNativeHost(dataDir: File, args: Array<String>) {
+    val log = File(dataDir, "native-host.log")
+    if (log.length() > 256 * 1024) log.delete()
+    fun note(text: String) = runCatching { log.appendText("${java.time.LocalDateTime.now()} $text\n") }
+    note("başladı: ${args.joinToString(" ")}")
     val out = FileOutputStream(FileDescriptor.out)
-    val msg = runCatching { NativeFrames.read(System.`in`) }.getOrNull() ?: return
+    val msg = runCatching { NativeFrames.read(System.`in`) }.onFailure { note("okunamadı: $it") }.getOrNull() ?: return
+    note("ileti: ${msg["type"]}")
     var ok = IpcClient.send(dataDir, msg)
+    if (!ok) note("çalışan uygulama yok, başlatılıyor")
     if (!ok && msg.str("type") != "ping") {
         ok = launchApp(dataDir) && run {
             val until = System.currentTimeMillis() + 30_000
@@ -151,6 +157,7 @@ fun runNativeHost(dataDir: File) {
             sent
         }
     }
+    note("sonuç: $ok")
     NativeFrames.write(out, buildJsonObject { put("ok", ok); put("version", APP_VERSION) })
 }
 

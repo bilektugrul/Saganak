@@ -386,14 +386,17 @@ async function download(items, folder, tabId) {
     referer,
     cookies: await cookieHeader(i.url),
   })));
+  let error;
   try {
     const res = await browser.runtime.sendNativeMessage(NATIVE_HOST, { type: "add", items: payload, userAgent: navigator.userAgent });
     if (res && res.ok) return { via: "saganak", started: files.length, skipped };
+    error = "uygulama isteği kabul etmedi";
   } catch (e) {
+    error = (e && e.message) || String(e);
     console.warn("Sağanak: uygulamaya ulaşılamadı", e);
   }
   const res = await downloadWithFirefox(files, folder);
-  return { via: "firefox", started: res.started, skipped };
+  return { via: "firefox", started: res.started, skipped, error };
 }
 
 async function downloadWithFirefox(items, folder) {

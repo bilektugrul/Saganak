@@ -106,7 +106,7 @@ private fun launchMessage(args: Array<String>): JsonObject {
 
 fun main(args: Array<String>) {
     if ("--native-host" in args) {
-        runNativeHost(Dirs.data)
+        runNativeHost(Dirs.data, args)
         exitProcess(0)
     }
     val lock = lockInstance(Dirs.data)
