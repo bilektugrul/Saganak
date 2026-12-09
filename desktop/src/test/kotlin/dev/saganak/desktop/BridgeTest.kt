@@ -92,6 +92,9 @@ class BridgeTest {
 
         val single = addRequestOf(add(item("https://a.example/1.zip", name = "Kitap.pdf")))!!
         assertEquals("Kitap.pdf", single.fileName)
+        assertNull(single.source)
+        val titled = addRequestOf(buildJsonObject { put("type", "add"); put("title", " Galeri "); put("items", JsonArray(listOf(item("https://a.example/1.zip")))) })!!
+        assertEquals("Galeri", titled.source)
 
         assertNull(addRequestOf(buildJsonObject { put("type", "add"); put("items", JsonArray(listOf(JsonPrimitive("x")).map { buildJsonObject { } })) }))
     }

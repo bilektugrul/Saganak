@@ -156,6 +156,8 @@ li.checked { background: var(--surface-high); }
 select.variant { margin-top: 4px; padding: 3px 6px; font-size: 12px; max-width: 100%; }
 
 .empty { color: var(--muted); padding: 24px 20px; text-align: center; }
+.install { margin: 0; padding: 10px 16px; font-size: 12px; color: var(--muted); }
+.install a { color: inherit; font-weight: 600; }
 
 footer {
   display: flex;

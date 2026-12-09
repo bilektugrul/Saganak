@@ -107,6 +107,7 @@ fun addRequestOf(msg: JsonObject): AddRequest? {
             cookies = if (hosts.size == 1) items.first().str("cookies") else null,
         ),
         fileName = if (items.size == 1) items.single().str("fileName") else null,
+        source = msg.str("title")?.trim()?.takeIf { it.isNotEmpty() },
     )
 }
 

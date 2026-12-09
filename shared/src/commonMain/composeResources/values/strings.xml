@@ -202,6 +202,7 @@
     <string name="settings_accent_dynamic_note">Dinamik renk açıkken vurgu rengi duvar kâğıdından alınır.</string>
     <string name="settings_notify_each_desc">Her indirme için ayrı ilerleme bildirimi göster</string>
     <string name="settings_version">Sürüm %1$s</string>
+    <string name="add_source">Gönderen sayfa: %1$s</string>
     <string name="browser_link_repair">Firefox bağlantısını onar</string>
     <string name="browser_link_ok">Eklenti uygulamaya ulaşabiliyor</string>
     <string name="browser_link_broken">Eklenti uygulamaya ulaşamıyor; onarmak için dokunun</string>

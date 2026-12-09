@@ -31,7 +31,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Ekleme sayfasında açılacak bağlantılar; tarayıcıdan gelenler istek seçenekleri ve dosya adıyla gelir. */
-data class AddRequest(val text: String = "", val options: RequestOptions = RequestOptions(), val fileName: String? = null)
+/** [source]: bağlantıların geldiği sayfanın başlığı (tarayıcı eklentisinden). */
+data class AddRequest(val text: String = "", val options: RequestOptions = RequestOptions(), val fileName: String? = null, val source: String? = null)
 
 enum class StatusFilter { ALL, ACTIVE, COMPLETED, PAUSED, FAILED }
 

@@ -275,6 +275,15 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(Res.string.add_title), style = MaterialTheme.typography.titleLarge)
+            request.source?.let {
+                Text(
+                    stringResource(Res.string.add_source, it),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             OutlinedTextField(
                 value = form.text,
                 onValueChange = { form.text = it },

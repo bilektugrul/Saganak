@@ -504,7 +504,7 @@ async function download(items, folder, tabId) {
   }));
   let error;
   try {
-    const res = await browser.runtime.sendNativeMessage(NATIVE_HOST, { type: "add", items: payload, userAgent: navigator.userAgent });
+    const res = await browser.runtime.sendNativeMessage(NATIVE_HOST, { type: "add", items: payload, userAgent: navigator.userAgent, title: folder || null });
     if (res && res.ok) return { via: "saganak", started: files.length, skipped };
     error = "uygulama isteği kabul etmedi";
   } catch (e) {
