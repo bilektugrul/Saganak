@@ -9,8 +9,8 @@ sealed interface HlsPlaylist
 
 data class HlsTrack(val url: String, val media: HlsMedia, val name: String? = null, val language: String? = null)
 
-/** İndirilecek izler: görüntü (sesi içinde olabilir) ve varsa ayrı ses izleri. */
-data class HlsStream(val video: HlsTrack, val audio: List<HlsTrack>) {
+/** İndirilecek izler: görüntü (sesi içinde olabilir) ve varsa ayrı ses izleri. [dash]: izler bir DASH tanımından geldi. */
+data class HlsStream(val video: HlsTrack, val audio: List<HlsTrack>, val dash: Boolean = false) {
     val tracks: List<HlsTrack> get() = listOf(video) + audio
     val needsMux: Boolean get() = audio.isNotEmpty()
     val extension: String get() = if (needsMux) "mp4" else video.media.extension
@@ -41,20 +41,22 @@ data class HlsInit(val url: String, val range: LongRange?)
 
 data class HlsSegment(val url: String, val duration: Double, val sequence: Long, val key: HlsKey?, val range: LongRange?)
 
+/** [extension]: parçalar birleşince oluşan dosyanın türü; fMP4 parçaları (EXT-X-MAP) MP4, MPEG-TS parçaları TS olur. */
 data class HlsMedia(
     val segments: List<HlsSegment>,
     val endList: Boolean,
     val init: HlsInit?,
+    val extension: String = if (init != null) "mp4" else "ts",
 ) : HlsPlaylist {
     val duration: Double get() = segments.sumOf { it.duration }
-    /** fMP4 parçaları (EXT-X-MAP) birleşince MP4, MPEG-TS parçaları birleşince TS olur. */
-    val extension: String get() = if (init != null) "mp4" else "ts"
+    val isTs: Boolean get() = extension == "ts"
 }
 
 /** HLS (m3u8) listeleri: ayrıştırma ve indirilecek medya listesinin seçimi. */
 object Hls {
 
     const val MIME = "application/vnd.apple.mpegurl"
+    private const val HEAD_BYTES = 2048L
 
     /** Liste adları çoğu zaman gizlenir (".txt", uzantısız); içerik "#EXTM3U" ile başlar. */
     fun isPlaylist(text: String): Boolean = text.trimStart('﻿', ' ', '\t', '\r', '\n').startsWith("#EXTM3U")
@@ -183,7 +185,14 @@ object Hls {
         return usable.maxByOrNull { it.bandwidth }
     }
 
-    suspend fun fetchText(client: OkHttpClient, url: String, options: RequestOptions, limit: Int = 8 * 1024 * 1024): String? {
+    /** Adresteki metni okur; başı [accept] koşuluna uymuyorsa (liste değilse) null döner. */
+    suspend fun fetchText(
+        client: OkHttpClient,
+        url: String,
+        options: RequestOptions,
+        limit: Int = 8 * 1024 * 1024,
+        accept: (String) -> Boolean = ::isPlaylist,
+    ): String? {
         val resp = try {
             client.newCall(Http.requestBuilder(url, options).build()).await()
         } catch (e: IOException) {
@@ -197,7 +206,8 @@ object Hls {
             }
             val source = resp.body.source()
             if (!source.request(7)) return null
-            if (!isPlaylist(source.buffer.snapshot(minOf(source.buffer.size, 64L).toInt()).utf8())) return null
+            source.request(HEAD_BYTES)
+            if (!accept(source.buffer.snapshot(minOf(source.buffer.size, HEAD_BYTES).toInt()).utf8())) return null
             source.request(limit.toLong())
             return source.buffer.readUtf8(minOf(source.buffer.size, limit.toLong()))
         }
@@ -214,12 +224,13 @@ object Hls {
     }
 
     /**
-     * Adresteki akışı indirilecek izlere çevirir; HLS değilse null döner. [canMux] açıksa ses izi ayrı olan en iyi
-     * kalite seçilir ve grubun tüm ses izleri eklenir (birleştirme için ffmpeg gerekir); kapalıysa yalnızca sesi
+     * Adresteki akışı indirilecek izlere çevirir; HLS ya da DASH değilse null döner. [canMux] açıksa ses izi ayrı olan
+     * en iyi kalite seçilir ve grubun tüm ses izleri eklenir (birleştirme için ffmpeg gerekir); kapalıysa yalnızca sesi
      * kendi içinde olan kaliteler kullanılabilir.
      */
     suspend fun loadStream(client: OkHttpClient, url: String, options: RequestOptions, canMux: Boolean): HlsStream? {
-        val text = fetchText(client, url, options) ?: return null
+        val text = fetchText(client, url, options) { isPlaylist(it) || Dash.isManifest(it) } ?: return null
+        if (!isPlaylist(text)) return Dash.loadStream(client, text, url, options, canMux)
         return when (val p = parse(text, url)) {
             is HlsMedia -> HlsStream(HlsTrack(url, p), emptyList())
             is HlsMaster -> {

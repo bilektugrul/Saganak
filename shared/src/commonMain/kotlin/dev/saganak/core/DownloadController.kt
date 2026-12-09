@@ -18,6 +18,7 @@ import dev.saganak.engine.Prober
 import dev.saganak.engine.SegmentState
 import dev.saganak.engine.Downloader
 import dev.saganak.engine.Hls
+import dev.saganak.engine.Dash
 import dev.saganak.engine.HlsDownloader
 import dev.saganak.engine.CombinedDownloader
 import dev.saganak.engine.Ffmpeg
@@ -593,18 +594,18 @@ class DownloadController(
             } ?: return
         }
 
-        val stream = if (mayBeHls(item)) Hls.loadStream(client, item.finalUrl ?: item.url, item.options, platform.ffmpeg != null) else null
+        val stream = if (mayBeStream(item)) Hls.loadStream(client, item.finalUrl ?: item.url, item.options, platform.ffmpeg != null) else null
         if (stream != null) {
             val fresh = HlsProgress.decodeAll(item.segments) == null
             item = repo.update(id) {
                 it.copy(
-                    mimeType = Hls.MIME, resumeSupport = ResumeSupport.SUPPORTED,
+                    mimeType = if (stream.dash) Dash.MIME else Hls.MIME, resumeSupport = ResumeSupport.SUPPORTED,
                     fileName = if (it.partRef == null) streamFileName(it.fileName, stream.extension) else it.fileName,
                     totalBytes = if (fresh) -1 else it.totalBytes,
                 )
             } ?: return
             log.log(
-                LogLevel.INFO, LogCategory.PROBE, Res.string.log_stream_detected,
+                LogLevel.INFO, LogCategory.PROBE, if (stream.dash) Res.string.log_dash_detected else Res.string.log_stream_detected,
                 stream.video.media.segments.size, log.duration(stream.video.media.duration.toLong()), stream.extension.uppercase(), item = item,
             )
         }
@@ -684,7 +685,7 @@ class DownloadController(
     }
 
     /**
-     * HLS akışı: her izin parçaları sırayla kendi dosyasında birleşir; ilerleme iz başına "hls:parça:bayt" olarak saklanır.
+     * HLS ya da DASH akışı: her izin parçaları sırayla kendi dosyasında birleşir; ilerleme iz başına "hls:parça:bayt" olarak saklanır.
      * Ses ayrı geliyorsa izler paralel indirilir ve ffmpeg ile tek MP4 dosyasında birleştirilir.
      */
     private suspend fun runStream(r: Running, item: DownloadItem, stream: HlsStream, sink: RandomAccessSink) {
@@ -840,12 +841,13 @@ class DownloadController(
         return size
     }
 
-    private fun mayBeHls(item: DownloadItem): Boolean {
+    private fun mayBeStream(item: DownloadItem): Boolean {
         val mime = item.mimeType?.lowercase()
-        if (HlsProgress.decodeAll(item.segments) != null || Hls.looksLikeHls(item.finalUrl ?: item.url, mime)) return true
+        val url = item.finalUrl ?: item.url
+        if (HlsProgress.decodeAll(item.segments) != null || Hls.looksLikeHls(url, mime) || Dash.looksLikeDash(url, mime)) return true
         // Listeler çoğu zaman ".txt" ya da uzantısız adla, metin ya da ikili türle sunulur; küçük dosyaların başına bakılır.
         val small = item.totalBytes in 0..(8L shl 20) || item.totalBytes < 0
-        return small && (mime == null || mime.startsWith("text/") || mime.contains("octet-stream") || mime.contains("json"))
+        return small && (mime == null || mime.startsWith("text/") || mime.contains("octet-stream") || mime.contains("json") || mime.contains("xml"))
     }
 
     private fun streamFileName(name: String, ext: String): String {
@@ -946,7 +948,7 @@ class DownloadController(
                 )
             is EngineEvent.ServerLimit -> {
                 log.log(LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_server_limit, e.limit, item = item)
-                if (item.mimeType != Hls.MIME) rememberLimit(item.finalUrl ?: item.url, e.limit)
+                if (item.mimeType != Hls.MIME && item.mimeType != Dash.MIME) rememberLimit(item.finalUrl ?: item.url, e.limit)
             }
             is EngineEvent.RequestLimit ->
                 log.log(

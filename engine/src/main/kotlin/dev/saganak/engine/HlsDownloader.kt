@@ -375,7 +375,7 @@ class HlsDownloader(
         gate.succeeded()
         val key = seg.key
         val plain = if (key == null) raw else decrypt(raw, key, seg.sequence)
-        return Fetched(raw.size, if (media.init == null) stripDisguise(plain) else plain)
+        return Fetched(raw.size, if (media.isTs) stripDisguise(plain) else plain)
     }
 
     private suspend fun fetch(url: String, range: LongRange?, index: Long): ByteArray {
@@ -460,9 +460,9 @@ class HlsDownloader(
         val secret = SecretKeySpec(keyBytes(key), "AES")
         val iv = key.iv ?: ByteBuffer.allocate(16).putLong(8, sequence).array()
         val direct = if (data.size % 16 == 0) decryptFrom(data, 0, secret, iv) else null
-        if (direct != null && (media.init != null || direct.firstOrNull() == SYNC)) return direct
+        if (direct != null && (!media.isTs || direct.firstOrNull() == SYNC)) return direct
         // Şifreli verinin başına sahte resim başlığı eklenmiş olabilir: şifreli kısmın başladığı yer aranır.
-        if (media.init == null) {
+        if (media.isTs) {
             findCipherStart(data, secret, iv)?.let { start -> decryptFrom(data, start, secret, iv)?.let { return it } }
         }
         return direct ?: throw DownloadError.Unknown("Parça çözülemedi (${data.size} bayt)")

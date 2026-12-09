@@ -476,6 +476,7 @@
     <string name="desktop_select_download">Select a download to see its details</string>
     <string name="location_browse_desc_desktop">Any folder on this computer</string>
     <string name="log_stream_detected">HLS stream: %1$d segments, %2$s, %3$s</string>
+    <string name="log_dash_detected">DASH stream: %1$d segments, %2$s, %3$s</string>
     <string name="status_merging">Merging</string>
     <string name="log_merging">Merging video and %1$d audio tracks with ffmpeg</string>
     <string name="log_request_limit">Server limited requests · %1$s s between requests, %2$d connections · continuing in %3$s</string>

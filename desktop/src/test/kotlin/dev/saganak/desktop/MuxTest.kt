@@ -29,9 +29,25 @@ class MuxTest {
             if (!file.isFile) {
                 ex.sendResponseHeaders(404, -1)
             } else {
-                ex.responseHeaders.add("Content-Type", if (file.name.endsWith(".m3u8")) "application/vnd.apple.mpegurl" else "video/mp2t")
-                ex.sendResponseHeaders(200, file.length())
-                ex.responseBody.use { out -> file.inputStream().use { it.copyTo(out) } }
+                val type = when (file.extension) {
+                    "m3u8" -> "application/vnd.apple.mpegurl"
+                    "mpd" -> "application/dash+xml"
+                    "ts" -> "video/mp2t"
+                    else -> "video/mp4"
+                }
+                ex.responseHeaders.add("Content-Type", type)
+                val range = ex.requestHeaders.getFirst("Range")?.let { Regex("""bytes=(\d+)-(\d+)""").find(it) }
+                if (range != null) {
+                    val bytes = file.readBytes()
+                    val from = range.groupValues[1].toInt()
+                    val to = minOf(range.groupValues[2].toInt(), bytes.size - 1)
+                    ex.responseHeaders.add("Content-Range", "bytes $from-$to/${bytes.size}")
+                    ex.sendResponseHeaders(206, (to - from + 1).toLong())
+                    ex.responseBody.use { it.write(bytes, from, to - from + 1) }
+                } else {
+                    ex.sendResponseHeaders(200, file.length())
+                    ex.responseBody.use { out -> file.inputStream().use { it.copyTo(out) } }
+                }
             }
             ex.close()
         }
@@ -44,8 +60,8 @@ class MuxTest {
         root.deleteRecursively()
     }
 
-    private fun run(vararg args: String): String {
-        val p = ProcessBuilder(*args).redirectErrorStream(true).start()
+    private fun run(vararg args: String, dir: File? = null): String {
+        val p = ProcessBuilder(*args).directory(dir).redirectErrorStream(true).start()
         val out = p.inputStream.bufferedReader().readText()
         assertEquals(out, 0, p.waitFor())
         return out
@@ -76,10 +92,56 @@ class MuxTest {
             """.trimIndent()
         )
 
+        val file = download("master.m3u8", "Dağ (240p).ts")
+        assertEquals("Dağ (240p).mp4", file.name)
+        verify(ffmpeg, file, listOf("tur", "eng"))
+    }
+
+    @Test fun dashTemplateTracksAreMergedWithFfmpeg() = runBlocking {
+        val ffmpeg = Ffmpeg.find()
+        assumeTrue("ffmpeg yok", ffmpeg != null)
+        run(
+            ffmpeg!!.path, "-hide_banner", "-loglevel", "error",
+            "-f", "lavfi", "-i", "testsrc=size=320x240:rate=25:duration=8",
+            "-f", "lavfi", "-i", "sine=frequency=440:duration=8",
+            "-f", "lavfi", "-i", "sine=frequency=880:duration=8",
+            "-map", "0:v", "-map", "1:a", "-map", "2:a", "-c:v", "libx264", "-g", "25", "-c:a", "aac",
+            "-metadata:s:a:0", "language=tur", "-metadata:s:a:1", "language=eng",
+            "-f", "dash", "-seg_duration", "2", "-use_template", "1", "-use_timeline", "1",
+            "-adaptation_sets", "id=0,streams=v id=1,streams=1 id=2,streams=2", "manifest.mpd", dir = media,
+        )
+        val file = download("manifest.mpd", "manifest.mpd")
+        assertEquals("manifest.mp4", file.name)
+        verify(ffmpeg, file, listOf("tur", "eng"))
+    }
+
+    /** Görüntü SegmentList bayt aralıklarıyla, ses SegmentBase ile tek dosya olarak tanımlı. */
+    @Test fun dashSingleFileTracksAreMergedWithFfmpeg() = runBlocking {
+        val ffmpeg = Ffmpeg.find()
+        assumeTrue("ffmpeg yok", ffmpeg != null)
+        val mpd = File(media, "single.mpd")
+        run(
+            ffmpeg!!.path, "-hide_banner", "-loglevel", "error",
+            "-f", "lavfi", "-i", "testsrc=size=320x240:rate=25:duration=8",
+            "-f", "lavfi", "-i", "sine=frequency=440:duration=8",
+            "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-g", "25", "-c:a", "aac",
+            "-f", "dash", "-single_file", "1", "-seg_duration", "2",
+            "-adaptation_sets", "id=0,streams=v id=1,streams=a", mpd.name, dir = media,
+        )
+        val audioList = Regex("""single-stream1\.mp4</BaseURL>\s*<SegmentList.*?</SegmentList>""", RegexOption.DOT_MATCHES_ALL)
+        val text = mpd.readText()
+        assertTrue(text, audioList.containsMatchIn(text))
+        mpd.writeText(audioList.replace(text) { it.value.substringBefore("<SegmentList") + "<SegmentBase/>" })
+        val file = download("single.mpd", "Tek.mpd")
+        assertEquals("Tek.mp4", file.name)
+        verify(ffmpeg, file, emptyList())
+    }
+
+    private suspend fun download(path: String, name: String): File {
         val app = DesktopApp(File(root, "data"), File(root, "dl"))
         val target = File(root, "out")
-        val url = "http://127.0.0.1:${server.address.port}/master.m3u8"
-        app.controller.enqueue(listOf(DownloadItem(url = url, fileName = "Dağ (240p).ts", userNamed = true, storageKind = StorageKind.PATH, dirRef = target.path)))
+        val url = "http://127.0.0.1:${server.address.port}/$path"
+        app.controller.enqueue(listOf(DownloadItem(url = url, fileName = name, userNamed = true, storageKind = StorageKind.PATH, dirRef = target.path)))
 
         val until = System.currentTimeMillis() + 60_000
         var item = app.repository.items.value.first()
@@ -89,16 +151,21 @@ class MuxTest {
         }
         assertEquals(item.errorMessage, DownloadStatus.COMPLETED, item.status)
         val file = File(item.fileRef!!)
-        assertEquals("Dağ (240p).mp4", file.name)
         assertEquals(file.length(), item.totalBytes)
         assertEquals("yalnızca birleşmiş dosya kalmalı", listOf(file.name), target.list()!!.toList())
+        return file
+    }
 
+    /** Bir görüntü ve [languages] dillerinde (boşsa dil etiketsiz bir) ses izi, yaklaşık 8 saniye. */
+    private fun verify(ffmpeg: File, file: File, languages: List<String>) {
         val ffprobe = File(ffmpeg.parentFile, ffmpeg.name.replace("ffmpeg", "ffprobe"))
         val info = Json.parseToJsonElement(run(ffprobe.path, "-v", "error", "-show_streams", "-show_format", "-of", "json", file.path)).jsonObject
         val streams = info["streams"]!!.jsonArray.map { it.jsonObject }
-        assertEquals(listOf("video", "audio", "audio"), streams.map { it["codec_type"]!!.jsonPrimitive.content })
-        val languages = streams.drop(1).map { it["tags"]!!.jsonObject["language"]!!.jsonPrimitive.content }
-        assertEquals(listOf("tur", "eng"), languages)
+        val audioCount = languages.size.coerceAtLeast(1)
+        assertEquals(listOf("video") + List(audioCount) { "audio" }, streams.map { it["codec_type"]!!.jsonPrimitive.content })
+        if (languages.isNotEmpty()) {
+            assertEquals(languages, streams.drop(1).map { it["tags"]!!.jsonObject["language"]!!.jsonPrimitive.content })
+        }
         val duration = info["format"]!!.jsonObject["duration"]!!.jsonPrimitive.content.toDouble()
         assertTrue("süre: $duration", duration in 7.5..8.6)
     }
