@@ -22,3 +22,4 @@ dependencyResolutionManagement {
 rootProject.name = "Saganak"
 include(":engine")
 include(":app")
+include(":desktop")
