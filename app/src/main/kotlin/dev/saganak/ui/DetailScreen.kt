@@ -191,7 +191,7 @@ fun DetailScreen(vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: (
                     }
                 if (threads.isNotEmpty()) PartsTable(
                     threads, connections = if (item.singleReason() != null) 1 else item.connections, running = live != null,
-                    serverLimit = live?.serverLimit ?: 0, onVerify = onVerify.takeUnless { verified },
+                    serverLimit = live?.serverLimit ?: 0,
                 )
             }
 
@@ -500,7 +500,7 @@ private fun LimitsDialog(vm: MainViewModel, item: DownloadItem, onDone: () -> Un
  * Katlıyken yalnızca çalışan parçalar görünür; sağ üstteki düğme hepsini gösterir.
  */
 @Composable
-private fun PartsTable(threads: List<ThreadStats>, connections: Int, running: Boolean, serverLimit: Int, onVerify: (() -> Unit)?) {
+private fun PartsTable(threads: List<ThreadStats>, connections: Int, running: Boolean, serverLimit: Int) {
     val colors = MaterialTheme.colorScheme
     val isWorking = { t: ThreadStats -> t.state == ThreadState.RECEIVING || t.state == ThreadState.CONNECTING }
     val indexed = threads.withIndex().toList()
@@ -560,7 +560,7 @@ private fun PartsTable(threads: List<ThreadStats>, connections: Int, running: Bo
                     if (row < shown.lastIndex) HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.4f))
                 }
                 if (summarized.isNotEmpty()) {
-                    WaitingSummary(summarized.map { it.value }, running, onVerify, Modifier.padding(top = if (shown.isEmpty()) 0.dp else 8.dp, bottom = 4.dp))
+                    WaitingSummary(summarized.map { it.value }, running, Modifier.padding(top = if (shown.isEmpty()) 0.dp else 8.dp, bottom = 4.dp))
                 }
                 listedAfterCard.forEachIndexed { row, (i, t) ->
                     if (row > 0 || shown.isNotEmpty() && summarized.isEmpty()) HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.4f))
@@ -600,7 +600,7 @@ private fun DoneSummary(parts: List<ThreadStats>, modifier: Modifier = Modifier)
 
 /** Çalışmayan (reddedilen, sırada bekleyen ya da durdurulan) parçaların tek kartta özeti. */
 @Composable
-private fun WaitingSummary(parts: List<ThreadStats>, running: Boolean, onVerify: (() -> Unit)?, modifier: Modifier = Modifier) {
+private fun WaitingSummary(parts: List<ThreadStats>, running: Boolean, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val now = System.currentTimeMillis()
     val nextRetry = parts.filter { it.state == ThreadState.REFUSED && it.retryAt > now }.minOfOrNull { it.retryAt }
@@ -625,7 +625,6 @@ private fun WaitingSummary(parts: List<ThreadStats>, running: Boolean, onVerify:
         if (reply != null) {
             Text(stringResource(R.string.error_server_reply), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
             Text(reply, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), color = colors.onSurface)
-            if (onVerify != null && asksVerification(reply)) VerifyButton(onVerify)
         }
     }
 }
