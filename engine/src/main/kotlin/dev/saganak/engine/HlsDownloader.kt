@@ -74,6 +74,8 @@ class RateGate(
     private var pauseUntil = initial?.bannedUntil ?: 0L
     private var strikes = 0
     private var successes = 0
+    /** Son yasaktan (ya da başlangıçtan) beri gönderilen istekler. */
+    private var sinceBan = 0
     private val starts = ArrayDeque<Long>()
 
     val limit: Int get() = synchronized(lock) { allowed }
@@ -99,6 +101,7 @@ class RateGate(
                         now < nextStart -> nextStart - now
                         running < allowed -> {
                             running++
+                            sinceBan++
                             nextStart = now + intervalMs
                             starts.addLast(now)
                             while (starts.size > 20) starts.removeFirst()
@@ -125,10 +128,17 @@ class RateGate(
                 if (++successes % SLOW_START_STEP == 0 && allowed < maxConcurrent) allowed++
                 return
             }
-            if (++successes < RECOVER_EVERY || (allowed >= maxConcurrent && (longBan || intervalMs == 0L))) return
+            val floor = if (longBan) maxOf(minIntervalMs, LONG_BAN_INTERVAL_MS) else 0L
+            val atBest = allowed >= maxConcurrent && intervalMs <= floor
+            if (++successes < (if (longBan) LONG_BAN_RECOVER_EVERY else RECOVER_EVERY) || atBest) return
             successes = 0
             if (allowed < maxConcurrent) allowed++
-            if (!longBan && intervalMs > 0) intervalMs = (intervalMs * 9 / 10).let { if (it < minIntervalMs) 0 else it }
+            intervalMs = when {
+                intervalMs <= floor -> intervalMs
+                // Uzun yasak koyan sunucuda saniyede bir isteğin altına inilmez.
+                longBan -> maxOf(floor, intervalMs * 8 / 10)
+                else -> (intervalMs * 9 / 10).let { if (it < minIntervalMs) 0 else it }
+            }
             Limits(allowed, intervalMs, longBan, pauseUntil)
         }
         onLearned(learned)
@@ -139,18 +149,27 @@ class RateGate(
         val result = synchronized(lock) {
             val now = System.currentTimeMillis()
             if (now < pauseUntil) return null
-            everLimited = true
-            strikes++
             successes = 0
             val backoff = if (retryAfterMs > 0) retryAfterMs.coerceAtMost(60 * 60_000L)
-            else minOf(baseBackoffMs * 12, baseBackoffMs shl minOf(strikes - 1, 4))
+            else minOf(baseBackoffMs * 12, baseBackoffMs shl minOf(strikes, 4))
             longBan = longBan || backoff >= 60_000
+            pauseUntil = now + backoff
+            // İlk istek dalgası reddedildiyse bu, önceden süren (uygulama kapalıyken ya da tarayıcıda başlamış) bir
+            // yasaktır; hızımız suçlu değildir, ayar değişmez.
+            val leftover = sinceBan <= allowed
+            sinceBan = 0
+            if (leftover) {
+                starts.clear()
+                return@synchronized backoff to Limits(allowed, intervalMs, longBan, pauseUntil)
+            }
+            everLimited = true
+            strikes++
             val observed = if (starts.size >= 2) (starts.last() - starts.first()) / (starts.size - 1) else 0
             // Uzun yasak koyan sunucuda deneme pahalıdır: en fazla saniyede bir istek.
             val floor = if (longBan) maxOf(minIntervalMs, LONG_BAN_INTERVAL_MS) else minIntervalMs
             intervalMs = maxOf(intervalMs * 2, observed * if (longBan) 8 else 2, floor).coerceAtMost(60_000)
             allowed = (allowed / 2).coerceAtLeast(1)
-            pauseUntil = now + backoff
+            starts.clear()
             backoff to Limits(allowed, intervalMs, longBan, pauseUntil)
         }
         onLearned(result.second)
@@ -162,6 +181,7 @@ class RateGate(
 
     companion object {
         const val RECOVER_EVERY = 50
+        const val LONG_BAN_RECOVER_EVERY = 20
         const val SLOW_START = 2
         const val SLOW_START_STEP = 4
         const val LONG_BAN_INTERVAL_MS = 1_000L

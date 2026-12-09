@@ -194,6 +194,20 @@ class HlsTest {
         assertTrue(banned.waitingMs() > 4 * 60_000L)
     }
 
+    @Test fun leftoverBanDoesNotSlowDownAndLongBanGapRecovers(): Unit = runBlocking {
+        val gate = RateGate(8, initial = RateGate.Limits(3, 1_000, longBan = true), minIntervalMs = 1)
+        gate.acquire(); gate.release()
+        gate.limited(5 * 60_000L)
+        assertEquals("önceden süren yasak hızı değiştirmemeli", 1_000L, gate.interval)
+        assertEquals(3, gate.limit)
+
+        val slow = RateGate(8, initial = RateGate.Limits(3, 8_000, longBan = true), minIntervalMs = 1)
+        repeat(RateGate.LONG_BAN_RECOVER_EVERY) { slow.succeeded() }
+        assertEquals(6_400L, slow.interval)
+        repeat(RateGate.LONG_BAN_RECOVER_EVERY * 20) { slow.succeeded() }
+        assertEquals("saniyede birin altına inilmez", RateGate.LONG_BAN_INTERVAL_MS, slow.interval)
+    }
+
     @Test fun banOutlivesRestart() {
         val saved = ArrayList<RateGate.Limits>()
         val before = RateGate(8) { saved += it }
