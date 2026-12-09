@@ -47,7 +47,23 @@ compose.desktop {
             targetFormats(TargetFormat.Msi, TargetFormat.Dmg, TargetFormat.Deb)
             packageName = "Saganak"
             packageVersion = "0.1.0"
-            vendor = "Sağanak"
+            description = "Saganak indirme yöneticisi"
+            vendor = "Saganak"
+            modules("java.instrument", "jdk.unsupported", "jdk.localedata")
+            windows {
+                iconFile.set(project.file("icons/saganak.ico"))
+                menuGroup = "Saganak"
+                perUserInstall = true
+                shortcut = true
+                upgradeUuid = "118c6827-548b-415d-b37f-7cf07d4f5857"
+            }
+            macOS {
+                iconFile.set(project.file("icons/saganak.icns"))
+                bundleID = "dev.saganak.desktop"
+            }
+            linux {
+                iconFile.set(project.file("icons/saganak.png"))
+            }
         }
     }
 }

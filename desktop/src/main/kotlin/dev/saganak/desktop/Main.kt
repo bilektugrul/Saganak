@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Settings
@@ -142,11 +141,12 @@ fun main(args: Array<String>) {
         val settings by vm.settings.collectAsState()
         val state = rememberWindowState(size = DpSize(1180.dp, 760.dp))
         val tray = isTraySupported
+        val icon = rememberVectorPainter(AppIcon)
 
         if (tray) {
             Tray(
                 state = services.trayState,
-                icon = rememberVectorPainter(Icons.Filled.Download),
+                icon = icon,
                 tooltip = "Sağanak",
                 onAction = { visible.value = true },
                 menu = {
@@ -161,6 +161,7 @@ fun main(args: Array<String>) {
             visible = visible.value,
             state = state,
             title = "Sağanak",
+            icon = icon,
         ) {
             window.minimumSize = java.awt.Dimension(720, 480)
             LaunchedEffect(Unit) {

@@ -40,7 +40,12 @@ JDK 17 veya üzeri ve Android SDK gerekir. SDK yolu `local.properties` dosyasın
 ./gradlew :app:assembleRelease   # app/build/outputs/apk/release/app-release.apk
 ./gradlew :app:assembleDebug
 ./gradlew :engine:test           # indirme motorunun testleri
+./gradlew :desktop:run           # masaüstü uygulaması
+./gradlew :desktop:packageMsi    # desktop/build/compose/binaries/main/msi/Saganak-<sürüm>.msi
 ```
+
+Masaüstü paketleri (`packageMsi`, `packageDmg`, `packageDeb`) yalnızca kendi işletim sisteminde derlenir.
+Ayrı ses izli akışları birleştirmek için `ffmpeg` PATH'te olmalıdır.
 
 ## Yapı
 
