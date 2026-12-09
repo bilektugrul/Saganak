@@ -8,6 +8,8 @@ import okhttp3.Credentials
 import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
@@ -50,7 +52,9 @@ object Http {
             .build()
     }
 
-    fun requestBuilder(url: String, options: RequestOptions): Request.Builder {
+    fun requestBuilder(url: String, options: RequestOptions): Request.Builder = requestBuilder(url.toHttpUrl(), options)
+
+    fun requestBuilder(url: HttpUrl, options: RequestOptions): Request.Builder {
         val b = Request.Builder().url(url)
         b.header("User-Agent", options.userAgent?.takeIf { it.isNotBlank() } ?: DEFAULT_USER_AGENT)
         // Sıkıştırma kapalı: aksi halde boyut ve bayt konumları gerçek dosyayla uyuşmaz.

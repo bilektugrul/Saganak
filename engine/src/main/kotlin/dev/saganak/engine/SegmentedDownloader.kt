@@ -12,6 +12,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import java.io.IOException
@@ -69,6 +70,8 @@ class SegmentedDownloader(
 
     @Volatile private var failed = false
     @Volatile private var knownTotal: Long = spec.totalLength
+    /** Adres bir kez çözümlenir; her parça isteğinde yeniden ayrıştırılmaz. */
+    private val httpUrl by lazy { spec.url.toHttpUrl() }
     @Volatile private var refusedAny = false
     @Volatile private var reportedLimit = 0
     private val peakReceiving = AtomicInteger(0)
@@ -322,7 +325,7 @@ class SegmentedDownloader(
     private suspend fun streamRange(seg: Seg): Boolean {
         val from = seg.pos
         val to = seg.end
-        val builder = Http.requestBuilder(spec.url, spec.options)
+        val builder = Http.requestBuilder(httpUrl, spec.options)
         val sendRange = spec.canSegment || from > 0
         if (sendRange) {
             builder.header("Range", if (to >= 0) "bytes=$from-$to" else "bytes=$from-")
