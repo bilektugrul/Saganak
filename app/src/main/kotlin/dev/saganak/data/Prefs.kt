@@ -36,6 +36,7 @@ data class Settings(
     val conflictPolicy: ConflictPolicy = ConflictPolicy.RENAME,
     val clipboardDetection: Boolean = true,
     val notifyPerDownload: Boolean = true,
+    val verboseLog: Boolean = false,
     val sortOrder: SortOrder = SortOrder.DATE_DESC,
 )
 
@@ -85,6 +86,7 @@ class Prefs(context: Context) {
             conflictPolicy = enumOr(sp.getString("conflict", null), d.conflictPolicy),
             clipboardDetection = sp.getBoolean("clipboard", d.clipboardDetection),
             notifyPerDownload = sp.getBoolean("notify_each", d.notifyPerDownload),
+            verboseLog = sp.getBoolean("verbose_log", d.verboseLog),
             sortOrder = enumOr(sp.getString("sort", null), d.sortOrder),
         )
     }
@@ -113,6 +115,7 @@ class Prefs(context: Context) {
         putString("conflict", s.conflictPolicy.name)
         putBoolean("clipboard", s.clipboardDetection)
         putBoolean("notify_each", s.notifyPerDownload)
+        putBoolean("verbose_log", s.verboseLog)
         putString("sort", s.sortOrder.name)
     }
 
