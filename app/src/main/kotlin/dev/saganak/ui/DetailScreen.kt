@@ -1,5 +1,6 @@
 package dev.saganak.ui
 
+import dev.saganak.core.errorText
 import dev.saganak.core.str
 import dev.saganak.resources.*
 import dev.saganak.resources.Res
@@ -96,7 +97,6 @@ import dev.saganak.data.ErrorKind
 import dev.saganak.engine.ChecksumType
 import dev.saganak.engine.Format
 import dev.saganak.engine.ResumeSupport
-import dev.saganak.service.Notifier
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
@@ -147,7 +147,7 @@ fun DetailScreen(vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: (
                 Column(Modifier.weight(1f)) {
                     SelectionContainer { Text(item.fileName, style = MaterialTheme.typography.titleMedium) }
                     Text(
-                        if (item.status == DownloadStatus.FAILED || item.errorKind != null) stringResource(Notifier.errorText(item.errorKind))
+                        if (item.status == DownloadStatus.FAILED || item.errorKind != null) stringResource(errorText(item.errorKind))
                         else statusLabel(item.status),
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (item.errorKind != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -712,7 +712,7 @@ private fun ErrorCard(item: DownloadItem, verified: Boolean, onVerify: () -> Uni
         val onColor = if (retrying) colors.onTertiaryContainer else colors.onErrorContainer
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                if (retrying) stringResource(Res.string.error_retrying) else stringResource(Notifier.errorText(item.errorKind)),
+                if (retrying) stringResource(Res.string.error_retrying) else stringResource(errorText(item.errorKind)),
                 style = MaterialTheme.typography.titleSmall, color = onColor,
             )
             explanation?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = onColor) }

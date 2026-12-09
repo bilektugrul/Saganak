@@ -1,0 +1,28 @@
+package dev.saganak.core
+
+import dev.saganak.data.DownloadItem
+import dev.saganak.data.ErrorKind
+import dev.saganak.resources.*
+import dev.saganak.resources.Res
+import org.jetbrains.compose.resources.StringResource
+
+interface DownloadNotifier {
+    fun completed(item: DownloadItem)
+    fun failed(item: DownloadItem)
+    fun resumeNeeded(timeout: Boolean)
+    fun cancel(id: Long)
+}
+
+fun errorText(kind: ErrorKind?): StringResource = when (kind) {
+    ErrorKind.NETWORK -> Res.string.error_network
+    ErrorKind.LINK_EXPIRED -> Res.string.error_link_expired
+    ErrorKind.HTTP -> Res.string.error_http
+    ErrorKind.CHALLENGE -> Res.string.error_challenge
+    ErrorKind.FILE_CHANGED -> Res.string.error_file_changed
+    ErrorKind.RESUME_UNSUPPORTED -> Res.string.error_resume_unsupported
+    ErrorKind.STORAGE -> Res.string.error_storage
+    ErrorKind.CHECKSUM_MISMATCH -> Res.string.error_checksum
+    ErrorKind.SYSTEM_TIMEOUT -> Res.string.error_system_timeout
+    ErrorKind.BACKGROUND_RESTRICTED -> Res.string.error_background
+    ErrorKind.UNKNOWN, null -> Res.string.error_unknown
+}

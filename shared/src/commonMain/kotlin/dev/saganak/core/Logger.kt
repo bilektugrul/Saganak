@@ -3,10 +3,6 @@ package dev.saganak.core
 import dev.saganak.resources.*
 import dev.saganak.resources.Res
 import org.jetbrains.compose.resources.StringResource
-import android.content.Context
-import android.os.Build
-import android.util.Log
-import dev.saganak.BuildConfig
 import dev.saganak.data.DownloadItem
 import dev.saganak.data.LogCategory
 import dev.saganak.data.LogDb
@@ -34,7 +30,7 @@ import java.util.Locale
  * Uygulama günlüğü. [log] çağıranı bloklamaz: kayıtlar tek bir yazıcıda toplanıp toplu yazılır,
  * aynı indirmenin aynı mesajı kısa sürede tekrar gelirse yeni satır yerine tekrar sayacı artar.
  */
-class Logger(private val context: Context, private val db: LogDb, private val prefs: Prefs) {
+class Logger(private val platform: Platform, private val db: LogDb, private val prefs: Prefs) {
 
     private class Seen(val rowId: Long, var last: Long)
 
@@ -55,7 +51,7 @@ class Logger(private val context: Context, private val db: LogDb, private val pr
                 delay(FLUSH_DELAY_MS)
                 val batch = arrayListOf(first)
                 while (batch.size < MAX_BATCH) batch += channel.tryReceive().getOrNull() ?: break
-                runCatching { write(batch) }.onFailure { Log.w(TAG, "log yazılamadı", it) }
+                runCatching { write(batch) }.onFailure { platform.debugLog(LogLevel.WARN, "log yazılamadı", it) }
             }
         }
     }
@@ -67,7 +63,7 @@ class Logger(private val context: Context, private val db: LogDb, private val pr
             downloadId = item?.id, title = item?.fileName, message = mask(message),
             detail = detail?.let { mask(it).take(MAX_DETAIL) }, repeat = 1,
         )
-        if (BuildConfig.DEBUG) Log.println(level.priority(), TAG, "[${category.name}] ${item?.id ?: "-"} ${entry.message}")
+        if (platform.debug) platform.debugLog(level, "[${category.name}] ${item?.id ?: "-"} ${entry.message}")
         channel.trySend(entry)
     }
 
@@ -102,14 +98,14 @@ class Logger(private val context: Context, private val db: LogDb, private val pr
     /** Süzgece uyan kayıtları düz metin dosyasına yazar (paylaşmak için). */
     suspend fun export(filter: LogFilter, heading: String?): File = withContext(Dispatchers.IO) {
         val entries = db.query(filter.copy(limit = MAX_ROWS)).asReversed()
-        val dir = File(context.cacheDir, "logs").apply { mkdirs() }
+        val dir = File(platform.cacheDir, "logs").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
         val file = File(dir, "saganak-$stamp.txt")
         val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
         file.bufferedWriter().use { w ->
-            w.appendLine("Sağanak ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-            w.appendLine("Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL}")
+            w.appendLine("Sağanak ${platform.appVersion}")
+            w.appendLine(platform.systemInfo)
             w.appendLine("${time.format(Date())} · ${heading ?: "-"} · ${filter.minLevel.name}+")
             w.appendLine()
             for (e in entries) {
@@ -169,15 +165,7 @@ class Logger(private val context: Context, private val db: LogDb, private val pr
         _version.value++
     }
 
-    private fun LogLevel.priority() = when (this) {
-        LogLevel.DEBUG -> Log.DEBUG
-        LogLevel.INFO -> Log.INFO
-        LogLevel.WARN -> Log.WARN
-        LogLevel.ERROR -> Log.ERROR
-    }
-
     companion object {
-        private const val TAG = "Saganak"
         private const val FLUSH_DELAY_MS = 300L
         private const val MAX_BATCH = 500
         private const val MERGE_WINDOW_MS = 10_000L

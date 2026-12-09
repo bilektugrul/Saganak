@@ -1,5 +1,6 @@
 package dev.saganak.ui
 
+import dev.saganak.core.errorText
 import dev.saganak.resources.*
 import dev.saganak.resources.Res
 import org.jetbrains.compose.resources.pluralStringResource
@@ -96,7 +97,6 @@ import dev.saganak.engine.FileCategory
 import dev.saganak.engine.Format
 import dev.saganak.engine.ResumeSupport
 import dev.saganak.engine.UrlPatterns
-import dev.saganak.service.Notifier
 import dev.saganak.ui.theme.LocalSettings
 import java.text.DateFormat
 import java.util.Date
@@ -522,8 +522,8 @@ private fun subtitle(item: DownloadItem, live: LiveStats?, downloaded: Long, tot
             }
         }
         DownloadStatus.COMPLETED -> Format.bytes(item.totalBytes) + " · " + statusLabel(item.status)
-        DownloadStatus.FAILED -> stringResource(Notifier.errorText(item.errorKind))
-        DownloadStatus.PAUSED -> if (item.errorKind != null) stringResource(Notifier.errorText(item.errorKind)) else "$size · ${statusLabel(item.status)}"
+        DownloadStatus.FAILED -> stringResource(errorText(item.errorKind))
+        DownloadStatus.PAUSED -> if (item.errorKind != null) stringResource(errorText(item.errorKind)) else "$size · ${statusLabel(item.status)}"
         else -> "$size · ${statusLabel(item.status)}"
     }
 }

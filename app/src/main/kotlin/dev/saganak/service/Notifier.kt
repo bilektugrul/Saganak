@@ -4,7 +4,6 @@ import dev.saganak.core.plural
 import dev.saganak.core.str
 import dev.saganak.resources.*
 import dev.saganak.resources.Res
-import org.jetbrains.compose.resources.StringResource
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -17,7 +16,9 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import dev.saganak.MainActivity
 import dev.saganak.R
+import dev.saganak.core.DownloadNotifier
 import dev.saganak.core.LiveStats
+import dev.saganak.core.errorText
 import dev.saganak.data.DownloadItem
 import dev.saganak.data.DownloadStatus
 import dev.saganak.data.ErrorKind
@@ -30,7 +31,7 @@ class Notifier(
     private val context: Context,
     private val storage: StorageManager,
     private val prefs: Prefs,
-) {
+) : DownloadNotifier {
     private val nm = context.getSystemService(NotificationManager::class.java)
     private val posted = HashSet<Long>()
 
@@ -147,7 +148,7 @@ class Notifier(
         }
     }
 
-    fun completed(item: DownloadItem) {
+    override fun completed(item: DownloadItem) {
         synchronized(posted) { posted.remove(item.id) }
         if (!canPost()) return
         val uri = storage.contentUri(item)
@@ -173,7 +174,7 @@ class Notifier(
         nm.notify(notifId(item.id), b.build())
     }
 
-    fun failed(item: DownloadItem) {
+    override fun failed(item: DownloadItem) {
         synchronized(posted) { posted.remove(item.id) }
         if (!canPost()) return
         val n = NotificationCompat.Builder(context, CH_ALERT)
@@ -188,7 +189,7 @@ class Notifier(
     }
 
     /** Sistem arka plan indirmesini durdurdu; kullanıcı dokununca devam edilir. */
-    fun resumeNeeded(timeout: Boolean) {
+    override fun resumeNeeded(timeout: Boolean) {
         if (!canPost()) return
         val n = NotificationCompat.Builder(context, CH_ALERT)
             .setSmallIcon(R.drawable.ic_stat_download)
@@ -201,7 +202,7 @@ class Notifier(
         nm.notify(ID_NOTICE, n)
     }
 
-    fun cancel(id: Long) {
+    override fun cancel(id: Long) {
         synchronized(posted) { posted.remove(id) }
         nm.cancel(notifId(id))
     }
@@ -215,19 +216,5 @@ class Notifier(
         const val GROUP_ACTIVE = "dev.saganak.ACTIVE"
         const val ID_FOREGROUND = 1
         const val ID_NOTICE = 2
-
-        fun errorText(kind: ErrorKind?): StringResource = when (kind) {
-            ErrorKind.NETWORK -> Res.string.error_network
-            ErrorKind.LINK_EXPIRED -> Res.string.error_link_expired
-            ErrorKind.HTTP -> Res.string.error_http
-            ErrorKind.CHALLENGE -> Res.string.error_challenge
-            ErrorKind.FILE_CHANGED -> Res.string.error_file_changed
-            ErrorKind.RESUME_UNSUPPORTED -> Res.string.error_resume_unsupported
-            ErrorKind.STORAGE -> Res.string.error_storage
-            ErrorKind.CHECKSUM_MISMATCH -> Res.string.error_checksum
-            ErrorKind.SYSTEM_TIMEOUT -> Res.string.error_system_timeout
-            ErrorKind.BACKGROUND_RESTRICTED -> Res.string.error_background
-            ErrorKind.UNKNOWN, null -> Res.string.error_unknown
-        }
     }
 }

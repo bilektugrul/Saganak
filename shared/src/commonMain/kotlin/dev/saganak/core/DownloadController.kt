@@ -2,8 +2,6 @@ package dev.saganak.core
 
 import dev.saganak.resources.*
 import dev.saganak.resources.Res
-import android.content.Context
-import android.database.sqlite.SQLiteDatabase
 import dev.saganak.data.DownloadItem
 import dev.saganak.data.DownloadRepository
 import dev.saganak.data.DownloadStatus
@@ -21,9 +19,7 @@ import dev.saganak.engine.SegmentState
 import dev.saganak.engine.SegmentedDownloader
 import dev.saganak.engine.SpeedMeter
 import dev.saganak.engine.Throttle
-import dev.saganak.service.DownloadService
-import dev.saganak.service.Notifier
-import dev.saganak.storage.StorageManager
+import dev.saganak.storage.Storage
 import kotlinx.coroutines.CancellationException
 import dev.saganak.data.LogCategory
 import dev.saganak.data.LogLevel
@@ -90,13 +86,13 @@ sealed interface RefreshResult {
  * Çalışan her indirme kendi coroutine'inde [SegmentedDownloader] ile yürütülür.
  */
 class DownloadController(
-    private val context: Context,
+    private val platform: Platform,
     private val repo: DownloadRepository,
     private val prefs: Prefs,
-    private val storage: StorageManager,
+    private val storage: Storage,
     private val network: NetworkMonitor,
     private val scheduler: Scheduler,
-    private val notifier: Notifier,
+    private val notifier: DownloadNotifier,
     private val stats: StatsRecorder,
     private val log: Logger,
 ) {
@@ -167,7 +163,7 @@ class DownloadController(
         // Bağlantıları kapatmak TLS kapanış kaydı gönderir; ana iş parçacığında yapılamaz.
         scope.launch(Dispatchers.IO) {
             if (running.isEmpty()) client.connectionPool.evictAll()
-            SQLiteDatabase.releaseMemory()
+            platform.releaseMemory()
         }
     }
 
@@ -436,7 +432,7 @@ class DownloadController(
                     slots--
                 }
                 publishActive()
-                if (running.isNotEmpty() && !DownloadService.isRunning && !DownloadService.start(context)) {
+                if (running.isNotEmpty() && !platform.keepAlive()) {
                     log.log(LogLevel.ERROR, LogCategory.SYSTEM, Res.string.log_fg_denied)
                     launched.forEach {
                         it.stopReason = StopReason.BACKGROUND
@@ -477,7 +473,7 @@ class DownloadController(
             it.copy(status = DownloadStatus.FAILED, errorKind = kind, errorMessage = message, activeMs = r?.activeMs() ?: it.activeMs)
         } ?: return
         log.log(
-            LogLevel.ERROR, kind.logCategory(), Res.string.log_failed, str(Notifier.errorText(kind)),
+            LogLevel.ERROR, kind.logCategory(), Res.string.log_failed, str(errorText(kind)),
             item = item, detail = message,
         )
         stats.fileFinished(item, completed = false)

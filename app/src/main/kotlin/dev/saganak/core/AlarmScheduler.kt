@@ -10,7 +10,7 @@ import android.provider.Settings
 import dev.saganak.service.ScheduleReceiver
 
 /** Zamanlanmış indirmeler için tam zamanlı alarmlar. */
-class Scheduler(private val context: Context) {
+class AlarmScheduler(private val context: Context) : Scheduler {
 
     private val alarms = context.getSystemService(AlarmManager::class.java)
 
@@ -22,7 +22,7 @@ class Scheduler(private val context: Context) {
             Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))
         else null
 
-    fun schedule(id: Long, atMillis: Long) {
+    override fun schedule(id: Long, atMillis: Long) {
         val pi = pendingIntent(id)
         if (canScheduleExact()) {
             alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pi)
@@ -31,7 +31,7 @@ class Scheduler(private val context: Context) {
         }
     }
 
-    fun cancel(id: Long) = alarms.cancel(pendingIntent(id))
+    override fun cancel(id: Long) = alarms.cancel(pendingIntent(id))
 
     private fun pendingIntent(id: Long): PendingIntent {
         val intent = Intent(context, ScheduleReceiver::class.java)

@@ -3,6 +3,7 @@ package dev.saganak.storage
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.media.MediaScannerConnection
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -14,10 +15,9 @@ import androidx.core.content.FileProvider
 import androidx.documentfile.provider.DocumentFile
 import dev.saganak.data.DownloadItem
 import dev.saganak.data.StorageKind
-import dev.saganak.engine.FileCategory
 import java.io.File
 
-class StorageManager(private val context: Context) {
+class StorageManager(private val context: Context) : Storage {
 
     val authority: String = "${context.packageName}.files"
 
@@ -37,29 +37,20 @@ class StorageManager(private val context: Context) {
         StorageKind.VAULT -> vaultDir().absolutePath
     }
 
-    fun target(item: DownloadItem): DownloadTarget {
+    override fun target(item: DownloadItem): DownloadTarget {
         val base = item.dirRef
         return when (item.storageKind) {
             StorageKind.SAF -> SafTarget(context, Uri.parse(requireNotNull(base) { "SAF klasörü seçilmemiş" }), item.subDir)
-            StorageKind.VAULT -> FileTarget(context, File(base ?: vaultDir().absolutePath).withSub(item.subDir), scanMedia = false)
+            StorageKind.VAULT -> FileTarget(File(base ?: vaultDir().absolutePath).withSub(item.subDir))
             StorageKind.DEFAULT, StorageKind.PATH -> {
                 val dir = File(base ?: defaultDir(false).absolutePath).withSub(item.subDir)
-                FileTarget(context, dir, scanMedia = !isHiddenPath(dir))
+                val scan = !Folders.isHiddenPath(dir)
+                FileTarget(dir) { if (scan) MediaScannerConnection.scanFile(context, arrayOf(it.absolutePath), null, null) }
             }
         }
     }
 
     private fun File.withSub(sub: String?) = if (sub.isNullOrBlank()) this else File(this, sub)
-
-    fun categoryFolder(category: FileCategory): String = when (category) {
-        FileCategory.VIDEO -> "Video"
-        FileCategory.MUSIC -> "Müzik"
-        FileCategory.DOCUMENT -> "Belgeler"
-        FileCategory.ARCHIVE -> "Arşivler"
-        FileCategory.APP -> "Uygulamalar"
-        FileCategory.IMAGE -> "Görseller"
-        FileCategory.OTHER -> "Diğer"
-    }
 
     /** Kullanıcıya gösterilecek kısa konum metni. */
     fun describe(kind: StorageKind, dirRef: String?): String = when (kind) {
@@ -111,44 +102,7 @@ class StorageManager(private val context: Context) {
         return if (item.storageKind == StorageKind.SAF) target(item).exists(ref) else File(ref).exists()
     }
 
-    fun deleteFiles(item: DownloadItem) {
-        val target = runCatching { target(item) }.getOrNull() ?: return
-        item.partRef?.let { target.delete(it) }
-        item.fileRef?.let { target.delete(it) }
-    }
-
     companion object {
         const val APP_FOLDER = "Sağanak"
-
-        fun isHiddenPath(dir: File): Boolean {
-            var f: File? = dir
-            while (f != null) {
-                if (f.name.startsWith(".")) return true
-                f = f.parentFile
-            }
-            return false
-        }
-
-        /** Nokta ile başlayan her üst klasöre `.nomedia` koyar; medya uygulamaları içeriği listelemez. */
-        fun ensureNoMediaForHidden(dir: File) {
-            var f: File? = dir
-            while (f != null) {
-                if (f.name.startsWith(".") && f.isDirectory) {
-                    val marker = File(f, ".nomedia")
-                    if (!marker.exists()) runCatching { marker.createNewFile() }
-                }
-                f = f.parentFile
-            }
-        }
-
-        /** Klasör oluşturur; [hidden] ise adın başına nokta ekler ve `.nomedia` yazar. */
-        fun createFolder(parent: File, name: String, hidden: Boolean): File? {
-            val clean = name.trim().trimStart('.').replace(Regex("[\\\\/:*?\"<>|]"), "_")
-            if (clean.isEmpty()) return null
-            val dir = File(parent, if (hidden) ".$clean" else clean)
-            if (!dir.isDirectory && !dir.mkdirs()) return null
-            if (hidden) ensureNoMediaForHidden(dir)
-            return dir
-        }
     }
 }

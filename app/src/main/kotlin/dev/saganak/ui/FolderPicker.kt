@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.saganak.data.StorageKind
+import dev.saganak.storage.Folders
 import dev.saganak.storage.StorageManager
 import java.io.File
 
@@ -231,7 +232,7 @@ fun FolderPickerDialog(storage: StorageManager, onPick: (File) -> Unit, onDismis
             },
             confirmButton = {
                 TextButton(enabled = name.isNotBlank(), onClick = {
-                    StorageManager.createFolder(dir, name, hidden)?.let { dir = it }
+                    Folders.createFolder(dir, name, hidden)?.let { dir = it }
                     refresh++
                     newFolder = false
                 }) { Text(stringResource(Res.string.action_create)) }
