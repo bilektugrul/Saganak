@@ -205,6 +205,8 @@ function onResponse(details) {
     size: Number.isFinite(length) ? length : null,
     name: fileNameOf(details.url, disposition),
     source: "network",
+    // Oynatıcı çoğu zaman başka alan adındaki bir çerçevededir; sunucu o çerçeveyi Referer olarak bekler.
+    referer: details.documentUrl || details.originUrl || null,
   });
 }
 
@@ -237,12 +239,12 @@ function onMessage(msg, sender) {
         t.page = msg.page;
         t.title = msg.title;
       }
-      for (const item of msg.items) upsert(tabId, item);
+      for (const item of msg.items) upsert(tabId, Object.assign({ referer: msg.page }, item));
       return undefined;
     }
     case "stream-event": {
       const tabId = sender.tab && sender.tab.id;
-      if (tabId != null) handleStreamEvent(tabId, msg.event);
+      if (tabId != null) handleStreamEvent(tabId, msg.event, msg.page);
       return undefined;
     }
     case "list": {
@@ -265,11 +267,11 @@ function onMessage(msg, sender) {
 
 // --- Akışların gerçek kaynağı ---
 
-function handleStreamEvent(tabId, ev) {
+function handleStreamEvent(tabId, ev, page) {
   const s = tabState(tabId).streams;
   switch (ev.kind) {
     case "manifest":
-      handleManifest(tabId, ev.url, ev.text);
+      handleManifest(tabId, ev.url, ev.text, page);
       break;
     case "mediasource":
     case "sourcebuffer": {
@@ -315,7 +317,7 @@ async function fetchManifest(tabId, url) {
   }
 }
 
-function handleManifest(tabId, url, text) {
+function handleManifest(tabId, url, text, referer = null) {
   const t = tabState(tabId);
   const s = t.streams;
   let parsed;
@@ -354,6 +356,7 @@ function handleManifest(tabId, url, text) {
     item = { url, kind: "stream", source: "network", name: "" };
     t.items.set(url, item);
   }
+  if (!item.referer && referer) item.referer = referer;
   item.kind = "stream";
   item.streamType = parsed.type.toUpperCase();
   item.variants = parsed.variants.map(({ url: u, label, width, height, bandwidth, codecs, direct }) => ({ url: u, label, width, height, bandwidth, codecs, direct }));
@@ -453,10 +456,27 @@ function stripRange(url) {
 
 const NATIVE_HOST = "dev.saganak";
 
-async function cookieHeader(url) {
+function siteOf(url) {
   try {
-    const cookies = await browser.cookies.getAll({ url, firstPartyDomain: null });
-    return cookies.map((c) => `${c.name}=${c.value}`).join("; ") || null;
+    const host = new URL(url).hostname.split(".");
+    return `${new URL(url).protocol}//${host.slice(-2).join(".")}`;
+  } catch (e) {
+    return null;
+  }
+}
+
+/** Sekmedeki çerçevenin gördüğü çerezler: bölümlenmemiş olanlar ve bu sekmenin sitesine ayrılmış bölüm. */
+async function cookieHeader(url, tabUrl) {
+  try {
+    const site = siteOf(tabUrl);
+    const all = await browser.cookies.getAll({ url, firstPartyDomain: null, partitionKey: {} });
+    const byName = new Map();
+    for (const c of all) {
+      const partition = c.partitionKey && c.partitionKey.topLevelSite;
+      if (partition && partition !== site) continue;
+      if (!byName.has(c.name) || partition) byName.set(c.name, c);
+    }
+    return [...byName.values()].map((c) => `${c.name}=${c.value}`).join("; ") || null;
   } catch (e) {
     return null;
   }
@@ -476,11 +496,11 @@ async function download(items, folder, tabId) {
   const files = items.filter((i) => !i.url.startsWith("blob:") && (i.kind !== "stream" || streamRequest(i)));
   const skipped = items.length - files.length;
   if (!files.length) return { via: "none", started: 0, skipped };
-  let referer = null;
-  try { referer = tabId != null ? (await browser.tabs.get(tabId)).url : null; } catch (e) { /* sekme kapanmış */ }
+  let tabUrl = null;
+  try { tabUrl = tabId != null ? (await browser.tabs.get(tabId)).url : null; } catch (e) { /* sekme kapanmış */ }
   const payload = await Promise.all(files.map(async (i) => {
     const req = i.kind === "stream" ? streamRequest(i) : { url: i.url, fileName: i.name || null };
-    return { url: req.url, fileName: req.fileName, referer, cookies: await cookieHeader(req.url) };
+    return { url: req.url, fileName: req.fileName, referer: i.referer || tabUrl, cookies: await cookieHeader(req.url, tabUrl) };
   }));
   let error;
   try {
