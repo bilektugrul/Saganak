@@ -26,6 +26,7 @@ import dev.saganak.engine.UrlPatterns
 import dev.saganak.ui.AddSheet
 import dev.saganak.ui.DetailScreen
 import dev.saganak.ui.LogScreen
+import dev.saganak.ui.StatsScreen
 import dev.saganak.ui.MainScreen
 import dev.saganak.ui.MainViewModel
 import dev.saganak.ui.PauseConfirmDialog
@@ -67,6 +68,7 @@ class MainActivity : ComponentActivity() {
                             vm = vm,
                             onOpenDetail = { stack.add(Screen.Detail(it)) },
                             onOpenSettings = { stack.add(Screen.Settings) },
+                            onOpenStats = { stack.add(Screen.Stats) },
                             onAdd = { vm.addRequest.value = it ?: "" },
                         )
                         is Screen.Detail -> DetailScreen(vm, screen.id, onOpenLog = { stack.add(Screen.Logs(screen.id)) }) { stack.removeAt(stack.lastIndex) }
@@ -75,6 +77,7 @@ class MainActivity : ComponentActivity() {
                             onCategory = { stack.add(if (it == SettingsCategory.LOGS) Screen.Logs(null) else Screen.SettingsPage(it)) },
                         )
                         is Screen.SettingsPage -> SettingsCategoryScreen(vm, screen.category) { stack.removeAt(stack.lastIndex) }
+                        Screen.Stats -> StatsScreen(vm) { stack.removeAt(stack.lastIndex) }
                         is Screen.Logs -> LogScreen(vm, screen.downloadId) { stack.removeAt(stack.lastIndex) }
                     }
                 }
@@ -125,6 +128,7 @@ class MainActivity : ComponentActivity() {
         data object Main : Screen
         data class Detail(val id: Long) : Screen
         data object Settings : Screen
+        data object Stats : Screen
         data class SettingsPage(val category: SettingsCategory) : Screen
         data class Logs(val downloadId: Long?) : Screen
     }

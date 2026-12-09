@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -105,6 +106,7 @@ fun MainScreen(
     vm: MainViewModel,
     onOpenDetail: (Long) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenStats: () -> Unit,
     onAdd: (String?) -> Unit,
 ) {
     val items by vm.visible.collectAsStateWithLifecycle()
@@ -210,6 +212,11 @@ fun MainScreen(
                                         vm.delete(all.filter { it.status == DownloadStatus.COMPLETED }.map { it.id }, DeleteMode.RECORD)
                                         menu = false
                                     },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.settings_stats)) },
+                                    leadingIcon = { Icon(Icons.Outlined.Insights, null) },
+                                    onClick = { onOpenStats(); menu = false },
                                 )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.settings)) },

@@ -42,7 +42,6 @@ import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.RestartAlt
@@ -95,8 +94,6 @@ import dev.saganak.ui.theme.Accents
 import dev.saganak.ui.theme.LocalSettings
 
 enum class SettingsCategory {
-    STATS,
-    LOGS,
     APPEARANCE,
     COLORS,
     DOWNLOADS,
@@ -104,6 +101,7 @@ enum class SettingsCategory {
     STORAGE,
     NOTIFICATIONS,
     PERMISSIONS,
+    LOGS,
     ABOUT,
     ;
 
@@ -127,7 +125,7 @@ enum class SettingsCategory {
                 categorySubfolders = d.categorySubfolders, conflictPolicy = d.conflictPolicy,
             )
             NOTIFICATIONS -> settings.copy(notifyPerDownload = d.notifyPerDownload)
-            STATS, LOGS, PERMISSIONS, ABOUT -> null
+            LOGS, PERMISSIONS, ABOUT -> null
         }
     }
 
@@ -137,7 +135,6 @@ enum class SettingsCategory {
 }
 
 private fun SettingsCategory.titleRes() = when (this) {
-    SettingsCategory.STATS -> R.string.settings_stats
     SettingsCategory.LOGS -> R.string.settings_logs
     SettingsCategory.APPEARANCE -> R.string.settings_appearance
     SettingsCategory.COLORS -> R.string.settings_colors
@@ -150,7 +147,6 @@ private fun SettingsCategory.titleRes() = when (this) {
 }
 
 private fun SettingsCategory.summaryRes() = when (this) {
-    SettingsCategory.STATS -> R.string.settings_summary_stats
     SettingsCategory.LOGS -> R.string.settings_summary_logs
     SettingsCategory.APPEARANCE -> R.string.settings_summary_appearance
     SettingsCategory.COLORS -> R.string.settings_summary_colors
@@ -163,7 +159,6 @@ private fun SettingsCategory.summaryRes() = when (this) {
 }
 
 private fun SettingsCategory.icon(): ImageVector = when (this) {
-    SettingsCategory.STATS -> Icons.Outlined.Insights
     SettingsCategory.LOGS -> Icons.AutoMirrored.Outlined.ReceiptLong
     SettingsCategory.APPEARANCE -> Icons.Outlined.DarkMode
     SettingsCategory.COLORS -> Icons.Outlined.Palette
@@ -235,7 +230,6 @@ fun SettingsCategoryScreen(vm: MainViewModel, category: SettingsCategory, onBack
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             when (category) {
-                SettingsCategory.STATS -> StatsSection(vm)
                 SettingsCategory.LOGS -> Unit
                 SettingsCategory.APPEARANCE -> AppearanceSection(s, vm::updateSettings)
                 SettingsCategory.COLORS -> ColorsSection(s, vm::updateSettings)
