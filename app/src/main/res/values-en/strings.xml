@@ -453,4 +453,15 @@
     <string name="verify_done">Done</string>
     <string name="verify_hint">Complete the check on the page. Once it passes, the download continues on its own; tap Done if it does not return.</string>
     <string name="log_verified">Bot check passed, cookies passed to the download</string>
+    <string name="log_verify_open">Bot check screen opened · existing cookies: %1$s</string>
+    <string name="log_verify_page">Page loaded in the bot check screen: %1$s</string>
+    <string name="log_verify_challenge_page">Cloudflare page in the bot check screen (HTTP %1$d)</string>
+    <string name="log_verify_http_error">Page in the bot check screen returned an error (HTTP %1$d)</string>
+    <string name="log_verify_download">File started after the check · %1$s · %2$s</string>
+    <string name="log_verify_result_auto">Bot check result taken automatically · cookies: %1$s</string>
+    <string name="log_verify_result_manual">Bot check result taken with Done · cookies: %1$s</string>
+    <string name="log_verify_closed">Bot check screen closed without a result</string>
+    <string name="log_challenge_probe">Cloudflare check requested while reading file info (HTTP %1$d) · cf_clearance sent: %2$s</string>
+    <string name="log_yes">yes</string>
+    <string name="log_no">no</string>
 </resources>

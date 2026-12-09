@@ -465,4 +465,15 @@
     <string name="verify_done">Bitti</string>
     <string name="verify_hint">Sayfadaki doğrulamayı tamamla. Geçince indirme kendiliğinden sürer; dönmezse «Bitti» düğmesine bas.</string>
     <string name="log_verified">Robot doğrulaması geçildi, çerezler indirmeye aktarıldı</string>
+    <string name="log_verify_open">Doğrulama ekranı açıldı · mevcut çerezler: %1$s</string>
+    <string name="log_verify_page">Doğrulama ekranında sayfa yüklendi: %1$s</string>
+    <string name="log_verify_challenge_page">Doğrulama ekranında Cloudflare sayfası (HTTP %1$d)</string>
+    <string name="log_verify_http_error">Doğrulama ekranında sayfa hata döndürdü (HTTP %1$d)</string>
+    <string name="log_verify_download">Doğrulamadan sonra dosya başladı · %1$s · %2$s</string>
+    <string name="log_verify_result_auto">Doğrulama sonucu kendiliğinden alındı · çerezler: %1$s</string>
+    <string name="log_verify_result_manual">Doğrulama sonucu Bitti ile alındı · çerezler: %1$s</string>
+    <string name="log_verify_closed">Doğrulama ekranı sonuçsuz kapatıldı</string>
+    <string name="log_challenge_probe">Dosya bilgisi alınırken Cloudflare doğrulaması istendi (HTTP %1$d) · cf_clearance gönderildi: %2$s</string>
+    <string name="log_yes">evet</string>
+    <string name="log_no">hayır</string>
 </resources>

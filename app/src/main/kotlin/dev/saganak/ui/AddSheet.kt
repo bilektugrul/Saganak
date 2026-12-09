@@ -76,6 +76,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.saganak.R
+import dev.saganak.data.LogLevel
+import dev.saganak.data.LogCategory
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Dialog
 import dev.saganak.data.DownloadItem
@@ -187,6 +189,12 @@ fun AddSheet(vm: MainViewModel, initialText: String?, onDismiss: () -> Unit) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: DownloadError.Challenge) {
+            val sent = form.options()
+            vm.logger.log(
+                LogLevel.WARN, LogCategory.PROBE, R.string.log_challenge_probe, e.code,
+                if (sent.cookies?.contains("cf_clearance=") == true) resources.getString(R.string.log_yes) else resources.getString(R.string.log_no),
+                detail = listOfNotNull(url, sent.userAgent).joinToString("\n"),
+            )
             form.probeError = resources.getString(R.string.error_challenge)
             form.challenge = true
             verifying = true
@@ -252,7 +260,7 @@ fun AddSheet(vm: MainViewModel, initialText: String?, onDismiss: () -> Unit) {
             onDismissRequest = { verifying = false },
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
         ) {
-            VerifyPage(verifyUrl, onResult = { r ->
+            VerifyPage(vm.logger, verifyUrl, null, onResult = { r ->
                 verifying = false
                 if (r.cookies.isNotBlank()) form.cookies = r.cookies
                 if (r.userAgent.isNotBlank()) {

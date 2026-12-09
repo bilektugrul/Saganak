@@ -33,6 +33,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.saganak.R
+import dev.saganak.data.LogLevel
+import dev.saganak.data.LogCategory
+import dev.saganak.data.DownloadItem
+import dev.saganak.core.Logger
+import android.webkit.WebResourceResponse
+import android.webkit.WebResourceRequest
+
+private fun cookieNames(cookies: String): String =
+    cookies.split(';').map { it.substringBefore('=').trim() }.filter { it.isNotEmpty() }.joinToString(", ").ifEmpty { "-" }
 
 /** Doğrulamadan sonra tarayıcının indirmeye başladığı adres (yoksa null), çerezleri ve tarayıcı kimliği. */
 data class VerifyResult(val url: String?, val cookies: String, val userAgent: String)
@@ -46,7 +55,7 @@ fun VerifyScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
         LaunchedEffect(Unit) { onBack() }
         return
     }
-    VerifyPage(item.finalUrl ?: item.url, onResult = {
+    VerifyPage(vm.logger, item.finalUrl ?: item.url, item, onResult = {
         vm.applyVerification(id, it.cookies, it.userAgent)
         onBack()
     }, onBack = onBack)
@@ -59,7 +68,7 @@ fun VerifyScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
 @SuppressLint("SetJavaScriptEnabled")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun VerifyPage(url: String, onResult: (VerifyResult) -> Unit, onBack: () -> Unit) {
+fun VerifyPage(log: Logger, url: String, item: DownloadItem?, onResult: (VerifyResult) -> Unit, onBack: () -> Unit) {
     var loading by remember { mutableStateOf(true) }
     var webView by remember { mutableStateOf<WebView?>(null) }
     var finished by remember { mutableStateOf(false) }
@@ -68,11 +77,22 @@ fun VerifyPage(url: String, onResult: (VerifyResult) -> Unit, onBack: () -> Unit
             finished = true
             webView?.stopLoading()
             val cookies = CookieManager.getInstance().getCookie(target ?: webView?.url ?: url).orEmpty()
-            onResult(VerifyResult(target, cookies, webView?.settings?.userAgentString.orEmpty()))
+            val agent = webView?.settings?.userAgentString.orEmpty()
+            log.log(
+                LogLevel.INFO, LogCategory.HTTP,
+                if (target != null) R.string.log_verify_result_auto else R.string.log_verify_result_manual,
+                cookieNames(cookies), item = item, detail = listOfNotNull(target, agent).joinToString("\n"),
+            )
+            onResult(VerifyResult(target, cookies, agent))
         }
+    }
+    LaunchedEffect(Unit) {
+        val known = cookieNames(CookieManager.getInstance().getCookie(url).orEmpty())
+        log.log(LogLevel.INFO, LogCategory.HTTP, R.string.log_verify_open, known, item = item, detail = url)
     }
     DisposableEffect(Unit) {
         onDispose {
+            if (!finished) log.log(LogLevel.INFO, LogCategory.HTTP, R.string.log_verify_closed, item = item)
             CookieManager.getInstance().flush()
             webView?.destroy()
         }
@@ -104,10 +124,29 @@ fun VerifyPage(url: String, onResult: (VerifyResult) -> Unit, onBack: () -> Unit
                         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                         webViewClient = object : WebViewClient() {
                             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) { loading = true }
-                            override fun onPageFinished(view: WebView, url: String?) { loading = false }
+                            override fun onPageFinished(view: WebView, url: String?) {
+                                loading = false
+                                log.log(LogLevel.INFO, LogCategory.HTTP, R.string.log_verify_page, view.title.orEmpty(), item = item, detail = url)
+                            }
+
+                            override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+                                if (!request.isForMainFrame) return
+                                val challenge = response.responseHeaders.orEmpty().any { (k, v) -> k.equals("cf-mitigated", true) && v.equals("challenge", true) }
+                                log.log(
+                                    LogLevel.INFO, LogCategory.HTTP,
+                                    if (challenge) R.string.log_verify_challenge_page else R.string.log_verify_http_error,
+                                    response.statusCode, item = item, detail = request.url.toString(),
+                                )
+                            }
                         }
                         // Tarayıcı dosyayı indirmez; adresi ve çerezleri alıp indirmeyi biz yaparız.
-                        setDownloadListener { target, _, _, _, _ -> finish(target) }
+                        setDownloadListener { target, _, _, mime, length ->
+                            log.log(
+                                LogLevel.INFO, LogCategory.HTTP, R.string.log_verify_download,
+                                mime.orEmpty(), if (length > 0) log.bytes(length) else "?", item = item, detail = target,
+                            )
+                            finish(target)
+                        }
                         loadUrl(url)
                         webView = this
                     }
