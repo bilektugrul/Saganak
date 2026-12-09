@@ -62,7 +62,13 @@ data class LiveStats(
 enum class ThreadState { RECEIVING, CONNECTING, REFUSED, IDLE, DONE }
 
 /** Tek bir bağlantının parçası, ilerlemesi ve hızı. */
-data class ThreadStats(val segment: SegmentState, val speed: Long, val state: ThreadState, val error: String? = null)
+data class ThreadStats(
+    val segment: SegmentState,
+    val speed: Long,
+    val state: ThreadState,
+    val error: String? = null,
+    val retryAt: Long = 0,
+)
 
 enum class DeleteMode { RECORD, RECORD_AND_FILES, FILES }
 
@@ -592,7 +598,7 @@ class DownloadController(
                 }
                 val meter = r.threadMeters.getOrPut(s.start) { SpeedMeter() }
                 val sampled = meter.sample(s.downloaded, now)
-                ThreadStats(s, if (state == ThreadState.RECEIVING) sampled else 0, state, info.lastError)
+                ThreadStats(s, if (state == ThreadState.RECEIVING) sampled else 0, state, info.lastError, info.retryAt)
             }
         }
         val stats = LiveStats(
@@ -611,6 +617,6 @@ class DownloadController(
 
     companion object {
         const val HISTORY = 120
-        const val MAX_RETRY_AFTER_MS = 120_000L
+        const val MAX_RETRY_AFTER_MS = 3_600_000L
     }
 }

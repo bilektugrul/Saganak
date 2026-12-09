@@ -68,6 +68,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.saganak.R
+import androidx.compose.foundation.background
 import dev.saganak.core.DeleteMode
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -523,6 +524,16 @@ private fun ConnectionTable(threads: List<ThreadStats>, running: Boolean, server
                     modifier = Modifier.padding(end = 8.dp, bottom = 4.dp),
                 )
             }
+            val reply = threads.firstOrNull { it.state == ThreadState.REFUSED && it.error != null }?.error
+            if (reply != null) {
+                Column(
+                    Modifier.padding(end = 8.dp, bottom = 6.dp).fillMaxWidth().clip(MaterialTheme.shapes.small)
+                        .background(colors.surfaceContainerHighest).padding(10.dp),
+                ) {
+                    Text(stringResource(R.string.error_server_reply), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                    Text(reply, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), color = colors.onSurface)
+                }
+            }
             Column(Modifier.padding(end = 8.dp).animateContentSize()) {
                 shown.forEachIndexed { row, (i, t) ->
                     ThreadRow(i, t, running)
@@ -550,7 +561,10 @@ private fun ThreadRow(index: Int, t: ThreadStats, running: Boolean) {
     val (stateText, stateColor) = when (t.state) {
         ThreadState.RECEIVING -> speedText(t.speed) to colors.primary
         ThreadState.CONNECTING -> stringResource(R.string.thread_connecting) to colors.tertiary
-        ThreadState.REFUSED -> stringResource(R.string.thread_refused) to colors.error
+        ThreadState.REFUSED -> {
+            val left = (t.retryAt - System.currentTimeMillis()) / 1000
+            (if (left > 0) stringResource(R.string.thread_refused_wait, durationText(left)) else stringResource(R.string.thread_refused)) to colors.error
+        }
         ThreadState.IDLE -> stringResource(
             when {
                 !running -> R.string.thread_stopped
@@ -578,23 +592,21 @@ private fun ThreadRow(index: Int, t: ThreadStats, running: Boolean) {
                 style = MaterialTheme.typography.labelMedium,
             )
         }
-        Row(Modifier.padding(start = 36.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stateText, style = MaterialTheme.typography.labelMedium, color = stateColor, modifier = Modifier.weight(1f))
-            if (s.downloaded > 0 && t.state != ThreadState.DONE) {
-                Text(
-                    Format.bytes(s.downloaded) + (if (len > 0) " / " + Format.bytes(len) else ""),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                )
-            } else if (t.state == ThreadState.DONE && len > 0) {
-                Text(Format.bytes(len), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-            }
+        val bytes = when {
+            t.state == ThreadState.DONE && len > 0 -> Format.bytes(len)
+            s.downloaded > 0 -> Format.bytes(s.downloaded) + (if (len > 0) " / " + Format.bytes(len) else "")
+            else -> null
         }
-        if (t.state == ThreadState.REFUSED && t.error != null) {
-            Text(
-                t.error, Modifier.padding(start = 36.dp, top = 2.dp),
-                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            )
+        if (t.state == ThreadState.RECEIVING) {
+            Row(Modifier.padding(start = 36.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stateText, style = MaterialTheme.typography.labelMedium, color = stateColor, modifier = Modifier.weight(1f))
+                bytes?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1) }
+            }
+        } else {
+            Text(stateText, Modifier.padding(start = 36.dp, top = 2.dp), style = MaterialTheme.typography.labelMedium, color = stateColor)
+            bytes?.let {
+                Text(it, Modifier.padding(start = 36.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1)
+            }
         }
     }
 }

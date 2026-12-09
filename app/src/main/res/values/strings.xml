@@ -338,7 +338,7 @@
         <item quantity="other">%1$d indirme silinsin mi?</item>
     </plurals>
     <string name="hold_to_copy">kopyalamak için basılı tut</string>
-    <string name="thread_refused">Sunucu reddetti · yeniden denenecek</string>
+    <string name="thread_refused">Reddedildi · yeniden denenecek</string>
     <string name="thread_queued">Sırada · boşalan bağlantı başlatacak</string>
     <string name="thread_handover">Durdu · kalanını başka bağlantı devralacak</string>
     <string name="thread_stopped">Durduruldu</string>
@@ -374,4 +374,5 @@
         <item quantity="one">%1$d çalışmayan bağlantı gizli</item>
         <item quantity="other">%1$d çalışmayan bağlantı gizli</item>
     </plurals>
+    <string name="thread_refused_wait">Reddedildi · %1$s sonra tekrar</string>
 </resources>

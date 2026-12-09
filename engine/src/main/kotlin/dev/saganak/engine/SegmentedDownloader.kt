@@ -54,6 +54,7 @@ class SegmentedDownloader(
         @Volatile var active = false
         @Volatile var connected = false
         @Volatile var lastError: String? = null
+        @Volatile var retryAt = 0L
 
         val done: Boolean get() = end >= 0 && pos > end
         val remaining: Long get() = if (end < 0) Long.MAX_VALUE else end - pos + 1
@@ -112,7 +113,7 @@ class SegmentedDownloader(
     val totalBytes: Long get() = knownTotal
     val connectionCount: Int get() = activeConnections.get()
     fun segmentsSnapshot(): List<SegmentState> = segments.map { it.state() }
-    fun segmentInfos(): List<SegmentInfo> = segments.map { SegmentInfo(it.state(), it.active, it.connected, it.lastError) }
+    fun segmentInfos(): List<SegmentInfo> = segments.map { SegmentInfo(it.state(), it.active, it.connected, it.lastError, it.retryAt) }
 
     /**
      * Sunucu fazladan bağlantıları reddettiyse o anda veri alan bağlantı sayısı (sunucunun sınırı); yoksa 0.
@@ -195,6 +196,11 @@ class SegmentedDownloader(
         }
     }
 
+    private fun hasUnclaimedWork(): Boolean = synchronized(stateLock) {
+        segments.any { !it.active && !it.done } ||
+            (spec.canSegment && segments.any { it.active && !it.done && it.remaining >= 2 * spec.minSplitSize })
+    }
+
     private suspend fun worker(index: Int) {
         var refusals = 0
         while (true) {
@@ -208,8 +214,15 @@ class SegmentedDownloader(
             if (refused) {
                 refusals++
                 // Sunucu "Retry-After" verdiyse ona uy: sık deneme captcha ya da yasak getirebilir.
-                val wait = retryAfterMs.takeIf { it > 0 } ?: min(15_000L, 2_000L * refusals)
-                delay(wait.coerceAtMost(MAX_RETRY_AFTER_MS))
+                val wait = (retryAfterMs.takeIf { it > 0 } ?: min(15_000L, 2_000L * refusals)).coerceAtMost(MAX_RETRY_AFTER_MS)
+                val until = System.currentTimeMillis() + wait
+                seg.retryAt = until
+                // Beklerken kalan işin hepsini çalışan bağlantılar bitirirse indirme bu bekleyişi beklemeden tamamlanır.
+                while (hasUnclaimedWork()) {
+                    val left = until - System.currentTimeMillis()
+                    if (left <= 0) break
+                    delay(min(1_000L, left))
+                }
             } else {
                 refusals = 0
             }
@@ -376,6 +389,7 @@ class SegmentedDownloader(
         val source = resp.body.source()
         val buf = ByteArray(spec.bufferSize)
         seg.lastError = null
+        seg.retryAt = 0
         seg.connected = true
         val receiving = activeConnections.incrementAndGet()
         peakReceiving.accumulateAndGet(receiving) { a, b -> maxOf(a, b) }
@@ -431,7 +445,7 @@ class SegmentedDownloader(
 
     private companion object {
         val REFUSAL_CODES = setOf(401, 403, 429, 503)
-        const val MAX_RETRY_AFTER_MS = 120_000L
+        const val MAX_RETRY_AFTER_MS = 3_600_000L
         const val REFUSAL_GRACE_MS = 90_000L
     }
 }

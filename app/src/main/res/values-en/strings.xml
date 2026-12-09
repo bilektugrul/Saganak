@@ -326,7 +326,7 @@
         <item quantity="other">Delete %1$d downloads?</item>
     </plurals>
     <string name="hold_to_copy">hold to copy</string>
-    <string name="thread_refused">Refused by server · will retry</string>
+    <string name="thread_refused">Refused · will retry</string>
     <string name="thread_queued">Queued · starts when a connection frees up</string>
     <string name="thread_handover">Stopped · another connection will take over</string>
     <string name="thread_stopped">Stopped</string>
@@ -362,4 +362,5 @@
         <item quantity="one">%1$d idle connection hidden</item>
         <item quantity="other">%1$d idle connections hidden</item>
     </plurals>
+    <string name="thread_refused_wait">Refused · retry in %1$s</string>
 </resources>

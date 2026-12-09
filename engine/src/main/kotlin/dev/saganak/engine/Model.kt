@@ -75,6 +75,8 @@ data class SegmentInfo(
     val connected: Boolean,
     /** Son bağlantı denemesinin hatası (ör. sunucu bağlantı sınırı nedeniyle HTTP 429); veri gelince temizlenir. */
     val lastError: String? = null,
+    /** Reddedilen bağlantının yeniden deneneceği an (epoch ms); yoksa 0. */
+    val retryAt: Long = 0,
 )
 
 /** İndirme görevinin tanımı. */
