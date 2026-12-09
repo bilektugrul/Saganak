@@ -164,8 +164,11 @@ class DownloadController(
     /** Arayüz gizlendiğinde ve indirme yokken boştaki bağlantıları ve SQLite önbelleklerini bırakır. */
     fun trimMemory() {
         if (running.isNotEmpty()) return
-        client.connectionPool.evictAll()
-        SQLiteDatabase.releaseMemory()
+        // Bağlantıları kapatmak TLS kapanış kaydı gönderir; ana iş parçacığında yapılamaz.
+        scope.launch(Dispatchers.IO) {
+            if (running.isEmpty()) client.connectionPool.evictAll()
+            SQLiteDatabase.releaseMemory()
+        }
     }
 
     /** Kuyruktakileri başlatır. Ön planda (etkinlik, bildirim eylemi, alarm) çağrılmalıdır. */
