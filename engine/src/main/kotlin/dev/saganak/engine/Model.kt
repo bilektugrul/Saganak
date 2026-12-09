@@ -73,6 +73,8 @@ data class SegmentInfo(
     val state: SegmentState,
     val active: Boolean,
     val connected: Boolean,
+    /** Son bağlantı denemesinin hatası (ör. sunucu bağlantı sınırı nedeniyle HTTP 429); veri gelince temizlenir. */
+    val lastError: String? = null,
 )
 
 /** İndirme görevinin tanımı. */
@@ -100,7 +102,13 @@ data class DownloadSpec(
 /** Görev hata türleri. Arayüz bu türe göre kullanıcıya doğru eylemi önerir. */
 sealed class DownloadError(message: String, cause: Throwable? = null) : Exception(message, cause) {
     /** Geçici ağ hatası; yeniden denenebilir. */
-    class Network(message: String, cause: Throwable? = null) : DownloadError(message, cause)
+    class Network(
+        message: String,
+        cause: Throwable? = null,
+        val httpCode: Int = 0,
+        /** Sunucunun "Retry-After" ile istediği bekleme (ms); yoksa 0. */
+        val retryAfterMs: Long = 0,
+    ) : DownloadError(message, cause)
 
     /** Sunucu kalıcı hata döndürdü (403/404/410 ...). Genelde bağlantının süresi dolmuştur. */
     class Http(val code: Int, message: String) : DownloadError(message) {

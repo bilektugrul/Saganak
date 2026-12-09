@@ -98,8 +98,13 @@ class Prober(private val client: OkHttpClient) {
     }
 
     private fun throwIfError(resp: Response) {
-        if (resp.code >= 400) {
-            throw DownloadError.Http(resp.code, "HTTP ${resp.code} ${resp.message}".trim())
+        val code = resp.code
+        if (code == 408 || code == 425 || code == 429 || code in 500..599) {
+            val wait = Http.retryAfterMs(resp.header("Retry-After")) ?: 0
+            throw DownloadError.Network(Http.describe(resp), httpCode = code, retryAfterMs = wait)
+        }
+        if (code >= 400) {
+            throw DownloadError.Http(code, Http.describe(resp))
         }
     }
 }

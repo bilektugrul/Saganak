@@ -89,5 +89,33 @@ object Http {
         return Triple(m.groupValues[1].toLong(), m.groupValues[2].toLong(), total)
     }
 
+    /**
+     * Hata yanıtını açıklar: "HTTP 429 Too Many Requests: <sunucunun kısa metni>".
+     * Gövde yalnızca küçük ve metin ise okunur (çoğu sunucu sebebini buraya yazar).
+     */
+    fun describe(resp: Response): String {
+        val head = "HTTP ${resp.code} ${resp.message}".trim()
+        val type = resp.header("Content-Type").orEmpty().lowercase()
+        val textual = type.startsWith("text/") || type.contains("json") || type.contains("xml")
+        val length = resp.body.contentLength()
+        if (!textual || length > 4096) return head
+        val text = runCatching { resp.peekBody(2048).string() }.getOrNull()
+            ?.replace(Regex("<[^>]+>"), " ")
+            ?.replace(Regex("\\s+"), " ")
+            ?.trim()
+            ?.take(300)
+        return if (text.isNullOrEmpty()) head else "$head: $text"
+    }
+
+    /** "Retry-After: 60" ya da HTTP tarihi → bekleme süresi (ms). */
+    fun retryAfterMs(header: String?): Long? {
+        val value = header?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        value.toLongOrNull()?.let { return (it * 1000).coerceAtLeast(0) }
+        return runCatching {
+            val date = java.time.ZonedDateTime.parse(value, java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME)
+            (date.toInstant().toEpochMilli() - System.currentTimeMillis()).coerceAtLeast(0)
+        }.getOrNull()
+    }
+
     fun isStrongEtag(etag: String?): Boolean = etag != null && etag.isNotBlank() && !etag.startsWith("W/")
 }

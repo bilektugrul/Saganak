@@ -25,11 +25,18 @@ class TestServer(
     @Volatile var sendLength: Boolean = true,
     /** Aralık destekli olduğu halde `bytes=0-` isteğini yok sayıp `Accept-Ranges: none` gönderir. */
     @Volatile var misreportRanges: Boolean = false,
+    /** Aynı anda bundan fazla istek gelirse fazlası [limitStatus] ile reddedilir (0 = sınırsız). */
+    @Volatile var maxConcurrent: Int = 0,
+    @Volatile var limitStatus: Int = 429,
 ) : AutoCloseable {
     private val server = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
     val requests = CopyOnWriteArrayList<Map<String, String>>()
     val rangeRequests = AtomicInteger()
     private val cuts = AtomicInteger()
+    private val active = AtomicInteger()
+    /** Aynı anda sunulan en fazla yanıt. */
+    val peakConcurrent = AtomicInteger()
+    val activeCount: Int get() = active.get()
     @Volatile private var running = true
 
     val url: String get() = "http://127.0.0.1:${server.localPort}/files/test%20file.bin"
@@ -38,12 +45,22 @@ class TestServer(
         thread(isDaemon = true) {
             while (running) {
                 val s = try { server.accept() } catch (e: Exception) { break }
-                thread(isDaemon = true) { runCatching { handle(s) }; runCatching { s.close() } }
+                thread(isDaemon = true) {
+                    val now = active.incrementAndGet()
+                    val refuse = maxConcurrent in 1 until now
+                    if (!refuse) peakConcurrent.accumulateAndGet(now) { a, b -> maxOf(a, b) }
+                    try {
+                        runCatching { handle(s, refuse) }
+                    } finally {
+                        active.decrementAndGet()
+                        runCatching { s.close() }
+                    }
+                }
             }
         }
     }
 
-    private fun handle(s: Socket) {
+    private fun handle(s: Socket, refuse: Boolean) {
         val input = BufferedInputStream(s.getInputStream())
         val lines = ArrayList<String>()
         val sb = StringBuilder()
@@ -60,6 +77,9 @@ class TestServer(
         requests += headers + ("_line" to lines.first())
         val out = s.getOutputStream()
         val body = data
+        if (refuse) {
+            write(out, "HTTP/1.1 $limitStatus Too Many\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()); return
+        }
         if (status != 0) {
             write(out, "HTTP/1.1 $status Err\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()); return
         }

@@ -53,6 +53,7 @@ class SegmentedDownloader(
         @Volatile var pos: Long = pos
         @Volatile var active = false
         @Volatile var connected = false
+        @Volatile var lastError: String? = null
 
         val done: Boolean get() = end >= 0 && pos > end
         val remaining: Long get() = if (end < 0) Long.MAX_VALUE else end - pos + 1
@@ -67,6 +68,12 @@ class SegmentedDownloader(
 
     @Volatile private var failed = false
     @Volatile private var knownTotal: Long = spec.totalLength
+    @Volatile private var refusedAny = false
+    private val peakReceiving = AtomicInteger(0)
+    /** Gönderilmiş ama yanıt başlığı henüz gelmemiş istekler. */
+    private val inFlight = AtomicInteger(0)
+    @Volatile private var retryAfterMs = 0L
+    @Volatile private var lastDataAt = 0L
 
     init {
         val usable = initialSegments.filter { it.start >= 0 && it.position >= it.start }
@@ -105,7 +112,13 @@ class SegmentedDownloader(
     val totalBytes: Long get() = knownTotal
     val connectionCount: Int get() = activeConnections.get()
     fun segmentsSnapshot(): List<SegmentState> = segments.map { it.state() }
-    fun segmentInfos(): List<SegmentInfo> = segments.map { SegmentInfo(it.state(), it.active, it.connected) }
+    fun segmentInfos(): List<SegmentInfo> = segments.map { SegmentInfo(it.state(), it.active, it.connected, it.lastError) }
+
+    /**
+     * Sunucu fazladan bağlantıları reddettiyse o anda veri alan bağlantı sayısı (sunucunun sınırı); yoksa 0.
+     * Birçok dosya sunucusu aynı istemciye aynı anda yalnızca birkaç bağlantı açtırır.
+     */
+    val serverConnectionLimit: Int get() = if (refusedAny) peakReceiving.get() else 0
 
     // --- Çalıştırma ---
 
@@ -183,17 +196,41 @@ class SegmentedDownloader(
     }
 
     private suspend fun worker(index: Int) {
+        var refusals = 0
         while (true) {
             val seg = nextWork() ?: return
-            try {
+            val refused = try {
                 downloadSegment(seg)
             } finally {
                 seg.active = false
             }
+            // Reddedilen bağlantı parçasını bırakır; veri alan bir bağlantı bitince onu devralabilir.
+            if (refused) {
+                refusals++
+                // Sunucu "Retry-After" verdiyse ona uy: sık deneme captcha ya da yasak getirebilir.
+                val wait = retryAfterMs.takeIf { it > 0 } ?: min(15_000L, 2_000L * refusals)
+                delay(wait.coerceAtMost(MAX_RETRY_AFTER_MS))
+            } else {
+                refusals = 0
+            }
         }
     }
 
-    private suspend fun downloadSegment(seg: Seg) {
+    /**
+     * Diğer bağlantılar veri alırken, yanıt beklerken ya da az önce veri almışken gelen 401/403/429/503, sunucunun
+     * eşzamanlı bağlantı sınırı demektir. Uzun süredir hiç veri gelmiyorsa aynı yanıt gerçek bir hatadır
+     * (ör. süresi dolmuş bağlantı) ve indirme durur.
+     */
+    private fun isConnectionRefusal(e: DownloadError): Boolean {
+        val othersBusy = activeConnections.get() > 0 || inFlight.get() > 0
+        val recentData = lastDataAt > 0 && System.currentTimeMillis() - lastDataAt < REFUSAL_GRACE_MS
+        if (!othersBusy && !recentData) return false
+        return (e is DownloadError.Http && e.code in REFUSAL_CODES) ||
+            (e is DownloadError.Network && e.httpCode in REFUSAL_CODES)
+    }
+
+    /** @return sunucu bağlantıyı reddettiyse true (parça bitmedi), parça bittiyse false. */
+    private suspend fun downloadSegment(seg: Seg): Boolean {
         var attempts = 0
         while (!seg.done) {
             currentCoroutineContext().ensureActive()
@@ -201,11 +238,17 @@ class SegmentedDownloader(
             val before = seg.pos
             val error: Throwable = try {
                 val finished = streamRange(seg)
-                if (finished || seg.done) return
+                if (finished || seg.done) return false
                 IOException("Sunucu bağlantıyı erken kapattı")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DownloadError) {
+                if (isConnectionRefusal(e)) {
+                    seg.lastError = e.message
+                    refusedAny = true
+                    log("bağlantı reddedildi (${seg.start}): ${e.message}, açık bağlantı ${activeConnections.get()}")
+                    return true
+                }
                 if (!e.retryable) {
                     failed = e is DownloadError.Storage || failed
                     throw e
@@ -215,6 +258,7 @@ class SegmentedDownloader(
                 e
             }
             currentCoroutineContext().ensureActive()
+            seg.lastError = error.message
             if (seg.pos > before) attempts = 0 else attempts++
             log("parça hatası (${seg.start}): ${error.message}, deneme $attempts")
             if (attempts > spec.maxRetries) {
@@ -229,6 +273,7 @@ class SegmentedDownloader(
             }
             delay(backoffMs(attempts))
         }
+        return false
     }
 
     private fun backoffMs(attempt: Int): Long = when {
@@ -261,10 +306,13 @@ class SegmentedDownloader(
             if (validator != null) builder.header("If-Range", validator)
         }
         val call = client.newCall(builder.get().build())
+        inFlight.incrementAndGet()
         val response: Response = try {
             call.await()
         } catch (e: IOException) {
             throw DownloadError.Network(e.message ?: "Bağlantı hatası", e)
+        } finally {
+            inFlight.decrementAndGet()
         }
         return coroutineScope {
             // Engelleyen okuma iptal edildiğinde çağrıyı kapatarak okumayı sonlandır
@@ -316,16 +364,21 @@ class SegmentedDownloader(
                 }
                 throw DownloadError.Http(code, "HTTP 416 Aralık karşılanamıyor")
             }
-            code == 408 || code == 425 || code == 429 || code in 500..599 ->
-                throw DownloadError.Network("HTTP $code ${resp.message}".trim())
-            code >= 400 -> throw DownloadError.Http(code, "HTTP $code ${resp.message}".trim())
+            code == 408 || code == 425 || code == 429 || code in 500..599 -> {
+                val wait = Http.retryAfterMs(resp.header("Retry-After"))
+                wait?.let { retryAfterMs = it }
+                throw DownloadError.Network(Http.describe(resp), httpCode = code, retryAfterMs = wait ?: 0)
+            }
+            code >= 400 -> throw DownloadError.Http(code, Http.describe(resp))
             else -> throw DownloadError.Unknown("Beklenmeyen yanıt: HTTP $code")
         }
 
         val source = resp.body.source()
         val buf = ByteArray(spec.bufferSize)
+        seg.lastError = null
         seg.connected = true
-        activeConnections.incrementAndGet()
+        val receiving = activeConnections.incrementAndGet()
+        peakReceiving.accumulateAndGet(receiving) { a, b -> maxOf(a, b) }
         try {
             while (true) {
                 currentCoroutineContext().ensureActive()
@@ -372,6 +425,13 @@ class SegmentedDownloader(
             throw DownloadError.Storage(e.message ?: "Diske yazılamadı", e)
         }
         downloaded.addAndGet(len.toLong())
+        lastDataAt = System.currentTimeMillis()
         len
+    }
+
+    private companion object {
+        val REFUSAL_CODES = setOf(401, 403, 429, 503)
+        const val MAX_RETRY_AFTER_MS = 120_000L
+        const val REFUSAL_GRACE_MS = 90_000L
     }
 }

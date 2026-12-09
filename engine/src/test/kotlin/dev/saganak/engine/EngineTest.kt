@@ -85,6 +85,29 @@ class EngineTest {
         assertTrue("çok bağlantı kullanılmalı", s.rangeRequests.get() >= 8)
     }
 
+    @Test fun connectionLimitIsDetectedAndDownloadCompletes(): Unit = runBlocking {
+        for (status in listOf(429, 503, 403)) {
+            val s = server { chunkDelayMs = 2; maxConcurrent = 2; limitStatus = status }
+            val p = Prober(client).probe(s.url)
+            // Analiz bağlantısı sunucuda bir yuvayı tutmasın
+            while (s.activeCount > 0) delay(10)
+            val sink = MemorySink(0)
+            val d = SegmentedDownloader(client, spec(p, 8), emptyList(), sink)
+            d.run()
+            assertArrayEquals("HTTP $status", data, sink.bytes)
+            assertEquals("HTTP $status", 2, d.serverConnectionLimit)
+            assertTrue(s.peakConcurrent.get() <= 2)
+        }
+    }
+
+    @Test fun noLimitReportedWhenServerAcceptsAll(): Unit = runBlocking {
+        val s = server { chunkDelayMs = 1 }
+        val p = Prober(client).probe(s.url)
+        val d = SegmentedDownloader(client, spec(p, 8), emptyList(), MemorySink(0))
+        d.run()
+        assertEquals(0, d.serverConnectionLimit)
+    }
+
     @Test fun dynamicSplittingHandsWorkToIdleConnections(): Unit = runBlocking {
         val s = server { chunkDelayMs = 2 }
         val p = Prober(client).probe(s.url)
@@ -228,6 +251,13 @@ class UtilTest {
         assertEquals(12, list.size); assertEquals("https://h/img01.jpg", list[0]); assertEquals("https://h/img12.jpg", list[11])
         assertEquals(6, UrlPatterns.expand("https://h/[a-c]/[1-2]").size)
         assertEquals(listOf("https://a.com/x.zip", "http://b.org/y"), UrlPatterns.extractUrls("bak: https://a.com/x.zip, ve http://b.org/y."))
+    }
+
+    @Test fun retryAfter() {
+        assertEquals(60_000L, Http.retryAfterMs("60"))
+        assertEquals(null, Http.retryAfterMs(null))
+        assertEquals(null, Http.retryAfterMs("soon"))
+        assertEquals(0L, Http.retryAfterMs("Wed, 21 Oct 2015 07:28:00 GMT"))
     }
 
     @Test fun contentRange() {
