@@ -194,6 +194,17 @@ class HlsTest {
         assertTrue(banned.waitingMs() > 4 * 60_000L)
     }
 
+    @Test fun banOutlivesRestart() {
+        val saved = ArrayList<RateGate.Limits>()
+        val before = RateGate(8) { saved += it }
+        before.limited(10 * 60_000L)
+        val stored = RateGate.Limits.decode(saved.last().encode())!!
+        assertTrue(stored.longBan)
+        val after = RateGate(8, initial = stored)
+        assertTrue("yeniden açılınca yasak sürmeli: ${after.waitingMs()}", after.waitingMs() > 9 * 60_000L)
+        assertEquals("eski kayıtlar okunur", RateGate.Limits(6, 1000, true, 0), RateGate.Limits.decode("6:1000:1"))
+    }
+
     @Test fun knownLimitedServerGetsOneConnectionFromStart(): Unit = runBlocking {
         publish()
         val (_, media) = Hls.loadMedia(client, "$base/high/list.txt", RequestOptions())!!

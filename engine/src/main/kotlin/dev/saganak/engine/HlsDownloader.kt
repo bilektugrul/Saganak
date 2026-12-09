@@ -47,14 +47,18 @@ class RateGate(
     private val minIntervalMs: Long = 20,
     private val onLearned: (Limits) -> Unit = {},
 ) {
-    data class Limits(val concurrent: Int, val intervalMs: Long, val longBan: Boolean = false) {
-        fun encode() = "$concurrent:$intervalMs:${if (longBan) 1 else 0}"
+    /** [bannedUntil]: sunucunun koyduğu yasağın bittiği an (epoch ms); uygulama yeniden açılsa da beklenir. */
+    data class Limits(val concurrent: Int, val intervalMs: Long, val longBan: Boolean = false, val bannedUntil: Long = 0) {
+        fun encode() = "$concurrent:$intervalMs:${if (longBan) 1 else 0}:$bannedUntil"
 
         companion object {
             fun decode(text: String?): Limits? {
                 val p = text?.split(':') ?: return null
-                if (p.size !in 2..3) return null
-                return Limits(p[0].toIntOrNull() ?: return null, p[1].toLongOrNull() ?: return null, p.getOrNull(2) == "1")
+                if (p.size !in 2..4) return null
+                return Limits(
+                    p[0].toIntOrNull() ?: return null, p[1].toLongOrNull() ?: return null,
+                    p.getOrNull(2) == "1", p.getOrNull(3)?.toLongOrNull() ?: 0,
+                )
             }
         }
     }
@@ -67,7 +71,7 @@ class RateGate(
     private var longBan = initial?.longBan ?: false
     private var nextStart = 0L
     private var running = 0
-    private var pauseUntil = 0L
+    private var pauseUntil = initial?.bannedUntil ?: 0L
     private var strikes = 0
     private var successes = 0
     private val starts = ArrayDeque<Long>()
@@ -125,7 +129,7 @@ class RateGate(
             successes = 0
             if (allowed < maxConcurrent) allowed++
             if (!longBan && intervalMs > 0) intervalMs = (intervalMs * 9 / 10).let { if (it < minIntervalMs) 0 else it }
-            Limits(allowed, intervalMs, longBan)
+            Limits(allowed, intervalMs, longBan, pauseUntil)
         }
         onLearned(learned)
     }
@@ -147,7 +151,7 @@ class RateGate(
             intervalMs = maxOf(intervalMs * 2, observed * if (longBan) 8 else 2, floor).coerceAtMost(60_000)
             allowed = (allowed / 2).coerceAtLeast(1)
             pauseUntil = now + backoff
-            backoff to Limits(allowed, intervalMs, longBan)
+            backoff to Limits(allowed, intervalMs, longBan, pauseUntil)
         }
         onLearned(result.second)
         return result.first

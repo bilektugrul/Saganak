@@ -700,7 +700,7 @@ class DownloadController(
             listOf(sink)
         }
         val connections = item.connections.coerceIn(1, 16)
-        val gate = rateGate(stream.video.media.segments.firstOrNull()?.url ?: item.url, connections + 2 * stream.audio.size)
+        val gate = rateGate(item.finalUrl ?: item.url, stream.video.media.segments.firstOrNull()?.url, connections + 2 * stream.audio.size)
         val downloaders = tracks.mapIndexed { i, track ->
             HlsDownloader(
                 client = client,
@@ -759,11 +759,17 @@ class DownloadController(
     }
 
     /** Sunucu başına ortak istek kapısı; daha önce sınır koymuş sunucuya baştan tek bağlantıyla gidilir. */
-    private fun rateGate(url: String, connections: Int): RateGate {
-        val host = runCatching { java.net.URI(url).host }.getOrNull() ?: return RateGate(connections)
+    /**
+     * Akış başına ortak istek kapısı. Anahtar listenin sunucusudur: parça sunucularının adı bölümden bölüme değişse de
+     * yasak hepsine birden uygulanır. Liste sunucusu için kayıt yoksa parça sunucusu için öğrenilmiş olan kullanılır.
+     */
+    private fun rateGate(playlistUrl: String, segmentUrl: String?, connections: Int): RateGate {
+        val host = hostOf(playlistUrl) ?: return RateGate(connections)
         return synchronized(rateGates) {
             rateGates.getOrPut(host) {
-                RateGate(connections, initial = RateGate.Limits.decode(prefs.hostRate(host))) { prefs.setHostRate(host, it.encode()) }
+                val initial = RateGate.Limits.decode(prefs.hostRate(host))
+                    ?: segmentUrl?.let(::hostOf)?.let { RateGate.Limits.decode(prefs.hostRate(it)) }
+                RateGate(connections, initial = initial) { prefs.setHostRate(host, it.encode()) }
             }
         }
     }
