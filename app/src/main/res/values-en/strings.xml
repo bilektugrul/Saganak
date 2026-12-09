@@ -9,7 +9,6 @@
     <string name="action_clear">Clear</string>
     <string name="action_clear_completed">Remove completed from list</string>
     <string name="action_close">Close</string>
-    <string name="action_copy_url">Copy link</string>
     <string name="action_create">Create</string>
     <string name="action_delete">Delete</string>
     <string name="action_download">Download</string>
@@ -100,7 +99,6 @@
     <string name="clipboard_found">There is a link on the clipboard</string>
     <string name="badge_no_resume">No resume</string>
     <string name="badge_checksum_bad">Checksum mismatch</string>
-    <string name="delete_files_too">Also delete files</string>
 
     <string name="status_queued">Queued</string>
     <string name="status_scheduled">Scheduled</string>
@@ -127,9 +125,7 @@
     <string name="detail_missing">Download not found.</string>
     <string name="detail_segments">Connections</string>
     <string name="threads_active">%1$d / %2$d active</string>
-    <string name="thread_receiving">Receiving data</string>
     <string name="thread_connecting">Connecting</string>
-    <string name="thread_idle">Waiting</string>
     <string name="thread_done">Done</string>
     <string name="detail_speed">Speed</string>
     <string name="detail_eta">Time left</string>
@@ -146,7 +142,6 @@
     <string name="info_created">Added</string>
     <string name="info_finished">Finished</string>
     <string name="info_checksum">Verification</string>
-    <string name="info_error">Error details</string>
     <string name="checksum_ok">Checksum matches ✓</string>
     <string name="checksum_bad">Checksum mismatch ✗</string>
     <string name="unlimited">Unlimited</string>
@@ -329,5 +324,42 @@
     <plurals name="delete_title">
         <item quantity="one">Delete download?</item>
         <item quantity="other">Delete %1$d downloads?</item>
+    </plurals>
+    <string name="hold_to_copy">hold to copy</string>
+    <string name="thread_refused">Refused by server · will retry</string>
+    <string name="thread_queued">Queued · starts when a connection frees up</string>
+    <string name="thread_handover">Stopped · another connection will take over</string>
+    <string name="thread_stopped">Stopped</string>
+    <string name="server_limit_note">The server allows at most %1$d connections at once. The rest wait; working connections take over the remaining parts as they finish, so the download still completes.</string>
+    <string name="error_retrying">Server didn\'t respond, retrying</string>
+    <string name="error_server_reply">Server response</string>
+    <string name="http_400">The server rejected the request. The link may have expired or be broken; try "Refresh link" with a new one.</string>
+    <string name="http_401">The server requires authentication. You may need to add a username and password or cookies in the advanced options when adding the download.</string>
+    <string name="http_403">The server denied access. The link may have expired, a sign-in may be required, or the server may be blocking this app.</string>
+    <string name="http_404">The file was not found on the server. The link is wrong or the file was removed.</string>
+    <string name="http_410">The file was removed from the server or the link has expired.</string>
+    <string name="http_416">The server did not accept the requested byte range; the file may have changed. Restarting may be needed.</string>
+    <string name="http_429">The server says it is getting too many requests or concurrent connections. Sağanak waits as long as the server asks and retries; waiting for other downloads from the same server to finish also helps.</string>
+    <string name="http_503">The server is busy or under maintenance. This is usually temporary; Sağanak will retry.</string>
+    <string name="http_5xx">There is a problem on the server side (HTTP %1$d). This is usually temporary; try again later.</string>
+    <string name="http_other">The server returned HTTP error %1$d.</string>
+    <string name="restart_desc">The downloaded %1$s will be deleted and the download will start over.</string>
+    <string name="restart_desc_none">The download will start over.</string>
+    <string name="refresh_confirm">The download will continue from where it stopped using this new link. Sağanak compares the size and ETag, but make sure the link points to the same file.</string>
+    <string name="refresh_confirm_yes">Replace</string>
+    <string name="refresh_done">Link updated</string>
+    <string name="delete_mode_record">Download record only</string>
+    <string name="delete_mode_record_desc">Removed from the list; the downloaded file stays on the device.</string>
+    <string name="delete_mode_both">Record and files</string>
+    <string name="delete_mode_both_desc">Removed from the list and the files are deleted.</string>
+    <string name="delete_mode_files">Files only</string>
+    <string name="delete_mode_files_desc">Files are deleted; the record stays in the list so you can download it again.</string>
+    <plurals name="restart_title">
+        <item quantity="one">Restart download?</item>
+        <item quantity="other">Restart %1$d downloads?</item>
+    </plurals>
+    <plurals name="threads_hidden">
+        <item quantity="one">%1$d idle connection hidden</item>
+        <item quantity="other">%1$d idle connections hidden</item>
     </plurals>
 </resources>

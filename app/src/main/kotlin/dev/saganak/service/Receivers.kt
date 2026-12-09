@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import dev.saganak.app
+import dev.saganak.core.DeleteMode
 
 class NotificationActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -12,7 +13,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
         when (intent.action) {
             ACTION_PAUSE -> controller.pause(listOf(id))
             ACTION_RESUME -> controller.resume(listOf(id))
-            ACTION_CANCEL -> controller.delete(listOf(id), deleteFiles = true)
+            ACTION_CANCEL -> controller.delete(listOf(id), DeleteMode.RECORD_AND_FILES)
             ACTION_PAUSE_ALL -> controller.pauseAll(skipNonResumable = true)
             ACTION_RESUME_ALL -> controller.resumeAll()
         }

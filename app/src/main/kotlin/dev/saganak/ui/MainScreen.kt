@@ -83,6 +83,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.saganak.R
+import dev.saganak.core.DeleteMode
 import dev.saganak.core.LiveStats
 import dev.saganak.data.DownloadItem
 import dev.saganak.data.DownloadStatus
@@ -119,6 +120,7 @@ fun MainScreen(
     var menu by remember { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf<Set<Long>?>(null) }
+    var confirmRestart by remember { mutableStateOf<Set<Long>?>(null) }
     var clipUrl by remember { mutableStateOf<String?>(null) }
 
     val windowInfo = LocalWindowInfo.current
@@ -145,7 +147,7 @@ fun MainScreen(
                         IconButton(onClick = vm::selectAll) { Icon(Icons.Default.SelectAll, stringResource(R.string.action_select_all)) }
                         IconButton(onClick = { vm.resume(selection); vm.clearSelection() }) { Icon(Icons.Default.PlayArrow, stringResource(R.string.action_resume)) }
                         IconButton(onClick = { vm.pause(selection); vm.clearSelection() }) { Icon(Icons.Default.Pause, stringResource(R.string.action_pause)) }
-                        IconButton(onClick = { vm.restart(selection); vm.clearSelection() }) { Icon(Icons.Default.Refresh, stringResource(R.string.action_restart)) }
+                        IconButton(onClick = { confirmRestart = selection }) { Icon(Icons.Default.Refresh, stringResource(R.string.action_restart)) }
                         IconButton(onClick = { confirmDelete = selection }) { Icon(Icons.Default.Delete, stringResource(R.string.action_delete)) }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
@@ -205,7 +207,7 @@ fun MainScreen(
                                     text = { Text(stringResource(R.string.action_clear_completed)) },
                                     leadingIcon = { Icon(Icons.Default.Delete, null) },
                                     onClick = {
-                                        vm.delete(all.filter { it.status == DownloadStatus.COMPLETED }.map { it.id }, deleteFiles = false)
+                                        vm.delete(all.filter { it.status == DownloadStatus.COMPLETED }.map { it.id }, DeleteMode.RECORD)
                                         menu = false
                                     },
                                 )
@@ -277,12 +279,26 @@ fun MainScreen(
     confirmDelete?.let { ids ->
         DeleteDialog(
             count = ids.size,
-            onConfirm = { withFiles ->
-                vm.delete(ids, withFiles)
+            onConfirm = { mode ->
+                vm.delete(ids, mode)
                 vm.clearSelection()
                 confirmDelete = null
             },
             onDismiss = { confirmDelete = null },
+        )
+    }
+    confirmRestart?.let { ids ->
+        val all by vm.all.collectAsStateWithLifecycle()
+        val live by vm.live.collectAsStateWithLifecycle()
+        RestartDialog(
+            count = ids.size,
+            lostBytes = all.filter { it.id in ids }.sumOf { live[it.id]?.downloaded ?: it.downloadedBytes },
+            onConfirm = {
+                vm.restart(ids)
+                vm.clearSelection()
+                confirmRestart = null
+            },
+            onDismiss = { confirmRestart = null },
         )
     }
 }
@@ -505,24 +521,61 @@ private fun subtitle(item: DownloadItem, live: LiveStats?, downloaded: Long, tot
 }
 
 @Composable
-fun DeleteDialog(count: Int, onConfirm: (Boolean) -> Unit, onDismiss: () -> Unit) {
-    var withFiles by remember { mutableStateOf(false) }
+fun DeleteDialog(count: Int, onConfirm: (DeleteMode) -> Unit, onDismiss: () -> Unit) {
+    var mode by remember { mutableStateOf(DeleteMode.RECORD) }
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Default.Delete, null) },
         title = { Text(pluralStringResource(R.plurals.delete_title, count, count)) },
         text = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
-                    .combinedClickable(onClick = { withFiles = !withFiles }),
-            ) {
-                Checkbox(checked = withFiles, onCheckedChange = { withFiles = it })
-                Spacer(Modifier.width(4.dp))
-                Text(stringResource(R.string.delete_files_too))
+            Column {
+                for (m in DeleteMode.entries) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
+                            .combinedClickable(onClick = { mode = m }).padding(vertical = 4.dp),
+                    ) {
+                        RadioButton(selected = mode == m, onClick = { mode = m })
+                        Spacer(Modifier.width(4.dp))
+                        Column {
+                            Text(stringResource(deleteModeTitle(m)), style = MaterialTheme.typography.bodyLarge)
+                            Text(stringResource(deleteModeDesc(m)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
             }
         },
-        confirmButton = { TextButton(onClick = { onConfirm(withFiles) }) { Text(stringResource(R.string.action_delete)) } },
+        confirmButton = { TextButton(onClick = { onConfirm(mode) }) { Text(stringResource(R.string.action_delete)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+private fun deleteModeTitle(m: DeleteMode) = when (m) {
+    DeleteMode.RECORD -> R.string.delete_mode_record
+    DeleteMode.RECORD_AND_FILES -> R.string.delete_mode_both
+    DeleteMode.FILES -> R.string.delete_mode_files
+}
+
+private fun deleteModeDesc(m: DeleteMode) = when (m) {
+    DeleteMode.RECORD -> R.string.delete_mode_record_desc
+    DeleteMode.RECORD_AND_FILES -> R.string.delete_mode_both_desc
+    DeleteMode.FILES -> R.string.delete_mode_files_desc
+}
+
+/** Baştan başlatmadan önce indirilen verinin silineceğini söyleyip onay ister. */
+@Composable
+fun RestartDialog(count: Int, lostBytes: Long, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Default.Refresh, null) },
+        title = { Text(pluralStringResource(R.plurals.restart_title, count, count)) },
+        text = {
+            Text(
+                if (lostBytes > 0) stringResource(R.string.restart_desc, Format.bytes(lostBytes))
+                else stringResource(R.string.restart_desc_none)
+            )
+        },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.action_restart)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }

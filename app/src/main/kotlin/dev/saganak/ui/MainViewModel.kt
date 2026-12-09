@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.saganak.app
+import dev.saganak.core.DeleteMode
 import dev.saganak.core.LiveStats
 import dev.saganak.core.RefreshResult
 import dev.saganak.core.StatsPeriod
@@ -102,7 +103,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             (live.value[item.id]?.downloaded ?: item.downloadedBytes) > 0
     fun resume(ids: Collection<Long>) { controller.start(); controller.resume(ids) }
     fun restart(ids: Collection<Long>) = controller.restart(ids)
-    fun delete(ids: Collection<Long>, deleteFiles: Boolean) = controller.delete(ids, deleteFiles)
+    fun delete(ids: Collection<Long>, mode: DeleteMode) = controller.delete(ids, mode)
     fun pauseAll() = pause(all.value.filter { it.status.canPause }.map { it.id })
     fun resumeAll() { controller.start(); controller.resumeAll() }
 

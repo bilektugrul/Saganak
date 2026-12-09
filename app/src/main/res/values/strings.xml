@@ -12,7 +12,6 @@
     <string name="action_clear">Temizle</string>
     <string name="action_clear_completed">Bitenleri listeden kaldır</string>
     <string name="action_close">Kapat</string>
-    <string name="action_copy_url">Bağlantıyı kopyala</string>
     <string name="action_create">Oluştur</string>
     <string name="action_delete">Sil</string>
     <string name="action_download">İndir</string>
@@ -106,7 +105,6 @@
     <string name="clipboard_found">Panoda bir bağlantı var</string>
     <string name="badge_no_resume">Devam yok</string>
     <string name="badge_checksum_bad">Özet uyuşmuyor</string>
-    <string name="delete_files_too">Dosyaları da sil</string>
 
     <!-- Durumlar -->
     <string name="status_queued">Sırada</string>
@@ -136,9 +134,7 @@
     <string name="detail_missing">İndirme bulunamadı.</string>
     <string name="detail_segments">Bağlantılar</string>
     <string name="threads_active">%1$d / %2$d aktif</string>
-    <string name="thread_receiving">Veri alınıyor</string>
     <string name="thread_connecting">Bağlanıyor</string>
-    <string name="thread_idle">Bekliyor</string>
     <string name="thread_done">Bitti</string>
     <string name="detail_speed">Hız</string>
     <string name="detail_eta">Kalan süre</string>
@@ -155,7 +151,6 @@
     <string name="info_created">Eklendi</string>
     <string name="info_finished">Bitti</string>
     <string name="info_checksum">Doğrulama</string>
-    <string name="info_error">Hata ayrıntısı</string>
     <string name="checksum_ok">Özet eşleşiyor ✓</string>
     <string name="checksum_bad">Özet uyuşmuyor ✗</string>
     <string name="unlimited">Sınırsız</string>
@@ -341,5 +336,42 @@
     <plurals name="delete_title">
         <item quantity="one">İndirme silinsin mi?</item>
         <item quantity="other">%1$d indirme silinsin mi?</item>
+    </plurals>
+    <string name="hold_to_copy">kopyalamak için basılı tut</string>
+    <string name="thread_refused">Sunucu reddetti · yeniden denenecek</string>
+    <string name="thread_queued">Sırada · boşalan bağlantı başlatacak</string>
+    <string name="thread_handover">Durdu · kalanını başka bağlantı devralacak</string>
+    <string name="thread_stopped">Durduruldu</string>
+    <string name="server_limit_note">Sunucu aynı anda en fazla %1$d bağlantıya izin veriyor. Fazlası bekliyor; çalışan bağlantılar bitirdikçe kalan parçaları devralır, indirme yarım kalmaz.</string>
+    <string name="error_retrying">Sunucu yanıt vermedi, yeniden denenecek</string>
+    <string name="error_server_reply">Sunucunun yanıtı</string>
+    <string name="http_400">Sunucu isteği geçersiz buldu. Bağlantının süresi dolmuş ya da bozulmuş olabilir; yeni bir bağlantıyla "Bağlantıyı yenile"yi deneyin.</string>
+    <string name="http_401">Sunucu kimlik doğrulama istiyor. İndirme eklerken gelişmiş seçeneklerden kullanıcı adı ve parola ya da çerez eklemek gerekebilir.</string>
+    <string name="http_403">Sunucu erişimi reddetti. Bağlantının süresi dolmuş, oturum açmak gerekiyor ya da sunucu bu uygulamayı engelliyor olabilir.</string>
+    <string name="http_404">Dosya sunucuda bulunamadı. Bağlantı yanlış ya da dosya kaldırılmış.</string>
+    <string name="http_410">Dosya sunucudan kaldırılmış ya da bağlantının süresi dolmuş.</string>
+    <string name="http_416">Sunucu istenen bayt aralığını kabul etmedi; dosya değişmiş olabilir. Baştan başlatmak gerekebilir.</string>
+    <string name="http_429">Sunucu çok fazla istek ya da eşzamanlı bağlantı aldığını söylüyor. Sağanak sunucunun istediği süre kadar bekleyip yeniden dener; aynı sunucudan süren başka indirmeler varsa onların bitmesini beklemek de işe yarar.</string>
+    <string name="http_503">Sunucu şu an meşgul ya da bakımda. Genelde geçicidir; Sağanak yeniden dener.</string>
+    <string name="http_5xx">Sunucu tarafında bir sorun var (HTTP %1$d). Genelde geçicidir; biraz sonra yeniden deneyin.</string>
+    <string name="http_other">Sunucu HTTP %1$d hatası döndürdü.</string>
+    <string name="restart_desc">İndirilen %1$s silinecek ve indirme sıfırdan başlayacak.</string>
+    <string name="restart_desc_none">İndirme sıfırdan başlayacak.</string>
+    <string name="refresh_confirm">İndirme bu yeni bağlantıyla kaldığı yerden sürecek. Sağanak boyutu ve ETag\'i karşılaştırır; yine de bağlantının aynı dosyaya ait olduğundan emin olun.</string>
+    <string name="refresh_confirm_yes">Değiştir</string>
+    <string name="refresh_done">Bağlantı güncellendi</string>
+    <string name="delete_mode_record">Yalnızca indirme kaydı</string>
+    <string name="delete_mode_record_desc">Liste temizlenir, indirilmiş dosya cihazda kalır.</string>
+    <string name="delete_mode_both">Kayıt ve dosyalar</string>
+    <string name="delete_mode_both_desc">Hem listeden kaldırılır hem dosyalar silinir.</string>
+    <string name="delete_mode_files">Yalnızca dosyalar</string>
+    <string name="delete_mode_files_desc">Dosyalar silinir, kayıt listede kalır; istersen baştan indirebilirsin.</string>
+    <plurals name="restart_title">
+        <item quantity="one">Baştan başlatılsın mı?</item>
+        <item quantity="other">%1$d indirme baştan başlatılsın mı?</item>
+    </plurals>
+    <plurals name="threads_hidden">
+        <item quantity="one">%1$d çalışmayan bağlantı gizli</item>
+        <item quantity="other">%1$d çalışmayan bağlantı gizli</item>
     </plurals>
 </resources>

@@ -55,12 +55,16 @@ data class LiveStats(
     val segments: List<SegmentState>,
     val history: List<Long>,
     val threads: List<ThreadStats> = emptyList(),
+    /** Sunucu fazladan bağlantıları reddediyorsa izin verdiği bağlantı sayısı; yoksa 0. */
+    val serverLimit: Int = 0,
 )
 
-enum class ThreadState { RECEIVING, CONNECTING, IDLE, DONE }
+enum class ThreadState { RECEIVING, CONNECTING, REFUSED, IDLE, DONE }
 
 /** Tek bir bağlantının parçası, ilerlemesi ve hızı. */
-data class ThreadStats(val segment: SegmentState, val speed: Long, val state: ThreadState)
+data class ThreadStats(val segment: SegmentState, val speed: Long, val state: ThreadState, val error: String? = null)
+
+enum class DeleteMode { RECORD, RECORD_AND_FILES, FILES }
 
 sealed interface RefreshResult {
     data object Ok : RefreshResult
@@ -199,7 +203,7 @@ class DownloadController(
                     it.copy(
                         status = DownloadStatus.QUEUED, downloadedBytes = 0, segments = null, partRef = null,
                         fileRef = null, probed = false, errorKind = null, errorMessage = null, finishedAt = 0,
-                        checksumActual = null,
+                        checksumActual = null, activeMs = 0,
                     )
                 }
                 notifier.cancel(id)
@@ -208,7 +212,7 @@ class DownloadController(
         }
     }
 
-    fun delete(ids: Collection<Long>, deleteFiles: Boolean) {
+    fun delete(ids: Collection<Long>, mode: DeleteMode) {
         scope.launch {
             for (id in ids) {
                 stopAndJoin(id)
@@ -216,11 +220,20 @@ class DownloadController(
                 notifier.cancel(id)
                 val item = repo.get(id) ?: continue
                 withContext(Dispatchers.IO) {
-                    if (deleteFiles) storage.deleteFiles(item)
-                    else item.partRef?.let { ref -> runCatching { storage.target(item).delete(ref) } }
+                    if (mode == DeleteMode.RECORD) item.partRef?.let { ref -> runCatching { storage.target(item).delete(ref) } }
+                    else storage.deleteFiles(item)
+                }
+                if (mode == DeleteMode.FILES) {
+                    repo.update(id) {
+                        it.copy(
+                            status = DownloadStatus.PAUSED, downloadedBytes = 0, segments = null, partRef = null,
+                            fileRef = null, probed = false, errorKind = null, errorMessage = null, finishedAt = 0,
+                            checksumActual = null, activeMs = 0,
+                        )
+                    }
                 }
             }
-            repo.delete(ids)
+            if (mode != DeleteMode.FILES) repo.delete(ids)
             pump()
         }
     }
@@ -393,7 +406,7 @@ class DownloadController(
                     }
                     repo.update(id) { it.copy(status = DownloadStatus.CONNECTING, errorMessage = e.message) }
                     awaitNetwork(r)
-                    delay(min(60_000L, 2_000L shl min(attempt - 1, 5)))
+                    delay(maxOf(min(60_000L, 2_000L shl min(attempt - 1, 5)), e.retryAfterMs.coerceAtMost(MAX_RETRY_AFTER_MS)))
                 }
             }
         } catch (e: CancellationException) {
@@ -573,12 +586,13 @@ class DownloadController(
                 val state = when {
                     s.done -> ThreadState.DONE
                     info.connected -> ThreadState.RECEIVING
-                    info.active -> ThreadState.CONNECTING
+                    info.active && info.lastError == null -> ThreadState.CONNECTING
+                    info.lastError != null -> ThreadState.REFUSED
                     else -> ThreadState.IDLE
                 }
                 val meter = r.threadMeters.getOrPut(s.start) { SpeedMeter() }
                 val sampled = meter.sample(s.downloaded, now)
-                ThreadStats(s, if (state == ThreadState.RECEIVING) sampled else 0, state)
+                ThreadStats(s, if (state == ThreadState.RECEIVING) sampled else 0, state, info.lastError)
             }
         }
         val stats = LiveStats(
@@ -590,11 +604,13 @@ class DownloadController(
             segments = infos.map { it.state },
             history = history,
             threads = threads,
+            serverLimit = d.serverConnectionLimit,
         )
         _live.update { it + (r.id to stats) }
     }
 
     companion object {
         const val HISTORY = 120
+        const val MAX_RETRY_AFTER_MS = 120_000L
     }
 }

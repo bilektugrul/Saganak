@@ -180,3 +180,22 @@ fun Pill(text: String, container: Color, content: Color, icon: ImageVector? = nu
         }
     }
 }
+
+private val HTTP_CODE = Regex("""HTTP (\d{3})""")
+
+fun httpCodeOf(message: String?): Int? = message?.let { HTTP_CODE.find(it)?.groupValues?.get(1)?.toIntOrNull() }
+
+/** HTTP hata kodunun kullanıcıya dönük açıklaması. */
+@Composable
+fun httpExplanation(code: Int): String = when (code) {
+    400 -> stringResource(R.string.http_400)
+    401 -> stringResource(R.string.http_401)
+    403 -> stringResource(R.string.http_403)
+    404 -> stringResource(R.string.http_404)
+    410 -> stringResource(R.string.http_410)
+    416 -> stringResource(R.string.http_416)
+    429 -> stringResource(R.string.http_429)
+    503 -> stringResource(R.string.http_503)
+    in 500..599 -> stringResource(R.string.http_5xx, code)
+    else -> stringResource(R.string.http_other, code)
+}
