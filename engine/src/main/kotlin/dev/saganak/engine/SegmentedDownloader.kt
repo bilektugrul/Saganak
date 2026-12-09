@@ -183,7 +183,8 @@ class SegmentedDownloader(
     }
 
     private fun nextWork(): Seg? = synchronized(stateLock) {
-        segments.firstOrNull { !it.active && !it.done }?.let {
+        // Önce bitmeye en yakın sahipsiz parça: yarım kalmış parçalar uzun süre beklemez.
+        segments.filter { !it.active && !it.done }.minByOrNull { it.remaining }?.let {
             it.active = true
             return it
         }

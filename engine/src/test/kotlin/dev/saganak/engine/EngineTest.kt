@@ -103,6 +103,25 @@ class EngineTest {
         }
     }
 
+    @Test fun idleConnectionTakesPartClosestToFinishing(): Unit = runBlocking {
+        val s = server { chunkDelayMs = 1 }
+        val p = Prober(client).probe(s.url)
+        val n = data.size.toLong()
+        val q = n / 4
+        val initial = listOf(
+            SegmentState(0, q - 1, 10),
+            SegmentState(q, 2 * q - 1, 2 * q - 100),
+            SegmentState(2 * q, 3 * q - 1, 2 * q + 50),
+            SegmentState(3 * q, n - 1, 3 * q),
+        )
+        val sink = MemorySink(0).apply { bytes = data.copyOf() }
+        val opened = java.util.concurrent.CopyOnWriteArrayList<Long>()
+        val d = SegmentedDownloader(client, spec(p, 1), initial, sink, onEvent = { if (it is EngineEvent.ConnectionOpened) opened += it.segment })
+        d.run()
+        assertArrayEquals(data, sink.bytes)
+        assertEquals(q, opened.first())
+    }
+
     @Test fun noLimitReportedWhenServerAcceptsAll(): Unit = runBlocking {
         val s = server { chunkDelayMs = 1 }
         val p = Prober(client).probe(s.url)
