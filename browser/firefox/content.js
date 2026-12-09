@@ -14,13 +14,15 @@
   const seen = new Set();
   let pending = [];
   let flushTimer = 0;
+  /** Derin taramada o an okunan sayfa; adresler ona göre çözülür ve öğeler onun adresiyle gönderilir. */
+  let crawled = null;
 
   function absolute(raw) {
     if (!raw) return null;
     const value = String(raw).trim();
     if (!value || value.startsWith("data:") || value.startsWith("javascript:")) return null;
     try {
-      const u = new URL(value, document.baseURI);
+      const u = new URL(value, crawled ? crawled.url : document.baseURI);
       if (u.protocol !== "http:" && u.protocol !== "https:" && u.protocol !== "blob:") return null;
       u.hash = "";
       return u.href;
@@ -48,7 +50,7 @@
     const url = absolute(raw);
     if (!url || seen.has(url)) return;
     seen.add(url);
-    pending.push(Object.assign({ url, source: "page" }, info));
+    pending.push(Object.assign({ url, source: "page" }, crawled ? { referer: crawled.url, via: "deep" } : null, info));
     if (!flushTimer) flushTimer = setTimeout(flush, 250);
   }
 
@@ -86,7 +88,7 @@
       width: el.videoWidth || 0,
       height: el.videoHeight || 0,
       duration: Number.isFinite(el.duration) ? Math.round(el.duration) : 0,
-      title: el.title || document.title,
+      title: el.title || (crawled ? crawled.title : document.title),
       thumb: el.poster ? absolute(el.poster) : null,
     };
     add(el.currentSrc || el.src, info);
@@ -141,20 +143,20 @@
     }
   }
 
-  function scanMeta() {
+  function scanMeta(doc = document) {
     const props = {
       "og:image": "image", "og:image:url": "image", "og:image:secure_url": "image", "twitter:image": "image",
       "og:video": "video", "og:video:url": "video", "og:video:secure_url": "video", "twitter:player:stream": "video",
       "og:audio": "audio", "og:audio:url": "audio",
     };
-    for (const meta of document.querySelectorAll("meta[property], meta[name]")) {
+    for (const meta of doc.querySelectorAll("meta[property], meta[name]")) {
       const key = (meta.getAttribute("property") || meta.getAttribute("name") || "").toLowerCase();
-      if (props[key]) add(meta.content, { kind: props[key], title: document.title });
+      if (props[key]) add(meta.content, { kind: props[key], title: doc.title });
     }
-    for (const link of document.querySelectorAll("link[rel~='image_src'], link[rel='preload'][as='image'], link[rel='preload'][as='video']")) {
+    for (const link of doc.querySelectorAll("link[rel~='image_src'], link[rel='preload'][as='image'], link[rel='preload'][as='video']")) {
       add(link.href, { kind: link.getAttribute("as") === "video" ? "video" : "image" });
     }
-    for (const script of document.querySelectorAll("script[type='application/ld+json']")) {
+    for (const script of doc.querySelectorAll("script[type='application/ld+json']")) {
       try {
         walkJsonLd(JSON.parse(script.textContent));
       } catch (e) { /* bozuk JSON-LD yok sayılır */ }
@@ -185,8 +187,8 @@
     while (el) {
       if (el.nodeType === 1) {
         scanElement(el);
-        // Hesaplanmış stil pahalı; yalnızca makul sayıda öğede bakılır.
-        if (count++ < 4000) scanBackground(el);
+        // Hesaplanmış stil pahalı; yalnızca makul sayıda öğede bakılır. Ayrıştırılan sayfaların stili yoktur.
+        if (!crawled && count++ < 4000) scanBackground(el);
         if (el.shadowRoot) scanTree(el.shadowRoot);
       }
       el = walker.nextNode();
@@ -231,12 +233,95 @@
     scanAll();
   }
 
+  // --- Derin tarama: aynı sitedeki bağlantılı sayfalar indirilip aynı yolla taranır ---
+
+  let deep = null;
+
+  function sameSiteLinks(doc, baseUrl, origin) {
+    const links = new Set();
+    for (const a of doc.querySelectorAll("a[href]")) {
+      try {
+        const u = new URL(a.getAttribute("href"), baseUrl);
+        u.hash = "";
+        if (u.origin === origin && !FILE_LINK.test(u.pathname)) links.add(u.href);
+      } catch (e) { /* geçersiz adres */ }
+    }
+    return [...links];
+  }
+
+  function report(state) {
+    browser.runtime.sendMessage(Object.assign({ type: "deep-progress" }, state)).catch(() => {});
+  }
+
+  async function deepScan(depth, maxPages) {
+    const controller = new AbortController();
+    const state = { running: true, done: 0, total: 0, found: 0 };
+    deep = { controller, state };
+    const origin = location.origin;
+    const visited = new Set([location.href.split("#")[0]]);
+    let level = sameSiteLinks(document, document.baseURI, origin).filter((u) => !visited.has(u));
+    const before = seen.size;
+    try {
+      for (let d = 1; d <= depth && level.length && !controller.signal.aborted; d++) {
+        const next = new Set();
+        const batch = level.slice(0, Math.max(0, maxPages - visited.size + 1));
+        for (const u of batch) visited.add(u);
+        state.total += batch.length;
+        report(state);
+        let index = 0;
+        const worker = async () => {
+          while (index < batch.length && !controller.signal.aborted) {
+            const url = batch[index++];
+            try {
+              const res = await fetch(url, { credentials: "include", signal: controller.signal });
+              const type = res.headers.get("content-type") || "";
+              if (res.ok && type.includes("html")) {
+                const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+                const finalUrl = res.url || url;
+                const base = doc.createElement("base");
+                base.href = finalUrl;
+                doc.head.prepend(base);
+                crawled = { url: finalUrl, title: doc.title };
+                scanTree(doc.documentElement);
+                scanMeta(doc);
+                crawled = null;
+                flush();
+                if (d < depth) for (const link of sameSiteLinks(doc, finalUrl, origin)) if (!visited.has(link)) next.add(link);
+              }
+            } catch (e) {
+              crawled = null;
+            }
+            state.done++;
+            state.found = seen.size - before;
+            report(state);
+          }
+        };
+        await Promise.all([worker(), worker(), worker(), worker()]);
+        level = [...next];
+      }
+    } finally {
+      state.running = false;
+      state.cancelled = controller.signal.aborted;
+      deep = null;
+      report(state);
+    }
+    return state;
+  }
+
   browser.runtime.onMessage.addListener((msg) => {
     if (msg.type === "rescan") {
       seen.clear();
       scanAll();
     } else if (msg.type === "autoscroll" && window === window.top) {
       return autoScroll().then(() => ({ ok: true }));
+    } else if (msg.type === "deep-start" && window === window.top) {
+      if (!deep) deepScan(msg.depth || 1, msg.maxPages || 50);
+      return Promise.resolve({ ok: true });
+    } else if (msg.type === "deep-cancel" && window === window.top) {
+      if (deep) deep.controller.abort();
+      return Promise.resolve({ ok: true });
+    } else if (msg.type === "deep-state" && window === window.top) {
+      return Promise.resolve(deep ? deep.state : null);
     }
     return undefined;
   });

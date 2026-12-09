@@ -12,6 +12,8 @@ const DEFAULT_SETTINGS = {
   takeoverExcluded: "",
   popupMinSize: 0,
   popupMinDim: 0,
+  deepDepth: 1,
+  deepMaxPages: 50,
 };
 
 async function loadSettings() {

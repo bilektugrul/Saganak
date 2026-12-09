@@ -77,6 +77,7 @@ function describe(i) {
   if (i.width && i.height) parts.push(`${i.width}×${i.height}`);
   if (i.duration) parts.push(duration(i.duration));
   if (i.via === "mse") parts.push("oynatıcıdan bulundu");
+  if (i.via === "deep") parts.push("bağlantılı sayfadan");
   if (i.url.startsWith("blob:")) parts.push("akış (doğrudan indirilemez)");
   parts.push(host(i.url));
   if (i.source === "network") parts.push("ağdan");
@@ -175,13 +176,44 @@ async function load() {
   render();
 }
 
+function showDeep(s) {
+  const el = $("deepStatus");
+  if (!s) { el.hidden = true; $("deep").title = "Bağlantılı sayfaları da tara"; return; }
+  el.hidden = false;
+  const found = s.found ? ` · ${s.found} yeni öğe` : "";
+  el.textContent = s.running ? `Bağlantılı sayfalar taranıyor: ${s.done}/${s.total}${found} (durdurmak için ⇶)`
+    : `${s.cancelled ? "Derin tarama durduruldu" : "Derin tarama bitti"}: ${s.done} sayfa${found}`;
+  $("deep").title = s.running ? "Derin taramayı durdur" : "Bağlantılı sayfaları da tara";
+  state.deepRunning = s.running;
+}
+
 async function init() {
-  const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
-  state.tabId = tab.id;
+  const fromTab = Number(new URLSearchParams(location.search).get("tab"));
+  if (fromTab) {
+    state.tabId = fromTab;
+    document.body.classList.add("full");
+    $("expand").hidden = true;
+  } else {
+    const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+    state.tabId = tab.id;
+  }
   const settings = await loadSettings();
   $("minSize").value = String(settings.popupMinSize);
   $("minDim").value = String(settings.popupMinDim);
   $("options").onclick = () => browser.runtime.openOptionsPage();
+  $("expand").onclick = async () => {
+    await browser.tabs.create({ url: browser.runtime.getURL(`popup.html?tab=${state.tabId}`) });
+    window.close();
+  };
+  $("deep").onclick = () => browser.tabs.sendMessage(state.tabId, state.deepRunning ? { type: "deep-cancel" }
+    : { type: "deep-start", depth: settings.deepDepth, maxPages: settings.deepMaxPages }, { frameId: 0 }).catch(() => {});
+  browser.runtime.onMessage.addListener((msg, sender) => {
+    if (msg.type === "deep-progress" && sender.tab && sender.tab.id === state.tabId) {
+      showDeep(msg);
+      if (!msg.running) load();
+    }
+  });
+  browser.tabs.sendMessage(state.tabId, { type: "deep-state" }, { frameId: 0 }).then(showDeep, () => {});
   for (const id of ["search", "minSize", "minDim"]) $(id).addEventListener("input", render);
   $("all").onchange = () => {
     const visible = filtered();

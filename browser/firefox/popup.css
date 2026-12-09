@@ -41,6 +41,9 @@ body {
   color: var(--on-surface);
 }
 
+body.full { width: auto; max-width: 1100px; max-height: none; height: 100vh; margin: 0 auto; }
+.deep { margin: 0; padding: 0 16px 6px; }
+
 /* Yalnızca liste kayar; üstteki satırlar sıkışıp üst üste binmez. */
 body > * { flex: none; }
 

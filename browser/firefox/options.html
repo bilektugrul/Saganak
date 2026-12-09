@@ -38,6 +38,18 @@
     </select>
   </label>
 
+  <h2>Derin tarama</h2>
+  <p class="muted">Sayfadaki aynı siteye ait bağlantılar açılıp onlardaki dosyalar da listeye eklenir.</p>
+  <label>Seviye
+    <select id="deepDepth">
+      <option value="1">1 (yalnızca bağlantılı sayfalar)</option>
+      <option value="2">2 (onların bağlantıları da)</option>
+    </select>
+  </label>
+  <label>En çok sayfa
+    <input id="deepMaxPages" type="number" min="1" max="500" step="10">
+  </label>
+
   <div class="actions">
     <button id="reset" type="button">Varsayılanlara dön</button>
     <span id="saved" class="muted"></span>

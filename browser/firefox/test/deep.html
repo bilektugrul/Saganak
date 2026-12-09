@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <title>Derin tarama denemesi</title>
+  <script>
+    // content.js için browser API taklidi; derin tarama window.__deep(seviye) ile başlatılır, sonuç window.__found'dadır.
+    window.__found = [];
+    window.__listeners = [];
+    let finished;
+    window.__finished = new Promise((r) => { finished = r; });
+    window.browser = {
+      runtime: {
+        sendMessage(msg) {
+          if (msg.type === "found") window.__found.push(...msg.items);
+          if (msg.type === "deep-progress" && !msg.running) finished(msg);
+          return Promise.resolve();
+        },
+        onMessage: { addListener(f) { window.__listeners.push(f); } },
+      },
+    };
+    window.__deep = (depth) => {
+      for (const f of window.__listeners) f({ type: "deep-start", depth, maxPages: 10 });
+      return window.__finished;
+    };
+  </script>
+</head>
+<body>
+  <a href="deep/one.html">Bölüm 1</a>
+  <a href="deep/one.html#yorumlar">Aynı sayfa</a>
+  <a href="https://other.example/page.html">Başka site</a>
+  <script src="../content.js"></script>
+</body>
+</html>
