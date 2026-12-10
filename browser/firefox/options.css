@@ -21,7 +21,7 @@ h2 { font-size: 15px; margin: 20px 0 8px; }
 h2:first-child { margin-top: 0; }
 label { display: block; margin: 10px 0; }
 label.row { display: flex; align-items: center; gap: 8px; }
-textarea, input[type="number"], select {
+textarea, input[type="number"], input[type="text"], select {
   display: block;
   width: 100%;
   margin-top: 4px;
@@ -31,6 +31,6 @@ textarea, input[type="number"], select {
   font: inherit;
   box-sizing: border-box;
 }
-input[type="number"], select { width: 180px; }
+input[type="number"], input[type="text"], select { width: 220px; }
 .muted { color: var(--muted); font-size: 12px; margin: 4px 0; }
 .actions { display: flex; align-items: center; gap: 12px; margin-top: 20px; }

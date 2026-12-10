@@ -14,6 +14,8 @@ const DEFAULT_SETTINGS = {
   popupMinDim: 0,
   deepDepth: 1,
   deepMaxPages: 50,
+  phoneAddress: "",
+  phoneCode: "",
 };
 
 async function loadSettings() {
@@ -23,6 +25,17 @@ async function loadSettings() {
 
 function saveSettings(settings) {
   return browser.storage.local.set({ settings });
+}
+
+/** Telefonda gösterilen "adres:kapı kod" metni tek alana yapıştırılırsa ikiye ayrılır. */
+function phoneTarget(settings) {
+  let address = (settings.phoneAddress || "").trim();
+  let code = (settings.phoneCode || "").trim();
+  const pasted = address.match(/^(\S+)\s+(\d{6})$/);
+  if (pasted) [, address, code] = pasted;
+  address = address.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+  if (address && !/:\d+$/.test(address)) address += ":48733";
+  return address && code ? { address, code } : null;
 }
 
 function wordList(text) {

@@ -261,6 +261,12 @@ function onMessage(msg, sender) {
       return browser.tabs.sendMessage(msg.tabId, { type: "autoscroll" }, { frameId: 0 }).catch(() => ({ ok: false }));
     case "download":
       return download(msg.items, msg.folder, msg.tabId);
+    case "send-phone":
+      return sendToPhone(msg.items, msg.folder, msg.tabId);
+    case "phone-ping": {
+      const target = phoneTarget(msg.settings);
+      return target ? phoneRequest(target, "/ping") : Promise.resolve({ ok: false, error: "adres ve kod gerekli" });
+    }
     case "bypass":
       bypassUntil = Date.now() + 5000;
       return undefined;
@@ -504,14 +510,53 @@ async function download(items, folder, tabId) {
   if (!files.length) return { via: "none", started: 0, skipped };
   let tabUrl = null;
   try { tabUrl = tabId != null ? (await browser.tabs.get(tabId)).url : null; } catch (e) { /* sekme kapanmış */ }
-  const payload = await Promise.all(files.map(async (i) => {
-    const req = i.kind === "stream" ? streamRequest(i) : { url: i.url, fileName: i.name || null };
-    return { url: req.url, fileName: req.fileName, referer: i.referer || tabUrl, cookies: await cookieHeader(req.url, tabUrl) };
-  }));
+  const payload = await payloadOf(files, tabUrl);
   const error = await sendToApp(payload, folder);
   if (!error) return { via: "saganak", started: files.length, skipped };
   const res = await downloadWithFirefox(files, folder);
   return { via: "firefox", started: res.started, skipped, error };
+}
+
+function payloadOf(files, tabUrl) {
+  return Promise.all(files.map(async (i) => {
+    const req = i.kind === "stream" ? streamRequest(i) : { url: i.url, fileName: i.name || null };
+    return { url: req.url, fileName: req.fileName, referer: i.referer || tabUrl, cookies: await cookieHeader(req.url, tabUrl) };
+  }));
+}
+
+/** Aynı Wi-Fi ağındaki telefona yapılan istek; yanıt JSON'u ya da hata iletisiyle `{ ok: false }`. */
+async function phoneRequest(target, path, body) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6000);
+  try {
+    const res = await fetch(`http://${target.address}${path}`, {
+      method: body ? "POST" : "GET",
+      headers: Object.assign({ "X-Saganak-Code": target.code }, body ? { "Content-Type": "application/json" } : {}),
+      body: body ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
+    });
+    if (res.status === 401) return { ok: false, error: "kod yanlış" };
+    if (res.status === 429) return { ok: false, error: "çok fazla yanlış kod; bir dakika sonra deneyin" };
+    const data = await res.json().catch(() => ({}));
+    return res.ok ? Object.assign({ ok: true }, data) : { ok: false, error: data.error || `HTTP ${res.status}` };
+  } catch (e) {
+    return { ok: false, error: controller.signal.aborted ? "telefon yanıt vermedi (aynı Wi-Fi'de ve ayar açık mı?)" : "telefona ulaşılamadı" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Seçilenleri telefondaki Sağanak'a gönderir. */
+async function sendToPhone(items, folder, tabId) {
+  const target = phoneTarget(await loadSettings());
+  if (!target) return { ok: false, error: "telefon ayarlanmamış", sent: 0, skipped: items.length };
+  const files = items.filter((i) => !i.url.startsWith("blob:") && (i.kind !== "stream" || streamRequest(i)));
+  const skipped = items.length - files.length;
+  if (!files.length) return { ok: false, error: "gönderilecek dosya yok", sent: 0, skipped };
+  let tabUrl = null;
+  try { tabUrl = tabId != null ? (await browser.tabs.get(tabId)).url : null; } catch (e) { /* sekme kapanmış */ }
+  const res = await phoneRequest(target, "/add", { type: "add", items: await payloadOf(files, tabUrl), userAgent: navigator.userAgent, title: folder || null });
+  return { ok: res.ok, error: res.error, sent: res.ok ? files.length : 0, skipped };
 }
 
 /** Öğeleri uygulamaya iletir; başarılıysa null, değilse hata iletisi. */
@@ -550,11 +595,20 @@ async function downloadWithFirefox(items, folder) {
 
 // --- Sağ tık menüsü ---
 
-browser.menus.removeAll().then(() => {
+async function buildMenus() {
+  const phone = phoneTarget(await loadSettings());
+  await browser.menus.removeAll();
   browser.menus.create({ id: "saganak-link", title: "Sağanak ile indir", contexts: ["link"] });
   browser.menus.create({ id: "saganak-media", title: "Sağanak ile indir", contexts: ["image", "video", "audio"] });
+  if (phone) {
+    browser.menus.create({ id: "saganak-phone-link", title: "Telefona gönder", contexts: ["link"] });
+    browser.menus.create({ id: "saganak-phone-media", title: "Telefona gönder", contexts: ["image", "video", "audio"] });
+  }
   browser.menus.create({ id: "saganak-page", title: "Sayfadaki tüm medyayı yakala", contexts: ["page"] });
-});
+}
+
+buildMenus();
+browser.storage.onChanged.addListener((changes, area) => { if (area === "local" && changes.settings) buildMenus(); });
 
 browser.menus.onClicked.addListener((info, tab) => {
   if (info.menuItemId === "saganak-page") {
@@ -563,7 +617,8 @@ browser.menus.onClicked.addListener((info, tab) => {
     browser.tabs.sendMessage(tab.id, { type: "autoscroll" }, { frameId: 0 }).catch(() => {});
     return;
   }
-  const url = info.menuItemId === "saganak-link" ? info.linkUrl : info.srcUrl;
+  const toPhone = String(info.menuItemId).startsWith("saganak-phone");
+  const url = String(info.menuItemId).endsWith("-link") ? info.linkUrl : info.srcUrl;
   if (!url || url.startsWith("blob:") || url.startsWith("data:")) {
     // Oynatıcıya bağlı videonun asıl kaynağı listede; onu göstermek en doğrusu.
     browser.action.openPopup().catch(() => {});
@@ -575,7 +630,8 @@ browser.menus.onClicked.addListener((info, tab) => {
     if (ext === "m3u8") Object.assign(item, { kind: "stream", streamType: "HLS" });
     if (ext === "mpd") Object.assign(item, { kind: "stream", streamType: "DASH" });
     const t = tabs.get(tab.id);
-    return download([item], (t && t.title) || tab.title, tab.id);
+    const title = (t && t.title) || tab.title;
+    return toPhone ? sendToPhone([item], title, tab.id) : download([item], title, tab.id);
   });
 });
 

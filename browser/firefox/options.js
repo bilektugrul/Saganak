@@ -33,6 +33,11 @@ async function save() {
 (async () => {
   show(await loadSettings());
   for (const key of FIELDS) $(key).addEventListener("change", save);
+  $("phoneTest").onclick = async () => {
+    $("phoneResult").textContent = "Deneniyor…";
+    const res = await browser.runtime.sendMessage({ type: "phone-ping", settings: read() });
+    $("phoneResult").textContent = res.ok ? `Bağlandı: ${res.name} (Sağanak ${res.version})` : `Bağlanılamadı: ${res.error}`;
+  };
   $("reset").onclick = async () => {
     show(DEFAULT_SETTINGS);
     await save();

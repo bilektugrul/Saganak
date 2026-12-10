@@ -240,6 +240,14 @@ async function init() {
     await navigator.clipboard.writeText(urls.join("\n"));
     $("copy").textContent = `${urls.length} bağlantı kopyalandı`;
   };
+  $("phone").hidden = !phoneTarget(settings);
+  $("phone").onclick = async () => {
+    const chosen = filtered().filter((i) => state.selected.has(i.url));
+    $("phone").disabled = true;
+    const res = await browser.runtime.sendMessage({ type: "send-phone", items: chosen.map(target), folder: state.title, tabId: state.tabId });
+    $("phone").disabled = false;
+    $("phone").textContent = res.ok ? `${res.sent} öğe telefona gönderildi` : `Telefona gönderilemedi: ${res.error}`;
+  };
   $("download").onclick = async () => {
     const chosen = filtered().filter((i) => state.selected.has(i.url));
     $("download").disabled = true;
