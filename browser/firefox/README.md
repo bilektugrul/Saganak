@@ -20,6 +20,21 @@ Masaüstü uygulaması her açılışta kendini Firefox'a "native messaging" ara
 `native-messaging-hosts`). Uygulamayı bir kez açmak yeterlidir; eklentinin izinleri değiştiyse eklentiyi
 `about:debugging` sayfasından yeniden yükle.
 
+## Kalıcı kurulum (imzalı)
+
+Firefox yalnızca Mozilla'nın imzaladığı eklentileri kalıcı kurar. Eklenti mağazada yayımlanmadan ("unlisted")
+imzalatılabilir:
+
+1. https://addons.mozilla.org/developers/addon/api/key/ adresinden API anahtarı (JWT issuer ve secret) al.
+2. Bu klasörde imzalat; imzalı `.xpi` dosyası `browser/dist` klasörüne iner:
+   ```powershell
+   $env:WEB_EXT_API_KEY='<JWT issuer>'; $env:WEB_EXT_API_SECRET='<JWT secret>'
+   npx web-ext sign --channel unlisted --ignore-files "test/**" README.md --artifacts-dir ..\dist
+   ```
+3. Firefox'ta `about:addons` → dişli → "Dosyadan eklenti yükle…" ile `.xpi` dosyasını seç.
+
+Her yeni sürümde `manifest.json` içindeki `version` artırılıp yeniden imzalatılır; aynı sürüm iki kez imzalanmaz.
+
 ## Geçici olarak yükleme
 
 1. Firefox'ta `about:debugging#/runtime/this-firefox` adresini aç.
