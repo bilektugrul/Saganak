@@ -524,8 +524,8 @@
     <string name="stream_merge_confirm_title">Eksik parçalarla birleştirilsin mi?</string>
     <string name="stream_merge_confirm_text">İnemeyen %1$d parça (%2$s) atlanacak. Birleştirmeden sonra bu parçalar eklenemez.</string>
     <string name="stream_filter_all">Tümü</string>
-    <string name="stream_filter_failed">Hatalı</string>
-    <string name="stream_filter_skipped">Atlanan</string>
+    <string name="stream_filter_failed">Hatalılar</string>
+    <string name="stream_filter_downloaded">İndirilenler</string>
     <string name="stream_filter_empty">Bu filtreye uyan parça yok</string>
     <string name="stream_status_pending">Bekliyor</string>
     <string name="stream_status_downloading">İniyor</string>
@@ -535,7 +535,5 @@
     <string name="stream_status_skipped">Atlandı</string>
     <string name="stream_unavailable">Parça bilgisi alınamadı; akış listesine şu an ulaşılamıyor olabilir.</string>
     <string name="stream_open">Akış Yönetimi</string>
-    <string name="detail_stream_review">Akışın %1$d parçası inemedi. Birleştirmek için parçaları kontrol edip onaylamanız bekleniyor.</string>
-    <string name="detail_stream_skipped">%1$d parça inemediği için atlanarak birleştirildi.</string>
     <string name="log_slowdown">Sunucu hızı kısıyor gibi: %1$s/sn iken %2$s/sn'ye düştü</string>
 </resources>

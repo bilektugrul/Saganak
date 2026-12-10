@@ -513,7 +513,7 @@
     <string name="stream_merge_confirm_text">%1$d failed segments (%2$s) will be skipped. They cannot be added after merging.</string>
     <string name="stream_filter_all">All</string>
     <string name="stream_filter_failed">Failed</string>
-    <string name="stream_filter_skipped">Skipped</string>
+    <string name="stream_filter_downloaded">Downloaded</string>
     <string name="stream_filter_empty">No segments match this filter</string>
     <string name="stream_status_pending">Waiting</string>
     <string name="stream_status_downloading">Downloading</string>
@@ -523,7 +523,5 @@
     <string name="stream_status_skipped">Skipped</string>
     <string name="stream_unavailable">Segment details are unavailable; the stream list may be unreachable right now.</string>
     <string name="stream_open">Stream manager</string>
-    <string name="detail_stream_review">%1$d segments of this stream failed. Review them and approve merging.</string>
-    <string name="detail_stream_skipped">%1$d failed segments were skipped while merging.</string>
     <string name="log_slowdown">Server seems to be throttling: speed dropped from %1$s/s to %2$s/s</string>
 </resources>

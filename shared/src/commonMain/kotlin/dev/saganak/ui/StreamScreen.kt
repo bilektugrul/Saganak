@@ -81,7 +81,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-private enum class SegmentFilter { ALL, FAILED, SKIPPED }
+private enum class SegmentFilter { ALL, DOWNLOADED, FAILED }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -128,8 +128,8 @@ fun StreamScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
         val failed = list.sumOf { t -> t.segments.count { it.status == StreamSegmentStatus.FAILED } }
         val shown = when (filter) {
             SegmentFilter.ALL -> segments
-            SegmentFilter.FAILED -> segments.filter { it.status == StreamSegmentStatus.FAILED }
-            SegmentFilter.SKIPPED -> segments.filter { it.status == StreamSegmentStatus.SKIPPED }
+            SegmentFilter.DOWNLOADED -> segments.filter { it.downloaded }
+            SegmentFilter.FAILED -> segments.filter { it.failedOrSkipped }
         }
         val headerItems = 2
         LazyColumn(
@@ -164,13 +164,9 @@ fun StreamScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
             }
             item(key = "filters") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 4.dp)) {
-                    val failedHere = segments.count { it.status == StreamSegmentStatus.FAILED }
-                    val skippedHere = segments.count { it.status == StreamSegmentStatus.SKIPPED }
                     FilterChip(filter == SegmentFilter.ALL, { filter = SegmentFilter.ALL }, { Text(stringResource(Res.string.stream_filter_all) + " · ${segments.size}") })
-                    FilterChip(filter == SegmentFilter.FAILED, { filter = SegmentFilter.FAILED }, { Text(stringResource(Res.string.stream_filter_failed) + " · $failedHere") })
-                    if (skippedHere > 0) {
-                        FilterChip(filter == SegmentFilter.SKIPPED, { filter = SegmentFilter.SKIPPED }, { Text(stringResource(Res.string.stream_filter_skipped) + " · $skippedHere") })
-                    }
+                    FilterChip(filter == SegmentFilter.DOWNLOADED, { filter = SegmentFilter.DOWNLOADED }, { Text(stringResource(Res.string.stream_filter_downloaded) + " · ${segments.count { it.downloaded }}") })
+                    FilterChip(filter == SegmentFilter.FAILED, { filter = SegmentFilter.FAILED }, { Text(stringResource(Res.string.stream_filter_failed) + " · ${segments.count { it.failedOrSkipped }}") })
                 }
             }
             if (shown.isEmpty()) {
@@ -199,6 +195,9 @@ fun StreamScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
         }
     }
 }
+
+private val StreamSegmentInfo.downloaded get() = status == StreamSegmentStatus.DONE || status == StreamSegmentStatus.MERGED
+private val StreamSegmentInfo.failedOrSkipped get() = status == StreamSegmentStatus.FAILED || status == StreamSegmentStatus.SKIPPED
 
 @Composable
 private fun trackLabel(t: StreamTrackView, index: Int): String = when {

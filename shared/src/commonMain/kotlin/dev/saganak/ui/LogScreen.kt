@@ -1,5 +1,9 @@
 package dev.saganak.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.ui.draw.rotate
 import java.time.ZoneId
 import java.time.LocalDate
 import java.time.Instant
@@ -225,20 +229,27 @@ fun LogCard(vm: MainViewModel, downloadId: Long, onOpen: () -> Unit) {
         entries = vm.logger.query(LogFilter(downloadId = downloadId, minLevel = LogLevel.INFO, limit = 5))
     }
     if (entries.isEmpty()) return
+    var open by rememberSaveable(downloadId) { mutableStateOf(false) }
+    val turn by animateFloatAsState(if (open) 180f else 0f)
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-        Column(Modifier.padding(vertical = 8.dp)) {
-            Text(
-                stringResource(Res.string.logs_title), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.titleSmall,
-            )
-            entries.forEach { LogRow(it, showTitle = false, compact = true) }
-            Text(
-                stringResource(Res.string.logs_show_all),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 8.dp).clip(MaterialTheme.shapes.small)
-                    .combinedClickable(onClick = onOpen).padding(8.dp),
-            )
+        Column(Modifier.animateContentSize()) {
+            Row(
+                Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(Res.string.logs_title), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                Icon(Icons.Default.ExpandMore, null, Modifier.rotate(turn), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (open) {
+                entries.forEach { LogRow(it, showTitle = false, compact = true) }
+                Text(
+                    stringResource(Res.string.logs_show_all),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp).clip(MaterialTheme.shapes.small)
+                        .combinedClickable(onClick = onOpen).padding(8.dp),
+                )
+            }
         }
     }
 }

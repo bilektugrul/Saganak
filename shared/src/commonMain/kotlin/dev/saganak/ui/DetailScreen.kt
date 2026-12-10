@@ -94,6 +94,9 @@ import dev.saganak.data.ErrorKind
 import dev.saganak.engine.ChecksumType
 import dev.saganak.engine.Format
 import dev.saganak.engine.HlsProgress
+import dev.saganak.engine.Hls
+import dev.saganak.engine.Dash
+import androidx.compose.material.icons.automirrored.filled.List
 import dev.saganak.engine.ResumeSupport
 import kotlinx.coroutines.launch
 import java.text.DateFormat
@@ -208,6 +211,13 @@ fun DetailScreen(vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: (
                         Icon(Icons.Default.PlayArrow, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_resume))
                     }
                 }
+                if (HlsProgress.decodeAll(item.segments) != null || item.mimeType == Hls.MIME || item.mimeType == Dash.MIME) {
+                    if (item.status == DownloadStatus.REVIEW) Button(onClick = onOpenStream) {
+                        Icon(Icons.AutoMirrored.Filled.List, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.stream_open))
+                    } else FilledTonalButton(onClick = onOpenStream) {
+                        Icon(Icons.AutoMirrored.Filled.List, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.stream_open))
+                    }
+                }
                 FilledTonalButton(onClick = { confirmRestart = true }) {
                     Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_restart))
                 }
@@ -226,7 +236,6 @@ fun DetailScreen(vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: (
             }
 
             ErrorCard(item, verified, onVerify)
-            StreamCard(item, onOpenStream)
 
             // Bilgiler
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
@@ -721,42 +730,6 @@ private fun ErrorCard(item: DownloadItem, verified: Boolean, onVerify: () -> Uni
                 }
             }
             if (item.errorKind == ErrorKind.CHALLENGE || !verified && asksVerification(item.errorMessage)) VerifyButton(onVerify)
-        }
-    }
-}
-
-/** Akış indirmelerinde Akış Yönetimi'ne giriş; eksik parça varsa uyarı olarak gösterilir. */
-@Composable
-private fun StreamCard(item: DownloadItem, onOpen: () -> Unit) {
-    val progress = HlsProgress.decodeAll(item.segments) ?: return
-    val failed = progress.sumOf { it.failed.size }
-    val skipped = progress.sumOf { it.skipped.size }
-    val review = item.status == DownloadStatus.REVIEW && failed > 0
-    val colors = MaterialTheme.colorScheme
-    val container = when {
-        review -> colors.errorContainer
-        skipped > 0 -> colors.tertiaryContainer
-        else -> colors.surfaceContainerLow
-    }
-    val onColor = when {
-        review -> colors.onErrorContainer
-        skipped > 0 -> colors.onTertiaryContainer
-        else -> colors.onSurface
-    }
-    Card(colors = CardDefaults.cardColors(containerColor = container)) {
-        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(Res.string.stream_title), style = MaterialTheme.typography.titleSmall, color = onColor)
-                val note = when {
-                    review -> stringResource(Res.string.detail_stream_review, failed)
-                    skipped > 0 && item.status == DownloadStatus.COMPLETED -> stringResource(Res.string.detail_stream_skipped, skipped)
-                    else -> null
-                }
-                note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = onColor) }
-            }
-            Spacer(Modifier.width(12.dp))
-            if (review) Button(onClick = onOpen) { Text(stringResource(Res.string.stream_open)) }
-            else FilledTonalButton(onClick = onOpen) { Text(stringResource(Res.string.stream_open)) }
         }
     }
 }
