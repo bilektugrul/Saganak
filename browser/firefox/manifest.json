@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Sağanak",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Sayfadaki video, ses, fotoğraf ve dosyaları yakalar; seçilenleri Sağanak ile indirir.",
   "browser_specific_settings": {
     "gecko": {
@@ -9,7 +9,9 @@
       "strict_min_version": "128.0",
       "update_url": "https://raw.githubusercontent.com/bilektugrul/Saganak/master/browser/updates.json",
       "data_collection_permissions": {
-        "required": ["none"]
+        "required": [
+          "none"
+        ]
       }
     }
   },

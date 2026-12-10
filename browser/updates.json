@@ -1,7 +1,12 @@
 {
   "addons": {
     "saganak@dev.saganak": {
-      "updates": []
+      "updates": [
+        {
+          "version": "0.2.0",
+          "update_link": "https://github.com/bilektugrul/Saganak/releases/download/ext-v0.2.0/saganak-0.2.0.xpi"
+        }
+      ]
     }
   }
 }
