@@ -262,6 +262,9 @@ class HlsDownloader(
     private val keyLock = Mutex()
     @Volatile private var finished = false
     @Volatile private var lastProgressAt = System.currentTimeMillis()
+    /** Listede olup sunucuda bulunmayan (404/410) parçalar; az sayıdaysa atlanır, fazlaysa bağlantının süresi dolmuştur. */
+    private val missing = AtomicInteger(0)
+    private val allowedMissing = maxOf(2, segments.size / 20)
 
     override val downloadedBytes: Long get() = written.get() + pending.get()
 
@@ -304,6 +307,7 @@ class HlsDownloader(
         val ordered = Channel<Pair<Int, CompletableDeferred<Fetched>>>(workers * 2)
         val work = Channel<Pair<Int, CompletableDeferred<Fetched>>>(Channel.UNLIMITED)
         var lastCheckpoint = System.currentTimeMillis()
+        val skipped = ArrayList<Int>()
         try {
             coroutineScope {
                 launch {
@@ -319,7 +323,7 @@ class HlsDownloader(
                     launch {
                         for ((i, d) in work) {
                             try {
-                                d.complete(segment(i))
+                                d.complete(segmentOrMissing(i))
                             } catch (e: Throwable) {
                                 d.completeExceptionally(e)
                                 throw e
@@ -329,7 +333,7 @@ class HlsDownloader(
                 }
                 for ((i, d) in ordered) {
                     val f = d.await()
-                    write(f.data)
+                    if (f.missing) skipped += i else write(f.data)
                     pending.addAndGet(-f.raw.toLong())
                     doneCount.set(i + 1)
                     val now = System.currentTimeMillis()
@@ -342,6 +346,11 @@ class HlsDownloader(
         } catch (e: Throwable) {
             withContext(NonCancellable) { checkpoint() }
             throw e
+        }
+        if (skipped.isNotEmpty()) {
+            // Oynatıcılar da listenin sonundaki olmayan parçalarda videoyu bitirir; aradakileri atlar.
+            val tail = skipped.last() == segments.lastIndex && skipped.size == skipped.last() - skipped.first() + 1
+            onEvent(EngineEvent.SegmentsMissing(skipped.size, tail, segments.drop(skipped.first()).sumOf { it.duration }.takeIf { tail } ?: 0.0))
         }
         finished = true
         checkpoint()
@@ -366,7 +375,14 @@ class HlsDownloader(
         written.addAndGet(data.size.toLong())
     }
 
-    private class Fetched(val raw: Int, val data: ByteArray)
+    private class Fetched(val raw: Int, val data: ByteArray, val missing: Boolean = false)
+
+    private suspend fun segmentOrMissing(i: Int): Fetched = try {
+        segment(i)
+    } catch (e: DownloadError.Http) {
+        if ((e.code != 404 && e.code != 410) || missing.incrementAndGet() > allowedMissing) throw e
+        Fetched(0, ByteArray(0), missing = true)
+    }
 
     private suspend fun segment(i: Int): Fetched {
         val seg = segments[i]

@@ -950,6 +950,9 @@ class DownloadController(
                 log.log(LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_server_limit, e.limit, item = item)
                 if (item.mimeType != Hls.MIME && item.mimeType != Dash.MIME) rememberLimit(item.finalUrl ?: item.url, e.limit)
             }
+            is EngineEvent.SegmentsMissing ->
+                if (e.tail) log.log(LogLevel.WARN, LogCategory.HTTP, Res.string.log_stream_tail_missing, e.count, log.duration(e.seconds.toLong()), item = item)
+                else log.log(LogLevel.WARN, LogCategory.HTTP, Res.string.log_stream_segments_missing, e.count, item = item)
             is EngineEvent.RequestLimit ->
                 log.log(
                     LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_request_limit,

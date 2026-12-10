@@ -114,6 +114,46 @@ class HlsTest {
         assertEquals(result, checkpoints.last())
     }
 
+    /** Şifresiz liste; [absent] numaralı parçalar listede var ama sunucuda yok. */
+    private fun publishWithMissing(dir: String, absent: Set<Int>) {
+        val list = StringBuilder("#EXTM3U\n#EXT-X-TARGETDURATION:4\n")
+        plain.forEachIndexed { i, seg ->
+            list.append("#EXTINF:4.0,\nseg$i.ts\n")
+            if (i !in absent) files["/$dir/seg$i.ts"] = seg
+        }
+        list.append("#EXT-X-ENDLIST\n")
+        files["/$dir/list.txt"] = list.toString().toByteArray()
+    }
+
+    @Test fun missingSegmentsAtTheEndFinishTheStream(): Unit = runBlocking {
+        publishWithMissing("tail", setOf(4, 5))
+        val (_, media) = Hls.loadMedia(client, "$base/tail/list.txt", RequestOptions())!!
+        val sink = MemorySink(0)
+        val events = ArrayList<EngineEvent>()
+        val result = HlsDownloader(client, media, RequestOptions(), 4, sink, onEvent = { events += it }).run()
+        val expected = plain.take(4).fold(ByteArray(0)) { a, b -> a + b }
+        assertArrayEquals(expected, sink.bytes)
+        assertEquals(HlsProgress(6, expected.size.toLong()), result)
+        assertEquals(EngineEvent.SegmentsMissing(2, tail = true, seconds = 8.0), events.filterIsInstance<EngineEvent.SegmentsMissing>().single())
+    }
+
+    @Test fun aMissingSegmentInTheMiddleIsSkipped(): Unit = runBlocking {
+        publishWithMissing("middle", setOf(2))
+        val (_, media) = Hls.loadMedia(client, "$base/middle/list.txt", RequestOptions())!!
+        val sink = MemorySink(0)
+        val events = ArrayList<EngineEvent>()
+        HlsDownloader(client, media, RequestOptions(), 4, sink, onEvent = { events += it }).run()
+        assertArrayEquals(plain.filterIndexed { i, _ -> i != 2 }.fold(ByteArray(0)) { a, b -> a + b }, sink.bytes)
+        assertEquals(EngineEvent.SegmentsMissing(1, tail = false, seconds = 0.0), events.filterIsInstance<EngineEvent.SegmentsMissing>().single())
+    }
+
+    @Test fun manyMissingSegmentsStillFail(): Unit = runBlocking {
+        publishWithMissing("expired", setOf(3, 4, 5))
+        val (_, media) = Hls.loadMedia(client, "$base/expired/list.txt", RequestOptions())!!
+        val error = runCatching { HlsDownloader(client, media, RequestOptions(), 4, MemorySink(0)).run() }.exceptionOrNull()
+        assertEquals(404, (error as DownloadError.Http).code)
+    }
+
     @Test fun resumesAfterWrittenSegments(): Unit = runBlocking {
         publish()
         val (_, media) = Hls.loadMedia(client, "$base/high/list.txt", RequestOptions())!!
