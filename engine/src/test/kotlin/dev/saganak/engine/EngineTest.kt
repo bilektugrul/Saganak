@@ -97,10 +97,24 @@ class EngineTest {
             d.run()
             assertArrayEquals("HTTP $status", data, sink.bytes)
             assertEquals("HTTP $status", 2, d.serverConnectionLimit)
-            assertTrue(events.any { it is EngineEvent.ConnectionRefused })
+            assertTrue("HTTP $status", s.refusedCount.get() > 0)
             assertEquals(2, events.filterIsInstance<EngineEvent.ServerLimit>().last().limit)
             assertTrue(s.peakConcurrent.get() <= 2)
         }
+    }
+
+    @Test fun limitedServerKeepsAllowedConnectionsAndGrowsTheirParts(): Unit = runBlocking {
+        val s = server { chunkDelayMs = 2; maxConcurrent = 2; limitRetryAfterSec = 1860 }
+        val p = Prober(client).probe(s.url)
+        while (s.activeCount > 0) delay(10)
+        val sink = MemorySink(0)
+        val d = SegmentedDownloader(client, spec(p, 8), emptyList(), sink)
+        // Reddedilen bağlantılar 31 dakikalık Retry-After'ı bekleyip yeniden denerse burada zaman aşımı olur.
+        withTimeout(20_000) { d.run() }
+        assertArrayEquals(data, sink.bytes)
+        assertTrue(s.peakConcurrent.get() <= 2)
+        assertTrue("reddedilen istek: ${s.refusedCount.get()}", s.refusedCount.get() <= 10)
+        assertTrue("sunulan aralık isteği: ${s.rangeRequests.get()}", s.rangeRequests.get() <= 6)
     }
 
     @Test fun idleConnectionTakesPartClosestToFinishing(): Unit = runBlocking {

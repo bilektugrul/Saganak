@@ -28,6 +28,8 @@ class TestServer(
     /** Aynı anda bundan fazla istek gelirse fazlası [limitStatus] ile reddedilir (0 = sınırsız). */
     @Volatile var maxConcurrent: Int = 0,
     @Volatile var limitStatus: Int = 429,
+    /** Reddedilen isteklere gönderilen Retry-After (saniye, 0 = gönderilmez). */
+    @Volatile var limitRetryAfterSec: Int = 0,
     /** Doluysa bu çerezi göndermeyen istekler Cloudflare doğrulama sayfasıyla (403) karşılanır. */
     @Volatile var clearanceCookie: String? = null,
 ) : AutoCloseable {
@@ -36,6 +38,8 @@ class TestServer(
     val rangeRequests = AtomicInteger()
     private val cuts = AtomicInteger()
     private val active = AtomicInteger()
+    /** Sınır yüzünden reddedilen istekler. */
+    val refusedCount = AtomicInteger()
     /** Aynı anda sunulan en fazla yanıt. */
     val peakConcurrent = AtomicInteger()
     val activeCount: Int get() = active.get()
@@ -80,7 +84,9 @@ class TestServer(
         val out = s.getOutputStream()
         val body = data
         if (refuse) {
-            write(out, "HTTP/1.1 $limitStatus Too Many\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()); return
+            refusedCount.incrementAndGet()
+            val retry = if (limitRetryAfterSec > 0) "Retry-After: $limitRetryAfterSec\r\n" else ""
+            write(out, "HTTP/1.1 $limitStatus Too Many\r\n${retry}Content-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()); return
         }
         clearanceCookie?.let { need ->
             if (headers["cookie"].orEmpty().split(';').none { it.trim() == need }) {

@@ -210,6 +210,12 @@ class SegmentedDownloader(
         }
     }
 
+    /** Sunucunun izin verdiği kadar bağlantı veri alıyor. */
+    private fun limitFull(): Boolean {
+        val receiving = activeConnections.get()
+        return refusedAny && receiving > 0 && receiving >= serverConnectionLimit
+    }
+
     private fun hasUnclaimedWork(): Boolean = synchronized(stateLock) {
         segments.any { !it.active && !it.done } ||
             (spec.canSegment && segments.any { it.active && !it.done && it.remaining >= 2 * spec.minSplitSize })
@@ -229,13 +235,27 @@ class SegmentedDownloader(
             // Reddedilen bağlantı parçasını bırakır; veri alan bir bağlantı bitince onu devralabilir.
             if (refused) {
                 refusals++
+                // Sınır doluyken reddedilen bağlantı fazladandır ve kapanır; işini veri alan bağlantılar devralır.
+                // Sınırın altındayken gelen ret çoğunlukla sunucunun biten isteği henüz bırakmamasıdır: kısa süre
+                // sonra yeniden denenir. Kimse veri almıyorsa sunucunun istediği kadar beklenir.
+                if (limitFull() || (activeConnections.get() > 0 && refusals > LAG_RETRIES)) {
+                    seg.lastError = null
+                    return
+                }
+                val othersBusy = activeConnections.get() > 0 || inFlight.get() > 0
+                val wait = if (othersBusy) LAG_RETRY_MS * refusals
                 // Sunucu "Retry-After" verdiyse ona uy: sık deneme captcha ya da yasak getirebilir.
-                val wait = (retryAfterMs.takeIf { it > 0 } ?: min(15_000L, 2_000L * refusals)).coerceAtMost(MAX_RETRY_AFTER_MS)
+                else (retryAfterMs.takeIf { it > 0 } ?: min(15_000L, 2_000L * refusals)).coerceAtMost(MAX_RETRY_AFTER_MS)
                 val until = System.currentTimeMillis() + wait
                 seg.retryAt = until
                 onEvent(EngineEvent.ConnectionRefused(seg.start, seg.lastError.orEmpty(), activeConnections.get(), wait))
                 // Beklerken kalan işin hepsini çalışan bağlantılar bitirirse indirme bu bekleyişi beklemeden tamamlanır.
                 while (hasUnclaimedWork()) {
+                    if (limitFull()) {
+                        seg.lastError = null
+                        seg.retryAt = 0
+                        return
+                    }
                     val left = until - System.currentTimeMillis()
                     if (left <= 0) break
                     delay(min(1_000L, left))
@@ -331,8 +351,11 @@ class SegmentedDownloader(
         val to = seg.end
         val builder = Http.requestBuilder(httpUrl, spec.options)
         val sendRange = spec.canSegment || from > 0
+        // Açık uçlu aralık: parçası biten bağlantı, yeni istek açmadan arkasındaki işi aynı yanıttan okuyabilir.
+        // Baştan istekte açık uçlu aralığı tüm dosya (200) gibi yanıtlayan sunucular olduğundan ilk parça kapalı istenir.
+        val openEnded = spec.canSegment && from > 0
         if (sendRange) {
-            builder.header("Range", if (to >= 0) "bytes=$from-$to" else "bytes=$from-")
+            builder.header("Range", if (to >= 0 && !openEnded) "bytes=$from-$to" else "bytes=$from-")
             val validator = spec.etag?.takeIf { Http.isStrongEtag(it) } ?: spec.lastModified
             if (validator != null) builder.header("If-Range", validator)
         }
@@ -358,6 +381,8 @@ class SegmentedDownloader(
 
     private suspend fun handleResponse(seg: Seg, resp: Response, from: Long, sentRange: Boolean): Boolean {
         val code = resp.code
+        /** Yanıt dosyanın sonuna kadar sürüyor; parça bitince arkasındaki iş aynı yanıttan okunabilir. */
+        var toEnd = false
         when {
             code == 206 -> {
                 val range = Http.parseContentRange(resp.header("Content-Range"))
@@ -367,6 +392,7 @@ class SegmentedDownloader(
                 if (spec.totalLength > 0 && range.third > 0 && range.third != spec.totalLength) {
                     throw DownloadError.FileChanged("Sunucudaki dosyanın boyutu değişti (${spec.totalLength} → ${range.third})")
                 }
+                toEnd = knownTotal > 0 && range.second == knownTotal - 1
             }
             code == 200 -> {
                 if (sentRange) {
@@ -418,7 +444,10 @@ class SegmentedDownloader(
             while (true) {
                 currentCoroutineContext().ensureActive()
                 val want = if (seg.end < 0) buf.size else min(buf.size.toLong(), seg.end - seg.pos + 1).toInt()
-                if (want <= 0) return true
+                if (want <= 0) {
+                    if (toEnd && absorbNext(seg)) continue
+                    return true
+                }
                 val n = try {
                     source.read(buf, 0, want)
                 } catch (e: IOException) {
@@ -434,9 +463,14 @@ class SegmentedDownloader(
                     }
                     return seg.done
                 }
-                val written = writeChunk(seg, buf, n)
-                for (t in throttles) t.acquire(written)
-                if (written < n) return true // parça bölündü, payımıza düşen kısım bitti
+                var off = 0
+                while (off < n) {
+                    val written = writeChunk(seg, buf, off, n - off)
+                    for (t in throttles) t.acquire(written)
+                    off += written
+                    // Parça bölündü ya da bitti; arkası devralınamıyorsa payımıza düşen kısım bitmiştir.
+                    if (off < n && !(toEnd && absorbNext(seg))) return true
+                }
             }
         } finally {
             seg.connected = false
@@ -444,7 +478,19 @@ class SegmentedDownloader(
         }
     }
 
-    private fun writeChunk(seg: Seg, buf: ByteArray, n: Int): Int = ioLock.read {
+    /**
+     * Sunucu bağlantı sınırı koyduysa parçasını bitiren bağlantı, hemen arkasındaki el değmemiş sahipsiz parçayı
+     * yeni istek açmadan devralır: sınırlı bağlantılar işin kendi paylarını tek akışta indirir.
+     */
+    private fun absorbNext(seg: Seg): Boolean = synchronized(stateLock) {
+        if (!refusedAny) return false
+        val next = segments.firstOrNull { !it.active && !it.done && it.start == seg.end + 1 && it.pos == it.start } ?: return false
+        synchronized(seg) { seg.end = next.end }
+        segments.remove(next)
+        true
+    }
+
+    private fun writeChunk(seg: Seg, buf: ByteArray, off: Int, n: Int): Int = ioLock.read {
         val position: Long
         val len: Int
         synchronized(seg) {
@@ -454,7 +500,7 @@ class SegmentedDownloader(
             seg.pos += len
         }
         try {
-            sink.write(position, ByteBuffer.wrap(buf, 0, len))
+            sink.write(position, ByteBuffer.wrap(buf, off, len))
         } catch (e: IOException) {
             failed = true
             throw DownloadError.Storage(e.message ?: "Diske yazılamadı", e)
@@ -468,5 +514,7 @@ class SegmentedDownloader(
         val REFUSAL_CODES = setOf(401, 403, 429, 503)
         const val MAX_RETRY_AFTER_MS = 3_600_000L
         const val REFUSAL_GRACE_MS = 90_000L
+        const val LAG_RETRY_MS = 3_000L
+        const val LAG_RETRIES = 4
     }
 }
