@@ -10,3 +10,4 @@ captures/
 hs_err_pid*.log
 replay_pid*.log
 browser/dist/
+browser/firefox/.amo-upload-uuid
