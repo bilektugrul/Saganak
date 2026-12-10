@@ -20,20 +20,30 @@ Masaüstü uygulaması her açılışta kendini Firefox'a "native messaging" ara
 `native-messaging-hosts`). Uygulamayı bir kez açmak yeterlidir; eklentinin izinleri değiştiyse eklentiyi
 `about:debugging` sayfasından yeniden yükle.
 
-## Kalıcı kurulum (imzalı)
+## Kalıcı kurulum ve güncellemeler
 
 Firefox yalnızca Mozilla'nın imzaladığı eklentileri kalıcı kurar. Eklenti mağazada yayımlanmadan ("unlisted")
-imzalatılabilir:
+imzalatılır; güncellemeler GitHub sürümlerinden dağıtılır ve Firefox `browser/updates.json` listesini günde bir
+kez denetleyip yeni sürümü kendisi kurar (repo herkese açık olmalı).
 
-1. https://addons.mozilla.org/developers/addon/api/key/ adresinden API anahtarı (JWT issuer ve secret) al.
-2. Bu klasörde imzalat; imzalı `.xpi` dosyası `browser/dist` klasörüne iner:
-   ```powershell
-   $env:WEB_EXT_API_KEY='<JWT issuer>'; $env:WEB_EXT_API_SECRET='<JWT secret>'
-   npx web-ext sign --channel unlisted --ignore-files "test/**" README.md --artifacts-dir ..\dist
-   ```
-3. Firefox'ta `about:addons` → dişli → "Dosyadan eklenti yükle…" ile `.xpi` dosyasını seç.
+Yeni sürüm çıkarmak için (API anahtarı: https://addons.mozilla.org/developers/addon/api/key/):
 
-Her yeni sürümde `manifest.json` içindeki `version` artırılıp yeniden imzalatılır; aynı sürüm iki kez imzalanmaz.
+```powershell
+$env:WEB_EXT_API_KEY='<JWT issuer>'; $env:WEB_EXT_API_SECRET='<JWT secret>'
+node browser/release.mjs 0.1.2
+```
+
+Betik `manifest.json` içindeki sürümü yazar, eklentiyi imzalatır, `browser/dist/saganak-<sürüm>.xpi` dosyasını
+oluşturur ve `browser/updates.json` listesine ekler. Ardından:
+
+1. GitHub'da `ext-v<sürüm>` etiketiyle bir sürüm oluşturup `.xpi` dosyasını ekle.
+2. `manifest.json` ve `updates.json` değişikliklerini commit'leyip push et.
+
+İmza incelemeye kalıp komut zaman aşımına uğrarsa `.xpi` dosyasını AMO'dan indirip `browser/dist/saganak-<sürüm>.xpi`
+adıyla koy ve `node browser/release.mjs <sürüm> --no-sign` çalıştır.
+
+İlk kurulum ya da güncelleme adresi olmayan eski bir sürümden geçiş için `.xpi` dosyası bir kez elle kurulur:
+`about:addons` → dişli → "Dosyadan eklenti yükle…". Beklemeden güncellemek için aynı menüde "Güncellemeleri denetle".
 
 ## Geçici olarak yükleme
 

@@ -7,6 +7,7 @@
     "gecko": {
       "id": "saganak@dev.saganak",
       "strict_min_version": "128.0",
+      "update_url": "https://raw.githubusercontent.com/bilektugrul/Saganak/master/browser/updates.json",
       "data_collection_permissions": {
         "required": ["none"]
       }
