@@ -25,7 +25,12 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import dev.saganak.engine.UrlPatterns
+import dev.saganak.service.LinkReceiverService
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import dev.saganak.ui.AddRequest
 import dev.saganak.ui.AddSheet
 import dev.saganak.ui.AndroidPlatformUi
@@ -62,6 +67,18 @@ class MainActivity : ComponentActivity() {
             val settings by vm.settings.collectAsStateWithLifecycle()
             val addRequest by vm.addRequest.collectAsStateWithLifecycle()
             val stack = remember { mutableStateListOf<Screen>(Screen.Main) }
+            // Bilgisayardan gelen bağlantılar, açık bir ekleme ekranı yoksa gösterilir.
+            LaunchedEffect(Unit) {
+                lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    combine(app.incoming, vm.addRequest) { incoming, open -> incoming.takeIf { open == null } }
+                        .filterNotNull()
+                        .collect { request ->
+                            app.incoming.value = null
+                            app.notifier.clearLinksReceived()
+                            vm.addRequest.value = request
+                        }
+                }
+            }
             LaunchedEffect(Unit) {
                 snapshotFlow { openDetail.toList() }.collect { ids ->
                     if (ids.isEmpty()) return@collect
@@ -109,6 +126,17 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         vm.controller.start()
+        LinkReceiverService.sync(this)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        app.uiVisible = true
+    }
+
+    override fun onStop() {
+        app.uiVisible = false
+        super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {

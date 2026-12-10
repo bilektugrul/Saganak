@@ -202,6 +202,17 @@
     <string name="settings_accent_dynamic_note">Dinamik renk açıkken vurgu rengi duvar kâğıdından alınır.</string>
     <string name="settings_notify_each_desc">Her indirme için ayrı ilerleme bildirimi göster</string>
     <string name="settings_version">Sürüm %1$s</string>
+    <string name="settings_receive_links">Bilgisayardan bağlantı al</string>
+    <string name="settings_receive_links_desc">Aynı Wi-Fi ağındaki bilgisayarda Firefox eklentisi bağlantıları bu telefona gönderebilir</string>
+    <string name="link_pairing">Eklentiye girilecek bilgiler</string>
+    <string name="link_pairing_value">Adres: %1$s · Kod: %2$s</string>
+    <string name="link_pairing_no_network">Wi-Fi'ye bağlı değil · Kod: %1$s</string>
+    <string name="link_code_renew">Yeni kod oluştur</string>
+    <string name="link_code_renew_desc">Eski kodu bilen bilgisayarlar artık bağlantı gönderemez</string>
+    <string name="link_receiver_running">Bilgisayardan bağlantı bekleniyor</string>
+    <string name="link_received">Bilgisayardan %1$d bağlantı geldi</string>
+    <string name="link_received_desc">Eklemek için dokunun</string>
+    <string name="channel_links">Bilgisayardan gelen bağlantılar</string>
     <string name="add_source">Gönderen sayfa: %1$s</string>
     <string name="browser_link_repair">Firefox bağlantısını onar</string>
     <string name="browser_link_ok">Eklenti uygulamaya ulaşabiliyor</string>

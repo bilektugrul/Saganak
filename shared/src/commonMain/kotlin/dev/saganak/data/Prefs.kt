@@ -28,6 +28,13 @@ class Prefs(private val sp: KeyValueStore) {
 
     fun setHostRate(host: String, value: String) = sp.edit { putString("host_rate.$host", value) }
 
+    /** Bilgisayardaki eklentinin bağlantı gönderirken kullandığı eşleştirme kodu; ilk istendiğinde oluşturulur. */
+    @Synchronized
+    fun linkCode(): String = sp.getString("lan_code", null) ?: renewLinkCode()
+
+    @Synchronized
+    fun renewLinkCode(): String = dev.saganak.core.LinkReceiver.newCode().also { code -> sp.edit { putString("lan_code", code) } }
+
     /** Dosya sunucusunun izin verdiği en fazla bağlantı. */
     fun hostConnections(host: String): Int = sp.getInt("host_conns.$host", 0)
 
@@ -50,6 +57,7 @@ class Prefs(private val sp: KeyValueStore) {
             autoRetries = sp.getInt("retries", d.autoRetries),
             restartNonResumable = sp.getBoolean("restart_nonresumable", d.restartNonResumable),
             useHttp2 = sp.getBoolean("http2", d.useHttp2),
+            receiveLinks = sp.getBoolean("lan_receive", d.receiveLinks),
             autoResume = sp.getBoolean("auto_resume", d.autoResume),
             preallocate = sp.getBoolean("preallocate", d.preallocate),
             storageKind = enumOr(sp.getString("storage_kind", null), d.storageKind),
@@ -80,6 +88,7 @@ class Prefs(private val sp: KeyValueStore) {
         putInt("retries", s.autoRetries)
         putBoolean("restart_nonresumable", s.restartNonResumable)
         putBoolean("http2", s.useHttp2)
+        putBoolean("lan_receive", s.receiveLinks)
         putBoolean("auto_resume", s.autoResume)
         putBoolean("preallocate", s.preallocate)
         putString("storage_kind", s.storageKind.name)

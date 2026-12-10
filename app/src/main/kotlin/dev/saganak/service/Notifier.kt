@@ -42,6 +42,7 @@ class Notifier(
                     .apply { setShowBadge(false) },
                 NotificationChannel(CH_DONE, str(Res.string.channel_done), NotificationManager.IMPORTANCE_DEFAULT),
                 NotificationChannel(CH_ALERT, str(Res.string.channel_alert), NotificationManager.IMPORTANCE_DEFAULT),
+                NotificationChannel(CH_LINKS, str(Res.string.channel_links), NotificationManager.IMPORTANCE_HIGH),
             )
         )
     }
@@ -66,6 +67,31 @@ class Notifier(
     }
 
     private fun speedText(speed: Long) = Format.speed(speed, prefs.current.speedInBits)
+
+    /** Bağlantı alıcısının kalıcı bildirimi. */
+    fun linkReceiver(): Notification =
+        NotificationCompat.Builder(context, CH_ACTIVE)
+            .setSmallIcon(R.drawable.ic_stat_download)
+            .setContentTitle(str(Res.string.link_receiver_running))
+            .setContentIntent(openApp())
+            .setOngoing(true)
+            .setSilent(true)
+            .build()
+
+    /** Bilgisayardan gelen bağlantılar uygulama kapalıyken gelince eklemek için dokunulacak bildirim. */
+    fun linksReceived(count: Int) {
+        if (!canPost()) return
+        val n = NotificationCompat.Builder(context, CH_LINKS)
+            .setSmallIcon(R.drawable.ic_stat_download)
+            .setContentTitle(str(Res.string.link_received, count))
+            .setContentText(str(Res.string.link_received_desc))
+            .setContentIntent(openApp())
+            .setAutoCancel(true)
+            .build()
+        nm.notify(ID_LINKS, n)
+    }
+
+    fun clearLinksReceived() = nm.cancel(ID_LINKS)
 
     /** Ön plan servisinin özet bildirimi. */
     fun foreground(items: List<DownloadItem>, live: Map<Long, LiveStats>): Notification {
@@ -214,6 +240,9 @@ class Notifier(
         const val CH_ACTIVE = "active"
         const val CH_DONE = "done"
         const val CH_ALERT = "alert"
+        const val CH_LINKS = "links"
+        const val ID_LINK_RECEIVER = 2
+        const val ID_LINKS = 3
         const val GROUP_ACTIVE = "dev.saganak.ACTIVE"
         const val ID_FOREGROUND = 1
         const val ID_NOTICE = 2

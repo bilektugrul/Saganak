@@ -28,6 +28,9 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import dev.saganak.BuildConfig
 import dev.saganak.core.AlarmScheduler
+import dev.saganak.app
+import dev.saganak.core.LinkReceiver
+import dev.saganak.service.LinkReceiverService
 import dev.saganak.core.Logger
 import dev.saganak.core.str
 import dev.saganak.data.DownloadItem
@@ -48,6 +51,16 @@ class AndroidPlatformUi(
     override val dynamicColorAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     override val languageSelectable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
     override val hasSystemPermissions = true
+    override val linkReceiverSupported = true
+
+    override fun linkReceiverAddress(): String? {
+        val port = LinkReceiverService.port.takeIf { it > 0 } ?: return null
+        return LinkReceiver.localAddress()?.let { "$it:$port" }
+    }
+
+    override fun linkReceiverCode(): String = activity.app.prefs.linkCode()
+
+    override fun renewLinkReceiverCode(): String = activity.app.prefs.renewLinkCode()
 
     override fun currentLanguage(): String {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return ""

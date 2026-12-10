@@ -1,7 +1,5 @@
 package dev.saganak.desktop
 
-import dev.saganak.engine.RequestOptions
-import dev.saganak.ui.AddRequest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -23,7 +21,6 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
-import java.net.URI
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.UUID
@@ -88,27 +85,6 @@ object IpcClient {
             Json.parseToJsonElement(reply).jsonObject["ok"]?.jsonPrimitive?.content == "true"
         }
     }.getOrDefault(false)
-}
-
-/**
- * Eklentiden gelen `add` iletisi. Öğelerin hepsi aynı sunucudansa çerezleri de alınır;
- * farklı sunuculara ait çerezler birbirine gönderilmesin diye karışık listelerde çerez kullanılmaz.
- */
-fun addRequestOf(msg: JsonObject): AddRequest? {
-    val items = (msg["items"] as? JsonArray)?.map { it.jsonObject }?.filter { it.str("url") != null }.orEmpty()
-    if (items.isEmpty()) return null
-    val hosts = items.map { runCatching { URI(it.str("url")!!).host }.getOrNull() }.toSet()
-    val referers = items.mapNotNull { it.str("referer") }.toSet()
-    return AddRequest(
-        text = items.joinToString("\n") { it.str("url")!! },
-        options = RequestOptions(
-            userAgent = msg.str("userAgent"),
-            referer = referers.singleOrNull(),
-            cookies = if (hosts.size == 1) items.first().str("cookies") else null,
-        ),
-        fileName = if (items.size == 1) items.single().str("fileName") else null,
-        source = msg.str("title")?.trim()?.takeIf { it.isNotEmpty() },
-    )
 }
 
 /** Firefox'un native messaging çerçeveleri: 4 baytlık (yerel bayt sıralı) uzunluk + UTF-8 JSON. */

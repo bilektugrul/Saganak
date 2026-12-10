@@ -79,6 +79,7 @@ import dev.saganak.data.StorageKind
 import dev.saganak.data.ThemeMode
 import dev.saganak.ui.theme.Accents
 import dev.saganak.ui.theme.LocalSettings
+import kotlinx.coroutines.delay
 
 enum class SettingsCategory {
     APPEARANCE,
@@ -106,7 +107,7 @@ enum class SettingsCategory {
                 restartNonResumable = d.restartNonResumable, autoResume = d.autoResume, preallocate = d.preallocate,
                 clipboardDetection = d.clipboardDetection, deleteMode = d.deleteMode,
             )
-            NETWORK -> settings.copy(globalSpeedLimit = d.globalSpeedLimit, wifiOnly = d.wifiOnly, useHttp2 = d.useHttp2)
+            NETWORK -> settings.copy(globalSpeedLimit = d.globalSpeedLimit, wifiOnly = d.wifiOnly, useHttp2 = d.useHttp2, receiveLinks = d.receiveLinks)
             STORAGE -> settings.copy(
                 storageKind = d.storageKind, storageDir = d.storageDir, hideDefaultFolder = d.hideDefaultFolder,
                 categorySubfolders = d.categorySubfolders, conflictPolicy = d.conflictPolicy,
@@ -383,6 +384,35 @@ private fun NetworkSection(s: Settings, update: Update) {
     }
     ToggleRow(stringResource(Res.string.settings_http2), s.useHttp2, stringResource(Res.string.settings_http2_desc)) { v ->
         update { it.copy(useHttp2 = v) }
+    }
+    LinkReceiverRows(s, update)
+}
+
+@Composable
+private fun LinkReceiverRows(s: Settings, update: Update) {
+    val platform = LocalPlatformUi.current
+    if (!platform.linkReceiverSupported) return
+    ToggleRow(stringResource(Res.string.settings_receive_links), s.receiveLinks, stringResource(Res.string.settings_receive_links_desc)) { v ->
+        update { it.copy(receiveLinks = v) }
+    }
+    if (!s.receiveLinks) return
+    var code by remember { mutableStateOf(platform.linkReceiverCode()) }
+    var address by remember { mutableStateOf(platform.linkReceiverAddress()) }
+    // Servis açılınca ve ağ değişince adres güncellenir.
+    LaunchedEffect(Unit) {
+        while (true) {
+            address = platform.linkReceiverAddress()
+            delay(2_000)
+        }
+    }
+    NavRow(
+        stringResource(Res.string.link_pairing),
+        address?.let { stringResource(Res.string.link_pairing_value, it, code) } ?: stringResource(Res.string.link_pairing_no_network, code),
+    ) {
+        platform.copy(listOfNotNull(address, code).joinToString(" "))
+    }
+    NavRow(stringResource(Res.string.link_code_renew), stringResource(Res.string.link_code_renew_desc)) {
+        code = platform.renewLinkReceiverCode()
     }
 }
 

@@ -22,6 +22,8 @@ data class Settings(
     val autoRetries: Int = 5,
     val restartNonResumable: Boolean = true,
     val useHttp2: Boolean = false,
+    /** Bilgisayardaki tarayıcı eklentisinden yerel ağ üzerinden bağlantı alınır. */
+    val receiveLinks: Boolean = false,
     val autoResume: Boolean = true,
     val preallocate: Boolean = true,
     val storageKind: StorageKind = StorageKind.DEFAULT,

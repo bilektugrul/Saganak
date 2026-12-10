@@ -49,6 +49,7 @@ class BootReceiver : BroadcastReceiver() {
                 val controller = context.app.controller
                 controller.rescheduleAlarms()
                 if (context.app.prefs.current.autoResume) controller.start()
+                LinkReceiverService.sync(context)
             }
         }
     }

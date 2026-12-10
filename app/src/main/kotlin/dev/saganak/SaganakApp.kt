@@ -20,7 +20,15 @@ import dev.saganak.data.DownloadRepository
 import dev.saganak.data.Prefs
 import dev.saganak.data.SharedPrefsStore
 import dev.saganak.data.StatsDb
+import dev.saganak.service.LinkReceiverService
 import dev.saganak.service.Notifier
+import dev.saganak.ui.AddRequest
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.coroutines.launch
 import dev.saganak.storage.StorageManager
 
 class SaganakApp : Application() {
@@ -31,6 +39,23 @@ class SaganakApp : Application() {
             LogLevel.INFO, LogCategory.SYSTEM, Res.string.log_app_started,
             BuildConfig.VERSION_NAME, Build.VERSION.RELEASE, "${Build.MANUFACTURER} ${Build.MODEL}",
         )
+        MainScope().launch {
+            prefs.settings.map { it.receiveLinks }.distinctUntilChanged().collect { LinkReceiverService.sync(this@SaganakApp) }
+        }
+    }
+
+    /** Bilgisayardan gelen ve henüz ekleme ekranında gösterilmemiş bağlantılar. */
+    val incoming = MutableStateFlow<AddRequest?>(null)
+
+    /** Ekleme ekranı şu anda görünüyor mu (uygulama önde mi). */
+    @Volatile
+    var uiVisible = false
+
+    fun deliverIncoming(request: AddRequest) {
+        val merged = incoming.updateAndGet { old ->
+            if (old == null) request else request.copy(text = old.text + "\n" + request.text, fileName = null)
+        }!!
+        if (!uiVisible) notifier.linksReceived(merged.text.lines().size)
     }
 
     override fun onTrimMemory(level: Int) {

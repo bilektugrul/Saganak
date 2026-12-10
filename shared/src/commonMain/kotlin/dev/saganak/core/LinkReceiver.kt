@@ -1,0 +1,196 @@
+package dev.saganak.core
+
+import dev.saganak.engine.RequestOptions
+import dev.saganak.ui.AddRequest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
+import java.io.BufferedInputStream
+import java.io.DataInputStream
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.net.Inet4Address
+import java.net.NetworkInterface
+import java.net.ServerSocket
+import java.net.Socket
+import java.net.URI
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
+
+private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull?.ifBlank { null }
+
+/**
+ * Eklentiden gelen `add` iletisi. Öğelerin hepsi aynı sunucudansa çerezleri de alınır;
+ * farklı sunuculara ait çerezler birbirine gönderilmesin diye karışık listelerde çerez kullanılmaz.
+ */
+fun addRequestOf(msg: JsonObject): AddRequest? {
+    val items = (msg["items"] as? JsonArray)?.map { it.jsonObject }?.filter { it.str("url") != null }.orEmpty()
+    if (items.isEmpty()) return null
+    val hosts = items.map { runCatching { URI(it.str("url")!!).host }.getOrNull() }.toSet()
+    val referers = items.mapNotNull { it.str("referer") }.toSet()
+    return AddRequest(
+        text = items.joinToString("\n") { it.str("url")!! },
+        options = RequestOptions(
+            userAgent = msg.str("userAgent"),
+            referer = referers.singleOrNull(),
+            cookies = if (hosts.size == 1) items.first().str("cookies") else null,
+        ),
+        fileName = if (items.size == 1) items.single().str("fileName") else null,
+        source = msg.str("title")?.trim()?.takeIf { it.isNotEmpty() },
+    )
+}
+
+/**
+ * Bilgisayardaki tarayıcı eklentisinin aynı yerel ağdan gönderdiği bağlantıları alan küçük HTTP sunucusu.
+ * Her istek `X-Saganak-Code` başlığında eşleştirme kodunu taşımalıdır; art arda yanlış kod gelirse bir süre
+ * hiçbir istek kabul edilmez.
+ *
+ * - `GET /ping` → `{"ok":true,"name":…,"version":…}`
+ * - `POST /add` → gövde, eklentinin masaüstü uygulamasına gönderdiği `add` iletisiyle aynıdır.
+ */
+class LinkReceiver(
+    private val code: () -> String,
+    private val deviceName: String,
+    private val version: String,
+    private val onAdd: (AddRequest) -> Unit,
+) {
+    @Volatile private var server: ServerSocket? = null
+    private val failures = AtomicInteger()
+    @Volatile private var lockedUntil = 0L
+
+    /** Dinlenen kapı; çalışmıyorsa 0. */
+    val port: Int get() = server?.takeUnless { it.isClosed }?.localPort ?: 0
+
+    /** Önce [preferredPort] ve ardından gelen birkaç kapı denenir; hepsi doluysa rastgele bir kapı alınır. */
+    @Synchronized
+    fun start(preferredPort: Int = DEFAULT_PORT): Int {
+        stop()
+        val s = (preferredPort until preferredPort + 10).firstNotNullOfOrNull { runCatching { ServerSocket(it) }.getOrNull() }
+            ?: ServerSocket(0)
+        server = s
+        thread(isDaemon = true, name = "saganak-lan") {
+            while (!s.isClosed) {
+                val socket = try { s.accept() } catch (e: IOException) { break }
+                thread(isDaemon = true) { handle(socket) }
+            }
+        }
+        return s.localPort
+    }
+
+    @Synchronized
+    fun stop() {
+        runCatching { server?.close() }
+        server = null
+    }
+
+    private fun handle(socket: Socket) = socket.use { s ->
+        runCatching {
+            s.soTimeout = 10_000
+            val input = BufferedInputStream(s.getInputStream())
+            val out = s.getOutputStream()
+            val head = readHead(input) ?: return@use
+            val (method, path) = head.first.split(' ').let { it.getOrElse(0) { "" } to it.getOrElse(1) { "" } }
+            val headers = head.second
+            if (method == "OPTIONS") return@use respond(out, 204, null)
+            if (System.currentTimeMillis() < lockedUntil) return@use respond(out, 429, error("locked"))
+            val sent = headers["x-saganak-code"].orEmpty().toByteArray()
+            if (!MessageDigest.isEqual(sent, code().toByteArray())) {
+                if (failures.incrementAndGet() >= MAX_FAILURES) {
+                    lockedUntil = System.currentTimeMillis() + LOCK_MS
+                    failures.set(0)
+                }
+                return@use respond(out, 401, error("code"))
+            }
+            failures.set(0)
+            when {
+                method == "GET" && path == "/ping" -> respond(out, 200, buildJsonObject {
+                    put("ok", true)
+                    put("name", deviceName)
+                    put("version", version)
+                })
+                method == "POST" && path == "/add" -> {
+                    val length = headers["content-length"]?.toIntOrNull() ?: return@use respond(out, 411, error("length"))
+                    if (length !in 1..MAX_BODY) return@use respond(out, 413, error("size"))
+                    val body = ByteArray(length).also { DataInputStream(input).readFully(it) }
+                    val request = runCatching { addRequestOf(Json.parseToJsonElement(body.decodeToString()).jsonObject) }.getOrNull()
+                        ?: return@use respond(out, 400, error("items"))
+                    onAdd(request)
+                    respond(out, 200, buildJsonObject { put("ok", true) })
+                }
+                else -> respond(out, 404, error("path"))
+            }
+        }
+    }
+
+    private fun error(reason: String) = buildJsonObject {
+        put("ok", false)
+        put("error", reason)
+    }
+
+    /** İstek satırı ve küçük harfli başlıklar; bağlantı erken kapanırsa null. */
+    private fun readHead(input: InputStream): Pair<String, Map<String, String>>? {
+        val lines = ArrayList<String>()
+        val line = StringBuilder()
+        var size = 0
+        while (true) {
+            val c = input.read()
+            if (c < 0 || ++size > MAX_HEAD) return null
+            if (c == '\n'.code) {
+                val text = line.toString().trimEnd('\r')
+                line.clear()
+                if (text.isEmpty()) break
+                lines += text
+            } else {
+                line.append(c.toChar())
+            }
+        }
+        if (lines.isEmpty()) return null
+        val headers = lines.drop(1).associate { it.substringBefore(':').trim().lowercase() to it.substringAfter(':').trim() }
+        return lines.first() to headers
+    }
+
+    private fun respond(out: OutputStream, status: Int, body: JsonObject?) {
+        val bytes = body?.toString()?.toByteArray() ?: ByteArray(0)
+        val head = buildString {
+            append("HTTP/1.1 $status ${REASONS[status] ?: "Error"}\r\n")
+            append("Access-Control-Allow-Origin: *\r\n")
+            append("Access-Control-Allow-Headers: Content-Type, X-Saganak-Code\r\n")
+            append("Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n")
+            if (body != null) append("Content-Type: application/json\r\n")
+            append("Content-Length: ${bytes.size}\r\n")
+            append("Connection: close\r\n\r\n")
+        }
+        out.write(head.toByteArray() + bytes)
+        out.flush()
+    }
+
+    companion object {
+        const val DEFAULT_PORT = 48733
+        private const val MAX_FAILURES = 10
+        private const val LOCK_MS = 60_000L
+        private const val MAX_BODY = 4 * 1024 * 1024
+        private const val MAX_HEAD = 16 * 1024
+        private val REASONS = mapOf(200 to "OK", 204 to "No Content", 400 to "Bad Request", 401 to "Unauthorized", 404 to "Not Found",
+            411 to "Length Required", 413 to "Payload Too Large", 429 to "Too Many Requests")
+
+        /** Altı haneli eşleştirme kodu. */
+        fun newCode(): String = (SecureRandom().nextInt(900_000) + 100_000).toString()
+
+        /** Cihazın yerel ağdaki IPv4 adresi; Wi-Fi arayüzü öncelikli. */
+        fun localAddress(): String? = runCatching {
+            NetworkInterface.getNetworkInterfaces().toList()
+                .filter { it.isUp && !it.isLoopback && !it.isVirtual }
+                .flatMap { i -> i.inetAddresses.toList().filterIsInstance<Inet4Address>().filter { it.isSiteLocalAddress }.map { i.name to it } }
+                .sortedBy { (name, _) -> if (name.startsWith("wlan")) 0 else 1 }
+                .firstOrNull()?.second?.hostAddress
+        }.getOrNull()
+    }
+}

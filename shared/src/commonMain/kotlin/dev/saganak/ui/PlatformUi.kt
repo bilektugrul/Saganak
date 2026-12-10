@@ -53,6 +53,16 @@ interface PlatformUi {
     @Composable
     fun VerifyDialog(url: String, onResult: (VerifyResult) -> Unit, onDismiss: () -> Unit)
 
+    /** Bilgisayardaki eklentiden yerel ağ üzerinden bağlantı alınabilir mi. */
+    val linkReceiverSupported: Boolean get() = false
+
+    /** Eklentiye girilecek "adres:kapı"; alıcı çalışmıyorsa ya da Wi-Fi yoksa null. */
+    fun linkReceiverAddress(): String? = null
+
+    fun linkReceiverCode(): String = ""
+
+    fun renewLinkReceiverCode(): String = ""
+
     /** Tarayıcı eklentisinin uygulamaya ulaşıp ulaşamayacağı; bu platformda eklenti yoksa null. */
     fun browserLinkOk(): Boolean? = null
 
