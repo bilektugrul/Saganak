@@ -76,6 +76,7 @@ import dev.saganak.ui.SettingsCategory
 import dev.saganak.ui.SettingsCategoryScreen
 import dev.saganak.ui.SettingsHomeScreen
 import dev.saganak.ui.StatsScreen
+import dev.saganak.ui.StreamScreen
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import java.awt.datatransfer.DataFlavor
@@ -241,6 +242,7 @@ fun App(vm: MainViewModel, ui: DesktopPlatformUi, initialSelection: Long? = null
     var section by remember { mutableStateOf(Section.DOWNLOADS) }
     var selected by remember { mutableStateOf(initialSelection) }
     var logFor by remember { mutableStateOf<Long?>(null) }
+    var streamFor by remember { mutableStateOf<Long?>(null) }
     var settingsPage by remember { mutableStateOf<SettingsCategory?>(null) }
     val addRequest by vm.addRequest.collectAsState()
     val snackbar = remember { SnackbarHostState() }
@@ -279,7 +281,7 @@ fun App(vm: MainViewModel, ui: DesktopPlatformUi, initialSelection: Long? = null
                         Box(Modifier.width(460.dp).fillMaxHeight()) {
                             MainScreen(
                                 vm = vm,
-                                onOpenDetail = { selected = it; logFor = null },
+                                onOpenDetail = { selected = it; logFor = null; streamFor = null },
                                 onOpenSettings = { section = Section.SETTINGS; settingsPage = null },
                                 onOpenStats = { section = Section.STATS },
                                 onAdd = { vm.addRequest.value = AddRequest(it.orEmpty()) },
@@ -291,11 +293,13 @@ fun App(vm: MainViewModel, ui: DesktopPlatformUi, initialSelection: Long? = null
                             when {
                                 id == null -> Placeholder(stringResource(Res.string.desktop_select_download))
                                 logFor == id -> LogScreen(vm, id) { logFor = null }
+                                streamFor == id -> StreamScreen(vm, id) { streamFor = null }
                                 else -> key(id) {
                                     DetailScreen(
                                         vm, id,
                                         onOpenLog = { logFor = id },
                                         onVerify = { ui.toast(str(Res.string.verify_unavailable)) },
+                                        onOpenStream = { streamFor = id },
                                     ) { selected = null }
                                 }
                             }

@@ -83,6 +83,7 @@ fun statusLabel(status: DownloadStatus): String = stringResource(
         DownloadStatus.PAUSED -> Res.string.status_paused
         DownloadStatus.COMPLETED -> Res.string.status_completed
         DownloadStatus.FAILED -> Res.string.status_failed
+        DownloadStatus.REVIEW -> Res.string.status_review
     }
 )
 

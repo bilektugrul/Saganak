@@ -181,6 +181,10 @@ class DesktopNotifier(private val tray: TrayState) : DownloadNotifier {
         tray.sendNotification(Notification(item.fileName, str(errorText(item.errorKind)), Notification.Type.Error))
     }
 
+    override fun reviewNeeded(item: DownloadItem, missing: Int) {
+        tray.sendNotification(Notification(item.fileName, str(Res.string.notif_review, missing), Notification.Type.Warning))
+    }
+
     override fun resumeNeeded(timeout: Boolean) = Unit
 
     override fun cancel(id: Long) = Unit

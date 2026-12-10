@@ -8,7 +8,12 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import dev.saganak.engine.StreamSegmentStatus.DONE
+import dev.saganak.engine.StreamSegmentStatus.FAILED
+import java.io.File
 import java.net.InetSocketAddress
 import java.util.concurrent.atomic.AtomicInteger
 import javax.crypto.Cipher
@@ -17,6 +22,8 @@ import javax.crypto.spec.SecretKeySpec
 import kotlin.random.Random
 
 class HlsTest {
+
+    @get:Rule val tmp = TemporaryFolder()
 
     private val client = Http.newClient(readTimeoutSec = 10)
     private val random = Random(5)
@@ -125,32 +132,77 @@ class HlsTest {
         files["/$dir/list.txt"] = list.toString().toByteArray()
     }
 
-    @Test fun missingSegmentsAtTheEndFinishTheStream(): Unit = runBlocking {
-        publishWithMissing("tail", setOf(4, 5))
+    @Test fun failedSegmentsWaitInTheirFilesUntilMergeSkipsThem(): Unit = runBlocking {
+        publishWithMissing("tail", setOf(1, 4, 5))
         val (_, media) = Hls.loadMedia(client, "$base/tail/list.txt", RequestOptions())!!
+        val dir = tmp.newFolder()
         val sink = MemorySink(0)
+        val checkpoints = ArrayList<HlsProgress>()
+        val first = HlsDownloader(client, media, RequestOptions(), 4, sink, dir, onCheckpoint = { checkpoints += it })
+        assertEquals(3, first.download())
+        assertEquals(0, sink.bytes.size)
+        val statuses = first.streamSegments()
+        assertEquals(listOf(DONE, FAILED, DONE, DONE, FAILED, FAILED), statuses.map { it.status })
+        assertEquals("404", statuses[4].error)
+        assertEquals(16.0, statuses[4].start, 0.0)
+        val saved = checkpoints.last()
+        assertEquals(mapOf(1 to "404", 4 to "404", 5 to "404"), saved.failed)
+        assertEquals(saved, HlsProgress.decode(saved.encode()))
+
+        hits.set(0)
         val events = ArrayList<EngineEvent>()
-        val result = HlsDownloader(client, media, RequestOptions(), 4, sink, onEvent = { events += it }).run()
-        val expected = plain.take(4).fold(ByteArray(0)) { a, b -> a + b }
+        val second = HlsDownloader(client, media, RequestOptions(), 4, sink, dir, resume = saved, retry = emptySet(), onEvent = { events += it })
+        assertEquals(3, second.download())
+        assertEquals("inmiş parçalar yeniden istenmez", 0, hits.get())
+        val result = second.merge()
+        val expected = plain.filterIndexed { i, _ -> i == 0 || i == 2 || i == 3 }.fold(ByteArray(0)) { a, b -> a + b }
         assertArrayEquals(expected, sink.bytes)
-        assertEquals(HlsProgress(6, expected.size.toLong()), result)
-        assertEquals(EngineEvent.SegmentsMissing(2, tail = true, seconds = 8.0), events.filterIsInstance<EngineEvent.SegmentsMissing>().single())
+        assertEquals(HlsProgress(6, expected.size.toLong(), listOf(1, 4, 5)), result)
+        assertEquals(EngineEvent.SegmentsSkipped(3, 12.0), events.filterIsInstance<EngineEvent.SegmentsSkipped>().single())
+        assertTrue("parça dosyaları silinir", !dir.exists())
     }
 
-    @Test fun aMissingSegmentInTheMiddleIsSkipped(): Unit = runBlocking {
-        publishWithMissing("middle", setOf(2))
+    @Test fun retryFetchesOnlyTheChosenFailedSegment(): Unit = runBlocking {
+        publishWithMissing("middle", setOf(2, 3))
         val (_, media) = Hls.loadMedia(client, "$base/middle/list.txt", RequestOptions())!!
+        val dir = tmp.newFolder()
         val sink = MemorySink(0)
-        val events = ArrayList<EngineEvent>()
-        HlsDownloader(client, media, RequestOptions(), 4, sink, onEvent = { events += it }).run()
-        assertArrayEquals(plain.filterIndexed { i, _ -> i != 2 }.fold(ByteArray(0)) { a, b -> a + b }, sink.bytes)
-        assertEquals(EngineEvent.SegmentsMissing(1, tail = false, seconds = 0.0), events.filterIsInstance<EngineEvent.SegmentsMissing>().single())
+        var saved: HlsProgress? = null
+        assertEquals(2, HlsDownloader(client, media, RequestOptions(), 4, sink, dir, onCheckpoint = { saved = it }).download())
+        files["/middle/seg2.ts"] = plain[2]
+        files["/middle/seg3.ts"] = plain[3]
+        hits.set(0)
+        val retried = HlsDownloader(client, media, RequestOptions(), 4, sink, dir, resume = saved, retry = setOf(2), onCheckpoint = { saved = it })
+        assertEquals(1, retried.download())
+        assertEquals(1, hits.get())
+        assertEquals(StreamSegmentStatus.DONE, retried.streamSegments()[2].status)
+        val all = HlsDownloader(client, media, RequestOptions(), 4, sink, dir, resume = saved)
+        assertEquals(0, all.download())
+        all.merge()
+        assertArrayEquals(plain.fold(ByteArray(0)) { a, b -> a + b }, sink.bytes)
     }
 
-    @Test fun manyMissingSegmentsStillFail(): Unit = runBlocking {
-        publishWithMissing("expired", setOf(3, 4, 5))
+    @Test fun mergeResumesAfterInterruption(): Unit = runBlocking {
+        publishWithMissing("merge", emptySet())
+        val (_, media) = Hls.loadMedia(client, "$base/merge/list.txt", RequestOptions())!!
+        val dir = tmp.newFolder()
+        val sink = MemorySink(0)
+        HlsDownloader(client, media, RequestOptions(), 4, sink, dir).download()
+        val firstThree = plain.take(3).fold(ByteArray(0)) { a, b -> a + b }
+        for (i in 0 until 3) File(dir, "%06d.seg".format(i)).delete()
+        sink.bytes = firstThree + ByteArray(999)
+        hits.set(0)
+        val d = HlsDownloader(client, media, RequestOptions(), 4, sink, dir, resume = HlsProgress(3, firstThree.size.toLong()))
+        assertEquals(0, d.download())
+        d.merge()
+        assertEquals(0, hits.get())
+        assertArrayEquals(plain.fold(ByteArray(0)) { a, b -> a + b }, sink.bytes)
+    }
+
+    @Test fun allSegmentsFailingMeansAnExpiredLink(): Unit = runBlocking {
+        publishWithMissing("expired", (0 until 6).toSet())
         val (_, media) = Hls.loadMedia(client, "$base/expired/list.txt", RequestOptions())!!
-        val error = runCatching { HlsDownloader(client, media, RequestOptions(), 4, MemorySink(0)).run() }.exceptionOrNull()
+        val error = runCatching { HlsDownloader(client, media, RequestOptions(), 4, MemorySink(0), tmp.newFolder()).download() }.exceptionOrNull()
         assertEquals(404, (error as DownloadError.Http).code)
     }
 

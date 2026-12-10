@@ -215,6 +215,19 @@ class Notifier(
         nm.notify(notifId(item.id), n)
     }
 
+    override fun reviewNeeded(item: DownloadItem, missing: Int) {
+        synchronized(posted) { posted.remove(item.id) }
+        if (!canPost()) return
+        val n = NotificationCompat.Builder(context, CH_ALERT)
+            .setSmallIcon(R.drawable.ic_stat_error)
+            .setContentTitle(item.fileName)
+            .setContentText(str(Res.string.notif_review, missing))
+            .setAutoCancel(true)
+            .setContentIntent(openApp(item.id))
+            .build()
+        nm.notify(notifId(item.id), n)
+    }
+
     /** Sistem arka plan indirmesini durdurdu; kullanıcı dokununca devam edilir. */
     override fun resumeNeeded(timeout: Boolean) {
         if (!canPost()) return

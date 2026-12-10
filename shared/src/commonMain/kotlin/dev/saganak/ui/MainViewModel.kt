@@ -134,6 +134,9 @@ class MainViewModel(
         viewModelScope.launch { controller.applyVerification(id, cookies, userAgent) }
     }
     fun restart(ids: Collection<Long>) = controller.restart(ids)
+    suspend fun streamSegments(id: Long) = controller.streamSegments(id)
+    fun retryStreamSegments(id: Long, track: Int, indices: Set<Int>) { controller.start(); controller.retryStreamSegments(id, track, indices) }
+    fun mergeStream(id: Long) { controller.start(); controller.mergeStream(id) }
     fun delete(ids: Collection<Long>, mode: DeleteMode) = controller.delete(ids, mode)
     fun pauseAll() = pause(all.value.filter { it.status.canPause }.map { it.id })
     fun resumeAll() { controller.start(); controller.resumeAll() }

@@ -26,6 +26,7 @@ import dev.saganak.engine.FileChannelSink
 import dev.saganak.engine.HlsStream
 import dev.saganak.engine.RateGate
 import dev.saganak.engine.HlsProgress
+import dev.saganak.engine.StreamSegmentInfo
 import dev.saganak.engine.SegmentedDownloader
 import dev.saganak.engine.SlowdownDetector
 import dev.saganak.engine.SpeedMeter
@@ -66,6 +67,9 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.min
 
 /** Çalışan bir indirmenin anlık (kalıcı olmayan) istatistikleri. */
+/** Akış Yönetimi ekranında bir iz: görüntü ya da [name]/[language] adlı ses izi. */
+data class StreamTrackView(val audio: Boolean, val name: String?, val language: String?, val segments: List<StreamSegmentInfo>)
+
 data class LiveStats(
     val downloaded: Long,
     val total: Long,
@@ -119,6 +123,7 @@ class DownloadController(
         lateinit var job: Job
         @Volatile var stopReason: StopReason? = null
         @Volatile var downloader: Downloader? = null
+        @Volatile var stream: StreamTracks? = null
         val throttle = Throttle(0)
         val meter = SpeedMeter()
         val slowdown = SlowdownDetector()
@@ -131,6 +136,17 @@ class DownloadController(
 
         fun activeMs(): Long = baseActiveMs + if (sessionStart > 0) System.currentTimeMillis() - sessionStart else 0
     }
+
+    private class StreamTracks(val stream: HlsStream, val downloaders: List<HlsDownloader>) {
+        fun view() = stream.tracks.mapIndexed { i, t -> StreamTrackView(i > 0, t.name, t.language, downloaders[i].streamSegments()) }
+    }
+
+    /** Kullanıcının akış için istediği: yalnızca seçilen parçaları yeniden dene ya da eksiklerle birleştir. */
+    private class StreamOrder(val retry: Map<Int, Set<Int>>, val merge: Boolean)
+
+    private val streamOrders = ConcurrentHashMap<Long, StreamOrder>()
+    /** Çalışmayan akışların parça durumu; ekran açıldıkça doldurulur. */
+    private val streamViews = ConcurrentHashMap<Long, StreamTracks>()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val pumpLock = Mutex()
@@ -244,6 +260,39 @@ class DownloadController(
             log.log(LogLevel.INFO, LogCategory.QUEUE, Res.string.log_resumed, item = item)
         }
         if (restartIds.isNotEmpty()) restart(restartIds) else pump()
+    }
+
+    /** Akışın parça durumu; akış değilse ya da liste alınamazsa null. */
+    suspend fun streamSegments(id: Long): List<StreamTrackView>? {
+        running[id]?.stream?.let { return it.view() }
+        streamViews[id]?.let { return it.view() }
+        val item = repo.get(id) ?: return null
+        val saved = HlsProgress.decodeAll(item.segments) ?: return null
+        val partRef = item.partRef ?: return null
+        val tracks = withContext(Dispatchers.IO) {
+            val stream = runCatching { Hls.loadStream(client, item.finalUrl ?: item.url, item.options, platform.ffmpeg != null) }.getOrNull()
+                ?: return@withContext null
+            if (stream.tracks.size != saved.size) return@withContext null
+            StreamTracks(stream, stream.tracks.mapIndexed { i, t ->
+                HlsDownloader(client, t.media, item.options, 1, NoSink, segmentDir(partRef, id, i), resume = saved[i])
+            })
+        } ?: return null
+        if (!running.containsKey(id)) streamViews[id] = tracks
+        return tracks.view()
+    }
+
+    /** İnemeyen parçalardan seçilenleri yeniden dener; diğer hatalı parçalara dokunulmaz. */
+    fun retryStreamSegments(id: Long, track: Int, indices: Set<Int>) {
+        if (running.containsKey(id)) return
+        streamOrders[id] = StreamOrder(mapOf(track to indices), merge = false)
+        resume(listOf(id))
+    }
+
+    /** İnemeyen parçaları atlayarak birleştirir. */
+    fun mergeStream(id: Long) {
+        if (running.containsKey(id)) return
+        streamOrders[id] = StreamOrder(emptyMap(), merge = true)
+        resume(listOf(id))
     }
 
     fun resumeAll() = resume(repo.items.value.filter { it.status.canResume }.map { it.id })
@@ -694,6 +743,8 @@ class DownloadController(
         val tracks = stream.tracks
         val saved = HlsProgress.decodeAll(item.segments)?.takeIf { it.size == tracks.size }
         val progress = Array(tracks.size) { saved?.get(it) ?: HlsProgress(0, 0) }
+        val order = streamOrders.remove(id)
+        streamViews.remove(id)
         val trackFiles = if (stream.needsMux) tracks.indices.map { trackFile(partRef, id, it) } else emptyList()
         val sinks = if (stream.needsMux) {
             withContext(Dispatchers.IO) {
@@ -713,7 +764,13 @@ class DownloadController(
                 connections = if (i == 0) connections else 2,
                 gate = gate,
                 sink = sinks[i],
+                segmentDir = segmentDir(partRef, id, i),
                 resume = saved?.get(i),
+                retry = when {
+                    order == null -> null
+                    order.merge -> emptySet()
+                    else -> order.retry[i].orEmpty()
+                },
                 throttles = listOf(r.throttle, globalThrottle),
                 networkGate = { awaitNetwork(r) },
                 onCheckpoint = { p ->
@@ -724,7 +781,8 @@ class DownloadController(
                     }
                     repo.update(id) {
                         it.copy(
-                            segments = HlsProgress.encodeAll(all), downloadedBytes = all.sumOf { s -> s.bytes },
+                            segments = HlsProgress.encodeAll(all),
+                            downloadedBytes = r.stream?.downloaders?.sumOf { d -> d.savedBytes } ?: all.sumOf { s -> s.bytes },
                             totalBytes = if (estimate > 0) estimate else it.totalBytes, activeMs = r.activeMs(),
                         )
                     }
@@ -738,6 +796,7 @@ class DownloadController(
             log.log(LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_request_wait, log.duration(it / 1000), item = item)
         }
         r.downloader = downloader
+        r.stream = StreamTracks(stream, downloaders)
         r.meter.reset()
         r.slowdown.reset()
         r.url = item.url
@@ -751,12 +810,22 @@ class DownloadController(
             }
         }
         try {
-            coroutineScope {
-                downloaders.mapIndexed { i, d -> async { sinks[i].use { d.run() } } }.awaitAll()
+            val missing = coroutineScope { downloaders.map { d -> async { d.download() } }.awaitAll() }.sum()
+            if (missing > 0 && order?.merge != true) {
+                streamViews[id] = StreamTracks(stream, downloaders)
+                publishLive(r)
+                val waiting = repo.update(id) {
+                    it.copy(status = DownloadStatus.REVIEW, errorKind = null, errorMessage = null, activeMs = r.activeMs())
+                } ?: return
+                log.log(LogLevel.WARN, LogCategory.HTTP, Res.string.log_stream_review, missing, item = waiting)
+                notifier.reviewNeeded(waiting, missing)
+                return
             }
+            setStatus(id, DownloadStatus.MERGING)
+            downloaders.forEach { it.merge() }
         } finally {
             ticker.cancel()
-            if (stream.needsMux) withContext(NonCancellable + Dispatchers.IO) { sinks.forEach { runCatching { it.close() } } }
+            withContext(NonCancellable + Dispatchers.IO) { sinks.forEach { runCatching { it.close() } } }
         }
         val merged = if (stream.needsMux) mux(r, item, stream, trackFiles, partRef) else null
         val target = storage.target(item)
@@ -798,8 +867,21 @@ class DownloadController(
         else File(platform.cacheDir, "hls/$id.t$index")
     }
 
+    /** Akış parçalarının birleştirilene kadar beklediği klasör: .part dosyasının yanında, o bir dosya değilse önbellekte. */
+    private fun segmentDir(partRef: String, id: Long, index: Int): File {
+        val part = File(partRef)
+        return if (part.isAbsolute && part.parentFile?.isDirectory == true) File(part.parentFile, "${part.name}.s$index")
+        else File(platform.cacheDir, "hls/$id.s$index")
+    }
+
     private fun deleteTrackFiles(item: DownloadItem) {
+        streamViews.remove(item.id)
         val partRef = item.partRef ?: return
+        for (i in 0 until 16) {
+            val dir = segmentDir(partRef, item.id, i)
+            if (!dir.exists()) break
+            dir.deleteRecursively()
+        }
         for (i in 0 until 16) {
             val f = trackFile(partRef, item.id, i)
             if (!f.exists()) break
@@ -950,9 +1032,8 @@ class DownloadController(
                 log.log(LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_server_limit, e.limit, item = item)
                 if (item.mimeType != Hls.MIME && item.mimeType != Dash.MIME) rememberLimit(item.finalUrl ?: item.url, e.limit)
             }
-            is EngineEvent.SegmentsMissing ->
-                if (e.tail) log.log(LogLevel.WARN, LogCategory.HTTP, Res.string.log_stream_tail_missing, e.count, log.duration(e.seconds.toLong()), item = item)
-                else log.log(LogLevel.WARN, LogCategory.HTTP, Res.string.log_stream_segments_missing, e.count, item = item)
+            is EngineEvent.SegmentsSkipped ->
+                log.log(LogLevel.WARN, LogCategory.HTTP, Res.string.log_stream_skipped, e.count, log.duration(e.seconds.toLong()), item = item)
             is EngineEvent.RequestLimit ->
                 log.log(
                     LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_request_limit,
@@ -1036,4 +1117,11 @@ class DownloadController(
         const val HISTORY = 120
         const val MAX_RETRY_AFTER_MS = 3_600_000L
     }
+}
+
+private object NoSink : RandomAccessSink {
+    override fun write(position: Long, buffer: java.nio.ByteBuffer) = Unit
+    override fun sync() = Unit
+    override fun truncate(size: Long) = Unit
+    override fun close() = Unit
 }

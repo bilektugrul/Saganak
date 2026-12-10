@@ -16,6 +16,10 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import dev.saganak.ui.StreamScreen
+import androidx.compose.runtime.Composable
+import dev.saganak.engine.HlsProgress
+import dev.saganak.engine.StreamSegmentStatus
 import java.io.File
 import java.net.InetSocketAddress
 import java.nio.file.Files
@@ -59,7 +63,7 @@ class DesktopAppTest {
         createContext("/hls/") { ex ->
             val name = ex.requestURI.path.substringAfterLast('/')
             val body = if (name == "list.txt") playlist.toByteArray()
-            else segments.getOrNull(name.removePrefix("s").removeSuffix(".jpg").toInt())?.let { jpeg + it }
+            else name.removePrefix("s").removeSuffix(".jpg").toInt().takeIf { it !in missing }?.let { segments.getOrNull(it) }?.let { jpeg + it }
             if (body == null) {
                 ex.sendResponseHeaders(404, -1)
             } else {
@@ -74,6 +78,7 @@ class DesktopAppTest {
         start()
     }
     private val url = "http://127.0.0.1:${server.address.port}/file.bin"
+    private val missing: MutableSet<Int> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     private val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte()) + Random(3).nextBytes(120)
     private val segments = List(40) { i ->
@@ -143,6 +148,48 @@ class DesktopAppTest {
         assertEquals("Film (720p).ts", file.name)
         assertArrayEquals(segments.fold(ByteArray(0)) { a, b -> a + b }, file.readBytes())
         assertEquals(file.length(), done.totalBytes)
+    }
+
+    @Test fun failedStreamSegmentsWaitForReviewThenRetryAndMerge() = runBlocking {
+        missing += setOf(20, 37)
+        val app = DesktopApp(File(root, "review-data"), File(root, "dl"))
+        val list = "http://127.0.0.1:${server.address.port}/hls/list.txt"
+        app.controller.enqueue(listOf(DownloadItem(url = list, fileName = "Dizi.ts", userNamed = true, connections = 8, storageKind = StorageKind.PATH, dirRef = File(root, "review-out").path)))
+        val review = waitFor(app) { it.status == DownloadStatus.REVIEW }
+        val view = app.controller.streamSegments(review.id)!!.single().segments
+        assertEquals(listOf(20, 37), view.filter { it.status == StreamSegmentStatus.FAILED }.map { it.index })
+        assertEquals("404", view[37].error)
+        assertEquals(38, view.count { it.status == StreamSegmentStatus.DONE })
+
+        missing -= 37
+        app.controller.retryStreamSegments(review.id, 0, setOf(37))
+        waitFor(app) { it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.CONNECTING }
+        val again = waitFor(app) { it.status == DownloadStatus.REVIEW }
+        assertEquals(listOf(20), app.controller.streamSegments(again.id)!!.single().segments.filter { it.status == StreamSegmentStatus.FAILED }.map { it.index })
+
+        render(app, "stream.png", 430, 900) { vm -> StreamScreen(vm, again.id) {} }
+        app.controller.mergeStream(again.id)
+        val done = waitFor(app) { it.status == DownloadStatus.COMPLETED }
+        assertArrayEquals(segments.filterIndexed { i, _ -> i != 20 }.fold(ByteArray(0)) { a, b -> a + b }, File(done.fileRef!!).readBytes())
+        assertEquals(listOf(20), HlsProgress.decodeAll(done.segments)!!.single().skipped)
+    }
+
+    private fun render(app: DesktopApp, name: String, width: Int, height: Int, content: @Composable (MainViewModel) -> Unit) {
+        val vm = MainViewModel(app.controller, app.prefs, app.logger, app.repository, app.stats)
+        val scene = ImageComposeScene(width * 2, height * 2, Density(2f)) {
+            CompositionLocalProvider(LocalPlatformUi provides DesktopPlatformUi(app)) {
+                SaganakTheme(app.prefs.current) { content(vm) }
+            }
+        }
+        var image = scene.render()
+        repeat(30) {
+            Thread.sleep(50)
+            image = scene.render((it + 1) * 100_000_000L)
+        }
+        val out = File(System.getProperty("saganak.renderDir") ?: root.path, name)
+        out.parentFile.mkdirs()
+        out.writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+        scene.close()
     }
 
     @Test fun rendersWindow() = runBlocking {

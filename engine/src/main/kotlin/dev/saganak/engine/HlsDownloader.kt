@@ -1,7 +1,6 @@
 package dev.saganak.engine
 
 import dev.saganak.engine.Http.await
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
@@ -13,11 +12,17 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
+import java.nio.file.Files
+import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicLongArray
+import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.AtomicReferenceArray
 import javax.crypto.Cipher
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
@@ -209,15 +214,48 @@ class CombinedDownloader(private val parts: List<Downloader>) : Downloader {
     }
 }
 
-/** HLS indirmesinin kalıcı durumu: baştan kaç parça ve kaç bayt diske yazıldı. */
-data class HlsProgress(val segments: Int, val bytes: Long) {
-    fun encode() = "hls:$segments:$bytes"
+/** Akış parçasının durumu: [DONE] kendi dosyasında birleştirilmeyi bekliyor, [MERGED] ana dosyaya eklendi. */
+enum class StreamSegmentStatus { PENDING, DOWNLOADING, DONE, MERGED, FAILED, SKIPPED }
+
+/** Akış Yönetimi ekranındaki bir parça; [start] ve [duration] saniye, [error] sunucunun hata kodu. */
+data class StreamSegmentInfo(
+    val index: Int,
+    val start: Double,
+    val duration: Double,
+    val status: StreamSegmentStatus,
+    val bytes: Long,
+    val error: String?,
+)
+
+/**
+ * HLS indirmesinin kalıcı durumu: baştan kaç parça ve kaç bayt ana dosyaya eklendi, eklenirken hangi parçalar atlandı ve
+ * hangi parçalar inemedi (parça numarası → hata kodu). İnmiş ama henüz eklenmemiş parçalar kendi dosyalarında durur.
+ */
+data class HlsProgress(
+    val segments: Int,
+    val bytes: Long,
+    val skipped: List<Int> = emptyList(),
+    val failed: Map<Int, String> = emptyMap(),
+) {
+    fun encode() = buildString {
+        append("hls:$segments:$bytes")
+        if (skipped.isNotEmpty() || failed.isNotEmpty()) {
+            append(":s").append(skipped.joinToString(","))
+            append(":f").append(failed.entries.joinToString(",") { "${it.key}~${it.value}" })
+        }
+    }
 
     companion object {
         fun decode(text: String?): HlsProgress? {
             val p = text?.split(':') ?: return null
-            if (p.size != 3 || p[0] != "hls") return null
-            return HlsProgress(p[1].toIntOrNull() ?: return null, p[2].toLongOrNull() ?: return null)
+            if ((p.size != 3 && p.size != 5) || p[0] != "hls") return null
+            val segments = p[1].toIntOrNull() ?: return null
+            val bytes = p[2].toLongOrNull() ?: return null
+            if (p.size == 3) return HlsProgress(segments, bytes)
+            val skipped = p[3].removePrefix("s").split(',').mapNotNull { it.toIntOrNull() }
+            val failed = p[4].removePrefix("f").split(',').filter { '~' in it }
+                .mapNotNull { e -> e.substringBefore('~').toIntOrNull()?.let { it to e.substringAfter('~') } }.toMap()
+            return HlsProgress(segments, bytes, skipped, failed)
         }
 
         /** İz başına ilerleme, ";" ile ayrılır; tek izli eski kayıtlar da okunur. */
@@ -229,8 +267,10 @@ data class HlsProgress(val segments: Int, val bytes: Long) {
 }
 
 /**
- * HLS medya listesini tek dosyada birleştirir. Parçalar [connections] bağlantıyla paralel indirilir ama dosyaya sırayla
- * yazılır; böylece kaldığı yerden devam için yalnızca yazılmış parça sayısı ve bayt konumu yeterlidir.
+ * HLS medya listesini indirir. [download] parçaları [connections] bağlantıyla paralel olarak her birini kendi dosyasına
+ * ([segmentDir]) indirir; sunucunun kalıcı hata verdiği parça indirmeyi durdurmaz, hatalı diye işaretlenir. [merge]
+ * parçaları sırayla ana dosyaya ekleyip siler; inemeyen parçalar atlanır. Kaldığı yerden devamda inmiş parçalar dosyalarından
+ * tanınır; hatalı parçalardan yalnızca [retry] içindekiler (null ise hepsi) yeniden denenir.
  * AES-128 şifreli parçalar çözülür; resim kılığına sokulmuş (başına PNG/JPEG başlığı eklenmiş) TS parçaları ayıklanır.
  */
 class HlsDownloader(
@@ -239,7 +279,9 @@ class HlsDownloader(
     private val options: RequestOptions,
     private val connections: Int,
     private val sink: RandomAccessSink,
+    private val segmentDir: File = Files.createTempDirectory("hls").toFile(),
     resume: HlsProgress? = null,
+    private val retry: Set<Int>? = null,
     private val throttles: List<Throttle> = emptyList(),
     private val networkGate: suspend () -> Unit = {},
     private val onCheckpoint: (HlsProgress) -> Unit = {},
@@ -254,31 +296,68 @@ class HlsDownloader(
     private val segments = media.segments
     private val startIndex = resume?.segments?.coerceIn(0, segments.size) ?: 0
     private val written = AtomicLong(if (startIndex > 0) resume!!.bytes else 0)
-    private val doneCount = AtomicInteger(startIndex)
-    /** Alınmış ama henüz dosyaya yazılmamış baytlar. */
+    /** Baştan ana dosyaya eklenmiş ya da atlanmış parça sayısı. */
+    @Volatile private var prefix = startIndex
+    private val skipped = Collections.synchronizedList(ArrayList(resume?.skipped.orEmpty().filter { it < startIndex }))
+    private val failed = ConcurrentHashMap(resume?.failed.orEmpty().filterKeys { it in startIndex until segments.size })
+    private val status = AtomicReferenceArray<StreamSegmentStatus>(segments.size)
+    private val sizes = AtomicLongArray(segments.size)
+    private val starts = DoubleArray(segments.size).also { s -> for (i in 1 until s.size) s[i] = s[i - 1] + segments[i - 1].duration }
+    /** Kendi dosyasında bekleyen parçaların baytları. */
+    private val stored = AtomicLong(0)
+    /** Sürmekte olan isteklerde alınmış baytlar. */
     private val pending = AtomicLong(0)
     private val active = AtomicInteger(0)
     private val keys = ConcurrentHashMap<String, ByteArray>()
     private val keyLock = Mutex()
+    private val checkpointLock = Any()
+    @Volatile private var lastCheckpoint = 0L
     @Volatile private var finished = false
     @Volatile private var lastProgressAt = System.currentTimeMillis()
-    /** Listede olup sunucuda bulunmayan (404/410) parçalar; az sayıdaysa atlanır, fazlaysa bağlantının süresi dolmuştur. */
-    private val missing = AtomicInteger(0)
-    private val allowedMissing = maxOf(2, segments.size / 20)
 
-    override val downloadedBytes: Long get() = written.get() + pending.get()
+    init {
+        for (i in segments.indices) {
+            val f = fileOf(i)
+            status.set(
+                i,
+                when {
+                    i < startIndex -> if (i in skipped) StreamSegmentStatus.SKIPPED else StreamSegmentStatus.MERGED
+                    f.isFile -> {
+                        sizes.set(i, f.length())
+                        stored.addAndGet(f.length())
+                        failed.remove(i)
+                        StreamSegmentStatus.DONE
+                    }
+                    failed.containsKey(i) -> StreamSegmentStatus.FAILED
+                    else -> StreamSegmentStatus.PENDING
+                }
+            )
+        }
+    }
+
+    override val downloadedBytes: Long get() = written.get() + stored.get() + pending.get()
+
+    /** Diske yazılmış baytlar: ana dosyadakiler ve kendi dosyalarında bekleyen parçalar. */
+    val savedBytes: Long get() = written.get() + stored.get()
 
     override val totalBytes: Long
         get() {
             if (finished) return written.get()
-            val done = doneCount.get()
-            if (done == 0) return -1
-            val estimate = written.get() * segments.size / done
+            var have = 0
+            for (i in segments.indices) {
+                val s = status.get(i)
+                if (s == StreamSegmentStatus.DONE || s == StreamSegmentStatus.MERGED) have++
+            }
+            if (have == 0) return -1
+            val estimate = (written.get() + stored.get()) * segments.size / have
             return maxOf(estimate, downloadedBytes + 1)
         }
 
     override val connectionCount: Int get() = active.get()
     override val serverConnectionLimit: Int get() = if (gate.limited) gate.limit else 0
+
+    /** İnemeyen parça sayısı. */
+    val failedCount: Int get() = failed.size
 
     override fun segmentInfos(): List<SegmentInfo> {
         val total = totalBytes
@@ -293,53 +372,56 @@ class HlsDownloader(
         )
     }
 
-    suspend fun run(): HlsProgress = withContext(Dispatchers.IO) {
+    fun streamSegments(): List<StreamSegmentInfo> = List(segments.size) { i ->
+        StreamSegmentInfo(i, starts[i], segments[i].duration, status.get(i), sizes.get(i), failed[i])
+    }
+
+    /** İndirip birleştirir; inemeyen parça kalırsa birleştirmeden hata verir. */
+    suspend fun run(): HlsProgress {
+        val missing = download()
+        if (missing > 0) throw DownloadError.Unknown("$missing parça inemedi")
+        return merge()
+    }
+
+    /** Eksik parçaları kendi dosyalarına indirir; inemeyen parça sayısını döndürür. */
+    suspend fun download(): Int = withContext(Dispatchers.IO) {
         if (!media.endList) throw DownloadError.Unknown("Canlı yayınlar henüz indirilemiyor")
         if (segments.isEmpty()) throw DownloadError.Unknown("Listede parça yok")
-        sink.truncate(written.get())
+        segmentDir.mkdirs()
         if (startIndex == 0) {
             media.init?.let { init ->
-                val data = fetch(init.url, init.range, -1)
-                write(data)
+                val f = File(segmentDir, INIT)
+                if (!f.isFile) save(f, fetch(init.url, init.range, -1))
             }
         }
-        val workers = connections.coerceIn(1, 16)
-        val ordered = Channel<Pair<Int, CompletableDeferred<Fetched>>>(workers * 2)
-        val work = Channel<Pair<Int, CompletableDeferred<Fetched>>>(Channel.UNLIMITED)
-        var lastCheckpoint = System.currentTimeMillis()
-        val skipped = ArrayList<Int>()
+        val queue = segments.indices.filter { i ->
+            when (status.get(i)) {
+                StreamSegmentStatus.PENDING, StreamSegmentStatus.DOWNLOADING -> true
+                StreamSegmentStatus.FAILED -> retry == null || i in retry
+                else -> false
+            }
+        }
+        for (i in queue) {
+            failed.remove(i)
+            status.set(i, StreamSegmentStatus.PENDING)
+        }
+        val work = Channel<Int>(Channel.UNLIMITED)
+        queue.forEach { work.trySend(it) }
+        work.close()
+        val failedNow = AtomicInteger(0)
+        val firstError = AtomicReference<DownloadError.Http?>(null)
+        lastCheckpoint = System.currentTimeMillis()
         try {
             coroutineScope {
-                launch {
-                    for (i in startIndex until segments.size) {
-                        val d = CompletableDeferred<Fetched>()
-                        ordered.send(i to d)
-                        work.send(i to d)
-                    }
-                    ordered.close()
-                    work.close()
-                }
-                repeat(workers) {
+                repeat(connections.coerceIn(1, 16)) {
                     launch {
-                        for ((i, d) in work) {
-                            try {
-                                d.complete(segmentOrMissing(i))
-                            } catch (e: Throwable) {
-                                d.completeExceptionally(e)
-                                throw e
+                        for (i in work) {
+                            fetchSegment(i)?.let { e ->
+                                failedNow.incrementAndGet()
+                                firstError.compareAndSet(null, e)
                             }
+                            maybeCheckpoint()
                         }
-                    }
-                }
-                for ((i, d) in ordered) {
-                    val f = d.await()
-                    if (f.missing) skipped += i else write(f.data)
-                    pending.addAndGet(-f.raw.toLong())
-                    doneCount.set(i + 1)
-                    val now = System.currentTimeMillis()
-                    if (now - lastCheckpoint >= checkpointIntervalMs) {
-                        checkpoint()
-                        lastCheckpoint = now
                     }
                 }
             }
@@ -347,51 +429,130 @@ class HlsDownloader(
             withContext(NonCancellable) { checkpoint() }
             throw e
         }
-        if (skipped.isNotEmpty()) {
-            // Oynatıcılar da listenin sonundaki olmayan parçalarda videoyu bitirir; aradakileri atlar.
-            val tail = skipped.last() == segments.lastIndex && skipped.size == skipped.last() - skipped.first() + 1
-            onEvent(EngineEvent.SegmentsMissing(skipped.size, tail, segments.drop(skipped.first()).sumOf { it.duration }.takeIf { tail } ?: 0.0))
+        checkpoint()
+        // Hiçbir parça inmediyse sorun tek tek parçalarda değil, bağlantının kendisindedir.
+        if (queue.size > 3 && failedNow.get() == queue.size) firstError.get()?.let { throw it }
+        failed.size
+    }
+
+    /** İnmiş parçaları sırayla ana dosyaya ekler; inemeyenleri atlar. */
+    suspend fun merge(): HlsProgress = withContext(Dispatchers.IO) {
+        sink.truncate(written.get())
+        val merged = ArrayList<File>()
+        try {
+            val init = File(segmentDir, INIT)
+            if (prefix == 0 && written.get() == 0L && init.isFile) {
+                append(init)
+                merged += init
+            }
+            for (i in prefix until segments.size) {
+                when (status.get(i)) {
+                    StreamSegmentStatus.DONE -> {
+                        val f = fileOf(i)
+                        append(f)
+                        stored.addAndGet(-f.length())
+                        merged += f
+                        status.set(i, StreamSegmentStatus.MERGED)
+                    }
+                    StreamSegmentStatus.MERGED, StreamSegmentStatus.SKIPPED -> {}
+                    else -> {
+                        skipped += i
+                        failed.remove(i)
+                        status.set(i, StreamSegmentStatus.SKIPPED)
+                    }
+                }
+                prefix = i + 1
+                if (System.currentTimeMillis() - lastCheckpoint >= checkpointIntervalMs) {
+                    checkpoint()
+                    merged.forEach { it.delete() }
+                    merged.clear()
+                }
+            }
+        } catch (e: Throwable) {
+            withContext(NonCancellable) { checkpoint() }
+            merged.forEach { it.delete() }
+            throw e
         }
         finished = true
         checkpoint()
-        HlsProgress(segments.size, written.get())
+        segmentDir.deleteRecursively()
+        if (skipped.isNotEmpty()) onEvent(EngineEvent.SegmentsSkipped(skipped.size, skipped.sumOf { segments[it].duration }))
+        HlsProgress(segments.size, written.get(), skipped.toList())
+    }
+
+    private fun fileOf(i: Int) = File(segmentDir, "%06d.seg".format(i))
+
+    private fun maybeCheckpoint() {
+        synchronized(checkpointLock) {
+            if (System.currentTimeMillis() - lastCheckpoint < checkpointIntervalMs) return
+            lastCheckpoint = System.currentTimeMillis()
+        }
+        checkpoint()
     }
 
     private fun checkpoint() {
-        try {
-            sink.sync()
-            onCheckpoint(HlsProgress(doneCount.get(), written.get()))
-        } catch (e: IOException) {
-            onEvent(EngineEvent.CheckpointFailed(e.message ?: e.javaClass.simpleName))
+        synchronized(checkpointLock) {
+            lastCheckpoint = System.currentTimeMillis()
+            try {
+                sink.sync()
+                onCheckpoint(HlsProgress(prefix, written.get(), skipped.toList(), failed.toMap()))
+            } catch (e: IOException) {
+                onEvent(EngineEvent.CheckpointFailed(e.message ?: e.javaClass.simpleName))
+            }
         }
     }
 
-    private fun write(data: ByteArray) {
+    private fun save(f: File, data: ByteArray) {
+        val tmp = File(f.parentFile, f.name + ".tmp")
         try {
-            sink.write(written.get(), ByteBuffer.wrap(data))
+            tmp.writeBytes(data)
+            if (!tmp.renameTo(f)) throw IOException("Parça dosyası kaydedilemedi: ${f.name}")
         } catch (e: IOException) {
             throw DownloadError.Storage(e.message ?: e.javaClass.simpleName, e)
         }
-        written.addAndGet(data.size.toLong())
     }
 
-    private class Fetched(val raw: Int, val data: ByteArray, val missing: Boolean = false)
-
-    private suspend fun segmentOrMissing(i: Int): Fetched = try {
-        segment(i)
-    } catch (e: DownloadError.Http) {
-        if ((e.code != 404 && e.code != 410) || missing.incrementAndGet() > allowedMissing) throw e
-        Fetched(0, ByteArray(0), missing = true)
+    private fun append(f: File) {
+        val buf = ByteArray(256 * 1024)
+        try {
+            f.inputStream().use { input ->
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    sink.write(written.get(), ByteBuffer.wrap(buf, 0, n))
+                    written.addAndGet(n.toLong())
+                }
+            }
+        } catch (e: IOException) {
+            throw DownloadError.Storage(e.message ?: e.javaClass.simpleName, e)
+        }
     }
 
-    private suspend fun segment(i: Int): Fetched {
+    /** Parçayı kendi dosyasına indirir; sunucu kalıcı hata verirse parçayı hatalı işaretleyip hatayı döndürür. */
+    private suspend fun fetchSegment(i: Int): DownloadError.Http? {
+        status.set(i, StreamSegmentStatus.DOWNLOADING)
         val seg = segments[i]
-        val raw = fetch(seg.url, seg.range, i.toLong())
-        lastProgressAt = System.currentTimeMillis()
-        gate.succeeded()
-        val key = seg.key
-        val plain = if (key == null) raw else decrypt(raw, key, seg.sequence)
-        return Fetched(raw.size, if (media.isTs) stripDisguise(plain) else plain)
+        val data = try {
+            val raw = fetch(seg.url, seg.range, i.toLong())
+            pending.addAndGet(-raw.size.toLong())
+            lastProgressAt = System.currentTimeMillis()
+            gate.succeeded()
+            val key = seg.key
+            val plain = if (key == null) raw else decrypt(raw, key, seg.sequence)
+            if (media.isTs) stripDisguise(plain) else plain
+        } catch (e: DownloadError.Http) {
+            failed[i] = e.code.toString()
+            status.set(i, StreamSegmentStatus.FAILED)
+            return e
+        } catch (e: Throwable) {
+            status.set(i, StreamSegmentStatus.PENDING)
+            throw e
+        }
+        save(fileOf(i), data)
+        sizes.set(i, data.size.toLong())
+        stored.addAndGet(data.size.toLong())
+        status.set(i, StreamSegmentStatus.DONE)
+        return null
     }
 
     private suspend fun fetch(url: String, range: LongRange?, index: Long): ByteArray {
@@ -521,6 +682,7 @@ class HlsDownloader(
     }
 
     companion object {
+        private const val INIT = "init.seg"
         private const val TS_PACKET = 188
         private const val SYNC = 0x47.toByte()
 

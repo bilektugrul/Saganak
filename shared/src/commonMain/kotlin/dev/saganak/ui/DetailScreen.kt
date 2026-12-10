@@ -93,6 +93,7 @@ import dev.saganak.data.DownloadStatus
 import dev.saganak.data.ErrorKind
 import dev.saganak.engine.ChecksumType
 import dev.saganak.engine.Format
+import dev.saganak.engine.HlsProgress
 import dev.saganak.engine.ResumeSupport
 import kotlinx.coroutines.launch
 import java.text.DateFormat
@@ -100,7 +101,7 @@ import java.util.Date
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun DetailScreen(vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: () -> Unit, onBack: () -> Unit) {
+fun DetailScreen(vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: () -> Unit, onOpenStream: () -> Unit, onBack: () -> Unit) {
     val all by vm.all.collectAsStateWithLifecycle()
     val liveMap by vm.live.collectAsStateWithLifecycle()
     val item = all.firstOrNull { it.id == id }
@@ -225,6 +226,7 @@ fun DetailScreen(vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: (
             }
 
             ErrorCard(item, verified, onVerify)
+            StreamCard(item, onOpenStream)
 
             // Bilgiler
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
@@ -719,6 +721,42 @@ private fun ErrorCard(item: DownloadItem, verified: Boolean, onVerify: () -> Uni
                 }
             }
             if (item.errorKind == ErrorKind.CHALLENGE || !verified && asksVerification(item.errorMessage)) VerifyButton(onVerify)
+        }
+    }
+}
+
+/** Akış indirmelerinde Akış Yönetimi'ne giriş; eksik parça varsa uyarı olarak gösterilir. */
+@Composable
+private fun StreamCard(item: DownloadItem, onOpen: () -> Unit) {
+    val progress = HlsProgress.decodeAll(item.segments) ?: return
+    val failed = progress.sumOf { it.failed.size }
+    val skipped = progress.sumOf { it.skipped.size }
+    val review = item.status == DownloadStatus.REVIEW && failed > 0
+    val colors = MaterialTheme.colorScheme
+    val container = when {
+        review -> colors.errorContainer
+        skipped > 0 -> colors.tertiaryContainer
+        else -> colors.surfaceContainerLow
+    }
+    val onColor = when {
+        review -> colors.onErrorContainer
+        skipped > 0 -> colors.onTertiaryContainer
+        else -> colors.onSurface
+    }
+    Card(colors = CardDefaults.cardColors(containerColor = container)) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(Res.string.stream_title), style = MaterialTheme.typography.titleSmall, color = onColor)
+                val note = when {
+                    review -> stringResource(Res.string.detail_stream_review, failed)
+                    skipped > 0 && item.status == DownloadStatus.COMPLETED -> stringResource(Res.string.detail_stream_skipped, skipped)
+                    else -> null
+                }
+                note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = onColor) }
+            }
+            Spacer(Modifier.width(12.dp))
+            if (review) Button(onClick = onOpen) { Text(stringResource(Res.string.stream_open)) }
+            else FilledTonalButton(onClick = onOpen) { Text(stringResource(Res.string.stream_open)) }
         }
     }
 }
