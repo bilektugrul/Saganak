@@ -84,7 +84,9 @@ fun SQLiteConnection.insert(table: String, values: Map<String, Any?>): Long {
     val cols = values.keys.joinToString(", ")
     val marks = values.keys.joinToString(", ") { "?" }
     exec("INSERT INTO $table ($cols) VALUES ($marks)", *values.values.toTypedArray())
-    return longOrNull("SELECT last_insert_rowid()") ?: -1
+    // Android sürücüsü SELECT'i başka bir bağlantıda çalıştırabilir; orada last_insert_rowid() 0 döner.
+    // Yazmalar kilit altında sırayla yapıldığından en büyük satır numarası az önce eklenendir.
+    return longOrNull("SELECT last_insert_rowid()")?.takeIf { it > 0 } ?: longOrNull("SELECT MAX(rowid) FROM $table") ?: -1
 }
 
 fun SQLiteConnection.update(table: String, values: Map<String, Any?>, where: String, vararg args: Any?) {
