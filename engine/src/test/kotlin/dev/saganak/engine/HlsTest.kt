@@ -199,6 +199,15 @@ class HlsTest {
         assertArrayEquals(plain.fold(ByteArray(0)) { a, b -> a + b }, sink.bytes)
     }
 
+    @Test fun retryingFailedSegmentsThatFailAgainKeepsWaitingForReview(): Unit = runBlocking {
+        publishWithMissing("again", setOf(1, 2, 3, 4))
+        val (_, media) = Hls.loadMedia(client, "$base/again/list.txt", RequestOptions())!!
+        val dir = tmp.newFolder()
+        var saved: HlsProgress? = null
+        assertEquals(4, HlsDownloader(client, media, RequestOptions(), 4, MemorySink(0), dir, onCheckpoint = { saved = it }).download())
+        assertEquals(4, HlsDownloader(client, media, RequestOptions(), 4, MemorySink(0), dir, resume = saved).download())
+    }
+
     @Test fun allSegmentsFailingMeansAnExpiredLink(): Unit = runBlocking {
         publishWithMissing("expired", (0 until 6).toSet())
         val (_, media) = Hls.loadMedia(client, "$base/expired/list.txt", RequestOptions())!!

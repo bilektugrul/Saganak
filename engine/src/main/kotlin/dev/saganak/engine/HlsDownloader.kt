@@ -431,7 +431,8 @@ class HlsDownloader(
         }
         checkpoint()
         // Hiçbir parça inmediyse sorun tek tek parçalarda değil, bağlantının kendisindedir.
-        if (queue.size > 3 && failedNow.get() == queue.size) firstError.get()?.let { throw it }
+        val anyDone = segments.indices.any { status.get(it) == StreamSegmentStatus.DONE || status.get(it) == StreamSegmentStatus.MERGED }
+        if (!anyDone && queue.size > 3 && failedNow.get() == queue.size) firstError.get()?.let { throw it }
         failed.size
     }
 
