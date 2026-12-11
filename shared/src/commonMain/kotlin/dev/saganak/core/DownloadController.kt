@@ -634,8 +634,10 @@ class DownloadController(
                 throw e
             }
             logProbe(item, p)
+            p.userAgent?.let { log.log(LogLevel.WARN, LogCategory.PROBE, Res.string.log_neutral_user_agent, it, item = item) }
             item = repo.update(id) {
                 it.copy(
+                    options = p.userAgent?.let { ua -> it.options.copy(userAgent = ua) } ?: it.options,
                     finalUrl = p.finalUrl, totalBytes = p.contentLength, resumeSupport = p.resumeSupport,
                     etag = p.etag, lastModified = p.lastModified, mimeType = p.mimeType ?: it.mimeType,
                     fileName = if (it.userNamed) it.fileName else p.fileName, probed = true,

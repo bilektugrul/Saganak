@@ -102,8 +102,8 @@ import java.util.Calendar
 import java.util.Date
 
 val UserAgents: List<Pair<String, String?>> = listOf(
-    "Android (Chrome)" to Http.DEFAULT_USER_AGENT,
-    "Windows (Chrome)" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
+    "Android (Chrome)" to Http.ANDROID_USER_AGENT,
+    "Windows (Chrome)" to Http.WINDOWS_USER_AGENT,
     "Windows (Firefox)" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:143.0) Gecko/20100101 Firefox/143.0",
     "iPhone (Safari)" to "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1",
     "Wget" to "Wget/1.25.0",
@@ -129,7 +129,10 @@ class AddForm(settings: Settings, initial: AddRequest) {
     var startPaused by mutableStateOf(false)
     var checksumType by mutableStateOf<ChecksumType?>(null)
     var checksum by mutableStateOf("")
-    var uaIndex by mutableStateOf(if (initial.options.userAgent != null) UserAgents.size else 0)
+    var uaIndex by mutableStateOf(
+        if (initial.options.userAgent != null) UserAgents.size
+        else UserAgents.indexOfFirst { it.second == Http.defaultUserAgent }.coerceAtLeast(0)
+    )
     var customUa by mutableStateOf(initial.options.userAgent.orEmpty())
     var referer by mutableStateOf(initial.options.referer.orEmpty())
     var cookies by mutableStateOf(initial.options.cookies.orEmpty())
@@ -187,6 +190,10 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
             val result = vm.probe(url, form.options())
             form.probe = result
             if (!form.nameEdited) form.fileName = result.fileName
+            result.userAgent?.let {
+                form.uaIndex = UserAgents.size
+                form.customUa = it
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: DownloadError.Challenge) {

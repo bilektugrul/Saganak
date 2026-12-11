@@ -398,6 +398,7 @@
     <string name="log_probe">Analiz: HTTP %1$d · %2$s · %3$s</string>
     <string name="log_probe_redirect">Yönlendirildi: %1$s</string>
     <string name="log_probe_failed">Analiz başarısız</string>
+    <string name="log_neutral_user_agent">Sunucu tarayıcı kimliğiyle gelen bağlantıyı yanıt vermeden kesti; «%1$s» kimliğiyle indiriliyor</string>
     <string name="log_file_prepared">Dosya hazırlandı: %1$s</string>
     <string name="log_connections">%1$d bağlantıyla indiriliyor</string>
     <string name="log_conn_opened">Bağlantı açıldı · %1$s konumu · HTTP %2$d</string>

@@ -36,6 +36,8 @@ class TestServer(
     @Volatile var rangedChunkDelayMs: Long = 0,
     /** Doluysa bu çerezi göndermeyen istekler Cloudflare doğrulama sayfasıyla (403) karşılanır. */
     @Volatile var clearanceCookie: String? = null,
+    /** Tarayıcı kimliğiyle gelen istekler yanıtsız kapatılır. */
+    @Volatile var dropBrowserAgents: Boolean = false,
 ) : AutoCloseable {
     private val server = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
     val requests = CopyOnWriteArrayList<Map<String, String>>()
@@ -88,6 +90,7 @@ class TestServer(
         val out = s.getOutputStream()
         val body = data
         val path = lines.first().split(' ').getOrNull(1).orEmpty()
+        if (dropBrowserAgents && headers["user-agent"].orEmpty().startsWith("Mozilla/")) return
         limitRedirect?.let { page ->
             if (path == page) {
                 val html = "<html>Locked</html>".toByteArray()

@@ -60,6 +60,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.isTraySupported
 import androidx.compose.ui.window.rememberWindowState
 import dev.saganak.core.str
+import dev.saganak.engine.Http
 import dev.saganak.engine.UrlPatterns
 import dev.saganak.resources.*
 import dev.saganak.resources.Res
@@ -131,6 +132,7 @@ fun main(args: Array<String>) {
         exitProcess(0)
     }
     runCatching { UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName()) }
+    Http.defaultUserAgent = Http.WINDOWS_USER_AGENT
 
     val services = DesktopApp()
     val ui = DesktopPlatformUi(services)

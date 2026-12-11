@@ -19,8 +19,16 @@ import kotlin.coroutines.resumeWithException
 
 object Http {
 
-    const val DEFAULT_USER_AGENT =
+    const val ANDROID_USER_AGENT =
         "Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36"
+    const val WINDOWS_USER_AGENT =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
+
+    /** Tarayıcı kimliğiyle gelen ama tarayıcı gibi el sıkışmayan bağlantıyı kesen sunucular için. */
+    const val NEUTRAL_USER_AGENT = "Saganak"
+
+    /** İstekte kimlik verilmediğinde gönderilen; masaüstünde Windows kimliğine çevrilir. */
+    @Volatile var defaultUserAgent = ANDROID_USER_AGENT
 
     /**
      * İndirme için ayarlanmış istemci.
@@ -56,7 +64,7 @@ object Http {
 
     fun requestBuilder(url: HttpUrl, options: RequestOptions): Request.Builder {
         val b = Request.Builder().url(url)
-        b.header("User-Agent", options.userAgent?.takeIf { it.isNotBlank() } ?: DEFAULT_USER_AGENT)
+        b.header("User-Agent", options.userAgent?.takeIf { it.isNotBlank() } ?: defaultUserAgent)
         // Sıkıştırma kapalı: aksi halde boyut ve bayt konumları gerçek dosyayla uyuşmaz.
         b.header("Accept-Encoding", "identity")
         b.header("Accept", "*/*")

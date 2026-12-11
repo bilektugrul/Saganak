@@ -52,6 +52,15 @@ class EngineTest {
         assertTrue(p.supportsSegmentation)
     }
 
+    @Test fun probeFallsBackToNeutralAgentWhenBrowserAgentIsDropped(): Unit = runBlocking {
+        val s = server { dropBrowserAgents = true }
+        val p = Prober(client).probe(s.url, RequestOptions(userAgent = Http.WINDOWS_USER_AGENT))
+        assertEquals(Http.NEUTRAL_USER_AGENT, p.userAgent)
+        assertEquals(data.size.toLong(), p.contentLength)
+        val normal = Prober(client).probe(server().url, RequestOptions(userAgent = Http.WINDOWS_USER_AGENT))
+        assertEquals(null, normal.userAgent)
+    }
+
     @Test fun probeDetectsNonResumable(): Unit = runBlocking {
         val s = server { supportRange = false }
         val p = Prober(client).probe(s.url)

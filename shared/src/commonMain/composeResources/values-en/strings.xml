@@ -386,6 +386,7 @@
     <string name="log_probe">Probe: HTTP %1$d · %2$s · %3$s</string>
     <string name="log_probe_redirect">Redirected to: %1$s</string>
     <string name="log_probe_failed">Probe failed</string>
+    <string name="log_neutral_user_agent">The server dropped the connection sent with a browser identity; downloading as «%1$s»</string>
     <string name="log_file_prepared">File prepared: %1$s</string>
     <string name="log_connections">Downloading with %1$d connections</string>
     <string name="log_conn_opened">Connection opened · at %1$s · HTTP %2$d</string>

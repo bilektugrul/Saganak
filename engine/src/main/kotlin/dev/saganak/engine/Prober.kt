@@ -6,6 +6,9 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 
 /**
  * Bir URL'yi indirmeden önce analiz eder.
@@ -17,8 +20,31 @@ import java.io.IOException
  */
 class Prober(private val client: OkHttpClient) {
 
-    suspend fun probe(url: String, options: RequestOptions = RequestOptions()): ProbeResult =
-        withContext(Dispatchers.IO) { probeBlocking(url, options) }
+    suspend fun probe(url: String, options: RequestOptions = RequestOptions()): ProbeResult = withContext(Dispatchers.IO) {
+        try {
+            probeBlocking(url, options)
+        } catch (e: DownloadError.Network) {
+            if (!droppedBrowserAgent(e, options)) throw e
+            val neutral = options.copy(userAgent = Http.NEUTRAL_USER_AGENT)
+            val result = try {
+                probeBlocking(url, neutral)
+            } catch (_: DownloadError) {
+                throw e
+            }
+            result.copy(userAgent = Http.NEUTRAL_USER_AGENT)
+        }
+    }
+
+    /**
+     * Bazı sunucular (ör. Hetzner) tarayıcı kimliğiyle gelen ama tarayıcı gibi TLS el sıkışması yapmayan bağlantıyı
+     * yanıt vermeden kapatır. Bağlantı kurulamaması ya da zaman aşımı bu değildir.
+     */
+    private fun droppedBrowserAgent(e: DownloadError.Network, options: RequestOptions): Boolean {
+        val agent = options.userAgent?.takeIf { it.isNotBlank() } ?: Http.defaultUserAgent
+        val cause = e.cause
+        return e.httpCode == 0 && agent.startsWith("Mozilla/") && cause is IOException &&
+            cause !is ConnectException && cause !is SocketTimeoutException && cause !is UnknownHostException
+    }
 
     private suspend fun probeBlocking(url: String, options: RequestOptions): ProbeResult {
         val first = execute(url, options, "bytes=0-")

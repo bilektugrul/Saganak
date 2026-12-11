@@ -22,6 +22,8 @@ data class ProbeResult(
     val etag: String?,
     val lastModified: String?,
     val contentEncoding: String?,
+    /** Sunucu istenen kimliği kabul etmeyip başkasını kabul ettiyse o kimlik; indirme de onunla yapılmalı. */
+    val userAgent: String? = null,
 ) {
     val sizeKnown: Boolean get() = contentLength >= 0
 
