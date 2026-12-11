@@ -193,8 +193,8 @@ fun DetailScreen(vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: (
                         ThreadStats(it, 0, if (it.done) ThreadState.DONE else ThreadState.IDLE)
                     }
                 if (threads.isNotEmpty()) PartsTable(
-                    threads, connections = if (item.singleReason() != null) 1 else item.connections, running = live != null,
-                    serverLimit = live?.serverLimit ?: 0,
+                    threads, connections = if (item.singleReason() != null || live?.rangeThrottled == true) 1 else item.connections,
+                    running = live != null, serverLimit = live?.serverLimit ?: 0, rangeThrottled = live?.rangeThrottled == true,
                 )
             }
 
@@ -511,7 +511,7 @@ private fun LimitsDialog(vm: MainViewModel, item: DownloadItem, onDone: () -> Un
  * Katlıyken yalnızca çalışan parçalar görünür; sağ üstteki düğme hepsini gösterir.
  */
 @Composable
-private fun PartsTable(threads: List<ThreadStats>, connections: Int, running: Boolean, serverLimit: Int) {
+private fun PartsTable(threads: List<ThreadStats>, connections: Int, running: Boolean, serverLimit: Int, rangeThrottled: Boolean) {
     val colors = MaterialTheme.colorScheme
     val isWorking = { t: ThreadStats -> t.state == ThreadState.RECEIVING || t.state == ThreadState.CONNECTING }
     val indexed = threads.withIndex().toList()
@@ -557,9 +557,9 @@ private fun PartsTable(threads: List<ThreadStats>, connections: Int, running: Bo
                     }
                 }
             }
-            if (serverLimit > 0) {
+            if (rangeThrottled || serverLimit > 0) {
                 Text(
-                    stringResource(Res.string.server_limit_note, serverLimit),
+                    if (rangeThrottled) stringResource(Res.string.range_throttled_note) else stringResource(Res.string.server_limit_note, serverLimit),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.tertiary,
                     modifier = Modifier.padding(end = 8.dp, bottom = 4.dp),

@@ -358,6 +358,7 @@
     <string name="thread_queued">Sırada · boşalan bağlantı başlatacak</string>
     <string name="thread_handover">Durdu · kalanını başka bağlantı devralacak</string>
     <string name="thread_stopped">Durduruldu</string>
+    <string name="range_throttled_note">Sunucu parçalı indirmeyi kısıyor, tek bağlantı daha hızlı. Dosyanın kalanı tek bağlantıyla indiriliyor.</string>
     <string name="server_limit_note">Sunucu aynı anda en fazla %1$d bağlantıya izin veriyor. Fazlası bekliyor; çalışan bağlantılar bitirdikçe kalan parçaları devralır, indirme yarım kalmaz.</string>
     <string name="error_retrying">Sunucu yanıt vermedi, yeniden denenecek</string>
     <string name="error_server_reply">Sunucunun yanıtı</string>

@@ -81,6 +81,7 @@ data class LiveStats(
     val threads: List<ThreadStats> = emptyList(),
     /** Sunucu fazladan bağlantıları reddediyorsa izin verdiği bağlantı sayısı; yoksa 0. */
     val serverLimit: Int = 0,
+    val rangeThrottled: Boolean = false,
 )
 
 enum class ThreadState { RECEIVING, CONNECTING, REFUSED, IDLE, DONE }
@@ -1115,6 +1116,7 @@ class DownloadController(
             history = history,
             threads = threads,
             serverLimit = d.serverConnectionLimit,
+            rangeThrottled = d.rangeThrottled,
         )
         _live.update { it + (r.id to stats) }
     }

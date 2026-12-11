@@ -346,6 +346,7 @@
     <string name="thread_queued">Queued · starts when a connection frees up</string>
     <string name="thread_handover">Stopped · another connection will take over</string>
     <string name="thread_stopped">Stopped</string>
+    <string name="range_throttled_note">The server throttles segmented downloads, so a single connection is faster. The rest of the file is downloaded over one connection.</string>
     <string name="server_limit_note">The server allows at most %1$d connections at once. The rest wait; working connections take over the remaining parts as they finish, so the download still completes.</string>
     <string name="error_retrying">Server didn't respond, retrying</string>
     <string name="error_server_reply">Server response</string>

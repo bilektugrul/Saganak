@@ -142,6 +142,7 @@ class SegmentedDownloader(
      * Birçok dosya sunucusu aynı istemciye aynı anda yalnızca birkaç bağlantı açtırır.
      */
     override val serverConnectionLimit: Int get() = if (refusedAny) peakReceiving.get() else 0
+    override val rangeThrottled: Boolean get() = rangePenalty
 
     // --- Çalıştırma ---
 

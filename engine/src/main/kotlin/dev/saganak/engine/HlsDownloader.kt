@@ -34,6 +34,8 @@ interface Downloader {
     val totalBytes: Long
     val connectionCount: Int
     val serverConnectionLimit: Int
+    /** Sunucu aralıklı istekleri kıstığı için dosyanın kalanı tek düz akıştan iniyor. */
+    val rangeThrottled: Boolean get() = false
     fun segmentInfos(): List<SegmentInfo>
 }
 
