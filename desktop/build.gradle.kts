@@ -46,7 +46,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Dmg, TargetFormat.Deb)
             packageName = "Saganak"
-            packageVersion = "0.2.2"
+            packageVersion = "0.2.3"
             description = "Saganak indirme yöneticisi"
             vendor = "Saganak"
             modules("java.instrument", "jdk.unsupported", "jdk.localedata")
