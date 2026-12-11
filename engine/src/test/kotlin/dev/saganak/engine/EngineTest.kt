@@ -238,6 +238,22 @@ class EngineTest {
         tmp.delete()
     }
 
+    @Test fun writingNearTheEndOfALargeFileIsQuick() {
+        val dir = Files.createTempDirectory("sgk").toFile()
+        val file = File(dir, "big.part")
+        val size = 16L * 1024 * 1024 * 1024
+        try {
+            val sink = FileChannelSink.open(file, size)
+            val started = System.currentTimeMillis()
+            sink.write(size - 1024 * 1024, ByteBuffer.wrap(ByteArray(64 * 1024) { 7 }))
+            sink.close()
+            val took = System.currentTimeMillis() - started
+            assertTrue("uzak konuma yazmak $took ms sürdü", took < 2_000)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     @Test fun nonResumableRestartsAfterDrop(): Unit = runBlocking {
         val s = server { supportRange = false; cutAfterBytes = 100_000; cutResponses = 2 }
         val p = Prober(client).probe(s.url)

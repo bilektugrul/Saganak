@@ -6,6 +6,7 @@ import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
+import java.nio.file.StandardOpenOption
 
 /**
  * Konumlu yazma hedefi. Birden fazla iş parçacığı farklı konumlara aynı anda yazabilir.
@@ -61,6 +62,11 @@ open class FileChannelSink(
     companion object {
         fun open(file: File, preallocate: Long = -1): FileChannelSink {
             file.parentFile?.mkdirs()
+            // Windows seyrek olmayan dosyada uzak bir konuma yazmadan önce aradaki her baytı sıfırla doldurur; büyük
+            // dosyada bu dakikalar sürer ve kesilemez. Seyrek bayrağı yalnızca dosya oluşturulurken verilebiliyor.
+            if (!file.exists()) {
+                runCatching { FileChannel.open(file.toPath(), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE, StandardOpenOption.SPARSE).close() }
+            }
             val raf = RandomAccessFile(file, "rw")
             if (preallocate > 0 && raf.length() < preallocate) {
                 // Seyrek dosya: alan yoksa erken hata verir
