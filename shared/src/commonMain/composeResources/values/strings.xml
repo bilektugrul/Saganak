@@ -535,5 +535,6 @@
     <string name="stream_status_skipped">Atlandı</string>
     <string name="stream_unavailable">Parça bilgisi alınamadı; akış listesine şu an ulaşılamıyor olabilir.</string>
     <string name="stream_open">Akış Yönetimi</string>
+    <string name="log_range_throttled">Sunucu parçalı indirmeyi kısıyor (parça başına %1$s/sn, tek parça %2$s/sn); dosyanın kalanı tek bağlantıyla indiriliyor</string>
     <string name="log_slowdown">Sunucu hızı kısıyor gibi: %1$s/sn iken %2$s/sn'ye düştü</string>
 </resources>

@@ -115,6 +115,31 @@ class EngineTest {
         assertTrue(d.serverConnectionLimit in 1..5)
     }
 
+    @Test fun serverThrottlingRangesIsDownloadedOverThePlainStream(): Unit = runBlocking {
+        val s = server { chunkDelayMs = 4; rangedChunkDelayMs = 60 }
+        val p = Prober(client).probe(s.url)
+        val before = s.rangeRequests.get()
+        val sink = MemorySink(0)
+        val events = java.util.concurrent.CopyOnWriteArrayList<EngineEvent>()
+        val d = SegmentedDownloader(client, spec(p, 4), emptyList(), sink, onEvent = { events += it })
+        withTimeout(15_000) { d.run() }
+        assertArrayEquals(data, sink.bytes)
+        assertEquals(1, events.filterIsInstance<EngineEvent.RangeThrottled>().size)
+        assertTrue("yalnızca ilk 3 aralıklı istek: ${s.rangeRequests.get() - before}", s.rangeRequests.get() - before <= 3)
+        assertTrue(s.requests.last { "range" !in it }.isNotEmpty())
+    }
+
+    @Test fun plainFirstRequestKeepsSegmentingOnNormalServers(): Unit = runBlocking {
+        val s = server { chunkDelayMs = 5 }
+        val p = Prober(client).probe(s.url)
+        val sink = MemorySink(0)
+        val events = java.util.concurrent.CopyOnWriteArrayList<EngineEvent>()
+        SegmentedDownloader(client, spec(p, 4), emptyList(), sink, onEvent = { events += it }).run()
+        assertArrayEquals(data, sink.bytes)
+        assertTrue(events.none { it is EngineEvent.RangeThrottled })
+        assertTrue(s.peakConcurrent.get() >= 3)
+    }
+
     @Test fun limitedServerKeepsAllowedConnectionsAndGrowsTheirParts(): Unit = runBlocking {
         val s = server { chunkDelayMs = 2; maxConcurrent = 2; limitRetryAfterSec = 1860 }
         val p = Prober(client).probe(s.url)

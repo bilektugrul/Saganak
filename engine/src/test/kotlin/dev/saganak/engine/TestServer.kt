@@ -32,6 +32,8 @@ class TestServer(
     @Volatile var limitRetryAfterSec: Int = 0,
     /** Reddedilen istekler [limitStatus] döndüren bu sayfaya yönlendirilir (myabandonware'in /423 sayfası gibi). */
     @Volatile var limitRedirect: String? = null,
+    /** Range içeren yanıtlarda her 16 KB'tan sonra beklenen süre; aralıklı istekleri kısan sunucuları taklit eder. */
+    @Volatile var rangedChunkDelayMs: Long = 0,
     /** Doluysa bu çerezi göndermeyen istekler Cloudflare doğrulama sayfasıyla (403) karşılanır. */
     @Volatile var clearanceCookie: String? = null,
 ) : AutoCloseable {
@@ -150,7 +152,8 @@ class TestServer(
             if (len <= 0) { out.flush(); s.close(); return }
             out.write(body, pos.toInt(), len)
             pos += len; sent += len
-            if (chunkDelayMs > 0) { out.flush(); Thread.sleep(chunkDelayMs) }
+            val delay = if (partial && rangedChunkDelayMs > 0) rangedChunkDelayMs else chunkDelayMs
+            if (delay > 0) { out.flush(); Thread.sleep(delay) }
         }
         out.flush()
     }

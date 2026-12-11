@@ -523,5 +523,6 @@
     <string name="stream_status_skipped">Skipped</string>
     <string name="stream_unavailable">Segment details are unavailable; the stream list may be unreachable right now.</string>
     <string name="stream_open">Stream manager</string>
+    <string name="log_range_throttled">The server throttles segmented downloads (%1$s/s per segment, single stream %2$s/s); the rest is downloaded over one connection</string>
     <string name="log_slowdown">Server seems to be throttling: speed dropped from %1$s/s to %2$s/s</string>
 </resources>

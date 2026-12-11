@@ -57,6 +57,14 @@ class SegmentedDownloader(
         @Volatile var lastError: String? = null
         @Volatile var retryAt = 0L
         @Volatile var worker = -1
+        /** Bu parça Range göndermeden, dosyanın başından düz istekle indiriliyor. */
+        @Volatile var plain = false
+        /** Hız ölçümü: bu bağlantının ilk ve son veri anı ve o arada aldığı baytlar. */
+        @Volatile var firstDataAt = 0L
+        @Volatile var lastDataAt = 0L
+        @Volatile var measured = 0L
+
+        fun rate(): Long = if (lastDataAt > firstDataAt) measured * 1000 / (lastDataAt - firstDataAt) else 0
 
         val done: Boolean get() = end >= 0 && pos > end
         val remaining: Long get() = if (end < 0) Long.MAX_VALUE else end - pos + 1
@@ -80,6 +88,15 @@ class SegmentedDownloader(
     private val inFlight = AtomicInteger(0)
     @Volatile private var retryAfterMs = 0L
     @Volatile private var lastDataAt = 0L
+
+    /** Sunucu Range içeren istekleri kısıyor; düz istek tek başına daha hızlı olduğundan yalnızca o sürer. */
+    @Volatile private var rangePenalty = false
+    @Volatile private var plainDecided = false
+    @Volatile private var plainWorker = -1
+    @Volatile private var plainStartedAt = 0L
+    /** Aralıklı bağlantılar veri almaya başladığında düz akışın durumu: karşılaştırma aynı zaman aralığında yapılır. */
+    @Volatile private var plainBaseAt = 0L
+    @Volatile private var plainBaseBytes = 0L
 
     init {
         val usable = initialSegments.filter { it.start >= 0 && it.position >= it.start }
@@ -182,7 +199,8 @@ class SegmentedDownloader(
         runCatching { onCheckpoint(snapshot) }
     }
 
-    private fun nextWork(): Seg? = synchronized(stateLock) {
+    private fun nextWork(worker: Int): Seg? = synchronized(stateLock) {
+        if (rangePenalty && worker != plainWorker) return null
         // Önce bitmeye en yakın sahipsiz parça: yarım kalmış parçalar uzun süre beklemez.
         segments.filter { !it.active && !it.done }.minByOrNull { it.remaining }?.let {
             it.active = true
@@ -224,7 +242,7 @@ class SegmentedDownloader(
     private suspend fun worker(index: Int) {
         var refusals = 0
         while (true) {
-            val seg = nextWork() ?: return
+            val seg = nextWork(index) ?: return
             seg.worker = index
             val refused = try {
                 downloadSegment(seg)
@@ -350,7 +368,13 @@ class SegmentedDownloader(
         val from = seg.pos
         val to = seg.end
         val builder = Http.requestBuilder(httpUrl, spec.options)
-        val sendRange = spec.canSegment || from > 0
+        // Baştan başlayan ilk istek Range göndermez: bazı sunucular aralıklı istekleri (indirme yöneticilerini) kısar,
+        // düz isteği tarayıcıya verdikleri hızla gönderir. Yanıt dosyanın sonuna kadar sürdüğünden normal sunucularda da
+        // bağlantı yalnızca kendi payını okuyup bırakır.
+        val plain = spec.canSegment && from == 0L && seg.start == 0L && !rangePenalty
+        seg.plain = plain
+        if (plain) plainWorker = seg.worker
+        val sendRange = (spec.canSegment || from > 0) && !plain
         // Açık uçlu aralık: parçası biten bağlantı, yeni istek açmadan arkasındaki işi aynı yanıttan okuyabilir.
         // Baştan istekte açık uçlu aralığı tüm dosya (200) gibi yanıtlayan sunucular olduğundan ilk parça kapalı istenir.
         val openEnded = spec.canSegment && from > 0
@@ -409,6 +433,7 @@ class SegmentedDownloader(
                 if (spec.totalLength > 0 && len > 0 && len != spec.totalLength) {
                     throw DownloadError.FileChanged("Sunucudaki dosyanın boyutu değişti")
                 }
+                toEnd = knownTotal > 0
                 if (spec.totalLength <= 0 && len > 0) {
                     knownTotal = len
                     synchronized(seg) { seg.end = len - 1 }
@@ -443,9 +468,12 @@ class SegmentedDownloader(
         try {
             while (true) {
                 currentCoroutineContext().ensureActive()
+                // Düz akış daha hızlıysa aralıklı bağlantılar bırakılır; parçalarını düz akış devralır.
+                if (rangePenalty && !seg.plain) return true
                 val want = if (seg.end < 0) buf.size else min(buf.size.toLong(), seg.end - seg.pos + 1).toInt()
                 if (want <= 0) {
-                    if (toEnd && absorbNext(seg)) continue
+                    if (seg.plain && !plainDecided) decidePlain(force = true)
+                    if (toEnd && absorbWaiting(seg)) continue
                     return true
                 }
                 val n = try {
@@ -469,7 +497,7 @@ class SegmentedDownloader(
                     for (t in throttles) t.acquire(written)
                     off += written
                     // Parça bölündü ya da bitti; arkası devralınamıyorsa payımıza düşen kısım bitmiştir.
-                    if (off < n && !(toEnd && absorbNext(seg))) return true
+                    if (off < n && !(toEnd && absorbWaiting(seg))) return true
                 }
             }
         } finally {
@@ -483,11 +511,59 @@ class SegmentedDownloader(
      * yeni istek açmadan devralır: sınırlı bağlantılar işin kendi paylarını tek akışta indirir.
      */
     private fun absorbNext(seg: Seg): Boolean = synchronized(stateLock) {
-        if (!refusedAny) return false
-        val next = segments.firstOrNull { !it.active && !it.done && it.start == seg.end + 1 && it.pos == it.start } ?: return false
+        val plainMode = rangePenalty && seg.plain
+        if (!refusedAny && !plainMode) return false
+        // Düz akış arkasındaki parçayı, aralıklı bağlantının indirdiği kısmıyla birlikte devralır: akışta atlamak
+        // mümkün olmadığından o baytlar yeniden okunup aynı yere yazılır.
+        val next = segments.firstOrNull {
+            !it.active && it.start == seg.end + 1 && (plainMode || (!it.done && it.pos == it.start))
+        } ?: return false
+        if (next.pos > next.start) downloaded.addAndGet(-(next.pos - next.start))
         synchronized(seg) { seg.end = next.end }
         segments.remove(next)
         true
+    }
+
+    /** Düz akışta arkadaki parçanın bağlantısı kapanırken kısa süre beklenir; yoksa yeni istek açmak gerekirdi. */
+    private suspend fun absorbWaiting(seg: Seg): Boolean {
+        repeat(30) {
+            if (absorbNext(seg)) return true
+            val waiting = rangePenalty && seg.plain && segments.any { it.active && it.start == seg.end + 1 }
+            if (!waiting) return false
+            delay(100)
+        }
+        return false
+    }
+
+    /**
+     * Normal sunucuda düz akış da aralıklı bağlantılar da aşağı yukarı aynı hızda gider. Düz akış bağlantı başına
+     * aralıklılardan belirgin biçimde hızlıysa sunucu aralıklı istekleri kısıyordur: diğer bağlantılar bırakılır ve
+     * dosyanın kalanı düz akıştan okunur. Böyle sunucular toplam hızı da bağlantılar arasında paylaştırdığından düz akış
+     * yalnız kalınca daha da hızlanır.
+     */
+    private fun decidePlain(force: Boolean) {
+        val now = System.currentTimeMillis()
+        val plainMs = (now - plainStartedAt).coerceAtLeast(1)
+        val enough = plainMs >= PLAIN_MIN_SAMPLE_MS || (segments.firstOrNull { it.plain }?.measured ?: 0) >= PLAIN_MIN_SAMPLE_BYTES
+        if (plainStartedAt == 0L || (!force && plainMs < PLAIN_TRIAL_MS) || !enough) {
+            if (force) plainDecided = true
+            return
+        }
+        plainDecided = true
+        if (segments.size < 2) return
+        val plainSeg = segments.firstOrNull { it.plain } ?: return
+        val since = if (plainBaseAt > 0) plainBaseAt else plainSeg.firstDataAt
+        val plainMsInWindow = plainSeg.lastDataAt - since
+        if (plainMsInWindow <= 0) return
+        val plainRate = (plainSeg.measured - plainBaseBytes) * 1000 / plainMsInWindow
+        // Her aralıklı bağlantının kendi hızının ortalaması; ölçülebilecek kadar veri yoksa karar verilmez.
+        val rates = segments.filter { !it.plain && it.lastDataAt - it.firstDataAt >= PLAIN_RATE_MIN_MS }.map { it.rate() }
+        if (rates.isEmpty()) return
+        val rangedRate = rates.sum() / rates.size
+        if (plainRate > rangedRate * PLAIN_FACTOR) {
+            rangePenalty = true
+            onEvent(EngineEvent.RangeThrottled(plainRate, rangedRate))
+        }
     }
 
     private fun writeChunk(seg: Seg, buf: ByteArray, off: Int, n: Int): Int = ioLock.read {
@@ -506,7 +582,22 @@ class SegmentedDownloader(
             throw DownloadError.Storage(e.message ?: "Diske yazılamadı", e)
         }
         downloaded.addAndGet(len.toLong())
-        lastDataAt = System.currentTimeMillis()
+        val now = System.currentTimeMillis()
+        lastDataAt = now
+        if (!plainDecided) {
+            if (seg.firstDataAt == 0L) seg.firstDataAt = now
+            seg.lastDataAt = now
+            seg.measured += len
+            if (seg.plain) {
+                if (plainStartedAt == 0L) plainStartedAt = now
+                if (now - plainStartedAt >= PLAIN_TRIAL_MS) decidePlain(force = false)
+            } else if (plainBaseAt == 0L) {
+                segments.firstOrNull { it.plain }?.let { p ->
+                    plainBaseAt = now
+                    plainBaseBytes = p.measured
+                }
+            }
+        }
         len
     }
 
@@ -516,5 +607,10 @@ class SegmentedDownloader(
         const val REFUSAL_GRACE_MS = 90_000L
         const val LAG_RETRY_MS = 3_000L
         const val LAG_RETRIES = 4
+        const val PLAIN_TRIAL_MS = 4_000L
+        const val PLAIN_MIN_SAMPLE_MS = 200L
+        const val PLAIN_MIN_SAMPLE_BYTES = 512 * 1024L
+        const val PLAIN_RATE_MIN_MS = 100L
+        const val PLAIN_FACTOR = 2.0
     }
 }

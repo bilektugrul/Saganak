@@ -1032,6 +1032,10 @@ class DownloadController(
                 log.log(LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_server_limit, e.limit, item = item)
                 if (item.mimeType != Hls.MIME && item.mimeType != Dash.MIME) rememberLimit(item.finalUrl ?: item.url, e.limit)
             }
+            is EngineEvent.RangeThrottled -> {
+                log.log(LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_range_throttled, log.bytes(e.rangedRate), log.bytes(e.plainRate), item = item)
+                rememberLimit(item.finalUrl ?: item.url, 1)
+            }
             is EngineEvent.SegmentsSkipped ->
                 log.log(LogLevel.WARN, LogCategory.HTTP, Res.string.log_stream_skipped, e.count, log.duration(e.seconds.toLong()), item = item)
             is EngineEvent.RequestLimit ->
