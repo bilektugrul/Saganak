@@ -123,7 +123,7 @@ fun runNativeHost(dataDir: File, args: Array<String>) {
     note("ileti: ${msg["type"]}")
     var ok = IpcClient.send(dataDir, msg)
     if (!ok) note("çalışan uygulama yok, başlatılıyor")
-    if (!ok && msg.str("type") != "ping") {
+    if (!ok && msg.str("type") != "ping" && msg.str("type") != "verified") {
         ok = launchApp(dataDir) && run {
             val until = System.currentTimeMillis() + 30_000
             var sent = false

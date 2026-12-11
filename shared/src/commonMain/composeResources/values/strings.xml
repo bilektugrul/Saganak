@@ -495,7 +495,9 @@
     <string name="log_no">hayır</string>
     <string name="tray_show">Göster</string>
     <string name="tray_quit">Çıkış</string>
-    <string name="verify_unavailable">Bot doğrulaması masaüstünde henüz yok</string>
+    <string name="verify_browser_hint">Adres tarayıcında açıldı. Sayfadaki doğrulamayı geç; Sağanak eklentisi çerezleri uygulamaya iletir ve indirme kendiliğinden sürer.</string>
+    <string name="verify_browser_no_extension">Tarayıcı eklentisi bu uygulamaya bağlı görünmüyor. Doğrulama Firefox'ta Sağanak eklentisiyle çalışır.</string>
+    <string name="verify_browser_reopen">Yeniden aç</string>
     <string name="desktop_select_download">Ayrıntıları görmek için bir indirme seçin</string>
     <string name="location_browse_desc_desktop">Bilgisayardaki herhangi bir klasör</string>
     <string name="log_stream_detected">HLS akışı: %1$d parça, %2$s, %3$s</string>

@@ -483,7 +483,9 @@
     <string name="log_no">no</string>
     <string name="tray_show">Show</string>
     <string name="tray_quit">Quit</string>
-    <string name="verify_unavailable">Bot check isn't available on desktop yet</string>
+    <string name="verify_browser_hint">The address opened in your browser. Pass the check on the page; the Sağanak extension sends the cookies to the app and the download continues by itself.</string>
+    <string name="verify_browser_no_extension">The browser extension doesn't seem to be linked to this app. The check works in Firefox with the Sağanak extension.</string>
+    <string name="verify_browser_reopen">Open again</string>
     <string name="desktop_select_download">Select a download to see its details</string>
     <string name="location_browse_desc_desktop">Any folder on this computer</string>
     <string name="log_stream_detected">HLS stream: %1$d segments, %2$s, %3$s</string>

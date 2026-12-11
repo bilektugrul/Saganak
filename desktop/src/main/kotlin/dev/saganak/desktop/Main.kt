@@ -143,6 +143,7 @@ fun main(args: Array<String>) {
         val type = (msg["type"] as? JsonPrimitive)?.content
         if (type == "ping") return@invokeLater
         if (type == "add") addRequestOf(msg)?.let { vm.addRequest.value = it }
+        if (type == "verified" && !BrowserVerifier.complete(msg)) return@invokeLater
         visible.value = true
         raise.tryEmit(Unit)
     }
@@ -243,6 +244,7 @@ fun App(vm: MainViewModel, ui: DesktopPlatformUi, initialSelection: Long? = null
     var selected by remember { mutableStateOf(initialSelection) }
     var logFor by remember { mutableStateOf<Long?>(null) }
     var streamFor by remember { mutableStateOf<Long?>(null) }
+    var verifyFor by remember { mutableStateOf<Long?>(null) }
     var settingsPage by remember { mutableStateOf<SettingsCategory?>(null) }
     val addRequest by vm.addRequest.collectAsState()
     val snackbar = remember { SnackbarHostState() }
@@ -298,7 +300,7 @@ fun App(vm: MainViewModel, ui: DesktopPlatformUi, initialSelection: Long? = null
                                     DetailScreen(
                                         vm, id,
                                         onOpenLog = { logFor = id },
-                                        onVerify = { ui.toast(str(Res.string.verify_unavailable)) },
+                                        onVerify = { verifyFor = id },
                                         onOpenStream = { streamFor = id },
                                     ) { selected = null }
                                 }
@@ -320,6 +322,14 @@ fun App(vm: MainViewModel, ui: DesktopPlatformUi, initialSelection: Long? = null
         }
     }
     addRequest?.let { request -> AddSheet(vm, request, dialog = true) { vm.addRequest.value = null } }
+    verifyFor?.let { id ->
+        val item = vm.all.collectAsState().value.firstOrNull { it.id == id }
+        if (item == null) verifyFor = null
+        else ui.VerifyDialog(item.finalUrl ?: item.url, onResult = {
+            vm.applyVerification(id, it.cookies, it.userAgent)
+            verifyFor = null
+        }, onDismiss = { verifyFor = null })
+    }
     PauseConfirmDialog(vm)
 }
 

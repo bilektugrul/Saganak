@@ -635,6 +635,80 @@ browser.menus.onClicked.addListener((info, tab) => {
   });
 });
 
+// --- Masaüstü uygulamasının bot doğrulaması ---
+// Uygulama doğrulanacak adresi "#saganak-verify=<anahtar>" ekiyle varsayılan tarayıcıda açar. Kullanıcı doğrulamayı geçip
+// sekme başarılı yanıt alınca çerezler ve tarayıcı kimliği uygulamaya iletilir; Firefox'un başlattığı indirme iptal edilir.
+
+const VERIFY_MARK = /#saganak-verify=([\w-]+)/;
+/** Sekme kimliği → doğrulama anahtarı; arka plan betiği kapanıp açılabildiğinden oturum deposunda da tutulur. */
+const verifying = new Map();
+/** Doğrulamadan sonra Firefox'un kendisinin indirmemesi gereken adresler → zaman. */
+const verifiedUrls = new Map();
+/** Sonucu uygulamaya iletilmiş doğrulama anahtarları. */
+const finishedTokens = new Set();
+
+const verifyReady = browser.storage.session.get("verify")
+  .then((r) => { for (const [id, token] of Object.entries(r.verify || {})) verifying.set(Number(id), token); })
+  .catch(() => {});
+
+function saveVerifying() {
+  browser.storage.session.set({ verify: Object.fromEntries(verifying) }).catch(() => {});
+}
+
+browser.tabs.onUpdated.addListener((tabId, change) => verifyReady.then(() => {
+  const m = change.url && change.url.match(VERIFY_MARK);
+  if (!m || verifying.get(tabId) === m[1]) return;
+  verifying.set(tabId, m[1]);
+  saveVerifying();
+}));
+browser.tabs.onRemoved.addListener((tabId) => verifyReady.then(() => {
+  if (verifying.delete(tabId)) saveVerifying();
+}));
+
+browser.webRequest.onHeadersReceived.addListener(
+  (details) => {
+    // Cloudflare'in doğrulama sayfası 403/503 döner; başarılı yanıt doğrulamanın geçildiği anlamına gelir.
+    if (details.statusCode < 200 || details.statusCode >= 300 || header(details.responseHeaders, "cf-mitigated")) return;
+    const mark = details.url.match(VERIFY_MARK);
+    verifyReady.then(() => {
+      const token = verifying.get(details.tabId) || (mark && mark[1]);
+      if (token) finishVerify(details.tabId, token, details.url.split("#")[0]);
+    });
+  },
+  { urls: ["<all_urls>"], types: ["main_frame"] },
+  ["responseHeaders"],
+);
+
+async function finishVerify(tabId, token, url) {
+  verifiedUrls.set(url, Date.now());
+  if (verifying.delete(tabId)) saveVerifying();
+  if (!finishedTokens.has(token)) {
+    finishedTokens.add(token);
+    const cookies = await cookieHeader(url, url);
+    try {
+      await browser.runtime.sendNativeMessage(NATIVE_HOST, { type: "verified", token, url, cookies, userAgent: navigator.userAgent });
+    } catch (e) {
+      console.warn("Sağanak: doğrulama uygulamaya iletilemedi", e);
+      return;
+    }
+  }
+  if (tabId >= 0) closeVerifyTab(tabId).catch(() => {});
+}
+
+/** Pencerenin son sekmesi kapanırsa Firefox da kapanır; o durumda sekme boşaltılır. */
+async function closeVerifyTab(tabId) {
+  const tab = await browser.tabs.get(tabId);
+  const siblings = await browser.tabs.query({ windowId: tab.windowId });
+  if (siblings.length > 1) await browser.tabs.remove(tabId);
+  else await browser.tabs.update(tabId, { url: "about:blank" });
+}
+
+function wasVerified(url) {
+  const now = Date.now();
+  for (const [u, at] of verifiedUrls) if (now - at > 60_000) verifiedUrls.delete(u);
+  return verifiedUrls.delete(url.split("#")[0]);
+}
+
 // --- Firefox indirmelerini devralma ---
 
 let bypassUntil = 0;
@@ -642,6 +716,15 @@ let bypassUntil = 0;
 browser.downloads.onCreated.addListener((d) => ready.then(() => takeOver(d)));
 
 async function takeOver(d) {
+  await verifyReady;
+  // Firefox indirmeyi çoğu zaman sekmenin yanıt olayından önce bildirir; adresteki işaret doğrulamanın kendisi demektir.
+  const mark = d.url.match(VERIFY_MARK);
+  if (mark) finishVerify(-1, mark[1], (d.finalUrl || d.url).split("#")[0]);
+  if (mark || wasVerified(d.url) || (d.finalUrl && wasVerified(d.finalUrl))) {
+    await browser.downloads.cancel(d.id).catch(() => {});
+    await browser.downloads.erase({ id: d.id }).catch(() => {});
+    return;
+  }
   if (!shouldTakeOver(d, await loadSettings(), browser.runtime.id, Date.now(), bypassUntil)) return;
   // Uygulama kabul edene kadar Firefox'un indirmesi bekletilir; kabul etmezse sürdürülür.
   await browser.downloads.pause(d.id).catch(() => {});

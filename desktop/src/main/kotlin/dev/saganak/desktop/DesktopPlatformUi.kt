@@ -13,11 +13,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import dev.saganak.data.LogCategory
+import dev.saganak.data.LogLevel
+import javax.swing.SwingUtilities
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -149,11 +156,34 @@ class DesktopPlatformUi(private val app: DesktopApp) : PlatformUi {
 
     @Composable
     override fun VerifyDialog(url: String, onResult: (VerifyResult) -> Unit, onDismiss: () -> Unit) {
-        LaunchedEffect(url) {
-            toast(str(Res.string.verify_unavailable))
-            onDismiss()
+        val result by rememberUpdatedState(onResult)
+        val linked = remember { browserLinkOk() }
+        val token = remember(url) {
+            BrowserVerifier.start(url) { r ->
+                app.logger.log(
+                    LogLevel.INFO, LogCategory.HTTP, Res.string.log_verify_result_auto, cookieNames(r.cookies),
+                    detail = listOfNotNull(r.url, r.userAgent).joinToString("\n"),
+                )
+                SwingUtilities.invokeLater { result(r) }
+            }
         }
+        DisposableEffect(token) { onDispose { BrowserVerifier.cancel(token) } }
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(Res.string.verify_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(Res.string.verify_browser_hint))
+                    if (!linked) Text(stringResource(Res.string.verify_browser_no_extension), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            confirmButton = { TextButton(onClick = { BrowserVerifier.open(url, token) }) { Text(stringResource(Res.string.verify_browser_reopen)) } },
+            dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
+        )
     }
+
+    private fun cookieNames(cookies: String): String =
+        cookies.split(';').map { it.substringBefore('=').trim() }.filter { it.isNotEmpty() }.joinToString(", ").ifEmpty { "-" }
 
     private fun pickFolder(title: String): File? {
         val chooser = JFileChooser(app.storage.defaultDir(false).parentFile).apply {
