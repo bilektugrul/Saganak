@@ -30,6 +30,8 @@ class TestServer(
     @Volatile var limitStatus: Int = 429,
     /** Reddedilen isteklere gönderilen Retry-After (saniye, 0 = gönderilmez). */
     @Volatile var limitRetryAfterSec: Int = 0,
+    /** Reddedilen istekler [limitStatus] döndüren bu sayfaya yönlendirilir (myabandonware'in /423 sayfası gibi). */
+    @Volatile var limitRedirect: String? = null,
     /** Doluysa bu çerezi göndermeyen istekler Cloudflare doğrulama sayfasıyla (403) karşılanır. */
     @Volatile var clearanceCookie: String? = null,
 ) : AutoCloseable {
@@ -83,6 +85,17 @@ class TestServer(
         requests += headers + ("_line" to lines.first())
         val out = s.getOutputStream()
         val body = data
+        val path = lines.first().split(' ').getOrNull(1).orEmpty()
+        limitRedirect?.let { page ->
+            if (path == page) {
+                val html = "<html>Locked</html>".toByteArray()
+                write(out, "HTTP/1.1 $limitStatus Locked\r\nContent-Type: text/html\r\nContent-Length: ${html.size}\r\nConnection: close\r\n\r\n".toByteArray() + html); return
+            }
+            if (refuse) {
+                refusedCount.incrementAndGet()
+                write(out, "HTTP/1.1 307 Temporary Redirect\r\nLocation: $page\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()); return
+            }
+        }
         if (refuse) {
             refusedCount.incrementAndGet()
             val retry = if (limitRetryAfterSec > 0) "Retry-After: $limitRetryAfterSec\r\n" else ""

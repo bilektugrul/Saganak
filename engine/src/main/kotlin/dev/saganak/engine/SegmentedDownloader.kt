@@ -267,7 +267,7 @@ class SegmentedDownloader(
     }
 
     /**
-     * Diğer bağlantılar veri alırken, yanıt beklerken ya da az önce veri almışken gelen 401/403/429/503, sunucunun
+     * Diğer bağlantılar veri alırken, yanıt beklerken ya da az önce veri almışken gelen 401/403/423/429/503, sunucunun
      * eşzamanlı bağlantı sınırı demektir. Uzun süredir hiç veri gelmiyorsa aynı yanıt gerçek bir hatadır
      * (ör. süresi dolmuş bağlantı) ve indirme durur.
      */
@@ -511,7 +511,7 @@ class SegmentedDownloader(
     }
 
     private companion object {
-        val REFUSAL_CODES = setOf(401, 403, 429, 503)
+        val REFUSAL_CODES = setOf(401, 403, 423, 429, 503)
         const val MAX_RETRY_AFTER_MS = 3_600_000L
         const val REFUSAL_GRACE_MS = 90_000L
         const val LAG_RETRY_MS = 3_000L

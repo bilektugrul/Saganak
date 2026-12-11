@@ -103,6 +103,18 @@ class EngineTest {
         }
     }
 
+    @Test fun connectionLimitAnsweredWithRedirectToLockedPage(): Unit = runBlocking {
+        val s = server { chunkDelayMs = 2; maxConcurrent = 5; limitStatus = 423; limitRedirect = "/423" }
+        val p = Prober(client).probe(s.url)
+        while (s.activeCount > 0) delay(10)
+        val sink = MemorySink(0)
+        val d = SegmentedDownloader(client, spec(p, 8), emptyList(), sink)
+        d.run()
+        assertArrayEquals(data, sink.bytes)
+        assertTrue(s.refusedCount.get() > 0)
+        assertTrue(d.serverConnectionLimit in 1..5)
+    }
+
     @Test fun limitedServerKeepsAllowedConnectionsAndGrowsTheirParts(): Unit = runBlocking {
         val s = server { chunkDelayMs = 2; maxConcurrent = 2; limitRetryAfterSec = 1860 }
         val p = Prober(client).probe(s.url)
