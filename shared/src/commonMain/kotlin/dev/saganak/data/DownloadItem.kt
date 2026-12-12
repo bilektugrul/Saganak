@@ -6,6 +6,7 @@ import dev.saganak.engine.FileNames
 import dev.saganak.engine.RequestOptions
 import dev.saganak.engine.ResumeSupport
 import dev.saganak.engine.SegmentState
+import dev.saganak.engine.StreamChoice
 
 enum class DownloadStatus {
     QUEUED, SCHEDULED, CONNECTING, DOWNLOADING, WAITING_NETWORK, VERIFYING, MERGING, PAUSED, COMPLETED, FAILED,
@@ -46,6 +47,8 @@ data class DownloadItem(
     val avoidMetered: Boolean = false,
     /** İndirmenin kendi bağlantı kuralı; null ise ayarlardaki kural geçerlidir. */
     val allowedNetworks: Set<NetType>? = null,
+    /** Akışta seçilen kalite, ses izleri ve gömülecek altyazılar; null ise en iyi kalite ve tüm ses izleri. */
+    val stream: StreamChoice? = null,
     val storageKind: StorageKind = StorageKind.DEFAULT,
     val dirRef: String? = null,
     val subDir: String? = null,

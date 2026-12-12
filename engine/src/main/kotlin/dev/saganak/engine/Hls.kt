@@ -17,11 +17,43 @@ data class HlsTrack(
     val resolution: String? = null,
 )
 
-/** İndirilecek izler: görüntü (sesi içinde olabilir) ve varsa ayrı ses izleri. [dash]: izler bir DASH tanımından geldi. */
-data class HlsStream(val video: HlsTrack, val audio: List<HlsTrack>, val dash: Boolean = false) {
+/** Dosyaya gömülecek altyazı (WebVTT ya da SRT dosyası). */
+data class Subtitle(val url: String, val label: String? = null, val language: String? = null)
+
+/**
+ * Akıştan neyin indirileceği. [video]: kalite listesinin adresi, bulunamazsa [videoBandwidth] ile eşleşen kalite; ikisi de
+ * yoksa en iyisi. [audio]: ses izlerinin adları; null ya da hiçbiri bulunamazsa hepsi. [subtitles]: dosyaya gömülecek altyazılar.
+ */
+data class StreamChoice(
+    val video: String? = null,
+    val videoBandwidth: Long = 0,
+    val audio: List<String>? = null,
+    val subtitles: List<Subtitle> = emptyList(),
+) {
+    val isDefault: Boolean get() = video == null && videoBandwidth == 0L && audio == null && subtitles.isEmpty()
+}
+
+/**
+ * İndirilecek izler: görüntü (sesi içinde olabilir), varsa ayrı ses izleri ve gömülecek altyazılar.
+ * [dash]: izler bir DASH tanımından geldi. [audioOptions]: seçilebilecek tüm ses izlerinin adları.
+ */
+data class HlsStream(
+    val video: HlsTrack,
+    val audio: List<HlsTrack>,
+    val dash: Boolean = false,
+    val subtitles: List<Subtitle> = emptyList(),
+    val audioOptions: List<String> = audio.mapNotNull { it.name ?: it.language },
+) {
     val tracks: List<HlsTrack> get() = listOf(video) + audio
-    val needsMux: Boolean get() = audio.isNotEmpty()
+    val needsMux: Boolean get() = audio.isNotEmpty() || subtitles.isNotEmpty()
     val extension: String get() = if (needsMux) "mp4" else video.media.extension
+}
+
+/** [names] içindeki adlarla eşleşenler; [names] null ya da hiçbiri eşleşmiyorsa hepsi. */
+internal fun <T> List<T>.chosen(names: List<String>?, name: (T) -> String?): List<T> {
+    if (names == null) return this
+    val wanted = filter { name(it) in names }
+    return wanted.ifEmpty { this }
 }
 
 data class HlsVariant(
@@ -170,14 +202,25 @@ object Hls {
         return HlsMedia(segments, endList, init)
     }
 
-    /** Ayrı ses izi isteyen (görüntüsü sessiz) bir kalite mi? Bunları birleştirmek için ffmpeg gerekir. */
-    private fun needsSeparateAudio(v: HlsVariant, master: HlsMaster): Boolean {
+    /** Kalitenin ses grubunda kendi listesi olan ses izleri var mı? Varsa ses bu izlerden alınır. */
+    private fun hasSeparateAudio(v: HlsVariant, master: HlsMaster): Boolean {
         val group = v.audioGroup ?: return false
-        val separate = master.renditions.any { it.type == "AUDIO" && it.groupId == group && it.url != null }
-        if (!separate) return false
+        return master.renditions.any { it.type == "AUDIO" && it.groupId == group && it.url != null }
+    }
+
+    /**
+     * Ses izleri ayrıyken kalitenin kendi içinde ses var mı? Listedeki kodek bilgisi buna kanıt değildir (kimi siteler sessiz
+     * görüntüye de "mp4a" yazar); yalnızca ffmpeg yokken, sesi içinde olabilecek kaliteyi seçmek için kullanılır.
+     */
+    private fun needsSeparateAudio(v: HlsVariant, master: HlsMaster): Boolean {
+        if (!hasSeparateAudio(v, master)) return false
         val codecs = v.codecs?.lowercase() ?: return true
         return listOf("mp4a", "ac-3", "ec-3", "opus", "mp3").none { codecs.contains(it) }
     }
+
+    private fun chosenVariant(master: HlsMaster, choice: StreamChoice): HlsVariant? =
+        choice.video?.let { u -> master.variants.firstOrNull { it.url == u } }
+            ?: choice.videoBandwidth.takeIf { it > 0 }?.let { b -> master.variants.firstOrNull { it.bandwidth == b } }
 
     /** Ayrı ses izleri (varsayılan önce). */
     fun audioTracks(v: HlsVariant, master: HlsMaster): List<HlsRendition> {
@@ -232,24 +275,36 @@ object Hls {
     }
 
     /**
-     * Adresteki akışı indirilecek izlere çevirir; HLS ya da DASH değilse null döner. [canMux] açıksa ses izi ayrı olan
-     * en iyi kalite seçilir ve grubun tüm ses izleri eklenir (birleştirme için ffmpeg gerekir); kapalıysa yalnızca sesi
-     * kendi içinde olan kaliteler kullanılabilir.
+     * Adresteki akışı indirilecek izlere çevirir; HLS ya da DASH değilse null döner. Kalite, ses izleri ve altyazılar
+     * [choice] ile seçilir. [canMux] açıksa ses izleri ayrı olan kalitede seçilen ses izleri eklenir ve altyazılar gömülür
+     * (birleştirme için ffmpeg gerekir); kapalıysa yalnızca sesi kendi içinde olan kaliteler kullanılabilir.
      */
-    suspend fun loadStream(client: OkHttpClient, url: String, options: RequestOptions, canMux: Boolean): HlsStream? {
+    suspend fun loadStream(
+        client: OkHttpClient,
+        url: String,
+        options: RequestOptions,
+        canMux: Boolean,
+        choice: StreamChoice = StreamChoice(),
+    ): HlsStream? {
         val text = fetchText(client, url, options) { isPlaylist(it) || Dash.isManifest(it) } ?: return null
-        if (!isPlaylist(text)) return Dash.loadStream(client, text, url, options, canMux)
+        if (!isPlaylist(text)) return Dash.loadStream(client, text, url, options, canMux, choice)
+        val subtitles = if (canMux) choice.subtitles else emptyList()
         return when (val p = parse(text, url)) {
-            is HlsMedia -> HlsStream(HlsTrack(url, p), emptyList())
+            is HlsMedia -> HlsStream(HlsTrack(url, p), emptyList(), subtitles = subtitles)
             is HlsMaster -> {
-                val best = p.variants.maxByOrNull { it.bandwidth }
+                val picked = chosenVariant(p, choice) ?: p.variants.maxByOrNull { it.bandwidth }
                     ?: throw DownloadError.Unknown("Listede kalite yok")
-                if (canMux && needsSeparateAudio(best, p)) {
-                    val audio = audioTracks(best, p).map { loadTrack(client, it.url!!, options, it.name, it.language) }
-                    HlsStream(loadTrack(client, best.url, options).copy(bandwidth = best.bandwidth, resolution = best.resolution), audio)
+                if (canMux && hasSeparateAudio(picked, p)) {
+                    val all = audioTracks(picked, p)
+                    val audio = all.chosen(choice.audio) { it.name }.map { loadTrack(client, it.url!!, options, it.name, it.language) }
+                    HlsStream(
+                        loadTrack(client, picked.url, options).copy(bandwidth = picked.bandwidth, resolution = picked.resolution), audio,
+                        subtitles = subtitles, audioOptions = all.mapNotNull { it.name ?: it.language },
+                    )
                 } else {
-                    val v = bestVariant(p) ?: throw DownloadError.Unknown("Ses ve görüntüsü ayrı akışlar için ffmpeg gerekli")
-                    HlsStream(loadTrack(client, v.url, options).copy(bandwidth = v.bandwidth, resolution = v.resolution), emptyList())
+                    val v = picked.takeUnless { needsSeparateAudio(it, p) } ?: bestVariant(p)
+                        ?: throw DownloadError.Unknown("Ses ve görüntüsü ayrı akışlar için ffmpeg gerekli")
+                    HlsStream(loadTrack(client, v.url, options).copy(bandwidth = v.bandwidth, resolution = v.resolution), emptyList(), subtitles = subtitles)
                 }
             }
         }

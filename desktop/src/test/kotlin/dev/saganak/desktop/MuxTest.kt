@@ -5,6 +5,8 @@ import dev.saganak.data.DownloadItem
 import dev.saganak.data.DownloadStatus
 import dev.saganak.data.StorageKind
 import dev.saganak.engine.Ffmpeg
+import dev.saganak.engine.StreamChoice
+import dev.saganak.engine.Subtitle
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -97,6 +99,51 @@ class MuxTest {
         verify(ffmpeg, file, listOf("tur", "eng"))
     }
 
+    /** Sitedeki gibi: görüntü listesi "mp4a" dese de sessiz; seçilen dublaj ve altyazılar tek MP4 dosyasına girer. */
+    @Test fun chosenDubAndSubtitlesAreEmbedded() = runBlocking {
+        val ffmpeg = Ffmpeg.find()
+        assumeTrue("ffmpeg yok", ffmpeg != null)
+        run(
+            ffmpeg!!.path, "-hide_banner", "-loglevel", "error",
+            "-f", "lavfi", "-i", "testsrc=size=320x240:rate=25:duration=8",
+            "-f", "lavfi", "-i", "sine=frequency=440:duration=8",
+            "-f", "lavfi", "-i", "sine=frequency=880:duration=8",
+            "-map", "0:v", "-c:v", "libx264", "-g", "25", "-f", "hls", "-hls_time", "2", "-hls_playlist_type", "vod",
+            "-hls_segment_filename", File(media, "v%d.ts").path, File(media, "v.m3u8").path,
+            "-map", "1:a", "-c:a", "aac", "-f", "hls", "-hls_time", "2", "-hls_playlist_type", "vod",
+            "-hls_segment_filename", File(media, "tr%d.ts").path, File(media, "tr.m3u8").path,
+            "-map", "2:a", "-c:a", "aac", "-f", "hls", "-hls_time", "2", "-hls_playlist_type", "vod",
+            "-hls_segment_filename", File(media, "en%d.ts").path, File(media, "en.m3u8").path,
+        )
+        File(media, "dual.m3u8").writeText(
+            """
+            #EXTM3U
+            #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="g",NAME="Turkish",DEFAULT=YES,URI="tr.m3u8"
+            #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="g",NAME="Original Audio",DEFAULT=NO,URI="en.m3u8"
+            #EXT-X-STREAM-INF:BANDWIDTH=400000,RESOLUTION=320x240,CODECS="avc1.640028,mp4a.40.2",AUDIO="g"
+            v.m3u8
+            """.trimIndent()
+        )
+        File(media, "tr.vtt").writeText("WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nMerhaba\n")
+        File(media, "en.vtt").writeText("WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nHello\n")
+        val base = "http://127.0.0.1:${server.address.port}"
+        val choice = StreamChoice(
+            audio = listOf("Original Audio"),
+            subtitles = listOf(Subtitle("$base/tr.vtt", "Turkish", "tr"), Subtitle("$base/en.vtt", "English", "en"), Subtitle("$base/gone.vtt", "Gone")),
+        )
+        val file = download("dual.m3u8", "Film.ts", choice)
+        assertEquals("Film.mp4", file.name)
+        val ffprobe = File(ffmpeg.parentFile, ffmpeg.name.replace("ffmpeg", "ffprobe"))
+        val info = Json.parseToJsonElement(run(ffprobe.path, "-v", "error", "-show_streams", "-of", "json", file.path)).jsonObject
+        val streams = info["streams"]!!.jsonArray.map { it.jsonObject }
+        assertEquals(listOf("video", "audio", "subtitle", "subtitle"), streams.map { it["codec_type"]!!.jsonPrimitive.content })
+        fun tag(i: Int, key: String) = streams[i]["tags"]?.jsonObject?.get(key)?.jsonPrimitive?.content
+        assertEquals("Original Audio", tag(1, "handler_name"))
+        assertEquals("English", tag(3, "handler_name"))
+        assertEquals(listOf("tur", "eng"), listOf(tag(2, "language"), tag(3, "language")))
+        assertEquals("mov_text", streams[2]["codec_name"]!!.jsonPrimitive.content)
+    }
+
     @Test fun dashTemplateTracksAreMergedWithFfmpeg() = runBlocking {
         val ffmpeg = Ffmpeg.find()
         assumeTrue("ffmpeg yok", ffmpeg != null)
@@ -137,11 +184,11 @@ class MuxTest {
         verify(ffmpeg, file, emptyList())
     }
 
-    private suspend fun download(path: String, name: String): File {
+    private suspend fun download(path: String, name: String, stream: StreamChoice? = null): File {
         val app = DesktopApp(File(root, "data"), File(root, "dl"))
         val target = File(root, "out")
         val url = "http://127.0.0.1:${server.address.port}/$path"
-        app.controller.enqueue(listOf(DownloadItem(url = url, fileName = name, userNamed = true, storageKind = StorageKind.PATH, dirRef = target.path)))
+        app.controller.enqueue(listOf(DownloadItem(url = url, fileName = name, userNamed = true, storageKind = StorageKind.PATH, dirRef = target.path, stream = stream)))
 
         val until = System.currentTimeMillis() + 60_000
         var item = app.repository.items.value.first()

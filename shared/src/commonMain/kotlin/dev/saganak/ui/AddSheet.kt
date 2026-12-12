@@ -95,6 +95,7 @@ import dev.saganak.engine.DownloadError
 import dev.saganak.engine.FileNames
 import dev.saganak.engine.Hls
 import dev.saganak.engine.HlsStream
+import dev.saganak.engine.StreamChoice
 import dev.saganak.engine.Format
 import dev.saganak.engine.ProbeResult
 import dev.saganak.engine.RequestOptions
@@ -114,6 +115,21 @@ class AddForm(settings: Settings, initial: AddRequest) {
     var nameEdited by mutableStateOf(initial.fileName != null)
     var probe by mutableStateOf<ProbeResult?>(null)
     var stream by mutableStateOf<HlsStream?>(null)
+    private val choice = initial.stream
+    /** Seçili ses izlerinin adları; null ise hepsi. */
+    var audio by mutableStateOf(choice?.audio)
+    val subtitleOptions = initial.subtitleOptions.ifEmpty { choice?.subtitles.orEmpty() }
+    var subtitles by mutableStateOf(choice?.subtitles.orEmpty())
+
+    /** Akışın yoklanacağı seçim: kalite ve tüm altyazılar (gömülebiliyorlarsa akışta görünürler), ses izlerinin hepsi. */
+    fun probeChoice() = StreamChoice(choice?.video, choice?.videoBandwidth ?: 0, subtitles = subtitleOptions)
+
+    fun streamChoice(): StreamChoice? {
+        val s = stream ?: return null
+        val names = audio?.filter { it in s.audioOptions }?.takeIf { it.isNotEmpty() && it.size < s.audioOptions.size }
+        return StreamChoice(choice?.video, choice?.videoBandwidth ?: 0, names, if (s.subtitles.isNotEmpty()) subtitles else emptyList())
+            .takeUnless { it.isDefault }
+    }
     var probing by mutableStateOf(false)
     var probeError by mutableStateOf<String?>(null)
     var challenge by mutableStateOf(false)
@@ -190,7 +206,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
         try {
             val result = vm.probe(url, form.options())
             val stream = if (Hls.looksLikeHls(result.finalUrl, result.mimeType) || Dash.looksLikeDash(result.finalUrl, result.mimeType)) {
-                runCatching { vm.probeStream(result.finalUrl, form.options()) }.getOrNull()
+                runCatching { vm.probeStream(result.finalUrl, form.options(), form.probeChoice()) }.getOrNull()
             } else null
             form.stream = stream
             form.probe = result
@@ -256,6 +272,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                 mimeType = if (stream == null) p.mimeType else if (stream.dash) Dash.MIME else Hls.MIME,
                 totalBytes = if (stream == null) p.contentLength else -1,
                 resumeSupport = if (stream == null) p.resumeSupport else ResumeSupport.SUPPORTED,
+                stream = form.streamChoice(),
                 probed = true,
                 etag = p.etag,
                 lastModified = p.lastModified,
@@ -522,7 +539,7 @@ private fun ProbeCard(form: AddForm, onRetry: () -> Unit, onVerify: () -> Unit) 
                 else TextButton(onClick = onRetry) { Text(stringResource(Res.string.action_retry)) }
             }
         }
-        form.stream != null -> StreamCard(form.stream!!)
+        form.stream != null -> StreamCard(form.stream!!, form)
         p != null -> {
             val (container, content, icon, title, desc) = when (p.resumeSupport) {
                 ResumeSupport.SUPPORTED -> Quint(colors.primaryContainer, colors.onPrimaryContainer, Icons.Outlined.CheckCircle, Res.string.resume_supported, Res.string.resume_supported_desc)
@@ -560,13 +577,15 @@ private fun withExtension(name: String, ext: String): String {
     return "${(if (dot > 0) name.substring(0, dot) else name).ifBlank { "video" }}.$ext"
 }
 
-/** Akış bağlantısı: listenin boyutu yerine videonun kendisi (süre, kalite, tahmini boyut) gösterilir. */
+/** Akış bağlantısı: listenin boyutu yerine videonun kendisi (süre, kalite, tahmini boyut), ses izleri ve altyazılar gösterilir. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StreamCard(stream: HlsStream) {
+private fun StreamCard(stream: HlsStream, form: AddForm) {
     val colors = MaterialTheme.colorScheme
     val video = stream.video
     val seconds = video.media.duration
-    val bandwidth = stream.tracks.sumOf { it.bandwidth }
+    val audioOn = stream.audio.filter { t -> form.audio?.let { (t.name ?: t.language) in it } ?: true }
+    val bandwidth = video.bandwidth + audioOn.sumOf { it.bandwidth }
     val estimate = if (bandwidth > 0 && seconds > 0) (bandwidth / 8.0 * seconds).toLong() else -1L
     Card(colors = CardDefaults.cardColors(containerColor = colors.primaryContainer, contentColor = colors.onPrimaryContainer)) {
         Column(Modifier.padding(16.dp)) {
@@ -593,8 +612,36 @@ private fun StreamCard(stream: HlsStream) {
             )
             Text(details.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
             Text(stringResource(Res.string.add_stream_desc), style = MaterialTheme.typography.bodySmall)
-            if (stream.audio.isNotEmpty()) {
+            if (stream.audioOptions.size > 1) {
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(Res.string.add_stream_audio_tracks), style = MaterialTheme.typography.labelLarge)
+                FlowRow {
+                    for (name in stream.audioOptions) {
+                        val on = form.audio?.let { name in it } ?: true
+                        CheckRow(name, on) { checked ->
+                            val now = form.audio ?: stream.audioOptions
+                            val next = if (checked) now + name else now - name
+                            if (next.isNotEmpty()) form.audio = next.distinct().takeIf { it.size < stream.audioOptions.size }
+                        }
+                    }
+                }
+            } else if (stream.audio.isNotEmpty()) {
                 Text(stringResource(Res.string.add_stream_audio, stream.audio.size), style = MaterialTheme.typography.bodySmall)
+            }
+            if (form.subtitleOptions.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(Res.string.add_stream_subtitles), style = MaterialTheme.typography.labelLarge)
+                if (stream.subtitles.isEmpty()) {
+                    Text(stringResource(Res.string.add_stream_subtitles_ffmpeg), style = MaterialTheme.typography.bodySmall)
+                } else {
+                    FlowRow {
+                        form.subtitleOptions.forEachIndexed { i, sub ->
+                            CheckRow(sub.label ?: sub.language ?: "#${i + 1}", sub in form.subtitles) { checked ->
+                                form.subtitles = if (checked) form.subtitles + sub else form.subtitles - sub
+                            }
+                        }
+                    }
+                }
             }
         }
     }

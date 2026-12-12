@@ -6,13 +6,17 @@ import androidx.sqlite.execSQL
 import dev.saganak.engine.ChecksumType
 import dev.saganak.engine.RequestOptions
 import dev.saganak.engine.ResumeSupport
+import dev.saganak.engine.StreamChoice
+import dev.saganak.engine.Subtitle
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 class DownloadDb(driver: SQLiteDriver, path: String) : SqlDatabase(driver, path, VERSION) {
@@ -38,6 +42,7 @@ class DownloadDb(driver: SQLiteDriver, path: String) : SqlDatabase(driver, path,
                 speed_limit INTEGER NOT NULL DEFAULT 0,
                 wifi_only INTEGER NOT NULL DEFAULT 0,
                 networks TEXT,
+                stream TEXT,
                 storage_kind TEXT NOT NULL,
                 dir_ref TEXT,
                 sub_dir TEXT,
@@ -63,6 +68,7 @@ class DownloadDb(driver: SQLiteDriver, path: String) : SqlDatabase(driver, path,
     override fun onUpgrade(db: SQLiteConnection, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) db.execSQL("ALTER TABLE downloads ADD COLUMN active_ms INTEGER NOT NULL DEFAULT 0")
         if (oldVersion < 3) db.execSQL("ALTER TABLE downloads ADD COLUMN networks TEXT")
+        if (oldVersion < 4) db.execSQL("ALTER TABLE downloads ADD COLUMN stream TEXT")
     }
 
     fun loadAll(): List<DownloadItem> = use { it.query("SELECT * FROM downloads ORDER BY created_at DESC") { r -> r.toItem() } }
@@ -95,6 +101,7 @@ class DownloadDb(driver: SQLiteDriver, path: String) : SqlDatabase(driver, path,
         "speed_limit" to speedLimit,
         "wifi_only" to avoidMetered,
         "networks" to allowedNetworks?.joinToString(",") { it.name },
+        "stream" to stream?.toJson(),
         "storage_kind" to storageKind.name,
         "dir_ref" to dirRef,
         "sub_dir" to subDir,
@@ -132,6 +139,7 @@ class DownloadDb(driver: SQLiteDriver, path: String) : SqlDatabase(driver, path,
         speedLimit = long("speed_limit"),
         avoidMetered = long("wifi_only") != 0L,
         allowedNetworks = str("networks")?.let(::netTypesOf),
+        stream = streamFromJson(str("stream")),
         storageKind = enumOr(str("storage_kind"), StorageKind.DEFAULT),
         dirRef = str("dir_ref"),
         subDir = str("sub_dir"),
@@ -155,7 +163,7 @@ class DownloadDb(driver: SQLiteDriver, path: String) : SqlDatabase(driver, path,
         enumValues<E>().firstOrNull { it.name == name } ?: fallback
 
     companion object {
-        private const val VERSION = 3
+        private const val VERSION = 4
 
         fun RequestOptions.toJson(): String = buildJsonObject {
             userAgent?.let { put("ua", it) }
@@ -164,6 +172,37 @@ class DownloadDb(driver: SQLiteDriver, path: String) : SqlDatabase(driver, path,
             basicAuth?.let { put("auth", it) }
             if (headers.isNotEmpty()) put("headers", JsonObject(headers.mapValues { JsonPrimitive(it.value) }))
         }.toString()
+
+        fun StreamChoice.toJson(): String = buildJsonObject {
+            video?.let { put("video", it) }
+            if (videoBandwidth > 0) put("bandwidth", videoBandwidth)
+            audio?.let { a -> put("audio", JsonArray(a.map { JsonPrimitive(it) })) }
+            if (subtitles.isNotEmpty()) put("subtitles", JsonArray(subtitles.map { it.toJson() }))
+        }.toString()
+
+        fun Subtitle.toJson(): JsonObject = buildJsonObject {
+            put("url", url)
+            label?.let { put("label", it) }
+            language?.let { put("language", it) }
+        }
+
+        fun subtitleOf(o: JsonObject): Subtitle? {
+            fun opt(key: String) = (o[key] as? JsonPrimitive)?.contentOrNull?.ifBlank { null }
+            return Subtitle(opt("url") ?: return null, opt("label"), opt("language"))
+        }
+
+        fun streamFromJson(text: String?): StreamChoice? {
+            if (text.isNullOrBlank()) return null
+            return runCatching {
+                val o = Json.parseToJsonElement(text).jsonObject
+                StreamChoice(
+                    video = o["video"]?.jsonPrimitive?.contentOrNull,
+                    videoBandwidth = o["bandwidth"]?.jsonPrimitive?.longOrNull ?: 0,
+                    audio = (o["audio"] as? JsonArray)?.map { it.jsonPrimitive.content },
+                    subtitles = (o["subtitles"] as? JsonArray)?.mapNotNull { (it as? JsonObject)?.let(::subtitleOf) }.orEmpty(),
+                )
+            }.getOrNull()
+        }
 
         fun optionsFromJson(text: String?): RequestOptions {
             if (text.isNullOrBlank()) return RequestOptions()

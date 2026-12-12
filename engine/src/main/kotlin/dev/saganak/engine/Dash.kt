@@ -320,11 +320,20 @@ object Dash {
      * Tanımı indirilecek izlere çevirir: en iyi görüntü ve tüm ses kümeleri. Görüntü ve ses DASH'te hep ayrı geldiğinden
      * ikisi birden varsa [canMux] (ffmpeg) gerekir. Canlı yayınlar ve DRM korumalı akışlar indirilemez.
      */
-    suspend fun loadStream(client: OkHttpClient, text: String, url: String, options: RequestOptions, canMux: Boolean): HlsStream {
+    suspend fun loadStream(
+        client: OkHttpClient,
+        text: String,
+        url: String,
+        options: RequestOptions,
+        canMux: Boolean,
+        choice: StreamChoice = StreamChoice(),
+    ): HlsStream {
         val manifest = parse(text, url)
         if (manifest.dynamic) throw DownloadError.Unknown("Canlı yayınlar henüz indirilemiyor")
         val periods = manifest.periods.map { pick(it) }.filter { it.first != null || it.second.isNotEmpty() }
+            .map { (v, a) -> v to a.chosen(choice.audio) { it.set.label ?: it.set.language } }
         val (video, audio) = periods.firstOrNull() ?: throw DownloadError.Unknown("DASH tanımında görüntü ya da ses yok")
+        val audioOptions = manifest.periods.firstOrNull()?.let { pick(it).second }.orEmpty().mapNotNull { it.set.label ?: it.set.language }
         if (video == null && audio.isEmpty()) throw DownloadError.Unknown("DASH tanımında görüntü ya da ses yok")
         val picks = when {
             video == null -> listOf(audio.first())
@@ -347,6 +356,10 @@ object Dash {
             val r = p.rep
             HlsTrack(url, medias[i], p.set.label, p.set.language, r.bandwidth, if (r.width > 0 && r.height > 0) "${r.width}x${r.height}" else null)
         }
-        return HlsStream(all.first(), all.drop(1), dash = true)
+        return HlsStream(
+            all.first(), all.drop(1), dash = true,
+            subtitles = if (canMux && video != null) choice.subtitles else emptyList(),
+            audioOptions = audioOptions,
+        )
     }
 }

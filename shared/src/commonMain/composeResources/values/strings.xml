@@ -87,6 +87,9 @@
     <string name="add_stream_estimate">~%1$s</string>
     <string name="add_stream_desc">Kaldığı yerden devam edilebilir; parçalar çok bağlantıyla indirilir.</string>
     <string name="add_stream_audio">%1$d ayrı ses izi; indirince görüntüyle birleştirilir.</string>
+    <string name="add_stream_audio_tracks">Ses izleri</string>
+    <string name="add_stream_subtitles">Altyazılar (videonun içine gömülür)</string>
+    <string name="add_stream_subtitles_ffmpeg">Altyazıları gömmek için ffmpeg gerekli.</string>
     <plurals name="add_stream_segments">
         <item quantity="one">%1$d parça</item>
         <item quantity="other">%1$d parça</item>
@@ -531,6 +534,8 @@
     <string name="log_dash_detected">DASH akışı: %1$d parça, %2$s, %3$s</string>
     <string name="status_merging">Birleştiriliyor</string>
     <string name="log_merging">Görüntü ve %1$d ses izi ffmpeg ile birleştiriliyor</string>
+    <string name="log_merging_subtitles">Görüntü, %1$d ses izi ve %2$d altyazı ffmpeg ile birleştiriliyor</string>
+    <string name="log_subtitle_failed">Altyazı indirilemedi, atlandı: %1$s</string>
     <string name="log_request_limit">Sunucu istek sınırı koydu · istekler arası %1$s sn, %2$d bağlantı · %3$s sonra devam edilecek</string>
     <string name="log_request_wait">Sunucunun yasağı sürüyor · %1$s sonra devam edilecek</string>
     <string name="log_stream_review">%1$d parça inemedi; birleştirme için Akış Yönetimi'nde onayınız bekleniyor</string>

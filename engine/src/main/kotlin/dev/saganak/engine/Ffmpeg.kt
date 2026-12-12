@@ -9,7 +9,7 @@ import java.util.MissingResourceException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.coroutineContext
 
-/** Ayrı gelen görüntü ve ses izlerini yeniden kodlamadan tek MP4 dosyasında birleştirir. */
+/** Ayrı gelen görüntü ve ses izlerini ve altyazıları yeniden kodlamadan (altyazılar MP4 metnine çevrilerek) tek MP4 dosyasında birleştirir. */
 object Ffmpeg {
 
     data class Input(val file: File, val name: String? = null, val language: String? = null)
@@ -33,26 +33,34 @@ object Ffmpeg {
         }
     }
 
-    fun arguments(ffmpeg: File, video: File, audio: List<Input>, output: File): List<String> {
+    fun arguments(ffmpeg: File, video: File, audio: List<Input>, output: File, subtitles: List<Input> = emptyList()): List<String> {
         val args = mutableListOf(ffmpeg.path, "-hide_banner", "-loglevel", "error", "-y", "-i", video.path)
         audio.forEach { args += listOf("-i", it.file.path) }
+        subtitles.forEach { args += listOf("-i", it.file.path) }
         args += listOf("-map", "0:v")
         if (audio.isEmpty()) args += listOf("-map", "0:a?")
         audio.indices.forEach { args += listOf("-map", "${it + 1}:a") }
+        subtitles.indices.forEach { args += listOf("-map", "${audio.size + it + 1}:s") }
         args += listOf("-c", "copy")
+        if (subtitles.isNotEmpty()) args += listOf("-c:s", "mov_text")
         audio.forEachIndexed { i, a ->
             language3(a.language)?.let { args += listOf("-metadata:s:a:$i", "language=$it") }
-            a.name?.takeIf { it.isNotBlank() }?.let { args += listOf("-metadata:s:a:$i", "title=$it") }
+            a.name?.takeIf { it.isNotBlank() }?.let { args += listOf("-metadata:s:a:$i", "title=$it", "-metadata:s:a:$i", "handler_name=$it") }
             args += listOf("-disposition:a:$i", if (i == 0) "default" else "0")
+        }
+        subtitles.forEachIndexed { i, s ->
+            language3(s.language)?.let { args += listOf("-metadata:s:s:$i", "language=$it") }
+            s.name?.takeIf { it.isNotBlank() }?.let { args += listOf("-metadata:s:s:$i", "title=$it", "-metadata:s:s:$i", "handler_name=$it") }
+            args += listOf("-disposition:s:$i", "0")
         }
         args += listOf("-movflags", "+faststart", "-f", "mp4", output.path)
         return args
     }
 
     /** İptal edilirse ffmpeg süreci sonlandırılır. Hata olursa ffmpeg'in son satırlarıyla [DownloadError.Unknown] fırlatır. */
-    suspend fun mux(ffmpeg: File, video: File, audio: List<Input>, output: File) = withContext(Dispatchers.IO) {
+    suspend fun mux(ffmpeg: File, video: File, audio: List<Input>, output: File, subtitles: List<Input> = emptyList()) = withContext(Dispatchers.IO) {
         val log = File(output.path + ".ffmpeg.log")
-        val process = ProcessBuilder(arguments(ffmpeg, video, audio, output))
+        val process = ProcessBuilder(arguments(ffmpeg, video, audio, output, subtitles))
             .redirectErrorStream(true)
             .redirectOutput(log)
             .start()

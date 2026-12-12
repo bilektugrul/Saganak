@@ -20,6 +20,8 @@ import dev.saganak.engine.ChecksumType
 import dev.saganak.engine.FileCategory
 import dev.saganak.engine.ProbeResult
 import dev.saganak.engine.HlsStream
+import dev.saganak.engine.StreamChoice
+import dev.saganak.engine.Subtitle
 import dev.saganak.engine.RequestOptions
 import dev.saganak.engine.ResumeSupport
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -33,7 +35,18 @@ import kotlinx.coroutines.launch
 
 /** Ekleme sayfasında açılacak bağlantılar; tarayıcıdan gelenler istek seçenekleri ve dosya adıyla gelir. */
 /** [source]: bağlantıların geldiği sayfanın başlığı (tarayıcı eklentisinden). */
-data class AddRequest(val text: String = "", val options: RequestOptions = RequestOptions(), val fileName: String? = null, val source: String? = null)
+/**
+ * Ekleme penceresine gelen istek. [stream]: eklentide akıştan seçilenler (kalite, ses izleri, altyazılar);
+ * [subtitleOptions]: sayfada bulunan tüm altyazılar.
+ */
+data class AddRequest(
+    val text: String = "",
+    val options: RequestOptions = RequestOptions(),
+    val fileName: String? = null,
+    val source: String? = null,
+    val stream: StreamChoice? = null,
+    val subtitleOptions: List<Subtitle> = emptyList(),
+)
 
 enum class StatusFilter { ALL, ACTIVE, COMPLETED, PAUSED, FAILED }
 
@@ -145,7 +158,8 @@ class MainViewModel(
     suspend fun probe(url: String, options: RequestOptions): ProbeResult =
         controller.probe(url, DownloadItem(url = url, fileName = "", options = options))
 
-    suspend fun probeStream(url: String, options: RequestOptions): HlsStream? = controller.probeStream(url, options)
+    suspend fun probeStream(url: String, options: RequestOptions, choice: StreamChoice = StreamChoice()): HlsStream? =
+        controller.probeStream(url, options, choice)
 
     fun enqueue(items: List<DownloadItem>) {
         viewModelScope.launch { controller.enqueue(items) }

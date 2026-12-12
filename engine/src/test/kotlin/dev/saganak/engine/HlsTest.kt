@@ -340,6 +340,49 @@ class HlsTest {
         assertEquals(1, peak.get())
     }
 
+    /** Kimi siteler sessiz görüntüye de "mp4a" yazar; ses izleri kendi listeleriyle ayrıysa onlar indirilir. */
+    @Test fun separateAudioIsUsedEvenWhenVariantClaimsAudioAndChoiceIsHonored(): Unit = runBlocking {
+        files["/m.txt"] = (
+            "#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"g\",NAME=\"Turkish\",DEFAULT=YES,URI=\"aud1.txt\"\n" +
+                "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"g\",NAME=\"Original Audio\",DEFAULT=NO,URI=\"aud2.txt\"\n" +
+                "#EXT-X-STREAM-INF:BANDWIDTH=2800000,RESOLUTION=1920x1080,CODECS=\"avc1.640028,mp4a.40.2\",AUDIO=\"g\"\nv1080.txt\n" +
+                "#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=854x480,CODECS=\"avc1.640028,mp4a.40.2\",AUDIO=\"g\"\nv480.txt\n"
+            ).toByteArray()
+        for (name in listOf("aud1", "aud2", "v1080", "v480")) files["/$name.txt"] = "#EXTM3U\n#EXTINF:4,\n$name.ts\n#EXT-X-ENDLIST\n".toByteArray()
+        val subs = listOf(Subtitle("$base/tr.vtt", "Turkish"), Subtitle("$base/en.vtt", "English"))
+
+        val all = Hls.loadStream(client, "$base/m.txt", RequestOptions(), canMux = true)!!
+        assertEquals("$base/v1080.txt", all.video.url)
+        assertEquals(listOf("Turkish", "Original Audio"), all.audio.map { it.name })
+        assertEquals(listOf("Turkish", "Original Audio"), all.audioOptions)
+
+        val chosen = Hls.loadStream(
+            client, "$base/m.txt", RequestOptions(), canMux = true,
+            StreamChoice(video = "$base/v480.txt", audio = listOf("Original Audio"), subtitles = subs.take(1)),
+        )!!
+        assertEquals("$base/v480.txt", chosen.video.url)
+        assertEquals(listOf("Original Audio"), chosen.audio.map { it.name })
+        assertEquals(listOf("Turkish", "Original Audio"), chosen.audioOptions)
+        assertEquals(subs.take(1), chosen.subtitles)
+        assertEquals("mp4", chosen.extension)
+
+        val byBandwidth = Hls.loadStream(client, "$base/m.txt", RequestOptions(), canMux = true, StreamChoice(video = "gone", videoBandwidth = 900000))!!
+        assertEquals("$base/v480.txt", byBandwidth.video.url)
+
+        val noFfmpeg = Hls.loadStream(client, "$base/m.txt", RequestOptions(), canMux = false, StreamChoice(subtitles = subs))!!
+        assertTrue(noFfmpeg.audio.isEmpty() && noFfmpeg.subtitles.isEmpty() && !noFfmpeg.needsMux)
+    }
+
+    @Test fun subtitlesAreMappedAsMp4Text() {
+        val args = Ffmpeg.arguments(
+            File("ffmpeg"), File("v.ts"), listOf(Ffmpeg.Input(File("a.ts"), "Türkçe", "tr")), File("out.mp4"),
+            listOf(Ffmpeg.Input(File("s.vtt"), "English", "en")),
+        )
+        val joined = args.joinToString(" ")
+        assertTrue(joined, joined.contains("-map 0:v -map 1:a -map 2:s -c copy -c:s mov_text"))
+        assertTrue(joined, joined.contains("-metadata:s:s:0 language=eng -metadata:s:s:0 title=English -metadata:s:s:0 handler_name=English -disposition:s:0 0"))
+    }
+
     @Test fun plainFilesAreNotPlaylists(): Unit = runBlocking {
         files["/doc.txt"] = "merhaba".toByteArray()
         assertNull(Hls.loadMedia(client, "$base/doc.txt", RequestOptions()))

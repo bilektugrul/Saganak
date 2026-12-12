@@ -1,15 +1,10 @@
 package dev.saganak.core
 
+import dev.saganak.data.DownloadDb
 import dev.saganak.engine.RequestOptions
+import dev.saganak.engine.StreamChoice
+import dev.saganak.engine.Subtitle
 import dev.saganak.ui.AddRequest
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.put
 import java.io.BufferedInputStream
 import java.io.DataInputStream
 import java.io.IOException
@@ -24,6 +19,14 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
 
 private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull?.ifBlank { null }
 
@@ -45,7 +48,28 @@ fun addRequestOf(msg: JsonObject): AddRequest? {
         ),
         fileName = if (items.size == 1) items.single().str("fileName") else null,
         source = msg.str("title")?.trim()?.takeIf { it.isNotEmpty() },
+        stream = streamOf(items.singleOrNull()),
+        subtitleOptions = subtitlesOf(items.singleOrNull()).map { it.first },
     )
+}
+
+/** Eklentinin akış için gönderdiği seçim: `stream: {video, bandwidth, audio: [ad], subtitles: [{url, label, language, selected}]}`. */
+private fun streamOf(item: JsonObject?): StreamChoice? {
+    val o = item?.get("stream") as? JsonObject ?: return null
+    return StreamChoice(
+        video = o.str("video"),
+        videoBandwidth = o.str("bandwidth")?.toLongOrNull() ?: 0,
+        audio = (o["audio"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull },
+        subtitles = subtitlesOf(item).filter { it.second }.map { it.first },
+    )
+}
+
+private fun subtitlesOf(item: JsonObject?): List<Pair<Subtitle, Boolean>> {
+    val list = (item?.get("stream") as? JsonObject)?.get("subtitles") as? JsonArray ?: return emptyList()
+    return list.mapNotNull { e ->
+        val o = e as? JsonObject ?: return@mapNotNull null
+        DownloadDb.subtitleOf(o)?.let { it to (o.str("selected") == "true") }
+    }
 }
 
 /**

@@ -1,10 +1,13 @@
 package dev.saganak.desktop
 
 import dev.saganak.core.addRequestOf
+import dev.saganak.engine.Subtitle
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
@@ -107,5 +110,21 @@ class BridgeTest {
         assertEquals("Galeri", titled.source)
 
         assertNull(addRequestOf(buildJsonObject { put("type", "add"); put("items", JsonArray(listOf(JsonPrimitive("x")).map { buildJsonObject { } })) }))
+    }
+
+    @Test fun streamChoiceComesWithTheLink() {
+        val msg = Json.parseToJsonElement(
+            """{"type":"add","items":[{"url":"https://cdn.example/master.txt","stream":{"video":"https://cdn.example/v.txt","bandwidth":2810283,
+              "audio":["Turkish"],"subtitles":[{"url":"https://s.example/en.vtt","label":"English","selected":false},
+              {"url":"https://s.example/tr.vtt","label":"Turkish","language":"tr","selected":true}]}}]}"""
+        ).jsonObject
+        val request = addRequestOf(msg)!!
+        val stream = request.stream!!
+        assertEquals("https://cdn.example/v.txt", stream.video)
+        assertEquals(2810283L, stream.videoBandwidth)
+        assertEquals(listOf("Turkish"), stream.audio)
+        assertEquals(listOf(Subtitle("https://s.example/tr.vtt", "Turkish", "tr")), stream.subtitles)
+        assertEquals(listOf("English", "Turkish"), request.subtitleOptions.map { it.label })
+        assertNull(addRequestOf(add(item("https://a.example/1.zip")))!!.stream)
     }
 }

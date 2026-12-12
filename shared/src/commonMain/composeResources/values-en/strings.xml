@@ -82,6 +82,9 @@
     <string name="add_stream_estimate">~%1$s</string>
     <string name="add_stream_desc">Resuming is supported; pieces are downloaded over multiple connections.</string>
     <string name="add_stream_audio">%1$d separate audio tracks; merged with the video after download.</string>
+    <string name="add_stream_audio_tracks">Audio tracks</string>
+    <string name="add_stream_subtitles">Subtitles (embedded in the video)</string>
+    <string name="add_stream_subtitles_ffmpeg">Embedding subtitles needs ffmpeg.</string>
     <plurals name="add_stream_segments">
         <item quantity="one">%1$d piece</item>
         <item quantity="other">%1$d pieces</item>
@@ -519,6 +522,8 @@
     <string name="log_dash_detected">DASH stream: %1$d segments, %2$s, %3$s</string>
     <string name="status_merging">Merging</string>
     <string name="log_merging">Merging video and %1$d audio tracks with ffmpeg</string>
+    <string name="log_merging_subtitles">Merging video, %1$d audio tracks and %2$d subtitles with ffmpeg</string>
+    <string name="log_subtitle_failed">Subtitle could not be downloaded, skipped: %1$s</string>
     <string name="log_request_limit">Server limited requests · %1$s s between requests, %2$d connections · continuing in %3$s</string>
     <string name="log_request_wait">Server ban still active · continuing in %1$s</string>
     <string name="log_stream_review">%1$d segments failed; merging waits for your approval in Stream Manager</string>

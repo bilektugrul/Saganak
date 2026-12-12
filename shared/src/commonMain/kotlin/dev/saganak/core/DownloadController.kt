@@ -27,6 +27,8 @@ import dev.saganak.engine.CombinedDownloader
 import dev.saganak.engine.Ffmpeg
 import dev.saganak.engine.FileChannelSink
 import dev.saganak.engine.HlsStream
+import dev.saganak.engine.Http.await
+import dev.saganak.engine.StreamChoice
 import dev.saganak.engine.RateGate
 import dev.saganak.engine.HlsProgress
 import dev.saganak.engine.StreamSegmentInfo
@@ -216,8 +218,8 @@ class DownloadController(
     suspend fun probe(url: String, item: DownloadItem): ProbeResult = Prober(client).probe(url, item.options)
 
     /** Bağlantı bir HLS ya da DASH akışıysa indirilecek izler; değilse null. */
-    suspend fun probeStream(url: String, options: RequestOptions): HlsStream? =
-        Hls.loadStream(client, url, options, platform.ffmpeg != null)
+    suspend fun probeStream(url: String, options: RequestOptions, choice: StreamChoice = StreamChoice()): HlsStream? =
+        Hls.loadStream(client, url, options, platform.ffmpeg != null, choice)
 
     suspend fun enqueue(items: List<DownloadItem>): List<DownloadItem> {
         val saved = repo.insert(items)
@@ -282,7 +284,7 @@ class DownloadController(
         val saved = HlsProgress.decodeAll(item.segments) ?: return null
         val partRef = item.partRef ?: return null
         val tracks = withContext(Dispatchers.IO) {
-            val stream = runCatching { Hls.loadStream(client, item.finalUrl ?: item.url, item.options, platform.ffmpeg != null) }.getOrNull()
+            val stream = runCatching { Hls.loadStream(client, item.finalUrl ?: item.url, item.options, platform.ffmpeg != null, item.stream ?: StreamChoice()) }.getOrNull()
                 ?: return@withContext null
             if (stream.tracks.size != saved.size) return@withContext null
             StreamTracks(stream, stream.tracks.mapIndexed { i, t ->
@@ -657,7 +659,11 @@ class DownloadController(
             } ?: return
         }
 
-        val stream = if (mayBeStream(item)) Hls.loadStream(client, item.finalUrl ?: item.url, item.options, platform.ffmpeg != null) else null
+        val stream = if (mayBeStream(item)) {
+            Hls.loadStream(client, item.finalUrl ?: item.url, item.options, platform.ffmpeg != null, item.stream ?: StreamChoice())
+        } else {
+            null
+        }
         if (stream != null) {
             val fresh = HlsProgress.decodeAll(item.segments) == null
             item = repo.update(id) {
@@ -901,18 +907,23 @@ class DownloadController(
             if (!f.exists()) break
             f.delete()
         }
+        for (i in item.stream?.subtitles.orEmpty().indices) {
+            subtitleFile(partRef, item.id, i, item.stream!!.subtitles[i].url).delete()
+        }
     }
 
     /** Birleşmiş dosyanın boyutunu döndürür. */
     private suspend fun mux(r: Running, item: DownloadItem, stream: HlsStream, files: List<File>, partRef: String): Long {
         val ffmpeg = platform.ffmpeg ?: throw DownloadError.Unknown("Ses ve görüntüsü ayrı akışlar için ffmpeg gerekli")
         setStatus(r.id, DownloadStatus.MERGING)
-        log.log(LogLevel.INFO, LogCategory.STORAGE, Res.string.log_merging, stream.audio.size, item = item)
+        val subtitles = fetchSubtitles(item, stream, partRef)
+        if (subtitles.isEmpty()) log.log(LogLevel.INFO, LogCategory.STORAGE, Res.string.log_merging, stream.audio.size, item = item)
+        else log.log(LogLevel.INFO, LogCategory.STORAGE, Res.string.log_merging_subtitles, stream.audio.size, subtitles.size, item = item)
         val audio = stream.audio.mapIndexed { i, t -> Ffmpeg.Input(files[i + 1], t.name, t.language) }
         val part = File(partRef)
         val direct = part.isAbsolute && part.isFile
         val output = if (direct) part else File(platform.cacheDir, "hls/${item.id}.mp4")
-        Ffmpeg.mux(ffmpeg, files[0], audio, output)
+        Ffmpeg.mux(ffmpeg, files[0], audio, output, subtitles)
         val size = output.length()
         if (!direct) {
             withContext(Dispatchers.IO) {
@@ -932,9 +943,37 @@ class DownloadController(
                 output.delete()
             }
         }
-        withContext(Dispatchers.IO) { files.forEach { it.delete() } }
+        withContext(Dispatchers.IO) { (files + subtitles.map { it.file }).forEach { it.delete() } }
         repo.update(r.id) { it.copy(segments = null) }
         return size
+    }
+
+    /** Gömülecek altyazıları izlerin yanına indirir; inmeyen altyazı atlanır ve günlüğe yazılır. */
+    private suspend fun fetchSubtitles(item: DownloadItem, stream: HlsStream, partRef: String): List<Ffmpeg.Input> =
+        stream.subtitles.mapIndexedNotNull { i, s ->
+            val file = subtitleFile(partRef, item.id, i, s.url)
+            try {
+                withContext(Dispatchers.IO) {
+                    client.newCall(Http.requestBuilder(s.url, item.options).build()).await().use { resp ->
+                        if (!resp.isSuccessful) throw IOException(Http.describe(resp))
+                        file.parentFile?.mkdirs()
+                        file.outputStream().use { out -> resp.body.byteStream().copyTo(out) }
+                    }
+                }
+                Ffmpeg.Input(file, s.label, s.language)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log.log(LogLevel.WARN, LogCategory.STORAGE, Res.string.log_subtitle_failed, s.label ?: s.url, item = item, detail = e.message)
+                null
+            }
+        }
+
+    private fun subtitleFile(partRef: String, id: Long, index: Int, url: String): File {
+        val ext = if (url.substringBefore('?').lowercase().endsWith(".srt")) "srt" else "vtt"
+        val part = File(partRef)
+        return if (part.isAbsolute && part.parentFile?.isDirectory == true) File(part.parentFile, "${part.name}.sub$index.$ext")
+        else File(platform.cacheDir, "hls/$id.sub$index.$ext")
     }
 
     private fun mayBeStream(item: DownloadItem): Boolean {
