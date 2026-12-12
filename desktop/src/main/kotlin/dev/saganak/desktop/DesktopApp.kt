@@ -43,7 +43,7 @@ import java.io.File
 import java.net.NetworkInterface
 import java.util.concurrent.ConcurrentHashMap
 
-const val APP_VERSION = "0.2.4"
+const val APP_VERSION = "0.2.5"
 
 object Dirs {
     private val home = File(System.getProperty("user.home"))
