@@ -38,6 +38,14 @@ function phoneTarget(settings) {
   return address && code ? { address, code } : null;
 }
 
+/** Android'deki Firefox'ta uygulama aynı telefonda: adres girilmemişse telefonun kendi bağlantı alıcısı kullanılır. */
+function localTarget(settings) {
+  return phoneTarget(Object.assign({}, settings, { phoneAddress: settings.phoneAddress || "127.0.0.1" }));
+}
+
+/** Android'deki Firefox'ta yerel mesajlaşma ve sağ tık menüsü yoktur. */
+const onAndroid = browser.runtime.getPlatformInfo().then((info) => info.os === "android").catch(() => false);
+
 function wordList(text) {
   return (text || "").toLowerCase().split(/[\s,;]+/).map((w) => w.replace(/^\.+/, "")).filter(Boolean);
 }

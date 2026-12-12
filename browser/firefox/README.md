@@ -20,6 +20,13 @@ Masaüstü uygulaması her açılışta kendini Firefox'a "native messaging" ara
 `native-messaging-hosts`). Uygulamayı bir kez açmak yeterlidir; eklentinin izinleri değiştiyse eklentiyi
 `about:debugging` sayfasından yeniden yükle.
 
+### Android'deki Firefox
+
+Android'de "native messaging" ve sağ tık menüsü yoktur. Eklenti, aynı telefondaki Sağanak'ın bağlantı alıcısına
+(`127.0.0.1:48733`) gönderir: uygulamada Ayarlar → Ağ → "Bilgisayardan bağlantı al" açılır ve gösterilen kod eklenti
+seçeneklerine girilir; adres boş kalabilir. Normal Firefox for Android kendi dağıttığımız `.xpi` dosyasını kurmaz;
+kurulum için AMO'da yayımlamak ya da Firefox Nightly gerekir.
+
 ## Kalıcı kurulum ve güncellemeler
 
 Firefox yalnızca Mozilla'nın imzaladığı eklentileri kalıcı kurar. Eklenti mağazada yayımlanmadan ("unlisted")

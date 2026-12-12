@@ -31,6 +31,11 @@ async function save() {
 }
 
 (async () => {
+  if (await onAndroid) {
+    $("phoneTitle").textContent = "Bu telefondaki Sağanak";
+    $("phoneHelp").textContent = "Sağanak → Ayarlar → Ağ → \"Bilgisayardan bağlantı al\" açılınca gösterilen kodu girin. Adres boş kalabilir; eklenti bu telefondaki uygulamaya bağlanır.";
+    $("phoneAddress").placeholder = "127.0.0.1:48733";
+  }
   show(await loadSettings());
   for (const key of FIELDS) $(key).addEventListener("change", save);
   $("phoneTest").onclick = async () => {

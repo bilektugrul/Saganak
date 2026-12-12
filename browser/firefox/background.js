@@ -263,10 +263,11 @@ function onMessage(msg, sender) {
       return download(msg.items, msg.folder, msg.tabId);
     case "send-phone":
       return sendToPhone(msg.items, msg.folder, msg.tabId);
-    case "phone-ping": {
-      const target = phoneTarget(msg.settings);
-      return target ? phoneRequest(target, "/ping") : Promise.resolve({ ok: false, error: "adres ve kod gerekli" });
-    }
+    case "phone-ping":
+      return onAndroid.then((android) => {
+        const target = android ? localTarget(msg.settings) : phoneTarget(msg.settings);
+        return target ? phoneRequest(target, "/ping") : { ok: false, error: android ? "kod gerekli" : "adres ve kod gerekli" };
+      });
     case "bypass":
       bypassUntil = Date.now() + 5000;
       return undefined;
@@ -561,6 +562,13 @@ async function sendToPhone(items, folder, tabId) {
 
 /** Öğeleri uygulamaya iletir; başarılıysa null, değilse hata iletisi. */
 async function sendToApp(items, title) {
+  if (await onAndroid) {
+    const target = localTarget(await loadSettings());
+    if (!target) return "eklenti ayarlarına uygulamadaki kodu girin";
+    const res = await phoneRequest(target, "/add", { type: "add", items, userAgent: navigator.userAgent, title: title || null });
+    if (res.ok) return null;
+    return res.error === "kod yanlış" ? "kod yanlış" : "uygulamada Ayarlar → Ağ → bağlantı almayı açın";
+  }
   try {
     const res = await browser.runtime.sendNativeMessage(NATIVE_HOST, { type: "add", items, userAgent: navigator.userAgent, title: title || null });
     return res && res.ok ? null : "uygulama isteği kabul etmedi";
@@ -607,10 +615,14 @@ async function buildMenus() {
   browser.menus.create({ id: "saganak-page", title: "Sayfadaki tüm medyayı yakala", contexts: ["page"] });
 }
 
-buildMenus();
-browser.storage.onChanged.addListener((changes, area) => { if (area === "local" && changes.settings) buildMenus(); });
+// Android'deki Firefox'ta sağ tık menüsü yoktur.
+if (browser.menus) {
+  buildMenus();
+  browser.storage.onChanged.addListener((changes, area) => { if (area === "local" && changes.settings) buildMenus(); });
+  browser.menus.onClicked.addListener(onMenuClicked);
+}
 
-browser.menus.onClicked.addListener((info, tab) => {
+function onMenuClicked(info, tab) {
   if (info.menuItemId === "saganak-page") {
     // Açılır pencere yalnızca kullanıcı eyleminin içinde, beklemeden açılabilir.
     browser.action.openPopup().catch(() => {});
@@ -633,7 +645,7 @@ browser.menus.onClicked.addListener((info, tab) => {
     const title = (t && t.title) || tab.title;
     return toPhone ? sendToPhone([item], title, tab.id) : download([item], title, tab.id);
   });
-});
+}
 
 // --- Masaüstü uygulamasının bot doğrulaması ---
 // Uygulama doğrulanacak adresi "#saganak-verify=<anahtar>" ekiyle varsayılan tarayıcıda açar. Kullanıcı doğrulamayı geçip
@@ -713,7 +725,7 @@ function wasVerified(url) {
 
 let bypassUntil = 0;
 
-browser.downloads.onCreated.addListener((d) => ready.then(() => takeOver(d)));
+if (browser.downloads && browser.downloads.onCreated) browser.downloads.onCreated.addListener((d) => ready.then(() => takeOver(d)));
 
 async function takeOver(d) {
   await verifyReady;

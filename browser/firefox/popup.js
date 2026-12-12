@@ -240,7 +240,8 @@ async function init() {
     await navigator.clipboard.writeText(urls.join("\n"));
     $("copy").textContent = `${urls.length} bağlantı kopyalandı`;
   };
-  $("phone").hidden = !phoneTarget(settings);
+  // Android'de uygulama zaten bu telefonda; "Sağanak ile indir" ona gönderir.
+  $("phone").hidden = !phoneTarget(settings) || await onAndroid;
   $("phone").onclick = async () => {
     const chosen = filtered().filter((i) => state.selected.has(i.url));
     $("phone").disabled = true;
