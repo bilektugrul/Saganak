@@ -362,10 +362,11 @@
       cursor: pointer;
       text-align: left;
     }
+    .box { width: max-content; }
     .main {
       display: block;
       margin-left: auto;
-      max-width: 300px;
+      white-space: nowrap;
       border-radius: 999px;
       padding: 6px 12px;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
@@ -553,7 +554,7 @@
         return;
       }
       const members = box.members.slice();
-      const choices = await browser.runtime.sendMessage({ type: "overlay-options", members: members.map(memberInfo) }).catch(() => []);
+      const choices = await browser.runtime.sendMessage({ type: "overlay-options", members: members.map(memberInfo), page: location.href }).catch(() => []);
       if (choices.length <= 1) {
         sendMember(box, members[0], choices[0]);
         return;

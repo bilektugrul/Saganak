@@ -651,15 +651,24 @@ function setOverlay(tabId, on) {
   return on;
 }
 
-/** Sayfadaki öğenin asıl kaynağı; oynatıcının blob'u henüz bir akışa bağlanmadıysa null. */
-function overlayItem(t, url, kind) {
+/**
+ * Sayfadaki öğenin asıl kaynağı; bulunamazsa null. [page]: öğenin bulunduğu çerçevenin adresi. Oynatıcının blob'u
+ * henüz bir akışa bağlanmadıysa (video oynatılmadı ya da parçalar başka yoldan indi) o çerçevenin açtığı akış alınır.
+ */
+function overlayItem(t, url, kind, page) {
   if (url.startsWith("blob:")) {
     // Oynatıcı videoyu parça parça besliyor; blob'un bağlandığı akış ya da dosya gönderilir.
     for (const src of t.streams.sources.values()) {
       if (src.blob === url && src.linked && t.items.has(src.linked)) return t.items.get(src.linked);
     }
     const blobItem = t.items.get(url);
-    return blobItem && blobItem.resolved ? t.items.get(blobItem.resolved) || null : null;
+    if (blobItem && blobItem.resolved && t.items.has(blobItem.resolved)) return t.items.get(blobItem.resolved);
+    const streams = [...t.items.values()].filter((i) => i.kind === "stream");
+    const own = streams.filter((i) => i.referer === page);
+    const pool = own.length ? own : streams.length === 1 ? streams : [];
+    if (pool.length <= 1) return pool[0] || null;
+    const last = t.streams.last && (t.streams.parents.get(t.streams.last.url) || t.streams.last.url);
+    return pool.find((i) => i.url === last) || pool[pool.length - 1];
   }
   let item = t.items.get(url) || { url, kind: kindOf(url) || kind, name: null };
   const ext = extensionOf(url);
@@ -673,7 +682,7 @@ const UNRESOLVED = "akış henüz tanınmadı; videoyu birkaç saniye oynatıp y
 /** Düğmesine basılan öğenin asıl kaynağını (seçildiyse o kalitesini) Sağanak'a gönderir. */
 async function overlayDownload(tabId, msg) {
   const t = tabState(tabId);
-  const item = overlayItem(t, msg.url, msg.kind);
+  const item = overlayItem(t, msg.url, msg.kind, msg.page);
   if (!item) return { via: "none", error: UNRESOLVED };
   return download([variantTarget(Object.assign({ referer: msg.page }, item), msg.variant || null)], t.title || msg.title, tabId);
 }
@@ -698,7 +707,7 @@ async function overlayOptions(tabId, msg) {
   const t = tabState(tabId);
   // Kaliteleri bilinmeyen akışın listesi önce okunur.
   await Promise.all(msg.members.map((m) => {
-    const item = m.kind !== "image" && overlayItem(t, m.url, m.kind);
+    const item = m.kind !== "image" && overlayItem(t, m.url, m.kind, msg.page);
     return item && item.kind === "stream" && !item.variants ? fetchManifest(tabId, item.url) : null;
   }));
   const choices = [];
@@ -714,7 +723,7 @@ async function overlayOptions(tabId, msg) {
       return;
     }
     const kind = m.kind === "audio" ? "Ses" : "Video";
-    const item = overlayItem(t, m.url, m.kind);
+    const item = overlayItem(t, m.url, m.kind, msg.page);
     if (!item) {
       choices.push({ member, url: m.url, label: choiceLabel(kind, ["akış henüz tanınmadı"]) });
       return;
