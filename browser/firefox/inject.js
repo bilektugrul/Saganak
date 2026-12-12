@@ -14,6 +14,9 @@
   const sources = new WeakMap(); // MediaSource → { id, blob, mimes: [], segments: [] }
   const bufferUrls = new WeakMap(); // ArrayBuffer → istenen adres
   const bufferOwner = new WeakMap(); // SourceBuffer → MediaSource
+  const streamUrls = new WeakMap(); // yanıt gövdesi (ReadableStream) → istenen adres
+  const finished = []; // gövdesi parça parça okunup biten yanıtlar: { url, bytes, at }
+  const aliases = new Map(); // parça adresinin yolu → sayfa verisindeki tek dosya
   let nextId = 1;
 
   function post(data) {
@@ -56,6 +59,108 @@
     post({ kind: "manifest", url, text: text.length > 2_000_000 ? text.slice(0, 2_000_000) : text });
   }
 
+  /**
+   * Bazı oynatıcılar (ör. Instagram) gövdeyi parça parça okuyup birleştirdikten sonra videoya ekler; eklenen veri
+   * yeni bir bellek alanı olduğu için adresi kaybolur. Boyutu, yakın zamanda okunması biten bir yanıtla eşleşirse
+   * o yanıtın adresi kullanılır.
+   */
+  function finishedUrl(length) {
+    const now = Date.now();
+    for (let i = finished.length - 1; i >= 0; i--) {
+      const f = finished[i];
+      if (now - f.at > 60000) break;
+      if (f.bytes === length) {
+        finished.splice(i, 1);
+        return f.url;
+      }
+    }
+    return null;
+  }
+
+  const origGetReader = ReadableStream.prototype.getReader;
+  ReadableStream.prototype.getReader = function () {
+    const reader = origGetReader.apply(this, arguments);
+    const url = streamUrls.get(this);
+    if (!url || typeof reader.read !== "function") return reader;
+    const origRead = reader.read;
+    let bytes = 0;
+    reader.read = function () {
+      return origRead.apply(this, arguments).then((r) => {
+        try {
+          if (r.value && r.value.byteLength) {
+            bytes += r.value.byteLength;
+            if (r.value.buffer && !bufferUrls.has(r.value.buffer)) bufferUrls.set(r.value.buffer, url);
+          }
+          if (r.done) {
+            finished.push({ url, bytes, at: Date.now() });
+            if (finished.length > 60) finished.shift();
+          }
+        } catch (e) { /* okumayı asla bozma */ }
+        return r;
+      });
+    };
+    return reader;
+  };
+
+  // --- Sayfa verisindeki videolar ---
+  // Instagram ve Facebook oynatıcıya DASH parçalarını verir; aynı verideki "video_versions" ise sesiyle birlikte tek
+  // dosyadır. Parçaların adresleri o dosyaya bağlanır.
+
+  function scanMediaJson(text) {
+    if (!text || text.indexOf("video_versions") < 0) return;
+    const start = text.indexOf("{");
+    const candidates = [text.slice(start)];
+    if (text.indexOf("\n") > 0) candidates.push(...text.split("\n"));
+    for (const chunk of candidates) {
+      if (chunk.indexOf("video_versions") < 0) continue;
+      let data;
+      try { data = JSON.parse(chunk.replace(/^for \(;;\);/, "")); } catch (e) { continue; }
+      walkMedia(data, 0);
+    }
+  }
+
+  function walkMedia(node, depth) {
+    if (!node || typeof node !== "object" || depth > 80) return;
+    if (Array.isArray(node.video_versions) && node.video_versions.length) {
+      const best = node.video_versions
+        .filter((v) => v && typeof v.url === "string")
+        .sort((a, b) => (b.width || 0) * (b.height || 0) - (a.width || 0) * (a.height || 0))[0];
+      if (best) {
+        const reps = node.video_versions.map((v) => v && v.url).filter(Boolean);
+        const manifest = typeof node.video_dash_manifest === "string" ? node.video_dash_manifest : "";
+        for (const m of manifest.matchAll(/<BaseURL>([^<]+)<\/BaseURL>/g)) reps.push(m[1].replace(/&amp;/g, "&"));
+        const caption = node.caption && typeof node.caption.text === "string" ? node.caption.text.split("\n")[0].trim().slice(0, 80) : "";
+        const user = node.user && typeof node.user.username === "string" ? node.user.username : "";
+        const title = [user, caption].filter(Boolean).join(" - ");
+        const alias = { url: best.url, width: best.width || node.original_width || 0, height: best.height || node.original_height || 0, title };
+        for (const rep of reps) {
+          try { aliases.set(new URL(rep).pathname, alias); } catch (e) { /* geçersiz adres */ }
+        }
+      }
+    }
+    for (const key in node) {
+      const value = node[key];
+      if (value && typeof value === "object") walkMedia(value, depth + 1);
+    }
+  }
+
+  function scanScripts(root) {
+    for (const script of root.querySelectorAll ? root.querySelectorAll("script[type='application/json']") : []) scanMediaJson(script.textContent);
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    scanScripts(document);
+    new MutationObserver((mutations) => {
+      for (const m of mutations) {
+        for (const node of m.addedNodes) {
+          if (node.nodeType !== 1) continue;
+          if (node.tagName === "SCRIPT" && node.type === "application/json") scanMediaJson(node.textContent);
+          else if (node.childElementCount) scanScripts(node);
+        }
+      }
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  }, { once: true });
+
   // --- MediaSource ve blob eşleşmesi ---
 
   const origCreateObjectURL = URL.createObjectURL;
@@ -86,14 +191,16 @@
     SourceBuffer.prototype.appendBuffer = function (data) {
       try {
         const buffer = data instanceof ArrayBuffer ? data : data && data.buffer;
-        const url = buffer && bufferUrls.get(buffer);
+        const url = buffer && (bufferUrls.get(buffer) || finishedUrl(data.byteLength));
         const ms = bufferOwner.get(this);
         const info = ms && sources.get(ms);
         if (url && info && info.segments.length < 400 && !info.segments.includes(url)) {
           info.segments.push(url);
           // İlk birkaç parça eşleşme için yeterli; sonrası seyrek bildirilir.
           if (info.segments.length <= 6 || info.segments.length % 50 === 0) {
-            post({ kind: "segment", id: info.id, blob: info.blob || null, url, mimes: info.mimes });
+            let alias = null;
+            try { alias = aliases.get(new URL(url).pathname) || null; } catch (e) { /* geçersiz adres */ }
+            post({ kind: "segment", id: info.id, blob: info.blob || null, url, mimes: info.mimes, alias });
           }
         }
       } catch (e) { /* oynatmayı asla bozma */ }
@@ -113,8 +220,12 @@
         const type = resp.headers.get("content-type") || "";
         const length = parseInt(resp.headers.get("content-length") || "0", 10) || 0;
         if (looksLikeManifest(url, type) || worthSniffing(type, length)) {
-          resp.clone().text().then((text) => { if (looksLikeManifest(url, type, text)) reportManifest(url, text); }).catch(() => {});
+          resp.clone().text().then((text) => {
+            if (looksLikeManifest(url, type, text)) reportManifest(url, text);
+            else scanMediaJson(text);
+          }).catch(() => {});
         }
+        if (resp.body) streamUrls.set(resp.body, url);
         const origArrayBuffer = resp.arrayBuffer;
         resp.arrayBuffer = function () {
           return origArrayBuffer.apply(this, arguments).then((buf) => {
@@ -143,8 +254,9 @@
         const url = xhr.responseURL || xhr.__saganakUrl;
         if (!url) return;
         const type = xhr.getResponseHeader("content-type") || "";
-        if ((xhr.responseType === "" || xhr.responseType === "text") && looksLikeManifest(url, type, xhr.responseText)) {
-          reportManifest(url, xhr.responseText);
+        if (xhr.responseType === "" || xhr.responseType === "text") {
+          if (looksLikeManifest(url, type, xhr.responseText)) reportManifest(url, xhr.responseText);
+          else if (worthSniffing(type, 0)) scanMediaJson(xhr.responseText);
         }
       } catch (e) { /* yok say */ }
     });

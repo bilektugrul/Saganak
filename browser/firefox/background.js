@@ -12,8 +12,13 @@ function newTab(page = "", title = "") {
   return {
     page, title, items: new Map(),
     // Akış çözümlemesi: manifestler, ana-alt liste ilişkisi, parça → liste dizini, MediaSource'lar.
-    streams: { manifests: new Map(), parents: new Map(), segmentIndex: new Map(), sources: new Map(), fetching: new Set(), appended: new Set(), last: null },
+    streams: { manifests: new Map(), parents: new Map(), segmentIndex: new Map(), sources: new Map(), fetching: new Set(), appended: new Set(), last: null, aliases: new Map() },
   };
+}
+
+/** Aynı dosyanın farklı sunuculardan ve farklı sorgularla istenen adreslerini eşleştiren anahtar. */
+function aliasKey(url) {
+  try { return new URL(url).pathname; } catch (e) { return url; }
 }
 
 function tabState(tabId) {
@@ -50,6 +55,7 @@ function serialize(t) {
       sources: [...s.sources],
       appended: [...s.appended],
       last: s.last,
+      aliases: [...s.aliases],
     },
   };
 }
@@ -64,6 +70,7 @@ function deserialize(data) {
   t.streams.sources = new Map(s.sources || []);
   t.streams.appended = new Set(s.appended || []);
   t.streams.last = s.last || null;
+  t.streams.aliases = new Map(s.aliases || []);
   return t;
 }
 
@@ -302,6 +309,7 @@ function handleStreamEvent(tabId, ev, page) {
     case "segment": {
       const src = source(s, ev.id);
       if (ev.blob) src.blob = ev.blob;
+      if (ev.alias) s.aliases.set(aliasKey(ev.url), ev.alias);
       src.segments.push(ev.url);
       // Oynatıcının videoya eklediği veri, adı ne olursa olsun bir akış parçasıdır.
       s.appended.add(ev.url);
@@ -419,8 +427,15 @@ function linkSource(tabId, src, segmentUrl) {
   const t = tabState(tabId);
   const s = t.streams;
   const playlist = s.segmentIndex.get(segmentUrl);
+  const alias = src.linked ? null : src.segments.map((u) => s.aliases.get(aliasKey(u))).find(Boolean);
   let top = null;
-  if (playlist) {
+  if (alias) {
+    // Parçalar sayfa verisindeki tek dosyaya ait; o dosya (görüntü ve sesiyle) listelenir.
+    s.appended.delete(alias.url);
+    const name = `${(alias.title || t.title || "video").replace(/[\\/:*?"<>|]+/g, " ").trim()}.mp4`;
+    upsert(tabId, { url: alias.url, kind: "video", source: "network", via: "mse", name, width: alias.width, height: alias.height });
+    top = alias.url;
+  } else if (playlist) {
     top = s.parents.get(playlist) || playlist;
     src.playing = playlist;
   } else if (src.linked) {
