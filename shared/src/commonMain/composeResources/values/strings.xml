@@ -79,6 +79,15 @@
     <string name="pause_confirm_title">Devam edemeyecek</string>
     <string name="pause_confirm_yes">Yine de durdur</string>
     <string name="pause_confirm_no">İndirmeye devam et</string>
+    <string name="add_stream_hls">HLS akışı</string>
+    <string name="add_stream_dash">DASH akışı</string>
+    <string name="add_stream_estimate">~%1$s</string>
+    <string name="add_stream_desc">Kaldığı yerden devam edilebilir; parçalar çok bağlantıyla indirilir.</string>
+    <string name="add_stream_audio">%1$d ayrı ses izi; indirince görüntüyle birleştirilir.</string>
+    <plurals name="add_stream_segments">
+        <item quantity="one">%1$d parça</item>
+        <item quantity="other">%1$d parça</item>
+    </plurals>
     <string name="size_unknown">Boyut bilinmiyor</string>
 
     <!-- Kategoriler ve filtreler -->

@@ -7,7 +7,15 @@ import java.io.IOException
 
 sealed interface HlsPlaylist
 
-data class HlsTrack(val url: String, val media: HlsMedia, val name: String? = null, val language: String? = null)
+/** [bandwidth] (bit/s) ve [resolution] ("1920x1080") listede yazıyorsa doludur. */
+data class HlsTrack(
+    val url: String,
+    val media: HlsMedia,
+    val name: String? = null,
+    val language: String? = null,
+    val bandwidth: Long = 0,
+    val resolution: String? = null,
+)
 
 /** İndirilecek izler: görüntü (sesi içinde olabilir) ve varsa ayrı ses izleri. [dash]: izler bir DASH tanımından geldi. */
 data class HlsStream(val video: HlsTrack, val audio: List<HlsTrack>, val dash: Boolean = false) {
@@ -238,10 +246,10 @@ object Hls {
                     ?: throw DownloadError.Unknown("Listede kalite yok")
                 if (canMux && needsSeparateAudio(best, p)) {
                     val audio = audioTracks(best, p).map { loadTrack(client, it.url!!, options, it.name, it.language) }
-                    HlsStream(loadTrack(client, best.url, options), audio)
+                    HlsStream(loadTrack(client, best.url, options).copy(bandwidth = best.bandwidth, resolution = best.resolution), audio)
                 } else {
                     val v = bestVariant(p) ?: throw DownloadError.Unknown("Ses ve görüntüsü ayrı akışlar için ffmpeg gerekli")
-                    HlsStream(loadTrack(client, v.url, options), emptyList())
+                    HlsStream(loadTrack(client, v.url, options).copy(bandwidth = v.bandwidth, resolution = v.resolution), emptyList())
                 }
             }
         }

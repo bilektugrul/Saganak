@@ -13,6 +13,7 @@ import dev.saganak.engine.DownloadError
 import dev.saganak.engine.DownloadSpec
 import dev.saganak.engine.Http
 import dev.saganak.engine.ProbeResult
+import dev.saganak.engine.RequestOptions
 import dev.saganak.engine.ResumeSupport
 import dev.saganak.engine.Prober
 import dev.saganak.engine.SegmentState
@@ -212,6 +213,10 @@ class DownloadController(
     fun start() = pump()
 
     suspend fun probe(url: String, item: DownloadItem): ProbeResult = Prober(client).probe(url, item.options)
+
+    /** Bağlantı bir HLS ya da DASH akışıysa indirilecek izler; değilse null. */
+    suspend fun probeStream(url: String, options: RequestOptions): HlsStream? =
+        Hls.loadStream(client, url, options, platform.ffmpeg != null)
 
     suspend fun enqueue(items: List<DownloadItem>): List<DownloadItem> {
         val saved = repo.insert(items)

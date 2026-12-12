@@ -74,6 +74,15 @@
     <string name="pause_confirm_title">Can't be resumed</string>
     <string name="pause_confirm_yes">Stop anyway</string>
     <string name="pause_confirm_no">Keep downloading</string>
+    <string name="add_stream_hls">HLS stream</string>
+    <string name="add_stream_dash">DASH stream</string>
+    <string name="add_stream_estimate">~%1$s</string>
+    <string name="add_stream_desc">Resuming is supported; pieces are downloaded over multiple connections.</string>
+    <string name="add_stream_audio">%1$d separate audio tracks; merged with the video after download.</string>
+    <plurals name="add_stream_segments">
+        <item quantity="one">%1$d piece</item>
+        <item quantity="other">%1$d pieces</item>
+    </plurals>
     <string name="size_unknown">Size unknown</string>
 
     <string name="cat_video">Video</string>

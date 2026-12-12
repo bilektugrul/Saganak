@@ -7,6 +7,8 @@ import com.sun.net.httpserver.HttpServer
 import dev.saganak.data.DownloadItem
 import dev.saganak.data.DownloadStatus
 import dev.saganak.data.StorageKind
+import dev.saganak.ui.AddRequest
+import dev.saganak.ui.AddSheet
 import dev.saganak.ui.LocalPlatformUi
 import dev.saganak.ui.MainViewModel
 import kotlinx.coroutines.runBlocking
@@ -65,11 +67,12 @@ class DesktopAppTest {
         createContext("/hls/") { ex ->
             val name = ex.requestURI.path.substringAfterLast('/')
             val body = if (name == "list.txt") playlist.toByteArray()
+            else if (name == "master.m3u8") "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=5800000,RESOLUTION=1920x1080\nlist.txt\n".toByteArray()
             else name.removePrefix("s").removeSuffix(".jpg").toInt().takeIf { it !in missing }?.let { segments.getOrNull(it) }?.let { jpeg + it }
             if (body == null) {
                 ex.sendResponseHeaders(404, -1)
             } else {
-                ex.responseHeaders.add("Content-Type", if (name.endsWith(".txt")) "text/plain" else "image/jpeg")
+                ex.responseHeaders.add("Content-Type", if (name.endsWith(".m3u8")) "application/vnd.apple.mpegurl" else if (name.endsWith(".txt")) "text/plain" else "image/jpeg")
                 if (name != "list.txt") Thread.sleep(150)
                 ex.sendResponseHeaders(200, body.size.toLong())
                 ex.responseBody.use { it.write(body) }
@@ -197,6 +200,12 @@ class DesktopAppTest {
     @Test fun rendersUserAgentSettings() {
         val app = DesktopApp(File(root, "ua"), File(root, "dl-ua"))
         render(app, "user-agents.png", 430, 1500) { vm -> SettingsCategoryScreen(vm, SettingsCategory.NETWORK) {} }
+    }
+
+    @Test fun rendersStreamInAddSheet() {
+        val app = DesktopApp(File(root, "add-stream"), File(root, "dl-add"))
+        val master = "http://127.0.0.1:${server.address.port}/hls/master.m3u8"
+        render(app, "add-stream.png", 640, 900) { vm -> AddSheet(vm, AddRequest(master), dialog = true) {} }
     }
 
     @Test fun rendersWindow() = runBlocking {

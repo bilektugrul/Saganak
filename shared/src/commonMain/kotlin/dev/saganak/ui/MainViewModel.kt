@@ -19,6 +19,7 @@ import dev.saganak.data.SortOrder
 import dev.saganak.engine.ChecksumType
 import dev.saganak.engine.FileCategory
 import dev.saganak.engine.ProbeResult
+import dev.saganak.engine.HlsStream
 import dev.saganak.engine.RequestOptions
 import dev.saganak.engine.ResumeSupport
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -143,6 +144,8 @@ class MainViewModel(
 
     suspend fun probe(url: String, options: RequestOptions): ProbeResult =
         controller.probe(url, DownloadItem(url = url, fileName = "", options = options))
+
+    suspend fun probeStream(url: String, options: RequestOptions): HlsStream? = controller.probeStream(url, options)
 
     fun enqueue(items: List<DownloadItem>) {
         viewModelScope.launch { controller.enqueue(items) }

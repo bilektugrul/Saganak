@@ -343,7 +343,10 @@ object Dash {
             if (!matches) break
             tracks.forEachIndexed { i, t -> medias[i] = medias[i].copy(segments = medias[i].segments + t.rep.segments) }
         }
-        val all = picks.mapIndexed { i, p -> HlsTrack(url, medias[i], p.set.label, p.set.language) }
+        val all = picks.mapIndexed { i, p ->
+            val r = p.rep
+            HlsTrack(url, medias[i], p.set.label, p.set.language, r.bandwidth, if (r.width > 0 && r.height > 0) "${r.width}x${r.height}" else null)
+        }
         return HlsStream(all.first(), all.drop(1), dash = true)
     }
 }

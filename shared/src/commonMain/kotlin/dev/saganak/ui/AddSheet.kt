@@ -86,8 +86,11 @@ import dev.saganak.data.DownloadStatus
 import dev.saganak.data.Settings
 import dev.saganak.data.StorageKind
 import dev.saganak.engine.ChecksumType
+import dev.saganak.engine.Dash
 import dev.saganak.engine.DownloadError
 import dev.saganak.engine.FileNames
+import dev.saganak.engine.Hls
+import dev.saganak.engine.HlsStream
 import dev.saganak.engine.Format
 import dev.saganak.engine.ProbeResult
 import dev.saganak.engine.RequestOptions
@@ -106,6 +109,7 @@ class AddForm(settings: Settings, initial: AddRequest) {
     var fileName by mutableStateOf(initial.fileName.orEmpty())
     var nameEdited by mutableStateOf(initial.fileName != null)
     var probe by mutableStateOf<ProbeResult?>(null)
+    var stream by mutableStateOf<HlsStream?>(null)
     var probing by mutableStateOf(false)
     var probeError by mutableStateOf<String?>(null)
     var challenge by mutableStateOf(false)
@@ -169,6 +173,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
     LaunchedEffect(urls.singleOrNull(), probeKey) {
         val url = urls.singleOrNull()
         form.probe = null
+        form.stream = null
         form.probeError = null
         form.challenge = false
         form.acceptNoResume = false
@@ -177,8 +182,12 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
         form.probing = true
         try {
             val result = vm.probe(url, form.options())
+            val stream = if (Hls.looksLikeHls(result.finalUrl, result.mimeType) || Dash.looksLikeDash(result.finalUrl, result.mimeType)) {
+                runCatching { vm.probeStream(result.finalUrl, form.options()) }.getOrNull()
+            } else null
+            form.stream = stream
             form.probe = result
-            if (!form.nameEdited) form.fileName = result.fileName
+            if (!form.nameEdited) form.fileName = if (stream == null) result.fileName else withExtension(result.fileName, stream.extension)
             result.userAgent?.let {
                 form.uaIndex = form.agents.size
                 form.customUa = it
@@ -231,13 +240,14 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                 status = status,
             )
             val p = form.probe
+            val stream = form.stream
             if (single && p != null) base.copy(
                 finalUrl = p.finalUrl,
                 fileName = FileNames.sanitize(form.fileName.ifBlank { p.fileName }),
                 userNamed = form.nameEdited,
-                mimeType = p.mimeType,
-                totalBytes = p.contentLength,
-                resumeSupport = p.resumeSupport,
+                mimeType = if (stream == null) p.mimeType else if (stream.dash) Dash.MIME else Hls.MIME,
+                totalBytes = if (stream == null) p.contentLength else -1,
+                resumeSupport = if (stream == null) p.resumeSupport else ResumeSupport.SUPPORTED,
                 probed = true,
                 etag = p.etag,
                 lastModified = p.lastModified,
@@ -312,7 +322,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
             }
 
             // Bağlantı sayısı
-            val singleReason = form.probe?.let { singleConnectionReason(it.resumeSupport, it.contentLength, it.contentEncoding) }
+            val singleReason = form.probe?.takeIf { form.stream == null }?.let { singleConnectionReason(it.resumeSupport, it.contentLength, it.contentEncoding) }
             val segmentable = singleReason == null
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -385,7 +395,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                 AdvancedOptions(form, single)
             }
 
-            val blocked = single && form.probe?.resumeSupport == ResumeSupport.NOT_SUPPORTED && !form.acceptNoResume
+            val blocked = single && form.stream == null && form.probe?.resumeSupport == ResumeSupport.NOT_SUPPORTED && !form.acceptNoResume
             Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) }
                 Spacer(Modifier.width(8.dp))
@@ -450,6 +460,7 @@ private fun ProbeCard(form: AddForm, onRetry: () -> Unit, onVerify: () -> Unit) 
                 else TextButton(onClick = onRetry) { Text(stringResource(Res.string.action_retry)) }
             }
         }
+        form.stream != null -> StreamCard(form.stream!!)
         p != null -> {
             val (container, content, icon, title, desc) = when (p.resumeSupport) {
                 ResumeSupport.SUPPORTED -> Quint(colors.primaryContainer, colors.onPrimaryContainer, Icons.Outlined.CheckCircle, Res.string.resume_supported, Res.string.resume_supported_desc)
@@ -477,6 +488,51 @@ private fun ProbeCard(form: AddForm, onRetry: () -> Unit, onVerify: () -> Unit) 
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+private fun withExtension(name: String, ext: String): String {
+    val dot = name.lastIndexOf('.')
+    return "${(if (dot > 0) name.substring(0, dot) else name).ifBlank { "video" }}.$ext"
+}
+
+/** Akış bağlantısı: listenin boyutu yerine videonun kendisi (süre, kalite, tahmini boyut) gösterilir. */
+@Composable
+private fun StreamCard(stream: HlsStream) {
+    val colors = MaterialTheme.colorScheme
+    val video = stream.video
+    val seconds = video.media.duration
+    val bandwidth = stream.tracks.sumOf { it.bandwidth }
+    val estimate = if (bandwidth > 0 && seconds > 0) (bandwidth / 8.0 * seconds).toLong() else -1L
+    Card(colors = CardDefaults.cardColors(containerColor = colors.primaryContainer, contentColor = colors.onPrimaryContainer)) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.CheckCircle, null)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    stringResource(if (stream.dash) Res.string.add_stream_dash else Res.string.add_stream_hls),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    if (estimate > 0) stringResource(Res.string.add_stream_estimate, Format.bytes(estimate)) else stringResource(Res.string.size_unknown),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            val details = listOfNotNull(
+                video.resolution?.replace('x', '×'),
+                video.bandwidth.takeIf { it > 0 }?.let { Format.speed(it / 8, bits = true) },
+                durationText(seconds.toLong()).takeIf { seconds > 0 },
+                pluralStringResource(Res.plurals.add_stream_segments, video.media.segments.size, video.media.segments.size),
+                stream.extension.uppercase(),
+            )
+            Text(details.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(Res.string.add_stream_desc), style = MaterialTheme.typography.bodySmall)
+            if (stream.audio.isNotEmpty()) {
+                Text(stringResource(Res.string.add_stream_audio, stream.audio.size), style = MaterialTheme.typography.bodySmall)
             }
         }
     }
