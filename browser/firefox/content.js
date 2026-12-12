@@ -344,30 +344,57 @@
 
   // --- Öğelerin üstündeki "Sağanak ile indir" düğmesi ---
   // Sayfanın stilleri karışmasın diye düğmeler kapalı bir Shadow DOM'da, öğelerin ekrandaki yerine sabitlenerek çizilir.
+  // Üst üste binen öğeler (ör. video ve kapak resmi) tek düğmede toplanır; düğme neyin indirileceğini soran bir menü açar.
 
   const OVERLAY_LABEL = "Sağanak ile indir";
   const OVERLAY_STYLE = `
-    button {
+    .box {
       position: fixed;
       transform: translateX(-100%);
-      max-width: 300px;
       pointer-events: auto;
       font: 600 12px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    button {
+      font: inherit;
       color: #fff;
       background: #3d6bff;
       border: 0;
+      cursor: pointer;
+      text-align: left;
+    }
+    .main {
+      display: block;
+      margin-left: auto;
+      max-width: 300px;
       border-radius: 999px;
       padding: 6px 12px;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-      cursor: pointer;
       opacity: 0.92;
-      text-align: left;
     }
-    button:hover { opacity: 1; }
-    button[disabled] { cursor: default; border-radius: 12px; }
+    .main:hover { opacity: 1; }
+    .main[disabled] { cursor: default; border-radius: 12px; }
+    .menu {
+      margin-top: 4px;
+      min-width: 190px;
+      background: #1f2330;
+      border-radius: 10px;
+      padding: 4px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+    .menu[hidden] { display: none; }
+    .menu button {
+      display: block;
+      width: 100%;
+      background: transparent;
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .menu button:hover { background: #3d6bff; }
   `;
 
-  const overlay = { on: false, outer: true, host: null, root: null, buttons: new Map(), timer: 0, frame: 0 };
+  const overlay = { on: false, outer: true, host: null, root: null, boxes: new Map(), timer: 0, frame: 0 };
 
   function readOverlayPosition(settings) {
     overlay.outer = !settings || settings.overlayPosition !== "inner";
@@ -385,6 +412,10 @@
     return absolute(el.currentSrc || el.src || (source && source.src));
   }
 
+  function mediaKind(el) {
+    return el.tagName === "IMG" ? "image" : el.tagName === "AUDIO" ? "audio" : "video";
+  }
+
   function overlayCandidate(el, rect) {
     if (rect.bottom <= 0 || rect.right <= 0 || rect.top >= innerHeight || rect.left >= innerWidth) return false;
     if (el.tagName === "IMG") return rect.width >= 150 && rect.height >= 150 && el.naturalWidth >= 200;
@@ -392,33 +423,116 @@
     return rect.width >= 160 && rect.height >= 90;
   }
 
-  function overlayButton(el) {
-    const button = document.createElement("button");
-    button.textContent = OVERLAY_LABEL;
-    // Oynatıcı tıklamayı oynat/duraklat sanmasın.
-    for (const type of ["pointerdown", "pointerup", "mousedown", "mouseup", "dblclick"]) {
-      button.addEventListener(type, (e) => e.stopPropagation());
+  function commonAncestor(a, b) {
+    for (let n = a; n; n = n.parentElement) if (n.contains(b)) return n;
+    return null;
+  }
+
+  /**
+   * Öğe ekranda gerçekten görünüyor mu, yoksa bir pencerenin ya da perdenin arkasında mı. Oynatıcılar videonun üstüne
+   * saydam katmanlar koyar; üstteki katman öğeyle aynı küçük kutunun içindeyse öğe görünür sayılır.
+   */
+  function onTop(el, rect) {
+    const points = [[0.5, 0.5], [0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]];
+    for (const [fx, fy] of points) {
+      const x = rect.left + rect.width * fx;
+      const y = rect.top + rect.height * fy;
+      if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+      const top = document.elementsFromPoint(x, y).find((n) => n !== overlay.host);
+      if (!top) continue;
+      if (top === el || el.contains(top) || top.contains(el)) return true;
+      const common = commonAncestor(top, el);
+      if (!common || common === document.body || common === document.documentElement) continue;
+      const box = common.getBoundingClientRect();
+      if (box.width <= rect.width * 1.6 + 120 && box.height <= rect.height * 1.6 + 120) return true;
     }
-    button.addEventListener("click", async (e) => {
+    return false;
+  }
+
+  function overlapRatio(a, b) {
+    const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+    const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+    if (w <= 0 || h <= 0) return 0;
+    return (w * h) / Math.min(a.width * a.height, b.width * b.height);
+  }
+
+  /** Görünen öğeleri gruplar: büyük ölçüde üst üste binenler tek grupta; grubun başında video, yoksa en büyüğü. */
+  function overlayGroups() {
+    const found = [];
+    for (const el of document.querySelectorAll("video, audio, img")) {
+      const rect = el.getBoundingClientRect();
+      if (!overlayCandidate(el, rect) || !mediaUrl(el) || !onTop(el, rect)) continue;
+      found.push({ el, rect });
+    }
+    const rank = (x) => (x.el.tagName === "VIDEO" ? 2 : x.el.tagName === "AUDIO" ? 1 : 0);
+    found.sort((a, b) => rank(b) - rank(a) || b.rect.width * b.rect.height - a.rect.width * a.rect.height);
+    const groups = [];
+    for (const item of found) {
+      const group = groups.find((g) => overlapRatio(g[0].rect, item.rect) >= 0.6);
+      if (group) group.push(item);
+      else groups.push([item]);
+    }
+    return groups;
+  }
+
+  function memberLabel(el) {
+    if (el.tagName === "VIDEO") return el.videoWidth ? `Video · ${el.videoWidth}×${el.videoHeight}` : "Video";
+    if (el.tagName === "AUDIO") return "Ses";
+    return el.naturalWidth ? `Resim · ${el.naturalWidth}×${el.naturalHeight}` : "Resim";
+  }
+
+  async function sendMember(box, el) {
+    const main = box.main;
+    const url = mediaUrl(el);
+    if (!url || main.disabled) return;
+    box.menu.hidden = true;
+    main.disabled = true;
+    main.textContent = "Gönderiliyor…";
+    const res = await browser.runtime.sendMessage({ type: "overlay-download", url, kind: mediaKind(el), page: location.href, title: document.title })
+      .catch((err) => ({ via: "none", error: String(err) }));
+    main.textContent = res.via === "saganak" ? "Sağanak'a gönderildi"
+      : res.via === "firefox" ? "Sağanak'a ulaşılamadı; Firefox ile indiriliyor"
+      : res.error ? `İndirilemedi: ${res.error}`
+      : res.skipped ? "Bu akış indirilemiyor (DRM ya da canlı yayın)" : "İndirilemedi";
+    setTimeout(() => {
+      main.disabled = false;
+      labelBox(box);
+    }, 3500);
+  }
+
+  function labelBox(box) {
+    if (!box.main.disabled) box.main.textContent = box.members.length > 1 ? `${OVERLAY_LABEL} ▾` : OVERLAY_LABEL;
+  }
+
+  function overlayBox() {
+    const box = { el: document.createElement("div"), main: document.createElement("button"), menu: document.createElement("div"), members: [] };
+    box.el.className = "box";
+    box.main.className = "main";
+    box.menu.className = "menu";
+    box.menu.hidden = true;
+    box.el.append(box.main, box.menu);
+    // Oynatıcı tıklamayı oynat/duraklat sanmasın.
+    for (const type of ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick"]) {
+      box.el.addEventListener(type, (e) => e.stopPropagation());
+    }
+    box.main.addEventListener("click", (e) => {
       e.preventDefault();
-      e.stopPropagation();
-      const url = mediaUrl(el);
-      if (!url || button.disabled) return;
-      button.disabled = true;
-      button.textContent = "Gönderiliyor…";
-      const kind = el.tagName === "IMG" ? "image" : el.tagName === "AUDIO" ? "audio" : "video";
-      const res = await browser.runtime.sendMessage({ type: "overlay-download", url, kind, page: location.href, title: document.title })
-        .catch((err) => ({ via: "none", error: String(err) }));
-      button.textContent = res.via === "saganak" ? "Sağanak'a gönderildi"
-        : res.via === "firefox" ? "Sağanak'a ulaşılamadı; Firefox ile indiriliyor"
-        : res.error ? `İndirilemedi: ${res.error}`
-        : res.skipped ? "Bu akış indirilemiyor (DRM ya da canlı yayın)" : "İndirilemedi";
-      setTimeout(() => {
-        button.disabled = false;
-        button.textContent = OVERLAY_LABEL;
-      }, 3500);
+      if (box.members.length === 1) {
+        sendMember(box, box.members[0]);
+        return;
+      }
+      box.menu.replaceChildren(...box.members.map((el) => {
+        const entry = document.createElement("button");
+        entry.textContent = memberLabel(el);
+        entry.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          sendMember(box, el);
+        });
+        return entry;
+      }));
+      box.menu.hidden = !box.menu.hidden;
     });
-    return button;
+    return box;
   }
 
   function refreshOverlay() {
@@ -434,26 +548,27 @@
     }
     if (!overlay.host.isConnected) document.documentElement.append(overlay.host);
     const shown = new Set();
-    for (const el of document.querySelectorAll("video, audio, img")) {
-      const rect = el.getBoundingClientRect();
-      if (!overlayCandidate(el, rect) || !mediaUrl(el)) continue;
+    for (const group of overlayGroups()) {
+      const { el, rect } = group[0];
       shown.add(el);
-      let button = overlay.buttons.get(el);
-      if (!button) {
-        button = overlayButton(el);
-        overlay.buttons.set(el, button);
-        overlay.root.append(button);
+      let box = overlay.boxes.get(el);
+      if (!box) {
+        box = overlayBox();
+        overlay.boxes.set(el, box);
+        overlay.root.append(box.el);
       }
+      box.members = group.map((g) => g.el);
+      labelBox(box);
       // Dışta düğme öğenin üst kenarının hemen üstünde durur; üstte yer yoksa içe girer.
-      const height = button.offsetHeight || 26;
+      const height = box.main.offsetHeight || 26;
       const outside = overlay.outer && rect.top - height - 4 >= 0;
-      button.style.top = `${outside ? rect.top - height - 4 : Math.max(rect.top, 0) + 8}px`;
-      button.style.left = `${Math.min(rect.right, innerWidth) - (outside ? 0 : 8)}px`;
+      box.el.style.top = `${outside ? rect.top - height - 4 : Math.max(rect.top, 0) + 8}px`;
+      box.el.style.left = `${Math.min(rect.right, innerWidth) - (outside ? 0 : 8)}px`;
     }
-    for (const [el, button] of overlay.buttons) {
+    for (const [el, box] of overlay.boxes) {
       if (!shown.has(el)) {
-        button.remove();
-        overlay.buttons.delete(el);
+        box.el.remove();
+        overlay.boxes.delete(el);
       }
     }
   }
@@ -471,11 +586,15 @@
       scheduleOverlay();
       return;
     }
-    for (const button of overlay.buttons.values()) button.remove();
-    overlay.buttons.clear();
+    for (const box of overlay.boxes.values()) box.el.remove();
+    overlay.boxes.clear();
     if (overlay.host) overlay.host.remove();
   }
 
+  // Düğmenin içindeki tıklamalar buraya ulaşmaz; dışarı tıklanınca açık menüler kapanır.
+  document.addEventListener("click", () => {
+    for (const box of overlay.boxes.values()) box.menu.hidden = true;
+  });
   addEventListener("scroll", scheduleOverlay, { capture: true, passive: true });
   addEventListener("resize", scheduleOverlay, { passive: true });
 
