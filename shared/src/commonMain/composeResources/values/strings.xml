@@ -21,6 +21,10 @@
     <string name="action_more">Diğer</string>
     <string name="action_next">İleri</string>
     <string name="action_ok">Tamam</string>
+    <string name="action_show_in_folder">Klasörde göster</string>
+    <string name="action_copy_link">Bağlantıyı kopyala</string>
+    <string name="action_details">Ayrıntılar</string>
+    <string name="action_select">Seç</string>
     <string name="action_open">Aç</string>
     <string name="action_paste">Yapıştır</string>
     <string name="action_pause">Duraklat</string>

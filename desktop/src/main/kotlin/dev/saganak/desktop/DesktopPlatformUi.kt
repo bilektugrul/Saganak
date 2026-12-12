@@ -58,6 +58,7 @@ class DesktopPlatformUi(private val app: DesktopApp) : PlatformUi {
 
     override val appVersion = APP_VERSION
     override val dynamicColorAvailable = false
+    override val desktop = true
     override val languageSelectable = true
     override val hasSystemPermissions = false
 

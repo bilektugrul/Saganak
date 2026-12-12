@@ -208,13 +208,16 @@ fun httpExplanation(code: Int): String = when (code) {
 }
 
 /** Fareyle sağ tık; masaüstünde uzun basmanın karşılığı. Tıklama işleyicisinden önce gelmeli. */
-fun Modifier.onSecondaryClick(action: () -> Unit): Modifier = pointerInput(action) {
+fun Modifier.onSecondaryClick(action: () -> Unit): Modifier = onSecondaryClickAt { action() }
+
+/** Sağ tık; tıklanan noktayı (öğeye göre) verir, bağlam menüsü oraya açılır. */
+fun Modifier.onSecondaryClickAt(action: (Offset) -> Unit): Modifier = pointerInput(action) {
     awaitPointerEventScope {
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
             if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
                 event.changes.forEach { it.consume() }
-                action()
+                action(event.changes.first().position)
             }
         }
     }

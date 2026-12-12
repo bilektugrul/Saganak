@@ -18,6 +18,10 @@
     <string name="action_more">More</string>
     <string name="action_next">Next</string>
     <string name="action_ok">OK</string>
+    <string name="action_show_in_folder">Show in folder</string>
+    <string name="action_copy_link">Copy link</string>
+    <string name="action_details">Details</string>
+    <string name="action_select">Select</string>
     <string name="action_open">Open</string>
     <string name="action_paste">Paste</string>
     <string name="action_pause">Pause</string>

@@ -22,6 +22,9 @@ interface PlatformUi {
     /** Ayarlarda "İzinler" bölümü gösterilsin mi. */
     val hasSystemPermissions: Boolean
 
+    /** Fareli masaüstü: sağ tık bağlam menüsü açar, uzun basmanın yerini tutmaz. */
+    val desktop: Boolean get() = false
+
     /** Seçili dil etiketi ("tr", "en"); sistem dili kullanılıyorsa boş. */
     fun currentLanguage(): String
     fun setLanguage(tag: String)

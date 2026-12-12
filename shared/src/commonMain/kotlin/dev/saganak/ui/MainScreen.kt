@@ -10,6 +10,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -84,6 +86,15 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.outlined.CheckBox
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Link
+import org.jetbrains.compose.resources.StringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.saganak.core.DeleteMode
 import dev.saganak.core.LiveStats
@@ -276,6 +287,17 @@ fun MainScreen(
                             selected = item.id in selection,
                             onClick = { if (selecting) vm.toggleSelection(item.id) else onOpenDetail(item.id) },
                             onLongClick = { vm.toggleSelection(item.id) },
+                            menu = { close ->
+                                RowMenu(
+                                    vm = vm,
+                                    item = item,
+                                    onOpenDetail = { onOpenDetail(item.id) },
+                                    onSelect = { vm.toggleSelection(item.id) },
+                                    onRestart = { confirmRestart = setOf(item.id) },
+                                    onDelete = { confirmDelete = setOf(item.id) },
+                                    close = close,
+                                )
+                            },
                             onPrimaryAction = {
                                 when {
                                     item.status == DownloadStatus.COMPLETED -> platform.open(item)
@@ -423,14 +445,25 @@ fun DownloadRow(
     onLongClick: () -> Unit,
     onPrimaryAction: () -> Unit,
     modifier: Modifier = Modifier,
+    menu: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
 ) {
     val settings = LocalSettings.current
     val compact = settings.density == ListDensity.COMPACT
     val colors = MaterialTheme.colorScheme
     val downloaded = downloadedOf(item, live)
     val total = totalOf(item, live)
+    // Masaüstünde sağ tık, Windows'taki gibi imlecin yanında bir bağlam menüsü açar; telefonda uzun basış seçer.
+    val contextMenu = menu != null && LocalPlatformUi.current.desktop
+    var menuAt by remember { mutableStateOf<Offset?>(null) }
+    val secondary = if (contextMenu) Modifier.onSecondaryClickAt { menuAt = it } else Modifier.onSecondaryClick(onLongClick)
+    Box(modifier) {
+    menuAt?.let { at ->
+        Box(Modifier.offset { IntOffset(at.x.toInt(), at.y.toInt()) }.size(0.dp)) {
+            DropdownMenu(expanded = true, onDismissRequest = { menuAt = null }) { menu!!.invoke(this) { menuAt = null } }
+        }
+    }
     Card(
-        modifier = modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).onSecondaryClick(onLongClick).combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).then(secondary).combinedClickable(onClick = onClick, onLongClick = onLongClick),
         colors = CardDefaults.cardColors(containerColor = if (selected) colors.secondaryContainer else colors.surfaceContainerLow),
         shape = MaterialTheme.shapes.large,
     ) {
@@ -514,6 +547,41 @@ fun DownloadRow(
             }
         }
     }
+    }
+}
+
+@Composable
+private fun ColumnScope.RowMenu(
+    vm: MainViewModel,
+    item: DownloadItem,
+    onOpenDetail: () -> Unit,
+    onSelect: () -> Unit,
+    onRestart: () -> Unit,
+    onDelete: () -> Unit,
+    close: () -> Unit,
+) {
+    val platform = LocalPlatformUi.current
+    @Composable
+    fun entry(text: StringResource, icon: ImageVector, action: () -> Unit) = DropdownMenuItem(
+        text = { Text(stringResource(text)) },
+        leadingIcon = { Icon(icon, null) },
+        onClick = { close(); action() },
+    )
+    if (item.status == DownloadStatus.COMPLETED) {
+        entry(Res.string.action_open, Icons.AutoMirrored.Filled.OpenInNew) { platform.open(item) }
+        entry(Res.string.action_show_in_folder, Icons.Outlined.FolderOpen) { platform.share(item) }
+    } else if (item.status.canPause) {
+        entry(Res.string.action_pause, Icons.Default.Pause) { vm.pause(listOf(item.id)) }
+    } else {
+        entry(Res.string.action_resume, Icons.Default.PlayArrow) { vm.resume(listOf(item.id)) }
+    }
+    entry(Res.string.action_restart, Icons.Default.Refresh, onRestart)
+    entry(Res.string.action_copy_link, Icons.Outlined.Link) { platform.copy(item.url) }
+    HorizontalDivider()
+    entry(Res.string.action_details, Icons.Outlined.Info, onOpenDetail)
+    entry(Res.string.action_select, Icons.Outlined.CheckBox, onSelect)
+    HorizontalDivider()
+    entry(Res.string.action_delete, Icons.Default.Delete, onDelete)
 }
 
 @Composable
