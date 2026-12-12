@@ -284,6 +284,8 @@ function onMessage(msg, sender) {
       return overlayReady.then(() => setOverlay(msg.tabId, msg.on));
     case "overlay-state":
       return overlayReady.then(() => !!sender.tab && overlayTabs.has(sender.tab.id));
+    case "overlay-options":
+      return sender.tab ? overlayOptions(sender.tab.id, msg) : Promise.resolve([]);
     case "overlay-download":
       return sender.tab ? overlayDownload(sender.tab.id, msg) : Promise.resolve({ via: "none" });
   }
@@ -649,26 +651,100 @@ function setOverlay(tabId, on) {
   return on;
 }
 
-/** Düğmesine basılan öğenin asıl kaynağını bulup Sağanak'a gönderir. */
-async function overlayDownload(tabId, msg) {
-  const t = tabState(tabId);
-  let item = null;
-  if (msg.url.startsWith("blob:")) {
+/** Sayfadaki öğenin asıl kaynağı; oynatıcının blob'u henüz bir akışa bağlanmadıysa null. */
+function overlayItem(t, url, kind) {
+  if (url.startsWith("blob:")) {
     // Oynatıcı videoyu parça parça besliyor; blob'un bağlandığı akış ya da dosya gönderilir.
     for (const src of t.streams.sources.values()) {
-      if (src.blob === msg.url && src.linked) item = t.items.get(src.linked);
+      if (src.blob === url && src.linked && t.items.has(src.linked)) return t.items.get(src.linked);
     }
-    const blobItem = t.items.get(msg.url);
-    if (!item && blobItem && blobItem.resolved) item = t.items.get(blobItem.resolved);
-    if (!item) return { via: "none", error: "akış henüz tanınmadı; videoyu birkaç saniye oynatıp yeniden deneyin" };
-  } else {
-    item = t.items.get(msg.url) || { url: msg.url, kind: kindOf(msg.url) || msg.kind, name: null };
-    const ext = extensionOf(msg.url);
-    if (ext === "m3u8" && !item.streamType) item = Object.assign({}, item, { kind: "stream", streamType: "HLS" });
-    if (ext === "mpd" && !item.streamType) item = Object.assign({}, item, { kind: "stream", streamType: "DASH" });
+    const blobItem = t.items.get(url);
+    return blobItem && blobItem.resolved ? t.items.get(blobItem.resolved) || null : null;
   }
-  item = variantTarget(Object.assign({ referer: msg.page }, item), null);
-  return download([item], t.title || msg.title, tabId);
+  let item = t.items.get(url) || { url, kind: kindOf(url) || kind, name: null };
+  const ext = extensionOf(url);
+  if (ext === "m3u8" && !item.streamType) item = Object.assign({}, item, { kind: "stream", streamType: "HLS" });
+  if (ext === "mpd" && !item.streamType) item = Object.assign({}, item, { kind: "stream", streamType: "DASH" });
+  return item;
+}
+
+const UNRESOLVED = "akış henüz tanınmadı; videoyu birkaç saniye oynatıp yeniden deneyin";
+
+/** Düğmesine basılan öğenin asıl kaynağını (seçildiyse o kalitesini) Sağanak'a gönderir. */
+async function overlayDownload(tabId, msg) {
+  const t = tabState(tabId);
+  const item = overlayItem(t, msg.url, msg.kind);
+  if (!item) return { via: "none", error: UNRESOLVED };
+  return download([variantTarget(Object.assign({ referer: msg.page }, item), msg.variant || null)], t.title || msg.title, tabId);
+}
+
+function codecName(codecs) {
+  const names = { avc1: "H.264", avc3: "H.264", hev1: "H.265", hvc1: "H.265", vp09: "VP9", vp9: "VP9", vp8: "VP8", av01: "AV1", mp4a: "AAC", opus: "Opus", "ec-3": "E-AC-3", "ac-3": "AC-3", flac: "FLAC" };
+  const found = String(codecs || "").toLowerCase().match(/\b(avc1|avc3|hev1|hvc1|vp09|vp9|vp8|av01|mp4a|opus|ec-3|ac-3|flac)\b/);
+  return found ? names[found[1]] : null;
+}
+
+function bitrateLabel(bits) {
+  if (!(bits > 0)) return null;
+  return bits >= 1000000 ? `${(bits / 1000000).toFixed(1).replace(".", ",")} Mbit/s` : `${Math.round(bits / 1000)} kbit/s`;
+}
+
+function choiceLabel(kind, parts) {
+  return [kind, ...parts].filter(Boolean).join(" · ");
+}
+
+/** Düğmenin menüsünde gösterilecek seçenekler: her öğe için varsa kaliteleri, boyut, bit hızı ve kodekle. */
+async function overlayOptions(tabId, msg) {
+  const t = tabState(tabId);
+  // Kaliteleri bilinmeyen akışın listesi önce okunur.
+  await Promise.all(msg.members.map((m) => {
+    const item = m.kind !== "image" && overlayItem(t, m.url, m.kind);
+    return item && item.kind === "stream" && !item.variants ? fetchManifest(tabId, item.url) : null;
+  }));
+  const choices = [];
+  msg.members.forEach((m, member) => {
+    if (m.kind === "image") {
+      const seen = new Set();
+      for (const c of m.candidates || []) {
+        if (seen.has(c.url)) continue;
+        seen.add(c.url);
+        const known = t.items.get(c.url);
+        choices.push({ member, url: c.url, label: choiceLabel("Resim", [c.desc, known && known.size > 0 ? formatBytes(known.size) : null]) });
+      }
+      return;
+    }
+    const kind = m.kind === "audio" ? "Ses" : "Video";
+    const item = overlayItem(t, m.url, m.kind);
+    if (!item) {
+      choices.push({ member, url: m.url, label: choiceLabel(kind, ["akış henüz tanınmadı"]) });
+      return;
+    }
+    if (item.variants && item.variants.length > 1) {
+      for (const v of item.variants) {
+        const resolution = v.height ? `${v.height}p` : null;
+        const label = resolution ? null : v.label;
+        choices.push({
+          member, url: m.url, variant: v.url,
+          label: choiceLabel(kind, [resolution, label, v.width && v.height ? `${v.width}×${v.height}` : null, bitrateLabel(v.bandwidth), codecName(v.codecs)]),
+        });
+      }
+      return;
+    }
+    const v = item.variants && item.variants[0];
+    const width = item.width || (v && v.width) || m.width;
+    const height = item.height || (v && v.height) || m.height;
+    choices.push({
+      member, url: m.url,
+      label: choiceLabel(kind, [
+        height ? `${height}p` : null,
+        width && height ? `${width}×${height}` : null,
+        bitrateLabel((v && v.bandwidth) || (item.size > 0 && (item.duration || m.duration) > 0 ? (item.size * 8) / (item.duration || m.duration) : 0)),
+        codecName((v && v.codecs) || item.codecs),
+        item.size > 0 ? formatBytes(item.size) : null,
+      ]),
+    });
+  });
+  return choices;
 }
 
 // --- Sağ tık menüsü ---

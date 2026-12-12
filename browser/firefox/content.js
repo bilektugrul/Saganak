@@ -475,20 +475,50 @@
     return groups;
   }
 
-  function memberLabel(el) {
-    if (el.tagName === "VIDEO") return el.videoWidth ? `Video · ${el.videoWidth}×${el.videoHeight}` : "Video";
-    if (el.tagName === "AUDIO") return "Ses";
-    return el.naturalWidth ? `Resim · ${el.naturalWidth}×${el.naturalHeight}` : "Resim";
+  /** Resmin indirilebilecek boyutları: srcset adayları (büyükten küçüğe) ve ekrandaki kopyası. */
+  function imageCandidates(el) {
+    const list = [];
+    for (const attr of ["srcset", "data-srcset"]) {
+      const srcset = el.getAttribute(attr);
+      if (!srcset) continue;
+      for (const part of srcset.split(/,\s+(?=\S)/)) {
+        const [raw, descriptor] = part.trim().split(/\s+/);
+        const url = absolute(raw);
+        if (!url) continue;
+        const n = parseFloat(descriptor) || 1;
+        const wide = descriptor && descriptor.endsWith("w");
+        list.push({ url, score: wide ? n : n * 1000, desc: wide ? `${n} px genişlik` : `${n}x` });
+      }
+    }
+    const current = absolute(el.currentSrc || el.src);
+    if (current) {
+      const shown = list.find((c) => c.url === current);
+      if (shown) shown.desc = `${shown.desc} (ekrandaki)`;
+      else list.push({ url: current, score: el.naturalWidth || 0, desc: el.naturalWidth ? `${el.naturalWidth}×${el.naturalHeight}` : null });
+    }
+    return list.sort((a, b) => b.score - a.score).map(({ url, desc }) => ({ url, desc }));
   }
 
-  async function sendMember(box, el) {
+  function memberInfo(el) {
+    const kind = mediaKind(el);
+    const info = { url: mediaUrl(el), kind };
+    if (kind === "image") info.candidates = imageCandidates(el);
+    else {
+      info.width = el.videoWidth || 0;
+      info.height = el.videoHeight || 0;
+      info.duration = Number.isFinite(el.duration) ? el.duration : 0;
+    }
+    return info;
+  }
+
+  async function sendMember(box, el, choice) {
     const main = box.main;
-    const url = mediaUrl(el);
+    const url = choice ? choice.url : mediaUrl(el);
     if (!url || main.disabled) return;
     box.menu.hidden = true;
     main.disabled = true;
     main.textContent = "Gönderiliyor…";
-    const res = await browser.runtime.sendMessage({ type: "overlay-download", url, kind: mediaKind(el), page: location.href, title: document.title })
+    const res = await browser.runtime.sendMessage({ type: "overlay-download", url, variant: choice && choice.variant, kind: mediaKind(el), page: location.href, title: document.title })
       .catch((err) => ({ via: "none", error: String(err) }));
     main.textContent = res.via === "saganak" ? "Sağanak'a gönderildi"
       : res.via === "firefox" ? "Sağanak'a ulaşılamadı; Firefox ile indiriliyor"
@@ -501,7 +531,8 @@
   }
 
   function labelBox(box) {
-    if (!box.main.disabled) box.main.textContent = box.members.length > 1 ? `${OVERLAY_LABEL} ▾` : OVERLAY_LABEL;
+    const many = box.members.length > 1 || box.members.some((el) => el.tagName === "IMG" && el.hasAttribute("srcset"));
+    if (!box.main.disabled) box.main.textContent = many ? `${OVERLAY_LABEL} ▾` : OVERLAY_LABEL;
   }
 
   function overlayBox() {
@@ -515,22 +546,28 @@
     for (const type of ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick"]) {
       box.el.addEventListener(type, (e) => e.stopPropagation());
     }
-    box.main.addEventListener("click", (e) => {
+    box.main.addEventListener("click", async (e) => {
       e.preventDefault();
-      if (box.members.length === 1) {
-        sendMember(box, box.members[0]);
+      if (!box.menu.hidden) {
+        box.menu.hidden = true;
         return;
       }
-      box.menu.replaceChildren(...box.members.map((el) => {
+      const members = box.members.slice();
+      const choices = await browser.runtime.sendMessage({ type: "overlay-options", members: members.map(memberInfo) }).catch(() => []);
+      if (choices.length <= 1) {
+        sendMember(box, members[0], choices[0]);
+        return;
+      }
+      box.menu.replaceChildren(...choices.map((choice) => {
         const entry = document.createElement("button");
-        entry.textContent = memberLabel(el);
+        entry.textContent = choice.label;
         entry.addEventListener("click", (ev) => {
           ev.preventDefault();
-          sendMember(box, el);
+          sendMember(box, members[choice.member], choice);
         });
         return entry;
       }));
-      box.menu.hidden = !box.menu.hidden;
+      box.menu.hidden = false;
     });
     return box;
   }
