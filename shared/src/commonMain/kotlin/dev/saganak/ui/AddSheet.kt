@@ -275,12 +275,13 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
             }, onDismiss = { verifying = false })
     }
 
+    val compact = dialog
     val body: @Composable () -> Unit = {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).imePadding().navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
         ) {
-            Text(stringResource(Res.string.add_title), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(Res.string.add_title), style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge)
             request.source?.let {
                 Text(
                     stringResource(Res.string.add_source, it),
@@ -294,16 +295,18 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                 value = form.text,
                 onValueChange = { form.text = it },
                 label = { Text(stringResource(Res.string.add_url_label)) },
-                supportingText = {
-                    Text(
-                        if (urls.size > 1) pluralStringResource(Res.plurals.add_url_count, urls.size, urls.size)
-                        else stringResource(Res.string.add_url_hint)
-                    )
+                supportingText = if (compact && urls.size <= 1) null else {
+                    {
+                        Text(
+                            if (urls.size > 1) pluralStringResource(Res.plurals.add_url_count, urls.size, urls.size)
+                            else stringResource(Res.string.add_url_hint)
+                        )
+                    }
                 },
                 trailingIcon = {
                     IconButton(onClick = { platform.clipboardText()?.let { form.text = it } }) { Icon(Icons.Default.ContentPaste, stringResource(Res.string.action_paste)) }
                 },
-                minLines = 2,
+                minLines = if (compact) 1 else 2,
                 maxLines = 6,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 modifier = Modifier.fillMaxWidth(),
@@ -325,6 +328,25 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
             val singleReason = form.probe?.takeIf { form.stream == null }?.let { singleConnectionReason(it.resumeSupport, it.contentLength, it.contentEncoding) }
             val segmentable = singleReason == null
             Column {
+                if (compact) {
+                    // Masaüstü: etiket, kaydırıcı ve değer tek satırda.
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(Res.string.add_connections), style = MaterialTheme.typography.bodyMedium)
+                        Slider(
+                            value = form.connections,
+                            onValueChange = { form.connections = it },
+                            valueRange = 1f..32f,
+                            enabled = segmentable,
+                            modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+                        )
+                        Text(
+                            if (segmentable) form.connections.toInt().toString() else "1",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.widthIn(min = 20.dp),
+                        )
+                    }
+                } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(Res.string.add_connections), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                     Text(
@@ -340,6 +362,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                     steps = 30,
                     enabled = segmentable,
                 )
+                }
                 if (singleReason != null) {
                     Text(
                         stringResource(Res.string.single_title) + ". " + singleReasonText(singleReason),
@@ -350,7 +373,24 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
             }
 
             // Konum
-            Card(
+            if (compact) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Folder, null, Modifier.size(20.dp))
+                    Text(
+                        platform.describeLocation(form.kind, platform.resolveDirRef(form.kind, form.dirRef, settings.hideDefaultFolder)),
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+                    )
+                    TextButton(onClick = { chooseLocation = true }) { Text(stringResource(Res.string.action_change)) }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CheckRow(stringResource(Res.string.add_wifi_only), form.wifiOnly) { form.wifiOnly = it }
+                    Spacer(Modifier.width(16.dp))
+                    CheckRow(stringResource(Res.string.add_start_paused), form.startPaused) { form.startPaused = it }
+                }
+            } else Card(
                 onClick = { chooseLocation = true },
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
             ) {
@@ -369,6 +409,11 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                 }
             }
 
+            val scheduleLabel = if (form.scheduleAt > 0) stringResource(
+                Res.string.add_scheduled_at,
+                DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(form.scheduleAt)),
+            ) else stringResource(Res.string.add_schedule)
+            if (!compact) {
             ToggleRow(stringResource(Res.string.add_wifi_only), form.wifiOnly) { form.wifiOnly = it }
             ToggleRow(stringResource(Res.string.add_start_paused), form.startPaused) { form.startPaused = it }
 
@@ -391,12 +436,26 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                 Text(stringResource(Res.string.add_advanced), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                 Icon(if (form.advanced) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
             }
+            }
             AnimatedVisibility(form.advanced) {
                 AdvancedOptions(form, single)
             }
 
             val blocked = single && form.stream == null && form.probe?.resumeSupport == ResumeSupport.NOT_SUPPORTED && !form.acceptNoResume
-            Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.End) {
+            Row(Modifier.fillMaxWidth().padding(bottom = if (compact) 4.dp else 16.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                if (compact) {
+                    // Masaüstü: zamanlama ve gelişmiş seçenekler, Windows pencerelerindeki gibi düğme satırının solunda.
+                    TextButton(onClick = { pickSchedule = true }) {
+                        Icon(Icons.Outlined.Schedule, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(scheduleLabel)
+                    }
+                    TextButton(onClick = { form.advanced = !form.advanced }) {
+                        Text(stringResource(Res.string.add_advanced))
+                        Icon(if (form.advanced) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, Modifier.size(18.dp))
+                    }
+                    Spacer(Modifier.weight(1f))
+                }
                 TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) }
                 Spacer(Modifier.width(8.dp))
                 Button(
@@ -416,11 +475,11 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
     if (dialog) {
         Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Surface(
-                shape = MaterialTheme.shapes.extraLarge,
                 tonalElevation = 6.dp,
-                modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth(0.92f).heightIn(max = 760.dp),
+                shape = MaterialTheme.shapes.large,
+                modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth(0.92f).heightIn(max = 760.dp),
             ) {
-                Box(Modifier.padding(vertical = 20.dp)) { body() }
+                Box(Modifier.padding(vertical = 16.dp)) { body() }
             }
         }
     } else {
@@ -601,6 +660,15 @@ private fun AdvancedOptions(form: AddForm, single: Boolean) {
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+    }
+}
+
+/** Masaüstü pencerelerindeki gibi küçük onay kutusu ve yazısı. */
+@Composable
+private fun CheckRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.clickable { onChange(!checked) }.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(checked, onChange)
+        Text(title, style = MaterialTheme.typography.bodyMedium)
     }
 }
 

@@ -1,7 +1,12 @@
 package dev.saganak.desktop
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerButton
+import androidx.compose.ui.input.pointer.PointerButtons
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
 import com.sun.net.httpserver.HttpServer
 import dev.saganak.data.DownloadItem
@@ -206,6 +211,32 @@ class DesktopAppTest {
         val app = DesktopApp(File(root, "add-stream"), File(root, "dl-add"))
         val master = "http://127.0.0.1:${server.address.port}/hls/master.m3u8"
         render(app, "add-stream.png", 640, 900) { vm -> AddSheet(vm, AddRequest(master), dialog = true) {} }
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test fun rendersRowContextMenu() = runBlocking {
+        val app = DesktopApp(File(root, "menu"), File(root, "dl-menu"))
+        app.prefs.update { it.copy(clipboardDetection = false) }
+        app.controller.enqueue(listOf(DownloadItem(url = url, fileName = "file.bin", storageKind = StorageKind.PATH, dirRef = File(root, "out-menu").path)))
+        waitFor(app) { it.status == DownloadStatus.COMPLETED }
+        val ui = DesktopPlatformUi(app)
+        val vm = MainViewModel(app.controller, app.prefs, app.logger, app.repository, app.stats)
+        val scene = ImageComposeScene(1180, 760, Density(1f)) {
+            CompositionLocalProvider(LocalPlatformUi provides ui) {
+                SaganakTheme(app.prefs.current) { App(vm, ui) }
+            }
+        }
+        var image = scene.render()
+        repeat(10) { Thread.sleep(50); image = scene.render((it + 1) * 100_000_000L) }
+        val at = Offset(200f, 190f)
+        scene.sendPointerEvent(PointerEventType.Move, at)
+        scene.sendPointerEvent(PointerEventType.Press, at, buttons = PointerButtons(isSecondaryPressed = true), button = PointerButton.Secondary)
+        scene.sendPointerEvent(PointerEventType.Release, at, button = PointerButton.Secondary)
+        repeat(10) { Thread.sleep(50); image = scene.render((it + 11) * 100_000_000L) }
+        val out = File(System.getProperty("saganak.renderDir") ?: root.path, "row-menu.png")
+        out.parentFile.mkdirs()
+        out.writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+        scene.close()
     }
 
     @Test fun rendersWindow() = runBlocking {
