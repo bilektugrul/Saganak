@@ -29,6 +29,9 @@ import kotlin.concurrent.thread
 const val NATIVE_HOST_NAME = "dev.saganak"
 private const val EXTENSION_ID = "saganak@dev.saganak"
 
+/** İletiye eklenen yerel soket anahtarı; eklentinin kendi alanlarıyla (ör. doğrulama "token"ı) çakışmamalı. */
+private const val AUTH_KEY = "ipcToken"
+
 private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull?.ifBlank { null }
 
 /**
@@ -61,7 +64,7 @@ class IpcServer(private val dir: File, private val onMessage: (JsonObject) -> Un
             s.soTimeout = 5_000
             val line = s.getInputStream().bufferedReader().readLine() ?: return@use
             val msg = Json.parseToJsonElement(line).jsonObject
-            val ok = msg.str("token") == token
+            val ok = msg.str(AUTH_KEY) == token
             if (ok) onMessage(msg)
             val reply = buildJsonObject { put("ok", ok); if (!ok) put("error", "token") }.toString() + "\n"
             s.getOutputStream().write(reply.toByteArray())
@@ -79,7 +82,7 @@ object IpcClient {
         Socket().use { s ->
             s.connect(InetSocketAddress(InetAddress.getLoopbackAddress(), port), 2_000)
             s.soTimeout = 5_000
-            val withToken = JsonObject(msg + ("token" to JsonPrimitive(token)))
+            val withToken = JsonObject(msg + (AUTH_KEY to JsonPrimitive(token)))
             s.getOutputStream().write((withToken.toString() + "\n").toByteArray())
             val reply = s.getInputStream().bufferedReader().readLine() ?: return false
             Json.parseToJsonElement(reply).jsonObject["ok"]?.jsonPrimitive?.content == "true"

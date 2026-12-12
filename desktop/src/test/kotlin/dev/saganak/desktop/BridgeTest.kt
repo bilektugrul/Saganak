@@ -48,6 +48,15 @@ class BridgeTest {
         assertNull(received.poll(500, TimeUnit.MILLISECONDS))
     }
 
+    @Test fun verificationTokenSurvivesTheRelay() {
+        val dir = Files.createTempDirectory("saganak-ipc").toFile()
+        val received = LinkedBlockingQueue<JsonObject>()
+        IpcServer(dir) { received.put(it) }.start()
+
+        assertTrue(IpcClient.send(dir, buildJsonObject { put("type", "verified"); put("token", "dogrulama-1") }))
+        assertEquals("dogrulama-1", received.poll(5, TimeUnit.SECONDS)!!["token"]!!.jsonPrimitive.content)
+    }
+
     @Test fun fiftyItemsArriveAsOneList() {
         val dir = Files.createTempDirectory("saganak-ipc").toFile()
         val received = LinkedBlockingQueue<JsonObject>()
