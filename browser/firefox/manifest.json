@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Sağanak",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "description": "Sayfadaki video, ses, fotoğraf ve dosyaları yakalar; seçilenleri Sağanak ile indirir.",
   "browser_specific_settings": {
     "gecko": {
