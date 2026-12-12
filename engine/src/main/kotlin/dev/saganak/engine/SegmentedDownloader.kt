@@ -54,6 +54,8 @@ class SegmentedDownloader(
         @Volatile var pos: Long = pos
         @Volatile var active = false
         @Volatile var connected = false
+        /** Açık yanıt dosyanın sonuna kadar sürüyor; parçanın sonu büyütülürse aynı akıştan okunmaya devam edilir. */
+        @Volatile var streaming = false
         @Volatile var lastError: String? = null
         @Volatile var retryAt = 0L
         @Volatile var worker = -1
@@ -259,6 +261,7 @@ class SegmentedDownloader(
                 // sonra yeniden denenir. Kimse veri almıyorsa sunucunun istediği kadar beklenir.
                 if (limitFull() || (activeConnections.get() > 0 && refusals > LAG_RETRIES)) {
                     seg.lastError = null
+                    absorbIdle()
                     return
                 }
                 val othersBusy = activeConnections.get() > 0 || inFlight.get() > 0
@@ -273,6 +276,7 @@ class SegmentedDownloader(
                     if (limitFull()) {
                         seg.lastError = null
                         seg.retryAt = 0
+                        absorbIdle()
                         return
                     }
                     val left = until - System.currentTimeMillis()
@@ -462,10 +466,12 @@ class SegmentedDownloader(
         seg.lastError = null
         seg.retryAt = 0
         seg.connected = true
+        seg.streaming = toEnd
         val receiving = activeConnections.incrementAndGet()
         peakReceiving.accumulateAndGet(receiving) { a, b -> maxOf(a, b) }
         onEvent(EngineEvent.ConnectionOpened(seg.start, resp.code))
         if (refusedAny) reportLimit()
+        absorbIdle()
         try {
             while (true) {
                 currentCoroutineContext().ensureActive()
@@ -474,7 +480,8 @@ class SegmentedDownloader(
                 val want = if (seg.end < 0) buf.size else min(buf.size.toLong(), seg.end - seg.pos + 1).toInt()
                 if (want <= 0) {
                     if (seg.plain && !plainDecided) decidePlain(force = true)
-                    if (toEnd && absorbWaiting(seg)) continue
+                    // Parça bu arada başka bir yerden büyütülmüş olabilir.
+                    if (toEnd && (absorbWaiting(seg) || synchronized(seg) { !seg.done })) continue
                     return true
                 }
                 val n = try {
@@ -503,6 +510,7 @@ class SegmentedDownloader(
             }
         } finally {
             seg.connected = false
+            seg.streaming = false
             activeConnections.decrementAndGet()
         }
     }
@@ -523,6 +531,19 @@ class SegmentedDownloader(
         synchronized(seg) { seg.end = next.end }
         segments.remove(next)
         true
+    }
+
+    /**
+     * Sunucunun bağlantı sınırı dolduysa sahipsiz parçalar sırasını beklemez: hemen önlerinde dosyanın sonuna kadar
+     * okuyan bağlantının payına katılır. Böylece her bağlantının tek istekte okuyacağı aralık baştan belli olur.
+     */
+    private fun absorbIdle() {
+        synchronized(stateLock) {
+            if (!limitFull()) return
+            for (seg in segments.filter { it.active && it.streaming && !it.done }) {
+                while (absorbNext(seg)) { }
+            }
+        }
     }
 
     /** Düz akışta arkadaki parçanın bağlantısı kapanırken kısa süre beklenir; yoksa yeni istek açmak gerekirdi. */

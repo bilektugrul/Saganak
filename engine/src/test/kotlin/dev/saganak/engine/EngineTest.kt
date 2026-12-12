@@ -163,6 +163,27 @@ class EngineTest {
         assertTrue("sunulan aralık isteği: ${s.rangeRequests.get()}", s.rangeRequests.get() <= 6)
     }
 
+    @Test fun limitedServerHandsWaitingPartsToRunningConnectionsAtOnce(): Unit = runBlocking {
+        val s = server { chunkDelayMs = 10; maxConcurrent = 2 }
+        val p = Prober(client).probe(s.url)
+        while (s.activeCount > 0) delay(10)
+        val snapshots = java.util.concurrent.CopyOnWriteArrayList<List<SegmentState>>()
+        val sink = MemorySink(0)
+        val d = SegmentedDownloader(client, spec(p, 8), emptyList(), sink, onCheckpoint = { snapshots += it }, checkpointIntervalMs = 50)
+        withTimeout(30_000) { d.run() }
+        assertArrayEquals(data, sink.bytes)
+        // Sınır anlaşılınca çalışan bir bağlantının arkasında sırasını bekleyen parça kalmaz; o bağlantının payına katılır.
+        // Hiçbir bağlantının önünde olmadığı baştaki parçalar ise ancak bir bağlantı boşalınca alınabilir.
+        val firstHalf = snapshots.filter { snap -> snap.sumOf { it.downloaded } in data.size / 4 until data.size / 2 }
+        assertTrue(
+            "ilk yarıda çalışan bağlantının arkasında hep bekleyen parça vardı: ${firstHalf.lastOrNull()}",
+            firstHalf.any { snap ->
+                val firstStarted = snap.filter { it.position > it.start }.minOfOrNull { it.start } ?: Long.MAX_VALUE
+                snap.none { it.position == it.start && it.start > firstStarted }
+            },
+        )
+    }
+
     @Test fun idleConnectionTakesPartClosestToFinishing(): Unit = runBlocking {
         val s = server { chunkDelayMs = 1 }
         val p = Prober(client).probe(s.url)
