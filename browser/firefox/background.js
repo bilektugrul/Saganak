@@ -13,7 +13,24 @@ function newTab(page = "", title = "") {
     page, title, items: new Map(),
     // Akış çözümlemesi: manifestler, ana-alt liste ilişkisi, parça → liste dizini, MediaSource'lar.
     streams: { manifests: new Map(), parents: new Map(), segmentIndex: new Map(), sources: new Map(), fetching: new Set(), appended: new Set(), last: null, aliases: new Map() },
+    // Çerçeve adresi → o çerçevedeki oynatıcının altyazıları.
+    subtitles: new Map(),
   };
+}
+
+/** Akışın oynatıldığı çerçevedeki altyazılar; çerçeve bilinmiyorsa ve sayfada tek oynatıcının altyazısı varsa onlar. */
+function subtitlesFor(t, item) {
+  const own = item.referer && t.subtitles.get(item.referer);
+  if (own && own.length) return own;
+  const all = [...t.subtitles.values()].filter((l) => l.length);
+  return all.length === 1 ? all[0] : [];
+}
+
+/** Akışta seçilebilecekler: ses izlerinin adları ve altyazılar. */
+function trackOptions(t, item) {
+  if (item.kind !== "stream") return { audio: [], subtitles: [] };
+  const audio = (item.audioTracks || []).filter((a) => a.url).map((a) => a.label).filter(Boolean);
+  return { audio: [...new Set(audio)], subtitles: subtitlesFor(t, item) };
 }
 
 /** Aynı dosyanın farklı sunuculardan ve farklı sorgularla istenen adreslerini eşleştiren anahtar. */
@@ -57,6 +74,7 @@ function serialize(t) {
       last: s.last,
       aliases: [...s.aliases],
     },
+    subtitles: [...t.subtitles],
   };
 }
 
@@ -71,6 +89,7 @@ function deserialize(data) {
   t.streams.appended = new Set(s.appended || []);
   t.streams.last = s.last || null;
   t.streams.aliases = new Map(s.aliases || []);
+  t.subtitles = new Map(data.subtitles || []);
   return t;
 }
 
@@ -259,7 +278,7 @@ function onMessage(msg, sender) {
       return Promise.resolve({
         page: t ? t.page : "",
         title: t ? t.title : "",
-        items: t ? [...t.items.values()] : [],
+        items: t ? [...t.items.values()].map((i) => (i.kind === "stream" ? Object.assign({}, i, { tracks: trackOptions(t, i) }) : i)) : [],
       });
     }
     case "rescan":
@@ -308,6 +327,9 @@ function handleStreamEvent(tabId, ev, page) {
       if (src.linked) annotateLink(tabId, src);
       break;
     }
+    case "subtitles":
+      if (page) tabState(tabId).subtitles.set(page, ev.list || []);
+      break;
     case "segment": {
       const src = source(s, ev.id);
       if (ev.blob) src.blob = ev.blob;
@@ -524,9 +546,11 @@ function streamRequest(item) {
   if (item.streamType === "DASH") return { url: item.url, fileName: item.name ? `${item.name}.mp4` : null };
   if (item.streamType !== "HLS") return null;
   const separateAudio = (item.audioTracks || []).some((a) => a.url);
-  // Ayrı ses izi varsa ana liste gönderilir; uygulama en iyi kaliteyi ve tüm ses izlerini indirip ffmpeg ile birleştirir.
-  const url = separateAudio ? item.url : item.variantUrl || item.url;
-  return { url, fileName: item.name ? `${item.name}.ts` : null };
+  // Ana liste gönderilir, seçilen kalite yanında gider (bkz. streamChoice); uygulama ses izlerini ve altyazıları
+  // ffmpeg ile birleştirir.
+  const url = item.variants && item.variants.length ? item.url : item.variantUrl || item.url;
+  const merged = separateAudio || (item.subtitleChoice || []).some((s) => s.selected);
+  return { url, fileName: item.name ? `${item.name}.${merged ? "mp4" : "ts"}` : null };
 }
 
 /** Seçilenleri Sağanak'a gönderir; Sağanak kurulu değilse ya da yanıt vermezse Firefox'un indiricisine düşer. */
@@ -536,18 +560,41 @@ async function download(items, folder, tabId) {
   if (!files.length) return { via: "none", started: 0, skipped };
   let tabUrl = null;
   try { tabUrl = tabId != null ? (await browser.tabs.get(tabId)).url : null; } catch (e) { /* sekme kapanmış */ }
-  const payload = await payloadOf(files, tabUrl);
+  const payload = await payloadOf(files, tabUrl, tabId);
   const error = await sendToApp(payload, folder);
   if (!error) return { via: "saganak", started: files.length, skipped };
   const res = await downloadWithFirefox(files, folder);
   return { via: "firefox", started: res.started, skipped, error };
 }
 
-function payloadOf(files, tabUrl) {
+function payloadOf(files, tabUrl, tabId) {
+  const t = tabId != null ? tabs.get(tabId) : null;
   return Promise.all(files.map(async (i) => {
     const req = i.kind === "stream" ? streamRequest(i) : { url: i.url, fileName: i.name || null };
-    return { url: req.url, fileName: req.fileName, referer: i.referer || tabUrl, cookies: await cookieHeader(req.url, tabUrl) };
+    const stream = i.kind === "stream" ? streamChoice(i, t) : null;
+    return Object.assign(
+      { url: req.url, fileName: req.fileName, referer: i.referer || tabUrl, cookies: await cookieHeader(req.url, tabUrl) },
+      stream ? { stream } : {},
+    );
   }));
+}
+
+/**
+ * Akıştan seçilenler: kalite (HLS'te ana liste gönderilir, kalite burada seçilir), ses izlerinin adları (null: hepsi) ve
+ * sayfadaki altyazılar (seçili olanlar videoya gömülür; seçilmemişler uygulamanın ekleme penceresinde seçilebilir).
+ */
+function streamChoice(i, t) {
+  const variant = i.streamType === "HLS" && i.variants && i.variants.length
+    ? i.variants.find((v) => v.url === i.variantUrl) : null;
+  const subtitles = i.subtitleChoice || (t ? subtitlesFor(t, i).map((s) => Object.assign({}, s, { selected: !!s.default })) : []);
+  const audio = i.audioChoice && i.audioChoice.length ? i.audioChoice : null;
+  if (!variant && !audio && !subtitles.length) return null;
+  return {
+    video: variant ? variant.url : null,
+    bandwidth: variant && variant.bandwidth ? variant.bandwidth : 0,
+    audio,
+    subtitles: subtitles.map((s) => ({ url: s.url, label: s.label || null, language: s.language || null, selected: !!s.selected })),
+  };
 }
 
 /** Aynı Wi-Fi ağındaki telefona yapılan istek; yanıt JSON'u ya da hata iletisiyle `{ ok: false }`. */
@@ -581,7 +628,7 @@ async function sendToPhone(items, folder, tabId) {
   if (!files.length) return { ok: false, error: "gönderilecek dosya yok", sent: 0, skipped };
   let tabUrl = null;
   try { tabUrl = tabId != null ? (await browser.tabs.get(tabId)).url : null; } catch (e) { /* sekme kapanmış */ }
-  const res = await phoneRequest(target, "/add", { type: "add", items: await payloadOf(files, tabUrl), userAgent: navigator.userAgent, title: folder || null });
+  const res = await phoneRequest(target, "/add", { type: "add", items: await payloadOf(files, tabUrl, tabId), userAgent: navigator.userAgent, title: folder || null });
   return { ok: res.ok, error: res.error, sent: res.ok ? files.length : 0, skipped };
 }
 
@@ -684,7 +731,9 @@ async function overlayDownload(tabId, msg) {
   const t = tabState(tabId);
   const item = overlayItem(t, msg.url, msg.kind, msg.page);
   if (!item) return { via: "none", error: UNRESOLVED };
-  return download([variantTarget(Object.assign({ referer: msg.page }, item), msg.variant || null)], t.title || msg.title, tabId);
+  const target = variantTarget(Object.assign({ referer: msg.page }, item), msg.variant || null);
+  if (target.kind === "stream") Object.assign(target, { audioChoice: msg.audio || null, subtitleChoice: msg.subtitles || null });
+  return download([target], t.title || msg.title, tabId);
 }
 
 function codecName(codecs) {
@@ -711,6 +760,7 @@ async function overlayOptions(tabId, msg) {
     return item && item.kind === "stream" && !item.variants ? fetchManifest(tabId, item.url) : null;
   }));
   const choices = [];
+  let tracks = null;
   msg.members.forEach((m, member) => {
     if (m.kind === "image") {
       const seen = new Set();
@@ -727,6 +777,10 @@ async function overlayOptions(tabId, msg) {
     if (!item) {
       choices.push({ member, url: m.url, label: choiceLabel(kind, ["akış henüz tanınmadı"]) });
       return;
+    }
+    if (!tracks) {
+      const options = trackOptions(t, item);
+      if (options.audio.length > 1 || options.subtitles.length) tracks = Object.assign({ member }, options);
     }
     if (item.variants && item.variants.length > 1) {
       for (const v of item.variants) {
@@ -753,7 +807,7 @@ async function overlayOptions(tabId, msg) {
       ]),
     });
   });
-  return choices;
+  return { choices, tracks };
 }
 
 // --- Sağ tık menüsü ---

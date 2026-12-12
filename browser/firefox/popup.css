@@ -157,6 +157,17 @@ li.checked { background: var(--surface-high); }
 .sub { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 select.variant { margin-top: 4px; padding: 3px 6px; font-size: 12px; max-width: 100%; }
+.tracks { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; font-size: 12px; color: var(--muted); }
+.chip {
+  padding: 1px 8px;
+  border: 1px solid var(--outline);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--on-surface);
+  font-size: 12px;
+  cursor: pointer;
+}
+.chip.on { background: var(--primary-container); color: var(--on-primary-container); border-color: transparent; }
 
 .empty { color: var(--muted); padding: 24px 20px; text-align: center; }
 .install { margin: 0; padding: 10px 16px; font-size: 12px; color: var(--muted); }

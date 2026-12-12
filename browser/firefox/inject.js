@@ -161,6 +161,55 @@
     }).observe(document.documentElement, { childList: true, subtree: true });
   }, { once: true });
 
+  // --- Oynatıcıların altyazıları ---
+  // Altyazı dosyaları ağda adsız görünür (ör. ".../vtt/k/…"); dilleri oynatıcının kendi listesinden okunur:
+  // JW Player'ın parça listesi ve videolardaki <track> öğeleri (Video.js ve Plyr de bunları kullanır).
+
+  let lastSubtitles = "";
+
+  function playerSubtitles() {
+    const found = [];
+    const add = (url, label, language, isDefault) => {
+      const abs = url && absolute(String(url));
+      if (!abs || abs.startsWith("blob:") || abs.startsWith("data:") || found.some((s) => s.url === abs)) return;
+      found.push({ url: abs, label: label || null, language: language || null, default: !!isDefault });
+    };
+    try {
+      if (typeof window.jwplayer === "function") {
+        const ids = [...document.querySelectorAll(".jwplayer[id], [id].jw-wrapper")].map((e) => e.id);
+        for (const id of ids.length ? ids : [undefined]) {
+          const p = id ? window.jwplayer(id) : window.jwplayer();
+          const item = p && typeof p.getPlaylistItem === "function" ? p.getPlaylistItem() : null;
+          for (const t of (item && item.tracks) || []) {
+            if (t && t.file && (!t.kind || t.kind === "captions" || t.kind === "subtitles")) add(t.file, t.label, t.language || t.srclang, t.default);
+          }
+        }
+      }
+    } catch (e) { /* oynatıcı hazır değil */ }
+    for (const t of document.querySelectorAll("video track[src], audio track[src]")) {
+      const kind = (t.getAttribute("kind") || "subtitles").toLowerCase();
+      if (kind === "subtitles" || kind === "captions") add(t.src, t.label, t.srclang, t.default);
+    }
+    return found;
+  }
+
+  function reportSubtitles() {
+    const list = playerSubtitles();
+    const key = JSON.stringify(list);
+    if (key === lastSubtitles) return;
+    lastSubtitles = key;
+    post({ kind: "subtitles", list });
+  }
+
+  // Oynatıcılar altyazı listesini kurulumdan ya da ilk oynatmadan sonra doldurur; kısa bir süre aralıklarla bakılır.
+  let subtitleChecks = 0;
+  const subtitleTimer = setInterval(() => {
+    reportSubtitles();
+    if (++subtitleChecks >= 30) clearInterval(subtitleTimer);
+  }, 2000);
+  document.addEventListener("play", reportSubtitles, true);
+  document.addEventListener("loadedmetadata", reportSubtitles, true);
+
   // --- MediaSource ve blob eşleşmesi ---
 
   const origCreateObjectURL = URL.createObjectURL;

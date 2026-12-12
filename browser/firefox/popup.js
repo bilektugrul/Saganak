@@ -13,6 +13,9 @@ const state = {
   kind: "all",
   selected: new Set(),
   variant: new Map(),
+  // Akış adresi → seçilen ses izlerinin adları / gömülecek altyazıların adresleri.
+  audio: new Map(),
+  subs: new Map(),
 };
 
 const $ = (id) => document.getElementById(id);
@@ -110,6 +113,7 @@ function renderList() {
     sub.textContent = describe(i);
     meta.append(name, sub);
     if (i.kind === "stream" && i.variants && i.variants.length > 1) meta.append(variantPicker(i));
+    if (i.kind === "stream" && i.tracks) meta.append(...trackPickers(i));
     li.append(box, thumb, meta);
     li.onclick = (e) => {
       if (state.selected.has(i.url)) state.selected.delete(i.url);
@@ -139,9 +143,66 @@ function variantPicker(item) {
   return select;
 }
 
-/** Gönderilecek adres: akışta seçilen kalite (seçilmediyse en iyisi), diğerlerinde kendisi. */
+function chip(text, on, onClick) {
+  const el = document.createElement("button");
+  el.type = "button";
+  el.className = on ? "chip on" : "chip";
+  el.textContent = text;
+  el.onclick = (e) => {
+    e.stopPropagation();
+    if (onClick()) el.classList.toggle("on");
+  };
+  return el;
+}
+
+/** Ses izleri (hepsi seçili gelir, en az biri kalır) ve videoya gömülecek altyazılar (oynatıcının varsayılanı seçili gelir). */
+function trackPickers(item) {
+  const rows = [];
+  const { audio, subtitles } = item.tracks;
+  if (audio.length > 1) {
+    if (!state.audio.has(item.url)) state.audio.set(item.url, new Set(audio));
+    const picked = state.audio.get(item.url);
+    const row = document.createElement("div");
+    row.className = "tracks";
+    row.append(Object.assign(document.createElement("span"), { textContent: "Ses:" }));
+    for (const name of audio) {
+      row.append(chip(name, picked.has(name), () => {
+        if (!picked.has(name)) return picked.add(name), true;
+        if (picked.size === 1) return false;
+        return picked.delete(name), true;
+      }));
+    }
+    rows.push(row);
+  }
+  if (subtitles.length) {
+    if (!state.subs.has(item.url)) state.subs.set(item.url, new Set(subtitles.filter((s) => s.default).map((s) => s.url)));
+    const picked = state.subs.get(item.url);
+    const row = document.createElement("div");
+    row.className = "tracks";
+    row.title = "Seçilen altyazılar videonun içine gömülür";
+    row.append(Object.assign(document.createElement("span"), { textContent: "Altyazı:" }));
+    subtitles.forEach((s, i) => {
+      row.append(chip(s.label || s.language || `${i + 1}`, picked.has(s.url), () => {
+        if (picked.has(s.url)) picked.delete(s.url);
+        else picked.add(s.url);
+        return true;
+      }));
+    });
+    rows.push(row);
+  }
+  return rows;
+}
+
+/** Gönderilecek adres: akışta seçilen kalite (seçilmediyse en iyisi), diğerlerinde kendisi; akışta seçilen izlerle. */
 function target(item) {
-  return variantTarget(item, state.variant.get(item.url));
+  const t = variantTarget(item, state.variant.get(item.url));
+  if (t.kind !== "stream" || !item.tracks) return t;
+  const audio = state.audio.get(item.url);
+  const subs = state.subs.get(item.url) || new Set(item.tracks.subtitles.filter((s) => s.default).map((s) => s.url));
+  return Object.assign(t, {
+    audioChoice: audio && audio.size < item.tracks.audio.length ? [...audio] : null,
+    subtitleChoice: item.tracks.subtitles.map((s) => Object.assign({}, s, { selected: subs.has(s.url) })),
+  });
 }
 
 function renderSelection() {

@@ -393,6 +393,26 @@
       white-space: nowrap;
     }
     .menu button:hover { background: #3d6bff; }
+    .menu .section {
+      padding: 8px 10px 3px;
+      color: #9aa3b8;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .menu label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 10px;
+      color: #fff;
+      font-weight: 500;
+      white-space: nowrap;
+      cursor: pointer;
+      border-radius: 6px;
+    }
+    .menu label:hover { background: rgba(255, 255, 255, 0.08); }
+    .menu input { margin: 0; accent-color: #3d6bff; }
   `;
 
   const overlay = { on: false, outer: true, host: null, root: null, boxes: new Map(), timer: 0, frame: 0 };
@@ -512,14 +532,18 @@
     return info;
   }
 
-  async function sendMember(box, el, choice) {
+  async function sendMember(box, el, choice, picks) {
     const main = box.main;
     const url = choice ? choice.url : mediaUrl(el);
     if (!url || main.disabled) return;
     box.menu.hidden = true;
     main.disabled = true;
     main.textContent = "Gönderiliyor…";
-    const res = await browser.runtime.sendMessage({ type: "overlay-download", url, variant: choice && choice.variant, kind: mediaKind(el), page: location.href, title: document.title })
+    const tracks = picks && choice && choice.member === picks.member ? picks : {};
+    const res = await browser.runtime.sendMessage({
+      type: "overlay-download", url, variant: choice && choice.variant, kind: mediaKind(el), page: location.href, title: document.title,
+      audio: tracks.audio ? tracks.audio() : null, subtitles: tracks.subtitles ? tracks.subtitles() : null,
+    })
       .catch((err) => ({ via: "none", error: String(err) }));
     main.textContent = res.via === "saganak" ? "Sağanak'a gönderildi"
       : res.via === "firefox" ? "Sağanak'a ulaşılamadı; Firefox ile indiriliyor"
@@ -529,6 +553,51 @@
       main.disabled = false;
       labelBox(box);
     }, 3500);
+  }
+
+  function section(text) {
+    const el = document.createElement("div");
+    el.className = "section";
+    el.textContent = text;
+    return el;
+  }
+
+  function checkRow(text, checked, onChange) {
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.checked = checked;
+    input.addEventListener("change", () => onChange(input));
+    label.append(input, document.createTextNode(text));
+    return label;
+  }
+
+  /**
+   * Ses izleri (hepsi seçili gelir; en az biri seçili kalır) ve altyazılar (oynatıcının varsayılanı seçili gelir) için
+   * onay kutuları; seçilenleri okuyan işlevleri döndürür.
+   */
+  function trackPicks(tracks, parts) {
+    const audio = new Set(tracks.audio);
+    if (tracks.audio.length > 1) {
+      parts.push(section("Ses"));
+      for (const name of tracks.audio) {
+        parts.push(checkRow(name, true, (input) => {
+          if (input.checked) audio.add(name);
+          else if (audio.size > 1) audio.delete(name);
+          else input.checked = true;
+        }));
+      }
+    }
+    const subs = tracks.subtitles.map((s) => Object.assign({}, s, { selected: !!s.default }));
+    if (subs.length) {
+      parts.push(section("Altyazı · videoya gömülür"));
+      subs.forEach((s, i) => parts.push(checkRow(s.label || s.language || `Altyazı ${i + 1}`, s.selected, (input) => { s.selected = input.checked; })));
+    }
+    return {
+      member: tracks.member,
+      audio: () => (audio.size < tracks.audio.length ? [...audio] : null),
+      subtitles: () => subs,
+    };
   }
 
   function labelBox(box) {
@@ -554,20 +623,26 @@
         return;
       }
       const members = box.members.slice();
-      const choices = await browser.runtime.sendMessage({ type: "overlay-options", members: members.map(memberInfo), page: location.href }).catch(() => []);
-      if (choices.length <= 1) {
+      const options = await browser.runtime.sendMessage({ type: "overlay-options", members: members.map(memberInfo), page: location.href })
+        .catch(() => ({ choices: [], tracks: null }));
+      const { choices, tracks } = options;
+      if (choices.length <= 1 && !tracks) {
         sendMember(box, members[0], choices[0]);
         return;
       }
-      box.menu.replaceChildren(...choices.map((choice) => {
+      const parts = [];
+      const picks = tracks ? trackPicks(tracks, parts) : null;
+      if (picks) parts.push(section(choices.length > 1 ? "Kalite · tıklayınca indirilir" : "İndir"));
+      for (const choice of choices) {
         const entry = document.createElement("button");
         entry.textContent = choice.label;
         entry.addEventListener("click", (ev) => {
           ev.preventDefault();
-          sendMember(box, members[choice.member], choice);
+          sendMember(box, members[choice.member], choice, picks);
         });
-        return entry;
-      }));
+        parts.push(entry);
+      }
+      box.menu.replaceChildren(...parts);
       box.menu.hidden = false;
     });
     return box;
