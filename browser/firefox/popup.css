@@ -169,3 +169,13 @@ footer {
   padding: 10px 14px 14px;
   border-top: 1px solid var(--outline);
 }
+
+.overlay-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 16px 8px;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}

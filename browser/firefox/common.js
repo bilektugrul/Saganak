@@ -76,6 +76,14 @@ function fileNameOf(url, disposition) {
   }
 }
 
+/** Akışta gönderilecek kalite: seçilen, seçilmediyse en iyisi (ilk); diğer öğelerde öğenin kendisi. */
+function variantTarget(item, chosenUrl) {
+  if (item.kind !== "stream" || !item.variants || !item.variants.length) return item;
+  const v = item.variants.find((x) => x.url === chosenUrl) || item.variants[0];
+  // Tek dosyalı DASH temsili doğrudan indirilebilir; değilse ana liste ve seçilen kalite birlikte gider.
+  return Object.assign({}, item, { url: v.direct ? v.url : item.url, variantUrl: v.url, variantLabel: v.label, kind: v.direct ? "video" : "stream" });
+}
+
 function formatBytes(n) {
   if (n == null || n < 0) return "";
   const units = ["B", "KB", "MB", "GB", "TB"];

@@ -271,6 +271,14 @@ function onMessage(msg, sender) {
     case "bypass":
       bypassUntil = Date.now() + 5000;
       return undefined;
+    case "overlay-get":
+      return overlayReady.then(() => overlayTabs.has(msg.tabId));
+    case "overlay-set":
+      return overlayReady.then(() => setOverlay(msg.tabId, msg.on));
+    case "overlay-state":
+      return overlayReady.then(() => !!sender.tab && overlayTabs.has(sender.tab.id));
+    case "overlay-download":
+      return sender.tab ? overlayDownload(sender.tab.id, msg) : Promise.resolve({ via: "none" });
   }
   return undefined;
 }
@@ -599,6 +607,53 @@ async function downloadWithFirefox(items, folder) {
     }
   }
   return { started, skipped };
+}
+
+// --- Öğelerin üstündeki indirme düğmesi ---
+// Sekme başına açılır ve kapatılana ya da sekme kapanana kadar sekmede açılan her sayfada kalır.
+
+const overlayTabs = new Set();
+const overlayReady = browser.storage.session.get("overlayTabs")
+  .then((r) => { for (const id of r.overlayTabs || []) overlayTabs.add(id); })
+  .catch(() => {});
+
+function saveOverlayTabs() {
+  browser.storage.session.set({ overlayTabs: [...overlayTabs] }).catch(() => {});
+}
+
+browser.tabs.onRemoved.addListener((tabId) => overlayReady.then(() => {
+  if (overlayTabs.delete(tabId)) saveOverlayTabs();
+}));
+
+function setOverlay(tabId, on) {
+  if (on) overlayTabs.add(tabId);
+  else overlayTabs.delete(tabId);
+  saveOverlayTabs();
+  // Çerçevesiz gönderim sekmedeki bütün çerçevelere gider; gömülü oynatıcılar da düğmesini alır.
+  browser.tabs.sendMessage(tabId, { type: "overlay", on }).catch(() => {});
+  return on;
+}
+
+/** Düğmesine basılan öğenin asıl kaynağını bulup Sağanak'a gönderir. */
+async function overlayDownload(tabId, msg) {
+  const t = tabState(tabId);
+  let item = null;
+  if (msg.url.startsWith("blob:")) {
+    // Oynatıcı videoyu parça parça besliyor; blob'un bağlandığı akış ya da dosya gönderilir.
+    for (const src of t.streams.sources.values()) {
+      if (src.blob === msg.url && src.linked) item = t.items.get(src.linked);
+    }
+    const blobItem = t.items.get(msg.url);
+    if (!item && blobItem && blobItem.resolved) item = t.items.get(blobItem.resolved);
+    if (!item) return { via: "none", error: "akış henüz tanınmadı; videoyu birkaç saniye oynatıp yeniden deneyin" };
+  } else {
+    item = t.items.get(msg.url) || { url: msg.url, kind: kindOf(msg.url) || msg.kind, name: null };
+    const ext = extensionOf(msg.url);
+    if (ext === "m3u8" && !item.streamType) item = Object.assign({}, item, { kind: "stream", streamType: "HLS" });
+    if (ext === "mpd" && !item.streamType) item = Object.assign({}, item, { kind: "stream", streamType: "DASH" });
+  }
+  item = variantTarget(Object.assign({ referer: msg.page }, item), null);
+  return download([item], t.title || msg.title, tabId);
 }
 
 // --- Sağ tık menüsü ---

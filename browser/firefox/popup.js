@@ -141,11 +141,7 @@ function variantPicker(item) {
 
 /** Gönderilecek adres: akışta seçilen kalite (seçilmediyse en iyisi), diğerlerinde kendisi. */
 function target(item) {
-  if (item.kind !== "stream" || !item.variants || !item.variants.length) return item;
-  const chosen = state.variant.get(item.url) || item.variants[0].url;
-  const v = item.variants.find((x) => x.url === chosen) || item.variants[0];
-  // Tek dosyalı DASH temsili doğrudan indirilebilir; değilse ana liste ve seçilen kalite birlikte gider.
-  return Object.assign({}, item, { url: v.direct ? v.url : item.url, variantUrl: v.url, variantLabel: v.label, kind: v.direct ? "video" : "stream" });
+  return variantTarget(item, state.variant.get(item.url));
 }
 
 function renderSelection() {
@@ -201,6 +197,8 @@ async function init() {
   $("minSize").value = String(settings.popupMinSize);
   $("minDim").value = String(settings.popupMinDim);
   $("options").onclick = () => browser.runtime.openOptionsPage();
+  $("overlay").checked = await browser.runtime.sendMessage({ type: "overlay-get", tabId: state.tabId });
+  $("overlay").onchange = () => browser.runtime.sendMessage({ type: "overlay-set", tabId: state.tabId, on: $("overlay").checked });
   $("expand").onclick = async () => {
     await browser.tabs.create({ url: browser.runtime.getURL(`popup.html?tab=${state.tabId}`) });
     window.close();

@@ -322,6 +322,8 @@
       return Promise.resolve({ ok: true });
     } else if (msg.type === "deep-state" && window === window.top) {
       return Promise.resolve(deep ? deep.state : null);
+    } else if (msg.type === "overlay") {
+      setOverlay(msg.on);
     }
     return undefined;
   });
@@ -340,6 +342,130 @@
     browser.runtime.sendMessage({ type: "stream-event", event, page: location.href }).catch(() => {});
   });
 
+  // --- Öğelerin üstündeki "Sağanak ile indir" düğmesi ---
+  // Sayfanın stilleri karışmasın diye düğmeler kapalı bir Shadow DOM'da, öğelerin ekrandaki yerine sabitlenerek çizilir.
+
+  const OVERLAY_LABEL = "Sağanak ile indir";
+  const OVERLAY_STYLE = `
+    button {
+      position: fixed;
+      transform: translateX(-100%);
+      max-width: 300px;
+      pointer-events: auto;
+      font: 600 12px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: #fff;
+      background: #3d6bff;
+      border: 0;
+      border-radius: 999px;
+      padding: 6px 12px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+      cursor: pointer;
+      opacity: 0.92;
+      text-align: left;
+    }
+    button:hover { opacity: 1; }
+    button[disabled] { cursor: default; border-radius: 12px; }
+  `;
+
+  const overlay = { on: false, host: null, root: null, buttons: new Map(), timer: 0, frame: 0 };
+
+  function mediaUrl(el) {
+    if (el.tagName === "IMG") return absolute(largestFromSrcset(el.getAttribute("srcset")) || el.currentSrc || el.src);
+    const source = el.querySelector("source[src]");
+    return absolute(el.currentSrc || el.src || (source && source.src));
+  }
+
+  function overlayCandidate(el, rect) {
+    if (rect.bottom <= 0 || rect.right <= 0 || rect.top >= innerHeight || rect.left >= innerWidth) return false;
+    if (el.tagName === "IMG") return rect.width >= 150 && rect.height >= 150 && el.naturalWidth >= 200;
+    if (el.tagName === "AUDIO") return rect.width >= 150 && rect.height >= 20;
+    return rect.width >= 160 && rect.height >= 90;
+  }
+
+  function overlayButton(el) {
+    const button = document.createElement("button");
+    button.textContent = OVERLAY_LABEL;
+    // Oynatıcı tıklamayı oynat/duraklat sanmasın.
+    for (const type of ["pointerdown", "pointerup", "mousedown", "mouseup", "dblclick"]) {
+      button.addEventListener(type, (e) => e.stopPropagation());
+    }
+    button.addEventListener("click", async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const url = mediaUrl(el);
+      if (!url || button.disabled) return;
+      button.disabled = true;
+      button.textContent = "Gönderiliyor…";
+      const kind = el.tagName === "IMG" ? "image" : el.tagName === "AUDIO" ? "audio" : "video";
+      const res = await browser.runtime.sendMessage({ type: "overlay-download", url, kind, page: location.href, title: document.title })
+        .catch((err) => ({ via: "none", error: String(err) }));
+      button.textContent = res.via === "saganak" ? "Sağanak'a gönderildi"
+        : res.via === "firefox" ? "Sağanak'a ulaşılamadı; Firefox ile indiriliyor"
+        : res.error ? `İndirilemedi: ${res.error}`
+        : res.skipped ? "Bu akış indirilemiyor (DRM ya da canlı yayın)" : "İndirilemedi";
+      setTimeout(() => {
+        button.disabled = false;
+        button.textContent = OVERLAY_LABEL;
+      }, 3500);
+    });
+    return button;
+  }
+
+  function refreshOverlay() {
+    overlay.frame = 0;
+    if (!overlay.on) return;
+    if (!overlay.host) {
+      overlay.host = document.createElement("saganak-overlay");
+      overlay.host.style.cssText = "all: initial; position: fixed; inset: 0; pointer-events: none; z-index: 2147483647;";
+      overlay.root = overlay.host.attachShadow({ mode: "closed" });
+      const style = document.createElement("style");
+      style.textContent = OVERLAY_STYLE;
+      overlay.root.append(style);
+    }
+    if (!overlay.host.isConnected) document.documentElement.append(overlay.host);
+    const shown = new Set();
+    for (const el of document.querySelectorAll("video, audio, img")) {
+      const rect = el.getBoundingClientRect();
+      if (!overlayCandidate(el, rect) || !mediaUrl(el)) continue;
+      shown.add(el);
+      let button = overlay.buttons.get(el);
+      if (!button) {
+        button = overlayButton(el);
+        overlay.buttons.set(el, button);
+        overlay.root.append(button);
+      }
+      button.style.top = `${Math.max(rect.top, 0) + 8}px`;
+      button.style.left = `${Math.min(rect.right, innerWidth) - 8}px`;
+    }
+    for (const [el, button] of overlay.buttons) {
+      if (!shown.has(el)) {
+        button.remove();
+        overlay.buttons.delete(el);
+      }
+    }
+  }
+
+  function scheduleOverlay() {
+    if (overlay.on && !overlay.frame) overlay.frame = requestAnimationFrame(refreshOverlay);
+  }
+
+  function setOverlay(on) {
+    overlay.on = on;
+    clearInterval(overlay.timer);
+    if (on) {
+      // Oynatıcılar boyut ve yer değiştirebilir; kaydırma dışında da arada bir yeniden yerleştirilir.
+      overlay.timer = setInterval(scheduleOverlay, 500);
+      scheduleOverlay();
+      return;
+    }
+    for (const button of overlay.buttons.values()) button.remove();
+    overlay.buttons.clear();
+    if (overlay.host) overlay.host.remove();
+  }
+
+  addEventListener("scroll", scheduleOverlay, { capture: true, passive: true });
+  addEventListener("resize", scheduleOverlay, { passive: true });
+
   function start() {
     scanAll();
     observer.observe(document.documentElement, {
@@ -348,6 +474,7 @@
       attributes: true,
       attributeFilter: ["src", "srcset", "href", "poster", ...LAZY_ATTRIBUTES],
     });
+    browser.runtime.sendMessage({ type: "overlay-state" }).then((on) => setOverlay(!!on), () => {});
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
