@@ -165,8 +165,8 @@ class DesktopAppTest {
 
         missing -= 37
         app.controller.retryStreamSegments(review.id, 0, setOf(37))
-        waitFor(app) { it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.CONNECTING }
-        val again = waitFor(app) { it.status == DownloadStatus.REVIEW }
+        // Tek parçalık deneme çok kısa sürdüğünden ara durum kaçabilir; parçanın baytları eklenince yeniden incelemeye döner.
+        val again = waitFor(app) { it.status == DownloadStatus.REVIEW && it.downloadedBytes > review.downloadedBytes }
         assertEquals(listOf(20), app.controller.streamSegments(again.id)!!.single().segments.filter { it.status == StreamSegmentStatus.FAILED }.map { it.index })
 
         render(app, "stream.png", 430, 900) { vm -> StreamScreen(vm, again.id) {} }
