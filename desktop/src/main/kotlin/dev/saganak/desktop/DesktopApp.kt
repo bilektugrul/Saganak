@@ -18,6 +18,7 @@ import dev.saganak.data.DownloadRepository
 import dev.saganak.data.ErrorKind
 import dev.saganak.data.LogDb
 import dev.saganak.data.LogLevel
+import dev.saganak.data.NetType
 import dev.saganak.data.Prefs
 import dev.saganak.data.PropertiesStore
 import dev.saganak.data.StatsDb
@@ -42,6 +43,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.net.NetworkInterface
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 
 const val APP_VERSION = "0.2.6"
 
@@ -126,26 +128,67 @@ class DesktopStorage(private val dataDir: File, private val downloadsDir: File) 
     }
 }
 
-/** Masaüstünde ağ değişikliği bildirimi yok; arayüzler birkaç saniyede bir yoklanır. Kotalı bağlantı ayrımı yapılmaz. */
+/**
+ * Masaüstünde ağ değişikliği bildirimi yok; arayüzler birkaç saniyede bir yoklanır. Windows'ta bağlantının türü ve
+ * sayaçlı (tarifeli) olup olmadığı sistemden sorulur; bu sorgu yavaş olduğu için yalnızca arayüzler değişince ve
+ * dakikada bir yapılır. Diğer sistemlerde tür bilinmez ve bağlantı sayaçsız sayılır.
+ */
 class DesktopNetworkMonitor(scope: CoroutineScope) : NetworkMonitor {
 
-    private val _state = MutableStateFlow(read())
+    private val _state = MutableStateFlow(NetworkMonitor.State(connected = true, unmetered = true))
     override val state: StateFlow<NetworkMonitor.State> = _state.asStateFlow()
+    private val windows = System.getProperty("os.name").orEmpty().startsWith("Windows")
+    private var interfaces: String? = null
+    private var queriedAt = 0L
+    private var profile: Pair<NetType?, Boolean> = null to true
 
     init {
         scope.launch(Dispatchers.IO) {
             while (isActive) {
-                delay(5_000)
                 _state.value = read()
+                delay(5_000)
             }
         }
     }
 
     private fun read(): NetworkMonitor.State {
-        val connected = runCatching {
-            NetworkInterface.networkInterfaces().anyMatch { it.isUp && !it.isLoopback && it.inetAddresses().findAny().isPresent }
-        }.getOrDefault(true)
-        return NetworkMonitor.State(connected = connected, unmetered = true)
+        val now = runCatching {
+            NetworkInterface.networkInterfaces()
+                .filter { it.isUp && !it.isLoopback && it.inetAddresses().findAny().isPresent }
+                .map { it.name }.toList().sorted().joinToString(",")
+        }.getOrNull()
+        val connected = now?.isNotEmpty() ?: true
+        if (windows && connected && (now != interfaces || System.currentTimeMillis() - queriedAt > 60_000)) {
+            queryWindows()?.let { profile = it }
+            queriedAt = System.currentTimeMillis()
+        }
+        interfaces = now
+        return NetworkMonitor.State(connected = connected, unmetered = profile.second, type = profile.first)
+    }
+
+    /** İnternete çıkan bağlantının türü ve sayaçsız olup olmadığı; sorgu başarısızsa null. */
+    private fun queryWindows(): Pair<NetType?, Boolean>? = runCatching {
+        val process = ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", PROFILE_QUERY)
+            .redirectErrorStream(true).start()
+        val out = process.inputStream.bufferedReader().readText().trim()
+        if (!process.waitFor(15, TimeUnit.SECONDS)) process.destroy()
+        val parts = out.split(' ')
+        val iana = parts.getOrNull(0)?.toIntOrNull() ?: return@runCatching null
+        val cost = parts.getOrNull(1)?.toIntOrNull() ?: 0
+        val type = when (iana) {
+            6 -> NetType.WIRED
+            71 -> NetType.WIFI
+            243, 244 -> NetType.CELLULAR
+            else -> null
+        }
+        // NetworkCostType: 1 sınırsız, 2 sabit kotalı, 3 kullandıkça öde; 0 bilinmiyor.
+        type to (cost != 2 && cost != 3)
+    }.getOrNull()
+
+    private companion object {
+        const val PROFILE_QUERY =
+            "\$p=[Windows.Networking.Connectivity.NetworkInformation,Windows.Networking.Connectivity,ContentType=WindowsRuntime]::GetInternetConnectionProfile();" +
+                "if (\$p) { '{0} {1}' -f \$p.NetworkAdapter.IanaInterfaceType, [int]\$p.GetConnectionCost().NetworkCostType }"
     }
 }
 

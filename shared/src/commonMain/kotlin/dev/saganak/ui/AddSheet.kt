@@ -85,6 +85,10 @@ import dev.saganak.data.DownloadItem
 import dev.saganak.data.DownloadStatus
 import dev.saganak.data.Settings
 import dev.saganak.data.StorageKind
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import dev.saganak.core.netTypeLabel
+import dev.saganak.data.NetType
 import dev.saganak.engine.ChecksumType
 import dev.saganak.engine.Dash
 import dev.saganak.engine.DownloadError
@@ -119,7 +123,10 @@ class AddForm(settings: Settings, initial: AddRequest) {
     var dirRef by mutableStateOf(settings.storageDir)
     var speedLimitKb by mutableStateOf("")
     var scheduleAt by mutableLongStateOf(0L)
-    var wifiOnly by mutableStateOf(settings.wifiOnly)
+    var avoidMetered by mutableStateOf(settings.avoidMetered)
+    var networks by mutableStateOf(settings.allowedNetworks)
+    /** Bağlantı kuralı değiştirildiyse indirmeye kendi kuralı yazılır; değilse ayarlardaki kurala uyar. */
+    var networkEdited by mutableStateOf(false)
     var startPaused by mutableStateOf(false)
     var checksumType by mutableStateOf<ChecksumType?>(null)
     var checksum by mutableStateOf("")
@@ -229,7 +236,8 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                 fileName = FileNames.fromUrl(url)?.let { FileNames.sanitize(it) } ?: "download",
                 connections = form.connections.toInt(),
                 speedLimit = limit,
-                wifiOnly = form.wifiOnly,
+                avoidMetered = form.networkEdited && form.avoidMetered,
+                allowedNetworks = form.networks.takeIf { form.networkEdited },
                 storageKind = form.kind,
                 dirRef = dirRef,
                 categorySubfolder = settings.categorySubfolders && form.kind != StorageKind.VAULT,
@@ -385,11 +393,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                     )
                     TextButton(onClick = { chooseLocation = true }) { Text(stringResource(Res.string.action_change)) }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CheckRow(stringResource(Res.string.add_wifi_only), form.wifiOnly) { form.wifiOnly = it }
-                    Spacer(Modifier.width(16.dp))
-                    CheckRow(stringResource(Res.string.add_start_paused), form.startPaused) { form.startPaused = it }
-                }
+                CheckRow(stringResource(Res.string.add_start_paused), form.startPaused) { form.startPaused = it }
             } else Card(
                 onClick = { chooseLocation = true },
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
@@ -414,7 +418,6 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                 DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(form.scheduleAt)),
             ) else stringResource(Res.string.add_schedule)
             if (!compact) {
-            ToggleRow(stringResource(Res.string.add_wifi_only), form.wifiOnly) { form.wifiOnly = it }
             ToggleRow(stringResource(Res.string.add_start_paused), form.startPaused) { form.startPaused = it }
 
             OutlinedButton(onClick = { pickSchedule = true }, modifier = Modifier.fillMaxWidth()) {
@@ -603,6 +606,11 @@ private data class Quint<A, B, C, D, E>(val a: A, val b: B, val c: C, val d: D, 
 @Composable
 private fun AdvancedOptions(form: AddForm, single: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column {
+            Text(stringResource(Res.string.add_network_rule), style = MaterialTheme.typography.titleSmall)
+            CheckRow(stringResource(Res.string.settings_avoid_metered), form.avoidMetered) { form.avoidMetered = it; form.networkEdited = true }
+            NetTypeChecks(form.networks) { form.networks = it; form.networkEdited = true }
+        }
         OutlinedTextField(
             value = form.speedLimitKb,
             onValueChange = { v -> form.speedLimitKb = v.filter { it.isDigit() }.take(8) },
@@ -663,9 +671,24 @@ private fun AdvancedOptions(form: AddForm, single: Boolean) {
     }
 }
 
+/** İzin verilen bağlantı türleri. Masaüstünde mobil veri gösterilmez (izinli kalır); en az bir tür işaretli kalır. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun NetTypeChecks(selected: Set<NetType>, onChange: (Set<NetType>) -> Unit) {
+    val shown = if (LocalPlatformUi.current.desktop) listOf(NetType.WIRED, NetType.WIFI) else listOf(NetType.WIFI, NetType.CELLULAR, NetType.WIRED)
+    FlowRow {
+        for (type in shown) {
+            CheckRow(stringResource(netTypeLabel(type)), type in selected) { on ->
+                val next = if (on) selected + type else selected - type
+                if (next.any { it in shown }) onChange(next)
+            }
+        }
+    }
+}
+
 /** Masaüstü pencerelerindeki gibi küçük onay kutusu ve yazısı. */
 @Composable
-private fun CheckRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+fun CheckRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.clickable { onChange(!checked) }.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Checkbox(checked, onChange)
         Text(title, style = MaterialTheme.typography.bodyMedium)

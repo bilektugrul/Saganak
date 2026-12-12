@@ -37,6 +37,7 @@ class DownloadDb(driver: SQLiteDriver, path: String) : SqlDatabase(driver, path,
                 connections INTEGER NOT NULL DEFAULT 8,
                 speed_limit INTEGER NOT NULL DEFAULT 0,
                 wifi_only INTEGER NOT NULL DEFAULT 0,
+                networks TEXT,
                 storage_kind TEXT NOT NULL,
                 dir_ref TEXT,
                 sub_dir TEXT,
@@ -61,6 +62,7 @@ class DownloadDb(driver: SQLiteDriver, path: String) : SqlDatabase(driver, path,
 
     override fun onUpgrade(db: SQLiteConnection, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) db.execSQL("ALTER TABLE downloads ADD COLUMN active_ms INTEGER NOT NULL DEFAULT 0")
+        if (oldVersion < 3) db.execSQL("ALTER TABLE downloads ADD COLUMN networks TEXT")
     }
 
     fun loadAll(): List<DownloadItem> = use { it.query("SELECT * FROM downloads ORDER BY created_at DESC") { r -> r.toItem() } }
@@ -91,7 +93,8 @@ class DownloadDb(driver: SQLiteDriver, path: String) : SqlDatabase(driver, path,
         "last_modified" to lastModified,
         "connections" to connections,
         "speed_limit" to speedLimit,
-        "wifi_only" to wifiOnly,
+        "wifi_only" to avoidMetered,
+        "networks" to allowedNetworks?.joinToString(",") { it.name },
         "storage_kind" to storageKind.name,
         "dir_ref" to dirRef,
         "sub_dir" to subDir,
@@ -127,7 +130,8 @@ class DownloadDb(driver: SQLiteDriver, path: String) : SqlDatabase(driver, path,
         lastModified = str("last_modified"),
         connections = int("connections"),
         speedLimit = long("speed_limit"),
-        wifiOnly = long("wifi_only") != 0L,
+        avoidMetered = long("wifi_only") != 0L,
+        allowedNetworks = str("networks")?.let(::netTypesOf),
         storageKind = enumOr(str("storage_kind"), StorageKind.DEFAULT),
         dirRef = str("dir_ref"),
         subDir = str("sub_dir"),
@@ -151,7 +155,7 @@ class DownloadDb(driver: SQLiteDriver, path: String) : SqlDatabase(driver, path,
         enumValues<E>().firstOrNull { it.name == name } ?: fallback
 
     companion object {
-        private const val VERSION = 2
+        private const val VERSION = 3
 
         fun RequestOptions.toJson(): String = buildJsonObject {
             userAgent?.let { put("ua", it) }

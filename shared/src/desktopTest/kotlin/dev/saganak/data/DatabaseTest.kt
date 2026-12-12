@@ -20,7 +20,7 @@ class DatabaseTest {
         val db = DownloadDb(BundledSQLiteDriver(), path("downloads.db"))
         val item = DownloadItem(
             url = "https://example.com/a.mkv", fileName = "a.mkv", totalBytes = 1000, status = DownloadStatus.PAUSED,
-            resumeSupport = ResumeSupport.SUPPORTED, wifiOnly = true,
+            resumeSupport = ResumeSupport.SUPPORTED, avoidMetered = true, allowedNetworks = setOf(NetType.WIFI),
             options = RequestOptions(userAgent = "UA", cookies = "a=1; b=2", headers = mapOf("X-Test" to "1")),
             checksumType = ChecksumType.SHA256, errorKind = ErrorKind.CHALLENGE, errorMessage = "HTTP 403",
         )

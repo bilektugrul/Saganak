@@ -10,6 +10,15 @@ enum class SortOrder { DATE_DESC, DATE_ASC, NAME, SIZE, PROGRESS }
 
 data class UserAgentPreset(val name: String, val value: String)
 
+/** Bağlantının türü; indirmeler yalnızca izin verilen türlerde yapılır. */
+enum class NetType { WIRED, WIFI, CELLULAR }
+
+/** İndirmenin yapılabileceği bağlantılar: [avoidMetered] sayaçlı (kotalı) bağlantıları dışlar, [types] izin verilen türlerdir. */
+data class NetworkRule(val avoidMetered: Boolean = false, val types: Set<NetType> = NetType.entries.toSet())
+
+fun netTypesOf(text: String): Set<NetType> =
+    text.split(',').mapNotNull { n -> NetType.entries.firstOrNull { it.name == n.trim() } }.toSet()
+
 val DefaultUserAgents: List<UserAgentPreset> = listOf(
     UserAgentPreset("Android (Chrome)", Http.ANDROID_USER_AGENT),
     UserAgentPreset("Windows (Chrome)", Http.WINDOWS_USER_AGENT),
@@ -32,7 +41,9 @@ data class Settings(
     val maxConcurrent: Int = 3,
     val defaultConnections: Int = 8,
     val globalSpeedLimit: Long = 0,
-    val wifiOnly: Boolean = false,
+    /** Sayaçlı bağlantıda indirme yapılmaz. */
+    val avoidMetered: Boolean = false,
+    val allowedNetworks: Set<NetType> = NetType.entries.toSet(),
     val autoRetries: Int = 5,
     val restartNonResumable: Boolean = true,
     val useHttp2: Boolean = false,
@@ -54,6 +65,8 @@ data class Settings(
     /** Varsayılan kimliğin listedeki adı; null ise platformun kendi kimliği. */
     val defaultUserAgent: String? = null,
 ) {
+    val networkRule: NetworkRule get() = NetworkRule(avoidMetered, allowedNetworks)
+
     val effectiveUserAgent: String
         get() = userAgents.firstOrNull { it.name == defaultUserAgent }?.value ?: Http.platformUserAgent
 }

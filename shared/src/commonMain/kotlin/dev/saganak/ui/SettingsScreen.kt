@@ -114,7 +114,7 @@ enum class SettingsCategory {
                 clipboardDetection = d.clipboardDetection, deleteMode = d.deleteMode,
             )
             NETWORK -> settings.copy(
-                globalSpeedLimit = d.globalSpeedLimit, wifiOnly = d.wifiOnly, useHttp2 = d.useHttp2, receiveLinks = d.receiveLinks,
+                globalSpeedLimit = d.globalSpeedLimit, avoidMetered = d.avoidMetered, allowedNetworks = d.allowedNetworks, useHttp2 = d.useHttp2, receiveLinks = d.receiveLinks,
                 userAgents = d.userAgents, defaultUserAgent = d.defaultUserAgent,
             )
             STORAGE -> settings.copy(
@@ -388,8 +388,13 @@ private fun NetworkSection(s: Settings, update: Update) {
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
     )
-    ToggleRow(stringResource(Res.string.settings_wifi_only), s.wifiOnly, stringResource(Res.string.settings_wifi_only_desc)) { v ->
-        update { it.copy(wifiOnly = v) }
+    ToggleRow(stringResource(Res.string.settings_avoid_metered), s.avoidMetered, stringResource(Res.string.settings_avoid_metered_desc)) { v ->
+        update { it.copy(avoidMetered = v) }
+    }
+    Column {
+        Text(stringResource(Res.string.settings_networks), style = MaterialTheme.typography.bodyLarge)
+        Text(stringResource(Res.string.settings_networks_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        NetTypeChecks(s.allowedNetworks) { types -> update { it.copy(allowedNetworks = types) } }
     }
     ToggleRow(stringResource(Res.string.settings_http2), s.useHttp2, stringResource(Res.string.settings_http2_desc)) { v ->
         update { it.copy(useHttp2 = v) }

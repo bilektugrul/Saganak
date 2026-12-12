@@ -50,7 +50,6 @@
     <string name="add_probing">Bağlantı analiz ediliyor…</string>
     <string name="add_connections">Bağlantı sayısı</string>
     <string name="add_location">Konum</string>
-    <string name="add_wifi_only">Yalnızca Wi-Fi'da indir</string>
     <string name="add_start_paused">Kuyruğa ekle, şimdi başlatma</string>
     <string name="add_schedule">Zamanla</string>
     <string name="add_scheduled_at">Başlangıç: %1$s</string>
@@ -281,8 +280,6 @@
     <string name="settings_max_concurrent">Aynı anda indirme</string>
     <string name="settings_default_connections">Varsayılan bağlantı sayısı</string>
     <string name="settings_global_limit">Toplam hız sınırı (KB/s)</string>
-    <string name="settings_wifi_only">Yalnızca Wi-Fi</string>
-    <string name="settings_wifi_only_desc">Mobil veride tüm indirmeler bekler</string>
     <string name="settings_retries">Otomatik yeniden deneme</string>
     <string name="settings_restart_nonresumable">Devam desteklemeyenleri baştan başlat</string>
     <string name="settings_restart_nonresumable_desc">Bağlantı koparsa indirme kendiliğinden baştan başlar</string>
@@ -290,6 +287,14 @@
     <string name="settings_auto_resume_desc">Uygulama ya da telefon yeniden açıldığında</string>
     <string name="settings_preallocate">Alanı önceden ayır</string>
     <string name="settings_preallocate_desc">Yer yoksa indirme başında hata verir</string>
+    <string name="net_wired">Kablolu</string>
+    <string name="net_wifi">Wi-Fi</string>
+    <string name="net_cellular">Mobil veri (şebeke)</string>
+    <string name="settings_avoid_metered">Sayaçlı bağlantıda indirme yapma</string>
+    <string name="settings_avoid_metered_desc">Kotalı bağlantılarda (mobil veri, telefondan paylaşılan internet ya da Windows'ta tarifeli olarak işaretlenen ağ) indirmeler bekler.</string>
+    <string name="settings_networks">İzin verilen bağlantılar</string>
+    <string name="settings_networks_desc">İşaretli olmayan bağlantı türünde indirmeler bekler.</string>
+    <string name="add_network_rule">Bu indirmenin bağlantı kuralı</string>
     <string name="settings_http2">HTTP/2 kullan</string>
     <string name="settings_http2_desc">Kapalıyken her bağlantı ayrı TCP bağlantısı açar (genelde daha hızlı)</string>
     <string name="settings_user_agents">Tarayıcı kimlikleri</string>
@@ -410,8 +415,8 @@
     <string name="thread_refused_wait">Reddedildi · %1$s sonra tekrar</string>
     <string name="log_net_state">Ağ durumu: %1$s</string>
     <string name="log_net_none">bağlantı yok</string>
-    <string name="log_net_unmetered">bağlı · ölçüsüz</string>
-    <string name="log_net_metered">bağlı · ölçülü</string>
+    <string name="log_net_unmetered">sayaçsız</string>
+    <string name="log_net_metered">sayaçlı</string>
     <string name="log_added">Eklendi · %1$d bağlantı</string>
     <string name="log_scheduled">%1$s için zamanlandı</string>
     <string name="log_started">Başladı</string>
@@ -444,7 +449,7 @@
     <string name="log_link_refreshed_restart">Bağlantı yenilendi; dosya farklı olduğu için baştan başlıyor</string>
     <string name="log_link_refresh_failed">Yeni bağlantı analiz edilemedi</string>
     <string name="log_waiting_network">Ağ bağlantısı bekleniyor</string>
-    <string name="log_waiting_wifi">Wi-Fi bekleniyor (yalnızca Wi-Fi açık)</string>
+    <string name="log_waiting_wifi">Uygun bağlantı bekleniyor (bağlantı kuralı)</string>
     <string name="log_network_back">Ağ geri geldi</string>
     <string name="log_system_timeout">Android ön plan servis süresi doldu</string>
     <string name="log_fg_denied">İndirme servisi başlatılamadı (arka plan kısıtı)</string>

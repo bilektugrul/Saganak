@@ -53,7 +53,8 @@ class Prefs(private val sp: KeyValueStore) {
             maxConcurrent = sp.getInt("max_concurrent", d.maxConcurrent),
             defaultConnections = sp.getInt("connections", d.defaultConnections),
             globalSpeedLimit = sp.getLong("global_limit", d.globalSpeedLimit),
-            wifiOnly = sp.getBoolean("wifi_only", d.wifiOnly),
+            avoidMetered = sp.getBoolean("avoid_metered", sp.getBoolean("wifi_only", d.avoidMetered)),
+            allowedNetworks = sp.getString("networks", null)?.let(::netTypesOf)?.takeIf { it.isNotEmpty() } ?: d.allowedNetworks,
             autoRetries = sp.getInt("retries", d.autoRetries),
             restartNonResumable = sp.getBoolean("restart_nonresumable", d.restartNonResumable),
             useHttp2 = sp.getBoolean("http2", d.useHttp2),
@@ -86,7 +87,8 @@ class Prefs(private val sp: KeyValueStore) {
         putInt("max_concurrent", s.maxConcurrent)
         putInt("connections", s.defaultConnections)
         putLong("global_limit", s.globalSpeedLimit)
-        putBoolean("wifi_only", s.wifiOnly)
+        putBoolean("avoid_metered", s.avoidMetered)
+        putString("networks", s.allowedNetworks.joinToString(",") { it.name })
         putInt("retries", s.autoRetries)
         putBoolean("restart_nonresumable", s.restartNonResumable)
         putBoolean("http2", s.useHttp2)

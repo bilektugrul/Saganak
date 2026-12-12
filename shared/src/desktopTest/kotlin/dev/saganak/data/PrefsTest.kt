@@ -12,7 +12,7 @@ class PrefsTest {
         val prefs = Prefs(PropertiesStore(file))
         assertEquals(Settings(), prefs.current)
 
-        prefs.update { it.copy(themeMode = ThemeMode.DARK, globalSpeedLimit = 5_000_000_000, wifiOnly = true, storageDir = "C:\\İndirilenler") }
+        prefs.update { it.copy(themeMode = ThemeMode.DARK, globalSpeedLimit = 5_000_000_000, avoidMetered = true, allowedNetworks = setOf(NetType.WIRED), storageDir = "C:\\İndirilenler") }
         prefs.lastClipboardUrl = "https://example.com/a?b=c"
 
         val reopened = Prefs(PropertiesStore(file))

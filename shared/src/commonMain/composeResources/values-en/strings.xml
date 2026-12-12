@@ -46,7 +46,6 @@
     <string name="add_probing">Analyzing link…</string>
     <string name="add_connections">Connections</string>
     <string name="add_location">Location</string>
-    <string name="add_wifi_only">Download on Wi-Fi only</string>
     <string name="add_start_paused">Add to queue, don't start now</string>
     <string name="add_schedule">Schedule</string>
     <string name="add_scheduled_at">Starts: %1$s</string>
@@ -270,8 +269,6 @@
     <string name="settings_max_concurrent">Simultaneous downloads</string>
     <string name="settings_default_connections">Default connections</string>
     <string name="settings_global_limit">Total speed limit (KB/s)</string>
-    <string name="settings_wifi_only">Wi-Fi only</string>
-    <string name="settings_wifi_only_desc">All downloads wait while on mobile data</string>
     <string name="settings_retries">Automatic retries</string>
     <string name="settings_restart_nonresumable">Restart non-resumable downloads</string>
     <string name="settings_restart_nonresumable_desc">Start over automatically if the connection drops</string>
@@ -279,6 +276,14 @@
     <string name="settings_auto_resume_desc">When the app or phone starts again</string>
     <string name="settings_preallocate">Preallocate space</string>
     <string name="settings_preallocate_desc">Fails at the start if there is not enough space</string>
+    <string name="net_wired">Wired</string>
+    <string name="net_wifi">Wi-Fi</string>
+    <string name="net_cellular">Mobile data</string>
+    <string name="settings_avoid_metered">Don't download on metered connections</string>
+    <string name="settings_avoid_metered_desc">Downloads wait on capped connections (mobile data, a phone hotspot, or a network set as metered in Windows).</string>
+    <string name="settings_networks">Allowed connections</string>
+    <string name="settings_networks_desc">Downloads wait on unchecked connection types.</string>
+    <string name="add_network_rule">Connection rule for this download</string>
     <string name="settings_http2">Use HTTP/2</string>
     <string name="settings_http2_desc">When off, each connection opens its own TCP connection (usually faster)</string>
     <string name="settings_user_agents">User agents</string>
@@ -398,8 +403,8 @@
     <string name="thread_refused_wait">Refused · retry in %1$s</string>
     <string name="log_net_state">Network: %1$s</string>
     <string name="log_net_none">disconnected</string>
-    <string name="log_net_unmetered">connected · unmetered</string>
-    <string name="log_net_metered">connected · metered</string>
+    <string name="log_net_unmetered">unmetered</string>
+    <string name="log_net_metered">metered</string>
     <string name="log_added">Added · %1$d connections</string>
     <string name="log_scheduled">Scheduled for %1$s</string>
     <string name="log_started">Started</string>
@@ -432,7 +437,7 @@
     <string name="log_link_refreshed_restart">Link refreshed; file differs, restarting</string>
     <string name="log_link_refresh_failed">New link could not be probed</string>
     <string name="log_waiting_network">Waiting for network</string>
-    <string name="log_waiting_wifi">Waiting for Wi-Fi (Wi-Fi only is on)</string>
+    <string name="log_waiting_wifi">Waiting for an allowed connection (connection rule)</string>
     <string name="log_network_back">Network is back</string>
     <string name="log_system_timeout">Android foreground service time limit reached</string>
     <string name="log_fg_denied">Download service could not start (background restriction)</string>

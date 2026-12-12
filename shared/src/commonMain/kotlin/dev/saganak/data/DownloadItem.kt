@@ -42,7 +42,10 @@ data class DownloadItem(
     val lastModified: String? = null,
     val connections: Int = 8,
     val speedLimit: Long = 0,
-    val wifiOnly: Boolean = false,
+    /** Sayaçlı bağlantıda indirme yapılmaz; ayarlardaki kurala eklenir. */
+    val avoidMetered: Boolean = false,
+    /** İndirmenin kendi bağlantı kuralı; null ise ayarlardaki kural geçerlidir. */
+    val allowedNetworks: Set<NetType>? = null,
     val storageKind: StorageKind = StorageKind.DEFAULT,
     val dirRef: String? = null,
     val subDir: String? = null,

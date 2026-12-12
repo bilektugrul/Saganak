@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.os.Build
+import dev.saganak.data.NetType
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,7 +33,14 @@ class AndroidNetworkMonitor(context: Context) : NetworkMonitor {
 
     private fun NetworkCapabilities.toState() = NetworkMonitor.State(
         connected = hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+        // Telefonun internetini paylaşan Wi-Fi gibi kotalı ağları sistem "sayaçlı" olarak bildirir.
         unmetered = hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) ||
-            hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET),
+            Build.VERSION.SDK_INT >= 30 && hasCapability(NetworkCapabilities.NET_CAPABILITY_TEMPORARILY_NOT_METERED),
+        type = when {
+            hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) || hasTransport(NetworkCapabilities.TRANSPORT_USB) -> NetType.WIRED
+            hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> NetType.WIFI
+            hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> NetType.CELLULAR
+            else -> null
+        },
     )
 }

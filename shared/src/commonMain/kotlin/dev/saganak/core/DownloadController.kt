@@ -6,7 +6,9 @@ import dev.saganak.data.DownloadItem
 import dev.saganak.data.DownloadRepository
 import dev.saganak.data.DownloadStatus
 import dev.saganak.data.ErrorKind
+import dev.saganak.data.NetworkRule
 import dev.saganak.data.Prefs
+import dev.saganak.data.Settings
 import dev.saganak.engine.ChecksumType
 import dev.saganak.engine.Checksums
 import dev.saganak.engine.DownloadError
@@ -178,11 +180,10 @@ class DownloadController(
         }
         scope.launch {
             network.state.collect { n ->
-                val text = when {
-                    !n.connected -> str(Res.string.log_net_none)
-                    n.unmetered -> str(Res.string.log_net_unmetered)
-                    else -> str(Res.string.log_net_metered)
-                }
+                val text = if (!n.connected) str(Res.string.log_net_none) else listOfNotNull(
+                    n.type?.let { str(netTypeLabel(it)) },
+                    str(if (n.unmetered) Res.string.log_net_unmetered else Res.string.log_net_metered),
+                ).joinToString(" · ")
                 log.log(LogLevel.DEBUG, LogCategory.NETWORK, Res.string.log_net_state, text)
             }
         }
@@ -996,15 +997,17 @@ class DownloadController(
 
     private suspend fun awaitNetwork(r: Running) {
         val id = r.id
-        val itemWifi = repo.get(id)?.wifiOnly == true
-        if (network.state.value.allows(itemWifi || prefs.current.wifiOnly)) return
+        val item = repo.get(id) ?: return
+        fun rule(s: Settings) = item.allowedNetworks?.let { NetworkRule(item.avoidMetered, it) }
+            ?: s.networkRule.let { if (item.avoidMetered) it.copy(avoidMetered = true) else it }
+        if (network.state.value.allows(rule(prefs.current))) return
         setStatus(id, DownloadStatus.WAITING_NETWORK)
         val waiting = repo.get(id)
         log.log(
             LogLevel.WARN, LogCategory.NETWORK,
             if (network.state.value.connected) Res.string.log_waiting_wifi else Res.string.log_waiting_network, item = waiting,
         )
-        combine(network.state, prefs.settings) { n, s -> n.allows(itemWifi || s.wifiOnly) }.first { it }
+        combine(network.state, prefs.settings) { n, s -> n.allows(rule(s)) }.first { it }
         log.log(LogLevel.INFO, LogCategory.NETWORK, Res.string.log_network_back, item = waiting)
         repo.update(id) {
             if (it.status != DownloadStatus.WAITING_NETWORK) it
