@@ -160,6 +160,10 @@ class DownloadController(
     val activeIds: StateFlow<Set<Long>> = _activeIds.asStateFlow()
 
     private val globalThrottle = Throttle(prefs.current.globalSpeedLimit)
+
+    init {
+        Http.defaultUserAgent = prefs.current.effectiveUserAgent
+    }
     private val rateGates = HashMap<String, RateGate>()
     @Volatile private var client = Http.newClient(useHttp2 = prefs.current.useHttp2)
     private var clientHttp2 = prefs.current.useHttp2
@@ -184,6 +188,7 @@ class DownloadController(
         scope.launch {
             prefs.settings.drop(1).collect { s ->
                 if (globalThrottle.bytesPerSecond != s.globalSpeedLimit) globalThrottle.bytesPerSecond = s.globalSpeedLimit
+                Http.defaultUserAgent = s.effectiveUserAgent
                 if (clientHttp2 != s.useHttp2) {
                     clientHttp2 = s.useHttp2
                     client = Http.newClient(useHttp2 = s.useHttp2)

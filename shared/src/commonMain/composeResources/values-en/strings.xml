@@ -268,6 +268,13 @@
     <string name="settings_preallocate_desc">Fails at the start if there is not enough space</string>
     <string name="settings_http2">Use HTTP/2</string>
     <string name="settings_http2_desc">When off, each connection opens its own TCP connection (usually faster)</string>
+    <string name="settings_user_agents">User agents</string>
+    <string name="settings_user_agents_desc">The browser identity (User-Agent) sent to servers. The selected one is the default for new downloads; it can be changed per download in the add window.</string>
+    <string name="settings_ua_auto">Automatic</string>
+    <string name="settings_ua_add">Add user agent</string>
+    <string name="settings_ua_edit">Edit user agent</string>
+    <string name="settings_ua_name">Name</string>
+    <string name="settings_ua_name_taken">A user agent with this name already exists</string>
     <string name="settings_notify_each">Notification per download</string>
     <string name="settings_storage">Storage</string>
     <string name="settings_location">Default location</string>

@@ -28,7 +28,10 @@ import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Info
@@ -66,6 +69,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -77,6 +81,8 @@ import dev.saganak.data.ListDensity
 import dev.saganak.data.Settings
 import dev.saganak.data.StorageKind
 import dev.saganak.data.ThemeMode
+import dev.saganak.data.UserAgentPreset
+import dev.saganak.engine.Http
 import dev.saganak.ui.theme.Accents
 import dev.saganak.ui.theme.LocalSettings
 import kotlinx.coroutines.delay
@@ -107,7 +113,10 @@ enum class SettingsCategory {
                 restartNonResumable = d.restartNonResumable, autoResume = d.autoResume, preallocate = d.preallocate,
                 clipboardDetection = d.clipboardDetection, deleteMode = d.deleteMode,
             )
-            NETWORK -> settings.copy(globalSpeedLimit = d.globalSpeedLimit, wifiOnly = d.wifiOnly, useHttp2 = d.useHttp2, receiveLinks = d.receiveLinks)
+            NETWORK -> settings.copy(
+                globalSpeedLimit = d.globalSpeedLimit, wifiOnly = d.wifiOnly, useHttp2 = d.useHttp2, receiveLinks = d.receiveLinks,
+                userAgents = d.userAgents, defaultUserAgent = d.defaultUserAgent,
+            )
             STORAGE -> settings.copy(
                 storageKind = d.storageKind, storageDir = d.storageDir, hideDefaultFolder = d.hideDefaultFolder,
                 categorySubfolders = d.categorySubfolders, conflictPolicy = d.conflictPolicy,
@@ -386,6 +395,116 @@ private fun NetworkSection(s: Settings, update: Update) {
         update { it.copy(useHttp2 = v) }
     }
     LinkReceiverRows(s, update)
+    UserAgentRows(s, update)
+}
+
+@Composable
+private fun UserAgentRows(s: Settings, update: Update) {
+    /** Düzenlenen kimliğin sırası; yeni kimlik için -1. */
+    var editing by remember { mutableStateOf<Int?>(null) }
+    Column {
+        Label(stringResource(Res.string.settings_user_agents))
+        Text(
+            stringResource(Res.string.settings_user_agents_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        AgentRow(stringResource(Res.string.settings_ua_auto), Http.platformUserAgent, s.defaultUserAgent == null) {
+            update { it.copy(defaultUserAgent = null) }
+        }
+        s.userAgents.forEachIndexed { i, agent ->
+            AgentRow(
+                agent.name, agent.value, s.defaultUserAgent == agent.name,
+                onEdit = { editing = i },
+                onDelete = {
+                    update {
+                        it.copy(
+                            userAgents = it.userAgents.filterIndexed { j, _ -> j != i },
+                            defaultUserAgent = it.defaultUserAgent.takeIf { name -> name != agent.name },
+                        )
+                    }
+                },
+            ) { update { it.copy(defaultUserAgent = agent.name) } }
+        }
+        TextButton(onClick = { editing = -1 }) {
+            Icon(Icons.Default.Add, null, Modifier.padding(end = 8.dp))
+            Text(stringResource(Res.string.settings_ua_add))
+        }
+    }
+    editing?.let { i ->
+        val current = s.userAgents.getOrNull(i)
+        AgentDialog(current, taken = s.userAgents.filter { it != current }.map { it.name }, onDismiss = { editing = null }) { saved ->
+            editing = null
+            update {
+                val list = it.userAgents.toMutableList()
+                if (current != null) list[i] = saved else list += saved
+                it.copy(
+                    userAgents = list,
+                    defaultUserAgent = if (current != null && it.defaultUserAgent == current.name) saved.name else it.defaultUserAgent,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AgentRow(
+    name: String,
+    value: String,
+    selected: Boolean,
+    onEdit: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
+    onSelect: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(onClick = onSelect).padding(vertical = 4.dp),
+    ) {
+        RadioButton(selected = selected, onClick = null, modifier = Modifier.padding(horizontal = 12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(name, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        onEdit?.let { IconButton(onClick = it) { Icon(Icons.Outlined.Edit, stringResource(Res.string.settings_ua_edit)) } }
+        onDelete?.let { IconButton(onClick = it) { Icon(Icons.Outlined.Delete, stringResource(Res.string.action_delete)) } }
+    }
+}
+
+@Composable
+private fun AgentDialog(initial: UserAgentPreset?, taken: List<String>, onDismiss: () -> Unit, onSave: (UserAgentPreset) -> Unit) {
+    // Kimlikler satır satır saklandığından sekme ve satır sonu alınmaz.
+    fun clean(text: String) = text.replace(Regex("[\\t\\r\\n]+"), " ")
+    var name by remember { mutableStateOf(initial?.name.orEmpty()) }
+    var value by remember { mutableStateOf(initial?.value.orEmpty()) }
+    val nameTaken = name.trim() in taken
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(if (initial == null) Res.string.settings_ua_add else Res.string.settings_ua_edit)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    name, { name = clean(it) }, label = { Text(stringResource(Res.string.settings_ua_name)) }, singleLine = true,
+                    isError = nameTaken,
+                    supportingText = if (nameTaken) ({ Text(stringResource(Res.string.settings_ua_name_taken)) }) else null,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value, { value = clean(it) }, label = { Text("User-Agent") }, minLines = 2, maxLines = 4,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = name.isNotBlank() && value.isNotBlank() && !nameTaken,
+                onClick = { onSave(UserAgentPreset(name.trim(), value.trim())) },
+            ) { Text(stringResource(Res.string.action_ok)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
+    )
 }
 
 @Composable

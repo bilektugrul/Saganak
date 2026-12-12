@@ -16,6 +16,8 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import dev.saganak.ui.SettingsCategory
+import dev.saganak.ui.SettingsCategoryScreen
 import dev.saganak.ui.StreamScreen
 import androidx.compose.runtime.Composable
 import dev.saganak.engine.HlsProgress
@@ -190,6 +192,11 @@ class DesktopAppTest {
         out.parentFile.mkdirs()
         out.writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes)
         scene.close()
+    }
+
+    @Test fun rendersUserAgentSettings() {
+        val app = DesktopApp(File(root, "ua"), File(root, "dl-ua"))
+        render(app, "user-agents.png", 430, 1500) { vm -> SettingsCategoryScreen(vm, SettingsCategory.NETWORK) {} }
     }
 
     @Test fun rendersWindow() = runBlocking {

@@ -22,4 +22,15 @@ class PrefsTest {
         reopened.lastClipboardUrl = null
         assertNull(Prefs(PropertiesStore(file)).lastClipboardUrl)
     }
+
+    @Test fun userAgentListAndDefaultSurviveRestart() {
+        val file = Files.createTempDirectory("saganak-prefs").resolve("settings.properties").toFile()
+        val prefs = Prefs(PropertiesStore(file))
+        val mine = UserAgentPreset("Benim Firefox", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:162.0) Gecko/20100101 Firefox/162.0")
+        prefs.update { it.copy(userAgents = it.userAgents.drop(1) + mine, defaultUserAgent = mine.name) }
+
+        val reopened = Prefs(PropertiesStore(file)).current
+        assertEquals(DefaultUserAgents.drop(1) + mine, reopened.userAgents)
+        assertEquals(mine.value, reopened.effectiveUserAgent)
+    }
 }

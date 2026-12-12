@@ -1,11 +1,25 @@
 package dev.saganak.data
 
 import dev.saganak.core.DeleteMode
+import dev.saganak.engine.Http
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK, AMOLED }
 enum class ListDensity { COMFORTABLE, COMPACT }
 enum class ConflictPolicy { RENAME, OVERWRITE }
 enum class SortOrder { DATE_DESC, DATE_ASC, NAME, SIZE, PROGRESS }
+
+data class UserAgentPreset(val name: String, val value: String)
+
+val DefaultUserAgents: List<UserAgentPreset> = listOf(
+    UserAgentPreset("Android (Chrome)", Http.ANDROID_USER_AGENT),
+    UserAgentPreset("Windows (Chrome)", Http.WINDOWS_USER_AGENT),
+    UserAgentPreset("Windows (Edge)", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"),
+    UserAgentPreset("Windows (Firefox)", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:162.0) Gecko/20100101 Firefox/162.0"),
+    UserAgentPreset("macOS (Safari)", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"),
+    UserAgentPreset("iPhone (Safari)", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1"),
+    UserAgentPreset("Wget", "Wget/1.25.0"),
+    UserAgentPreset("curl", "curl/8.17.0"),
+)
 
 data class Settings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -36,4 +50,10 @@ data class Settings(
     val verboseLog: Boolean = false,
     val deleteMode: DeleteMode = DeleteMode.RECORD,
     val sortOrder: SortOrder = SortOrder.DATE_DESC,
-)
+    val userAgents: List<UserAgentPreset> = DefaultUserAgents,
+    /** Varsayılan kimliğin listedeki adı; null ise platformun kendi kimliği. */
+    val defaultUserAgent: String? = null,
+) {
+    val effectiveUserAgent: String
+        get() = userAgents.firstOrNull { it.name == defaultUserAgent }?.value ?: Http.platformUserAgent
+}

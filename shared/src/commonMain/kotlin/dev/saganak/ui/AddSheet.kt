@@ -89,7 +89,6 @@ import dev.saganak.engine.ChecksumType
 import dev.saganak.engine.DownloadError
 import dev.saganak.engine.FileNames
 import dev.saganak.engine.Format
-import dev.saganak.engine.Http
 import dev.saganak.engine.ProbeResult
 import dev.saganak.engine.RequestOptions
 import dev.saganak.engine.ResumeSupport
@@ -100,15 +99,6 @@ import kotlinx.coroutines.delay
 import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
-
-val UserAgents: List<Pair<String, String?>> = listOf(
-    "Android (Chrome)" to Http.ANDROID_USER_AGENT,
-    "Windows (Chrome)" to Http.WINDOWS_USER_AGENT,
-    "Windows (Firefox)" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:143.0) Gecko/20100101 Firefox/143.0",
-    "iPhone (Safari)" to "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1",
-    "Wget" to "Wget/1.25.0",
-    "curl" to "curl/8.15.0",
-)
 
 @Stable
 class AddForm(settings: Settings, initial: AddRequest) {
@@ -129,11 +119,10 @@ class AddForm(settings: Settings, initial: AddRequest) {
     var startPaused by mutableStateOf(false)
     var checksumType by mutableStateOf<ChecksumType?>(null)
     var checksum by mutableStateOf("")
-    var uaIndex by mutableStateOf(
-        if (initial.options.userAgent != null) UserAgents.size
-        else UserAgents.indexOfFirst { it.second == Http.defaultUserAgent }.coerceAtLeast(0)
-    )
-    var customUa by mutableStateOf(initial.options.userAgent.orEmpty())
+    val agents = settings.userAgents
+    private val defaultIndex = agents.indexOfFirst { it.value == settings.effectiveUserAgent }
+    var uaIndex by mutableStateOf(if (initial.options.userAgent != null || defaultIndex < 0) agents.size else defaultIndex)
+    var customUa by mutableStateOf(initial.options.userAgent ?: settings.effectiveUserAgent.takeIf { defaultIndex < 0 }.orEmpty())
     var referer by mutableStateOf(initial.options.referer.orEmpty())
     var cookies by mutableStateOf(initial.options.cookies.orEmpty())
     var authUser by mutableStateOf("")
@@ -151,7 +140,7 @@ class AddForm(settings: Settings, initial: AddRequest) {
         }.distinct()
 
     fun options() = RequestOptions(
-        userAgent = if (uaIndex == UserAgents.size) customUa.ifBlank { null } else UserAgents[uaIndex].second,
+        userAgent = if (uaIndex == agents.size) customUa.ifBlank { null } else agents[uaIndex].value,
         referer = referer.ifBlank { null },
         cookies = cookies.ifBlank { null },
         basicAuth = if (authUser.isNotBlank()) "$authUser:$authPass" else null,
@@ -191,7 +180,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
             form.probe = result
             if (!form.nameEdited) form.fileName = result.fileName
             result.userAgent?.let {
-                form.uaIndex = UserAgents.size
+                form.uaIndex = form.agents.size
                 form.customUa = it
             }
         } catch (e: CancellationException) {
@@ -268,7 +257,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                 verifying = false
                 if (r.cookies.isNotBlank()) form.cookies = r.cookies
                 if (r.userAgent.isNotBlank()) {
-                    form.uaIndex = UserAgents.size
+                    form.uaIndex = form.agents.size
                     form.customUa = r.userAgent
                 }
                 // Doğrulama sayfası asıl dosyaya yönlendirdiyse onun adresiyle devam edilir.
@@ -512,7 +501,7 @@ private fun AdvancedOptions(form: AddForm, single: Boolean) {
         var uaOpen by remember { mutableStateOf(false) }
         ExposedDropdownMenuBox(expanded = uaOpen, onExpandedChange = { uaOpen = it }) {
             OutlinedTextField(
-                value = if (form.uaIndex == UserAgents.size) stringResource(Res.string.add_ua_custom) else UserAgents[form.uaIndex].first,
+                value = if (form.uaIndex == form.agents.size) stringResource(Res.string.add_ua_custom) else form.agents[form.uaIndex].name,
                 onValueChange = {},
                 readOnly = true,
                 label = { Text(stringResource(Res.string.add_user_agent)) },
@@ -520,13 +509,13 @@ private fun AdvancedOptions(form: AddForm, single: Boolean) {
                 modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
             )
             ExposedDropdownMenu(expanded = uaOpen, onDismissRequest = { uaOpen = false }) {
-                UserAgents.forEachIndexed { i, (name, _) ->
-                    DropdownMenuItem(text = { Text(name) }, onClick = { form.uaIndex = i; uaOpen = false })
+                form.agents.forEachIndexed { i, agent ->
+                    DropdownMenuItem(text = { Text(agent.name) }, onClick = { form.uaIndex = i; uaOpen = false })
                 }
-                DropdownMenuItem(text = { Text(stringResource(Res.string.add_ua_custom)) }, onClick = { form.uaIndex = UserAgents.size; uaOpen = false })
+                DropdownMenuItem(text = { Text(stringResource(Res.string.add_ua_custom)) }, onClick = { form.uaIndex = form.agents.size; uaOpen = false })
             }
         }
-        if (form.uaIndex == UserAgents.size) {
+        if (form.uaIndex == form.agents.size) {
             OutlinedTextField(form.customUa, { form.customUa = it }, label = { Text(stringResource(Res.string.add_user_agent)) }, modifier = Modifier.fillMaxWidth())
         }
         OutlinedTextField(form.referer, { form.referer = it }, label = { Text("Referer") }, singleLine = true, modifier = Modifier.fillMaxWidth())

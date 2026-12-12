@@ -70,6 +70,8 @@ class Prefs(private val sp: KeyValueStore) {
             verboseLog = sp.getBoolean("verbose_log", d.verboseLog),
             deleteMode = enumOr(sp.getString("delete_mode", null), d.deleteMode),
             sortOrder = enumOr(sp.getString("sort", null), d.sortOrder),
+            userAgents = sp.getString("user_agents", null)?.let(::decodeAgents) ?: d.userAgents,
+            defaultUserAgent = sp.getString("default_ua", d.defaultUserAgent),
         )
     }
 
@@ -101,6 +103,15 @@ class Prefs(private val sp: KeyValueStore) {
         putBoolean("verbose_log", s.verboseLog)
         putString("delete_mode", s.deleteMode.name)
         putString("sort", s.sortOrder.name)
+        putString("user_agents", if (s.userAgents == DefaultUserAgents) null else encodeAgents(s.userAgents))
+        putString("default_ua", s.defaultUserAgent)
+    }
+
+    // Kimliklerde sekme ve satır sonu bulunmaz: her satır "ad<TAB>kimlik".
+    private fun encodeAgents(list: List<UserAgentPreset>) = list.joinToString("\n") { "${it.name}\t${it.value}" }
+
+    private fun decodeAgents(text: String) = text.split('\n').filter { '\t' in it }.map {
+        UserAgentPreset(it.substringBefore('\t'), it.substringAfter('\t'))
     }
 
     private inline fun <reified E : Enum<E>> enumOr(name: String?, fallback: E): E =

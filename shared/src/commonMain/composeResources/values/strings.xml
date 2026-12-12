@@ -279,6 +279,13 @@
     <string name="settings_preallocate_desc">Yer yoksa indirme başında hata verir</string>
     <string name="settings_http2">HTTP/2 kullan</string>
     <string name="settings_http2_desc">Kapalıyken her bağlantı ayrı TCP bağlantısı açar (genelde daha hızlı)</string>
+    <string name="settings_user_agents">Tarayıcı kimlikleri</string>
+    <string name="settings_user_agents_desc">Sunuculara gönderilen tarayıcı kimliği (User-Agent). Seçili olan yeni indirmelerin varsayılanıdır; ekleme penceresinde her indirme için değiştirilebilir.</string>
+    <string name="settings_ua_auto">Otomatik</string>
+    <string name="settings_ua_add">Kimlik ekle</string>
+    <string name="settings_ua_edit">Kimliği düzenle</string>
+    <string name="settings_ua_name">Ad</string>
+    <string name="settings_ua_name_taken">Bu adda bir kimlik zaten var</string>
     <string name="settings_notify_each">Her indirme için bildirim</string>
     <string name="settings_storage">Depolama</string>
     <string name="settings_location">Varsayılan konum</string>

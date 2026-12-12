@@ -132,7 +132,7 @@ fun main(args: Array<String>) {
         exitProcess(0)
     }
     runCatching { UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName()) }
-    Http.defaultUserAgent = Http.WINDOWS_USER_AGENT
+    Http.platformUserAgent = Http.WINDOWS_USER_AGENT
 
     val services = DesktopApp()
     val ui = DesktopPlatformUi(services)

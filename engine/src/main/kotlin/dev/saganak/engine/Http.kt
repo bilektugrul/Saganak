@@ -20,14 +20,17 @@ import kotlin.coroutines.resumeWithException
 object Http {
 
     const val ANDROID_USER_AGENT =
-        "Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36"
+        "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36"
     const val WINDOWS_USER_AGENT =
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
 
     /** Tarayıcı kimliğiyle gelen ama tarayıcı gibi el sıkışmayan bağlantıyı kesen sunucular için. */
     const val NEUTRAL_USER_AGENT = "Saganak"
 
-    /** İstekte kimlik verilmediğinde gönderilen; masaüstünde Windows kimliğine çevrilir. */
+    /** Ayarlarda varsayılan seçilmemişse kullanılan; masaüstünde Windows kimliğine çevrilir. */
+    @Volatile var platformUserAgent = ANDROID_USER_AGENT
+
+    /** İstekte kimlik verilmediğinde gönderilen; ayarlardaki varsayılanı izler. */
     @Volatile var defaultUserAgent = ANDROID_USER_AGENT
 
     /**
