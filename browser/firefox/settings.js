@@ -14,6 +14,7 @@ const DEFAULT_SETTINGS = {
   popupMinDim: 0,
   deepDepth: 1,
   deepMaxPages: 50,
+  overlayPosition: "outer",
   phoneAddress: "",
   phoneCode: "",
 };

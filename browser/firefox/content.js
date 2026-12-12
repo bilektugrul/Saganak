@@ -367,7 +367,17 @@
     button[disabled] { cursor: default; border-radius: 12px; }
   `;
 
-  const overlay = { on: false, host: null, root: null, buttons: new Map(), timer: 0, frame: 0 };
+  const overlay = { on: false, outer: true, host: null, root: null, buttons: new Map(), timer: 0, frame: 0 };
+
+  function readOverlayPosition(settings) {
+    overlay.outer = !settings || settings.overlayPosition !== "inner";
+    scheduleOverlay();
+  }
+
+  browser.storage.local.get("settings").then((r) => readOverlayPosition(r.settings), () => {});
+  browser.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && changes.settings) readOverlayPosition(changes.settings.newValue);
+  });
 
   function mediaUrl(el) {
     if (el.tagName === "IMG") return absolute(largestFromSrcset(el.getAttribute("srcset")) || el.currentSrc || el.src);
@@ -434,8 +444,11 @@
         overlay.buttons.set(el, button);
         overlay.root.append(button);
       }
-      button.style.top = `${Math.max(rect.top, 0) + 8}px`;
-      button.style.left = `${Math.min(rect.right, innerWidth) - 8}px`;
+      // Dışta düğme öğenin üst kenarının hemen üstünde durur; üstte yer yoksa içe girer.
+      const height = button.offsetHeight || 26;
+      const outside = overlay.outer && rect.top - height - 4 >= 0;
+      button.style.top = `${outside ? rect.top - height - 4 : Math.max(rect.top, 0) + 8}px`;
+      button.style.left = `${Math.min(rect.right, innerWidth) - (outside ? 0 : 8)}px`;
     }
     for (const [el, button] of overlay.buttons) {
       if (!shown.has(el)) {
