@@ -863,7 +863,7 @@ class DownloadController(
             rateGates.getOrPut(host) {
                 val initial = RateGate.Limits.decode(prefs.hostRate(host))
                     ?: segmentUrl?.let(::hostOf)?.let { RateGate.Limits.decode(prefs.hostRate(it)) }
-                RateGate(connections, initial = initial) { prefs.setHostRate(host, it.encode()) }
+                RateGate(connections, initial = initial?.aged()) { prefs.setHostRate(host, it.encode()) }
             }
         }
     }

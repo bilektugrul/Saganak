@@ -318,6 +318,19 @@ class HlsTest {
         val after = RateGate(8, initial = stored)
         assertTrue("yeniden açılınca yasak sürmeli: ${after.waitingMs()}", after.waitingMs() > 9 * 60_000L)
         assertEquals("eski kayıtlar okunur", RateGate.Limits(6, 1000, true, 0), RateGate.Limits.decode("6:1000:1"))
+        assertTrue(stored.at > 0)
+    }
+
+    @Test fun learnedGapFadesWithTime() {
+        val hour = 3_600_000L
+        val learned = RateGate.Limits(3, 8_000, longBan = true, bannedUntil = 10 * hour, at = 9 * hour)
+        assertEquals(learned, learned.aged(10 * hour + 30 * 60_000))
+        assertEquals(4_000L, learned.aged(11 * hour).intervalMs)
+        assertEquals(1_000L, learned.aged(13 * hour).intervalMs)
+        val old = learned.aged(20 * hour)
+        assertEquals(0L, old.intervalMs)
+        assertEquals("bağlantı sınırı kalır", 3, old.concurrent)
+        assertEquals("tarihsiz eski kayıtların aralığı kalkar", 0L, RateGate.Limits.decode("3:8008:1")!!.aged().intervalMs)
     }
 
     @Test fun knownLimitedServerGetsOneConnectionFromStart(): Unit = runBlocking {

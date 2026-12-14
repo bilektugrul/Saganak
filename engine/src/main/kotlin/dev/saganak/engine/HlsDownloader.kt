@@ -54,17 +54,30 @@ class RateGate(
     private val minIntervalMs: Long = 20,
     private val onLearned: (Limits) -> Unit = {},
 ) {
-    /** [bannedUntil]: sunucunun koyduğu yasağın bittiği an (epoch ms); uygulama yeniden açılsa da beklenir. */
-    data class Limits(val concurrent: Int, val intervalMs: Long, val longBan: Boolean = false, val bannedUntil: Long = 0) {
-        fun encode() = "$concurrent:$intervalMs:${if (longBan) 1 else 0}:$bannedUntil"
+    /**
+     * [bannedUntil]: sunucunun koyduğu yasağın bittiği an (epoch ms); uygulama yeniden açılsa da beklenir.
+     * [at]: sınırın öğrenildiği an.
+     */
+    data class Limits(
+        val concurrent: Int, val intervalMs: Long, val longBan: Boolean = false, val bannedUntil: Long = 0, val at: Long = 0,
+    ) {
+        fun encode() = "$concurrent:$intervalMs:${if (longBan) 1 else 0}:$bannedUntil:$at"
+
+        /** Sunucular kısıtlamayı zamanla kaldırır: öğrenilen istek aralığı, sınırdan sonra geçen her saatte yarıya iner. */
+        fun aged(now: Long = System.currentTimeMillis()): Limits {
+            val hours = (now - maxOf(at, bannedUntil)) / 3_600_000
+            if (hours <= 0) return this
+            val interval = intervalMs shr hours.coerceAtMost(62).toInt()
+            return copy(intervalMs = if (interval < 20) 0 else interval)
+        }
 
         companion object {
             fun decode(text: String?): Limits? {
                 val p = text?.split(':') ?: return null
-                if (p.size !in 2..4) return null
+                if (p.size !in 2..5) return null
                 return Limits(
                     p[0].toIntOrNull() ?: return null, p[1].toLongOrNull() ?: return null,
-                    p.getOrNull(2) == "1", p.getOrNull(3)?.toLongOrNull() ?: 0,
+                    p.getOrNull(2) == "1", p.getOrNull(3)?.toLongOrNull() ?: 0, p.getOrNull(4)?.toLongOrNull() ?: 0,
                 )
             }
         }
@@ -146,7 +159,7 @@ class RateGate(
                 longBan -> maxOf(floor, intervalMs * 8 / 10)
                 else -> (intervalMs * 9 / 10).let { if (it < minIntervalMs) 0 else it }
             }
-            Limits(allowed, intervalMs, longBan, pauseUntil)
+            Limits(allowed, intervalMs, longBan, pauseUntil, System.currentTimeMillis())
         }
         onLearned(learned)
     }
@@ -167,7 +180,7 @@ class RateGate(
             sinceBan = 0
             if (leftover) {
                 starts.clear()
-                return@synchronized backoff to Limits(allowed, intervalMs, longBan, pauseUntil)
+                return@synchronized backoff to Limits(allowed, intervalMs, longBan, pauseUntil, now)
             }
             everLimited = true
             strikes++
@@ -177,7 +190,7 @@ class RateGate(
             intervalMs = maxOf(intervalMs * 2, observed * if (longBan) 8 else 2, floor).coerceAtMost(60_000)
             allowed = (allowed / 2).coerceAtLeast(1)
             starts.clear()
-            backoff to Limits(allowed, intervalMs, longBan, pauseUntil)
+            backoff to Limits(allowed, intervalMs, longBan, pauseUntil, now)
         }
         onLearned(result.second)
         return result.first
