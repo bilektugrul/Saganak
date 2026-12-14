@@ -81,12 +81,16 @@ data class HlsInit(val url: String, val range: LongRange?)
 
 data class HlsSegment(val url: String, val duration: Double, val sequence: Long, val key: HlsKey?, val range: LongRange?)
 
-/** [extension]: parçalar birleşince oluşan dosyanın türü; fMP4 parçaları (EXT-X-MAP) MP4, MPEG-TS parçaları TS olur. */
+/**
+ * [extension]: parçalar birleşince oluşan dosyanın türü; fMP4 parçaları (EXT-X-MAP) MP4, MPEG-TS parçaları TS olur.
+ * [mirrors]: aynı parçaları veren yansıların adres önekleri (#NP-HOSTS, #NP-FB); biri yasaklanınca diğerinden istenir.
+ */
 data class HlsMedia(
     val segments: List<HlsSegment>,
     val endList: Boolean,
     val init: HlsInit?,
     val extension: String = if (init != null) "mp4" else "ts",
+    val mirrors: List<String> = emptyList(),
 ) : HlsPlaylist {
     val duration: Double get() = segments.sumOf { it.duration }
     val isTs: Boolean get() = extension == "ts"
@@ -173,8 +177,11 @@ object Hls {
         var range: LongRange? = null
         var lastRangeEnd = 0L
         var endList = false
+        val mirrors = LinkedHashSet<String>()
         for (line in lines) {
             when {
+                line.startsWith("#NP-HOSTS:") || line.startsWith("#NP-FB:") ->
+                    line.substringAfter(':').split('|').map { it.trim() }.filterTo(mirrors) { it.startsWith("http") }
                 line.startsWith("#EXT-X-MEDIA-SEQUENCE:") -> sequence = line.substringAfter(':').trim().toLongOrNull() ?: 0
                 line.startsWith("#EXTINF:") -> duration = line.substringAfter(':').substringBefore(',').trim().toDoubleOrNull() ?: 0.0
                 line.startsWith("#EXT-X-KEY:") -> {
@@ -199,7 +206,7 @@ object Hls {
                 }
             }
         }
-        return HlsMedia(segments, endList, init)
+        return HlsMedia(segments, endList, init, mirrors = if (mirrors.size > 1) mirrors.toList() else emptyList())
     }
 
     /** Kalitenin ses grubunda kendi listesi olan ses izleri var mı? Varsa ses bu izlerden alınır. */

@@ -333,6 +333,35 @@ class HlsTest {
         assertEquals("tarihsiz eski kayıtların aralığı kalkar", 0L, RateGate.Limits.decode("3:8008:1")!!.aged().intervalMs)
     }
 
+    /** Yasak yansı başınadır: yasaklanan yansıdaki parçalar diğer yansılardan istenir, indirme beklemez. */
+    @Test fun bannedMirrorIsReplacedByAnother(): Unit = runBlocking {
+        val bodies = (0 until 6).map { i -> ByteArray(188 * 3) { if (it % 188 == 0) 0x47 else (i + 1).toByte() } }
+        bodies.forEachIndexed { i, b -> files["/m2/f/$i.jpg"] = b; files["/m3/f/$i.jpg"] = b }
+        val banned = AtomicInteger()
+        server.createContext("/m1/") { ex ->
+            banned.incrementAndGet()
+            ex.sendResponseHeaders(429, -1)
+            ex.close()
+        }
+        val list = "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#NP-HOSTS:$base/m1/f|$base/m2/f\n#NP-FB:$base/m3/f\n" +
+            bodies.indices.joinToString("") { "#EXTINF:4,\n$base/m${if (it % 2 == 0) 1 else 2}/f/$it.jpg\n" } + "#EXT-X-ENDLIST\n"
+        files["/mirrors.txt"] = list.toByteArray()
+        val (_, media) = Hls.loadMedia(client, "$base/mirrors.txt", RequestOptions())!!
+        assertEquals(listOf("$base/m1/f", "$base/m2/f", "$base/m3/f"), media.mirrors)
+        val gates = HashMap<String, RateGate>()
+        val events = java.util.Collections.synchronizedList(ArrayList<EngineEvent>())
+        val sink = MemorySink(0)
+        HlsDownloader(
+            client, media, RequestOptions(), 4, sink,
+            gateFor = { url -> synchronized(gates) { gates.getOrPut(url.substringAfter(base).substring(0, 3)) { RateGate(4) } } },
+            onEvent = { events += it },
+        ).run()
+        assertArrayEquals(bodies.reduce { a, b -> a + b }, sink.bytes)
+        assertTrue("yasaklı yansı bir kez denenmeli: ${banned.get()}", banned.get() in 1..2)
+        assertTrue(events.any { it is EngineEvent.MirrorLimited })
+        assertTrue(events.none { it is EngineEvent.RequestLimit })
+    }
+
     @Test fun knownLimitedServerGetsOneConnectionFromStart(): Unit = runBlocking {
         publish()
         val (_, media) = Hls.loadMedia(client, "$base/high/list.txt", RequestOptions())!!

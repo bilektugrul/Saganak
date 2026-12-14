@@ -303,6 +303,8 @@ class HlsDownloader(
     private val checkpointIntervalMs: Long = 2_000,
     private val maxRetries: Int = 8,
     private val gate: RateGate = RateGate(connections),
+    /** Adresin sunucusunun istek kapısı; sınırlar sunucu başına öğrenilir. */
+    private val gateFor: (String) -> RateGate = { gate },
     /** İstek sınırı yüzünden bu kadar süre hiç parça inmezse vazgeçilir. */
     private val rateLimitGiveUpMs: Long = 15 * 60_000L,
     private val onEvent: (EngineEvent) -> Unit = {},
@@ -552,7 +554,6 @@ class HlsDownloader(
             val raw = fetch(seg.url, seg.range, i.toLong())
             pending.addAndGet(-raw.size.toLong())
             lastProgressAt = System.currentTimeMillis()
-            gate.succeeded()
             val key = seg.key
             val plain = if (key == null) raw else decrypt(raw, key, seg.sequence)
             if (media.isTs) stripDisguise(plain) else plain
@@ -571,13 +572,31 @@ class HlsDownloader(
         return null
     }
 
-    private suspend fun fetch(url: String, range: LongRange?, index: Long): ByteArray {
+    /** Adresin bağlı olduğu yansı öneki; yansı yoksa null. */
+    private fun mirrorOf(url: String): String? = media.mirrors.filter { url.startsWith(it) }.maxByOrNull { it.length }
+
+    /** Yasaklı yansıdaki parça, yasağı olmayan bir yansıdan istenir; hepsi yasaklıysa yasağı en önce biten seçilir. */
+    private fun mirrorUrl(url: String, index: Long): String {
+        val own = mirrorOf(url) ?: return url
+        if (gateFor(url).waitingMs() == 0L) return url
+        val path = url.substring(own.length)
+        val others = media.mirrors.filter { it != own }
+        val start = (index % others.size).toInt().coerceAtLeast(0)
+        val rotated = others.drop(start) + others.take(start)
+        val free = rotated.firstOrNull { gateFor(it + path).waitingMs() == 0L }
+            ?: (rotated + own).minBy { gateFor(it + path).waitingMs() }
+        return free + path
+    }
+
+    private suspend fun fetch(original: String, range: LongRange?, index: Long): ByteArray {
         var attempt = 0
         while (true) {
             networkGate()
             var received = 0L
             var retryIn = 0L
             val gated = index >= 0
+            val url = if (gated) mirrorUrl(original, index) else original
+            val gate = gateFor(url)
             if (gated) gate.acquire(index)
             active.incrementAndGet()
             try {
@@ -611,7 +630,7 @@ class HlsDownloader(
                     } catch (e: IOException) {
                         throw DownloadError.Network(e.message ?: e.javaClass.simpleName, e)
                     }
-                    if (index < 0) pending.addAndGet(-received)
+                    if (index < 0) pending.addAndGet(-received) else gate.succeeded()
                     return out.toByteArray()
                 }
             } catch (e: DownloadError.Network) {
@@ -619,9 +638,13 @@ class HlsDownloader(
                 if (e.httpCode == 429 || e.httpCode == 503) {
                     if (System.currentTimeMillis() - lastProgressAt > rateLimitGiveUpMs) throw e
                     gate.limited(e.retryAfterMs)?.let { wait ->
-                        onEvent(EngineEvent.RequestLimit(gate.interval, gate.limit, wait, e.message ?: ""))
+                        val other = mirrorOf(url) != null && mirrorUrl(original, index) != url
+                        onEvent(
+                            if (other) EngineEvent.MirrorLimited(runCatching { java.net.URI(url).host }.getOrNull() ?: url, wait)
+                            else EngineEvent.RequestLimit(gate.interval, gate.limit, wait, e.message ?: "")
+                        )
                     }
-                    retryIn = 500
+                    retryIn = if (gated && mirrorOf(url) != null) 0 else 500
                 } else {
                     attempt++
                     if (attempt > maxRetries) throw e

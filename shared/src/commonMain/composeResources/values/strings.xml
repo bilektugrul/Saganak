@@ -536,6 +536,7 @@
     <string name="log_merging">Görüntü ve %1$d ses izi ffmpeg ile birleştiriliyor</string>
     <string name="log_merging_subtitles">Görüntü, %1$d ses izi ve %2$d altyazı ffmpeg ile birleştiriliyor</string>
     <string name="log_subtitle_failed">Altyazı indirilemedi, atlandı: %1$s</string>
+    <string name="log_mirror_limited">%1$s istek sınırı koydu · parçalar %2$s boyunca diğer yansılardan indirilecek</string>
     <string name="log_request_limit">Sunucu istek sınırı koydu · istekler arası %1$s sn, %2$d bağlantı · %3$s sonra devam edilecek</string>
     <string name="log_request_wait">Sunucunun yasağı sürüyor · %1$s sonra devam edilecek</string>
     <string name="log_stream_review">%1$d parça inemedi; birleştirme için Akış Yönetimi'nde onayınız bekleniyor</string>

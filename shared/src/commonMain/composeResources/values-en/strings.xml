@@ -524,6 +524,7 @@
     <string name="log_merging">Merging video and %1$d audio tracks with ffmpeg</string>
     <string name="log_merging_subtitles">Merging video, %1$d audio tracks and %2$d subtitles with ffmpeg</string>
     <string name="log_subtitle_failed">Subtitle could not be downloaded, skipped: %1$s</string>
+    <string name="log_mirror_limited">%1$s limited requests · segments come from the other mirrors for %2$s</string>
     <string name="log_request_limit">Server limited requests · %1$s s between requests, %2$d connections · continuing in %3$s</string>
     <string name="log_request_wait">Server ban still active · continuing in %1$s</string>
     <string name="log_stream_review">%1$d segments failed; merging waits for your approval in Stream Manager</string>

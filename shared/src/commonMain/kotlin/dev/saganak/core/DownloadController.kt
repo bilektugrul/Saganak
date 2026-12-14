@@ -775,7 +775,10 @@ class DownloadController(
             listOf(sink)
         }
         val connections = item.connections.coerceIn(1, 16)
-        val gate = rateGate(item.finalUrl ?: item.url, stream.video.media.segments.firstOrNull()?.url, connections + 2 * stream.audio.size)
+        val playlist = item.finalUrl ?: item.url
+        val maxGate = connections + 2 * stream.audio.size
+        val gateFor = { url: String -> rateGate(url, playlist, maxGate) }
+        val gate = gateFor(stream.video.media.segments.firstOrNull()?.url ?: playlist)
         val downloaders = tracks.mapIndexed { i, track ->
             HlsDownloader(
                 client = client,
@@ -783,6 +786,7 @@ class DownloadController(
                 options = item.options,
                 connections = if (i == 0) connections else 2,
                 gate = gate,
+                gateFor = gateFor,
                 sink = sinks[i],
                 segmentDir = segmentDir(partRef, id, i),
                 resume = saved?.get(i),
@@ -852,20 +856,27 @@ class DownloadController(
         finish(r, item, downloader, target, partRef, merged)
     }
 
-    /** Sunucu başına ortak istek kapısı; daha önce sınır koymuş sunucuya baştan tek bağlantıyla gidilir. */
     /**
-     * Akış başına ortak istek kapısı. Anahtar listenin sunucusudur: parça sunucularının adı bölümden bölüme değişse de
-     * yasak hepsine birden uygulanır. Liste sunucusu için kayıt yoksa parça sunucusu için öğrenilmiş olan kullanılır.
+     * Parça sunucusunun istek kapısı. Anahtar alan adıdır: yasak alan adı başına konur, parça sunucularının alt alan adı
+     * bölümden bölüme değişse de aynı yasağa tabidir. Kayıt yoksa liste sunucusu için öğrenilmiş olan kullanılır.
      */
-    private fun rateGate(playlistUrl: String, segmentUrl: String?, connections: Int): RateGate {
-        val host = hostOf(playlistUrl) ?: return RateGate(connections)
+    private fun rateGate(segmentUrl: String, playlistUrl: String, connections: Int): RateGate {
+        val zone = hostOf(segmentUrl)?.let(::zoneOf) ?: return RateGate(connections)
         return synchronized(rateGates) {
-            rateGates.getOrPut(host) {
-                val initial = RateGate.Limits.decode(prefs.hostRate(host))
-                    ?: segmentUrl?.let(::hostOf)?.let { RateGate.Limits.decode(prefs.hostRate(it)) }
-                RateGate(connections, initial = initial?.aged()) { prefs.setHostRate(host, it.encode()) }
+            rateGates.getOrPut(zone) {
+                val initial = RateGate.Limits.decode(prefs.hostRate(zone))
+                    ?: hostOf(playlistUrl)?.let { RateGate.Limits.decode(prefs.hostRate(it)) }
+                RateGate(connections, initial = initial?.aged()) { prefs.setHostRate(zone, it.encode()) }
             }
         }
+    }
+
+    /** Sunucunun alan adı: a.b.example.com → example.com, x.example.co.uk → example.co.uk. */
+    private fun zoneOf(host: String): String {
+        val labels = host.split('.')
+        if (labels.size <= 2 || host.all { it.isDigit() || it == '.' }) return host
+        val two = labels[labels.size - 1].length == 2 && labels[labels.size - 2].length <= 3
+        return labels.takeLast(if (two && labels.size > 3) 3 else if (two) labels.size else 2).joinToString(".")
     }
 
     private fun hostOf(url: String): String? = runCatching { java.net.URI(url).host }.getOrNull()
@@ -1099,6 +1110,8 @@ class DownloadController(
                     "%.1f".format(e.intervalMs / 1000.0), e.connections, log.duration(e.retryInMs / 1000),
                     item = item, detail = e.message,
                 )
+            is EngineEvent.MirrorLimited ->
+                log.log(LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_mirror_limited, e.host, log.duration(e.retryInMs / 1000), item = item)
             is EngineEvent.SegmentRetry ->
                 log.log(LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_segment_retry, e.attempt, e.maxAttempts, item = item, detail = e.message)
             EngineEvent.RestartingFromZero ->
