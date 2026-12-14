@@ -858,14 +858,15 @@ class DownloadController(
 
     /**
      * Parça sunucusunun istek kapısı. Anahtar alan adıdır: yasak alan adı başına konur, parça sunucularının alt alan adı
-     * bölümden bölüme değişse de aynı yasağa tabidir. Kayıt yoksa liste sunucusu için öğrenilmiş olan kullanılır.
+     * bölümden bölüme değişse de aynı yasağa tabidir. Kayıt yoksa liste sunucusu için öğrenilmiş hız kullanılır; onun
+     * yasağı başka alan adına geçmez.
      */
     private fun rateGate(segmentUrl: String, playlistUrl: String, connections: Int): RateGate {
         val zone = hostOf(segmentUrl)?.let(::zoneOf) ?: return RateGate(connections)
         return synchronized(rateGates) {
             rateGates.getOrPut(zone) {
                 val initial = RateGate.Limits.decode(prefs.hostRate(zone))
-                    ?: hostOf(playlistUrl)?.let { RateGate.Limits.decode(prefs.hostRate(it)) }
+                    ?: hostOf(playlistUrl)?.let { RateGate.Limits.decode(prefs.hostRate(it))?.copy(bannedUntil = 0) }
                 RateGate(connections, initial = initial?.aged()) { prefs.setHostRate(zone, it.encode()) }
             }
         }
