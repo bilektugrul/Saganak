@@ -524,7 +524,11 @@
     <string name="log_merging">Merging video and %1$d audio tracks with ffmpeg</string>
     <string name="log_merging_subtitles">Merging video, %1$d audio tracks and %2$d subtitles with ffmpeg</string>
     <string name="log_subtitle_failed">Subtitle could not be downloaded, skipped: %1$s</string>
-    <string name="log_mirror_limited">%1$s limited requests · segments come from the other mirrors for %2$s</string>
+    <string name="log_mirror_limited">Mirror %1$s limited requests · not used for %2$s, the other %3$d mirrors serve its segments</string>
+    <string name="log_mirror_recovered">Mirror %1$s is no longer limited · using it again</string>
+    <string name="log_slowdown_small_parts">Speed fell from %1$s/s to %2$s/s: video is done, the %3$d audio segments left are small (%4$s on average) and each needs its own request</string>
+    <string name="log_slowdown_mirrors">Speed fell from %1$s/s to %2$s/s: %3$d mirrors are limited, segments come from the other %4$d</string>
+    <string name="log_slowdown_interval">Speed fell from %1$s/s to %2$s/s: the server's request limit requires at least %3$s s between requests</string>
     <string name="log_request_limit">Server limited requests · %1$s s between requests, %2$d connections · continuing in %3$s</string>
     <string name="log_request_wait">Server ban still active · continuing in %1$s</string>
     <string name="log_stream_review">%1$d segments failed; merging waits for your approval in Stream Manager</string>

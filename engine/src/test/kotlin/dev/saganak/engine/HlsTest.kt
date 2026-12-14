@@ -362,6 +362,16 @@ class HlsTest {
         assertTrue(events.none { it is EngineEvent.RequestLimit })
     }
 
+    @Test fun endOfBanIsReportedOnce(): Unit = runBlocking {
+        val gate = RateGate(4, baseBackoffMs = 30)
+        repeat(6) { gate.acquire(); gate.release() }
+        assertTrue(gate.limited(0) != null)
+        assertTrue("yasak sürerken bitmiş sayılmaz", !gate.takeRecovered())
+        delay(60)
+        assertTrue(gate.takeRecovered())
+        assertTrue("bir kez bildirilir", !gate.takeRecovered())
+    }
+
     @Test fun knownLimitedServerGetsOneConnectionFromStart(): Unit = runBlocking {
         publish()
         val (_, media) = Hls.loadMedia(client, "$base/high/list.txt", RequestOptions())!!

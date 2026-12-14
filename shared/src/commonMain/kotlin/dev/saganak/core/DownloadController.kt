@@ -776,7 +776,7 @@ class DownloadController(
         }
         val connections = item.connections.coerceIn(1, 16)
         val playlist = item.finalUrl ?: item.url
-        val maxGate = connections + 2 * stream.audio.size
+        val maxGate = (connections * tracks.size).coerceAtMost(32)
         val gateFor = { url: String -> rateGate(url, playlist, maxGate) }
         val gate = gateFor(stream.video.media.segments.firstOrNull()?.url ?: playlist)
         val downloaders = tracks.mapIndexed { i, track ->
@@ -784,7 +784,7 @@ class DownloadController(
                 client = client,
                 media = track.media,
                 options = item.options,
-                connections = if (i == 0) connections else 2,
+                connections = connections,
                 gate = gate,
                 gateFor = gateFor,
                 sink = sinks[i],
@@ -869,6 +869,51 @@ class DownloadController(
                     ?: hostOf(playlistUrl)?.let { RateGate.Limits.decode(prefs.hostRate(it))?.copy(bannedUntil = 0) }
                 RateGate(connections, initial = initial?.aged()) { prefs.setHostRate(zone, it.encode()) }
             }
+        }
+    }
+
+    /** Hız düşüşünü, akışın durumundan anlaşılabiliyorsa sebebiyle birlikte günlüğe yazar. */
+    private fun logSlowdown(r: Running, peak: Long, current: Long) {
+        val item = repo.get(r.id)
+        val tracks = r.stream
+        if (tracks == null) {
+            log.log(LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_slowdown, log.bytes(peak), log.bytes(current), item = item)
+            return
+        }
+        val states = tracks.downloaders.map { it.diagnosis() }
+        val names = tracks.stream.tracks.mapIndexed { i, t -> if (i == 0) "Görüntü" else "Ses (${t.name})" }
+        val mirrors = states.flatMap { it.mirrors }.groupBy({ it.first }, { it.second }).mapValues { (_, w) -> w.max() }
+        val banned = mirrors.filterValues { it > 0 }
+        val interval = states.maxOf { it.intervalMs }
+        val detail = buildList {
+            states.forEachIndexed { i, d ->
+                add("${names[i]}: ${d.remaining} parça kaldı · parça ortalama ${log.bytes(d.averageSegment)} · ${d.active} bağlantı")
+            }
+            if (mirrors.size > 1) {
+                add("Yansılar: " + mirrors.entries.joinToString(", ") { (h, w) -> if (w > 0) "$h (yasaklı, ${log.duration(w / 1000)})" else h })
+            }
+            if (interval > 0) add("İstekler arası en az ${"%.1f".format(interval / 1000.0)} sn")
+        }.joinToString("\n")
+        val left = states.mapIndexedNotNull { i, d -> if (d.remaining > 0) i else null }
+        val smallOnly = left.isNotEmpty() && 0 !in left && left.all { states[it].averageSegment in 1 until 512 * 1024 }
+        when {
+            smallOnly -> log.log(
+                LogLevel.INFO, LogCategory.CONNECTION, Res.string.log_slowdown_small_parts,
+                log.bytes(peak), log.bytes(current), left.sumOf { states[it].remaining },
+                log.bytes(left.map { states[it].averageSegment }.average().toLong()), item = item, detail = detail,
+            )
+            banned.isNotEmpty() && banned.size < mirrors.size -> log.log(
+                LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_slowdown_mirrors,
+                log.bytes(peak), log.bytes(current), banned.size, mirrors.size - banned.size, item = item, detail = detail,
+            )
+            interval >= 500 -> log.log(
+                LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_slowdown_interval,
+                log.bytes(peak), log.bytes(current), "%.1f".format(interval / 1000.0), item = item, detail = detail,
+            )
+            else -> log.log(
+                LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_slowdown,
+                log.bytes(peak), log.bytes(current), item = item, detail = detail,
+            )
         }
     }
 
@@ -1112,7 +1157,13 @@ class DownloadController(
                     item = item, detail = e.message,
                 )
             is EngineEvent.MirrorLimited ->
-                log.log(LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_mirror_limited, e.host, log.duration(e.retryInMs / 1000), item = item)
+                log.log(
+                    LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_mirror_limited,
+                    e.host, log.duration(e.retryInMs / 1000), e.free.size, item = item,
+                    detail = (listOf("Yasağı olmayan yansılar: " + e.free.joinToString(", ")) + e.message).joinToString("\n"),
+                )
+            is EngineEvent.MirrorRecovered ->
+                log.log(LogLevel.INFO, LogCategory.CONNECTION, Res.string.log_mirror_recovered, e.host, item = item)
             is EngineEvent.SegmentRetry ->
                 log.log(LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_segment_retry, e.attempt, e.maxAttempts, item = item, detail = e.message)
             EngineEvent.RestartingFromZero ->
@@ -1166,12 +1217,7 @@ class DownloadController(
         }
         // Hız sınırı, sunucu yasağı ya da bağlantı bekleme gibi bizden kaynaklanan yavaşlamalar sayılmaz.
         val excluded = r.throttle.bytesPerSecond > 0 || globalThrottle.bytesPerSecond > 0 || infos.any { it.lastError != null }
-        r.slowdown.sample(speed, now, excluded)?.let { s ->
-            log.log(
-                LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_slowdown,
-                log.bytes(s.peak), log.bytes(s.current), item = repo.get(r.id),
-            )
-        }
+        r.slowdown.sample(speed, now, excluded)?.let { s -> logSlowdown(r, s.peak, s.current) }
         val stats = LiveStats(
             downloaded = downloaded,
             total = total,

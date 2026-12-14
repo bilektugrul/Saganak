@@ -92,6 +92,7 @@ class RateGate(
     private var nextStart = 0L
     private var running = 0
     private var pauseUntil = initial?.bannedUntil ?: 0L
+    private var banAnnounced = false
     private var strikes = 0
     private var successes = 0
     /** Son yasaktan (ya da başlangıçtan) beri gönderilen istekler. */
@@ -142,6 +143,13 @@ class RateGate(
 
     fun release() = synchronized(lock) { running-- }
 
+    /** Duyurulmuş bir yasak bittiyse bir kez true döner. */
+    fun takeRecovered(): Boolean = synchronized(lock) {
+        if (!banAnnounced || System.currentTimeMillis() < pauseUntil) return false
+        banAnnounced = false
+        true
+    }
+
     fun succeeded() {
         val learned = synchronized(lock) {
             if (!everLimited) {
@@ -174,6 +182,7 @@ class RateGate(
             else minOf(baseBackoffMs * 12, baseBackoffMs shl minOf(strikes, 4))
             longBan = longBan || backoff >= 60_000
             pauseUntil = now + backoff
+            banAnnounced = true
             // İlk istek dalgası reddedildiyse bu, önceden süren (uygulama kapalıyken ya da tarayıcıda başlamış) bir
             // yasaktır; hızımız suçlu değildir, ayar değişmez.
             val leftover = sinceBan <= allowed
@@ -572,6 +581,30 @@ class HlsDownloader(
         return null
     }
 
+    /** Yavaşlamanın sebebini anlatmak için akışın o anki durumu. */
+    data class Diagnosis(
+        val remaining: Int, val averageSegment: Long, val active: Int, val intervalMs: Long,
+        val mirrors: List<Pair<String, Long>>,
+    )
+
+    fun diagnosis(): Diagnosis {
+        var remaining = 0
+        var done = 0
+        for (i in segments.indices) when (status.get(i)) {
+            StreamSegmentStatus.PENDING, StreamSegmentStatus.DOWNLOADING -> remaining++
+            StreamSegmentStatus.DONE, StreamSegmentStatus.MERGED -> done++
+            else -> {}
+        }
+        val bases = media.mirrors.ifEmpty { listOfNotNull(segments.firstOrNull()?.url) }
+        return Diagnosis(
+            remaining, if (done > 0) savedBytes / done else 0, active.get(),
+            bases.maxOfOrNull { gateFor(it).interval } ?: 0,
+            bases.map { hostOf(it) to gateFor(it).waitingMs() },
+        )
+    }
+
+    private fun hostOf(url: String) = runCatching { java.net.URI(url).host }.getOrNull() ?: url
+
     /** Adresin bağlı olduğu yansı öneki; yansı yoksa null. */
     private fun mirrorOf(url: String): String? = media.mirrors.filter { url.startsWith(it) }.maxByOrNull { it.length }
 
@@ -597,6 +630,7 @@ class HlsDownloader(
             val gated = index >= 0
             val url = if (gated) mirrorUrl(original, index) else original
             val gate = gateFor(url)
+            if (gated && media.mirrors.isNotEmpty() && gate.takeRecovered()) onEvent(EngineEvent.MirrorRecovered(hostOf(url)))
             if (gated) gate.acquire(index)
             active.incrementAndGet()
             try {
@@ -638,9 +672,10 @@ class HlsDownloader(
                 if (e.httpCode == 429 || e.httpCode == 503) {
                     if (System.currentTimeMillis() - lastProgressAt > rateLimitGiveUpMs) throw e
                     gate.limited(e.retryAfterMs)?.let { wait ->
-                        val other = mirrorOf(url) != null && mirrorUrl(original, index) != url
+                        val free = if (mirrorOf(url) == null) emptyList()
+                        else media.mirrors.filter { gateFor(it).waitingMs() == 0L }.map(::hostOf)
                         onEvent(
-                            if (other) EngineEvent.MirrorLimited(runCatching { java.net.URI(url).host }.getOrNull() ?: url, wait)
+                            if (free.isNotEmpty()) EngineEvent.MirrorLimited(hostOf(url), wait, free, e.message ?: "")
                             else EngineEvent.RequestLimit(gate.interval, gate.limit, wait, e.message ?: "")
                         )
                     }

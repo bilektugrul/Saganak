@@ -10,8 +10,10 @@ sealed interface EngineEvent {
     data class RangeThrottled(val plainRate: Long, val rangedRate: Long) : EngineEvent
     /** Sunucu istek sınırı koydu: istekler arasına [intervalMs] konuldu, [retryInMs] sonra devam edilecek. */
     data class RequestLimit(val intervalMs: Long, val connections: Int, val retryInMs: Long, val message: String) : EngineEvent
-    /** [host] istek sınırı koydu; parçalar [retryInMs] boyunca diğer yansılardan indirilecek. */
-    data class MirrorLimited(val host: String, val retryInMs: Long) : EngineEvent
+    /** [host] istek sınırı koydu; parçalar [retryInMs] boyunca yasağı olmayan [free] yansılardan indirilecek. */
+    data class MirrorLimited(val host: String, val retryInMs: Long, val free: List<String>, val message: String) : EngineEvent
+    /** [host] yansısının yasağı bitti, yeniden kullanılıyor. */
+    data class MirrorRecovered(val host: String) : EngineEvent
     data class SegmentRetry(val segment: Long, val message: String, val attempt: Int, val maxAttempts: Int) : EngineEvent
     /** Akıştaki [count] parça ([seconds] saniye) inemediği için atlanarak birleştirildi. */
     data class SegmentsSkipped(val count: Int, val seconds: Double) : EngineEvent
