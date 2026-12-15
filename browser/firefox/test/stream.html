@@ -2,11 +2,11 @@
 <html lang="tr">
 <head>
   <meta charset="utf-8">
-  <title>Akış testi</title>
-  <!-- Sayfa bağlamı kancası, oynatıcıdan önce yüklenir (eklentide world: MAIN, document_start). -->
+  <title>Stream test</title>
+  <!-- The page context hook, loaded before the player (world: MAIN, document_start in the extension). -->
   <script src="../inject.js"></script>
   <script>
-    // Eklentinin arka planı ve içerik betiği aynı sayfada, sahte browser API'siyle çalışır.
+    // The extension's background and content script run on the same page with a fake browser API.
     window.__listeners = [];
     window.browser = {
       runtime: {
@@ -34,7 +34,7 @@
   <video id="player" muted></video>
   <script src="../content.js"></script>
   <script>
-    // hls.js benzeri oynatıcı: ana liste fetch ile, kalite listesi XHR ile, parçalar arraybuffer olarak.
+    // An hls.js-like player: the master playlist via fetch, the quality playlist via XHR, segments as arraybuffers.
     window.__done = (async () => {
       const ms = new MediaSource();
       const video = document.getElementById("player");
@@ -51,11 +51,11 @@
       });
       for (const name of ["seg0.ts", "seg1.ts"]) {
         const buf = await (await fetch("stream/1080/" + name)).arrayBuffer();
-        try { sb.appendBuffer(buf); } catch (e) { /* sahte veri; yalnızca kanca test ediliyor */ }
+        try { sb.appendBuffer(buf); } catch (e) { /* fake data; only the hook is tested */ }
         await new Promise((r) => setTimeout(r, 100));
       }
-      // Gizlenmiş akış: liste ".txt" (text/plain), parçalar ".jpg" ve XHR ile arraybuffer olarak alınır.
-      // Parçalar önce ağdan resim olarak yakalanmış gibi listeye girer; kancadan sonra listeden çıkmalıdır.
+      // A disguised stream: the playlist is ".txt" (text/plain), segments are ".jpg", fetched as arraybuffers via XHR.
+      // Segments first enter the list as if caught from the network as images; after the hook they must leave the list.
       for (const n of [0, 1, 2]) upsert(1, { url: new URL(`stream/disguised/s${n}.jpg`, location.href).href, kind: "image", source: "network", size: 3000 });
       const ms2 = new MediaSource();
       const video2 = document.createElement("video");
@@ -76,7 +76,7 @@
         try { sb2.appendBuffer(buf); } catch (e) { /* sahte veri */ }
         await new Promise((r) => setTimeout(r, 100));
       }
-      // DASH (DRM) manifesti de ağdan gelmiş gibi işlenir.
+      // The DASH (DRM) manifest is handled as if it came from the network too.
       await (await fetch("stream/drm.mpd")).text();
       await new Promise((r) => setTimeout(r, 800));
       return (await browser.runtime.sendMessage({ type: "list", tabId: 1 })).items;

@@ -7,12 +7,12 @@
   <meta property="og:video" content="https://cdn.example.com/og/trailer.mp4">
   <link rel="preload" as="image" href="https://cdn.example.com/preload/hero.webp">
   <script type="application/ld+json">
-    {"@type": "VideoObject", "name": "Tanıtım", "contentUrl": "https://cdn.example.com/ld/intro.mp4",
+    {"@type": "VideoObject", "name": "Trailer", "contentUrl": "https://cdn.example.com/ld/intro.mp4",
      "thumbnailUrl": "https://cdn.example.com/ld/intro.jpg"}
   </script>
   <style>.bg { width: 300px; height: 200px; background-image: url("https://cdn.example.com/bg/banner.png"); }</style>
   <script>
-    // content.js için en küçük browser API taklidi; bulunanlar window.__found'a yazılır.
+    // The smallest browser API stand-in for content.js; what's found is written to window.__found.
     window.__found = [];
     window.browser = {
       runtime: {
@@ -34,12 +34,12 @@
   <video poster="https://cdn.example.com/v/poster.jpg">
     <source src="https://cdn.example.com/v/clip-1080.mp4" type="video/mp4">
     <source src="https://cdn.example.com/v/clip.webm" type="video/webm">
-    <track src="https://cdn.example.com/v/clip.tr.vtt" label="Türkçe">
+    <track src="https://cdn.example.com/v/clip.tr.vtt" label="Turkish">
   </video>
   <audio src="https://cdn.example.com/a/song.mp3"></audio>
-  <a href="/files/archive.zip">Arşiv</a>
+  <a href="/files/archive.zip">Archive</a>
   <a href="https://example.com/report" download="rapor.pdf">Rapor</a>
-  <a href="https://example.com/about">Sıradan bağlantı</a>
+  <a href="https://example.com/about">Ordinary link</a>
   <div class="bg"></div>
   <div id="host"></div>
   <script>

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <title>Derin tarama denemesi</title>
   <script>
-    // content.js için browser API taklidi; derin tarama window.__deep(seviye) ile başlatılır, sonuç window.__found'dadır.
+    // A browser API stand-in for content.js; a deep scan starts with window.__deep(level), the result is in window.__found.
     window.__found = [];
     window.__listeners = [];
     let finished;
@@ -26,9 +26,9 @@
   </script>
 </head>
 <body>
-  <a href="deep/one.html">Bölüm 1</a>
-  <a href="deep/one.html#yorumlar">Aynı sayfa</a>
-  <a href="https://other.example/page.html">Başka site</a>
+  <a href="deep/one.html">Episode 1</a>
+  <a href="deep/one.html#comments">Same page</a>
+  <a href="https://other.example/page.html">Another site</a>
   <script src="../content.js"></script>
 </body>
 </html>
