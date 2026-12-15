@@ -38,6 +38,8 @@ class TestServer(
     @Volatile var clearanceCookie: String? = null,
     /** Tarayıcı kimliğiyle gelen istekler yanıtsız kapatılır. */
     @Volatile var dropBrowserAgents: Boolean = false,
+    /** Sonuna kadar ya da aralıksız istenince sayfa verilir; yalnızca en fazla bu boyda sınırlı aralıklar sunulur. */
+    @Volatile var boundedOnly: Long = 0,
 ) : AutoCloseable {
     private val server = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
     val requests = CopyOnWriteArrayList<Map<String, String>>()
@@ -122,6 +124,14 @@ class TestServer(
         }
         val range = headers["range"]
         val ifRange = headers["if-range"]
+        if (boundedOnly > 0) {
+            val m = range?.let { Regex("bytes=(\\d+)-(\\d+)").find(it) }
+            if (m == null || m.groupValues[2].toLong() - m.groupValues[1].toLong() + 1 > boundedOnly) {
+                val page = "<html><title>Quota exceeded</title></html>".toByteArray()
+                write(out, "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${page.size}\r\nConnection: close\r\n\r\n".toByteArray() + page)
+                return
+            }
+        }
         var from = 0L
         var to = body.size - 1L
         var partial = false

@@ -61,6 +61,19 @@ class EngineTest {
         assertEquals(null, normal.userAgent)
     }
 
+    /** Google Drive kotası dolunca dosyanın tamamını isteyene sayfa verir, sınırlı aralıkları verir. */
+    @Test fun fileServedOnlyInBoundedRangesIsDownloadedInSlices(): Unit = runBlocking {
+        val s = server { boundedOnly = 256 * 1024; contentDisposition = "attachment; filename=\"rom.zip\"" }
+        val p = Prober(client).probe(s.url)
+        assertTrue(p.boundedRanges)
+        assertEquals(data.size.toLong(), p.contentLength)
+        assertEquals("rom.zip", p.fileName)
+        val sink = MemorySink(data.size)
+        SegmentedDownloader(client, spec(p, connections = 3).copy(boundedChunk = 200 * 1024), emptyList(), sink).run()
+        assertArrayEquals(data, sink.bytes)
+        assertEquals("normal sunucuda sınırlı aralık kipi açılmaz", false, Prober(client).probe(server().url).boundedRanges)
+    }
+
     @Test fun probeDetectsNonResumable(): Unit = runBlocking {
         val s = server { supportRange = false }
         val p = Prober(client).probe(s.url)

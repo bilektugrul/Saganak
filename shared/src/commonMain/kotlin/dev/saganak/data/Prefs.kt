@@ -40,6 +40,11 @@ class Prefs(private val sp: KeyValueStore) {
 
     fun setHostConnections(host: String, value: Int) = sp.edit { putInt("host_conns.$host", value) }
 
+    /** Sunucu dosyayı yalnızca sınırlı aralıklarla veriyor. */
+    fun hostBounded(host: String): Boolean = sp.getBoolean("host_bounded.$host", false)
+
+    fun setHostBounded(host: String) = sp.edit { putBoolean("host_bounded.$host", true) }
+
     private fun read(): Settings {
         val d = Settings()
         return Settings(

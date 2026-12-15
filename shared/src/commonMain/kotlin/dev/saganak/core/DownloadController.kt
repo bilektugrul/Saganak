@@ -215,7 +215,11 @@ class DownloadController(
     /** Kuyruktakileri başlatır. Ön planda (etkinlik, bildirim eylemi, alarm) çağrılmalıdır. */
     fun start() = pump()
 
-    suspend fun probe(url: String, item: DownloadItem): ProbeResult = Prober(client).probe(url, item.options)
+    suspend fun probe(url: String, item: DownloadItem): ProbeResult = Prober(client).probe(url, item.options).also(::rememberBounded)
+
+    private fun rememberBounded(p: ProbeResult) {
+        if (p.boundedRanges) hostOf(p.finalUrl)?.let(prefs::setHostBounded)
+    }
 
     /** Bağlantı bir HLS ya da DASH akışıysa indirilecek izler; değilse null. */
     suspend fun probeStream(url: String, options: RequestOptions, choice: StreamChoice = StreamChoice()): HlsStream? =
@@ -642,7 +646,7 @@ class DownloadController(
 
         if (!item.probed) {
             val p = try {
-                Prober(client).probe(item.url, item.options)
+                Prober(client).probe(item.url, item.options).also(::rememberBounded)
             } catch (e: DownloadError) {
                 log.log(LogLevel.WARN, LogCategory.PROBE, Res.string.log_probe_failed, item = item, detail = e.message)
                 throw e
@@ -709,7 +713,9 @@ class DownloadController(
             etag = item.etag,
             lastModified = item.lastModified,
             connections = item.connections.coerceIn(1, 32).coerceAtMost(knownLimit(item.finalUrl ?: item.url) ?: 32),
+            boundedChunk = if (hostOf(item.finalUrl ?: item.url)?.let(prefs::hostBounded) == true) BOUNDED_CHUNK else 0,
         )
+        if (spec.boundedChunk > 0) log.log(LogLevel.INFO, LogCategory.CONNECTION, Res.string.log_bounded_ranges, log.bytes(BOUNDED_CHUNK), item = item)
         val downloader = SegmentedDownloader(
             client = client,
             spec = spec,
@@ -1234,6 +1240,8 @@ class DownloadController(
     }
 
     companion object {
+        /** Dosyayı yalnızca sınırlı aralıklarla veren sunucudan istek başına istenen dilim. */
+        const val BOUNDED_CHUNK = 64L shl 20
         const val HISTORY = 120
         const val MAX_RETRY_AFTER_MS = 3_600_000L
     }

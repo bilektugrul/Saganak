@@ -312,6 +312,8 @@ class SegmentedDownloader(
             val error: Throwable = try {
                 val finished = streamRange(seg)
                 if (finished || seg.done) return false
+                // Sınırlı aralıkla istenen dilim bitti; sıradaki dilim istenir.
+                if (spec.boundedChunk > 0 && seg.pos > before) continue
                 IOException("Sunucu bağlantıyı erken kapattı")
             } catch (e: CancellationException) {
                 throw e
@@ -376,15 +378,17 @@ class SegmentedDownloader(
         // Baştan başlayan ilk istek Range göndermez: bazı sunucular aralıklı istekleri (indirme yöneticilerini) kısar,
         // düz isteği tarayıcıya verdikleri hızla gönderir. Yanıt dosyanın sonuna kadar sürdüğünden normal sunucularda da
         // bağlantı yalnızca kendi payını okuyup bırakır.
-        val plain = spec.canSegment && from == 0L && seg.start == 0L && !rangePenalty
+        val bounded = spec.boundedChunk > 0 && spec.canSegment
+        val plain = !bounded && spec.canSegment && from == 0L && seg.start == 0L && !rangePenalty
         seg.plain = plain
         if (plain) plainWorker = seg.worker
         val sendRange = (spec.canSegment || from > 0) && !plain
         // Açık uçlu aralık: parçası biten bağlantı, yeni istek açmadan arkasındaki işi aynı yanıttan okuyabilir.
         // Baştan istekte açık uçlu aralığı tüm dosya (200) gibi yanıtlayan sunucular olduğundan ilk parça kapalı istenir.
-        val openEnded = spec.canSegment && from > 0
+        val openEnded = !bounded && spec.canSegment && from > 0
         if (sendRange) {
-            builder.header("Range", if (to >= 0 && !openEnded) "bytes=$from-$to" else "bytes=$from-")
+            val last = if (bounded) min(to, from + spec.boundedChunk - 1) else to
+            builder.header("Range", if (last >= 0 && !openEnded) "bytes=$from-$last" else "bytes=$from-")
             val validator = spec.etag?.takeIf { Http.isStrongEtag(it) } ?: spec.lastModified
             if (validator != null) builder.header("If-Range", validator)
         }

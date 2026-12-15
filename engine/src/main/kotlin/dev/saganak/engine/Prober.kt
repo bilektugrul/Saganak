@@ -74,6 +74,7 @@ class Prober(private val client: OkHttpClient) {
             }
 
             // 200: aralık yok sayıldı
+            if (mime?.contains("html", true) == true) bounded(finalUrl, options)?.let { return it.copy(requestUrl = url) }
             val length = resp.body.contentLength()
             // "Accept-Ranges: none" diyen bazı sunucular yine de aralık verir; başlığa değil gerçek isteğe güvenilir.
             val support = when {
@@ -103,6 +104,25 @@ class Prober(private val client: OkHttpClient) {
                 contentEncoding = resp.header("Content-Encoding"),
             )
         }
+    }
+
+    /** Sonuna kadar istenince sayfa veren sunucu sınırlı aralıkta dosyayı veriyorsa o dosyanın bilgisi. */
+    private suspend fun bounded(url: String, options: RequestOptions): ProbeResult? = try {
+        execute(url, options, "bytes=0-1023").use { resp ->
+            val range = Http.parseContentRange(resp.header("Content-Range"))
+            val mime = resp.header("Content-Type")
+            if (resp.code != 206 || range == null || range.third <= 0 || mime?.contains("html", true) == true) return null
+            val finalUrl = resp.request.url.toString()
+            ProbeResult(
+                requestUrl = url, finalUrl = finalUrl, httpCode = 206, contentLength = range.third,
+                resumeSupport = ResumeSupport.SUPPORTED,
+                fileName = FileNames.resolve(resp.header("Content-Disposition"), finalUrl, mime),
+                mimeType = mime, etag = resp.header("ETag"), lastModified = resp.header("Last-Modified"),
+                contentEncoding = null, boundedRanges = true,
+            )
+        }
+    } catch (e: IOException) {
+        null
     }
 
     private suspend fun verifyRange(url: String, options: RequestOptions): Boolean = try {

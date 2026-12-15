@@ -24,6 +24,11 @@ data class ProbeResult(
     val contentEncoding: String?,
     /** Sunucu istenen kimliği kabul etmeyip başkasını kabul ettiyse o kimlik; indirme de onunla yapılmalı. */
     val userAgent: String? = null,
+    /**
+     * Sunucu dosyanın tamamını ya da sonuna kadarını isteyene dosya yerine bir sayfa veriyor, sınırlı aralıkları ise
+     * veriyor (ör. Google Drive'ın "kota aşıldı" sayfası); dosya sınırlı aralıklarla indirilmeli.
+     */
+    val boundedRanges: Boolean = false,
 ) {
     val sizeKnown: Boolean get() = contentLength >= 0
 
@@ -101,6 +106,8 @@ data class DownloadSpec(
     val bufferSize: Int = 64 * 1024,
     /** Bu kadar ms boyunca hiç veri gelmezse bağlantı yeniden kurulur. */
     val stallTimeoutMs: Long = 30_000,
+    /** 0'dan büyükse her istek en fazla bu kadar bayt ister; açık uçlu ve aralıksız istek gönderilmez. */
+    val boundedChunk: Long = 0,
 ) {
     val canSegment: Boolean get() = resumeSupport == ResumeSupport.SUPPORTED && totalLength > 0
 }
