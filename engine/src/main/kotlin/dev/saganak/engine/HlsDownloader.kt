@@ -231,9 +231,14 @@ class CombinedDownloader(private val parts: List<Downloader>) : Downloader {
     override fun segmentInfos(): List<SegmentInfo> {
         val total = totalBytes
         val state = SegmentState(0, if (total > 0) total - 1 else -1, downloadedBytes)
-        val first = parts.first().segmentInfos().firstOrNull()
+        val infos = parts.mapNotNull { it.segmentInfos().firstOrNull() }
+        val connected = infos.any { it.connected }
+        val waiting = if (connected) null else infos.filter { it.active && it.lastError != null }.minByOrNull { it.retryAt }
         return listOf(
-            SegmentInfo(state, active = true, connected = first?.connected ?: false, lastError = first?.lastError, retryAt = first?.retryAt ?: 0, worker = 0)
+            SegmentInfo(
+                state, active = infos.any { it.active }, connected = connected, lastError = waiting?.lastError,
+                retryAt = waiting?.retryAt ?: 0, worker = 0,
+            )
         )
     }
 }
@@ -415,7 +420,8 @@ class HlsDownloader(
         val waiting = waitUntil > System.currentTimeMillis()
         return listOf(
             SegmentInfo(
-                state, active = !finished, connected = !waiting && active.get() > 0,
+                state, active = !finished && (0 until segments.size).any { status.get(it).let { st -> st == StreamSegmentStatus.PENDING || st == StreamSegmentStatus.DOWNLOADING } },
+                connected = !waiting && (active.get() > 0 || System.currentTimeMillis() - lastProgressAt < RECEIVING_GRACE_MS),
                 lastError = if (waiting) "Server request limit" else null, retryAt = if (waiting) waitUntil else 0, worker = 0,
             )
         )
@@ -821,6 +827,8 @@ class HlsDownloader(
     }
 
     companion object {
+        /** A stream that received data this recently counts as receiving even between two segment requests. */
+        private const val RECEIVING_GRACE_MS = 3_000L
         private const val INIT = "init.seg"
         private const val TS_PACKET = 188
         private const val SYNC = 0x47.toByte()
