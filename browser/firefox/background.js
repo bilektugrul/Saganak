@@ -287,6 +287,8 @@ function onMessage(msg, sender) {
       return browser.tabs.sendMessage(msg.tabId, { type: "autoscroll" }, { frameId: 0 }).catch(() => ({ ok: false }));
     case "download":
       return download(msg.items, msg.folder, msg.tabId);
+    case "send-link":
+      return sendLink(msg.url);
     case "send-phone":
       return sendToPhone(msg.items, msg.folder, msg.tabId);
     case "phone-ping":
@@ -565,6 +567,17 @@ async function download(items, folder, tabId) {
   if (!error) return { via: "saganak", started: files.length, skipped };
   const res = await downloadWithFirefox(files, folder);
   return { via: "firefox", started: res.started, skipped, error };
+}
+
+/** Elle yapıştırılan bağlantıyı, Firefox'ta o adres için kayıtlı çerezlerle uygulamaya gönderir. */
+async function sendLink(url) {
+  let parsed;
+  try { parsed = new URL(url); } catch (e) { return { ok: false, error: "geçersiz bağlantı" }; }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return { ok: false, error: "yalnızca http ve https bağlantıları" };
+  const cookies = await cookieHeader(parsed.href, parsed.href);
+  const error = await sendToApp([{ url: parsed.href, fileName: null, referer: null, cookies }], null);
+  if (error) return { ok: false, error, unreachable: true };
+  return { ok: true, cookies: cookies ? cookies.split("; ").length : 0 };
 }
 
 function payloadOf(files, tabUrl, tabId) {

@@ -105,7 +105,7 @@ nav button.active {
   padding: 0 14px 8px;
 }
 .filters label { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; white-space: nowrap; }
-input[type="search"], select {
+input[type="search"], input[type="url"], select {
   font: inherit;
   color: var(--on-surface);
   background: var(--surface-low);
@@ -180,6 +180,14 @@ footer {
   padding: 10px 14px 14px;
   border-top: 1px solid var(--outline);
 }
+
+.link {
+  display: flex;
+  gap: 8px;
+  margin: 0 16px 8px;
+}
+.link input { flex: 1; min-width: 0; }
+.link-status { margin: 0 16px 8px; font-size: 12px; overflow-wrap: anywhere; }
 
 .overlay-toggle {
   display: flex;

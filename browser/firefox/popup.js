@@ -308,6 +308,23 @@ async function init() {
     $("phone").disabled = false;
     $("phone").textContent = res.ok ? `${res.sent} öğe telefona gönderildi` : `Telefona gönderilemedi: ${res.error}`;
   };
+  $("linkForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const url = $("link").value.trim();
+    $("sendLink").disabled = true;
+    const res = await browser.runtime.sendMessage({ type: "send-link", url });
+    $("sendLink").disabled = false;
+    const status = $("linkStatus");
+    status.hidden = false;
+    if (res.ok) {
+      $("link").value = "";
+      status.textContent = res.cookies ? `Sağanak'a gönderildi · ${res.cookies} çerezle` : "Sağanak'a gönderildi · bu alan adı için çerez yok";
+    } else {
+      status.textContent = `Gönderilemedi: ${res.error}`;
+    }
+    $("install").hidden = res.ok || !res.unreachable;
+  };
+
   $("download").onclick = async () => {
     const chosen = filtered().filter((i) => state.selected.has(i.url));
     $("download").disabled = true;
