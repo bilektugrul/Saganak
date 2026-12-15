@@ -307,6 +307,8 @@
     <string name="settings_conflict">If a file with the same name exists</string>
     <string name="conflict_rename">Rename</string>
     <string name="conflict_overwrite">Overwrite</string>
+    <string name="settings_web_ready">Make videos web-ready</string>
+    <string name="settings_web_ready_desc">When merging a stream, moves the video's index to the start of the file so a browser or web server can start playing it before it fully loads. Not needed for playing on your computer or phone; it rewrites the whole file once more, so merging takes longer and briefly needs as much free space again as the video.</string>
     <string name="settings_clipboard">Clipboard detection</string>
     <string name="settings_clipboard_desc">Offer to download a link on the clipboard</string>
     <string name="perm_battery">Battery optimization exemption</string>
@@ -586,6 +588,7 @@
     <string name="merge_step_join">Joining segments</string>
     <string name="merge_step_mux">Merging video and audio</string>
     <string name="merge_step_mux_subtitles">Merging video, audio and subtitles</string>
+    <string name="merge_step_finalize">Preparing for web playback</string>
     <string name="merge_step_save">Saving to the folder</string>
     <string name="merge_output_speed">Write speed</string>
     <string name="merge_elapsed">Elapsed</string>

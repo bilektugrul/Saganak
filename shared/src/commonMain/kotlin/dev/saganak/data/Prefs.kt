@@ -66,6 +66,7 @@ class Prefs(private val sp: KeyValueStore) {
             receiveLinks = sp.getBoolean("lan_receive", d.receiveLinks),
             autoResume = sp.getBoolean("auto_resume", d.autoResume),
             preallocate = sp.getBoolean("preallocate", d.preallocate),
+            webReadyVideo = sp.getBoolean("web_ready_video", d.webReadyVideo),
             storageKind = enumOr(sp.getString("storage_kind", null), d.storageKind),
             storageDir = sp.getString("storage_dir", d.storageDir),
             hideDefaultFolder = sp.getBoolean("hide_default", d.hideDefaultFolder),
@@ -100,6 +101,7 @@ class Prefs(private val sp: KeyValueStore) {
         putBoolean("lan_receive", s.receiveLinks)
         putBoolean("auto_resume", s.autoResume)
         putBoolean("preallocate", s.preallocate)
+        putBoolean("web_ready_video", s.webReadyVideo)
         putString("storage_kind", s.storageKind.name)
         putString("storage_dir", s.storageDir)
         putBoolean("hide_default", s.hideDefaultFolder)

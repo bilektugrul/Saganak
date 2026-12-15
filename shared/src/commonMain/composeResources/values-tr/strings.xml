@@ -317,6 +317,8 @@
     <string name="settings_conflict">Aynı adlı dosya varsa</string>
     <string name="conflict_rename">Yeniden adlandır</string>
     <string name="conflict_overwrite">Üzerine yaz</string>
+    <string name="settings_web_ready">Videoları web'de oynatmaya hazırla</string>
+    <string name="settings_web_ready_desc">Akış birleştirilirken videonun içindekiler tablosu dosyanın başına taşınır; böylece tarayıcı ya da web sunucusu videoyu tamamı yüklenmeden oynatabilir. Bilgisayarda ya da telefonda izlemek için gerekmez; dosya bir kez daha baştan yazıldığı için birleştirme uzar ve kısa süreliğine video boyutu kadar ek boş alan gerekir.</string>
     <string name="settings_clipboard">Pano algılama</string>
     <string name="settings_clipboard_desc">Panodaki bağlantıyı indirmeyi öner</string>
     <string name="perm_battery">Pil optimizasyonu muafiyeti</string>
@@ -597,6 +599,7 @@
     <string name="merge_step_join">Parçalar birleştiriliyor</string>
     <string name="merge_step_mux">Görüntü ve ses birleştiriliyor</string>
     <string name="merge_step_mux_subtitles">Görüntü, ses ve altyazılar birleştiriliyor</string>
+    <string name="merge_step_finalize">Web'de oynatmaya hazırlanıyor</string>
     <string name="merge_step_save">Klasöre kaydediliyor</string>
     <string name="merge_output_speed">Yazma hızı</string>
     <string name="merge_elapsed">Geçen süre</string>

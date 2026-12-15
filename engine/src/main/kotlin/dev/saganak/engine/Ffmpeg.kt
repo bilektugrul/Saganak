@@ -53,7 +53,7 @@ object Ffmpeg {
             s.name?.takeIf { it.isNotBlank() }?.let { args += listOf("-metadata:s:s:$i", "title=$it", "-metadata:s:s:$i", "handler_name=$it") }
             args += listOf("-disposition:s:$i", "0")
         }
-        args += listOf("-movflags", "+faststart", "-progress", "pipe:1", "-nostats", "-f", "mp4", output.path)
+        args += listOf("-progress", "pipe:1", "-nostats", "-f", "mp4", output.path)
         return args
     }
 

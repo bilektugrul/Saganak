@@ -320,10 +320,15 @@ fun MergeCard(m: MergeProgress) {
     val colors = MaterialTheme.colorScheme
     val fraction = if (m.total > 0) (m.done.toFloat() / m.total).coerceIn(0f, 1f) else 0f
     val progress by animateFloatAsState(fraction)
-    val steps = buildList {
-        add(MergeStage.JOINING to stringResource(Res.string.merge_step_join))
-        if (m.steps >= 2) add(MergeStage.MUXING to stringResource(if (m.subtitles > 0) Res.string.merge_step_mux_subtitles else Res.string.merge_step_mux))
-        if (m.steps >= 3) add(MergeStage.SAVING to stringResource(Res.string.merge_step_save))
+    val steps = m.stages.map { stage ->
+        stage to stringResource(
+            when (stage) {
+                MergeStage.JOINING -> Res.string.merge_step_join
+                MergeStage.MUXING -> if (m.subtitles > 0) Res.string.merge_step_mux_subtitles else Res.string.merge_step_mux
+                MergeStage.FINALIZING -> Res.string.merge_step_finalize
+                MergeStage.SAVING -> Res.string.merge_step_save
+            },
+        )
     }
     Card(colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -333,7 +338,7 @@ fun MergeCard(m: MergeProgress) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(Res.string.merge_title), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        stringResource(Res.string.merge_step_of, m.step, m.steps, steps.getOrNull(m.step - 1)?.second.orEmpty()),
+                        stringResource(Res.string.merge_step_of, m.step, m.stages.size, steps.getOrNull(m.step - 1)?.second.orEmpty()),
                         style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
                     )
                 }
@@ -381,7 +386,7 @@ fun MergeCard(m: MergeProgress) {
                 }
             }
             Row {
-                Stat(stringResource(if (m.stage == MergeStage.MUXING) Res.string.merge_output_speed else Res.string.detail_speed), speedText(m.speed), Modifier.weight(1f))
+                Stat(stringResource(if (m.stage == MergeStage.JOINING) Res.string.detail_speed else Res.string.merge_output_speed), speedText(m.speed), Modifier.weight(1f))
                 Stat(stringResource(Res.string.detail_eta), if (m.eta >= 0) durationText(m.eta) else "—", Modifier.weight(1f))
                 Stat(stringResource(Res.string.merge_elapsed), durationText(m.elapsedMs / 1000), Modifier.weight(1f))
             }

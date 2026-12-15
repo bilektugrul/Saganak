@@ -31,6 +31,7 @@ import dev.saganak.engine.Http.await
 import dev.saganak.engine.StreamChoice
 import dev.saganak.engine.RateGate
 import dev.saganak.engine.HlsProgress
+import dev.saganak.engine.Mp4Faststart
 import dev.saganak.engine.StreamSegmentInfo
 import dev.saganak.engine.StreamSourceInfo
 import dev.saganak.engine.SegmentedDownloader
@@ -97,17 +98,16 @@ data class LiveStats(
     val merge: MergeProgress? = null,
 )
 
-enum class MergeStage { JOINING, MUXING, SAVING }
+enum class MergeStage { JOINING, MUXING, FINALIZING, SAVING }
 
 /**
- * Progress of turning a finished stream into its file, in [steps] steps. [done] and [total] are bytes, except for
+ * Progress of turning a finished stream into its file, through [stages]; [step] is the current one's number from 1. [done] and [total] are bytes, except for
  * [MergeStage.MUXING] where they are milliseconds of media written; [speed] is bytes per second, [eta] seconds (-1 if
  * unknown), [factor] how many times faster than real time ffmpeg works.
  */
 data class MergeProgress(
     val stage: MergeStage,
-    val step: Int,
-    val steps: Int,
+    val stages: List<MergeStage>,
     val done: Long,
     val total: Long,
     val speed: Long,
@@ -117,7 +117,9 @@ data class MergeProgress(
     val factor: Double = 0.0,
     val audioTracks: Int = 0,
     val subtitles: Int = 0,
-)
+) {
+    val step: Int get() = stages.indexOf(stage) + 1
+}
 
 enum class ThreadState { RECEIVING, CONNECTING, REFUSED, IDLE, DONE }
 
@@ -174,19 +176,17 @@ class DownloadController(
         fun activeMs(): Long = baseActiveMs + if (sessionStart > 0) System.currentTimeMillis() - sessionStart else 0
     }
 
-    private class MergeTracker(val steps: Int, val audioTracks: Int, val subtitles: Int) {
+    private class MergeTracker(val stages: List<MergeStage>, val audioTracks: Int, val subtitles: Int) {
         val startedAt = System.currentTimeMillis()
         @Volatile var stage = MergeStage.JOINING
-        @Volatile var step = 1
         @Volatile var done = 0L
         @Volatile var total = 0L
         @Volatile var outputBytes = 0L
         @Volatile var factor = 0.0
         @Volatile private var meter = SpeedMeter()
 
-        fun enter(stage: MergeStage, step: Int, total: Long) {
+        fun enter(stage: MergeStage, total: Long) {
             this.stage = stage
-            this.step = step
             this.total = total
             done = 0
             outputBytes = 0
@@ -202,7 +202,7 @@ class DownloadController(
                 else -> SpeedMeter.eta(total - done, speed)
             }
             return MergeProgress(
-                stage, step, steps, done, total, speed, eta, System.currentTimeMillis() - startedAt, outputBytes, factor,
+                stage, stages, done, total, speed, eta, System.currentTimeMillis() - startedAt, outputBytes, factor,
                 audioTracks, subtitles,
             )
         }
@@ -920,7 +920,14 @@ class DownloadController(
             }
             val direct = File(partRef).let { it.isAbsolute && it.isFile }
             r.merge = MergeTracker(
-                steps = if (!stream.needsMux) 1 else if (direct) 2 else 3,
+                stages = buildList {
+                    add(MergeStage.JOINING)
+                    if (stream.needsMux) {
+                        add(MergeStage.MUXING)
+                        if (prefs.current.webReadyVideo) add(MergeStage.FINALIZING)
+                        if (!direct) add(MergeStage.SAVING)
+                    }
+                },
                 audioTracks = stream.audio.size, subtitles = if (stream.needsMux) stream.subtitles.size else 0,
             )
             setStatus(id, DownloadStatus.MERGING)
@@ -1059,7 +1066,9 @@ class DownloadController(
         val direct = part.isAbsolute && part.isFile
         val output = if (direct) part else File(platform.cacheDir, "hls/${item.id}.mp4")
         val tracker = r.merge
-        tracker?.enter(MergeStage.MUXING, 2, (stream.video.media.duration * 1000).toLong())
+        tracker?.enter(MergeStage.MUXING, (stream.video.media.duration * 1000).toLong())
+        val webReady = tracker?.stages?.contains(MergeStage.FINALIZING) ?: prefs.current.webReadyVideo
+        val muxed = if (webReady) File(output.path + ".mux.mp4") else output
         val ticker = scope.launch {
             while (isActive) {
                 publishLive(r)
@@ -1067,11 +1076,12 @@ class DownloadController(
             }
         }
         try {
-            Ffmpeg.mux(ffmpeg, files[0], audio, output, subtitles) { p ->
+            Ffmpeg.mux(ffmpeg, files[0], audio, muxed, subtitles) { p ->
                 tracker?.done = (p.seconds * 1000).toLong()
                 tracker?.outputBytes = p.bytes
                 tracker?.factor = p.speed
             }
+            if (webReady) moveIndexToFront(muxed, output, tracker)
             val size = output.length()
             if (!direct) copyMerged(output, item, partRef, tracker)
             withContext(Dispatchers.IO) { (files + subtitles.map { it.file }).forEach { it.delete() } }
@@ -1079,11 +1089,23 @@ class DownloadController(
             return size
         } finally {
             ticker.cancel()
+            if (muxed != output) withContext(NonCancellable + Dispatchers.IO) { muxed.delete() }
         }
     }
 
+    /** Writes [muxed] to [output] with the MP4 index in front, so it can play over the web before it fully loads. */
+    private suspend fun moveIndexToFront(muxed: File, output: File, tracker: MergeTracker?) = withContext(Dispatchers.IO) {
+        tracker?.enter(MergeStage.FINALIZING, muxed.length())
+        val moved = try {
+            Mp4Faststart.rewrite(muxed, output, { tracker?.done = it })
+        } catch (e: IOException) {
+            throw DownloadError.Storage(e.message ?: e.javaClass.simpleName, e)
+        }
+        if (!moved) muxed.copyTo(output, overwrite = true)
+    }
+
     private suspend fun copyMerged(output: File, item: DownloadItem, partRef: String, tracker: MergeTracker?) = withContext(Dispatchers.IO) {
-        tracker?.enter(MergeStage.SAVING, 3, output.length())
+        tracker?.enter(MergeStage.SAVING, output.length())
         storage.target(item).openSink(partRef, -1).use { out ->
             out.truncate(0)
             output.inputStream().use { input ->

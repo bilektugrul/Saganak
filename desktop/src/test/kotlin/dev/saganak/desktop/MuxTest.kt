@@ -5,6 +5,7 @@ import dev.saganak.data.DownloadItem
 import dev.saganak.data.DownloadStatus
 import dev.saganak.data.StorageKind
 import dev.saganak.engine.Ffmpeg
+import dev.saganak.engine.Mp4Faststart
 import dev.saganak.engine.StreamChoice
 import dev.saganak.engine.Subtitle
 import kotlinx.serialization.json.Json
@@ -69,9 +70,24 @@ class MuxTest {
         return out
     }
 
+    @Test fun faststartRewriteKeepsTheSameFrames() {
+        val ffmpeg = Ffmpeg.find()
+        assumeTrue("ffmpeg not found", ffmpeg != null)
+        val input = File(root, "plain.mp4")
+        run(
+            ffmpeg!!.path, "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=duration=3:size=320x240:rate=25",
+            "-f", "lavfi", "-i", "sine=duration=3", "-c:v", "mpeg4", "-c:a", "aac", "-shortest", input.path,
+        )
+        val output = File(root, "fast.mp4")
+        assertTrue(Mp4Faststart.rewrite(input, output))
+        assertEquals("moov", String(output.readBytes().let { b -> var p = 0; while (String(b, p + 4, 4) == "ftyp") p += java.nio.ByteBuffer.wrap(b, p, 4).int; b.copyOfRange(p + 4, p + 8) }))
+        fun frames(f: File) = run(ffmpeg.path, "-hide_banner", "-loglevel", "error", "-i", f.path, "-map", "0", "-f", "framemd5", "-")
+        assertEquals(frames(input), frames(output))
+    }
+
     @Test fun separateAudioTracksAreMergedWithFfmpeg() = runBlocking {
         val ffmpeg = Ffmpeg.find()
-        assumeTrue("ffmpeg yok", ffmpeg != null)
+        assumeTrue("ffmpeg not found", ffmpeg != null)
         run(
             ffmpeg!!.path, "-hide_banner", "-loglevel", "error",
             "-f", "lavfi", "-i", "testsrc=size=320x240:rate=25:duration=8",
@@ -102,7 +118,7 @@ class MuxTest {
     /** As on the site: the video playlist says "mp4a" but is silent; the chosen dub and subtitles go into one MP4 file. */
     @Test fun chosenDubAndSubtitlesAreEmbedded() = runBlocking {
         val ffmpeg = Ffmpeg.find()
-        assumeTrue("ffmpeg yok", ffmpeg != null)
+        assumeTrue("ffmpeg not found", ffmpeg != null)
         run(
             ffmpeg!!.path, "-hide_banner", "-loglevel", "error",
             "-f", "lavfi", "-i", "testsrc=size=320x240:rate=25:duration=8",
@@ -146,7 +162,7 @@ class MuxTest {
 
     @Test fun dashTemplateTracksAreMergedWithFfmpeg() = runBlocking {
         val ffmpeg = Ffmpeg.find()
-        assumeTrue("ffmpeg yok", ffmpeg != null)
+        assumeTrue("ffmpeg not found", ffmpeg != null)
         run(
             ffmpeg!!.path, "-hide_banner", "-loglevel", "error",
             "-f", "lavfi", "-i", "testsrc=size=320x240:rate=25:duration=8",
@@ -165,7 +181,7 @@ class MuxTest {
     /** Video defined with SegmentList byte ranges, audio as a single file with SegmentBase. */
     @Test fun dashSingleFileTracksAreMergedWithFfmpeg() = runBlocking {
         val ffmpeg = Ffmpeg.find()
-        assumeTrue("ffmpeg yok", ffmpeg != null)
+        assumeTrue("ffmpeg not found", ffmpeg != null)
         val mpd = File(media, "single.mpd")
         run(
             ffmpeg!!.path, "-hide_banner", "-loglevel", "error",

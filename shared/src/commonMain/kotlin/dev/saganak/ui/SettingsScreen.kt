@@ -110,7 +110,7 @@ enum class SettingsCategory {
             COLORS -> settings.copy(dynamicColor = d.dynamicColor, accent = d.accent)
             DOWNLOADS -> settings.copy(
                 maxConcurrent = d.maxConcurrent, defaultConnections = d.defaultConnections, autoRetries = d.autoRetries,
-                restartNonResumable = d.restartNonResumable, autoResume = d.autoResume, preallocate = d.preallocate,
+                restartNonResumable = d.restartNonResumable, autoResume = d.autoResume, preallocate = d.preallocate, webReadyVideo = d.webReadyVideo,
                 clipboardDetection = d.clipboardDetection, deleteMode = d.deleteMode,
             )
             NETWORK -> settings.copy(
@@ -342,6 +342,9 @@ private fun DownloadsSection(s: Settings, update: Update) {
     }
     ToggleRow(stringResource(Res.string.settings_preallocate), s.preallocate, stringResource(Res.string.settings_preallocate_desc)) { v ->
         update { it.copy(preallocate = v) }
+    }
+    ToggleRow(stringResource(Res.string.settings_web_ready), s.webReadyVideo, stringResource(Res.string.settings_web_ready_desc)) { v ->
+        update { it.copy(webReadyVideo = v) }
     }
     ToggleRow(stringResource(Res.string.settings_clipboard), s.clipboardDetection, stringResource(Res.string.settings_clipboard_desc)) { v ->
         update { it.copy(clipboardDetection = v) }

@@ -208,7 +208,11 @@ class DesktopAppTest {
     @Test fun rendersMergeCard() {
         val app = DesktopApp(File(root, "merge"), File(root, "dl-merge"))
         render(app, "merge.png", 430, 360) {
-            MergeCard(MergeProgress(MergeStage.MUXING, 2, 3, 754_000, 2_712_000, 48_000_000, 41, 23_000, 1_310_000_000, 18.4, 2, 3))
+            MergeCard(
+                MergeProgress(
+                    MergeStage.FINALIZING, MergeStage.entries, 2_100_000_000, 3_150_000_000, 410_000_000, 3, 118_000, 0, 0.0, 2, 3,
+                ),
+            )
         }
     }
 
