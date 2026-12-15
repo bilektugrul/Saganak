@@ -33,9 +33,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -69,6 +66,16 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.rememberDatePickerState
+import java.time.LocalDate
+import java.time.ZoneOffset
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -90,27 +97,56 @@ fun StatsScreen(vm: MainViewModel, onBack: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun StatsSection(vm: MainViewModel) {
     var period by rememberSaveable { mutableStateOf(StatsPeriod.WEEK) }
+    var pickedEpochDay by rememberSaveable { mutableStateOf<Long?>(null) }
+    val day = pickedEpochDay?.let { LocalDate.ofEpochDay(it) }
+    var pickDay by remember { mutableStateOf(false) }
     val version by vm.statsVersion.collectAsStateWithLifecycle()
     var report by remember { mutableStateOf<StatsReport?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
-    LaunchedEffect(period, version) { report = vm.stats(period) }
+    LaunchedEffect(period, day, version) { report = vm.stats(period, day) }
 
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        StatsPeriod.entries.forEachIndexed { i, p ->
-            SegmentedButton(
-                selected = p == period,
-                onClick = { period = p },
-                shape = SegmentedButtonDefaults.itemShape(i, StatsPeriod.entries.size),
-                label = { Text(periodLabel(p), maxLines = 1, style = MaterialTheme.typography.labelMedium) },
-            )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        StatsPeriod.entries.filter { it != StatsPeriod.DAY }.forEach { p ->
+            FilterChip(period == p, { period = p }, { Text(periodLabel(p), maxLines = 1) })
         }
+        FilterChip(
+            selected = period == StatsPeriod.DAY,
+            onClick = { pickDay = true },
+            label = { Text(if (period == StatsPeriod.DAY && day != null) dayLabel(day) else stringResource(Res.string.period_pick_day), maxLines = 1) },
+            leadingIcon = { Icon(Icons.Outlined.CalendarMonth, null, Modifier.size(18.dp)) },
+        )
+    }
+    if (pickDay) {
+        val zoneNow = LocalDate.now()
+        val state = rememberDatePickerState(
+            initialSelectedDateMillis = (day ?: zoneNow).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long) =
+                    !Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).toLocalDate().isAfter(zoneNow)
+                override fun isSelectableYear(year: Int) = year <= zoneNow.year
+            },
+        )
+        DatePickerDialog(
+            onDismissRequest = { pickDay = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let {
+                        pickedEpochDay = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()
+                        period = StatsPeriod.DAY
+                    }
+                    pickDay = false
+                }) { Text(stringResource(Res.string.action_ok)) }
+            },
+            dismissButton = { TextButton(onClick = { pickDay = false }) { Text(stringResource(Res.string.action_cancel)) } },
+        ) { DatePicker(state) }
     }
 
     val r = report
-    if (r == null || r.period != period) {
+    if (r == null || r.period != period || (period == StatsPeriod.DAY && r.day != day)) {
         Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
     }
@@ -118,7 +154,7 @@ private fun StatsSection(vm: MainViewModel) {
     // Title count
     Column {
         Text(Format.bytes(r.bytes), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
-        Text(stringResource(Res.string.stats_downloaded_in, periodLabel(period).lowercase()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(Res.string.stats_downloaded_in, if (period == StatsPeriod.DAY && day != null) dayLabel(day) else periodLabel(period).lowercase()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -199,12 +235,17 @@ private fun StatsSection(vm: MainViewModel) {
 }
 
 @Composable
+private fun dayLabel(day: LocalDate): String = day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale()))
+
+@Composable
 private fun locale(): Locale = Locale.forLanguageTag(androidx.compose.ui.text.intl.Locale.current.toLanguageTag())
 
 @Composable
 private fun periodLabel(p: StatsPeriod) = stringResource(
     when (p) {
         StatsPeriod.TODAY -> Res.string.period_today
+        StatsPeriod.YESTERDAY -> Res.string.period_yesterday
+        StatsPeriod.DAY -> Res.string.period_pick_day
         StatsPeriod.WEEK -> Res.string.period_week
         StatsPeriod.MONTH -> Res.string.period_month
         StatsPeriod.YEAR -> Res.string.period_year

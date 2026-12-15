@@ -171,7 +171,7 @@ class MainViewModel(
         controller.verifyChecksum(id, type, expected)
 
     val statsVersion: StateFlow<Long> = stats.version
-    suspend fun stats(period: StatsPeriod): StatsReport = stats.report(period)
+    suspend fun stats(period: StatsPeriod, day: java.time.LocalDate? = null): StatsReport = stats.report(period, day)
     fun clearStats() = stats.clear()
 
     fun setSpeedLimit(id: Long, bytesPerSecond: Long) = controller.setSpeedLimit(id, bytesPerSecond)

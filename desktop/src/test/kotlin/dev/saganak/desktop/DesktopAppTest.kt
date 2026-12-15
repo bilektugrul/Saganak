@@ -26,6 +26,7 @@ import org.junit.Test
 import dev.saganak.ui.SettingsCategory
 import dev.saganak.ui.SettingsCategoryScreen
 import dev.saganak.ui.StreamScreen
+import dev.saganak.ui.StatsScreen
 import dev.saganak.ui.MergeCard
 import dev.saganak.core.MergeProgress
 import dev.saganak.core.MergeStage
@@ -215,6 +216,11 @@ class DesktopAppTest {
                 ),
             )
         }
+    }
+
+    @Test fun rendersStats() {
+        val app = DesktopApp(File(root, "stats"), File(root, "dl-stats"))
+        render(app, "stats.png", 430, 700) { vm -> StatsScreen(vm) {} }
     }
 
     @Test fun rendersUserAgentSettings() {

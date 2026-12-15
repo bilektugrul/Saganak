@@ -21,7 +21,8 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 
-enum class StatsPeriod { TODAY, WEEK, MONTH, YEAR, ALL }
+/** [DAY] is a day the user picks. */
+enum class StatsPeriod { TODAY, YESTERDAY, DAY, WEEK, MONTH, YEAR, ALL }
 
 /** A bar in the chart: [start] is the local start time (epoch ms), inclusive. */
 data class StatsBucket(val start: Long, val bytes: Long)
@@ -31,6 +32,8 @@ data class CategoryStat(val category: String, val bytes: Long, val files: Int)
 
 data class StatsReport(
     val period: StatsPeriod,
+    /** The picked day for [StatsPeriod.DAY]; null otherwise. */
+    val day: LocalDate?,
     /** The bars' time unit; labels are formatted by it. */
     val unit: ChronoUnit,
     val buckets: List<StatsBucket>,
@@ -113,16 +116,18 @@ class StatsRecorder(private val db: StatsDb) {
         }
     }
 
-    suspend fun report(period: StatsPeriod, zone: ZoneId = ZoneId.systemDefault()): StatsReport = withContext(writer) {
+    suspend fun report(period: StatsPeriod, day: LocalDate? = null, zone: ZoneId = ZoneId.systemDefault()): StatsReport = withContext(writer) {
         flushNow()
         val first = db.firstHour()
         val now = ZonedDateTime.now(zone)
-        val (unit, start) = range(period, now, first, zone)
-        val traffic = db.traffic(start.toEpochSecond() / 3600 - 1).filter { it.hour * 3600 >= start.toEpochSecond() }
-        val files = db.files(start.toInstant().toEpochMilli())
+        val (unit, start) = range(period, now, first, zone, day)
+        val end = end(period, now, start)
+        val traffic = db.traffic(start.toEpochSecond() / 3600 - 1)
+            .filter { it.hour * 3600 >= start.toEpochSecond() && it.hour * 3600 < end.toEpochSecond() }
+        val files = db.files(start.toInstant().toEpochMilli()).filter { it.finishedAt < end.toInstant().toEpochMilli() }
         val all = db.traffic(Long.MIN_VALUE)
         val allFiles = db.files(0)
-        build(period, unit, start, now, zone, traffic, files, all, allFiles, first)
+        build(period, unit, start, end, zone, traffic, files, all, allFiles, first, day.takeIf { period == StatsPeriod.DAY })
     }
 
     private fun flushNow() {
@@ -145,10 +150,12 @@ class StatsRecorder(private val db: StatsDb) {
             runCatching { URI(url).host }.getOrNull()?.lowercase()?.removePrefix("www.")?.ifBlank { null } ?: "?"
 
         /** The period's bar unit and local start. */
-        fun range(period: StatsPeriod, now: ZonedDateTime, firstHour: Long?, zone: ZoneId): Pair<ChronoUnit, ZonedDateTime> {
+        fun range(period: StatsPeriod, now: ZonedDateTime, firstHour: Long?, zone: ZoneId, day: LocalDate? = null): Pair<ChronoUnit, ZonedDateTime> {
             val today = now.truncatedTo(ChronoUnit.DAYS)
             return when (period) {
                 StatsPeriod.TODAY -> ChronoUnit.HOURS to today
+                StatsPeriod.YESTERDAY -> ChronoUnit.HOURS to today.minusDays(1)
+                StatsPeriod.DAY -> ChronoUnit.HOURS to (day?.atStartOfDay(zone) ?: today)
                 StatsPeriod.WEEK -> ChronoUnit.DAYS to today.minusDays(6)
                 StatsPeriod.MONTH -> ChronoUnit.DAYS to today.minusDays(29)
                 StatsPeriod.YEAR -> ChronoUnit.MONTHS to today.withDayOfMonth(1).minusMonths(11)
@@ -161,6 +168,10 @@ class StatsRecorder(private val db: StatsDb) {
             }
         }
 
+        /** Where the period ends (exclusive): the end of a single past day, else now. */
+        fun end(period: StatsPeriod, now: ZonedDateTime, start: ZonedDateTime): ZonedDateTime =
+            if (period == StatsPeriod.YESTERDAY || period == StatsPeriod.DAY) minOf(start.plusDays(1), now) else now
+
         fun build(
             period: StatsPeriod,
             unit: ChronoUnit,
@@ -172,8 +183,11 @@ class StatsRecorder(private val db: StatsDb) {
             allTraffic: List<TrafficRow>,
             allFiles: List<FileRow>,
             firstHour: Long?,
+            day: LocalDate? = null,
         ): StatsReport {
-            val starts = generateSequence(start) { it.plus(1, unit) }.takeWhile { !it.isAfter(now) }.toList()
+            val starts = generateSequence(start) { it.plus(1, unit) }
+                .takeWhile { if (period == StatsPeriod.YESTERDAY || period == StatsPeriod.DAY) it.isBefore(start.plusDays(1)) else !it.isAfter(now) }
+                .toList()
             val sums = LongArray(starts.size)
             for (t in traffic) {
                 val time = Instant.ofEpochSecond(t.hour * 3600).atZone(zone)
@@ -198,6 +212,7 @@ class StatsRecorder(private val db: StatsDb) {
                 .sortedByDescending { it.bytes }
             return StatsReport(
                 period = period,
+                day = day,
                 unit = unit,
                 buckets = starts.mapIndexed { i, s -> StatsBucket(s.toInstant().toEpochMilli(), sums[i]) },
                 bytes = traffic.sumOf { it.bytes },
