@@ -1,56 +1,62 @@
 # Sağanak
 
-Android için çok bağlantılı indirme yöneticisi. Dosyayı parçalara bölüp aynı anda birçok bağlantıdan indirir,
-kaldığı yerden devam eder ve bir şey ters gittiğinde ne olduğunu açıkça söyler.
+A multi-connection download manager for Android and Windows, with a Firefox extension. It splits files into
+segments and downloads them over many connections at once, resumes where it left off, and tells you plainly what
+went wrong when something does.
 
-[Son sürümü indir](https://github.com/bilektugrul/Saganak/releases/latest)
+[Download the latest release](https://github.com/bilektugrul/Saganak/releases/latest)
 
-## Özellikler
+## Features
 
-- **Çok bağlantılı indirme**: dosya parçalara bölünür; biten bağlantı, bitmeye en yakın parçayı devralır ya da
-  en büyük parçayı ikiye böler.
-- **Kaldığı yerden devam**: duraklatma, ağ kopması, uygulamanın kapanması ya da telefonun yeniden başlaması
-  indirmeyi baştan başlatmaz. Sunucudaki dosya değişirse fark edilir.
-- **Sunucu sınırlarına uyum**: sunucunun eşzamanlı bağlantı sınırı algılanır, fazla parçalar `Retry-After`
-  süresi kadar bekler ve indirme yarım kalmaz. Parçalar tablosu her parçanın hangi bağlantıda çalıştığını,
-  bekleyen ve biten parçaları gösterir.
-- **Cloudflare robot doğrulaması**: doğrulama isteyen bağlantılar uygulama içi tarayıcıda açılır; doğrulamayı
-  geçince indirme kendiliğinden sürer.
-- **Anlaşılır hatalar ve günlükler**: sunucunun döndürdüğü kod ve metin sade bir açıklamayla gösterilir.
-  Her indirmenin olayları günlüğe yazılır ve paylaşılabilir.
-- **Bağlantı yenileme**: süresi dolan bağlantı yenisiyle değiştirilir; aynı dosya olduğu boyut ve ETag ile
-  doğrulanır.
-- **Kuyruk ve zamanlama**: eşzamanlı indirme sayısı, belirli bir saatte başlatma, yalnızca Wi-Fi, indirme
-  başına ya da genel hız sınırı.
-- **Ekleme kolaylığı**: panodaki bağlantıyı algılama, tarayıcıdan paylaşma, toplu ekleme ve `img[001-120].jpg` gibi
-  desenler, özel başlıklar, çerez, tarayıcı kimliği, Basic kimlik doğrulama, sağlama toplamı denetimi.
-- **Depolama**: varsayılan klasör, istenen yol, sistem klasör seçicisi (SAF) ya da galeride görünmeyen gizli kasa.
-- **Görünüm**: Material 3, dinamik renk, Sistem / Açık / Koyu / AMOLED tema, Türkçe ve İngilizce.
-- **İstatistikler**: bugün, bu hafta, bu ay, bu yıl ve tüm zamanlar için indirilen miktar ve hız.
+- **Multi-connection downloads**: the file is split into segments; a connection that finishes takes over the
+  segment closest to finishing or splits the largest one in two.
+- **Resume**: pausing, a dropped network, the app closing or the device restarting doesn't restart the download.
+  A change of the file on the server is detected.
+- **Respecting server limits**: the server's concurrent connection limit and request limits are learned, extra
+  segments wait as long as `Retry-After` asks, and the download doesn't break. The segment table shows which
+  connection each segment runs on, and the waiting and finished segments.
+- **Streams**: DRM-free HLS and DASH streams are downloaded with a choice of quality, audio tracks and subtitles;
+  separate audio and video are merged with ffmpeg on desktop. Mirror servers are used when one bans requests.
+- **Cloudflare bot checks**: links that ask for a check open in a browser; once the check is passed the download
+  continues on its own.
+- **Clear errors and logs**: the code and text the server returned are shown with a plain explanation. Each
+  download's events are written to a log that can be shared.
+- **Link refresh**: an expired link is replaced with a new one; size and ETag confirm it's the same file.
+- **Queue and scheduling**: concurrent download count, starting at a set time, metered connection and connection
+  type rules, per-download or global speed limit.
+- **Easy adding**: clipboard detection, sharing from a browser, batch adding and patterns like
+  `img[001-120].jpg`, custom headers, cookies, user agents, Basic auth, checksum verification.
+- **Storage**: default folder, any path, the system folder picker (SAF) or a hidden vault that doesn't show in the
+  gallery.
+- **Look**: Material 3, dynamic color, System / Light / Dark / AMOLED themes, English and Turkish.
+- **Statistics**: amount downloaded and speed for today, this week, this month, this year and all time.
+- **Firefox extension**: finds the videos, audio, images, streams and files on a page and sends the ones you pick
+  to Sağanak with the page's cookies. See [browser/firefox](browser/firefox/README.md).
 
-## Gereksinimler
+## Requirements
 
-Android 8.0 (API 26) ve üzeri.
+Android 8.0 (API 26) or later, or Windows 10 or later.
 
-## Derleme
+## Building
 
-JDK 17 veya üzeri ve Android SDK gerekir. SDK yolu `local.properties` dosyasında `sdk.dir` ile verilir.
+Needs JDK 17 or later and the Android SDK. The SDK path is set with `sdk.dir` in `local.properties`.
 
 ```sh
 ./gradlew :app:assembleRelease   # app/build/outputs/apk/release/app-release.apk
 ./gradlew :app:assembleDebug
-./gradlew :engine:test           # indirme motorunun testleri
-./gradlew :desktop:run           # masaüstü uygulaması
-./gradlew :desktop:packageMsi    # desktop/build/compose/binaries/main/msi/Saganak-<sürüm>.msi
+./gradlew :engine:test           # download engine tests
+./gradlew :desktop:run           # desktop app
+./gradlew :desktop:packageMsi    # desktop/build/compose/binaries/main/msi/Saganak-<version>.msi
 ```
 
-Masaüstü paketleri (`packageMsi`, `packageDmg`, `packageDeb`) yalnızca kendi işletim sisteminde derlenir.
-Ayrı ses izli akışları birleştirmek için `ffmpeg` PATH'te olmalıdır.
+Desktop packages (`packageMsi`, `packageDmg`, `packageDeb`) only build on their own operating system.
+`ffmpeg` must be on PATH to merge streams with separate audio tracks.
 
-## Yapı
+## Layout
 
-- `engine/` — Android'den bağımsız indirme motoru (Kotlin, OkHttp, coroutine'ler): bağlantı analizi, parçalı
-  indirme, yeniden deneme ve sunucu sınırı algılama. Testler gerçek bir yerel HTTP sunucusuna karşı çalışır.
-- `app/` — Android uygulaması: Jetpack Compose arayüzü, indirme kuyruğu, ön plan servisi, bildirimler, SQLite
-  kayıtları, depolama ve günlükler.
-- `docs/` — tasarım ve uygulama notları.
+- `engine/` — the Android-independent download engine (Kotlin, OkHttp, coroutines): link analysis, segmented
+  downloads, HLS/DASH, retries and server limit detection. Tests run against a real local HTTP server.
+- `shared/` — code shared by Android and desktop: the Compose UI, download queue, SQLite records, settings and logs.
+- `app/` — the Android app: foreground service, notifications, storage and the in-app browser.
+- `desktop/` — the desktop app: window, tray, the Firefox native messaging bridge and the MSI package.
+- `browser/` — the Firefox extension and its release script.
