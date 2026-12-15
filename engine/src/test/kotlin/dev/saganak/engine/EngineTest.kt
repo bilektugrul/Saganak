@@ -61,6 +61,14 @@ class EngineTest {
         assertEquals(null, normal.userAgent)
     }
 
+    @Test fun probeDropsRefererThatTheServerRefuses(): Unit = runBlocking {
+        val s = server { refuseReferer = true }
+        val p = Prober(client).probe(s.url, RequestOptions(referer = "https://other.example/"))
+        assertTrue(p.droppedReferer)
+        assertEquals(data.size.toLong(), p.contentLength)
+        assertEquals(false, Prober(client).probe(server().url, RequestOptions(referer = "https://other.example/")).droppedReferer)
+    }
+
     /** Once Google Drive's quota is used up it returns a page to requests for the whole file, but serves bounded ranges. */
     @Test fun fileServedOnlyInBoundedRangesIsDownloadedInSlices(): Unit = runBlocking {
         val s = server { boundedOnly = 256 * 1024; contentDisposition = "attachment; filename=\"rom.zip\"" }

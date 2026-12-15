@@ -29,6 +29,8 @@ data class ProbeResult(
      * (e.g. Google Drive's "quota exceeded" page); the file must be downloaded in bounded ranges.
      */
     val boundedRanges: Boolean = false,
+    /** The server refused the request with the given Referer but served it without one; the download must not send it. */
+    val droppedReferer: Boolean = false,
 ) {
     val sizeKnown: Boolean get() = contentLength >= 0
 

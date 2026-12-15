@@ -38,6 +38,8 @@ class TestServer(
     @Volatile var clearanceCookie: String? = null,
     /** Requests with a browser identity are closed without a reply. */
     @Volatile var dropBrowserAgents: Boolean = false,
+    /** Requests with a Referer get 403, like CDNs that block hotlinking. */
+    @Volatile var refuseReferer: Boolean = false,
     /** A page is returned when asked to the end or without a range; only bounded ranges up to this size are served. */
     @Volatile var boundedOnly: Long = 0,
 ) : AutoCloseable {
@@ -93,6 +95,9 @@ class TestServer(
         val body = data
         val path = lines.first().split(' ').getOrNull(1).orEmpty()
         if (dropBrowserAgents && headers["user-agent"].orEmpty().startsWith("Mozilla/")) return
+        if (refuseReferer && headers.containsKey("referer")) {
+            write(out, "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()); return
+        }
         limitRedirect?.let { page ->
             if (path == page) {
                 val html = "<html>Locked</html>".toByteArray()

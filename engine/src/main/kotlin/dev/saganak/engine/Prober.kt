@@ -23,6 +23,14 @@ class Prober(private val client: OkHttpClient) {
     suspend fun probe(url: String, options: RequestOptions = RequestOptions()): ProbeResult = withContext(Dispatchers.IO) {
         try {
             probeBlocking(url, options)
+        } catch (e: DownloadError.Http) {
+            if (e.code != 401 && e.code != 403 || options.referer.isNullOrBlank()) throw e
+            val result = try {
+                probeBlocking(url, options.copy(referer = null))
+            } catch (_: DownloadError) {
+                throw e
+            }
+            result.copy(droppedReferer = true)
         } catch (e: DownloadError.Network) {
             if (!droppedBrowserAgent(e, options)) throw e
             val neutral = options.copy(userAgent = Http.NEUTRAL_USER_AGENT)

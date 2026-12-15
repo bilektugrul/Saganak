@@ -653,9 +653,11 @@ class DownloadController(
             }
             logProbe(item, p)
             p.userAgent?.let { log.log(LogLevel.WARN, LogCategory.PROBE, Res.string.log_neutral_user_agent, it, item = item) }
+            if (p.droppedReferer) log.log(LogLevel.WARN, LogCategory.PROBE, Res.string.log_dropped_referer, item = item, detail = item.options.referer)
             item = repo.update(id) {
+                val options = if (p.droppedReferer) it.options.copy(referer = null) else it.options
                 it.copy(
-                    options = p.userAgent?.let { ua -> it.options.copy(userAgent = ua) } ?: it.options,
+                    options = p.userAgent?.let { ua -> options.copy(userAgent = ua) } ?: options,
                     finalUrl = p.finalUrl, totalBytes = p.contentLength, resumeSupport = p.resumeSupport,
                     etag = p.etag, lastModified = p.lastModified, mimeType = p.mimeType ?: it.mimeType,
                     fileName = if (it.userNamed) it.fileName else p.fileName, probed = true,
