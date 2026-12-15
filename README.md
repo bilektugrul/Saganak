@@ -16,7 +16,7 @@ went wrong when something does.
   segments wait as long as `Retry-After` asks, and the download doesn't break. The segment table shows which
   connection each segment runs on, and the waiting and finished segments.
 - **Streams**: DRM-free HLS and DASH streams are downloaded with a choice of quality, audio tracks and subtitles;
-  separate audio and video are merged with ffmpeg on desktop. Mirror servers are used when one bans requests.
+  separate audio, video and subtitles are merged into one MP4 with ffmpeg. Mirror servers are used when one bans requests.
 - **Cloudflare bot checks**: links that ask for a check open in a browser; once the check is passed the download
   continues on its own.
 - **Clear errors and logs**: the code and text the server returned are shown with a plain explanation. Each
@@ -50,7 +50,8 @@ Needs JDK 17 or later and the Android SDK. The SDK path is set with `sdk.dir` in
 ```
 
 Desktop packages (`packageMsi`, `packageDmg`, `packageDeb`) only build on their own operating system.
-`ffmpeg` must be on PATH to merge streams with separate audio tracks.
+On desktop `ffmpeg` must be on PATH to merge streams with separate audio tracks; the Android app ships its own
+remux-only build (see `ffmpeg-android/`).
 
 ## Layout
 

@@ -6,7 +6,7 @@
 set -euo pipefail
 
 FFMPEG_VERSION="${FFMPEG_VERSION:-7.1.1}"
-FFMPEG_SHA256="${FFMPEG_SHA256:-}"
+FFMPEG_SHA256="${FFMPEG_SHA256:-733984395e0dbbe5c046abda2dc49a5544e7e0e1e2366bba849222ae9e3a03b1}"
 API="${API:-26}"
 ABIS="${ABIS:-arm64-v8a armeabi-v7a x86_64}"
 HERE="$(cd "$(dirname "$0")" && pwd)"

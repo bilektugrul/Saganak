@@ -26,6 +26,11 @@ class AndroidPlatform(private val context: Context) : Platform {
         Log.println(priority, TAG, if (error == null) message else message + "\n" + Log.getStackTraceString(error))
     }
 
+    /** The remux-only ffmpeg built by ffmpeg-android/build.sh, installed with the app's native libraries. */
+    override val ffmpeg: File? by lazy {
+        File(context.applicationInfo.nativeLibraryDir, "libffmpeg.so").takeIf { it.isFile && it.canExecute() }
+    }
+
     override fun keepAlive(): Boolean = DownloadService.isRunning || DownloadService.start(context)
 
     override fun releaseMemory() {

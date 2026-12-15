@@ -34,6 +34,11 @@ android {
         buildConfig = true
     }
 
+    packaging {
+        // ffmpeg runs as a separate process, so it has to be unpacked from the APK.
+        jniLibs.useLegacyPackaging = true
+    }
+
     androidResources {
         generateLocaleConfig = true
         localeFilters += listOf("en", "tr")
