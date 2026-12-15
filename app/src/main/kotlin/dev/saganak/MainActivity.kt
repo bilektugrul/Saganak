@@ -1,15 +1,12 @@
 package dev.saganak
 
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -21,7 +18,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -57,13 +53,10 @@ class MainActivity : ComponentActivity() {
     private val platformUi by lazy { AndroidPlatformUi(this, app.storage, app.scheduler, app.logger) }
     private val openDetail = mutableStateListOf<Long>()
 
-    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
-
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) handleIntent(intent)
-        askNotificationPermission()
 
         setContent {
             val settings by vm.settings.collectAsStateWithLifecycle()
@@ -164,15 +157,6 @@ class MainActivity : ComponentActivity() {
         } ?: return
         val urls = UrlPatterns.extractUrls(text)
         if (urls.isNotEmpty()) vm.addRequest.value = AddRequest(urls.joinToString("\n"))
-    }
-
-    private fun askNotificationPermission() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
-        val sp = getSharedPreferences("settings", MODE_PRIVATE)
-        if (sp.getBoolean("asked_notifications", false)) return
-        sp.edit().putBoolean("asked_notifications", true).apply()
-        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
     private sealed interface Screen {

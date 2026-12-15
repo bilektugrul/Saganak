@@ -67,6 +67,7 @@ class Prefs(private val sp: KeyValueStore) {
             autoResume = sp.getBoolean("auto_resume", d.autoResume),
             preallocate = sp.getBoolean("preallocate", d.preallocate),
             webReadyVideo = sp.getBoolean("web_ready_video", d.webReadyVideo),
+            permissionsPromptSeen = sp.getBoolean("permissions_prompt_seen", d.permissionsPromptSeen),
             storageKind = enumOr(sp.getString("storage_kind", null), d.storageKind),
             storageDir = sp.getString("storage_dir", d.storageDir),
             hideDefaultFolder = sp.getBoolean("hide_default", d.hideDefaultFolder),
@@ -102,6 +103,7 @@ class Prefs(private val sp: KeyValueStore) {
         putBoolean("auto_resume", s.autoResume)
         putBoolean("preallocate", s.preallocate)
         putBoolean("web_ready_video", s.webReadyVideo)
+        putBoolean("permissions_prompt_seen", s.permissionsPromptSeen)
         putString("storage_kind", s.storageKind.name)
         putString("storage_dir", s.storageDir)
         putBoolean("hide_default", s.hideDefaultFolder)

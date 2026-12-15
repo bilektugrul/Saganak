@@ -152,6 +152,8 @@ class MainViewModel(
     fun retryStreamSegments(id: Long, track: Int, indices: Set<Int>) { controller.start(); controller.retryStreamSegments(id, track, indices) }
     fun mergeStream(id: Long) { controller.start(); controller.mergeStream(id) }
     fun delete(ids: Collection<Long>, mode: DeleteMode) = controller.delete(ids, mode)
+
+    val deleteFailures get() = controller.deleteFailures
     fun pauseAll() = pause(all.value.filter { it.status.canPause }.map { it.id })
     fun resumeAll() { controller.start(); controller.resumeAll() }
 

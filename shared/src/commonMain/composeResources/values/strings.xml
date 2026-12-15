@@ -318,9 +318,16 @@
     <string name="perm_notifications">Notifications</string>
     <string name="perm_notifications_desc">Progress and completion notifications</string>
     <string name="perm_all_files">All files access</string>
-    <string name="perm_all_files_desc">Download to any folder</string>
+    <string name="perm_all_files_desc">Download to any folder and delete downloaded files</string>
     <string name="perm_alarms">Exact alarms</string>
     <string name="perm_alarms_desc">Scheduled downloads start on the minute</string>
+    <string name="perm_prompt_title">Permissions</string>
+    <string name="perm_prompt_text">Sağanak works best with these permissions. You can change them later in Settings → Permissions.</string>
+    <string name="perm_prompt_delete">Some files could not be deleted. Sağanak needs access to your files to delete them.</string>
+    <string name="perm_grant">Grant</string>
+    <string name="perm_prompt_later">Not now</string>
+    <string name="perm_prompt_done">Done</string>
+    <string name="delete_failed_toast">Some files could not be deleted</string>
     <string name="perm_granted">Granted</string>
     <string name="perm_denied">Not granted</string>
 
@@ -517,6 +524,7 @@
     <string name="log_verify_result_manual">Bot check result taken with Done · cookies: %1$s</string>
     <string name="log_verify_closed">Bot check screen closed without a result</string>
     <string name="log_stream_probe_failed">The link looks like a stream but its playlists could not be read: %1$s</string>
+    <string name="log_delete_failed">%1$d file(s) could not be deleted</string>
     <string name="log_challenge_probe">Cloudflare check requested while reading file info (HTTP %1$d) · cf_clearance sent: %2$s</string>
     <string name="log_yes">yes</string>
     <string name="log_no">no</string>

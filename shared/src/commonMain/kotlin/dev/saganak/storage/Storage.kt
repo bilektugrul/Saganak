@@ -17,9 +17,12 @@ interface Storage {
         FileCategory.OTHER -> "Other"
     }
 
-    fun deleteFiles(item: DownloadItem) {
-        val target = runCatching { target(item) }.getOrNull() ?: return
-        item.partRef?.let { target.delete(it) }
-        item.fileRef?.let { target.delete(it) }
+    /** Deletes the item's files; returns those still there afterwards. */
+    fun deleteFiles(item: DownloadItem): List<String> {
+        val target = runCatching { target(item) }.getOrNull() ?: return emptyList()
+        return listOfNotNull(item.partRef, item.fileRef).filter { ref ->
+            runCatching { target.delete(ref) }
+            runCatching { target.exists(ref) }.getOrDefault(false)
+        }
     }
 }

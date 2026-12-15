@@ -53,6 +53,8 @@ data class Settings(
     val preallocate: Boolean = true,
     /** Merged videos get their index at the start so they can play over the web before fully loaded; costs a rewrite of the file. */
     val webReadyVideo: Boolean = false,
+    /** The startup permissions prompt was answered. */
+    val permissionsPromptSeen: Boolean = false,
     val storageKind: StorageKind = StorageKind.DEFAULT,
     val storageDir: String? = null,
     val hideDefaultFolder: Boolean = false,

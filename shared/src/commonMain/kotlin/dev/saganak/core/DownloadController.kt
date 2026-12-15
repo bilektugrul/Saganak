@@ -57,7 +57,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
@@ -407,6 +409,11 @@ class DownloadController(
         }
     }
 
+    private val _deleteFailures = MutableSharedFlow<List<String>>(extraBufferCapacity = 4)
+
+    /** Files a delete left behind (usually for lack of storage access). */
+    val deleteFailures: SharedFlow<List<String>> = _deleteFailures
+
     fun delete(ids: Collection<Long>, mode: DeleteMode) {
         scope.launch {
             for (id in ids) {
@@ -422,10 +429,19 @@ class DownloadController(
                     }
                 )
                 log.log(LogLevel.INFO, LogCategory.QUEUE, Res.string.log_deleted, modeText, item = item)
-                withContext(Dispatchers.IO) {
-                    if (mode == DeleteMode.RECORD) item.partRef?.let { ref -> runCatching { storage.target(item).delete(ref) } }
-                    else storage.deleteFiles(item)
+                val left = withContext(Dispatchers.IO) {
+                    val left = if (mode == DeleteMode.RECORD) {
+                        item.partRef?.let { ref -> runCatching { storage.target(item).delete(ref) } }
+                        emptyList()
+                    } else {
+                        storage.deleteFiles(item)
+                    }
                     runCatching { deleteTrackFiles(item) }
+                    left
+                }
+                if (left.isNotEmpty()) {
+                    log.log(LogLevel.WARN, LogCategory.STORAGE, Res.string.log_delete_failed, left.size, item = item, detail = left.joinToString("\n"))
+                    _deleteFailures.tryEmit(left)
                 }
                 if (mode == DeleteMode.FILES) {
                     repo.update(id) {

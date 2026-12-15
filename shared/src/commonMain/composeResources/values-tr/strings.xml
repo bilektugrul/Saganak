@@ -328,9 +328,16 @@
     <string name="perm_notifications">Bildirimler</string>
     <string name="perm_notifications_desc">İlerleme ve tamamlanma bildirimleri</string>
     <string name="perm_all_files">Tüm dosyalara erişim</string>
-    <string name="perm_all_files_desc">Herhangi bir klasöre indirme</string>
+    <string name="perm_all_files_desc">Herhangi bir klasöre indirme ve indirilen dosyaları silme</string>
     <string name="perm_alarms">Tam zamanlı alarmlar</string>
     <string name="perm_alarms_desc">Zamanlanmış indirmeler dakikasında başlasın</string>
+    <string name="perm_prompt_title">İzinler</string>
+    <string name="perm_prompt_text">Sağanak bu izinlerle en iyi şekilde çalışır. Daha sonra Ayarlar → İzinler'den değiştirebilirsiniz.</string>
+    <string name="perm_prompt_delete">Bazı dosyalar silinemedi. Sağanak'ın dosyaları silebilmesi için dosyalara erişim izni gerekiyor.</string>
+    <string name="perm_grant">İzin ver</string>
+    <string name="perm_prompt_later">Şimdi değil</string>
+    <string name="perm_prompt_done">Tamam</string>
+    <string name="delete_failed_toast">Bazı dosyalar silinemedi</string>
     <string name="perm_granted">Verildi</string>
     <string name="perm_denied">Verilmedi</string>
 
@@ -528,6 +535,7 @@
     <string name="log_verify_result_manual">Doğrulama sonucu Bitti ile alındı · çerezler: %1$s</string>
     <string name="log_verify_closed">Doğrulama ekranı sonuçsuz kapatıldı</string>
     <string name="log_stream_probe_failed">Bağlantı akışa benziyor ama listeleri okunamadı: %1$s</string>
+    <string name="log_delete_failed">%1$d dosya silinemedi</string>
     <string name="log_challenge_probe">Dosya bilgisi alınırken Cloudflare doğrulaması istendi (HTTP %1$d) · cf_clearance gönderildi: %2$s</string>
     <string name="log_yes">evet</string>
     <string name="log_no">hayır</string>

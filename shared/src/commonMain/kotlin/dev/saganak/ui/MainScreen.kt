@@ -48,6 +48,11 @@ import androidx.compose.material.icons.outlined.LinearScale
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.SyncDisabled
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -135,6 +140,25 @@ fun MainScreen(
     var confirmDelete by remember { mutableStateOf<Set<Long>?>(null) }
     var confirmRestart by remember { mutableStateOf<Set<Long>?>(null) }
     var clipUrl by remember { mutableStateOf<String?>(null) }
+
+    var permissionsFor by remember { mutableStateOf<PermissionsReason?>(null) }
+    val missingPermissions = rememberMissingPermissions()
+    LaunchedEffect(missingPermissions.isNotEmpty()) {
+        if (missingPermissions.isNotEmpty() && !settings.permissionsPromptSeen) permissionsFor = PermissionsReason.STARTUP
+    }
+    val deleteFailedText = stringResource(Res.string.delete_failed_toast)
+    LaunchedEffect(Unit) {
+        vm.deleteFailures.collect {
+            platform.toast(deleteFailedText)
+            permissionsFor = PermissionsReason.DELETE
+        }
+    }
+    permissionsFor?.let { reason ->
+        PermissionsDialog(missingPermissions, reason) {
+            permissionsFor = null
+            if (reason == PermissionsReason.STARTUP) vm.updateSettings { it.copy(permissionsPromptSeen = true) }
+        }
+    }
 
     LaunchedEffect(Unit) {
         vm.commands.collect {
@@ -688,5 +712,51 @@ fun PauseConfirmDialog(vm: MainViewModel) {
         },
         confirmButton = { TextButton(onClick = vm::confirmPause) { Text(stringResource(Res.string.pause_confirm_yes)) } },
         dismissButton = { TextButton(onClick = { vm.pauseConfirm.value = null }) { Text(stringResource(Res.string.pause_confirm_no)) } },
+    )
+}
+
+enum class PermissionsReason { STARTUP, DELETE }
+
+/** Permissions the platform wants but doesn't have; refreshed when the app comes back to the front. */
+@Composable
+fun rememberMissingPermissions(): List<PermissionInfo> {
+    var tick by remember { mutableIntStateOf(0) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { tick++ } }
+    val platform = LocalPlatformUi.current
+    val all = listOfNotNull(platform.notificationPermission(tick)) + platform.systemPermissions(tick)
+    return all.filterNot { it.granted }
+}
+
+@Composable
+fun PermissionsDialog(missing: List<PermissionInfo>, reason: PermissionsReason, onDismiss: () -> Unit) {
+    if (missing.isEmpty()) {
+        LaunchedEffect(Unit) { onDismiss() }
+        return
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.perm_prompt_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    stringResource(if (reason == PermissionsReason.DELETE) Res.string.perm_prompt_delete else Res.string.perm_prompt_text),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                missing.forEach { p ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(p.title), style = MaterialTheme.typography.titleSmall)
+                            Text(stringResource(p.description), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        FilledTonalButton(onClick = p.request) { Text(stringResource(Res.string.perm_grant)) }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.perm_prompt_done)) } },
+        dismissButton = if (reason == PermissionsReason.STARTUP) {
+            { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.perm_prompt_later)) } }
+        } else null,
     )
 }
