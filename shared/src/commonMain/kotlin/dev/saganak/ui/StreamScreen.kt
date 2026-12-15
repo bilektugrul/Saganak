@@ -5,6 +5,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material3.OutlinedCard
 import dev.saganak.engine.StreamSourceInfo
 import androidx.compose.foundation.background
@@ -89,7 +93,6 @@ import org.jetbrains.compose.resources.stringResource
 
 private enum class SegmentFilter { ALL, DOWNLOADED, WAITING, FAILED }
 
-private const val VISIBLE_SEGMENTS = 10
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -145,11 +148,19 @@ fun StreamScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
             SegmentFilter.WAITING -> segments.filter { it.waiting }
             SegmentFilter.FAILED -> segments.filter { it.failedOrSkipped }
         }
+        BoxWithConstraints(Modifier.padding(padding).fillMaxSize()) {
+        val pageHeight = maxHeight
+        var headerHeight by remember { mutableStateOf(0.dp) }
+        val density = LocalDensity.current
         Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+          Column(
+            Modifier.onSizeChanged { headerHeight = with(density) { it.height.toDp() } },
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+          ) {
             if (item.status == DownloadStatus.REVIEW && failed > 0) {
                 ReviewCard(failed, onRetry = { vm.resume(listOf(id)) }, onMerge = { confirmMerge = true })
             } else if (running && failed > 0) {
@@ -176,7 +187,10 @@ fun StreamScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
                 FilterChip(filter == SegmentFilter.WAITING, { filter = SegmentFilter.WAITING }, { Text(stringResource(Res.string.stream_filter_waiting) + " · ${segments.count { it.waiting }}") })
                 FilterChip(filter == SegmentFilter.FAILED, { filter = SegmentFilter.FAILED }, { Text(stringResource(Res.string.stream_filter_failed) + " · ${segments.count { it.failedOrSkipped }}") })
             }
-            SegmentsCard(shown, segmentList, canRetry = !running) { s -> vm.retryStreamSegments(id, trackIndex, setOf(s.index)) }
+          }
+            val below = pageHeight - headerHeight - 8.dp - 12.dp - 16.dp
+            SegmentsCard(shown, segmentList, if (below >= SEGMENT_ROW_HEIGHT * 4) below else pageHeight - 24.dp, canRetry = !running) { s -> vm.retryStreamSegments(id, trackIndex, setOf(s.index)) }
+        }
         }
         if (confirmMerge) {
             val seconds = list.sumOf { t -> t.segments.filter { it.status == StreamSegmentStatus.FAILED }.sumOf { it.duration } }
@@ -193,9 +207,14 @@ fun StreamScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
     }
 }
 
-/** The segment list in a card showing [VISIBLE_SEGMENTS] rows at a time, scrolled inside with its own scrollbar. */
+/**
+ * The segment list in a card as tall as the window allows ([maxHeight]) but no taller than its rows, scrolled inside with its
+ * own scrollbar. Scrolling the page brings the whole card into view.
+ */
 @Composable
-private fun SegmentsCard(shown: List<StreamSegmentInfo>, state: LazyListState, canRetry: Boolean, onRetry: (StreamSegmentInfo) -> Unit) {
+private fun SegmentsCard(
+    shown: List<StreamSegmentInfo>, state: LazyListState, maxHeight: Dp, canRetry: Boolean, onRetry: (StreamSegmentInfo) -> Unit,
+) {
     OutlinedCard(Modifier.fillMaxWidth()) {
         if (shown.isEmpty()) {
             Text(
@@ -204,8 +223,9 @@ private fun SegmentsCard(shown: List<StreamSegmentInfo>, state: LazyListState, c
             )
             return@OutlinedCard
         }
-        val rows = minOf(shown.size, VISIBLE_SEGMENTS)
-        Row(Modifier.fillMaxWidth().height(SEGMENT_ROW_HEIGHT * rows + SEGMENT_SPACING * (rows - 1) + 16.dp)) {
+        val content = SEGMENT_ROW_HEIGHT * shown.size + SEGMENT_SPACING * (shown.size - 1) + 16.dp
+        val minimum = SEGMENT_ROW_HEIGHT * 3 + SEGMENT_SPACING * 2 + 16.dp
+        Row(Modifier.fillMaxWidth().height(minOf(content, maxOf(maxHeight, minimum)))) {
             LazyColumn(
                 Modifier.weight(1f).fillMaxHeight(),
                 state = state,
