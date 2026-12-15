@@ -360,6 +360,7 @@ object Dash {
             all.first(), all.drop(1), dash = true,
             subtitles = if (canMux && video != null) choice.subtitles else emptyList(),
             audioOptions = audioOptions,
+            canMux = canMux && video != null,
         )
     }
 }

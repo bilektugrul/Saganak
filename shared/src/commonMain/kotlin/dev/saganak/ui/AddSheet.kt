@@ -96,6 +96,7 @@ import dev.saganak.engine.FileNames
 import dev.saganak.engine.Hls
 import dev.saganak.engine.HlsStream
 import dev.saganak.engine.StreamChoice
+import dev.saganak.engine.Subtitle
 import dev.saganak.engine.Format
 import dev.saganak.engine.ProbeResult
 import dev.saganak.engine.RequestOptions
@@ -118,7 +119,8 @@ class AddForm(settings: Settings, initial: AddRequest) {
     private val choice = initial.stream
     /** Names of the selected audio tracks; null means all. */
     var audio by mutableStateOf(choice?.audio)
-    val subtitleOptions = initial.subtitleOptions.ifEmpty { choice?.subtitles.orEmpty() }
+    private val sentSubtitles = initial.subtitleOptions
+    val subtitleOptions: List<Subtitle> get() = sentSubtitles.ifEmpty { stream?.subtitleOptions?.ifEmpty { null } ?: choice?.subtitles.orEmpty() }
     var subtitles by mutableStateOf(choice?.subtitles.orEmpty())
 
     /** The choice to probe the stream with: the quality and all subtitles (shown in the stream if they can be embedded), all audio tracks. */
@@ -127,7 +129,7 @@ class AddForm(settings: Settings, initial: AddRequest) {
     fun streamChoice(): StreamChoice? {
         val s = stream ?: return null
         val names = audio?.filter { it in s.audioOptions }?.takeIf { it.isNotEmpty() && it.size < s.audioOptions.size }
-        return StreamChoice(choice?.video, choice?.videoBandwidth ?: 0, names, if (s.subtitles.isNotEmpty()) subtitles else emptyList())
+        return StreamChoice(choice?.video, choice?.videoBandwidth ?: 0, names, if (s.canMux) subtitles else emptyList())
             .takeUnless { it.isDefault }
     }
     var probing by mutableStateOf(false)
@@ -207,8 +209,19 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
             val result = vm.probe(url, form.options())
             if (result.droppedReferer) form.referer = ""
             val stream = if (Hls.looksLikeHls(result.finalUrl, result.mimeType) || Dash.looksLikeDash(result.finalUrl, result.mimeType)) {
-                runCatching { vm.probeStream(result.finalUrl, form.options(), form.probeChoice()) }.getOrNull()
+                runCatching { vm.probeStream(result.finalUrl, form.options(), form.probeChoice()) }
+                    .onFailure { e ->
+                        if (e is CancellationException) throw e
+                        vm.logger.log(
+                            LogLevel.WARN, LogCategory.PROBE, Res.string.log_stream_probe_failed, e.message ?: e.javaClass.simpleName,
+                            detail = e.stackTraceToString().take(4000),
+                        )
+                    }
+                    .getOrNull()
             } else null
+            if (stream != null && request.subtitleOptions.isEmpty() && form.subtitles.isEmpty()) {
+                form.subtitles = stream.subtitleOptions.filter { it.isDefault }
+            }
             form.stream = stream
             form.probe = result
             if (!form.nameEdited) form.fileName = if (stream == null) result.fileName else withExtension(result.fileName, stream.extension)
@@ -632,7 +645,7 @@ private fun StreamCard(stream: HlsStream, form: AddForm) {
             if (form.subtitleOptions.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
                 Text(stringResource(Res.string.add_stream_subtitles), style = MaterialTheme.typography.labelLarge)
-                if (stream.subtitles.isEmpty()) {
+                if (!stream.canMux) {
                     Text(stringResource(Res.string.add_stream_subtitles_ffmpeg), style = MaterialTheme.typography.bodySmall)
                 } else {
                     FlowRow {

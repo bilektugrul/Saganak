@@ -527,6 +527,7 @@
     <string name="log_verify_result_auto">Doğrulama sonucu kendiliğinden alındı · çerezler: %1$s</string>
     <string name="log_verify_result_manual">Doğrulama sonucu Bitti ile alındı · çerezler: %1$s</string>
     <string name="log_verify_closed">Doğrulama ekranı sonuçsuz kapatıldı</string>
+    <string name="log_stream_probe_failed">Bağlantı akışa benziyor ama listeleri okunamadı: %1$s</string>
     <string name="log_challenge_probe">Dosya bilgisi alınırken Cloudflare doğrulaması istendi (HTTP %1$d) · cf_clearance gönderildi: %2$s</string>
     <string name="log_yes">evet</string>
     <string name="log_no">hayır</string>

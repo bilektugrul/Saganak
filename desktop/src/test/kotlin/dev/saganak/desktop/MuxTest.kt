@@ -5,6 +5,9 @@ import dev.saganak.data.DownloadItem
 import dev.saganak.data.DownloadStatus
 import dev.saganak.data.StorageKind
 import dev.saganak.engine.Ffmpeg
+import dev.saganak.engine.RequestOptions
+import dev.saganak.engine.Http
+import dev.saganak.engine.Hls
 import dev.saganak.engine.Mp4Faststart
 import dev.saganak.engine.StreamChoice
 import dev.saganak.engine.Subtitle
@@ -158,6 +161,35 @@ class MuxTest {
         assertEquals("English", tag(3, "handler_name"))
         assertEquals(listOf("tur", "eng"), listOf(tag(2, "language"), tag(3, "language")))
         assertEquals("mov_text", streams[2]["codec_name"]!!.jsonPrimitive.content)
+    }
+
+    /** Subtitles offered by the master playlist itself, as playlists of WebVTT segments, are joined and embedded. */
+    @Test fun subtitlePlaylistsFromTheMasterAreEmbedded() = runBlocking {
+        val ffmpeg = Ffmpeg.find()
+        assumeTrue("ffmpeg not found", ffmpeg != null)
+        run(
+            ffmpeg!!.path, "-hide_banner", "-loglevel", "error",
+            "-f", "lavfi", "-i", "testsrc=size=320x240:rate=25:duration=8",
+            "-map", "0:v", "-c:v", "libx264", "-g", "25", "-f", "hls", "-hls_time", "2", "-hls_playlist_type", "vod",
+            "-hls_segment_filename", File(media, "sv%d.ts").path, File(media, "sv.m3u8").path,
+        )
+        File(media, "s0.vtt").writeText("WEBVTT\nX-TIMESTAMP-MAP=MPEGTS:0,LOCAL:00:00:00.000\n\n00:00:01.000 --> 00:00:03.000\nMerhaba\n")
+        File(media, "s1.vtt").writeText("WEBVTT\nX-TIMESTAMP-MAP=MPEGTS:0,LOCAL:00:00:00.000\n\n00:00:05.000 --> 00:00:07.000\nDunya\n")
+        File(media, "subs.m3u8").writeText("#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\ns0.vtt\n#EXTINF:4,\ns1.vtt\n#EXT-X-ENDLIST\n")
+        File(media, "withsubs.m3u8").writeText(
+            """
+            #EXTM3U
+            #EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",NAME="Türkçe",LANGUAGE="tr",DEFAULT=YES,URI="subs.m3u8"
+            #EXT-X-STREAM-INF:BANDWIDTH=400000,RESOLUTION=320x240,CODECS="avc1.640028",SUBTITLES="s"
+            sv.m3u8
+            """.trimIndent()
+        )
+        val base = "http://127.0.0.1:${server.address.port}"
+        val offered = Hls.loadStream(Http.newClient(), "$base/withsubs.m3u8", RequestOptions(), canMux = true)!!.subtitleOptions
+        assertEquals(listOf(Subtitle("$base/subs.m3u8", "Türkçe", "tr", isDefault = true)), offered)
+        val file = download("withsubs.m3u8", "Dizi.ts", StreamChoice(subtitles = offered))
+        val srt = run(ffmpeg.path, "-hide_banner", "-loglevel", "error", "-i", file.path, "-map", "0:s", "-f", "srt", "-")
+        assertTrue(srt, srt.contains("Merhaba") && srt.contains("Dunya") && srt.contains("00:00:05,000"))
     }
 
     @Test fun dashTemplateTracksAreMergedWithFfmpeg() = runBlocking {

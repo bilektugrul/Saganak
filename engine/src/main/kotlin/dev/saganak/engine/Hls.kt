@@ -17,8 +17,8 @@ data class HlsTrack(
     val resolution: String? = null,
 )
 
-/** A subtitle to embed in the file (a WebVTT or SRT file). */
-data class Subtitle(val url: String, val label: String? = null, val language: String? = null)
+/** A subtitle to embed in the file (a WebVTT or SRT file, or an HLS playlist of WebVTT segments). */
+data class Subtitle(val url: String, val label: String? = null, val language: String? = null, val isDefault: Boolean = false)
 
 /**
  * What to download from a stream. [video]: the address of the quality playlist, or if not found the quality matching
@@ -43,6 +43,10 @@ data class HlsStream(
     val dash: Boolean = false,
     val subtitles: List<Subtitle> = emptyList(),
     val audioOptions: List<String> = audio.mapNotNull { it.name ?: it.language },
+    /** Subtitles the stream itself offers. */
+    val subtitleOptions: List<Subtitle> = emptyList(),
+    /** Whether audio tracks and subtitles can be merged in (ffmpeg is available). */
+    val canMux: Boolean = false,
 ) {
     val tracks: List<HlsTrack> get() = listOf(video) + audio
     val needsMux: Boolean get() = audio.isNotEmpty() || subtitles.isNotEmpty()
@@ -297,21 +301,27 @@ object Hls {
         if (!isPlaylist(text)) return Dash.loadStream(client, text, url, options, canMux, choice)
         val subtitles = if (canMux) choice.subtitles else emptyList()
         return when (val p = parse(text, url)) {
-            is HlsMedia -> HlsStream(HlsTrack(url, p), emptyList(), subtitles = subtitles)
+            is HlsMedia -> HlsStream(HlsTrack(url, p), emptyList(), subtitles = subtitles, canMux = canMux)
             is HlsMaster -> {
                 val picked = chosenVariant(p, choice) ?: p.variants.maxByOrNull { it.bandwidth }
                     ?: throw DownloadError.Unknown("The playlist has no qualities")
+                val offered = p.renditions.filter { it.type == "SUBTITLES" && it.url != null }.distinctBy { it.url }
+                    .map { Subtitle(it.url!!, it.name, it.language, it.isDefault) }
                 if (canMux && hasSeparateAudio(picked, p)) {
                     val all = audioTracks(picked, p)
                     val audio = all.chosen(choice.audio) { it.name }.map { loadTrack(client, it.url!!, options, it.name, it.language) }
                     HlsStream(
                         loadTrack(client, picked.url, options).copy(bandwidth = picked.bandwidth, resolution = picked.resolution), audio,
                         subtitles = subtitles, audioOptions = all.mapNotNull { it.name ?: it.language },
+                        subtitleOptions = offered, canMux = true,
                     )
                 } else {
                     val v = picked.takeUnless { needsSeparateAudio(it, p) } ?: bestVariant(p)
                         ?: throw DownloadError.Unknown("ffmpeg is needed for streams with separate audio and video")
-                    HlsStream(loadTrack(client, v.url, options).copy(bandwidth = v.bandwidth, resolution = v.resolution), emptyList(), subtitles = subtitles)
+                    HlsStream(
+                        loadTrack(client, v.url, options).copy(bandwidth = v.bandwidth, resolution = v.resolution), emptyList(),
+                        subtitles = subtitles, subtitleOptions = offered, canMux = canMux,
+                    )
                 }
             }
         }

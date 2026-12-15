@@ -31,6 +31,7 @@ import dev.saganak.engine.Http.await
 import dev.saganak.engine.StreamChoice
 import dev.saganak.engine.RateGate
 import dev.saganak.engine.HlsProgress
+import dev.saganak.engine.HlsMedia
 import dev.saganak.engine.Mp4Faststart
 import dev.saganak.engine.StreamSegmentInfo
 import dev.saganak.engine.StreamSourceInfo
@@ -1133,10 +1134,14 @@ class DownloadController(
             val file = subtitleFile(partRef, item.id, i, s.url)
             try {
                 withContext(Dispatchers.IO) {
-                    client.newCall(Http.requestBuilder(s.url, item.options).build()).await().use { resp ->
-                        if (!resp.isSuccessful) throw IOException(Http.describe(resp))
-                        file.parentFile?.mkdirs()
-                        file.outputStream().use { out -> resp.body.byteStream().copyTo(out) }
+                    val body = fetchBytes(s.url, item.options)
+                    file.parentFile?.mkdirs()
+                    val text = body.toString(Charsets.UTF_8)
+                    if (Hls.isPlaylist(text)) {
+                        val media = Hls.parse(text, s.url) as? HlsMedia ?: throw IOException("Subtitle playlist has no segments")
+                        file.writeText(joinWebVtt(media.segments.map { fetchBytes(it.url, item.options).toString(Charsets.UTF_8) }))
+                    } else {
+                        file.writeBytes(body)
                     }
                 }
                 Ffmpeg.Input(file, s.label, s.language)
@@ -1147,6 +1152,25 @@ class DownloadController(
                 null
             }
         }
+
+    private suspend fun fetchBytes(url: String, options: RequestOptions): ByteArray =
+        client.newCall(Http.requestBuilder(url, options).build()).await().use { resp ->
+            if (!resp.isSuccessful) throw IOException(Http.describe(resp))
+            resp.body.bytes()
+        }
+
+    /** One WebVTT file from an HLS subtitle playlist's segments: the first header, then every segment's cues. */
+    private fun joinWebVtt(parts: List<String>): String = buildString {
+        parts.forEachIndexed { i, raw ->
+            val text = raw.removePrefix("\uFEFF").replace("\r\n", "\n")
+            if (i == 0) {
+                append(text.trimEnd()).append("\n\n")
+            } else {
+                val cues = text.indexOf("\n\n").let { if (it < 0) "" else text.substring(it + 2) }
+                append(cues.trim()).append("\n\n")
+            }
+        }
+    }
 
     private fun subtitleFile(partRef: String, id: Long, index: Int, url: String): File {
         val ext = if (url.substringBefore('?').lowercase().endsWith(".srt")) "srt" else "vtt"
