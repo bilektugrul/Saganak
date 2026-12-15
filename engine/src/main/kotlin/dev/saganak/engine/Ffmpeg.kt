@@ -53,17 +53,42 @@ object Ffmpeg {
             s.name?.takeIf { it.isNotBlank() }?.let { args += listOf("-metadata:s:s:$i", "title=$it", "-metadata:s:s:$i", "handler_name=$it") }
             args += listOf("-disposition:s:$i", "0")
         }
-        args += listOf("-movflags", "+faststart", "-f", "mp4", output.path)
+        args += listOf("-movflags", "+faststart", "-progress", "pipe:1", "-nostats", "-f", "mp4", output.path)
         return args
     }
 
-    /** Kills the ffmpeg process if cancelled. On failure throws [DownloadError.Unknown] with ffmpeg's last lines. */
-    suspend fun mux(ffmpeg: File, video: File, audio: List<Input>, output: File, subtitles: List<Input> = emptyList()) = withContext(Dispatchers.IO) {
+    /** ffmpeg's progress report: media time written so far, output size and speed relative to real time. */
+    data class Progress(val seconds: Double, val bytes: Long, val speed: Double)
+
+    /**
+     * Kills the ffmpeg process if cancelled. On failure throws [DownloadError.Unknown] with ffmpeg's last lines.
+     * [onProgress] gets ffmpeg's reports about twice a second.
+     */
+    suspend fun mux(
+        ffmpeg: File, video: File, audio: List<Input>, output: File, subtitles: List<Input> = emptyList(),
+        onProgress: (Progress) -> Unit = {},
+    ) = withContext(Dispatchers.IO) {
         val log = File(output.path + ".ffmpeg.log")
         val process = ProcessBuilder(arguments(ffmpeg, video, audio, output, subtitles))
-            .redirectErrorStream(true)
-            .redirectOutput(log)
+            .redirectError(log)
             .start()
+        val reader = Thread {
+            var seconds = 0.0
+            var bytes = 0L
+            var speed = 0.0
+            runCatching {
+                process.inputStream.bufferedReader().forEachLine { line ->
+                    val key = line.substringBefore('=')
+                    val value = line.substringAfter('=').trim()
+                    when (key) {
+                        "out_time_us", "out_time_ms" -> value.toLongOrNull()?.let { seconds = it / 1_000_000.0 }
+                        "total_size" -> value.toLongOrNull()?.let { bytes = it }
+                        "speed" -> value.removeSuffix("x").toDoubleOrNull()?.let { speed = it }
+                        "progress" -> onProgress(Progress(seconds, bytes, speed))
+                    }
+                }
+            }
+        }.apply { isDaemon = true; start() }
         try {
             while (!process.waitFor(200, TimeUnit.MILLISECONDS)) coroutineContext.ensureActive()
             val code = process.exitValue()
@@ -73,6 +98,7 @@ object Ffmpeg {
             }
         } finally {
             if (process.isAlive) process.destroyForcibly()
+            reader.join(1_000)
             log.delete()
         }
     }

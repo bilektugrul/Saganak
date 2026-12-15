@@ -2,6 +2,11 @@ package dev.saganak.ui
 
 import dev.saganak.core.errorText
 import dev.saganak.core.str
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.shape.RoundedCornerShape
+import dev.saganak.core.MergeProgress
+import dev.saganak.core.MergeStage
 import dev.saganak.resources.*
 import dev.saganak.resources.Res
 import org.jetbrains.compose.resources.pluralStringResource
@@ -157,7 +162,8 @@ fun DetailScreen(vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: (
             }
 
             // Progress and segment map
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+            val merge = live?.merge
+            if (merge != null) MergeCard(merge) else Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                 Column(Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
@@ -198,7 +204,7 @@ fun DetailScreen(vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: (
                 )
             }
 
-            // Eylemler
+            // Actions
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when {
                     item.status == DownloadStatus.COMPLETED -> Button(onClick = { platform.open(item) }) {
@@ -237,7 +243,7 @@ fun DetailScreen(vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: (
 
             ErrorCard(item, verified, onVerify)
 
-            // Bilgiler
+            // Details
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                 Column(Modifier.padding(vertical = 8.dp)) {
                     InfoRow(stringResource(Res.string.info_url), item.url, mono = true, onLongClick = { platform.copy(item.url) })
@@ -299,6 +305,100 @@ fun DetailScreen(vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: (
 }
 
 private fun formatDate(ms: Long): String = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(ms))
+
+/** Merging a finished stream: the steps, the current step's progress, speed and times. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun MergeCard(m: MergeProgress) {
+    val colors = MaterialTheme.colorScheme
+    val fraction = if (m.total > 0) (m.done.toFloat() / m.total).coerceIn(0f, 1f) else 0f
+    val progress by animateFloatAsState(fraction)
+    val steps = buildList {
+        add(MergeStage.JOINING to stringResource(Res.string.merge_step_join))
+        if (m.steps >= 2) add(MergeStage.MUXING to stringResource(if (m.subtitles > 0) Res.string.merge_step_mux_subtitles else Res.string.merge_step_mux))
+        if (m.steps >= 3) add(MergeStage.SAVING to stringResource(Res.string.merge_step_save))
+    }
+    Card(colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Layers, null, tint = colors.primary)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(Res.string.merge_title), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        stringResource(Res.string.merge_step_of, m.step, m.steps, steps.getOrNull(m.step - 1)?.second.orEmpty()),
+                        style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
+                    )
+                }
+            }
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(if (m.total > 0) "${(fraction * 100).toInt()}%" else "…", style = MaterialTheme.typography.displaySmall, color = colors.primary)
+                Spacer(Modifier.weight(1f))
+                Text(
+                    when {
+                        m.total <= 0 -> ""
+                        m.stage == MergeStage.MUXING -> "${mediaClock(m.done / 1000)} / ${mediaClock(m.total / 1000)}"
+                        else -> "${Format.bytes(m.done)} / ${Format.bytes(m.total)}"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+                trackColor = colors.surfaceContainerHighest,
+                drawStopIndicator = {},
+                gapSize = 0.dp,
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                steps.forEachIndexed { i, (_, label) ->
+                    val state = when {
+                        i + 1 < m.step -> 2
+                        i + 1 == m.step -> 1
+                        else -> 0
+                    }
+                    Row(
+                        Modifier.clip(RoundedCornerShape(50))
+                            .background(if (state == 1) colors.primaryContainer else colors.surfaceContainerHighest)
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (state == 2) Icon(Icons.Default.CheckCircle, null, Modifier.size(16.dp), tint = colors.primary)
+                        else Text("${i + 1}", style = MaterialTheme.typography.labelMedium, color = if (state == 1) colors.onPrimaryContainer else colors.onSurfaceVariant)
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            label, style = MaterialTheme.typography.labelMedium,
+                            color = if (state == 1) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            Row {
+                Stat(stringResource(if (m.stage == MergeStage.MUXING) Res.string.merge_output_speed else Res.string.detail_speed), speedText(m.speed), Modifier.weight(1f))
+                Stat(stringResource(Res.string.detail_eta), if (m.eta >= 0) durationText(m.eta) else "—", Modifier.weight(1f))
+                Stat(stringResource(Res.string.merge_elapsed), durationText(m.elapsedMs / 1000), Modifier.weight(1f))
+            }
+            if (m.stage == MergeStage.MUXING) {
+                Text(
+                    listOfNotNull(
+                        if (m.factor > 0) stringResource(Res.string.merge_factor, "%.1f".format(m.factor)) else null,
+                        if (m.outputBytes > 0) stringResource(Res.string.merge_output, Format.bytes(m.outputBytes)) else null,
+                        stringResource(Res.string.merge_tracks, m.audioTracks),
+                        if (m.subtitles > 0) stringResource(Res.string.merge_subtitles, m.subtitles) else null,
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+private fun mediaClock(seconds: Long): String {
+    val h = seconds / 3600
+    val m = seconds % 3600 / 60
+    val s = seconds % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
+}
 
 @Composable
 private fun Stat(label: String, value: String, modifier: Modifier) {

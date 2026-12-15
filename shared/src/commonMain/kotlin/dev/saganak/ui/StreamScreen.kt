@@ -1,6 +1,13 @@
 package dev.saganak.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material3.OutlinedCard
+import dev.saganak.engine.StreamSourceInfo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -81,9 +88,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-private enum class SegmentFilter { ALL, DOWNLOADED, FAILED }
+private enum class SegmentFilter { ALL, DOWNLOADED, WAITING, FAILED }
 
-@OptIn(ExperimentalMaterial3Api::class)
+private const val VISIBLE_SEGMENTS = 10
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun StreamScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
     val all by vm.all.collectAsStateWithLifecycle()
@@ -101,14 +110,27 @@ fun StreamScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
     var trackIndex by remember { mutableIntStateOf(0) }
     var filter by remember { mutableStateOf(SegmentFilter.ALL) }
     var confirmMerge by remember { mutableStateOf(false) }
-    val listState = rememberLazyListState()
+    var showSources by remember { mutableStateOf(false) }
+    val segmentList = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    LaunchedEffect(filter, trackIndex) { segmentList.scrollToItem(0) }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(Res.string.stream_title)) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.action_back)) } },
+                title = { Text(stringResource(if (showSources) Res.string.stream_sources else Res.string.stream_title)) },
+                navigationIcon = {
+                    IconButton(onClick = { if (showSources) showSources = false else onBack() }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.action_back))
+                    }
+                },
+                actions = {
+                    if (!showSources && tracks?.any { it.sources.isNotEmpty() } == true) {
+                        TextButton(onClick = { showSources = true }) {
+                            Icon(Icons.Outlined.Dns, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.stream_sources))
+                        }
+                    }
+                },
             )
         },
     ) { padding ->
@@ -123,63 +145,51 @@ fun StreamScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
             }
             return@Scaffold
         }
+        if (showSources) {
+            SourcesContent(list, Modifier.padding(padding))
+            return@Scaffold
+        }
         val track = list[trackIndex.coerceIn(0, list.lastIndex)]
         val segments = track.segments
         val failed = list.sumOf { t -> t.segments.count { it.status == StreamSegmentStatus.FAILED } }
         val shown = when (filter) {
             SegmentFilter.ALL -> segments
             SegmentFilter.DOWNLOADED -> segments.filter { it.downloaded }
+            SegmentFilter.WAITING -> segments.filter { it.waiting }
             SegmentFilter.FAILED -> segments.filter { it.failedOrSkipped }
         }
-        val headerItems = 2
-        LazyColumn(
-            Modifier.padding(padding).fillMaxSize(),
-            state = listState,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+        Column(
+            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(key = "summary") {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (item.status == DownloadStatus.REVIEW && failed > 0) {
-                        ReviewCard(failed, onRetry = { vm.resume(listOf(id)) }, onMerge = { confirmMerge = true })
-                    } else if (running && failed > 0) {
-                        Note(stringResource(Res.string.stream_running_note, failed))
-                    }
-                    if (list.size > 1) {
-                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                            list.forEachIndexed { i, t ->
-                                SegmentedButton(
-                                    selected = i == trackIndex,
-                                    onClick = { trackIndex = i },
-                                    shape = SegmentedButtonDefaults.itemShape(i, list.size),
-                                ) { Text(trackLabel(t, i), maxLines = 1) }
-                            }
-                        }
-                    }
-                    SummaryCard(segments) { index ->
-                        filter = SegmentFilter.ALL
-                        scope.launch { listState.animateScrollToItem(headerItems + index) }
+            if (item.status == DownloadStatus.REVIEW && failed > 0) {
+                ReviewCard(failed, onRetry = { vm.resume(listOf(id)) }, onMerge = { confirmMerge = true })
+            } else if (running && failed > 0) {
+                Note(stringResource(Res.string.stream_running_note, failed))
+            }
+            if (list.size > 1) {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    list.forEachIndexed { i, t ->
+                        SegmentedButton(
+                            selected = i == trackIndex,
+                            onClick = { trackIndex = i },
+                            shape = SegmentedButtonDefaults.itemShape(i, list.size),
+                        ) { Text(trackLabel(t, i), maxLines = 1) }
                     }
                 }
             }
-            item(key = "filters") {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 4.dp)) {
-                    FilterChip(filter == SegmentFilter.ALL, { filter = SegmentFilter.ALL }, { Text(stringResource(Res.string.stream_filter_all) + " · ${segments.size}") })
-                    FilterChip(filter == SegmentFilter.DOWNLOADED, { filter = SegmentFilter.DOWNLOADED }, { Text(stringResource(Res.string.stream_filter_downloaded) + " · ${segments.count { it.downloaded }}") })
-                    FilterChip(filter == SegmentFilter.FAILED, { filter = SegmentFilter.FAILED }, { Text(stringResource(Res.string.stream_filter_failed) + " · ${segments.count { it.failedOrSkipped }}") })
-                }
+            SummaryCard(segments) { index ->
+                filter = SegmentFilter.ALL
+                scope.launch { segmentList.scrollToItem(index) }
             }
-            if (shown.isEmpty()) {
-                item(key = "empty") {
-                    Text(
-                        stringResource(Res.string.stream_filter_empty), Modifier.fillMaxWidth().padding(24.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(filter == SegmentFilter.ALL, { filter = SegmentFilter.ALL }, { Text(stringResource(Res.string.stream_filter_all) + " · ${segments.size}") })
+                FilterChip(filter == SegmentFilter.DOWNLOADED, { filter = SegmentFilter.DOWNLOADED }, { Text(stringResource(Res.string.stream_filter_downloaded) + " · ${segments.count { it.downloaded }}") })
+                FilterChip(filter == SegmentFilter.WAITING, { filter = SegmentFilter.WAITING }, { Text(stringResource(Res.string.stream_filter_waiting) + " · ${segments.count { it.waiting }}") })
+                FilterChip(filter == SegmentFilter.FAILED, { filter = SegmentFilter.FAILED }, { Text(stringResource(Res.string.stream_filter_failed) + " · ${segments.count { it.failedOrSkipped }}") })
             }
-            items(shown, key = { it.index }) { s ->
-                SegmentRow(s, canRetry = !running) { vm.retryStreamSegments(id, trackIndex, setOf(s.index)) }
-            }
+            SegmentsCard(shown, segmentList, canRetry = !running) { s -> vm.retryStreamSegments(id, trackIndex, setOf(s.index)) }
         }
         if (confirmMerge) {
             val seconds = list.sumOf { t -> t.segments.filter { it.status == StreamSegmentStatus.FAILED }.sumOf { it.duration } }
@@ -196,8 +206,95 @@ fun StreamScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
     }
 }
 
+/** The segment list in a card showing [VISIBLE_SEGMENTS] rows at a time, scrolled inside with its own scrollbar. */
+@Composable
+private fun SegmentsCard(shown: List<StreamSegmentInfo>, state: LazyListState, canRetry: Boolean, onRetry: (StreamSegmentInfo) -> Unit) {
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        if (shown.isEmpty()) {
+            Text(
+                stringResource(Res.string.stream_filter_empty), Modifier.fillMaxWidth().padding(24.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
+            )
+            return@OutlinedCard
+        }
+        val rows = minOf(shown.size, VISIBLE_SEGMENTS)
+        Row(Modifier.fillMaxWidth().height(SEGMENT_ROW_HEIGHT * rows + SEGMENT_SPACING * (rows - 1) + 16.dp)) {
+            LazyColumn(
+                Modifier.weight(1f).fillMaxHeight(),
+                state = state,
+                contentPadding = PaddingValues(start = 8.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(SEGMENT_SPACING),
+            ) {
+                items(shown, key = { it.index }) { s -> SegmentRow(s, canRetry) { onRetry(s) } }
+            }
+            ListScrollbar(state, Modifier.fillMaxHeight().padding(top = 8.dp, bottom = 8.dp, end = 4.dp))
+        }
+    }
+}
+
+private val SEGMENT_ROW_HEIGHT = 56.dp
+private val SEGMENT_SPACING = 6.dp
+
+/** Every server the stream's segments come from, merged over all tracks. */
+@Composable
+private fun SourcesContent(tracks: List<StreamTrackView>, modifier: Modifier) {
+    val sources = tracks.flatMap { it.sources }.groupBy { it.host }.map { (host, list) ->
+        StreamSourceInfo(
+            host, list.sumOf { it.segments }, list.sumOf { it.bytes }, list.sumOf { it.active }, list.sumOf { it.refused },
+            list.sumOf { it.errors }, list.firstNotNullOfOrNull { it.lastError }, list.maxOf { it.waitingMs },
+            list.minOf { it.limit }, list.maxOf { it.intervalMs },
+        )
+    }.sortedWith(compareByDescending<StreamSourceInfo> { it.segments }.thenBy { it.host })
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Note(stringResource(Res.string.stream_sources_note, sources.size))
+        sources.forEach { SourceCard(it) }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SourceCard(s: StreamSourceInfo) {
+    val colors = MaterialTheme.colorScheme
+    val banned = s.waitingMs > 0
+    Card(colors = CardDefaults.cardColors(containerColor = if (banned) colors.errorContainer.copy(alpha = 0.45f) else colors.surfaceContainerLow)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(10.dp).clip(CircleShape).background(if (banned) colors.error else if (s.active > 0) colors.tertiary else colors.primary))
+                Spacer(Modifier.width(10.dp))
+                Text(s.host, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontFamily = FontFamily.Monospace, maxLines = 1)
+            }
+            Text(
+                when {
+                    banned -> stringResource(Res.string.stream_source_banned, clock(s.waitingMs / 1000.0))
+                    s.active > 0 -> stringResource(Res.string.stream_source_active, s.active)
+                    else -> stringResource(Res.string.stream_source_idle)
+                },
+                style = MaterialTheme.typography.bodyMedium, color = if (banned) colors.error else colors.onSurfaceVariant,
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Legend(colors.primary, stringResource(Res.string.stream_source_segments), s.segments)
+                if (s.bytes > 0) Text(Format.bytes(s.bytes), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                if (s.refused > 0) Legend(colors.error, stringResource(Res.string.stream_source_refused), s.refused)
+                if (s.errors > 0) Legend(colors.error, stringResource(Res.string.stream_source_errors), s.errors)
+            }
+            Text(
+                if (s.intervalMs > 0) stringResource(Res.string.stream_source_limit_interval, s.limit, "%.1f".format(s.intervalMs / 1000.0))
+                else stringResource(Res.string.stream_source_limit, s.limit),
+                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
+            )
+            s.lastError?.let {
+                Text(stringResource(Res.string.stream_source_last_error, it), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 2)
+            }
+        }
+    }
+}
+
 private val StreamSegmentInfo.downloaded get() = status == StreamSegmentStatus.DONE || status == StreamSegmentStatus.MERGED
 private val StreamSegmentInfo.failedOrSkipped get() = status == StreamSegmentStatus.FAILED || status == StreamSegmentStatus.SKIPPED
+private val StreamSegmentInfo.waiting get() = status == StreamSegmentStatus.PENDING || status == StreamSegmentStatus.DOWNLOADING
 
 @Composable
 private fun trackLabel(t: StreamTrackView, index: Int): String = when {
@@ -350,8 +447,8 @@ private fun SegmentRow(s: StreamSegmentInfo, canRetry: Boolean, onRetry: () -> U
         Column(Modifier.weight(1f)) {
             Text("${clock(s.start)} – ${clock(s.start + s.duration)}", style = MaterialTheme.typography.bodyMedium)
             Text(
-                statusText(s), style = MaterialTheme.typography.bodySmall,
-                color = if (failed) colors.error else colors.onSurfaceVariant,
+                listOfNotNull(statusText(s), s.source).joinToString(" · "), style = MaterialTheme.typography.bodySmall,
+                color = if (failed) colors.error else colors.onSurfaceVariant, maxLines = 1,
             )
         }
         if (s.bytes > 0) {

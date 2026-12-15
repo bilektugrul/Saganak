@@ -32,6 +32,7 @@ import dev.saganak.engine.StreamChoice
 import dev.saganak.engine.RateGate
 import dev.saganak.engine.HlsProgress
 import dev.saganak.engine.StreamSegmentInfo
+import dev.saganak.engine.StreamSourceInfo
 import dev.saganak.engine.SegmentedDownloader
 import dev.saganak.engine.SlowdownDetector
 import dev.saganak.engine.SpeedMeter
@@ -73,7 +74,13 @@ import kotlin.math.min
 
 /** Live (non-persistent) statistics of a running download. */
 /** A track on the Stream Management screen: the video or an audio track named [name]/[language]. */
-data class StreamTrackView(val audio: Boolean, val name: String?, val language: String?, val segments: List<StreamSegmentInfo>)
+data class StreamTrackView(
+    val audio: Boolean,
+    val name: String?,
+    val language: String?,
+    val segments: List<StreamSegmentInfo>,
+    val sources: List<StreamSourceInfo> = emptyList(),
+)
 
 data class LiveStats(
     val downloaded: Long,
@@ -87,6 +94,29 @@ data class LiveStats(
     /** If the server refuses extra connections, the number it allows; else 0. */
     val serverLimit: Int = 0,
     val rangeThrottled: Boolean = false,
+    val merge: MergeProgress? = null,
+)
+
+enum class MergeStage { JOINING, MUXING, SAVING }
+
+/**
+ * Progress of turning a finished stream into its file, in [steps] steps. [done] and [total] are bytes, except for
+ * [MergeStage.MUXING] where they are milliseconds of media written; [speed] is bytes per second, [eta] seconds (-1 if
+ * unknown), [factor] how many times faster than real time ffmpeg works.
+ */
+data class MergeProgress(
+    val stage: MergeStage,
+    val step: Int,
+    val steps: Int,
+    val done: Long,
+    val total: Long,
+    val speed: Long,
+    val eta: Long,
+    val elapsedMs: Long,
+    val outputBytes: Long = 0,
+    val factor: Double = 0.0,
+    val audioTracks: Int = 0,
+    val subtitles: Int = 0,
 )
 
 enum class ThreadState { RECEIVING, CONNECTING, REFUSED, IDLE, DONE }
@@ -139,12 +169,47 @@ class DownloadController(
         @Volatile var lastDownloaded = 0L
         @Volatile var baseActiveMs = 0L
         @Volatile var sessionStart = 0L
+        @Volatile var merge: MergeTracker? = null
 
         fun activeMs(): Long = baseActiveMs + if (sessionStart > 0) System.currentTimeMillis() - sessionStart else 0
     }
 
+    private class MergeTracker(val steps: Int, val audioTracks: Int, val subtitles: Int) {
+        val startedAt = System.currentTimeMillis()
+        @Volatile var stage = MergeStage.JOINING
+        @Volatile var step = 1
+        @Volatile var done = 0L
+        @Volatile var total = 0L
+        @Volatile var outputBytes = 0L
+        @Volatile var factor = 0.0
+        @Volatile private var meter = SpeedMeter()
+
+        fun enter(stage: MergeStage, step: Int, total: Long) {
+            this.stage = stage
+            this.step = step
+            this.total = total
+            done = 0
+            outputBytes = 0
+            factor = 0.0
+            meter = SpeedMeter()
+        }
+
+        fun snapshot(): MergeProgress {
+            val speed = meter.sample(if (stage == MergeStage.MUXING) outputBytes else done)
+            val eta = when {
+                total <= 0 -> -1
+                stage == MergeStage.MUXING -> if (factor > 0) ((total - done) / 1000.0 / factor).toLong() else -1
+                else -> SpeedMeter.eta(total - done, speed)
+            }
+            return MergeProgress(
+                stage, step, steps, done, total, speed, eta, System.currentTimeMillis() - startedAt, outputBytes, factor,
+                audioTracks, subtitles,
+            )
+        }
+    }
+
     private class StreamTracks(val stream: HlsStream, val downloaders: List<HlsDownloader>) {
-        fun view() = stream.tracks.mapIndexed { i, t -> StreamTrackView(i > 0, t.name, t.language, downloaders[i].streamSegments()) }
+        fun view() = stream.tracks.mapIndexed { i, t -> StreamTrackView(i > 0, t.name, t.language, downloaders[i].streamSegments(), downloaders[i].sources()) }
     }
 
     /** What the user asked for a stream: retry only the chosen segments, or merge with the missing ones left out. */
@@ -853,6 +918,11 @@ class DownloadController(
                 notifier.reviewNeeded(waiting, missing)
                 return
             }
+            val direct = File(partRef).let { it.isAbsolute && it.isFile }
+            r.merge = MergeTracker(
+                steps = if (!stream.needsMux) 1 else if (direct) 2 else 3,
+                audioTracks = stream.audio.size, subtitles = if (stream.needsMux) stream.subtitles.size else 0,
+            )
             setStatus(id, DownloadStatus.MERGING)
             downloaders.forEach { it.merge() }
         } finally {
@@ -988,29 +1058,47 @@ class DownloadController(
         val part = File(partRef)
         val direct = part.isAbsolute && part.isFile
         val output = if (direct) part else File(platform.cacheDir, "hls/${item.id}.mp4")
-        Ffmpeg.mux(ffmpeg, files[0], audio, output, subtitles)
-        val size = output.length()
-        if (!direct) {
-            withContext(Dispatchers.IO) {
-                storage.target(item).openSink(partRef, -1).use { out ->
-                    out.truncate(0)
-                    output.inputStream().use { input ->
-                        val buf = ByteArray(1 shl 20)
-                        var pos = 0L
-                        while (true) {
-                            val n = input.read(buf)
-                            if (n < 0) break
-                            out.write(pos, java.nio.ByteBuffer.wrap(buf, 0, n))
-                            pos += n
-                        }
-                    }
-                }
-                output.delete()
+        val tracker = r.merge
+        tracker?.enter(MergeStage.MUXING, 2, (stream.video.media.duration * 1000).toLong())
+        val ticker = scope.launch {
+            while (isActive) {
+                publishLive(r)
+                delay(500)
             }
         }
-        withContext(Dispatchers.IO) { (files + subtitles.map { it.file }).forEach { it.delete() } }
-        repo.update(r.id) { it.copy(segments = null) }
-        return size
+        try {
+            Ffmpeg.mux(ffmpeg, files[0], audio, output, subtitles) { p ->
+                tracker?.done = (p.seconds * 1000).toLong()
+                tracker?.outputBytes = p.bytes
+                tracker?.factor = p.speed
+            }
+            val size = output.length()
+            if (!direct) copyMerged(output, item, partRef, tracker)
+            withContext(Dispatchers.IO) { (files + subtitles.map { it.file }).forEach { it.delete() } }
+            repo.update(r.id) { it.copy(segments = null) }
+            return size
+        } finally {
+            ticker.cancel()
+        }
+    }
+
+    private suspend fun copyMerged(output: File, item: DownloadItem, partRef: String, tracker: MergeTracker?) = withContext(Dispatchers.IO) {
+        tracker?.enter(MergeStage.SAVING, 3, output.length())
+        storage.target(item).openSink(partRef, -1).use { out ->
+            out.truncate(0)
+            output.inputStream().use { input ->
+                val buf = ByteArray(1 shl 20)
+                var pos = 0L
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    out.write(pos, java.nio.ByteBuffer.wrap(buf, 0, n))
+                    pos += n
+                    tracker?.done = pos
+                }
+            }
+        }
+        output.delete()
     }
 
     /** Downloads the subtitles to embed next to the tracks; a subtitle that fails is skipped and logged. */
@@ -1226,7 +1314,13 @@ class DownloadController(
             }
         }
         // Slowdowns caused by us, such as a speed limit, a server ban or waiting for a connection, don't count.
-        val excluded = r.throttle.bytesPerSecond > 0 || globalThrottle.bytesPerSecond > 0 || infos.any { it.lastError != null }
+        val merge = r.merge
+        if (merge?.stage == MergeStage.JOINING) {
+            val parts = r.stream?.downloaders?.map { it.mergeProgress() }.orEmpty()
+            merge.done = parts.sumOf { it.first }
+            merge.total = parts.sumOf { it.second }
+        }
+        val excluded = merge != null || r.throttle.bytesPerSecond > 0 || globalThrottle.bytesPerSecond > 0 || infos.any { it.lastError != null }
         r.slowdown.sample(speed, now, excluded)?.let { s -> logSlowdown(r, s.peak, s.current) }
         val stats = LiveStats(
             downloaded = downloaded,
@@ -1239,6 +1333,7 @@ class DownloadController(
             threads = threads,
             serverLimit = d.serverConnectionLimit,
             rangeThrottled = d.rangeThrottled,
+            merge = merge?.snapshot(),
         )
         _live.update { it + (r.id to stats) }
     }

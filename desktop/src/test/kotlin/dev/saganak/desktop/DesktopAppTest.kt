@@ -26,6 +26,9 @@ import org.junit.Test
 import dev.saganak.ui.SettingsCategory
 import dev.saganak.ui.SettingsCategoryScreen
 import dev.saganak.ui.StreamScreen
+import dev.saganak.ui.MergeCard
+import dev.saganak.core.MergeProgress
+import dev.saganak.core.MergeStage
 import androidx.compose.runtime.Composable
 import dev.saganak.engine.HlsProgress
 import dev.saganak.engine.StreamSegmentStatus
@@ -200,6 +203,13 @@ class DesktopAppTest {
         out.parentFile.mkdirs()
         out.writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes)
         scene.close()
+    }
+
+    @Test fun rendersMergeCard() {
+        val app = DesktopApp(File(root, "merge"), File(root, "dl-merge"))
+        render(app, "merge.png", 430, 360) {
+            MergeCard(MergeProgress(MergeStage.MUXING, 2, 3, 754_000, 2_712_000, 48_000_000, 41, 23_000, 1_310_000_000, 18.4, 2, 3))
+        }
     }
 
     @Test fun rendersUserAgentSettings() {

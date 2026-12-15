@@ -557,6 +557,18 @@
     <string name="stream_filter_all">All</string>
     <string name="stream_filter_failed">Failed</string>
     <string name="stream_filter_downloaded">Downloaded</string>
+    <string name="stream_filter_waiting">Waiting</string>
+    <string name="stream_sources">Mirror details</string>
+    <string name="stream_sources_note">The %1$d servers the segments come from. Counts cover this session; segments downloaded earlier aren't attributed to a server.</string>
+    <string name="stream_source_active">In use · %1$d connections now</string>
+    <string name="stream_source_idle">Available</string>
+    <string name="stream_source_banned">Limited requests · %1$s left</string>
+    <string name="stream_source_segments">Segments</string>
+    <string name="stream_source_refused">Refused</string>
+    <string name="stream_source_errors">Errors</string>
+    <string name="stream_source_limit">Learned limit: %1$d connections</string>
+    <string name="stream_source_limit_interval">Learned limit: %1$d connections · at least %2$s s between requests</string>
+    <string name="stream_source_last_error">Last error: %1$s</string>
     <string name="stream_filter_empty">No segments match this filter</string>
     <string name="stream_status_pending">Waiting</string>
     <string name="stream_status_downloading">Downloading</string>
@@ -568,4 +580,16 @@
     <string name="stream_open">Stream manager</string>
     <string name="log_range_throttled">The server throttles segmented downloads (%1$s/s per segment, single stream %2$s/s); the rest is downloaded over one connection</string>
     <string name="log_slowdown">Server seems to be throttling: speed dropped from %1$s/s to %2$s/s</string>
+    <string name="merge_title">Merging the file</string>
+    <string name="merge_step_of">Step %1$d of %2$d · %3$s</string>
+    <string name="merge_step_join">Joining segments</string>
+    <string name="merge_step_mux">Merging video and audio</string>
+    <string name="merge_step_mux_subtitles">Merging video, audio and subtitles</string>
+    <string name="merge_step_save">Saving to the folder</string>
+    <string name="merge_output_speed">Write speed</string>
+    <string name="merge_elapsed">Elapsed</string>
+    <string name="merge_factor">%1$s× real time</string>
+    <string name="merge_output">output %1$s</string>
+    <string name="merge_tracks">%1$d audio tracks</string>
+    <string name="merge_subtitles">%1$d subtitles</string>
 </resources>

@@ -249,6 +249,25 @@ data class StreamSegmentInfo(
     val status: StreamSegmentStatus,
     val bytes: Long,
     val error: String?,
+    /** Host of the server that delivered the segment in this session; null if not known. */
+    val source: String? = null,
+)
+
+/**
+ * A server that stream segments come from. [segments], [bytes], [refused] (request limit responses) and [errors] count
+ * this session; [waitingMs] is how long its ban still lasts, [limit] and [intervalMs] are its learned request limit.
+ */
+data class StreamSourceInfo(
+    val host: String,
+    val segments: Int,
+    val bytes: Long,
+    val active: Int,
+    val refused: Int,
+    val errors: Int,
+    val lastError: String?,
+    val waitingMs: Long,
+    val limit: Int,
+    val intervalMs: Long,
 )
 
 /**
@@ -334,6 +353,10 @@ class HlsDownloader(
     /** Bytes received by requests still in progress. */
     private val pending = AtomicLong(0)
     private val active = AtomicInteger(0)
+    private val sources = ConcurrentHashMap<String, SourceCounter>()
+    private val mergeTotal = AtomicLong(0)
+    private val mergeDone = AtomicLong(0)
+    private val servedBy = AtomicReferenceArray<String>(segments.size)
     private val keys = ConcurrentHashMap<String, ByteArray>()
     private val keyLock = Mutex()
     private val checkpointLock = Any()
@@ -399,7 +422,30 @@ class HlsDownloader(
     }
 
     fun streamSegments(): List<StreamSegmentInfo> = List(segments.size) { i ->
-        StreamSegmentInfo(i, starts[i], segments[i].duration, status.get(i), sizes.get(i), failed[i])
+        StreamSegmentInfo(i, starts[i], segments[i].duration, status.get(i), sizes.get(i), failed[i], servedBy.get(i))
+    }
+
+    private class SourceCounter {
+        val segments = AtomicInteger()
+        val bytes = AtomicLong()
+        val active = AtomicInteger()
+        val refused = AtomicInteger()
+        val errors = AtomicInteger()
+        @Volatile var lastError: String? = null
+    }
+
+    /** Every server the segments come from (each mirror, or the playlist's segment server) with what it delivered this session. */
+    fun sources(): List<StreamSourceInfo> {
+        val bases = media.mirrors.ifEmpty { listOfNotNull(segments.firstOrNull()?.url) }
+        val hosts = (bases.map(::hostOf) + sources.keys).distinct()
+        return hosts.map { host ->
+            val c = sources[host]
+            val gate = gateFor(bases.firstOrNull { hostOf(it) == host } ?: "https://$host/")
+            StreamSourceInfo(
+                host, c?.segments?.get() ?: 0, c?.bytes?.get() ?: 0, c?.active?.get() ?: 0, c?.refused?.get() ?: 0,
+                c?.errors?.get() ?: 0, c?.lastError, gate.waitingMs(), gate.limit, gate.interval,
+            )
+        }
     }
 
     /** Downloads and merges; fails without merging if any segment couldn't be downloaded. */
@@ -463,8 +509,13 @@ class HlsDownloader(
     }
 
     /** Appends downloaded segments to the main file in order; skips the ones that failed. */
+    /** Bytes added to the main file so far by [merge] and the bytes it had to add when it started. */
+    fun mergeProgress(): Pair<Long, Long> = mergeDone.get() to (mergeTotal.get().takeIf { it > 0 } ?: stored.get())
+
     suspend fun merge(): HlsProgress = withContext(Dispatchers.IO) {
         sink.truncate(written.get())
+        mergeDone.set(0)
+        mergeTotal.set(stored.get() + File(segmentDir, INIT).let { if (prefix == 0 && written.get() == 0L && it.isFile) it.length() else 0 })
         val merged = ArrayList<File>()
         try {
             val init = File(segmentDir, INIT)
@@ -548,6 +599,7 @@ class HlsDownloader(
                     if (n < 0) break
                     sink.write(written.get(), ByteBuffer.wrap(buf, 0, n))
                     written.addAndGet(n.toLong())
+                    mergeDone.addAndGet(n.toLong())
                 }
             }
         } catch (e: IOException) {
@@ -633,6 +685,8 @@ class HlsDownloader(
             if (gated && media.mirrors.isNotEmpty() && gate.takeRecovered()) onEvent(EngineEvent.MirrorRecovered(hostOf(url)))
             if (gated) gate.acquire(index)
             active.incrementAndGet()
+            val source = sources.computeIfAbsent(hostOf(url)) { SourceCounter() }
+            source.active.incrementAndGet()
             try {
                 val b = Http.requestBuilder(url, options)
                 range?.let { b.header("Range", "bytes=${it.first}-${it.last}") }
@@ -665,11 +719,16 @@ class HlsDownloader(
                         throw DownloadError.Network(e.message ?: e.javaClass.simpleName, e)
                     }
                     if (index < 0) pending.addAndGet(-received) else gate.succeeded()
+                    source.segments.incrementAndGet()
+                    source.bytes.addAndGet(received)
+                    if (index >= 0 && index < segments.size) servedBy.set(index.toInt(), hostOf(url))
                     return out.toByteArray()
                 }
             } catch (e: DownloadError.Network) {
                 pending.addAndGet(-received)
+                source.lastError = e.message
                 if (e.httpCode == 429 || e.httpCode == 503) {
+                    source.refused.incrementAndGet()
                     if (System.currentTimeMillis() - lastProgressAt > rateLimitGiveUpMs) throw e
                     gate.limited(e.retryAfterMs)?.let { wait ->
                         val free = if (mirrorOf(url) == null) emptyList()
@@ -681,12 +740,18 @@ class HlsDownloader(
                     }
                     retryIn = if (gated && mirrorOf(url) != null) 0 else 500
                 } else {
+                    source.errors.incrementAndGet()
                     attempt++
                     if (attempt > maxRetries) throw e
                     onEvent(EngineEvent.SegmentRetry(index, e.message ?: "", attempt, maxRetries))
                     retryIn = maxOf(minOf(30_000L, 1_000L shl minOf(attempt - 1, 5)), e.retryAfterMs)
                 }
+            } catch (e: DownloadError) {
+                source.errors.incrementAndGet()
+                source.lastError = e.message
+                throw e
             } finally {
+                source.active.decrementAndGet()
                 active.decrementAndGet()
                 if (gated) gate.release()
             }
