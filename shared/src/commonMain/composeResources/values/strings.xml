@@ -428,6 +428,7 @@
     <string name="log_probe_redirect">Yönlendirildi: %1$s</string>
     <string name="log_probe_failed">Analiz başarısız</string>
     <string name="log_bounded_ranges">Sunucu dosyanın tamamını isteyene dosya yerine sayfa veriyor; dosya %1$s'lık dilimlerle isteniyor</string>
+    <string name="log_chunk_shrunk">Sunucu bu boydaki dilime de sayfa verdi; dilim %1$s'a küçültüldü</string>
     <string name="log_neutral_user_agent">Sunucu tarayıcı kimliğiyle gelen bağlantıyı yanıt vermeden kesti; «%1$s» kimliğiyle indiriliyor</string>
     <string name="log_file_prepared">Dosya hazırlandı: %1$s</string>
     <string name="log_connections">%1$d bağlantıyla indiriliyor</string>

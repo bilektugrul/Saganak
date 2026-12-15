@@ -1170,6 +1170,8 @@ class DownloadController(
                 )
             is EngineEvent.MirrorRecovered ->
                 log.log(LogLevel.INFO, LogCategory.CONNECTION, Res.string.log_mirror_recovered, e.host, item = item)
+            is EngineEvent.ChunkShrunk ->
+                log.log(LogLevel.INFO, LogCategory.CONNECTION, Res.string.log_chunk_shrunk, log.bytes(e.size), item = item)
             is EngineEvent.SegmentRetry ->
                 log.log(LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_segment_retry, e.attempt, e.maxAttempts, item = item, detail = e.message)
             EngineEvent.RestartingFromZero ->
@@ -1241,7 +1243,7 @@ class DownloadController(
 
     companion object {
         /** Dosyayı yalnızca sınırlı aralıklarla veren sunucudan istek başına istenen dilim. */
-        const val BOUNDED_CHUNK = 64L shl 20
+        const val BOUNDED_CHUNK = 8L shl 20
         const val HISTORY = 120
         const val MAX_RETRY_AFTER_MS = 3_600_000L
     }

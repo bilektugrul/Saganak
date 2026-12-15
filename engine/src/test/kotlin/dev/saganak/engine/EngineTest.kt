@@ -72,6 +72,15 @@ class EngineTest {
         SegmentedDownloader(client, spec(p, connections = 3).copy(boundedChunk = 200 * 1024), emptyList(), sink).run()
         assertArrayEquals(data, sink.bytes)
         assertEquals("normal sunucuda sınırlı aralık kipi açılmaz", false, Prober(client).probe(server().url).boundedRanges)
+
+        val strict = server { boundedOnly = 1536 * 1024 }
+        val events = java.util.Collections.synchronizedList(ArrayList<EngineEvent>())
+        val small = MemorySink(data.size)
+        val p2 = Prober(client).probe(strict.url)
+        SegmentedDownloader(client, spec(p2, connections = 1).copy(boundedChunk = 4L shl 20), emptyList(), small, onEvent = { events += it }).run()
+        assertArrayEquals(data, small.bytes)
+        val sizes = events.filterIsInstance<EngineEvent.ChunkShrunk>().map { it.size }
+        assertTrue("dilim sayfa gelince küçülür: $sizes", sizes.isNotEmpty() && sizes.last() <= 1536 * 1024)
     }
 
     @Test fun probeDetectsNonResumable(): Unit = runBlocking {

@@ -93,6 +93,9 @@ class SegmentedDownloader(
 
     /** Sunucu Range içeren istekleri kısıyor; düz istek tek başına daha hızlı olduğundan yalnızca o sürer. */
     @Volatile private var rangePenalty = false
+    /** Sınırlı aralık kipinde istek başına istenen dilim; sunucu sayfa verdikçe küçülür. */
+    @Volatile private var chunk = spec.boundedChunk
+    private val chunkShrinks = AtomicInteger(0)
     @Volatile private var plainDecided = false
     @Volatile private var plainWorker = -1
     @Volatile private var plainStartedAt = 0L
@@ -309,11 +312,12 @@ class SegmentedDownloader(
             currentCoroutineContext().ensureActive()
             networkGate()
             val before = seg.pos
+            val shrinks = chunkShrinks.get()
             val error: Throwable = try {
                 val finished = streamRange(seg)
                 if (finished || seg.done) return false
-                // Sınırlı aralıkla istenen dilim bitti; sıradaki dilim istenir.
-                if (spec.boundedChunk > 0 && seg.pos > before) continue
+                // Sınırlı aralıkla istenen dilim bitti ya da küçültüldü; sıradaki dilim istenir.
+                if (spec.boundedChunk > 0 && (seg.pos > before || chunkShrinks.get() != shrinks)) continue
                 IOException("Sunucu bağlantıyı erken kapattı")
             } catch (e: CancellationException) {
                 throw e
@@ -387,7 +391,7 @@ class SegmentedDownloader(
         // Baştan istekte açık uçlu aralığı tüm dosya (200) gibi yanıtlayan sunucular olduğundan ilk parça kapalı istenir.
         val openEnded = !bounded && spec.canSegment && from > 0
         if (sendRange) {
-            val last = if (bounded) min(to, from + spec.boundedChunk - 1) else to
+            val last = if (bounded) min(to, from + chunk - 1) else to
             builder.header("Range", if (last >= 0 && !openEnded) "bytes=$from-$last" else "bytes=$from-")
             val validator = spec.etag?.takeIf { Http.isStrongEtag(it) } ?: spec.lastModified
             if (validator != null) builder.header("If-Range", validator)
@@ -426,6 +430,23 @@ class SegmentedDownloader(
                     throw DownloadError.FileChanged("Sunucudaki dosyanın boyutu değişti (${spec.totalLength} → ${range.third})")
                 }
                 toEnd = knownTotal > 0 && range.second == knownTotal - 1
+            }
+            code == 200 && spec.boundedChunk > 0 && resp.header("Content-Type")?.contains("html", true) == true -> {
+                // Sunucu bu boydaki dilim yerine yine sayfa verdi: dilim küçültülüp yeniden istenir.
+                val asked = Regex("bytes=(\\d+)-(\\d+)").find(resp.request.header("Range").orEmpty())
+                    ?.let { it.groupValues[2].toLong() - it.groupValues[1].toLong() + 1 } ?: chunk
+                val shrunk = synchronized(stateLock) {
+                    // Başka bir bağlantı dilimi zaten küçülttüyse yalnızca yeni boyla yeniden istenir.
+                    val smaller = when {
+                        asked > chunk -> false
+                        asked <= MIN_BOUNDED_CHUNK -> throw DownloadError.Network("Sunucu dosya yerine sayfa gönderdi")
+                        else -> { chunk = maxOf(MIN_BOUNDED_CHUNK, asked / 2); true }
+                    }
+                    chunkShrinks.incrementAndGet()
+                    smaller
+                }
+                if (shrunk) onEvent(EngineEvent.ChunkShrunk(chunk))
+                return false
             }
             code == 200 -> {
                 if (sentRange) {
@@ -628,6 +649,7 @@ class SegmentedDownloader(
     }
 
     private companion object {
+        const val MIN_BOUNDED_CHUNK = 1L shl 20
         val REFUSAL_CODES = setOf(401, 403, 423, 429, 503)
         const val MAX_RETRY_AFTER_MS = 3_600_000L
         const val REFUSAL_GRACE_MS = 90_000L

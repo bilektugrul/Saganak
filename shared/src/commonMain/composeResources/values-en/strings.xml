@@ -416,6 +416,7 @@
     <string name="log_probe_redirect">Redirected to: %1$s</string>
     <string name="log_probe_failed">Probe failed</string>
     <string name="log_bounded_ranges">The server returns a page instead of the file when asked for all of it; requesting the file in %1$s slices</string>
+    <string name="log_chunk_shrunk">The server sent a page for slices of this size too; slice reduced to %1$s</string>
     <string name="log_neutral_user_agent">The server dropped the connection sent with a browser identity; downloading as «%1$s»</string>
     <string name="log_file_prepared">File prepared: %1$s</string>
     <string name="log_connections">Downloading with %1$d connections</string>

@@ -14,6 +14,8 @@ sealed interface EngineEvent {
     data class MirrorLimited(val host: String, val retryInMs: Long, val free: List<String>, val message: String) : EngineEvent
     /** [host] yansısının yasağı bitti, yeniden kullanılıyor. */
     data class MirrorRecovered(val host: String) : EngineEvent
+    /** Sunucu dilim yerine sayfa verdiği için istek başına dilim [size] bayta indi. */
+    data class ChunkShrunk(val size: Long) : EngineEvent
     data class SegmentRetry(val segment: Long, val message: String, val attempt: Int, val maxAttempts: Int) : EngineEvent
     /** Akıştaki [count] parça ([seconds] saniye) inemediği için atlanarak birleştirildi. */
     data class SegmentsSkipped(val count: Int, val seconds: Double) : EngineEvent
