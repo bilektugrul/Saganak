@@ -33,7 +33,7 @@ class AndroidNetworkMonitor(context: Context) : NetworkMonitor {
 
     private fun NetworkCapabilities.toState() = NetworkMonitor.State(
         connected = hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
-        // Telefonun internetini paylaşan Wi-Fi gibi kotalı ağları sistem "sayaçlı" olarak bildirir.
+        // The system reports capped networks, such as Wi-Fi sharing a phone's internet, as "metered".
         unmetered = hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) ||
             Build.VERSION.SDK_INT >= 30 && hasCapability(NetworkCapabilities.NET_CAPABILITY_TEMPORARILY_NOT_METERED),
         type = when {

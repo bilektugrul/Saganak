@@ -29,14 +29,14 @@ import kotlin.concurrent.thread
 const val NATIVE_HOST_NAME = "dev.saganak"
 private const val EXTENSION_ID = "saganak@dev.saganak"
 
-/** İletiye eklenen yerel soket anahtarı; eklentinin kendi alanlarıyla (ör. doğrulama "token"ı) çakışmamalı. */
+/** The local socket key added to messages; must not clash with the extension's own fields (e.g. the verification "token"). */
 private const val AUTH_KEY = "ipcToken"
 
 private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull?.ifBlank { null }
 
 /**
- * Çalışan uygulamanın yerel soketi. Adresi ve rastgele anahtarı veri klasöründeki `ipc.json`'a yazılır;
- * anahtarı bilmeyen yerel süreçler istek gönderemez.
+ * The running app's local socket. Its address and random key are written to `ipc.json` in the data folder;
+ * local processes that don't know the key can't send requests.
  */
 class IpcServer(private val dir: File, private val onMessage: (JsonObject) -> Unit) {
 
@@ -74,7 +74,7 @@ class IpcServer(private val dir: File, private val onMessage: (JsonObject) -> Un
 
 object IpcClient {
 
-    /** Çalışan uygulamaya iletir; uygulama yoksa ya da yanıt vermezse false döner. */
+    /** Forwards to the running app; returns false if there's no app or it doesn't respond. */
     fun send(dir: File, msg: JsonObject): Boolean = runCatching {
         val info = Json.parseToJsonElement(File(dir, "ipc.json").readText()).jsonObject
         val port = info["port"]!!.jsonPrimitive.content.toInt()
@@ -90,7 +90,7 @@ object IpcClient {
     }.getOrDefault(false)
 }
 
-/** Firefox'un native messaging çerçeveleri: 4 baytlık (yerel bayt sıralı) uzunluk + UTF-8 JSON. */
+/** Firefox native messaging frames: a 4-byte (native byte order) length + UTF-8 JSON. */
 object NativeFrames {
     fun read(input: InputStream): JsonObject? {
         val data = DataInputStream(input)
@@ -101,7 +101,7 @@ object NativeFrames {
             return null
         }
         val length = ByteBuffer.wrap(header).order(ByteOrder.nativeOrder()).int
-        require(length in 0..(64 * 1024 * 1024)) { "geçersiz uzunluk: $length" }
+        require(length in 0..(64 * 1024 * 1024)) { "invalid length: $length" }
         val body = ByteArray(length)
         data.readFully(body)
         return Json.parseToJsonElement(body.decodeToString()).jsonObject
@@ -115,17 +115,17 @@ object NativeFrames {
     }
 }
 
-/** Firefox'un başlattığı aracı süreç: iletiyi çalışan uygulamaya iletir, uygulama kapalıysa başlatır. */
+/** The helper process Firefox starts: forwards the message to the running app, starting the app if it's closed. */
 fun runNativeHost(dataDir: File, args: Array<String>) {
     val log = File(dataDir, "native-host.log")
     if (log.length() > 256 * 1024) log.delete()
     fun note(text: String) = runCatching { log.appendText("${java.time.LocalDateTime.now()} $text\n") }
-    note("başladı: ${args.joinToString(" ")}")
+    note("started: ${args.joinToString(" ")}")
     val out = FileOutputStream(FileDescriptor.out)
-    val msg = runCatching { NativeFrames.read(System.`in`) }.onFailure { note("okunamadı: $it") }.getOrNull() ?: return
+    val msg = runCatching { NativeFrames.read(System.`in`) }.onFailure { note("could not read: $it") }.getOrNull() ?: return
     note("ileti: ${msg["type"]}")
     var ok = IpcClient.send(dataDir, msg)
-    if (!ok) note("çalışan uygulama yok, başlatılıyor")
+    if (!ok) note("app not running, starting it")
     if (!ok && msg.str("type") != "ping" && msg.str("type") != "verified") {
         ok = launchApp(dataDir) && run {
             val until = System.currentTimeMillis() + 30_000
@@ -137,7 +137,7 @@ fun runNativeHost(dataDir: File, args: Array<String>) {
             sent
         }
     }
-    note("sonuç: $ok")
+    note("result: $ok")
     NativeFrames.write(out, buildJsonObject { put("ok", ok); put("version", APP_VERSION) })
 }
 
@@ -147,7 +147,7 @@ private fun launchApp(dataDir: File): Boolean = runCatching {
     true
 }.getOrDefault(false)
 
-/** Uygulamanın kendisini ve aracı süreci başlatacak komutlar; geliştirme sırasında Java + sınıf yolu, paketlenince uygulama dosyası. */
+/** Commands to start the app itself and the helper process; Java + class path during development, the app file when packaged. */
 object Launcher {
     private val windows = System.getProperty("os.name").lowercase().startsWith("windows")
 
@@ -168,7 +168,7 @@ object Launcher {
         return File(dataDir, name).apply { writeText(lines.joinToString("\n")) }
     }
 
-    /** Uygulama çalışırken yazılır; aracı süreç kapalı uygulamayı bununla başlatır. */
+    /** Written while the app runs; the helper process starts a closed app with it. */
     fun writeArgFiles(dataDir: File) {
         if (packaged() != null) return
         argFile(dataDir, "app.args", emptyList())
@@ -195,7 +195,7 @@ object Launcher {
         return if (windows) "@echo off\r\n$command\r\n" else "#!/bin/sh\nexec $command\n"
     }
 
-    /** Firefox'un çalıştıracağı betik. */
+    /** The script Firefox will run. */
     fun writeHostScript(dataDir: File): File? {
         val text = hostScriptText(dataDir) ?: return null
         return hostScriptFile(dataDir).apply {
@@ -205,7 +205,7 @@ object Launcher {
     }
 }
 
-/** Firefox'a aracı süreci tanıtır: Windows'ta kullanıcı kayıt defteri, diğerlerinde kullanıcı klasöründeki JSON. */
+/** Introduces the helper process to Firefox: the user registry on Windows, a JSON in the user folder elsewhere. */
 object NativeHostRegistration {
 
     fun register(dataDir: File): Boolean = runCatching {
@@ -213,7 +213,7 @@ object NativeHostRegistration {
         val script = Launcher.writeHostScript(dataDir) ?: return false
         val manifest = buildJsonObject {
             put("name", NATIVE_HOST_NAME)
-            put("description", "Sağanak indirme yöneticisi")
+            put("description", "Sağanak download manager")
             put("path", script.absolutePath)
             put("type", "stdio")
             put("allowed_extensions", JsonArray(listOf(JsonPrimitive(EXTENSION_ID))))
@@ -233,7 +233,7 @@ object NativeHostRegistration {
         }
     }.getOrDefault(false)
 
-    /** Kayıtlı bildirim dosyası var mı ve gösterdiği betik bu uygulamayı mı çalıştırıyor. */
+    /** Whether a registered manifest file exists and the script it points to runs this app. */
     fun isRegistered(dataDir: File): Boolean = runCatching {
         val os = System.getProperty("os.name").lowercase()
         val home = File(System.getProperty("user.home"))

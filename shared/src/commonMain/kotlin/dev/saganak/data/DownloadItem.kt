@@ -11,7 +11,7 @@ import dev.saganak.engine.StreamChoice
 enum class DownloadStatus {
     QUEUED, SCHEDULED, CONNECTING, DOWNLOADING, WAITING_NETWORK, VERIFYING, MERGING, PAUSED, COMPLETED, FAILED,
 
-    /** Akışın inemeyen parçaları var; kullanıcı kontrol edip birleştirmeyi onaylamalı. */
+    /** The stream has segments that couldn't be downloaded; the user should check and approve merging. */
     REVIEW;
 
     val isRunning: Boolean get() = this == CONNECTING || this == DOWNLOADING || this == WAITING_NETWORK || this == VERIFYING || this == MERGING
@@ -43,11 +43,11 @@ data class DownloadItem(
     val lastModified: String? = null,
     val connections: Int = 8,
     val speedLimit: Long = 0,
-    /** Sayaçlı bağlantıda indirme yapılmaz; ayarlardaki kurala eklenir. */
+    /** Don't download on metered connections; added to the rule in settings. */
     val avoidMetered: Boolean = false,
-    /** İndirmenin kendi bağlantı kuralı; null ise ayarlardaki kural geçerlidir. */
+    /** The download's own connection rule; if null, the rule in settings applies. */
     val allowedNetworks: Set<NetType>? = null,
-    /** Akışta seçilen kalite, ses izleri ve gömülecek altyazılar; null ise en iyi kalite ve tüm ses izleri. */
+    /** The quality, audio tracks and subtitles to embed chosen for a stream; if null, the best quality and all audio tracks. */
     val stream: StreamChoice? = null,
     val storageKind: StorageKind = StorageKind.DEFAULT,
     val dirRef: String? = null,
@@ -65,7 +65,7 @@ data class DownloadItem(
     val scheduledAt: Long = 0,
     val createdAt: Long = System.currentTimeMillis(),
     val finishedAt: Long = 0,
-    /** Bağlantı kurulu geçen toplam süre; duraklatmalar dahil değil. */
+    /** Total time spent connected; pauses not included. */
     val activeMs: Long = 0,
 ) {
     val category: FileCategory get() = FileNames.categoryOf(fileName, mimeType)

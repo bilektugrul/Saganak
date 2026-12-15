@@ -13,7 +13,7 @@ object Folders {
         return false
     }
 
-    /** Nokta ile başlayan her üst klasöre `.nomedia` koyar; medya uygulamaları içeriği listelemez. */
+    /** Puts `.nomedia` in every parent folder starting with a dot; media apps don't list the content. */
     fun ensureNoMediaForHidden(dir: File) {
         var f: File? = dir
         while (f != null) {
@@ -25,7 +25,7 @@ object Folders {
         }
     }
 
-    /** Klasör oluşturur; [hidden] ise adın başına nokta ekler ve `.nomedia` yazar. */
+    /** Creates a folder; if [hidden], adds a dot in front of the name and writes `.nomedia`. */
     fun createFolder(parent: File, name: String, hidden: Boolean): File? {
         val clean = name.trim().trimStart('.').replace(Regex("[\\\\/:*?\"<>|]"), "_")
         if (clean.isEmpty()) return null

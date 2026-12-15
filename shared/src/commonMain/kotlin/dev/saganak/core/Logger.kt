@@ -27,8 +27,8 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Uygulama günlüğü. [log] çağıranı bloklamaz: kayıtlar tek bir yazıcıda toplanıp toplu yazılır,
- * aynı indirmenin aynı mesajı kısa sürede tekrar gelirse yeni satır yerine tekrar sayacı artar.
+ * The app log. [log] doesn't block the caller: records are gathered in one writer and written in batches; if the same
+ * download sends the same message again shortly, a repeat counter goes up instead of a new line.
  */
 class Logger(private val platform: Platform, private val db: LogDb, private val prefs: Prefs) {
 
@@ -40,7 +40,7 @@ class Logger(private val platform: Platform, private val db: LogDb, private val 
     private var writesSincePrune = 0
 
     private val _version = MutableStateFlow(0L)
-    /** Her yazımda artar; ekranlar bununla yenilenir. */
+    /** Increases with every write; screens refresh with it. */
     val version: StateFlow<Long> = _version.asStateFlow()
 
     init {
@@ -51,7 +51,7 @@ class Logger(private val platform: Platform, private val db: LogDb, private val 
                 delay(FLUSH_DELAY_MS)
                 val batch = arrayListOf(first)
                 while (batch.size < MAX_BATCH) batch += channel.tryReceive().getOrNull() ?: break
-                runCatching { write(batch) }.onFailure { platform.debugLog(LogLevel.WARN, "log yazılamadı", it) }
+                runCatching { write(batch) }.onFailure { platform.debugLog(LogLevel.WARN, "could not write log", it) }
             }
         }
     }
@@ -95,7 +95,7 @@ class Logger(private val platform: Platform, private val db: LogDb, private val 
         }
     }
 
-    /** Süzgece uyan kayıtları düz metin dosyasına yazar (paylaşmak için). */
+    /** Writes the records matching the filter to a plain text file (for sharing). */
     suspend fun export(filter: LogFilter, heading: String?): File = withContext(Dispatchers.IO) {
         val entries = db.query(filter.copy(limit = MAX_ROWS)).asReversed()
         val dir = File(platform.cacheDir, "logs").apply { mkdirs() }
@@ -175,10 +175,10 @@ class Logger(private val platform: Platform, private val db: LogDb, private val 
         const val MAX_ROWS = 5_000
 
         private val URL = Regex("""https?://[^\s"'<>]+""", RegexOption.IGNORE_CASE)
-        /** Yol içinde imza/kimlik gibi duran uzun parçalar (dosya adları noktalı olduğu için eşleşmez). */
+        /** Long parts in a path that look like signatures/ids (file names don't match since they have dots). */
         private val TOKEN = Regex("""(?<=/)[A-Za-z0-9_\-=%]{24,}(?=/|$)""")
 
-        /** Sorgu dizesini ve parçayı atar, çok uzun yolu kısaltır; imzalı bağlantılardaki token'lar günlüğe girmez. */
+        /** Drops the query string and fragment and shortens very long paths; tokens in signed links don't enter the log. */
         fun maskUrl(url: String): String {
             val cut = url.indexOfAny(charArrayOf('?', '#'))
             var base = (if (cut >= 0) url.substring(0, cut) else url).replace(TOKEN) { it.value.take(6) + "…" }

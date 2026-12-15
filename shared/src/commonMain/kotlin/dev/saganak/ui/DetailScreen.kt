@@ -156,7 +156,7 @@ fun DetailScreen(vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: (
                 }
             }
 
-            // İlerleme ve segment haritası
+            // Progress and segment map
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                 Column(Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.Bottom) {
@@ -308,7 +308,7 @@ private fun Stat(label: String, value: String, modifier: Modifier) {
     }
 }
 
-/** Uzun değerler (imzalı bağlantılar vb.) iki satıra kısaltılır; "Tamamını gör" ile açılıp kapanır. */
+/** Long values (signed links etc.) are shortened to two lines; "Show all" expands and collapses them. */
 @Composable
 private fun InfoRow(label: String, value: String, mono: Boolean = false, onLongClick: (() -> Unit)? = null) {
     var expanded by remember(value) { mutableStateOf(false) }
@@ -506,9 +506,9 @@ private fun LimitsDialog(vm: MainViewModel, item: DownloadItem, onDone: () -> Un
 }
 
 /**
- * IDM tarzı parça tablosu: her parçanın aralığı, ilerlemesi, hızı, durumu ve o an hangi bağlantıda olduğu.
- * Bağlantılar boşa çıktıkça parçalar bölünür; bu yüzden parça sayısı bağlantı sayısını geçebilir.
- * Katlıyken yalnızca çalışan parçalar görünür; sağ üstteki düğme hepsini gösterir.
+ * IDM-style segment table: each segment's range, progress, speed, state and which connection it's on right now.
+ * Segments are split as connections free up, so the segment count can exceed the connection count.
+ * When collapsed only running segments show; the button at the top right shows all of them.
  */
 @Composable
 private fun PartsTable(threads: List<ThreadStats>, connections: Int, running: Boolean, serverLimit: Int, rangeThrottled: Boolean) {
@@ -528,11 +528,11 @@ private fun PartsTable(threads: List<ThreadStats>, connections: Int, running: Bo
     val arrow by animateFloatAsState(if (expanded) 180f else 0f, label = "partsArrow")
     val toggle = {
         expanded = !expanded
-        // Açılan tablo animasyon bitince tamamen görünecek şekilde kaydırılır.
+        // The opened table is scrolled so it's fully visible when the animation ends.
         if (expanded) scope.launch { delay(350); bring.bringIntoView() }
     }
-    // Reddedilen ve biten parçalar her zaman özet kartlarda toplanır; açık hal yalnızca sırada bekleyen ya da
-    // durmuş parçaları tek tek gösterir.
+    // Refused and finished segments are always summarised in cards; the expanded view only lists segments waiting their
+    // turn or stopped, one by one.
     val open = !collapsible || expanded
     val shown = working
     val listedAfterCard = if (open) otherWaiting else emptyList()
@@ -593,7 +593,7 @@ private fun PartsTable(threads: List<ThreadStats>, connections: Int, running: Bo
     }
 }
 
-/** Biten parçaların tek kartta özeti. */
+/** A single-card summary of finished segments. */
 @Composable
 private fun DoneSummary(parts: List<ThreadStats>, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
@@ -609,7 +609,7 @@ private fun DoneSummary(parts: List<ThreadStats>, modifier: Modifier = Modifier)
     }
 }
 
-/** Çalışmayan (reddedilen, sırada bekleyen ya da durdurulan) parçaların tek kartta özeti. */
+/** A single-card summary of segments not running (refused, waiting their turn or stopped). */
 @Composable
 private fun WaitingSummary(parts: List<ThreadStats>, running: Boolean, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
@@ -702,7 +702,7 @@ private fun ThreadRow(index: Int, t: ThreadStats, running: Boolean) {
     }
 }
 
-/** Hatanın ne olduğunu sade bir dille ve sunucunun kendi yanıtıyla açıklar. */
+/** Explains the error in plain words, together with the server's own response. */
 @Composable
 private fun ErrorCard(item: DownloadItem, verified: Boolean, onVerify: () -> Unit) {
     val retrying = item.status == DownloadStatus.CONNECTING && item.errorMessage != null

@@ -11,8 +11,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Bellekteki indirme listesinin tek doğruluk kaynağı. Değişiklikler anında [items] akışına yansır,
- * veritabanına sırayla (tek iş parçacığında) yazılır.
+ * The single source of truth for the download list in memory. Changes show up in [items] immediately and are
+ * written to the database in order (on a single thread).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DownloadRepository(private val db: DownloadDb) {
@@ -32,7 +32,7 @@ class DownloadRepository(private val db: DownloadDb) {
         saved
     }
 
-    /** Öğeyi dönüştürür ve kaydeder. Öğe yoksa null döner. */
+    /** Transforms and saves the item. Returns null if the item doesn't exist. */
     fun update(id: Long, persist: Boolean = true, transform: (DownloadItem) -> DownloadItem): DownloadItem? {
         val updated: DownloadItem
         synchronized(lock) {

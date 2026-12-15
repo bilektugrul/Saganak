@@ -11,13 +11,13 @@ import kotlin.math.abs
 
 val Accents = listOf(
     Color(0xFF3D6BFF), // mavi
-    Color(0xFF00A88F), // camgöbeği-yeşil
+    Color(0xFF00A88F), // cyan-green
     Color(0xFF7C4DFF), // mor
     Color(0xFFE5486B), // pembe
     Color(0xFFFF7A2F), // turuncu
-    Color(0xFF2E9E44), // yeşil
+    Color(0xFF2E9E44), // green
     Color(0xFFD4A300), // kehribar
-    Color(0xFF00A3D9), // gök mavisi
+    Color(0xFF00A3D9), // sky blue
 )
 
 val LocalSettings = staticCompositionLocalOf { Settings() }
@@ -40,7 +40,7 @@ fun ColorScheme.toAmoled() = copy(
     surfaceVariant = Color(0xFF1C1C1C),
 )
 
-/** Tek bir vurgu renginden Material 3 renk şeması üretir (HSL tonları). */
+/** Builds a Material 3 color scheme from a single accent color (HSL tones). */
 fun seedScheme(seed: Color, dark: Boolean): ColorScheme {
     val (h, s, _) = seed.toHsl()
     fun t(l: Float, sat: Float = s, hue: Float = h) = hsl(hue, sat.coerceIn(0f, 1f), l)

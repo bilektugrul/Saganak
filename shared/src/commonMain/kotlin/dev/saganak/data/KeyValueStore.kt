@@ -21,7 +21,7 @@ interface KeyValueStore {
     }
 }
 
-/** Ayarları düz bir `.properties` dosyasında tutar; her düzenleme dosyayı bütün olarak yeniden yazar. */
+/** Keeps settings in a plain `.properties` file; every edit rewrites the whole file. */
 class PropertiesStore(private val file: File) : KeyValueStore {
 
     private val props = Properties().apply { if (file.isFile) file.inputStream().use { load(it) } }

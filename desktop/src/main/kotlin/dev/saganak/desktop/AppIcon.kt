@@ -11,7 +11,7 @@ import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.graphics.vector.group
 import androidx.compose.ui.unit.dp
 
-/** Android başlatıcı simgesinin masaüstü karşılığı: köşeleri yuvarlatılmış, uyarlanabilir simgenin görünen alanı. */
+/** The desktop counterpart of the Android launcher icon: the visible area of the adaptive icon, with rounded corners. */
 val AppIcon: ImageVector by lazy {
     ImageVector.Builder("Saganak", 256.dp, 256.dp, viewportWidth = 72f, viewportHeight = 72f).apply {
         group(translationX = -18f, translationY = -18f) {

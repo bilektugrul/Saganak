@@ -64,7 +64,7 @@ import dev.saganak.storage.Folders
 import dev.saganak.storage.StorageManager
 import java.io.File
 
-/** Konum seçenekleri: varsayılan, uygulama içi klasör seçici, sistem seçicisi (SAF), özel kasa. */
+/** Location options: default, in-app folder picker, system picker (SAF), private vault. */
 @Composable
 fun LocationChooserDialog(
     storage: StorageManager,
@@ -122,7 +122,7 @@ private fun LocationOption(icon: androidx.compose.ui.graphics.vector.ImageVector
     )
 }
 
-/** Gizli (nokta ile başlayan) klasörleri de gösteren tam ekran klasör seçici. */
+/** A full-screen folder picker that also shows hidden (dot-prefixed) folders. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FolderPickerDialog(storage: StorageManager, onPick: (File) -> Unit, onDismiss: () -> Unit) {

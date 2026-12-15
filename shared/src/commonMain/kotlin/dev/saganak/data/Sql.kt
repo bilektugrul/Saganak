@@ -6,8 +6,8 @@ import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.execSQL
 
 /**
- * Tek bağlantılı küçük SQLite sarmalayıcısı. Sürüm `PRAGMA user_version` ile tutulur (SQLiteOpenHelper ile aynı),
- * böylece Android'de daha önce oluşturulmuş veritabanları olduğu gibi açılır.
+ * A small single-connection SQLite wrapper. The version is kept with `PRAGMA user_version` (same as SQLiteOpenHelper),
+ * so databases created earlier on Android open as they are.
  */
 open class SqlDatabase(
     driver: SQLiteDriver,
@@ -79,13 +79,13 @@ fun <T> SQLiteConnection.query(sql: String, vararg args: Any?, row: (Row) -> T):
 fun SQLiteConnection.longOrNull(sql: String, vararg args: Any?): Long? =
     prepare(sql).use { st -> st.bindAll(args); if (st.step() && !st.isNull(0)) st.getLong(0) else null }
 
-/** `INSERT INTO table (…) VALUES (…)`; eklenen satırın kimliği döner. */
+/** `INSERT INTO table (…) VALUES (…)`; returns the id of the inserted row. */
 fun SQLiteConnection.insert(table: String, values: Map<String, Any?>): Long {
     val cols = values.keys.joinToString(", ")
     val marks = values.keys.joinToString(", ") { "?" }
     exec("INSERT INTO $table ($cols) VALUES ($marks)", *values.values.toTypedArray())
-    // Android sürücüsü SELECT'i başka bir bağlantıda çalıştırabilir; orada last_insert_rowid() 0 döner.
-    // Yazmalar kilit altında sırayla yapıldığından en büyük satır numarası az önce eklenendir.
+    // The Android driver may run SELECT on another connection; there last_insert_rowid() returns 0.
+    // Writes happen in order under a lock, so the largest row id is the one just inserted.
     return longOrNull("SELECT last_insert_rowid()")?.takeIf { it > 0 } ?: longOrNull("SELECT MAX(rowid) FROM $table") ?: -1
 }
 
@@ -94,11 +94,11 @@ fun SQLiteConnection.update(table: String, values: Map<String, Any?>, where: Str
     exec("UPDATE $table SET $set WHERE $where", *(values.values.toList() + args).toTypedArray())
 }
 
-/** Sütunlara adla erişim. */
+/** Column access by name. */
 class Row(private val st: SQLiteStatement) {
     private val index: Map<String, Int> by lazy { (0 until st.getColumnCount()).associateBy { st.getColumnName(it) } }
 
-    private fun col(name: String) = index[name] ?: error("Sütun yok: $name")
+    private fun col(name: String) = index[name] ?: error("No such column: $name")
     fun str(name: String): String? = col(name).let { if (st.isNull(it)) null else st.getText(it) }
     fun long(name: String): Long = st.getLong(col(name))
     fun longOrNull(name: String): Long? = col(name).let { if (st.isNull(it)) null else st.getLong(it) }

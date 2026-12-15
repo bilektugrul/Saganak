@@ -83,7 +83,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Genel günlük ([downloadId] boşsa) ya da tek indirmenin günlüğü. */
+/** The general log (when [downloadId] is empty) or a single download's log. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LogScreen(vm: MainViewModel, downloadId: Long?, onBack: () -> Unit) {
@@ -220,7 +220,7 @@ fun LogScreen(vm: MainViewModel, downloadId: Long?, onBack: () -> Unit) {
     }
 }
 
-/** Ayrıntı sayfasında indirmenin son kayıtları. */
+/** The download's latest records on the detail page. */
 @Composable
 fun LogCard(vm: MainViewModel, downloadId: Long, onOpen: () -> Unit) {
     val version by vm.logger.version.collectAsStateWithLifecycle()

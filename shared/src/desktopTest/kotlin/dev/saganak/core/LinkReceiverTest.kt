@@ -28,12 +28,12 @@ class LinkReceiverTest {
 
     @Test fun pairedComputerSendsLinks() {
         val received = LinkedBlockingQueue<AddRequest>()
-        val receiver = LinkReceiver({ "123456" }, "Telefon", "0.1.0") { received.put(it) }
+        val receiver = LinkReceiver({ "123456" }, "Phone", "0.1.0") { received.put(it) }
         val port = receiver.start(0)
         try {
             val (status, text) = call(port, "GET", "/ping", "123456")
             assertEquals(200, status)
-            assertTrue(text, "\"name\":\"Telefon\"" in text)
+            assertTrue(text, "\"name\":\"Phone\"" in text)
 
             val add = """{"type":"add","userAgent":"Firefox","title":"Galeri","items":[{"url":"https://a.example/1.zip","cookies":"s=1","referer":"https://a.example/"},{"url":"https://a.example/2.zip","cookies":"s=1"}]}"""
             assertEquals(200, call(port, "POST", "/add", "123456", add).first)
@@ -52,7 +52,7 @@ class LinkReceiverTest {
 
     @Test fun wrongCodeIsRejectedAndRepeatedGuessesLockOut() {
         val received = LinkedBlockingQueue<AddRequest>()
-        val receiver = LinkReceiver({ "123456" }, "Telefon", "0.1.0") { received.put(it) }
+        val receiver = LinkReceiver({ "123456" }, "Phone", "0.1.0") { received.put(it) }
         val port = receiver.start(0)
         try {
             assertEquals(401, call(port, "GET", "/ping", null).first)
@@ -60,7 +60,7 @@ class LinkReceiverTest {
             assertEquals(401, call(port, "POST", "/add", "000000", add).first)
             assertNull(received.poll(300, TimeUnit.MILLISECONDS))
             repeat(9) { call(port, "GET", "/ping", "11111$it") }
-            assertEquals("doğru kod da kilit süresince reddedilir", 429, call(port, "GET", "/ping", "123456").first)
+            assertEquals("even the right code is refused during the lockout", 429, call(port, "GET", "/ping", "123456").first)
         } finally {
             receiver.stop()
         }

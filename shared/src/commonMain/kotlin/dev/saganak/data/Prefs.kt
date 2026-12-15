@@ -18,29 +18,29 @@ class Prefs(private val sp: KeyValueStore) {
         _settings.value = new
     }
 
-    /** Pano algılamasında aynı bağlantıyı tekrar önermemek için. */
+    /** So the same link isn't suggested again from clipboard detection. */
     var lastClipboardUrl: String?
         get() = sp.getString("last_clip", null)
         set(value) = sp.edit { putString("last_clip", value) }
 
-    /** Akış parçası sunucusunun öğrenilmiş istek sınırı ("bağlantı:aralıkMs:uzunYasak"), adres sahibine göre. */
+    /** Learned request limit of a stream segment server ("connections:gapMs:longBan"), by address owner. */
     fun hostRate(host: String): String? = sp.getString("host_rate.$host", null)
 
     fun setHostRate(host: String, value: String) = sp.edit { putString("host_rate.$host", value) }
 
-    /** Bilgisayardaki eklentinin bağlantı gönderirken kullandığı eşleştirme kodu; ilk istendiğinde oluşturulur. */
+    /** The pairing code the extension on the computer uses to send links; created when first asked. */
     @Synchronized
     fun linkCode(): String = sp.getString("lan_code", null) ?: renewLinkCode()
 
     @Synchronized
     fun renewLinkCode(): String = dev.saganak.core.LinkReceiver.newCode().also { code -> sp.edit { putString("lan_code", code) } }
 
-    /** Dosya sunucusunun izin verdiği en fazla bağlantı. */
+    /** The most connections the file server allows. */
     fun hostConnections(host: String): Int = sp.getInt("host_conns.$host", 0)
 
     fun setHostConnections(host: String, value: Int) = sp.edit { putInt("host_conns.$host", value) }
 
-    /** Sunucu dosyayı yalnızca sınırlı aralıklarla veriyor. */
+    /** The server serves the file only in bounded ranges. */
     fun hostBounded(host: String): Boolean = sp.getBoolean("host_bounded.$host", false)
 
     fun setHostBounded(host: String) = sp.edit { putBoolean("host_bounded.$host", true) }
@@ -114,7 +114,7 @@ class Prefs(private val sp: KeyValueStore) {
         putString("default_ua", s.defaultUserAgent)
     }
 
-    // Kimliklerde sekme ve satır sonu bulunmaz: her satır "ad<TAB>kimlik".
+    // Identities hold no tabs or line breaks: each line is "name<TAB>identity".
     private fun encodeAgents(list: List<UserAgentPreset>) = list.joinToString("\n") { "${it.name}\t${it.value}" }
 
     private fun decodeAgents(text: String) = text.split('\n').filter { '\t' in it }.map {

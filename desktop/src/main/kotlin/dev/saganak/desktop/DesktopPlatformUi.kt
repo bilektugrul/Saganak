@@ -49,10 +49,10 @@ import javax.swing.JFileChooser
 
 class DesktopPlatformUi(private val app: DesktopApp) : PlatformUi {
 
-    /** Ekranın altında kısa süre gösterilen iletiler. */
+    /** Messages shown briefly at the bottom of the screen. */
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
 
-    /** Dil değişince arayüz baştan kurulur. */
+    /** The UI is rebuilt when the language changes. */
     var languageVersion by mutableIntStateOf(0)
         private set
 
@@ -79,7 +79,7 @@ class DesktopPlatformUi(private val app: DesktopApp) : PlatformUi {
         desktopAction { open(file) }
     }
 
-    /** Masaüstünde "paylaş" dosyayı klasöründe gösterir; dosya yoksa bağlantıyı kopyalar. */
+    /** On desktop "share" shows the file in its folder; if there's no file it copies the link. */
     override fun share(item: DownloadItem) {
         val file = item.fileRef?.let(::File)?.takeIf { it.exists() }
         if (file == null) {
@@ -195,7 +195,7 @@ class DesktopPlatformUi(private val app: DesktopApp) : PlatformUi {
     }
 
     private fun desktopAction(block: Desktop.() -> Unit) {
-        // Desktop çağrıları dosya ilişkilendirmesine göre saniyelerce bekletebilir; arayüz iş parçacığında yapılmaz.
+        // Desktop calls can block for seconds depending on file associations; they aren't made on the UI thread.
         Thread {
             runCatching { Desktop.getDesktop().block() }.onFailure { toast(str(Res.string.toast_no_app)) }
         }.apply { isDaemon = true }.start()

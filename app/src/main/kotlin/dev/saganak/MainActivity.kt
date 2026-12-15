@@ -68,7 +68,7 @@ class MainActivity : ComponentActivity() {
             val settings by vm.settings.collectAsStateWithLifecycle()
             val addRequest by vm.addRequest.collectAsStateWithLifecycle()
             val stack = remember { mutableStateListOf<Screen>(Screen.Main) }
-            // Bilgisayardan gelen bağlantılar, açık bir ekleme ekranı yoksa gösterilir.
+            // Links from the computer are shown if no add screen is open.
             LaunchedEffect(Unit) {
                 lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                     combine(app.incoming, vm.addRequest) { incoming, open -> incoming.takeIf { open == null } }

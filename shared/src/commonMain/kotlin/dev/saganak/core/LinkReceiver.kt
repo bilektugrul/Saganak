@@ -31,8 +31,8 @@ import kotlinx.serialization.json.put
 private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull?.ifBlank { null }
 
 /**
- * Eklentiden gelen `add` iletisi. Öğelerin hepsi aynı sunucudansa çerezleri de alınır;
- * farklı sunuculara ait çerezler birbirine gönderilmesin diye karışık listelerde çerez kullanılmaz.
+ * An `add` message from the extension. If all items are from the same server, their cookies are used too;
+ * in mixed lists cookies aren't used, so that cookies of one server aren't sent to another.
  */
 fun addRequestOf(msg: JsonObject): AddRequest? {
     val items = (msg["items"] as? JsonArray)?.map { it.jsonObject }?.filter { it.str("url") != null }.orEmpty()
@@ -53,7 +53,7 @@ fun addRequestOf(msg: JsonObject): AddRequest? {
     )
 }
 
-/** Eklentinin akış için gönderdiği seçim: `stream: {video, bandwidth, audio: [ad], subtitles: [{url, label, language, selected}]}`. */
+/** The extension's choice for a stream: `stream: {video, bandwidth, audio: [name], subtitles: [{url, label, language, selected}]}`. */
 private fun streamOf(item: JsonObject?): StreamChoice? {
     val o = item?.get("stream") as? JsonObject ?: return null
     return StreamChoice(
@@ -73,12 +73,12 @@ private fun subtitlesOf(item: JsonObject?): List<Pair<Subtitle, Boolean>> {
 }
 
 /**
- * Bilgisayardaki tarayıcı eklentisinin aynı yerel ağdan gönderdiği bağlantıları alan küçük HTTP sunucusu.
- * Her istek `X-Saganak-Code` başlığında eşleştirme kodunu taşımalıdır; art arda yanlış kod gelirse bir süre
- * hiçbir istek kabul edilmez.
+ * A small HTTP server receiving links that the browser extension on a computer sends over the same local network.
+ * Each request must carry the pairing code in the `X-Saganak-Code` header; after repeated wrong codes no request is
+ * accepted for a while.
  *
  * - `GET /ping` → `{"ok":true,"name":…,"version":…}`
- * - `POST /add` → gövde, eklentinin masaüstü uygulamasına gönderdiği `add` iletisiyle aynıdır.
+ * - `POST /add` → the body is the same as the `add` message the extension sends to the desktop app.
  */
 class LinkReceiver(
     private val code: () -> String,
@@ -90,10 +90,10 @@ class LinkReceiver(
     private val failures = AtomicInteger()
     @Volatile private var lockedUntil = 0L
 
-    /** Dinlenen kapı; çalışmıyorsa 0. */
+    /** The port being listened on; 0 if not running. */
     val port: Int get() = server?.takeUnless { it.isClosed }?.localPort ?: 0
 
-    /** Önce [preferredPort] ve ardından gelen birkaç kapı denenir; hepsi doluysa rastgele bir kapı alınır. */
+    /** [preferredPort] and a few ports after it are tried first; if all are taken a random port is used. */
     @Synchronized
     fun start(preferredPort: Int = DEFAULT_PORT): Int {
         stop()
@@ -159,7 +159,7 @@ class LinkReceiver(
         put("error", reason)
     }
 
-    /** İstek satırı ve küçük harfli başlıklar; bağlantı erken kapanırsa null. */
+    /** The request line and lowercase headers; null if the connection closes early. */
     private fun readHead(input: InputStream): Pair<String, Map<String, String>>? {
         val lines = ArrayList<String>()
         val line = StringBuilder()
@@ -205,10 +205,10 @@ class LinkReceiver(
         private val REASONS = mapOf(200 to "OK", 204 to "No Content", 400 to "Bad Request", 401 to "Unauthorized", 404 to "Not Found",
             411 to "Length Required", 413 to "Payload Too Large", 429 to "Too Many Requests")
 
-        /** Altı haneli eşleştirme kodu. */
+        /** Six-digit pairing code. */
         fun newCode(): String = (SecureRandom().nextInt(900_000) + 100_000).toString()
 
-        /** Cihazın yerel ağdaki IPv4 adresi; Wi-Fi arayüzü öncelikli. */
+        /** The device's IPv4 address on the local network; the Wi-Fi interface first. */
         fun localAddress(): String? = runCatching {
             NetworkInterface.getNetworkInterfaces().toList()
                 .filter { it.isUp && !it.isLoopback && !it.isVirtual }

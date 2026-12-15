@@ -7,25 +7,25 @@ import dev.saganak.data.StorageKind
 import org.jetbrains.compose.resources.StringResource
 import java.io.File
 
-/** Bot doğrulamasının sonucu: yönlenilen asıl dosya adresi, çerezler ve tarayıcı kimliği. */
+/** Result of a bot check: the actual file address redirected to, the cookies and the browser identity. */
 data class VerifyResult(val url: String?, val cookies: String, val userAgent: String)
 
-/** Ayarlarda gösterilen bir sistem izni; [request] izni ister ya da ilgili sistem ekranını açar. */
+/** A system permission shown in settings; [request] asks for it or opens the related system screen. */
 class PermissionInfo(val title: StringResource, val description: StringResource, val granted: Boolean, val request: () -> Unit)
 
-/** Ortak ekranların işletim sisteminden istedikleri. */
+/** What the shared screens need from the operating system. */
 interface PlatformUi {
     val appVersion: String
     val dynamicColorAvailable: Boolean
-    /** Uygulama dili sistemden ayrı seçilebiliyor mu. */
+    /** Whether the app language can be chosen separately from the system. */
     val languageSelectable: Boolean
-    /** Ayarlarda "İzinler" bölümü gösterilsin mi. */
+    /** Whether to show the "Permissions" section in settings. */
     val hasSystemPermissions: Boolean
 
-    /** Fareli masaüstü: sağ tık bağlam menüsü açar, uzun basmanın yerini tutmaz. */
+    /** Desktop with a mouse: a right click opens a context menu and doesn't stand in for a long press. */
     val desktop: Boolean get() = false
 
-    /** Seçili dil etiketi ("tr", "en"); sistem dili kullanılıyorsa boş. */
+    /** The chosen language tag ("tr", "en"); empty when the system language is used. */
     fun currentLanguage(): String
     fun setLanguage(tag: String)
 
@@ -39,14 +39,14 @@ interface PlatformUi {
     fun describeLocation(kind: StorageKind, dirRef: String?): String
     fun resolveDirRef(kind: StorageKind, configured: String?, hideDefault: Boolean): String?
 
-    /** [tick] her değiştiğinde (ör. sistem ayarlarından dönünce) izin durumları yeniden okunur. */
+    /** Permission states are re-read whenever [tick] changes (e.g. after returning from system settings). */
     @Composable
     fun notificationPermission(tick: Int): PermissionInfo?
 
     @Composable
     fun systemPermissions(tick: Int): List<PermissionInfo>
 
-    /** Eklemeden önce gereken depolama iznini ister; verilince ya da gerekmiyorsa hemen ikinci parametreyi çalıştırır. */
+    /** Asks for the storage permission needed before adding; when granted or not needed, runs the second parameter right away. */
     @Composable
     fun rememberStorageAccess(): (StorageKind, () -> Unit) -> Unit
 
@@ -56,21 +56,21 @@ interface PlatformUi {
     @Composable
     fun VerifyDialog(url: String, onResult: (VerifyResult) -> Unit, onDismiss: () -> Unit)
 
-    /** Bilgisayardaki eklentiden yerel ağ üzerinden bağlantı alınabilir mi. */
+    /** Whether links can be received from the extension on the computer over the local network. */
     val linkReceiverSupported: Boolean get() = false
 
-    /** Eklentiye girilecek "adres:kapı"; alıcı çalışmıyorsa ya da Wi-Fi yoksa null. */
+    /** The "address:port" to enter in the extension; null if the receiver isn't running or there's no Wi-Fi. */
     fun linkReceiverAddress(): String? = null
 
     fun linkReceiverCode(): String = ""
 
     fun renewLinkReceiverCode(): String = ""
 
-    /** Tarayıcı eklentisinin uygulamaya ulaşıp ulaşamayacağı; bu platformda eklenti yoksa null. */
+    /** Whether the browser extension can reach the app; null if there's no extension on this platform. */
     fun browserLinkOk(): Boolean? = null
 
-    /** Eklentinin uygulamayı bulması için gereken kaydı yeniden yazar. */
+    /** Rewrites the registration the extension needs to find the app. */
     fun repairBrowserLink(): Boolean = false
 }
 
-val LocalPlatformUi = staticCompositionLocalOf<PlatformUi> { error("PlatformUi sağlanmadı") }
+val LocalPlatformUi = staticCompositionLocalOf<PlatformUi> { error("PlatformUi not provided") }

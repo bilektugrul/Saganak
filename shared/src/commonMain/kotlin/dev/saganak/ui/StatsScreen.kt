@@ -115,7 +115,7 @@ private fun StatsSection(vm: MainViewModel) {
         return
     }
 
-    // Başlık sayısı
+    // Title count
     Column {
         Text(Format.bytes(r.bytes), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
         Text(stringResource(Res.string.stats_downloaded_in, periodLabel(period).lowercase()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -284,7 +284,7 @@ private fun ValueRow(label: String, value: String) {
     }
 }
 
-/** Zaman içinde indirilen bayt: tek seri, tabana oturan yuvarlak uçlu çubuklar; dokununca ayrıntı. */
+/** Bytes downloaded over time: a single series of round-topped bars sitting on the baseline; tap for details. */
 @Composable
 private fun BytesBarChart(buckets: List<StatsBucket>, unit: ChronoUnit, period: StatsPeriod) {
     val loc = locale()
@@ -351,7 +351,7 @@ private fun BytesBarChart(buckets: List<StatsBucket>, unit: ChronoUnit, period: 
         }
         drawLine(colors.outlineVariant, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 1.dp.toPx())
     }
-    // Eksen etiketleri: kalabalık olmasın diye en fazla ~6 tane
+    // Axis labels: at most ~6 so it doesn't get crowded
     val step = ((buckets.size + 5) / 6).coerceAtLeast(1)
     Row(Modifier.fillMaxWidth()) {
         buckets.forEachIndexed { i, b ->

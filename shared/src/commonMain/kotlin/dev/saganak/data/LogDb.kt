@@ -27,7 +27,7 @@ data class LogFilter(
     val limit: Int = 2_000,
 )
 
-/** Günlük indirme ve istatistik veritabanlarından ayrı tutulur. */
+/** The log is kept apart from the download and statistics databases. */
 class LogDb(driver: SQLiteDriver, path: String) : SqlDatabase(driver, path, 1) {
 
     override fun onCreate(db: SQLiteConnection) {
@@ -50,7 +50,7 @@ class LogDb(driver: SQLiteDriver, path: String) : SqlDatabase(driver, path, 1) {
         db.execSQL("CREATE INDEX logs_download ON logs (download_id, time)")
     }
 
-    /** Yeni satırlar eklenir, [repeats] (satır kimliği → ek tekrar) güncellenir; eklenenlerin kimlikleri döner. */
+    /** Adds new rows and updates [repeats] (row id → extra repeats); returns the ids of the added rows. */
     fun write(entries: List<LogEntry>, repeats: Map<Long, Int>): List<Long> = transaction { db ->
         val ids = ArrayList<Long>(entries.size)
         for (e in entries) {

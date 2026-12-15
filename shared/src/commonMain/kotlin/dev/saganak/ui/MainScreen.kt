@@ -452,7 +452,7 @@ fun DownloadRow(
     val colors = MaterialTheme.colorScheme
     val downloaded = downloadedOf(item, live)
     val total = totalOf(item, live)
-    // Masaüstünde sağ tık, Windows'taki gibi imlecin yanında bir bağlam menüsü açar; telefonda uzun basış seçer.
+    // On desktop a right click opens a context menu next to the pointer, as in Windows; on the phone a long press selects.
     val contextMenu = menu != null && LocalPlatformUi.current.desktop
     var menuAt by remember { mutableStateOf<Offset?>(null) }
     val secondary = if (contextMenu) Modifier.onSecondaryClickAt { menuAt = it } else Modifier.onSecondaryClick(onLongClick)
@@ -646,7 +646,7 @@ fun deleteModeDesc(m: DeleteMode) = when (m) {
     DeleteMode.FILES -> Res.string.delete_mode_files_desc
 }
 
-/** Baştan başlatmadan önce indirilen verinin silineceğini söyleyip onay ister. */
+/** Asks for confirmation, saying the downloaded data will be deleted, before restarting from the start. */
 @Composable
 fun RestartDialog(count: Int, lostBytes: Long, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
@@ -664,7 +664,7 @@ fun RestartDialog(count: Int, lostBytes: Long, onConfirm: () -> Unit, onDismiss:
     )
 }
 
-/** Devam desteklemeyen indirmeyi duraklatmadan önce, ilerlemenin kaybolacağını söyleyip onay ister. */
+/** Asks for confirmation, saying progress will be lost, before pausing a download that can't resume. */
 @Composable
 fun PauseConfirmDialog(vm: MainViewModel) {
     val ids by vm.pauseConfirm.collectAsStateWithLifecycle()

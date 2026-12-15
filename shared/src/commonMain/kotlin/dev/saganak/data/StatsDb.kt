@@ -4,10 +4,10 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.execSQL
 
-/** Saatlik, alan adı başına aktarılan bayt ve o saatteki en yüksek hız. [hour] UTC epoch saatidir. */
+/** Bytes transferred per domain per hour, and the top speed in that hour. [hour] is the UTC epoch hour. */
 data class TrafficRow(val hour: Long, val domain: String, val bytes: Long, val peak: Long)
 
-/** Biten ya da başarısız olan bir indirmenin özeti. */
+/** Summary of a finished or failed download. */
 data class FileRow(
     val name: String,
     val domain: String,
@@ -18,7 +18,7 @@ data class FileRow(
     val finishedAt: Long,
 )
 
-/** İstatistikler indirme listesinden bağımsızdır: indirme silinse de kayıtlar kalır. */
+/** Statistics are independent of the download list: records stay even if a download is deleted. */
 class StatsDb(driver: SQLiteDriver, path: String) : SqlDatabase(driver, path, 1) {
 
     override fun onCreate(db: SQLiteConnection) {
@@ -53,7 +53,7 @@ class StatsDb(driver: SQLiteDriver, path: String) : SqlDatabase(driver, path, 1)
     fun addTraffic(rows: Collection<TrafficRow>) {
         transaction { db ->
             for (r in rows) {
-                // UPSERT (ON CONFLICT) Android 11 öncesi SQLite'ta yok
+                // UPSERT (ON CONFLICT) isn't available in SQLite before Android 11
                 db.exec("UPDATE traffic SET bytes = bytes + ?, peak = MAX(peak, ?) WHERE hour = ? AND domain = ?", r.bytes, r.peak, r.hour, r.domain)
                 if (db.longOrNull("SELECT changes()") == 0L) {
                     db.insert("traffic", linkedMapOf("hour" to r.hour, "domain" to r.domain, "bytes" to r.bytes, "peak" to r.peak))
@@ -89,7 +89,7 @@ class StatsDb(driver: SQLiteDriver, path: String) : SqlDatabase(driver, path, 1)
         }
     }
 
-    /** İlk kaydın saati; hiç kayıt yoksa null. */
+    /** Time of the first record; null if there are none. */
     fun firstHour(): Long? = use { it.longOrNull("SELECT MIN(hour) FROM traffic") }
 
     fun clear() {

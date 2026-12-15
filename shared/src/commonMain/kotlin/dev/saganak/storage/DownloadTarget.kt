@@ -8,9 +8,9 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 
-/** Ara (.part) ve son dosyanın yaşadığı klasör. Ref'ler dosya yolu ya da belge Uri'sidir. */
+/** The folder where the temporary (.part) and final files live. Refs are file paths or document Uris. */
 interface DownloadTarget {
-    /** Kullanılacak son adı seçer ve boş bir .part dosyası oluşturur. */
+    /** Picks the final name to use and creates an empty .part file. */
     @Throws(IOException::class)
     fun prepare(desiredName: String, policy: ConflictPolicy): Prepared
 
@@ -22,7 +22,7 @@ interface DownloadTarget {
     @Throws(IOException::class)
     fun openInput(ref: String): InputStream
 
-    /** .part dosyasını son adına taşır; son ref'i ve gerçek adı döndürür. */
+    /** Moves the .part file to its final name; returns the final ref and the actual name. */
     @Throws(IOException::class)
     fun finish(partRef: String, name: String, policy: ConflictPolicy): Prepared
 
@@ -37,7 +37,7 @@ class FileTarget(
 ) : DownloadTarget {
 
     private fun ensureDir() {
-        if (!dir.isDirectory && !dir.mkdirs() && !dir.isDirectory) throw IOException("Klasör oluşturulamadı: ${dir.path}")
+        if (!dir.isDirectory && !dir.mkdirs() && !dir.isDirectory) throw IOException("Could not create folder: ${dir.path}")
         Folders.ensureNoMediaForHidden(dir)
     }
 
@@ -48,7 +48,7 @@ class FileTarget(
             ConflictPolicy.OVERWRITE -> desiredName
         }
         val part = File(dir, FileNames.uniqueName("$name.part") { File(dir, it).exists() })
-        if (!part.createNewFile() && !part.exists()) throw IOException("Dosya oluşturulamadı: ${part.path}")
+        if (!part.createNewFile() && !part.exists()) throw IOException("Could not create file: ${part.path}")
         return DownloadTarget.Prepared(name, part.absolutePath)
     }
 

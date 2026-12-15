@@ -24,11 +24,11 @@ class SafTarget(
 
     private fun dir(): DocumentFile {
         val root = DocumentFile.fromTreeUri(context, treeUri)
-            ?.takeIf { it.canWrite() } ?: throw IOException("Klasöre erişim izni yok; klasörü yeniden seçin")
+            ?.takeIf { it.canWrite() } ?: throw IOException("No access to the folder; choose the folder again")
         if (subDir.isNullOrBlank()) return root
         return root.findFile(subDir)?.takeIf { it.isDirectory }
             ?: root.createDirectory(subDir)
-            ?: throw IOException("Alt klasör oluşturulamadı: $subDir")
+            ?: throw IOException("Could not create subfolder: $subDir")
     }
 
     override fun prepare(desiredName: String, policy: ConflictPolicy): DownloadTarget.Prepared {
@@ -40,7 +40,7 @@ class SafTarget(
         }
         val partName = FileNames.uniqueName("$name.part") { it in names }
         val part = dir.createFile("application/octet-stream", partName)
-            ?: throw IOException("Dosya oluşturulamadı: $partName")
+            ?: throw IOException("Could not create file: $partName")
         return DownloadTarget.Prepared(name, part.uri.toString())
     }
 
@@ -51,17 +51,17 @@ class SafTarget(
         val pfd = try {
             resolver.openFileDescriptor(Uri.parse(partRef), "rw")
         } catch (e: FileNotFoundException) {
-            throw IOException("Dosya açılamadı: ${e.message}", e)
+            throw IOException("Could not open file: ${e.message}", e)
         } catch (e: SecurityException) {
-            throw IOException("Klasöre erişim izni yok; klasörü yeniden seçin", e)
-        } ?: throw IOException("Dosya açılamadı")
+            throw IOException("No access to the folder; choose the folder again", e)
+        } ?: throw IOException("Could not open file")
         val out = FileOutputStream(pfd.fileDescriptor)
         val channel = out.channel
         try {
             channel.size()
         } catch (e: IOException) {
             out.close(); pfd.close()
-            throw IOException("Bu depolama sağlayıcısı konumlu yazmayı desteklemiyor", e)
+            throw IOException("This storage provider doesn't support positional writes", e)
         }
         return FileChannelSink(channel) {
             runCatching { out.close() }
@@ -70,7 +70,7 @@ class SafTarget(
     }
 
     override fun openInput(ref: String): InputStream =
-        resolver.openInputStream(Uri.parse(ref)) ?: throw IOException("Dosya okunamadı")
+        resolver.openInputStream(Uri.parse(ref)) ?: throw IOException("Could not read file")
 
     override fun finish(partRef: String, name: String, policy: ConflictPolicy): DownloadTarget.Prepared {
         val dir = dir()
@@ -82,7 +82,7 @@ class SafTarget(
         val renamed = try {
             DocumentsContract.renameDocument(resolver, Uri.parse(partRef), finalName)
         } catch (e: Exception) {
-            throw IOException("Dosya yeniden adlandırılamadı: ${e.message}", e)
+            throw IOException("Could not rename file: ${e.message}", e)
         } ?: Uri.parse(partRef)
         val actual = DocumentFile.fromSingleUri(context, renamed)?.name ?: finalName
         return DownloadTarget.Prepared(actual, renamed.toString())

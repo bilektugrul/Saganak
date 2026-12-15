@@ -68,7 +68,7 @@ class Notifier(
 
     private fun speedText(speed: Long) = Format.speed(speed, prefs.current.speedInBits)
 
-    /** Bağlantı alıcısının kalıcı bildirimi. */
+    /** The link receiver's persistent notification. */
     fun linkReceiver(): Notification =
         NotificationCompat.Builder(context, CH_ACTIVE)
             .setSmallIcon(R.drawable.ic_stat_download)
@@ -78,7 +78,7 @@ class Notifier(
             .setSilent(true)
             .build()
 
-    /** Bilgisayardan gelen bağlantılar uygulama kapalıyken gelince eklemek için dokunulacak bildirim. */
+    /** A notification to tap for adding links from the computer that arrived while the app was closed. */
     fun linksReceived(count: Int) {
         if (!canPost()) return
         val n = NotificationCompat.Builder(context, CH_LINKS)
@@ -93,7 +93,7 @@ class Notifier(
 
     fun clearLinksReceived() = nm.cancel(ID_LINKS)
 
-    /** Ön plan servisinin özet bildirimi. */
+    /** The foreground service's summary notification. */
     fun foreground(items: List<DownloadItem>, live: Map<Long, LiveStats>): Notification {
         val running = items.filter { it.status.isRunning }
         val speed = running.sumOf { live[it.id]?.speed ?: 0L }
@@ -123,7 +123,7 @@ class Notifier(
             .build()
     }
 
-    /** İndirme başına ilerleme bildirimleri. */
+    /** Per-download progress notifications. */
     fun updateProgress(items: List<DownloadItem>, live: Map<Long, LiveStats>) {
         if (!canPost()) return
         val show = if (prefs.current.notifyPerDownload) items.filter { it.status.isRunning } else emptyList()
@@ -159,7 +159,7 @@ class Notifier(
                 .setGroup(GROUP_ACTIVE)
                 .setProgress(100, if (total > 0) (done * 100 / total).toInt() else 0, total <= 0)
                 .setContentIntent(openApp(item.id))
-            // Devam edemeyen indirme bildirimden sorusuz duraklatılmasın; onay uygulama içinde istenir.
+            // A download that can't resume shouldn't be paused from the notification without asking; confirmation is asked in the app.
             if (item.resumeSupport != ResumeSupport.NOT_SUPPORTED) {
                 b.addAction(0, str(Res.string.action_pause), action(NotificationActionReceiver.ACTION_PAUSE, item.id))
             }
@@ -228,7 +228,7 @@ class Notifier(
         nm.notify(notifId(item.id), n)
     }
 
-    /** Sistem arka plan indirmesini durdurdu; kullanıcı dokununca devam edilir. */
+    /** The system stopped the background download; it resumes when the user taps. */
     override fun resumeNeeded(timeout: Boolean) {
         if (!canPost()) return
         val n = NotificationCompat.Builder(context, CH_ALERT)

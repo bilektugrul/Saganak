@@ -9,12 +9,12 @@ interface Storage {
 
     fun categoryFolder(category: FileCategory): String = when (category) {
         FileCategory.VIDEO -> "Video"
-        FileCategory.MUSIC -> "Müzik"
-        FileCategory.DOCUMENT -> "Belgeler"
-        FileCategory.ARCHIVE -> "Arşivler"
-        FileCategory.APP -> "Uygulamalar"
-        FileCategory.IMAGE -> "Görseller"
-        FileCategory.OTHER -> "Diğer"
+        FileCategory.MUSIC -> "Music"
+        FileCategory.DOCUMENT -> "Documents"
+        FileCategory.ARCHIVE -> "Archives"
+        FileCategory.APP -> "Apps"
+        FileCategory.IMAGE -> "Images"
+        FileCategory.OTHER -> "Other"
     }
 
     fun deleteFiles(item: DownloadItem) {

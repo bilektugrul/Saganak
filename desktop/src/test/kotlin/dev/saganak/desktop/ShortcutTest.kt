@@ -47,7 +47,7 @@ class ShortcutTest {
 
         assertTrue(shortcut(key(Key.Escape), vm, ui))
         assertTrue(vm.selection.value.isEmpty())
-        assertFalse("seçim yokken Esc başkasına kalır", shortcut(key(Key.Escape), vm, ui))
-        assertFalse("düz harf kısayol değildir", shortcut(key(Key.N), vm, ui))
+        assertFalse("with nothing selected Esc is left to others", shortcut(key(Key.Escape), vm, ui))
+        assertFalse("a plain letter isn't a shortcut", shortcut(key(Key.N), vm, ui))
     }
 }

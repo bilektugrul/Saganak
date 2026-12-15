@@ -95,7 +95,7 @@ fun durationText(seconds: Long): String = Format.duration(
     seconds, stringResource(Res.string.unit_hour), stringResource(Res.string.unit_minute), stringResource(Res.string.unit_second),
 )
 
-/** Çok bağlantılı indirmenin neden mümkün olmadığı; mümkünse null. */
+/** Why a multi-connection download isn't possible; null if it is. */
 enum class SingleReason { NO_RANGE, UNKNOWN_SIZE, ENCODED }
 
 fun singleConnectionReason(resume: ResumeSupport, total: Long, encoding: String? = null): SingleReason? = when {
@@ -116,11 +116,11 @@ fun singleReasonText(reason: SingleReason): String = stringResource(
     }
 )
 
-/** Kalıcı kayıt ile canlı istatistiği birleştirir. */
+/** Combines the persistent record with live statistics. */
 fun downloadedOf(item: DownloadItem, live: LiveStats?) = live?.downloaded ?: item.downloadedBytes
 fun totalOf(item: DownloadItem, live: LiveStats?) = live?.total?.takeIf { it > 0 } ?: item.totalBytes
 
-/** Her bağlantının indirdiği aralığı gösteren yatay harita. */
+/** A horizontal map showing the range each connection downloads. */
 @Composable
 fun SegmentMap(
     segments: List<SegmentState>,
@@ -152,7 +152,7 @@ fun SegmentMap(
     }
 }
 
-/** Son hız örneklerinin çizgi grafiği. */
+/** A line chart of the latest speed samples. */
 @Composable
 fun SpeedGraph(history: List<Long>, modifier: Modifier = Modifier) {
     val line = MaterialTheme.colorScheme.primary
@@ -192,7 +192,7 @@ private val HTTP_CODE = Regex("""HTTP (\d{3})""")
 
 fun httpCodeOf(message: String?): Int? = message?.let { HTTP_CODE.find(it)?.groupValues?.get(1)?.toIntOrNull() }
 
-/** HTTP hata kodunun kullanıcıya dönük açıklaması. */
+/** A user-facing explanation of the HTTP error code. */
 @Composable
 fun httpExplanation(code: Int): String = when (code) {
     400 -> stringResource(Res.string.http_400)
@@ -207,10 +207,10 @@ fun httpExplanation(code: Int): String = when (code) {
     else -> stringResource(Res.string.http_other, code)
 }
 
-/** Fareyle sağ tık; masaüstünde uzun basmanın karşılığı. Tıklama işleyicisinden önce gelmeli. */
+/** Right mouse click; the desktop counterpart of a long press. Must come before the click handler. */
 fun Modifier.onSecondaryClick(action: () -> Unit): Modifier = onSecondaryClickAt { action() }
 
-/** Sağ tık; tıklanan noktayı (öğeye göre) verir, bağlam menüsü oraya açılır. */
+/** Right click; gives the clicked point (relative to the element), where the context menu opens. */
 fun Modifier.onSecondaryClickAt(action: (Offset) -> Unit): Modifier = pointerInput(action) {
     awaitPointerEventScope {
         while (true) {

@@ -87,19 +87,19 @@ class MuxTest {
         File(media, "master.m3u8").writeText(
             """
             #EXTM3U
-            #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="Türkçe",LANGUAGE="tr",DEFAULT=YES,URI="tr.m3u8"
-            #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="İngilizce",LANGUAGE="en",DEFAULT=NO,URI="en.m3u8"
+            #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="Turkish",LANGUAGE="tr",DEFAULT=YES,URI="tr.m3u8"
+            #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="English",LANGUAGE="en",DEFAULT=NO,URI="en.m3u8"
             #EXT-X-STREAM-INF:BANDWIDTH=400000,RESOLUTION=320x240,AUDIO="a"
             v.m3u8
             """.trimIndent()
         )
 
-        val file = download("master.m3u8", "Dağ (240p).ts")
-        assertEquals("Dağ (240p).mp4", file.name)
+        val file = download("master.m3u8", "Café (240p).ts")
+        assertEquals("Café (240p).mp4", file.name)
         verify(ffmpeg, file, listOf("tur", "eng"))
     }
 
-    /** Sitedeki gibi: görüntü listesi "mp4a" dese de sessiz; seçilen dublaj ve altyazılar tek MP4 dosyasına girer. */
+    /** As on the site: the video playlist says "mp4a" but is silent; the chosen dub and subtitles go into one MP4 file. */
     @Test fun chosenDubAndSubtitlesAreEmbedded() = runBlocking {
         val ffmpeg = Ffmpeg.find()
         assumeTrue("ffmpeg yok", ffmpeg != null)
@@ -162,7 +162,7 @@ class MuxTest {
         verify(ffmpeg, file, listOf("tur", "eng"))
     }
 
-    /** Görüntü SegmentList bayt aralıklarıyla, ses SegmentBase ile tek dosya olarak tanımlı. */
+    /** Video defined with SegmentList byte ranges, audio as a single file with SegmentBase. */
     @Test fun dashSingleFileTracksAreMergedWithFfmpeg() = runBlocking {
         val ffmpeg = Ffmpeg.find()
         assumeTrue("ffmpeg yok", ffmpeg != null)
@@ -199,11 +199,11 @@ class MuxTest {
         assertEquals(item.errorMessage, DownloadStatus.COMPLETED, item.status)
         val file = File(item.fileRef!!)
         assertEquals(file.length(), item.totalBytes)
-        assertEquals("yalnızca birleşmiş dosya kalmalı", listOf(file.name), target.list()!!.toList())
+        assertEquals("only the merged file should remain", listOf(file.name), target.list()!!.toList())
         return file
     }
 
-    /** Bir görüntü ve [languages] dillerinde (boşsa dil etiketsiz bir) ses izi, yaklaşık 8 saniye. */
+    /** A video and audio tracks in [languages] (one without a language tag if empty), about 8 seconds. */
     private fun verify(ffmpeg: File, file: File, languages: List<String>) {
         val ffprobe = File(ffmpeg.parentFile, ffmpeg.name.replace("ffmpeg", "ffprobe"))
         val info = Json.parseToJsonElement(run(ffprobe.path, "-v", "error", "-show_streams", "-show_format", "-of", "json", file.path)).jsonObject
@@ -214,6 +214,6 @@ class MuxTest {
             assertEquals(languages, streams.drop(1).map { it["tags"]!!.jsonObject["language"]!!.jsonPrimitive.content })
         }
         val duration = info["format"]!!.jsonObject["duration"]!!.jsonPrimitive.content.toDouble()
-        assertTrue("süre: $duration", duration in 7.5..8.6)
+        assertTrue("duration: $duration", duration in 7.5..8.6)
     }
 }

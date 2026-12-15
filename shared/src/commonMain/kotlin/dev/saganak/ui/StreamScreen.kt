@@ -281,7 +281,7 @@ private fun Legend(color: Color, label: String, count: Int) {
     }
 }
 
-/** Videonun zaman çizgisi: her parça süresi oranında yer kaplar; dokunulan parça listede gösterilir. */
+/** The video's timeline: each segment takes space proportional to its duration; the tapped segment is shown in the list. */
 @Composable
 private fun Timeline(segments: List<StreamSegmentInfo>, modifier: Modifier, onPick: (Int) -> Unit) {
     val colors = segments.map { statusColor(it.status) }
@@ -309,7 +309,7 @@ private fun Timeline(segments: List<StreamSegmentInfo>, modifier: Modifier, onPi
                 x += width(s)
                 val x1 = (x / total * w).toFloat()
                 if (s.status != StreamSegmentStatus.PENDING) {
-                    // Çok kısa parçalar da görünsün diye hatalılar en az 2 dp çizilir.
+                    // Failed ones are drawn at least 2 dp wide so very short segments show too.
                     val min = if (s.status == StreamSegmentStatus.FAILED) 2.dp.toPx() else 0f
                     drawRect(colors[i], Offset(x0, 0f), Size(maxOf(x1 - x0, min), h))
                 }
@@ -378,7 +378,7 @@ private fun statusText(s: StreamSegmentInfo): String = when (s.status) {
     StreamSegmentStatus.SKIPPED -> stringResource(Res.string.stream_status_skipped)
 }
 
-/** Saniyeyi "1:02:05" ya da "22:59" biçiminde yazar. */
+/** Writes seconds as "1:02:05" or "22:59". */
 private fun clock(seconds: Double): String {
     val t = seconds.toLong()
     val h = t / 3600

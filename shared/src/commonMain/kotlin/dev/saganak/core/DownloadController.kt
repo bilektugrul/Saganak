@@ -71,8 +71,8 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.min
 
-/** Çalışan bir indirmenin anlık (kalıcı olmayan) istatistikleri. */
-/** Akış Yönetimi ekranında bir iz: görüntü ya da [name]/[language] adlı ses izi. */
+/** Live (non-persistent) statistics of a running download. */
+/** A track on the Stream Management screen: the video or an audio track named [name]/[language]. */
 data class StreamTrackView(val audio: Boolean, val name: String?, val language: String?, val segments: List<StreamSegmentInfo>)
 
 data class LiveStats(
@@ -84,14 +84,14 @@ data class LiveStats(
     val segments: List<SegmentState>,
     val history: List<Long>,
     val threads: List<ThreadStats> = emptyList(),
-    /** Sunucu fazladan bağlantıları reddediyorsa izin verdiği bağlantı sayısı; yoksa 0. */
+    /** If the server refuses extra connections, the number it allows; else 0. */
     val serverLimit: Int = 0,
     val rangeThrottled: Boolean = false,
 )
 
 enum class ThreadState { RECEIVING, CONNECTING, REFUSED, IDLE, DONE }
 
-/** Tek bir bağlantının parçası, ilerlemesi ve hızı. */
+/** One connection's segment, progress and speed. */
 data class ThreadStats(
     val segment: SegmentState,
     val speed: Long,
@@ -109,8 +109,8 @@ sealed interface RefreshResult {
 }
 
 /**
- * Kuyruk, eşzamanlılık, yeniden deneme, ağ bekleme ve zamanlama mantığı.
- * Çalışan her indirme kendi coroutine'inde [SegmentedDownloader] ile yürütülür.
+ * Queue, concurrency, retry, network waiting and scheduling logic.
+ * Each running download runs in its own coroutine with [SegmentedDownloader].
  */
 class DownloadController(
     private val platform: Platform,
@@ -147,11 +147,11 @@ class DownloadController(
         fun view() = stream.tracks.mapIndexed { i, t -> StreamTrackView(i > 0, t.name, t.language, downloaders[i].streamSegments()) }
     }
 
-    /** Kullanıcının akış için istediği: yalnızca seçilen parçaları yeniden dene ya da eksiklerle birleştir. */
+    /** What the user asked for a stream: retry only the chosen segments, or merge with the missing ones left out. */
     private class StreamOrder(val retry: Map<Int, Set<Int>>, val merge: Boolean)
 
     private val streamOrders = ConcurrentHashMap<Long, StreamOrder>()
-    /** Çalışmayan akışların parça durumu; ekran açıldıkça doldurulur. */
+    /** Segment states of streams that aren't running; filled in as the screen opens. */
     private val streamViews = ConcurrentHashMap<Long, StreamTracks>()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -202,17 +202,17 @@ class DownloadController(
         }
     }
 
-    /** Arayüz gizlendiğinde ve indirme yokken boştaki bağlantıları ve SQLite önbelleklerini bırakır. */
+    /** Releases idle connections and SQLite caches when the UI is hidden and nothing is downloading. */
     fun trimMemory() {
         if (running.isNotEmpty()) return
-        // Bağlantıları kapatmak TLS kapanış kaydı gönderir; ana iş parçacığında yapılamaz.
+        // Closing connections sends a TLS close record; it can't be done on the main thread.
         scope.launch(Dispatchers.IO) {
             if (running.isEmpty()) client.connectionPool.evictAll()
             platform.releaseMemory()
         }
     }
 
-    /** Kuyruktakileri başlatır. Ön planda (etkinlik, bildirim eylemi, alarm) çağrılmalıdır. */
+    /** Starts what's queued. Must be called in the foreground (activity, notification action, alarm). */
     fun start() = pump()
 
     suspend fun probe(url: String, item: DownloadItem): ProbeResult = Prober(client).probe(url, item.options).also(::rememberBounded)
@@ -221,7 +221,7 @@ class DownloadController(
         if (p.boundedRanges) hostOf(p.finalUrl)?.let(prefs::setHostBounded)
     }
 
-    /** Bağlantı bir HLS ya da DASH akışıysa indirilecek izler; değilse null. */
+    /** The tracks to download if the link is an HLS or DASH stream; null otherwise. */
     suspend fun probeStream(url: String, options: RequestOptions, choice: StreamChoice = StreamChoice()): HlsStream? =
         Hls.loadStream(client, url, options, platform.ffmpeg != null, choice)
 
@@ -280,7 +280,7 @@ class DownloadController(
         if (restartIds.isNotEmpty()) restart(restartIds) else pump()
     }
 
-    /** Akışın parça durumu; akış değilse ya da liste alınamazsa null. */
+    /** The stream's segment states; null if it isn't a stream or the playlist can't be fetched. */
     suspend fun streamSegments(id: Long): List<StreamTrackView>? {
         running[id]?.stream?.let { return it.view() }
         streamViews[id]?.let { return it.view() }
@@ -299,14 +299,14 @@ class DownloadController(
         return tracks.view()
     }
 
-    /** İnemeyen parçalardan seçilenleri yeniden dener; diğer hatalı parçalara dokunulmaz. */
+    /** Retries the chosen failed segments; other failed segments are left alone. */
     fun retryStreamSegments(id: Long, track: Int, indices: Set<Int>) {
         if (running.containsKey(id)) return
         streamOrders[id] = StreamOrder(mapOf(track to indices), merge = false)
         resume(listOf(id))
     }
 
-    /** İnemeyen parçaları atlayarak birleştirir. */
+    /** Merges, skipping the segments that couldn't be downloaded. */
     fun mergeStream(id: Long) {
         if (running.containsKey(id)) return
         streamOrders[id] = StreamOrder(emptyMap(), merge = true)
@@ -377,7 +377,7 @@ class DownloadController(
         running[id]?.throttle?.bytesPerSecond = bytesPerSecond
     }
 
-    /** Uygulama içi tarayıcıda geçilen doğrulamanın çerezini ve tarayıcı kimliğini indirmeye aktarıp sürdürür. */
+    /** Carries the cookie and browser identity of a check passed in the in-app browser over to the download and resumes it. */
     suspend fun applyVerification(id: Long, cookies: String, userAgent: String) {
         val item = repo.update(id) {
             it.copy(
@@ -409,8 +409,8 @@ class DownloadController(
     }
 
     /**
-     * Süresi dolan bağlantıyı yenisiyle değiştirir. Yeni bağlantının aynı dosyayı gösterdiği boyut
-     * ve ETag ile doğrulanır; [force] açıksa uyuşmazlıkta indirme yeni bağlantıyla baştan başlar.
+     * Replaces an expired link with a new one. The new link is verified to point to the same file by size
+     * and ETag; with [force] on, a mismatch restarts the download from the start with the new link.
      */
     suspend fun refreshLink(id: Long, newUrl: String, force: Boolean = false): RefreshResult {
         val item = repo.get(id) ?: return RefreshResult.Error("not found")
@@ -442,7 +442,7 @@ class DownloadController(
         return RefreshResult.Ok
     }
 
-    /** Bitmiş dosyanın özetini hesaplar ve kaydeder. */
+    /** Computes and stores the finished file's checksum. */
     suspend fun verifyChecksum(id: Long, type: ChecksumType, expected: String?): String? {
         val item = repo.get(id) ?: return null
         val ref = item.fileRef ?: return null
@@ -477,14 +477,14 @@ class DownloadController(
         }
     }
 
-    /** Android 15+ ön plan servis süresi doldu: güvenle duraklat. */
+    /** The Android 15+ foreground service time ran out: pause safely. */
     fun onSystemTimeout() {
         log.log(LogLevel.WARN, LogCategory.SYSTEM, Res.string.log_system_timeout)
         stopAllRunning(StopReason.SYSTEM_TIMEOUT)
         notifier.resumeNeeded(timeout = true)
     }
 
-    /** Servis ön plana alınamadı: süreç her an öldürülebilir, indirmeleri güvenle duraklat. */
+    /** The service couldn't go to the foreground: the process may be killed at any time, so pause downloads safely. */
     fun onForegroundDenied() {
         log.log(LogLevel.ERROR, LogCategory.SYSTEM, Res.string.log_fg_denied)
         stopAllRunning(StopReason.BACKGROUND)
@@ -760,8 +760,8 @@ class DownloadController(
     }
 
     /**
-     * HLS ya da DASH akışı: her izin parçaları sırayla kendi dosyasında birleşir; ilerleme iz başına "hls:parça:bayt" olarak saklanır.
-     * Ses ayrı geliyorsa izler paralel indirilir ve ffmpeg ile tek MP4 dosyasında birleştirilir.
+     * HLS or DASH stream: each track's segments join in order in its own file; progress is stored per track as "hls:segments:bytes".
+     * If audio comes separately, tracks download in parallel and are merged into one MP4 file with ffmpeg.
      */
     private suspend fun runStream(r: Running, item: DownloadItem, stream: HlsStream, sink: RandomAccessSink) {
         val id = r.id
@@ -863,9 +863,9 @@ class DownloadController(
     }
 
     /**
-     * Parça sunucusunun istek kapısı. Anahtar alan adıdır: yasak alan adı başına konur, parça sunucularının alt alan adı
-     * bölümden bölüme değişse de aynı yasağa tabidir. Kayıt yoksa liste sunucusu için öğrenilmiş hız kullanılır; onun
-     * yasağı başka alan adına geçmez.
+     * The request gate of a segment server. The key is the domain: bans are per domain, and segment servers fall under the
+     * same ban even if their subdomain changes from episode to episode. Without a record, the rate learned for the playlist
+     * server is used; its ban doesn't carry over to other domains.
      */
     private fun rateGate(segmentUrl: String, playlistUrl: String, connections: Int): RateGate {
         val zone = hostOf(segmentUrl)?.let(::zoneOf) ?: return RateGate(connections)
@@ -878,7 +878,7 @@ class DownloadController(
         }
     }
 
-    /** Hız düşüşünü, akışın durumundan anlaşılabiliyorsa sebebiyle birlikte günlüğe yazar. */
+    /** Logs a speed drop, with its cause when the stream's state reveals it. */
     private fun logSlowdown(r: Running, peak: Long, current: Long) {
         val item = repo.get(r.id)
         val tracks = r.stream
@@ -887,18 +887,18 @@ class DownloadController(
             return
         }
         val states = tracks.downloaders.map { it.diagnosis() }
-        val names = tracks.stream.tracks.mapIndexed { i, t -> if (i == 0) "Görüntü" else "Ses (${t.name})" }
+        val names = tracks.stream.tracks.mapIndexed { i, t -> if (i == 0) "Video" else "Audio (${t.name})" }
         val mirrors = states.flatMap { it.mirrors }.groupBy({ it.first }, { it.second }).mapValues { (_, w) -> w.max() }
         val banned = mirrors.filterValues { it > 0 }
         val interval = states.maxOf { it.intervalMs }
         val detail = buildList {
             states.forEachIndexed { i, d ->
-                add("${names[i]}: ${d.remaining} parça kaldı · parça ortalama ${log.bytes(d.averageSegment)} · ${d.active} bağlantı")
+                add("${names[i]}: ${d.remaining} segments left · average segment ${log.bytes(d.averageSegment)} · ${d.active} connections")
             }
             if (mirrors.size > 1) {
-                add("Yansılar: " + mirrors.entries.joinToString(", ") { (h, w) -> if (w > 0) "$h (yasaklı, ${log.duration(w / 1000)})" else h })
+                add("Mirrors: " + mirrors.entries.joinToString(", ") { (h, w) -> if (w > 0) "$h (banned, ${log.duration(w / 1000)})" else h })
             }
-            if (interval > 0) add("İstekler arası en az ${"%.1f".format(interval / 1000.0)} sn")
+            if (interval > 0) add("At least ${"%.1f".format(interval / 1000.0)} s between requests")
         }.joinToString("\n")
         val left = states.mapIndexedNotNull { i, d -> if (d.remaining > 0) i else null }
         val smallOnly = left.isNotEmpty() && 0 !in left && left.all { states[it].averageSegment in 1 until 512 * 1024 }
@@ -923,7 +923,7 @@ class DownloadController(
         }
     }
 
-    /** Sunucunun alan adı: a.b.example.com → example.com, x.example.co.uk → example.co.uk. */
+    /** The server's domain: a.b.example.com → example.com, x.example.co.uk → example.co.uk. */
     private fun zoneOf(host: String): String {
         val labels = host.split('.')
         if (labels.size <= 2 || host.all { it.isDigit() || it == '.' }) return host
@@ -933,7 +933,7 @@ class DownloadController(
 
     private fun hostOf(url: String): String? = runCatching { java.net.URI(url).host }.getOrNull()
 
-    /** Sunucunun daha önce izin verdiği en fazla bağlantı; bilinmiyorsa null. */
+    /** The most connections the server allowed before; null if unknown. */
     private fun knownLimit(url: String): Int? = hostOf(url)?.let { prefs.hostConnections(it) }?.takeIf { it > 0 }
 
     private fun rememberLimit(url: String, limit: Int) {
@@ -943,14 +943,14 @@ class DownloadController(
         prefs.setHostConnections(host, if (old > 0) minOf(old, limit) else limit)
     }
 
-    /** Ayrı izlerin dosyaları: .part dosyasının yanında, o bir dosya değilse önbellekte. */
+    /** Files of the separate tracks: next to the .part file, or in the cache if that isn't a file. */
     private fun trackFile(partRef: String, id: Long, index: Int): File {
         val part = File(partRef)
         return if (part.isAbsolute && part.parentFile?.isDirectory == true) File(part.parentFile, "${part.name}.t$index")
         else File(platform.cacheDir, "hls/$id.t$index")
     }
 
-    /** Akış parçalarının birleştirilene kadar beklediği klasör: .part dosyasının yanında, o bir dosya değilse önbellekte. */
+    /** Folder where stream segments wait until merged: next to the .part file, or in the cache if that isn't a file. */
     private fun segmentDir(partRef: String, id: Long, index: Int): File {
         val part = File(partRef)
         return if (part.isAbsolute && part.parentFile?.isDirectory == true) File(part.parentFile, "${part.name}.s$index")
@@ -975,9 +975,9 @@ class DownloadController(
         }
     }
 
-    /** Birleşmiş dosyanın boyutunu döndürür. */
+    /** Returns the size of the merged file. */
     private suspend fun mux(r: Running, item: DownloadItem, stream: HlsStream, files: List<File>, partRef: String): Long {
-        val ffmpeg = platform.ffmpeg ?: throw DownloadError.Unknown("Ses ve görüntüsü ayrı akışlar için ffmpeg gerekli")
+        val ffmpeg = platform.ffmpeg ?: throw DownloadError.Unknown("ffmpeg is needed for streams with separate audio and video")
         setStatus(r.id, DownloadStatus.MERGING)
         val subtitles = fetchSubtitles(item, stream, partRef)
         if (subtitles.isEmpty()) log.log(LogLevel.INFO, LogCategory.STORAGE, Res.string.log_merging, stream.audio.size, item = item)
@@ -1011,7 +1011,7 @@ class DownloadController(
         return size
     }
 
-    /** Gömülecek altyazıları izlerin yanına indirir; inmeyen altyazı atlanır ve günlüğe yazılır. */
+    /** Downloads the subtitles to embed next to the tracks; a subtitle that fails is skipped and logged. */
     private suspend fun fetchSubtitles(item: DownloadItem, stream: HlsStream, partRef: String): List<Ffmpeg.Input> =
         stream.subtitles.mapIndexedNotNull { i, s ->
             val file = subtitleFile(partRef, item.id, i, s.url)
@@ -1043,7 +1043,7 @@ class DownloadController(
         val mime = item.mimeType?.lowercase()
         val url = item.finalUrl ?: item.url
         if (HlsProgress.decodeAll(item.segments) != null || Hls.looksLikeHls(url, mime) || Dash.looksLikeDash(url, mime)) return true
-        // Listeler çoğu zaman ".txt" ya da uzantısız adla, metin ya da ikili türle sunulur; küçük dosyaların başına bakılır.
+        // Playlists are often served with a ".txt" or no extension, as text or binary; the start of small files is checked.
         val small = item.totalBytes in 0..(8L shl 20) || item.totalBytes < 0
         return small && (mime == null || mime.startsWith("text/") || mime.contains("octet-stream") || mime.contains("json") || mime.contains("xml"))
     }
@@ -1166,7 +1166,7 @@ class DownloadController(
                 log.log(
                     LogLevel.WARN, LogCategory.CONNECTION, Res.string.log_mirror_limited,
                     e.host, log.duration(e.retryInMs / 1000), e.free.size, item = item,
-                    detail = (listOf("Yasağı olmayan yansılar: " + e.free.joinToString(", ")) + e.message).joinToString("\n"),
+                    detail = (listOf("Unrestricted mirrors: " + e.free.joinToString(", ")) + e.message).joinToString("\n"),
                 )
             is EngineEvent.MirrorRecovered ->
                 log.log(LogLevel.INFO, LogCategory.CONNECTION, Res.string.log_mirror_recovered, e.host, item = item)
@@ -1223,7 +1223,7 @@ class DownloadController(
                 ThreadStats(s, if (state == ThreadState.RECEIVING) sampled else 0, state, info.lastError, info.retryAt, info.worker)
             }
         }
-        // Hız sınırı, sunucu yasağı ya da bağlantı bekleme gibi bizden kaynaklanan yavaşlamalar sayılmaz.
+        // Slowdowns caused by us, such as a speed limit, a server ban or waiting for a connection, don't count.
         val excluded = r.throttle.bytesPerSecond > 0 || globalThrottle.bytesPerSecond > 0 || infos.any { it.lastError != null }
         r.slowdown.sample(speed, now, excluded)?.let { s -> logSlowdown(r, s.peak, s.current) }
         val stats = LiveStats(
@@ -1242,7 +1242,7 @@ class DownloadController(
     }
 
     companion object {
-        /** Dosyayı yalnızca sınırlı aralıklarla veren sunucudan istek başına istenen dilim. */
+        /** The slice asked per request from a server that serves the file only in bounded ranges. */
         const val BOUNDED_CHUNK = 8L shl 20
         const val HISTORY = 120
         const val MAX_RETRY_AFTER_MS = 3_600_000L

@@ -3,6 +3,6 @@
 -dontwarn org.conscrypt.**
 -dontwarn org.openjsse.**
 
-# R8'in metot birleştirmesi OkHttp'nin alan adı çözümlemesini (toCanonicalHost) binlerce komutluk tek
-# metoda gömüyor; bazı ART JIT sürümleri bu metodu derlerken bozuk kod üretip SIGSEGV ile çöküyor.
+# R8's method merging inlines OkHttp's host name parsing (toCanonicalHost) into a single method thousands of
+# instructions long; some ART JIT versions produce broken code compiling it and crash with SIGSEGV.
 -dontoptimize

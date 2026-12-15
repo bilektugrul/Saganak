@@ -29,7 +29,7 @@ class StorageManager(private val context: Context) : Storage {
 
     fun vaultDir(): File = File(context.filesDir, "vault")
 
-    /** Ayarlardaki konumu indirme kaydına yazılacak klasör ref'ine çevirir. */
+    /** Turns the location in settings into the folder ref written to the download record. */
     fun resolveDirRef(kind: StorageKind, configured: String?, hideDefault: Boolean): String? = when (kind) {
         StorageKind.DEFAULT -> defaultDir(hideDefault).absolutePath
         StorageKind.PATH -> configured ?: defaultDir(hideDefault).absolutePath
@@ -40,7 +40,7 @@ class StorageManager(private val context: Context) : Storage {
     override fun target(item: DownloadItem): DownloadTarget {
         val base = item.dirRef
         return when (item.storageKind) {
-            StorageKind.SAF -> SafTarget(context, Uri.parse(requireNotNull(base) { "SAF klasörü seçilmemiş" }), item.subDir)
+            StorageKind.SAF -> SafTarget(context, Uri.parse(requireNotNull(base) { "No SAF folder chosen" }), item.subDir)
             StorageKind.VAULT -> FileTarget(File(base ?: vaultDir().absolutePath).withSub(item.subDir))
             StorageKind.DEFAULT, StorageKind.PATH -> {
                 val dir = File(base ?: defaultDir(false).absolutePath).withSub(item.subDir)
@@ -52,10 +52,10 @@ class StorageManager(private val context: Context) : Storage {
 
     private fun File.withSub(sub: String?) = if (sub.isNullOrBlank()) this else File(this, sub)
 
-    /** Kullanıcıya gösterilecek kısa konum metni. */
+    /** A short location text shown to the user. */
     fun describe(kind: StorageKind, dirRef: String?): String = when (kind) {
         StorageKind.SAF -> dirRef?.let { describeTree(Uri.parse(it)) } ?: "—"
-        StorageKind.VAULT -> "Özel kasa"
+        StorageKind.VAULT -> "Private vault"
         else -> dirRef?.removePrefix(externalRoot().absolutePath)?.ifBlank { "/" } ?: "—"
     }
 
@@ -78,7 +78,7 @@ class StorageManager(private val context: Context) : Storage {
     fun hasLegacyWritePermission(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
 
-    /** Android 9 ve altında ortak klasörlere yazmak için çalışma zamanı izni gerekir. */
+    /** On Android 9 and below, a runtime permission is needed to write to shared folders. */
     fun needsLegacyWritePermission(kind: StorageKind): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
             (kind == StorageKind.DEFAULT || kind == StorageKind.PATH) && !hasLegacyWritePermission()
@@ -88,7 +88,7 @@ class StorageManager(private val context: Context) : Storage {
             Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}"))
         else null
 
-    /** Bitmiş bir dosya için görüntüleme/paylaşma Uri'si. */
+    /** A view/share Uri for a finished file. */
     fun contentUri(item: DownloadItem): Uri? {
         val ref = item.fileRef ?: return null
         if (item.storageKind == StorageKind.SAF) return Uri.parse(ref)

@@ -85,7 +85,7 @@ class BridgeTest {
     }
 
     @Test fun nativeFramesRoundTrip() {
-        val msg = add(item("https://a.example/İndir dosyası.zip", name = "ç.zip"))
+        val msg = add(item("https://a.example/Café file.zip", name = "é.zip"))
         val out = ByteArrayOutputStream()
         NativeFrames.write(out, msg)
         assertEquals(msg, NativeFrames.read(ByteArrayInputStream(out.toByteArray())))

@@ -13,8 +13,8 @@ import dev.saganak.app
 import dev.saganak.core.LinkReceiver
 
 /**
- * Bilgisayardaki eklentinin yerel ağdan gönderdiği bağlantıları alır. Ayar açık olduğu sürece süreç canlı kalsın diye
- * `connectedDevice` türünde ön plan servisi olarak çalışır.
+ * Receives links the extension on the computer sends over the local network. Runs as a `connectedDevice` foreground
+ * service so the process stays alive while the setting is on.
  */
 class LinkReceiverService : Service() {
 
@@ -53,12 +53,12 @@ class LinkReceiverService : Service() {
     }
 
     companion object {
-        /** Dinlenen kapı; servis çalışmıyorsa 0. */
+        /** The port being listened on; 0 if the service isn't running. */
         @Volatile
         var port = 0
             private set
 
-        /** Ayara göre servisi başlatır ya da durdurur. Arka planda başlatılamazsa bir sonraki açılışta yeniden denenir. */
+        /** Starts or stops the service per the setting. If it can't start in the background, it's retried on the next launch. */
         fun sync(context: Context) {
             val intent = Intent(context, LinkReceiverService::class.java)
             if (context.app.prefs.current.receiveLinks) {

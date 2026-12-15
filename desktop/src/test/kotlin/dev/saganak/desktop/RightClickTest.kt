@@ -38,7 +38,7 @@ class RightClickTest {
         scene.sendPointerEvent(PointerEventType.Release, at, buttons = PointerButtons(), button = PointerButton.Secondary)
         scene.render(100_000_000L)
         assertEquals(1, secondary)
-        assertEquals("sağ tık normal tıklama sayılmamalı", 0, clicks)
+        assertEquals("a right click shouldn't count as a normal click", 0, clicks)
 
         scene.sendPointerEvent(PointerEventType.Press, at, buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary)
         scene.sendPointerEvent(PointerEventType.Release, at, buttons = PointerButtons(), button = PointerButton.Primary)

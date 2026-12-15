@@ -17,7 +17,7 @@ fun netTypeLabel(type: NetType): StringResource = when (type) {
 
 interface NetworkMonitor {
 
-    /** [type]: bilinmiyorsa (ör. VPN ya da sistem bildirmiyor) null; o zaman tür kuralı uygulanmaz. */
+    /** [type]: null if unknown (e.g. VPN, or the system doesn't report it); then the type rule isn't applied. */
     data class State(val connected: Boolean, val unmetered: Boolean, val type: NetType? = null) {
         fun allows(rule: NetworkRule) = connected && (!rule.avoidMetered || unmetered) && (type == null || type in rule.types)
     }

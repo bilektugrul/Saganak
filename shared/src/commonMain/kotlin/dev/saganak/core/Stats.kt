@@ -23,7 +23,7 @@ import java.time.temporal.ChronoUnit
 
 enum class StatsPeriod { TODAY, WEEK, MONTH, YEAR, ALL }
 
-/** Grafikteki bir çubuk: [start] dahil yerel başlangıç zamanı (epoch ms). */
+/** A bar in the chart: [start] is the local start time (epoch ms), inclusive. */
 data class StatsBucket(val start: Long, val bytes: Long)
 
 data class DomainStat(val domain: String, val bytes: Long, val files: Int)
@@ -31,7 +31,7 @@ data class CategoryStat(val category: String, val bytes: Long, val files: Int)
 
 data class StatsReport(
     val period: StatsPeriod,
-    /** Çubukların zaman birimi; etiketler buna göre biçimlenir. */
+    /** The bars' time unit; labels are formatted by it. */
     val unit: ChronoUnit,
     val buckets: List<StatsBucket>,
     val bytes: Long,
@@ -51,8 +51,8 @@ data class StatsReport(
 )
 
 /**
- * İndirme trafiğini bellekte biriktirip birkaç saniyede bir [StatsDb]'ye yazar ve rapor üretir.
- * Tüm veritabanı işleri tek iş parçacığında sırayla yürür.
+ * Accumulates download traffic in memory, writes it to [StatsDb] every few seconds and produces reports.
+ * All database work runs in order on a single thread.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class StatsRecorder(private val db: StatsDb) {
@@ -62,7 +62,7 @@ class StatsRecorder(private val db: StatsDb) {
     private val pending = HashMap<Pair<Long, String>, LongArray>()
 
     private val _version = MutableStateFlow(0L)
-    /** Her yazımda artar; ekran raporu yenilemek için izler. */
+    /** Increases with every write; the screen watches it to refresh the report. */
     val version: StateFlow<Long> = _version.asStateFlow()
 
     init {
@@ -144,7 +144,7 @@ class StatsRecorder(private val db: StatsDb) {
         fun domainOf(url: String): String =
             runCatching { URI(url).host }.getOrNull()?.lowercase()?.removePrefix("www.")?.ifBlank { null } ?: "?"
 
-        /** Dönemin çubuk birimi ve yerel başlangıcı. */
+        /** The period's bar unit and local start. */
         fun range(period: StatsPeriod, now: ZonedDateTime, firstHour: Long?, zone: ZoneId): Pair<ChronoUnit, ZonedDateTime> {
             val today = now.truncatedTo(ChronoUnit.DAYS)
             return when (period) {

@@ -99,7 +99,7 @@ enum class SettingsCategory {
     ABOUT,
     ;
 
-    /** Bu kategorinin değerleri varsayılana döndürülmüş [settings]; sıfırlanacak değeri yoksa null. */
+    /** [settings] with this category's values reset to defaults; null if there's nothing to reset. */
     fun reset(settings: Settings): Settings? {
         val d = DEFAULTS
         return when (this) {
@@ -405,7 +405,7 @@ private fun NetworkSection(s: Settings, update: Update) {
 
 @Composable
 private fun UserAgentRows(s: Settings, update: Update) {
-    /** Düzenlenen kimliğin sırası; yeni kimlik için -1. */
+    /** Index of the identity being edited; -1 for a new one. */
     var editing by remember { mutableStateOf<Int?>(null) }
     Column {
         Label(stringResource(Res.string.settings_user_agents))
@@ -480,7 +480,7 @@ private fun AgentRow(
 
 @Composable
 private fun AgentDialog(initial: UserAgentPreset?, taken: List<String>, onDismiss: () -> Unit, onSave: (UserAgentPreset) -> Unit) {
-    // Kimlikler satır satır saklandığından sekme ve satır sonu alınmaz.
+    // Identities are stored line by line, so tabs and line breaks aren't accepted.
     fun clean(text: String) = text.replace(Regex("[\\t\\r\\n]+"), " ")
     var name by remember { mutableStateOf(initial?.name.orEmpty()) }
     var value by remember { mutableStateOf(initial?.value.orEmpty()) }
@@ -522,7 +522,7 @@ private fun LinkReceiverRows(s: Settings, update: Update) {
     if (!s.receiveLinks) return
     var code by remember { mutableStateOf(platform.linkReceiverCode()) }
     var address by remember { mutableStateOf(platform.linkReceiverAddress()) }
-    // Servis açılınca ve ağ değişince adres güncellenir.
+    // The address updates when the service starts and when the network changes.
     LaunchedEffect(Unit) {
         while (true) {
             address = platform.linkReceiverAddress()
@@ -606,7 +606,7 @@ private fun AboutSection() {
     }
 }
 
-/** İzin durumları sistem ayarlarından dönünce yenilensin. */
+/** Refresh permission states after returning from system settings. */
 @Composable
 private fun rememberResumeTick(): Int {
     var tick by remember { mutableIntStateOf(0) }

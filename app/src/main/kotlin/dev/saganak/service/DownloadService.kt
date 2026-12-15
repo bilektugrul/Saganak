@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-/** İndirmeler sürerken süreci canlı tutan `dataSync` türünde ön plan servisi. */
+/** A `dataSync` foreground service that keeps the process alive while downloads run. */
 class DownloadService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -61,7 +61,7 @@ class DownloadService : Service() {
         return START_NOT_STICKY
     }
 
-    /** Android 15+ bazı durumlarda (ör. açılış yayını) `dataSync` başlatmayı reddeder. */
+    /** Android 15+ refuses to start `dataSync` in some cases (e.g. the boot broadcast). */
     private fun goForeground(): Boolean {
         val notification = app.notifier.foreground(app.repository.items.value, app.controller.live.value)
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
@@ -75,7 +75,7 @@ class DownloadService : Service() {
         }
     }
 
-    /** Android 15+: `dataSync` için günlük süre doldu. Birkaç saniye içinde durmazsak süreç çöker. */
+    /** Android 15+: the daily time for `dataSync` ran out. If we don't stop within seconds the process crashes. */
     override fun onTimeout(startId: Int, fgsType: Int) {
         app.controller.onSystemTimeout()
         app.notifier.clearProgress()
@@ -83,7 +83,7 @@ class DownloadService : Service() {
         stopSelf()
     }
 
-    /** Ekran kapalıyken CPU ve Wi-Fi uykuya geçip indirmeyi yavaşlatmasın. */
+    /** So the CPU and Wi-Fi don't sleep and slow the download while the screen is off. */
     @Suppress("DEPRECATION")
     private fun acquireLocks() {
         wakeLock = getSystemService(PowerManager::class.java)
@@ -109,7 +109,7 @@ class DownloadService : Service() {
         var isRunning = false
             private set
 
-        /** Servisi başlatır; sistem arka plandan başlatmaya izin vermezse false döner. */
+        /** Starts the service; returns false if the system doesn't allow starting from the background. */
         fun start(context: Context): Boolean = try {
             ContextCompat.startForegroundService(context, Intent(context, DownloadService::class.java))
             true

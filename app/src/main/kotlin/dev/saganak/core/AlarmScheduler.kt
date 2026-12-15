@@ -9,7 +9,7 @@ import android.os.Build
 import android.provider.Settings
 import dev.saganak.service.ScheduleReceiver
 
-/** Zamanlanmış indirmeler için tam zamanlı alarmlar. */
+/** Exact alarms for scheduled downloads. */
 class AlarmScheduler(private val context: Context) : Scheduler {
 
     private val alarms = context.getSystemService(AlarmManager::class.java)

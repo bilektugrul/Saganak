@@ -44,10 +44,10 @@ class SaganakApp : Application() {
         }
     }
 
-    /** Bilgisayardan gelen ve henüz ekleme ekranında gösterilmemiş bağlantılar. */
+    /** Links from the computer not yet shown in the add screen. */
     val incoming = MutableStateFlow<AddRequest?>(null)
 
-    /** Ekleme ekranı şu anda görünüyor mu (uygulama önde mi). */
+    /** Whether the add screen is visible right now (the app is in front). */
     @Volatile
     var uiVisible = false
 

@@ -33,11 +33,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Ekleme sayfasında açılacak bağlantılar; tarayıcıdan gelenler istek seçenekleri ve dosya adıyla gelir. */
-/** [source]: bağlantıların geldiği sayfanın başlığı (tarayıcı eklentisinden). */
+/** Links to open in the add sheet; those from the browser come with request options and a file name. */
+/** [source]: title of the page the links came from (from the browser extension). */
 /**
- * Ekleme penceresine gelen istek. [stream]: eklentide akıştan seçilenler (kalite, ses izleri, altyazılar);
- * [subtitleOptions]: sayfada bulunan tüm altyazılar.
+ * A request reaching the add window. [stream]: what was chosen from a stream in the extension (quality, audio tracks, subtitles);
+ * [subtitleOptions]: all subtitles found on the page.
  */
 data class AddRequest(
     val text: String = "",
@@ -71,7 +71,7 @@ class MainViewModel(
     val filter = MutableStateFlow(ListFilter())
     val selection = MutableStateFlow<Set<Long>>(emptySet())
 
-    /** Klavye kısayolu gibi ekran dışından gelen ve ana ekranın kendi durumunu değiştiren istekler. */
+    /** Requests from outside the screen, such as keyboard shortcuts, that change the main screen's own state. */
     enum class Command { DELETE_SELECTION, SEARCH }
 
     val commands = MutableSharedFlow<Command>(extraBufferCapacity = 8)
@@ -85,7 +85,7 @@ class MainViewModel(
         }
     }
 
-    /** Paylaşım/pano/tarayıcıdan gelen ve ekleme sayfasında açılacak metin. */
+    /** Text from sharing/clipboard/browser to open in the add sheet. */
     val addRequest = MutableStateFlow<AddRequest?>(null)
 
     val visible: StateFlow<List<DownloadItem>> = combine(all, filter, settings) { items, f, s ->
@@ -123,7 +123,7 @@ class MainViewModel(
     /** Onay bekleyen, devam edemeyecek indirmeler. */
     val pauseConfirm = MutableStateFlow<List<Long>?>(null)
 
-    /** Devam edemeyecek ve veri kaybedecek indirmeler için önce onay ister; diğerlerini hemen duraklatır. */
+    /** Asks for confirmation first for downloads that can't resume and would lose data; pauses the others right away. */
     fun pause(ids: Collection<Long>) {
         val lossy = all.value.filter { it.id in ids && losesProgressOnPause(it) }.map { it.id }
         controller.pause(ids - lossy.toSet())
@@ -139,7 +139,7 @@ class MainViewModel(
         item.status.isRunning && item.resumeSupport == ResumeSupport.NOT_SUPPORTED &&
             (live.value[item.id]?.downloaded ?: item.downloadedBytes) > 0
     fun resume(ids: Collection<Long>) { controller.start(); controller.resume(ids) }
-    /** Bu oturumda doğrulaması geçilmiş indirmeler. */
+    /** Downloads whose check was passed in this session. */
     val verified = MutableStateFlow<Set<Long>>(emptySet())
 
     fun applyVerification(id: Long, cookies: String, userAgent: String) {

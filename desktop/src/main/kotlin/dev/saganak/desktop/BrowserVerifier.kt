@@ -10,8 +10,8 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Bot doğrulaması kullanıcının tarayıcısında yapılır: adres "#saganak-verify=<anahtar>" ekiyle açılır, kullanıcı
- * doğrulamayı geçince Firefox eklentisi çerezleri ve tarayıcı kimliğini anahtarla birlikte geri yollar.
+ * Bot checks happen in the user's browser: the address opens with a "#saganak-verify=<key>" suffix, and when the user
+ * passes the check the Firefox extension sends the cookies and browser identity back with the key.
  */
 object BrowserVerifier {
     const val MARK = "saganak-verify"
@@ -35,7 +35,7 @@ object BrowserVerifier {
         true
     }.getOrDefault(false)
 
-    /** Eklentinin "verified" iletisi; bekleyen doğrulama yoksa false. */
+    /** The extension's "verified" message; false if no check is waiting. */
     fun complete(msg: JsonObject): Boolean {
         fun str(key: String) = (msg[key] as? JsonPrimitive)?.contentOrNull?.ifBlank { null }
         val token = str("token") ?: return false

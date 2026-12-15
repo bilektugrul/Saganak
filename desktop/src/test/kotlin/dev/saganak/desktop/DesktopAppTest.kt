@@ -126,7 +126,7 @@ class DesktopAppTest {
         val running = waitFor(first) { (first.controller.live.value[it.id]?.downloaded ?: 0) > 1_000_000 }
         first.controller.pause(listOf(running.id))
         val paused = waitFor(first) { it.status == DownloadStatus.PAUSED }
-        assertTrue("kısmen inmiş olmalı: ${paused.downloadedBytes}", paused.downloadedBytes in 1..data.size.toLong() - 1)
+        assertTrue("should be partly downloaded: ${paused.downloadedBytes}", paused.downloadedBytes in 1..data.size.toLong() - 1)
 
         val second = DesktopApp(dataDir, File(root, "dl"))
         assertEquals(paused.downloadedBytes, second.repository.items.value.single().downloadedBytes)
@@ -148,7 +148,7 @@ class DesktopAppTest {
         val running = waitFor(first) { (first.controller.live.value[it.id]?.downloaded ?: 0) > 200_000 }
         first.controller.pause(listOf(running.id))
         val paused = waitFor(first) { it.status == DownloadStatus.PAUSED }
-        assertTrue("duraklatınca ilerleme kaydedilmeli: ${paused.segments}", paused.segments?.startsWith("hls:") == true && paused.downloadedBytes > 0)
+        assertTrue("pausing should save progress: ${paused.segments}", paused.segments?.startsWith("hls:") == true && paused.downloadedBytes > 0)
 
         val second = DesktopApp(dataDir, File(root, "dl"))
         second.controller.resume(listOf(paused.id))
@@ -173,7 +173,7 @@ class DesktopAppTest {
 
         missing -= 37
         app.controller.retryStreamSegments(review.id, 0, setOf(37))
-        // Tek parçalık deneme çok kısa sürdüğünden ara durum kaçabilir; parçanın baytları eklenince yeniden incelemeye döner.
+        // A one-segment attempt is so short the in-between state may be missed; once the segment's bytes are added it returns to review.
         val again = waitFor(app) { it.status == DownloadStatus.REVIEW && it.downloadedBytes > review.downloadedBytes }
         assertEquals(listOf(20), app.controller.streamSegments(again.id)!!.single().segments.filter { it.status == StreamSegmentStatus.FAILED }.map { it.index })
 

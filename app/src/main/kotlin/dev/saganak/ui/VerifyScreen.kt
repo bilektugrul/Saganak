@@ -44,9 +44,9 @@ import android.webkit.WebResourceRequest
 private fun cookieNames(cookies: String): String =
     cookies.split(';').map { it.substringBefore('=').trim() }.filter { it.isNotEmpty() }.joinToString(", ").ifEmpty { "-" }
 
-/** Doğrulamadan sonra tarayıcının indirmeye başladığı adres (yoksa null), çerezleri ve tarayıcı kimliği. */
+/** The address the browser started downloading after the check (null if none), its cookies and the browser identity. */
 
-/** Var olan bir indirmenin doğrulaması: sonuç indirmeye aktarılır ve indirme sürer. */
+/** Checking an existing download: the result is passed to the download and it continues. */
 @Composable
 fun VerifyScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
     val all by vm.all.collectAsStateWithLifecycle()
@@ -62,8 +62,8 @@ fun VerifyScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
 }
 
 /**
- * Adresi uygulama içi tarayıcıda açar; kullanıcı Cloudflare doğrulamasını kendisi geçer. Sayfa doğrulamadan sonra
- * bir dosya indirmeye başlarsa (doğrudan ya da yönlendirmeyle) o adresle birlikte kendiliğinden dönülür.
+ * Opens the address in the in-app browser; the user passes the Cloudflare check themselves. If the page starts
+ * downloading a file after the check (directly or via a redirect), it returns automatically with that address.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -139,7 +139,7 @@ fun VerifyPage(log: Logger, url: String, item: DownloadItem?, onResult: (VerifyR
                                 )
                             }
                         }
-                        // Tarayıcı dosyayı indirmez; adresi ve çerezleri alıp indirmeyi biz yaparız.
+                        // The browser doesn't download the file; we take the address and cookies and do the download ourselves.
                         setDownloadListener { target, _, _, mime, length ->
                             log.log(
                                 LogLevel.INFO, LogCategory.HTTP, Res.string.log_verify_download,

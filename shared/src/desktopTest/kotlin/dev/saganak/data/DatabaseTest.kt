@@ -67,11 +67,11 @@ class DatabaseTest {
 
     @Test fun logsWriteQueryAndPrune() {
         val db = LogDb(BundledSQLiteDriver(), path("logs.db"))
-        val base = LogEntry(0, 1_000, LogLevel.INFO, LogCategory.QUEUE, 7, "a.mkv", "Başladı", null, 1)
+        val base = LogEntry(0, 1_000, LogLevel.INFO, LogCategory.QUEUE, 7, "a.mkv", "Started", null, 1)
         val ids = db.write(listOf(base, base.copy(time = 2_000, level = LogLevel.ERROR, message = "HTTP 403", downloadId = null)), emptyMap())
         db.write(emptyList(), mapOf(ids[0] to 2))
         val all = db.query(LogFilter())
-        assertEquals(listOf("HTTP 403", "Başladı"), all.map { it.message })
+        assertEquals(listOf("HTTP 403", "Started"), all.map { it.message })
         assertEquals(3, all.last().repeat)
         assertEquals(1, db.query(LogFilter(downloadId = 7)).size)
         assertEquals(1, db.query(LogFilter(minLevel = LogLevel.WARN)).size)

@@ -10,10 +10,10 @@ enum class SortOrder { DATE_DESC, DATE_ASC, NAME, SIZE, PROGRESS }
 
 data class UserAgentPreset(val name: String, val value: String)
 
-/** Bağlantının türü; indirmeler yalnızca izin verilen türlerde yapılır. */
+/** The connection's type; downloads happen only on allowed types. */
 enum class NetType { WIRED, WIFI, CELLULAR }
 
-/** İndirmenin yapılabileceği bağlantılar: [avoidMetered] sayaçlı (kotalı) bağlantıları dışlar, [types] izin verilen türlerdir. */
+/** Connections a download may use: [avoidMetered] excludes metered (capped) connections, [types] are the allowed types. */
 data class NetworkRule(val avoidMetered: Boolean = false, val types: Set<NetType> = NetType.entries.toSet())
 
 fun netTypesOf(text: String): Set<NetType> =
@@ -41,13 +41,13 @@ data class Settings(
     val maxConcurrent: Int = 3,
     val defaultConnections: Int = 8,
     val globalSpeedLimit: Long = 0,
-    /** Sayaçlı bağlantıda indirme yapılmaz. */
+    /** Don't download on metered connections. */
     val avoidMetered: Boolean = false,
     val allowedNetworks: Set<NetType> = NetType.entries.toSet(),
     val autoRetries: Int = 5,
     val restartNonResumable: Boolean = true,
     val useHttp2: Boolean = false,
-    /** Bilgisayardaki tarayıcı eklentisinden yerel ağ üzerinden bağlantı alınır. */
+    /** Links are received from the browser extension on the computer over the local network. */
     val receiveLinks: Boolean = false,
     val autoResume: Boolean = true,
     val preallocate: Boolean = true,
@@ -62,7 +62,7 @@ data class Settings(
     val deleteMode: DeleteMode = DeleteMode.RECORD,
     val sortOrder: SortOrder = SortOrder.DATE_DESC,
     val userAgents: List<UserAgentPreset> = DefaultUserAgents,
-    /** Varsayılan kimliğin listedeki adı; null ise platformun kendi kimliği. */
+    /** The list name of the default identity; null means the platform's own identity. */
     val defaultUserAgent: String? = null,
 ) {
     val networkRule: NetworkRule get() = NetworkRule(avoidMetered, allowedNetworks)

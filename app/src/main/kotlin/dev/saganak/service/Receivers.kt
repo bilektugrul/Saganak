@@ -41,7 +41,7 @@ class ScheduleReceiver : BroadcastReceiver() {
     }
 }
 
-/** Açılışta ve güncellemeden sonra alarmları kurar ve yarım kalanları kuyruğa alır. */
+/** Sets alarms at boot and after an update, and queues unfinished downloads. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {

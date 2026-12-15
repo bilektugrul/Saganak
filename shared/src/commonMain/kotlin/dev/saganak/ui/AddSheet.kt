@@ -116,12 +116,12 @@ class AddForm(settings: Settings, initial: AddRequest) {
     var probe by mutableStateOf<ProbeResult?>(null)
     var stream by mutableStateOf<HlsStream?>(null)
     private val choice = initial.stream
-    /** Seçili ses izlerinin adları; null ise hepsi. */
+    /** Names of the selected audio tracks; null means all. */
     var audio by mutableStateOf(choice?.audio)
     val subtitleOptions = initial.subtitleOptions.ifEmpty { choice?.subtitles.orEmpty() }
     var subtitles by mutableStateOf(choice?.subtitles.orEmpty())
 
-    /** Akışın yoklanacağı seçim: kalite ve tüm altyazılar (gömülebiliyorlarsa akışta görünürler), ses izlerinin hepsi. */
+    /** The choice to probe the stream with: the quality and all subtitles (shown in the stream if they can be embedded), all audio tracks. */
     fun probeChoice() = StreamChoice(choice?.video, choice?.videoBandwidth ?: 0, subtitles = subtitleOptions)
 
     fun streamChoice(): StreamChoice? {
@@ -141,7 +141,7 @@ class AddForm(settings: Settings, initial: AddRequest) {
     var scheduleAt by mutableLongStateOf(0L)
     var avoidMetered by mutableStateOf(settings.avoidMetered)
     var networks by mutableStateOf(settings.allowedNetworks)
-    /** Bağlantı kuralı değiştirildiyse indirmeye kendi kuralı yazılır; değilse ayarlardaki kurala uyar. */
+    /** If the connection rule was changed, the download gets its own rule; otherwise it follows the rule in settings. */
     var networkEdited by mutableStateOf(false)
     var startPaused by mutableStateOf(false)
     var checksumType by mutableStateOf<ChecksumType?>(null)
@@ -178,7 +178,7 @@ class AddForm(settings: Settings, initial: AddRequest) {
     )
 }
 
-/** Ekleme formu: telefonda alttan açılan sayfa, masaüstünde ([dialog]) ortada bir pencere. */
+/** The add form: a bottom sheet on the phone, a centred window on desktop ([dialog]). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, onDismiss: () -> Unit) {
@@ -295,7 +295,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                     form.uaIndex = form.agents.size
                     form.customUa = r.userAgent
                 }
-                // Doğrulama sayfası asıl dosyaya yönlendirdiyse onun adresiyle devam edilir.
+                // If the check page redirected to the actual file, continue with its address.
                 if (r.url != null && r.url != verifyUrl) form.text = r.url else probeKey++
             }, onDismiss = { verifying = false })
     }
@@ -349,12 +349,12 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                 )
             }
 
-            // Bağlantı sayısı
+            // Connection count
             val singleReason = form.probe?.takeIf { form.stream == null }?.let { singleConnectionReason(it.resumeSupport, it.contentLength, it.contentEncoding) }
             val segmentable = singleReason == null
             Column {
                 if (compact) {
-                    // Masaüstü: etiket, kaydırıcı ve değer tek satırda.
+                    // Desktop: label, slider and value on one line.
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(Res.string.add_connections), style = MaterialTheme.typography.bodyMedium)
                         Slider(
@@ -448,7 +448,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                 )
             }
 
-            // Gelişmiş
+            // Advanced
             Row(
                 Modifier.fillMaxWidth().clickable { form.advanced = !form.advanced }.padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -464,7 +464,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
             val blocked = single && form.stream == null && form.probe?.resumeSupport == ResumeSupport.NOT_SUPPORTED && !form.acceptNoResume
             Row(Modifier.fillMaxWidth().padding(bottom = if (compact) 4.dp else 16.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 if (compact) {
-                    // Masaüstü: zamanlama ve gelişmiş seçenekler, Windows pencerelerindeki gibi düğme satırının solunda.
+                    // Desktop: scheduling and advanced options left of the button row, as in Windows dialogs.
                     TextButton(onClick = { pickSchedule = true }) {
                         Icon(Icons.Outlined.Schedule, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
@@ -577,7 +577,7 @@ private fun withExtension(name: String, ext: String): String {
     return "${(if (dot > 0) name.substring(0, dot) else name).ifBlank { "video" }}.$ext"
 }
 
-/** Akış bağlantısı: listenin boyutu yerine videonun kendisi (süre, kalite, tahmini boyut), ses izleri ve altyazılar gösterilir. */
+/** Stream link: shows the video itself (duration, quality, estimated size), audio tracks and subtitles instead of the playlist's size. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StreamCard(stream: HlsStream, form: AddForm) {
@@ -718,7 +718,7 @@ private fun AdvancedOptions(form: AddForm, single: Boolean) {
     }
 }
 
-/** İzin verilen bağlantı türleri. Masaüstünde mobil veri gösterilmez (izinli kalır); en az bir tür işaretli kalır. */
+/** Allowed connection types. Mobile data isn't shown on desktop (it stays allowed); at least one type stays checked. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NetTypeChecks(selected: Set<NetType>, onChange: (Set<NetType>) -> Unit) {
@@ -733,7 +733,7 @@ fun NetTypeChecks(selected: Set<NetType>, onChange: (Set<NetType>) -> Unit) {
     }
 }
 
-/** Masaüstü pencerelerindeki gibi küçük onay kutusu ve yazısı. */
+/** A small checkbox with its label, as in desktop dialogs. */
 @Composable
 fun CheckRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.clickable { onChange(!checked) }.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {

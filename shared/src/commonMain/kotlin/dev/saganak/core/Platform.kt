@@ -3,23 +3,23 @@ package dev.saganak.core
 import dev.saganak.data.LogLevel
 import java.io.File
 
-/** Denetleyicinin ve günlüğün işletim sisteminden istedikleri. */
+/** What the controller and the log need from the operating system. */
 interface Platform {
-    /** Ör. "0.1.0 (3)". */
+    /** E.g. "0.1.0 (3)". */
     val appVersion: String
-    /** Dışa aktarılan günlüğün başına yazılan sistem satırı. */
+    /** System line written at the top of an exported log. */
     val systemInfo: String
     val cacheDir: File
-    /** Günlük kayıtları ayrıca geliştirici konsoluna da yazılsın mı. */
+    /** Whether log records are also written to the developer console. */
     val debug: Boolean
 
     fun debugLog(level: LogLevel, message: String, error: Throwable? = null)
 
-    /** Çalışan indirme varken sürecin yaşamasını sağlar (Android'de ön plan servisi); izin verilmezse false döner. */
+    /** Keeps the process alive while downloads run (a foreground service on Android); returns false if not allowed. */
     fun keepAlive(): Boolean = true
 
     fun releaseMemory() = Unit
 
-    /** Ayrı ses izli akışları birleştirmek için ffmpeg; yoksa null. */
+    /** ffmpeg for merging streams with separate audio tracks; null if missing. */
     val ffmpeg: File? get() = null
 }

@@ -103,14 +103,14 @@ enum class Section(val label: StringResource, val icon: ImageVector) {
     SETTINGS(Res.string.settings, Icons.Outlined.Settings),
 }
 
-/** İkinci bir kopya aynı veritabanlarına yazmasın diye veri klasöründe kilit tutulur. */
+/** A lock is held in the data folder so a second copy doesn't write to the same databases. */
 private fun lockInstance(dir: File): FileLock? {
     dir.mkdirs()
     val channel = FileChannel.open(File(dir, "instance.lock").toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE)
     return runCatching { channel.tryLock() }.getOrNull() ?: run { channel.close(); null }
 }
 
-/** Komut satırındaki bağlantılar ya da yalnızca pencereyi öne getirme isteği. */
+/** Links on the command line, or just a request to bring the window to front. */
 private fun launchMessage(args: Array<String>): JsonObject {
     val urls = UrlPatterns.extractUrls(args.joinToString("\n"))
     return if (urls.isEmpty()) buildJsonObject { put("type", "show") }
@@ -127,7 +127,7 @@ fun main(args: Array<String>) {
     }
     val lock = lockInstance(Dirs.data)
     if (lock == null) {
-        // Zaten açık olan kopya öne getirilir, bağlantılar ona iletilir.
+        // The copy already open is brought to front and the links are forwarded to it.
         IpcClient.send(Dirs.data, launchMessage(args))
         exitProcess(0)
     }
@@ -187,7 +187,7 @@ fun main(args: Array<String>) {
             LaunchedEffect(Unit) {
                 raise.collect {
                     state.isMinimized = false
-                    // Windows arka plandaki pencerenin kendini öne almasına izin vermez; kısa süreli "her zaman üstte" bunu aşar.
+                    // Windows doesn't let a background window bring itself to front; a brief "always on top" gets around that.
                     window.isAlwaysOnTop = true
                     window.toFront()
                     window.isAlwaysOnTop = false
@@ -205,7 +205,7 @@ fun main(args: Array<String>) {
     }
 }
 
-/** Odaktaki bileşenin kullanmadığı tuşlar; metin kutusunda yazarken çalışmaz. */
+/** Keys the focused component doesn't use; they don't work while typing in a text field. */
 fun shortcut(e: KeyEvent, vm: MainViewModel, ui: DesktopPlatformUi): Boolean {
     if (e.type != KeyEventType.KeyDown) return false
     val ctrl = e.isCtrlPressed || e.isMetaPressed
@@ -224,7 +224,7 @@ fun shortcut(e: KeyEvent, vm: MainViewModel, ui: DesktopPlatformUi): Boolean {
     return true
 }
 
-/** Pencereye bırakılan metin ya da dosyalardaki bağlantılar; yoksa null. */
+/** Links in text or files dropped on the window; null if none. */
 @OptIn(ExperimentalComposeUiApi::class)
 fun droppedText(event: DragAndDropEvent): String? {
     val t = event.awtTransferable

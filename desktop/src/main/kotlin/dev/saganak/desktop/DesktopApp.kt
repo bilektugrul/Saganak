@@ -51,7 +51,7 @@ object Dirs {
     private val home = File(System.getProperty("user.home"))
     private val os = System.getProperty("os.name").lowercase()
 
-    /** `-Dsaganak.data=…` ile değiştirilebilir (denemeler için). */
+    /** Can be changed with `-Dsaganak.data=…` (for trials). */
     val data: File = (System.getProperty("saganak.data")?.let(::File) ?: when {
         os.startsWith("windows") -> File(System.getenv("APPDATA") ?: home.path, "Saganak")
         os.startsWith("mac") -> File(home, "Library/Application Support/Saganak")
@@ -61,7 +61,7 @@ object Dirs {
     val downloads = File(home, "Downloads")
 }
 
-/** Masaüstü uygulamasının bütün servisleri. */
+/** All services of the desktop app. */
 class DesktopApp(val dataDir: File = Dirs.data, downloadsDir: File = Dirs.downloads) {
 
     init {
@@ -129,9 +129,9 @@ class DesktopStorage(private val dataDir: File, private val downloadsDir: File) 
 }
 
 /**
- * Masaüstünde ağ değişikliği bildirimi yok; arayüzler birkaç saniyede bir yoklanır. Windows'ta bağlantının türü ve
- * sayaçlı (tarifeli) olup olmadığı sistemden sorulur; bu sorgu yavaş olduğu için yalnızca arayüzler değişince ve
- * dakikada bir yapılır. Diğer sistemlerde tür bilinmez ve bağlantı sayaçsız sayılır.
+ * On desktop there's no network change notification; interfaces are polled every few seconds. On Windows the
+ * connection's type and whether it's metered are asked from the system; this query is slow, so it runs only when
+ * interfaces change and once a minute. On other systems the type is unknown and the connection counts as unmetered.
  */
 class DesktopNetworkMonitor(scope: CoroutineScope) : NetworkMonitor {
 
@@ -166,7 +166,7 @@ class DesktopNetworkMonitor(scope: CoroutineScope) : NetworkMonitor {
         return NetworkMonitor.State(connected = connected, unmetered = profile.second, type = profile.first)
     }
 
-    /** İnternete çıkan bağlantının türü ve sayaçsız olup olmadığı; sorgu başarısızsa null. */
+    /** The type of the connection to the internet and whether it's unmetered; null if the query fails. */
     private fun queryWindows(): Pair<NetType?, Boolean>? = runCatching {
         val process = ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", PROFILE_QUERY)
             .redirectErrorStream(true).start()
@@ -181,7 +181,7 @@ class DesktopNetworkMonitor(scope: CoroutineScope) : NetworkMonitor {
             243, 244 -> NetType.CELLULAR
             else -> null
         }
-        // NetworkCostType: 1 sınırsız, 2 sabit kotalı, 3 kullandıkça öde; 0 bilinmiyor.
+        // NetworkCostType: 1 unrestricted, 2 fixed cap, 3 pay as you go; 0 unknown.
         type to (cost != 2 && cost != 3)
     }.getOrNull()
 
@@ -192,7 +192,7 @@ class DesktopNetworkMonitor(scope: CoroutineScope) : NetworkMonitor {
     }
 }
 
-/** Zamanlanmış indirmeler uygulama açıkken sayılır; açılışta [DownloadController.rescheduleAlarms] kaçanları başlatır. */
+/** Scheduled downloads count while the app is open; at launch [DownloadController.rescheduleAlarms] starts missed ones. */
 class DesktopScheduler(private val scope: CoroutineScope) : Scheduler {
 
     var onFire: (Long) -> Unit = {}

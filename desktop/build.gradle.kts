@@ -47,7 +47,7 @@ compose.desktop {
             targetFormats(TargetFormat.Msi, TargetFormat.Dmg, TargetFormat.Deb)
             packageName = "Saganak"
             packageVersion = "0.3.0"
-            description = "Saganak indirme yöneticisi"
+            description = "Saganak download manager"
             vendor = "Saganak"
             modules("java.instrument", "jdk.unsupported", "jdk.localedata")
             windows {
