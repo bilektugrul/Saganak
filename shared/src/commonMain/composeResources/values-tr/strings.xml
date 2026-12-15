@@ -570,6 +570,7 @@
     <string name="stream_filter_downloaded">İndirilenler</string>
     <string name="stream_filter_waiting">Bekleyen</string>
     <string name="stream_sources">Kaynak ayrıntıları</string>
+    <string name="stream_sources_unavailable">Kaynak ayrıntıları, akışın parçaları inmeye başlayınca görünür.</string>
     <string name="stream_sources_note">Parçaların geldiği %1$d sunucu. Sayılar bu oturuma aittir; daha önce inen parçalar bir sunucuya yazılmaz.</string>
     <string name="stream_source_active">Kullanılıyor · şu an %1$d bağlantı</string>
     <string name="stream_source_idle">Kullanılabilir</string>

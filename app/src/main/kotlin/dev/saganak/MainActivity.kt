@@ -39,6 +39,7 @@ import dev.saganak.ui.DetailScreen
 import dev.saganak.ui.LogScreen
 import dev.saganak.ui.StatsScreen
 import dev.saganak.ui.StreamScreen
+import dev.saganak.ui.SourcesScreen
 import dev.saganak.ui.VerifyScreen
 import dev.saganak.ui.MainScreen
 import dev.saganak.ui.MainViewModel
@@ -105,8 +106,10 @@ class MainActivity : ComponentActivity() {
                             onOpenLog = { stack.add(Screen.Logs(screen.id)) },
                             onVerify = { stack.add(Screen.Verify(screen.id)) },
                             onOpenStream = { stack.add(Screen.Stream(screen.id)) },
+                            onOpenSources = { stack.add(Screen.Sources(screen.id)) },
                         ) { stack.removeAt(stack.lastIndex) }
                         is Screen.Stream -> StreamScreen(vm, screen.id) { stack.removeAt(stack.lastIndex) }
+                        is Screen.Sources -> SourcesScreen(vm, screen.id) { stack.removeAt(stack.lastIndex) }
                         Screen.Settings -> SettingsHomeScreen(
                             onBack = { stack.removeAt(stack.lastIndex) },
                             onCategory = { stack.add(if (it == SettingsCategory.LOGS) Screen.Logs(null) else Screen.SettingsPage(it)) },
@@ -181,6 +184,7 @@ class MainActivity : ComponentActivity() {
         data class Logs(val downloadId: Long?) : Screen
         data class Verify(val id: Long) : Screen
         data class Stream(val id: Long) : Screen
+        data class Sources(val id: Long) : Screen
     }
 
     companion object {

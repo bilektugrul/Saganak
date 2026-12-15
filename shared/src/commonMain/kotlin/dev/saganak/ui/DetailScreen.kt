@@ -3,6 +3,7 @@ package dev.saganak.ui
 import dev.saganak.core.errorText
 import dev.saganak.core.str
 import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.shape.RoundedCornerShape
 import dev.saganak.core.MergeProgress
@@ -109,7 +110,10 @@ import java.util.Date
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun DetailScreen(vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: () -> Unit, onOpenStream: () -> Unit, onBack: () -> Unit) {
+fun DetailScreen(
+    vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: () -> Unit, onOpenStream: () -> Unit, onOpenSources: () -> Unit,
+    onBack: () -> Unit,
+) {
     val all by vm.all.collectAsStateWithLifecycle()
     val liveMap by vm.live.collectAsStateWithLifecycle()
     val item = all.firstOrNull { it.id == id }
@@ -222,6 +226,9 @@ fun DetailScreen(vm: MainViewModel, id: Long, onOpenLog: () -> Unit, onVerify: (
                         Icon(Icons.AutoMirrored.Filled.List, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.stream_open))
                     } else FilledTonalButton(onClick = onOpenStream) {
                         Icon(Icons.AutoMirrored.Filled.List, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.stream_open))
+                    }
+                    FilledTonalButton(onClick = onOpenSources) {
+                        Icon(Icons.Outlined.Dns, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.stream_sources))
                     }
                 }
                 FilledTonalButton(onClick = { confirmRestart = true }) {

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material3.OutlinedCard
 import dev.saganak.engine.StreamSourceInfo
 import androidx.compose.foundation.background
@@ -110,7 +109,6 @@ fun StreamScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
     var trackIndex by remember { mutableIntStateOf(0) }
     var filter by remember { mutableStateOf(SegmentFilter.ALL) }
     var confirmMerge by remember { mutableStateOf(false) }
-    var showSources by remember { mutableStateOf(false) }
     val segmentList = rememberLazyListState()
     val scope = rememberCoroutineScope()
     LaunchedEffect(filter, trackIndex) { segmentList.scrollToItem(0) }
@@ -118,17 +116,10 @@ fun StreamScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(if (showSources) Res.string.stream_sources else Res.string.stream_title)) },
+                title = { Text(stringResource(Res.string.stream_title)) },
                 navigationIcon = {
-                    IconButton(onClick = { if (showSources) showSources = false else onBack() }) {
+                    IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.action_back))
-                    }
-                },
-                actions = {
-                    if (!showSources && tracks?.any { it.sources.isNotEmpty() } == true) {
-                        TextButton(onClick = { showSources = true }) {
-                            Icon(Icons.Outlined.Dns, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.stream_sources))
-                        }
                     }
                 },
             )
@@ -143,10 +134,6 @@ fun StreamScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
                     Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            return@Scaffold
-        }
-        if (showSources) {
-            SourcesContent(list, Modifier.padding(padding))
             return@Scaffold
         }
         val track = list[trackIndex.coerceIn(0, list.lastIndex)]
@@ -234,6 +221,47 @@ private fun SegmentsCard(shown: List<StreamSegmentInfo>, state: LazyListState, c
 
 private val SEGMENT_ROW_HEIGHT = 56.dp
 private val SEGMENT_SPACING = 6.dp
+
+/** The servers a stream's segments come from, with what each delivered and its limits. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SourcesScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
+    val all by vm.all.collectAsStateWithLifecycle()
+    val item = all.firstOrNull { it.id == id }
+    val running = item?.status?.isRunning == true || item?.status?.isPending == true
+    var tracks by remember { mutableStateOf<List<StreamTrackView>?>(null) }
+    var loaded by remember { mutableStateOf(false) }
+    LaunchedEffect(id, running) {
+        while (true) {
+            tracks = vm.streamSegments(id) ?: tracks
+            loaded = true
+            delay(if (running) 1_000 else 4_000)
+        }
+    }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(Res.string.stream_sources)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.action_back)) }
+                },
+            )
+        },
+    ) { padding ->
+        val list = tracks
+        if (item == null || list == null || list.all { it.sources.isEmpty() }) {
+            Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
+                if (item != null && !loaded) CircularProgressIndicator()
+                else Text(
+                    stringResource(if (item == null) Res.string.detail_missing else Res.string.stream_sources_unavailable),
+                    Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            return@Scaffold
+        }
+        SourcesContent(list, Modifier.padding(padding))
+    }
+}
 
 /** Every server the stream's segments come from, merged over all tracks. */
 @Composable
