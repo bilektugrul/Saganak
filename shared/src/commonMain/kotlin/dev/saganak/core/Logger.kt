@@ -63,7 +63,7 @@ class Logger(private val platform: Platform, private val db: LogDb, private val 
             downloadId = item?.id, title = item?.fileName, message = mask(message),
             detail = detail?.let { mask(it).take(MAX_DETAIL) }, repeat = 1,
         )
-        if (platform.debug) platform.debugLog(level, "[${category.name}] ${item?.id ?: "-"} ${entry.message}")
+        if (platform.debug || level >= LogLevel.WARN) platform.debugLog(level, "[${category.name}] ${item?.id ?: "-"} ${entry.message}")
         channel.trySend(entry)
     }
 
