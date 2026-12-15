@@ -1,0 +1,16 @@
+name: Android ffmpeg
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" bash ffmpeg-android/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-android
+          path: ffmpeg-android/out
