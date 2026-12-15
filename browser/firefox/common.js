@@ -43,7 +43,7 @@ function kindOf(url, mime) {
   return kindOfMime(mime) || EXTENSION_KIND[extensionOf(url)] || null;
 }
 
-/** Adresi karşılaştırılabilir hale getirir: mutlak, # olmadan. Geçersiz ya da indirilemez adresler için null. */
+/** Makes an address comparable: absolute, without #. null for invalid or undownloadable addresses. */
 function normalizeUrl(raw, base) {
   if (!raw) return null;
   const value = String(raw).trim();
@@ -62,7 +62,7 @@ function fileNameOf(url, disposition) {
   if (disposition) {
     const star = /filename\*\s*=\s*[^']*'[^']*'([^;]+)/i.exec(disposition);
     if (star) {
-      try { return decodeURIComponent(star[1].trim()); } catch (e) { /* düz ada düş */ }
+      try { return decodeURIComponent(star[1].trim()); } catch (e) { /* fall back to the plain name */ }
     }
     const plain = /filename\s*=\s*"?([^";]+)"?/i.exec(disposition);
     if (plain) return plain[1].trim();
@@ -76,12 +76,27 @@ function fileNameOf(url, disposition) {
   }
 }
 
-/** Akışta gönderilecek kalite: seçilen, seçilmediyse en iyisi (ilk); diğer öğelerde öğenin kendisi. */
+/** The quality to send for a stream: the chosen one, or the best (first) if none; other items send themselves. */
 function variantTarget(item, chosenUrl) {
   if (item.kind !== "stream" || !item.variants || !item.variants.length) return item;
   const v = item.variants.find((x) => x.url === chosenUrl) || item.variants[0];
-  // Tek dosyalı DASH temsili doğrudan indirilebilir; değilse ana liste ve seçilen kalite birlikte gider.
+  // A single-file DASH representation can be downloaded directly; otherwise the manifest and the chosen quality go together.
   return Object.assign({}, item, { url: v.direct ? v.url : item.url, variantUrl: v.url, variantLabel: v.label, kind: v.direct ? "video" : "stream" });
+}
+
+function i18n(key, ...subs) {
+  return browser.i18n.getMessage(key, subs.map(String)) || key;
+}
+
+function decimal(text) {
+  return text.replace(".", i18n("decimalSeparator"));
+}
+
+function localize(root) {
+  document.documentElement.lang = browser.i18n.getUILanguage();
+  for (const el of root.querySelectorAll("[data-i18n]")) el.textContent = i18n(el.dataset.i18n);
+  for (const el of root.querySelectorAll("[data-i18n-title]")) el.title = i18n(el.dataset.i18nTitle);
+  for (const el of root.querySelectorAll("[data-i18n-placeholder]")) el.placeholder = i18n(el.dataset.i18nPlaceholder);
 }
 
 function formatBytes(n) {
@@ -90,5 +105,5 @@ function formatBytes(n) {
   let i = 0;
   let v = n;
   while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
-  return (i === 0 ? v.toFixed(0) : v.toFixed(v < 10 ? 2 : v < 100 ? 1 : 0)).replace(".", ",") + " " + units[i];
+  return decimal(i === 0 ? v.toFixed(0) : v.toFixed(v < 10 ? 2 : v < 100 ? 1 : 0)) + " " + units[i];
 }

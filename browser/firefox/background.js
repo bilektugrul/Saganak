@@ -1,24 +1,24 @@
 "use strict";
 
-/** Sekme kimliği → { page, title, items: Map<url, item> } */
+/** Tab id → { page, title, items: Map<url, item> } */
 const tabs = new Map();
 
-/** Ağdan yakalanan resimlerin en küçük boyutu; simge ve izleme pikselleri listeyi doldurmasın. */
+/** Smallest size of images caught from the network; icons and tracking pixels shouldn't fill the list. */
 const MIN_NETWORK_IMAGE = 40 * 1024;
-/** HLS/DASH parçaları tek tek listelenmez; akış manifestleri listelenir. */
+/** HLS/DASH segments aren't listed one by one; stream manifests are listed. */
 const SEGMENT = /\.(ts|m4s|m4v|m4a|aac|cmfv|cmfa|vtt)(\?|$)|\/seg(ment)?[-_]?\d+|[?&](range|bytestart)=/i;
 
 function newTab(page = "", title = "") {
   return {
     page, title, items: new Map(),
-    // Akış çözümlemesi: manifestler, ana-alt liste ilişkisi, parça → liste dizini, MediaSource'lar.
+    // Stream resolution: manifests, master-child playlist relations, segment → playlist index, MediaSources.
     streams: { manifests: new Map(), parents: new Map(), segmentIndex: new Map(), sources: new Map(), fetching: new Set(), appended: new Set(), last: null, aliases: new Map() },
-    // Çerçeve adresi → o çerçevedeki oynatıcının altyazıları.
+    // Frame address → subtitles of the player in that frame.
     subtitles: new Map(),
   };
 }
 
-/** Akışın oynatıldığı çerçevedeki altyazılar; çerçeve bilinmiyorsa ve sayfada tek oynatıcının altyazısı varsa onlar. */
+/** Subtitles in the frame where the stream plays; if the frame is unknown and only one player on the page has subtitles, those. */
 function subtitlesFor(t, item) {
   const own = item.referer && t.subtitles.get(item.referer);
   if (own && own.length) return own;
@@ -26,14 +26,14 @@ function subtitlesFor(t, item) {
   return all.length === 1 ? all[0] : [];
 }
 
-/** Akışta seçilebilecekler: ses izlerinin adları ve altyazılar. */
+/** What can be chosen in a stream: audio track names and subtitles. */
 function trackOptions(t, item) {
   if (item.kind !== "stream") return { audio: [], subtitles: [] };
   const audio = (item.audioTracks || []).filter((a) => a.url).map((a) => a.label).filter(Boolean);
   return { audio: [...new Set(audio)], subtitles: subtitlesFor(t, item) };
 }
 
-/** Aynı dosyanın farklı sunuculardan ve farklı sorgularla istenen adreslerini eşleştiren anahtar. */
+/** A key matching addresses of the same file requested from different servers and with different queries. */
 function aliasKey(url) {
   try { return new URL(url).pathname; } catch (e) { return url; }
 }
@@ -48,8 +48,8 @@ function tabState(tabId) {
   return t;
 }
 
-// --- Kalıcılık ---
-// Arka plan betiği boşta kalınca kapatılır ve bellekteki her şey kaybolur; bulunanlar oturum deposunda saklanır.
+// --- Persistence ---
+// The background script is shut down when idle and everything in memory is lost; what's found is kept in session storage.
 
 const dirty = new Set();
 let saveTimer = null;
@@ -108,7 +108,7 @@ async function saveDirty() {
     if (Object.keys(values).length) await browser.storage.session.set(values);
     if (gone.length) await browser.storage.session.remove(gone);
   } catch (e) {
-    console.warn("Sağanak: liste saklanamadı", e);
+    console.warn("Sağanak: could not save the list", e);
   }
 }
 
@@ -125,24 +125,24 @@ const ready = (async () => {
     }
     if (stale.length) await browser.storage.session.remove(stale);
   } catch (e) {
-    console.warn("Sağanak: saklanan liste okunamadı", e);
+    console.warn("Sağanak: could not read the saved list", e);
   }
 })();
 
 function upsert(tabId, item) {
   const t = tabState(tabId);
-  // Ana listesi bilinen alt listeler (kaliteler) ve akış parçaları ayrı öğe olmaz.
+  // Child playlists (qualities) whose master is known and stream segments don't become separate items.
   if (item.kind === "stream" && t.streams.parents.has(item.url)) return;
   if (t.streams.segmentIndex.has(item.url) || t.streams.appended.has(item.url)) return;
   const old = t.items.get(item.url);
   if (old) {
-    // Sayfa ve ağdan gelen bilgiler birleştirilir; dolu alanlar korunur.
+    // Information from the page and the network is merged; filled fields are kept.
     for (const [k, v] of Object.entries(item)) if (v != null && v !== "" && v !== 0 && (old[k] == null || old[k] === "" || old[k] === 0)) old[k] = v;
     if (item.source === "network" && old.source === "page") old.source = "both";
     return;
   }
   if (item.url.startsWith("blob:")) {
-    // Kaynağı daha önce bulunmuş bir blob sonradan sayfada görünürse doğrudan bağlanır.
+    // If a blob whose source was found earlier shows up on the page later, it's linked directly.
     for (const src of t.streams.sources.values()) if (src.blob === item.url && src.linked) item.resolved = src.linked;
   }
   if (!item.kind) item.kind = kindOf(item.url, item.mime) || "other";
@@ -164,7 +164,7 @@ function updateBadge(tabId) {
   browser.action.setBadgeBackgroundColor({ tabId, color: "#3D6BFF" }).catch(() => {});
 }
 
-// --- Boyut sorguları (HEAD) ---
+// --- Size queries (HEAD) ---
 
 const sizeQueue = [];
 let sizeActive = 0;
@@ -197,7 +197,7 @@ function pumpSizes() {
   }
 }
 
-// --- Ağ dinleme ---
+// --- Network listening ---
 
 function header(headers, name) {
   const h = headers && headers.find((x) => x.name.toLowerCase() === name);
@@ -231,12 +231,12 @@ function onResponse(details) {
     size: Number.isFinite(length) ? length : null,
     name: fileNameOf(details.url, disposition),
     source: "network",
-    // Oynatıcı çoğu zaman başka alan adındaki bir çerçevededir; sunucu o çerçeveyi Referer olarak bekler.
+    // The player is often in a frame on another domain; the server expects that frame as the Referer.
     referer: details.documentUrl || details.originUrl || null,
   });
 }
 
-// --- Sekme yaşam döngüsü ---
+// --- Tab lifecycle ---
 
 browser.tabs.onUpdated.addListener((tabId, change, tab) => ready.then(() => {
   if (change.status === "loading" && change.url) {
@@ -294,7 +294,7 @@ function onMessage(msg, sender) {
     case "phone-ping":
       return onAndroid.then((android) => {
         const target = android ? localTarget(msg.settings) : phoneTarget(msg.settings);
-        return target ? phoneRequest(target, "/ping") : { ok: false, error: android ? "kod gerekli" : "adres ve kod gerekli" };
+        return target ? phoneRequest(target, "/ping") : { ok: false, error: android ? i18n("errCodeNeeded") : i18n("errAddressCodeNeeded") };
       });
     case "bypass":
       bypassUntil = Date.now() + 5000;
@@ -313,7 +313,7 @@ function onMessage(msg, sender) {
   return undefined;
 }
 
-// --- Akışların gerçek kaynağı ---
+// --- The real source of streams ---
 
 function handleStreamEvent(tabId, ev, page) {
   const s = tabState(tabId).streams;
@@ -337,7 +337,7 @@ function handleStreamEvent(tabId, ev, page) {
       if (ev.blob) src.blob = ev.blob;
       if (ev.alias) s.aliases.set(aliasKey(ev.url), ev.alias);
       src.segments.push(ev.url);
-      // Oynatıcının videoya eklediği veri, adı ne olursa olsun bir akış parçasıdır.
+      // Data the player adds to the video is a stream segment, whatever its name.
       s.appended.add(ev.url);
       tabState(tabId).items.delete(ev.url);
       linkSource(tabId, src, ev.url);
@@ -363,7 +363,7 @@ async function fetchManifest(tabId, url) {
     const resp = await fetch(url, { credentials: "include", referrer: t.page || undefined });
     if (resp.ok) handleManifest(tabId, url, await resp.text());
   } catch (e) {
-    console.warn("Sağanak: manifest alınamadı", url, e);
+    console.warn("Sağanak: could not fetch manifest", url, e);
   } finally {
     t.streams.fetching.delete(url);
   }
@@ -382,21 +382,21 @@ function handleManifest(tabId, url, text, referer = null) {
     for (const child of [...parsed.variants, ...parsed.audio, ...parsed.subtitles]) {
       if (child.url === url) continue;
       s.parents.set(child.url, url);
-      // Ana liste gelmeden alt liste ayrıca listelenmişse kaldırılır; tek öğe kalır.
+      // If a child playlist was listed on its own before the master arrived, it's removed; one item remains.
       const listed = t.items.get(child.url);
       if (listed && listed.kind === "stream") t.items.delete(child.url);
     }
   } else {
     for (const seg of parsed.segmentUrls || []) {
       if (s.segmentIndex.size < 20000) s.segmentIndex.set(seg, url);
-      // Parçalar çoğu zaman .jpg/.png kılığındadır; resim olarak listelendiyse kaldırılır.
+      // Segments are often disguised as .jpg/.png; if listed as an image they're removed.
       if (t.items.has(seg)) t.items.delete(seg);
     }
   }
 
   const top = s.parents.get(url) || url;
   if (top !== url) {
-    // Alt liste: ana listenin süresini ve şifre durumunu tamamlar.
+    // Child playlist: fills in the master's duration and encryption state.
     const master = t.items.get(top);
     if (master) applyMediaPlaylist(master, parsed);
     updateBadge(tabId);
@@ -422,7 +422,7 @@ function handleManifest(tabId, url, text, referer = null) {
   if (!parsed.master) applyMediaPlaylist(item, parsed);
   item.name = streamName(t, item);
   refreshEstimate(item);
-  // Ana listede süre yoksa en iyi kalitenin listesi okunur.
+  // If the master has no duration, the best quality's playlist is read.
   if (!item.duration && best && best.url !== url && parsed.type === "hls") fetchManifest(tabId, best.url);
   updateBadge(tabId);
 }
@@ -448,7 +448,7 @@ function streamName(t, item) {
   return item.height ? `${title} (${item.height}p)` : title;
 }
 
-/** Oynatıcının SourceBuffer'a eklediği parçadan blob'un hangi akışa ait olduğunu bulur. */
+/** Finds which stream a blob belongs to from a segment the player added to a SourceBuffer. */
 function linkSource(tabId, src, segmentUrl) {
   const t = tabState(tabId);
   const s = t.streams;
@@ -456,7 +456,7 @@ function linkSource(tabId, src, segmentUrl) {
   const alias = src.linked ? null : src.segments.map((u) => s.aliases.get(aliasKey(u))).find(Boolean);
   let top = null;
   if (alias) {
-    // Parçalar sayfa verisindeki tek dosyaya ait; o dosya (görüntü ve sesiyle) listelenir.
+    // The segments belong to a single file in the page data; that file (with video and audio) is listed.
     s.appended.delete(alias.url);
     const name = `${(alias.title || t.title || "video").replace(/[\\/:*?"<>|]+/g, " ").trim()}.mp4`;
     upsert(tabId, { url: alias.url, kind: "video", source: "network", via: "mse", name, width: alias.width, height: alias.height });
@@ -467,10 +467,10 @@ function linkSource(tabId, src, segmentUrl) {
   } else if (src.linked) {
     return;
   } else if (s.last && Date.now() - s.last.at < 120000 && src.segments.length >= 2) {
-    // DASH şablonlu parçalar listede yazmaz; aynı sekmede son görülen manifest kullanılır.
+    // DASH template segments aren't written in the playlist; the manifest last seen in the same tab is used.
     top = s.parents.get(s.last.url) || s.last.url;
   } else if (src.segments.length >= 2) {
-    // Manifestsiz MSE: aynı dosyanın bayt aralıkları isteniyorsa gerçek kaynak o dosyadır.
+    // MSE without a manifest: if byte ranges of the same file are requested, that file is the real source.
     const bases = new Set(src.segments.map(stripRange));
     if (bases.size === 1) {
       const url = [...bases][0];
@@ -494,7 +494,7 @@ function annotateLink(tabId, src) {
     if (v) item.playingLabel = v.label;
   }
   if (src.mimes.length) item.codecs = src.mimes.join(", ");
-  // Sayfa taramasında bulunan blob: öğesi gerçek kaynağa bağlanır ve listede onun yerine akış gösterilir.
+  // A blob: item found by the page scan is linked to its real source, and the stream is listed in its place.
   if (src.blob) {
     const blobItem = t.items.get(src.blob);
     if (blobItem) blobItem.resolved = src.linked;
@@ -524,7 +524,7 @@ function siteOf(url) {
   }
 }
 
-/** Sekmedeki çerçevenin gördüğü çerezler: bölümlenmemiş olanlar ve bu sekmenin sitesine ayrılmış bölüm. */
+/** Cookies the tab's frame sees: unpartitioned ones and the partition for this tab's site. */
 async function cookieHeader(url, tabUrl) {
   try {
     const site = siteOf(tabUrl);
@@ -541,27 +541,27 @@ async function cookieHeader(url, tabUrl) {
   }
 }
 
-/** Sağanak'ın indirebildiği akışlar: DRM'siz HLS ve DASH. Ayrı ses izleri uygulamada ffmpeg ile birleştirilir. */
+/** Streams Sağanak can download: HLS and DASH without DRM. Separate audio tracks are merged in the app with ffmpeg. */
 function streamRequest(item) {
   if (item.drm) return null;
-  // DASH'te görüntü ve ses hep ayrıdır: tanım gönderilir, uygulama en iyi kaliteyi ve tüm ses izlerini indirip birleştirir.
+  // In DASH video and audio are always separate: the manifest is sent, and the app downloads the best quality and all audio tracks and merges them.
   if (item.streamType === "DASH") return { url: item.url, fileName: item.name ? `${item.name}.mp4` : null };
   if (item.streamType !== "HLS") return null;
   const separateAudio = (item.audioTracks || []).some((a) => a.url);
-  // Ana liste gönderilir, seçilen kalite yanında gider (bkz. streamChoice); uygulama ses izlerini ve altyazıları
-  // ffmpeg ile birleştirir.
+  // The master playlist is sent, with the chosen quality alongside (see streamChoice); the app merges audio tracks and
+  // subtitles with ffmpeg.
   const url = item.variants && item.variants.length ? item.url : item.variantUrl || item.url;
   const merged = separateAudio || (item.subtitleChoice || []).some((s) => s.selected);
   return { url, fileName: item.name ? `${item.name}.${merged ? "mp4" : "ts"}` : null };
 }
 
-/** Seçilenleri Sağanak'a gönderir; Sağanak kurulu değilse ya da yanıt vermezse Firefox'un indiricisine düşer. */
+/** Sends the selection to Sağanak; falls back to Firefox's downloader if Sağanak isn't installed or doesn't respond. */
 async function download(items, folder, tabId) {
   const files = items.filter((i) => !i.url.startsWith("blob:") && (i.kind !== "stream" || streamRequest(i)));
   const skipped = items.length - files.length;
   if (!files.length) return { via: "none", started: 0, skipped };
   let tabUrl = null;
-  try { tabUrl = tabId != null ? (await browser.tabs.get(tabId)).url : null; } catch (e) { /* sekme kapanmış */ }
+  try { tabUrl = tabId != null ? (await browser.tabs.get(tabId)).url : null; } catch (e) { /* tab closed */ }
   const payload = await payloadOf(files, tabUrl, tabId);
   const error = await sendToApp(payload, folder);
   if (!error) return { via: "saganak", started: files.length, skipped };
@@ -569,11 +569,11 @@ async function download(items, folder, tabId) {
   return { via: "firefox", started: res.started, skipped, error };
 }
 
-/** Elle yapıştırılan bağlantıyı, Firefox'ta o adres için kayıtlı çerezlerle uygulamaya gönderir. */
+/** Sends a pasted link to the app with the cookies Firefox has stored for that address. */
 async function sendLink(url) {
   let parsed;
-  try { parsed = new URL(url); } catch (e) { return { ok: false, error: "geçersiz bağlantı" }; }
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return { ok: false, error: "yalnızca http ve https bağlantıları" };
+  try { parsed = new URL(url); } catch (e) { return { ok: false, error: i18n("errInvalidLink") }; }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return { ok: false, error: i18n("errHttpOnly") };
   const cookies = await cookieHeader(parsed.href, parsed.href);
   const error = await sendToApp([{ url: parsed.href, fileName: null, referer: null, cookies }], null);
   if (error) return { ok: false, error, unreachable: true };
@@ -593,8 +593,8 @@ function payloadOf(files, tabUrl, tabId) {
 }
 
 /**
- * Akıştan seçilenler: kalite (HLS'te ana liste gönderilir, kalite burada seçilir), ses izlerinin adları (null: hepsi) ve
- * sayfadaki altyazılar (seçili olanlar videoya gömülür; seçilmemişler uygulamanın ekleme penceresinde seçilebilir).
+ * Choices from a stream: quality (in HLS the master playlist is sent and the quality is chosen here), audio track names (null: all) and
+ * subtitles on the page (the selected ones are embedded in the video; the others can be chosen in the app's add window).
  */
 function streamChoice(i, t) {
   const variant = i.streamType === "HLS" && i.variants && i.variants.length
@@ -610,7 +610,7 @@ function streamChoice(i, t) {
   };
 }
 
-/** Aynı Wi-Fi ağındaki telefona yapılan istek; yanıt JSON'u ya da hata iletisiyle `{ ok: false }`. */
+/** A request to the phone on the same Wi-Fi network; the response JSON, or `{ ok: false }` with an error message. */
 async function phoneRequest(target, path, body) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 6000);
@@ -621,44 +621,44 @@ async function phoneRequest(target, path, body) {
       body: body ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     });
-    if (res.status === 401) return { ok: false, error: "kod yanlış" };
-    if (res.status === 429) return { ok: false, error: "çok fazla yanlış kod; bir dakika sonra deneyin" };
+    if (res.status === 401) return { ok: false, error: i18n("errWrongCode") };
+    if (res.status === 429) return { ok: false, error: i18n("errTooManyCodes") };
     const data = await res.json().catch(() => ({}));
     return res.ok ? Object.assign({ ok: true }, data) : { ok: false, error: data.error || `HTTP ${res.status}` };
   } catch (e) {
-    return { ok: false, error: controller.signal.aborted ? "telefon yanıt vermedi (aynı Wi-Fi'de ve ayar açık mı?)" : "telefona ulaşılamadı" };
+    return { ok: false, error: controller.signal.aborted ? i18n("errPhoneNoReply") : i18n("errPhoneUnreachable") };
   } finally {
     clearTimeout(timer);
   }
 }
 
-/** Seçilenleri telefondaki Sağanak'a gönderir. */
+/** Sends the selection to Sağanak on the phone. */
 async function sendToPhone(items, folder, tabId) {
   const target = phoneTarget(await loadSettings());
-  if (!target) return { ok: false, error: "telefon ayarlanmamış", sent: 0, skipped: items.length };
+  if (!target) return { ok: false, error: i18n("errPhoneNotSet"), sent: 0, skipped: items.length };
   const files = items.filter((i) => !i.url.startsWith("blob:") && (i.kind !== "stream" || streamRequest(i)));
   const skipped = items.length - files.length;
-  if (!files.length) return { ok: false, error: "gönderilecek dosya yok", sent: 0, skipped };
+  if (!files.length) return { ok: false, error: i18n("errNothingToSend"), sent: 0, skipped };
   let tabUrl = null;
-  try { tabUrl = tabId != null ? (await browser.tabs.get(tabId)).url : null; } catch (e) { /* sekme kapanmış */ }
+  try { tabUrl = tabId != null ? (await browser.tabs.get(tabId)).url : null; } catch (e) { /* tab closed */ }
   const res = await phoneRequest(target, "/add", { type: "add", items: await payloadOf(files, tabUrl, tabId), userAgent: navigator.userAgent, title: folder || null });
   return { ok: res.ok, error: res.error, sent: res.ok ? files.length : 0, skipped };
 }
 
-/** Öğeleri uygulamaya iletir; başarılıysa null, değilse hata iletisi. */
+/** Forwards items to the app; null on success, otherwise an error message. */
 async function sendToApp(items, title) {
   if (await onAndroid) {
     const target = localTarget(await loadSettings());
-    if (!target) return "eklenti ayarlarına uygulamadaki kodu girin";
+    if (!target) return i18n("errEnterCode");
     const res = await phoneRequest(target, "/add", { type: "add", items, userAgent: navigator.userAgent, title: title || null });
     if (res.ok) return null;
-    return res.error === "kod yanlış" ? "kod yanlış" : "uygulamada Ayarlar → Ağ → bağlantı almayı açın";
+    return res.error === i18n("errWrongCode") ? res.error : i18n("errEnableReceiving");
   }
   try {
     const res = await browser.runtime.sendNativeMessage(NATIVE_HOST, { type: "add", items, userAgent: navigator.userAgent, title: title || null });
-    return res && res.ok ? null : "uygulama isteği kabul etmedi";
+    return res && res.ok ? null : i18n("errAppRefused");
   } catch (e) {
-    console.warn("Sağanak: uygulamaya ulaşılamadı", e);
+    console.warn("Sağanak: could not reach the app", e);
     return (e && e.message) || String(e);
   }
 }
@@ -668,7 +668,7 @@ async function downloadWithFirefox(items, folder) {
   let started = 0;
   let skipped = 0;
   for (const item of items) {
-    // Akışlar parça parça indirilir; Firefox'un indiricisi bunu yapamaz (Sağanak'a gönderilince indirilecek).
+    // Streams download segment by segment; Firefox's downloader can't do that (they download once sent to Sağanak).
     if (item.url.startsWith("blob:") || item.kind === "stream") { skipped++; continue; }
     const name = (item.name || fileNameOf(item.url)).replace(/[\\/:*?"<>|]+/g, "_");
     try {
@@ -680,14 +680,14 @@ async function downloadWithFirefox(items, folder) {
       });
       started++;
     } catch (e) {
-      console.warn("Sağanak: indirilemedi", item.url, e);
+      console.warn("Sağanak: download failed", item.url, e);
     }
   }
   return { started, skipped };
 }
 
-// --- Öğelerin üstündeki indirme düğmesi ---
-// Sekme başına açılır ve kapatılana ya da sekme kapanana kadar sekmede açılan her sayfada kalır.
+// --- Download button over items ---
+// Turned on per tab and stays on every page opened in the tab until turned off or the tab closes.
 
 const overlayTabs = new Set();
 const overlayReady = browser.storage.session.get("overlayTabs")
@@ -706,18 +706,18 @@ function setOverlay(tabId, on) {
   if (on) overlayTabs.add(tabId);
   else overlayTabs.delete(tabId);
   saveOverlayTabs();
-  // Çerçevesiz gönderim sekmedeki bütün çerçevelere gider; gömülü oynatıcılar da düğmesini alır.
+  // A message without a frame goes to all frames in the tab; embedded players get their button too.
   browser.tabs.sendMessage(tabId, { type: "overlay", on }).catch(() => {});
   return on;
 }
 
 /**
- * Sayfadaki öğenin asıl kaynağı; bulunamazsa null. [page]: öğenin bulunduğu çerçevenin adresi. Oynatıcının blob'u
- * henüz bir akışa bağlanmadıysa (video oynatılmadı ya da parçalar başka yoldan indi) o çerçevenin açtığı akış alınır.
+ * The real source of an item on the page; null if not found. [page]: address of the frame holding the item. If the
+ * player's blob isn't linked to a stream yet (the video wasn't played or segments came another way), the stream that frame opened is used.
  */
 function overlayItem(t, url, kind, page) {
   if (url.startsWith("blob:")) {
-    // Oynatıcı videoyu parça parça besliyor; blob'un bağlandığı akış ya da dosya gönderilir.
+    // The player feeds the video in segments; the stream or file the blob is linked to is sent.
     for (const src of t.streams.sources.values()) {
       if (src.blob === url && src.linked && t.items.has(src.linked)) return t.items.get(src.linked);
     }
@@ -737,9 +737,9 @@ function overlayItem(t, url, kind, page) {
   return item;
 }
 
-const UNRESOLVED = "akış henüz tanınmadı; videoyu birkaç saniye oynatıp yeniden deneyin";
+const UNRESOLVED = i18n("errUnresolved");
 
-/** Düğmesine basılan öğenin asıl kaynağını (seçildiyse o kalitesini) Sağanak'a gönderir. */
+/** Sends the real source (the chosen quality, if any) of the item whose button was pressed to Sağanak. */
 async function overlayDownload(tabId, msg) {
   const t = tabState(tabId);
   const item = overlayItem(t, msg.url, msg.kind, msg.page);
@@ -757,17 +757,17 @@ function codecName(codecs) {
 
 function bitrateLabel(bits) {
   if (!(bits > 0)) return null;
-  return bits >= 1000000 ? `${(bits / 1000000).toFixed(1).replace(".", ",")} Mbit/s` : `${Math.round(bits / 1000)} kbit/s`;
+  return bits >= 1000000 ? `${decimal((bits / 1000000).toFixed(1))} Mbit/s` : `${Math.round(bits / 1000)} kbit/s`;
 }
 
 function choiceLabel(kind, parts) {
   return [kind, ...parts].filter(Boolean).join(" · ");
 }
 
-/** Düğmenin menüsünde gösterilecek seçenekler: her öğe için varsa kaliteleri, boyut, bit hızı ve kodekle. */
+/** Options shown in the button's menu: for each item its qualities if any, with size, bitrate and codec. */
 async function overlayOptions(tabId, msg) {
   const t = tabState(tabId);
-  // Kaliteleri bilinmeyen akışın listesi önce okunur.
+  // The playlist of a stream with unknown qualities is read first.
   await Promise.all(msg.members.map((m) => {
     const item = m.kind !== "image" && overlayItem(t, m.url, m.kind, msg.page);
     return item && item.kind === "stream" && !item.variants ? fetchManifest(tabId, item.url) : null;
@@ -781,14 +781,14 @@ async function overlayOptions(tabId, msg) {
         if (seen.has(c.url)) continue;
         seen.add(c.url);
         const known = t.items.get(c.url);
-        choices.push({ member, url: c.url, label: choiceLabel("Resim", [c.desc, known && known.size > 0 ? formatBytes(known.size) : null]) });
+        choices.push({ member, url: c.url, label: choiceLabel(i18n("kindImage"), [c.desc, known && known.size > 0 ? formatBytes(known.size) : null]) });
       }
       return;
     }
-    const kind = m.kind === "audio" ? "Ses" : "Video";
+    const kind = i18n(m.kind === "audio" ? "kindAudio" : "kindVideo");
     const item = overlayItem(t, m.url, m.kind, msg.page);
     if (!item) {
-      choices.push({ member, url: m.url, label: choiceLabel(kind, ["akış henüz tanınmadı"]) });
+      choices.push({ member, url: m.url, label: choiceLabel(kind, [i18n("notRecognised")]) });
       return;
     }
     if (!tracks) {
@@ -823,21 +823,21 @@ async function overlayOptions(tabId, msg) {
   return { choices, tracks };
 }
 
-// --- Sağ tık menüsü ---
+// --- Context menu ---
 
 async function buildMenus() {
   const phone = phoneTarget(await loadSettings());
   await browser.menus.removeAll();
-  browser.menus.create({ id: "saganak-link", title: "Sağanak ile indir", contexts: ["link"] });
-  browser.menus.create({ id: "saganak-media", title: "Sağanak ile indir", contexts: ["image", "video", "audio"] });
+  browser.menus.create({ id: "saganak-link", title: i18n("menuDownload"), contexts: ["link"] });
+  browser.menus.create({ id: "saganak-media", title: i18n("menuDownload"), contexts: ["image", "video", "audio"] });
   if (phone) {
-    browser.menus.create({ id: "saganak-phone-link", title: "Telefona gönder", contexts: ["link"] });
-    browser.menus.create({ id: "saganak-phone-media", title: "Telefona gönder", contexts: ["image", "video", "audio"] });
+    browser.menus.create({ id: "saganak-phone-link", title: i18n("menuPhone"), contexts: ["link"] });
+    browser.menus.create({ id: "saganak-phone-media", title: i18n("menuPhone"), contexts: ["image", "video", "audio"] });
   }
-  browser.menus.create({ id: "saganak-page", title: "Sayfadaki tüm medyayı yakala", contexts: ["page"] });
+  browser.menus.create({ id: "saganak-page", title: i18n("menuGrabPage"), contexts: ["page"] });
 }
 
-// Android'deki Firefox'ta sağ tık menüsü yoktur.
+// Firefox on Android has no context menu.
 if (browser.menus) {
   buildMenus();
   browser.storage.onChanged.addListener((changes, area) => { if (area === "local" && changes.settings) buildMenus(); });
@@ -846,7 +846,7 @@ if (browser.menus) {
 
 function onMenuClicked(info, tab) {
   if (info.menuItemId === "saganak-page") {
-    // Açılır pencere yalnızca kullanıcı eyleminin içinde, beklemeden açılabilir.
+    // A popup can only open inside a user action, without waiting.
     browser.action.openPopup().catch(() => {});
     browser.tabs.sendMessage(tab.id, { type: "autoscroll" }, { frameId: 0 }).catch(() => {});
     return;
@@ -854,7 +854,7 @@ function onMenuClicked(info, tab) {
   const toPhone = String(info.menuItemId).startsWith("saganak-phone");
   const url = String(info.menuItemId).endsWith("-link") ? info.linkUrl : info.srcUrl;
   if (!url || url.startsWith("blob:") || url.startsWith("data:")) {
-    // Oynatıcıya bağlı videonun asıl kaynağı listede; onu göstermek en doğrusu.
+    // The real source of a video bound to a player is in the list; showing it is best.
     browser.action.openPopup().catch(() => {});
     return;
   }
@@ -869,16 +869,16 @@ function onMenuClicked(info, tab) {
   });
 }
 
-// --- Masaüstü uygulamasının bot doğrulaması ---
-// Uygulama doğrulanacak adresi "#saganak-verify=<anahtar>" ekiyle varsayılan tarayıcıda açar. Kullanıcı doğrulamayı geçip
-// sekme başarılı yanıt alınca çerezler ve tarayıcı kimliği uygulamaya iletilir; Firefox'un başlattığı indirme iptal edilir.
+// --- Bot check for the desktop app ---
+// The app opens the address to check in the default browser with a "#saganak-verify=<key>" suffix. When the user passes
+// the check and the tab gets a successful response, cookies and browser identity go to the app; a download Firefox started is cancelled.
 
 const VERIFY_MARK = /#saganak-verify=([\w-]+)/;
-/** Sekme kimliği → doğrulama anahtarı; arka plan betiği kapanıp açılabildiğinden oturum deposunda da tutulur. */
+/** Tab id → check key; also kept in session storage since the background script can stop and start. */
 const verifying = new Map();
-/** Doğrulamadan sonra Firefox'un kendisinin indirmemesi gereken adresler → zaman. */
+/** Addresses Firefox itself shouldn't download after a check → time. */
 const verifiedUrls = new Map();
-/** Sonucu uygulamaya iletilmiş doğrulama anahtarları. */
+/** Check keys whose result was passed to the app. */
 const finishedTokens = new Set();
 
 const verifyReady = browser.storage.session.get("verify")
@@ -901,7 +901,7 @@ browser.tabs.onRemoved.addListener((tabId) => verifyReady.then(() => {
 
 browser.webRequest.onHeadersReceived.addListener(
   (details) => {
-    // Cloudflare'in doğrulama sayfası 403/503 döner; başarılı yanıt doğrulamanın geçildiği anlamına gelir.
+    // Cloudflare's check page returns 403/503; a successful response means the check was passed.
     if (details.statusCode < 200 || details.statusCode >= 300 || header(details.responseHeaders, "cf-mitigated")) return;
     const mark = details.url.match(VERIFY_MARK);
     verifyReady.then(() => {
@@ -922,14 +922,14 @@ async function finishVerify(tabId, token, url) {
     try {
       await browser.runtime.sendNativeMessage(NATIVE_HOST, { type: "verified", token, url, cookies, userAgent: navigator.userAgent });
     } catch (e) {
-      console.warn("Sağanak: doğrulama uygulamaya iletilemedi", e);
+      console.warn("Sağanak: could not pass the check to the app", e);
       return;
     }
   }
   if (tabId >= 0) closeVerifyTab(tabId).catch(() => {});
 }
 
-/** Pencerenin son sekmesi kapanırsa Firefox da kapanır; o durumda sekme boşaltılır. */
+/** If the window's last tab is closed Firefox closes too; in that case the tab is blanked. */
 async function closeVerifyTab(tabId) {
   const tab = await browser.tabs.get(tabId);
   const siblings = await browser.tabs.query({ windowId: tab.windowId });
@@ -951,7 +951,7 @@ if (browser.downloads && browser.downloads.onCreated) browser.downloads.onCreate
 
 async function takeOver(d) {
   await verifyReady;
-  // Firefox indirmeyi çoğu zaman sekmenin yanıt olayından önce bildirir; adresteki işaret doğrulamanın kendisi demektir.
+  // Firefox often reports the download before the tab's response event; the marker in the address means it's the check itself.
   const mark = d.url.match(VERIFY_MARK);
   if (mark) finishVerify(-1, mark[1], (d.finalUrl || d.url).split("#")[0]);
   if (mark || wasVerified(d.url) || (d.finalUrl && wasVerified(d.finalUrl))) {
@@ -960,7 +960,7 @@ async function takeOver(d) {
     return;
   }
   if (!shouldTakeOver(d, await loadSettings(), browser.runtime.id, Date.now(), bypassUntil)) return;
-  // Uygulama kabul edene kadar Firefox'un indirmesi bekletilir; kabul etmezse sürdürülür.
+  // Firefox's download is held until the app accepts; if it doesn't, it continues.
   await browser.downloads.pause(d.id).catch(() => {});
   const url = d.finalUrl || d.url;
   const name = (d.filename || "").split(/[\\/]/).pop() || null;

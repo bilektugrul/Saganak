@@ -1,17 +1,17 @@
 "use strict";
 
 /**
- * HLS ve DASH manifestlerini çözer.
- * Sonuç: { type: "hls"|"dash", master: bool, variants: [...], audio: [...], subtitles: [...],
+ * Parses HLS and DASH manifests.
+ * Result: { type: "hls"|"dash", master: bool, variants: [...], audio: [...], subtitles: [...],
  *          duration, segments, encrypted, drm }
- * Her varyant: { url, width, height, bandwidth, codecs, label, kind: "video"|"audio" }
+ * Each variant: { url, width, height, bandwidth, codecs, label, kind: "video"|"audio" }
  */
 
 function resolveUrl(url, base) {
   try { return new URL(url, base).href; } catch (e) { return url; }
 }
 
-/** HLS niteliklerini ayrıştırır: BANDWIDTH=1,RESOLUTION=1920x1080,CODECS="avc1,mp4a" */
+/** Parses HLS attributes: BANDWIDTH=1,RESOLUTION=1920x1080,CODECS="avc1,mp4a" */
 function hlsAttributes(line) {
   const attrs = {};
   const re = /([A-Z0-9-]+)=("[^"]*"|[^,]*)/g;
@@ -24,9 +24,9 @@ function qualityLabel(v) {
   const parts = [];
   if (v.height) parts.push(`${v.height}p`);
   else if (v.kind === "audio") parts.push("Ses");
-  if (v.bandwidth) parts.push(v.bandwidth >= 1e6 ? `${(v.bandwidth / 1e6).toFixed(1).replace(".", ",")} Mb/s` : `${Math.round(v.bandwidth / 1e3)} kb/s`);
+  if (v.bandwidth) parts.push(v.bandwidth >= 1e6 ? `${decimal((v.bandwidth / 1e6).toFixed(1))} Mb/s` : `${Math.round(v.bandwidth / 1e3)} kb/s`);
   if (v.name) parts.push(v.name);
-  return parts.join(" · ") || "Varsayılan";
+  return parts.join(" · ") || i18n("defaultLabel");
 }
 
 function parseHls(text, base) {
@@ -65,7 +65,7 @@ function parseHls(text, base) {
       const a = hlsAttributes(line.slice(line.indexOf(":") + 1));
       if (a.METHOD && a.METHOD !== "NONE") {
         result.encrypted = true;
-        // AES-128 çözülebilir; SAMPLE-AES ve anahtar sistemi (Widevine/FairPlay) DRM'dir.
+        // AES-128 can be decrypted; SAMPLE-AES and key systems (Widevine/FairPlay) are DRM.
         if (a.METHOD !== "AES-128" || (a.KEYFORMAT && a.KEYFORMAT !== "identity")) result.drm = true;
       }
     }
@@ -97,7 +97,7 @@ function parseDash(text, base) {
       const kind = type.includes("audio") ? "audio" : type.includes("text") || type.includes("vtt") ? "subtitle" : "video";
       const repBase = rep.querySelector("BaseURL");
       const v = {
-        // Tek dosyalı temsil (BaseURL) doğrudan indirilebilir; parçalı temsilde adres manifesttir.
+        // A single-file representation (BaseURL) can be downloaded directly; for a segmented one the address is the manifest.
         url: repBase ? resolveUrl(repBase.textContent.trim(), root) : base,
         direct: !!repBase,
         kind,
@@ -127,7 +127,7 @@ function parseManifest(text, url) {
   return null;
 }
 
-/** Bit hızı ve süreden yaklaşık boyut. */
+/** Approximate size from bitrate and duration. */
 function estimateSize(bandwidth, duration) {
   return bandwidth && duration ? Math.round((bandwidth * duration) / 8) : null;
 }

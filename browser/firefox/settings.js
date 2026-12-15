@@ -28,7 +28,7 @@ function saveSettings(settings) {
   return browser.storage.local.set({ settings });
 }
 
-/** Telefonda gösterilen "adres:kapı kod" metni tek alana yapıştırılırsa ikiye ayrılır. */
+/** If the "address:port code" text shown on the phone is pasted into one field, it's split in two. */
 function phoneTarget(settings) {
   let address = (settings.phoneAddress || "").trim();
   let code = (settings.phoneCode || "").trim();
@@ -39,26 +39,26 @@ function phoneTarget(settings) {
   return address && code ? { address, code } : null;
 }
 
-/** Android'deki Firefox'ta uygulama aynı telefonda: adres girilmemişse telefonun kendi bağlantı alıcısı kullanılır. */
+/** In Firefox on Android the app is on the same phone: if no address is entered, the phone's own link receiver is used. */
 function localTarget(settings) {
   return phoneTarget(Object.assign({}, settings, { phoneAddress: settings.phoneAddress || "127.0.0.1" }));
 }
 
-/** Android'deki Firefox'ta yerel mesajlaşma ve sağ tık menüsü yoktur. */
+/** Firefox on Android has no native messaging and no context menu. */
 const onAndroid = browser.runtime.getPlatformInfo().then((info) => info.os === "android").catch(() => false);
 
 function wordList(text) {
   return (text || "").toLowerCase().split(/[\s,;]+/).map((w) => w.replace(/^\.+/, "")).filter(Boolean);
 }
 
-/** Alan adı listede ya da listedekinin alt alanı mı. */
+/** Whether the domain is in the list or a subdomain of one in it. */
 function hostListed(host, list) {
   return wordList(list).some((d) => host === d || host.endsWith("." + d));
 }
 
 /**
- * Firefox'un başlattığı indirme Sağanak'a devredilsin mi. [download]: `downloads.DownloadItem`;
- * [bypassUntil]: kullanıcı Alt ya da Shift ile tıkladıysa bu zamana kadar devralınmaz.
+ * Whether a download Firefox started should be handed to Sağanak. [download]: `downloads.DownloadItem`;
+ * [bypassUntil]: if the user clicked with Alt or Shift, nothing is taken over until this time.
  */
 function shouldTakeOver(download, settings, ownId, now = Date.now(), bypassUntil = 0) {
   if (!settings.takeover || download.byExtensionId === ownId || now < bypassUntil) return false;

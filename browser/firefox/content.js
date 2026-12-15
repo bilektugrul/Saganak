@@ -14,7 +14,7 @@
   const seen = new Set();
   let pending = [];
   let flushTimer = 0;
-  /** Derin taramada o an okunan sayfa; adresler ona göre çözülür ve öğeler onun adresiyle gönderilir. */
+  /** The page being read during a deep scan; addresses resolve against it and items are sent with its address. */
   let crawled = null;
 
   function absolute(raw) {
@@ -31,7 +31,7 @@
     }
   }
 
-  /** srcset içinden en büyük adayı seçer ("a.jpg 320w, b.jpg 1080w" ya da "1x, 2x"). */
+  /** Picks the largest candidate in a srcset ("a.jpg 320w, b.jpg 1080w" or "1x, 2x"). */
   function largestFromSrcset(srcset) {
     if (!srcset) return null;
     let best = null;
@@ -69,7 +69,7 @@
       height: img.naturalHeight || img.height || 0,
       title: img.alt || img.title || "",
     };
-    // Önce en büyük srcset adayı; küçük kopyalar ayrıca eklenmez.
+    // The largest srcset candidate first; smaller copies aren't added separately.
     const big = largestFromSrcset(img.getAttribute("srcset")) || largestFromSrcset(img.getAttribute("data-srcset"));
     if (big) add(big, Object.assign({}, info, { width: 0, height: 0 }));
     else add(img.currentSrc || img.src, info);
@@ -159,7 +159,7 @@
     for (const script of doc.querySelectorAll("script[type='application/ld+json']")) {
       try {
         walkJsonLd(JSON.parse(script.textContent));
-      } catch (e) { /* bozuk JSON-LD yok sayılır */ }
+      } catch (e) { /* broken JSON-LD is ignored */ }
     }
   }
 
@@ -179,7 +179,7 @@
     for (const value of Object.values(node)) if (value && typeof value === "object") walkJsonLd(value, depth + 1);
   }
 
-  /** Belgeyi ve açık Shadow DOM'ları dolaşır. */
+  /** Walks the document and open Shadow DOMs. */
   function scanTree(root) {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
     let el = walker.currentNode;
@@ -187,7 +187,7 @@
     while (el) {
       if (el.nodeType === 1) {
         scanElement(el);
-        // Hesaplanmış stil pahalı; yalnızca makul sayıda öğede bakılır. Ayrıştırılan sayfaların stili yoktur.
+        // Computed style is costly; it's checked only on a reasonable number of elements. Parsed pages have no style.
         if (!crawled && count++ < 4000) scanBackground(el);
         if (el.shadowRoot) scanTree(el.shadowRoot);
       }
@@ -233,7 +233,7 @@
     scanAll();
   }
 
-  // --- Derin tarama: aynı sitedeki bağlantılı sayfalar indirilip aynı yolla taranır ---
+  // --- Deep scan: linked pages on the same site are downloaded and scanned the same way ---
 
   let deep = null;
 
@@ -244,7 +244,7 @@
         const u = new URL(a.getAttribute("href"), baseUrl);
         u.hash = "";
         if (u.origin === origin && !FILE_LINK.test(u.pathname)) links.add(u.href);
-      } catch (e) { /* geçersiz adres */ }
+      } catch (e) { /* invalid address */ }
     }
     return [...links];
   }
@@ -328,25 +328,26 @@
     return undefined;
   });
 
-  // Alt ya da Shift ile tıklanan bağlantının indirmesi Firefox'ta kalır.
+  // A download from a link clicked with Alt or Shift stays in Firefox.
   document.addEventListener("click", (e) => {
     if ((e.altKey || e.shiftKey) && e.target instanceof Element && e.target.closest("a[href]")) {
       browser.runtime.sendMessage({ type: "bypass" }).catch(() => {});
     }
   }, true);
 
-  // inject.js (sayfa bağlamı) MediaSource, manifest ve parça olaylarını buraya iletir.
+  // inject.js (page context) forwards MediaSource, manifest and segment events here.
   window.addEventListener("message", (e) => {
     if (e.source !== window || !e.data || e.data.__saganak_stream__ !== true) return;
     const { __saganak_stream__, ...event } = e.data;
     browser.runtime.sendMessage({ type: "stream-event", event, page: location.href }).catch(() => {});
   });
 
-  // --- Öğelerin üstündeki "Sağanak ile indir" düğmesi ---
-  // Sayfanın stilleri karışmasın diye düğmeler kapalı bir Shadow DOM'da, öğelerin ekrandaki yerine sabitlenerek çizilir.
-  // Üst üste binen öğeler (ör. video ve kapak resmi) tek düğmede toplanır; düğme neyin indirileceğini soran bir menü açar.
+  // --- "Download with Sağanak" button over items ---
+  // So page styles don't interfere, buttons are drawn in a closed Shadow DOM, pinned to where the items are on screen.
+  // Overlapping items (e.g. a video and its cover image) share one button, which opens a menu asking what to download.
 
-  const OVERLAY_LABEL = "Sağanak ile indir";
+  const i18n = (key, ...subs) => browser.i18n.getMessage(key, subs.map(String)) || key;
+  const OVERLAY_LABEL = i18n("menuDownload");
   const OVERLAY_STYLE = `
     .box {
       position: fixed;
@@ -450,8 +451,8 @@
   }
 
   /**
-   * Öğe ekranda gerçekten görünüyor mu, yoksa bir pencerenin ya da perdenin arkasında mı. Oynatıcılar videonun üstüne
-   * saydam katmanlar koyar; üstteki katman öğeyle aynı küçük kutunun içindeyse öğe görünür sayılır.
+   * Whether the item is really visible on screen or behind a dialog or overlay. Players put transparent layers over the
+   * video; if the top layer is inside the same small box as the item, the item counts as visible.
    */
   function onTop(el, rect) {
     const points = [[0.5, 0.5], [0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]];
@@ -477,7 +478,7 @@
     return (w * h) / Math.min(a.width * a.height, b.width * b.height);
   }
 
-  /** Görünen öğeleri gruplar: büyük ölçüde üst üste binenler tek grupta; grubun başında video, yoksa en büyüğü. */
+  /** Groups visible items: largely overlapping ones in one group; a video leads the group, otherwise the largest. */
   function overlayGroups() {
     const found = [];
     for (const el of document.querySelectorAll("video, audio, img")) {
@@ -496,7 +497,7 @@
     return groups;
   }
 
-  /** Resmin indirilebilecek boyutları: srcset adayları (büyükten küçüğe) ve ekrandaki kopyası. */
+  /** Downloadable sizes of an image: srcset candidates (largest first) and the copy on screen. */
   function imageCandidates(el) {
     const list = [];
     for (const attr of ["srcset", "data-srcset"]) {
@@ -508,13 +509,13 @@
         if (!url) continue;
         const n = parseFloat(descriptor) || 1;
         const wide = descriptor && descriptor.endsWith("w");
-        list.push({ url, score: wide ? n : n * 1000, desc: wide ? `${n} px genişlik` : `${n}x` });
+        list.push({ url, score: wide ? n : n * 1000, desc: wide ? i18n("pxWide", n) : `${n}x` });
       }
     }
     const current = absolute(el.currentSrc || el.src);
     if (current) {
       const shown = list.find((c) => c.url === current);
-      if (shown) shown.desc = `${shown.desc} (ekrandaki)`;
+      if (shown) shown.desc = i18n("onScreen", shown.desc);
       else list.push({ url: current, score: el.naturalWidth || 0, desc: el.naturalWidth ? `${el.naturalWidth}×${el.naturalHeight}` : null });
     }
     return list.sort((a, b) => b.score - a.score).map(({ url, desc }) => ({ url, desc }));
@@ -538,17 +539,17 @@
     if (!url || main.disabled) return;
     box.menu.hidden = true;
     main.disabled = true;
-    main.textContent = "Gönderiliyor…";
+    main.textContent = i18n("sending");
     const tracks = picks && choice && choice.member === picks.member ? picks : {};
     const res = await browser.runtime.sendMessage({
       type: "overlay-download", url, variant: choice && choice.variant, kind: mediaKind(el), page: location.href, title: document.title,
       audio: tracks.audio ? tracks.audio() : null, subtitles: tracks.subtitles ? tracks.subtitles() : null,
     })
       .catch((err) => ({ via: "none", error: String(err) }));
-    main.textContent = res.via === "saganak" ? "Sağanak'a gönderildi"
-      : res.via === "firefox" ? "Sağanak'a ulaşılamadı; Firefox ile indiriliyor"
-      : res.error ? `İndirilemedi: ${res.error}`
-      : res.skipped ? "Bu akış indirilemiyor (DRM ya da canlı yayın)" : "İndirilemedi";
+    main.textContent = res.via === "saganak" ? i18n("sentToApp")
+      : res.via === "firefox" ? i18n("fallbackFirefox")
+      : res.error ? i18n("downloadFailedReason", res.error)
+      : res.skipped ? i18n("streamUnsupported") : i18n("downloadFailed");
     setTimeout(() => {
       main.disabled = false;
       labelBox(box);
@@ -573,13 +574,13 @@
   }
 
   /**
-   * Ses izleri (hepsi seçili gelir; en az biri seçili kalır) ve altyazılar (oynatıcının varsayılanı seçili gelir) için
-   * onay kutuları; seçilenleri okuyan işlevleri döndürür.
+   * Checkboxes for audio tracks (all selected; at least one stays selected) and subtitles (the player's default
+   * selected); returns functions that read the selection.
    */
   function trackPicks(tracks, parts) {
     const audio = new Set(tracks.audio);
     if (tracks.audio.length > 1) {
-      parts.push(section("Ses"));
+      parts.push(section(i18n("kindAudio")));
       for (const name of tracks.audio) {
         parts.push(checkRow(name, true, (input) => {
           if (input.checked) audio.add(name);
@@ -590,8 +591,8 @@
     }
     const subs = tracks.subtitles.map((s) => Object.assign({}, s, { selected: !!s.default }));
     if (subs.length) {
-      parts.push(section("Altyazı · videoya gömülür"));
-      subs.forEach((s, i) => parts.push(checkRow(s.label || s.language || `Altyazı ${i + 1}`, s.selected, (input) => { s.selected = input.checked; })));
+      parts.push(section(i18n("subtitlesEmbedded")));
+      subs.forEach((s, i) => parts.push(checkRow(s.label || s.language || i18n("subtitleN", i + 1), s.selected, (input) => { s.selected = input.checked; })));
     }
     return {
       member: tracks.member,
@@ -612,7 +613,7 @@
     box.menu.className = "menu";
     box.menu.hidden = true;
     box.el.append(box.main, box.menu);
-    // Oynatıcı tıklamayı oynat/duraklat sanmasın.
+    // So the player doesn't take the click as play/pause.
     for (const type of ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick"]) {
       box.el.addEventListener(type, (e) => e.stopPropagation());
     }
@@ -632,7 +633,7 @@
       }
       const parts = [];
       const picks = tracks ? trackPicks(tracks, parts) : null;
-      if (picks) parts.push(section(choices.length > 1 ? "Kalite · tıklayınca indirilir" : "İndir"));
+      if (picks) parts.push(section(i18n(choices.length > 1 ? "qualityPick" : "download")));
       for (const choice of choices) {
         const entry = document.createElement("button");
         entry.textContent = choice.label;
@@ -672,7 +673,7 @@
       }
       box.members = group.map((g) => g.el);
       labelBox(box);
-      // Dışta düğme öğenin üst kenarının hemen üstünde durur; üstte yer yoksa içe girer.
+      // Outside, the button sits just above the item's top edge; if there's no room above it goes inside.
       const height = box.main.offsetHeight || 26;
       const outside = overlay.outer && rect.top - height - 4 >= 0;
       box.el.style.top = `${outside ? rect.top - height - 4 : Math.max(rect.top, 0) + 8}px`;
@@ -694,7 +695,7 @@
     overlay.on = on;
     clearInterval(overlay.timer);
     if (on) {
-      // Oynatıcılar boyut ve yer değiştirebilir; kaydırma dışında da arada bir yeniden yerleştirilir.
+      // Players can change size and position; besides scrolling, buttons are repositioned now and then.
       overlay.timer = setInterval(scheduleOverlay, 500);
       scheduleOverlay();
       return;
@@ -704,7 +705,7 @@
     if (overlay.host) overlay.host.remove();
   }
 
-  // Düğmenin içindeki tıklamalar buraya ulaşmaz; dışarı tıklanınca açık menüler kapanır.
+  // Clicks inside the button don't reach here; a click outside closes open menus.
   document.addEventListener("click", () => {
     for (const box of overlay.boxes.values()) box.menu.hidden = true;
   });

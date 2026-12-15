@@ -1,0 +1,371 @@
+{
+  "extDescription": {
+    "message": "Sayfadaki video, ses, fotoğraf ve dosyaları yakalar; seçilenleri Sağanak ile indirir."
+  },
+  "decimalSeparator": {
+    "message": ","
+  },
+  "defaultLabel": {
+    "message": "Varsayılan"
+  },
+  "errInvalidLink": {
+    "message": "geçersiz bağlantı"
+  },
+  "errHttpOnly": {
+    "message": "yalnızca http ve https bağlantıları"
+  },
+  "errWrongCode": {
+    "message": "kod yanlış"
+  },
+  "errTooManyCodes": {
+    "message": "çok fazla yanlış kod; bir dakika sonra deneyin"
+  },
+  "errPhoneNoReply": {
+    "message": "telefon yanıt vermedi (aynı Wi-Fi'de ve ayar açık mı?)"
+  },
+  "errPhoneUnreachable": {
+    "message": "telefona ulaşılamadı"
+  },
+  "errPhoneNotSet": {
+    "message": "telefon ayarlanmamış"
+  },
+  "errNothingToSend": {
+    "message": "gönderilecek dosya yok"
+  },
+  "errEnterCode": {
+    "message": "eklenti ayarlarına uygulamadaki kodu girin"
+  },
+  "errEnableReceiving": {
+    "message": "uygulamada Ayarlar → Ağ → bağlantı almayı açın"
+  },
+  "errAppRefused": {
+    "message": "uygulama isteği kabul etmedi"
+  },
+  "errCodeNeeded": {
+    "message": "kod gerekli"
+  },
+  "errAddressCodeNeeded": {
+    "message": "adres ve kod gerekli"
+  },
+  "errUnresolved": {
+    "message": "akış henüz tanınmadı; videoyu birkaç saniye oynatıp yeniden deneyin"
+  },
+  "notRecognised": {
+    "message": "akış henüz tanınmadı"
+  },
+  "menuDownload": {
+    "message": "Sağanak ile indir"
+  },
+  "menuPhone": {
+    "message": "Telefona gönder"
+  },
+  "menuGrabPage": {
+    "message": "Sayfadaki tüm medyayı yakala"
+  },
+  "kindAll": {
+    "message": "Tümü"
+  },
+  "kindVideo": {
+    "message": "Video"
+  },
+  "kindAudio": {
+    "message": "Ses"
+  },
+  "kindImage": {
+    "message": "Resim"
+  },
+  "kindStream": {
+    "message": "Akış"
+  },
+  "kindDocument": {
+    "message": "Belge"
+  },
+  "kindArchive": {
+    "message": "Arşiv"
+  },
+  "kindProgram": {
+    "message": "Program"
+  },
+  "kindOther": {
+    "message": "Diğer"
+  },
+  "pxWide": {
+    "message": "$1 px genişlik"
+  },
+  "onScreen": {
+    "message": "$1 (ekrandaki)"
+  },
+  "sending": {
+    "message": "Gönderiliyor…"
+  },
+  "sentToApp": {
+    "message": "Sağanak'a gönderildi"
+  },
+  "fallbackFirefox": {
+    "message": "Sağanak'a ulaşılamadı; Firefox ile indiriliyor"
+  },
+  "downloadFailedReason": {
+    "message": "İndirilemedi: $1"
+  },
+  "streamUnsupported": {
+    "message": "Bu akış indirilemiyor (DRM ya da canlı yayın)"
+  },
+  "downloadFailed": {
+    "message": "İndirilemedi"
+  },
+  "subtitlesEmbedded": {
+    "message": "Altyazı · videoya gömülür"
+  },
+  "subtitleN": {
+    "message": "Altyazı $1"
+  },
+  "qualityPick": {
+    "message": "Kalite · tıklayınca indirilir"
+  },
+  "download": {
+    "message": "İndir"
+  },
+  "playingAs": {
+    "message": "oynatılan: $1"
+  },
+  "playingOnPage": {
+    "message": "sayfada oynatılıyor"
+  },
+  "segmentsN": {
+    "message": "$1 parça"
+  },
+  "drmProtected": {
+    "message": "DRM korumalı"
+  },
+  "aesEncrypted": {
+    "message": "AES şifreli"
+  },
+  "viaPlayer": {
+    "message": "oynatıcıdan bulundu"
+  },
+  "viaDeep": {
+    "message": "bağlantılı sayfadan"
+  },
+  "blobNote": {
+    "message": "akış (doğrudan indirilemez)"
+  },
+  "viaNetwork": {
+    "message": "ağdan"
+  },
+  "audioLabel": {
+    "message": "Ses:"
+  },
+  "subtitlesLabel": {
+    "message": "Altyazı:"
+  },
+  "subtitlesTitle": {
+    "message": "Seçilen altyazılar videonun içine gömülür"
+  },
+  "countSelected": {
+    "message": "$1 / $2 seçili"
+  },
+  "countItems": {
+    "message": "$1 öğe"
+  },
+  "downloadN": {
+    "message": "$1 öğeyi indir"
+  },
+  "downloadSelected": {
+    "message": "Seçilenleri indir"
+  },
+  "deepTitle": {
+    "message": "Bağlantılı sayfaları da tara"
+  },
+  "deepStop": {
+    "message": "Derin taramayı durdur"
+  },
+  "deepFound": {
+    "message": " · $1 yeni öğe"
+  },
+  "deepRunning": {
+    "message": "Bağlantılı sayfalar taranıyor: $1/$2$3 (durdurmak için ⇶)"
+  },
+  "deepCancelled": {
+    "message": "Derin tarama durduruldu: $1 sayfa$2"
+  },
+  "deepDone": {
+    "message": "Derin tarama bitti: $1 sayfa$2"
+  },
+  "copied": {
+    "message": "$1 bağlantı kopyalandı"
+  },
+  "phoneSent": {
+    "message": "$1 öğe telefona gönderildi"
+  },
+  "phoneFailed": {
+    "message": "Telefona gönderilemedi: $1"
+  },
+  "sentWithCookies": {
+    "message": "Sağanak'a gönderildi · $1 çerezle"
+  },
+  "sentNoCookies": {
+    "message": "Sağanak'a gönderildi · bu alan adı için çerez yok"
+  },
+  "sendFailed": {
+    "message": "Gönderilemedi: $1"
+  },
+  "sentN": {
+    "message": "$1 öğe Sağanak'a gönderildi"
+  },
+  "firefoxStarted": {
+    "message": "Sağanak'a ulaşılamadı ($1) · $2 indirme Firefox ile başladı"
+  },
+  "nothingToDownload": {
+    "message": "İndirilecek dosya yok"
+  },
+  "skippedStreams": {
+    "message": "$1 · $2 akış indirilemiyor (DRM, canlı yayın ya da Firefox ile)"
+  },
+  "popupScroll": {
+    "message": "Sayfayı kaydırarak tara"
+  },
+  "popupExpand": {
+    "message": "Tam sayfada aç"
+  },
+  "popupRescan": {
+    "message": "Yeniden tara"
+  },
+  "popupOptions": {
+    "message": "Ayarlar"
+  },
+  "popupLink": {
+    "message": "Bağlantı yapıştır: çerezleriyle Sağanak'a gönderilir"
+  },
+  "popupSend": {
+    "message": "Gönder"
+  },
+  "popupOverlay": {
+    "message": "Sayfadaki öğelerin üstünde \"Sağanak ile indir\" düğmesi"
+  },
+  "popupSearch": {
+    "message": "Ad, adres ya da alan adında ara"
+  },
+  "popupMinSize": {
+    "message": "En az"
+  },
+  "anySize": {
+    "message": "her boyut"
+  },
+  "resolution": {
+    "message": "Çözünürlük"
+  },
+  "allSizes": {
+    "message": "hepsi"
+  },
+  "popupEmpty": {
+    "message": "Bu sayfada indirilebilir bir şey bulunamadı. Sayfayı kaydırarak taramayı deneyin."
+  },
+  "installMissing": {
+    "message": "Sağanak kurulu değil ya da Firefox bağlantısı bozuk."
+  },
+  "installDownload": {
+    "message": "Sağanak'ı indir"
+  },
+  "installRepair": {
+    "message": "; kuruluysa uygulamada Ayarlar → Hakkında → \"Firefox bağlantısını onar\"."
+  },
+  "copyLinks": {
+    "message": "Bağlantıları kopyala"
+  },
+  "optTakeoverTitle": {
+    "message": "İndirmeleri devralma"
+  },
+  "optTakeover": {
+    "message": "Firefox'un başlattığı indirmeleri Sağanak'a aktar"
+  },
+  "optTakeoverHelp": {
+    "message": "Bağlantıya Alt ya da Shift basılıyken tıklayınca indirme Firefox'ta kalır. Sağanak'a ulaşılamazsa indirme Firefox'ta sürer."
+  },
+  "optExtensions": {
+    "message": "Uzantılar"
+  },
+  "optMinSize": {
+    "message": "En küçük boyut (MB, 0: sınır yok)"
+  },
+  "optExcluded": {
+    "message": "Devralınmayacak alan adları"
+  },
+  "optExcludedPlaceholder": {
+    "message": "ornek.com"
+  },
+  "optFiltersTitle": {
+    "message": "Liste süzgeçlerinin varsayılanı"
+  },
+  "optMinSizeFilter": {
+    "message": "En az boyut"
+  },
+  "optOverlayTitle": {
+    "message": "Öğelerin üstündeki düğme"
+  },
+  "optOverlayHelp": {
+    "message": "Eklenti penceresinden sekme başına açılan \"Sağanak ile indir\" düğmesinin yeri."
+  },
+  "optPosition": {
+    "message": "Konum"
+  },
+  "optOuter": {
+    "message": "Dış sağ köşe (öğenin üstünde)"
+  },
+  "optInner": {
+    "message": "İç sağ köşe (öğenin içinde)"
+  },
+  "optDeepTitle": {
+    "message": "Derin tarama"
+  },
+  "optDeepHelp": {
+    "message": "Sayfadaki aynı siteye ait bağlantılar açılıp onlardaki dosyalar da listeye eklenir."
+  },
+  "optLevel": {
+    "message": "Seviye"
+  },
+  "optLevel1": {
+    "message": "1 (yalnızca bağlantılı sayfalar)"
+  },
+  "optLevel2": {
+    "message": "2 (onların bağlantıları da)"
+  },
+  "optMaxPages": {
+    "message": "En çok sayfa"
+  },
+  "optPhoneTitle": {
+    "message": "Telefona gönderme"
+  },
+  "optPhoneHelp": {
+    "message": "Telefonda Sağanak → Ayarlar → Ağ → \"Bilgisayardan bağlantı al\" açılınca gösterilen adres ve kodu girin. Telefon ve bilgisayar aynı Wi-Fi ağında olmalıdır. Bağlantılar çerezleriyle birlikte yerel ağdan şifresiz gönderilir."
+  },
+  "optPhoneTitleAndroid": {
+    "message": "Bu telefondaki Sağanak"
+  },
+  "optPhoneHelpAndroid": {
+    "message": "Sağanak → Ayarlar → Ağ → \"Bilgisayardan bağlantı al\" açılınca gösterilen kodu girin. Adres boş kalabilir; eklenti bu telefondaki uygulamaya bağlanır."
+  },
+  "optAddress": {
+    "message": "Adres"
+  },
+  "optCode": {
+    "message": "Kod"
+  },
+  "optTest": {
+    "message": "Bağlantıyı dene"
+  },
+  "optTesting": {
+    "message": "Deneniyor…"
+  },
+  "optConnected": {
+    "message": "Bağlandı: $1 (Sağanak $2)"
+  },
+  "optNotConnected": {
+    "message": "Bağlanılamadı: $1"
+  },
+  "optReset": {
+    "message": "Varsayılanlara dön"
+  },
+  "optSaved": {
+    "message": "Kaydedildi"
+  }
+}

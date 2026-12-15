@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html>
 <head>
   <meta charset="utf-8">
   <link rel="stylesheet" href="popup.css">
@@ -11,38 +11,38 @@
       <span id="page" class="muted"></span>
     </div>
     <div class="actions">
-      <button id="scroll" class="icon" title="Sayfayı kaydırarak tara">⇣</button>
-      <button id="deep" class="icon" title="Bağlantılı sayfaları da tara">⇶</button>
-      <button id="expand" class="icon" title="Tam sayfada aç">⤢</button>
-      <button id="rescan" class="icon" title="Yeniden tara">↻</button>
-      <button id="options" class="icon" title="Ayarlar">⚙</button>
+      <button id="scroll" class="icon" data-i18n-title="popupScroll">⇣</button>
+      <button id="deep" class="icon" data-i18n-title="deepTitle">⇶</button>
+      <button id="expand" class="icon" data-i18n-title="popupExpand">⤢</button>
+      <button id="rescan" class="icon" data-i18n-title="popupRescan">↻</button>
+      <button id="options" class="icon" data-i18n-title="popupOptions">⚙</button>
     </div>
   </header>
 
   <form id="linkForm" class="link">
-    <input id="link" type="url" placeholder="Bağlantı yapıştır: çerezleriyle Sağanak'a gönderilir" required>
-    <button id="sendLink" class="tonal" type="submit">Gönder</button>
+    <input id="link" type="url" data-i18n-placeholder="popupLink" required>
+    <button id="sendLink" class="tonal" type="submit" data-i18n="popupSend"></button>
   </form>
   <p id="linkStatus" class="link-status muted" hidden></p>
 
-  <label class="overlay-toggle"><input id="overlay" type="checkbox"> Sayfadaki öğelerin üstünde "Sağanak ile indir" düğmesi</label>
+  <label class="overlay-toggle"><input id="overlay" type="checkbox"> <span data-i18n="popupOverlay"></span></label>
 
   <nav id="kinds"></nav>
 
   <section class="filters">
-    <input id="search" type="search" placeholder="Ad, adres ya da alan adında ara">
-    <label>En az
+    <input id="search" type="search" data-i18n-placeholder="popupSearch">
+    <label><span data-i18n="popupMinSize"></span>
       <select id="minSize">
-        <option value="0">her boyut</option>
+        <option value="0" data-i18n="anySize"></option>
         <option value="102400">100 KB</option>
         <option value="1048576">1 MB</option>
         <option value="10485760">10 MB</option>
         <option value="104857600">100 MB</option>
       </select>
     </label>
-    <label>Çözünürlük
+    <label><span data-i18n="resolution"></span>
       <select id="minDim">
-        <option value="0">hepsi</option>
+        <option value="0" data-i18n="allSizes"></option>
         <option value="200">200 px</option>
         <option value="500">500 px</option>
         <option value="1000">1000 px</option>
@@ -57,16 +57,15 @@
   </div>
 
   <ul id="list"></ul>
-  <p id="empty" class="empty" hidden>Bu sayfada indirilebilir bir şey bulunamadı. Sayfayı kaydırarak taramayı deneyin.</p>
+  <p id="empty" class="empty" hidden data-i18n="popupEmpty"></p>
 
-  <p id="install" class="install" hidden>Sağanak kurulu değil ya da Firefox bağlantısı bozuk.
-    <a href="https://github.com/bilektugrul/Saganak/releases/latest" target="_blank">Sağanak'ı indir</a>; kuruluysa
-    uygulamada Ayarlar → Hakkında → "Firefox bağlantısını onar".</p>
+  <p id="install" class="install" hidden><span data-i18n="installMissing"></span>
+    <a href="https://github.com/bilektugrul/Saganak/releases/latest" target="_blank" data-i18n="installDownload"></a><span data-i18n="installRepair"></span></p>
 
   <footer>
-    <button id="copy" class="tonal">Bağlantıları kopyala</button>
-    <button id="phone" class="tonal" hidden>Telefona gönder</button>
-    <button id="download" class="filled">Seçilenleri indir</button>
+    <button id="copy" class="tonal" data-i18n="copyLinks"></button>
+    <button id="phone" class="tonal" hidden data-i18n="menuPhone"></button>
+    <button id="download" class="filled" data-i18n="downloadSelected"></button>
   </footer>
 
   <script src="common.js"></script>

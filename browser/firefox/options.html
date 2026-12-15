@@ -1,80 +1,78 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html>
 <head>
   <meta charset="utf-8">
   <link rel="stylesheet" href="options.css">
 </head>
 <body>
-  <h2>İndirmeleri devralma</h2>
-  <label class="row"><input id="takeover" type="checkbox"> Firefox'un başlattığı indirmeleri Sağanak'a aktar</label>
-  <p class="muted">Bağlantıya Alt ya da Shift basılıyken tıklayınca indirme Firefox'ta kalır. Sağanak'a ulaşılamazsa
-    indirme Firefox'ta sürer.</p>
-  <label>Uzantılar
+  <h2 data-i18n="optTakeoverTitle"></h2>
+  <label class="row"><input id="takeover" type="checkbox"> <span data-i18n="optTakeover"></span></label>
+  <p class="muted" data-i18n="optTakeoverHelp"></p>
+  <label><span data-i18n="optExtensions"></span>
     <textarea id="takeoverExtensions" rows="4"></textarea>
   </label>
-  <label>En küçük boyut (MB, 0: sınır yok)
+  <label><span data-i18n="optMinSize"></span>
     <input id="takeoverMinSizeMb" type="number" min="0" step="1">
   </label>
-  <label>Devralınmayacak alan adları
-    <textarea id="takeoverExcluded" rows="3" placeholder="ornek.com"></textarea>
+  <label><span data-i18n="optExcluded"></span>
+    <textarea id="takeoverExcluded" rows="3" data-i18n-placeholder="optExcludedPlaceholder"></textarea>
   </label>
 
-  <h2>Liste süzgeçlerinin varsayılanı</h2>
-  <label>En az boyut
+  <h2 data-i18n="optFiltersTitle"></h2>
+  <label><span data-i18n="optMinSizeFilter"></span>
     <select id="popupMinSize">
-      <option value="0">her boyut</option>
+      <option value="0" data-i18n="anySize"></option>
       <option value="102400">100 KB</option>
       <option value="1048576">1 MB</option>
       <option value="10485760">10 MB</option>
       <option value="104857600">100 MB</option>
     </select>
   </label>
-  <label>Çözünürlük
+  <label><span data-i18n="resolution"></span>
     <select id="popupMinDim">
-      <option value="0">hepsi</option>
+      <option value="0" data-i18n="allSizes"></option>
       <option value="200">200 px</option>
       <option value="500">500 px</option>
       <option value="1000">1000 px</option>
     </select>
   </label>
 
-  <h2>Öğelerin üstündeki düğme</h2>
-  <p class="muted">Eklenti penceresinden sekme başına açılan "Sağanak ile indir" düğmesinin yeri.</p>
-  <label>Konum
+  <h2 data-i18n="optOverlayTitle"></h2>
+  <p class="muted" data-i18n="optOverlayHelp"></p>
+  <label><span data-i18n="optPosition"></span>
     <select id="overlayPosition">
-      <option value="outer">Dış sağ köşe (öğenin üstünde)</option>
-      <option value="inner">İç sağ köşe (öğenin içinde)</option>
+      <option value="outer" data-i18n="optOuter"></option>
+      <option value="inner" data-i18n="optInner"></option>
     </select>
   </label>
 
-  <h2>Derin tarama</h2>
-  <p class="muted">Sayfadaki aynı siteye ait bağlantılar açılıp onlardaki dosyalar da listeye eklenir.</p>
-  <label>Seviye
+  <h2 data-i18n="optDeepTitle"></h2>
+  <p class="muted" data-i18n="optDeepHelp"></p>
+  <label><span data-i18n="optLevel"></span>
     <select id="deepDepth">
-      <option value="1">1 (yalnızca bağlantılı sayfalar)</option>
-      <option value="2">2 (onların bağlantıları da)</option>
+      <option value="1" data-i18n="optLevel1"></option>
+      <option value="2" data-i18n="optLevel2"></option>
     </select>
   </label>
-  <label>En çok sayfa
+  <label><span data-i18n="optMaxPages"></span>
     <input id="deepMaxPages" type="number" min="1" max="500" step="10">
   </label>
 
-  <h2 id="phoneTitle">Telefona gönderme</h2>
-  <p id="phoneHelp" class="muted">Telefonda Sağanak → Ayarlar → Ağ → "Bilgisayardan bağlantı al" açılınca gösterilen adres ve kodu girin.
-    Telefon ve bilgisayar aynı Wi-Fi ağında olmalıdır. Bağlantılar çerezleriyle birlikte yerel ağdan şifresiz gönderilir.</p>
-  <label>Adres
+  <h2 id="phoneTitle" data-i18n="optPhoneTitle"></h2>
+  <p id="phoneHelp" class="muted" data-i18n="optPhoneHelp"></p>
+  <label><span data-i18n="optAddress"></span>
     <input id="phoneAddress" type="text" placeholder="192.168.1.23:48733">
   </label>
-  <label>Kod
+  <label><span data-i18n="optCode"></span>
     <input id="phoneCode" type="text" inputmode="numeric" maxlength="6" placeholder="123456">
   </label>
   <div class="actions">
-    <button id="phoneTest" type="button">Bağlantıyı dene</button>
+    <button id="phoneTest" type="button" data-i18n="optTest"></button>
     <span id="phoneResult" class="muted"></span>
   </div>
 
   <div class="actions">
-    <button id="reset" type="button">Varsayılanlara dön</button>
+    <button id="reset" type="button" data-i18n="optReset"></button>
     <span id="saved" class="muted"></span>
   </div>
 

@@ -1,8 +1,8 @@
 "use strict";
 
-// Sayfanın kendi bağlamında (MAIN world) çalışır. Videolar çoğu zaman MediaSource ile "blob:" adresinden oynatılır;
-// gerçek kaynak, sayfanın fetch/XHR ile indirdiği manifest (HLS/DASH) ya da parçalardır. Bu betik oynatıcının
-// kullandığı API'leri sarar, hangi blob'un hangi manifest ve parçalardan beslendiğini içerik betiğine bildirir.
+// Runs in the page's own context (MAIN world). Videos often play from a "blob:" address via MediaSource; the real
+// source is the manifest (HLS/DASH) or segments the page fetches with fetch/XHR. This script wraps the APIs the player
+// uses and tells the content script which blob is fed from which manifest and segments.
 (() => {
   if (window.__saganakHook) return;
   window.__saganakHook = true;
@@ -14,15 +14,15 @@
   const sources = new WeakMap(); // MediaSource → { id, blob, mimes: [], segments: [] }
   const bufferUrls = new WeakMap(); // ArrayBuffer → istenen adres
   const bufferOwner = new WeakMap(); // SourceBuffer → MediaSource
-  const streamUrls = new WeakMap(); // yanıt gövdesi (ReadableStream) → istenen adres
-  const finished = []; // gövdesi parça parça okunup biten yanıtlar: { url, bytes, at }
-  const aliases = new Map(); // parça adresinin yolu → sayfa verisindeki tek dosya
+  const streamUrls = new WeakMap(); // response body (ReadableStream) → requested address
+  const finished = []; // responses whose body was read in chunks and finished: { url, bytes, at }
+  const aliases = new Map(); // segment address path → single file in the page data
   let nextId = 1;
 
   function post(data) {
     try {
       window.postMessage({ [TAG]: true, ...data }, "*");
-    } catch (e) { /* sayfa kapanıyor */ }
+    } catch (e) { /* page is closing */ }
   }
 
   function absolute(url) {
@@ -36,7 +36,7 @@
     return head.startsWith("#EXTM3U") || /^<\?xml[^>]*>\s*<MPD|^<MPD/i.test(head);
   }
 
-  /** Adı ve türü manifest demese de içeriğine bakılacak yanıtlar (ör. ".txt", "text/plain", uzantısız adres). */
+  /** Responses whose content is checked even if name and type don't say manifest (e.g. ".txt", "text/plain", no extension). */
   function worthSniffing(type, length) {
     if (length > 2_000_000) return false;
     return !type || /text\/|json|mpegurl|dash|xml/i.test(type);
@@ -44,7 +44,7 @@
 
   const MANIFEST_MAGIC = [0x23, 0x45, 0x58, 0x54, 0x4d, 0x33, 0x55]; // "#EXTM3U"
 
-  /** İkili olarak okunan bir yanıt aslında HLS listesi mi? (Bazı oynatıcılar listeyi de arraybuffer ile alır.) */
+  /** Is a response read as binary actually an HLS playlist? (Some players fetch the playlist as an arraybuffer too.) */
   function sniffBuffer(url, buf) {
     try {
       if (!buf || buf.byteLength < 7 || buf.byteLength > 5_000_000) return;
@@ -60,9 +60,9 @@
   }
 
   /**
-   * Bazı oynatıcılar (ör. Instagram) gövdeyi parça parça okuyup birleştirdikten sonra videoya ekler; eklenen veri
-   * yeni bir bellek alanı olduğu için adresi kaybolur. Boyutu, yakın zamanda okunması biten bir yanıtla eşleşirse
-   * o yanıtın adresi kullanılır.
+   * Some players (e.g. Instagram) read the body in chunks and join them before adding to the video; the added data is a
+   * new memory area, so its address is lost. If its size matches a response that finished reading recently, that
+   * response's address is used.
    */
   function finishedUrl(length) {
     const now = Date.now();
@@ -95,16 +95,16 @@
             finished.push({ url, bytes, at: Date.now() });
             if (finished.length > 60) finished.shift();
           }
-        } catch (e) { /* okumayı asla bozma */ }
+        } catch (e) { /* never break reading */ }
         return r;
       });
     };
     return reader;
   };
 
-  // --- Sayfa verisindeki videolar ---
-  // Instagram ve Facebook oynatıcıya DASH parçalarını verir; aynı verideki "video_versions" ise sesiyle birlikte tek
-  // dosyadır. Parçaların adresleri o dosyaya bağlanır.
+  // --- Videos in the page data ---
+  // Instagram and Facebook give the player DASH segments; the "video_versions" in the same data is a single file with
+  // audio. Segment addresses are linked to that file.
 
   function scanMediaJson(text) {
     if (!text || text.indexOf("video_versions") < 0) return;
@@ -134,7 +134,7 @@
         const title = [user, caption].filter(Boolean).join(" - ");
         const alias = { url: best.url, width: best.width || node.original_width || 0, height: best.height || node.original_height || 0, title };
         for (const rep of reps) {
-          try { aliases.set(new URL(rep).pathname, alias); } catch (e) { /* geçersiz adres */ }
+          try { aliases.set(new URL(rep).pathname, alias); } catch (e) { /* invalid address */ }
         }
       }
     }
@@ -161,9 +161,9 @@
     }).observe(document.documentElement, { childList: true, subtree: true });
   }, { once: true });
 
-  // --- Oynatıcıların altyazıları ---
-  // Altyazı dosyaları ağda adsız görünür (ör. ".../vtt/k/…"); dilleri oynatıcının kendi listesinden okunur:
-  // JW Player'ın parça listesi ve videolardaki <track> öğeleri (Video.js ve Plyr de bunları kullanır).
+  // --- Player subtitles ---
+  // Subtitle files look nameless on the network (e.g. ".../vtt/k/…"); their languages are read from the player's own list:
+  // JW Player's track list and <track> elements in videos (Video.js and Plyr use those too).
 
   let lastSubtitles = "";
 
@@ -185,7 +185,7 @@
           }
         }
       }
-    } catch (e) { /* oynatıcı hazır değil */ }
+    } catch (e) { /* player not ready */ }
     for (const t of document.querySelectorAll("video track[src], audio track[src]")) {
       const kind = (t.getAttribute("kind") || "subtitles").toLowerCase();
       if (kind === "subtitles" || kind === "captions") add(t.src, t.label, t.srclang, t.default);
@@ -201,7 +201,7 @@
     post({ kind: "subtitles", list });
   }
 
-  // Oynatıcılar altyazı listesini kurulumdan ya da ilk oynatmadan sonra doldurur; kısa bir süre aralıklarla bakılır.
+  // Players fill their subtitle list after setup or the first play; it's checked at intervals for a short while.
   let subtitleChecks = 0;
   const subtitleTimer = setInterval(() => {
     reportSubtitles();
@@ -210,7 +210,7 @@
   document.addEventListener("play", reportSubtitles, true);
   document.addEventListener("loadedmetadata", reportSubtitles, true);
 
-  // --- MediaSource ve blob eşleşmesi ---
+  // --- MediaSource and blob matching ---
 
   const origCreateObjectURL = URL.createObjectURL;
   URL.createObjectURL = function (obj) {
@@ -245,14 +245,14 @@
         const info = ms && sources.get(ms);
         if (url && info && info.segments.length < 400 && !info.segments.includes(url)) {
           info.segments.push(url);
-          // İlk birkaç parça eşleşme için yeterli; sonrası seyrek bildirilir.
+          // The first few segments are enough for matching; later ones are reported sparsely.
           if (info.segments.length <= 6 || info.segments.length % 50 === 0) {
             let alias = null;
-            try { alias = aliases.get(new URL(url).pathname) || null; } catch (e) { /* geçersiz adres */ }
+            try { alias = aliases.get(new URL(url).pathname) || null; } catch (e) { /* invalid address */ }
             post({ kind: "segment", id: info.id, blob: info.blob || null, url, mimes: info.mimes, alias });
           }
         }
-      } catch (e) { /* oynatmayı asla bozma */ }
+      } catch (e) { /* never break playback */ }
       return origAppend.apply(this, arguments);
     };
   }
@@ -283,7 +283,7 @@
             return buf;
           });
         };
-      } catch (e) { /* yanıtı olduğu gibi bırak */ }
+      } catch (e) { /* leave the response as is */ }
       return resp;
     });
   };
@@ -312,8 +312,8 @@
     return origSend.apply(this, arguments);
   };
 
-  // Sayfanın kendi "load" işleyicisi bizimkinden önce çalışıp veriyi hemen videoya ekleyebilir; bu yüzden ikili yanıtın
-  // adresi, sayfa yanıtı okuduğu anda kaydedilir.
+  // The page's own "load" handler may run before ours and add the data to the video right away; so the address of a
+  // binary response is recorded the moment the page reads the response.
   const responseGetter = Object.getOwnPropertyDescriptor(XMLHttpRequest.prototype, "response");
   if (responseGetter && responseGetter.get) {
     Object.defineProperty(XMLHttpRequest.prototype, "response", {

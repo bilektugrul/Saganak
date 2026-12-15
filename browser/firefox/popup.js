@@ -1,8 +1,10 @@
 "use strict";
 
+localize(document);
+
 const KIND_LABELS = {
-  all: "Tümü", video: "Video", audio: "Ses", image: "Resim", stream: "Akış",
-  document: "Belge", archive: "Arşiv", program: "Program", other: "Diğer",
+  all: i18n("kindAll"), video: i18n("kindVideo"), audio: i18n("kindAudio"), image: i18n("kindImage"), stream: i18n("kindStream"),
+  document: i18n("kindDocument"), archive: i18n("kindArchive"), program: i18n("kindProgram"), other: i18n("kindOther"),
 };
 
 const state = {
@@ -13,7 +15,7 @@ const state = {
   kind: "all",
   selected: new Set(),
   variant: new Map(),
-  // Akış adresi → seçilen ses izlerinin adları / gömülecek altyazıların adresleri.
+  // Stream address → names of chosen audio tracks / addresses of subtitles to embed.
   audio: new Map(),
   subs: new Map(),
 };
@@ -66,24 +68,24 @@ function duration(sec) {
 function describe(i) {
   const parts = [];
   if (i.kind === "stream") {
-    parts.push(i.streamType || "Akış");
-    if (i.playing) parts.push(i.playingLabel ? `oynatılan: ${i.playingLabel}` : "sayfada oynatılıyor");
+    parts.push(i.streamType || i18n("kindStream"));
+    if (i.playing) parts.push(i.playingLabel ? i18n("playingAs", i.playingLabel) : i18n("playingOnPage"));
     if (i.duration) parts.push(duration(i.duration));
     if (i.size > 0) parts.push("~" + formatBytes(i.size));
-    if (i.segments) parts.push(`${i.segments} parça`);
-    if (i.drm) parts.push("DRM korumalı");
-    else if (i.encrypted) parts.push("AES şifreli");
+    if (i.segments) parts.push(i18n("segmentsN", i.segments));
+    if (i.drm) parts.push(i18n("drmProtected"));
+    else if (i.encrypted) parts.push(i18n("aesEncrypted"));
     parts.push(host(i.url));
     return parts.join(" · ");
   }
   if (i.size > 0) parts.push(formatBytes(i.size));
   if (i.width && i.height) parts.push(`${i.width}×${i.height}`);
   if (i.duration) parts.push(duration(i.duration));
-  if (i.via === "mse") parts.push("oynatıcıdan bulundu");
-  if (i.via === "deep") parts.push("bağlantılı sayfadan");
-  if (i.url.startsWith("blob:")) parts.push("akış (doğrudan indirilemez)");
+  if (i.via === "mse") parts.push(i18n("viaPlayer"));
+  if (i.via === "deep") parts.push(i18n("viaDeep"));
+  if (i.url.startsWith("blob:")) parts.push(i18n("blobNote"));
   parts.push(host(i.url));
-  if (i.source === "network") parts.push("ağdan");
+  if (i.source === "network") parts.push(i18n("viaNetwork"));
   return parts.join(" · ");
 }
 
@@ -155,7 +157,7 @@ function chip(text, on, onClick) {
   return el;
 }
 
-/** Ses izleri (hepsi seçili gelir, en az biri kalır) ve videoya gömülecek altyazılar (oynatıcının varsayılanı seçili gelir). */
+/** Audio tracks (all selected, at least one stays) and subtitles to embed in the video (the player's default selected). */
 function trackPickers(item) {
   const rows = [];
   const { audio, subtitles } = item.tracks;
@@ -164,7 +166,7 @@ function trackPickers(item) {
     const picked = state.audio.get(item.url);
     const row = document.createElement("div");
     row.className = "tracks";
-    row.append(Object.assign(document.createElement("span"), { textContent: "Ses:" }));
+    row.append(Object.assign(document.createElement("span"), { textContent: i18n("audioLabel") }));
     for (const name of audio) {
       row.append(chip(name, picked.has(name), () => {
         if (!picked.has(name)) return picked.add(name), true;
@@ -179,8 +181,8 @@ function trackPickers(item) {
     const picked = state.subs.get(item.url);
     const row = document.createElement("div");
     row.className = "tracks";
-    row.title = "Seçilen altyazılar videonun içine gömülür";
-    row.append(Object.assign(document.createElement("span"), { textContent: "Altyazı:" }));
+    row.title = i18n("subtitlesTitle");
+    row.append(Object.assign(document.createElement("span"), { textContent: i18n("subtitlesLabel") }));
     subtitles.forEach((s, i) => {
       row.append(chip(s.label || s.language || `${i + 1}`, picked.has(s.url), () => {
         if (picked.has(s.url)) picked.delete(s.url);
@@ -193,7 +195,7 @@ function trackPickers(item) {
   return rows;
 }
 
-/** Gönderilecek adres: akışta seçilen kalite (seçilmediyse en iyisi), diğerlerinde kendisi; akışta seçilen izlerle. */
+/** The address to send: the chosen quality for a stream (the best if none), the item itself otherwise; with the stream's chosen tracks. */
 function target(item) {
   const t = variantTarget(item, state.variant.get(item.url));
   if (t.kind !== "stream" || !item.tracks) return t;
@@ -212,11 +214,11 @@ function renderSelection() {
   $("all").checked = visible.length > 0 && chosen.length === visible.length;
   $("all").indeterminate = chosen.length > 0 && chosen.length < visible.length;
   $("summary").textContent = chosen.length
-    ? `${chosen.length} / ${visible.length} seçili${total ? " · " + formatBytes(total) : ""}`
-    : `${visible.length} öğe`;
+    ? i18n("countSelected", chosen.length, visible.length) + (total ? " · " + formatBytes(total) : "")
+    : i18n("countItems", visible.length);
   $("download").disabled = chosen.length === 0;
   $("copy").disabled = visible.length === 0;
-  $("download").textContent = chosen.length ? `${chosen.length} öğeyi indir` : "Seçilenleri indir";
+  $("download").textContent = chosen.length ? i18n("downloadN", chosen.length) : i18n("downloadSelected");
 }
 
 function render() {
@@ -235,12 +237,12 @@ async function load() {
 
 function showDeep(s) {
   const el = $("deepStatus");
-  if (!s) { el.hidden = true; $("deep").title = "Bağlantılı sayfaları da tara"; return; }
+  if (!s) { el.hidden = true; $("deep").title = i18n("deepTitle"); return; }
   el.hidden = false;
-  const found = s.found ? ` · ${s.found} yeni öğe` : "";
-  el.textContent = s.running ? `Bağlantılı sayfalar taranıyor: ${s.done}/${s.total}${found} (durdurmak için ⇶)`
-    : `${s.cancelled ? "Derin tarama durduruldu" : "Derin tarama bitti"}: ${s.done} sayfa${found}`;
-  $("deep").title = s.running ? "Derin taramayı durdur" : "Bağlantılı sayfaları da tara";
+  const found = s.found ? i18n("deepFound", s.found) : "";
+  el.textContent = s.running ? i18n("deepRunning", s.done, s.total, found)
+    : i18n(s.cancelled ? "deepCancelled" : "deepDone", s.done, found);
+  $("deep").title = i18n(s.running ? "deepStop" : "deepTitle");
   state.deepRunning = s.running;
 }
 
@@ -297,16 +299,16 @@ async function init() {
     const chosen = filtered().filter((i) => state.selected.has(i.url));
     const urls = (chosen.length ? chosen : filtered()).map((i) => { const t = target(i); return t.variantUrl || t.url; });
     await navigator.clipboard.writeText(urls.join("\n"));
-    $("copy").textContent = `${urls.length} bağlantı kopyalandı`;
+    $("copy").textContent = i18n("copied", urls.length);
   };
-  // Android'de uygulama zaten bu telefonda; "Sağanak ile indir" ona gönderir.
+  // On Android the app is already on this phone; "Download with Sağanak" sends to it.
   $("phone").hidden = !phoneTarget(settings) || await onAndroid;
   $("phone").onclick = async () => {
     const chosen = filtered().filter((i) => state.selected.has(i.url));
     $("phone").disabled = true;
     const res = await browser.runtime.sendMessage({ type: "send-phone", items: chosen.map(target), folder: state.title, tabId: state.tabId });
     $("phone").disabled = false;
-    $("phone").textContent = res.ok ? `${res.sent} öğe telefona gönderildi` : `Telefona gönderilemedi: ${res.error}`;
+    $("phone").textContent = res.ok ? i18n("phoneSent", res.sent) : i18n("phoneFailed", res.error);
   };
   $("linkForm").onsubmit = async (e) => {
     e.preventDefault();
@@ -318,9 +320,9 @@ async function init() {
     status.hidden = false;
     if (res.ok) {
       $("link").value = "";
-      status.textContent = res.cookies ? `Sağanak'a gönderildi · ${res.cookies} çerezle` : "Sağanak'a gönderildi · bu alan adı için çerez yok";
+      status.textContent = res.cookies ? i18n("sentWithCookies", res.cookies) : i18n("sentNoCookies");
     } else {
-      status.textContent = `Gönderilemedi: ${res.error}`;
+      status.textContent = i18n("sendFailed", res.error);
     }
     $("install").hidden = res.ok || !res.unreachable;
   };
@@ -330,14 +332,14 @@ async function init() {
     $("download").disabled = true;
     const res = await browser.runtime.sendMessage({ type: "download", items: chosen.map(target), folder: state.title, tabId: state.tabId });
     $("download").disabled = false;
-    const head = res.via === "saganak" ? `${res.started} öğe Sağanak'a gönderildi`
-      : res.via === "firefox" ? `Sağanak'a ulaşılamadı (${res.error}) · ${res.started} indirme Firefox ile başladı`
-      : "İndirilecek dosya yok";
+    const head = res.via === "saganak" ? i18n("sentN", res.started)
+      : res.via === "firefox" ? i18n("firefoxStarted", res.error, res.started)
+      : i18n("nothingToDownload");
     $("install").hidden = res.via !== "firefox";
-    $("download").textContent = res.skipped ? `${head} · ${res.skipped} akış indirilemiyor (DRM, canlı yayın ya da Firefox ile)` : head;
+    $("download").textContent = res.skipped ? i18n("skippedStreams", head, res.skipped) : head;
   };
   await load();
-  // Ağdan ve boyut sorgularından gelenler için liste açıkken tazelenir.
+  // The list refreshes while open for what comes from the network and size queries.
   setInterval(async () => {
     const before = state.items.length;
     const res = await browser.runtime.sendMessage({ type: "list", tabId: state.tabId });

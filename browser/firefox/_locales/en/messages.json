@@ -1,0 +1,371 @@
+{
+  "extDescription": {
+    "message": "Finds the videos, audio, photos and files on a page and downloads the ones you pick with Sağanak."
+  },
+  "decimalSeparator": {
+    "message": "."
+  },
+  "defaultLabel": {
+    "message": "Default"
+  },
+  "errInvalidLink": {
+    "message": "invalid link"
+  },
+  "errHttpOnly": {
+    "message": "only http and https links"
+  },
+  "errWrongCode": {
+    "message": "wrong code"
+  },
+  "errTooManyCodes": {
+    "message": "too many wrong codes; try again in a minute"
+  },
+  "errPhoneNoReply": {
+    "message": "the phone didn't respond (is it on the same Wi-Fi with the setting on?)"
+  },
+  "errPhoneUnreachable": {
+    "message": "couldn't reach the phone"
+  },
+  "errPhoneNotSet": {
+    "message": "phone not set up"
+  },
+  "errNothingToSend": {
+    "message": "no files to send"
+  },
+  "errEnterCode": {
+    "message": "enter the code from the app in the extension settings"
+  },
+  "errEnableReceiving": {
+    "message": "turn on receiving links in the app under Settings → Network"
+  },
+  "errAppRefused": {
+    "message": "the app didn't accept the request"
+  },
+  "errCodeNeeded": {
+    "message": "code needed"
+  },
+  "errAddressCodeNeeded": {
+    "message": "address and code needed"
+  },
+  "errUnresolved": {
+    "message": "stream not recognised yet; play the video for a few seconds and try again"
+  },
+  "notRecognised": {
+    "message": "stream not recognised yet"
+  },
+  "menuDownload": {
+    "message": "Download with Sağanak"
+  },
+  "menuPhone": {
+    "message": "Send to phone"
+  },
+  "menuGrabPage": {
+    "message": "Grab all media on the page"
+  },
+  "kindAll": {
+    "message": "All"
+  },
+  "kindVideo": {
+    "message": "Video"
+  },
+  "kindAudio": {
+    "message": "Audio"
+  },
+  "kindImage": {
+    "message": "Image"
+  },
+  "kindStream": {
+    "message": "Stream"
+  },
+  "kindDocument": {
+    "message": "Document"
+  },
+  "kindArchive": {
+    "message": "Archive"
+  },
+  "kindProgram": {
+    "message": "Program"
+  },
+  "kindOther": {
+    "message": "Other"
+  },
+  "pxWide": {
+    "message": "$1 px wide"
+  },
+  "onScreen": {
+    "message": "$1 (on screen)"
+  },
+  "sending": {
+    "message": "Sending…"
+  },
+  "sentToApp": {
+    "message": "Sent to Sağanak"
+  },
+  "fallbackFirefox": {
+    "message": "Couldn't reach Sağanak; downloading with Firefox"
+  },
+  "downloadFailedReason": {
+    "message": "Couldn't download: $1"
+  },
+  "streamUnsupported": {
+    "message": "This stream can't be downloaded (DRM or live)"
+  },
+  "downloadFailed": {
+    "message": "Couldn't download"
+  },
+  "subtitlesEmbedded": {
+    "message": "Subtitles · embedded in the video"
+  },
+  "subtitleN": {
+    "message": "Subtitle $1"
+  },
+  "qualityPick": {
+    "message": "Quality · click to download"
+  },
+  "download": {
+    "message": "Download"
+  },
+  "playingAs": {
+    "message": "playing: $1"
+  },
+  "playingOnPage": {
+    "message": "playing on the page"
+  },
+  "segmentsN": {
+    "message": "$1 segments"
+  },
+  "drmProtected": {
+    "message": "DRM protected"
+  },
+  "aesEncrypted": {
+    "message": "AES encrypted"
+  },
+  "viaPlayer": {
+    "message": "found from the player"
+  },
+  "viaDeep": {
+    "message": "from a linked page"
+  },
+  "blobNote": {
+    "message": "stream (can't be downloaded directly)"
+  },
+  "viaNetwork": {
+    "message": "from the network"
+  },
+  "audioLabel": {
+    "message": "Audio:"
+  },
+  "subtitlesLabel": {
+    "message": "Subtitles:"
+  },
+  "subtitlesTitle": {
+    "message": "Chosen subtitles are embedded in the video"
+  },
+  "countSelected": {
+    "message": "$1 / $2 selected"
+  },
+  "countItems": {
+    "message": "$1 items"
+  },
+  "downloadN": {
+    "message": "Download $1 items"
+  },
+  "downloadSelected": {
+    "message": "Download selected"
+  },
+  "deepTitle": {
+    "message": "Also scan linked pages"
+  },
+  "deepStop": {
+    "message": "Stop deep scan"
+  },
+  "deepFound": {
+    "message": " · $1 new items"
+  },
+  "deepRunning": {
+    "message": "Scanning linked pages: $1/$2$3 (⇶ to stop)"
+  },
+  "deepCancelled": {
+    "message": "Deep scan stopped: $1 pages$2"
+  },
+  "deepDone": {
+    "message": "Deep scan finished: $1 pages$2"
+  },
+  "copied": {
+    "message": "$1 links copied"
+  },
+  "phoneSent": {
+    "message": "$1 items sent to the phone"
+  },
+  "phoneFailed": {
+    "message": "Couldn't send to the phone: $1"
+  },
+  "sentWithCookies": {
+    "message": "Sent to Sağanak · with $1 cookies"
+  },
+  "sentNoCookies": {
+    "message": "Sent to Sağanak · no cookies for this domain"
+  },
+  "sendFailed": {
+    "message": "Couldn't send: $1"
+  },
+  "sentN": {
+    "message": "$1 items sent to Sağanak"
+  },
+  "firefoxStarted": {
+    "message": "Couldn't reach Sağanak ($1) · $2 downloads started in Firefox"
+  },
+  "nothingToDownload": {
+    "message": "Nothing to download"
+  },
+  "skippedStreams": {
+    "message": "$1 · $2 streams can't be downloaded (DRM, live or with Firefox)"
+  },
+  "popupScroll": {
+    "message": "Scan while scrolling the page"
+  },
+  "popupExpand": {
+    "message": "Open in a full page"
+  },
+  "popupRescan": {
+    "message": "Scan again"
+  },
+  "popupOptions": {
+    "message": "Settings"
+  },
+  "popupLink": {
+    "message": "Paste a link: sent to Sağanak with its cookies"
+  },
+  "popupSend": {
+    "message": "Send"
+  },
+  "popupOverlay": {
+    "message": "\"Download with Sağanak\" button over items on the page"
+  },
+  "popupSearch": {
+    "message": "Search by name, address or domain"
+  },
+  "popupMinSize": {
+    "message": "At least"
+  },
+  "anySize": {
+    "message": "any size"
+  },
+  "resolution": {
+    "message": "Resolution"
+  },
+  "allSizes": {
+    "message": "all"
+  },
+  "popupEmpty": {
+    "message": "Nothing downloadable was found on this page. Try scanning while scrolling the page."
+  },
+  "installMissing": {
+    "message": "Sağanak isn't installed or its Firefox connection is broken."
+  },
+  "installDownload": {
+    "message": "Download Sağanak"
+  },
+  "installRepair": {
+    "message": "; if it's installed, use Settings → About → \"Repair Firefox connection\" in the app."
+  },
+  "copyLinks": {
+    "message": "Copy links"
+  },
+  "optTakeoverTitle": {
+    "message": "Taking over downloads"
+  },
+  "optTakeover": {
+    "message": "Send downloads Firefox starts to Sağanak"
+  },
+  "optTakeoverHelp": {
+    "message": "Clicking a link while holding Alt or Shift keeps the download in Firefox. If Sağanak can't be reached, the download continues in Firefox."
+  },
+  "optExtensions": {
+    "message": "Extensions"
+  },
+  "optMinSize": {
+    "message": "Smallest size (MB, 0: no limit)"
+  },
+  "optExcluded": {
+    "message": "Domains not taken over"
+  },
+  "optExcludedPlaceholder": {
+    "message": "example.com"
+  },
+  "optFiltersTitle": {
+    "message": "Default list filters"
+  },
+  "optMinSizeFilter": {
+    "message": "Smallest size"
+  },
+  "optOverlayTitle": {
+    "message": "Button over items"
+  },
+  "optOverlayHelp": {
+    "message": "Where the \"Download with Sağanak\" button, turned on per tab from the extension popup, appears."
+  },
+  "optPosition": {
+    "message": "Position"
+  },
+  "optOuter": {
+    "message": "Outer right corner (above the item)"
+  },
+  "optInner": {
+    "message": "Inner right corner (inside the item)"
+  },
+  "optDeepTitle": {
+    "message": "Deep scan"
+  },
+  "optDeepHelp": {
+    "message": "Links to the same site on the page are opened and their files are added to the list too."
+  },
+  "optLevel": {
+    "message": "Level"
+  },
+  "optLevel1": {
+    "message": "1 (only linked pages)"
+  },
+  "optLevel2": {
+    "message": "2 (their links too)"
+  },
+  "optMaxPages": {
+    "message": "Most pages"
+  },
+  "optPhoneTitle": {
+    "message": "Sending to phone"
+  },
+  "optPhoneHelp": {
+    "message": "On the phone, enter the address and code shown when Sağanak → Settings → Network → \"Receive links from computer\" is on. The phone and the computer must be on the same Wi-Fi network. Links are sent with their cookies over the local network without encryption."
+  },
+  "optPhoneTitleAndroid": {
+    "message": "Sağanak on this phone"
+  },
+  "optPhoneHelpAndroid": {
+    "message": "Enter the code shown when Sağanak → Settings → Network → \"Receive links from computer\" is on. The address can stay empty; the extension connects to the app on this phone."
+  },
+  "optAddress": {
+    "message": "Address"
+  },
+  "optCode": {
+    "message": "Code"
+  },
+  "optTest": {
+    "message": "Test connection"
+  },
+  "optTesting": {
+    "message": "Testing…"
+  },
+  "optConnected": {
+    "message": "Connected: $1 (Sağanak $2)"
+  },
+  "optNotConnected": {
+    "message": "Couldn't connect: $1"
+  },
+  "optReset": {
+    "message": "Reset to defaults"
+  },
+  "optSaved": {
+    "message": "Saved"
+  }
+}
