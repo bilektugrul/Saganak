@@ -289,7 +289,7 @@ class DownloadController(
 
     /** The tracks to download if the link is an HLS or DASH stream; null otherwise. */
     suspend fun probeStream(url: String, options: RequestOptions, choice: StreamChoice = StreamChoice()): HlsStream? =
-        Hls.loadStream(client, url, options, platform.ffmpeg != null, choice)
+        withContext(Dispatchers.IO) { Hls.loadStream(client, url, options, platform.ffmpeg != null, choice) }
 
     suspend fun enqueue(items: List<DownloadItem>): List<DownloadItem> {
         val saved = repo.insert(items)
