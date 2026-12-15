@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds a small ffmpeg executable for Android that can only remux: copy video and audio streams from TS or MP4 segments
-# into an MP4 and turn WebVTT or SubRip subtitles into MP4 text. No codecs, network or hardware access.
+# into an MP4 and turn WebVTT or SubRip subtitles into MP4 text. Only audio decoders, which reading audio stream details
+# from TS needs; no encoders but MP4 text, no network or hardware access.
 # Output: out/<abi>/libffmpeg.so (named like a library so Android installs it where it may be executed).
 # Needs ANDROID_NDK_HOME, curl, make and a POSIX shell (Linux or macOS).
 set -euo pipefail
@@ -57,7 +58,7 @@ for ABI in $ABIS; do
       --enable-protocol=file,pipe \
       --enable-demuxer=mpegts,mov,webvtt,srt,aac,ac3,eac3,mp3,matroska \
       --enable-muxer=mp4,mov \
-      --enable-decoder=webvtt,subrip,text \
+      --enable-decoder=webvtt,subrip,text,aac,aac_latm,ac3,eac3,mp3 \
       --enable-encoder=movtext \
       --enable-parser=h264,hevc,av1,vp9,aac,aac_latm,ac3,mpegaudio,opus \
       --enable-bsf=aac_adtstoasc,extract_extradata,h264_metadata,hevc_metadata,vp9_superframe \
