@@ -46,7 +46,7 @@ class DashTest {
 
     private fun mpd(body: String, extra: String = "") = """
         <?xml version="1.0" encoding="UTF-8"?>
-        <!-- örnek -->
+        <!-- sample -->
         <MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT9.5S" $extra>
         $body
         </MPD>
@@ -153,7 +153,7 @@ class DashTest {
     @Test fun rejectsLiveAndProtectedStreams(): Unit = runBlocking {
         val live = mpd("<Period/>").replace("type=\"static\"", "type=\"dynamic\"")
         val liveError = runCatching { Dash.loadStream(client, live, "$base/l.mpd", RequestOptions(), true) }.exceptionOrNull()
-        assertTrue(liveError?.message.orEmpty(), liveError?.message.orEmpty().contains("Canlı"))
+        assertTrue(liveError?.message.orEmpty(), liveError?.message.orEmpty().contains("Live"))
         val drm = mpd(
             """
             <Period><AdaptationSet mimeType="video/mp4">

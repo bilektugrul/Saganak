@@ -44,11 +44,11 @@ class EngineTest {
     )
 
     @Test fun probeDetectsResumable(): Unit = runBlocking {
-        val s = server { contentDisposition = "attachment; filename*=UTF-8''%C3%87i%C3%A7ek%20dosya.bin" }
+        val s = server { contentDisposition = "attachment; filename*=UTF-8''Caf%C3%A9%20file.bin" }
         val p = Prober(client).probe(s.url)
         assertEquals(ResumeSupport.SUPPORTED, p.resumeSupport)
         assertEquals(data.size.toLong(), p.contentLength)
-        assertEquals("Çiçek dosya.bin", p.fileName)
+        assertEquals("Café file.bin", p.fileName)
         assertTrue(p.supportsSegmentation)
     }
 
@@ -61,7 +61,7 @@ class EngineTest {
         assertEquals(null, normal.userAgent)
     }
 
-    /** Google Drive kotası dolunca dosyanın tamamını isteyene sayfa verir, sınırlı aralıkları verir. */
+    /** Once Google Drive's quota is used up it returns a page to requests for the whole file, but serves bounded ranges. */
     @Test fun fileServedOnlyInBoundedRangesIsDownloadedInSlices(): Unit = runBlocking {
         val s = server { boundedOnly = 256 * 1024; contentDisposition = "attachment; filename=\"rom.zip\"" }
         val p = Prober(client).probe(s.url)
@@ -71,7 +71,7 @@ class EngineTest {
         val sink = MemorySink(data.size)
         SegmentedDownloader(client, spec(p, connections = 3).copy(boundedChunk = 200 * 1024), emptyList(), sink).run()
         assertArrayEquals(data, sink.bytes)
-        assertEquals("normal sunucuda sınırlı aralık kipi açılmaz", false, Prober(client).probe(server().url).boundedRanges)
+        assertEquals("bounded-range mode stays off on a normal server", false, Prober(client).probe(server().url).boundedRanges)
 
         val strict = server { boundedOnly = 1536 * 1024 }
         val events = java.util.Collections.synchronizedList(ArrayList<EngineEvent>())
@@ -80,7 +80,7 @@ class EngineTest {
         SegmentedDownloader(client, spec(p2, connections = 1).copy(boundedChunk = 4L shl 20), emptyList(), small, onEvent = { events += it }).run()
         assertArrayEquals(data, small.bytes)
         val sizes = events.filterIsInstance<EngineEvent.ChunkShrunk>().map { it.size }
-        assertTrue("dilim sayfa gelince küçülür: $sizes", sizes.isNotEmpty() && sizes.last() <= 1536 * 1024)
+        assertTrue("the slice shrinks when a page arrives: $sizes", sizes.isNotEmpty() && sizes.last() <= 1536 * 1024)
     }
 
     @Test fun probeDetectsNonResumable(): Unit = runBlocking {
@@ -113,14 +113,14 @@ class EngineTest {
         val result = d.run()
         assertArrayEquals(data, sink.bytes)
         assertTrue(result.all { it.done })
-        assertTrue("çok bağlantı kullanılmalı", s.rangeRequests.get() >= 8)
+        assertTrue("many connections should be used", s.rangeRequests.get() >= 8)
     }
 
     @Test fun connectionLimitIsDetectedAndDownloadCompletes(): Unit = runBlocking {
         for (status in listOf(429, 503, 403)) {
             val s = server { chunkDelayMs = 2; maxConcurrent = 2; limitStatus = status }
             val p = Prober(client).probe(s.url)
-            // Analiz bağlantısı sunucuda bir yuvayı tutmasın
+            // The probe connection shouldn't hold a slot on the server
             while (s.activeCount > 0) delay(10)
             val sink = MemorySink(0)
             val events = java.util.concurrent.CopyOnWriteArrayList<EngineEvent>()
@@ -156,7 +156,7 @@ class EngineTest {
         withTimeout(15_000) { d.run() }
         assertArrayEquals(data, sink.bytes)
         assertEquals(1, events.filterIsInstance<EngineEvent.RangeThrottled>().size)
-        assertTrue("yalnızca ilk 3 aralıklı istek: ${s.rangeRequests.get() - before}", s.rangeRequests.get() - before <= 3)
+        assertTrue("only the first 3 ranged requests: ${s.rangeRequests.get() - before}", s.rangeRequests.get() - before <= 3)
         assertTrue(s.requests.last { "range" !in it }.isNotEmpty())
     }
 
@@ -177,12 +177,12 @@ class EngineTest {
         while (s.activeCount > 0) delay(10)
         val sink = MemorySink(0)
         val d = SegmentedDownloader(client, spec(p, 8), emptyList(), sink)
-        // Reddedilen bağlantılar 31 dakikalık Retry-After'ı bekleyip yeniden denerse burada zaman aşımı olur.
+        // If refused connections waited for the 31-minute Retry-After before retrying, this would time out.
         withTimeout(20_000) { d.run() }
         assertArrayEquals(data, sink.bytes)
         assertTrue(s.peakConcurrent.get() <= 2)
         assertTrue("reddedilen istek: ${s.refusedCount.get()}", s.refusedCount.get() <= 10)
-        assertTrue("sunulan aralık isteği: ${s.rangeRequests.get()}", s.rangeRequests.get() <= 6)
+        assertTrue("range requests served: ${s.rangeRequests.get()}", s.rangeRequests.get() <= 6)
     }
 
     @Test fun limitedServerHandsWaitingPartsToRunningConnectionsAtOnce(): Unit = runBlocking {
@@ -194,11 +194,11 @@ class EngineTest {
         val d = SegmentedDownloader(client, spec(p, 8), emptyList(), sink, onCheckpoint = { snapshots += it }, checkpointIntervalMs = 50)
         withTimeout(30_000) { d.run() }
         assertArrayEquals(data, sink.bytes)
-        // Sınır anlaşılınca çalışan bir bağlantının arkasında sırasını bekleyen parça kalmaz; o bağlantının payına katılır.
-        // Hiçbir bağlantının önünde olmadığı baştaki parçalar ise ancak bir bağlantı boşalınca alınabilir.
+        // Once the limit is known, no segment waits its turn behind a running connection; it joins that connection's share.
+        // Segments at the start that are in front of no connection can only be taken when a connection frees up.
         val firstHalf = snapshots.filter { snap -> snap.sumOf { it.downloaded } in data.size / 4 until data.size / 2 }
         assertTrue(
-            "ilk yarıda çalışan bağlantının arkasında hep bekleyen parça vardı: ${firstHalf.lastOrNull()}",
+            "in the first half there was always a segment waiting behind a running connection: ${firstHalf.lastOrNull()}",
             firstHalf.any { snap ->
                 val firstStarted = snap.filter { it.position > it.start }.minOfOrNull { it.start } ?: Long.MAX_VALUE
                 snap.none { it.position == it.start && it.start > firstStarted }
@@ -248,12 +248,12 @@ class EngineTest {
         val s = server { chunkDelayMs = 2 }
         val p = Prober(client).probe(s.url)
         val sink = MemorySink(0)
-        // Tek parça ile başlayan kaydedilmiş durum: diğer bağlantılar bölerek iş almalı
+        // Saved state starting with a single segment: the other connections should take work by splitting
         val initial = listOf(SegmentState(0, data.size - 1L, 0))
         val d = SegmentedDownloader(client, spec(p, 6), initial, sink)
         val result = d.run()
         assertArrayEquals(data, sink.bytes)
-        assertTrue("bölünme olmalı: ${result.size}", result.size >= 4)
+        assertTrue("there should be a split: ${result.size}", result.size >= 4)
     }
 
     @Test fun recoversFromDroppedConnections(): Unit = runBlocking {
@@ -276,7 +276,7 @@ class EngineTest {
         job.cancel(); job.join()
         sink1.close()
         val partial = saved.sumOf { it.downloaded }
-        assertTrue("kısmi indirme olmalı: $partial", partial in 1 until data.size)
+        assertTrue("there should be a partial download: $partial", partial in 1 until data.size)
         val before = s.requests.size
 
         val sink2 = FileChannelSink.open(tmp, p.contentLength)
@@ -284,7 +284,7 @@ class EngineTest {
         SegmentedDownloader(client, spec(p, 4), saved, sink2).run()
         sink2.close()
         assertArrayEquals(data, tmp.readBytes())
-        // Devam eden istekler baştan değil kaldığı yerden başlamalı
+        // Resumed requests should start where they left off, not from the start
         val resumedFromZero = s.requests.drop(before).count { it["range"]?.startsWith("bytes=0-") == true }
         assertEquals(if (saved.first().position > 0) 0 else 1, resumedFromZero)
         tmp.delete()
@@ -300,7 +300,7 @@ class EngineTest {
             sink.write(size - 1024 * 1024, ByteBuffer.wrap(ByteArray(64 * 1024) { 7 }))
             sink.close()
             val took = System.currentTimeMillis() - started
-            assertTrue("uzak konuma yazmak $took ms sürdü", took < 2_000)
+            assertTrue("writing at a far position took $took ms", took < 2_000)
         } finally {
             dir.deleteRecursively()
         }
@@ -309,7 +309,7 @@ class EngineTest {
     @Test fun nonResumableRestartsAfterDrop(): Unit = runBlocking {
         val s = server { supportRange = false; cutAfterBytes = 100_000; cutResponses = 2 }
         val p = Prober(client).probe(s.url)
-        // Probe isteği de kesilmiş sayılır; tutarlılık için sayaçları sıfırla
+        // The probe request counts as cut too; reset the counters for consistency
         val sink = MemorySink(0)
         SegmentedDownloader(client, spec(p, 8), emptyList(), sink).run()
         assertArrayEquals(data, sink.bytes)
@@ -358,7 +358,7 @@ class EngineTest {
         val start = System.currentTimeMillis()
         SegmentedDownloader(client, spec(p, 4), emptyList(), MemorySink(0), throttles = listOf(t)).run()
         val elapsed = System.currentTimeMillis() - start
-        assertTrue("çok hızlı: $elapsed ms", elapsed >= 400)
+        assertTrue("too fast: $elapsed ms", elapsed >= 400)
     }
 
     @Test fun cancellationStopsQuickly(): Unit = runBlocking {
@@ -402,7 +402,7 @@ class UtilTest {
         val list = UrlPatterns.expand("https://h/img[01-12].jpg")
         assertEquals(12, list.size); assertEquals("https://h/img01.jpg", list[0]); assertEquals("https://h/img12.jpg", list[11])
         assertEquals(6, UrlPatterns.expand("https://h/[a-c]/[1-2]").size)
-        assertEquals(listOf("https://a.com/x.zip", "http://b.org/y"), UrlPatterns.extractUrls("bak: https://a.com/x.zip, ve http://b.org/y."))
+        assertEquals(listOf("https://a.com/x.zip", "http://b.org/y"), UrlPatterns.extractUrls("see: https://a.com/x.zip, and http://b.org/y."))
     }
 
     @Test fun retryAfter() {

@@ -9,23 +9,23 @@ import java.nio.channels.FileChannel
 import java.nio.file.StandardOpenOption
 
 /**
- * Konumlu yazma hedefi. Birden fazla iş parçacığı farklı konumlara aynı anda yazabilir.
- * Android tarafında hem dosya yolu hem de SAF (ParcelFileDescriptor) bu arayüzle sarılır.
+ * A positional write target. Several threads can write to different positions at the same time.
+ * On Android both file paths and SAF (ParcelFileDescriptor) are wrapped by this interface.
  */
 interface RandomAccessSink : Closeable {
     @Throws(IOException::class)
     fun write(position: Long, buffer: ByteBuffer)
 
-    /** Yazılan veriyi kalıcı depolamaya zorlar (checkpoint öncesi). */
+    /** Forces written data to persistent storage (before a checkpoint). */
     @Throws(IOException::class)
     fun sync()
 
-    /** Dosyayı verilen boyuta keser/uzatır. Desteklenmiyorsa sessizce yok sayılır. */
+    /** Truncates/extends the file to the given size. Silently ignored if unsupported. */
     @Throws(IOException::class)
     fun truncate(size: Long)
 }
 
-/** [FileChannel] tabanlı sink. FileChannel'ın konumlu yazmaları iş parçacığı güvenlidir. */
+/** A [FileChannel]-based sink. FileChannel's positional writes are thread-safe. */
 open class FileChannelSink(
     private val channel: FileChannel,
     private val onClose: () -> Unit = {},
@@ -46,7 +46,7 @@ open class FileChannelSink(
         try {
             if (channel.size() > size) channel.truncate(size)
         } catch (_: IOException) {
-            // Bazı SAF sağlayıcıları kesmeyi desteklemez
+            // Some SAF providers don't support truncation
         }
     }
 
@@ -62,14 +62,14 @@ open class FileChannelSink(
     companion object {
         fun open(file: File, preallocate: Long = -1): FileChannelSink {
             file.parentFile?.mkdirs()
-            // Windows seyrek olmayan dosyada uzak bir konuma yazmadan önce aradaki her baytı sıfırla doldurur; büyük
-            // dosyada bu dakikalar sürer ve kesilemez. Seyrek bayrağı yalnızca dosya oluşturulurken verilebiliyor.
+            // On a non-sparse file Windows zero-fills every byte in between before writing at a far position; on a large
+            // file this takes minutes and can't be interrupted. The sparse flag can only be given when the file is created.
             if (!file.exists()) {
                 runCatching { FileChannel.open(file.toPath(), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE, StandardOpenOption.SPARSE).close() }
             }
             val raf = RandomAccessFile(file, "rw")
             if (preallocate > 0 && raf.length() < preallocate) {
-                // Seyrek dosya: alan yoksa erken hata verir
+                // Sparse file: fails early if there's no space
                 runCatching { raf.setLength(preallocate) }
             }
             return FileChannelSink(raf.channel) { raf.close() }

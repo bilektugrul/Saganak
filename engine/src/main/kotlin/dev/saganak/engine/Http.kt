@@ -24,20 +24,20 @@ object Http {
     const val WINDOWS_USER_AGENT =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
 
-    /** Tarayıcı kimliğiyle gelen ama tarayıcı gibi el sıkışmayan bağlantıyı kesen sunucular için. */
+    /** For servers that cut connections carrying a browser identity but not shaking hands like a browser. */
     const val NEUTRAL_USER_AGENT = "Saganak"
 
-    /** Ayarlarda varsayılan seçilmemişse kullanılan; masaüstünde Windows kimliğine çevrilir. */
+    /** Used when no default is chosen in settings; on desktop it becomes the Windows identity. */
     @Volatile var platformUserAgent = ANDROID_USER_AGENT
 
-    /** İstekte kimlik verilmediğinde gönderilen; ayarlardaki varsayılanı izler. */
+    /** Sent when a request names no identity; follows the default in settings. */
     @Volatile var defaultUserAgent = ANDROID_USER_AGENT
 
     /**
-     * İndirme için ayarlanmış istemci.
+     * A client tuned for downloading.
      *
-     * [useHttp2] kapalıyken yalnızca HTTP/1.1 kullanılır: her segment ayrı bir TCP bağlantısı açar.
-     * HTTP/2'de tüm segmentler tek TCP bağlantısında çoğullanacağından çok bağlantının hız kazancı kaybolur.
+     * With [useHttp2] off only HTTP/1.1 is used: each segment opens its own TCP connection.
+     * With HTTP/2 all segments would be multiplexed over one TCP connection, losing the speed gain of many connections.
      */
     fun newClient(
         useHttp2: Boolean = false,
@@ -68,7 +68,7 @@ object Http {
     fun requestBuilder(url: HttpUrl, options: RequestOptions): Request.Builder {
         val b = Request.Builder().url(url)
         b.header("User-Agent", options.userAgent?.takeIf { it.isNotBlank() } ?: defaultUserAgent)
-        // Sıkıştırma kapalı: aksi halde boyut ve bayt konumları gerçek dosyayla uyuşmaz.
+        // Compression off: otherwise sizes and byte positions wouldn't match the real file.
         b.header("Accept-Encoding", "identity")
         b.header("Accept", "*/*")
         options.referer?.takeIf { it.isNotBlank() }?.let { b.header("Referer", it) }
@@ -82,7 +82,7 @@ object Http {
         return b
     }
 
-    /** OkHttp çağrısını iptal edilebilir şekilde askıya alır. */
+    /** Suspends on an OkHttp call in a cancellable way. */
     suspend fun Call.await(): Response = suspendCancellableCoroutine { cont ->
         cont.invokeOnCancellation { runCatching { cancel() } }
         enqueue(object : Callback {
@@ -96,7 +96,7 @@ object Http {
         })
     }
 
-    /** "bytes 0-99/1000" → (0, 99, 1000). Toplam bilinmiyorsa -1. */
+    /** "bytes 0-99/1000" → (0, 99, 1000). Total is -1 if unknown. */
     fun parseContentRange(header: String?): Triple<Long, Long, Long>? {
         if (header == null) return null
         val m = Regex("""bytes\s+(\d+)-(\d+)/(\d+|\*)""", RegexOption.IGNORE_CASE).find(header) ?: return null
@@ -105,8 +105,8 @@ object Http {
     }
 
     /**
-     * Hata yanıtını açıklar: "HTTP 429 Too Many Requests: <sunucunun kısa metni>".
-     * Gövde yalnızca küçük ve metin ise okunur (çoğu sunucu sebebini buraya yazar).
+     * Describes an error response: "HTTP 429 Too Many Requests: <the server's short text>".
+     * The body is read only if it's small and text (most servers write the reason there).
      */
     fun describe(resp: Response): String {
         val head = "HTTP ${resp.code} ${resp.message}".trim()
@@ -122,7 +122,7 @@ object Http {
         return if (text.isNullOrEmpty()) head else "$head: $text"
     }
 
-    /** Yanıt, Cloudflare'in tarayıcıda çözülmesi gereken robot doğrulama sayfası mı? */
+    /** Is the response a Cloudflare bot check page that must be solved in a browser? */
     fun isChallenge(resp: Response): Boolean {
         if (resp.header("cf-mitigated").equals("challenge", ignoreCase = true)) return true
         if (resp.code !in CHALLENGE_CODES) return false
@@ -135,7 +135,7 @@ object Http {
     private val CHALLENGE_CODES = setOf(403, 429, 503)
     private val CHALLENGE_MARKERS = listOf("challenge-platform", "cf-chl-", "cf_chl_", "Just a moment...")
 
-    /** "Retry-After: 60" ya da HTTP tarihi → bekleme süresi (ms). */
+    /** "Retry-After: 60" or an HTTP date → wait time (ms). */
     fun retryAfterMs(header: String?): Long? {
         val value = header?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         value.toLongOrNull()?.let { return (it * 1000).coerceAtLeast(0) }

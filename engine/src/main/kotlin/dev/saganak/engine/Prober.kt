@@ -11,12 +11,12 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
 /**
- * Bir URL'yi indirmeden önce analiz eder.
+ * Analyses a URL before downloading.
  *
- * Yöntem: `Range: bytes=0-` ile GET gönderilir ve gövde okunmadan kapatılır.
- *  - 206 + Content-Range → Range destekleniyor (devam ettirilebilir).
- *  - 200 → Sunucu aralığı yok saydı. Accept-Ranges başlığına güvenilmez; `bytes=1-1` ile ikinci kez doğrulanır.
- * HEAD kullanılmaz: birçok CDN ve imzalı URL HEAD'e farklı (ya da hatalı) yanıt verir.
+ * Method: a GET with `Range: bytes=0-` is sent and closed without reading the body.
+ *  - 206 + Content-Range → Range is supported (resumable).
+ *  - 200 → The server ignored the range. Accept-Ranges isn't trusted; it's verified again with `bytes=1-1`.
+ * HEAD isn't used: many CDNs and signed URLs answer HEAD differently (or wrongly).
  */
 class Prober(private val client: OkHttpClient) {
 
@@ -36,8 +36,8 @@ class Prober(private val client: OkHttpClient) {
     }
 
     /**
-     * Bazı sunucular (ör. Hetzner) tarayıcı kimliğiyle gelen ama tarayıcı gibi TLS el sıkışması yapmayan bağlantıyı
-     * yanıt vermeden kapatır. Bağlantı kurulamaması ya da zaman aşımı bu değildir.
+     * Some servers (e.g. Hetzner) close, without replying, connections that carry a browser identity but don't do a
+     * browser-like TLS handshake. A failure to connect or a timeout isn't this.
      */
     private fun droppedBrowserAgent(e: DownloadError.Network, options: RequestOptions): Boolean {
         val agent = options.userAgent?.takeIf { it.isNotBlank() } ?: Http.defaultUserAgent
@@ -50,7 +50,7 @@ class Prober(private val client: OkHttpClient) {
         val first = execute(url, options, "bytes=0-")
         first.use { resp ->
             if (resp.code == 416) {
-                // Boş dosya veya aralığı reddeden sunucu: aralıksız dene
+                // Empty file or a server refusing the range: try without a range
                 return probeWithoutRange(url, options)
             }
             throwIfError(resp)
@@ -73,10 +73,10 @@ class Prober(private val client: OkHttpClient) {
                 )
             }
 
-            // 200: aralık yok sayıldı
+            // 200: range ignored
             if (mime?.contains("html", true) == true) bounded(finalUrl, options)?.let { return it.copy(requestUrl = url) }
             val length = resp.body.contentLength()
-            // "Accept-Ranges: none" diyen bazı sunucular yine de aralık verir; başlığa değil gerçek isteğe güvenilir.
+            // Some servers saying "Accept-Ranges: none" still serve ranges; trust the actual request, not the header.
             val support = when {
                 length > 1 -> if (verifyRange(finalUrl, options)) ResumeSupport.SUPPORTED else ResumeSupport.NOT_SUPPORTED
                 else -> ResumeSupport.NOT_SUPPORTED
@@ -106,7 +106,7 @@ class Prober(private val client: OkHttpClient) {
         }
     }
 
-    /** Sonuna kadar istenince sayfa veren sunucu sınırlı aralıkta dosyayı veriyorsa o dosyanın bilgisi. */
+    /** If a server that returns a page when asked to the end serves the file in a bounded range, that file's details. */
     private suspend fun bounded(url: String, options: RequestOptions): ProbeResult? = try {
         execute(url, options, "bytes=0-1023").use { resp ->
             val range = Http.parseContentRange(resp.header("Content-Range"))
@@ -137,15 +137,15 @@ class Prober(private val client: OkHttpClient) {
         return try {
             client.newCall(builder.get().build()).await()
         } catch (e: IOException) {
-            throw DownloadError.Network(e.message ?: "Bağlantı kurulamadı", e)
+            throw DownloadError.Network(e.message ?: "Could not connect", e)
         } catch (e: IllegalArgumentException) {
-            throw DownloadError.Unknown("Geçersiz URL: $url", e)
+            throw DownloadError.Unknown("Invalid URL: $url", e)
         }
     }
 
     private fun throwIfError(resp: Response) {
         val code = resp.code
-        if (code >= 400 && Http.isChallenge(resp)) throw DownloadError.Challenge(code, "HTTP $code: Cloudflare robot doğrulaması")
+        if (code >= 400 && Http.isChallenge(resp)) throw DownloadError.Challenge(code, "HTTP $code: Cloudflare bot check")
         if (code == 408 || code == 425 || code == 429 || code in 500..599) {
             val wait = Http.retryAfterMs(resp.header("Retry-After")) ?: 0
             throw DownloadError.Network(Http.describe(resp), httpCode = code, retryAfterMs = wait)

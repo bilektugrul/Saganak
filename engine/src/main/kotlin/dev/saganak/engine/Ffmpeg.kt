@@ -9,12 +9,12 @@ import java.util.MissingResourceException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.coroutineContext
 
-/** Ayrı gelen görüntü ve ses izlerini ve altyazıları yeniden kodlamadan (altyazılar MP4 metnine çevrilerek) tek MP4 dosyasında birleştirir. */
+/** Merges separate video and audio tracks and subtitles into one MP4 file without re-encoding (subtitles are converted to MP4 text). */
 object Ffmpeg {
 
     data class Input(val file: File, val name: String? = null, val language: String? = null)
 
-    /** Önce [explicit] yolu, sonra PATH'teki ffmpeg'i dener. */
+    /** Tries the [explicit] path first, then ffmpeg on PATH. */
     fun find(explicit: String? = null): File? {
         explicit?.takeIf { it.isNotBlank() }?.let { File(it) }?.takeIf { it.isFile }?.let { return it }
         val names = if (System.getProperty("os.name").orEmpty().startsWith("Windows")) listOf("ffmpeg.exe") else listOf("ffmpeg")
@@ -22,7 +22,7 @@ object Ffmpeg {
         return path.asSequence().flatMap { dir -> names.asSequence().map { File(dir.trim('"'), it) } }.firstOrNull { it.isFile }
     }
 
-    /** ISO 639-1 ("tr") kodunu MP4'ün beklediği ISO 639-2 ("tur") koduna çevirir. */
+    /** Converts an ISO 639-1 code ("tr") to the ISO 639-2 code ("tur") that MP4 expects. */
     private fun language3(code: String?): String? {
         val c = code?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         if (c.length == 3) return c.lowercase()
@@ -57,7 +57,7 @@ object Ffmpeg {
         return args
     }
 
-    /** İptal edilirse ffmpeg süreci sonlandırılır. Hata olursa ffmpeg'in son satırlarıyla [DownloadError.Unknown] fırlatır. */
+    /** Kills the ffmpeg process if cancelled. On failure throws [DownloadError.Unknown] with ffmpeg's last lines. */
     suspend fun mux(ffmpeg: File, video: File, audio: List<Input>, output: File, subtitles: List<Input> = emptyList()) = withContext(Dispatchers.IO) {
         val log = File(output.path + ".ffmpeg.log")
         val process = ProcessBuilder(arguments(ffmpeg, video, audio, output, subtitles))
@@ -69,7 +69,7 @@ object Ffmpeg {
             val code = process.exitValue()
             if (code != 0) {
                 val tail = log.takeIf { it.exists() }?.readLines()?.takeLast(5)?.joinToString(" · ").orEmpty()
-                throw DownloadError.Unknown("ffmpeg birleştiremedi ($code): $tail")
+                throw DownloadError.Unknown("ffmpeg could not merge ($code): $tail")
             }
         } finally {
             if (process.isAlive) process.destroyForcibly()

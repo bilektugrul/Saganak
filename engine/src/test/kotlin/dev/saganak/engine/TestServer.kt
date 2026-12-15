@@ -9,36 +9,36 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
-/** Testler için Range destekli, hata enjekte edilebilen minimal HTTP/1.1 sunucusu. */
+/** A minimal HTTP/1.1 server for tests, with Range support and injectable errors. */
 class TestServer(
     @Volatile var data: ByteArray,
     @Volatile var supportRange: Boolean = true,
     @Volatile var etag: String? = "\"v1\"",
     @Volatile var contentDisposition: String? = null,
     @Volatile var contentType: String = "application/octet-stream",
-    /** İlk N yanıtta bu kadar bayttan sonra bağlantıyı kopar. */
+    /** Cuts the connection after this many bytes in the first N responses. */
     @Volatile var cutAfterBytes: Int = -1,
     @Volatile var cutResponses: Int = 0,
-    /** Her 16 KB'lık yazımdan sonra bekleme (ms). */
+    /** Wait after each 16 KB write (ms). */
     @Volatile var chunkDelayMs: Long = 0,
     @Volatile var status: Int = 0,
     @Volatile var sendLength: Boolean = true,
-    /** Aralık destekli olduğu halde `bytes=0-` isteğini yok sayıp `Accept-Ranges: none` gönderir. */
+    /** Supports ranges but ignores a `bytes=0-` request and sends `Accept-Ranges: none`. */
     @Volatile var misreportRanges: Boolean = false,
-    /** Aynı anda bundan fazla istek gelirse fazlası [limitStatus] ile reddedilir (0 = sınırsız). */
+    /** If more requests than this arrive at once, the extra ones are refused with [limitStatus] (0 = unlimited). */
     @Volatile var maxConcurrent: Int = 0,
     @Volatile var limitStatus: Int = 429,
-    /** Reddedilen isteklere gönderilen Retry-After (saniye, 0 = gönderilmez). */
+    /** Retry-After sent to refused requests (seconds, 0 = not sent). */
     @Volatile var limitRetryAfterSec: Int = 0,
-    /** Reddedilen istekler [limitStatus] döndüren bu sayfaya yönlendirilir (myabandonware'in /423 sayfası gibi). */
+    /** Refused requests are redirected to this page returning [limitStatus] (like myabandonware's /423 page). */
     @Volatile var limitRedirect: String? = null,
-    /** Range içeren yanıtlarda her 16 KB'tan sonra beklenen süre; aralıklı istekleri kısan sunucuları taklit eder. */
+    /** Wait after each 16 KB in responses with Range; mimics servers that throttle ranged requests. */
     @Volatile var rangedChunkDelayMs: Long = 0,
-    /** Doluysa bu çerezi göndermeyen istekler Cloudflare doğrulama sayfasıyla (403) karşılanır. */
+    /** If set, requests that don't send this cookie get the Cloudflare check page (403). */
     @Volatile var clearanceCookie: String? = null,
-    /** Tarayıcı kimliğiyle gelen istekler yanıtsız kapatılır. */
+    /** Requests with a browser identity are closed without a reply. */
     @Volatile var dropBrowserAgents: Boolean = false,
-    /** Sonuna kadar ya da aralıksız istenince sayfa verilir; yalnızca en fazla bu boyda sınırlı aralıklar sunulur. */
+    /** A page is returned when asked to the end or without a range; only bounded ranges up to this size are served. */
     @Volatile var boundedOnly: Long = 0,
 ) : AutoCloseable {
     private val server = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
@@ -46,9 +46,9 @@ class TestServer(
     val rangeRequests = AtomicInteger()
     private val cuts = AtomicInteger()
     private val active = AtomicInteger()
-    /** Sınır yüzünden reddedilen istekler. */
+    /** Requests refused because of the limit. */
     val refusedCount = AtomicInteger()
-    /** Aynı anda sunulan en fazla yanıt. */
+    /** Most responses served at the same time. */
     val peakConcurrent = AtomicInteger()
     val activeCount: Int get() = active.get()
     @Volatile private var running = true

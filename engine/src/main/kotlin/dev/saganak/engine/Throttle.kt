@@ -4,8 +4,8 @@ import kotlinx.coroutines.delay
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * Token bucket hız sınırlayıcı. [bytesPerSecond] <= 0 ise sınırsızdır ve çalışma anında değiştirilebilir.
- * Birden fazla indirme aynı örneği paylaşarak global sınır uygular.
+ * Token bucket rate limiter. Unlimited when [bytesPerSecond] <= 0, and can be changed at runtime.
+ * Several downloads sharing the same instance apply a global limit.
  */
 class Throttle(bytesPerSecond: Long = 0) {
 
@@ -53,7 +53,7 @@ class Throttle(bytesPerSecond: Long = 0) {
     }
 }
 
-/** Kayan pencere hız ölçer (bayt/sn) ve ETA hesaplayıcı. */
+/** Sliding-window speed meter (bytes/s) and ETA calculator. */
 class SpeedMeter(private val windowMs: Long = 3_000) {
     private val samples = ArrayDeque<Pair<Long, Long>>()
     private val lastTotal = AtomicLong(0)
@@ -74,16 +74,16 @@ class SpeedMeter(private val windowMs: Long = 3_000) {
     fun reset() = samples.clear()
 
     companion object {
-        /** Saniye cinsinden kalan süre; bilinmiyorsa -1. */
+        /** Remaining time in seconds; -1 if unknown. */
         fun eta(remaining: Long, speed: Long): Long =
             if (speed <= 0 || remaining < 0) -1 else (remaining + speed - 1) / speed
     }
 }
 
 /**
- * Sunucunun hızı zamanla kısıp kısmadığını izler. Son [windowMs] içindeki ortalama hız, görülen en yüksek ortalamanın
- * [dropRatio] katının altında [sustainMs] boyunca kalırsa bir kez uyarır; hız bundan sonra yeniden yarıya inerse tekrar
- * uyarır. Hız sınırı, yasak ya da ağ beklemesi gibi bizim kaynaklı yavaşlamalarda [sample]'a `excluded = true` verilir.
+ * Watches whether the server throttles the speed over time. If the average speed over the last [windowMs] stays below
+ * [dropRatio] times the highest average seen for [sustainMs], it warns once; if the speed halves again after that, it
+ * warns again. For slowdowns caused by us, such as a speed limit, a ban or waiting for the network, pass `excluded = true` to [sample].
  */
 class SlowdownDetector(
     private val windowMs: Long = 20_000,

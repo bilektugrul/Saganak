@@ -1,11 +1,11 @@
 package dev.saganak.engine
 
 /**
- * Toplu indirme desenleri:
- *  - `https://x.com/img[001-120].jpg` → img001 … img120 (sıfır dolgulu)
+ * Batch download patterns:
+ *  - `https://x.com/img[001-120].jpg` → img001 … img120 (zero padded)
  *  - `https://x.com/part[1-9].zip`
  *  - `https://x.com/[a-f].bin`
- * Birden fazla desen kartezyen çarpımla genişletilir.
+ * Several patterns expand to their Cartesian product.
  */
 object UrlPatterns {
     private val PATTERN = Regex("""\[(\d+)-(\d+)(?::(\d+))?]|\[([a-zA-Z])-([a-zA-Z])]""")
@@ -42,7 +42,7 @@ object UrlPatterns {
 
     private val URL_REGEX = Regex("""(?i)\b(?:https?|ftp)://[^\s<>"'`]+""")
 
-    /** Serbest metinden (pano, paylaşılan metin) tüm URL'leri çıkarır. */
+    /** Extracts all URLs from free text (clipboard, shared text). */
     fun extractUrls(text: String): List<String> =
         URL_REGEX.findAll(text).map { it.value.trimEnd('.', ',', ')', ';', '!', '?') }.distinct().toList()
 

@@ -26,14 +26,14 @@ import kotlin.concurrent.write
 import kotlin.math.min
 
 /**
- * Çok bağlantılı, dinamik bölmeli indirici.
+ * Multi-connection downloader with dynamic splitting.
  *
- * - Boyut biliniyor ve sunucu Range destekliyorsa dosya [DownloadSpec.connections] parçaya bölünür.
- * - Parçasını bitiren bağlantı, en çok işi kalan parçayı ikiye bölüp ikinci yarısını devralır (IDM tarzı),
- *   böylece yavaş bir bağlantı tüm indirmeyi bekletmez.
- * - Her parçanın ilerlemesi yalnızca diske `sync` edildikten sonra [onCheckpoint] ile bildirilir;
- *   süreç aniden ölse bile kaydedilen konumdan güvenle devam edilir.
- * - Range desteklenmiyorsa tek bağlantı kullanılır; kopmada [restartIfNotResumable] açıksa baştan başlanır.
+ * - If the size is known and the server supports Range, the file is split into [DownloadSpec.connections] segments.
+ * - A connection that finishes its segment splits the segment with the most work left in two and takes the second half
+ *   (IDM style), so one slow connection doesn't hold up the whole download.
+ * - Each segment's progress is reported via [onCheckpoint] only after it's `sync`ed to disk;
+ *   even if the process dies suddenly, resuming from the saved position is safe.
+ * - Without Range support one connection is used; on a disconnect it restarts from zero if [restartIfNotResumable] is on.
  */
 class SegmentedDownloader(
     private val client: OkHttpClient,
@@ -41,7 +41,7 @@ class SegmentedDownloader(
     initialSegments: List<SegmentState>,
     private val sink: RandomAccessSink,
     private val throttles: List<Throttle> = emptyList(),
-    /** Ağ yoksa ağ gelene kadar askıda kalır. */
+    /** Suspends until the network is available. */
     private val networkGate: suspend () -> Unit = {},
     private val onCheckpoint: (List<SegmentState>) -> Unit = {},
     private val checkpointIntervalMs: Long = 2_000,
@@ -54,14 +54,14 @@ class SegmentedDownloader(
         @Volatile var pos: Long = pos
         @Volatile var active = false
         @Volatile var connected = false
-        /** Açık yanıt dosyanın sonuna kadar sürüyor; parçanın sonu büyütülürse aynı akıştan okunmaya devam edilir. */
+        /** The open response runs to the end of the file; if the segment's end grows, reading continues from the same stream. */
         @Volatile var streaming = false
         @Volatile var lastError: String? = null
         @Volatile var retryAt = 0L
         @Volatile var worker = -1
-        /** Bu parça Range göndermeden, dosyanın başından düz istekle indiriliyor. */
+        /** This segment is downloaded with a plain request from the start of the file, without Range. */
         @Volatile var plain = false
-        /** Hız ölçümü: bu bağlantının ilk ve son veri anı ve o arada aldığı baytlar. */
+        /** Speed measurement: this connection's first and last data time and the bytes received in between. */
         @Volatile var firstDataAt = 0L
         @Volatile var lastDataAt = 0L
         @Volatile var measured = 0L
@@ -81,25 +81,25 @@ class SegmentedDownloader(
 
     @Volatile private var failed = false
     @Volatile private var knownTotal: Long = spec.totalLength
-    /** Adres bir kez çözümlenir; her parça isteğinde yeniden ayrıştırılmaz. */
+    /** The address is parsed once, not again for each segment request. */
     private val httpUrl by lazy { spec.url.toHttpUrl() }
     @Volatile private var refusedAny = false
     @Volatile private var reportedLimit = 0
     private val peakReceiving = AtomicInteger(0)
-    /** Gönderilmiş ama yanıt başlığı henüz gelmemiş istekler. */
+    /** Requests sent whose response headers haven't arrived yet. */
     private val inFlight = AtomicInteger(0)
     @Volatile private var retryAfterMs = 0L
     @Volatile private var lastDataAt = 0L
 
-    /** Sunucu Range içeren istekleri kısıyor; düz istek tek başına daha hızlı olduğundan yalnızca o sürer. */
+    /** The server throttles requests with Range; a plain request alone is faster, so only that one continues. */
     @Volatile private var rangePenalty = false
-    /** Sınırlı aralık kipinde istek başına istenen dilim; sunucu sayfa verdikçe küçülür. */
+    /** In bounded-range mode, the slice asked per request; it shrinks while the server keeps sending a page. */
     @Volatile private var chunk = spec.boundedChunk
     private val chunkShrinks = AtomicInteger(0)
     @Volatile private var plainDecided = false
     @Volatile private var plainWorker = -1
     @Volatile private var plainStartedAt = 0L
-    /** Aralıklı bağlantılar veri almaya başladığında düz akışın durumu: karşılaştırma aynı zaman aralığında yapılır. */
+    /** State of the plain stream when ranged connections start receiving data: the comparison is made over the same period. */
     @Volatile private var plainBaseAt = 0L
     @Volatile private var plainBaseBytes = 0L
 
@@ -134,7 +134,7 @@ class SegmentedDownloader(
         }
     }
 
-    // --- Gözlem (UI) ---
+    // --- Observation (UI) ---
 
     override val downloadedBytes: Long get() = downloaded.get()
     override val totalBytes: Long get() = knownTotal
@@ -143,17 +143,17 @@ class SegmentedDownloader(
     override fun segmentInfos(): List<SegmentInfo> = segments.map { SegmentInfo(it.state(), it.active, it.connected, it.lastError, it.retryAt, it.worker) }
 
     /**
-     * Sunucu fazladan bağlantıları reddettiyse o anda veri alan bağlantı sayısı (sunucunun sınırı); yoksa 0.
-     * Birçok dosya sunucusu aynı istemciye aynı anda yalnızca birkaç bağlantı açtırır.
+     * If the server refused extra connections, the number of connections receiving data at that moment (the server's limit); else 0.
+     * Many file servers let one client open only a few connections at a time.
      */
     override val serverConnectionLimit: Int get() = if (refusedAny) peakReceiving.get() else 0
     override val rangeThrottled: Boolean get() = rangePenalty
 
-    // --- Çalıştırma ---
+    // --- Running ---
 
     /**
-     * İndirmeyi tamamlanana kadar çalıştırır. Başarıda son parça durumlarını döndürür.
-     * İptal edilirse [CancellationException], kalıcı hatada [DownloadError] fırlatır.
+     * Runs the download until it completes. Returns the final segment states on success.
+     * Throws [CancellationException] if cancelled, [DownloadError] on a permanent error.
      */
     suspend fun run(): List<SegmentState> = withContext(Dispatchers.IO) {
         try {
@@ -173,13 +173,13 @@ class SegmentedDownloader(
                 checkpointer.cancel()
             }
             if (segments.any { !it.done }) {
-                throw DownloadError.Unknown("İndirme eksik kaldı")
+                throw DownloadError.Unknown("The download is incomplete")
             }
             withContext(NonCancellable) {
                 try {
                     sink.sync()
                 } catch (e: IOException) {
-                    throw DownloadError.Storage(e.message ?: "Diske yazılamadı", e)
+                    throw DownloadError.Storage(e.message ?: "Could not write to disk", e)
                 }
                 val result = segmentsSnapshot()
                 onCheckpoint(result)
@@ -207,7 +207,7 @@ class SegmentedDownloader(
 
     private fun nextWork(worker: Int): Seg? = synchronized(stateLock) {
         if (rangePenalty && worker != plainWorker) return null
-        // Önce bitmeye en yakın sahipsiz parça: yarım kalmış parçalar uzun süre beklemez.
+        // The unowned segment closest to finishing first: half-done segments don't wait long.
         segments.filter { !it.active && !it.done }.minByOrNull { it.remaining }?.let {
             it.active = true
             return it
@@ -234,7 +234,7 @@ class SegmentedDownloader(
         }
     }
 
-    /** Sunucunun izin verdiği kadar bağlantı veri alıyor. */
+    /** As many connections as the server allows are receiving data. */
     private fun limitFull(): Boolean {
         val receiving = activeConnections.get()
         return refusedAny && receiving > 0 && receiving >= serverConnectionLimit
@@ -256,12 +256,12 @@ class SegmentedDownloader(
                 seg.worker = -1
                 seg.active = false
             }
-            // Reddedilen bağlantı parçasını bırakır; veri alan bir bağlantı bitince onu devralabilir.
+            // A refused connection leaves its segment; a connection receiving data can take it over when it finishes.
             if (refused) {
                 refusals++
-                // Sınır doluyken reddedilen bağlantı fazladandır ve kapanır; işini veri alan bağlantılar devralır.
-                // Sınırın altındayken gelen ret çoğunlukla sunucunun biten isteği henüz bırakmamasıdır: kısa süre
-                // sonra yeniden denenir. Kimse veri almıyorsa sunucunun istediği kadar beklenir.
+                // A connection refused while the limit is full is surplus and closes; the connections receiving data take its work.
+                // A refusal below the limit is mostly the server not yet releasing a finished request: retry after a short
+                // while. If nobody is receiving data, wait as long as the server asks.
                 if (limitFull() || (activeConnections.get() > 0 && refusals > LAG_RETRIES)) {
                     seg.lastError = null
                     absorbIdle()
@@ -269,12 +269,12 @@ class SegmentedDownloader(
                 }
                 val othersBusy = activeConnections.get() > 0 || inFlight.get() > 0
                 val wait = if (othersBusy) LAG_RETRY_MS * refusals
-                // Sunucu "Retry-After" verdiyse ona uy: sık deneme captcha ya da yasak getirebilir.
+                // If the server gave "Retry-After", follow it: frequent retries can bring a captcha or a ban.
                 else (retryAfterMs.takeIf { it > 0 } ?: min(15_000L, 2_000L * refusals)).coerceAtMost(MAX_RETRY_AFTER_MS)
                 val until = System.currentTimeMillis() + wait
                 seg.retryAt = until
                 onEvent(EngineEvent.ConnectionRefused(seg.start, seg.lastError.orEmpty(), activeConnections.get(), wait))
-                // Beklerken kalan işin hepsini çalışan bağlantılar bitirirse indirme bu bekleyişi beklemeden tamamlanır.
+                // If the working connections finish all remaining work during the wait, the download completes without waiting.
                 while (hasUnclaimedWork()) {
                     if (limitFull()) {
                         seg.lastError = null
@@ -293,9 +293,9 @@ class SegmentedDownloader(
     }
 
     /**
-     * Diğer bağlantılar veri alırken, yanıt beklerken ya da az önce veri almışken gelen 401/403/423/429/503, sunucunun
-     * eşzamanlı bağlantı sınırı demektir. Uzun süredir hiç veri gelmiyorsa aynı yanıt gerçek bir hatadır
-     * (ör. süresi dolmuş bağlantı) ve indirme durur.
+     * A 401/403/423/429/503 arriving while other connections receive data, wait for a response or just received data
+     * means the server's concurrent connection limit. If no data has come for a long time, the same response is a real
+     * error (e.g. an expired link) and the download stops.
      */
     private fun isConnectionRefusal(e: DownloadError): Boolean {
         val othersBusy = activeConnections.get() > 0 || inFlight.get() > 0
@@ -305,7 +305,7 @@ class SegmentedDownloader(
             (e is DownloadError.Network && e.httpCode in REFUSAL_CODES)
     }
 
-    /** @return sunucu bağlantıyı reddettiyse true (parça bitmedi), parça bittiyse false. */
+    /** @return true if the server refused the connection (segment not finished), false if the segment finished. */
     private suspend fun downloadSegment(seg: Seg): Boolean {
         var attempts = 0
         while (!seg.done) {
@@ -316,9 +316,9 @@ class SegmentedDownloader(
             val error: Throwable = try {
                 val finished = streamRange(seg)
                 if (finished || seg.done) return false
-                // Sınırlı aralıkla istenen dilim bitti ya da küçültüldü; sıradaki dilim istenir.
+                // The slice asked with a bounded range finished or was shrunk; the next slice is requested.
                 if (spec.boundedChunk > 0 && (seg.pos > before || chunkShrinks.get() != shrinks)) continue
-                IOException("Sunucu bağlantıyı erken kapattı")
+                IOException("The server closed the connection early")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DownloadError) {
@@ -341,12 +341,12 @@ class SegmentedDownloader(
             if (seg.pos > before) attempts = 0 else attempts++
             onEvent(EngineEvent.SegmentRetry(seg.start, error.message ?: error.javaClass.simpleName, attempts, spec.maxRetries))
             if (attempts > spec.maxRetries) {
-                throw (error as? DownloadError) ?: DownloadError.Network(error.message ?: "Ağ hatası", error)
+                throw (error as? DownloadError) ?: DownloadError.Network(error.message ?: "Network error", error)
             }
-            // Range desteklenmiyorsa kaldığı yerden devam edilemez
+            // Can't resume without Range support
             if (!spec.canSegment && spec.resumeSupport == ResumeSupport.NOT_SUPPORTED && seg.pos > 0) {
                 if (!restartIfNotResumable) {
-                    throw DownloadError.ResumeUnsupported("Sunucu devam ettirmeyi desteklemiyor; bağlantı koptu")
+                    throw DownloadError.ResumeUnsupported("The server doesn't support resuming; the connection dropped")
                 }
                 onEvent(EngineEvent.RestartingFromZero)
                 resetToStart(seg)
@@ -372,23 +372,23 @@ class SegmentedDownloader(
     }
 
     /**
-     * Parçanın kalanını tek HTTP isteğiyle indirir.
-     * @return parça bittiyse true, akış erken bittiyse false.
+     * Downloads the rest of the segment with a single HTTP request.
+     * @return true if the segment finished, false if the stream ended early.
      */
     private suspend fun streamRange(seg: Seg): Boolean {
         val from = seg.pos
         val to = seg.end
         val builder = Http.requestBuilder(httpUrl, spec.options)
-        // Baştan başlayan ilk istek Range göndermez: bazı sunucular aralıklı istekleri (indirme yöneticilerini) kısar,
-        // düz isteği tarayıcıya verdikleri hızla gönderir. Yanıt dosyanın sonuna kadar sürdüğünden normal sunucularda da
-        // bağlantı yalnızca kendi payını okuyup bırakır.
+        // The first request from the start sends no Range: some servers throttle ranged requests (download managers) and
+        // send a plain request at the speed they give browsers. The response runs to the end of the file, so on normal
+        // servers too the connection only reads its own share and lets go.
         val bounded = spec.boundedChunk > 0 && spec.canSegment
         val plain = !bounded && spec.canSegment && from == 0L && seg.start == 0L && !rangePenalty
         seg.plain = plain
         if (plain) plainWorker = seg.worker
         val sendRange = (spec.canSegment || from > 0) && !plain
-        // Açık uçlu aralık: parçası biten bağlantı, yeni istek açmadan arkasındaki işi aynı yanıttan okuyabilir.
-        // Baştan istekte açık uçlu aralığı tüm dosya (200) gibi yanıtlayan sunucular olduğundan ilk parça kapalı istenir.
+        // Open-ended range: a connection that finishes its segment can read the work behind it from the same response.
+        // Some servers answer an open-ended range from the start like the whole file (200), so the first segment is asked closed.
         val openEnded = !bounded && spec.canSegment && from > 0
         if (sendRange) {
             val last = if (bounded) min(to, from + chunk - 1) else to
@@ -401,12 +401,12 @@ class SegmentedDownloader(
         val response: Response = try {
             call.await()
         } catch (e: IOException) {
-            throw DownloadError.Network(e.message ?: "Bağlantı hatası", e)
+            throw DownloadError.Network(e.message ?: "Connection error", e)
         } finally {
             inFlight.decrementAndGet()
         }
         return coroutineScope {
-            // Engelleyen okuma iptal edildiğinde çağrıyı kapatarak okumayı sonlandır
+            // When the blocking read is cancelled, close the call to end the read
             val watcher = launch { try { awaitCancellation() } finally { call.cancel() } }
             try {
                 response.use { handleResponse(seg, it, from, sendRange) }
@@ -418,28 +418,28 @@ class SegmentedDownloader(
 
     private suspend fun handleResponse(seg: Seg, resp: Response, from: Long, sentRange: Boolean): Boolean {
         val code = resp.code
-        /** Yanıt dosyanın sonuna kadar sürüyor; parça bitince arkasındaki iş aynı yanıttan okunabilir. */
+        /** The response runs to the end of the file; when the segment finishes, the work behind it can be read from the same response. */
         var toEnd = false
         when {
             code == 206 -> {
                 val range = Http.parseContentRange(resp.header("Content-Range"))
                 if (range == null || range.first != from) {
-                    throw DownloadError.ResumeUnsupported("Sunucu hatalı aralık döndürdü: ${resp.header("Content-Range")}")
+                    throw DownloadError.ResumeUnsupported("The server returned a wrong range: ${resp.header("Content-Range")}")
                 }
                 if (spec.totalLength > 0 && range.third > 0 && range.third != spec.totalLength) {
-                    throw DownloadError.FileChanged("Sunucudaki dosyanın boyutu değişti (${spec.totalLength} → ${range.third})")
+                    throw DownloadError.FileChanged("The file's size on the server changed (${spec.totalLength} → ${range.third})")
                 }
                 toEnd = knownTotal > 0 && range.second == knownTotal - 1
             }
             code == 200 && spec.boundedChunk > 0 && resp.header("Content-Type")?.contains("html", true) == true -> {
-                // Sunucu bu boydaki dilim yerine yine sayfa verdi: dilim küçültülüp yeniden istenir.
+                // The server sent a page again instead of a slice this size: the slice is shrunk and asked again.
                 val asked = Regex("bytes=(\\d+)-(\\d+)").find(resp.request.header("Range").orEmpty())
                     ?.let { it.groupValues[2].toLong() - it.groupValues[1].toLong() + 1 } ?: chunk
                 val shrunk = synchronized(stateLock) {
-                    // Başka bir bağlantı dilimi zaten küçülttüyse yalnızca yeni boyla yeniden istenir.
+                    // If another connection already shrank the slice, just ask again with the new size.
                     val smaller = when {
                         asked > chunk -> false
-                        asked <= MIN_BOUNDED_CHUNK -> throw DownloadError.Network("Sunucu dosya yerine sayfa gönderdi")
+                        asked <= MIN_BOUNDED_CHUNK -> throw DownloadError.Network("The server sent a page instead of the file")
                         else -> { chunk = maxOf(MIN_BOUNDED_CHUNK, asked / 2); true }
                     }
                     chunkShrinks.incrementAndGet()
@@ -451,17 +451,17 @@ class SegmentedDownloader(
             code == 200 -> {
                 if (sentRange) {
                     if (spec.canSegment && segments.size > 1) {
-                        // If-Range uyuşmadı veya sunucu artık aralık desteklemiyor
+                        // If-Range didn't match or the server no longer supports ranges
                         throw if (spec.etag != null || spec.lastModified != null)
-                            DownloadError.FileChanged("Sunucudaki dosya değişmiş; baştan indirilmesi gerekiyor")
-                        else DownloadError.ResumeUnsupported("Sunucu artık kaldığı yerden devam etmeyi desteklemiyor")
+                            DownloadError.FileChanged("The file on the server changed; it must be downloaded again from the start")
+                        else DownloadError.ResumeUnsupported("The server no longer supports resuming")
                     }
-                    // Tek parça: tüm gövde baştan geliyor, baştan yaz
+                    // Single segment: the whole body comes from the start, write from the start
                     if (seg.pos > seg.start) resetToStart(seg)
                 }
                 val len = resp.body.contentLength()
                 if (spec.totalLength > 0 && len > 0 && len != spec.totalLength) {
-                    throw DownloadError.FileChanged("Sunucudaki dosyanın boyutu değişti")
+                    throw DownloadError.FileChanged("The file's size on the server changed")
                 }
                 toEnd = knownTotal > 0
                 if (spec.totalLength <= 0 && len > 0) {
@@ -474,16 +474,16 @@ class SegmentedDownloader(
                     synchronized(seg) { seg.end = seg.pos - 1 }
                     return true
                 }
-                throw DownloadError.Http(code, "HTTP 416 Aralık karşılanamıyor")
+                throw DownloadError.Http(code, "HTTP 416 Range not satisfiable")
             }
-            code >= 400 && Http.isChallenge(resp) -> throw DownloadError.Challenge(code, "HTTP $code: Cloudflare robot doğrulaması")
+            code >= 400 && Http.isChallenge(resp) -> throw DownloadError.Challenge(code, "HTTP $code: Cloudflare bot check")
             code == 408 || code == 425 || code == 429 || code in 500..599 -> {
                 val wait = Http.retryAfterMs(resp.header("Retry-After"))
                 wait?.let { retryAfterMs = it }
                 throw DownloadError.Network(Http.describe(resp), httpCode = code, retryAfterMs = wait ?: 0)
             }
             code >= 400 -> throw DownloadError.Http(code, Http.describe(resp))
-            else -> throw DownloadError.Unknown("Beklenmeyen yanıt: HTTP $code")
+            else -> throw DownloadError.Unknown("Unexpected response: HTTP $code")
         }
 
         val source = resp.body.source()
@@ -500,12 +500,12 @@ class SegmentedDownloader(
         try {
             while (true) {
                 currentCoroutineContext().ensureActive()
-                // Düz akış daha hızlıysa aralıklı bağlantılar bırakılır; parçalarını düz akış devralır.
+                // If the plain stream is faster, ranged connections are dropped; the plain stream takes over their segments.
                 if (rangePenalty && !seg.plain) return true
                 val want = if (seg.end < 0) buf.size else min(buf.size.toLong(), seg.end - seg.pos + 1).toInt()
                 if (want <= 0) {
                     if (seg.plain && !plainDecided) decidePlain(force = true)
-                    // Parça bu arada başka bir yerden büyütülmüş olabilir.
+                    // The segment may have grown from elsewhere meanwhile.
                     if (toEnd && (absorbWaiting(seg) || synchronized(seg) { !seg.done })) continue
                     return true
                 }
@@ -513,11 +513,11 @@ class SegmentedDownloader(
                     source.read(buf, 0, want)
                 } catch (e: IOException) {
                     currentCoroutineContext().ensureActive()
-                    throw DownloadError.Network(e.message ?: "Okuma hatası", e)
+                    throw DownloadError.Network(e.message ?: "Read error", e)
                 }
                 if (n == -1) {
                     if (seg.end < 0) {
-                        // Boyutu bilinmeyen akış bitti
+                        // A stream of unknown size ended
                         synchronized(seg) { seg.end = seg.pos - 1 }
                         knownTotal = seg.pos
                         return true
@@ -529,7 +529,7 @@ class SegmentedDownloader(
                     val written = writeChunk(seg, buf, off, n - off)
                     for (t in throttles) t.acquire(written)
                     off += written
-                    // Parça bölündü ya da bitti; arkası devralınamıyorsa payımıza düşen kısım bitmiştir.
+                    // The segment was split or finished; if what follows can't be taken over, our share is done.
                     if (off < n && !(toEnd && absorbWaiting(seg))) return true
                 }
             }
@@ -541,14 +541,14 @@ class SegmentedDownloader(
     }
 
     /**
-     * Sunucu bağlantı sınırı koyduysa parçasını bitiren bağlantı, hemen arkasındaki el değmemiş sahipsiz parçayı
-     * yeni istek açmadan devralır: sınırlı bağlantılar işin kendi paylarını tek akışta indirir.
+     * If the server imposed a connection limit, a connection that finishes its segment takes over the untouched unowned
+     * segment right behind it without opening a new request: limited connections download their shares in one stream.
      */
     private fun absorbNext(seg: Seg): Boolean = synchronized(stateLock) {
         val plainMode = rangePenalty && seg.plain
         if (!refusedAny && !plainMode) return false
-        // Düz akış arkasındaki parçayı, aralıklı bağlantının indirdiği kısmıyla birlikte devralır: akışta atlamak
-        // mümkün olmadığından o baytlar yeniden okunup aynı yere yazılır.
+        // The plain stream takes over the segment behind it, together with what a ranged connection downloaded: skipping
+        // isn't possible in a stream, so those bytes are read again and written to the same place.
         val next = segments.firstOrNull {
             !it.active && it.start == seg.end + 1 && (plainMode || (!it.done && it.pos == it.start))
         } ?: return false
@@ -559,8 +559,8 @@ class SegmentedDownloader(
     }
 
     /**
-     * Sunucunun bağlantı sınırı dolduysa sahipsiz parçalar sırasını beklemez: hemen önlerinde dosyanın sonuna kadar
-     * okuyan bağlantının payına katılır. Böylece her bağlantının tek istekte okuyacağı aralık baştan belli olur.
+     * When the server's connection limit is full, unowned segments don't wait their turn: they join the share of the
+     * connection right before them that reads to the end of the file. So each connection's range for one request is known up front.
      */
     private fun absorbIdle() {
         synchronized(stateLock) {
@@ -571,7 +571,7 @@ class SegmentedDownloader(
         }
     }
 
-    /** Düz akışta arkadaki parçanın bağlantısı kapanırken kısa süre beklenir; yoksa yeni istek açmak gerekirdi. */
+    /** In a plain stream, wait briefly while the connection of the segment behind closes; otherwise a new request would be needed. */
     private suspend fun absorbWaiting(seg: Seg): Boolean {
         repeat(30) {
             if (absorbNext(seg)) return true
@@ -583,10 +583,10 @@ class SegmentedDownloader(
     }
 
     /**
-     * Normal sunucuda düz akış da aralıklı bağlantılar da aşağı yukarı aynı hızda gider. Düz akış bağlantı başına
-     * aralıklılardan belirgin biçimde hızlıysa sunucu aralıklı istekleri kısıyordur: diğer bağlantılar bırakılır ve
-     * dosyanın kalanı düz akıştan okunur. Böyle sunucular toplam hızı da bağlantılar arasında paylaştırdığından düz akış
-     * yalnız kalınca daha da hızlanır.
+     * On a normal server the plain stream and ranged connections run at roughly the same speed. If the plain stream is
+     * clearly faster per connection than the ranged ones, the server throttles ranged requests: the other connections are
+     * dropped and the rest of the file is read from the plain stream. Such servers also share the total speed among
+     * connections, so the plain stream gets even faster when alone.
      */
     private fun decidePlain(force: Boolean) {
         val now = System.currentTimeMillis()
@@ -603,7 +603,7 @@ class SegmentedDownloader(
         val plainMsInWindow = plainSeg.lastDataAt - since
         if (plainMsInWindow <= 0) return
         val plainRate = (plainSeg.measured - plainBaseBytes) * 1000 / plainMsInWindow
-        // Her aralıklı bağlantının kendi hızının ortalaması; ölçülebilecek kadar veri yoksa karar verilmez.
+        // The average of each ranged connection's own speed; no decision without enough data to measure.
         val rates = segments.filter { !it.plain && it.lastDataAt - it.firstDataAt >= PLAIN_RATE_MIN_MS }.map { it.rate() }
         if (rates.isEmpty()) return
         val rangedRate = rates.sum() / rates.size
@@ -626,7 +626,7 @@ class SegmentedDownloader(
             sink.write(position, ByteBuffer.wrap(buf, off, len))
         } catch (e: IOException) {
             failed = true
-            throw DownloadError.Storage(e.message ?: "Diske yazılamadı", e)
+            throw DownloadError.Storage(e.message ?: "Could not write to disk", e)
         }
         downloaded.addAndGet(len.toLong())
         val now = System.currentTimeMillis()

@@ -11,8 +11,8 @@ import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.math.ceil
 
 /**
- * Bir DASH gösterimi. Parçaları ya tanımda yazılıdır ([segments], varsa [init]) ya da gösterimin tamamı tek dosyadır
- * ([file], SegmentBase): o dosya indirilirken boyutuna göre aralıklara bölünür.
+ * A DASH representation. Its segments are either listed in the manifest ([segments], plus [init] if present) or the whole
+ * representation is a single file ([file], SegmentBase): that file is split into ranges by its size while downloading.
  */
 data class DashRepresentation(
     val id: String?,
@@ -29,7 +29,7 @@ data class DashRepresentation(
 )
 
 data class DashAdaptation(
-    /** "video", "audio", "text" ya da "image". */
+    /** "video", "audio", "text" or "image". */
     val type: String?,
     val language: String?,
     val label: String?,
@@ -42,16 +42,16 @@ data class DashPeriod(val duration: Double?, val adaptations: List<DashAdaptatio
 data class DashManifest(val dynamic: Boolean, val duration: Double?, val periods: List<DashPeriod>)
 
 /**
- * MPEG-DASH (mpd) tanımları: ayrıştırma ve indirilecek izlerin HLS iz modeline çevrilmesi. Her iz, başlangıç parçası
- * ve medya parçaları sırayla birleşerek bir (f)MP4 dosyası olur; böylece indirme, kaldığı yerden devam ve istek
- * sınırı HLS ile aynı yoldan yürür. Birden çok dönem (Period) varsa, aynı başlangıç parçasını kullandıkça arka arkaya
- * eklenir; uyumsuz ilk dönemde durulur (araya giren reklam dönemleri gibi).
+ * MPEG-DASH (mpd) manifests: parsing, and turning the tracks to download into the HLS track model. Each track becomes an
+ * (f)MP4 file by joining its init segment and media segments in order, so downloading, resuming and request limits
+ * follow the same path as HLS. When there are several periods, they are appended as long as they share the same init
+ * segment; the first incompatible period stops it (such as ad periods in between).
  */
 object Dash {
 
     const val MIME = "application/dash+xml"
 
-    /** Tek dosya gösterimlerinin bölündüğü aralık boyu. */
+    /** Range size that single-file representations are split into. */
     private const val CHUNK = 2L shl 20
 
     private val ROOT = Regex("""<([A-Za-z0-9_.-]+:)?MPD[\s>/]""")
@@ -85,7 +85,7 @@ object Dash {
 
     private val DURATION = Regex("""^P(?:(\d+(?:\.\d+)?)Y)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)W)?(?:(\d+(?:\.\d+)?)D)?(?:T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?)?$""")
 
-    /** ISO 8601 süresi ("PT1H2M3.5S") → saniye. */
+    /** ISO 8601 duration ("PT1H2M3.5S") → seconds. */
     fun parseDuration(text: String?): Double? {
         val m = DURATION.find(text?.trim() ?: return null) ?: return null
         val units = listOf(365 * 86400.0, 30 * 86400.0, 7 * 86400.0, 86400.0, 3600.0, 60.0, 1.0)
@@ -94,7 +94,7 @@ object Dash {
 
     private val IDENTIFIER = Regex("""\$(RepresentationID|Number|Bandwidth|Time|SubNumber)?(?:%0?(\d+)([dxX]))?\$""")
 
-    /** SegmentTemplate adresindeki $RepresentationID$, $Number%05d$ gibi yer tutucuları doldurur; "$$" tek "$" olur. */
+    /** Fills placeholders such as $RepresentationID$ and $Number%05d$ in a SegmentTemplate address; "$$" becomes "$". */
     fun fillTemplate(template: String, id: String?, bandwidth: Long, number: Long? = null, time: Long? = null): String =
         IDENTIFIER.replace(template) { m ->
             val value: Any? = when (m.groupValues[1]) {
@@ -118,7 +118,7 @@ object Dash {
         return from..to
     }
 
-    /** Dönem, uyarlama kümesi ve gösterim katmanlarındaki aynı adlı öğelerin birleşimi; alttaki üsttekini ezer. */
+    /** Merges same-named elements of the period, adaptation set and representation levels; lower ones override upper ones. */
     private class Layered(val elements: List<Element>) {
         val present get() = elements.isNotEmpty()
         fun attr(name: String): String? = elements.asReversed().firstNotNullOfOrNull { it.attr(name) }
@@ -134,7 +134,7 @@ object Dash {
         val root = try {
             factory.newDocumentBuilder().parse(InputSource(StringReader(text.trimStart('﻿')))).documentElement
         } catch (e: Exception) {
-            throw DownloadError.Unknown("DASH tanımı okunamadı: ${e.message}")
+            throw DownloadError.Unknown("Could not read the DASH manifest: ${e.message}")
         }
         val dynamic = root.attr("type") == "dynamic"
         val total = parseDuration(root.attr("mediaPresentationDuration"))
@@ -204,7 +204,7 @@ object Dash {
         }
     }
 
-    /** SegmentTimeline: her S öğesi t (başlangıç), d (süre) ve r (tekrar; -1 sonraki S'ye ya da dönem sonuna dek). */
+    /** SegmentTimeline: each S element has t (start), d (duration) and r (repeat; -1 means until the next S or the period end). */
     private fun timeline(timeline: Element, timescale: Long, start: Long, periodDuration: Double?): List<Pair<Long, Long>> {
         val out = ArrayList<Pair<Long, Long>>()
         val items = timeline.children("S")
@@ -216,7 +216,7 @@ object Dash {
             val count = if (r >= 0) r + 1 else {
                 val end = items.getOrNull(i + 1)?.attr("t")?.toLongOrNull()
                     ?: periodDuration?.let { start + (it * timescale).toLong() }
-                    ?: throw DownloadError.Unknown("DASH tanımında parça sayısı belirsiz")
+                    ?: throw DownloadError.Unknown("Segment count is unclear in the DASH manifest")
                 ceil((end - t).toDouble() / d).toLong().coerceAtLeast(0)
             }
             repeat(count.toInt()) {
@@ -231,7 +231,7 @@ object Dash {
         val timescale = template.attr("timescale")?.toLongOrNull()?.takeIf { it > 0 } ?: 1
         val startNumber = template.attr("startNumber")?.toLongOrNull() ?: 1
         val offset = template.attr("presentationTimeOffset")?.toLongOrNull() ?: 0
-        val media = template.attr("media") ?: throw DownloadError.Unknown("DASH tanımında parça adresi yok")
+        val media = template.attr("media") ?: throw DownloadError.Unknown("The DASH manifest has no segment address")
         val initTemplate = template.attr("initialization") ?: template.child("Initialization")?.attr("sourceURL")
         val init = initTemplate?.let { HlsInit(resolve(base, fillTemplate(it, rep.id, rep.bandwidth)), null) }
         val timelineElement = template.child("SegmentTimeline")
@@ -239,10 +239,10 @@ object Dash {
             timeline(timelineElement, timescale, offset, periodDuration)
         } else {
             val d = template.attr("duration")?.toLongOrNull()?.takeIf { it > 0 }
-                ?: throw DownloadError.Unknown("DASH tanımında parça süresi yok")
+                ?: throw DownloadError.Unknown("The DASH manifest has no segment duration")
             val end = template.attr("endNumber")?.toLongOrNull()
             val count = if (end != null) end - startNumber + 1
-            else ceil((periodDuration ?: throw DownloadError.Unknown("DASH tanımında süre yok")) * timescale / d).toLong()
+            else ceil((periodDuration ?: throw DownloadError.Unknown("The DASH manifest has no duration")) * timescale / d).toLong()
             List(count.coerceAtLeast(0).toInt()) { offset + it * d to d }
         }
         val segments = times.mapIndexed { i, (t, d) ->
@@ -267,7 +267,7 @@ object Dash {
         return rep.copy(init = init, segments = segments, duration = segments.sumOf { it.duration }.takeIf { it > 0 } ?: rep.duration)
     }
 
-    /** Gösterimin indirilecek iz modeli; tek dosyalık gösterim boyutuna göre aralıklara bölünür. */
+    /** The track model to download for a representation; a single-file representation is split into ranges by size. */
     private suspend fun media(client: OkHttpClient, rep: DashRepresentation, options: RequestOptions): HlsMedia {
         val extension = if (rep.mimeType.orEmpty().contains("webm")) "webm" else "mp4"
         val file = rep.file ?: return HlsMedia(rep.segments, endList = true, init = rep.init, extension = extension)
@@ -285,7 +285,7 @@ object Dash {
         return HlsMedia(segments, endList = true, init = rep.init, extension = extension)
     }
 
-    /** Dosyanın boyutu; sunucu aralık isteğini desteklemiyorsa -1 (dosya tek parça indirilir). */
+    /** The file size; -1 if the server doesn't support range requests (the file is downloaded in one piece). */
     private suspend fun sizeOf(client: OkHttpClient, url: String, options: RequestOptions): Long {
         val resp = try {
             client.newCall(Http.requestBuilder(url, options).header("Range", "bytes=0-0").build()).await()
@@ -305,7 +305,7 @@ object Dash {
 
     private class Pick(val rep: DashRepresentation, val set: DashAdaptation)
 
-    /** Dönemin en iyi görüntü gösterimi ve her ses kümesinin en iyi gösterimi (ana ses önce). */
+    /** The best video representation of the period and the best representation of each audio set (main audio first). */
     private fun pick(period: DashPeriod): Pair<Pick?, List<Pick>> {
         val video = period.adaptations.filter { it.type == "video" }
             .flatMap { set -> set.representations.map { Pick(it, set) } }
@@ -317,8 +317,8 @@ object Dash {
     }
 
     /**
-     * Tanımı indirilecek izlere çevirir: en iyi görüntü ve tüm ses kümeleri. Görüntü ve ses DASH'te hep ayrı geldiğinden
-     * ikisi birden varsa [canMux] (ffmpeg) gerekir. Canlı yayınlar ve DRM korumalı akışlar indirilemez.
+     * Turns the manifest into tracks to download: the best video and all audio sets. Video and audio always come separately
+     * in DASH, so [canMux] (ffmpeg) is needed when both exist. Live streams and DRM-protected streams can't be downloaded.
      */
     suspend fun loadStream(
         client: OkHttpClient,
@@ -329,19 +329,19 @@ object Dash {
         choice: StreamChoice = StreamChoice(),
     ): HlsStream {
         val manifest = parse(text, url)
-        if (manifest.dynamic) throw DownloadError.Unknown("Canlı yayınlar henüz indirilemiyor")
+        if (manifest.dynamic) throw DownloadError.Unknown("Live streams can't be downloaded yet")
         val periods = manifest.periods.map { pick(it) }.filter { it.first != null || it.second.isNotEmpty() }
             .map { (v, a) -> v to a.chosen(choice.audio) { it.set.label ?: it.set.language } }
-        val (video, audio) = periods.firstOrNull() ?: throw DownloadError.Unknown("DASH tanımında görüntü ya da ses yok")
+        val (video, audio) = periods.firstOrNull() ?: throw DownloadError.Unknown("The DASH manifest has no video or audio")
         val audioOptions = manifest.periods.firstOrNull()?.let { pick(it).second }.orEmpty().mapNotNull { it.set.label ?: it.set.language }
-        if (video == null && audio.isEmpty()) throw DownloadError.Unknown("DASH tanımında görüntü ya da ses yok")
+        if (video == null && audio.isEmpty()) throw DownloadError.Unknown("The DASH manifest has no video or audio")
         val picks = when {
             video == null -> listOf(audio.first())
             audio.isEmpty() -> listOf(video)
             canMux -> listOf(video) + audio
-            else -> throw DownloadError.Unknown("Ses ve görüntüsü ayrı akışlar için ffmpeg gerekli")
+            else -> throw DownloadError.Unknown("ffmpeg is needed for streams with separate audio and video")
         }
-        if (picks.any { it.rep.protected }) throw DownloadError.Unknown("DRM korumalı akışlar indirilemez")
+        if (picks.any { it.rep.protected }) throw DownloadError.Unknown("DRM-protected streams can't be downloaded")
         val medias = picks.map { media(client, it.rep, options) }.toMutableList()
         for ((v, a) in periods.drop(1)) {
             val tracks = if (video == null) a.take(1) else listOfNotNull(v) + if (picks.size > 1) a else emptyList()

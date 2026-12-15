@@ -30,7 +30,7 @@ class HlsTest {
     private val key = random.nextBytes(16)
     private val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A) + random.nextBytes(300)
 
-    /** Gerçeğe benzer TS parçası: her 188 baytlık paket 0x47 ile başlar. */
+    /** A realistic TS segment: every 188-byte packet starts with 0x47. */
     private fun tsSegment(packets: Int) = ByteArray(packets * 188).also { b ->
         random.nextBytes(b)
         for (p in 0 until packets) b[p * 188] = 0x47
@@ -64,7 +64,7 @@ class HlsTest {
         return Cipher.getInstance("AES/CBC/PKCS5Padding").apply { init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), IvParameterSpec(iv)) }.doFinal(data)
     }
 
-    /** Ana liste ".txt", kalite listesi ve parçalar resim kılığında; parçalar AES-128 ile şifreli. */
+    /** The master playlist is ".txt", the quality playlist and segments are disguised as images; segments are AES-128 encrypted. */
     private fun publish() {
         files["/key.bin"] = key
         files["/master.txt"] = """
@@ -86,7 +86,7 @@ class HlsTest {
 
     @Test fun parsesMasterAndMediaDetails() {
         val master = Hls.parse(
-            "#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",NAME=\"Türkçe\",URI=\"aud.m3u8\"\n" +
+            "#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",NAME=\"Turkish\",URI=\"aud.m3u8\"\n" +
                 "#EXT-X-STREAM-INF:BANDWIDTH=9000000,CODECS=\"avc1.640028\",AUDIO=\"a\"\nvideo-only.m3u8\n" +
                 "#EXT-X-STREAM-INF:BANDWIDTH=3000000,CODECS=\"avc1.4d401f,mp4a.40.2\",AUDIO=\"a\"\nmuxed.m3u8\n",
             "https://cdn.example/path/master.m3u8",
@@ -121,7 +121,7 @@ class HlsTest {
         assertEquals(result, checkpoints.last())
     }
 
-    /** Şifresiz liste; [absent] numaralı parçalar listede var ama sunucuda yok. */
+    /** An unencrypted playlist; segments numbered [absent] are in the playlist but missing on the server. */
     private fun publishWithMissing(dir: String, absent: Set<Int>) {
         val list = StringBuilder("#EXTM3U\n#EXT-X-TARGETDURATION:4\n")
         plain.forEachIndexed { i, seg ->
@@ -153,13 +153,13 @@ class HlsTest {
         val events = ArrayList<EngineEvent>()
         val second = HlsDownloader(client, media, RequestOptions(), 4, sink, dir, resume = saved, retry = emptySet(), onEvent = { events += it })
         assertEquals(3, second.download())
-        assertEquals("inmiş parçalar yeniden istenmez", 0, hits.get())
+        assertEquals("downloaded segments aren't requested again", 0, hits.get())
         val result = second.merge()
         val expected = plain.filterIndexed { i, _ -> i == 0 || i == 2 || i == 3 }.fold(ByteArray(0)) { a, b -> a + b }
         assertArrayEquals(expected, sink.bytes)
         assertEquals(HlsProgress(6, expected.size.toLong(), listOf(1, 4, 5)), result)
         assertEquals(EngineEvent.SegmentsSkipped(3, 12.0), events.filterIsInstance<EngineEvent.SegmentsSkipped>().single())
-        assertTrue("parça dosyaları silinir", !dir.exists())
+        assertTrue("segment files are deleted", !dir.exists())
     }
 
     @Test fun retryFetchesOnlyTheChosenFailedSegment(): Unit = runBlocking {
@@ -223,7 +223,7 @@ class HlsTest {
         hits.set(0)
         HlsDownloader(client, media, RequestOptions(), 2, sink, resume = HlsProgress(2, firstTwo.size.toLong())).run()
         assertArrayEquals(plain.fold(ByteArray(0)) { a, b -> a + b }, sink.bytes)
-        assertEquals("yalnızca kalan 4 parça ve anahtar", 5, hits.get())
+        assertEquals("only the 4 remaining segments and the key", 5, hits.get())
     }
 
     @Test fun backsOffWhenServerLimitsRequests(): Unit = runBlocking {
@@ -232,7 +232,7 @@ class HlsTest {
         segs.forEachIndexed { i, s -> list.append("#EXTINF:2,\nr$i.ts\n"); files["/rate/r$i.ts"] = s }
         list.append("#EXT-X-ENDLIST\n")
         val media = Hls.parse(list.toString(), "$base/rate/list.m3u8") as HlsMedia
-        // Cloudflare gibi: 300 ms içinde 6'dan fazla istek gelirse 1 saniye boyunca herkese 429.
+        // Like Cloudflare: more than 6 requests within 300 ms get everyone a 429 for 1 second.
         val times = java.util.concurrent.ConcurrentLinkedDeque<Long>()
         val blockedUntil = java.util.concurrent.atomic.AtomicLong(0)
         val refused = AtomicInteger()
@@ -260,16 +260,16 @@ class HlsTest {
             gate = RateGate(8, baseBackoffMs = 300, minIntervalMs = 20) { learned += it }, onEvent = { events += it },
         ).run()
         assertArrayEquals(segs.fold(ByteArray(0)) { a, b -> a + b }, sink.bytes)
-        assertTrue("sınıra takılmış olmalı", refused.get() > 0)
-        assertTrue("sınıra takılınca bağlantı azalmalı: ${learned.first()}", learned.first().concurrent < 8)
-        assertTrue("istekler aralıklanmalı: ${learned.first()}", learned.first().intervalMs >= 20)
-        assertTrue("istek sınırı denemeleri yeniden deneme hakkını tüketmemeli", events.none { it is EngineEvent.SegmentRetry })
+        assertTrue("should have hit the limit", refused.get() > 0)
+        assertTrue("connections should drop after hitting the limit: ${learned.first()}", learned.first().concurrent < 8)
+        assertTrue("requests should be spaced: ${learned.first()}", learned.first().intervalMs >= 20)
+        assertTrue("request-limit attempts shouldn't use up retries", events.none { it is EngineEvent.SegmentRetry })
     }
 
     @Test fun gateSlowsOnLimitAndRecovers(): Unit = runBlocking {
         val learned = ArrayList<RateGate.Limits>()
         val fresh = RateGate(8)
-        assertEquals("bilinmeyen sunucuya iki bağlantıyla başlanır", RateGate.SLOW_START, fresh.limit)
+        assertEquals("an unknown server starts with two connections", RateGate.SLOW_START, fresh.limit)
         repeat(RateGate.SLOW_START_STEP) { fresh.succeeded() }
         assertEquals(RateGate.SLOW_START + 1, fresh.limit)
 
@@ -277,7 +277,7 @@ class HlsTest {
         repeat(20) { gate.acquire(); gate.release(); delay(10) }
         gate.limited(0)
         assertEquals(4, gate.limit)
-        assertTrue("gözlenen hızın yarısı: ${gate.interval}", gate.interval in 18..60)
+        assertTrue("half the observed rate: ${gate.interval}", gate.interval in 18..60)
         val slowed = gate.interval
         delay(5)
         repeat(RateGate.RECOVER_EVERY) { gate.succeeded() }
@@ -287,11 +287,11 @@ class HlsTest {
         val banned = RateGate(8, minIntervalMs = 1)
         repeat(20) { banned.acquire(); banned.release(); delay(10) }
         assertEquals(5 * 60_000L, banned.limited(5 * 60_000L))
-        assertTrue("uzun yasakta en fazla saniyede bir istek: ${banned.interval}", banned.interval >= RateGate.LONG_BAN_INTERVAL_MS)
-        assertEquals("Retry-After tam uygulanır", 30 * 60_000L, RateGate(8, minIntervalMs = 1).limited(30 * 60_000L))
+        assertTrue("on a long ban at most one request per second: ${banned.interval}", banned.interval >= RateGate.LONG_BAN_INTERVAL_MS)
+        assertEquals("Retry-After is applied in full", 30 * 60_000L, RateGate(8, minIntervalMs = 1).limited(30 * 60_000L))
         val before = banned.interval
         repeat(RateGate.RECOVER_EVERY) { banned.succeeded() }
-        assertEquals("uzun yasak koyan sunucuda aralık kısalmamalı", before, banned.interval)
+        assertEquals("the gap shouldn't shrink on a server with long bans", before, banned.interval)
         assertTrue(banned.waitingMs() > 4 * 60_000L)
     }
 
@@ -299,14 +299,14 @@ class HlsTest {
         val gate = RateGate(8, initial = RateGate.Limits(3, 1_000, longBan = true), minIntervalMs = 1)
         gate.acquire(); gate.release()
         gate.limited(5 * 60_000L)
-        assertEquals("önceden süren yasak hızı değiştirmemeli", 1_000L, gate.interval)
+        assertEquals("a ban already in progress shouldn't change the rate", 1_000L, gate.interval)
         assertEquals(3, gate.limit)
 
         val slow = RateGate(8, initial = RateGate.Limits(3, 8_000, longBan = true), minIntervalMs = 1)
         repeat(RateGate.LONG_BAN_RECOVER_EVERY) { slow.succeeded() }
         assertEquals(6_400L, slow.interval)
         repeat(RateGate.LONG_BAN_RECOVER_EVERY * 20) { slow.succeeded() }
-        assertEquals("saniyede birin altına inilmez", RateGate.LONG_BAN_INTERVAL_MS, slow.interval)
+        assertEquals("never below one per second", RateGate.LONG_BAN_INTERVAL_MS, slow.interval)
     }
 
     @Test fun banOutlivesRestart() {
@@ -316,8 +316,8 @@ class HlsTest {
         val stored = RateGate.Limits.decode(saved.last().encode())!!
         assertTrue(stored.longBan)
         val after = RateGate(8, initial = stored)
-        assertTrue("yeniden açılınca yasak sürmeli: ${after.waitingMs()}", after.waitingMs() > 9 * 60_000L)
-        assertEquals("eski kayıtlar okunur", RateGate.Limits(6, 1000, true, 0), RateGate.Limits.decode("6:1000:1"))
+        assertTrue("the ban should last across a restart: ${after.waitingMs()}", after.waitingMs() > 9 * 60_000L)
+        assertEquals("old records are read", RateGate.Limits(6, 1000, true, 0), RateGate.Limits.decode("6:1000:1"))
         assertTrue(stored.at > 0)
     }
 
@@ -329,11 +329,11 @@ class HlsTest {
         assertEquals(1_000L, learned.aged(13 * hour).intervalMs)
         val old = learned.aged(20 * hour)
         assertEquals(0L, old.intervalMs)
-        assertEquals("bağlantı sınırı kalır", 3, old.concurrent)
-        assertEquals("tarihsiz eski kayıtların aralığı kalkar", 0L, RateGate.Limits.decode("3:8008:1")!!.aged().intervalMs)
+        assertEquals("the connection limit stays", 3, old.concurrent)
+        assertEquals("old undated records lose their gap", 0L, RateGate.Limits.decode("3:8008:1")!!.aged().intervalMs)
     }
 
-    /** Yasak yansı başınadır: yasaklanan yansıdaki parçalar diğer yansılardan istenir, indirme beklemez. */
+    /** Bans are per mirror: segments on a banned mirror are requested from the other mirrors and the download doesn't wait. */
     @Test fun bannedMirrorIsReplacedByAnother(): Unit = runBlocking {
         val bodies = (0 until 6).map { i -> ByteArray(188 * 3) { if (it % 188 == 0) 0x47 else (i + 1).toByte() } }
         bodies.forEachIndexed { i, b -> files["/m2/f/$i.jpg"] = b; files["/m3/f/$i.jpg"] = b }
@@ -357,7 +357,7 @@ class HlsTest {
             onEvent = { events += it },
         ).run()
         assertArrayEquals(bodies.reduce { a, b -> a + b }, sink.bytes)
-        assertTrue("yasaklı yansı bir kez denenmeli: ${banned.get()}", banned.get() in 1..2)
+        assertTrue("the banned mirror should be tried once: ${banned.get()}", banned.get() in 1..2)
         assertTrue(events.any { it is EngineEvent.MirrorLimited })
         assertTrue(events.none { it is EngineEvent.RequestLimit })
     }
@@ -366,10 +366,10 @@ class HlsTest {
         val gate = RateGate(4, baseBackoffMs = 30)
         repeat(6) { gate.acquire(); gate.release() }
         assertTrue(gate.limited(0) != null)
-        assertTrue("yasak sürerken bitmiş sayılmaz", !gate.takeRecovered())
+        assertTrue("not ended while the ban lasts", !gate.takeRecovered())
         delay(60)
         assertTrue(gate.takeRecovered())
-        assertTrue("bir kez bildirilir", !gate.takeRecovered())
+        assertTrue("reported once", !gate.takeRecovered())
     }
 
     @Test fun knownLimitedServerGetsOneConnectionFromStart(): Unit = runBlocking {
@@ -392,7 +392,7 @@ class HlsTest {
         assertEquals(1, peak.get())
     }
 
-    /** Kimi siteler sessiz görüntüye de "mp4a" yazar; ses izleri kendi listeleriyle ayrıysa onlar indirilir. */
+    /** Some sites write "mp4a" for silent video too; when audio tracks are separate with their own playlists, those are downloaded. */
     @Test fun separateAudioIsUsedEvenWhenVariantClaimsAudioAndChoiceIsHonored(): Unit = runBlocking {
         files["/m.txt"] = (
             "#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"g\",NAME=\"Turkish\",DEFAULT=YES,URI=\"aud1.txt\"\n" +
@@ -427,7 +427,7 @@ class HlsTest {
 
     @Test fun subtitlesAreMappedAsMp4Text() {
         val args = Ffmpeg.arguments(
-            File("ffmpeg"), File("v.ts"), listOf(Ffmpeg.Input(File("a.ts"), "Türkçe", "tr")), File("out.mp4"),
+            File("ffmpeg"), File("v.ts"), listOf(Ffmpeg.Input(File("a.ts"), "Turkish", "tr")), File("out.mp4"),
             listOf(Ffmpeg.Input(File("s.vtt"), "English", "en")),
         )
         val joined = args.joinToString(" ")
@@ -436,7 +436,7 @@ class HlsTest {
     }
 
     @Test fun plainFilesAreNotPlaylists(): Unit = runBlocking {
-        files["/doc.txt"] = "merhaba".toByteArray()
+        files["/doc.txt"] = "hello".toByteArray()
         assertNull(Hls.loadMedia(client, "$base/doc.txt", RequestOptions()))
         assertTrue(Hls.isPlaylist("﻿\n#EXTM3U\n"))
     }

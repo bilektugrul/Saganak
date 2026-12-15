@@ -7,7 +7,7 @@ import java.io.IOException
 
 sealed interface HlsPlaylist
 
-/** [bandwidth] (bit/s) ve [resolution] ("1920x1080") listede yazıyorsa doludur. */
+/** [bandwidth] (bit/s) and [resolution] ("1920x1080") are set when the playlist states them. */
 data class HlsTrack(
     val url: String,
     val media: HlsMedia,
@@ -17,12 +17,12 @@ data class HlsTrack(
     val resolution: String? = null,
 )
 
-/** Dosyaya gömülecek altyazı (WebVTT ya da SRT dosyası). */
+/** A subtitle to embed in the file (a WebVTT or SRT file). */
 data class Subtitle(val url: String, val label: String? = null, val language: String? = null)
 
 /**
- * Akıştan neyin indirileceği. [video]: kalite listesinin adresi, bulunamazsa [videoBandwidth] ile eşleşen kalite; ikisi de
- * yoksa en iyisi. [audio]: ses izlerinin adları; null ya da hiçbiri bulunamazsa hepsi. [subtitles]: dosyaya gömülecek altyazılar.
+ * What to download from a stream. [video]: the address of the quality playlist, or if not found the quality matching
+ * [videoBandwidth]; if neither, the best one. [audio]: names of audio tracks; all of them if null or none match. [subtitles]: subtitles to embed.
  */
 data class StreamChoice(
     val video: String? = null,
@@ -34,8 +34,8 @@ data class StreamChoice(
 }
 
 /**
- * İndirilecek izler: görüntü (sesi içinde olabilir), varsa ayrı ses izleri ve gömülecek altyazılar.
- * [dash]: izler bir DASH tanımından geldi. [audioOptions]: seçilebilecek tüm ses izlerinin adları.
+ * Tracks to download: video (which may contain audio), separate audio tracks if any, and subtitles to embed.
+ * [dash]: the tracks came from a DASH manifest. [audioOptions]: names of all selectable audio tracks.
  */
 data class HlsStream(
     val video: HlsTrack,
@@ -49,7 +49,7 @@ data class HlsStream(
     val extension: String get() = if (needsMux) "mp4" else video.media.extension
 }
 
-/** [names] içindeki adlarla eşleşenler; [names] null ya da hiçbiri eşleşmiyorsa hepsi. */
+/** Those matching the names in [names]; all of them if [names] is null or nothing matches. */
 internal fun <T> List<T>.chosen(names: List<String>?, name: (T) -> String?): List<T> {
     if (names == null) return this
     val wanted = filter { name(it) in names }
@@ -82,8 +82,8 @@ data class HlsInit(val url: String, val range: LongRange?)
 data class HlsSegment(val url: String, val duration: Double, val sequence: Long, val key: HlsKey?, val range: LongRange?)
 
 /**
- * [extension]: parçalar birleşince oluşan dosyanın türü; fMP4 parçaları (EXT-X-MAP) MP4, MPEG-TS parçaları TS olur.
- * [mirrors]: aynı parçaları veren yansıların adres önekleri (#NP-HOSTS, #NP-FB); biri yasaklanınca diğerinden istenir.
+ * [extension]: type of the file the segments make when joined; fMP4 segments (EXT-X-MAP) make MP4, MPEG-TS segments TS.
+ * [mirrors]: address prefixes of mirrors serving the same segments (#NP-HOSTS, #NP-FB); when one is banned another is used.
  */
 data class HlsMedia(
     val segments: List<HlsSegment>,
@@ -96,13 +96,13 @@ data class HlsMedia(
     val isTs: Boolean get() = extension == "ts"
 }
 
-/** HLS (m3u8) listeleri: ayrıştırma ve indirilecek medya listesinin seçimi. */
+/** HLS (m3u8) playlists: parsing and choosing the media playlist to download. */
 object Hls {
 
     const val MIME = "application/vnd.apple.mpegurl"
     private const val HEAD_BYTES = 2048L
 
-    /** Liste adları çoğu zaman gizlenir (".txt", uzantısız); içerik "#EXTM3U" ile başlar. */
+    /** Playlist names are often disguised (".txt", no extension); the content starts with "#EXTM3U". */
     fun isPlaylist(text: String): Boolean = text.trimStart('﻿', ' ', '\t', '\r', '\n').startsWith("#EXTM3U")
 
     fun looksLikeHls(url: String, mimeType: String?): Boolean {
@@ -209,15 +209,15 @@ object Hls {
         return HlsMedia(segments, endList, init, mirrors = if (mirrors.size > 1) mirrors.toList() else emptyList())
     }
 
-    /** Kalitenin ses grubunda kendi listesi olan ses izleri var mı? Varsa ses bu izlerden alınır. */
+    /** Does the quality's audio group have audio tracks with their own playlists? If so, audio is taken from those tracks. */
     private fun hasSeparateAudio(v: HlsVariant, master: HlsMaster): Boolean {
         val group = v.audioGroup ?: return false
         return master.renditions.any { it.type == "AUDIO" && it.groupId == group && it.url != null }
     }
 
     /**
-     * Ses izleri ayrıyken kalitenin kendi içinde ses var mı? Listedeki kodek bilgisi buna kanıt değildir (kimi siteler sessiz
-     * görüntüye de "mp4a" yazar); yalnızca ffmpeg yokken, sesi içinde olabilecek kaliteyi seçmek için kullanılır.
+     * When audio tracks are separate, does the quality itself contain audio? The playlist's codec list doesn't prove it (some
+     * sites write "mp4a" for silent video too); it's only used to pick a quality that may contain audio when there's no ffmpeg.
      */
     private fun needsSeparateAudio(v: HlsVariant, master: HlsMaster): Boolean {
         if (!hasSeparateAudio(v, master)) return false
@@ -229,7 +229,7 @@ object Hls {
         choice.video?.let { u -> master.variants.firstOrNull { it.url == u } }
             ?: choice.videoBandwidth.takeIf { it > 0 }?.let { b -> master.variants.firstOrNull { it.bandwidth == b } }
 
-    /** Ayrı ses izleri (varsayılan önce). */
+    /** Separate audio tracks (default first). */
     fun audioTracks(v: HlsVariant, master: HlsMaster): List<HlsRendition> {
         val group = v.audioGroup ?: return emptyList()
         return master.renditions.filter { it.type == "AUDIO" && it.groupId == group && it.url != null }
@@ -237,13 +237,13 @@ object Hls {
             .sortedByDescending { it.isDefault }
     }
 
-    /** En yüksek bant genişliğindeki, sesi kendi içinde olan kalite. */
+    /** The highest-bandwidth quality that contains its own audio. */
     fun bestVariant(master: HlsMaster): HlsVariant? {
         val usable = master.variants.filterNot { needsSeparateAudio(it, master) }
         return usable.maxByOrNull { it.bandwidth }
     }
 
-    /** Adresteki metni okur; başı [accept] koşuluna uymuyorsa (liste değilse) null döner. */
+    /** Reads the text at the address; returns null if its start doesn't satisfy [accept] (it isn't a playlist). */
     suspend fun fetchText(
         client: OkHttpClient,
         url: String,
@@ -272,19 +272,19 @@ object Hls {
     }
 
     /**
-     * Adresteki listeyi okur; ana listeyse en iyi kaliteyi seçer. HLS değilse null döner.
-     * Döndürülen adres medya listesinin adresidir (parça adresleri ona göre çözülür).
+     * Reads the playlist at the address; if it's a master playlist, picks the best quality. Returns null if it isn't HLS.
+     * The returned address is the media playlist's address (segment addresses resolve against it).
      */
     private suspend fun loadTrack(client: OkHttpClient, url: String, options: RequestOptions, name: String? = null, language: String? = null): HlsTrack {
         val media = fetchText(client, url, options)?.let { parse(it, url) } as? HlsMedia
-            ?: throw DownloadError.Unknown("Kalite listesi okunamadı: $url")
+            ?: throw DownloadError.Unknown("Could not read the quality playlist: $url")
         return HlsTrack(url, media, name, language)
     }
 
     /**
-     * Adresteki akışı indirilecek izlere çevirir; HLS ya da DASH değilse null döner. Kalite, ses izleri ve altyazılar
-     * [choice] ile seçilir. [canMux] açıksa ses izleri ayrı olan kalitede seçilen ses izleri eklenir ve altyazılar gömülür
-     * (birleştirme için ffmpeg gerekir); kapalıysa yalnızca sesi kendi içinde olan kaliteler kullanılabilir.
+     * Turns the stream at the address into tracks to download; returns null if it isn't HLS or DASH. Quality, audio tracks
+     * and subtitles are chosen by [choice]. With [canMux], the chosen audio tracks of a quality with separate audio are added
+     * and subtitles are embedded (merging needs ffmpeg); without it only qualities that contain their own audio can be used.
      */
     suspend fun loadStream(
         client: OkHttpClient,
@@ -300,7 +300,7 @@ object Hls {
             is HlsMedia -> HlsStream(HlsTrack(url, p), emptyList(), subtitles = subtitles)
             is HlsMaster -> {
                 val picked = chosenVariant(p, choice) ?: p.variants.maxByOrNull { it.bandwidth }
-                    ?: throw DownloadError.Unknown("Listede kalite yok")
+                    ?: throw DownloadError.Unknown("The playlist has no qualities")
                 if (canMux && hasSeparateAudio(picked, p)) {
                     val all = audioTracks(picked, p)
                     val audio = all.chosen(choice.audio) { it.name }.map { loadTrack(client, it.url!!, options, it.name, it.language) }
@@ -310,7 +310,7 @@ object Hls {
                     )
                 } else {
                     val v = picked.takeUnless { needsSeparateAudio(it, p) } ?: bestVariant(p)
-                        ?: throw DownloadError.Unknown("Ses ve görüntüsü ayrı akışlar için ffmpeg gerekli")
+                        ?: throw DownloadError.Unknown("ffmpeg is needed for streams with separate audio and video")
                     HlsStream(loadTrack(client, v.url, options).copy(bandwidth = v.bandwidth, resolution = v.resolution), emptyList(), subtitles = subtitles)
                 }
             }
@@ -323,10 +323,10 @@ object Hls {
             is HlsMedia -> url to p
             is HlsMaster -> {
                 val v = bestVariant(p) ?: throw DownloadError.Unknown(
-                    if (p.variants.isEmpty()) "Listede kalite yok" else "Ses ve görüntüsü ayrı akışlar henüz indirilemiyor"
+                    if (p.variants.isEmpty()) "The playlist has no qualities" else "Streams with separate audio and video can't be downloaded yet"
                 )
                 val media = fetchText(client, v.url, options)?.let { parse(it, v.url) } as? HlsMedia
-                    ?: throw DownloadError.Unknown("Kalite listesi okunamadı: ${v.url}")
+                    ?: throw DownloadError.Unknown("Could not read the quality playlist: ${v.url}")
                 v.url to media
             }
         }

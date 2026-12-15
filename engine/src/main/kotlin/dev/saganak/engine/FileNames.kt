@@ -102,13 +102,13 @@ object FileNames {
         }
     }
 
-    /** Dosya sistemleri için güvenli ad üretir (FAT/exFAT/ext4 hepsinde geçerli). */
+    /** Makes a name that is safe for file systems (valid on FAT, exFAT and ext4 alike). */
     fun sanitize(raw: String, fallback: String = "download"): String {
         var name = raw.replace(INVALID, "_").trim().trim('.').trim()
-        // Ardışık boşluk ve alt çizgileri sadeleştir
+        // Collapse runs of spaces and underscores
         name = name.replace(Regex("\\s{2,}"), " ")
         if (name.isEmpty()) name = fallback
-        // Bayt sınırı (UTF-8): uzantıyı koruyarak kısalt
+        // Byte limit (UTF-8): shorten while keeping the extension
         if (name.toByteArray(StandardCharsets.UTF_8).size > MAX_NAME_BYTES) {
             val ext = extensionOf(name)
             var base = baseNameOf(name)
@@ -121,7 +121,7 @@ object FileNames {
         return name
     }
 
-    /** RFC 6266 / RFC 5987 Content-Disposition ayrıştırıcı. */
+    /** RFC 6266 / RFC 5987 Content-Disposition parser. */
     fun fromContentDisposition(header: String?): String? {
         if (header.isNullOrBlank()) return null
         val params = parseParams(header)
@@ -136,7 +136,7 @@ object FileNames {
         }
         params["filename"]?.let { name ->
             if (name.isNotBlank()) {
-                // Bazı sunucular UTF-8 baytlarını ISO-8859-1 olarak gönderir; düzeltmeyi dene
+                // Some servers send UTF-8 bytes as ISO-8859-1; try to fix that
                 val fixed = runCatching {
                     val bytes = name.toByteArray(StandardCharsets.ISO_8859_1)
                     val utf = String(bytes, StandardCharsets.UTF_8)
@@ -185,7 +185,7 @@ object FileNames {
     private fun percentDecode(text: String, charset: Charset): String =
         URLDecoder.decode(text.replace("+", "%2B"), charset.name())
 
-    /** URL yolundan dosya adı çıkarır. */
+    /** Extracts a file name from the URL path. */
     fun fromUrl(url: String): String? {
         val path = runCatching { URI(url).rawPath }.getOrNull()
             ?: url.substringBefore('?').substringBefore('#').substringAfter("://").substringAfter('/', "")
@@ -194,7 +194,7 @@ object FileNames {
         return runCatching { percentDecode(last, StandardCharsets.UTF_8) }.getOrDefault(last)
     }
 
-    /** Başlık, URL ve MIME türünden en iyi dosya adını seçer. */
+    /** Picks the best file name from the header, the URL and the MIME type. */
     fun resolve(contentDisposition: String?, url: String, mime: String?): String {
         val candidate = fromContentDisposition(contentDisposition) ?: fromUrl(url)
         val hostFallback = runCatching { URI(url).host }.getOrNull()?.ifBlank { null } ?: "download"
@@ -207,7 +207,7 @@ object FileNames {
         return name
     }
 
-    /** Çakışma halinde "ad (1).ext", "ad (2).ext" ... üretir. */
+    /** On a conflict produces "name (1).ext", "name (2).ext" ... */
     fun uniqueName(desired: String, exists: (String) -> Boolean): String {
         if (!exists(desired)) return desired
         val ext = extensionOf(desired)
