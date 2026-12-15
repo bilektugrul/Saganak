@@ -365,17 +365,21 @@ class DownloadController(
     }
 
     /** Retries the chosen failed segments; other failed segments are left alone. */
-    fun retryStreamSegments(id: Long, track: Int, indices: Set<Int>) {
-        if (running.containsKey(id)) return
-        streamOrders[id] = StreamOrder(mapOf(track to indices), merge = false)
-        resume(listOf(id))
-    }
+    fun retryStreamSegments(id: Long, track: Int, indices: Set<Int>) = orderStream(id, StreamOrder(mapOf(track to indices), merge = false))
 
     /** Merges, skipping the segments that couldn't be downloaded. */
-    fun mergeStream(id: Long) {
-        if (running.containsKey(id)) return
-        streamOrders[id] = StreamOrder(emptyMap(), merge = true)
-        resume(listOf(id))
+    fun mergeStream(id: Long) = orderStream(id, StreamOrder(emptyMap(), merge = true))
+
+    /** A download that just went to review may still be winding down; the order waits for it instead of being dropped. */
+    private fun orderStream(id: Long, order: StreamOrder) {
+        val r = running[id]
+        if (r != null && repo.get(id)?.status != DownloadStatus.REVIEW) return
+        scope.launch {
+            if (r != null) runCatching { r.job }.getOrNull()?.join()
+            if (running.containsKey(id)) return@launch
+            streamOrders[id] = order
+            resume(listOf(id))
+        }
     }
 
     fun resumeAll() = resume(repo.items.value.filter { it.status.canResume }.map { it.id })

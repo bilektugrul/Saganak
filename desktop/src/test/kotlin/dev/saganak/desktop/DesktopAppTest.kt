@@ -117,7 +117,7 @@ class DesktopAppTest {
             if (item != null && check(item)) return item
             Thread.sleep(50)
         }
-        error("Beklenen duruma gelinmedi: ${app.repository.items.value.firstOrNull()}")
+        error("Did not reach the expected state: ${app.repository.items.value.firstOrNull()}")
     }
 
     @Test fun downloadsPausesAndResumesAfterRestart() = runBlocking {
@@ -181,6 +181,7 @@ class DesktopAppTest {
         assertEquals(listOf(20), app.controller.streamSegments(again.id)!!.single().segments.filter { it.status == StreamSegmentStatus.FAILED }.map { it.index })
 
         render(app, "stream.png", 430, 900) { vm -> StreamScreen(vm, again.id) {} }
+        render(app, "stream-wide.png", 760, 1000) { vm -> StreamScreen(vm, again.id) {} }
         app.controller.mergeStream(again.id)
         val done = waitFor(app) { it.status == DownloadStatus.COMPLETED }
         assertArrayEquals(segments.filterIndexed { i, _ -> i != 20 }.fold(ByteArray(0)) { a, b -> a + b }, File(done.fileRef!!).readBytes())
