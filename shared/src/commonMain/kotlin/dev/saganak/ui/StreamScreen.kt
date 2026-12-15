@@ -189,7 +189,7 @@ fun StreamScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
             }
           }
             val below = pageHeight - headerHeight - 8.dp - 12.dp - 16.dp
-            SegmentsCard(shown, segmentList, if (below >= SEGMENT_ROW_HEIGHT * 4) below else pageHeight - 24.dp, canRetry = !running) { s -> vm.retryStreamSegments(id, trackIndex, setOf(s.index)) }
+            SegmentsCard(shown, segmentList, below, canRetry = !running) { s -> vm.retryStreamSegments(id, trackIndex, setOf(s.index)) }
         }
         }
         if (confirmMerge) {
@@ -208,8 +208,8 @@ fun StreamScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
 }
 
 /**
- * The segment list in a card as tall as the window allows ([maxHeight]) but no taller than its rows, scrolled inside with its
- * own scrollbar. Scrolling the page brings the whole card into view.
+ * The segment list in a card filling the window's space below the header ([maxHeight]) but no taller than its rows, scrolled
+ * inside with its own scrollbar. Only a window too short for two rows makes the page scroll.
  */
 @Composable
 private fun SegmentsCard(
@@ -224,7 +224,7 @@ private fun SegmentsCard(
             return@OutlinedCard
         }
         val content = SEGMENT_ROW_HEIGHT * shown.size + SEGMENT_SPACING * (shown.size - 1) + 16.dp
-        val minimum = SEGMENT_ROW_HEIGHT * 3 + SEGMENT_SPACING * 2 + 16.dp
+        val minimum = SEGMENT_ROW_HEIGHT * 2 + SEGMENT_SPACING + 16.dp
         Row(Modifier.fillMaxWidth().height(minOf(content, maxOf(maxHeight, minimum)))) {
             LazyColumn(
                 Modifier.weight(1f).fillMaxHeight(),
