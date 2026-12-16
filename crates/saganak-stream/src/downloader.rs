@@ -340,8 +340,8 @@ impl StreamDownloader {
                 .status
                 .iter()
                 .any(|s| matches!(s, SegmentStatus::Pending | SegmentStatus::Downloading));
-        let connected = waiting == 0
-            && (self.inner.active.load(Ordering::SeqCst) > 0 || st.last_progress.elapsed() < RECEIVING_GRACE);
+        let connected = self.inner.active.load(Ordering::SeqCst) > 0 || st.last_progress.elapsed() < RECEIVING_GRACE;
+        let blocked = waiting > 0 && !connected;
         vec![SegmentInfo {
             state: SegmentState {
                 start: 0,
@@ -350,9 +350,9 @@ impl StreamDownloader {
             },
             active,
             connected,
-            last_error: (waiting > 0).then(|| "Server request limit".to_owned()),
-            retry_at: (waiting > 0).then(|| Instant::now() + Duration::from_millis(waiting)),
-            worker: Some(0),
+            last_error: blocked.then(|| "Server request limit".to_owned()),
+            retry_at: blocked.then(|| Instant::now() + Duration::from_millis(waiting)),
+            worker: None,
         }]
     }
 
