@@ -1,0 +1,661 @@
+#![allow(clippy::unwrap_used)]
+
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use saganak_domain::request::RequestOptions;
+use saganak_domain::segments::SegmentState;
+use saganak_engine::{
+    DownloadSpec, DownloaderOptions, EngineEvent, FileSink, Hooks, MemorySink, SegmentedDownloader, Sink, Throttle,
+};
+use saganak_net::{ClientConfig, DownloadError, HttpClient, ProbeResult, Prober};
+use saganak_testkit::{Config, TestServer, sample_data};
+
+const SIZE: usize = 3 * 1024 * 1024 + 123;
+const KB: u64 = 1024;
+
+fn client() -> HttpClient {
+    HttpClient::new(&ClientConfig {
+        read_timeout: Duration::from_secs(10),
+        ..ClientConfig::default()
+    })
+    .unwrap()
+}
+
+fn data() -> Vec<u8> {
+    sample_data(SIZE)
+}
+
+async fn server(config: Config) -> TestServer {
+    TestServer::start(data(), config).await
+}
+
+async fn probe(s: &TestServer) -> ProbeResult {
+    Prober::new(client())
+        .probe(&s.url(), &RequestOptions::default())
+        .await
+        .unwrap()
+}
+
+fn spec(p: &ProbeResult, connections: u16) -> DownloadSpec {
+    DownloadSpec {
+        etag: p.etag.clone(),
+        last_modified: p.last_modified.clone(),
+        connections,
+        min_split: 64 * KB,
+        max_retries: 5,
+        ..DownloadSpec::new(&p.final_url, p.content_length, p.resume_support)
+    }
+}
+
+type Events = Arc<Mutex<Vec<EngineEvent>>>;
+
+fn recording() -> (Hooks, Events) {
+    let events: Events = Arc::default();
+    let sink = Arc::clone(&events);
+    (
+        Hooks {
+            on_event: Box::new(move |e| sink.lock().unwrap().push(e.clone())),
+            ..Hooks::default()
+        },
+        events,
+    )
+}
+
+fn downloader(spec: DownloadSpec, initial: &[SegmentState], sink: Arc<dyn Sink>) -> SegmentedDownloader {
+    SegmentedDownloader::new(
+        client(),
+        spec,
+        initial,
+        sink,
+        DownloaderOptions::default(),
+        Hooks::default(),
+    )
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn multi_segment_download_is_byte_exact() {
+    let s = server(Config {
+        chunk_delay: Duration::from_millis(1),
+        ..Config::default()
+    })
+    .await;
+    let p = probe(&s).await;
+    let sink = Arc::new(MemorySink::default());
+    let result = downloader(spec(&p, 8), &[], sink.clone()).run().await.unwrap();
+    assert_eq!(sink.bytes(), data());
+    assert!(result.iter().all(SegmentState::is_done));
+    assert!(s.range_requests() >= 8, "many connections: {}", s.range_requests());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn bounded_ranges_are_downloaded_in_slices_that_shrink_on_pages() {
+    let s = server(Config {
+        bounded_only: Some(256 * KB),
+        ..Config::default()
+    })
+    .await;
+    let p = probe(&s).await;
+    assert!(p.bounded_ranges);
+    let sink = Arc::new(MemorySink::default());
+    let sliced = DownloadSpec {
+        bounded_chunk: Some(200 * KB),
+        ..spec(&p, 3)
+    };
+    downloader(sliced, &[], sink.clone()).run().await.unwrap();
+    assert_eq!(sink.bytes(), data());
+
+    let strict = server(Config {
+        bounded_only: Some(1536 * KB),
+        ..Config::default()
+    })
+    .await;
+    let p = probe(&strict).await;
+    let (hooks, events) = recording();
+    let sink = Arc::new(MemorySink::default());
+    let big = DownloadSpec {
+        bounded_chunk: Some(4 << 20),
+        ..spec(&p, 1)
+    };
+    SegmentedDownloader::new(client(), big, &[], sink.clone(), DownloaderOptions::default(), hooks)
+        .run()
+        .await
+        .unwrap();
+    assert_eq!(sink.bytes(), data());
+    let sizes: Vec<u64> = events
+        .lock()
+        .unwrap()
+        .iter()
+        .filter_map(|e| match e {
+            EngineEvent::ChunkShrunk(s) => Some(*s),
+            _ => None,
+        })
+        .collect();
+    assert!(sizes.last().is_some_and(|s| *s <= 1536 * KB), "{sizes:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn connection_limits_are_detected_and_the_download_completes() {
+    for status in [429, 503, 403] {
+        let s = server(Config {
+            chunk_delay: Duration::from_millis(2),
+            max_concurrent: Some(2),
+            limit_status: status,
+            ..Config::default()
+        })
+        .await;
+        let p = probe(&s).await;
+        s.wait_idle().await;
+        let (hooks, events) = recording();
+        let sink = Arc::new(MemorySink::default());
+        let d = SegmentedDownloader::new(
+            client(),
+            spec(&p, 8),
+            &[],
+            sink.clone(),
+            DownloaderOptions::default(),
+            hooks,
+        );
+        d.run().await.unwrap();
+        assert_eq!(sink.bytes(), data(), "HTTP {status}");
+        assert_eq!(d.server_connection_limit(), 2, "HTTP {status}");
+        assert!(s.refused() > 0, "HTTP {status}");
+        let last_limit = events.lock().unwrap().iter().rev().find_map(|e| match e {
+            EngineEvent::ServerLimit(l) => Some(*l),
+            _ => None,
+        });
+        assert_eq!(last_limit, Some(2));
+        assert!(s.peak_concurrent() <= 2);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn connection_limit_answered_with_a_redirect_to_a_locked_page() {
+    let s = server(Config {
+        chunk_delay: Duration::from_millis(2),
+        max_concurrent: Some(5),
+        limit_status: 423,
+        limit_redirect: Some("/423".into()),
+        ..Config::default()
+    })
+    .await;
+    let p = probe(&s).await;
+    s.wait_idle().await;
+    let sink = Arc::new(MemorySink::default());
+    let d = downloader(spec(&p, 8), &[], sink.clone());
+    d.run().await.unwrap();
+    assert_eq!(sink.bytes(), data());
+    assert!(s.refused() > 0);
+    assert!((1..=5).contains(&d.server_connection_limit()));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_slowing_ranges_is_downloaded_over_the_plain_stream() {
+    let s = server(Config {
+        chunk_delay: Duration::from_millis(4),
+        ranged_chunk_delay: Duration::from_millis(60),
+        ..Config::default()
+    })
+    .await;
+    let p = probe(&s).await;
+    let before = s.range_requests();
+    let (hooks, events) = recording();
+    let sink = Arc::new(MemorySink::default());
+    let d = SegmentedDownloader::new(
+        client(),
+        spec(&p, 4),
+        &[],
+        sink.clone(),
+        DownloaderOptions::default(),
+        hooks,
+    );
+    tokio::time::timeout(Duration::from_secs(15), d.run())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(sink.bytes(), data());
+    let throttled = events
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|e| matches!(e, EngineEvent::RangeThrottled { .. }))
+        .count();
+    assert_eq!(throttled, 1);
+    assert!(
+        s.range_requests() - before <= 3,
+        "ranged requests: {}",
+        s.range_requests() - before
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_plain_first_request_keeps_segmenting_on_normal_servers() {
+    let s = server(Config {
+        chunk_delay: Duration::from_millis(5),
+        ..Config::default()
+    })
+    .await;
+    let p = probe(&s).await;
+    let (hooks, events) = recording();
+    let sink = Arc::new(MemorySink::default());
+    SegmentedDownloader::new(
+        client(),
+        spec(&p, 4),
+        &[],
+        sink.clone(),
+        DownloaderOptions::default(),
+        hooks,
+    )
+    .run()
+    .await
+    .unwrap();
+    assert_eq!(sink.bytes(), data());
+    assert!(
+        !events
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|e| matches!(e, EngineEvent::RangeThrottled { .. }))
+    );
+    assert!(s.peak_concurrent() >= 3);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_limited_server_keeps_allowed_connections_and_grows_their_parts() {
+    let s = server(Config {
+        chunk_delay: Duration::from_millis(2),
+        max_concurrent: Some(2),
+        limit_retry_after_secs: Some(1860),
+        ..Config::default()
+    })
+    .await;
+    let p = probe(&s).await;
+    s.wait_idle().await;
+    let sink = Arc::new(MemorySink::default());
+    // Waiting out the 31-minute Retry-After before retrying would time this out.
+    tokio::time::timeout(
+        Duration::from_secs(20),
+        downloader(spec(&p, 8), &[], sink.clone()).run(),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(sink.bytes(), data());
+    assert!(s.peak_concurrent() <= 2);
+    assert!(s.refused() <= 10, "refused: {}", s.refused());
+    assert!(s.range_requests() <= 6, "ranged: {}", s.range_requests());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_limited_server_hands_waiting_parts_to_running_connections_at_once() {
+    let s = server(Config {
+        chunk_delay: Duration::from_millis(10),
+        max_concurrent: Some(2),
+        ..Config::default()
+    })
+    .await;
+    let p = probe(&s).await;
+    s.wait_idle().await;
+    let snapshots: Arc<Mutex<Vec<Vec<SegmentState>>>> = Arc::default();
+    let recorder = Arc::clone(&snapshots);
+    let hooks = Hooks {
+        on_checkpoint: Box::new(move |s| recorder.lock().unwrap().push(s.to_vec())),
+        ..Hooks::default()
+    };
+    let options = DownloaderOptions {
+        checkpoint_interval: Duration::from_millis(50),
+        ..DownloaderOptions::default()
+    };
+    let sink = Arc::new(MemorySink::default());
+    let d = SegmentedDownloader::new(client(), spec(&p, 8), &[], sink.clone(), options, hooks);
+    tokio::time::timeout(Duration::from_secs(30), d.run())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(sink.bytes(), data());
+    let size = SIZE as u64;
+    let snaps = snapshots.lock().unwrap();
+    let first_half: Vec<&Vec<SegmentState>> = snaps
+        .iter()
+        .filter(|snap| (size / 4..size / 2).contains(&snap.iter().map(SegmentState::downloaded).sum::<u64>()))
+        .collect();
+    assert!(
+        first_half.iter().any(|snap| {
+            let first_started = snap
+                .iter()
+                .filter(|s| s.position > s.start)
+                .map(|s| s.start)
+                .min()
+                .unwrap_or(u64::MAX);
+            !snap.iter().any(|s| s.position == s.start && s.start > first_started)
+        }),
+        "a part always waited behind a running connection: {:?}",
+        first_half.last()
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_idle_connection_takes_the_part_closest_to_finishing() {
+    let s = server(Config {
+        chunk_delay: Duration::from_millis(1),
+        ..Config::default()
+    })
+    .await;
+    let p = probe(&s).await;
+    let n = SIZE as u64;
+    let q = n / 4;
+    let initial = [
+        SegmentState {
+            start: 0,
+            end: Some(q - 1),
+            position: 10,
+        },
+        SegmentState {
+            start: q,
+            end: Some(2 * q - 1),
+            position: 2 * q - 100,
+        },
+        SegmentState {
+            start: 2 * q,
+            end: Some(3 * q - 1),
+            position: 2 * q + 50,
+        },
+        SegmentState {
+            start: 3 * q,
+            end: Some(n - 1),
+            position: 3 * q,
+        },
+    ];
+    let sink = Arc::new(MemorySink::with_bytes(data()));
+    let (hooks, events) = recording();
+    SegmentedDownloader::new(
+        client(),
+        spec(&p, 1),
+        &initial,
+        sink.clone(),
+        DownloaderOptions::default(),
+        hooks,
+    )
+    .run()
+    .await
+    .unwrap();
+    assert_eq!(sink.bytes(), data());
+    let first = events.lock().unwrap().iter().find_map(|e| match e {
+        EngineEvent::ConnectionOpened { segment, .. } => Some(*segment),
+        _ => None,
+    });
+    assert_eq!(first, Some(q));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_clearance_cookie_lets_the_download_through() {
+    let s = server(Config {
+        clearance_cookie: Some("cf_clearance=ok".into()),
+        ..Config::default()
+    })
+    .await;
+    let options = RequestOptions {
+        cookies: Some("a=1; cf_clearance=ok".into()),
+        ..RequestOptions::default()
+    };
+    let p = Prober::new(client()).probe(&s.url(), &options).await.unwrap();
+    let sink = Arc::new(MemorySink::default());
+    downloader(DownloadSpec { options, ..spec(&p, 4) }, &[], sink.clone())
+        .run()
+        .await
+        .unwrap();
+    assert_eq!(sink.bytes(), data());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn no_limit_is_reported_when_the_server_accepts_all() {
+    let s = server(Config {
+        chunk_delay: Duration::from_millis(1),
+        ..Config::default()
+    })
+    .await;
+    let p = probe(&s).await;
+    let d = downloader(spec(&p, 8), &[], Arc::new(MemorySink::default()));
+    d.run().await.unwrap();
+    assert_eq!(d.server_connection_limit(), 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn dynamic_splitting_hands_work_to_idle_connections() {
+    let s = server(Config {
+        chunk_delay: Duration::from_millis(2),
+        ..Config::default()
+    })
+    .await;
+    let p = probe(&s).await;
+    let initial = [SegmentState {
+        start: 0,
+        end: Some(SIZE as u64 - 1),
+        position: 0,
+    }];
+    let sink = Arc::new(MemorySink::default());
+    let result = downloader(spec(&p, 6), &initial, sink.clone()).run().await.unwrap();
+    assert_eq!(sink.bytes(), data());
+    assert!(result.len() >= 4, "parts: {}", result.len());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn recovers_from_dropped_connections() {
+    let s = server(Config {
+        cut_after_bytes: Some(50_000),
+        cut_responses: 6,
+        ..Config::default()
+    })
+    .await;
+    let p = probe(&s).await;
+    let sink = Arc::new(MemorySink::default());
+    downloader(spec(&p, 4), &[], sink.clone()).run().await.unwrap();
+    assert_eq!(sink.bytes(), data());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn pauses_and_resumes_from_the_last_checkpoint() {
+    let s = server(Config {
+        chunk_delay: Duration::from_millis(40),
+        ..Config::default()
+    })
+    .await;
+    let p = probe(&s).await;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("a.part");
+    let saved: Arc<Mutex<Vec<SegmentState>>> = Arc::default();
+    {
+        let recorder = Arc::clone(&saved);
+        let hooks = Hooks {
+            on_checkpoint: Box::new(move |s| *recorder.lock().unwrap() = s.to_vec()),
+            ..Hooks::default()
+        };
+        let options = DownloaderOptions {
+            checkpoint_interval: Duration::from_millis(100),
+            ..DownloaderOptions::default()
+        };
+        let sink = Arc::new(FileSink::open(&path, p.content_length).unwrap());
+        let d = SegmentedDownloader::new(client(), spec(&p, 4), &[], sink, options, hooks);
+        let _ = tokio::time::timeout(Duration::from_millis(400), d.run()).await;
+    }
+    let saved = saved.lock().unwrap().clone();
+    let partial: u64 = saved.iter().map(SegmentState::downloaded).sum();
+    assert!(partial > 0 && partial < SIZE as u64, "partial: {partial}");
+    let before = s.requests().len();
+    s.set(|c| c.chunk_delay = Duration::ZERO);
+    let sink = Arc::new(FileSink::open(&path, p.content_length).unwrap());
+    downloader(spec(&p, 4), &saved, sink).run().await.unwrap();
+    assert_eq!(std::fs::read(&path).unwrap(), data());
+    let from_zero = s.requests()[before..]
+        .iter()
+        .filter(|r| r.headers.get("range").is_some_and(|v| v.starts_with("bytes=0-")))
+        .count();
+    assert_eq!(from_zero, usize::from(saved[0].position == 0));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_non_resumable_download_restarts_after_a_drop() {
+    let s = server(Config {
+        support_range: false,
+        cut_after_bytes: Some(100_000),
+        cut_responses: 2,
+        ..Config::default()
+    })
+    .await;
+    let p = probe(&s).await;
+    let sink = Arc::new(MemorySink::default());
+    downloader(spec(&p, 8), &[], sink.clone()).run().await.unwrap();
+    assert_eq!(sink.bytes(), data());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_non_resumable_download_fails_when_restarting_is_off() {
+    let s = server(Config {
+        support_range: false,
+        ..Config::default()
+    })
+    .await;
+    let p = probe(&s).await;
+    s.set(|c| {
+        c.cut_after_bytes = Some(100_000);
+        c.cut_responses = 5;
+    });
+    let options = DownloaderOptions {
+        restart_if_not_resumable: false,
+        ..DownloaderOptions::default()
+    };
+    let d = SegmentedDownloader::new(
+        client(),
+        spec(&p, 8),
+        &[],
+        Arc::new(MemorySink::default()),
+        options,
+        Hooks::default(),
+    );
+    assert!(matches!(d.run().await, Err(DownloadError::ResumeUnsupported(_))));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn detects_a_file_changed_on_the_server() {
+    let s = server(Config {
+        chunk_delay: Duration::from_millis(40),
+        ..Config::default()
+    })
+    .await;
+    let p = probe(&s).await;
+    let saved: Arc<Mutex<Vec<SegmentState>>> = Arc::default();
+    {
+        let recorder = Arc::clone(&saved);
+        let hooks = Hooks {
+            on_checkpoint: Box::new(move |s| *recorder.lock().unwrap() = s.to_vec()),
+            ..Hooks::default()
+        };
+        let options = DownloaderOptions {
+            checkpoint_interval: Duration::from_millis(100),
+            ..DownloaderOptions::default()
+        };
+        let d = SegmentedDownloader::new(
+            client(),
+            spec(&p, 4),
+            &[],
+            Arc::new(MemorySink::default()),
+            options,
+            hooks,
+        );
+        let _ = tokio::time::timeout(Duration::from_millis(300), d.run()).await;
+    }
+    s.set(|c| c.etag = Some("\"v2\"".into()));
+    let saved = saved.lock().unwrap().clone();
+    let result = downloader(spec(&p, 4), &saved, Arc::new(MemorySink::default()))
+        .run()
+        .await;
+    assert!(matches!(result, Err(DownloadError::FileChanged(_))), "{result:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn downloads_a_stream_of_unknown_length() {
+    let s = server(Config {
+        support_range: false,
+        send_length: false,
+        ..Config::default()
+    })
+    .await;
+    let p = probe(&s).await;
+    let sink = Arc::new(MemorySink::default());
+    let d = downloader(spec(&p, 8), &[], sink.clone());
+    d.run().await.unwrap();
+    assert_eq!(sink.bytes(), data());
+    assert_eq!(d.total_bytes(), Some(SIZE as u64));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_throttle_limits_speed() {
+    let s = TestServer::start(data()[..300 * 1024].to_vec(), Config::default()).await;
+    let p = probe(&s).await;
+    let options = DownloaderOptions {
+        throttles: vec![Arc::new(Throttle::new(200 * KB))],
+        ..DownloaderOptions::default()
+    };
+    let started = Instant::now();
+    SegmentedDownloader::new(
+        client(),
+        spec(&p, 4),
+        &[],
+        Arc::new(MemorySink::default()),
+        options,
+        Hooks::default(),
+    )
+    .run()
+    .await
+    .unwrap();
+    assert!(
+        started.elapsed() >= Duration::from_millis(400),
+        "too fast: {:?}",
+        started.elapsed()
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn cancelling_stops_quickly() {
+    let s = server(Config {
+        chunk_delay: Duration::from_millis(50),
+        ..Config::default()
+    })
+    .await;
+    let p = probe(&s).await;
+    let d = Arc::new(downloader(spec(&p, 4), &[], Arc::new(MemorySink::default())));
+    let running = Arc::clone(&d);
+    let task = tokio::spawn(async move { running.run().await });
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let started = Instant::now();
+    task.abort();
+    assert!(task.await.unwrap_err().is_cancelled());
+    assert!(started.elapsed() < Duration::from_secs(2));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn waits_for_the_network() {
+    let s = server(Config::default()).await;
+    let p = probe(&s).await;
+    let (online, network) = tokio::sync::watch::channel(false);
+    let options = DownloaderOptions {
+        network: Some(network),
+        ..DownloaderOptions::default()
+    };
+    let sink = Arc::new(MemorySink::default());
+    let d = Arc::new(SegmentedDownloader::new(
+        client(),
+        spec(&p, 4),
+        &[],
+        sink.clone(),
+        options,
+        Hooks::default(),
+    ));
+    let running = Arc::clone(&d);
+    let task = tokio::spawn(async move { running.run().await });
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(d.downloaded_bytes(), 0);
+    online.send(true).unwrap();
+    task.await.unwrap().unwrap();
+    assert_eq!(sink.bytes(), data());
+}

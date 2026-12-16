@@ -8,3 +8,18 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+saganak-domain.workspace = true
+saganak-net.workspace = true
+reqwest.workspace = true
+tokio.workspace = true
+bytes.workspace = true
+fs4.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
+
+[dev-dependencies]
+saganak-testkit.workspace = true
+tempfile.workspace = true

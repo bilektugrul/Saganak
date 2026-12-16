@@ -1,0 +1,38 @@
+use std::time::Duration;
+
+/// Things worth a log line while a file downloads. `segment` is a part's first byte.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum EngineEvent {
+    ConnectionOpened {
+        segment: u64,
+        code: u16,
+    },
+    SegmentSplit {
+        segment: u64,
+        new_segment: u64,
+        new_end: u64,
+    },
+    ConnectionRefused {
+        segment: u64,
+        message: String,
+        open: usize,
+        retry_in: Duration,
+    },
+    /// The server lets this many connections download at once.
+    ServerLimit(usize),
+    /// The server slows ranged requests down: one plain request got `plain_rate` bytes/s, each ranged one `ranged_rate`.
+    RangeThrottled {
+        plain_rate: u64,
+        ranged_rate: u64,
+    },
+    /// The server sent a page instead of a slice, so slices shrank to this many bytes.
+    ChunkShrunk(u64),
+    SegmentRetry {
+        segment: u64,
+        message: String,
+        attempt: u32,
+        max_attempts: u32,
+    },
+    RestartingFromZero,
+    CheckpointFailed(String),
+}
