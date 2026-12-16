@@ -7,7 +7,7 @@ use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use regex::Regex;
-use saganak_domain::download::Download;
+use saganak_domain::download::{Download, DownloadId};
 use saganak_domain::format::{self, DurationUnits};
 use saganak_domain::log::{LogCategory, LogEntry, LogFilter, LogLevel};
 use saganak_engine::now_ms;
@@ -26,7 +26,7 @@ pub const MAX_ROWS: u32 = 5_000;
 enum Message {
     Entry(LogEntry),
     Flush(oneshot::Sender<()>),
-    Clear(oneshot::Sender<()>),
+    Clear(Option<DownloadId>, oneshot::Sender<()>),
 }
 
 struct Inner {
@@ -167,8 +167,13 @@ impl Logger {
     }
 
     pub async fn clear(&self) {
+        self.clear_for(None).await;
+    }
+
+    /// Clears every line, or only one download's.
+    pub async fn clear_for(&self, download: Option<DownloadId>) {
         let (tx, rx) = oneshot::channel();
-        if self.inner.tx.send(Message::Clear(tx)).is_ok() {
+        if self.inner.tx.send(Message::Clear(download, tx)).is_ok() {
             let _ = rx.await;
         }
     }
@@ -235,14 +240,14 @@ async fn write_loop(inner: Arc<Inner>, mut rx: mpsc::UnboundedReceiver<Message>)
                 tokio::time::sleep(FLUSH_DELAY).await;
             }
             Message::Flush(done) => waiters.push(done),
-            Message::Clear(done) => clear = Some(done),
+            Message::Clear(id, done) => clear = Some((id, done)),
         }
         while batch.len() < MAX_BATCH {
             match rx.try_recv() {
                 Ok(Message::Entry(e)) => batch.push(e),
                 Ok(Message::Flush(done)) => waiters.push(done),
-                Ok(Message::Clear(done)) => {
-                    clear = Some(done);
+                Ok(Message::Clear(id, done)) => {
+                    clear = Some((id, done));
                     break;
                 }
                 Err(_) => break,
@@ -253,8 +258,8 @@ async fn write_loop(inner: Arc<Inner>, mut rx: mpsc::UnboundedReceiver<Message>)
             since_prune = 0;
             let _ = inner.db.logs().prune(now_ms() - RETENTION_MS, MAX_ROWS);
         }
-        if let Some(done) = clear {
-            let _ = inner.db.logs().clear();
+        if let Some((id, done)) = clear {
+            let _ = inner.db.logs().clear(id);
             recent.clear();
             inner.version.send_modify(|v| *v += 1);
             let _ = done.send(());

@@ -97,8 +97,15 @@ impl<'a> Logs<'a> {
         Ok(())
     }
 
-    pub fn clear(&self) -> Result<()> {
-        self.db.conn().execute("DELETE FROM logs", [])?;
+    /// Every line, or only one download's.
+    pub fn clear(&self, download: Option<DownloadId>) -> Result<()> {
+        match download {
+            None => self.db.conn().execute("DELETE FROM logs", [])?,
+            Some(id) => self
+                .db
+                .conn()
+                .execute("DELETE FROM logs WHERE download_id = ?1", [id.0])?,
+        };
         Ok(())
     }
 }
@@ -220,7 +227,9 @@ mod tests {
 
         logs.prune(1_500, 10).unwrap();
         assert_eq!(logs.query(&LogFilter::default()).unwrap().len(), 1);
-        logs.clear().unwrap();
+        logs.clear(Some(DownloadId(999))).unwrap();
+        assert_eq!(logs.query(&LogFilter::default()).unwrap().len(), 1);
+        logs.clear(None).unwrap();
         assert_eq!(logs.query(&LogFilter::default()).unwrap(), Vec::<LogEntry>::new());
     }
 }
