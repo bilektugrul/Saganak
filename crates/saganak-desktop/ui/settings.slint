@@ -1,6 +1,14 @@
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Icon, IconButton, Button, ButtonKind, Slider, TextField, StateLayer } from "components.slint";
+import { ListView } from "std-widgets.slint";
+
+export struct LibraryItem {
+    name: string,
+    version: string,
+    license: string,
+    url: string,
+}
 
 export struct AgentItem {
     name: string,
@@ -43,6 +51,9 @@ export global SettingsState {
     in property <int> conflict;
     in property <bool> notify-each;
     in property <string> version;
+    in property <bool> firefox-linked;
+    in property <[LibraryItem]> libraries;
+    in-out property <bool> showing-libraries;
 
     in-out property <bool> editing-agent;
     // -1 while adding a new one.
@@ -63,6 +74,9 @@ export global SettingsState {
     callback agent-delete(int);
     callback agent-name-edited();
     callback agent-save();
+    callback open-url(string);
+    callback repair-firefox();
+    callback show-libraries();
 }
 
 component Switch inherits Rectangle {
@@ -516,10 +530,34 @@ component Notifications inherits VerticalLayout {
     }
 }
 
+component LinkRow inherits Rectangle {
+    in property <image> icon;
+    in property <string> title;
+    in property <string> description;
+    in property <bool> outward: true;
+    callback clicked();
+    height: max(56px, row.preferred-height);
+    StateLayer { border-radius: 8px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    row := HorizontalLayout {
+        padding: 8px;
+        spacing: 16px;
+        Icon { y: (parent.height - self.height) / 2; source: root.icon; colorize: Theme.on-surface-variant; }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Text { text: root.title; color: Theme.on-surface; font-size: Type.body-large; }
+            if root.description != "": Text { text: root.description; color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
+        }
+        if root.outward: Icon { y: (parent.height - self.height) / 2; size: 18px; source: Icons.open-in-new; colorize: Theme.on-surface-variant; }
+    }
+}
+
 component About inherits VerticalLayout {
     spacing: 8px;
     HorizontalLayout {
         spacing: 16px;
+        padding-bottom: 8px;
         Image { width: 56px; height: 56px; source: @image-url("../assets/saganak.svg"); }
         VerticalLayout {
             alignment: center;
@@ -527,11 +565,46 @@ component About inherits VerticalLayout {
             Text { text: @tr("Version {}", SettingsState.version); color: Theme.on-surface-variant; font-size: Type.body-medium; }
         }
     }
+    LinkRow {
+        icon: Icons.code-o;
+        title: @tr("Source code");
+        description: "github.com/bilektugrul/Saganak";
+        clicked => { SettingsState.open-url("https://github.com/bilektugrul/Saganak"); }
+    }
+    LinkRow {
+        icon: Icons.bug-report-o;
+        title: @tr("Report a problem");
+        description: @tr("Open an issue on GitHub");
+        clicked => { SettingsState.open-url("https://github.com/bilektugrul/Saganak/issues"); }
+    }
+    LinkRow {
+        icon: Icons.extension-o;
+        title: @tr("Repair Firefox connection");
+        description: SettingsState.firefox-linked ? @tr("The extension can reach the app") : @tr("The extension cannot reach the app; click to repair");
+        outward: false;
+        clicked => { SettingsState.repair-firefox(); }
+    }
+    LinkRow {
+        icon: Icons.gavel-o;
+        title: @tr("Open-source libraries");
+        description: @tr("{} libraries and their licenses", SettingsState.libraries.length);
+        outward: false;
+        clicked => { SettingsState.show-libraries(); }
+    }
     Text {
         text: @tr("Licensed under CC BY-NC-SA 4.0: free to use, modify and share for non-commercial purposes.");
         wrap: word-wrap;
         color: Theme.on-surface-variant;
         font-size: Type.body-small;
+    }
+    HorizontalLayout {
+        alignment: start;
+        Text {
+            text: @tr("Made with Slint");
+            color: Theme.primary;
+            font-size: Type.body-small;
+            TouchArea { mouse-cursor: pointer; clicked => { SettingsState.open-url("https://slint.dev"); } }
+        }
     }
 }
 
@@ -621,6 +694,52 @@ export component SettingsPane inherits Rectangle {
                     spacing: 8px;
                     Button { text: @tr("Cancel"); clicked => { SettingsState.confirm-reset = false; } }
                     Button { text: @tr("Reset to defaults"); clicked => { SettingsState.confirm-reset = false; SettingsState.reset(); } }
+                }
+            }
+        }
+    }
+
+    if SettingsState.showing-libraries: Rectangle {
+        background: #00000052;
+        TouchArea { clicked => { SettingsState.showing-libraries = false; } }
+        Rectangle {
+            width: min(parent.width - 48px, 640px);
+            height: min(parent.height - 48px, 640px);
+            border-radius: 28px;
+            background: Theme.surface-container-high;
+            TouchArea { }
+            VerticalLayout {
+                padding: 24px;
+                spacing: 12px;
+                Text { text: @tr("Open-source libraries"); color: Theme.on-surface; font-size: 24px; }
+                Text {
+                    text: @tr("Sağanak is built on these libraries; click one to open its page.");
+                    color: Theme.on-surface-variant;
+                    font-size: Type.body-small;
+                    wrap: word-wrap;
+                }
+                ListView {
+                    vertical-stretch: 1;
+                    for lib in SettingsState.libraries: Rectangle {
+                        height: 48px;
+                        StateLayer { border-radius: 8px; hovered: lib-touch.has-hover; pressed: lib-touch.pressed; tint: Theme.on-surface; }
+                        lib-touch := TouchArea { mouse-cursor: pointer; clicked => { SettingsState.open-url(lib.url); } }
+                        HorizontalLayout {
+                            padding-left: 8px;
+                            padding-right: 8px;
+                            spacing: 12px;
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                Text { text: lib.version == "" ? lib.name : lib.name + " " + lib.version; color: Theme.on-surface; font-size: Type.body-medium; overflow: elide; }
+                                Text { text: lib.license; color: Theme.on-surface-variant; font-size: Type.body-small; overflow: elide; }
+                            }
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    Button { text: @tr("Close"); clicked => { SettingsState.showing-libraries = false; } }
                 }
             }
         }

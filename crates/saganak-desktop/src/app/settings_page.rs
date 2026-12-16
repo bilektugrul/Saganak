@@ -3,11 +3,11 @@
 use saganak_domain::download::StorageKind;
 use saganak_domain::network::NetType;
 use saganak_domain::settings::{ConflictPolicy, DeleteMode, ListDensity, Settings, ThemeMode, UserAgentPreset};
-use slint::{Color, ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{Color, ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use super::Presenter;
 use crate::theme::ACCENTS;
-use crate::{AgentItem, SettingsState};
+use crate::{AgentItem, LibraryItem, SettingsState};
 
 const THEMES: [ThemeMode; 4] = [ThemeMode::System, ThemeMode::Light, ThemeMode::Dark, ThemeMode::Amoled];
 const DELETE_MODES: [DeleteMode; 3] = [DeleteMode::Record, DeleteMode::RecordAndFiles, DeleteMode::Files];
@@ -190,6 +190,9 @@ pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location
     st.set_conflict(i32::from(s.conflict_policy == ConflictPolicy::Overwrite));
     st.set_notify_each(s.notify_per_download);
     st.set_version(env!("CARGO_PKG_VERSION").into());
+    if st.get_libraries().row_count() == 0 {
+        st.set_libraries(ModelRc::new(VecModel::from(libraries())));
+    }
 }
 
 /// Switches the interface and tray texts to the chosen language.
@@ -198,6 +201,28 @@ fn apply_language(s: &Settings) {
     let _ = slint::select_bundled_translation(&language);
     let t = saganak_i18n::Texts::new(&language);
     crate::win::tray::set_labels("Sağanak", &t.get("tray_show", &[]), &t.get("tray_quit", &[]));
+}
+
+#[derive(serde::Deserialize)]
+struct Library {
+    name: String,
+    version: String,
+    license: String,
+    url: String,
+}
+
+/// The open-source libraries the app ships with, as `scripts/third_party.py` lists them.
+fn libraries() -> Vec<LibraryItem> {
+    serde_json::from_str::<Vec<Library>>(include_str!("../../assets/third-party.json"))
+        .unwrap_or_default()
+        .into_iter()
+        .map(|l| LibraryItem {
+            name: l.name.into(),
+            version: l.version.into(),
+            license: l.license.into(),
+            url: l.url.into(),
+        })
+        .collect()
 }
 
 impl Presenter {
@@ -212,6 +237,7 @@ impl Presenter {
         let st = w.global::<SettingsState>();
         fill(&st, &s, agent, &location);
         st.set_autostart(crate::win::autostart::enabled());
+        st.set_firefox_linked(crate::win::firefox::registered(&saganak_ipc::data_dir()));
     }
 
     pub(super) fn setting_bool(&self, key: &str, v: bool) {
@@ -250,6 +276,11 @@ impl Presenter {
         if category == 0 {
             apply_language(&after);
         }
+    }
+
+    pub(super) fn repair_firefox(&self) {
+        let _ = crate::win::firefox::register(&saganak_ipc::data_dir());
+        self.show_settings();
     }
 
     pub(super) fn settings_change_location(&self) {

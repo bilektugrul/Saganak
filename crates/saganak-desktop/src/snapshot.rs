@@ -556,10 +556,14 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
         (0, "settings.png"),
         (2, "settings-downloads.png"),
         (3, "settings-network.png"),
+        (6, "settings-about.png"),
     ] {
         st.set_category(category);
         save(window, name, 1180, 760);
     }
+    st.set_showing_libraries(true);
+    save(window, "settings-libraries.png", 1180, 760);
+    st.set_showing_libraries(false);
     st.set_category(0);
     app.set_section(0);
 }

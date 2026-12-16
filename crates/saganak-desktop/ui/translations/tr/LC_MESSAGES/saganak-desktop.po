@@ -9,8 +9,44 @@ msgid "Licensed under CC BY-NC-SA 4.0: free to use, modify and share for non-com
 msgstr "CC BY-NC-SA 4.0 lisanslıdır: ticari olmayan amaçlarla ücretsiz kullanılabilir, değiştirilebilir ve paylaşılabilir."
 
 msgctxt "About"
+msgid "Made with Slint"
+msgstr "Slint ile yapıldı"
+
+msgctxt "About"
+msgid "Open an issue on GitHub"
+msgstr "GitHub'da kayıt açın"
+
+msgctxt "About"
+msgid "Open-source libraries"
+msgstr "Açık kaynak kitaplıklar"
+
+msgctxt "About"
+msgid "Repair Firefox connection"
+msgstr "Firefox bağlantısını onar"
+
+msgctxt "About"
+msgid "Report a problem"
+msgstr "Sorun bildir"
+
+msgctxt "About"
+msgid "Source code"
+msgstr "Kaynak kodu"
+
+msgctxt "About"
+msgid "The extension can reach the app"
+msgstr "Eklenti uygulamaya ulaşabiliyor"
+
+msgctxt "About"
+msgid "The extension cannot reach the app; click to repair"
+msgstr "Eklenti uygulamaya ulaşamıyor; onarmak için tıklayın"
+
+msgctxt "About"
 msgid "Version {}"
 msgstr "Sürüm {}"
+
+msgctxt "About"
+msgid "{} libraries and their licenses"
+msgstr "{} kitaplık ve lisansları"
 
 msgctxt "AddDialog"
 msgid "Add to queue, don't start now"
@@ -1495,6 +1531,10 @@ msgid "Cancel"
 msgstr "İptal"
 
 msgctxt "SettingsPane"
+msgid "Close"
+msgstr "Kapat"
+
+msgctxt "SettingsPane"
 msgid "Colors"
 msgstr "Renkler"
 
@@ -1523,12 +1563,20 @@ msgid "OK"
 msgstr "Tamam"
 
 msgctxt "SettingsPane"
+msgid "Open-source libraries"
+msgstr "Açık kaynak kitaplıklar"
+
+msgctxt "SettingsPane"
 msgid "Reset to defaults"
 msgstr "Varsayılanlara sıfırla"
 
 msgctxt "SettingsPane"
 msgid "Reset {} settings to their defaults?"
 msgstr "{} ayarları varsayılana dönsün mü?"
+
+msgctxt "SettingsPane"
+msgid "Sağanak is built on these libraries; click one to open its page."
+msgstr "Sağanak bu kitaplıklar üzerine kuruludur; sayfasını açmak için birine tıklayın."
 
 msgctxt "SettingsPane"
 msgid "Settings"
