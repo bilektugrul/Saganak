@@ -776,7 +776,27 @@ impl Inner {
     }
 
     pub async fn probe(&self, url: &str, options: &RequestOptions) -> Result<ProbeResult, DownloadError> {
-        let p = Prober::new(self.client()).probe(url, options).await?;
+        let p = match Prober::new(self.client()).probe(url, options).await {
+            Ok(p) => p,
+            Err(e) => {
+                let cookies = options
+                    .cookies
+                    .as_deref()
+                    .map_or(0, |c| c.split(';').filter(|c| c.contains('=')).count());
+                self.log.log(
+                    LogLevel::Warn,
+                    LogCategory::Probe,
+                    None,
+                    &format!("{url}: {e}"),
+                    Some(&format!(
+                        "Referer: {}\nUser-Agent: {}\nCookies: {cookies}",
+                        options.referer.as_deref().unwrap_or("-"),
+                        options.user_agent.as_deref().unwrap_or("-"),
+                    )),
+                );
+                return Err(e);
+            }
+        };
         if p.bounded_ranges {
             self.hosts.set_bounded(&p.final_url);
         }
