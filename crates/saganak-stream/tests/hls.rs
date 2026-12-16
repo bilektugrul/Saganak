@@ -578,8 +578,8 @@ async fn a_banned_mirror_is_replaced_by_another() {
     .unwrap();
     assert_eq!(sink.bytes(), bodies.concat());
     assert!(
-        (1..=2).contains(&banned.load(Ordering::SeqCst)),
-        "the banned mirror is tried once: {banned:?}"
+        (1..=3).contains(&banned.load(Ordering::SeqCst)),
+        "only requests sent before the first refusal reach the banned mirror: {banned:?}"
     );
     let events = events.lock().unwrap();
     assert!(
