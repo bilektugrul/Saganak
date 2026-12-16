@@ -46,7 +46,7 @@ data class Settings(
     val allowedNetworks: Set<NetType> = NetType.entries.toSet(),
     val autoRetries: Int = 5,
     val restartNonResumable: Boolean = true,
-    val useHttp2: Boolean = false,
+    val useHttp2: Boolean = true,
     /** Links are received from the browser extension on the computer over the local network. */
     val receiveLinks: Boolean = false,
     val autoResume: Boolean = true,

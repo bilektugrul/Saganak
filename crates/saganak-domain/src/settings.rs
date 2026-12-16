@@ -147,7 +147,7 @@ impl Default for Settings {
             network: NetworkRule::default(),
             auto_retries: 5,
             restart_non_resumable: true,
-            use_http2: false,
+            use_http2: true,
             receive_links: false,
             auto_resume: true,
             preallocate: true,
