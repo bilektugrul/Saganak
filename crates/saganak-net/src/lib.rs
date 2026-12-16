@@ -1,1 +1,10 @@
+//! HTTP for downloads: the client, error kinds, response helpers and the probe that looks at a link first.
 
+mod client;
+mod error;
+pub mod headers;
+mod probe;
+
+pub use client::{ClientConfig, HttpClient, RangeRequest};
+pub use error::{DownloadError, NetCause};
+pub use probe::{ProbeResult, Prober};

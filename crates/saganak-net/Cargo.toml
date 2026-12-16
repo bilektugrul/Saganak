@@ -8,3 +8,14 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+saganak-domain.workspace = true
+reqwest.workspace = true
+tokio.workspace = true
+thiserror.workspace = true
+httpdate.workspace = true
+bytes.workspace = true
+
+[dev-dependencies]
+saganak-testkit.workspace = true
