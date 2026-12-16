@@ -95,3 +95,9 @@ incremental = true
 inherits = "release"
 lto = "thin"
 panic = "unwind"
+
+[profile.android-quick]
+inherits = "android"
+lto = "off"
+codegen-units = 256
+incremental = true

@@ -11,6 +11,8 @@ plugins {
 
 val rustOut = layout.buildDirectory.dir("rust")
 val abis = listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+/** `-Psaganak.release` builds the fully optimized core for a release; everything else builds the quick one. */
+val rustAndroidProfile = if (providers.gradleProperty("saganak.release").isPresent) "android" else "android-quick"
 
 fun ndkDir(): String? {
     System.getenv("ANDROID_NDK_HOME")?.let { return it }
@@ -25,10 +27,11 @@ val buildRustAndroid = tasks.register<Exec>("buildRustAndroid") {
     inputs.dir("crates")
     inputs.files("Cargo.toml", "Cargo.lock")
     outputs.dir(rustOut.map { it.dir("jniLibs") })
+    inputs.property("profile", rustAndroidProfile)
     ndkDir()?.let { environment("ANDROID_NDK_HOME", it) }
     commandLine(
         listOf("cargo", "ndk") + abis.flatMap { listOf("-t", it) } +
-            listOf("-P", "26", "--link-libcxx-shared", "-o", rustOut.get().dir("jniLibs").asFile.path, "build", "-p", "saganak-ffi", "--profile", "android"),
+            listOf("-P", "26", "--link-libcxx-shared", "-o", rustOut.get().dir("jniLibs").asFile.path, "build", "-p", "saganak-ffi", "--profile", rustAndroidProfile),
     )
 }
 
