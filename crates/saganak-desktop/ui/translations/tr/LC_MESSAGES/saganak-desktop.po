@@ -822,6 +822,34 @@ msgctxt "LimitsDialog"
 msgid "The connection count applies on the next start."
 msgstr "Bağlantı sayısı bir sonraki başlatmada uygulanır."
 
+msgctxt "Line"
+msgid "Downloaded"
+msgstr "İndi"
+
+msgctxt "Line"
+msgid "Downloading"
+msgstr "İndiriliyor"
+
+msgctxt "Line"
+msgid "Failed · HTTP {}"
+msgstr "İnemedi · HTTP {}"
+
+msgctxt "Line"
+msgid "Merged"
+msgstr "Birleştirildi"
+
+msgctxt "Line"
+msgid "Retry"
+msgstr "Yeniden dene"
+
+msgctxt "Line"
+msgid "Skipped"
+msgstr "Atlandı"
+
+msgctxt "Line"
+msgid "Waiting"
+msgstr "Bekliyor"
+
 msgctxt "MergeCard"
 msgid "Elapsed"
 msgstr "Geçen süre"
@@ -1056,6 +1084,22 @@ msgctxt "RefreshDialog"
 msgid "The download will continue from where it stopped using this new link. Sağanak compares the size and ETag, but make sure the link points to the same file."
 msgstr "İndirme bu yeni bağlantıyla kaldığı yerden sürecek. Sağanak boyutu ve ETag'i karşılaştırır; yine de bağlantının aynı dosyaya ait olduğundan emin olun."
 
+msgctxt "ReviewCard"
+msgid "Merge without them"
+msgstr "Eksiklerle birleştir"
+
+msgctxt "ReviewCard"
+msgid "Retry failed"
+msgstr "Hatalıları tekrar dene"
+
+msgctxt "ReviewCard"
+msgid "The segments that could be downloaded are ready. Retry the failed ones or merge without them; skipped segments cause short gaps in the video."
+msgstr "İndirilebilen parçalar hazır. İnemeyenleri tekrar deneyebilir ya da onlar olmadan birleştirebilirsiniz; atlanan parçalar videoda kısa boşluklara yol açar."
+
+msgctxt "ReviewCard"
+msgid "{} segments failed"
+msgstr "{} parça inemedi"
+
 msgctxt "ScheduleDialog"
 msgid "Cancel"
 msgstr "İptal"
@@ -1079,6 +1123,58 @@ msgstr "Zamanla"
 msgctxt "ScheduleDialog"
 msgid "Time (HH:MM)"
 msgstr "Saat (SS:DD)"
+
+msgctxt "SourceView"
+msgid "Available"
+msgstr "Kullanılabilir"
+
+msgctxt "SourceView"
+msgid "Errors"
+msgstr "Hata"
+
+msgctxt "SourceView"
+msgid "In use · {} connections now"
+msgstr "Kullanılıyor · şu an {} bağlantı"
+
+msgctxt "SourceView"
+msgid "Last error: {}"
+msgstr "Son hata: {}"
+
+msgctxt "SourceView"
+msgid "Learned limit: {} connections"
+msgstr "Öğrenilen sınır: {} bağlantı"
+
+msgctxt "SourceView"
+msgid "Learned limit: {} connections · at least {} s between requests"
+msgstr "Öğrenilen sınır: {} bağlantı · istekler arası en az {} sn"
+
+msgctxt "SourceView"
+msgid "Limited requests · {} left"
+msgstr "İstek sınırı koydu · {} kaldı"
+
+msgctxt "SourceView"
+msgid "Refused"
+msgstr "Reddedilen"
+
+msgctxt "SourceView"
+msgid "Segments"
+msgstr "Parça"
+
+msgctxt "SourcesPane"
+msgid "Download not found."
+msgstr "İndirme bulunamadı."
+
+msgctxt "SourcesPane"
+msgid "Mirror details"
+msgstr "Kaynak ayrıntıları"
+
+msgctxt "SourcesPane"
+msgid "Mirror details appear once the stream's segments start downloading."
+msgstr "Kaynak ayrıntıları, akışın parçaları inmeye başlayınca görünür."
+
+msgctxt "SourcesPane"
+msgid "The {} servers the segments come from. Counts cover this session; segments downloaded earlier aren't attributed to a server."
+msgstr "Parçaların geldiği {} sunucu. Sayılar bu oturuma aittir; daha önce inen parçalar bir sunucuya yazılmaz."
 
 msgctxt "StreamCard"
 msgid "Audio tracks"
@@ -1121,3 +1217,83 @@ msgstr "{} ayrı ses izi; indirince görüntüyle birleştirilir."
 msgctxt "StreamCard"
 msgid "~{}"
 msgstr "~{}"
+
+msgctxt "StreamPane"
+msgid "All"
+msgstr "Tümü"
+
+msgctxt "StreamPane"
+msgid "Audio {}"
+msgstr "Ses {}"
+
+msgctxt "StreamPane"
+msgid "Cancel"
+msgstr "İptal"
+
+msgctxt "StreamPane"
+msgid "Download not found."
+msgstr "İndirme bulunamadı."
+
+msgctxt "StreamPane"
+msgid "Downloaded"
+msgstr "İndi"
+
+msgctxt "StreamPane"
+msgid "Failed"
+msgstr "Hatalı"
+
+msgctxt "StreamPane"
+msgid "Merge with missing segments?"
+msgstr "Eksik parçalarla birleştirilsin mi?"
+
+msgctxt "StreamPane"
+msgid "Merge without them"
+msgstr "Eksiklerle birleştir"
+
+msgctxt "StreamPane"
+msgid "No segments match this filter"
+msgstr "Bu filtreye uyan parça yok"
+
+msgctxt "StreamPane"
+msgid "Segment details are unavailable; the stream list may be unreachable right now."
+msgstr "Parça bilgisi alınamadı; akış listesine şu an ulaşılamıyor olabilir."
+
+msgctxt "StreamPane"
+msgid "Stream manager"
+msgstr "Akış Yönetimi"
+
+msgctxt "StreamPane"
+msgid "Video"
+msgstr "Video"
+
+msgctxt "StreamPane"
+msgid "Waiting"
+msgstr "Bekliyor"
+
+msgctxt "StreamPane"
+msgid "{} failed segments ({}) will be skipped. They cannot be added after merging."
+msgstr "İnemeyen {} parça ({}) atlanacak. Birleştirmeden sonra bu parçalar eklenemez."
+
+msgctxt "StreamPane"
+msgid "{} segments failed for now. You will be asked to review them when the download finishes."
+msgstr "{} parça şimdilik inemedi. İndirme bitince bu parçalar için kontrolünüz istenecek."
+
+msgctxt "Summary"
+msgid "Downloaded"
+msgstr "İndi"
+
+msgctxt "Summary"
+msgid "Failed"
+msgstr "Hatalı"
+
+msgctxt "Summary"
+msgid "Skipped"
+msgstr "Atlandı"
+
+msgctxt "Summary"
+msgid "Waiting"
+msgstr "Bekliyor"
+
+msgctxt "TopBar"
+msgid "Back"
+msgstr "Geri"

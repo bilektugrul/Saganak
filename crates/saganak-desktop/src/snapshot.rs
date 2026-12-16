@@ -18,7 +18,7 @@ use slint::{ComponentHandle, ModelRc, VecModel};
 use crate::app::details::fill;
 use crate::app::{apply_settings, ui_row};
 use crate::list::{self, Formats};
-use crate::{AddState, AppWindow, DetailState, Pick};
+use crate::{AddState, AppWindow, DetailState, Pick, StreamState};
 
 struct Headless(Rc<MinimalSoftwareWindow>);
 
@@ -174,6 +174,7 @@ fn renders_the_main_window() {
     );
     save(&window, "list-light.png", 1180, 760);
     render_details(&app, &window);
+    render_stream(&app, &window);
     render_add(&app, &window);
 }
 
@@ -312,5 +313,79 @@ fn render_details(app: &AppWindow, window: &MinimalSoftwareWindow) {
         r"C:\Users\Ali\Downloads\Sağanak",
     );
     save(window, "details-running.png", 1180, 1000);
+    app.set_selected_id(-1);
+}
+
+#[allow(clippy::cast_precision_loss)]
+fn render_stream(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    use saganak_stream::{SegmentStatus, StreamSegmentInfo, StreamSourceInfo};
+    let tr = DurationUnits {
+        day: "g",
+        hour: "sa",
+        minute: "dk",
+        second: "sn",
+    };
+    let mut d = item(3, "Bones 4.Sezon 14.Bölüm (1080p).mp4", Status::Review, 0, 0);
+    d.mime_type = Some(saganak_stream::hls::MIME.into());
+    let segment = |index: usize, status, source: &str| StreamSegmentInfo {
+        index,
+        start: index as f64 * 6.0,
+        duration: 6.0,
+        status,
+        bytes: if status == SegmentStatus::Done { 2_400_000 } else { 0 },
+        error: (status == SegmentStatus::Failed).then(|| "404".to_owned()),
+        source: (status == SegmentStatus::Done).then(|| source.to_owned()),
+    };
+    let video: Vec<_> = (0..420)
+        .map(|i| {
+            let status = if i % 97 == 40 {
+                SegmentStatus::Failed
+            } else {
+                SegmentStatus::Done
+            };
+            segment(i, status, if i % 3 == 0 { "fq6ay6al70.com" } else { "gew2tjg5up.com" })
+        })
+        .collect();
+    let source = |host: &str, segments, waiting| StreamSourceInfo {
+        host: host.into(),
+        segments,
+        bytes: segments as u64 * 2_400_000,
+        active: 0,
+        refused: 3,
+        errors: 1,
+        last_error: Some("HTTP 429 Too Many Requests".into()),
+        waiting: std::time::Duration::from_secs(waiting),
+        limit: 3,
+        interval_ms: 1500,
+    };
+    let tracks = vec![
+        saganak_service::StreamTrackView {
+            audio: false,
+            name: None,
+            language: None,
+            segments: video,
+            sources: vec![source("fq6ay6al70.com", 140, 0), source("gew2tjg5up.com", 276, 312)],
+        },
+        saganak_service::StreamTrackView {
+            audio: true,
+            name: Some("Turkish".into()),
+            language: Some("tr".into()),
+            segments: vec![],
+            sources: vec![],
+        },
+    ];
+    show(app, &[(d.clone(), None)], ',', tr);
+    app.set_selected_id(3);
+    let _ = app.get_detail_page();
+    slint::platform::update_timers_and_animations();
+    app.set_detail_page(1);
+    let s = app.global::<StreamState>();
+    s.set_track(0);
+    s.set_filter(0);
+    crate::app::streams::fill(&s, &d, Some(&tracks), false, ',');
+    save(window, "stream.png", 1180, 900);
+    app.set_detail_page(2);
+    save(window, "sources.png", 1180, 760);
+    app.set_detail_page(0);
     app.set_selected_id(-1);
 }

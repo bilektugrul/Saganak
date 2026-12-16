@@ -9,6 +9,7 @@ mod list;
 mod platform;
 #[cfg(test)]
 mod snapshot;
+mod stream_view;
 mod theme;
 
 use std::sync::Arc;

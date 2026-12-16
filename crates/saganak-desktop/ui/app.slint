@@ -5,8 +5,9 @@ import { Icon, Button, ButtonKind, Divider } from "components.slint";
 import { DownloadsPane, DownloadRow, Labels } from "downloads.slint";
 import { AddDialog, AddState, Pick, ScheduleDialog } from "add.slint";
 import { DetailPane, DetailState, PartRow, RefreshDialog, LimitsDialog, ChecksumDialog } from "detail.slint";
+import { StreamPane, SourcesPane, StreamState, SegmentRow, TimelineRun, SourceCard } from "stream.slint";
 
-export { Theme, Icons, Labels, DownloadRow, AddState, Pick, DetailState, PartRow }
+export { Theme, Icons, Labels, DownloadRow, AddState, Pick, DetailState, PartRow, StreamState, SegmentRow, TimelineRun, SourceCard }
 
 component RailItem inherits Rectangle {
     in property <string> text;
@@ -129,6 +130,8 @@ export component AppWindow inherits Window {
     // 0 details, 1 stream manager, 2 mirror details.
     in-out property <int> detail-page: 0;
     callback selected-changed();
+    callback detail-page-changed();
+    changed detail-page => { root.detail-page-changed(); }
     changed selected-id => {
         root.detail-page = 0;
         DetailState.parts-open = false;
@@ -289,6 +292,12 @@ export component AppWindow inherits Window {
                     background: Theme.outline-variant.with-alpha(0.5);
                 }
                 if root.selected-id >= 0 && root.detail-page == 0: DetailPane {
+                    horizontal-stretch: 1;
+                }
+                if root.selected-id >= 0 && root.detail-page == 1: StreamPane {
+                    horizontal-stretch: 1;
+                }
+                if root.selected-id >= 0 && root.detail-page == 2: SourcesPane {
                     horizontal-stretch: 1;
                 }
                 if root.selected-id < 0: Rectangle {

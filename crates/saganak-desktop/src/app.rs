@@ -19,6 +19,7 @@ use crate::theme::{self, Rgb};
 use crate::{AddState, AppWindow, DetailState, DownloadRow, SegmentBar, Theme};
 
 pub mod details;
+pub mod streams;
 
 thread_local! {
     static PRESENTER: RefCell<Option<Rc<Presenter>>> = const { RefCell::new(None) };
@@ -665,6 +666,19 @@ impl Presenter {
             &value
         ));
         bind!(w, on, on_selected_changed, |p| p.show_detail());
+        bind!(w, on, on_detail_page_changed, |p| p.detail_page_changed());
+        let st = w.global::<crate::StreamState>();
+        bind!(st, on, on_back, |p| {
+            if let Some(w) = p.window() {
+                w.set_detail_page(0);
+            }
+        });
+        bind!(st, on, on_track_picked, |p, i: i32| p.stream_track_picked(i));
+        bind!(st, on, on_filter_picked, |p, i: i32| p.stream_filter_picked(i));
+        bind!(st, on, on_timeline_picked, |p, f: f32| p.stream_timeline_picked(f));
+        bind!(st, on, on_retry_all, |p| p.stream_retry_all());
+        bind!(st, on, on_retry_one, |p, i: i32| p.stream_retry_one(i));
+        bind!(st, on, on_merge, |p| p.stream_merge());
         bind!(w, on, on_refresh_apply, |p, force: bool| p.apply_refresh(force));
         bind!(w, on, on_limits_apply, |p| p.apply_limits());
         bind!(w, on, on_checksum_calculate, |p| p.calculate_checksum());

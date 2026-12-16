@@ -47,7 +47,7 @@ export component IconButton inherits Rectangle {
     }
 }
 
-export enum ButtonKind { text, tonal, filled, outlined }
+export enum ButtonKind { text, tonal, filled, outlined, danger }
 
 export component Button inherits Rectangle {
     in property <string> text;
@@ -60,6 +60,7 @@ export component Button inherits Rectangle {
     callback clicked();
     property <color> content: !root.enabled ? Theme.on-surface.with-alpha(0.38)
         : root.kind == ButtonKind.filled ? Theme.on-primary
+        : root.kind == ButtonKind.danger ? Theme.on-error
         : root.kind == ButtonKind.tonal ? Theme.on-secondary-container
         : Theme.primary;
     height: 40px;
@@ -67,6 +68,7 @@ export component Button inherits Rectangle {
     border-radius: 20px;
     background: root.kind == ButtonKind.filled ? (root.enabled ? Theme.primary : Theme.on-surface.with-alpha(0.12))
         : root.kind == ButtonKind.tonal ? (root.enabled ? Theme.secondary-container : Theme.on-surface.with-alpha(0.12))
+        : root.kind == ButtonKind.danger ? (root.enabled ? Theme.error : Theme.on-surface.with-alpha(0.12))
         : transparent;
     border-width: root.kind == ButtonKind.outlined ? 1px : 0;
     border-color: Theme.outline;
