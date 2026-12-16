@@ -12,3 +12,4 @@ replay_pid*.log
 browser/dist/
 browser/firefox/.amo-upload-uuid
 docs/
+/target/

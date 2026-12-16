@@ -1,0 +1,13 @@
+[package]
+name = "saganak-ffi"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+name = "saganak_core"
+crate-type = ["cdylib", "lib"]
+
+[lints]
+workspace = true
