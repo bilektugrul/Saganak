@@ -248,6 +248,182 @@ msgctxt "AppWindow"
 msgid "This server does not support resuming. If you stop, the {} downloaded so far is lost and the download starts over later."
 msgstr "Bu sunucu kaldığı yerden devam etmeyi desteklemiyor. Durdurursanız indirilen {} kaybolur ve indirme sonra baştan başlar."
 
+msgctxt "ChecksumDialog"
+msgid "Calculate"
+msgstr "Hesapla"
+
+msgctxt "ChecksumDialog"
+msgid "Checksum matches ✓"
+msgstr "Özet eşleşiyor ✓"
+
+msgctxt "ChecksumDialog"
+msgid "Checksum mismatch ✗"
+msgstr "Özet uyuşmuyor ✗"
+
+msgctxt "ChecksumDialog"
+msgid "Close"
+msgstr "Kapat"
+
+msgctxt "ChecksumDialog"
+msgid "Expected checksum (MD5/SHA)"
+msgstr "Beklenen özet (MD5/SHA)"
+
+msgctxt "ChecksumDialog"
+msgid "Verify checksum"
+msgstr "Özeti doğrula"
+
+msgctxt "DetailPane"
+msgid "Added"
+msgstr "Eklendi"
+
+msgctxt "DetailPane"
+msgid "Back"
+msgstr "Geri"
+
+msgctxt "DetailPane"
+msgid "Checksum matches ✓"
+msgstr "Özet eşleşiyor ✓"
+
+msgctxt "DetailPane"
+msgid "Checksum mismatch ✗"
+msgstr "Özet uyuşmuyor ✗"
+
+msgctxt "DetailPane"
+msgid "Connections"
+msgstr "Bağlantı sayısı"
+
+msgctxt "DetailPane"
+msgid "Copy link"
+msgstr "Bağlantıyı kopyala"
+
+msgctxt "DetailPane"
+msgid "Delete"
+msgstr "Sil"
+
+msgctxt "DetailPane"
+msgid "Details"
+msgstr "Ayrıntılar"
+
+msgctxt "DetailPane"
+msgid "Download not found."
+msgstr "İndirme bulunamadı."
+
+msgctxt "DetailPane"
+msgid "Final address (after redirects)"
+msgstr "Son adres (yönlendirme sonrası)"
+
+msgctxt "DetailPane"
+msgid "Finished"
+msgstr "Bitti"
+
+msgctxt "DetailPane"
+msgid "Link"
+msgstr "Bağlantı"
+
+msgctxt "DetailPane"
+msgid "Location"
+msgstr "Konum"
+
+msgctxt "DetailPane"
+msgid "Mirror details"
+msgstr "Kaynak ayrıntıları"
+
+msgctxt "DetailPane"
+msgid "Multi-connection download"
+msgstr "Çok bağlantılı indirme"
+
+msgctxt "DetailPane"
+msgid "Multi-connection download is not supported"
+msgstr "Çok bağlantılı indirme desteklenmiyor"
+
+msgctxt "DetailPane"
+msgid "Open"
+msgstr "Aç"
+
+msgctxt "DetailPane"
+msgid "Pause"
+msgstr "Duraklat"
+
+msgctxt "DetailPane"
+msgid "Refresh link"
+msgstr "Bağlantıyı yenile"
+
+msgctxt "DetailPane"
+msgid "Restart"
+msgstr "Yeniden başlat"
+
+msgctxt "DetailPane"
+msgid "Resume"
+msgstr "Devam et"
+
+msgctxt "DetailPane"
+msgid "Resume support"
+msgstr "Devam desteği"
+
+msgctxt "DetailPane"
+msgid "Resume support unknown"
+msgstr "Devam desteği belirsiz"
+
+msgctxt "DetailPane"
+msgid "Resuming is NOT supported"
+msgstr "Kaldığı yerden devam DESTEKLENMİYOR"
+
+msgctxt "DetailPane"
+msgid "Resuming is supported"
+msgstr "Kaldığı yerden devam destekleniyor"
+
+msgctxt "DetailPane"
+msgid "Size"
+msgstr "Boyut"
+
+msgctxt "DetailPane"
+msgid "Size unknown"
+msgstr "Boyut bilinmiyor"
+
+msgctxt "DetailPane"
+msgid "Speed & connections"
+msgstr "Hız ve bağlantı"
+
+msgctxt "DetailPane"
+msgid "Speed limit"
+msgstr "Hız sınırı"
+
+msgctxt "DetailPane"
+msgid "Stream manager"
+msgstr "Akış Yönetimi"
+
+msgctxt "DetailPane"
+msgid "Supported"
+msgstr "Destekleniyor"
+
+msgctxt "DetailPane"
+msgid "The server does not allow requesting the file in parts (HTTP Range); it will be downloaded over a single connection."
+msgstr "Sunucu dosyanın parça parça istenmesine (HTTP Range) izin vermiyor; tek bağlantıyla indirilecek."
+
+msgctxt "DetailPane"
+msgid "The server does not report the file size, so it cannot be split; it will be downloaded over a single connection."
+msgstr "Sunucu dosya boyutunu bildirmiyor; parçalara bölünemediği için tek bağlantıyla indirilecek."
+
+msgctxt "DetailPane"
+msgid "The server sends the file compressed, so byte positions are unknown; it will be downloaded over a single connection."
+msgstr "Sunucu dosyayı sıkıştırarak gönderiyor; bayt konumları belli olmadığı için tek bağlantıyla indirilecek."
+
+msgctxt "DetailPane"
+msgid "Type"
+msgstr "Tür"
+
+msgctxt "DetailPane"
+msgid "Unlimited"
+msgstr "Sınırsız"
+
+msgctxt "DetailPane"
+msgid "Verification"
+msgstr "Doğrulama"
+
+msgctxt "DetailPane"
+msgid "Verify checksum"
+msgstr "Özeti doğrula"
+
 msgctxt "Dialog"
 msgid "Cancel"
 msgstr "İptal"
@@ -428,6 +604,70 @@ msgctxt "DownloadsPane"
 msgid "{} selected"
 msgstr "{} seçili"
 
+msgctxt "ErrorCard"
+msgid "Open the check"
+msgstr "Doğrulamayı aç"
+
+msgctxt "ErrorCard"
+msgid "Server didn't respond, retrying"
+msgstr "Sunucu yanıt vermedi, yeniden denenecek"
+
+msgctxt "ErrorCard"
+msgid "Server response"
+msgstr "Sunucunun yanıtı"
+
+msgctxt "ErrorCard"
+msgid "The server (Cloudflare) wants you to confirm you are human before continuing. Open the check page and confirm; the download continues on its own."
+msgstr "Sunucu (Cloudflare) devam etmeden önce insan olduğunu doğrulamanı istiyor. Doğrulama sayfasını aç ve onayla; indirme kendiliğinden sürer."
+
+msgctxt "ErrorCard"
+msgid "The server denied access. If this is a signed or expiring link, open the page again and paste the new link with “Refresh link”; the download continues where it stopped."
+msgstr "Sunucu erişimi reddetti. İmzalı/süreli bir bağlantıysa sayfayı yeniden açıp yeni bağlantıyı “Bağlantıyı yenile” ile verin; indirme kaldığı yerden sürer."
+
+msgctxt "HttpText"
+msgid "The file was not found on the server. The link is wrong or the file was removed."
+msgstr "Dosya sunucuda bulunamadı. Bağlantı yanlış ya da dosya kaldırılmış."
+
+msgctxt "HttpText"
+msgid "The file was removed from the server or the link has expired."
+msgstr "Dosya sunucudan kaldırılmış ya da bağlantının süresi dolmuş."
+
+msgctxt "HttpText"
+msgid "The server denied access. The link may have expired, a sign-in may be required, or the server may be blocking this app."
+msgstr "Sunucu erişimi reddetti. Bağlantının süresi dolmuş, oturum açmak gerekiyor ya da sunucu bu uygulamayı engelliyor olabilir."
+
+msgctxt "HttpText"
+msgid "The server did not accept the requested byte range; the file may have changed. Restarting may be needed."
+msgstr "Sunucu istenen bayt aralığını kabul etmedi; dosya değişmiş olabilir. Baştan başlatmak gerekebilir."
+
+msgctxt "HttpText"
+msgid "The server is busy or under maintenance. This is usually temporary; Sağanak will retry."
+msgstr "Sunucu şu an meşgul ya da bakımda. Genelde geçicidir; Sağanak yeniden dener."
+
+msgctxt "HttpText"
+msgid "The server rejected the request. The link may have expired or be broken; try \"Refresh link\" with a new one."
+msgstr "Sunucu isteği geçersiz buldu. Bağlantının süresi dolmuş ya da bozulmuş olabilir; yeni bir bağlantıyla \"Bağlantıyı yenile\"yi deneyin."
+
+msgctxt "HttpText"
+msgid "The server requires authentication. You may need to add a username and password or cookies in the advanced options when adding the download."
+msgstr "Sunucu kimlik doğrulama istiyor. İndirme eklerken gelişmiş seçeneklerden kullanıcı adı ve parola ya da çerez eklemek gerekebilir."
+
+msgctxt "HttpText"
+msgid "The server returned HTTP error {}."
+msgstr "Sunucu HTTP {} hatası döndürdü."
+
+msgctxt "HttpText"
+msgid "The server says it is getting too many requests or concurrent connections. Sağanak waits as long as the server asks and retries; waiting for other downloads from the same server to finish also helps."
+msgstr "Sunucu çok fazla istek ya da eşzamanlı bağlantı aldığını söylüyor. Sağanak sunucunun istediği süre kadar bekleyip yeniden dener; aynı sunucudan süren başka indirmeler varsa onların bitmesini beklemek de işe yarar."
+
+msgctxt "HttpText"
+msgid "There is a problem on the server side (HTTP {}). This is usually temporary; try again later."
+msgstr "Sunucu tarafında bir sorun var (HTTP {}). Genelde geçicidir; biraz sonra yeniden deneyin."
+
+msgctxt "InfoRow"
+msgid "right click to copy"
+msgstr "kopyalamak için sağ tıklayın"
+
 msgctxt "Labels"
 msgid "All"
 msgstr "Tümü"
@@ -554,6 +794,184 @@ msgid_plural "{n} connections"
 msgstr[0] "{n} bağlantı"
 msgstr[1] "{n} bağlantı"
 
+msgctxt "LimitsDialog"
+msgid "Apply"
+msgstr "Uygula"
+
+msgctxt "LimitsDialog"
+msgid "Cancel"
+msgstr "İptal"
+
+msgctxt "LimitsDialog"
+msgid "Connections"
+msgstr "Bağlantı sayısı"
+
+msgctxt "LimitsDialog"
+msgid "Empty or 0 = unlimited"
+msgstr "Boş ya da 0 = sınırsız"
+
+msgctxt "LimitsDialog"
+msgid "Speed & connections"
+msgstr "Hız ve bağlantı"
+
+msgctxt "LimitsDialog"
+msgid "Speed limit (KB/s)"
+msgstr "Hız sınırı (KB/s)"
+
+msgctxt "LimitsDialog"
+msgid "The connection count applies on the next start."
+msgstr "Bağlantı sayısı bir sonraki başlatmada uygulanır."
+
+msgctxt "MergeCard"
+msgid "Elapsed"
+msgstr "Geçen süre"
+
+msgctxt "MergeCard"
+msgid "Joining segments"
+msgstr "Parçalar birleştiriliyor"
+
+msgctxt "MergeCard"
+msgid "Merging the file"
+msgstr "Dosya birleştiriliyor"
+
+msgctxt "MergeCard"
+msgid "Merging video and audio"
+msgstr "Görüntü ve ses birleştiriliyor"
+
+msgctxt "MergeCard"
+msgid "Merging video, audio and subtitles"
+msgstr "Görüntü, ses ve altyazılar birleştiriliyor"
+
+msgctxt "MergeCard"
+msgid "Preparing for web playback"
+msgstr "Web'de oynatmaya hazırlanıyor"
+
+msgctxt "MergeCard"
+msgid "Saving to the folder"
+msgstr "Klasöre kaydediliyor"
+
+msgctxt "MergeCard"
+msgid "Speed"
+msgstr "Hız"
+
+msgctxt "MergeCard"
+msgid "Step {} of {} · {}"
+msgstr "Adım {} / {} · {}"
+
+msgctxt "MergeCard"
+msgid "Time left"
+msgstr "Kalan süre"
+
+msgctxt "MergeCard"
+msgid "Write speed"
+msgstr "Yazma hızı"
+
+msgctxt "MergeCard"
+msgid "output {}"
+msgstr "çıktı {}"
+
+msgctxt "MergeCard"
+msgid "{} audio tracks"
+msgstr "{} ses izi"
+
+msgctxt "MergeCard"
+msgid "{} subtitles"
+msgstr "{} altyazı"
+
+msgctxt "MergeCard"
+msgid "{}× real time"
+msgstr "gerçek zamanın {} katı"
+
+msgctxt "PartLine"
+msgid "Connecting"
+msgstr "Bağlanıyor"
+
+msgctxt "PartLine"
+msgid "Connection {} · {}"
+msgstr "Bağlantı {} · {}"
+
+msgctxt "PartLine"
+msgid "Done"
+msgstr "Bitti"
+
+msgctxt "PartLine"
+msgid "Queued · starts when a connection frees up"
+msgstr "Sırada · boşalan bağlantı başlatacak"
+
+msgctxt "PartLine"
+msgid "Refused · retry in {}"
+msgstr "Reddedildi · {} sonra tekrar"
+
+msgctxt "PartLine"
+msgid "Refused · will retry"
+msgstr "Reddedildi · yeniden denenecek"
+
+msgctxt "PartLine"
+msgid "Stopped"
+msgstr "Durduruldu"
+
+msgctxt "PartLine"
+msgid "Stopped · another connection will take over"
+msgstr "Durdu · kalanını başka bağlantı devralacak"
+
+msgctxt "PartsCard"
+msgid "Collapse"
+msgstr "Daralt"
+
+msgctxt "PartsCard"
+msgid "Parts"
+msgstr "Parçalar"
+
+msgctxt "PartsCard"
+msgid "Retrying in {} at the earliest. Working connections take these parts over as they finish."
+msgstr "En erken {} sonra yeniden denenecek. Çalışan bağlantılar bitirdikçe bu parçaları devralır."
+
+msgctxt "PartsCard"
+msgid "Server response"
+msgstr "Sunucunun yanıtı"
+
+msgctxt "PartsCard"
+msgid "Show all"
+msgstr "Tamamını gör"
+
+msgctxt "PartsCard"
+msgid "Show all parts"
+msgstr "Tüm parçaları göster"
+
+msgctxt "PartsCard"
+msgid "The server allows at most {} connections at once. The rest wait; working connections take over the remaining parts as they finish, so the download still completes."
+msgstr "Sunucu aynı anda en fazla {} bağlantıya izin veriyor. Fazlası bekliyor; çalışan bağlantılar bitirdikçe kalan parçaları devralır, indirme yarım kalmaz."
+
+msgctxt "PartsCard"
+msgid "The server throttles segmented downloads, so a single connection is faster. The rest of the file is downloaded over one connection."
+msgstr "Sunucu parçalı indirmeyi kısıyor, tek bağlantı daha hızlı. Dosyanın kalanı tek bağlantıyla indiriliyor."
+
+msgctxt "PartsCard"
+msgid "Working connections take these parts over as they finish."
+msgstr "Çalışan bağlantılar bitirdikçe bu parçaları devralır."
+
+msgctxt "PartsCard"
+msgid "{n} part finished"
+msgid_plural "{n} parts finished"
+msgstr[0] "{n} parça bitti"
+msgstr[1] "{n} parça bitti"
+
+msgctxt "PartsCard"
+msgid "{n} part stopped"
+msgid_plural "{n} parts stopped"
+msgstr[0] "{n} parça durduruldu"
+msgstr[1] "{n} parça durduruldu"
+
+msgctxt "PartsCard"
+msgid "{n} part waiting"
+msgid_plural "{n} parts waiting"
+msgstr[0] "{n} parça bekliyor"
+msgstr[1] "{n} parça bekliyor"
+
+msgctxt "PartsCard"
+msgid "{} / {} connections working"
+msgstr "{} / {} bağlantı çalışıyor"
+
 msgctxt "ProbeCard"
 msgid "I understand, download anyway"
 msgstr "Anladım, yine de indir"
@@ -585,6 +1003,58 @@ msgstr "Sunucu aralık isteklerini kabul etmiyor. Yalnızca tek bağlantı kulla
 msgctxt "ProbeCard"
 msgid "You can pause and resume, and speed it up with multiple connections."
 msgstr "Duraklatıp sürdürebilir, çok bağlantıyla hızlandırabilirsiniz."
+
+msgctxt "ProgressCard"
+msgid "Connections"
+msgstr "Bağlantı sayısı"
+
+msgctxt "ProgressCard"
+msgid "Size unknown"
+msgstr "Boyut bilinmiyor"
+
+msgctxt "ProgressCard"
+msgid "Speed"
+msgstr "Hız"
+
+msgctxt "ProgressCard"
+msgid "Time left"
+msgstr "Kalan süre"
+
+msgctxt "RefreshDialog"
+msgid "Apply"
+msgstr "Uygula"
+
+msgctxt "RefreshDialog"
+msgid "Back"
+msgstr "Geri"
+
+msgctxt "RefreshDialog"
+msgid "Cancel"
+msgstr "İptal"
+
+msgctxt "RefreshDialog"
+msgid "New link"
+msgstr "Yeni bağlantı"
+
+msgctxt "RefreshDialog"
+msgid "Paste a new link to the same file in place of the expired one. If size and ETag match, the download continues where it stopped."
+msgstr "Süresi dolan bağlantının yerine aynı dosyanın yeni bağlantısını yapıştırın. Boyut ve ETag eşleşirse indirme kaldığı yerden sürer."
+
+msgctxt "RefreshDialog"
+msgid "Refresh link"
+msgstr "Bağlantıyı yenile"
+
+msgctxt "RefreshDialog"
+msgid "Replace"
+msgstr "Değiştir"
+
+msgctxt "RefreshDialog"
+msgid "Start over with the new link"
+msgstr "Yeni bağlantıyla baştan başlat"
+
+msgctxt "RefreshDialog"
+msgid "The download will continue from where it stopped using this new link. Sağanak compares the size and ETag, but make sure the link points to the same file."
+msgstr "İndirme bu yeni bağlantıyla kaldığı yerden sürecek. Sağanak boyutu ve ETag'i karşılaştırır; yine de bağlantının aynı dosyaya ait olduğundan emin olun."
 
 msgctxt "ScheduleDialog"
 msgid "Cancel"

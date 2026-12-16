@@ -4,6 +4,7 @@ mod add;
 mod adding;
 mod app;
 mod clipboard;
+mod detail;
 mod list;
 mod platform;
 #[cfg(test)]

@@ -16,7 +16,9 @@ use crate::adding::{AddView, Request};
 use crate::list::{self, Formats, ListFilter, StatusFilter};
 use crate::platform::{open_file, show_in_folder};
 use crate::theme::{self, Rgb};
-use crate::{AddState, AppWindow, DownloadRow, SegmentBar, Theme};
+use crate::{AddState, AppWindow, DetailState, DownloadRow, SegmentBar, Theme};
+
+pub mod details;
 
 thread_local! {
     static PRESENTER: RefCell<Option<Rc<Presenter>>> = const { RefCell::new(None) };
@@ -302,6 +304,7 @@ impl Presenter {
 
     /// Rebuilds the shown list from the downloads, the filter and the order.
     fn refresh(&self) {
+        self.show_detail();
         let Some(w) = self.window() else { return };
         let sort = self.settings.borrow().sort_order;
         let (rows, present, shown, selected) = {
@@ -343,6 +346,7 @@ impl Presenter {
                 self.rows.set_row_data(index, row);
             }
         }
+        self.show_detail();
     }
 
     fn settings_changed(&self, s: Settings) {
@@ -615,6 +619,7 @@ impl Presenter {
         bind!(w, on, on_schedule_picked, |p| p.adding.schedule_picked());
         bind!(w, on, on_schedule_cleared, |p| p.adding.schedule_cleared());
         Self::connect_add(&w.global::<AddState>(), on);
+        Self::connect_detail(w, &w.global::<DetailState>(), on);
     }
 
     fn connect_add(a: &AddState<'_>, on: &On) {
@@ -638,5 +643,31 @@ impl Presenter {
             .toggle_subtitle(usize::try_from(i).unwrap_or(0), on));
         bind!(a, on, on_submit, |p| p.adding.submit());
         bind!(a, on, on_cancel, |p| p.adding.close());
+    }
+
+    fn connect_detail(w: &AppWindow, d: &DetailState<'_>, on: &On) {
+        bind!(d, on, on_close, |p| {
+            if let Some(w) = p.window() {
+                w.set_selected_id(-1);
+            }
+        });
+        bind!(d, on, on_act, |p, action: SharedString| {
+            match action.as_str() {
+                "stream" | "sources" => {
+                    if let Some(w) = p.window() {
+                        w.set_detail_page(if action == "stream" { 1 } else { 2 });
+                    }
+                }
+                _ => p.detail_action(&action),
+            }
+        });
+        bind!(d, on, on_copy, |_p, value: SharedString| crate::clipboard::set_text(
+            &value
+        ));
+        bind!(w, on, on_selected_changed, |p| p.show_detail());
+        bind!(w, on, on_refresh_apply, |p, force: bool| p.apply_refresh(force));
+        bind!(w, on, on_limits_apply, |p| p.apply_limits());
+        bind!(w, on, on_checksum_calculate, |p| p.calculate_checksum());
+        bind!(w, on, on_checksum_expected_edited, |p| p.checksum_edited());
     }
 }

@@ -1,0 +1,321 @@
+//! The details pane: fills it from the selected download and runs its actions and dialogs.
+
+use std::rc::Rc;
+use std::time::Instant;
+
+use saganak_domain::checksum::ChecksumType;
+use saganak_domain::download::{Download, DownloadId, Status, StorageKind};
+use saganak_domain::format;
+use saganak_service::{LiveStats, RefreshResult};
+use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+
+use super::{Presenter, id_of, later};
+use crate::detail::{self, Part};
+use crate::list::{self, Formats};
+use crate::platform::{open_file, show_in_folder};
+use crate::{DetailState, PartRow, SegmentBar};
+
+fn rows(parts: &[Part]) -> ModelRc<PartRow> {
+    ModelRc::new(VecModel::from(
+        parts
+            .iter()
+            .map(|p| PartRow {
+                index: i32::try_from(p.index).unwrap_or(0),
+                fraction: p.fraction,
+                known: p.known,
+                state: p.state,
+                value: p.value.as_str().into(),
+                worker: p.worker,
+                bytes: p.bytes.as_str().into(),
+            })
+            .collect::<Vec<_>>(),
+    ))
+}
+
+fn text(s: &str) -> SharedString {
+    s.into()
+}
+
+impl Presenter {
+    pub(super) fn selected(&self) -> Option<DownloadId> {
+        self.window()
+            .map(|w| w.get_selected_id())
+            .filter(|id| *id >= 0)
+            .map(id_of)
+    }
+
+    /// Refills the pane for the selected download; called on selection, changes and live updates.
+    pub(super) fn show_detail(&self) {
+        let Some(window) = self.window() else { return };
+        let state = window.global::<DetailState>();
+        let Some(id) = self.selected() else { return };
+        let Some(download) = self.download(id) else {
+            state.set_found(false);
+            return;
+        };
+        let live = self.state.borrow().live.get(&id).cloned();
+        let (decimal, bits, units) = self.formats();
+        let formats = Formats {
+            decimal,
+            bits,
+            units: format::DurationUnits {
+                day: &units[0],
+                hour: &units[1],
+                minute: &units[2],
+                second: &units[3],
+            },
+        };
+        fill(&state, &download, live.as_ref(), &formats, &self.location_of(&download));
+    }
+
+    fn location_of(&self, d: &Download) -> String {
+        let dir = match (d.storage.kind, &d.storage.dir_ref) {
+            (StorageKind::Path, Some(dir)) => dir.clone(),
+            _ => self.adding.default_dir().display().to_string(),
+        };
+        d.storage
+            .sub_dir
+            .as_ref()
+            .map_or(dir.clone(), |sub| format!("{dir}\\{sub}"))
+    }
+
+    pub(super) fn detail_action(self: &Rc<Self>, action: &str) {
+        let Some(id) = self.selected() else { return };
+        let Some(d) = self.download(id) else { return };
+        let Some(w) = self.window() else { return };
+        match action {
+            "open" => {
+                if let Some(path) = Self::file_path(&d) {
+                    open_file(&path);
+                }
+            }
+            "folder" => {
+                if let Some(path) = Self::file_path(&d) {
+                    show_in_folder(&path);
+                }
+            }
+            "pause" => self.pause(&[id]),
+            "resume" => self.resume(&[id]),
+            "restart" => self.ask_restart(vec![id]),
+            "delete" => self.ask_delete(vec![id]),
+            "copy" => crate::clipboard::set_text(&d.url),
+            "verify" => crate::platform::open_url(&d.url),
+            "refresh" => {
+                w.set_refresh_url(SharedString::new());
+                w.set_refresh_message(SharedString::new());
+                w.set_refresh_mismatch(false);
+                w.set_refresh_confirming(false);
+                w.set_refresh_busy(false);
+                w.set_refreshing(true);
+            }
+            "limits" => {
+                w.set_limits_value(
+                    if d.speed_limit > 0 {
+                        (d.speed_limit / 1024).to_string()
+                    } else {
+                        String::new()
+                    }
+                    .into(),
+                );
+                w.set_limits_connections(i32::from(d.connections));
+                w.set_limiting(true);
+            }
+            "checksum" => {
+                let kind = d.checksum.as_ref().map_or(ChecksumType::Sha256, |c| c.kind);
+                w.set_checksum_kinds(ModelRc::new(VecModel::from(
+                    ChecksumType::ALL
+                        .iter()
+                        .map(|k| SharedString::from(k.as_str()))
+                        .collect::<Vec<_>>(),
+                )));
+                w.set_checksum_kind(
+                    i32::try_from(ChecksumType::ALL.iter().position(|k| *k == kind).unwrap_or(0)).unwrap_or(0),
+                );
+                w.set_checksum_expected(text(d.checksum.as_ref().map_or("", |c| c.expected.as_str())));
+                w.set_checksum_actual(SharedString::new());
+                w.set_checksum_verdict(-1);
+                w.set_checksum_busy(false);
+                w.set_checking(true);
+            }
+            _ => {}
+        }
+    }
+
+    pub(super) fn apply_refresh(self: &Rc<Self>, force: bool) {
+        let (Some(id), Some(w)) = (self.selected(), self.window()) else {
+            return;
+        };
+        let url = w.get_refresh_url().trim().to_owned();
+        w.set_refresh_busy(true);
+        w.set_refresh_confirming(false);
+        let service = self.service.clone();
+        let decimal = self.formats().0;
+        self.rt.spawn(async move {
+            let result = service.refresh_link(id, &url, force).await;
+            later(move |p| {
+                let Some(w) = p.window() else { return };
+                w.set_refresh_busy(false);
+                match result {
+                    RefreshResult::Ok => w.set_refreshing(false),
+                    RefreshResult::SizeMismatch { expected, actual } => {
+                        w.set_refresh_mismatch(true);
+                        w.set_refresh_message(
+                            p.texts
+                                .get(
+                                    "refresh_size_mismatch",
+                                    &[&format::bytes(expected, decimal), &format::bytes(actual, decimal)],
+                                )
+                                .into(),
+                        );
+                    }
+                    RefreshResult::FileChanged => {
+                        w.set_refresh_mismatch(true);
+                        w.set_refresh_message(p.texts.get("refresh_file_changed", &[]).into());
+                    }
+                    RefreshResult::Error(message) => w.set_refresh_message(message.into()),
+                }
+            });
+        });
+    }
+
+    pub(super) fn apply_limits(&self) {
+        let (Some(id), Some(w)) = (self.selected(), self.window()) else {
+            return;
+        };
+        let kb: u64 = w.get_limits_value().trim().parse().unwrap_or(0);
+        self.service.set_speed_limit(id, kb * 1024);
+        self.service
+            .set_connections(id, u16::try_from(w.get_limits_connections()).unwrap_or(8));
+        w.set_limiting(false);
+    }
+
+    pub(super) fn checksum_edited(&self) {
+        let Some(w) = self.window() else { return };
+        if let Some(kind) = ChecksumType::guess(&w.get_checksum_expected()) {
+            let i = ChecksumType::ALL.iter().position(|k| *k == kind).unwrap_or(0);
+            w.set_checksum_kind(i32::try_from(i).unwrap_or(0));
+        }
+    }
+
+    pub(super) fn calculate_checksum(&self) {
+        let (Some(id), Some(w)) = (self.selected(), self.window()) else {
+            return;
+        };
+        let kind = ChecksumType::ALL
+            .get(usize::try_from(w.get_checksum_kind()).unwrap_or(0))
+            .copied()
+            .unwrap_or(ChecksumType::Sha256);
+        let expected = w.get_checksum_expected().trim().to_owned();
+        w.set_checksum_busy(true);
+        let service = self.service.clone();
+        self.rt.spawn(async move {
+            let given = (!expected.is_empty()).then_some(expected.as_str());
+            let actual = service.verify_checksum(id, kind, given).await;
+            later(move |p| {
+                let Some(w) = p.window() else { return };
+                w.set_checksum_busy(false);
+                let actual = actual.unwrap_or_else(|| "—".to_owned());
+                w.set_checksum_verdict(if expected.is_empty() {
+                    -1
+                } else {
+                    i32::from(expected.eq_ignore_ascii_case(&actual))
+                });
+                w.set_checksum_actual(actual.into());
+            });
+        });
+    }
+}
+
+/// Puts a download's details into the pane's properties.
+pub fn fill(s: &DetailState<'_>, d: &Download, live: Option<&LiveStats>, f: &Formats<'_>, location: &str) {
+    let x = detail::build(d, live, f, Instant::now());
+    let retrying = d.status == Status::Connecting && d.failure.is_some();
+    s.set_found(true);
+    s.set_name(text(&d.file_name));
+    s.set_category(list::category_index(d.category()));
+    s.set_status(list::status_index(d.status));
+    s.set_error_kind(if d.status == Status::Failed || !retrying {
+        d.failure.as_ref().map_or(-1, |e| list::error_index(e.kind))
+    } else {
+        -1
+    });
+    s.set_completed(d.status == Status::Completed);
+    s.set_can_pause(d.status.can_pause());
+    s.set_is_stream(d.stream.is_some() || is_stream_mime(d));
+    s.set_review(d.status == Status::Review);
+    s.set_retrying(retrying);
+
+    s.set_percent(text(&x.percent));
+    s.set_sizes(text(&x.sizes));
+    s.set_segments(ModelRc::new(VecModel::from(
+        x.segments
+            .iter()
+            .map(|&(start, end, open)| SegmentBar { start, end, open })
+            .collect::<Vec<_>>(),
+    )));
+    s.set_running(x.running);
+    s.set_speed(text(&x.speed));
+    s.set_eta(text(&x.eta));
+    s.set_connections(text(&x.connections));
+    s.set_history_path(text(&detail::graph_path(&x.history)));
+    s.set_history_width(i32::try_from(x.history.len()).unwrap_or(0));
+
+    s.set_merging(x.merge.is_some());
+    if let Some(m) = &x.merge {
+        s.set_merge_stage(m.stage);
+        s.set_merge_stages(ModelRc::new(VecModel::from(m.stages.clone())));
+        s.set_merge_step(m.step);
+        s.set_merge_fraction(m.fraction);
+        s.set_merge_percent(text(&m.percent));
+        s.set_merge_amount(text(&m.amount));
+        s.set_merge_speed(text(&m.speed));
+        s.set_merge_eta(text(&m.eta));
+        s.set_merge_elapsed(text(&m.elapsed));
+        s.set_merge_factor(text(&m.factor));
+        s.set_merge_output(text(&m.output));
+        s.set_merge_audio(m.audio_tracks);
+        s.set_merge_subtitles(m.subtitles);
+    }
+
+    s.set_has_parts(x.parts.is_some());
+    if let Some(p) = &x.parts {
+        s.set_parts_working(rows(&p.working));
+        s.set_parts_waiting(rows(&p.waiting));
+        s.set_parts_refused(i32::try_from(p.refused).unwrap_or(0));
+        s.set_parts_waiting_total(i32::try_from(p.waiting_total).unwrap_or(0));
+        s.set_parts_retry_in(text(&p.retry_in));
+        s.set_parts_reply(text(&p.reply));
+        s.set_parts_done(i32::try_from(p.done).unwrap_or(0));
+        s.set_parts_done_bytes(text(&p.done_bytes));
+        s.set_parts_receiving(i32::try_from(p.receiving).unwrap_or(0));
+        s.set_parts_connections(i32::try_from(p.connections).unwrap_or(0));
+    }
+    s.set_server_limit(x.server_limit);
+    s.set_range_throttled(x.range_throttled);
+    s.set_http_code(x.http_code);
+    s.set_reply(text(&x.reply));
+
+    s.set_url(text(&d.url));
+    s.set_final_url(text(d.final_url.as_deref().filter(|u| *u != d.url).unwrap_or_default()));
+    s.set_size(text(&x.size));
+    s.set_mime(text(d.mime_type.as_deref().unwrap_or_default()));
+    s.set_resume(x.resume);
+    s.set_single(x.single);
+    s.set_connection_count(i32::from(d.connections));
+    s.set_speed_limit(text(&x.speed_limit));
+    s.set_location(text(location));
+    s.set_etag(text(d.etag.as_deref().unwrap_or_default()));
+    s.set_last_modified(text(d.last_modified.as_deref().unwrap_or_default()));
+    s.set_created(text(&x.created));
+    s.set_finished(text(&x.finished));
+    s.set_hash_name(text(&x.hash_name));
+    s.set_hash(text(&x.hash));
+    s.set_checksum_ok(x.checksum_ok);
+}
+
+fn is_stream_mime(d: &Download) -> bool {
+    matches!(
+        d.mime_type.as_deref(),
+        Some(saganak_stream::hls::MIME | saganak_stream::dash::MIME)
+    )
+}

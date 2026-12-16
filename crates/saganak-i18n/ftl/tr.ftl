@@ -88,3 +88,5 @@ log_stream_skipped = İnemeyen { $a1 } parça ({ $a2 }) atlanarak birleştirildi
 log_range_throttled = Sunucu parçalı indirmeyi kısıyor (parça başına { $a1 }/sn, tek parça { $a2 }/sn); dosyanın kalanı tek bağlantıyla indiriliyor
 log_slowdown = Sunucu hızı kısıyor gibi: { $a1 }/sn iken { $a2 }/sn'ye düştü
 unit_day = g
+refresh_size_mismatch = Boyut uyuşmuyor ({ $a1 } yerine { $a2 }). Bu farklı bir dosya olabilir.
+refresh_file_changed = ETag farklı; sunucudaki dosya değişmiş.

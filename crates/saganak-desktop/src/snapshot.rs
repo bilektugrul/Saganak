@@ -15,9 +15,10 @@ use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferTyp
 use slint::platform::{Platform, WindowAdapter};
 use slint::{ComponentHandle, ModelRc, VecModel};
 
+use crate::app::details::fill;
 use crate::app::{apply_settings, ui_row};
 use crate::list::{self, Formats};
-use crate::{AddState, AppWindow, Pick};
+use crate::{AddState, AppWindow, DetailState, Pick};
 
 struct Headless(Rc<MinimalSoftwareWindow>);
 
@@ -172,6 +173,7 @@ fn renders_the_main_window() {
         en,
     );
     save(&window, "list-light.png", 1180, 760);
+    render_details(&app, &window);
     render_add(&app, &window);
 }
 
@@ -224,4 +226,91 @@ fn render_add(app: &AppWindow, window: &MinimalSoftwareWindow) {
     a.set_file_name("file.bin".into());
     a.set_advanced(true);
     save(window, "add-file.png", 640, 1400);
+}
+
+fn render_details(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    slint::select_bundled_translation("tr").unwrap();
+    apply_settings(
+        app,
+        &Settings {
+            theme_mode: ThemeMode::Dark,
+            ..Settings::default()
+        },
+    );
+    let tr = DurationUnits {
+        day: "g",
+        hour: "sa",
+        minute: "dk",
+        second: "sn",
+    };
+    let f = Formats {
+        decimal: ',',
+        bits: false,
+        units: tr,
+    };
+    let mut done = item(1, "file.bin", Status::Completed, 8 << 20, 8 << 20);
+    done.url = "http://127.0.0.1:58237/file.bin".into();
+    done.mime_type = Some("application/octet-stream".into());
+    done.etag = Some("\"v1\"".into());
+    done.finished_at = Some(done.created_at);
+    show(app, &[(done.clone(), None)], ',', tr);
+    app.set_selected_id(1);
+    fill(
+        &app.global::<DetailState>(),
+        &done,
+        None,
+        &f,
+        r"C:\Users\Ali\Downloads\Sağanak",
+    );
+    save(window, "details.png", 1180, 760);
+
+    let mut running = item(
+        2,
+        "ubuntu-26.04-desktop-amd64.iso",
+        Status::Downloading,
+        4_200 << 20,
+        1_350 << 20,
+    );
+    running.connections = 4;
+    let part = 1_050u64 << 20;
+    let threads = (0..4u64)
+        .map(|i| saganak_service::ThreadStats {
+            segment: SegmentState {
+                start: i * part,
+                end: Some((i + 1) * part - 1),
+                position: i * part + part / (i + 2),
+            },
+            speed: 4 << 20,
+            state: if i == 3 {
+                saganak_service::ThreadState::Idle
+            } else {
+                saganak_service::ThreadState::Receiving
+            },
+            error: None,
+            retry_at: None,
+            worker: (i < 3).then_some(usize::try_from(i).unwrap()),
+        })
+        .collect::<Vec<_>>();
+    let live = LiveStats {
+        downloaded: 1_350 << 20,
+        total: Some(4_200 << 20),
+        speed: 12 << 20,
+        eta: Some(240),
+        connections: 3,
+        segments: threads.iter().map(|t| t.segment).collect(),
+        history: (0..40u64).map(|i| (6 + (i * 7) % 9) << 20).collect(),
+        threads,
+        ..LiveStats::default()
+    };
+    show(app, &[(running.clone(), Some(live.clone()))], ',', tr);
+    app.set_selected_id(2);
+    fill(
+        &app.global::<DetailState>(),
+        &running,
+        Some(&live),
+        &f,
+        r"C:\Users\Ali\Downloads\Sağanak",
+    );
+    save(window, "details-running.png", 1180, 1000);
+    app.set_selected_id(-1);
 }

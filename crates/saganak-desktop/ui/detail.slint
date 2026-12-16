@@ -1,0 +1,797 @@
+import { Theme, Type } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Icon, IconButton, Button, ButtonKind, SegmentMap, SegmentBar, LinearProgress, Divider, TextField, Slider } from "components.slint";
+import { Labels } from "downloads.slint";
+
+export struct PartRow {
+    index: int,
+    fraction: float,
+    known: bool,
+    // 0 receiving, 1 connecting, 2 refused, 3 stopped, 4 handed over, 5 queued, 6 done.
+    state: int,
+    value: string,
+    worker: int,
+    bytes: string,
+}
+
+export global DetailState {
+    in property <bool> found;
+    in property <string> name;
+    in property <int> category;
+    in property <int> status;
+    in property <int> error-kind: -1;
+    in property <bool> completed;
+    in property <bool> can-pause;
+    in property <bool> is-stream;
+    in property <bool> review;
+    in property <bool> retrying;
+    in property <bool> verified;
+
+    in property <string> percent;
+    in property <string> sizes;
+    in property <[SegmentBar]> segments;
+    in property <bool> running;
+    in property <string> speed;
+    in property <string> eta;
+    in property <string> connections;
+    // The speed graph as path commands over a box `history-width` wide and 1.05 high.
+    in property <string> history-path;
+    in property <int> history-width;
+
+    in property <bool> merging;
+    in property <int> merge-stage;
+    in property <[int]> merge-stages;
+    in property <int> merge-step;
+    in property <float> merge-fraction;
+    in property <string> merge-percent;
+    in property <string> merge-amount;
+    in property <string> merge-speed;
+    in property <string> merge-eta;
+    in property <string> merge-elapsed;
+    in property <string> merge-factor;
+    in property <string> merge-output;
+    in property <int> merge-audio;
+    in property <int> merge-subtitles;
+
+    in property <bool> has-parts;
+    in property <[PartRow]> parts-working;
+    in property <[PartRow]> parts-waiting;
+    in property <int> parts-refused;
+    in property <int> parts-waiting-total;
+    in property <string> parts-retry-in;
+    in property <string> parts-reply;
+    in property <int> parts-done;
+    in property <string> parts-done-bytes;
+    in property <int> parts-receiving;
+    in property <int> parts-connections;
+    in property <int> server-limit;
+    in property <bool> range-throttled;
+    in-out property <bool> parts-open;
+
+    in property <int> http-code;
+    in property <string> reply;
+
+    in property <string> url;
+    in property <string> final-url;
+    in property <string> size;
+    in property <string> mime;
+    in property <int> resume;
+    in property <int> single;
+    in property <int> connection-count;
+    in property <string> speed-limit;
+    in property <string> location;
+    in property <string> etag;
+    in property <string> last-modified;
+    in property <string> created;
+    in property <string> finished;
+    in property <string> hash-name;
+    in property <string> hash;
+    in property <int> checksum-ok: -1;
+
+    callback close();
+    callback act(string);
+    callback copy(string);
+}
+
+/// What an HTTP status usually means, in plain words.
+export global HttpText {
+    public pure function explain(code: int) -> string {
+        if (code == 400) { return @tr("The server rejected the request. The link may have expired or be broken; try \"Refresh link\" with a new one."); }
+        if (code == 401) { return @tr("The server requires authentication. You may need to add a username and password or cookies in the advanced options when adding the download."); }
+        if (code == 403) { return @tr("The server denied access. The link may have expired, a sign-in may be required, or the server may be blocking this app."); }
+        if (code == 404) { return @tr("The file was not found on the server. The link is wrong or the file was removed."); }
+        if (code == 410) { return @tr("The file was removed from the server or the link has expired."); }
+        if (code == 416) { return @tr("The server did not accept the requested byte range; the file may have changed. Restarting may be needed."); }
+        if (code == 429) { return @tr("The server says it is getting too many requests or concurrent connections. Sağanak waits as long as the server asks and retries; waiting for other downloads from the same server to finish also helps."); }
+        if (code == 503) { return @tr("The server is busy or under maintenance. This is usually temporary; Sağanak will retry."); }
+        if (code >= 500 && code < 600) { return @tr("There is a problem on the server side (HTTP {}). This is usually temporary; try again later.", code); }
+        return @tr("The server returned HTTP error {}.", code);
+    }
+}
+
+component Stat inherits VerticalLayout {
+    in property <string> label;
+    in property <string> value;
+    horizontal-stretch: 1;
+    Text { text: root.label; color: Theme.on-surface-variant; font-size: Type.label-small; }
+    Text { text: root.value; color: Theme.on-surface; font-size: Type.title-small; font-weight: Type.medium; }
+}
+
+component SpeedGraph inherits Rectangle {
+    in property <string> commands;
+    in property <int> points;
+    height: 80px;
+    border-radius: Theme.radius-small;
+    background: Theme.surface-container;
+    clip: true;
+    if root.points > 1: Path {
+        width: parent.width;
+        height: parent.height;
+        stroke: Theme.primary;
+        stroke-width: 2px;
+        fill: Theme.primary.with-alpha(0.16);
+        viewbox-width: root.points - 1;
+        viewbox-height: 1.05;
+        commands: root.commands;
+    }
+}
+
+component Section inherits Rectangle {
+    border-radius: Theme.radius-large;
+    background: Theme.surface-container-low;
+}
+
+component InfoRow inherits VerticalLayout {
+    in property <string> label;
+    in property <string> value;
+    in property <bool> mono;
+    in property <bool> copyable;
+    callback copy();
+    padding-left: 16px;
+    padding-right: 16px;
+    padding-top: 6px;
+    spacing: 2px;
+    HorizontalLayout {
+        alignment: start;
+        Text { text: root.label; color: Theme.on-surface-variant; font-size: Type.label-medium; font-weight: Type.medium; }
+        if root.copyable: Text { text: " · " + @tr("right click to copy"); color: Theme.on-surface-variant.with-alpha(0.7); font-size: Type.label-small; }
+    }
+    Rectangle {
+        height: value-text.preferred-height;
+        value-text := Text {
+            width: parent.width;
+            text: root.value;
+            wrap: word-wrap;
+            color: Theme.on-surface;
+            font-size: root.mono ? Type.body-small : Type.body-medium;
+            font-family: root.mono ? "Consolas" : "";
+        }
+        TouchArea {
+            enabled: root.copyable;
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) { root.copy(); }
+            }
+        }
+    }
+    Divider { background: Theme.outline-variant.with-alpha(0.4); }
+}
+
+component PartLine inherits VerticalLayout {
+    in property <PartRow> part;
+    property <bool> dim: root.part.state > 1;
+    property <string> state-text: root.part.state == 0 ? root.part.value
+        : root.part.state == 1 ? @tr("Connecting")
+        : root.part.state == 2 ? (root.part.value != "" ? @tr("Refused · retry in {}", root.part.value) : @tr("Refused · will retry"))
+        : root.part.state == 3 ? @tr("Stopped")
+        : root.part.state == 4 ? @tr("Stopped · another connection will take over")
+        : root.part.state == 5 ? @tr("Queued · starts when a connection frees up")
+        : @tr("Done");
+    padding-top: 6px;
+    padding-bottom: 6px;
+    spacing: 2px;
+    HorizontalLayout {
+        spacing: 0;
+        Text {
+            width: 36px;
+            text: "#" + root.part.index;
+            color: root.dim ? Theme.on-surface-variant : Theme.on-surface;
+            font-size: Type.label-medium;
+            vertical-alignment: center;
+        }
+        LinearProgress {
+            y: (parent.height - self.height) / 2;
+            horizontal-stretch: 1;
+            progress: root.part.fraction;
+            indeterminate: !root.part.known;
+        }
+        Text {
+            width: 48px;
+            text: root.part.known ? Math.round(root.part.fraction * 100) + "%" : "—";
+            horizontal-alignment: right;
+            color: Theme.on-surface;
+            font-size: Type.label-medium;
+            vertical-alignment: center;
+        }
+    }
+    HorizontalLayout {
+        padding-left: 36px;
+        Text {
+            horizontal-stretch: 1;
+            text: root.part.worker > 0 && root.part.state <= 1 ? @tr("Connection {} · {}", root.part.worker, root.state-text) : root.state-text;
+            color: root.part.state == 0 ? Theme.primary : root.part.state == 1 ? Theme.tertiary : root.part.state == 2 ? Theme.error : Theme.on-surface-variant;
+            font-size: Type.label-medium;
+            overflow: elide;
+        }
+        if root.part.bytes != "": Text { text: root.part.bytes; color: Theme.on-surface-variant; font-size: Type.body-small; }
+    }
+}
+
+component PartsCard inherits Section {
+    property <bool> collapsible: DetailState.parts-waiting.length > 0;
+    property <bool> open: !self.collapsible || DetailState.parts-open;
+    height: col.preferred-height;
+    col := VerticalLayout {
+        padding-left: 16px;
+        padding-right: 8px;
+        padding-top: 8px;
+        padding-bottom: 12px;
+        HorizontalLayout {
+            min-height: 40px;
+            Text {
+                horizontal-stretch: 1;
+                text: @tr("Parts");
+                color: Theme.on-surface;
+                font-size: Type.title-small;
+                font-weight: Type.medium;
+                vertical-alignment: center;
+            }
+            Text {
+                text: @tr("{} / {} connections working", DetailState.parts-receiving, DetailState.parts-connections);
+                color: Theme.on-surface-variant;
+                font-size: Type.label-medium;
+                vertical-alignment: center;
+            }
+            if root.collapsible: IconButton {
+                icon: DetailState.parts-open ? Icons.expand-less : Icons.expand-more;
+                tooltip: DetailState.parts-open ? @tr("Collapse") : @tr("Show all");
+                clicked => { DetailState.parts-open = !DetailState.parts-open; }
+            }
+        }
+        if DetailState.range-throttled || DetailState.server-limit > 0: Text {
+            text: DetailState.range-throttled
+                ? @tr("The server throttles segmented downloads, so a single connection is faster. The rest of the file is downloaded over one connection.")
+                : @tr("The server allows at most {} connections at once. The rest wait; working connections take over the remaining parts as they finish, so the download still completes.", DetailState.server-limit);
+            wrap: word-wrap;
+            color: Theme.tertiary;
+            font-size: Type.body-small;
+        }
+        VerticalLayout {
+            padding-right: 8px;
+            spacing: 4px;
+            for p in DetailState.parts-working: PartLine { part: p; }
+            if (root.open ? DetailState.parts-refused : DetailState.parts-waiting-total) > 0: Rectangle {
+                border-radius: Theme.radius-medium;
+                background: Theme.surface-container-highest;
+                height: waiting.preferred-height;
+                waiting := VerticalLayout {
+                    padding: 12px;
+                    spacing: 6px;
+                    property <int> count: root.open ? DetailState.parts-refused : DetailState.parts-waiting-total;
+                    Text {
+                        text: DetailState.running
+                            ? @tr("{n} part waiting" | "{n} parts waiting" % waiting.count)
+                            : @tr("{n} part stopped" | "{n} parts stopped" % waiting.count);
+                        color: DetailState.parts-reply != "" ? Theme.error : Theme.on-surface;
+                        font-size: Type.title-small;
+                        font-weight: Type.medium;
+                    }
+                    if DetailState.running: Text {
+                        text: DetailState.parts-retry-in != ""
+                            ? @tr("Retrying in {} at the earliest. Working connections take these parts over as they finish.", DetailState.parts-retry-in)
+                            : @tr("Working connections take these parts over as they finish.");
+                        wrap: word-wrap;
+                        color: Theme.on-surface-variant;
+                        font-size: Type.body-small;
+                    }
+                    if DetailState.parts-reply != "": Text { text: @tr("Server response"); color: Theme.on-surface-variant; font-size: Type.label-small; }
+                    if DetailState.parts-reply != "": Text {
+                        text: DetailState.parts-reply;
+                        wrap: word-wrap;
+                        color: Theme.on-surface;
+                        font-size: Type.body-small;
+                        font-family: "Consolas";
+                    }
+                }
+            }
+            if root.open: VerticalLayout {
+                for p in DetailState.parts-waiting: PartLine { part: p; }
+            }
+            if DetailState.parts-done > 0: Rectangle {
+                border-radius: Theme.radius-medium;
+                background: Theme.surface-container-highest;
+                height: 44px;
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    spacing: 10px;
+                    Icon { size: 20px; y: (parent.height - self.height) / 2; source: Icons.check-circle; colorize: Theme.primary; }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: @tr("{n} part finished" | "{n} parts finished" % DetailState.parts-done);
+                        color: Theme.on-surface;
+                        font-size: Type.title-small;
+                        font-weight: Type.medium;
+                        vertical-alignment: center;
+                    }
+                    Text { text: DetailState.parts-done-bytes; color: Theme.on-surface-variant; font-size: Type.body-small; vertical-alignment: center; }
+                }
+            }
+            if !root.open: Rectangle {
+                height: 36px;
+                Text {
+                    x: 0;
+                    text: @tr("Show all parts");
+                    color: Theme.primary;
+                    font-size: Type.label-medium;
+                    font-weight: Type.medium;
+                    vertical-alignment: center;
+                }
+                TouchArea { mouse-cursor: pointer; clicked => { DetailState.parts-open = true; } }
+            }
+        }
+    }
+}
+
+component MergeCard inherits Section {
+    pure function step-name(stage: int) -> string {
+        if (stage == 0) { return @tr("Joining segments"); }
+        if (stage == 1) { return DetailState.merge-subtitles > 0 ? @tr("Merging video, audio and subtitles") : @tr("Merging video and audio"); }
+        if (stage == 2) { return @tr("Preparing for web playback"); }
+        return @tr("Saving to the folder");
+    }
+    height: col.preferred-height;
+    col := VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 10px;
+            Icon { y: (parent.height - self.height) / 2; source: Icons.layers-o; colorize: Theme.primary; }
+            VerticalLayout {
+                Text { text: @tr("Merging the file"); color: Theme.on-surface; font-size: Type.title-medium; font-weight: Type.medium; }
+                Text {
+                    text: @tr("Step {} of {} · {}", DetailState.merge-step, DetailState.merge-stages.length, root.step-name(DetailState.merge-stage));
+                    color: Theme.on-surface-variant;
+                    font-size: Type.body-small;
+                }
+            }
+        }
+        HorizontalLayout {
+            Text { horizontal-stretch: 1; text: DetailState.merge-percent; color: Theme.primary; font-size: 36px; }
+            Text { text: DetailState.merge-amount; color: Theme.on-surface; font-size: Type.body-medium; vertical-alignment: bottom; }
+        }
+        Rectangle {
+            height: 8px;
+            border-radius: 4px;
+            background: Theme.surface-container-highest;
+            Rectangle {
+                x: 0;
+                width: parent.width * DetailState.merge-fraction;
+                border-radius: 4px;
+                background: Theme.primary;
+                animate width { duration: 250ms; }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            for stage[i] in DetailState.merge-stages: step-chip := Rectangle {
+                property <int> state: i + 1 < DetailState.merge-step ? 2 : i + 1 == DetailState.merge-step ? 1 : 0;
+                height: 28px;
+                width: chip.preferred-width;
+                border-radius: 14px;
+                background: self.state == 1 ? Theme.primary-container : Theme.surface-container-highest;
+                chip := HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 10px;
+                    spacing: 6px;
+                    if step-chip.state == 2: Icon { size: 16px; y: (parent.height - self.height) / 2; source: Icons.check-circle; colorize: Theme.primary; }
+                    if step-chip.state != 2: Text {
+                        text: i + 1;
+                        color: step-chip.state == 1 ? Theme.on-primary-container : Theme.on-surface-variant;
+                        font-size: Type.label-medium;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        text: root.step-name(stage);
+                        color: step-chip.state == 1 ? Theme.on-primary-container : Theme.on-surface-variant;
+                        font-size: Type.label-medium;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            Stat { label: DetailState.merge-stage == 0 ? @tr("Speed") : @tr("Write speed"); value: DetailState.merge-speed; }
+            Stat { label: @tr("Time left"); value: DetailState.merge-eta; }
+            Stat { label: @tr("Elapsed"); value: DetailState.merge-elapsed; }
+        }
+        if DetailState.merge-stage == 1: Text {
+            text: (DetailState.merge-factor != "" ? @tr("{}× real time", DetailState.merge-factor) + " · " : "")
+                + (DetailState.merge-output != "" ? @tr("output {}", DetailState.merge-output) + " · " : "")
+                + @tr("{} audio tracks", DetailState.merge-audio)
+                + (DetailState.merge-subtitles > 0 ? " · " + @tr("{} subtitles", DetailState.merge-subtitles) : "");
+            wrap: word-wrap;
+            color: Theme.on-surface-variant;
+            font-size: Type.body-small;
+        }
+    }
+}
+
+component ProgressCard inherits Section {
+    height: col.preferred-height;
+    col := VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+        HorizontalLayout {
+            Text { horizontal-stretch: 1; text: DetailState.percent; color: Theme.primary; font-size: 36px; }
+            Text {
+                text: DetailState.sizes != "" ? DetailState.sizes : @tr("Size unknown");
+                color: Theme.on-surface;
+                font-size: Type.body-medium;
+                vertical-alignment: bottom;
+            }
+        }
+        SegmentMap {
+            height: 14px;
+            segments: DetailState.segments;
+            done: DetailState.completed;
+        }
+        if DetailState.running: HorizontalLayout {
+            Stat { label: @tr("Speed"); value: DetailState.speed; }
+            Stat { label: @tr("Time left"); value: DetailState.eta; }
+            Stat { label: @tr("Connections"); value: DetailState.connections; }
+        }
+        if DetailState.running: SpeedGraph { commands: DetailState.history-path; points: DetailState.history-width; }
+    }
+}
+
+component ErrorCard inherits Rectangle {
+    property <color> content: DetailState.retrying ? Theme.on-tertiary-container : Theme.on-error-container;
+    border-radius: Theme.radius-large;
+    background: DetailState.retrying ? Theme.tertiary-container : Theme.error-container;
+    height: col.preferred-height;
+    col := VerticalLayout {
+        padding: 16px;
+        spacing: 6px;
+        Text {
+            text: DetailState.retrying ? @tr("Server didn't respond, retrying") : Labels.error(DetailState.error-kind);
+            color: root.content;
+            font-size: Type.title-small;
+            font-weight: Type.medium;
+            wrap: word-wrap;
+        }
+        if DetailState.error-kind == 1 || DetailState.http-code > 0 || DetailState.error-kind == 2: Text {
+            text: DetailState.error-kind == 1
+                ? @tr("The server (Cloudflare) wants you to confirm you are human before continuing. Open the check page and confirm; the download continues on its own.")
+                : DetailState.http-code > 0 ? HttpText.explain(DetailState.http-code)
+                : @tr("The server denied access. If this is a signed or expiring link, open the page again and paste the new link with “Refresh link”; the download continues where it stopped.");
+            wrap: word-wrap;
+            color: root.content;
+            font-size: Type.body-medium;
+        }
+        if DetailState.reply != "": Text { text: @tr("Server response"); color: root.content.with-alpha(0.8); font-size: Type.label-medium; }
+        if DetailState.reply != "": Text {
+            text: DetailState.reply;
+            wrap: word-wrap;
+            color: root.content;
+            font-size: Type.body-small;
+            font-family: "Consolas";
+        }
+        if DetailState.error-kind == 1: HorizontalLayout {
+            alignment: start;
+            Button {
+                kind: ButtonKind.tonal;
+                has-icon: true;
+                icon: Icons.verified-user-o;
+                text: @tr("Open the check");
+                clicked => { DetailState.act("verify"); }
+            }
+        }
+    }
+}
+
+component ActionButton inherits Button {
+    in property <string> action;
+    has-icon: true;
+    kind: ButtonKind.tonal;
+    clicked => { DetailState.act(self.action); }
+}
+
+/// The selected download's progress, parts, actions and facts.
+export component DetailPane inherits Rectangle {
+    background: Theme.surface;
+    VerticalLayout {
+        HorizontalLayout {
+            height: 64px;
+            padding-left: 4px;
+            padding-right: 8px;
+            IconButton { y: 8px; icon: Icons.arrow-back; tooltip: @tr("Back"); clicked => { DetailState.close(); } }
+            Text {
+                horizontal-stretch: 1;
+                text: @tr("Details");
+                color: Theme.on-surface;
+                font-size: Type.title-large;
+                vertical-alignment: center;
+            }
+            if DetailState.found: IconButton { y: 8px; icon: Icons.content-copy-o; tooltip: @tr("Copy link"); clicked => { DetailState.act("copy"); } }
+            if DetailState.found: IconButton { y: 8px; icon: Icons.delete; tooltip: @tr("Delete"); clicked => { DetailState.act("delete"); } }
+        }
+        if !DetailState.found: Text {
+            text: @tr("Download not found.");
+            color: Theme.on-surface;
+            horizontal-alignment: center;
+            vertical-stretch: 1;
+        }
+        if DetailState.found: Flickable {
+            vertical-stretch: 1;
+            content-height: body.preferred-height;
+            body := VerticalLayout {
+                padding: 16px;
+                padding-top: 4px;
+                spacing: 16px;
+                HorizontalLayout {
+                    spacing: 12px;
+                    Icon {
+                        size: 36px;
+                        y: (parent.height - self.height) / 2;
+                        source: Labels.category-icon(DetailState.category);
+                        colorize: Theme.primary;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Text {
+                            text: DetailState.name;
+                            wrap: word-wrap;
+                            color: Theme.on-surface;
+                            font-size: Type.title-medium;
+                            font-weight: Type.medium;
+                        }
+                        Text {
+                            text: DetailState.error-kind >= 0 ? Labels.error(DetailState.error-kind) : Labels.status(DetailState.status);
+                            color: DetailState.error-kind >= 0 ? Theme.error : Theme.on-surface-variant;
+                            font-size: Type.body-medium;
+                        }
+                    }
+                }
+                if DetailState.merging: MergeCard { }
+                if !DetailState.merging: ProgressCard { }
+                if DetailState.has-parts: PartsCard { }
+                VerticalLayout {
+                    spacing: 8px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        if DetailState.completed: ActionButton { kind: ButtonKind.filled; icon: Icons.folder-open-o; text: @tr("Open"); action: "open"; }
+                        if !DetailState.completed && DetailState.can-pause: ActionButton { kind: ButtonKind.filled; icon: Icons.pause; text: @tr("Pause"); action: "pause"; }
+                        if !DetailState.completed && !DetailState.can-pause: ActionButton { kind: ButtonKind.filled; icon: Icons.play-arrow; text: @tr("Resume"); action: "resume"; }
+                        ActionButton { icon: Icons.refresh; text: @tr("Restart"); action: "restart"; }
+                        if !DetailState.completed: ActionButton { icon: Icons.link; text: @tr("Refresh link"); action: "refresh"; }
+                        if DetailState.completed: ActionButton { icon: Icons.verified-user-o; text: @tr("Verify checksum"); action: "checksum"; }
+                    }
+                    if DetailState.is-stream || !DetailState.completed: HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        if DetailState.is-stream: ActionButton {
+                            kind: DetailState.review ? ButtonKind.filled : ButtonKind.tonal;
+                            icon: Icons.list;
+                            text: @tr("Stream manager");
+                            action: "stream";
+                        }
+                        if DetailState.is-stream: ActionButton { icon: Icons.dns-o; text: @tr("Mirror details"); action: "sources"; }
+                        if !DetailState.completed: ActionButton { icon: Icons.speed-o; text: @tr("Speed & connections"); action: "limits"; }
+                    }
+                }
+                if DetailState.error-kind >= 0 || DetailState.retrying: ErrorCard { }
+                Section {
+                    height: info.preferred-height;
+                    info := VerticalLayout {
+                        padding-top: 8px;
+                        padding-bottom: 8px;
+                        InfoRow { label: @tr("Link"); value: DetailState.url; mono: true; copyable: true; copy => { DetailState.copy(DetailState.url); } }
+                        if DetailState.final-url != "": InfoRow {
+                            label: @tr("Final address (after redirects)");
+                            value: DetailState.final-url;
+                            mono: true;
+                            copyable: true;
+                            copy => { DetailState.copy(DetailState.final-url); }
+                        }
+                        InfoRow { label: @tr("Size"); value: DetailState.size != "" ? DetailState.size : @tr("Size unknown"); }
+                        InfoRow { label: @tr("Type"); value: DetailState.mime != "" ? DetailState.mime : "—"; }
+                        InfoRow {
+                            label: @tr("Resume support");
+                            value: DetailState.resume == 0 ? @tr("Resuming is supported") : DetailState.resume == 1 ? @tr("Resuming is NOT supported") : @tr("Resume support unknown");
+                        }
+                        if DetailState.single >= 0: InfoRow {
+                            label: @tr("Multi-connection download");
+                            value: DetailState.single == 0 ? @tr("Supported")
+                                : @tr("Multi-connection download is not supported") + ". " + (
+                                    DetailState.single == 1 ? @tr("The server does not allow requesting the file in parts (HTTP Range); it will be downloaded over a single connection.")
+                                    : DetailState.single == 2 ? @tr("The server does not report the file size, so it cannot be split; it will be downloaded over a single connection.")
+                                    : @tr("The server sends the file compressed, so byte positions are unknown; it will be downloaded over a single connection."));
+                        }
+                        InfoRow { label: @tr("Connections"); value: Labels.connections(DetailState.connection-count); }
+                        InfoRow { label: @tr("Speed limit"); value: DetailState.speed-limit != "" ? DetailState.speed-limit : @tr("Unlimited"); }
+                        InfoRow { label: @tr("Location"); value: DetailState.location; }
+                        if DetailState.etag != "": InfoRow { label: "ETag"; value: DetailState.etag; mono: true; }
+                        if DetailState.last-modified != "": InfoRow { label: "Last-Modified"; value: DetailState.last-modified; }
+                        InfoRow { label: @tr("Added"); value: DetailState.created; }
+                        if DetailState.finished != "": InfoRow { label: @tr("Finished"); value: DetailState.finished; }
+                        if DetailState.hash != "": InfoRow { label: DetailState.hash-name; value: DetailState.hash; mono: true; }
+                        if DetailState.checksum-ok >= 0: InfoRow {
+                            label: @tr("Verification");
+                            value: DetailState.checksum-ok == 1 ? @tr("Checksum matches ✓") : @tr("Checksum mismatch ✗");
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Paste a new link to the same file.
+export component RefreshDialog inherits Rectangle {
+    in-out property <string> url;
+    in property <bool> busy;
+    in property <string> message;
+    in property <bool> mismatch;
+    in-out property <bool> confirming;
+    callback apply(bool);
+    callback dismissed();
+    width: 100%;
+    height: 100%;
+    background: #00000052;
+    TouchArea { clicked => { root.dismissed(); } }
+    Rectangle {
+        width: min(520px, root.width - 96px);
+        height: inner.preferred-height;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: 28px;
+        background: Theme.surface-container-high;
+        TouchArea { }
+        inner := VerticalLayout {
+            padding: 24px;
+            spacing: 16px;
+            Text { text: @tr("Refresh link"); color: Theme.on-surface; font-size: 24px; }
+            if root.confirming: Text {
+                text: @tr("The download will continue from where it stopped using this new link. Sağanak compares the size and ETag, but make sure the link points to the same file.");
+                wrap: word-wrap;
+                color: Theme.on-surface-variant;
+            }
+            if !root.confirming: Text {
+                text: @tr("Paste a new link to the same file in place of the expired one. If size and ETag match, the download continues where it stopped.");
+                wrap: word-wrap;
+                color: Theme.on-surface-variant;
+            }
+            if !root.confirming: TextField { label: @tr("New link"); text <=> root.url; multiline: true; }
+            if root.message != "": Text { text: root.message; wrap: word-wrap; color: Theme.error; }
+            HorizontalLayout {
+                alignment: end;
+                spacing: 8px;
+                Button {
+                    text: root.confirming ? @tr("Back") : @tr("Cancel");
+                    clicked => { if (root.confirming) { root.confirming = false; } else { root.dismissed(); } }
+                }
+                if root.confirming: Button { text: @tr("Replace"); clicked => { root.apply(false); } }
+                if !root.confirming && root.mismatch: Button { text: @tr("Start over with the new link"); enabled: !root.busy; clicked => { root.apply(true); } }
+                if !root.confirming && !root.mismatch: Button {
+                    text: @tr("Apply");
+                    enabled: !root.busy && root.url != "";
+                    clicked => { root.confirming = true; }
+                }
+            }
+        }
+    }
+}
+
+/// Speed limit and connection count for one download.
+export component LimitsDialog inherits Rectangle {
+    in-out property <string> limit;
+    in-out property <int> connections;
+    callback apply();
+    callback dismissed();
+    width: 100%;
+    height: 100%;
+    background: #00000052;
+    TouchArea { clicked => { root.dismissed(); } }
+    Rectangle {
+        width: 420px;
+        height: inner.preferred-height;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: 28px;
+        background: Theme.surface-container-high;
+        TouchArea { }
+        inner := VerticalLayout {
+            padding: 24px;
+            spacing: 12px;
+            Text { text: @tr("Speed & connections"); color: Theme.on-surface; font-size: 24px; }
+            TextField { label: @tr("Speed limit (KB/s)"); text <=> root.limit; supporting: @tr("Empty or 0 = unlimited"); }
+            Text { text: @tr("Connections") + ": " + root.connections; color: Theme.on-surface; }
+            Slider { minimum: 1; maximum: 32; value <=> root.connections; }
+            Text { text: @tr("The connection count applies on the next start."); wrap: word-wrap; color: Theme.on-surface-variant; font-size: Type.body-small; }
+            HorizontalLayout {
+                alignment: end;
+                spacing: 8px;
+                Button { text: @tr("Cancel"); clicked => { root.dismissed(); } }
+                Button { text: @tr("Apply"); clicked => { root.apply(); } }
+            }
+        }
+    }
+}
+
+/// Computes the finished file's checksum and compares it.
+export component ChecksumDialog inherits Rectangle {
+    in property <[string]> kinds;
+    in-out property <int> kind;
+    in-out property <string> expected;
+    in property <bool> busy;
+    in property <string> actual;
+    // 1 matches, 0 differs, -1 nothing to compare.
+    in property <int> verdict: -1;
+    callback calculate();
+    callback expected-edited();
+    callback dismissed();
+    width: 100%;
+    height: 100%;
+    background: #00000052;
+    TouchArea { clicked => { root.dismissed(); } }
+    Rectangle {
+        width: 480px;
+        height: inner.preferred-height;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: 28px;
+        background: Theme.surface-container-high;
+        TouchArea { }
+        inner := VerticalLayout {
+            padding: 24px;
+            spacing: 12px;
+            Text { text: @tr("Verify checksum"); color: Theme.on-surface; font-size: 24px; }
+            HorizontalLayout {
+                height: 40px;
+                for k[i] in root.kinds: Rectangle {
+                    horizontal-stretch: 1;
+                    border-width: 1px;
+                    border-color: Theme.outline;
+                    border-top-left-radius: i == 0 ? 20px : 0;
+                    border-bottom-left-radius: i == 0 ? 20px : 0;
+                    border-top-right-radius: i == root.kinds.length - 1 ? 20px : 0;
+                    border-bottom-right-radius: i == root.kinds.length - 1 ? 20px : 0;
+                    background: i == root.kind ? Theme.secondary-container : transparent;
+                    Text {
+                        text: k;
+                        color: i == root.kind ? Theme.on-secondary-container : Theme.on-surface;
+                        font-size: Type.label-medium;
+                        font-weight: Type.medium;
+                    }
+                    TouchArea { mouse-cursor: pointer; clicked => { root.kind = i; } }
+                }
+            }
+            TextField { label: @tr("Expected checksum (MD5/SHA)"); text <=> root.expected; edited => { root.expected-edited(); } }
+            if root.actual != "": Text { text: root.actual; wrap: word-wrap; color: Theme.on-surface; font-size: Type.body-small; font-family: "Consolas"; }
+            if root.verdict >= 0: Text {
+                text: root.verdict == 1 ? @tr("Checksum matches ✓") : @tr("Checksum mismatch ✗");
+                color: root.verdict == 1 ? Theme.primary : Theme.error;
+                font-size: Type.title-small;
+                font-weight: Type.medium;
+            }
+            HorizontalLayout {
+                alignment: end;
+                spacing: 8px;
+                Button { text: @tr("Close"); clicked => { root.dismissed(); } }
+                Button { text: @tr("Calculate"); enabled: !root.busy; clicked => { root.calculate(); } }
+            }
+        }
+    }
+}

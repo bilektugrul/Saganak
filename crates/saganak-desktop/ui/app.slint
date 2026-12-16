@@ -4,8 +4,9 @@ import { Icons } from "icons.slint";
 import { Icon, Button, ButtonKind, Divider } from "components.slint";
 import { DownloadsPane, DownloadRow, Labels } from "downloads.slint";
 import { AddDialog, AddState, Pick, ScheduleDialog } from "add.slint";
+import { DetailPane, DetailState, PartRow, RefreshDialog, LimitsDialog, ChecksumDialog } from "detail.slint";
 
-export { Theme, Icons, Labels, DownloadRow, AddState, Pick }
+export { Theme, Icons, Labels, DownloadRow, AddState, Pick, DetailState, PartRow }
 
 component RailItem inherits Rectangle {
     in property <string> text;
@@ -125,6 +126,35 @@ export component AppWindow inherits Window {
     // 0 downloads, 1 statistics, 2 logs, 3 settings.
     in-out property <int> section: 0;
     in-out property <int> selected-id: -1;
+    // 0 details, 1 stream manager, 2 mirror details.
+    in-out property <int> detail-page: 0;
+    callback selected-changed();
+    changed selected-id => {
+        root.detail-page = 0;
+        DetailState.parts-open = false;
+        root.selected-changed();
+    }
+
+    in-out property <bool> refreshing;
+    in-out property <string> refresh-url;
+    in property <bool> refresh-busy;
+    in property <string> refresh-message;
+    in property <bool> refresh-mismatch;
+    in-out property <bool> refresh-confirming;
+    callback refresh-apply(bool);
+    in-out property <bool> limiting;
+    in-out property <string> limits-value;
+    in-out property <int> limits-connections;
+    callback limits-apply();
+    in-out property <bool> checking;
+    in property <[string]> checksum-kinds;
+    in-out property <int> checksum-kind;
+    in-out property <string> checksum-expected;
+    in property <string> checksum-actual;
+    in property <int> checksum-verdict: -1;
+    in property <bool> checksum-busy;
+    callback checksum-calculate();
+    callback checksum-expected-edited();
 
     // The list.
     in property <[DownloadRow]> rows;
@@ -258,7 +288,10 @@ export component AppWindow inherits Window {
                     width: 1px;
                     background: Theme.outline-variant.with-alpha(0.5);
                 }
-                Rectangle {
+                if root.selected-id >= 0 && root.detail-page == 0: DetailPane {
+                    horizontal-stretch: 1;
+                }
+                if root.selected-id < 0: Rectangle {
                     horizontal-stretch: 1;
                     background: Theme.surface;
                     VerticalLayout {
@@ -284,6 +317,35 @@ export component AppWindow inherits Window {
     }
 
     if root.adding: AddDialog { }
+
+    if root.refreshing: RefreshDialog {
+        url <=> root.refresh-url;
+        busy: root.refresh-busy;
+        message: root.refresh-message;
+        mismatch: root.refresh-mismatch;
+        confirming <=> root.refresh-confirming;
+        apply(force) => { root.refresh-apply(force); }
+        dismissed => { root.refreshing = false; }
+    }
+
+    if root.limiting: LimitsDialog {
+        limit <=> root.limits-value;
+        connections <=> root.limits-connections;
+        apply => { root.limits-apply(); }
+        dismissed => { root.limiting = false; }
+    }
+
+    if root.checking: ChecksumDialog {
+        kinds: root.checksum-kinds;
+        kind <=> root.checksum-kind;
+        expected <=> root.checksum-expected;
+        busy: root.checksum-busy;
+        actual: root.checksum-actual;
+        verdict: root.checksum-verdict;
+        calculate => { root.checksum-calculate(); }
+        expected-edited => { root.checksum-expected-edited(); }
+        dismissed => { root.checking = false; }
+    }
 
     if root.scheduling: ScheduleDialog {
         date <=> root.schedule-date;

@@ -88,3 +88,5 @@ log_stream_skipped = { $a1 } failed segments ({ $a2 }) were skipped while mergin
 log_range_throttled = The server throttles segmented downloads ({ $a1 }/s per segment, single stream { $a2 }/s); the rest is downloaded over one connection
 log_slowdown = Server seems to be throttling: speed dropped from { $a1 }/s to { $a2 }/s
 unit_day = d
+refresh_size_mismatch = Size mismatch ({ $a2 } instead of { $a1 }). This may be a different file.
+refresh_file_changed = ETag differs; the file changed on the server.

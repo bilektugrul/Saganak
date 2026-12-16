@@ -115,6 +115,10 @@ impl AddView {
         }
     }
 
+    pub fn default_dir(&self) -> &std::path::Path {
+        &self.default_dir
+    }
+
     fn settings(&self) -> Settings {
         self.service.settings()
     }

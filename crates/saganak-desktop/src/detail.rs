@@ -1,0 +1,496 @@
+//! The details pane's figures, worked out from a download and its live stats.
+
+use std::time::Instant;
+
+use saganak_domain::download::{Download, ResumeSupport, Status};
+use saganak_domain::format;
+use saganak_domain::segments::{self, SegmentState};
+use saganak_service::{LiveStats, MergeProgress, MergeStage, ThreadState, ThreadStats};
+
+use crate::list::Formats;
+
+/// One part's row: its share done and what its connection is doing.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Part {
+    pub index: usize,
+    pub fraction: f32,
+    pub known: bool,
+    /// 0 receiving, 1 connecting, 2 refused, 3 stopped, 4 handed over, 5 queued, 6 done.
+    pub state: i32,
+    /// The speed while receiving, the wait while refused.
+    pub value: String,
+    /// The connection's number from 1; 0 when none.
+    pub worker: i32,
+    pub bytes: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Parts {
+    pub working: Vec<Part>,
+    /// Refused, queued or stopped parts listed one by one once the table is opened.
+    pub waiting: Vec<Part>,
+    pub refused: usize,
+    pub waiting_total: usize,
+    pub retry_in: String,
+    pub reply: String,
+    pub done: usize,
+    pub done_bytes: String,
+    pub receiving: usize,
+    pub connections: usize,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Merge {
+    /// 0 joining, 1 muxing, 2 finalizing, 3 saving.
+    pub stage: i32,
+    pub stages: Vec<i32>,
+    pub step: i32,
+    pub fraction: f32,
+    pub percent: String,
+    pub amount: String,
+    pub speed: String,
+    pub eta: String,
+    pub elapsed: String,
+    pub factor: String,
+    pub output: String,
+    pub audio_tracks: i32,
+    pub subtitles: i32,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Detail {
+    pub percent: String,
+    pub sizes: String,
+    pub segments: Vec<(f32, f32, bool)>,
+    pub running: bool,
+    pub speed: String,
+    pub eta: String,
+    pub connections: String,
+    /// Recent speeds scaled to the highest, oldest first.
+    pub history: Vec<f32>,
+    pub merge: Option<Merge>,
+    pub parts: Option<Parts>,
+    pub server_limit: i32,
+    pub range_throttled: bool,
+    pub http_code: i32,
+    pub reply: String,
+    pub size: String,
+    pub speed_limit: String,
+    pub created: String,
+    pub finished: String,
+    /// 0 supported, 1 not supported, 2 unknown.
+    pub resume: i32,
+    /// 0 supported, 1 no ranges, 2 unknown size, 3 compressed; -1 when not checked yet.
+    pub single: i32,
+    pub hash_name: String,
+    pub hash: String,
+    /// 1 matches, 0 differs, -1 not checked.
+    pub checksum_ok: i32,
+}
+
+#[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+fn fraction(part: u64, whole: u64) -> f32 {
+    if whole == 0 {
+        0.0
+    } else {
+        (part as f64 / whole as f64).clamp(0.0, 1.0) as f32
+    }
+}
+
+fn date(ms: i64) -> String {
+    jiff::Timestamp::from_millisecond(ms).map_or_else(
+        |_| String::new(),
+        |t| {
+            t.to_zoned(jiff::tz::TimeZone::system())
+                .strftime("%d.%m.%Y %H:%M")
+                .to_string()
+        },
+    )
+}
+
+/// The HTTP status in a server reply such as "HTTP 403 Forbidden".
+pub fn http_code_of(message: &str) -> Option<u16> {
+    let at = message.find("HTTP")?;
+    message[at + 4..]
+        .split(|c: char| !c.is_ascii_digit())
+        .find(|w| w.len() == 3)?
+        .parse()
+        .ok()
+        .filter(|c| (100..600).contains(c))
+}
+
+fn state_code(t: &ThreadStats, running: bool) -> i32 {
+    match t.state {
+        ThreadState::Receiving => 0,
+        ThreadState::Connecting => 1,
+        ThreadState::Refused => 2,
+        ThreadState::Done => 6,
+        ThreadState::Idle if !running => 3,
+        ThreadState::Idle if t.segment.position > t.segment.start => 4,
+        ThreadState::Idle => 5,
+    }
+}
+
+fn part(index: usize, t: &ThreadStats, running: bool, now: Instant, f: &Formats<'_>) -> Part {
+    let s = &t.segment;
+    let len = s.end.map(|e| e.saturating_sub(s.start) + 1);
+    let got = s.position.saturating_sub(s.start);
+    let state = state_code(t, running);
+    let value = match t.state {
+        ThreadState::Receiving => format::speed(t.speed, f.bits, f.decimal),
+        ThreadState::Refused => t
+            .retry_at
+            .and_then(|at| at.checked_duration_since(now))
+            .filter(|d| d.as_secs() > 0)
+            .map_or_else(String::new, |d| format::duration(d.as_secs(), f.units)),
+        _ => String::new(),
+    };
+    let bytes = match len {
+        Some(l) if state == 6 => format::bytes(l, f.decimal),
+        Some(l) if got > 0 => format!("{} / {}", format::bytes(got, f.decimal), format::bytes(l, f.decimal)),
+        None if got > 0 => format::bytes(got, f.decimal),
+        _ => String::new(),
+    };
+    Part {
+        index: index + 1,
+        fraction: len.map_or(0.0, |l| fraction(got, l)),
+        known: len.is_some(),
+        state,
+        value,
+        worker: t.worker.map_or(0, |w| i32::try_from(w + 1).unwrap_or(0)),
+        bytes,
+    }
+}
+
+fn parts(d: &Download, live: Option<&LiveStats>, now: Instant, f: &Formats<'_>) -> Option<Parts> {
+    if d.status == Status::Completed {
+        return None;
+    }
+    let running = live.is_some();
+    let threads: Vec<ThreadStats> = live.filter(|l| !l.threads.is_empty()).map_or_else(
+        || {
+            let mut states = d.progress_state.as_deref().map_or_else(Vec::new, segments::decode_all);
+            states.sort_by_key(|s| s.start);
+            states
+                .into_iter()
+                .map(|segment: SegmentState| ThreadStats {
+                    state: if segment.is_done() {
+                        ThreadState::Done
+                    } else {
+                        ThreadState::Idle
+                    },
+                    segment,
+                    speed: 0,
+                    error: None,
+                    retry_at: None,
+                    worker: None,
+                })
+                .collect()
+        },
+        |l| l.threads.clone(),
+    );
+    if threads.is_empty() {
+        return None;
+    }
+    let mut p = Parts::default();
+    let mut next_retry: Option<Instant> = None;
+    let mut done_bytes = 0;
+    for (i, t) in threads.iter().enumerate() {
+        match t.state {
+            ThreadState::Receiving | ThreadState::Connecting => {
+                if t.state == ThreadState::Receiving {
+                    p.receiving += 1;
+                }
+                p.working.push(part(i, t, running, now, f));
+            }
+            ThreadState::Done => {
+                p.done += 1;
+                done_bytes += t
+                    .segment
+                    .end
+                    .map_or(t.segment.position.saturating_sub(t.segment.start), |e| {
+                        e.saturating_sub(t.segment.start) + 1
+                    });
+            }
+            ThreadState::Refused | ThreadState::Idle => {
+                p.waiting_total += 1;
+                if t.state == ThreadState::Refused {
+                    p.refused += 1;
+                    if let Some(at) = t.retry_at.filter(|at| *at > now) {
+                        next_retry = Some(next_retry.map_or(at, |n| n.min(at)));
+                    }
+                    if p.reply.is_empty() {
+                        p.reply = t.error.clone().unwrap_or_default();
+                    }
+                } else {
+                    p.waiting.push(part(i, t, running, now, f));
+                }
+            }
+        }
+    }
+    p.retry_in = next_retry.map_or_else(String::new, |at| format::duration((at - now).as_secs(), f.units));
+    p.done_bytes = format::bytes(done_bytes, f.decimal);
+    let single = d.probed && (d.resume_support != ResumeSupport::Supported || d.total_bytes.is_none());
+    let throttled = live.is_some_and(|l| l.range_throttled);
+    p.connections = if single || throttled {
+        1
+    } else {
+        usize::from(d.connections)
+    };
+    Some(p)
+}
+
+fn merge(m: &MergeProgress, f: &Formats<'_>) -> Merge {
+    let code = |s: MergeStage| match s {
+        MergeStage::Joining => 0,
+        MergeStage::Muxing => 1,
+        MergeStage::Finalizing => 2,
+        MergeStage::Saving => 3,
+    };
+    let frac = if m.total > 0 { fraction(m.done, m.total) } else { 0.0 };
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let percent = if m.total > 0 {
+        format!("{}%", (frac * 100.0) as u32)
+    } else {
+        "…".to_owned()
+    };
+    let amount = match (m.total, m.stage) {
+        (0, _) => String::new(),
+        (_, MergeStage::Muxing) => format!("{} / {}", clock(m.done / 1000), clock(m.total / 1000)),
+        _ => format!(
+            "{} / {}",
+            format::bytes(m.done, f.decimal),
+            format::bytes(m.total, f.decimal)
+        ),
+    };
+    Merge {
+        stage: code(m.stage),
+        stages: m.stages.iter().copied().map(code).collect(),
+        step: i32::try_from(m.step()).unwrap_or(0),
+        fraction: frac,
+        percent,
+        amount,
+        speed: format::speed(m.speed, f.bits, f.decimal),
+        eta: m.eta.map_or_else(|| "—".to_owned(), |s| format::duration(s, f.units)),
+        elapsed: format::duration(m.elapsed_ms / 1000, f.units),
+        factor: if m.factor > 0.0 {
+            format!("{:.1}", m.factor).replace('.', &f.decimal.to_string())
+        } else {
+            String::new()
+        },
+        output: if m.output_bytes > 0 {
+            format::bytes(m.output_bytes, f.decimal)
+        } else {
+            String::new()
+        },
+        audio_tracks: i32::try_from(m.audio_tracks).unwrap_or(0),
+        subtitles: i32::try_from(m.subtitles).unwrap_or(0),
+    }
+}
+
+/// `m:ss`, or `h:mm:ss` past an hour.
+fn clock(seconds: u64) -> String {
+    let (h, m, s) = (seconds / 3600, seconds % 3600 / 60, seconds % 60);
+    if h > 0 {
+        format!("{h}:{m:02}:{s:02}")
+    } else {
+        format!("{m}:{s:02}")
+    }
+}
+
+#[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+pub fn build(d: &Download, live: Option<&LiveStats>, f: &Formats<'_>, now: Instant) -> Detail {
+    let downloaded = live.map_or(d.downloaded_bytes, |l| l.downloaded);
+    let total = live
+        .and_then(|l| l.total)
+        .filter(|t| *t > 0)
+        .or(d.total_bytes)
+        .unwrap_or(0);
+    let states: Vec<SegmentState> = live.map_or_else(
+        || d.progress_state.as_deref().map_or_else(Vec::new, segments::decode_all),
+        |l| l.segments.clone(),
+    );
+    let done = d.status == Status::Completed;
+    let segments = if total > 0 && !states.is_empty() {
+        states
+            .iter()
+            .map(|s| {
+                (
+                    fraction(s.start, total),
+                    fraction(s.position.min(total), total),
+                    !s.is_done() && !done,
+                )
+            })
+            .collect()
+    } else if done {
+        vec![(0.0, 1.0, false)]
+    } else {
+        Vec::new()
+    };
+    let peak = live.and_then(|l| l.history.iter().copied().max()).unwrap_or(0).max(1);
+    let reply = d.failure.as_ref().and_then(|e| e.message.clone()).unwrap_or_default();
+    let checksum = d.checksum.as_ref();
+    Detail {
+        percent: if total > 0 {
+            format!("{}%", (downloaded.min(total) * 100).checked_div(total).unwrap_or(0))
+        } else {
+            format::bytes(downloaded, f.decimal)
+        },
+        sizes: if total > 0 {
+            format!(
+                "{} / {}",
+                format::bytes(downloaded, f.decimal),
+                format::bytes(total, f.decimal)
+            )
+        } else {
+            String::new()
+        },
+        segments,
+        running: live.is_some(),
+        speed: live.map_or_else(String::new, |l| format::speed(l.speed, f.bits, f.decimal)),
+        eta: live
+            .and_then(|l| l.eta)
+            .map_or_else(|| "—".to_owned(), |s| format::duration(s, f.units)),
+        connections: live.map_or_else(String::new, |l| l.connections.to_string()),
+        history: live.map_or_else(Vec::new, |l| {
+            l.history.iter().map(|v| *v as f32 / peak as f32).collect()
+        }),
+        merge: live.and_then(|l| l.merge.as_ref()).map(|m| merge(m, f)),
+        parts: parts(d, live, now, f),
+        server_limit: live.map_or(0, |l| i32::try_from(l.server_limit).unwrap_or(0)),
+        range_throttled: live.is_some_and(|l| l.range_throttled),
+        http_code: http_code_of(&reply).map_or(0, i32::from),
+        reply,
+        size: d
+            .total_bytes
+            .map_or_else(String::new, |n| format!("{} ({n} B)", format::bytes(n, f.decimal))),
+        speed_limit: if d.speed_limit > 0 {
+            format::speed(d.speed_limit, f.bits, f.decimal)
+        } else {
+            String::new()
+        },
+        created: date(d.created_at),
+        finished: d.finished_at.map_or_else(String::new, date),
+        resume: match d.resume_support {
+            ResumeSupport::Supported => 0,
+            ResumeSupport::NotSupported => 1,
+            ResumeSupport::Unknown => 2,
+        },
+        single: if !d.probed {
+            -1
+        } else if d.resume_support != ResumeSupport::Supported {
+            1
+        } else if d.total_bytes.is_none_or(|t| t == 0) {
+            2
+        } else {
+            0
+        },
+        hash_name: checksum.map_or_else(String::new, |c| c.kind.as_str().to_owned()),
+        hash: checksum.and_then(|c| c.actual.clone()).unwrap_or_default(),
+        checksum_ok: checksum
+            .and_then(saganak_domain::checksum::Checksum::verified)
+            .map_or(-1, i32::from),
+    }
+}
+
+/// The speed history as SVG path commands: a filled area under the line, `x` one step per value.
+pub fn graph_path(history: &[f32]) -> String {
+    use std::fmt::Write;
+    let mut out = String::from("M 0 1.05");
+    for (i, v) in history.iter().enumerate() {
+        let _ = write!(out, " L {i} {:.3}", 1.05 - v);
+    }
+    let _ = write!(out, " L {} 1.05 Z", history.len().saturating_sub(1));
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use saganak_domain::format::DurationUnits;
+
+    use super::*;
+
+    fn f() -> Formats<'static> {
+        Formats {
+            decimal: '.',
+            bits: false,
+            units: DurationUnits {
+                day: "d",
+                hour: "h",
+                minute: "m",
+                second: "s",
+            },
+        }
+    }
+
+    #[test]
+    fn reads_status_codes_from_replies() {
+        assert_eq!(http_code_of("HTTP 403 Forbidden"), Some(403));
+        assert_eq!(http_code_of("HTTP/1.1 429 Too Many Requests"), Some(429));
+        assert_eq!(http_code_of("connection reset"), None);
+    }
+
+    #[test]
+    fn parts_are_grouped_by_what_they_are_doing() {
+        let mut d = Download::new("https://x/f", "f.bin", 0);
+        d.total_bytes = Some(300);
+        d.probed = true;
+        d.resume_support = ResumeSupport::Supported;
+        d.status = Status::Downloading;
+        let now = Instant::now();
+        let t = |start, end, position, state| ThreadStats {
+            segment: SegmentState {
+                start,
+                end: Some(end),
+                position,
+            },
+            speed: 2048,
+            state,
+            error: None,
+            retry_at: None,
+            worker: Some(0),
+        };
+        let live = LiveStats {
+            downloaded: 150,
+            total: Some(300),
+            threads: vec![
+                t(0, 99, 100, ThreadState::Done),
+                t(100, 199, 150, ThreadState::Receiving),
+                t(200, 299, 200, ThreadState::Idle),
+            ],
+            ..LiveStats::default()
+        };
+        let detail = build(&d, Some(&live), &f(), now);
+        assert_eq!(detail.percent, "50%");
+        let p = detail.parts.unwrap_or_default();
+        assert_eq!((p.done, p.receiving, p.waiting_total), (1, 1, 1));
+        assert_eq!(p.working[0].index, 2);
+        assert_eq!(p.working[0].value, "2.00 KB/s");
+        assert!((p.working[0].fraction - 0.5).abs() < 1e-6);
+        assert_eq!(p.waiting[0].state, 5);
+        assert_eq!(p.done_bytes, "100 B");
+    }
+
+    #[test]
+    fn merge_shows_media_time_while_muxing() {
+        let m = MergeProgress {
+            stage: MergeStage::Muxing,
+            stages: vec![MergeStage::Joining, MergeStage::Muxing, MergeStage::Saving],
+            done: 754_000,
+            total: 2_712_000,
+            speed: 0,
+            eta: Some(30),
+            elapsed_ms: 12_000,
+            output_bytes: 0,
+            factor: 4.25,
+            audio_tracks: 2,
+            subtitles: 1,
+        };
+        let out = merge(&m, &f());
+        assert_eq!(
+            (out.step, out.percent.as_str(), out.amount.as_str()),
+            (2, "27%", "12:34 / 45:12")
+        );
+        assert_eq!(out.factor, "4.2");
+    }
+}
