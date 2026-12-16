@@ -9,7 +9,7 @@ use saganak_domain::checksum::ChecksumType;
 use saganak_domain::download::StorageKind;
 use saganak_domain::format::{self, DurationUnits};
 use saganak_domain::network::NetType;
-use saganak_domain::request::{StreamChoice, Subtitle};
+use saganak_domain::request::{RequestOptions, StreamChoice, Subtitle};
 use saganak_domain::settings::Settings;
 use saganak_net::{DownloadError, ProbeResult};
 use saganak_service::DownloadService;
@@ -34,6 +34,22 @@ pub struct Request {
     pub file_name: Option<String>,
     pub source: Option<String>,
     pub choice: Option<StreamChoice>,
+    pub options: RequestOptions,
+    /// Subtitles found on the page, which can still be chosen.
+    pub page_subtitles: Vec<Subtitle>,
+}
+
+impl From<saganak_ipc::AddRequest> for Request {
+    fn from(r: saganak_ipc::AddRequest) -> Self {
+        Self {
+            text: r.text,
+            file_name: r.file_name,
+            source: r.source,
+            choice: r.stream,
+            options: r.options,
+            page_subtitles: r.subtitle_options,
+        }
+    }
 }
 
 struct State {
@@ -48,6 +64,9 @@ struct State {
     audio: Option<Vec<String>>,
     subtitles: Vec<Subtitle>,
     subtitle_options: Vec<Subtitle>,
+    page_subtitles: Vec<Subtitle>,
+    /// The bot check waiting for the browser, by its token.
+    verifying: Option<String>,
 }
 
 impl Default for State {
@@ -64,6 +83,8 @@ impl Default for State {
             audio: None,
             subtitles: Vec::new(),
             subtitle_options: Vec::new(),
+            page_subtitles: Vec::new(),
+            verifying: None,
         }
     }
 }
@@ -136,6 +157,7 @@ impl AddView {
                 .as_ref()
                 .map_or_else(Default::default, |c| c.subtitles.clone()),
             choice: request.choice,
+            page_subtitles: request.page_subtitles,
             audio: None,
             ..State::default()
         };
@@ -166,6 +188,13 @@ impl AddView {
             AddState::set_checksum_kind,
         ] {
             set(&a, SharedString::new());
+        }
+        let options = request.options;
+        a.set_referer(options.referer.unwrap_or_default().into());
+        a.set_cookies(options.cookies.unwrap_or_default().into());
+        if let Some(ua) = options.user_agent {
+            a.set_agent(i32::try_from(settings.user_agents.len()).unwrap_or(0));
+            a.set_custom_agent(ua.into());
         }
         self.show_location(&w);
         self.clear_probe(&w);
@@ -378,7 +407,9 @@ impl AddView {
         let form_subs = {
             let s = self.state.borrow();
             let sent = s.choice.as_ref().map_or_else(Default::default, |c| c.subtitles.clone());
-            if sent.is_empty() {
+            if !s.page_subtitles.is_empty() {
+                s.page_subtitles.clone()
+            } else if sent.is_empty() {
                 stream.subtitle_options.iter().map(add::domain_subtitle).collect()
             } else {
                 sent
@@ -588,10 +619,46 @@ impl AddView {
         w.set_scheduling(false);
     }
 
-    pub fn verify(&self) {
-        if let [url] = self.links().as_slice() {
-            crate::platform::open_url(url);
+    /// Opens the address in the browser with a mark the extension recognizes; once the check passes there, the
+    /// extension sends the browser's cookies and identity back with the same token.
+    pub fn verify(&self) -> Option<String> {
+        let links = self.links();
+        let [url] = links.as_slice() else { return None };
+        let token = saganak_ipc::lan::new_code() + &saganak_ipc::lan::new_code();
+        let base = url.split('#').next().unwrap_or(url);
+        crate::platform::open_url(&format!("{base}#saganak-verify={token}"));
+        self.state.borrow_mut().verifying = Some(token.clone());
+        Some(token)
+    }
+
+    /// The browser passed the check: the add window takes its cookies and identity and looks at the address again.
+    pub fn verified(
+        &self,
+        token: &str,
+        url: Option<&str>,
+        cookies: Option<&str>,
+        user_agent: Option<&str>,
+        decimal: char,
+    ) -> bool {
+        if self.state.borrow().verifying.as_deref() != Some(token) {
+            return false;
         }
+        self.state.borrow_mut().verifying = None;
+        let Some(w) = self.window.upgrade() else { return false };
+        let a = w.global::<AddState>();
+        if let Some(url) = url.filter(|u| !u.is_empty()) {
+            a.set_text(url.into());
+        }
+        if let Some(c) = cookies {
+            a.set_cookies(c.into());
+        }
+        if let Some(ua) = user_agent.filter(|u| !u.is_empty()) {
+            a.set_agent(i32::try_from(self.settings().user_agents.len()).unwrap_or(0));
+            a.set_custom_agent(ua.into());
+        }
+        a.set_advanced(true);
+        self.text_edited(decimal);
+        true
     }
 
     pub fn submit(&self) {

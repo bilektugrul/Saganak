@@ -10,11 +10,7 @@ pub const APP_FOLDER: &str = "Sağanak";
 
 /// The data folder; `SAGANAK_DATA` overrides it for trials.
 pub fn data_dir() -> PathBuf {
-    if let Some(dir) = std::env::var_os("SAGANAK_DATA") {
-        return PathBuf::from(dir);
-    }
-    let base = std::env::var_os("APPDATA").map_or_else(home, PathBuf::from);
-    base.join("Saganak")
+    saganak_ipc::data_dir()
 }
 
 fn home() -> PathBuf {

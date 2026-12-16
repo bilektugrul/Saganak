@@ -644,7 +644,9 @@ impl Presenter {
         bind!(a, on, on_checksum_edited, |p| p.adding.checksum_edited());
         bind!(a, on, on_paste, |p| p.adding.paste(p.decimal()));
         bind!(a, on, on_retry, |p| p.adding.options_edited(p.decimal()));
-        bind!(a, on, on_verify, |p| p.adding.verify());
+        bind!(a, on, on_verify, |p| {
+            p.adding.verify();
+        });
         bind!(a, on, on_change_location, |p| p.adding.change_location());
         bind!(a, on, on_pick_schedule, |p| p.adding.open_schedule());
         bind!(a, on, on_toggle_audio, |p, i: i32, on: bool| p.adding.toggle_audio(
@@ -697,6 +699,15 @@ impl Presenter {
         bind!(se, on, on_agent_delete, |p, i: i32| p.agent_delete(i));
         bind!(se, on, on_agent_name_edited, |p| p.agent_name_edited());
         bind!(se, on, on_agent_save, |p| p.agent_save());
+        bind!(se, on, on_open_url, |_p, url: SharedString| crate::platform::open_url(
+            &url
+        ));
+        bind!(se, on, on_repair_firefox, |p| p.repair_firefox());
+        bind!(se, on, on_show_libraries, |p| {
+            if let Some(w) = p.window() {
+                w.global::<crate::SettingsState>().set_showing_libraries(true);
+            }
+        });
         let ls = w.global::<crate::LogState>();
         bind!(ls, on, on_level_picked, |p, i: i32| p.log_level_picked(i));
         bind!(ls, on, on_search_edited, |p, t: SharedString| p

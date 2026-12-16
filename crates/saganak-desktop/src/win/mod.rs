@@ -4,7 +4,7 @@
 #![allow(unsafe_code)]
 
 pub mod autostart;
-pub mod instance;
+pub mod firefox;
 pub mod network;
 pub mod taskbar;
 pub mod trash;

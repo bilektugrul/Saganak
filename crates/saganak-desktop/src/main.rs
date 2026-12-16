@@ -20,6 +20,7 @@ use std::sync::Arc;
 
 use saganak_domain::download::StorageKind;
 use saganak_domain::network::{NetType, NetworkState};
+use saganak_ipc::Message;
 use saganak_service::{DownloadService, PathStorage, ServiceConfig};
 use saganak_store::Database;
 use slint::ComponentHandle;
@@ -45,16 +46,25 @@ pub fn language(settings: &saganak_domain::settings::Settings) -> String {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let background = args.iter().any(|a| a == win::autostart::BACKGROUND_FLAG);
-    let data = platform::data_dir();
+    let data = saganak_ipc::data_dir();
     std::fs::create_dir_all(&data)?;
+    let links = add::links(&args.join("\n"));
+    let launch = if links.is_empty() {
+        Message::Show
+    } else {
+        Message::Add(saganak_ipc::AddMessage::of_urls(links))
+    };
 
     let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
     let _guard = rt.enter();
-    let pipe = win::instance::pipe_name(&data);
-    let Some(server) = win::instance::claim(&pipe)? else {
-        rt.block_on(win::instance::forward(&pipe, &win::instance::Message::from_args(&args)))?;
+    let pipe = saganak_ipc::pipe::name(&data);
+    let Some(server) = saganak_ipc::pipe::claim(&pipe)? else {
+        rt.block_on(saganak_ipc::pipe::send(&pipe, &launch))?;
         return Ok(());
     };
+    if saganak_ipc::default_data_dir() && !win::firefox::registered(&data) {
+        let _ = win::firefox::register(&data);
+    }
 
     let db = Arc::new(Database::open(data.join("saganak.db"))?);
     let _ = db.import_legacy_stats(&data.join("stats.db"));
@@ -75,7 +85,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         db: Arc::clone(&db),
         storage: Arc::new(PathStorage::new(download_dir).with_remover(win::trash::remove)),
         notifier: Arc::new(notifier::TrayNotifier::new(Arc::clone(&db))),
-        platform: Arc::new(platform::DesktopPlatform::new(data)),
+        platform: Arc::new(platform::DesktopPlatform::new(data.clone())),
         network: network_rx,
         language: lang.clone(),
     })?;
@@ -88,14 +98,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         app::later(|p| p.hide_window());
         slint::CloseRequestResponse::HideWindow
     });
-    rt.spawn(win::instance::serve(server, pipe, |message| {
+    rt.spawn(saganak_ipc::pipe::serve(server, pipe, |message| {
+        let reply = match &message {
+            Message::Add(add) if add.request().is_none() => saganak_ipc::Reply::error("items"),
+            _ => saganak_ipc::Reply::ok(),
+        };
         app::later(move |p| p.handle_message(message));
+        reply
     }));
     if !background {
         presenter.show_window();
-        if let win::instance::Message::Add { .. } = win::instance::Message::from_args(&args) {
-            presenter.handle_message(win::instance::Message::from_args(&args));
-        }
+    }
+    if matches!(launch, Message::Add(_)) {
+        presenter.handle_message(launch);
     }
     slint::run_event_loop_until_quit()?;
     win::tray::remove();

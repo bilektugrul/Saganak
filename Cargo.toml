@@ -42,13 +42,14 @@ md-5 = "0.10"
 sha1 = "0.10"
 sha2 = "0.10"
 saganak-service = { path = "crates/saganak-service" }
+saganak-ipc = { path = "crates/saganak-ipc" }
 slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "raw-window-handle-06", "backend-winit", "renderer-femtovg", "renderer-software", "software-renderer-systemfonts", "accessibility"] }
 slint-build = "1.19"
 arboard = { version = "3", default-features = false }
 sys-locale = "0.3"
 png = "0.17"
 rfd = { version = "0.15", default-features = false }
-windows-sys = { version = "0.60", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Ioctl", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell", "Win32_System_Registry", "Win32_System_LibraryLoader", "Win32_System_DataExchange", "Win32_Graphics_Gdi"] }
+windows-sys = { version = "0.60", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Ioctl", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell", "Win32_System_Registry", "Win32_System_LibraryLoader", "Win32_System_DataExchange", "Win32_Graphics_Gdi", "Win32_Security"] }
 windows = { version = "0.62", features = ["Win32_UI_Shell", "Win32_System_Com", "Win32_Foundation", "Networking_Connectivity", "Foundation"] }
 raw-window-handle = "0.6"
 embed-resource = "3"

@@ -16,6 +16,7 @@ saganak-i18n.workspace = true
 saganak-media.workspace = true
 saganak-net.workspace = true
 saganak-service.workspace = true
+saganak-ipc.workspace = true
 saganak-store.workspace = true
 saganak-stream.workspace = true
 slint.workspace = true

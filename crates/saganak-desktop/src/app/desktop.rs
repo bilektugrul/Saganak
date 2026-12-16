@@ -9,9 +9,9 @@ use slint::ComponentHandle;
 
 use super::Presenter;
 use crate::adding::Request;
-use crate::win::instance::Message;
 use crate::win::taskbar::{Progress, Taskbar};
 use crate::win::tray::{self, TrayEvent};
+use saganak_ipc::Message;
 
 #[derive(Default)]
 struct Desktop {
@@ -81,15 +81,32 @@ impl Presenter {
     }
 
     pub fn handle_message(&self, message: Message) {
-        self.show_window();
-        if let Message::Add { urls } = message {
-            self.adding.open(
-                Request {
-                    text: urls.join("\n"),
-                    ..Request::default()
-                },
-                self.decimal(),
-            );
+        match message {
+            Message::Ping => {}
+            Message::Show => self.show_window(),
+            Message::Add(add) => {
+                if let Some(request) = add.request() {
+                    self.show_window();
+                    self.adding.open(request.into(), self.decimal());
+                }
+            }
+            Message::Verified {
+                token,
+                url,
+                cookies,
+                user_agent,
+            } => {
+                let decimal = self.decimal();
+                if self.adding.verified(
+                    &token,
+                    url.as_deref(),
+                    cookies.as_deref(),
+                    user_agent.as_deref(),
+                    decimal,
+                ) {
+                    self.show_window();
+                }
+            }
         }
     }
 
