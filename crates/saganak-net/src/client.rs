@@ -8,12 +8,12 @@ use reqwest::{RequestBuilder, Response};
 use saganak_domain::agents::ANDROID_USER_AGENT;
 use saganak_domain::request::RequestOptions;
 
+use crate::dns::FallbackResolver;
 use crate::error::DownloadError;
 
 #[derive(Clone, Debug)]
 pub struct ClientConfig {
-    /// With HTTP/2 all of a download's connections would share one TCP connection and lose the speed of many; off by
-    /// default.
+    /// With HTTP/2 a download's connections share one TCP connection; some servers and networks only work over it.
     pub http2: bool,
     pub connect_timeout: Duration,
     /// No bytes for this long counts as a dropped connection.
@@ -25,7 +25,7 @@ pub struct ClientConfig {
 impl Default for ClientConfig {
     fn default() -> Self {
         Self {
-            http2: false,
+            http2: true,
             connect_timeout: Duration::from_secs(20),
             read_timeout: Duration::from_secs(30),
             default_user_agent: ANDROID_USER_AGENT.to_owned(),
@@ -81,7 +81,8 @@ impl HttpClient {
             .read_timeout(config.read_timeout)
             .pool_idle_timeout(Duration::from_secs(90))
             .pool_max_idle_per_host(64)
-            .tcp_nodelay(true);
+            .tcp_nodelay(true)
+            .dns_resolver(Arc::new(FallbackResolver::new()));
         if !config.http2 {
             builder = builder.http1_only();
         }

@@ -1,0 +1,132 @@
+use std::collections::HashMap;
+use std::net::{IpAddr, SocketAddr};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
+
+use reqwest::dns::{Addrs, Name, Resolve, Resolving};
+
+/// Public resolvers asked by address, so reaching them needs no DNS of its own.
+const SERVERS: [&str; 2] = ["https://1.1.1.1/dns-query", "https://8.8.8.8/resolve"];
+const MIN_TTL: Duration = Duration::from_secs(60);
+
+/// Asks the system first; when it can't find a host (a provider blocking a site in its DNS, say) asks public
+/// DNS-over-HTTPS resolvers, like browsers do.
+#[derive(Clone)]
+pub struct FallbackResolver {
+    inner: Arc<Inner>,
+}
+
+struct Inner {
+    doh: reqwest::Client,
+    cache: Mutex<HashMap<String, (Instant, Vec<IpAddr>)>>,
+}
+
+impl FallbackResolver {
+    pub fn new() -> Self {
+        let doh = reqwest::Client::builder()
+            .connect_timeout(Duration::from_secs(5))
+            .timeout(Duration::from_secs(8))
+            .build()
+            .unwrap_or_default();
+        Self {
+            inner: Arc::new(Inner {
+                doh,
+                cache: Mutex::new(HashMap::new()),
+            }),
+        }
+    }
+
+    /// The host's addresses from DNS-over-HTTPS, kept for their time to live.
+    pub async fn over_https(&self, host: &str) -> Option<Vec<IpAddr>> {
+        if let Some((until, ips)) = self.cached(host)
+            && until > Instant::now()
+        {
+            return Some(ips);
+        }
+        for server in SERVERS {
+            let mut found = Vec::new();
+            let mut ttl = u64::MAX;
+            for kind in ["A", "AAAA"] {
+                let Some((ips, t)) = self.ask(server, host, kind).await else {
+                    continue;
+                };
+                found.extend(ips);
+                ttl = ttl.min(t);
+            }
+            if !found.is_empty() {
+                let keep = Duration::from_secs(ttl).max(MIN_TTL);
+                self.inner
+                    .cache
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .insert(host.to_owned(), (Instant::now() + keep, found.clone()));
+                return Some(found);
+            }
+        }
+        None
+    }
+
+    fn cached(&self, host: &str) -> Option<(Instant, Vec<IpAddr>)> {
+        self.inner
+            .cache
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(host)
+            .cloned()
+    }
+
+    async fn ask(&self, server: &str, host: &str, kind: &str) -> Option<(Vec<IpAddr>, u64)> {
+        let body = self
+            .inner
+            .doh
+            .get(format!("{server}?name={host}&type={kind}"))
+            .header("Accept", "application/dns-json")
+            .send()
+            .await
+            .ok()?
+            .bytes()
+            .await
+            .ok()?;
+        let reply: serde_json::Value = serde_json::from_slice(&body).ok()?;
+        let answers = reply.get("Answer")?.as_array()?;
+        let mut ttl = u64::MAX;
+        let ips: Vec<IpAddr> = answers
+            .iter()
+            .filter_map(|a| {
+                let ip = a.get("data")?.as_str()?.parse::<IpAddr>().ok()?;
+                ttl = ttl.min(a.get("TTL").and_then(serde_json::Value::as_u64).unwrap_or(300));
+                Some(ip)
+            })
+            .collect();
+        (!ips.is_empty()).then_some((ips, ttl))
+    }
+}
+
+impl Default for FallbackResolver {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Resolve for FallbackResolver {
+    fn resolve(&self, name: Name) -> Resolving {
+        let this = self.clone();
+        Box::pin(async move {
+            let host = name.as_str().to_owned();
+            let system = tokio::net::lookup_host((host.as_str(), 0)).await;
+            match system {
+                Ok(addrs) => {
+                    let addrs: Vec<SocketAddr> = addrs.collect();
+                    if !addrs.is_empty() {
+                        return Ok(Box::new(addrs.into_iter()) as Addrs);
+                    }
+                    Err(format!("no address for {host}").into())
+                }
+                Err(e) => match this.over_https(&host).await {
+                    Some(ips) => Ok(Box::new(ips.into_iter().map(|ip| SocketAddr::new(ip, 0))) as Addrs),
+                    None => Err(e.into()),
+                },
+            }
+        })
+    }
+}

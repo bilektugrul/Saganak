@@ -178,3 +178,13 @@ async fn unknown_length() {
     assert_eq!(p.content_length, None);
     assert!(!p.supports_segmentation());
 }
+
+#[tokio::test]
+#[ignore = "needs the internet"]
+async fn finds_hosts_over_https() {
+    let ips = saganak_net::FallbackResolver::new()
+        .over_https("example.com")
+        .await
+        .unwrap();
+    assert_ne!(ips, Vec::<std::net::IpAddr>::new());
+}
