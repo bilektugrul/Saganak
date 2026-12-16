@@ -399,7 +399,7 @@ export component TextField inherits Rectangle {
             accessible-label: root.label;
             enabled: root.enabled;
             single-line: !root.multiline;
-            wrap: root.multiline ? word-wrap : no-wrap;
+            wrap: root.multiline ? char-wrap : no-wrap;
             input-type: root.password ? InputType.password : InputType.text;
             color: root.enabled ? Theme.on-surface : Theme.on-surface.with-alpha(0.38);
             selection-background-color: Theme.primary.with-alpha(0.3);

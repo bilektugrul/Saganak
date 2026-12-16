@@ -286,7 +286,7 @@ export component AddDialog inherits Rectangle {
     TouchArea { }
     panel := Rectangle {
         width: min(600px, root.width * 0.92);
-        height: min(body.preferred-height + 32px, root.height - 48px, 760px);
+        height: min(body.preferred-height + footer.preferred-height + 56px, root.height - 48px, 760px);
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         border-radius: Theme.radius-large + 8px;
@@ -296,9 +296,11 @@ export component AddDialog inherits Rectangle {
         TouchArea { }
         Flickable {
             y: 16px;
-            height: parent.height - 32px;
+            height: parent.height - footer.preferred-height - 56px;
+            content-width: self.width;
             content-height: body.preferred-height;
             body := VerticalLayout {
+                width: parent.width;
                 padding-left: 20px;
                 padding-right: 20px;
                 spacing: 8px;
@@ -346,7 +348,7 @@ export component AddDialog inherits Rectangle {
                                 : AddState.probe-error-kind == 3 ? @tr("The server returned an error") + " (HTTP " + AddState.probe-code + ")"
                                 : AddState.probe-error;
                             color: Theme.on-error-container;
-                            wrap: word-wrap;
+                            wrap: char-wrap;
                             vertical-alignment: center;
                         }
                         Button {
@@ -409,30 +411,33 @@ export component AddDialog inherits Rectangle {
                 }
                 CheckRow { text: @tr("Add to queue, don't start now"); checked <=> AddState.start-paused; }
                 if AddState.advanced: Advanced { }
-                HorizontalLayout {
-                    padding-bottom: 4px;
-                    spacing: 8px;
-                    Button {
-                        text: AddState.schedule-label != "" ? @tr("Starts: {}", AddState.schedule-label) : @tr("Schedule");
-                        has-icon: true;
-                        icon: Icons.schedule-o;
-                        clicked => { AddState.pick-schedule(); }
-                    }
-                    Button {
-                        text: @tr("Advanced options");
-                        has-trailing: true;
-                        trailing-icon: AddState.advanced ? Icons.expand-less : Icons.expand-more;
-                        clicked => { AddState.advanced = !AddState.advanced; }
-                    }
-                    Rectangle { horizontal-stretch: 1; }
-                    Button { text: @tr("Cancel"); clicked => { AddState.cancel(); } }
-                    Button {
-                        kind: ButtonKind.filled;
-                        enabled: AddState.link-count > 0 && !root.blocked;
-                        text: AddState.link-count > 1 ? @tr("Download {n} file" | "Download {n} files" % AddState.link-count) : @tr("Download");
-                        clicked => { AddState.submit(); }
-                    }
-                }
+            }
+        }
+        footer := HorizontalLayout {
+            x: 20px;
+            width: parent.width - 40px;
+            height: self.preferred-height;
+            y: parent.height - self.height - 16px;
+            spacing: 8px;
+            Button {
+                text: AddState.schedule-label != "" ? @tr("Starts: {}", AddState.schedule-label) : @tr("Schedule");
+                has-icon: true;
+                icon: Icons.schedule-o;
+                clicked => { AddState.pick-schedule(); }
+            }
+            Button {
+                text: @tr("Advanced options");
+                has-trailing: true;
+                trailing-icon: AddState.advanced ? Icons.expand-less : Icons.expand-more;
+                clicked => { AddState.advanced = !AddState.advanced; }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            Button { text: @tr("Cancel"); clicked => { AddState.cancel(); } }
+            Button {
+                kind: ButtonKind.filled;
+                enabled: AddState.link-count > 0 && !root.blocked;
+                text: AddState.link-count > 1 ? @tr("Download {n} file" | "Download {n} files" % AddState.link-count) : @tr("Download");
+                clicked => { AddState.submit(); }
             }
         }
     }

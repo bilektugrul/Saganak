@@ -40,11 +40,11 @@ impl From<saganak_net::DownloadError> for CoreError {
         match e {
             saganak_net::DownloadError::Http { code, message } => Self::Http {
                 code: i32::from(code),
-                text: message,
+                text: saganak_service::mask(&message),
             },
             saganak_net::DownloadError::Challenge { code, message } => Self::Challenge {
                 code: i32::from(code),
-                text: message,
+                text: saganak_service::mask(&message),
             },
             other => failed(other),
         }
@@ -52,7 +52,9 @@ impl From<saganak_net::DownloadError> for CoreError {
 }
 
 fn failed(e: impl std::fmt::Display) -> CoreError {
-    CoreError::Failed { reason: e.to_string() }
+    CoreError::Failed {
+        reason: saganak_service::mask(&e.to_string()),
+    }
 }
 
 /// Where the service keeps its data and finds its tools.

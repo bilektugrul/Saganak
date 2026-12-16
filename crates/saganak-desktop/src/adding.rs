@@ -347,7 +347,7 @@ impl AddView {
                 };
                 a.set_probe_error_kind(kind);
                 a.set_probe_code(i32::from(code));
-                a.set_probe_error(e.to_string().into());
+                a.set_probe_error(saganak_service::mask(&e.to_string()).into());
                 a.set_challenge(kind == 1);
                 a.set_probe_state(2);
             }

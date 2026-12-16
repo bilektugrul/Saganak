@@ -230,6 +230,22 @@ fn render_add(app: &AppWindow, window: &MinimalSoftwareWindow) {
     a.set_file_name("file.bin".into());
     a.set_advanced(true);
     save(window, "add-file.png", 640, 1400);
+
+    let long = format!(
+        "https://four.pichive.online/nm.php?v={}&p=7vz",
+        "ZpjATdFuRHcb-Mqqe3B-m-WN6z8LkHC50kQYYZDSuT0cwRsmA5".repeat(12)
+    );
+    a.set_advanced(false);
+    a.set_text(long.as_str().into());
+    a.set_probe_state(2);
+    a.set_probe_error_kind(0);
+    a.set_probe_error(
+        saganak_service::mask(&format!(
+            "error sending request for url ({long}): client error (Connect): dns error: Bilinen böyle bir ana bilgisayar yok. (os error 11001)"
+        ))
+        .into(),
+    );
+    save(window, "add-error-small.png", 700, 760);
 }
 
 fn render_details(app: &AppWindow, window: &MinimalSoftwareWindow) {
