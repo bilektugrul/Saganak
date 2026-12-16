@@ -66,6 +66,13 @@ pub fn registered(data: &Path) -> bool {
 /// Writes the manifest and names it in the registry.
 pub fn register(data: &Path) -> io::Result<()> {
     let host = host_exe().ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "saganak-nmhost.exe"))?;
+    let target = host.with_file_name(saganak_ipc::HOST_TARGET_FILE);
+    if saganak_ipc::default_data_dir() {
+        let _ = std::fs::remove_file(&target);
+    } else {
+        let app = std::env::current_exe()?;
+        std::fs::write(&target, format!("data={}\napp={}\n", data.display(), app.display()))?;
+    }
     let file = data.join("native-host.json");
     std::fs::write(&file, manifest(&host))?;
     let mut key: HKEY = null_mut();

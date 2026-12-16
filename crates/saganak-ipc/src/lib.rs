@@ -35,3 +35,22 @@ pub fn data_dir() -> PathBuf {
 pub fn default_data_dir() -> bool {
     std::env::var_os("SAGANAK_DATA").is_none()
 }
+
+/// Where a helper beside the app keeps the app it serves: `data=` and `app=` lines. Firefox starts the helper without
+/// the app's environment, so a copy with its own data folder tells the helper here.
+pub const HOST_TARGET_FILE: &str = "saganak-nmhost.target";
+
+/// The data folder and the app named by the target file beside `host`.
+pub fn host_target(host: &std::path::Path) -> (Option<PathBuf>, Option<PathBuf>) {
+    let Ok(text) = std::fs::read_to_string(host.with_file_name(HOST_TARGET_FILE)) else {
+        return (None, None);
+    };
+    let value = |key: &str| {
+        text.lines()
+            .find_map(|l| l.strip_prefix(key))
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+    };
+    (value("data="), value("app="))
+}
