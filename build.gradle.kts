@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.kotlin.compose) apply false
@@ -5,4 +7,56 @@ plugins {
     alias(libs.plugins.compose.multiplatform) apply false
     alias(libs.plugins.kotlin.multiplatform) apply false
     alias(libs.plugins.android.kotlin.multiplatform.library) apply false
+}
+
+val rustOut = layout.buildDirectory.dir("rust")
+val abis = listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+
+fun ndkDir(): String? {
+    System.getenv("ANDROID_NDK_HOME")?.let { return it }
+    val props = Properties().apply { rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load) }
+    val sdk = props.getProperty("sdk.dir") ?: System.getenv("ANDROID_HOME") ?: return null
+    return file("$sdk/ndk").listFiles()?.filter { it.isDirectory }?.maxByOrNull { it.name }?.absolutePath
+}
+
+/** The Rust core for every Android ABI: build/rust/jniLibs/<abi>/libsaganak_core.so. */
+val buildRustAndroid = tasks.register<Exec>("buildRustAndroid") {
+    group = "rust"
+    inputs.dir("crates")
+    inputs.files("Cargo.toml", "Cargo.lock")
+    outputs.dir(rustOut.map { it.dir("jniLibs") })
+    ndkDir()?.let { environment("ANDROID_NDK_HOME", it) }
+    commandLine(
+        listOf("cargo", "ndk") + abis.flatMap { listOf("-t", it) } +
+            listOf("-P", "26", "-o", rustOut.get().dir("jniLibs").asFile.path, "build", "-p", "saganak-ffi", "--profile", "android"),
+    )
+}
+
+/** The core and its binding generator for this computer; the bindings are read from it. */
+val buildRustHost = tasks.register<Exec>("buildRustHost") {
+    group = "rust"
+    inputs.dir("crates")
+    inputs.files("Cargo.toml", "Cargo.lock")
+    outputs.dir("target/debug")
+    commandLine("cargo", "build", "-p", "saganak-ffi", "--features", "bindgen")
+}
+
+/** Kotlin bindings for the core (Android builds have their symbols stripped, so a host build is read): build/rust/kotlin. */
+tasks.register<Exec>("generateRustBindings") {
+    group = "rust"
+    dependsOn(buildRustHost)
+    inputs.dir("crates/saganak-ffi")
+    inputs.files("Cargo.lock")
+    outputs.dir(rustOut.map { it.dir("kotlin") })
+    val os = System.getProperty("os.name").lowercase()
+    val (library, bindgen) = when {
+        os.contains("win") -> "saganak_core.dll" to "uniffi-bindgen.exe"
+        os.contains("mac") -> "libsaganak_core.dylib" to "uniffi-bindgen"
+        else -> "libsaganak_core.so" to "uniffi-bindgen"
+    }
+    commandLine(
+        file("target/debug/$bindgen").path,
+        "generate", "--library", file("target/debug/$library").path, "--language", "kotlin", "--no-format",
+        "--out-dir", rustOut.get().dir("kotlin").asFile.path,
+    )
 }

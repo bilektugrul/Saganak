@@ -57,7 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.saganak.core.StatsBucket
 import dev.saganak.core.StatsPeriod
 import dev.saganak.core.StatsReport
-import dev.saganak.data.FileRow
+import dev.saganak.core.FileRow
 import dev.saganak.engine.FileCategory
 import dev.saganak.engine.Format
 import java.time.Instant

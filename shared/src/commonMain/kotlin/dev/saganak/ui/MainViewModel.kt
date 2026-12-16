@@ -4,8 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.saganak.core.DownloadController
 import dev.saganak.core.Logger
-import dev.saganak.core.StatsRecorder
-import dev.saganak.data.DownloadRepository
 import dev.saganak.data.Prefs
 import dev.saganak.core.DeleteMode
 import dev.saganak.core.LiveStats
@@ -19,7 +17,10 @@ import dev.saganak.data.SortOrder
 import dev.saganak.engine.ChecksumType
 import dev.saganak.engine.FileCategory
 import dev.saganak.engine.ProbeResult
-import dev.saganak.engine.HlsStream
+import dev.saganak.core.StreamInfo
+import dev.saganak.core.toReport
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import dev.saganak.engine.StreamChoice
 import dev.saganak.engine.Subtitle
 import dev.saganak.engine.RequestOptions
@@ -60,13 +61,11 @@ class MainViewModel(
     val controller: DownloadController,
     val prefs: Prefs,
     val logger: Logger,
-    repository: DownloadRepository,
-    private val stats: StatsRecorder,
 ) : ViewModel() {
 
     val settings: StateFlow<Settings> = prefs.settings
     val live: StateFlow<Map<Long, LiveStats>> = controller.live
-    val all: StateFlow<List<DownloadItem>> = repository.items
+    val all: StateFlow<List<DownloadItem>> = controller.items
 
     val filter = MutableStateFlow(ListFilter())
     val selection = MutableStateFlow<Set<Long>>(emptySet())
@@ -160,7 +159,7 @@ class MainViewModel(
     suspend fun probe(url: String, options: RequestOptions): ProbeResult =
         controller.probe(url, DownloadItem(url = url, fileName = "", options = options))
 
-    suspend fun probeStream(url: String, options: RequestOptions, choice: StreamChoice = StreamChoice()): HlsStream? =
+    suspend fun probeStream(url: String, options: RequestOptions, choice: StreamChoice = StreamChoice()): StreamInfo? =
         controller.probeStream(url, options, choice)
 
     fun enqueue(items: List<DownloadItem>) {
@@ -172,9 +171,10 @@ class MainViewModel(
     suspend fun verifyChecksum(id: Long, type: ChecksumType, expected: String?): String? =
         controller.verifyChecksum(id, type, expected)
 
-    val statsVersion: StateFlow<Long> = stats.version
-    suspend fun stats(period: StatsPeriod, day: java.time.LocalDate? = null): StatsReport = stats.report(period, day)
-    fun clearStats() = stats.clear()
+    val statsVersion: StateFlow<Long> = controller.statsVersion
+    suspend fun stats(period: StatsPeriod, day: java.time.LocalDate? = null): StatsReport =
+        withContext(Dispatchers.IO) { controller.stats(period.name, day?.toString()).toReport(period, day) }
+    fun clearStats() = controller.clearStats()
 
     fun setSpeedLimit(id: Long, bytesPerSecond: Long) = controller.setSpeedLimit(id, bytesPerSecond)
     fun setConnections(id: Long, n: Int) = controller.setConnections(id, n)

@@ -1,6 +1,5 @@
 package dev.saganak.core
 
-import dev.saganak.data.DownloadDb
 import dev.saganak.engine.RequestOptions
 import dev.saganak.engine.StreamChoice
 import dev.saganak.engine.Subtitle
@@ -68,7 +67,8 @@ private fun subtitlesOf(item: JsonObject?): List<Pair<Subtitle, Boolean>> {
     val list = (item?.get("stream") as? JsonObject)?.get("subtitles") as? JsonArray ?: return emptyList()
     return list.mapNotNull { e ->
         val o = e as? JsonObject ?: return@mapNotNull null
-        DownloadDb.subtitleOf(o)?.let { it to (o.str("selected") == "true") }
+        val url = o.str("url")?.ifBlank { null } ?: return@mapNotNull null
+        Subtitle(url, o.str("label")?.ifBlank { null }, o.str("language")?.ifBlank { null }) to (o.str("selected") == "true")
     }
 }
 

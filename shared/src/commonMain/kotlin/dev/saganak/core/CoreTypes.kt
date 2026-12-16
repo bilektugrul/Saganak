@@ -1,0 +1,72 @@
+package dev.saganak.core
+
+import dev.saganak.engine.SegmentState
+import dev.saganak.engine.StreamSegmentInfo
+import dev.saganak.engine.StreamSourceInfo
+
+/** A track on the Stream Management screen: the video or an audio track named [name]/[language]. */
+data class StreamTrackView(
+    val audio: Boolean,
+    val name: String?,
+    val language: String?,
+    val segments: List<StreamSegmentInfo>,
+    val sources: List<StreamSourceInfo> = emptyList(),
+)
+
+/** Live (non-persistent) statistics of a running download. */
+data class LiveStats(
+    val downloaded: Long,
+    val total: Long,
+    val speed: Long,
+    val eta: Long,
+    val connections: Int,
+    val segments: List<SegmentState>,
+    val history: List<Long>,
+    val threads: List<ThreadStats> = emptyList(),
+    /** If the server refuses extra connections, the number it allows; else 0. */
+    val serverLimit: Int = 0,
+    val rangeThrottled: Boolean = false,
+    val merge: MergeProgress? = null,
+)
+
+enum class MergeStage { JOINING, MUXING, FINALIZING, SAVING }
+
+/**
+ * Progress of turning a finished stream into its file, through [stages]; [step] is the current one's number from 1. [done] and [total] are bytes, except for
+ * [MergeStage.MUXING] where they are milliseconds of media written; [speed] is bytes per second, [eta] seconds (-1 if
+ * unknown), [factor] how many times faster than real time ffmpeg works.
+ */
+data class MergeProgress(
+    val stage: MergeStage,
+    val stages: List<MergeStage>,
+    val done: Long,
+    val total: Long,
+    val speed: Long,
+    val eta: Long,
+    val elapsedMs: Long,
+    val outputBytes: Long = 0,
+    val factor: Double = 0.0,
+    val audioTracks: Int = 0,
+    val subtitles: Int = 0,
+) {
+    val step: Int get() = stages.indexOf(stage) + 1
+}
+
+enum class ThreadState { RECEIVING, CONNECTING, REFUSED, IDLE, DONE }
+
+/** One connection's segment, progress and speed. */
+data class ThreadStats(
+    val segment: SegmentState,
+    val speed: Long,
+    val state: ThreadState,
+    val error: String? = null,
+    val retryAt: Long = 0,
+    val worker: Int = -1,
+)
+
+sealed interface RefreshResult {
+    data object Ok : RefreshResult
+    data class SizeMismatch(val expected: Long, val actual: Long) : RefreshResult
+    data object FileChanged : RefreshResult
+    data class Error(val message: String) : RefreshResult
+}

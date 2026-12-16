@@ -17,7 +17,7 @@ import dev.saganak.data.DownloadItem
 import dev.saganak.data.StorageKind
 import java.io.File
 
-class StorageManager(private val context: Context) : Storage {
+class StorageManager(private val context: Context) {
 
     val authority: String = "${context.packageName}.files"
 
@@ -36,21 +36,6 @@ class StorageManager(private val context: Context) : Storage {
         StorageKind.SAF -> configured
         StorageKind.VAULT -> vaultDir().absolutePath
     }
-
-    override fun target(item: DownloadItem): DownloadTarget {
-        val base = item.dirRef
-        return when (item.storageKind) {
-            StorageKind.SAF -> SafTarget(context, Uri.parse(requireNotNull(base) { "No SAF folder chosen" }), item.subDir)
-            StorageKind.VAULT -> FileTarget(File(base ?: vaultDir().absolutePath).withSub(item.subDir))
-            StorageKind.DEFAULT, StorageKind.PATH -> {
-                val dir = File(base ?: defaultDir(false).absolutePath).withSub(item.subDir)
-                val scan = !Folders.isHiddenPath(dir)
-                FileTarget(dir) { if (scan) MediaScannerConnection.scanFile(context, arrayOf(it.absolutePath), null, null) }
-            }
-        }
-    }
-
-    private fun File.withSub(sub: String?) = if (sub.isNullOrBlank()) this else File(this, sub)
 
     /** A short location text shown to the user. */
     fun describe(kind: StorageKind, dirRef: String?): String = when (kind) {
@@ -99,7 +84,11 @@ class StorageManager(private val context: Context) : Storage {
 
     fun fileExists(item: DownloadItem): Boolean {
         val ref = item.fileRef ?: return false
-        return if (item.storageKind == StorageKind.SAF) target(item).exists(ref) else File(ref).exists()
+        return if (item.storageKind == StorageKind.SAF) {
+            runCatching { DocumentFile.fromSingleUri(context, Uri.parse(ref))?.exists() == true }.getOrDefault(false)
+        } else {
+            File(ref).exists()
+        }
     }
 
     companion object {

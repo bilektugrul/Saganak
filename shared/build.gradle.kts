@@ -15,9 +15,6 @@ kotlin {
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
         androidResources { enable = true }
     }
-    jvm("desktop") {
-        compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
-    }
 
     sourceSets {
         commonMain.dependencies {
@@ -32,13 +29,9 @@ kotlin {
             api(libs.jb.lifecycle.runtime.compose)
             api(libs.jb.lifecycle.viewmodel.compose)
             implementation(libs.kotlinx.serialization.json)
+            implementation("${libs.jna.get()}@aar")
         }
-        val desktopTest by getting {
-            dependencies {
-                implementation(libs.junit)
-                implementation(libs.androidx.sqlite.bundled)
-            }
-        }
+        commonMain.get().kotlin.srcDir(rootProject.layout.buildDirectory.dir("rust/kotlin"))
     }
 }
 
@@ -46,4 +39,8 @@ compose.resources {
     publicResClass = true
     packageOfResClass = "dev.saganak.resources"
     generateResClass = always
+}
+
+tasks.matching { it.name.startsWith("compile") }.configureEach {
+    dependsOn(":generateRustBindings")
 }

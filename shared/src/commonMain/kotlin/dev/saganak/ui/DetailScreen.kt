@@ -99,7 +99,6 @@ import dev.saganak.data.DownloadStatus
 import dev.saganak.data.ErrorKind
 import dev.saganak.engine.ChecksumType
 import dev.saganak.engine.Format
-import dev.saganak.engine.HlsProgress
 import dev.saganak.engine.Hls
 import dev.saganak.engine.Dash
 import androidx.compose.material.icons.automirrored.filled.List
@@ -221,7 +220,7 @@ fun DetailScreen(
                         Icon(Icons.Default.PlayArrow, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_resume))
                     }
                 }
-                if (HlsProgress.decodeAll(item.segments) != null || item.mimeType == Hls.MIME || item.mimeType == Dash.MIME) {
+                if (item.mimeType == Hls.MIME || item.mimeType == Dash.MIME) {
                     if (item.status == DownloadStatus.REVIEW) Button(onClick = onOpenStream) {
                         Icon(Icons.AutoMirrored.Filled.List, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.stream_open))
                     } else FilledTonalButton(onClick = onOpenStream) {

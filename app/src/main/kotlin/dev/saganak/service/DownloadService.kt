@@ -40,7 +40,7 @@ class DownloadService : Service() {
         val notifier = app.notifier
         scope.launch {
             while (isActive) {
-                val items = app.repository.items.value
+                val items = app.controller.items.value
                 val live = controller.live.value
                 notifier.updateProgress(items, live)
                 runCatching { getSystemService(android.app.NotificationManager::class.java).notify(Notifier.ID_FOREGROUND, notifier.foreground(items, live)) }
@@ -63,7 +63,7 @@ class DownloadService : Service() {
 
     /** Android 15+ refuses to start `dataSync` in some cases (e.g. the boot broadcast). */
     private fun goForeground(): Boolean {
-        val notification = app.notifier.foreground(app.repository.items.value, app.controller.live.value)
+        val notification = app.notifier.foreground(app.controller.items.value, app.controller.live.value)
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
         return try {
             ServiceCompat.startForeground(this, Notifier.ID_FOREGROUND, notification, type)

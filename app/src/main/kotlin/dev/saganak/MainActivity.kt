@@ -48,7 +48,7 @@ import dev.saganak.ui.theme.SaganakTheme
 class MainActivity : ComponentActivity() {
 
     private val vm: MainViewModel by viewModels {
-        viewModelFactory { initializer { app.run { MainViewModel(controller, prefs, logger, repository, stats) } } }
+        viewModelFactory { initializer { app.run { MainViewModel(controller, prefs, logger) } } }
     }
     private val platformUi by lazy { AndroidPlatformUi(this, app.storage, app.scheduler, app.logger) }
     private val openDetail = mutableStateListOf<Long>()

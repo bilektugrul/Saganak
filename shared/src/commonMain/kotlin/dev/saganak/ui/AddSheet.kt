@@ -94,7 +94,7 @@ import dev.saganak.engine.Dash
 import dev.saganak.engine.DownloadError
 import dev.saganak.engine.FileNames
 import dev.saganak.engine.Hls
-import dev.saganak.engine.HlsStream
+import dev.saganak.core.StreamInfo
 import dev.saganak.engine.StreamChoice
 import dev.saganak.engine.Subtitle
 import dev.saganak.engine.Format
@@ -115,7 +115,7 @@ class AddForm(settings: Settings, initial: AddRequest) {
     var fileName by mutableStateOf(initial.fileName.orEmpty())
     var nameEdited by mutableStateOf(initial.fileName != null)
     var probe by mutableStateOf<ProbeResult?>(null)
-    var stream by mutableStateOf<HlsStream?>(null)
+    var stream by mutableStateOf<StreamInfo?>(null)
     private val choice = initial.stream
     /** Names of the selected audio tracks; null means all. */
     var audio by mutableStateOf(choice?.audio)
@@ -594,10 +594,10 @@ private fun withExtension(name: String, ext: String): String {
 /** Stream link: shows the video itself (duration, quality, estimated size), audio tracks and subtitles instead of the playlist's size. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StreamCard(stream: HlsStream, form: AddForm) {
+private fun StreamCard(stream: StreamInfo, form: AddForm) {
     val colors = MaterialTheme.colorScheme
     val video = stream.video
-    val seconds = video.media.duration
+    val seconds = video.duration
     val audioOn = stream.audio.filter { t -> form.audio?.let { (t.name ?: t.language) in it } ?: true }
     val bandwidth = video.bandwidth + audioOn.sumOf { it.bandwidth }
     val estimate = if (bandwidth > 0 && seconds > 0) (bandwidth / 8.0 * seconds).toLong() else -1L
@@ -621,7 +621,7 @@ private fun StreamCard(stream: HlsStream, form: AddForm) {
                 video.resolution?.replace('x', '×'),
                 video.bandwidth.takeIf { it > 0 }?.let { Format.speed(it / 8, bits = true) },
                 durationText(seconds.toLong()).takeIf { seconds > 0 },
-                pluralStringResource(Res.plurals.add_stream_segments, video.media.segments.size, video.media.segments.size),
+                pluralStringResource(Res.plurals.add_stream_segments, video.segments, video.segments),
                 stream.extension.uppercase(),
             )
             Text(details.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)

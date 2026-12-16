@@ -5,21 +5,17 @@ import dev.saganak.resources.Res
 import android.app.Application
 import android.content.Context
 import android.os.Build
-import androidx.sqlite.driver.AndroidSQLiteDriver
 import dev.saganak.core.Logger
 import dev.saganak.data.LogCategory
-import dev.saganak.data.LogDb
 import dev.saganak.data.LogLevel
 import dev.saganak.core.DownloadController
 import dev.saganak.core.AlarmScheduler
 import dev.saganak.core.AndroidNetworkMonitor
 import dev.saganak.core.AndroidPlatform
-import dev.saganak.core.StatsRecorder
-import dev.saganak.data.DownloadDb
-import dev.saganak.data.DownloadRepository
+import dev.saganak.core.AndroidHost
+import dev.saganak.core.ffi.CoreConfig
 import dev.saganak.data.Prefs
 import dev.saganak.data.SharedPrefsStore
-import dev.saganak.data.StatsDb
 import dev.saganak.service.LinkReceiverService
 import dev.saganak.service.Notifier
 import dev.saganak.ui.AddRequest
@@ -58,21 +54,31 @@ class SaganakApp : Application() {
         if (!uiVisible) notifier.linksReceived(merged.text.lines().size)
     }
 
-    override fun onTrimMemory(level: Int) {
-        super.onTrimMemory(level)
-        if (level >= TRIM_MEMORY_UI_HIDDEN) controller.trimMemory()
-    }
 
     val platform by lazy { AndroidPlatform(this) }
-    val prefs by lazy { Prefs(SharedPrefsStore(getSharedPreferences("settings", MODE_PRIVATE))) }
-    val repository by lazy { DownloadRepository(DownloadDb(AndroidSQLiteDriver(), getDatabasePath("downloads.db").path)) }
+    val prefs by lazy { Prefs(SharedPrefsStore(getSharedPreferences("settings", MODE_PRIVATE)), controller) }
     val storage by lazy { StorageManager(this) }
     val network by lazy { AndroidNetworkMonitor(this) }
     val scheduler by lazy { AlarmScheduler(this) }
     val notifier by lazy { Notifier(this, storage, prefs) }
-    val stats by lazy { StatsRecorder(StatsDb(AndroidSQLiteDriver(), getDatabasePath("stats.db").path)) }
-    val logger by lazy { Logger(platform, LogDb(AndroidSQLiteDriver(), getDatabasePath("logs.db").path), prefs) }
-    val controller by lazy { DownloadController(platform, repository, prefs, storage, network, scheduler, notifier, stats, logger) }
+    val logger by lazy { Logger(platform, controller) }
+    val controller: DownloadController by lazy {
+        DownloadController.start(
+            CoreConfig(
+                dataDir = filesDir.path,
+                cacheDir = cacheDir.path,
+                downloadDir = storage.defaultDir(false).path,
+                hiddenDownloadDir = storage.defaultDir(true).path,
+                vaultDir = storage.vaultDir().path,
+                ffmpeg = platform.ffmpeg?.path,
+                legacyStats = getDatabasePath("stats.db").takeIf { it.isFile }?.path,
+                language = resources.configuration.locales[0].language,
+            ),
+            AndroidHost(this, { notifier }, scheduler),
+        ).also { c ->
+            MainScope().launch { network.state.collect { c.setNetwork(it.connected, it.unmetered, it.type) } }
+        }
+    }
 }
 
 val Context.app: SaganakApp get() = applicationContext as SaganakApp

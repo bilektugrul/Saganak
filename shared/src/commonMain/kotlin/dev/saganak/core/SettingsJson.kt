@@ -1,0 +1,120 @@
+package dev.saganak.core
+
+import dev.saganak.data.DefaultUserAgents
+import dev.saganak.data.NetType
+import dev.saganak.data.Settings
+import dev.saganak.data.UserAgentPreset
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
+
+/** The core's settings JSON, field names as Rust stores them, and the Kotlin settings. */
+object SettingsJson {
+
+    private inline fun <reified T : Enum<T>> JsonObject.enum(key: String, fallback: T): T =
+        this[key]?.jsonPrimitive?.contentOrNull?.let { n -> enumValues<T>().firstOrNull { it.name == n } } ?: fallback
+
+    private fun JsonObject.bool(key: String, fallback: Boolean) = this[key]?.jsonPrimitive?.booleanOrNull ?: fallback
+    private fun JsonObject.int(key: String, fallback: Int) = this[key]?.jsonPrimitive?.intOrNull ?: fallback
+    private fun JsonObject.long(key: String, fallback: Long) = this[key]?.jsonPrimitive?.longOrNull ?: fallback
+    private fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull
+
+    fun parse(json: String): Settings {
+        val o = Json.parseToJsonElement(json).jsonObject
+        val d = Settings()
+        val network = o["network"] as? JsonObject
+        return Settings(
+            themeMode = o.enum("theme_mode", d.themeMode),
+            dynamicColor = o.bool("dynamic_color", d.dynamicColor),
+            accent = o.int("accent", d.accent),
+            density = o.enum("density", d.density),
+            cornerRadius = o.int("corner_radius", d.cornerRadius),
+            showSegmentMap = o.bool("show_segment_map", d.showSegmentMap),
+            speedInBits = o.bool("speed_in_bits", d.speedInBits),
+            maxConcurrent = o.int("max_concurrent", d.maxConcurrent),
+            defaultConnections = o.int("default_connections", d.defaultConnections),
+            globalSpeedLimit = o.long("global_speed_limit", d.globalSpeedLimit),
+            avoidMetered = network?.bool("avoid_metered", d.avoidMetered) ?: d.avoidMetered,
+            allowedNetworks = network?.get("types")?.jsonArray
+                ?.mapNotNullTo(mutableSetOf()) { e -> NetType.entries.firstOrNull { it.name == e.jsonPrimitive.contentOrNull } }
+                ?: d.allowedNetworks,
+            autoRetries = o.int("auto_retries", d.autoRetries),
+            restartNonResumable = o.bool("restart_non_resumable", d.restartNonResumable),
+            useHttp2 = o.bool("use_http2", d.useHttp2),
+            receiveLinks = o.bool("receive_links", d.receiveLinks),
+            autoResume = o.bool("auto_resume", d.autoResume),
+            preallocate = o.bool("preallocate", d.preallocate),
+            webReadyVideo = o.bool("web_ready_video", d.webReadyVideo),
+            permissionsPromptSeen = o.bool("permissions_prompt_seen", d.permissionsPromptSeen),
+            storageKind = o.enum("storage_kind", d.storageKind),
+            storageDir = o.text("storage_dir"),
+            hideDefaultFolder = o.bool("hide_default_folder", d.hideDefaultFolder),
+            categorySubfolders = o.bool("category_subfolders", d.categorySubfolders),
+            conflictPolicy = o.enum("conflict_policy", d.conflictPolicy),
+            clipboardDetection = o.bool("clipboard_detection", d.clipboardDetection),
+            notifyPerDownload = o.bool("notify_per_download", d.notifyPerDownload),
+            verboseLog = o.bool("verbose_log", d.verboseLog),
+            deleteMode = o.enum("delete_mode", d.deleteMode),
+            sortOrder = o.enum("sort_order", d.sortOrder),
+            userAgents = (o["user_agents"] as? JsonArray)?.mapNotNull { e ->
+                val a = e as? JsonObject ?: return@mapNotNull null
+                UserAgentPreset(a.text("name") ?: return@mapNotNull null, a.text("value") ?: "")
+            } ?: DefaultUserAgents,
+            defaultUserAgent = o.text("default_user_agent"),
+        )
+    }
+
+    private fun text(value: String?): JsonElement = value?.let(::JsonPrimitive) ?: JsonNull
+
+    /** `base` with the Kotlin settings written over it; fields Kotlin doesn't know stay as they were. */
+    fun write(base: String, s: Settings): String {
+        val o = Json.parseToJsonElement(base).jsonObject.toMutableMap()
+        o["theme_mode"] = JsonPrimitive(s.themeMode.name)
+        o["dynamic_color"] = JsonPrimitive(s.dynamicColor)
+        o["accent"] = JsonPrimitive(s.accent)
+        o["density"] = JsonPrimitive(s.density.name)
+        o["corner_radius"] = JsonPrimitive(s.cornerRadius)
+        o["show_segment_map"] = JsonPrimitive(s.showSegmentMap)
+        o["speed_in_bits"] = JsonPrimitive(s.speedInBits)
+        o["max_concurrent"] = JsonPrimitive(s.maxConcurrent)
+        o["default_connections"] = JsonPrimitive(s.defaultConnections)
+        o["global_speed_limit"] = JsonPrimitive(s.globalSpeedLimit)
+        o["network"] = JsonObject(
+            mapOf(
+                "avoid_metered" to JsonPrimitive(s.avoidMetered),
+                "types" to JsonArray(s.allowedNetworks.sortedBy { it.ordinal }.map { JsonPrimitive(it.name) }),
+            ),
+        )
+        o["auto_retries"] = JsonPrimitive(s.autoRetries)
+        o["restart_non_resumable"] = JsonPrimitive(s.restartNonResumable)
+        o["use_http2"] = JsonPrimitive(s.useHttp2)
+        o["receive_links"] = JsonPrimitive(s.receiveLinks)
+        o["auto_resume"] = JsonPrimitive(s.autoResume)
+        o["preallocate"] = JsonPrimitive(s.preallocate)
+        o["web_ready_video"] = JsonPrimitive(s.webReadyVideo)
+        o["permissions_prompt_seen"] = JsonPrimitive(s.permissionsPromptSeen)
+        o["storage_kind"] = JsonPrimitive(s.storageKind.name)
+        o["storage_dir"] = text(s.storageDir)
+        o["hide_default_folder"] = JsonPrimitive(s.hideDefaultFolder)
+        o["category_subfolders"] = JsonPrimitive(s.categorySubfolders)
+        o["conflict_policy"] = JsonPrimitive(s.conflictPolicy.name)
+        o["clipboard_detection"] = JsonPrimitive(s.clipboardDetection)
+        o["notify_per_download"] = JsonPrimitive(s.notifyPerDownload)
+        o["verbose_log"] = JsonPrimitive(s.verboseLog)
+        o["delete_mode"] = JsonPrimitive(s.deleteMode.name)
+        o["sort_order"] = JsonPrimitive(s.sortOrder.name)
+        o["user_agents"] = JsonArray(s.userAgents.map { JsonObject(mapOf("name" to JsonPrimitive(it.name), "value" to JsonPrimitive(it.value))) })
+        o["default_user_agent"] = text(s.defaultUserAgent)
+        return JsonObject(o).toString()
+    }
+}
