@@ -26,8 +26,29 @@ uniffi::setup_scaffolding!();
 
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 pub enum CoreError {
+    #[error("{text}")]
+    Http { code: i32, text: String },
+    /// A bot check that wants a person in a browser.
+    #[error("{text}")]
+    Challenge { code: i32, text: String },
     #[error("{reason}")]
     Failed { reason: String },
+}
+
+impl From<saganak_net::DownloadError> for CoreError {
+    fn from(e: saganak_net::DownloadError) -> Self {
+        match e {
+            saganak_net::DownloadError::Http { code, message } => Self::Http {
+                code: i32::from(code),
+                text: message,
+            },
+            saganak_net::DownloadError::Challenge { code, message } => Self::Challenge {
+                code: i32::from(code),
+                text: message,
+            },
+            other => failed(other),
+        }
+    }
 }
 
 fn failed(e: impl std::fmt::Display) -> CoreError {
@@ -66,7 +87,6 @@ pub trait Listener: Send + Sync {
 pub struct Core {
     rt: tokio::runtime::Runtime,
     service: DownloadService,
-    db: Arc<Database>,
     network: watch::Sender<NetworkState>,
     tasks: Mutex<Vec<tokio::task::JoinHandle<()>>>,
 }
@@ -123,7 +143,6 @@ impl Core {
         Ok(Arc::new(Self {
             rt,
             service,
-            db,
             network,
             tasks: Mutex::new(tasks),
         }))
@@ -247,8 +266,27 @@ impl Core {
             .collect()
     }
 
-    pub fn clear_logs(&self) {
-        let _ = self.db.logs().clear();
+    /// Writes an entry from the Kotlin side; `download_id` 0 when about no download.
+    pub fn log(&self, level: String, category: String, download_id: i64, message: String, detail: Option<String>) {
+        let download = (download_id > 0)
+            .then(|| self.service.download(DownloadId(download_id)))
+            .flatten();
+        self.service.logger().log(
+            level.parse().unwrap_or(saganak_domain::log::LogLevel::Info),
+            category.parse().unwrap_or(saganak_domain::log::LogCategory::System),
+            download.as_ref(),
+            &message,
+            detail.as_deref(),
+        );
+    }
+
+    /// Writes the matching entries to a text file in `dir` and returns its path.
+    pub fn export_logs(&self, filter: FfiLogFilter, header: Vec<String>, dir: String) -> Result<String, CoreError> {
+        self.service
+            .logger()
+            .export(&filter.into(), &header, std::path::Path::new(&dir))
+            .map(|p| p.to_string_lossy().into_owned())
+            .map_err(failed)
     }
 
     pub fn stats(&self, period: String, day: Option<String>) -> FfiStatsReport {
@@ -268,7 +306,7 @@ impl Core {
             .probe(&url, &options.into())
             .await
             .map(Into::into)
-            .map_err(failed)
+            .map_err(Into::into)
     }
 
     pub async fn probe_stream(
@@ -282,7 +320,7 @@ impl Core {
             .probe_stream(&url, &options.into(), choice.as_ref())
             .await
             .map(|s| s.as_ref().map(Into::into))
-            .map_err(failed)
+            .map_err(Into::into)
     }
 
     pub async fn restart(&self, ids_: Vec<i64>) {
@@ -324,6 +362,14 @@ impl Core {
             .stream_segments(DownloadId(id))
             .await
             .map(|tracks| tracks.into_iter().map(Into::into).collect())
+    }
+
+    /// Every line, or only one download's when `download_id` is above 0.
+    pub async fn clear_logs(&self, download_id: i64) {
+        self.service
+            .logger()
+            .clear_for((download_id > 0).then_some(DownloadId(download_id)))
+            .await;
     }
 
     pub async fn shutdown(&self) {

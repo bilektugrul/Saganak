@@ -339,6 +339,10 @@ pub struct FfiMerge {
     /// -1 when unknown.
     pub eta: i64,
     pub elapsed_ms: i64,
+    pub output_bytes: i64,
+    pub factor: f64,
+    pub audio_tracks: i32,
+    pub subtitles: i32,
 }
 
 impl From<&MergeProgress> for FfiMerge {
@@ -352,6 +356,10 @@ impl From<&MergeProgress> for FfiMerge {
             speed: int(m.speed),
             eta: m.eta.map_or(-1, int),
             elapsed_ms: int(m.elapsed_ms),
+            output_bytes: int(m.output_bytes),
+            factor: m.factor,
+            audio_tracks: i32::try_from(m.audio_tracks).unwrap_or(i32::MAX),
+            subtitles: i32::try_from(m.subtitles).unwrap_or(i32::MAX),
         }
     }
 }
@@ -403,6 +411,7 @@ pub struct FfiProbe {
     pub mime_type: Option<String>,
     pub etag: Option<String>,
     pub last_modified: Option<String>,
+    pub content_encoding: Option<String>,
     /// The identity the server only answered to, when it refused ours.
     pub user_agent: Option<String>,
     pub dropped_referer: bool,
@@ -418,6 +427,7 @@ impl From<saganak_net::ProbeResult> for FfiProbe {
             mime_type: p.mime_type,
             etag: p.etag,
             last_modified: p.last_modified,
+            content_encoding: p.content_encoding,
             user_agent: p.user_agent,
             dropped_referer: p.dropped_referer,
         }
