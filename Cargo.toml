@@ -33,6 +33,14 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"
 bytes = "1"
 httpdate = "1"
 fs4 = "0.13"
+fluent-bundle = "0.16"
+unic-langid = "0.9"
+saganak-i18n = { path = "crates/saganak-i18n" }
+saganak-store = { path = "crates/saganak-store" }
+saganak-stream = { path = "crates/saganak-stream" }
+md-5 = "0.10"
+sha1 = "0.10"
+sha2 = "0.10"
 windows-sys = { version = "0.60", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Ioctl"] }
 
 [workspace.lints.rust]
