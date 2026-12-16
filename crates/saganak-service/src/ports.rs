@@ -56,6 +56,8 @@ pub trait Storage: Send + Sync {
 /// Plain folders on disk: the default folder, or the folder a download names.
 pub struct PathStorage {
     default_dir: PathBuf,
+    /// Removes finished files; partial files are always deleted outright.
+    remover: fn(&Path) -> io::Result<()>,
     /// Picking a free name and taking it must not interleave between downloads.
     naming: Mutex<()>,
 }
@@ -64,8 +66,16 @@ impl PathStorage {
     pub fn new(default_dir: impl Into<PathBuf>) -> Self {
         Self {
             default_dir: default_dir.into(),
+            remover: remove_file,
             naming: Mutex::new(()),
         }
+    }
+
+    /// Uses `remover` for finished files, e.g. to move them to the Recycle Bin.
+    #[must_use]
+    pub fn with_remover(mut self, remover: fn(&Path) -> io::Result<()>) -> Self {
+        self.remover = remover;
+        self
     }
 
     fn dir(&self, target: &StorageTarget) -> PathBuf {
@@ -74,6 +84,13 @@ impl PathStorage {
             _ => self.default_dir.clone(),
         };
         target.sub_dir.as_ref().map_or(base.clone(), |sub| base.join(sub))
+    }
+}
+
+fn remove_file(path: &Path) -> io::Result<()> {
+    match fs::remove_file(path) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
     }
 }
 
@@ -139,9 +156,11 @@ impl Storage for PathStorage {
     }
 
     fn delete(&self, _target: &StorageTarget, file_ref: &str) -> io::Result<()> {
-        match fs::remove_file(file_ref) {
-            Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
-            _ => Ok(()),
+        let path = Path::new(file_ref);
+        if path.extension().is_some_and(|e| e == "part") {
+            remove_file(path)
+        } else {
+            (self.remover)(path)
         }
     }
 }
