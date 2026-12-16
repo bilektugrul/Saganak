@@ -38,6 +38,8 @@ pub struct DesktopPlatform {
 }
 
 impl DesktopPlatform {
+    pub const NAME: &'static str = "Windows";
+
     pub fn new(data: PathBuf) -> Self {
         Self {
             data,
@@ -59,7 +61,7 @@ impl Platform for DesktopPlatform {
 
     #[allow(clippy::unnecessary_literal_bound)]
     fn name(&self) -> &str {
-        "Windows"
+        Self::NAME
     }
 }
 

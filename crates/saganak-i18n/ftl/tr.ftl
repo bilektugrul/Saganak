@@ -90,3 +90,7 @@ log_slowdown = Sunucu hızı kısıyor gibi: { $a1 }/sn iken { $a2 }/sn'ye düş
 unit_day = g
 refresh_size_mismatch = Boyut uyuşmuyor ({ $a1 } yerine { $a2 }). Bu farklı bir dosya olabilir.
 refresh_file_changed = ETag farklı; sunucudaki dosya değişmiş.
+months = Ocak, Şubat, Mart, Nisan, Mayıs, Haziran, Temmuz, Ağustos, Eylül, Ekim, Kasım, Aralık
+months_short = Oca, Şub, Mar, Nis, May, Haz, Tem, Ağu, Eyl, Eki, Kas, Ara
+weekdays = Pazartesi, Salı, Çarşamba, Perşembe, Cuma, Cumartesi, Pazar
+weekdays_short = Pzt, Sal, Çar, Per, Cum, Cmt, Paz

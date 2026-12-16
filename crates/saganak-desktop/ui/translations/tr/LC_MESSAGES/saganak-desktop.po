@@ -4,6 +4,14 @@ msgstr ""
 "Language: tr\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+msgctxt "About"
+msgid "Licensed under CC BY-NC-SA 4.0: free to use, modify and share for non-commercial purposes."
+msgstr "CC BY-NC-SA 4.0 lisanslıdır: ticari olmayan amaçlarla ücretsiz kullanılabilir, değiştirilebilir ve paylaşılabilir."
+
+msgctxt "About"
+msgid "Version {}"
+msgstr "Sürüm {}"
+
 msgctxt "AddDialog"
 msgid "Add to queue, don't start now"
 msgstr "Kuyruğa ekle, şimdi başlatma"
@@ -248,6 +256,82 @@ msgctxt "AppWindow"
 msgid "This server does not support resuming. If you stop, the {} downloaded so far is lost and the download starts over later."
 msgstr "Bu sunucu kaldığı yerden devam etmeyi desteklemiyor. Durdurursanız indirilen {} kaybolur ve indirme sonra baştan başlar."
 
+msgctxt "Appearance"
+msgid "AMOLED"
+msgstr "AMOLED"
+
+msgctxt "Appearance"
+msgid "Comfortable"
+msgstr "Rahat"
+
+msgctxt "Appearance"
+msgid "Compact"
+msgstr "Sıkı"
+
+msgctxt "Appearance"
+msgid "Corner radius"
+msgstr "Köşe yuvarlaklığı"
+
+msgctxt "Appearance"
+msgid "Dark"
+msgstr "Koyu"
+
+msgctxt "Appearance"
+msgid "E.g. 80 Mbit/s instead of 10 MB/s"
+msgstr "Örn. 10 MB/s yerine 80 Mbit/s"
+
+msgctxt "Appearance"
+msgid "Language"
+msgstr "Dil"
+
+msgctxt "Appearance"
+msgid "Light"
+msgstr "Açık"
+
+msgctxt "Appearance"
+msgid "List density"
+msgstr "Liste yoğunluğu"
+
+msgctxt "Appearance"
+msgid "Segment map"
+msgstr "Segment haritası"
+
+msgctxt "Appearance"
+msgid "Show each connection's progress in the list"
+msgstr "Listede her bağlantının ilerlemesini göster"
+
+msgctxt "Appearance"
+msgid "Show speed in bit/s"
+msgstr "Hızı bit/s olarak göster"
+
+msgctxt "Appearance"
+msgid "System"
+msgstr "Sistem"
+
+msgctxt "Appearance"
+msgid "Theme"
+msgstr "Tema"
+
+msgctxt "CalendarDialog"
+msgid "Cancel"
+msgstr "İptal"
+
+msgctxt "CalendarDialog"
+msgid "Next month"
+msgstr "Sonraki ay"
+
+msgctxt "CalendarDialog"
+msgid "Pick a day"
+msgstr "Gün seç"
+
+msgctxt "CalendarDialog"
+msgid "Previous month"
+msgstr "Önceki ay"
+
+msgctxt "Chart"
+msgid "Peak: {} · click a bar for details"
+msgstr "En yüksek: {} · ayrıntı için bir çubuğa tıklayın"
+
 msgctxt "ChecksumDialog"
 msgid "Calculate"
 msgstr "Hesapla"
@@ -271,6 +355,10 @@ msgstr "Beklenen özet (MD5/SHA)"
 msgctxt "ChecksumDialog"
 msgid "Verify checksum"
 msgstr "Özeti doğrula"
+
+msgctxt "Colors"
+msgid "Accent color"
+msgstr "Vurgu rengi"
 
 msgctxt "DetailPane"
 msgid "Added"
@@ -452,6 +540,90 @@ msgctxt "DownloadCard"
 msgid "Single connection"
 msgstr "Tek bağlantı"
 
+msgctxt "Downloads"
+msgid "Automatic retries"
+msgstr "Otomatik yeniden deneme"
+
+msgctxt "Downloads"
+msgid "Clipboard detection"
+msgstr "Pano algılama"
+
+msgctxt "Downloads"
+msgid "Default choice when deleting"
+msgstr "Silme onayında varsayılan seçim"
+
+msgctxt "Downloads"
+msgid "Default connections"
+msgstr "Varsayılan bağlantı sayısı"
+
+msgctxt "Downloads"
+msgid "Download record only"
+msgstr "Yalnızca indirme kaydı"
+
+msgctxt "Downloads"
+msgid "Fails at the start if there is not enough space"
+msgstr "Yer yoksa indirme başında hata verir"
+
+msgctxt "Downloads"
+msgid "Files are deleted; the record stays in the list so you can download it again."
+msgstr "Dosyalar silinir, kayıt listede kalır; istersen baştan indirebilirsin."
+
+msgctxt "Downloads"
+msgid "Files only"
+msgstr "Yalnızca dosyalar"
+
+msgctxt "Downloads"
+msgid "Make videos web-ready"
+msgstr "Videoları web'de oynatmaya hazırla"
+
+msgctxt "Downloads"
+msgid "Offer to download a link on the clipboard"
+msgstr "Panodaki bağlantıyı indirmeyi öner"
+
+msgctxt "Downloads"
+msgid "Preallocate space"
+msgstr "Alanı önceden ayır"
+
+msgctxt "Downloads"
+msgid "Record and files"
+msgstr "Kayıt ve dosyalar"
+
+msgctxt "Downloads"
+msgid "Removed from the list and the files are deleted."
+msgstr "Hem listeden kaldırılır hem dosyalar silinir."
+
+msgctxt "Downloads"
+msgid "Removed from the list; the downloaded file stays on the device."
+msgstr "Liste temizlenir, indirilmiş dosya cihazda kalır."
+
+msgctxt "Downloads"
+msgid "Restart non-resumable downloads"
+msgstr "Devam desteklemeyenleri baştan başlat"
+
+msgctxt "Downloads"
+msgid "Resume unfinished downloads"
+msgstr "Yarım kalanları sürdür"
+
+msgctxt "Downloads"
+msgid "Simultaneous downloads"
+msgstr "Aynı anda indirme"
+
+msgctxt "Downloads"
+msgid "Start over automatically if the connection drops"
+msgstr "Bağlantı koparsa indirme kendiliğinden baştan başlar"
+
+msgctxt "Downloads"
+msgid "When merging a stream, moves the video's index to the start of the file so a browser or web server can start playing it before it fully loads. Not needed for playing on your computer or phone; it rewrites the whole file once more, so merging takes longer and briefly needs as much free space again as the video."
+msgstr "Akış birleştirilirken videonun içindekiler tablosu dosyanın başına taşınır; böylece tarayıcı ya da web sunucusu videoyu tamamı yüklenmeden oynatabilir. Bilgisayarda ya da telefonda izlemek için gerekmez; dosya bir kez daha baştan yazıldığı için birleştirme uzar ve kısa süreliğine video boyutu kadar ek boş alan gerekir."
+
+msgctxt "Downloads"
+msgid "When the app starts again"
+msgstr "Uygulama yeniden açıldığında"
+
+msgctxt "Downloads"
+msgid "Which option is preselected when you delete; you can still change it in the dialog."
+msgstr "Silmeye bastığında hangi seçeneğin işaretli geleceği; pencerede yine değiştirebilirsin."
+
 msgctxt "DownloadsPane"
 msgid "Active"
 msgstr "Etkin"
@@ -603,6 +775,42 @@ msgstr "Panoda bir bağlantı var"
 msgctxt "DownloadsPane"
 msgid "{} selected"
 msgstr "{} seçili"
+
+msgctxt "Empty"
+msgid "No data for this period"
+msgstr "Bu dönemde veri yok"
+
+msgctxt "Entry"
+msgid "Connection"
+msgstr "Bağlantı"
+
+msgctxt "Entry"
+msgid "Network"
+msgstr "Ağ"
+
+msgctxt "Entry"
+msgid "Probe"
+msgstr "Analiz"
+
+msgctxt "Entry"
+msgid "Queue"
+msgstr "Kuyruk"
+
+msgctxt "Entry"
+msgid "Storage"
+msgstr "Depolama"
+
+msgctxt "Entry"
+msgid "System"
+msgstr "Sistem"
+
+msgctxt "Entry"
+msgid "Today"
+msgstr "Bugün"
+
+msgctxt "Entry"
+msgid "Yesterday"
+msgstr "Dün"
 
 msgctxt "ErrorCard"
 msgid "Open the check"
@@ -828,7 +1036,7 @@ msgstr "İndi"
 
 msgctxt "Line"
 msgid "Downloading"
-msgstr "İndiriliyor"
+msgstr "İniyor"
 
 msgctxt "Line"
 msgid "Failed · HTTP {}"
@@ -849,6 +1057,62 @@ msgstr "Atlandı"
 msgctxt "Line"
 msgid "Waiting"
 msgstr "Bekliyor"
+
+msgctxt "LogPane"
+msgid "All"
+msgstr "Tümü"
+
+msgctxt "LogPane"
+msgid "Cancel"
+msgstr "İptal"
+
+msgctxt "LogPane"
+msgid "Clear log"
+msgstr "Günlüğü temizle"
+
+msgctxt "LogPane"
+msgid "Error"
+msgstr "Hata"
+
+msgctxt "LogPane"
+msgid "Info"
+msgstr "Bilgi"
+
+msgctxt "LogPane"
+msgid "Log"
+msgstr "Günlük"
+
+msgctxt "LogPane"
+msgid "More"
+msgstr "Diğer"
+
+msgctxt "LogPane"
+msgid "No entries yet"
+msgstr "Henüz kayıt yok"
+
+msgctxt "LogPane"
+msgid "Search log"
+msgstr "Günlükte ara"
+
+msgctxt "LogPane"
+msgid "Share"
+msgstr "Paylaş"
+
+msgctxt "LogPane"
+msgid "The last 7 days are kept, up to 5,000 entries. Signatures and tokens in links are masked."
+msgstr "Son 7 günün en çok 5.000 kaydı tutulur. Bağlantılardaki imza ve token'lar maskelenir."
+
+msgctxt "LogPane"
+msgid "These entries will be deleted permanently."
+msgstr "Bu kayıtlar kalıcı olarak silinecek."
+
+msgctxt "LogPane"
+msgid "Verbose log"
+msgstr "Ayrıntılı günlük"
+
+msgctxt "LogPane"
+msgid "Warning"
+msgstr "Uyarı"
 
 msgctxt "MergeCard"
 msgid "Elapsed"
@@ -909,6 +1173,78 @@ msgstr "{} altyazı"
 msgctxt "MergeCard"
 msgid "{}× real time"
 msgstr "gerçek zamanın {} katı"
+
+msgctxt "Network"
+msgid "Add user agent"
+msgstr "Kimlik ekle"
+
+msgctxt "Network"
+msgid "Allowed connections"
+msgstr "İzin verilen bağlantılar"
+
+msgctxt "Network"
+msgid "Automatic"
+msgstr "Otomatik"
+
+msgctxt "Network"
+msgid "Delete"
+msgstr "Sil"
+
+msgctxt "Network"
+msgid "Don't download on metered connections"
+msgstr "Sayaçlı bağlantıda indirme yapma"
+
+msgctxt "Network"
+msgid "Downloads wait on capped connections (mobile data, a phone hotspot, or a network set as metered in Windows)."
+msgstr "Kotalı bağlantılarda (mobil veri, telefondan paylaşılan internet ya da Windows'ta tarifeli olarak işaretlenen ağ) indirmeler bekler."
+
+msgctxt "Network"
+msgid "Downloads wait on unchecked connection types."
+msgstr "İşaretli olmayan bağlantı türünde indirmeler bekler."
+
+msgctxt "Network"
+msgid "Edit user agent"
+msgstr "Kimliği düzenle"
+
+msgctxt "Network"
+msgid "Empty or 0 = unlimited"
+msgstr "Boş ya da 0 = sınırsız"
+
+msgctxt "Network"
+msgid "The browser identity (User-Agent) sent to servers. The selected one is the default for new downloads; it can be changed per download in the add window."
+msgstr "Sunuculara gönderilen tarayıcı kimliği (User-Agent). Seçili olan yeni indirmelerin varsayılanıdır; ekleme penceresinde her indirme için değiştirilebilir."
+
+msgctxt "Network"
+msgid "Total speed limit (KB/s)"
+msgstr "Toplam hız sınırı (KB/s)"
+
+msgctxt "Network"
+msgid "Use HTTP/2"
+msgstr "HTTP/2 kullan"
+
+msgctxt "Network"
+msgid "User agents"
+msgstr "Tarayıcı kimlikleri"
+
+msgctxt "Network"
+msgid "When off, each connection opens its own TCP connection (usually faster)"
+msgstr "Kapalıyken her bağlantı ayrı TCP bağlantısı açar (genelde daha hızlı)"
+
+msgctxt "Network"
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+msgctxt "Network"
+msgid "Wired"
+msgstr "Kablolu"
+
+msgctxt "Notifications"
+msgid "Notification per download"
+msgstr "Her indirme için bildirim"
+
+msgctxt "Notifications"
+msgid "Show a notification when each download finishes or fails"
+msgstr "Her indirme bittiğinde ya da başarısız olduğunda bildirim göster"
 
 msgctxt "PartLine"
 msgid "Connecting"
@@ -1048,6 +1384,12 @@ msgctxt "ProgressCard"
 msgid "Time left"
 msgstr "Kalan süre"
 
+msgctxt "Rank"
+msgid "{n} file"
+msgid_plural "{n} files"
+msgstr[0] "{n} dosya"
+msgstr[1] "{n} dosya"
+
 msgctxt "RefreshDialog"
 msgid "Apply"
 msgstr "Uygula"
@@ -1124,6 +1466,70 @@ msgctxt "ScheduleDialog"
 msgid "Time (HH:MM)"
 msgstr "Saat (SS:DD)"
 
+msgctxt "SettingsPane"
+msgid "A user agent with this name already exists"
+msgstr "Bu adda bir kimlik zaten var"
+
+msgctxt "SettingsPane"
+msgid "About"
+msgstr "Hakkında"
+
+msgctxt "SettingsPane"
+msgid "Add user agent"
+msgstr "Kimlik ekle"
+
+msgctxt "SettingsPane"
+msgid "Appearance"
+msgstr "Görünüm"
+
+msgctxt "SettingsPane"
+msgid "Cancel"
+msgstr "İptal"
+
+msgctxt "SettingsPane"
+msgid "Colors"
+msgstr "Renkler"
+
+msgctxt "SettingsPane"
+msgid "Downloads"
+msgstr "İndirmeler"
+
+msgctxt "SettingsPane"
+msgid "Edit user agent"
+msgstr "Kimliği düzenle"
+
+msgctxt "SettingsPane"
+msgid "Name"
+msgstr "Ad"
+
+msgctxt "SettingsPane"
+msgid "Network"
+msgstr "Ağ"
+
+msgctxt "SettingsPane"
+msgid "Notifications"
+msgstr "Bildirimler"
+
+msgctxt "SettingsPane"
+msgid "OK"
+msgstr "Tamam"
+
+msgctxt "SettingsPane"
+msgid "Reset to defaults"
+msgstr "Varsayılanlara sıfırla"
+
+msgctxt "SettingsPane"
+msgid "Reset {} settings to their defaults?"
+msgstr "{} ayarları varsayılana dönsün mü?"
+
+msgctxt "SettingsPane"
+msgid "Settings"
+msgstr "Ayarlar"
+
+msgctxt "SettingsPane"
+msgid "Storage"
+msgstr "Depolama"
+
 msgctxt "SourceView"
 msgid "Available"
 msgstr "Kullanılabilir"
@@ -1175,6 +1581,150 @@ msgstr "Kaynak ayrıntıları, akışın parçaları inmeye başlayınca görün
 msgctxt "SourcesPane"
 msgid "The {} servers the segments come from. Counts cover this session; segments downloaded earlier aren't attributed to a server."
 msgstr "Parçaların geldiği {} sunucu. Sayılar bu oturuma aittir; daha önce inen parçalar bir sunucuya yazılmaz."
+
+msgctxt "StatsPane"
+msgid "12 months"
+msgstr "12 ay"
+
+msgctxt "StatsPane"
+msgid "30 days"
+msgstr "30 gün"
+
+msgctxt "StatsPane"
+msgid "7 days"
+msgstr "7 gün"
+
+msgctxt "StatsPane"
+msgid "All"
+msgstr "Tümü"
+
+msgctxt "StatsPane"
+msgid "All time"
+msgstr "Tüm zamanlar"
+
+msgctxt "StatsPane"
+msgid "Average speed"
+msgstr "Ortalama hız"
+
+msgctxt "StatsPane"
+msgid "Busiest day"
+msgstr "En yoğun gün"
+
+msgctxt "StatsPane"
+msgid "Cancel"
+msgstr "İptal"
+
+msgctxt "StatsPane"
+msgid "Categories"
+msgstr "Kategoriler"
+
+msgctxt "StatsPane"
+msgid "Completed"
+msgstr "Tamamlanan"
+
+msgctxt "StatsPane"
+msgid "Delete all statistics? Your downloads are not affected."
+msgstr "Tüm istatistikler silinsin mi? İndirmeleriniz etkilenmez."
+
+msgctxt "StatsPane"
+msgid "Download time"
+msgstr "İndirme süresi"
+
+msgctxt "StatsPane"
+msgid "Failed"
+msgstr "Başarısız"
+
+msgctxt "StatsPane"
+msgid "Fastest download"
+msgstr "En hızlı indirme"
+
+msgctxt "StatsPane"
+msgid "First record"
+msgstr "İlk kayıt"
+
+msgctxt "StatsPane"
+msgid "Largest file"
+msgstr "En büyük dosya"
+
+msgctxt "StatsPane"
+msgid "Most downloaded domains"
+msgstr "En çok indirilen alan adları"
+
+msgctxt "StatsPane"
+msgid "Over time"
+msgstr "Zaman içinde"
+
+msgctxt "StatsPane"
+msgid "Peak speed"
+msgstr "En yüksek hız"
+
+msgctxt "StatsPane"
+msgid "Pick a day"
+msgstr "Gün seç"
+
+msgctxt "StatsPane"
+msgid "Records"
+msgstr "Rekorlar"
+
+msgctxt "StatsPane"
+msgid "Reset statistics"
+msgstr "İstatistikleri sıfırla"
+
+msgctxt "StatsPane"
+msgid "Statistics"
+msgstr "İstatistikler"
+
+msgctxt "StatsPane"
+msgid "Today"
+msgstr "Bugün"
+
+msgctxt "StatsPane"
+msgid "Total downloaded"
+msgstr "Toplam indirilen"
+
+msgctxt "StatsPane"
+msgid "Total files"
+msgstr "Toplam dosya"
+
+msgctxt "StatsPane"
+msgid "Yesterday"
+msgstr "Dün"
+
+msgctxt "StatsPane"
+msgid "downloaded ({})"
+msgstr "indirildi ({})"
+
+msgctxt "Storage"
+msgid "Category subfolders"
+msgstr "Kategori alt klasörleri"
+
+msgctxt "Storage"
+msgid "Change"
+msgstr "Değiştir"
+
+msgctxt "Storage"
+msgid "Default location"
+msgstr "Varsayılan konum"
+
+msgctxt "Storage"
+msgid "If a file with the same name exists"
+msgstr "Aynı adlı dosya varsa"
+
+msgctxt "Storage"
+msgid "Overwrite"
+msgstr "Üzerine yaz"
+
+msgctxt "Storage"
+msgid "Rename"
+msgstr "Yeniden adlandır"
+
+msgctxt "Storage"
+msgid "Sort into Video, Music, Documents… folders"
+msgstr "Video, Müzik, Belgeler… klasörlerine ayır"
+
+msgctxt "Storage"
+msgid "Use the default folder"
+msgstr "Varsayılan klasörü kullan"
 
 msgctxt "StreamCard"
 msgid "Audio tracks"
@@ -1236,11 +1786,11 @@ msgstr "İndirme bulunamadı."
 
 msgctxt "StreamPane"
 msgid "Downloaded"
-msgstr "İndi"
+msgstr "İndirilenler"
 
 msgctxt "StreamPane"
 msgid "Failed"
-msgstr "Hatalı"
+msgstr "Hatalılar"
 
 msgctxt "StreamPane"
 msgid "Merge with missing segments?"
@@ -1268,7 +1818,7 @@ msgstr "Video"
 
 msgctxt "StreamPane"
 msgid "Waiting"
-msgstr "Bekliyor"
+msgstr "Bekleyen"
 
 msgctxt "StreamPane"
 msgid "{} failed segments ({}) will be skipped. They cannot be added after merging."
@@ -1284,7 +1834,7 @@ msgstr "İndi"
 
 msgctxt "Summary"
 msgid "Failed"
-msgstr "Hatalı"
+msgstr "İnemedi"
 
 msgctxt "Summary"
 msgid "Skipped"

@@ -90,3 +90,7 @@ log_slowdown = Server seems to be throttling: speed dropped from { $a1 }/s to { 
 unit_day = d
 refresh_size_mismatch = Size mismatch ({ $a2 } instead of { $a1 }). This may be a different file.
 refresh_file_changed = ETag differs; the file changed on the server.
+months = January, February, March, April, May, June, July, August, September, October, November, December
+months_short = Jan, Feb, Mar, Apr, May, Jun, Jul, Aug, Sep, Oct, Nov, Dec
+weekdays = Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday
+weekdays_short = Mon, Tue, Wed, Thu, Fri, Sat, Sun

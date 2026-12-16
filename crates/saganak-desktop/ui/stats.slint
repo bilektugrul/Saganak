@@ -1,0 +1,424 @@
+import { Theme, Type } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Icon, IconButton, Button, FilterChip, Spinner } from "components.slint";
+import { Labels } from "downloads.slint";
+
+export struct ChartBar {
+    height: float,
+    label: string,
+    detail: string,
+}
+
+export struct RankRow {
+    title: string,
+    value: string,
+    files: int,
+    fraction: float,
+    category: int,
+}
+
+export struct DayCell {
+    day: int,
+    in-month: bool,
+    enabled: bool,
+    selected: bool,
+    today: bool,
+}
+
+export global StatsState {
+    in property <bool> loaded;
+    // Index into Today, Yesterday, 7 days, 30 days, 12 months, All, picked day.
+    in property <int> period: 2;
+    in property <string> day-label;
+    in property <string> bytes;
+    in property <string> completed;
+    in property <string> failed;
+    in property <string> average;
+    in property <string> peak;
+    in property <string> active;
+    in property <string> busiest;
+    in property <[ChartBar]> bars;
+    in property <string> chart-peak;
+    in-out property <int> selected-bar: -1;
+    in property <[RankRow]> domains;
+    in property <[RankRow]> categories;
+    in property <bool> has-largest;
+    in property <string> largest-name;
+    in property <string> largest-domain;
+    in property <string> largest-value;
+    in property <bool> has-fastest;
+    in property <string> fastest-name;
+    in property <string> fastest-domain;
+    in property <string> fastest-value;
+    in property <string> all-bytes;
+    in property <string> all-files;
+    in property <string> since;
+    in-out property <bool> confirm-clear;
+
+    in-out property <bool> picking;
+    in property <string> month-title;
+    in property <[string]> weekdays;
+    in property <[DayCell]> cells;
+
+    callback period-picked(int);
+    callback pick-day();
+    callback month-shift(int);
+    callback day-picked(int);
+    callback clear();
+}
+
+component Tile inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    horizontal-stretch: 1;
+    preferred-width: 100px;
+    min-width: 0;
+    border-radius: Theme.radius-medium;
+    background: Theme.surface-container-low;
+    height: 64px;
+    VerticalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        alignment: center;
+        Text { text: root.label; color: Theme.on-surface-variant; font-size: Type.label-medium; }
+        Text { text: root.value; color: Theme.on-surface; font-size: Type.title-medium; overflow: elide; }
+    }
+}
+
+component Card inherits Rectangle {
+    in property <string> title;
+    border-radius: Theme.radius-large;
+    background: Theme.surface-container-low;
+    height: col.preferred-height;
+    col := VerticalLayout {
+        padding: 16px;
+        spacing: 10px;
+        Text { text: root.title; color: Theme.on-surface; font-size: Type.title-small; font-weight: Type.medium; }
+        @children
+    }
+}
+
+component Empty inherits Text {
+    text: @tr("No data for this period");
+    color: Theme.on-surface-variant;
+    font-size: Type.body-small;
+}
+
+component Rank inherits VerticalLayout {
+    in property <RankRow> item;
+    spacing: 4px;
+    HorizontalLayout {
+        spacing: 8px;
+        if root.item.category >= 0: Icon {
+            size: 18px;
+            y: (parent.height - self.height) / 2;
+            source: Labels.category-icon(root.item.category);
+            colorize: Theme.on-surface-variant;
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.item.category >= 0 ? Labels.category(root.item.category) : root.item.title;
+            color: Theme.on-surface;
+            font-size: Type.body-medium;
+            overflow: elide;
+        }
+        Text { text: root.item.value; color: Theme.on-surface; font-size: Type.label-large; font-weight: Type.medium; }
+    }
+    Rectangle {
+        height: 6px;
+        border-radius: 3px;
+        background: Theme.surface-container-highest;
+        Rectangle { x: 0; width: parent.width * root.item.fraction; border-radius: 3px; background: Theme.primary; }
+    }
+    Text {
+        text: @tr("{n} file" | "{n} files" % root.item.files);
+        color: Theme.on-surface-variant;
+        font-size: Type.body-small;
+    }
+}
+
+component RecordView inherits VerticalLayout {
+    in property <string> label;
+    in property <bool> present;
+    in property <string> name;
+    in property <string> domain;
+    in property <string> value;
+    Text { text: root.label; color: Theme.on-surface-variant; font-size: Type.label-medium; }
+    if !root.present: Text { text: "—"; color: Theme.on-surface; font-size: Type.body-medium; }
+    if root.present: HorizontalLayout {
+        spacing: 8px;
+        Text { horizontal-stretch: 1; text: root.name; color: Theme.on-surface; font-size: Type.body-medium; overflow: elide; }
+        Text { text: root.value; color: Theme.on-surface; font-size: Type.label-large; font-weight: Type.medium; }
+    }
+    if root.present: Text { text: root.domain; color: Theme.on-surface-variant; font-size: Type.body-small; }
+}
+
+component ValueRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> value;
+    Text { horizontal-stretch: 1; text: root.label; color: Theme.on-surface; font-size: Type.body-medium; }
+    Text { text: root.value; color: Theme.on-surface; font-size: Type.label-large; font-weight: Type.medium; }
+}
+
+component Chart inherits VerticalLayout {
+    spacing: 6px;
+    Text {
+        text: StatsState.selected-bar >= 0 && StatsState.selected-bar < StatsState.bars.length
+            ? StatsState.bars[StatsState.selected-bar].detail
+            : @tr("Peak: {} · click a bar for details", StatsState.chart-peak);
+        color: Theme.on-surface-variant;
+        font-size: Type.body-small;
+    }
+    area := Rectangle {
+        height: 140px;
+        property <length> slot: StatsState.bars.length > 0 ? self.width / StatsState.bars.length : self.width;
+        for bar[i] in StatsState.bars: Rectangle {
+            x: i * area.slot + 1px;
+            width: max(area.slot - 2px, 1px);
+            height: bar.height == 0 ? 0px : max(parent.height * bar.height, 2px);
+            y: parent.height - self.height;
+            border-top-left-radius: min(4px, self.width / 2);
+            border-top-right-radius: min(4px, self.width / 2);
+            background: Theme.primary.with-alpha(StatsState.selected-bar < 0 || StatsState.selected-bar == i ? 1.0 : 0.35);
+        }
+        Rectangle { y: parent.height - 1px; height: 1px; background: Theme.outline-variant; }
+        TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                if (StatsState.bars.length > 0) {
+                    let i = Math.clamp(Math.floor(self.mouse-x / area.slot), 0, StatsState.bars.length - 1);
+                    StatsState.selected-bar = StatsState.selected-bar == i ? -1 : i;
+                }
+            }
+        }
+    }
+    Rectangle {
+        height: 16px;
+        for bar[i] in StatsState.bars: Text {
+            x: i * area.slot + (area.slot - self.width) / 2;
+            text: bar.label;
+            color: Theme.on-surface-variant;
+            font-size: Type.label-small;
+        }
+    }
+}
+
+/// Picks a day for the statistics, the future greyed out.
+export component CalendarDialog inherits Rectangle {
+    background: #00000052;
+    TouchArea { clicked => { StatsState.picking = false; } }
+    Rectangle {
+        width: 360px;
+        height: inner.preferred-height;
+        border-radius: 28px;
+        background: Theme.surface-container-high;
+        TouchArea { }
+        inner := VerticalLayout {
+            padding: 20px;
+            spacing: 8px;
+            Text { text: @tr("Pick a day"); color: Theme.on-surface-variant; font-size: Type.label-large; }
+            HorizontalLayout {
+                IconButton { icon: Icons.chevron-left; tooltip: @tr("Previous month"); clicked => { StatsState.month-shift(-1); } }
+                Text {
+                    horizontal-stretch: 1;
+                    text: StatsState.month-title;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    color: Theme.on-surface;
+                    font-size: Type.title-medium;
+                }
+                IconButton { icon: Icons.chevron-right; tooltip: @tr("Next month"); clicked => { StatsState.month-shift(1); } }
+            }
+            HorizontalLayout {
+                for w in StatsState.weekdays: Text {
+                    horizontal-stretch: 1;
+                    text: w;
+                    horizontal-alignment: center;
+                    color: Theme.on-surface-variant;
+                    font-size: Type.label-medium;
+                }
+            }
+            grid := Rectangle {
+                height: 6 * 44px;
+                property <length> cell: self.width / 7;
+                for c[i] in StatsState.cells: Rectangle {
+                    x: Math.mod(i, 7) * grid.cell + (grid.cell - 40px) / 2;
+                    y: Math.floor(i / 7) * 44px + 2px;
+                    width: 40px;
+                    height: 40px;
+                    border-radius: 20px;
+                    border-width: c.today && !c.selected ? 1px : 0;
+                    border-color: Theme.primary;
+                    background: c.selected ? Theme.primary : touch.has-hover && c.enabled ? Theme.on-surface.with-alpha(0.08) : transparent;
+                    Text {
+                        text: c.day;
+                        color: c.selected ? Theme.on-primary
+                            : !c.enabled ? Theme.on-surface.with-alpha(0.3)
+                            : c.in-month ? Theme.on-surface : Theme.on-surface-variant.with-alpha(0.6);
+                        font-size: Type.body-medium;
+                    }
+                    touch := TouchArea {
+                        enabled: c.enabled;
+                        mouse-cursor: pointer;
+                        clicked => { StatsState.day-picked(i); }
+                    }
+                }
+            }
+            HorizontalLayout {
+                alignment: end;
+                Button { text: @tr("Cancel"); clicked => { StatsState.picking = false; } }
+            }
+        }
+    }
+}
+
+/// Downloaded bytes over a period, with totals, top domains, categories and records.
+export component StatsPane inherits Rectangle {
+    background: Theme.surface;
+    pure function period-name(i: int) -> string {
+        if (i == 0) { return @tr("Today"); }
+        if (i == 1) { return @tr("Yesterday"); }
+        if (i == 2) { return @tr("7 days"); }
+        if (i == 3) { return @tr("30 days"); }
+        if (i == 4) { return @tr("12 months"); }
+        return @tr("All");
+    }
+    VerticalLayout {
+        HorizontalLayout {
+            height: 64px;
+            padding-left: 24px;
+            Text { text: @tr("Statistics"); color: Theme.on-surface; font-size: Type.title-large; vertical-alignment: center; }
+        }
+        Flickable {
+            vertical-stretch: 1;
+            content-height: body.preferred-height;
+            body := VerticalLayout {
+                width: parent.width;
+                padding-left: 24px;
+                padding-right: 24px;
+                padding-top: 4px;
+                padding-bottom: 24px;
+                spacing: 14px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    height: 32px;
+                    FilterChip { text: @tr("Today"); selected: StatsState.period == 0; clicked => { StatsState.period-picked(0); } }
+                    FilterChip { text: @tr("Yesterday"); selected: StatsState.period == 1; clicked => { StatsState.period-picked(1); } }
+                    FilterChip { text: @tr("7 days"); selected: StatsState.period == 2; clicked => { StatsState.period-picked(2); } }
+                    FilterChip { text: @tr("30 days"); selected: StatsState.period == 3; clicked => { StatsState.period-picked(3); } }
+                    FilterChip { text: @tr("12 months"); selected: StatsState.period == 4; clicked => { StatsState.period-picked(4); } }
+                    FilterChip { text: @tr("All"); selected: StatsState.period == 5; clicked => { StatsState.period-picked(5); } }
+                    FilterChip {
+                        text: StatsState.period == 6 ? StatsState.day-label : @tr("Pick a day");
+                        selected: StatsState.period == 6;
+                        has-icon: true;
+                        icon: Icons.calendar-month-o;
+                        clicked => { StatsState.pick-day(); }
+                    }
+                }
+                if !StatsState.loaded: Rectangle { height: 96px; Spinner { } }
+                if StatsState.loaded: VerticalLayout {
+                    spacing: 14px;
+                    VerticalLayout {
+                        Text { text: StatsState.bytes; color: Theme.primary; font-size: 36px; }
+                        Text {
+                            text: @tr("downloaded ({})", StatsState.period == 6 ? StatsState.day-label : root.period-name(StatsState.period).to-lowercase());
+                            color: Theme.on-surface-variant;
+                            font-size: Type.body-medium;
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Tile { label: @tr("Completed"); value: StatsState.completed; }
+                        Tile { label: @tr("Failed"); value: StatsState.failed; }
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Tile { label: @tr("Average speed"); value: StatsState.average; }
+                        Tile { label: @tr("Peak speed"); value: StatsState.peak; }
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Tile { label: @tr("Download time"); value: StatsState.active; }
+                        Tile { label: @tr("Busiest day"); value: StatsState.busiest; }
+                    }
+                    Card { title: @tr("Over time"); Chart { } }
+                    Card {
+                        title: @tr("Most downloaded domains");
+                        if StatsState.domains.length == 0: Empty { }
+                        for d in StatsState.domains: Rank { item: d; }
+                    }
+                    Card {
+                        title: @tr("Categories");
+                        if StatsState.categories.length == 0: Empty { }
+                        for c in StatsState.categories: Rank { item: c; }
+                    }
+                    Card {
+                        title: @tr("Records");
+                        RecordView {
+                            label: @tr("Largest file");
+                            present: StatsState.has-largest;
+                            name: StatsState.largest-name;
+                            domain: StatsState.largest-domain;
+                            value: StatsState.largest-value;
+                        }
+                        RecordView {
+                            label: @tr("Fastest download");
+                            present: StatsState.has-fastest;
+                            name: StatsState.fastest-name;
+                            domain: StatsState.fastest-domain;
+                            value: StatsState.fastest-value;
+                        }
+                    }
+                    Card {
+                        title: @tr("All time");
+                        ValueRow { label: @tr("Total downloaded"); value: StatsState.all-bytes; }
+                        ValueRow { label: @tr("Total files"); value: StatsState.all-files; }
+                        ValueRow { label: @tr("First record"); value: StatsState.since; }
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        Rectangle {
+                            width: reset.preferred-width + 24px;
+                            height: 40px;
+                            border-radius: 20px;
+                            background: reset-touch.has-hover ? Theme.error.with-alpha(0.08) : transparent;
+                            reset := Text { text: @tr("Reset statistics"); color: Theme.error; font-size: Type.label-large; font-weight: Type.medium; }
+                            reset-touch := TouchArea { mouse-cursor: pointer; clicked => { StatsState.confirm-clear = true; } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if StatsState.picking: CalendarDialog { }
+
+    if StatsState.confirm-clear: Rectangle {
+        background: #00000052;
+        TouchArea { clicked => { StatsState.confirm-clear = false; } }
+        Rectangle {
+            width: 400px;
+            height: inner.preferred-height;
+            border-radius: 28px;
+            background: Theme.surface-container-high;
+            TouchArea { }
+            inner := VerticalLayout {
+                padding: 24px;
+                spacing: 16px;
+                Text {
+                    text: @tr("Delete all statistics? Your downloads are not affected.");
+                    wrap: word-wrap;
+                    color: Theme.on-surface;
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    Button { text: @tr("Cancel"); clicked => { StatsState.confirm-clear = false; } }
+                    Button { text: @tr("Reset statistics"); clicked => { StatsState.confirm-clear = false; StatsState.clear(); } }
+                }
+            }
+        }
+    }
+}

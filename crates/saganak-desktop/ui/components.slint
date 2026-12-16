@@ -10,7 +10,7 @@ export component Icon inherits Image {
 }
 
 /// The translucent layer a pressable element shows on hover and press.
-component StateLayer inherits Rectangle {
+export component StateLayer inherits Rectangle {
     in property <bool> hovered;
     in property <bool> pressed;
     in property <color> tint: Theme.on-surface;

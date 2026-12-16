@@ -175,6 +175,9 @@ fn renders_the_main_window() {
     save(&window, "list-light.png", 1180, 760);
     render_details(&app, &window);
     render_stream(&app, &window);
+    render_stats(&app, &window);
+    render_logs(&app, &window);
+    render_settings(&app, &window);
     render_add(&app, &window);
 }
 
@@ -388,4 +391,175 @@ fn render_stream(app: &AppWindow, window: &MinimalSoftwareWindow) {
     save(window, "sources.png", 1180, 760);
     app.set_detail_page(0);
     app.set_selected_id(-1);
+}
+
+fn render_stats(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    use saganak_domain::stats::{BucketUnit, CategoryStat, DomainStat, FileRow, StatsBucket, StatsPeriod, StatsReport};
+    let tr = DurationUnits {
+        day: "g",
+        hour: "sa",
+        minute: "dk",
+        second: "sn",
+    };
+    let f = Formats {
+        decimal: ',',
+        bits: false,
+        units: tr,
+    };
+    let names = crate::calendar::Names::new(&saganak_i18n::Texts::new("tr"));
+    let day = 86_400_000;
+    let start = jiff::civil::date(2026, 12, 10)
+        .to_zoned(jiff::tz::TimeZone::system())
+        .unwrap()
+        .timestamp()
+        .as_millisecond();
+    let file = |name: &str, size| FileRow {
+        name: name.into(),
+        domain: "releases.ubuntu.com".into(),
+        category: "ARCHIVE".into(),
+        size,
+        active_ms: 90_000,
+        completed: true,
+        finished_at: start,
+    };
+    let report = StatsReport {
+        period: StatsPeriod::Week,
+        day: None,
+        unit: BucketUnit::Day,
+        buckets: [3u64, 0, 12, 7, 26, 9, 15]
+            .iter()
+            .enumerate()
+            .map(|(i, gb)| StatsBucket {
+                start: start + i64::try_from(i).unwrap() * day,
+                bytes: gb << 28,
+            })
+            .collect(),
+        bytes: 72 << 28,
+        completed: 34,
+        failed: 3,
+        average_speed: 18 << 20,
+        peak_speed: 96 << 20,
+        active_ms: 5_400_000,
+        busiest_day: Some((jiff::civil::date(2026, 12, 14), 26 << 28)),
+        domains: vec![
+            DomainStat {
+                domain: "releases.ubuntu.com".into(),
+                bytes: 40 << 28,
+                files: 4,
+            },
+            DomainStat {
+                domain: "lkm-ypofen.example.com".into(),
+                bytes: 22 << 28,
+                files: 21,
+            },
+            DomainStat {
+                domain: "github.com".into(),
+                bytes: 3 << 28,
+                files: 9,
+            },
+        ],
+        categories: vec![
+            CategoryStat {
+                category: "VIDEO".into(),
+                bytes: 30 << 28,
+                files: 21,
+            },
+            CategoryStat {
+                category: "ARCHIVE".into(),
+                bytes: 25 << 28,
+                files: 8,
+            },
+        ],
+        largest: Some(file("ubuntu-26.04-desktop-amd64.iso", 4_200 << 20)),
+        fastest: Some(file("ubuntu-26.04-live-server-amd64.iso", 2_900 << 20)),
+        all_time_bytes: 1_370 << 28,
+        all_time_files: 81,
+        first_record: Some(start - 40 * day),
+    };
+    app.set_section(1);
+    crate::app::stats::fill(&app.global::<crate::StatsState>(), &report, &f, &names, None);
+    save(window, "stats.png", 1180, 1500);
+    app.set_section(0);
+}
+
+fn render_logs(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    use saganak_domain::log::{LogCategory, LogEntry, LogLevel};
+    let names = crate::calendar::Names::new(&saganak_i18n::Texts::new("tr"));
+    let now = jiff::Timestamp::now().as_millisecond();
+    let entry = |id, ago: i64, level, category, message: &str, detail: Option<&str>| LogEntry {
+        id,
+        time: now - ago,
+        level,
+        category,
+        download_id: None,
+        title: Some("ubuntu-26.04-desktop-amd64.iso".into()),
+        message: message.into(),
+        detail: detail.map(str::to_owned),
+        repeat: if id == 2 { 3 } else { 1 },
+    };
+    let entries = vec![
+        entry(
+            1,
+            5_000,
+            LogLevel::Info,
+            LogCategory::Queue,
+            "Download finished: 4,10 GB in 3 min 40 s",
+            None,
+        ),
+        entry(
+            2,
+            60_000,
+            LogLevel::Warn,
+            LogCategory::Http,
+            "Server refused a connection (HTTP 429); retrying in 8 s",
+            Some("HTTP/1.1 429 Too Many Requests\nretry-after: 8"),
+        ),
+        entry(
+            3,
+            120_000,
+            LogLevel::Error,
+            LogCategory::Connection,
+            "Connection 3 failed: connection reset",
+            None,
+        ),
+        entry(
+            4,
+            90_000_000,
+            LogLevel::Debug,
+            LogCategory::Probe,
+            "Server supports ranges; size 4,10 GB",
+            Some("accept-ranges: bytes\ncontent-length: 4404019200"),
+        ),
+    ];
+    let expanded = std::collections::BTreeSet::from([2]);
+    app.set_section(2);
+    let s = app.global::<crate::LogState>();
+    s.set_loaded(true);
+    s.set_rows(ModelRc::new(VecModel::from(crate::app::logs::rows(
+        &entries, &expanded, &names,
+    ))));
+    save(window, "logs.png", 1180, 700);
+    app.set_section(0);
+}
+
+fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    let s = saganak_domain::settings::Settings::default();
+    let st = app.global::<crate::SettingsState>();
+    crate::app::settings_page::fill(
+        &st,
+        &s,
+        saganak_domain::agents::WINDOWS_USER_AGENT,
+        r"C:\Users\Ali\Downloads\Sağanak",
+    );
+    app.set_section(3);
+    for (category, name) in [
+        (0, "settings.png"),
+        (2, "settings-downloads.png"),
+        (3, "settings-network.png"),
+    ] {
+        st.set_category(category);
+        save(window, name, 1180, 760);
+    }
+    st.set_category(0);
+    app.set_section(0);
 }

@@ -1,0 +1,212 @@
+//! The log screen: queries the records for the chosen level and search, grouped by day.
+
+use std::cell::RefCell;
+use std::collections::BTreeSet;
+use std::rc::Rc;
+use std::time::Duration;
+
+use saganak_domain::log::{LogCategory, LogEntry, LogFilter, LogLevel};
+use slint::{ComponentHandle, ModelRc, VecModel};
+
+use super::{Presenter, later};
+use crate::calendar::{self, Names};
+use crate::{LogRow, LogState};
+
+const LEVELS: [LogLevel; 4] = [LogLevel::Debug, LogLevel::Info, LogLevel::Warn, LogLevel::Error];
+
+#[derive(Default)]
+struct Page {
+    entries: Vec<LogEntry>,
+    expanded: BTreeSet<i64>,
+    search: String,
+    debounce: Option<slint::Timer>,
+}
+
+thread_local! {
+    static PAGE: RefCell<Page> = RefCell::new(Page::default());
+}
+
+const fn level_code(l: LogLevel) -> i32 {
+    match l {
+        LogLevel::Debug => 0,
+        LogLevel::Info => 1,
+        LogLevel::Warn => 2,
+        LogLevel::Error => 3,
+    }
+}
+
+const fn category_code(c: LogCategory) -> i32 {
+    match c {
+        LogCategory::Queue => 0,
+        LogCategory::Probe => 1,
+        LogCategory::Connection => 2,
+        LogCategory::Http => 3,
+        LogCategory::Network => 4,
+        LogCategory::Storage => 5,
+        LogCategory::System => 6,
+    }
+}
+
+/// Day headers and records, newest first; `day` is 0 today, 1 yesterday, 2 an older date in `date`.
+pub fn rows(entries: &[LogEntry], expanded: &BTreeSet<i64>, names: &Names) -> Vec<LogRow> {
+    let today = calendar::today();
+    let mut out = Vec::with_capacity(entries.len() + 8);
+    let mut last = None;
+    for e in entries {
+        let Some(at) = calendar::local(e.time) else { continue };
+        let date = at.date();
+        if last != Some(date) {
+            last = Some(date);
+            let ago = (today - date).get_days();
+            out.push(LogRow {
+                header: true,
+                day: if ago == 0 {
+                    0
+                } else if ago == 1 {
+                    1
+                } else {
+                    2
+                },
+                date: names.medium(date).into(),
+                ..LogRow::default()
+            });
+        }
+        let detail = e.detail.as_deref().unwrap_or_default();
+        out.push(LogRow {
+            header: false,
+            id: i32::try_from(e.id).unwrap_or(0),
+            time: at.strftime("%H:%M:%S").to_string().into(),
+            level: level_code(e.level),
+            category: category_code(e.category),
+            repeat: i32::try_from(e.repeat).unwrap_or(0),
+            title: e.title.as_deref().unwrap_or_default().into(),
+            message: e.message.as_str().into(),
+            detail: detail.into(),
+            first_line: detail.lines().next().unwrap_or_default().into(),
+            expanded: expanded.contains(&e.id),
+            ..LogRow::default()
+        });
+    }
+    out
+}
+
+impl Presenter {
+    pub(super) fn refresh_logs(&self) {
+        let Some(w) = self.window() else { return };
+        if w.get_section() != 2 {
+            return;
+        }
+        let s = w.global::<LogState>();
+        let filter = LogFilter {
+            min_level: LEVELS[usize::try_from(s.get_level()).unwrap_or(0).min(3)],
+            search: PAGE.with_borrow(|p| p.search.clone()),
+            ..LogFilter::default()
+        };
+        let service = self.service.clone();
+        self.rt.spawn_blocking(move || {
+            let entries = service.logger().query(&filter);
+            later(move |p| p.logs_loaded(entries));
+        });
+    }
+
+    fn logs_loaded(&self, entries: Vec<LogEntry>) {
+        PAGE.with_borrow_mut(|p| p.entries = entries);
+        self.show_logs();
+    }
+
+    fn show_logs(&self) {
+        let Some(w) = self.window() else { return };
+        let names = Names::new(&self.texts);
+        let s = w.global::<LogState>();
+        PAGE.with_borrow(|p| {
+            s.set_loaded(true);
+            s.set_rows(ModelRc::new(VecModel::from(rows(&p.entries, &p.expanded, &names))));
+        });
+    }
+
+    pub(super) fn log_level_picked(&self, level: i32) {
+        if let Some(w) = self.window() {
+            w.global::<LogState>().set_level(level);
+        }
+        self.refresh_logs();
+    }
+
+    pub(super) fn log_search_edited(self: &Rc<Self>, text: String) {
+        let timer = slint::Timer::default();
+        let weak = Rc::downgrade(self);
+        timer.start(slint::TimerMode::SingleShot, Duration::from_millis(250), move || {
+            if let Some(p) = weak.upgrade() {
+                p.refresh_logs();
+            }
+        });
+        PAGE.with_borrow_mut(|p| {
+            p.search = text;
+            p.debounce = Some(timer);
+        });
+    }
+
+    pub(super) fn log_toggled(&self, id: i32) {
+        let id = i64::from(id);
+        PAGE.with_borrow_mut(|p| {
+            if !p.expanded.remove(&id) {
+                p.expanded.insert(id);
+            }
+        });
+        self.show_logs();
+    }
+
+    #[allow(clippy::unused_self)]
+    pub(super) fn log_copy(&self, id: i32) {
+        let text = PAGE.with_borrow(|p| {
+            p.entries.iter().find(|e| e.id == i64::from(id)).map(|e| {
+                let time = calendar::local(e.time).map_or_else(String::new, |z| z.strftime("%H:%M:%S").to_string());
+                let mut s = format!("{time} {}", e.message);
+                if let Some(d) = &e.detail {
+                    s.push('\n');
+                    s.push_str(d);
+                }
+                s
+            })
+        });
+        if let Some(text) = text {
+            crate::clipboard::set_text(&text);
+        }
+    }
+
+    pub(super) fn log_export(&self) {
+        let Some(w) = self.window() else { return };
+        let s = w.global::<LogState>();
+        let filter = LogFilter {
+            min_level: LEVELS[usize::try_from(s.get_level()).unwrap_or(0).min(3)],
+            search: PAGE.with_borrow(|p| p.search.clone()),
+            ..LogFilter::default()
+        };
+        let header = vec![format!("Sağanak {} · Windows", env!("CARGO_PKG_VERSION"))];
+        let dir = crate::platform::data_dir().join("exports");
+        let service = self.service.clone();
+        self.rt.spawn_blocking(move || {
+            if let Ok(path) = service.logger().export(&filter, &header, &dir) {
+                crate::platform::show_in_folder(&path);
+            }
+        });
+    }
+
+    pub(super) fn log_clear(&self) {
+        let service = self.service.clone();
+        self.rt.spawn(async move {
+            service.logger().clear().await;
+            later(|p| p.refresh_logs());
+        });
+    }
+}
+
+/// Reloads the open log screen whenever records are written.
+pub fn watch(presenter: &Rc<Presenter>) {
+    let mut version = presenter.service.logger().version();
+    presenter.rt.spawn(async move {
+        while version.changed().await.is_ok() {
+            later(|p| p.refresh_logs());
+            tokio::time::sleep(Duration::from_millis(500)).await;
+        }
+    });
+}

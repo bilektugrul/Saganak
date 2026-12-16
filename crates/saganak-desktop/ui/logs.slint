@@ -1,0 +1,261 @@
+import { ListView } from "std-widgets.slint";
+import { Theme, Type } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Icon, IconButton, Button, FilterChip, TextField, ContextMenu } from "components.slint";
+
+export struct LogRow {
+    header: bool,
+    // 0 today, 1 yesterday, 2 another day in `date`.
+    day: int,
+    date: string,
+    id: int,
+    time: string,
+    // 0 debug, 1 info, 2 warning, 3 error.
+    level: int,
+    category: int,
+    repeat: int,
+    title: string,
+    message: string,
+    detail: string,
+    first-line: string,
+    expanded: bool,
+}
+
+export global LogState {
+    in property <bool> loaded;
+    in-out property <int> level;
+    in property <[LogRow]> rows;
+    in-out property <bool> searching;
+    in-out property <bool> confirm-clear;
+    in property <bool> verbose;
+
+    callback level-picked(int);
+    callback search-edited(string);
+    callback toggle(int);
+    callback copy(int);
+    callback export();
+    callback clear();
+    callback verbose-toggled();
+}
+
+export global LogColors {
+    public pure function of(level: int) -> color {
+        if (level == 1) { return Theme.primary; }
+        if (level == 2) { return Theme.dark ? #FFB74D : #B26A00; }
+        if (level == 3) { return Theme.error; }
+        return Theme.outline;
+    }
+}
+
+component Dot inherits Rectangle {
+    in property <int> level;
+    width: 8px;
+    height: 8px;
+    border-radius: 4px;
+    background: LogColors.of(root.level);
+}
+
+component Entry inherits Rectangle {
+    in property <LogRow> item;
+    pure function category(c: int) -> string {
+        if (c == 0) { return @tr("Queue"); }
+        if (c == 1) { return @tr("Probe"); }
+        if (c == 2) { return @tr("Connection"); }
+        if (c == 3) { return "HTTP"; }
+        if (c == 4) { return @tr("Network"); }
+        if (c == 5) { return @tr("Storage"); }
+        return @tr("System");
+    }
+    height: root.item.header ? 40px : body.preferred-height + 1px;
+    background: touch.has-hover && !root.item.header ? Theme.on-surface.with-alpha(0.04) : transparent;
+    Text {
+        visible: root.item.header;
+        x: 16px;
+        text: root.item.day == 0 ? @tr("Today") : root.item.day == 1 ? @tr("Yesterday") : root.item.date;
+        color: Theme.primary;
+        font-size: Type.label-large;
+        font-weight: Type.medium;
+        vertical-alignment: center;
+    }
+    touch := TouchArea {
+        enabled: !root.item.header;
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) { LogState.copy(root.item.id); }
+        }
+        clicked => { if (root.item.detail != "") { LogState.toggle(root.item.id); } }
+    }
+    body := HorizontalLayout {
+        visible: !root.item.header;
+        y: 0;
+        height: self.preferred-height;
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 10px;
+        VerticalLayout {
+            padding-top: 6px;
+            alignment: start;
+            Dot { level: root.item.level; }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 2px;
+            alignment: start;
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Text { text: root.item.time; color: Theme.on-surface-variant; font-size: Type.label-small; font-family: "Consolas"; vertical-alignment: center; }
+                Rectangle {
+                    width: cat.preferred-width + 12px;
+                    height: 18px;
+                    border-radius: 4px;
+                    background: Theme.surface-container-highest;
+                    cat := Text { text: root.category(root.item.category); color: Theme.on-surface-variant; font-size: Type.label-small; }
+                }
+                if root.item.repeat > 1: Text { text: "×" + root.item.repeat; color: Theme.primary; font-size: Type.label-small; vertical-alignment: center; }
+            }
+            if root.item.title != "": Text { text: root.item.title; color: Theme.on-surface-variant; font-size: Type.label-medium; overflow: elide; }
+            Text {
+                text: root.item.message;
+                wrap: word-wrap;
+                color: root.item.level == 3 ? Theme.error : Theme.on-surface;
+                font-size: Type.body-medium;
+            }
+            if root.item.detail != "" && !root.item.expanded: Text {
+                text: root.item.first-line;
+                color: Theme.on-surface-variant;
+                font-size: Type.body-small;
+                overflow: elide;
+            }
+            if root.item.detail != "" && root.item.expanded: Rectangle {
+                border-radius: Theme.radius-small;
+                background: Theme.surface-container-highest;
+                height: detail.preferred-height + 16px;
+                detail := TextInput {
+                    x: 8px;
+                    width: parent.width - 16px;
+                    text: root.item.detail;
+                    read-only: true;
+                    wrap: word-wrap;
+                    color: Theme.on-surface-variant;
+                    font-size: Type.body-small;
+                    font-family: "Consolas";
+                    single-line: false;
+                }
+            }
+        }
+    }
+    Rectangle {
+        visible: !root.item.header;
+        x: 16px;
+        y: parent.height - 1px;
+        height: 1px;
+        width: parent.width - 16px;
+        background: Theme.outline-variant.with-alpha(0.3);
+    }
+}
+
+/// The general log: what each download and the app did, newest first.
+export component LogPane inherits Rectangle {
+    background: Theme.surface;
+    VerticalLayout {
+        HorizontalLayout {
+            height: 64px;
+            padding-left: 24px;
+            padding-right: 8px;
+            Text { horizontal-stretch: 1; text: @tr("Log"); color: Theme.on-surface; font-size: Type.title-large; vertical-alignment: center; }
+            IconButton {
+                y: 8px;
+                icon: Icons.search;
+                tooltip: @tr("Search log");
+                clicked => {
+                    LogState.searching = !LogState.searching;
+                    if (!LogState.searching) { LogState.search-edited(""); }
+                }
+            }
+            IconButton { y: 8px; icon: Icons.share; tooltip: @tr("Share"); clicked => { LogState.export(); } }
+            more := IconButton { y: 8px; icon: Icons.more-vert; tooltip: @tr("More"); clicked => { log-menu.show(); } }
+        }
+        if LogState.searching: HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            padding-bottom: 4px;
+            TextField { label: @tr("Search log"); edited(t) => { LogState.search-edited(t); } }
+        }
+        HorizontalLayout {
+            padding-left: 16px;
+            spacing: 8px;
+            alignment: start;
+            height: 40px;
+            FilterChip { y: 4px; text: @tr("All"); selected: LogState.level == 0; clicked => { LogState.level-picked(0); } }
+            FilterChip { y: 4px; text: @tr("Info"); selected: LogState.level == 1; clicked => { LogState.level-picked(1); } }
+            FilterChip { y: 4px; text: @tr("Warning"); selected: LogState.level == 2; clicked => { LogState.level-picked(2); } }
+            FilterChip { y: 4px; text: @tr("Error"); selected: LogState.level == 3; clicked => { LogState.level-picked(3); } }
+        }
+        if LogState.loaded && LogState.rows.length == 0: VerticalLayout {
+            vertical-stretch: 1;
+            alignment: center;
+            spacing: 8px;
+            Text { text: @tr("No entries yet"); horizontal-alignment: center; color: Theme.on-surface; font-size: Type.title-medium; }
+            Text {
+                text: @tr("The last 7 days are kept, up to 5,000 entries. Signatures and tokens in links are masked.");
+                horizontal-alignment: center;
+                wrap: word-wrap;
+                color: Theme.on-surface-variant;
+                font-size: Type.body-small;
+            }
+        }
+        if LogState.rows.length > 0: ListView {
+            vertical-stretch: 1;
+            for r in LogState.rows: Entry { item: r; }
+        }
+        if LogState.rows.length > 0: HorizontalLayout {
+            padding-left: 16px;
+            height: 32px;
+            Text {
+            text: @tr("The last 7 days are kept, up to 5,000 entries. Signatures and tokens in links are masked.");
+            color: Theme.on-surface-variant;
+            font-size: Type.body-small;
+            vertical-alignment: center;
+            }
+        }
+    }
+
+    log-menu := ContextMenu {
+        x: parent.width - self.width - 8px;
+        y: 56px;
+        width: 240px;
+        entries: [
+            { id: "verbose", text: @tr("Verbose log"), icon: LogState.verbose ? Icons.check-box : Icons.check-box-outline-blank },
+            { id: "clear", text: @tr("Clear log"), icon: Icons.delete-o },
+        ];
+        pick(id) => {
+            if (id == "verbose") { LogState.verbose-toggled(); } else if (id == "clear") { LogState.confirm-clear = true; }
+        }
+    }
+
+    if LogState.confirm-clear: Rectangle {
+        background: #00000052;
+        TouchArea { clicked => { LogState.confirm-clear = false; } }
+        Rectangle {
+            width: 400px;
+            height: inner.preferred-height;
+            border-radius: 28px;
+            background: Theme.surface-container-high;
+            TouchArea { }
+            inner := VerticalLayout {
+                padding: 24px;
+                spacing: 16px;
+                Text { text: @tr("Clear log"); color: Theme.on-surface; font-size: 24px; }
+                Text { text: @tr("These entries will be deleted permanently."); wrap: word-wrap; color: Theme.on-surface-variant; }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    Button { text: @tr("Cancel"); clicked => { LogState.confirm-clear = false; } }
+                    Button { text: @tr("Clear log"); clicked => { LogState.confirm-clear = false; LogState.clear(); } }
+                }
+            }
+        }
+    }
+}

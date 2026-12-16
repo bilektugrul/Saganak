@@ -19,6 +19,9 @@ use crate::theme::{self, Rgb};
 use crate::{AddState, AppWindow, DetailState, DownloadRow, SegmentBar, Theme};
 
 pub mod details;
+pub mod logs;
+pub mod settings_page;
+pub mod stats;
 pub mod streams;
 
 thread_local! {
@@ -117,6 +120,7 @@ pub fn ui_row(d: &Download, live: Option<&LiveStats>, selected: bool, f: &Format
 
 /// Colours, shapes and list options from the settings.
 pub fn apply_settings(w: &AppWindow, s: &Settings) {
+    w.global::<crate::LogState>().set_verbose(s.verbose_log);
     let scheme = theme::scheme(s.theme_mode, s.accent, w.get_system_dark());
     let t = w.global::<Theme>();
     t.set_dark(scheme.dark);
@@ -193,9 +197,12 @@ impl Presenter {
         PRESENTER.with(|cell| *cell.borrow_mut() = Some(Rc::clone(&p)));
         p.connect(window);
         p.apply_settings();
+        p.show_settings();
         p.state.borrow_mut().items = p.service.downloads();
         p.refresh();
         p.listen();
+        stats::watch(&p);
+        logs::watch(&p);
         p
     }
 
@@ -353,6 +360,7 @@ impl Presenter {
     fn settings_changed(&self, s: Settings) {
         *self.settings.borrow_mut() = s;
         self.apply_settings();
+        self.show_settings();
         self.refresh();
     }
 
@@ -667,6 +675,40 @@ impl Presenter {
         ));
         bind!(w, on, on_selected_changed, |p| p.show_detail());
         bind!(w, on, on_detail_page_changed, |p| p.detail_page_changed());
+        bind!(w, on, on_section_changed, |p| {
+            p.refresh_stats();
+            p.refresh_logs();
+        });
+        let se = w.global::<crate::SettingsState>();
+        bind!(se, on, on_set_bool, |p, k: SharedString, v: bool| p.setting_bool(&k, v));
+        bind!(se, on, on_set_int, |p, k: SharedString, v: i32| p.setting_int(&k, v));
+        bind!(se, on, on_set_text, |p, k: SharedString, v: SharedString| p
+            .setting_text(&k, &v));
+        bind!(se, on, on_change_location, |p| p.settings_change_location());
+        bind!(se, on, on_default_location, |p| p.settings_default_location());
+        bind!(se, on, on_reset, |p| p.settings_reset());
+        bind!(se, on, on_agent_select, |p, i: i32| p.agent_select(i));
+        bind!(se, on, on_agent_edit, |p, i: i32| p.agent_edit(i));
+        bind!(se, on, on_agent_delete, |p, i: i32| p.agent_delete(i));
+        bind!(se, on, on_agent_name_edited, |p| p.agent_name_edited());
+        bind!(se, on, on_agent_save, |p| p.agent_save());
+        let ls = w.global::<crate::LogState>();
+        bind!(ls, on, on_level_picked, |p, i: i32| p.log_level_picked(i));
+        bind!(ls, on, on_search_edited, |p, t: SharedString| p
+            .log_search_edited(t.to_string()));
+        bind!(ls, on, on_toggle, |p, id: i32| p.log_toggled(id));
+        bind!(ls, on, on_copy, |p, id: i32| p.log_copy(id));
+        bind!(ls, on, on_export, |p| p.log_export());
+        bind!(ls, on, on_clear, |p| p.log_clear());
+        bind!(ls, on, on_verbose_toggled, |p| {
+            p.service.update_settings(|s| s.verbose_log = !s.verbose_log);
+        });
+        let ss = w.global::<crate::StatsState>();
+        bind!(ss, on, on_period_picked, |p, i: i32| p.stats_period_picked(i));
+        bind!(ss, on, on_pick_day, |p| p.stats_pick_day());
+        bind!(ss, on, on_month_shift, |p, by: i32| p.stats_month_shift(by));
+        bind!(ss, on, on_day_picked, |p, i: i32| p.stats_day_picked(i));
+        bind!(ss, on, on_clear, |p| p.stats_clear());
         let st = w.global::<crate::StreamState>();
         bind!(st, on, on_back, |p| {
             if let Some(w) = p.window() {

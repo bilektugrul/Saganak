@@ -1,0 +1,656 @@
+import { Theme, Type } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Icon, IconButton, Button, ButtonKind, Slider, TextField, StateLayer } from "components.slint";
+
+export struct AgentItem {
+    name: string,
+    value: string,
+}
+
+export global SettingsState {
+    in-out property <int> category;
+    in property <int> theme-mode;
+    // 0 system, 1 Türkçe, 2 English.
+    in property <int> language;
+    in property <int> density;
+    in property <int> corner;
+    in property <bool> segment-map;
+    in property <bool> bits;
+    in property <int> accent;
+    in property <[color]> accents;
+    in property <int> max-concurrent;
+    in property <int> connections;
+    in property <int> retries;
+    in property <bool> restart-nonresumable;
+    in property <bool> auto-resume;
+    in property <bool> preallocate;
+    in property <bool> web-ready;
+    in property <bool> clipboard;
+    in property <int> delete-mode;
+    in property <string> speed-limit;
+    in property <bool> avoid-metered;
+    in property <bool> wired;
+    in property <bool> wifi;
+    in property <bool> http2;
+    in property <string> auto-agent;
+    in property <[AgentItem]> agents;
+    // -1 for the automatic identity.
+    in property <int> default-agent: -1;
+    in property <string> location;
+    in property <bool> custom-location;
+    in property <bool> category-dirs;
+    in property <int> conflict;
+    in property <bool> notify-each;
+    in property <string> version;
+
+    in-out property <bool> editing-agent;
+    // -1 while adding a new one.
+    in-out property <int> agent-index;
+    in-out property <string> agent-name;
+    in-out property <string> agent-value;
+    in property <bool> agent-name-taken;
+    in-out property <bool> confirm-reset;
+
+    callback set-bool(string, bool);
+    callback set-int(string, int);
+    callback set-text(string, string);
+    callback change-location();
+    callback default-location();
+    callback reset();
+    callback agent-select(int);
+    callback agent-edit(int);
+    callback agent-delete(int);
+    callback agent-name-edited();
+    callback agent-save();
+}
+
+component Switch inherits Rectangle {
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+    width: 52px;
+    height: 32px;
+    border-radius: 16px;
+    background: root.checked ? Theme.primary : Theme.surface-container-highest;
+    border-width: root.checked ? 0 : 2px;
+    border-color: Theme.outline;
+    opacity: root.enabled ? 1 : 0.38;
+    knob := Rectangle {
+        property <length> size: root.checked ? 24px : 16px;
+        width: self.size;
+        height: self.size;
+        border-radius: self.size / 2;
+        x: root.checked ? root.width - self.size - 4px : 8px;
+        y: (root.height - self.size) / 2;
+        background: root.checked ? Theme.on-primary : Theme.outline;
+        animate x, width, height { duration: 150ms; easing: ease-out; }
+        if root.checked: Icon {
+            size: 16px;
+            source: Icons.check;
+            colorize: Theme.primary;
+        }
+    }
+    TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.toggled(!root.checked); }
+    }
+}
+
+component ToggleRow inherits Rectangle {
+    in property <string> title;
+    in property <string> description;
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+    height: max(56px, row.preferred-height);
+    StateLayer { border-radius: 8px; hovered: touch.has-hover && root.enabled; pressed: touch.pressed; tint: Theme.on-surface; }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.toggled(!root.checked); }
+    }
+    row := HorizontalLayout {
+        padding-top: 8px;
+        padding-bottom: 8px;
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 16px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Text { text: root.title; color: Theme.on-surface; font-size: Type.body-large; wrap: word-wrap; }
+            if root.description != "": Text {
+                text: root.description;
+                color: Theme.on-surface-variant;
+                font-size: Type.body-small;
+                wrap: word-wrap;
+            }
+        }
+        Switch {
+            y: (parent.height - self.height) / 2;
+            checked: root.checked;
+            enabled: root.enabled;
+            toggled(v) => { root.toggled(v); }
+        }
+    }
+}
+
+component Label inherits Text {
+    color: Theme.on-surface;
+    font-size: Type.body-large;
+}
+
+component Segmented inherits HorizontalLayout {
+    in property <[string]> options;
+    in property <int> selected;
+    callback picked(int);
+    height: 40px;
+    for o[i] in root.options: Rectangle {
+        horizontal-stretch: 1;
+        border-width: 1px;
+        border-color: Theme.outline;
+        border-top-left-radius: i == 0 ? 20px : 0;
+        border-bottom-left-radius: i == 0 ? 20px : 0;
+        border-top-right-radius: i == root.options.length - 1 ? 20px : 0;
+        border-bottom-right-radius: i == root.options.length - 1 ? 20px : 0;
+        background: i == root.selected ? Theme.secondary-container : transparent;
+        HorizontalLayout {
+            alignment: center;
+            spacing: 6px;
+            if i == root.selected: Icon { size: 16px; y: (parent.height - self.height) / 2; source: Icons.check; colorize: Theme.on-secondary-container; }
+            Text {
+                text: o;
+                color: i == root.selected ? Theme.on-secondary-container : Theme.on-surface;
+                font-size: Type.label-large;
+                font-weight: Type.medium;
+                vertical-alignment: center;
+            }
+        }
+        TouchArea { mouse-cursor: pointer; clicked => { root.picked(i); } }
+    }
+}
+
+component SliderRow inherits VerticalLayout {
+    in property <string> title;
+    in property <int> minimum;
+    in property <int> maximum;
+    in property <int> value;
+    in property <string> suffix;
+    callback changed(int);
+    property <int> local: root.value;
+    HorizontalLayout {
+        Label { horizontal-stretch: 1; text: root.title; }
+        Text { text: slider.value + root.suffix; color: Theme.primary; font-size: Type.title-small; font-weight: Type.medium; }
+    }
+    slider := Slider {
+        minimum: root.minimum;
+        maximum: root.maximum;
+        value: root.value;
+        changed(v) => { root.changed(v); }
+    }
+}
+
+component RadioRow inherits Rectangle {
+    in property <string> title;
+    in property <string> description;
+    in property <bool> selected;
+    callback picked();
+    height: max(48px, row.preferred-height);
+    StateLayer { border-radius: 8px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.picked(); } }
+    row := HorizontalLayout {
+        padding: 6px;
+        spacing: 12px;
+        Icon {
+            y: (parent.height - self.height) / 2;
+            source: root.selected ? Icons.radio-button-checked : Icons.radio-button-unchecked;
+            colorize: root.selected ? Theme.primary : Theme.on-surface-variant;
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Text { text: root.title; color: Theme.on-surface; font-size: Type.body-large; }
+            if root.description != "": Text { text: root.description; color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
+        }
+        @children
+    }
+}
+
+component CheckLine inherits Rectangle {
+    in property <string> text;
+    in property <bool> checked;
+    callback toggled(bool);
+    height: 40px;
+    StateLayer { border-radius: 8px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.toggled(!root.checked); } }
+    HorizontalLayout {
+        padding-left: 6px;
+        spacing: 12px;
+        Icon {
+            y: (parent.height - self.height) / 2;
+            source: root.checked ? Icons.check-box : Icons.check-box-outline-blank;
+            colorize: root.checked ? Theme.primary : Theme.on-surface-variant;
+        }
+        Text { horizontal-stretch: 1; text: root.text; color: Theme.on-surface; font-size: Type.body-large; vertical-alignment: center; }
+    }
+}
+
+component Group inherits VerticalLayout {
+    in property <string> title;
+    in property <string> description;
+    spacing: 4px;
+    Label { text: root.title; }
+    if root.description != "": Text { text: root.description; color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
+    @children
+}
+
+component CategoryItem inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> selected;
+    callback clicked();
+    height: 44px;
+    border-radius: 22px;
+    background: root.selected ? Theme.secondary-container : transparent;
+    StateLayer { border-radius: 22px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    HorizontalLayout {
+        padding-left: 16px;
+        spacing: 12px;
+        Icon {
+            y: (parent.height - self.height) / 2;
+            source: root.icon;
+            colorize: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
+        }
+        Text {
+            text: root.text;
+            color: root.selected ? Theme.on-secondary-container : Theme.on-surface;
+            font-size: Type.label-large;
+            font-weight: Type.medium;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component Appearance inherits VerticalLayout {
+    spacing: 14px;
+    Group {
+        title: @tr("Theme");
+        Segmented {
+            options: [@tr("System"), @tr("Light"), @tr("Dark"), @tr("AMOLED")];
+            selected: SettingsState.theme-mode;
+            picked(i) => { SettingsState.set-int("theme", i); }
+        }
+    }
+    Group {
+        title: @tr("Language");
+        Segmented {
+            options: [@tr("System"), "Türkçe", "English"];
+            selected: SettingsState.language;
+            picked(i) => { SettingsState.set-int("language", i); }
+        }
+    }
+    Group {
+        title: @tr("List density");
+        Segmented {
+            options: [@tr("Comfortable"), @tr("Compact")];
+            selected: SettingsState.density;
+            picked(i) => { SettingsState.set-int("density", i); }
+        }
+    }
+    SliderRow {
+        title: @tr("Corner radius");
+        minimum: 0;
+        maximum: 32;
+        value: SettingsState.corner;
+        suffix: " px";
+        changed(v) => { SettingsState.set-int("corner", v); }
+    }
+    ToggleRow {
+        title: @tr("Segment map");
+        description: @tr("Show each connection's progress in the list");
+        checked: SettingsState.segment-map;
+        toggled(v) => { SettingsState.set-bool("segment-map", v); }
+    }
+    ToggleRow {
+        title: @tr("Show speed in bit/s");
+        description: @tr("E.g. 80 Mbit/s instead of 10 MB/s");
+        checked: SettingsState.bits;
+        toggled(v) => { SettingsState.set-bool("bits", v); }
+    }
+}
+
+component Colors inherits VerticalLayout {
+    spacing: 14px;
+    Group {
+        title: @tr("Accent color");
+        HorizontalLayout {
+            spacing: 10px;
+            alignment: start;
+            height: 48px;
+            for c[i] in SettingsState.accents: Rectangle {
+                width: 40px;
+                height: 40px;
+                y: 4px;
+                border-radius: 20px;
+                background: c;
+                border-width: SettingsState.accent == i ? 3px : 0;
+                border-color: Theme.on-surface;
+                if SettingsState.accent == i: Icon { source: Icons.check; colorize: white; }
+                TouchArea { mouse-cursor: pointer; clicked => { SettingsState.set-int("accent", i); } }
+            }
+        }
+    }
+}
+
+component Downloads inherits VerticalLayout {
+    spacing: 14px;
+    SliderRow {
+        title: @tr("Simultaneous downloads");
+        minimum: 1;
+        maximum: 10;
+        value: SettingsState.max-concurrent;
+        changed(v) => { SettingsState.set-int("max-concurrent", v); }
+    }
+    SliderRow {
+        title: @tr("Default connections");
+        minimum: 1;
+        maximum: 32;
+        value: SettingsState.connections;
+        changed(v) => { SettingsState.set-int("connections", v); }
+    }
+    SliderRow {
+        title: @tr("Automatic retries");
+        minimum: 0;
+        maximum: 20;
+        value: SettingsState.retries;
+        changed(v) => { SettingsState.set-int("retries", v); }
+    }
+    ToggleRow {
+        title: @tr("Restart non-resumable downloads");
+        description: @tr("Start over automatically if the connection drops");
+        checked: SettingsState.restart-nonresumable;
+        toggled(v) => { SettingsState.set-bool("restart-nonresumable", v); }
+    }
+    ToggleRow {
+        title: @tr("Resume unfinished downloads");
+        description: @tr("When the app starts again");
+        checked: SettingsState.auto-resume;
+        toggled(v) => { SettingsState.set-bool("auto-resume", v); }
+    }
+    ToggleRow {
+        title: @tr("Preallocate space");
+        description: @tr("Fails at the start if there is not enough space");
+        checked: SettingsState.preallocate;
+        toggled(v) => { SettingsState.set-bool("preallocate", v); }
+    }
+    ToggleRow {
+        title: @tr("Make videos web-ready");
+        description: @tr("When merging a stream, moves the video's index to the start of the file so a browser or web server can start playing it before it fully loads. Not needed for playing on your computer or phone; it rewrites the whole file once more, so merging takes longer and briefly needs as much free space again as the video.");
+        checked: SettingsState.web-ready;
+        toggled(v) => { SettingsState.set-bool("web-ready", v); }
+    }
+    ToggleRow {
+        title: @tr("Clipboard detection");
+        description: @tr("Offer to download a link on the clipboard");
+        checked: SettingsState.clipboard;
+        toggled(v) => { SettingsState.set-bool("clipboard", v); }
+    }
+    Group {
+        title: @tr("Default choice when deleting");
+        description: @tr("Which option is preselected when you delete; you can still change it in the dialog.");
+        RadioRow {
+            title: @tr("Download record only");
+            description: @tr("Removed from the list; the downloaded file stays on the device.");
+            selected: SettingsState.delete-mode == 0;
+            picked => { SettingsState.set-int("delete-mode", 0); }
+        }
+        RadioRow {
+            title: @tr("Record and files");
+            description: @tr("Removed from the list and the files are deleted.");
+            selected: SettingsState.delete-mode == 1;
+            picked => { SettingsState.set-int("delete-mode", 1); }
+        }
+        RadioRow {
+            title: @tr("Files only");
+            description: @tr("Files are deleted; the record stays in the list so you can download it again.");
+            selected: SettingsState.delete-mode == 2;
+            picked => { SettingsState.set-int("delete-mode", 2); }
+        }
+    }
+}
+
+component Network inherits VerticalLayout {
+    spacing: 14px;
+    TextField {
+        label: @tr("Total speed limit (KB/s)");
+        text: SettingsState.speed-limit;
+        supporting: @tr("Empty or 0 = unlimited");
+        edited(t) => { SettingsState.set-text("speed-limit", t); }
+    }
+    ToggleRow {
+        title: @tr("Don't download on metered connections");
+        description: @tr("Downloads wait on capped connections (mobile data, a phone hotspot, or a network set as metered in Windows).");
+        checked: SettingsState.avoid-metered;
+        toggled(v) => { SettingsState.set-bool("avoid-metered", v); }
+    }
+    Group {
+        title: @tr("Allowed connections");
+        description: @tr("Downloads wait on unchecked connection types.");
+        CheckLine { text: @tr("Wired"); checked: SettingsState.wired; toggled(v) => { SettingsState.set-bool("wired", v); } }
+        CheckLine { text: @tr("Wi-Fi"); checked: SettingsState.wifi; toggled(v) => { SettingsState.set-bool("wifi", v); } }
+    }
+    ToggleRow {
+        title: @tr("Use HTTP/2");
+        description: @tr("When off, each connection opens its own TCP connection (usually faster)");
+        checked: SettingsState.http2;
+        toggled(v) => { SettingsState.set-bool("http2", v); }
+    }
+    Group {
+        title: @tr("User agents");
+        description: @tr("The browser identity (User-Agent) sent to servers. The selected one is the default for new downloads; it can be changed per download in the add window.");
+        RadioRow {
+            title: @tr("Automatic");
+            description: SettingsState.auto-agent;
+            selected: SettingsState.default-agent < 0;
+            picked => { SettingsState.agent-select(-1); }
+        }
+        for a[i] in SettingsState.agents: RadioRow {
+            title: a.name;
+            description: a.value;
+            selected: SettingsState.default-agent == i;
+            picked => { SettingsState.agent-select(i); }
+            IconButton { y: (parent.height - self.height) / 2; icon: Icons.edit-o; tooltip: @tr("Edit user agent"); clicked => { SettingsState.agent-edit(i); } }
+            IconButton { y: (parent.height - self.height) / 2; icon: Icons.delete-o; tooltip: @tr("Delete"); clicked => { SettingsState.agent-delete(i); } }
+        }
+        HorizontalLayout {
+            alignment: start;
+            Button { has-icon: true; icon: Icons.add; text: @tr("Add user agent"); clicked => { SettingsState.agent-edit(-1); } }
+        }
+    }
+}
+
+component Storage inherits VerticalLayout {
+    spacing: 14px;
+    Group {
+        title: @tr("Default location");
+        Text { text: SettingsState.location; color: Theme.on-surface-variant; font-size: Type.body-medium; wrap: word-wrap; }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            Button { kind: ButtonKind.tonal; has-icon: true; icon: Icons.folder-open-o; text: @tr("Change"); clicked => { SettingsState.change-location(); } }
+            if SettingsState.custom-location: Button { text: @tr("Use the default folder"); clicked => { SettingsState.default-location(); } }
+        }
+    }
+    ToggleRow {
+        title: @tr("Category subfolders");
+        description: @tr("Sort into Video, Music, Documents… folders");
+        checked: SettingsState.category-dirs;
+        toggled(v) => { SettingsState.set-bool("category-dirs", v); }
+    }
+    Group {
+        title: @tr("If a file with the same name exists");
+        Segmented {
+            options: [@tr("Rename"), @tr("Overwrite")];
+            selected: SettingsState.conflict;
+            picked(i) => { SettingsState.set-int("conflict", i); }
+        }
+    }
+}
+
+component Notifications inherits VerticalLayout {
+    spacing: 14px;
+    ToggleRow {
+        title: @tr("Notification per download");
+        description: @tr("Show a notification when each download finishes or fails");
+        checked: SettingsState.notify-each;
+        toggled(v) => { SettingsState.set-bool("notify-each", v); }
+    }
+}
+
+component About inherits VerticalLayout {
+    spacing: 8px;
+    HorizontalLayout {
+        spacing: 16px;
+        Image { width: 56px; height: 56px; source: @image-url("../assets/saganak.svg"); }
+        VerticalLayout {
+            alignment: center;
+            Text { text: "Sağanak"; color: Theme.on-surface; font-size: Type.title-large; }
+            Text { text: @tr("Version {}", SettingsState.version); color: Theme.on-surface-variant; font-size: Type.body-medium; }
+        }
+    }
+    Text {
+        text: @tr("Licensed under CC BY-NC-SA 4.0: free to use, modify and share for non-commercial purposes.");
+        wrap: word-wrap;
+        color: Theme.on-surface-variant;
+        font-size: Type.body-small;
+    }
+}
+
+/// Settings by category: the categories on the left, the chosen one on the right.
+export component SettingsPane inherits Rectangle {
+    background: Theme.surface;
+    pure function title(i: int) -> string {
+        if (i == 0) { return @tr("Appearance"); }
+        if (i == 1) { return @tr("Colors"); }
+        if (i == 2) { return @tr("Downloads"); }
+        if (i == 3) { return @tr("Network"); }
+        if (i == 4) { return @tr("Storage"); }
+        if (i == 5) { return @tr("Notifications"); }
+        return @tr("About");
+    }
+    HorizontalLayout {
+        VerticalLayout {
+            width: 260px;
+            padding: 12px;
+            spacing: 2px;
+            alignment: start;
+            HorizontalLayout { padding-left: 12px; height: 52px; Text { text: @tr("Settings"); color: Theme.on-surface; font-size: Type.title-large; vertical-alignment: center; } }
+            CategoryItem { text: root.title(0); icon: Icons.dark-mode-o; selected: SettingsState.category == 0; clicked => { SettingsState.category = 0; } }
+            CategoryItem { text: root.title(1); icon: Icons.palette-o; selected: SettingsState.category == 1; clicked => { SettingsState.category = 1; } }
+            CategoryItem { text: root.title(2); icon: Icons.download-o; selected: SettingsState.category == 2; clicked => { SettingsState.category = 2; } }
+            CategoryItem { text: root.title(3); icon: Icons.wifi-o; selected: SettingsState.category == 3; clicked => { SettingsState.category = 3; } }
+            CategoryItem { text: root.title(4); icon: Icons.folder-o; selected: SettingsState.category == 4; clicked => { SettingsState.category = 4; } }
+            CategoryItem { text: root.title(5); icon: Icons.notifications-o; selected: SettingsState.category == 5; clicked => { SettingsState.category = 5; } }
+            CategoryItem { text: root.title(6); icon: Icons.info-o; selected: SettingsState.category == 6; clicked => { SettingsState.category = 6; } }
+        }
+        Rectangle { width: 1px; background: Theme.outline-variant.with-alpha(0.5); }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            HorizontalLayout {
+                height: 64px;
+                padding-left: 24px;
+                Text { text: root.title(SettingsState.category); color: Theme.on-surface; font-size: Type.title-large; vertical-alignment: center; }
+            }
+            flick := Flickable {
+                vertical-stretch: 1;
+                content-height: body.preferred-height;
+                body := VerticalLayout {
+                    x: 0;
+                    width: min(flick.width, 760px);
+                    padding-left: 24px;
+                    padding-right: 24px;
+                    padding-bottom: 24px;
+                    spacing: 14px;
+                    if SettingsState.category == 0: Appearance { }
+                    if SettingsState.category == 1: Colors { }
+                    if SettingsState.category == 2: Downloads { }
+                    if SettingsState.category == 3: Network { }
+                    if SettingsState.category == 4: Storage { }
+                    if SettingsState.category == 5: Notifications { }
+                    if SettingsState.category == 6: About { }
+                    if SettingsState.category != 6: HorizontalLayout {
+                        padding-top: 16px;
+                        alignment: start;
+                        Button {
+                            kind: ButtonKind.outlined;
+                            has-icon: true;
+                            icon: Icons.restart-alt-o;
+                            text: @tr("Reset to defaults");
+                            clicked => { SettingsState.confirm-reset = true; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if SettingsState.confirm-reset: Rectangle {
+        background: #00000052;
+        TouchArea { clicked => { SettingsState.confirm-reset = false; } }
+        Rectangle {
+            width: 400px;
+            height: reset.preferred-height;
+            border-radius: 28px;
+            background: Theme.surface-container-high;
+            TouchArea { }
+            reset := VerticalLayout {
+                padding: 24px;
+                spacing: 16px;
+                Text { text: @tr("Reset {} settings to their defaults?", root.title(SettingsState.category)); wrap: word-wrap; color: Theme.on-surface; }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    Button { text: @tr("Cancel"); clicked => { SettingsState.confirm-reset = false; } }
+                    Button { text: @tr("Reset to defaults"); clicked => { SettingsState.confirm-reset = false; SettingsState.reset(); } }
+                }
+            }
+        }
+    }
+
+    if SettingsState.editing-agent: Rectangle {
+        background: #00000052;
+        TouchArea { clicked => { SettingsState.editing-agent = false; } }
+        Rectangle {
+            width: 480px;
+            height: agent.preferred-height;
+            border-radius: 28px;
+            background: Theme.surface-container-high;
+            TouchArea { }
+            agent := VerticalLayout {
+                padding: 24px;
+                spacing: 12px;
+                Text { text: SettingsState.agent-index < 0 ? @tr("Add user agent") : @tr("Edit user agent"); color: Theme.on-surface; font-size: 24px; }
+                TextField {
+                    label: @tr("Name");
+                    text <=> SettingsState.agent-name;
+                    error: SettingsState.agent-name-taken;
+                    supporting: SettingsState.agent-name-taken ? @tr("A user agent with this name already exists") : "";
+                    edited => { SettingsState.agent-name-edited(); }
+                }
+                TextField { label: "User-Agent"; text <=> SettingsState.agent-value; multiline: true; }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    Button { text: @tr("Cancel"); clicked => { SettingsState.editing-agent = false; } }
+                    Button {
+                        text: @tr("OK");
+                        enabled: SettingsState.agent-name != "" && SettingsState.agent-value != "" && !SettingsState.agent-name-taken;
+                        clicked => { SettingsState.agent-save(); }
+                    }
+                }
+            }
+        }
+    }
+}

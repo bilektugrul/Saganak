@@ -6,8 +6,11 @@ import { DownloadsPane, DownloadRow, Labels } from "downloads.slint";
 import { AddDialog, AddState, Pick, ScheduleDialog } from "add.slint";
 import { DetailPane, DetailState, PartRow, RefreshDialog, LimitsDialog, ChecksumDialog } from "detail.slint";
 import { StreamPane, SourcesPane, StreamState, SegmentRow, TimelineRun, SourceCard } from "stream.slint";
+import { StatsPane, StatsState, ChartBar, RankRow, DayCell } from "stats.slint";
+import { LogPane, LogState, LogRow } from "logs.slint";
+import { SettingsPane, SettingsState, AgentItem } from "settings.slint";
 
-export { Theme, Icons, Labels, DownloadRow, AddState, Pick, DetailState, PartRow, StreamState, SegmentRow, TimelineRun, SourceCard }
+export { Theme, Icons, Labels, DownloadRow, AddState, Pick, DetailState, PartRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, SettingsState, AgentItem }
 
 component RailItem inherits Rectangle {
     in property <string> text;
@@ -126,6 +129,8 @@ export component AppWindow inherits Window {
     out property <bool> system-dark: Palette.color-scheme == ColorScheme.dark;
     // 0 downloads, 1 statistics, 2 logs, 3 settings.
     in-out property <int> section: 0;
+    callback section-changed();
+    changed section => { root.section-changed(); }
     in-out property <int> selected-id: -1;
     // 0 details, 1 stream manager, 2 mirror details.
     in-out property <int> detail-page: 0;
@@ -243,9 +248,15 @@ export component AppWindow inherits Window {
             }
             Rectangle {
                 horizontal-stretch: 1;
+                max-width: 100000px;
                 background: Theme.surface;
+            if root.section == 1: StatsPane { width: parent.width; height: parent.height; }
+            if root.section == 2: LogPane { width: parent.width; height: parent.height; }
+            if root.section == 3: SettingsPane { width: parent.width; height: parent.height; }
             Rectangle {
                 visible: root.section == 0;
+                width: parent.width;
+                height: parent.height;
             HorizontalLayout {
                 pane := DownloadsPane {
                     width: 460px;
@@ -293,15 +304,19 @@ export component AppWindow inherits Window {
                 }
                 if root.selected-id >= 0 && root.detail-page == 0: DetailPane {
                     horizontal-stretch: 1;
+                    max-width: 100000px;
                 }
                 if root.selected-id >= 0 && root.detail-page == 1: StreamPane {
                     horizontal-stretch: 1;
+                    max-width: 100000px;
                 }
                 if root.selected-id >= 0 && root.detail-page == 2: SourcesPane {
                     horizontal-stretch: 1;
+                    max-width: 100000px;
                 }
                 if root.selected-id < 0: Rectangle {
                     horizontal-stretch: 1;
+                    max-width: 100000px;
                     background: Theme.surface;
                     VerticalLayout {
                         alignment: center;

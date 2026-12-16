@@ -1,0 +1,368 @@
+//! The settings screen: shows the settings and writes each change through the service.
+
+use saganak_domain::download::StorageKind;
+use saganak_domain::network::NetType;
+use saganak_domain::settings::{ConflictPolicy, DeleteMode, ListDensity, Settings, ThemeMode, UserAgentPreset};
+use slint::{Color, ComponentHandle, ModelRc, SharedString, VecModel};
+
+use super::Presenter;
+use crate::theme::ACCENTS;
+use crate::{AgentItem, SettingsState};
+
+const THEMES: [ThemeMode; 4] = [ThemeMode::System, ThemeMode::Light, ThemeMode::Dark, ThemeMode::Amoled];
+const DELETE_MODES: [DeleteMode; 3] = [DeleteMode::Record, DeleteMode::RecordAndFiles, DeleteMode::Files];
+const LANGUAGES: [Option<&str>; 3] = [None, Some("tr"), Some("en")];
+
+fn index_of<T: PartialEq>(list: &[T], value: &T) -> i32 {
+    list.iter()
+        .position(|x| x == value)
+        .and_then(|i| i32::try_from(i).ok())
+        .unwrap_or(0)
+}
+
+fn pick<T: Copy>(list: &[T], i: i32) -> Option<T> {
+    usize::try_from(i).ok().and_then(|i| list.get(i).copied())
+}
+
+/// Identities are stored line by line, so tabs and line breaks become spaces.
+fn clean(text: &str) -> String {
+    text.split(['\t', '\r', '\n'])
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+        .trim()
+        .to_owned()
+}
+
+/// The settings of one category back at their defaults.
+pub fn reset(category: i32, mut s: Settings) -> Settings {
+    let d = Settings::default();
+    match category {
+        0 => {
+            s.theme_mode = d.theme_mode;
+            s.language = d.language;
+            s.density = d.density;
+            s.corner_radius = d.corner_radius;
+            s.show_segment_map = d.show_segment_map;
+            s.speed_in_bits = d.speed_in_bits;
+        }
+        1 => s.accent = d.accent,
+        2 => {
+            s.max_concurrent = d.max_concurrent;
+            s.default_connections = d.default_connections;
+            s.auto_retries = d.auto_retries;
+            s.restart_non_resumable = d.restart_non_resumable;
+            s.auto_resume = d.auto_resume;
+            s.preallocate = d.preallocate;
+            s.web_ready_video = d.web_ready_video;
+            s.clipboard_detection = d.clipboard_detection;
+            s.delete_mode = d.delete_mode;
+        }
+        3 => {
+            s.global_speed_limit = d.global_speed_limit;
+            s.network = d.network;
+            s.use_http2 = d.use_http2;
+            s.user_agents = d.user_agents;
+            s.default_user_agent = d.default_user_agent;
+        }
+        4 => {
+            s.storage_kind = d.storage_kind;
+            s.storage_dir = d.storage_dir;
+            s.category_subfolders = d.category_subfolders;
+            s.conflict_policy = d.conflict_policy;
+        }
+        5 => s.notify_per_download = d.notify_per_download,
+        _ => {}
+    }
+    s
+}
+
+fn set_bool(s: &mut Settings, key: &str, v: bool) {
+    match key {
+        "segment-map" => s.show_segment_map = v,
+        "bits" => s.speed_in_bits = v,
+        "restart-nonresumable" => s.restart_non_resumable = v,
+        "auto-resume" => s.auto_resume = v,
+        "preallocate" => s.preallocate = v,
+        "web-ready" => s.web_ready_video = v,
+        "clipboard" => s.clipboard_detection = v,
+        "avoid-metered" => s.network.avoid_metered = v,
+        "http2" => s.use_http2 = v,
+        "category-dirs" => s.category_subfolders = v,
+        "notify-each" => s.notify_per_download = v,
+        "wired" | "wifi" => {
+            let kind = if key == "wired" { NetType::Wired } else { NetType::Wifi };
+            if v {
+                s.network.types.insert(kind);
+            } else {
+                s.network.types.remove(&kind);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn set_int(s: &mut Settings, key: &str, v: i32) {
+    let small = |v: i32| u8::try_from(v).unwrap_or(0);
+    match key {
+        "theme" => s.theme_mode = pick(&THEMES, v).unwrap_or(ThemeMode::System),
+        "language" => s.language = pick(&LANGUAGES, v).flatten().map(str::to_owned),
+        "density" => {
+            s.density = if v == 1 {
+                ListDensity::Compact
+            } else {
+                ListDensity::Comfortable
+            }
+        }
+        "corner" => s.corner_radius = small(v),
+        "accent" => s.accent = u32::try_from(v).unwrap_or(0),
+        "max-concurrent" => s.max_concurrent = small(v).max(1),
+        "connections" => s.default_connections = u16::try_from(v).unwrap_or(8).max(1),
+        "retries" => s.auto_retries = small(v),
+        "delete-mode" => s.delete_mode = pick(&DELETE_MODES, v).unwrap_or(DeleteMode::Record),
+        "conflict" => {
+            s.conflict_policy = if v == 1 {
+                ConflictPolicy::Overwrite
+            } else {
+                ConflictPolicy::Rename
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Puts the settings into the settings screen's properties.
+pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location: &str) {
+    st.set_theme_mode(index_of(&THEMES, &s.theme_mode));
+    st.set_language(index_of(&LANGUAGES, &s.language.as_deref()));
+    st.set_density(i32::from(s.density == ListDensity::Compact));
+    st.set_corner(i32::from(s.corner_radius));
+    st.set_segment_map(s.show_segment_map);
+    st.set_bits(s.speed_in_bits);
+    st.set_accent(i32::try_from(s.accent).unwrap_or(0));
+    st.set_accents(ModelRc::new(VecModel::from(
+        ACCENTS
+            .iter()
+            .map(|c| Color::from_argb_encoded(0xFF00_0000 | c))
+            .collect::<Vec<_>>(),
+    )));
+    st.set_max_concurrent(i32::from(s.max_concurrent));
+    st.set_connections(i32::from(s.default_connections));
+    st.set_retries(i32::from(s.auto_retries));
+    st.set_restart_nonresumable(s.restart_non_resumable);
+    st.set_auto_resume(s.auto_resume);
+    st.set_preallocate(s.preallocate);
+    st.set_web_ready(s.web_ready_video);
+    st.set_clipboard(s.clipboard_detection);
+    st.set_delete_mode(index_of(&DELETE_MODES, &s.delete_mode));
+    st.set_speed_limit(
+        if s.global_speed_limit > 0 {
+            (s.global_speed_limit / 1024).to_string()
+        } else {
+            String::new()
+        }
+        .into(),
+    );
+    st.set_avoid_metered(s.network.avoid_metered);
+    st.set_wired(s.network.types.contains(&NetType::Wired));
+    st.set_wifi(s.network.types.contains(&NetType::Wifi));
+    st.set_http2(s.use_http2);
+    st.set_auto_agent(platform_agent.into());
+    st.set_agents(ModelRc::new(VecModel::from(
+        s.user_agents
+            .iter()
+            .map(|a| AgentItem {
+                name: a.name.as_str().into(),
+                value: a.value.as_str().into(),
+            })
+            .collect::<Vec<_>>(),
+    )));
+    st.set_default_agent(
+        s.default_user_agent
+            .as_ref()
+            .and_then(|n| s.user_agents.iter().position(|a| &a.name == n))
+            .and_then(|i| i32::try_from(i).ok())
+            .unwrap_or(-1),
+    );
+    st.set_location(location.into());
+    st.set_custom_location(s.storage_kind == StorageKind::Path && s.storage_dir.is_some());
+    st.set_category_dirs(s.category_subfolders);
+    st.set_conflict(i32::from(s.conflict_policy == ConflictPolicy::Overwrite));
+    st.set_notify_each(s.notify_per_download);
+    st.set_version(env!("CARGO_PKG_VERSION").into());
+}
+
+impl Presenter {
+    pub(super) fn show_settings(&self) {
+        let Some(w) = self.window() else { return };
+        let s = self.settings.borrow().clone();
+        let location = match (s.storage_kind, &s.storage_dir) {
+            (StorageKind::Path, Some(dir)) => dir.clone(),
+            _ => self.adding.default_dir().display().to_string(),
+        };
+        let agent = saganak_domain::agents::for_platform(crate::platform::DesktopPlatform::NAME);
+        fill(&w.global::<SettingsState>(), &s, agent, &location);
+    }
+
+    pub(super) fn setting_bool(&self, key: &str, v: bool) {
+        self.service.update_settings(|s| set_bool(s, key, v));
+    }
+
+    pub(super) fn setting_int(&self, key: &str, v: i32) {
+        let after = self.service.update_settings(|s| set_int(s, key, v));
+        if key == "language" {
+            let tag = after
+                .language
+                .clone()
+                .or_else(sys_locale::get_locale)
+                .unwrap_or_else(|| "en".to_owned());
+            let primary = tag.split(['-', '_']).next().unwrap_or_default().to_ascii_lowercase();
+            let _ = slint::select_bundled_translation(&primary);
+        }
+    }
+
+    pub(super) fn setting_text(&self, key: &str, v: &str) {
+        if key == "speed-limit" {
+            let kb: u64 = v
+                .chars()
+                .filter(char::is_ascii_digit)
+                .take(8)
+                .collect::<String>()
+                .parse()
+                .unwrap_or(0);
+            self.service.update_settings(|s| s.global_speed_limit = kb * 1024);
+        }
+    }
+
+    pub(super) fn settings_reset(&self) {
+        let Some(w) = self.window() else { return };
+        let category = w.global::<SettingsState>().get_category();
+        let after = self.service.update_settings(|s| *s = reset(category, s.clone()));
+        if category == 0 {
+            let tag = after
+                .language
+                .clone()
+                .or_else(sys_locale::get_locale)
+                .unwrap_or_else(|| "en".to_owned());
+            let _ = slint::select_bundled_translation(tag.split(['-', '_']).next().unwrap_or_default());
+        }
+    }
+
+    pub(super) fn settings_change_location(&self) {
+        if let Some(dir) = rfd::FileDialog::new().pick_folder() {
+            let dir = dir.display().to_string();
+            self.service.update_settings(|s| {
+                s.storage_kind = StorageKind::Path;
+                s.storage_dir = Some(dir);
+            });
+        }
+    }
+
+    pub(super) fn settings_default_location(&self) {
+        self.service.update_settings(|s| {
+            s.storage_kind = StorageKind::Default;
+            s.storage_dir = None;
+        });
+    }
+
+    pub(super) fn agent_select(&self, i: i32) {
+        self.service.update_settings(|s| {
+            s.default_user_agent = usize::try_from(i)
+                .ok()
+                .and_then(|i| s.user_agents.get(i))
+                .map(|a| a.name.clone());
+        });
+    }
+
+    pub(super) fn agent_edit(&self, i: i32) {
+        let Some(w) = self.window() else { return };
+        let st = w.global::<SettingsState>();
+        let current = usize::try_from(i)
+            .ok()
+            .and_then(|i| self.settings.borrow().user_agents.get(i).cloned());
+        st.set_agent_index(if current.is_some() { i } else { -1 });
+        st.set_agent_name(
+            current
+                .as_ref()
+                .map_or_else(SharedString::new, |a| a.name.as_str().into()),
+        );
+        st.set_agent_value(
+            current
+                .as_ref()
+                .map_or_else(SharedString::new, |a| a.value.as_str().into()),
+        );
+        st.set_agent_name_taken(false);
+        st.set_editing_agent(true);
+    }
+
+    pub(super) fn agent_name_edited(&self) {
+        let Some(w) = self.window() else { return };
+        let st = w.global::<SettingsState>();
+        let name = clean(&st.get_agent_name());
+        let index = usize::try_from(st.get_agent_index()).ok();
+        let taken = self
+            .settings
+            .borrow()
+            .user_agents
+            .iter()
+            .enumerate()
+            .any(|(j, a)| Some(j) != index && a.name == name);
+        st.set_agent_name_taken(taken);
+    }
+
+    pub(super) fn agent_save(&self) {
+        let Some(w) = self.window() else { return };
+        let st = w.global::<SettingsState>();
+        let saved = UserAgentPreset::new(clean(&st.get_agent_name()), clean(&st.get_agent_value()));
+        if saved.name.is_empty() || saved.value.is_empty() || st.get_agent_name_taken() {
+            return;
+        }
+        let index = usize::try_from(st.get_agent_index()).ok();
+        st.set_editing_agent(false);
+        self.service
+            .update_settings(|s| match index.filter(|i| *i < s.user_agents.len()) {
+                Some(i) => {
+                    if s.default_user_agent.as_ref() == Some(&s.user_agents[i].name) {
+                        s.default_user_agent = Some(saved.name.clone());
+                    }
+                    s.user_agents[i] = saved;
+                }
+                None => s.user_agents.push(saved),
+            });
+    }
+
+    pub(super) fn agent_delete(&self, i: i32) {
+        let Ok(i) = usize::try_from(i) else { return };
+        self.service.update_settings(|s| {
+            if i < s.user_agents.len() {
+                let removed = s.user_agents.remove(i);
+                if s.default_user_agent.as_ref() == Some(&removed.name) {
+                    s.default_user_agent = None;
+                }
+            }
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keys_change_the_right_settings() {
+        let mut s = Settings::default();
+        set_bool(&mut s, "wifi", false);
+        set_int(&mut s, "theme", 2);
+        set_int(&mut s, "language", 1);
+        set_int(&mut s, "delete-mode", 2);
+        assert!(!s.network.types.contains(&NetType::Wifi));
+        assert_eq!(
+            (s.theme_mode, s.language.as_deref(), s.delete_mode),
+            (ThemeMode::Dark, Some("tr"), DeleteMode::Files)
+        );
+        let back = reset(0, s.clone());
+        assert_eq!((back.theme_mode, back.language), (ThemeMode::System, None));
+        assert_eq!(back.delete_mode, DeleteMode::Files);
+        assert_eq!(clean("a\tb\r\nc "), "a b c");
+    }
+}
