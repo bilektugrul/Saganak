@@ -92,6 +92,8 @@ pub fn default_user_agents() -> Vec<UserAgentPreset> {
 #[serde(default)]
 pub struct Settings {
     pub theme_mode: ThemeMode,
+    /// The interface language ("tr", "en"); `None` follows the system.
+    pub language: Option<String>,
     pub dynamic_color: bool,
     pub accent: u32,
     pub density: ListDensity,
@@ -132,6 +134,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             theme_mode: ThemeMode::System,
+            language: None,
             dynamic_color: true,
             accent: 0,
             density: ListDensity::Comfortable,

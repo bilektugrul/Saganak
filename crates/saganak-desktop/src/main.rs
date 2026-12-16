@@ -3,12 +3,14 @@
 mod add;
 mod adding;
 mod app;
+mod calendar;
 mod clipboard;
 mod detail;
 mod list;
 mod platform;
 #[cfg(test)]
 mod snapshot;
+mod stats_view;
 mod stream_view;
 mod theme;
 
@@ -28,11 +30,10 @@ mod ui {
 use ui::*;
 
 /// The interface language: the saved choice, else the system's.
-fn language(db: &Database) -> String {
-    db.values()
-        .get("language")
-        .ok()
-        .flatten()
+fn language(settings: &saganak_domain::settings::Settings) -> String {
+    settings
+        .language
+        .clone()
         .filter(|l| !l.is_empty())
         .or_else(sys_locale::get_locale)
         .unwrap_or_else(|| "en".to_owned())
@@ -56,7 +57,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         unmetered: true,
         kind: Some(NetType::Wired),
     });
-    let lang = language(&db);
+    let lang = language(&settings);
     let service = DownloadService::start(ServiceConfig {
         db: Arc::clone(&db),
         storage: Arc::new(PathStorage::new(download_dir)),
