@@ -414,6 +414,12 @@
   "url": "https://github.com/femtovg/femtovg"
  },
  {
+  "name": "FFmpeg",
+  "version": "",
+  "license": "LGPL-2.1-or-later",
+  "url": "https://ffmpeg.org"
+ },
+ {
   "name": "field-offset",
   "version": "0.3.6",
   "license": "MIT OR Apache-2.0",
@@ -1806,6 +1812,12 @@
   "url": "https://github.com/DioxusLabs/taffy"
  },
  {
+  "name": "termcolor",
+  "version": "1.4.1",
+  "license": "Unlicense OR MIT",
+  "url": "https://github.com/BurntSushi/termcolor"
+ },
+ {
   "name": "text-size",
   "version": "1.1.1",
   "license": "MIT OR Apache-2.0",
@@ -2142,6 +2154,12 @@
   "url": "https://github.com/gfx-rs/wgpu"
  },
  {
+  "name": "winapi-util",
+  "version": "0.1.11",
+  "license": "Unlicense OR MIT",
+  "url": "https://github.com/BurntSushi/winapi-util"
+ },
+ {
   "name": "windows",
   "version": "0.62.2",
   "license": "MIT OR Apache-2.0",
@@ -2374,11 +2392,5 @@
   "version": "0.5.17",
   "license": "MIT OR Apache-2.0 OR Zlib",
   "url": "https://github.com/etemesi254/zune-image/tree/dev/crates/zune-jpeg"
- },
- {
-  "name": "FFmpeg",
-  "version": "",
-  "license": "LGPL-2.1-or-later",
-  "url": "https://ffmpeg.org"
  }
 ]

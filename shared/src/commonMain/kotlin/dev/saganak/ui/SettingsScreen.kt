@@ -57,6 +57,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.LocalUriHandler
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -594,7 +600,16 @@ private fun PermissionsSection() {
 @Composable
 private fun AboutSection() {
     val platform = LocalPlatformUi.current
+    val uri = LocalUriHandler.current
+    var libraries by remember { mutableStateOf(false) }
     NavRow(stringResource(Res.string.app_name), stringResource(Res.string.settings_version, platform.appVersion), enabled = false) {}
+    NavRow(stringResource(Res.string.about_source), stringResource(Res.string.about_source_desc)) { uri.openUri(REPOSITORY) }
+    NavRow(stringResource(Res.string.about_issues), stringResource(Res.string.about_issues_desc)) { uri.openUri("$REPOSITORY/issues") }
+    NavRow(stringResource(Res.string.about_license), stringResource(Res.string.about_license_desc)) {
+        uri.openUri("https://creativecommons.org/licenses/by-nc-sa/4.0/")
+    }
+    NavRow(stringResource(Res.string.about_libraries), stringResource(Res.string.about_libraries_desc)) { libraries = true }
+    if (libraries) LibrariesDialog(onOpen = uri::openUri, onDismiss = { libraries = false })
     var linkOk by remember { mutableStateOf(platform.browserLinkOk()) }
     linkOk?.let { ok ->
         val repaired = stringResource(Res.string.browser_link_repaired)
@@ -607,6 +622,35 @@ private fun AboutSection() {
             linkOk = platform.browserLinkOk()
         }
     }
+}
+
+private const val REPOSITORY = "https://github.com/bilektugrul/Saganak"
+
+private data class Library(val name: String, val version: String, val license: String, val url: String)
+
+@Composable
+private fun LibrariesDialog(onOpen: (String) -> Unit, onDismiss: () -> Unit) {
+    val list by produceState(emptyList<Library>()) {
+        value = runCatching {
+            Json.parseToJsonElement(Res.readBytes("files/third-party.json").decodeToString()).jsonArray.map { e ->
+                val o = e.jsonObject
+                fun f(key: String) = o[key]?.jsonPrimitive?.content.orEmpty()
+                Library(f("name"), f("version"), f("license"), f("url"))
+            }
+        }.getOrDefault(emptyList())
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.about_libraries)) },
+        text = {
+            LazyColumn {
+                items(list, key = { it.name + it.version }) { l ->
+                    NavRow(listOf(l.name, l.version).filter { it.isNotEmpty() }.joinToString(" "), l.license) { onOpen(l.url) }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.about_close)) } },
+    )
 }
 
 /** Refresh permission states after returning from system settings. */
