@@ -61,3 +61,9 @@ remux-only build (see `ffmpeg-android/`).
 - `app/` — the Android app: foreground service, notifications, storage and the in-app browser.
 - `desktop/` — the desktop app: window, tray, the Firefox native messaging bridge and the MSI package.
 - `browser/` — the Firefox extension and its release script.
+
+## License
+
+Sağanak is licensed under [CC BY-NC-SA 4.0](LICENSE): free to use, modify and share for non-commercial
+purposes, with attribution. Modified versions must be shared under the same license; selling Sağanak or
+distributing it in a paid or closed product is not allowed.
