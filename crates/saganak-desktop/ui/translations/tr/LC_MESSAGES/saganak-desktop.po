@@ -581,6 +581,10 @@ msgid "Offer to download a link on the clipboard"
 msgstr "Panodaki bağlantıyı indirmeyi öner"
 
 msgctxt "Downloads"
+msgid "Opens in the tray when you sign in, so unfinished downloads resume"
+msgstr "Oturum açınca tepside açılır; yarım kalan indirmeler sürer"
+
+msgctxt "Downloads"
 msgid "Preallocate space"
 msgstr "Alanı önceden ayır"
 
@@ -611,6 +615,10 @@ msgstr "Aynı anda indirme"
 msgctxt "Downloads"
 msgid "Start over automatically if the connection drops"
 msgstr "Bağlantı koparsa indirme kendiliğinden baştan başlar"
+
+msgctxt "Downloads"
+msgid "Start with Windows"
+msgstr "Windows ile başlat"
 
 msgctxt "Downloads"
 msgid "When merging a stream, moves the video's index to the start of the file so a browser or web server can start playing it before it fully loads. Not needed for playing on your computer or phone; it rewrites the whole file once more, so merging takes longer and briefly needs as much free space again as the video."

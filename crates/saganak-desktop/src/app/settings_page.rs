@@ -192,6 +192,14 @@ pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location
     st.set_version(env!("CARGO_PKG_VERSION").into());
 }
 
+/// Switches the interface and tray texts to the chosen language.
+fn apply_language(s: &Settings) {
+    let language = crate::language(s);
+    let _ = slint::select_bundled_translation(&language);
+    let t = saganak_i18n::Texts::new(&language);
+    crate::win::tray::set_labels("Sağanak", &t.get("tray_show", &[]), &t.get("tray_quit", &[]));
+}
+
 impl Presenter {
     pub(super) fn show_settings(&self) {
         let Some(w) = self.window() else { return };
@@ -201,23 +209,24 @@ impl Presenter {
             _ => self.adding.default_dir().display().to_string(),
         };
         let agent = saganak_domain::agents::for_platform(crate::platform::DesktopPlatform::NAME);
-        fill(&w.global::<SettingsState>(), &s, agent, &location);
+        let st = w.global::<SettingsState>();
+        fill(&st, &s, agent, &location);
+        st.set_autostart(crate::win::autostart::enabled());
     }
 
     pub(super) fn setting_bool(&self, key: &str, v: bool) {
+        if key == "autostart" {
+            let _ = crate::win::autostart::set(v);
+            self.show_settings();
+            return;
+        }
         self.service.update_settings(|s| set_bool(s, key, v));
     }
 
     pub(super) fn setting_int(&self, key: &str, v: i32) {
         let after = self.service.update_settings(|s| set_int(s, key, v));
         if key == "language" {
-            let tag = after
-                .language
-                .clone()
-                .or_else(sys_locale::get_locale)
-                .unwrap_or_else(|| "en".to_owned());
-            let primary = tag.split(['-', '_']).next().unwrap_or_default().to_ascii_lowercase();
-            let _ = slint::select_bundled_translation(&primary);
+            apply_language(&after);
         }
     }
 
@@ -239,12 +248,7 @@ impl Presenter {
         let category = w.global::<SettingsState>().get_category();
         let after = self.service.update_settings(|s| *s = reset(category, s.clone()));
         if category == 0 {
-            let tag = after
-                .language
-                .clone()
-                .or_else(sys_locale::get_locale)
-                .unwrap_or_else(|| "en".to_owned());
-            let _ = slint::select_bundled_translation(tag.split(['-', '_']).next().unwrap_or_default());
+            apply_language(&after);
         }
     }
 

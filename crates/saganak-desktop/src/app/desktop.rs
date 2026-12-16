@@ -1,0 +1,166 @@
+//! The window's life beside the tray: showing and hiding, requests from later copies, taskbar progress and the
+//! clipboard banner.
+
+use std::cell::{Cell, RefCell};
+use std::time::Duration;
+
+use saganak_domain::download::Status;
+use slint::ComponentHandle;
+
+use super::Presenter;
+use crate::adding::Request;
+use crate::win::instance::Message;
+use crate::win::taskbar::{Progress, Taskbar};
+use crate::win::tray::{self, TrayEvent};
+
+#[derive(Default)]
+struct Desktop {
+    taskbar: Option<Taskbar>,
+    clipboard_seq: u32,
+    /// The link last offered or dismissed, so it isn't offered again.
+    offered: Option<String>,
+    clipboard_timer: Option<slint::Timer>,
+}
+
+thread_local! {
+    static DESKTOP: RefCell<Desktop> = RefCell::default();
+    static VISIBLE: Cell<bool> = const { Cell::new(false) };
+}
+
+fn clipboard_seq() -> u32 {
+    #[allow(unsafe_code)]
+    unsafe {
+        windows_sys::Win32::System::DataExchange::GetClipboardSequenceNumber()
+    }
+}
+
+/// Adds the tray icon and starts the clipboard watch.
+pub fn install(p: &std::rc::Rc<Presenter>) {
+    let t = &p.texts;
+    tray::install("Sağanak", &t.get("tray_show", &[]), &t.get("tray_quit", &[]), |event| {
+        super::later(move |p| match event {
+            TrayEvent::Show => p.show_window(),
+            TrayEvent::Quit => {
+                tray::remove();
+                let _ = slint::quit_event_loop();
+            }
+        });
+    });
+    let timer = slint::Timer::default();
+    timer.start(slint::TimerMode::Repeated, Duration::from_secs(1), || {
+        super::later(|p| p.check_clipboard());
+    });
+    DESKTOP.with_borrow_mut(|d| {
+        d.clipboard_seq = clipboard_seq();
+        d.clipboard_timer = Some(timer);
+    });
+}
+
+impl Presenter {
+    pub fn show_window(&self) {
+        let Some(w) = self.window() else { return };
+        let _ = w.show();
+        VISIBLE.set(true);
+        if let Some(hwnd) = crate::win::hwnd(w.window()) {
+            crate::win::raise(hwnd);
+            DESKTOP.with_borrow_mut(|d| {
+                if d.taskbar.is_none() {
+                    d.taskbar = Taskbar::new(hwnd);
+                }
+            });
+        }
+        self.update_taskbar();
+        self.check_clipboard();
+    }
+
+    pub fn hide_window(&self) {
+        if let Some(w) = self.window() {
+            let _ = w.hide();
+        }
+        VISIBLE.set(false);
+    }
+
+    pub fn handle_message(&self, message: Message) {
+        self.show_window();
+        if let Message::Add { urls } = message {
+            self.adding.open(
+                Request {
+                    text: urls.join("\n"),
+                    ..Request::default()
+                },
+                self.decimal(),
+            );
+        }
+    }
+
+    /// The total progress of running downloads on the taskbar button.
+    pub(super) fn update_taskbar(&self) {
+        let progress = {
+            let s = self.state.borrow();
+            let sum = |status: &[Status]| {
+                let mut found = false;
+                let (mut done, mut total) = (0_u64, 0_u64);
+                for d in s.items.iter().filter(|d| status.contains(&d.status)) {
+                    found = true;
+                    let live = s.live.get(&d.id);
+                    done += live.map_or(d.downloaded_bytes, |l| l.downloaded);
+                    total += live.and_then(|l| l.total).or(d.total_bytes).unwrap_or(0);
+                }
+                found.then_some((done, total))
+            };
+            if let Some((done, total)) = sum(&[Status::Connecting, Status::Downloading, Status::Merging]) {
+                Progress::Running { done, total }
+            } else if let Some((done, total)) = sum(&[Status::WaitingNetwork]) {
+                Progress::Paused { done, total }
+            } else {
+                Progress::None
+            }
+        };
+        DESKTOP.with_borrow(|d| {
+            if let Some(t) = &d.taskbar {
+                t.set(progress);
+            }
+        });
+    }
+
+    fn check_clipboard(&self) {
+        if !VISIBLE.get() || !self.settings.borrow().clipboard_detection {
+            return;
+        }
+        let seq = clipboard_seq();
+        if DESKTOP.with_borrow(|d| d.clipboard_seq == seq) {
+            return;
+        }
+        DESKTOP.with_borrow_mut(|d| d.clipboard_seq = seq);
+        let Some(link) = crate::clipboard::text().and_then(|t| crate::add::links(&t).into_iter().next()) else {
+            return;
+        };
+        let known = self.state.borrow().items.iter().any(|d| d.url == link);
+        if known || DESKTOP.with_borrow(|d| d.offered.as_deref() == Some(link.as_str())) {
+            return;
+        }
+        DESKTOP.with_borrow_mut(|d| d.offered = Some(link.clone()));
+        if let Some(w) = self.window() {
+            w.set_clipboard_url(link.into());
+        }
+    }
+
+    pub(super) fn clipboard_download(&self) {
+        let Some(w) = self.window() else { return };
+        let link = w.get_clipboard_url().to_string();
+        w.set_clipboard_url("".into());
+        self.adding.open(
+            Request {
+                text: link,
+                ..Request::default()
+            },
+            self.decimal(),
+        );
+    }
+
+    pub(super) fn clipboard_ignore(&self) {
+        if let Some(w) = self.window() {
+            w.set_clipboard_url("".into());
+        }
+    }
+}

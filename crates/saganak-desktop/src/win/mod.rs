@@ -1,0 +1,45 @@
+//! Windows integration: tray icon and notifications, taskbar progress, one running copy, starting with Windows,
+//! the Recycle Bin and the network state.
+
+#![allow(unsafe_code)]
+
+pub mod autostart;
+pub mod instance;
+pub mod network;
+pub mod taskbar;
+pub mod trash;
+pub mod tray;
+
+use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+use windows_sys::Win32::UI::WindowsAndMessaging::{IsIconic, SW_RESTORE, SetForegroundWindow, ShowWindow};
+
+/// NUL-terminated UTF-16, for Win32 calls.
+pub(crate) fn wide(text: &str) -> Vec<u16> {
+    text.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+/// Copies `text` into a fixed Win32 text field, cutting it to fit.
+pub(crate) fn fill(field: &mut [u16], text: &str) {
+    let mut units: Vec<u16> = text.encode_utf16().take(field.len() - 1).collect();
+    units.push(0);
+    field[..units.len()].copy_from_slice(&units);
+}
+
+/// The window's Win32 handle, once it has been shown.
+pub fn hwnd(window: &slint::Window) -> Option<isize> {
+    match window.window_handle().window_handle().ok()?.as_raw() {
+        RawWindowHandle::Win32(h) => Some(h.hwnd.get()),
+        _ => None,
+    }
+}
+
+/// Brings the window in front of others, restoring it when minimized.
+pub fn raise(hwnd: isize) {
+    let h = hwnd as windows_sys::Win32::Foundation::HWND;
+    unsafe {
+        if IsIconic(h) != 0 {
+            ShowWindow(h, SW_RESTORE);
+        }
+        SetForegroundWindow(h);
+    }
+}

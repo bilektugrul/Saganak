@@ -18,6 +18,7 @@ use crate::platform::{open_file, show_in_folder};
 use crate::theme::{self, Rgb};
 use crate::{AddState, AppWindow, DetailState, DownloadRow, SegmentBar, Theme};
 
+pub mod desktop;
 pub mod details;
 pub mod logs;
 pub mod settings_page;
@@ -203,6 +204,7 @@ impl Presenter {
         p.listen();
         stats::watch(&p);
         logs::watch(&p);
+        desktop::install(&p);
         p
     }
 
@@ -355,6 +357,7 @@ impl Presenter {
             }
         }
         self.show_detail();
+        self.update_taskbar();
     }
 
     fn settings_changed(&self, s: Settings) {
@@ -625,6 +628,8 @@ impl Presenter {
                 p.decimal(),
             );
         });
+        bind!(w, on, on_clipboard_download, |p| p.clipboard_download());
+        bind!(w, on, on_clipboard_ignore, |p| p.clipboard_ignore());
         bind!(w, on, on_schedule_picked, |p| p.adding.schedule_picked());
         bind!(w, on, on_schedule_cleared, |p| p.adding.schedule_cleared());
         Self::connect_add(&w.global::<AddState>(), on);

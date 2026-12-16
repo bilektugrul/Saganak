@@ -26,6 +26,7 @@ export global SettingsState {
     in property <bool> preallocate;
     in property <bool> web-ready;
     in property <bool> clipboard;
+    in property <bool> autostart;
     in property <int> delete-mode;
     in property <string> speed-limit;
     in property <bool> avoid-metered;
@@ -390,6 +391,12 @@ component Downloads inherits VerticalLayout {
         description: @tr("When merging a stream, moves the video's index to the start of the file so a browser or web server can start playing it before it fully loads. Not needed for playing on your computer or phone; it rewrites the whole file once more, so merging takes longer and briefly needs as much free space again as the video.");
         checked: SettingsState.web-ready;
         toggled(v) => { SettingsState.set-bool("web-ready", v); }
+    }
+    ToggleRow {
+        title: @tr("Start with Windows");
+        description: @tr("Opens in the tray when you sign in, so unfinished downloads resume");
+        checked: SettingsState.autostart;
+        toggled(v) => { SettingsState.set-bool("autostart", v); }
     }
     ToggleRow {
         title: @tr("Clipboard detection");

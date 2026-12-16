@@ -1,0 +1,215 @@
+//! The notification-area icon, its menu, and balloon notifications.
+
+use std::cell::RefCell;
+use std::ptr::null_mut;
+use std::sync::atomic::{AtomicIsize, AtomicU32, Ordering};
+
+use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::UI::Shell::{
+    NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_TIP, NIIF_LARGE_ICON, NIIF_USER, NIM_ADD, NIM_DELETE, NIM_MODIFY,
+    NOTIFYICONDATAW, Shell_NotifyIconW,
+};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, GetCursorPos, GetSystemMetrics,
+    IMAGE_ICON, LoadImageW, MF_SEPARATOR, MF_STRING, PostMessageW, RegisterClassW, RegisterWindowMessageW, SM_CXICON,
+    SM_CXSMICON, SetForegroundWindow, TPM_RIGHTBUTTON, TrackPopupMenu, WM_APP, WM_COMMAND, WM_LBUTTONUP, WM_NULL,
+    WM_RBUTTONUP, WM_USER, WNDCLASSW, WS_OVERLAPPED,
+};
+
+use super::{fill, wide};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TrayEvent {
+    Show,
+    Quit,
+}
+
+const WM_TRAY: u32 = WM_APP + 1;
+const NIN_BALLOONUSERCLICK: u32 = WM_USER + 5;
+const ID_SHOW: usize = 1;
+const ID_QUIT: usize = 2;
+const ICON_ID: u32 = 1;
+
+static WINDOW: AtomicIsize = AtomicIsize::new(0);
+static SMALL_ICON: AtomicIsize = AtomicIsize::new(0);
+static LARGE_ICON: AtomicIsize = AtomicIsize::new(0);
+static TASKBAR_CREATED: AtomicU32 = AtomicU32::new(0);
+
+struct Menu {
+    tooltip: String,
+    show: String,
+    quit: String,
+    handler: Box<dyn Fn(TrayEvent)>,
+}
+
+thread_local! {
+    static MENU: RefCell<Option<Menu>> = const { RefCell::new(None) };
+}
+
+fn load_icon(size_metric: i32) -> isize {
+    unsafe {
+        let size = GetSystemMetrics(size_metric);
+        LoadImageW(
+            GetModuleHandleW(null_mut()),
+            ICON_ID as usize as *const u16,
+            IMAGE_ICON,
+            size,
+            size,
+            0,
+        ) as isize
+    }
+}
+
+fn data(hwnd: HWND) -> NOTIFYICONDATAW {
+    let mut nid: NOTIFYICONDATAW = unsafe { std::mem::zeroed() };
+    nid.cbSize = u32::try_from(std::mem::size_of::<NOTIFYICONDATAW>()).unwrap_or(0);
+    nid.hWnd = hwnd;
+    nid.uID = ICON_ID;
+    nid
+}
+
+fn add_icon(hwnd: HWND) {
+    let mut nid = data(hwnd);
+    nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
+    nid.uCallbackMessage = WM_TRAY;
+    nid.hIcon = SMALL_ICON.load(Ordering::Relaxed) as _;
+    MENU.with_borrow(|m| fill(&mut nid.szTip, m.as_ref().map_or("Sağanak", |m| m.tooltip.as_str())));
+    unsafe { Shell_NotifyIconW(NIM_ADD, &raw const nid) };
+}
+
+fn emit(event: TrayEvent) {
+    MENU.with_borrow(|m| {
+        if let Some(m) = m {
+            (m.handler)(event);
+        }
+    });
+}
+
+fn show_menu(hwnd: HWND) {
+    let Some((show, quit)) = MENU.with_borrow(|m| m.as_ref().map(|m| (wide(&m.show), wide(&m.quit)))) else {
+        return;
+    };
+    unsafe {
+        let menu = CreatePopupMenu();
+        AppendMenuW(menu, MF_STRING, ID_SHOW, show.as_ptr());
+        AppendMenuW(menu, MF_SEPARATOR, 0, null_mut());
+        AppendMenuW(menu, MF_STRING, ID_QUIT, quit.as_ptr());
+        let mut at = POINT { x: 0, y: 0 };
+        GetCursorPos(&raw mut at);
+        // The menu closes when clicking elsewhere only if its owner is in front.
+        SetForegroundWindow(hwnd);
+        TrackPopupMenu(menu, TPM_RIGHTBUTTON, at.x, at.y, 0, hwnd, null_mut());
+        PostMessageW(hwnd, WM_NULL, 0, 0);
+        DestroyMenu(menu);
+    }
+}
+
+unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    match msg {
+        WM_TRAY => {
+            #[allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
+            match (lparam as u32) & 0xFFFF {
+                WM_LBUTTONUP | NIN_BALLOONUSERCLICK => emit(TrayEvent::Show),
+                WM_RBUTTONUP => show_menu(hwnd),
+                _ => {}
+            }
+            0
+        }
+        WM_COMMAND => {
+            match wparam & 0xFFFF {
+                ID_SHOW => emit(TrayEvent::Show),
+                ID_QUIT => emit(TrayEvent::Quit),
+                _ => {}
+            }
+            0
+        }
+        // Explorer restarted; the icon has to be added again.
+        _ if msg != 0 && msg == TASKBAR_CREATED.load(Ordering::Relaxed) => {
+            add_icon(hwnd);
+            0
+        }
+        _ => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
+    }
+}
+
+/// Adds the icon; menu clicks and clicks on notifications reach `handler` on this (the interface) thread.
+pub fn install(tooltip: &str, show: &str, quit: &str, handler: impl Fn(TrayEvent) + 'static) -> bool {
+    MENU.with_borrow_mut(|m| {
+        *m = Some(Menu {
+            tooltip: tooltip.to_owned(),
+            show: show.to_owned(),
+            quit: quit.to_owned(),
+            handler: Box::new(handler),
+        });
+    });
+    SMALL_ICON.store(load_icon(SM_CXSMICON), Ordering::Relaxed);
+    LARGE_ICON.store(load_icon(SM_CXICON), Ordering::Relaxed);
+    let class = wide("SaganakTray");
+    let hwnd = unsafe {
+        let instance = GetModuleHandleW(null_mut());
+        let mut wc: WNDCLASSW = std::mem::zeroed();
+        wc.lpfnWndProc = Some(window_proc);
+        wc.hInstance = instance;
+        wc.lpszClassName = class.as_ptr();
+        RegisterClassW(&raw const wc);
+        TASKBAR_CREATED.store(
+            RegisterWindowMessageW(wide("TaskbarCreated").as_ptr()),
+            Ordering::Relaxed,
+        );
+        CreateWindowExW(
+            0,
+            class.as_ptr(),
+            class.as_ptr(),
+            WS_OVERLAPPED,
+            0,
+            0,
+            0,
+            0,
+            null_mut(),
+            null_mut(),
+            instance,
+            null_mut(),
+        )
+    };
+    if hwnd.is_null() {
+        return false;
+    }
+    WINDOW.store(hwnd as isize, Ordering::Relaxed);
+    add_icon(hwnd);
+    true
+}
+
+/// New menu texts after the language changed.
+pub fn set_labels(tooltip: &str, show: &str, quit: &str) {
+    MENU.with_borrow_mut(|m| {
+        if let Some(m) = m {
+            tooltip.clone_into(&mut m.tooltip);
+            show.clone_into(&mut m.show);
+            quit.clone_into(&mut m.quit);
+        }
+    });
+}
+
+/// Shows a notification from the tray icon; can be called from any thread.
+pub fn notify(title: &str, text: &str) {
+    let hwnd = WINDOW.load(Ordering::Relaxed);
+    if hwnd == 0 {
+        return;
+    }
+    let mut nid = data(hwnd as HWND);
+    nid.uFlags = NIF_INFO;
+    fill(&mut nid.szInfoTitle, title);
+    fill(&mut nid.szInfo, text);
+    nid.dwInfoFlags = NIIF_USER | NIIF_LARGE_ICON;
+    nid.hBalloonIcon = LARGE_ICON.load(Ordering::Relaxed) as _;
+    unsafe { Shell_NotifyIconW(NIM_MODIFY, &raw const nid) };
+}
+
+pub fn remove() {
+    let hwnd = WINDOW.swap(0, Ordering::Relaxed);
+    if hwnd != 0 {
+        let nid = data(hwnd as HWND);
+        unsafe { Shell_NotifyIconW(NIM_DELETE, &raw const nid) };
+    }
+}
