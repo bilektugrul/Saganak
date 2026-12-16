@@ -168,7 +168,7 @@ pub trait Platform: Send + Sync {
     /// Where working files go when downloads aren't plain files.
     fn cache_dir(&self) -> PathBuf;
 
-    /// The platform's name in the default browser identity ("Windows", "Android").
+    /// The platform's name ("Windows", "Android"); picks the default browser identity.
     fn name(&self) -> &str;
 
     /// Keeps downloads running while the app is in the background; `false` when the system refused.

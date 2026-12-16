@@ -98,7 +98,9 @@ pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 fn client_for(settings: &Settings, platform: &dyn Platform) -> Result<HttpClient, DownloadError> {
     HttpClient::new(&ClientConfig {
         http2: settings.use_http2,
-        default_user_agent: settings.effective_user_agent(platform.name()).to_owned(),
+        default_user_agent: settings
+            .effective_user_agent(saganak_domain::agents::for_platform(platform.name()))
+            .to_owned(),
         ..ClientConfig::default()
     })
 }
@@ -253,7 +255,10 @@ impl DownloadService {
         }
         inner.log.set_verbose(after.verbose_log);
         inner.global_throttle.set_rate(after.global_speed_limit);
-        let identity = |s: &Settings| s.effective_user_agent(inner.platform.name()).to_owned();
+        let identity = |s: &Settings| {
+            s.effective_user_agent(saganak_domain::agents::for_platform(inner.platform.name()))
+                .to_owned()
+        };
         if before.use_http2 != after.use_http2 || identity(&before) != identity(&after) {
             match client_for(&after, inner.platform.as_ref()) {
                 Ok(client) => *inner.client.write().unwrap_or_else(PoisonError::into_inner) = client,
