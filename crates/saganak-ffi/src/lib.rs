@@ -1,1 +1,387 @@
+//! The download service for the Android app, called from Kotlin through `UniFFI`.
 
+// Values crossing to Kotlin are owned, and records mirror Kotlin's flag-heavy models.
+#![allow(clippy::needless_pass_by_value, clippy::struct_excessive_bools)]
+
+mod host;
+mod records;
+mod reports;
+
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, PoisonError};
+
+use saganak_domain::download::DownloadId;
+use saganak_domain::network::{NetType, NetworkState};
+use saganak_domain::settings::{DeleteMode, Settings};
+use saganak_service::{DownloadService, PathStorage, RefreshResult, ServiceConfig, ServiceEvent};
+use saganak_store::Database;
+use tokio::sync::watch;
+
+pub use host::{Host, HostError};
+pub use records::*;
+pub use reports::*;
+
+uniffi::setup_scaffolding!();
+
+#[derive(Debug, thiserror::Error, uniffi::Error)]
+pub enum CoreError {
+    #[error("{reason}")]
+    Failed { reason: String },
+}
+
+fn failed(e: impl std::fmt::Display) -> CoreError {
+    CoreError::Failed { reason: e.to_string() }
+}
+
+/// Where the service keeps its data and finds its tools.
+#[derive(uniffi::Record)]
+pub struct CoreConfig {
+    /// The app's private folder; `saganak.db` lives here.
+    pub data_dir: String,
+    pub cache_dir: String,
+    /// The default download folder, and the hidden one when the person hides it from the gallery.
+    pub download_dir: String,
+    pub hidden_download_dir: String,
+    pub vault_dir: String,
+    pub ffmpeg: Option<String>,
+    /// The 0.4.0 statistics database, imported once.
+    pub legacy_stats: Option<String>,
+    pub language: String,
+}
+
+/// Told about changes as they happen; implemented in Kotlin.
+#[uniffi::export(with_foreign)]
+pub trait Listener: Send + Sync {
+    fn changed(&self, download: FfiDownload);
+    fn removed(&self, ids: Vec<i64>);
+    fn delete_failed(&self, paths: Vec<String>);
+    /// Running downloads' progress, about twice a second.
+    fn live(&self, stats: Vec<FfiLive>);
+    fn log_changed(&self);
+    fn stats_changed(&self);
+}
+
+#[derive(uniffi::Object)]
+pub struct Core {
+    rt: tokio::runtime::Runtime,
+    service: DownloadService,
+    db: Arc<Database>,
+    network: watch::Sender<NetworkState>,
+    tasks: Mutex<Vec<tokio::task::JoinHandle<()>>>,
+}
+
+fn ids(list: &[i64]) -> Vec<DownloadId> {
+    list.iter().copied().map(DownloadId).collect()
+}
+
+#[uniffi::export]
+impl Core {
+    #[uniffi::constructor]
+    pub fn start(config: CoreConfig, host: Arc<dyn Host>, listener: Arc<dyn Listener>) -> Result<Arc<Self>, CoreError> {
+        let rt = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(4)
+            .enable_all()
+            .build()
+            .map_err(failed)?;
+        let entered = rt.enter();
+        let data = PathBuf::from(&config.data_dir);
+        std::fs::create_dir_all(&data).map_err(failed)?;
+        let db = Arc::new(Database::open(data.join("saganak.db")).map_err(failed)?);
+        if let Some(legacy) = &config.legacy_stats {
+            let _ = db.import_legacy_stats(std::path::Path::new(legacy));
+        }
+        let (network, network_rx) = watch::channel(NetworkState {
+            connected: true,
+            unmetered: true,
+            kind: Some(NetType::Wifi),
+        });
+        let storage = host::AndroidStorage {
+            host: Arc::clone(&host),
+            files: PathStorage::new(&config.download_dir),
+            hidden: vec![
+                PathBuf::from(&config.hidden_download_dir),
+                PathBuf::from(&config.vault_dir),
+            ],
+            naming: Mutex::new(()),
+        };
+        let service = DownloadService::start(ServiceConfig {
+            db: Arc::clone(&db),
+            storage: Arc::new(storage),
+            notifier: Arc::new(host::AndroidNotifier(Arc::clone(&host))),
+            platform: Arc::new(host::AndroidPlatform {
+                host,
+                ffmpeg: config.ffmpeg.map(PathBuf::from),
+                cache: PathBuf::from(&config.cache_dir),
+            }),
+            network: network_rx,
+            language: config.language,
+        })
+        .map_err(failed)?;
+        let tasks = forward(&rt, &service, &listener);
+        drop(entered);
+        Ok(Arc::new(Self {
+            rt,
+            service,
+            db,
+            network,
+            tasks: Mutex::new(tasks),
+        }))
+    }
+
+    pub fn downloads(&self) -> Vec<FfiDownload> {
+        self.service.downloads().iter().map(Into::into).collect()
+    }
+
+    pub fn download(&self, id: i64) -> Option<FfiDownload> {
+        self.service.download(DownloadId(id)).as_ref().map(Into::into)
+    }
+
+    pub fn enqueue(&self, downloads: Vec<FfiDownload>) -> Vec<FfiDownload> {
+        let _guard = self.rt.enter();
+        self.service
+            .enqueue(downloads.into_iter().map(Into::into).collect())
+            .iter()
+            .map(Into::into)
+            .collect()
+    }
+
+    pub fn pause(&self, ids_: Vec<i64>) {
+        let _guard = self.rt.enter();
+        self.service.pause(&ids(&ids_));
+    }
+
+    pub fn pause_all(&self, skip_not_resumable: bool) {
+        let _guard = self.rt.enter();
+        self.service.pause_all(skip_not_resumable);
+    }
+
+    pub fn resume(&self, ids_: Vec<i64>) {
+        let _guard = self.rt.enter();
+        self.service.resume(&ids(&ids_));
+    }
+
+    pub fn resume_all(&self) {
+        let _guard = self.rt.enter();
+        self.service.resume_all();
+    }
+
+    pub fn set_speed_limit(&self, id: i64, bytes_per_second: i64) {
+        let _guard = self.rt.enter();
+        self.service.set_speed_limit(DownloadId(id), uint(bytes_per_second));
+    }
+
+    pub fn set_connections(&self, id: i64, connections: i32) {
+        let _guard = self.rt.enter();
+        self.service
+            .set_connections(DownloadId(id), u16::try_from(connections.max(1)).unwrap_or(u16::MAX));
+    }
+
+    pub fn retry_stream_segments(&self, id: i64, track: i32, indices: Vec<i32>) {
+        let _guard = self.rt.enter();
+        let indices = indices
+            .into_iter()
+            .filter_map(|i| usize::try_from(i).ok())
+            .collect::<BTreeSet<_>>();
+        self.service
+            .retry_stream_segments(DownloadId(id), usize::try_from(track).unwrap_or(0), indices);
+    }
+
+    pub fn merge_stream(&self, id: i64) {
+        let _guard = self.rt.enter();
+        self.service.merge_stream(DownloadId(id));
+    }
+
+    pub fn on_schedule_fired(&self, id: i64) {
+        let _guard = self.rt.enter();
+        self.service.on_schedule_fired(DownloadId(id));
+    }
+
+    pub fn reschedule(&self) {
+        let _guard = self.rt.enter();
+        self.service.reschedule();
+    }
+
+    pub fn on_system_timeout(&self) {
+        let _guard = self.rt.enter();
+        self.service.on_system_timeout();
+    }
+
+    pub fn on_foreground_denied(&self) {
+        let _guard = self.rt.enter();
+        self.service.on_foreground_denied();
+    }
+
+    /// The connection changed; `kind` is `WIRED`, `WIFI` or `CELLULAR`.
+    pub fn set_network(&self, connected: bool, unmetered: bool, kind: Option<String>) {
+        let state = NetworkState {
+            connected,
+            unmetered,
+            kind: kind.and_then(|k| k.parse().ok()),
+        };
+        self.network.send_if_modified(|old| {
+            let changed = *old != state;
+            *old = state;
+            changed
+        });
+    }
+
+    /// The settings as JSON, field names as stored.
+    pub fn settings_json(&self) -> String {
+        serde_json::to_string(&self.service.settings()).unwrap_or_default()
+    }
+
+    pub fn update_settings_json(&self, json: String) -> Result<String, CoreError> {
+        let _guard = self.rt.enter();
+        let next: Settings = serde_json::from_str(&json).map_err(failed)?;
+        let saved = self.service.update_settings(|s| *s = next);
+        Ok(serde_json::to_string(&saved).unwrap_or_default())
+    }
+
+    pub fn logs(&self, filter: FfiLogFilter) -> Vec<FfiLogEntry> {
+        self.service
+            .logger()
+            .query(&filter.into())
+            .into_iter()
+            .map(Into::into)
+            .collect()
+    }
+
+    pub fn clear_logs(&self) {
+        let _ = self.db.logs().clear();
+    }
+
+    pub fn stats(&self, period: String, day: Option<String>) -> FfiStatsReport {
+        reports::stats(self.service.stats(), &period, day.as_deref())
+    }
+
+    pub fn clear_stats(&self) {
+        let _guard = self.rt.enter();
+        self.service.stats().clear();
+    }
+}
+
+#[uniffi::export(async_runtime = "tokio")]
+impl Core {
+    pub async fn probe(&self, url: String, options: FfiRequestOptions) -> Result<FfiProbe, CoreError> {
+        self.service
+            .probe(&url, &options.into())
+            .await
+            .map(Into::into)
+            .map_err(failed)
+    }
+
+    pub async fn probe_stream(
+        &self,
+        url: String,
+        options: FfiRequestOptions,
+        choice: Option<FfiStreamChoice>,
+    ) -> Result<Option<FfiStream>, CoreError> {
+        let choice: Option<saganak_domain::request::StreamChoice> = choice.map(Into::into);
+        self.service
+            .probe_stream(&url, &options.into(), choice.as_ref())
+            .await
+            .map(|s| s.as_ref().map(Into::into))
+            .map_err(failed)
+    }
+
+    pub async fn restart(&self, ids_: Vec<i64>) {
+        self.service.restart(&ids(&ids_)).await;
+    }
+
+    /// `mode`: `RECORD`, `RECORD_AND_FILES` or `FILES`.
+    pub async fn delete(&self, ids_: Vec<i64>, mode: String) {
+        self.service
+            .delete(&ids(&ids_), mode.parse().unwrap_or(DeleteMode::Record))
+            .await;
+    }
+
+    pub async fn apply_verification(&self, id: i64, cookies: String, user_agent: String) {
+        self.service
+            .apply_verification(DownloadId(id), &cookies, &user_agent)
+            .await;
+    }
+
+    /// `OK`, `FILE_CHANGED`, `SIZE_MISMATCH:<expected>:<actual>` or `ERROR:<message>`.
+    pub async fn refresh_link(&self, id: i64, url: String, force: bool) -> String {
+        match self.service.refresh_link(DownloadId(id), &url, force).await {
+            RefreshResult::Ok => "OK".to_owned(),
+            RefreshResult::FileChanged => "FILE_CHANGED".to_owned(),
+            RefreshResult::SizeMismatch { expected, actual } => format!("SIZE_MISMATCH:{expected}:{actual}"),
+            RefreshResult::Error(e) => format!("ERROR:{e}"),
+        }
+    }
+
+    pub async fn verify_checksum(&self, id: i64, kind: String, expected: Option<String>) -> Option<String> {
+        let kind = kind.parse().ok()?;
+        self.service
+            .verify_checksum(DownloadId(id), kind, expected.as_deref())
+            .await
+    }
+
+    pub async fn stream_segments(&self, id: i64) -> Option<Vec<FfiStreamTrack>> {
+        self.service
+            .stream_segments(DownloadId(id))
+            .await
+            .map(|tracks| tracks.into_iter().map(Into::into).collect())
+    }
+
+    pub async fn shutdown(&self) {
+        for task in self.tasks.lock().unwrap_or_else(PoisonError::into_inner).drain(..) {
+            task.abort();
+        }
+        self.service.shutdown().await;
+    }
+}
+
+/// Passes the service's events and live figures to Kotlin.
+fn forward(
+    rt: &tokio::runtime::Runtime,
+    service: &DownloadService,
+    listener: &Arc<dyn Listener>,
+) -> Vec<tokio::task::JoinHandle<()>> {
+    let mut events = service.subscribe();
+    let to = Arc::clone(listener);
+    let changes = rt.spawn(async move {
+        loop {
+            match events.recv().await {
+                Ok(ServiceEvent::Changed(d)) => to.changed((&*d).into()),
+                Ok(ServiceEvent::Removed(list)) => to.removed(list.iter().map(|i| i.0).collect()),
+                Ok(ServiceEvent::DeleteFailed(paths)) => to.delete_failed(paths),
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
+                Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+            }
+        }
+    });
+    let mut live = service.live();
+    let to = Arc::clone(listener);
+    let figures = rt.spawn(async move {
+        while live.changed().await.is_ok() {
+            let stats = live
+                .borrow_and_update()
+                .iter()
+                .map(|(id, l)| FfiLive::new(*id, l))
+                .collect();
+            to.live(stats);
+        }
+    });
+    let mut log = service.logger().version();
+    let to = Arc::clone(listener);
+    let logs = rt.spawn(async move {
+        while log.changed().await.is_ok() {
+            to.log_changed();
+        }
+    });
+    let mut stats = service.stats().version();
+    let to = Arc::clone(listener);
+    let totals = rt.spawn(async move {
+        while stats.changed().await.is_ok() {
+            to.stats_changed();
+        }
+    });
+    vec![changes, figures, logs, totals]
+}
+
+/// Running the core's own tests needs no Android.
+#[cfg(test)]
+mod tests;

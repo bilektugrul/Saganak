@@ -43,6 +43,7 @@ sha1 = "0.10"
 sha2 = "0.10"
 saganak-service = { path = "crates/saganak-service" }
 saganak-ipc = { path = "crates/saganak-ipc" }
+uniffi = { version = "0.33", features = ["tokio"] }
 slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "raw-window-handle-06", "backend-winit", "renderer-femtovg", "renderer-software", "software-renderer-systemfonts", "accessibility"] }
 slint-build = "1.19"
 arboard = { version = "3", default-features = false }

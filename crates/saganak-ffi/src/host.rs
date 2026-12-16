@@ -1,0 +1,256 @@
+//! What Android does for the service: notifications, keeping the process alive, alarms, and folders the person
+//! picked through the Storage Access Framework.
+
+use std::io::{self, Read};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, PoisonError};
+
+use saganak_domain::download::{Download, DownloadId, StorageKind, StorageTarget};
+use saganak_domain::files;
+use saganak_domain::settings::ConflictPolicy;
+use saganak_engine::{FileSink, Sink};
+use saganak_service::{Notifier, PathStorage, Platform, Prepared, Storage};
+
+use crate::records::FfiDownload;
+
+#[derive(Debug, thiserror::Error, uniffi::Error)]
+pub enum HostError {
+    #[error("{reason}")]
+    Failed { reason: String },
+}
+
+impl From<uniffi::UnexpectedUniFFICallbackError> for HostError {
+    fn from(e: uniffi::UnexpectedUniFFICallbackError) -> Self {
+        Self::Failed { reason: e.reason }
+    }
+}
+
+fn io_error(e: HostError) -> io::Error {
+    io::Error::other(e.to_string())
+}
+
+/// Implemented in Kotlin.
+#[uniffi::export(with_foreign)]
+pub trait Host: Send + Sync {
+    fn completed(&self, download: FfiDownload);
+    fn failed(&self, download: FfiDownload);
+    fn review_needed(&self, download: FfiDownload, missing: i32);
+    fn cancel_notification(&self, id: i64);
+    fn resume_needed(&self, timeout: bool);
+    /// Starts the foreground service; `false` when the system refused.
+    fn keep_alive(&self) -> bool;
+    fn schedule(&self, id: i64, at: i64);
+    fn cancel_schedule(&self, id: i64);
+    /// A finished file in a shared folder, for the gallery and other apps.
+    fn scan(&self, path: String);
+
+    /// The names in a picked folder (and its sub-folder), for picking a free name.
+    fn saf_names(&self, tree: String, sub_dir: Option<String>) -> Result<Vec<String>, HostError>;
+    /// Creates a file and returns its address.
+    fn saf_create(&self, tree: String, sub_dir: Option<String>, name: String) -> Result<String, HostError>;
+    /// A file descriptor the caller owns from now on.
+    fn saf_open(&self, uri: String, write: bool) -> Result<i32, HostError>;
+    fn saf_exists(&self, uri: String) -> bool;
+    /// Renames the file and returns its new address.
+    fn saf_rename(&self, uri: String, name: String) -> Result<String, HostError>;
+    fn saf_delete(&self, uri: String) -> Result<(), HostError>;
+}
+
+pub(crate) struct AndroidNotifier(pub Arc<dyn Host>);
+
+impl Notifier for AndroidNotifier {
+    fn completed(&self, download: &Download) {
+        self.0.completed(download.into());
+    }
+
+    fn failed(&self, download: &Download) {
+        self.0.failed(download.into());
+    }
+
+    fn review_needed(&self, download: &Download, missing: usize) {
+        self.0
+            .review_needed(download.into(), i32::try_from(missing).unwrap_or(i32::MAX));
+    }
+
+    fn cancel(&self, id: DownloadId) {
+        self.0.cancel_notification(id.0);
+    }
+
+    fn resume_needed(&self, timeout: bool) {
+        self.0.resume_needed(timeout);
+    }
+}
+
+pub(crate) struct AndroidPlatform {
+    pub host: Arc<dyn Host>,
+    pub ffmpeg: Option<PathBuf>,
+    pub cache: PathBuf,
+}
+
+impl Platform for AndroidPlatform {
+    fn ffmpeg(&self) -> Option<PathBuf> {
+        self.ffmpeg.clone()
+    }
+
+    fn cache_dir(&self) -> PathBuf {
+        self.cache.clone()
+    }
+
+    fn name(&self) -> &'static str {
+        "Android"
+    }
+
+    fn keep_alive(&self) -> bool {
+        self.host.keep_alive()
+    }
+
+    fn schedule(&self, id: DownloadId, at: i64) {
+        self.host.schedule(id.0, at);
+    }
+
+    fn cancel_schedule(&self, id: DownloadId) {
+        self.host.cancel_schedule(id.0);
+    }
+}
+
+/// Plain folders through the file system; picked document folders through Android.
+pub(crate) struct AndroidStorage {
+    pub host: Arc<dyn Host>,
+    pub files: PathStorage,
+    /// Folders whose files the gallery should not list.
+    pub hidden: Vec<PathBuf>,
+    pub naming: Mutex<()>,
+}
+
+/// Android records the folder of every kind of target; plain folders are all file paths.
+fn as_path(target: &StorageTarget) -> StorageTarget {
+    match target.kind {
+        StorageKind::Saf | StorageKind::Path => target.clone(),
+        StorageKind::Default | StorageKind::Vault => StorageTarget {
+            kind: if target.dir_ref.is_some() {
+                StorageKind::Path
+            } else {
+                target.kind
+            },
+            ..target.clone()
+        },
+    }
+}
+
+#[allow(unsafe_code)]
+fn file_of(fd: i32) -> std::fs::File {
+    #[cfg(unix)]
+    {
+        use std::os::fd::FromRawFd;
+        // SAFETY: Android detached the descriptor for us; nothing else owns or closes it.
+        unsafe { std::fs::File::from_raw_fd(fd) }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = fd;
+        unreachable!("document folders exist only on Android")
+    }
+}
+
+impl AndroidStorage {
+    fn saf_tree(target: &StorageTarget) -> io::Result<String> {
+        target
+            .dir_ref
+            .clone()
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no folder chosen"))
+    }
+
+    fn free_name(&self, target: &StorageTarget, desired: &str, also_part: bool) -> io::Result<String> {
+        let names = self
+            .host
+            .saf_names(Self::saf_tree(target)?, target.sub_dir.clone())
+            .map_err(io_error)?;
+        Ok(files::unique_name(desired, |name| {
+            names.iter().any(|n| n == name) || (also_part && names.iter().any(|n| *n == format!("{name}.part")))
+        }))
+    }
+}
+
+impl Storage for AndroidStorage {
+    fn prepare(&self, target: &StorageTarget, desired: &str, policy: ConflictPolicy) -> io::Result<Prepared> {
+        if target.kind != StorageKind::Saf {
+            return self.files.prepare(&as_path(target), desired, policy);
+        }
+        let _naming = self.naming.lock().unwrap_or_else(PoisonError::into_inner);
+        let name = match policy {
+            ConflictPolicy::Rename => self.free_name(target, desired, true)?,
+            ConflictPolicy::Overwrite => desired.to_owned(),
+        };
+        let part = self.free_name(target, &format!("{name}.part"), false)?;
+        let uri = self
+            .host
+            .saf_create(Self::saf_tree(target)?, target.sub_dir.clone(), part)
+            .map_err(io_error)?;
+        Ok(Prepared { name, file_ref: uri })
+    }
+
+    fn exists(&self, target: &StorageTarget, file_ref: &str) -> bool {
+        if target.kind == StorageKind::Saf {
+            self.host.saf_exists(file_ref.to_owned())
+        } else {
+            self.files.exists(target, file_ref)
+        }
+    }
+
+    fn open_sink(&self, target: &StorageTarget, part: &str, preallocate: Option<u64>) -> io::Result<Arc<dyn Sink>> {
+        if target.kind != StorageKind::Saf {
+            return self.files.open_sink(&as_path(target), part, preallocate);
+        }
+        let file = file_of(self.host.saf_open(part.to_owned(), true).map_err(io_error)?);
+        if let Some(size) = preallocate
+            && file.metadata()?.len() < size
+        {
+            file.set_len(size)?;
+        }
+        Ok(Arc::new(FileSink::from_file(file)))
+    }
+
+    fn open_input(&self, target: &StorageTarget, file_ref: &str) -> io::Result<Box<dyn Read + Send>> {
+        if target.kind != StorageKind::Saf {
+            return self.files.open_input(target, file_ref);
+        }
+        Ok(Box::new(file_of(
+            self.host.saf_open(file_ref.to_owned(), false).map_err(io_error)?,
+        )))
+    }
+
+    fn finish(&self, target: &StorageTarget, part: &str, name: &str, policy: ConflictPolicy) -> io::Result<Prepared> {
+        if target.kind != StorageKind::Saf {
+            let done = self.files.finish(&as_path(target), part, name, policy)?;
+            let path = PathBuf::from(&done.file_ref);
+            if !self.hidden.iter().any(|h| path.starts_with(h))
+                && !path
+                    .components()
+                    .any(|c| c.as_os_str().to_string_lossy().starts_with('.'))
+            {
+                self.host.scan(done.file_ref.clone());
+            }
+            return Ok(done);
+        }
+        let _naming = self.naming.lock().unwrap_or_else(PoisonError::into_inner);
+        let name = match policy {
+            ConflictPolicy::Rename => self.free_name(target, name, false)?,
+            ConflictPolicy::Overwrite => name.to_owned(),
+        };
+        let uri = self.host.saf_rename(part.to_owned(), name.clone()).map_err(io_error)?;
+        Ok(Prepared { name, file_ref: uri })
+    }
+
+    fn delete(&self, target: &StorageTarget, file_ref: &str) -> io::Result<()> {
+        if target.kind == StorageKind::Saf {
+            self.host.saf_delete(file_ref.to_owned()).map_err(io_error)
+        } else {
+            self.files.delete(target, file_ref)
+        }
+    }
+
+    fn local_path(&self, file_ref: &str) -> Option<PathBuf> {
+        let path = PathBuf::from(file_ref);
+        path.is_absolute().then_some(path)
+    }
+}

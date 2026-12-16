@@ -1,0 +1,555 @@
+//! The plain records Kotlin sees, and their conversions. Enums cross as their stored names ("QUEUED"), which are
+//! also the Kotlin enum names; numbers cross as `i64`, Kotlin's `Long`.
+
+use std::collections::{BTreeSet, HashMap};
+use std::str::FromStr;
+
+use saganak_domain::checksum::{Checksum, ChecksumType};
+use saganak_domain::download::{
+    Download, DownloadId, ErrorKind, Failure, NetworkChoice, ResumeSupport, Status, StorageKind, StorageTarget,
+};
+use saganak_domain::network::{NetType, NetworkRule};
+use saganak_domain::request::{RequestOptions, StreamChoice, Subtitle};
+use saganak_domain::segments::SegmentState;
+use saganak_service::{LiveStats, MergeProgress, StreamTrackView, ThreadStats};
+
+pub(crate) fn int(value: u64) -> i64 {
+    i64::try_from(value).unwrap_or(i64::MAX)
+}
+
+pub(crate) fn uint(value: i64) -> u64 {
+    u64::try_from(value).unwrap_or(0)
+}
+
+fn parse<T: FromStr>(text: &str, fallback: T) -> T {
+    text.parse().unwrap_or(fallback)
+}
+
+#[derive(Clone, Debug, Default, uniffi::Record)]
+pub struct FfiRequestOptions {
+    pub user_agent: Option<String>,
+    pub referer: Option<String>,
+    pub cookies: Option<String>,
+    pub basic_auth: Option<String>,
+    pub headers: HashMap<String, String>,
+}
+
+impl From<RequestOptions> for FfiRequestOptions {
+    fn from(o: RequestOptions) -> Self {
+        Self {
+            user_agent: o.user_agent,
+            referer: o.referer,
+            cookies: o.cookies,
+            basic_auth: o.basic_auth,
+            headers: o.headers.into_iter().collect(),
+        }
+    }
+}
+
+impl From<FfiRequestOptions> for RequestOptions {
+    fn from(o: FfiRequestOptions) -> Self {
+        Self {
+            user_agent: o.user_agent,
+            referer: o.referer,
+            cookies: o.cookies,
+            basic_auth: o.basic_auth,
+            headers: o.headers.into_iter().collect(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiSubtitle {
+    pub url: String,
+    pub label: Option<String>,
+    pub language: Option<String>,
+    pub is_default: bool,
+}
+
+impl From<Subtitle> for FfiSubtitle {
+    fn from(s: Subtitle) -> Self {
+        Self {
+            url: s.url,
+            label: s.label,
+            language: s.language,
+            is_default: s.is_default,
+        }
+    }
+}
+
+impl From<FfiSubtitle> for Subtitle {
+    fn from(s: FfiSubtitle) -> Self {
+        Self {
+            url: s.url,
+            label: s.label,
+            language: s.language,
+            is_default: s.is_default,
+        }
+    }
+}
+
+impl From<saganak_stream::Subtitle> for FfiSubtitle {
+    fn from(s: saganak_stream::Subtitle) -> Self {
+        Self {
+            url: s.url,
+            label: s.label,
+            language: s.language,
+            is_default: s.is_default,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, uniffi::Record)]
+pub struct FfiStreamChoice {
+    pub video: Option<String>,
+    pub video_bandwidth: i64,
+    pub audio: Option<Vec<String>>,
+    pub subtitles: Vec<FfiSubtitle>,
+}
+
+impl From<StreamChoice> for FfiStreamChoice {
+    fn from(c: StreamChoice) -> Self {
+        Self {
+            video: c.video,
+            video_bandwidth: int(c.video_bandwidth),
+            audio: c.audio,
+            subtitles: c.subtitles.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+impl From<FfiStreamChoice> for StreamChoice {
+    fn from(c: FfiStreamChoice) -> Self {
+        Self {
+            video: c.video,
+            video_bandwidth: uint(c.video_bandwidth),
+            audio: c.audio,
+            subtitles: c.subtitles.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+/// A download, field for field as the Kotlin interface shows it.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiDownload {
+    pub id: i64,
+    pub url: String,
+    pub final_url: Option<String>,
+    pub file_name: String,
+    pub user_named: bool,
+    pub mime_type: Option<String>,
+    /// -1 when unknown.
+    pub total_bytes: i64,
+    pub downloaded_bytes: i64,
+    pub status: String,
+    pub resume_support: String,
+    pub probed: bool,
+    pub etag: Option<String>,
+    pub last_modified: Option<String>,
+    pub connections: i32,
+    pub speed_limit: i64,
+    pub avoid_metered: bool,
+    /// The download's own connection types; `None` follows the settings.
+    pub allowed_networks: Option<Vec<String>>,
+    pub stream: Option<FfiStreamChoice>,
+    pub storage_kind: String,
+    pub dir_ref: Option<String>,
+    pub sub_dir: Option<String>,
+    pub category_subfolder: bool,
+    pub part_ref: Option<String>,
+    pub file_ref: Option<String>,
+    pub progress_state: Option<String>,
+    pub options: FfiRequestOptions,
+    pub checksum_type: Option<String>,
+    pub checksum_expected: Option<String>,
+    pub checksum_actual: Option<String>,
+    pub error_kind: Option<String>,
+    pub error_message: Option<String>,
+    /// 0 when not scheduled.
+    pub scheduled_at: i64,
+    pub created_at: i64,
+    /// 0 while unfinished.
+    pub finished_at: i64,
+    pub active_ms: i64,
+}
+
+impl From<&Download> for FfiDownload {
+    fn from(d: &Download) -> Self {
+        let (avoid_metered, allowed_networks) = match &d.network {
+            NetworkChoice::Settings { avoid_metered } => (*avoid_metered, None),
+            NetworkChoice::Own(rule) => (
+                rule.avoid_metered,
+                Some(rule.types.iter().map(|t| t.as_str().to_owned()).collect()),
+            ),
+        };
+        Self {
+            id: d.id.0,
+            url: d.url.clone(),
+            final_url: d.final_url.clone(),
+            file_name: d.file_name.clone(),
+            user_named: d.user_named,
+            mime_type: d.mime_type.clone(),
+            total_bytes: d.total_bytes.map_or(-1, int),
+            downloaded_bytes: int(d.downloaded_bytes),
+            status: d.status.as_str().to_owned(),
+            resume_support: d.resume_support.as_str().to_owned(),
+            probed: d.probed,
+            etag: d.etag.clone(),
+            last_modified: d.last_modified.clone(),
+            connections: i32::from(d.connections),
+            speed_limit: int(d.speed_limit),
+            avoid_metered,
+            allowed_networks,
+            stream: d.stream.clone().map(Into::into),
+            storage_kind: d.storage.kind.as_str().to_owned(),
+            dir_ref: d.storage.dir_ref.clone(),
+            sub_dir: d.storage.sub_dir.clone(),
+            category_subfolder: d.storage.category_subfolder,
+            part_ref: d.part_ref.clone(),
+            file_ref: d.file_ref.clone(),
+            progress_state: d.progress_state.clone(),
+            options: d.options.clone().into(),
+            checksum_type: d.checksum.as_ref().map(|c| c.kind.as_str().to_owned()),
+            checksum_expected: d.checksum.as_ref().map(|c| c.expected.clone()),
+            checksum_actual: d.checksum.as_ref().and_then(|c| c.actual.clone()),
+            error_kind: d.failure.as_ref().map(|f| f.kind.as_str().to_owned()),
+            error_message: d.failure.as_ref().and_then(|f| f.message.clone()),
+            scheduled_at: d.scheduled_at.unwrap_or(0),
+            created_at: d.created_at,
+            finished_at: d.finished_at.unwrap_or(0),
+            active_ms: int(d.active_ms),
+        }
+    }
+}
+
+impl From<FfiDownload> for Download {
+    fn from(f: FfiDownload) -> Self {
+        let network = match f.allowed_networks {
+            None => NetworkChoice::Settings {
+                avoid_metered: f.avoid_metered,
+            },
+            Some(types) => NetworkChoice::Own(NetworkRule {
+                avoid_metered: f.avoid_metered,
+                types: types
+                    .iter()
+                    .filter_map(|t| t.parse::<NetType>().ok())
+                    .collect::<BTreeSet<_>>(),
+            }),
+        };
+        let checksum = match (
+            f.checksum_type.as_deref().and_then(|t| t.parse::<ChecksumType>().ok()),
+            f.checksum_expected,
+        ) {
+            (Some(kind), Some(expected)) if !expected.trim().is_empty() => Some(Checksum {
+                kind,
+                expected,
+                actual: f.checksum_actual,
+            }),
+            _ => None,
+        };
+        let mut d = Download::new(f.url, f.file_name, f.created_at);
+        d.id = DownloadId(f.id);
+        d.final_url = f.final_url;
+        d.user_named = f.user_named;
+        d.mime_type = f.mime_type;
+        d.total_bytes = u64::try_from(f.total_bytes).ok();
+        d.downloaded_bytes = uint(f.downloaded_bytes);
+        d.status = parse(&f.status, Status::Queued);
+        d.resume_support = parse(&f.resume_support, ResumeSupport::Unknown);
+        d.probed = f.probed;
+        d.etag = f.etag;
+        d.last_modified = f.last_modified;
+        d.connections = u16::try_from(f.connections.max(1)).unwrap_or(Download::DEFAULT_CONNECTIONS);
+        d.speed_limit = uint(f.speed_limit);
+        d.network = network;
+        d.stream = f.stream.map(Into::into);
+        d.storage = StorageTarget {
+            kind: parse(&f.storage_kind, StorageKind::Default),
+            dir_ref: f.dir_ref,
+            sub_dir: f.sub_dir,
+            category_subfolder: f.category_subfolder,
+        };
+        d.part_ref = f.part_ref;
+        d.file_ref = f.file_ref;
+        d.progress_state = f.progress_state;
+        d.options = f.options.into();
+        d.checksum = checksum;
+        d.failure = f.error_kind.map(|k| Failure {
+            kind: parse(&k, ErrorKind::Unknown),
+            message: f.error_message,
+        });
+        d.scheduled_at = (f.scheduled_at > 0).then_some(f.scheduled_at);
+        d.finished_at = (f.finished_at > 0).then_some(f.finished_at);
+        d.active_ms = uint(f.active_ms);
+        d
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiSegment {
+    pub start: i64,
+    /// -1 when the size is unknown.
+    pub end: i64,
+    pub position: i64,
+}
+
+impl From<&SegmentState> for FfiSegment {
+    fn from(s: &SegmentState) -> Self {
+        Self {
+            start: int(s.start),
+            end: s.end.map_or(-1, int),
+            position: int(s.position),
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiThread {
+    pub segment: FfiSegment,
+    pub speed: i64,
+    /// RECEIVING, CONNECTING, REFUSED, IDLE or DONE.
+    pub state: String,
+    pub error: Option<String>,
+    /// Milliseconds until the next try; 0 when none is waiting.
+    pub retry_in_ms: i64,
+}
+
+impl From<&ThreadStats> for FfiThread {
+    fn from(t: &ThreadStats) -> Self {
+        Self {
+            segment: (&t.segment).into(),
+            speed: int(t.speed),
+            state: format!("{:?}", t.state).to_uppercase(),
+            error: t.error.clone(),
+            retry_in_ms: t.retry_at.map_or(0, |at| {
+                i64::try_from(at.saturating_duration_since(std::time::Instant::now()).as_millis()).unwrap_or(0)
+            }),
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiMerge {
+    /// JOINING, MUXING, FINALIZING or SAVING.
+    pub stage: String,
+    pub stages: Vec<String>,
+    pub done: i64,
+    pub total: i64,
+    pub speed: i64,
+    /// -1 when unknown.
+    pub eta: i64,
+    pub elapsed_ms: i64,
+}
+
+impl From<&MergeProgress> for FfiMerge {
+    fn from(m: &MergeProgress) -> Self {
+        let name = |s: &saganak_service::MergeStage| format!("{s:?}").to_uppercase();
+        Self {
+            stage: name(&m.stage),
+            stages: m.stages.iter().map(name).collect(),
+            done: int(m.done),
+            total: int(m.total),
+            speed: int(m.speed),
+            eta: m.eta.map_or(-1, int),
+            elapsed_ms: int(m.elapsed_ms),
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiLive {
+    pub id: i64,
+    pub downloaded: i64,
+    /// -1 when unknown.
+    pub total: i64,
+    pub speed: i64,
+    /// -1 when unknown.
+    pub eta: i64,
+    pub connections: i32,
+    pub segments: Vec<FfiSegment>,
+    pub history: Vec<i64>,
+    pub threads: Vec<FfiThread>,
+    pub server_limit: i32,
+    pub range_throttled: bool,
+    pub merge: Option<FfiMerge>,
+}
+
+impl FfiLive {
+    pub(crate) fn new(id: DownloadId, l: &LiveStats) -> Self {
+        Self {
+            id: id.0,
+            downloaded: int(l.downloaded),
+            total: l.total.map_or(-1, int),
+            speed: int(l.speed),
+            eta: l.eta.map_or(-1, int),
+            connections: i32::try_from(l.connections).unwrap_or(i32::MAX),
+            segments: l.segments.iter().map(Into::into).collect(),
+            history: l.history.iter().copied().map(int).collect(),
+            threads: l.threads.iter().map(Into::into).collect(),
+            server_limit: i32::try_from(l.server_limit).unwrap_or(i32::MAX),
+            range_throttled: l.range_throttled,
+            merge: l.merge.as_ref().map(Into::into),
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiProbe {
+    pub final_url: String,
+    /// -1 when unknown.
+    pub content_length: i64,
+    pub resume_support: String,
+    pub file_name: String,
+    pub mime_type: Option<String>,
+    pub etag: Option<String>,
+    pub last_modified: Option<String>,
+    /// The identity the server only answered to, when it refused ours.
+    pub user_agent: Option<String>,
+    pub dropped_referer: bool,
+}
+
+impl From<saganak_net::ProbeResult> for FfiProbe {
+    fn from(p: saganak_net::ProbeResult) -> Self {
+        Self {
+            final_url: p.final_url,
+            content_length: p.content_length.map_or(-1, int),
+            resume_support: p.resume_support.as_str().to_owned(),
+            file_name: p.file_name,
+            mime_type: p.mime_type,
+            etag: p.etag,
+            last_modified: p.last_modified,
+            user_agent: p.user_agent,
+            dropped_referer: p.dropped_referer,
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiTrack {
+    pub url: String,
+    pub name: Option<String>,
+    pub language: Option<String>,
+    pub bandwidth: i64,
+    pub resolution: Option<String>,
+    pub duration_ms: i64,
+    pub segments: i32,
+}
+
+impl From<&saganak_stream::Track> for FfiTrack {
+    fn from(t: &saganak_stream::Track) -> Self {
+        #[allow(clippy::cast_possible_truncation)]
+        let duration_ms = (t.media.duration() * 1000.0) as i64;
+        Self {
+            url: t.url.clone(),
+            name: t.name.clone(),
+            language: t.language.clone(),
+            bandwidth: int(t.bandwidth),
+            resolution: t.resolution.clone(),
+            duration_ms,
+            segments: i32::try_from(t.media.segments.len()).unwrap_or(i32::MAX),
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiStream {
+    pub video: FfiTrack,
+    pub audio: Vec<FfiTrack>,
+    pub dash: bool,
+    pub extension: String,
+    pub audio_options: Vec<String>,
+    pub subtitle_options: Vec<FfiSubtitle>,
+    pub can_mux: bool,
+}
+
+impl From<&saganak_stream::Stream> for FfiStream {
+    fn from(s: &saganak_stream::Stream) -> Self {
+        Self {
+            video: (&s.video).into(),
+            audio: s.audio.iter().map(Into::into).collect(),
+            dash: s.dash,
+            extension: s.extension().to_owned(),
+            audio_options: s.audio_options.clone(),
+            subtitle_options: s.subtitle_options.iter().cloned().map(Into::into).collect(),
+            can_mux: s.can_mux,
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiStreamSegment {
+    pub index: i32,
+    pub start: f64,
+    pub duration: f64,
+    /// PENDING, DOWNLOADING, DONE, MERGED, FAILED or SKIPPED.
+    pub status: String,
+    pub bytes: i64,
+    pub error: Option<String>,
+    pub source: Option<String>,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiStreamSource {
+    pub host: String,
+    pub segments: i32,
+    pub bytes: i64,
+    pub active: i32,
+    pub refused: i32,
+    pub errors: i32,
+    pub last_error: Option<String>,
+    pub waiting_ms: i64,
+    pub limit: i32,
+    pub interval_ms: i64,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiStreamTrack {
+    pub audio: bool,
+    pub name: Option<String>,
+    pub language: Option<String>,
+    pub segments: Vec<FfiStreamSegment>,
+    pub sources: Vec<FfiStreamSource>,
+}
+
+fn small(n: usize) -> i32 {
+    i32::try_from(n).unwrap_or(i32::MAX)
+}
+
+impl From<StreamTrackView> for FfiStreamTrack {
+    fn from(t: StreamTrackView) -> Self {
+        Self {
+            audio: t.audio,
+            name: t.name,
+            language: t.language,
+            segments: t
+                .segments
+                .into_iter()
+                .map(|s| FfiStreamSegment {
+                    index: small(s.index),
+                    start: s.start,
+                    duration: s.duration,
+                    status: format!("{:?}", s.status).to_uppercase(),
+                    bytes: int(s.bytes),
+                    error: s.error,
+                    source: s.source,
+                })
+                .collect(),
+            sources: t
+                .sources
+                .into_iter()
+                .map(|s| FfiStreamSource {
+                    host: s.host,
+                    segments: small(s.segments),
+                    bytes: int(s.bytes),
+                    active: small(s.active),
+                    refused: small(s.refused),
+                    errors: small(s.errors),
+                    last_error: s.last_error,
+                    waiting_ms: i64::try_from(s.waiting.as_millis()).unwrap_or(i64::MAX),
+                    limit: i32::from(s.limit),
+                    interval_ms: int(s.interval_ms),
+                })
+                .collect(),
+        }
+    }
+}

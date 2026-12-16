@@ -40,6 +40,13 @@ impl FileSink {
     }
 }
 
+impl FileSink {
+    /// Writes into a file opened elsewhere, e.g. a document Android handed over.
+    pub fn from_file(file: File) -> Self {
+        Self { file }
+    }
+}
+
 impl Sink for FileSink {
     fn write_at(&self, position: u64, data: &[u8]) -> io::Result<()> {
         positional::write_all_at(&self.file, data, position)
