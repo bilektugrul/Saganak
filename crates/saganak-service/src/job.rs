@@ -1,0 +1,1106 @@
+//! What one download goes through: probe, download, finish, with retries and waiting for the network.
+
+use std::fmt::Write as _;
+use std::sync::Arc;
+use std::time::Duration;
+
+use saganak_domain::checksum;
+use saganak_domain::download::{Download, ErrorKind, Failure, ResumeSupport, Status};
+use saganak_domain::files;
+use saganak_domain::log::{LogCategory, LogLevel};
+use saganak_domain::network::{NetType, NetworkRule};
+use saganak_domain::segments::{self, SegmentState};
+use saganak_engine::{DownloadSpec, DownloaderOptions, EngineEvent, Hooks, SegmentedDownloader, Sink, now_ms};
+use saganak_net::{DownloadError, ProbeResult};
+use saganak_stream::{Stream, StreamProgress, dash, hls};
+use tokio::sync::watch;
+
+use crate::checksum::compute;
+use crate::events::{LiveStats, MergeStage, ThreadState, ThreadStats};
+use crate::run::{AbortOnDrop, Active, Run, StreamTracks};
+use crate::service::{Inner, stream_choice};
+
+/// The slice asked per request from a server that serves the file only in bounded ranges.
+const BOUNDED_CHUNK: u64 = 8 << 20;
+const HISTORY: usize = 120;
+const MAX_RETRY_AFTER: Duration = Duration::from_secs(3600);
+const LIVE_EVERY: Duration = Duration::from_millis(500);
+
+pub(crate) const fn net_type_key(kind: NetType) -> &'static str {
+    match kind {
+        NetType::Wired => "net_wired",
+        NetType::Wifi => "net_wifi",
+        NetType::Cellular => "net_cellular",
+    }
+}
+
+const fn error_key(kind: ErrorKind) -> &'static str {
+    match kind {
+        ErrorKind::Network => "error_network",
+        ErrorKind::LinkExpired => "error_link_expired",
+        ErrorKind::Http => "error_http",
+        ErrorKind::Challenge => "error_challenge",
+        ErrorKind::FileChanged => "error_file_changed",
+        ErrorKind::ResumeUnsupported => "error_resume_unsupported",
+        ErrorKind::Storage => "error_storage",
+        ErrorKind::ChecksumMismatch => "error_checksum",
+        ErrorKind::SystemTimeout => "error_system_timeout",
+        ErrorKind::BackgroundRestricted => "error_background",
+        ErrorKind::Unknown => "error_unknown",
+    }
+}
+
+const fn category_of(kind: ErrorKind) -> LogCategory {
+    match kind {
+        ErrorKind::Network => LogCategory::Network,
+        ErrorKind::Http | ErrorKind::LinkExpired | ErrorKind::Challenge => LogCategory::Http,
+        ErrorKind::Storage | ErrorKind::ChecksumMismatch => LogCategory::Storage,
+        ErrorKind::SystemTimeout | ErrorKind::BackgroundRestricted => LogCategory::System,
+        ErrorKind::FileChanged | ErrorKind::ResumeUnsupported | ErrorKind::Unknown => LogCategory::Connection,
+    }
+}
+
+pub(crate) fn storage_error(e: &std::io::Error) -> DownloadError {
+    DownloadError::Storage(e.to_string())
+}
+
+/// Playlists are often served as ".txt" or without an extension, as text or binary; small files of such types are
+/// read to tell.
+fn may_be_stream(d: &Download) -> bool {
+    let mime = d.mime_type.as_deref().map(str::to_ascii_lowercase);
+    let url = d.request_url();
+    if d.progress_state
+        .as_deref()
+        .is_some_and(|s| StreamProgress::decode_all(s).is_some())
+        || hls::looks_like_hls(url, mime.as_deref())
+        || dash::looks_like_dash(url, mime.as_deref())
+    {
+        return true;
+    }
+    let small = d.total_bytes.is_none_or(|t| t <= 8 << 20);
+    small
+        && mime.as_deref().is_none_or(|m| {
+            m.starts_with("text/") || m.contains("octet-stream") || m.contains("json") || m.contains("xml")
+        })
+}
+
+fn stream_file_name(name: &str, extension: &str) -> String {
+    let base = files::base_name_of(name);
+    format!("{}.{extension}", if base.trim().is_empty() { "video" } else { base })
+}
+
+impl Inner {
+    pub fn set_status(&self, d: &Download, status: Status) {
+        self.repo.update(d.id, |d| d.status = status);
+    }
+
+    pub fn rule_for(&self, d: &Download) -> NetworkRule {
+        d.network.effective(&self.settings.borrow().network)
+    }
+
+    fn network_allows(&self, d: &Download) -> bool {
+        self.network.borrow().allows(&self.rule_for(d))
+    }
+
+    fn log_waiting(&self, d: &Download) {
+        let key = if self.network.borrow().connected {
+            "log_waiting_wifi"
+        } else {
+            "log_waiting_network"
+        };
+        self.log
+            .say(LogLevel::Warn, LogCategory::Network, Some(d), key, &[], None);
+    }
+
+    /// Waits until the download's network rule lets it run.
+    async fn wait_network(&self, run: &Run) {
+        let Some(d) = self.repo.get(run.id) else { return };
+        if self.network_allows(&d) {
+            return;
+        }
+        self.set_status(&d, Status::WaitingNetwork);
+        self.log_waiting(&d);
+        let (mut net, mut settings) = (self.network.clone(), self.settings.subscribe());
+        while !self.network_allows(&d) {
+            tokio::select! {
+                r = net.changed() => if r.is_err() { std::future::pending::<()>().await },
+                r = settings.changed() => if r.is_err() { std::future::pending::<()>().await },
+            }
+        }
+        self.log.say(
+            LogLevel::Info,
+            LogCategory::Network,
+            Some(&d),
+            "log_network_back",
+            &[],
+            None,
+        );
+        let downloading = run.active().is_some();
+        self.repo.update(run.id, |d| {
+            if d.status == Status::WaitingNetwork {
+                d.status = if downloading {
+                    Status::Downloading
+                } else {
+                    Status::Connecting
+                };
+            }
+        });
+    }
+
+    /// A switch the engine waits on while the network rule doesn't allow the download; the download's status
+    /// follows it.
+    pub fn network_gate(self: &Arc<Self>, run: &Arc<Run>) -> (watch::Receiver<bool>, AbortOnDrop) {
+        let (tx, rx) = watch::channel(true);
+        let inner = Arc::clone(self);
+        let run = Arc::clone(run);
+        let task = tokio::spawn(async move {
+            let (mut net, mut settings) = (inner.network.clone(), inner.settings.subscribe());
+            loop {
+                if let Some(d) = inner.repo.get(run.id) {
+                    let allowed = inner.network_allows(&d);
+                    let was = *tx.borrow();
+                    if allowed != was {
+                        tx.send_replace(allowed);
+                        if allowed {
+                            inner.log.say(
+                                LogLevel::Info,
+                                LogCategory::Network,
+                                Some(&d),
+                                "log_network_back",
+                                &[],
+                                None,
+                            );
+                            inner.repo.update(run.id, |d| {
+                                if d.status == Status::WaitingNetwork {
+                                    d.status = Status::Downloading;
+                                }
+                            });
+                        } else {
+                            inner.set_status(&d, Status::WaitingNetwork);
+                            inner.log_waiting(&d);
+                        }
+                    }
+                }
+                tokio::select! {
+                    r = net.changed() => if r.is_err() { return },
+                    r = settings.changed() => if r.is_err() { return },
+                }
+            }
+        });
+        (rx, AbortOnDrop(task))
+    }
+
+    pub fn fail(&self, run: Option<&Run>, d: &Download, kind: ErrorKind, message: Option<&str>) {
+        if let Some(run) = run {
+            self.publish_live(run);
+        }
+        let active = run.map_or(d.active_ms, Run::active_ms);
+        let Some(failed) = self.repo.update(d.id, |d| {
+            d.status = Status::Failed;
+            d.failure = Some(Failure {
+                kind,
+                message: message.map(str::to_owned),
+            });
+            d.active_ms = active;
+        }) else {
+            return;
+        };
+        let reason = self.log.text(error_key(kind), &[]);
+        self.log.say(
+            LogLevel::Error,
+            category_of(kind),
+            Some(&failed),
+            "log_failed",
+            &[&reason],
+            message,
+        );
+        self.stats.file_finished(&failed, false);
+        self.notifier.failed(&failed);
+    }
+
+    pub async fn execute(self: &Arc<Self>, run: &Arc<Run>) {
+        let mut attempt = 0u32;
+        loop {
+            let result = self.run_once(run).await;
+            let Some(d) = self.repo.get(run.id) else { return };
+            let error = match result {
+                Ok(()) => return,
+                Err(e) => e,
+            };
+            let DownloadError::Network {
+                message,
+                http_code,
+                retry_after,
+                ..
+            } = &error
+            else {
+                let kind = match &error {
+                    DownloadError::Challenge { .. } => ErrorKind::Challenge,
+                    DownloadError::Http {
+                        code: 401 | 403 | 404 | 410,
+                        ..
+                    } => ErrorKind::LinkExpired,
+                    DownloadError::Http { .. } => ErrorKind::Http,
+                    DownloadError::FileChanged(_) => ErrorKind::FileChanged,
+                    DownloadError::ResumeUnsupported(_) => ErrorKind::ResumeUnsupported,
+                    DownloadError::Storage(_) => ErrorKind::Storage,
+                    DownloadError::Network { .. } | DownloadError::Unknown(_) => ErrorKind::Unknown,
+                };
+                self.fail(Some(run), &d, kind, Some(&error.to_string()));
+                return;
+            };
+            attempt += 1;
+            let max = u32::from(self.settings().auto_retries);
+            if attempt > max {
+                self.fail(Some(run), &d, ErrorKind::Network, Some(message));
+                return;
+            }
+            let d = self
+                .repo
+                .update(run.id, |d| {
+                    d.status = Status::Connecting;
+                    d.failure = Some(Failure {
+                        kind: ErrorKind::Network,
+                        message: Some(message.clone()),
+                    });
+                })
+                .unwrap_or(d);
+            let backoff = Duration::from_secs(2 << (attempt - 1).min(5)).min(Duration::from_secs(60));
+            let wait = backoff.max(retry_after.unwrap_or_default().min(MAX_RETRY_AFTER));
+            let category = if *http_code > 0 {
+                LogCategory::Http
+            } else {
+                LogCategory::Network
+            };
+            let seconds = self.log.duration(wait.as_secs());
+            self.log.say(
+                LogLevel::Warn,
+                category,
+                Some(&d),
+                "log_retry",
+                &[&seconds, &attempt, &max],
+                Some(message),
+            );
+            self.wait_network(run).await;
+            tokio::time::sleep(wait).await;
+        }
+    }
+
+    fn log_probe(&self, d: &Download, p: &ProbeResult) {
+        let size = p
+            .content_length
+            .map_or_else(|| self.log.text("size_unknown", &[]), |l| self.log.bytes(l));
+        let multi = if p.supports_segmentation() {
+            "log_multi"
+        } else if p.resume_support != ResumeSupport::Supported {
+            "log_single_range"
+        } else if p.content_length.is_none() {
+            "log_single_size"
+        } else {
+            "log_single_encoded"
+        };
+        let mut detail = String::new();
+        if p.final_url != p.request_url {
+            detail.push_str(&self.log.text("log_probe_redirect", &[&p.final_url]));
+            detail.push('\n');
+        }
+        let dash = "—";
+        let _ = write!(
+            detail,
+            "MIME: {}\nETag: {} · Last-Modified: {}\nRange: {}",
+            p.mime_type.as_deref().unwrap_or(dash),
+            if p.etag.is_some() { "✓" } else { dash },
+            p.last_modified.as_deref().unwrap_or(dash),
+            p.resume_support,
+        );
+        if let Some(encoding) = &p.content_encoding {
+            let _ = write!(detail, " · Content-Encoding: {encoding}");
+        }
+        let multi = self.log.text(multi, &[]);
+        self.log.say(
+            LogLevel::Info,
+            LogCategory::Probe,
+            Some(d),
+            "log_probe",
+            &[&p.http_code, &size, &multi],
+            Some(&detail),
+        );
+    }
+
+    async fn run_once(self: &Arc<Self>, run: &Arc<Run>) -> Result<(), DownloadError> {
+        let Some(mut d) = self.repo.get(run.id) else {
+            return Ok(());
+        };
+        self.begin_attempt(run, &d).await;
+        if !d.probed {
+            d = self.probe_download(d).await?;
+        }
+        let (d, stream) = self.detect_stream(d).await?;
+        let d = self.prepare_part(d)?;
+        let part = d.part_ref.clone().unwrap_or_default();
+        let preallocate = (stream.is_none() && self.settings().preallocate)
+            .then_some(d.total_bytes)
+            .flatten()
+            .filter(|t| *t > 0);
+        let sink = self
+            .storage
+            .open_sink(&d.storage, &part, preallocate)
+            .map_err(|e| storage_error(&e))?;
+        run.throttle.set_rate(d.speed_limit);
+        match stream {
+            Some(stream) => self.run_stream(run, d, stream, sink).await,
+            None => self.run_file(run, d, sink).await,
+        }
+    }
+
+    async fn begin_attempt(&self, run: &Run, d: &Download) {
+        {
+            let active = run.active_ms();
+            let mut s = run.lock();
+            s.base_active_ms = d.active_ms.max(active);
+            s.session_start = None;
+        }
+        self.set_status(d, Status::Connecting);
+        if d.downloaded_bytes > 0 {
+            let bytes = self.log.bytes(d.downloaded_bytes);
+            self.log.say(
+                LogLevel::Info,
+                LogCategory::Queue,
+                Some(d),
+                "log_resumed_at",
+                &[&bytes],
+                None,
+            );
+        } else {
+            self.log
+                .say(LogLevel::Info, LogCategory::Queue, Some(d), "log_started", &[], None);
+        }
+        self.wait_network(run).await;
+    }
+
+    /// Learns the file's size, name and range support, and what identity and referrer the server takes.
+    async fn probe_download(&self, d: Download) -> Result<Download, DownloadError> {
+        let p = match self.probe(&d.url, &d.options).await {
+            Ok(p) => p,
+            Err(e) => {
+                let detail = e.to_string();
+                self.log.say(
+                    LogLevel::Warn,
+                    LogCategory::Probe,
+                    Some(&d),
+                    "log_probe_failed",
+                    &[],
+                    Some(&detail),
+                );
+                return Err(e);
+            }
+        };
+        self.log_probe(&d, &p);
+        if let Some(ua) = &p.user_agent {
+            self.log.say(
+                LogLevel::Warn,
+                LogCategory::Probe,
+                Some(&d),
+                "log_neutral_user_agent",
+                &[ua],
+                None,
+            );
+        }
+        if p.dropped_referer {
+            let referer = d.options.referer.as_deref();
+            self.log.say(
+                LogLevel::Warn,
+                LogCategory::Probe,
+                Some(&d),
+                "log_dropped_referer",
+                &[],
+                referer,
+            );
+        }
+        Ok(self
+            .repo
+            .update(d.id, |d| {
+                if p.dropped_referer {
+                    d.options.referer = None;
+                }
+                if let Some(ua) = &p.user_agent {
+                    d.options.user_agent = Some(ua.clone());
+                }
+                d.final_url = Some(p.final_url.clone());
+                d.total_bytes = p.content_length;
+                d.resume_support = p.resume_support;
+                d.etag.clone_from(&p.etag);
+                d.last_modified.clone_from(&p.last_modified);
+                if p.mime_type.is_some() {
+                    d.mime_type.clone_from(&p.mime_type);
+                }
+                if !d.user_named {
+                    d.file_name.clone_from(&p.file_name);
+                }
+                d.probed = true;
+            })
+            .unwrap_or(d))
+    }
+
+    /// Reads the link as an HLS or DASH playlist when it may be one.
+    async fn detect_stream(&self, d: Download) -> Result<(Download, Option<Stream>), DownloadError> {
+        if !may_be_stream(&d) {
+            return Ok((d, None));
+        }
+        let can_mux = self.platform.ffmpeg().is_some();
+        let choice = stream_choice(d.stream.as_ref());
+        let Some(stream) =
+            saganak_stream::load_stream(&self.client(), d.request_url(), &d.options, can_mux, &choice).await?
+        else {
+            return Ok((d, None));
+        };
+        let fresh = d
+            .progress_state
+            .as_deref()
+            .and_then(StreamProgress::decode_all)
+            .is_none();
+        let d = self
+            .repo
+            .update(d.id, |d| {
+                d.mime_type = Some(if stream.dash { dash::MIME } else { hls::MIME }.to_owned());
+                d.resume_support = ResumeSupport::Supported;
+                if d.part_ref.is_none() {
+                    d.file_name = stream_file_name(&d.file_name, stream.extension());
+                }
+                if fresh {
+                    d.total_bytes = None;
+                }
+            })
+            .unwrap_or(d);
+        let key = if stream.dash {
+            "log_dash_detected"
+        } else {
+            "log_stream_detected"
+        };
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let length = self.log.duration(stream.video.media.duration() as u64);
+        let count = stream.video.media.segments.len();
+        let kind = stream.extension().to_uppercase();
+        self.log.say(
+            LogLevel::Info,
+            LogCategory::Probe,
+            Some(&d),
+            key,
+            &[&count, &length, &kind],
+            None,
+        );
+        Ok((d, Some(stream)))
+    }
+
+    /// Makes the partial file unless it is already there.
+    fn prepare_part(&self, d: Download) -> Result<Download, DownloadError> {
+        if d.part_ref
+            .as_deref()
+            .is_some_and(|p| self.storage.exists(&d.storage, p))
+        {
+            return Ok(d);
+        }
+        let mut target = d.storage.clone();
+        if target.sub_dir.is_none() && target.category_subfolder {
+            target.sub_dir = Some(self.storage.category_folder(d.category()).to_owned());
+        }
+        let prepared = self
+            .storage
+            .prepare(&target, &d.file_name, self.settings().conflict_policy)
+            .map_err(|e| storage_error(&e))?;
+        self.log.say(
+            LogLevel::Debug,
+            LogCategory::Storage,
+            Some(&d),
+            "log_file_prepared",
+            &[&prepared.name],
+            None,
+        );
+        Ok(self
+            .repo
+            .update(d.id, |d| {
+                d.storage = target.clone();
+                d.file_name.clone_from(&prepared.name);
+                d.part_ref = Some(prepared.file_ref.clone());
+                d.progress_state = None;
+                d.downloaded_bytes = 0;
+            })
+            .unwrap_or(d))
+    }
+
+    fn live_ticker(self: &Arc<Self>, run: &Arc<Run>) -> AbortOnDrop {
+        let (inner, run) = (Arc::clone(self), Arc::clone(run));
+        AbortOnDrop(tokio::spawn(async move {
+            loop {
+                inner.publish_live(&run);
+                tokio::time::sleep(LIVE_EVERY).await;
+            }
+        }))
+    }
+
+    async fn run_file(self: &Arc<Self>, run: &Arc<Run>, d: Download, sink: Arc<dyn Sink>) -> Result<(), DownloadError> {
+        let url = d.request_url().to_owned();
+        let connections = d
+            .connections
+            .clamp(1, 32)
+            .min(self.hosts.known_limit(&url).unwrap_or(32));
+        let mut spec = DownloadSpec::new(d.url.clone(), d.total_bytes, d.resume_support);
+        spec.options = d.options.clone();
+        spec.etag.clone_from(&d.etag);
+        spec.last_modified.clone_from(&d.last_modified);
+        spec.connections = connections;
+        if self.hosts.bounded(&url) {
+            spec.bounded_chunk = Some(BOUNDED_CHUNK);
+            self.log.say(
+                LogLevel::Info,
+                LogCategory::Connection,
+                Some(&d),
+                "log_bounded_ranges",
+                &[&self.log.bytes(BOUNDED_CHUNK)],
+                None,
+            );
+        }
+        let (network, _gate) = self.network_gate(run);
+        let options = DownloaderOptions {
+            restart_if_not_resumable: self.settings().restart_non_resumable,
+            throttles: vec![Arc::clone(&run.throttle), Arc::clone(&self.global_throttle)],
+            network: Some(network),
+            ..DownloaderOptions::default()
+        };
+        let hooks = {
+            let (inner, run_c, item) = (Arc::clone(self), Arc::clone(run), d.clone());
+            let (inner_e, item_e) = (Arc::clone(self), d.clone());
+            Hooks {
+                on_checkpoint: Box::new(move |segs: &[SegmentState]| {
+                    let downloaded = segs.iter().map(SegmentState::downloaded).sum();
+                    let total = segs
+                        .iter()
+                        .map(|s| s.end)
+                        .collect::<Option<Vec<u64>>>()
+                        .and_then(|ends| ends.into_iter().max())
+                        .map(|e| e + 1);
+                    inner.repo.save_progress(
+                        item.id,
+                        downloaded,
+                        Some(segments::encode_all(segs)),
+                        total,
+                        run_c.active_ms(),
+                    );
+                }),
+                on_event: Box::new(move |e: &EngineEvent| inner_e.on_engine_event(&item_e, e)),
+            }
+        };
+        let initial = d.progress_state.as_deref().map_or_default(segments::decode_all);
+        let downloader = Arc::new(SegmentedDownloader::new(
+            self.client(),
+            spec,
+            &initial,
+            sink,
+            options,
+            hooks,
+        ));
+        self.log.say(
+            LogLevel::Info,
+            LogCategory::Connection,
+            Some(&d),
+            "log_connections",
+            &[&connections],
+            None,
+        );
+        run.begin(&d.url, Active::File(Arc::clone(&downloader)));
+        self.set_status(&d, Status::Downloading);
+        let ticker = self.live_ticker(run);
+        downloader.run().await?;
+        drop(ticker);
+        self.publish_live(run);
+        let total = downloader
+            .total_bytes()
+            .unwrap_or_else(|| downloader.downloaded_bytes());
+        run.lock().active = None;
+        drop(downloader);
+        self.finish(run, d, total).await
+    }
+
+    /// Verifies the checksum when one is given and moves the file to its final name.
+    pub async fn finish(&self, run: &Run, started: Download, total: u64) -> Result<(), DownloadError> {
+        let active = run.end_session();
+        let Some(d) = self.repo.update(started.id, |d| {
+            d.total_bytes = Some(total);
+            d.downloaded_bytes = total;
+            d.active_ms = active;
+        }) else {
+            return Ok(());
+        };
+        let part = d.part_ref.clone().unwrap_or_default();
+        let expected = d
+            .checksum
+            .as_ref()
+            .filter(|c| !c.expected.trim().is_empty())
+            .map(|c| (c.kind, c.expected.clone()));
+        let mut actual = None;
+        if let Some((kind, _)) = &expected {
+            self.set_status(&d, Status::Verifying);
+            let (storage, target, file, kind) = (Arc::clone(&self.storage), d.storage.clone(), part.clone(), *kind);
+            let hex = tokio::task::spawn_blocking(move || compute(storage.open_input(&target, &file)?, kind))
+                .await
+                .map_err(|e| DownloadError::Unknown(e.to_string()))?
+                .map_err(|e| storage_error(&e))?;
+            actual = Some(hex);
+        }
+        let done = self
+            .storage
+            .finish(&d.storage, &part, &d.file_name, self.settings().conflict_policy)
+            .map_err(|e| storage_error(&e))?;
+        let mismatch = matches!((&expected, &actual), (Some((_, e)), Some(a)) if !checksum::matches(e, a));
+        let Some(completed) = self.repo.update(d.id, |d| {
+            d.status = Status::Completed;
+            d.file_name.clone_from(&done.name);
+            d.file_ref = Some(done.file_ref.clone());
+            d.part_ref = None;
+            if let (Some(c), Some(a)) = (&mut d.checksum, &actual) {
+                c.actual = Some(a.clone());
+            }
+            d.failure = mismatch.then_some(Failure {
+                kind: ErrorKind::ChecksumMismatch,
+                message: None,
+            });
+            d.finished_at = Some(now_ms());
+        }) else {
+            return Ok(());
+        };
+        let seconds = (active / 1000).max(1);
+        self.log.say(
+            LogLevel::Info,
+            LogCategory::Queue,
+            Some(&completed),
+            "log_completed",
+            &[
+                &self.log.bytes(total),
+                &self.log.duration(seconds),
+                &self.log.bytes(total / seconds),
+            ],
+            None,
+        );
+        if let (Some((kind, _)), Some(a)) = (&expected, &actual) {
+            let (level, key) = if mismatch {
+                (LogLevel::Error, "log_checksum_bad")
+            } else {
+                (LogLevel::Info, "log_checksum_ok")
+            };
+            self.log
+                .say(level, LogCategory::Storage, Some(&completed), key, &[kind], Some(a));
+        }
+        self.stats.file_finished(&completed, true);
+        self.notifier.completed(&completed);
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_lines)]
+    pub fn on_engine_event(&self, d: &Download, e: &EngineEvent) {
+        let log = &self.log;
+        let secs = |t: &Duration| log.duration(t.as_secs());
+        let is_stream = matches!(d.mime_type.as_deref(), Some(m) if m == hls::MIME || m == dash::MIME);
+        match e {
+            EngineEvent::ConnectionOpened { segment, code } => {
+                log.say(
+                    LogLevel::Debug,
+                    LogCategory::Connection,
+                    Some(d),
+                    "log_conn_opened",
+                    &[&log.bytes(*segment), code],
+                    None,
+                );
+            }
+            EngineEvent::SegmentSplit { new_segment, .. } => {
+                log.say(
+                    LogLevel::Debug,
+                    LogCategory::Connection,
+                    Some(d),
+                    "log_split",
+                    &[&log.bytes(*new_segment)],
+                    None,
+                );
+            }
+            EngineEvent::ConnectionRefused { message, retry_in, .. } => {
+                log.say(
+                    LogLevel::Warn,
+                    LogCategory::Connection,
+                    Some(d),
+                    "log_refused",
+                    &[&secs(retry_in)],
+                    Some(message),
+                );
+            }
+            EngineEvent::ServerLimit(limit) => {
+                log.say(
+                    LogLevel::Warn,
+                    LogCategory::Connection,
+                    Some(d),
+                    "log_server_limit",
+                    &[limit],
+                    None,
+                );
+                if !is_stream {
+                    self.hosts
+                        .remember_limit(d.request_url(), u16::try_from(*limit).unwrap_or(u16::MAX));
+                }
+            }
+            EngineEvent::RangeThrottled {
+                plain_rate,
+                ranged_rate,
+            } => {
+                let (ranged, plain) = (log.bytes(*ranged_rate), log.bytes(*plain_rate));
+                log.say(
+                    LogLevel::Warn,
+                    LogCategory::Connection,
+                    Some(d),
+                    "log_range_throttled",
+                    &[&ranged, &plain],
+                    None,
+                );
+                self.hosts.remember_limit(d.request_url(), 1);
+            }
+            EngineEvent::ChunkShrunk(size) => {
+                log.say(
+                    LogLevel::Info,
+                    LogCategory::Connection,
+                    Some(d),
+                    "log_chunk_shrunk",
+                    &[&log.bytes(*size)],
+                    None,
+                );
+            }
+            EngineEvent::SegmentRetry {
+                message,
+                attempt,
+                max_attempts,
+                ..
+            } => {
+                log.say(
+                    LogLevel::Warn,
+                    LogCategory::Connection,
+                    Some(d),
+                    "log_segment_retry",
+                    &[attempt, max_attempts],
+                    Some(message),
+                );
+            }
+            EngineEvent::RestartingFromZero => {
+                log.say(
+                    LogLevel::Warn,
+                    LogCategory::Connection,
+                    Some(d),
+                    "log_restart_zero",
+                    &[],
+                    None,
+                );
+            }
+            EngineEvent::RequestLimit {
+                interval,
+                connections,
+                retry_in,
+                message,
+            } => {
+                let interval = log.seconds(u64::try_from(interval.as_millis()).unwrap_or(u64::MAX));
+                log.say(
+                    LogLevel::Warn,
+                    LogCategory::Connection,
+                    Some(d),
+                    "log_request_limit",
+                    &[&interval, connections, &secs(retry_in)],
+                    Some(message),
+                );
+            }
+            EngineEvent::MirrorLimited {
+                host,
+                retry_in,
+                free,
+                message,
+            } => {
+                let detail = format!("Unrestricted mirrors: {}\n{message}", free.join(", "));
+                log.say(
+                    LogLevel::Warn,
+                    LogCategory::Connection,
+                    Some(d),
+                    "log_mirror_limited",
+                    &[host, &secs(retry_in), &free.len()],
+                    Some(&detail),
+                );
+            }
+            EngineEvent::MirrorRecovered { host } => {
+                log.say(
+                    LogLevel::Info,
+                    LogCategory::Connection,
+                    Some(d),
+                    "log_mirror_recovered",
+                    &[host],
+                    None,
+                );
+            }
+            EngineEvent::SegmentsSkipped { count, seconds } => {
+                log.say(
+                    LogLevel::Warn,
+                    LogCategory::Http,
+                    Some(d),
+                    "log_stream_skipped",
+                    &[count, &log.duration(*seconds)],
+                    None,
+                );
+            }
+            EngineEvent::SourceDropped { host, reason } => {
+                log.log(
+                    LogLevel::Warn,
+                    LogCategory::Connection,
+                    Some(d),
+                    &format!("Source dropped: {host}"),
+                    Some(reason),
+                );
+            }
+            EngineEvent::LinkRefreshed { host } => {
+                log.say(
+                    LogLevel::Info,
+                    LogCategory::Queue,
+                    Some(d),
+                    "log_link_refreshed",
+                    &[],
+                    Some(host),
+                );
+            }
+            EngineEvent::CheckpointFailed(message) => {
+                log.say(
+                    LogLevel::Warn,
+                    LogCategory::Storage,
+                    Some(d),
+                    "log_checkpoint_failed",
+                    &[],
+                    Some(message),
+                );
+            }
+        }
+    }
+
+    /// Refreshes the running download's live figures; also adds its traffic to the statistics.
+    pub fn publish_live(&self, run: &Run) {
+        let Some(active) = run.active() else { return };
+        let downloaded = active.downloaded();
+        let total = active.total();
+        let infos = active.infos();
+        let connections = active.connections();
+        let server_limit = active.server_limit();
+        let range_throttled = active.range_throttled();
+        let joining = match &active {
+            Active::Stream(s) => Some(
+                s.downloaders
+                    .iter()
+                    .map(|d| d.merge_progress())
+                    .fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1)),
+            ),
+            Active::File(_) => None,
+        };
+        let now = u64::try_from(now_ms()).unwrap_or(0);
+        let mut s = run.lock();
+        let speed = s.meter.sample(downloaded, now);
+        let delta = downloaded.saturating_sub(s.last_downloaded);
+        s.last_downloaded = downloaded;
+        let url = s.url.clone();
+        s.history.push_back(speed);
+        while s.history.len() > HISTORY {
+            s.history.pop_front();
+        }
+        let history: Vec<u64> = s.history.iter().copied().collect();
+        let keys: std::collections::HashSet<u64> = infos.iter().map(|(k, _)| *k).collect();
+        s.thread_meters.retain(|k, _| keys.contains(k));
+        let threads: Vec<ThreadStats> = infos
+            .iter()
+            .map(|(key, info)| {
+                let state = if info.state.is_done() {
+                    ThreadState::Done
+                } else if info.connected {
+                    ThreadState::Receiving
+                } else if info.active && info.last_error.is_none() {
+                    ThreadState::Connecting
+                } else if info.last_error.is_some() {
+                    ThreadState::Refused
+                } else {
+                    ThreadState::Idle
+                };
+                let sampled = s
+                    .thread_meters
+                    .entry(*key)
+                    .or_default()
+                    .sample(info.state.downloaded(), now);
+                ThreadStats {
+                    segment: info.state,
+                    speed: if state == ThreadState::Receiving { sampled } else { 0 },
+                    state,
+                    error: info.last_error.clone(),
+                    retry_at: info.retry_at,
+                    worker: info.worker,
+                }
+            })
+            .collect();
+        let merge = s.merge.clone();
+        if let (Some(m), Some((done, all))) = (&merge, joining)
+            && m.stage() == MergeStage::Joining
+        {
+            m.set(done, all);
+        }
+        // Slowdowns we cause ourselves (a speed limit, a server ban, waiting for a connection) don't count.
+        let excluded = merge.is_some()
+            || run.throttle.rate() > 0
+            || self.global_throttle.rate() > 0
+            || infos.iter().any(|(_, i)| i.last_error.is_some());
+        let slowdown = s.slowdown.sample(speed, now, excluded);
+        drop(s);
+        self.stats.add_bytes(&url, delta, speed);
+        if let Some(slow) = slowdown {
+            self.log_slowdown(run, &active, slow.peak, slow.current);
+        }
+        let live = LiveStats {
+            downloaded,
+            total,
+            speed,
+            eta: total.and_then(|t| saganak_engine::eta_seconds(Some(t.saturating_sub(downloaded)), speed)),
+            connections,
+            segments: threads.iter().map(|t| t.segment).collect(),
+            history,
+            threads,
+            server_limit,
+            range_throttled,
+            merge: merge.map(|m| m.snapshot()),
+        };
+        self.live.send_modify(|map| {
+            map.insert(run.id, live);
+        });
+    }
+
+    /// Logs a speed drop, with its cause when the stream's state reveals it.
+    #[allow(clippy::cast_precision_loss)]
+    fn slowdown_detail(
+        &self,
+        tracks: &StreamTracks,
+        states: &[saganak_stream::Diagnosis],
+        mirrors: &std::collections::BTreeMap<String, Duration>,
+        interval: u64,
+    ) -> String {
+        let log = &self.log;
+        let names = tracks.stream.tracks().enumerate().map(|(i, t)| {
+            if i == 0 {
+                "Video".to_owned()
+            } else {
+                format!("Audio ({})", t.name.as_deref().unwrap_or("?"))
+            }
+        });
+        let mut lines: Vec<String> = states
+            .iter()
+            .zip(names)
+            .map(|(s, n)| {
+                format!(
+                    "{n}: {} segments left · average segment {} · {} connections",
+                    s.remaining,
+                    log.bytes(s.average_segment),
+                    s.active
+                )
+            })
+            .collect();
+        if mirrors.len() > 1 {
+            let list: Vec<String> = mirrors
+                .iter()
+                .map(|(h, w)| {
+                    if w.is_zero() {
+                        h.clone()
+                    } else {
+                        format!("{h} (banned, {})", log.duration(w.as_secs()))
+                    }
+                })
+                .collect();
+            lines.push(format!("Mirrors: {}", list.join(", ")));
+        }
+        if interval > 0 {
+            lines.push(format!("At least {:.1} s between requests", interval as f64 / 1000.0));
+        }
+        lines.join("\n")
+    }
+
+    #[allow(
+        clippy::cast_precision_loss,
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss
+    )]
+    fn log_slowdown(&self, run: &Run, active: &Active, peak: u64, current: u64) {
+        let d = self.repo.get(run.id);
+        let log = &self.log;
+        let (p, c) = (log.bytes(peak), log.bytes(current));
+        let Active::Stream(tracks) = active else {
+            log.say(
+                LogLevel::Warn,
+                LogCategory::Connection,
+                d.as_ref(),
+                "log_slowdown",
+                &[&p, &c],
+                None,
+            );
+            return;
+        };
+        let states: Vec<_> = tracks.downloaders.iter().map(|d| d.diagnosis()).collect();
+        let mut mirrors: std::collections::BTreeMap<String, Duration> = std::collections::BTreeMap::new();
+        for (host, wait) in states.iter().flat_map(|s| s.mirrors.iter().cloned()) {
+            let entry = mirrors.entry(host).or_default();
+            *entry = (*entry).max(wait);
+        }
+        let banned = mirrors.values().filter(|w| !w.is_zero()).count();
+        let interval = states.iter().map(|s| s.interval_ms).max().unwrap_or(0);
+        let detail = self.slowdown_detail(tracks, &states, &mirrors, interval);
+        let left: Vec<usize> = states
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| s.remaining > 0)
+            .map(|(i, _)| i)
+            .collect();
+        let small_only = !left.is_empty()
+            && !left.contains(&0)
+            && left
+                .iter()
+                .all(|i| (1..512 * 1024).contains(&states[*i].average_segment));
+        if small_only {
+            let remaining: usize = left.iter().map(|i| states[*i].remaining).sum();
+            let average = left.iter().map(|i| states[*i].average_segment).sum::<u64>() / left.len() as u64;
+            log.say(
+                LogLevel::Info,
+                LogCategory::Connection,
+                d.as_ref(),
+                "log_slowdown_small_parts",
+                &[&p, &c, &remaining, &log.bytes(average)],
+                Some(&detail),
+            );
+        } else if banned > 0 && banned < mirrors.len() {
+            let free = mirrors.len() - banned;
+            log.say(
+                LogLevel::Warn,
+                LogCategory::Connection,
+                d.as_ref(),
+                "log_slowdown_mirrors",
+                &[&p, &c, &banned, &free],
+                Some(&detail),
+            );
+        } else if interval >= 500 {
+            log.say(
+                LogLevel::Warn,
+                LogCategory::Connection,
+                d.as_ref(),
+                "log_slowdown_interval",
+                &[&p, &c, &log.seconds(interval)],
+                Some(&detail),
+            );
+        } else {
+            log.say(
+                LogLevel::Warn,
+                LogCategory::Connection,
+                d.as_ref(),
+                "log_slowdown",
+                &[&p, &c],
+                Some(&detail),
+            );
+        }
+    }
+}

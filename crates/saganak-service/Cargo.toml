@@ -8,3 +8,24 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+saganak-domain.workspace = true
+saganak-net.workspace = true
+saganak-engine.workspace = true
+saganak-stream.workspace = true
+saganak-media.workspace = true
+saganak-store.workspace = true
+saganak-i18n.workspace = true
+tokio.workspace = true
+regex.workspace = true
+url.workspace = true
+jiff.workspace = true
+md-5.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+saganak-testkit.workspace = true
+tempfile.workspace = true

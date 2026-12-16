@@ -1,0 +1,982 @@
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
+use std::time::Duration;
+
+use saganak_domain::checksum::{self, Checksum, ChecksumType};
+use saganak_domain::download::{Download, DownloadId, ErrorKind, Failure, ResumeSupport, Status};
+use saganak_domain::log::{LogCategory, LogLevel};
+use saganak_domain::network::NetworkState;
+use saganak_domain::request::RequestOptions;
+use saganak_domain::settings::{DeleteMode, Settings};
+use saganak_engine::{Throttle, now_ms};
+use saganak_net::{ClientConfig, DownloadError, HttpClient, ProbeResult, Prober};
+use saganak_store::Database;
+use saganak_stream::{Stream, StreamChoice};
+use tokio::sync::{broadcast, watch};
+use tokio::task::AbortHandle;
+
+use crate::checksum::compute;
+use crate::events::{LiveStats, ServiceEvent};
+use crate::hosts::Hosts;
+use crate::logger::Logger;
+use crate::ports::{Notifier, Platform, Storage};
+use crate::repo::Repo;
+use crate::run::{Run, StopReason, StreamTrackView, StreamTracks};
+use crate::stats::StatsRecorder;
+
+/// What the service needs to start.
+pub struct ServiceConfig {
+    pub db: Arc<Database>,
+    pub storage: Arc<dyn Storage>,
+    pub notifier: Arc<dyn Notifier>,
+    pub platform: Arc<dyn Platform>,
+    pub network: watch::Receiver<NetworkState>,
+    /// The interface language's tag, for the log.
+    pub language: String,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum StartError {
+    #[error(transparent)]
+    Store(#[from] saganak_store::Error),
+    #[error(transparent)]
+    Net(#[from] DownloadError),
+}
+
+/// The result of replacing an expired link.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RefreshResult {
+    Ok,
+    SizeMismatch { expected: u64, actual: u64 },
+    FileChanged,
+    Error(String),
+}
+
+/// What the person asked for a stream under review: retry only some failed segments, or merge without them.
+#[derive(Clone, Debug)]
+pub(crate) struct StreamOrder {
+    pub retry: HashMap<usize, BTreeSet<usize>>,
+    pub merge: bool,
+}
+
+pub(crate) struct Inner {
+    pub repo: Repo,
+    pub log: Logger,
+    pub stats: StatsRecorder,
+    pub hosts: Hosts,
+    pub storage: Arc<dyn Storage>,
+    pub notifier: Arc<dyn Notifier>,
+    pub platform: Arc<dyn Platform>,
+    pub network: watch::Receiver<NetworkState>,
+    pub settings: watch::Sender<Settings>,
+    pub db: Arc<Database>,
+    client: RwLock<HttpClient>,
+    pub global_throttle: Arc<Throttle>,
+    running: Mutex<HashMap<DownloadId, Arc<Run>>>,
+    pump_lock: tokio::sync::Mutex<()>,
+    pub live: watch::Sender<BTreeMap<DownloadId, LiveStats>>,
+    active_ids: watch::Sender<BTreeSet<DownloadId>>,
+    pub events: broadcast::Sender<ServiceEvent>,
+    pub stream_orders: Mutex<HashMap<DownloadId, StreamOrder>>,
+    pub stream_views: Mutex<HashMap<DownloadId, Arc<StreamTracks>>>,
+    timers: Mutex<HashMap<DownloadId, AbortHandle>>,
+    closing: AtomicBool,
+}
+
+/// Queue, concurrency, retries, waiting for the network and scheduling. Each running download is its own task; the
+/// interface talks to it only through these methods and the announced events.
+#[derive(Clone)]
+pub struct DownloadService {
+    inner: Arc<Inner>,
+}
+
+pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn client_for(settings: &Settings, platform: &dyn Platform) -> Result<HttpClient, DownloadError> {
+    HttpClient::new(&ClientConfig {
+        http2: settings.use_http2,
+        default_user_agent: settings.effective_user_agent(platform.name()).to_owned(),
+        ..ClientConfig::default()
+    })
+}
+
+fn merge_cookies(old: Option<&str>, new: &str) -> String {
+    let mut map: Vec<(String, String)> = Vec::new();
+    for part in old.unwrap_or_default().split(';').chain(new.split(';')) {
+        if let Some((k, v)) = part.trim().split_once('=') {
+            let (k, v) = (k.trim().to_owned(), v.trim().to_owned());
+            match map.iter_mut().find(|(key, _)| *key == k) {
+                Some(entry) => entry.1 = v,
+                None => map.push((k, v)),
+            }
+        }
+    }
+    map.iter()
+        .map(|(k, v)| format!("{k}={v}"))
+        .collect::<Vec<_>>()
+        .join("; ")
+}
+
+pub(crate) fn stream_choice(choice: Option<&saganak_domain::request::StreamChoice>) -> StreamChoice {
+    let Some(c) = choice else {
+        return StreamChoice::default();
+    };
+    StreamChoice {
+        video: c.video.clone(),
+        video_bandwidth: c.video_bandwidth,
+        audio: c.audio.clone(),
+        subtitles: c
+            .subtitles
+            .iter()
+            .map(|s| saganak_stream::Subtitle {
+                url: s.url.clone(),
+                label: s.label.clone(),
+                language: s.language.clone(),
+                is_default: s.is_default,
+            })
+            .collect(),
+    }
+}
+
+impl DownloadService {
+    /// Loads the downloads and starts what was queued. Must be called inside a Tokio runtime.
+    pub fn start(config: ServiceConfig) -> Result<Self, StartError> {
+        let settings = config.db.values().settings()?;
+        let log = Logger::start(
+            Arc::clone(&config.db),
+            saganak_i18n::Texts::new(&config.language),
+            settings.verbose_log,
+        );
+        let (events, _) = broadcast::channel(1024);
+        let repo = Repo::load(Arc::clone(&config.db), events.clone(), log.clone())?;
+        let client = client_for(&settings, config.platform.as_ref())?;
+        let inner = Arc::new(Inner {
+            repo,
+            stats: StatsRecorder::start(Arc::clone(&config.db)),
+            hosts: Hosts::new(Arc::clone(&config.db)),
+            storage: config.storage,
+            notifier: config.notifier,
+            platform: config.platform,
+            network: config.network,
+            global_throttle: Arc::new(Throttle::new(settings.global_speed_limit)),
+            settings: watch::Sender::new(settings),
+            db: config.db,
+            client: RwLock::new(client),
+            running: Mutex::default(),
+            pump_lock: tokio::sync::Mutex::new(()),
+            live: watch::Sender::new(BTreeMap::new()),
+            active_ids: watch::Sender::new(BTreeSet::new()),
+            events,
+            stream_orders: Mutex::default(),
+            stream_views: Mutex::default(),
+            timers: Mutex::default(),
+            closing: AtomicBool::new(false),
+            log,
+        });
+        let resume = inner.settings().auto_resume;
+        for d in inner.repo.all().into_iter().filter(|d| d.status.is_running()) {
+            inner.repo.update(d.id, |d| {
+                d.status = if resume { Status::Queued } else { Status::Paused }
+            });
+        }
+        inner.watch_network();
+        let service = Self { inner };
+        service.reschedule();
+        service.inner.pump();
+        Ok(service)
+    }
+
+    // --- Reading -----------------------------------------------------------------------------------------------
+
+    pub fn downloads(&self) -> Vec<Download> {
+        self.inner.repo.all()
+    }
+
+    pub fn download(&self, id: DownloadId) -> Option<Download> {
+        self.inner.repo.get(id)
+    }
+
+    pub fn subscribe(&self) -> broadcast::Receiver<ServiceEvent> {
+        self.inner.events.subscribe()
+    }
+
+    /// Live figures of running downloads.
+    pub fn live(&self) -> watch::Receiver<BTreeMap<DownloadId, LiveStats>> {
+        self.inner.live.subscribe()
+    }
+
+    pub fn active_ids(&self) -> watch::Receiver<BTreeSet<DownloadId>> {
+        self.inner.active_ids.subscribe()
+    }
+
+    pub fn logger(&self) -> &Logger {
+        &self.inner.log
+    }
+
+    pub fn stats(&self) -> &StatsRecorder {
+        &self.inner.stats
+    }
+
+    pub fn settings(&self) -> Settings {
+        self.inner.settings()
+    }
+
+    pub fn watch_settings(&self) -> watch::Receiver<Settings> {
+        self.inner.settings.subscribe()
+    }
+
+    pub fn http_client(&self) -> HttpClient {
+        self.inner.client()
+    }
+
+    // --- Settings ----------------------------------------------------------------------------------------------
+
+    pub fn update_settings(&self, change: impl FnOnce(&mut Settings)) -> Settings {
+        let inner = &self.inner;
+        let before = inner.settings();
+        let mut after = before.clone();
+        change(&mut after);
+        if after == before {
+            return after;
+        }
+        if let Err(e) = inner.db.values().save_settings(&after) {
+            inner.log.log(
+                LogLevel::Error,
+                LogCategory::Storage,
+                None,
+                "Could not save settings",
+                Some(&e.to_string()),
+            );
+        }
+        inner.log.set_verbose(after.verbose_log);
+        inner.global_throttle.set_rate(after.global_speed_limit);
+        let identity = |s: &Settings| s.effective_user_agent(inner.platform.name()).to_owned();
+        if before.use_http2 != after.use_http2 || identity(&before) != identity(&after) {
+            match client_for(&after, inner.platform.as_ref()) {
+                Ok(client) => *inner.client.write().unwrap_or_else(PoisonError::into_inner) = client,
+                Err(e) => inner
+                    .log
+                    .log(LogLevel::Error, LogCategory::Network, None, &e.to_string(), None),
+            }
+        }
+        inner.settings.send_replace(after.clone());
+        inner.pump();
+        after
+    }
+
+    // --- Adding and probing ------------------------------------------------------------------------------------
+
+    pub async fn probe(&self, url: &str, options: &RequestOptions) -> Result<ProbeResult, DownloadError> {
+        self.inner.probe(url, options).await
+    }
+
+    /// The tracks to download when the link is an HLS or DASH stream.
+    pub async fn probe_stream(
+        &self,
+        url: &str,
+        options: &RequestOptions,
+        choice: Option<&saganak_domain::request::StreamChoice>,
+    ) -> Result<Option<Stream>, DownloadError> {
+        let can_mux = self.inner.platform.ffmpeg().is_some();
+        saganak_stream::load_stream(&self.inner.client(), url, options, can_mux, &stream_choice(choice)).await
+    }
+
+    pub fn enqueue(&self, downloads: Vec<Download>) -> Vec<Download> {
+        let inner = &self.inner;
+        let saved = inner.repo.insert(downloads);
+        for d in &saved {
+            inner.log.say(
+                LogLevel::Info,
+                LogCategory::Queue,
+                Some(d),
+                "log_added",
+                &[&d.connections],
+                Some(&d.url),
+            );
+            if d.status == Status::Scheduled
+                && let Some(at) = d.scheduled_at
+            {
+                inner.schedule(d.id, at);
+                let when = jiff::Timestamp::from_millisecond(at).map_or_default(|t| {
+                    t.to_zoned(jiff::tz::TimeZone::system())
+                        .strftime("%Y-%m-%d %H:%M")
+                        .to_string()
+                });
+                inner.log.say(
+                    LogLevel::Info,
+                    LogCategory::Queue,
+                    Some(d),
+                    "log_scheduled",
+                    &[&when],
+                    None,
+                );
+            }
+        }
+        inner.pump();
+        saved
+    }
+
+    // --- Control -----------------------------------------------------------------------------------------------
+
+    pub fn pause(&self, ids: &[DownloadId]) {
+        let inner = &self.inner;
+        for &id in ids {
+            if let Some(run) = inner.running(id) {
+                run.stop(StopReason::UserPause);
+                continue;
+            }
+            let Some(d) = inner.repo.get(id) else { continue };
+            if d.status.is_pending() {
+                inner.cancel_schedule(id);
+                if let Some(d) = inner.repo.update(id, |d| d.status = Status::Paused) {
+                    inner.log.say(
+                        LogLevel::Info,
+                        LogCategory::Queue,
+                        Some(&d),
+                        "log_paused_user",
+                        &[],
+                        None,
+                    );
+                }
+            }
+        }
+    }
+
+    /// `skip_not_resumable`: downloads that couldn't continue aren't stopped from places that can't ask first.
+    pub fn pause_all(&self, skip_not_resumable: bool) {
+        let ids: Vec<DownloadId> = self
+            .inner
+            .repo
+            .all()
+            .into_iter()
+            .filter(|d| {
+                d.status.can_pause() && !(skip_not_resumable && d.resume_support == ResumeSupport::NotSupported)
+            })
+            .map(|d| d.id)
+            .collect();
+        self.pause(&ids);
+    }
+
+    pub fn resume(&self, ids: &[DownloadId]) {
+        let inner = &self.inner;
+        let mut restart = Vec::new();
+        for &id in ids {
+            if inner.running(id).is_some() {
+                continue;
+            }
+            let Some(d) = inner.repo.get(id) else { continue };
+            if !d.status.can_resume() && d.status != Status::Scheduled {
+                continue;
+            }
+            if d.failure
+                .as_ref()
+                .is_some_and(|f| matches!(f.kind, ErrorKind::FileChanged | ErrorKind::ResumeUnsupported))
+            {
+                restart.push(id);
+                continue;
+            }
+            inner.cancel_schedule(id);
+            inner.repo.update(id, |d| {
+                d.status = Status::Queued;
+                d.failure = None;
+            });
+            inner
+                .log
+                .say(LogLevel::Info, LogCategory::Queue, Some(&d), "log_resumed", &[], None);
+        }
+        if restart.is_empty() {
+            inner.pump();
+        } else {
+            let service = self.clone();
+            tokio::spawn(async move { service.restart(&restart).await });
+        }
+    }
+
+    pub fn resume_all(&self) {
+        let ids: Vec<DownloadId> = self
+            .inner
+            .repo
+            .all()
+            .into_iter()
+            .filter(|d| d.status.can_resume())
+            .map(|d| d.id)
+            .collect();
+        self.resume(&ids);
+    }
+
+    /// Starts over from nothing.
+    pub async fn restart(&self, ids: &[DownloadId]) {
+        let inner = &self.inner;
+        for &id in ids {
+            inner.stop_and_wait(id).await;
+            let Some(d) = inner.repo.get(id) else { continue };
+            if let Some(part) = &d.part_ref {
+                let _ = inner.storage.delete(&d.storage, part);
+            }
+            inner.delete_working_files(&d);
+            inner.cancel_schedule(id);
+            inner
+                .log
+                .say(LogLevel::Info, LogCategory::Queue, Some(&d), "log_restarted", &[], None);
+            inner.repo.update(id, |d| {
+                reset(d);
+                d.status = Status::Queued;
+            });
+            inner.notifier.cancel(id);
+        }
+        inner.pump();
+    }
+
+    pub async fn delete(&self, ids: &[DownloadId], mode: DeleteMode) {
+        let inner = &self.inner;
+        for &id in ids {
+            inner.stop_and_wait(id).await;
+            inner.cancel_schedule(id);
+            inner.notifier.cancel(id);
+            let Some(d) = inner.repo.get(id) else { continue };
+            let key = match mode {
+                DeleteMode::Record => "delete_mode_record",
+                DeleteMode::RecordAndFiles => "delete_mode_both",
+                DeleteMode::Files => "delete_mode_files",
+            };
+            inner.log.say(
+                LogLevel::Info,
+                LogCategory::Queue,
+                Some(&d),
+                "log_deleted",
+                &[&inner.log.text(key, &[])],
+                None,
+            );
+            let left = if mode == DeleteMode::Record {
+                if let Some(part) = &d.part_ref {
+                    let _ = inner.storage.delete(&d.storage, part);
+                }
+                Vec::new()
+            } else {
+                inner.delete_files(&d)
+            };
+            inner.delete_working_files(&d);
+            if !left.is_empty() {
+                inner.log.say(
+                    LogLevel::Warn,
+                    LogCategory::Storage,
+                    Some(&d),
+                    "log_delete_failed",
+                    &[&left.len()],
+                    Some(&left.join("\n")),
+                );
+                let _ = inner.events.send(ServiceEvent::DeleteFailed(left));
+            }
+            if mode == DeleteMode::Files {
+                inner.repo.update(id, |d| {
+                    reset(d);
+                    d.status = Status::Paused;
+                });
+            }
+        }
+        if mode != DeleteMode::Files {
+            inner.repo.delete(ids);
+        }
+        inner.pump();
+    }
+
+    pub fn set_speed_limit(&self, id: DownloadId, bytes_per_second: u64) {
+        self.inner.repo.update(id, |d| d.speed_limit = bytes_per_second);
+        if let Some(run) = self.inner.running(id) {
+            run.throttle.set_rate(bytes_per_second);
+        }
+    }
+
+    pub fn set_connections(&self, id: DownloadId, connections: u16) {
+        self.inner.repo.update(id, |d| d.connections = connections.clamp(1, 32));
+    }
+
+    /// Carries the cookies and browser identity of a bot check passed in a browser over to the download and resumes it.
+    pub async fn apply_verification(&self, id: DownloadId, cookies: &str, user_agent: &str) {
+        let inner = &self.inner;
+        let Some(d) = inner.repo.update(id, |d| {
+            d.options.cookies = Some(merge_cookies(d.options.cookies.as_deref(), cookies));
+            if !user_agent.trim().is_empty() {
+                d.options.user_agent = Some(user_agent.to_owned());
+            }
+        }) else {
+            return;
+        };
+        inner
+            .log
+            .say(LogLevel::Info, LogCategory::Http, Some(&d), "log_verified", &[], None);
+        if let Some(run) = inner.running(id) {
+            run.stop(StopReason::UserPause);
+            run.wait_finished().await;
+        }
+        self.resume(&[id]);
+    }
+
+    /// Replaces an expired link. The new one must serve the same file (size and strong `ETag`); with `force`, a
+    /// different file restarts the download with the new link.
+    pub async fn refresh_link(&self, id: DownloadId, new_url: &str, force: bool) -> RefreshResult {
+        let inner = &self.inner;
+        let Some(d) = inner.repo.get(id) else {
+            return RefreshResult::Error("not found".into());
+        };
+        let probe = match Prober::new(inner.client()).probe(new_url, &d.options).await {
+            Ok(p) => p,
+            Err(e) => {
+                inner.log.say(
+                    LogLevel::Warn,
+                    LogCategory::Http,
+                    Some(&d),
+                    "log_link_refresh_failed",
+                    &[],
+                    Some(&e.to_string()),
+                );
+                return RefreshResult::Error(e.to_string());
+            }
+        };
+        let size_mismatch = matches!((d.total_bytes, probe.content_length), (Some(a), Some(b)) if a != b);
+        let strong = |e: &Option<String>| e.as_deref().is_some_and(saganak_net::headers::is_strong_etag);
+        let etag_mismatch = strong(&d.etag) && strong(&probe.etag) && d.etag != probe.etag;
+        if !force && size_mismatch {
+            return RefreshResult::SizeMismatch {
+                expected: d.total_bytes.unwrap_or(0),
+                actual: probe.content_length.unwrap_or(0),
+            };
+        }
+        if !force && etag_mismatch {
+            return RefreshResult::FileChanged;
+        }
+        inner.stop_and_wait(id).await;
+        if size_mismatch || etag_mismatch {
+            inner.log.say(
+                LogLevel::Warn,
+                LogCategory::Queue,
+                Some(&d),
+                "log_link_refreshed_restart",
+                &[],
+                Some(new_url),
+            );
+            inner.repo.update(id, |d| new_url.clone_into(&mut d.url));
+            self.restart(&[id]).await;
+            return RefreshResult::Ok;
+        }
+        inner.repo.update(id, |d| {
+            new_url.clone_into(&mut d.url);
+            d.final_url = Some(probe.final_url.clone());
+            d.etag.clone_from(&probe.etag);
+            d.last_modified.clone_from(&probe.last_modified);
+            d.resume_support = probe.resume_support;
+            d.status = Status::Queued;
+            d.failure = None;
+        });
+        inner.log.say(
+            LogLevel::Info,
+            LogCategory::Queue,
+            Some(&d),
+            "log_link_refreshed",
+            &[],
+            Some(new_url),
+        );
+        inner.pump();
+        RefreshResult::Ok
+    }
+
+    /// Computes and keeps the finished file's checksum; `None` when the file can't be read.
+    pub async fn verify_checksum(&self, id: DownloadId, kind: ChecksumType, expected: Option<&str>) -> Option<String> {
+        let inner = Arc::clone(&self.inner);
+        let d = inner.repo.get(id)?;
+        let file = d.file_ref.clone()?;
+        let storage = Arc::clone(&inner.storage);
+        let target = d.storage.clone();
+        let actual = tokio::task::spawn_blocking(move || compute(storage.open_input(&target, &file)?, kind))
+            .await
+            .ok()?
+            .ok()?;
+        let expected = expected.map(str::trim).filter(|e| !e.is_empty()).map(str::to_owned);
+        let mismatch = expected.as_deref().is_some_and(|e| !checksum::matches(e, &actual));
+        if expected.is_some() {
+            let (level, key) = if mismatch {
+                (LogLevel::Error, "log_checksum_bad")
+            } else {
+                (LogLevel::Info, "log_checksum_ok")
+            };
+            inner
+                .log
+                .say(level, LogCategory::Storage, Some(&d), key, &[&kind], Some(&actual));
+        }
+        inner.repo.update(id, |d| {
+            d.checksum = Some(Checksum {
+                kind,
+                expected: expected.clone().unwrap_or_default(),
+                actual: Some(actual.clone()),
+            });
+            if mismatch {
+                d.failure = Some(Failure {
+                    kind: ErrorKind::ChecksumMismatch,
+                    message: None,
+                });
+            } else if d
+                .failure
+                .as_ref()
+                .is_some_and(|f| f.kind == ErrorKind::ChecksumMismatch)
+            {
+                d.failure = None;
+            }
+        });
+        Some(actual)
+    }
+
+    // --- Streams under review ----------------------------------------------------------------------------------
+
+    /// The stream's segment states; `None` when it isn't a stream or its playlists can't be read.
+    pub async fn stream_segments(&self, id: DownloadId) -> Option<Vec<StreamTrackView>> {
+        self.inner.stream_segments(id).await
+    }
+
+    /// Retries the chosen failed segments of one track; other failed segments are left alone.
+    pub fn retry_stream_segments(&self, id: DownloadId, track: usize, indices: BTreeSet<usize>) {
+        self.order_stream(
+            id,
+            StreamOrder {
+                retry: HashMap::from([(track, indices)]),
+                merge: false,
+            },
+        );
+    }
+
+    /// Merges, leaving out the segments that couldn't be downloaded.
+    pub fn merge_stream(&self, id: DownloadId) {
+        self.order_stream(
+            id,
+            StreamOrder {
+                retry: HashMap::new(),
+                merge: true,
+            },
+        );
+    }
+
+    /// A download that just went to review may still be winding down; the order waits for it instead of being lost.
+    fn order_stream(&self, id: DownloadId, order: StreamOrder) {
+        let run = self.inner.running(id);
+        if run.is_some() && self.inner.repo.get(id).map(|d| d.status) != Some(Status::Review) {
+            return;
+        }
+        let service = self.clone();
+        tokio::spawn(async move {
+            if let Some(run) = run {
+                run.wait_finished().await;
+            }
+            if service.inner.running(id).is_some() {
+                return;
+            }
+            lock(&service.inner.stream_orders).insert(id, order);
+            service.resume(&[id]);
+        });
+    }
+
+    // --- Scheduling and the system -----------------------------------------------------------------------------
+
+    pub fn on_schedule_fired(&self, id: DownloadId) {
+        self.inner.on_schedule_fired(id);
+    }
+
+    /// Sets timers for scheduled downloads again (after a restart of the process).
+    pub fn reschedule(&self) {
+        let now = now_ms();
+        for d in self
+            .inner
+            .repo
+            .all()
+            .into_iter()
+            .filter(|d| d.status == Status::Scheduled)
+        {
+            match d.scheduled_at {
+                Some(at) if at > now => self.inner.schedule(d.id, at),
+                _ => self.inner.on_schedule_fired(d.id),
+            }
+        }
+    }
+
+    /// Android's foreground service time ran out: pause safely.
+    pub fn on_system_timeout(&self) {
+        self.inner.log.say(
+            LogLevel::Warn,
+            LogCategory::System,
+            None,
+            "log_system_timeout",
+            &[],
+            None,
+        );
+        self.inner.stop_all(StopReason::SystemTimeout);
+        self.inner.notifier.resume_needed(true);
+    }
+
+    /// The service couldn't go to the foreground: the process may be killed any time, so pause safely.
+    pub fn on_foreground_denied(&self) {
+        self.inner
+            .log
+            .say(LogLevel::Error, LogCategory::System, None, "log_fg_denied", &[], None);
+        self.inner.stop_all(StopReason::Background);
+        self.inner.notifier.resume_needed(false);
+    }
+
+    /// Stops running downloads keeping their progress, and writes what is pending. The next start resumes them as
+    /// the settings say.
+    pub async fn shutdown(&self) {
+        let inner = &self.inner;
+        inner.closing.store(true, Ordering::SeqCst);
+        let runs: Vec<Arc<Run>> = lock(&inner.running).values().cloned().collect();
+        for run in &runs {
+            run.stop(StopReason::Shutdown);
+        }
+        for run in runs {
+            run.wait_finished().await;
+        }
+        for (_, timer) in lock(&inner.timers).drain() {
+            timer.abort();
+        }
+        inner.stats.flush();
+        inner.log.flush().await;
+    }
+}
+
+/// Forgets a download's progress and files so it can start again.
+fn reset(d: &mut Download) {
+    d.downloaded_bytes = 0;
+    d.progress_state = None;
+    d.part_ref = None;
+    d.file_ref = None;
+    d.probed = false;
+    d.failure = None;
+    d.finished_at = None;
+    if let Some(c) = &mut d.checksum {
+        c.actual = None;
+    }
+    d.active_ms = 0;
+}
+
+impl Inner {
+    pub fn settings(&self) -> Settings {
+        self.settings.borrow().clone()
+    }
+
+    pub fn client(&self) -> HttpClient {
+        self.client.read().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    pub fn running(&self, id: DownloadId) -> Option<Arc<Run>> {
+        lock(&self.running).get(&id).cloned()
+    }
+
+    pub async fn probe(&self, url: &str, options: &RequestOptions) -> Result<ProbeResult, DownloadError> {
+        let p = Prober::new(self.client()).probe(url, options).await?;
+        if p.bounded_ranges {
+            self.hosts.set_bounded(&p.final_url);
+        }
+        Ok(p)
+    }
+
+    fn watch_network(self: &Arc<Self>) {
+        let weak = Arc::downgrade(self);
+        let mut rx = self.network.clone();
+        tokio::spawn(async move {
+            loop {
+                let n = *rx.borrow_and_update();
+                let Some(inner) = weak.upgrade() else { return };
+                let text = if n.connected {
+                    let mut parts = Vec::new();
+                    if let Some(kind) = n.kind {
+                        parts.push(inner.log.text(crate::job::net_type_key(kind), &[]));
+                    }
+                    parts.push(inner.log.text(
+                        if n.unmetered {
+                            "log_net_unmetered"
+                        } else {
+                            "log_net_metered"
+                        },
+                        &[],
+                    ));
+                    parts.join(" · ")
+                } else {
+                    inner.log.text("log_net_none", &[])
+                };
+                inner.log.say(
+                    LogLevel::Debug,
+                    LogCategory::Network,
+                    None,
+                    "log_net_state",
+                    &[&text],
+                    None,
+                );
+                drop(inner);
+                if rx.changed().await.is_err() {
+                    return;
+                }
+            }
+        });
+    }
+
+    pub fn pump(self: &Arc<Self>) {
+        let inner = Arc::clone(self);
+        tokio::spawn(async move { inner.pump_now().await });
+    }
+
+    async fn pump_now(self: &Arc<Self>) {
+        let _guard = self.pump_lock.lock().await;
+        if self.closing.load(Ordering::SeqCst) {
+            return;
+        }
+        let max = usize::from(self.settings().max_concurrent.max(1));
+        let mut queued: Vec<Download> = {
+            let running = lock(&self.running);
+            self.repo
+                .all()
+                .into_iter()
+                .filter(|d| d.status == Status::Queued && !running.contains_key(&d.id))
+                .collect()
+        };
+        queued.sort_by_key(|d| (d.created_at, d.id));
+        let mut launched = Vec::new();
+        for d in queued {
+            if lock(&self.running).len() >= max {
+                break;
+            }
+            launched.push(self.launch(d.id));
+        }
+        self.publish_active();
+        if !launched.is_empty() && !self.platform.keep_alive() {
+            self.log
+                .say(LogLevel::Error, LogCategory::System, None, "log_fg_denied", &[], None);
+            for run in launched {
+                run.stop(StopReason::Background);
+            }
+            self.notifier.resume_needed(false);
+        }
+    }
+
+    fn launch(self: &Arc<Self>, id: DownloadId) -> Arc<Run> {
+        let run = Arc::new(Run::new(id));
+        lock(&self.running).insert(id, Arc::clone(&run));
+        let inner = Arc::clone(self);
+        let task_run = Arc::clone(&run);
+        tokio::spawn(async move {
+            let run = task_run;
+            let finished = tokio::select! {
+                () = inner.execute(&run) => true,
+                () = run.stopped() => false,
+            };
+            if !finished {
+                inner.on_stopped(&run);
+            }
+            {
+                let mut running = lock(&inner.running);
+                if running.get(&id).is_some_and(|r| Arc::ptr_eq(r, &run)) {
+                    running.remove(&id);
+                }
+            }
+            inner.live.send_modify(|live| {
+                live.remove(&id);
+            });
+            inner.publish_active();
+            run.mark_finished();
+            inner.pump();
+        });
+        run
+    }
+
+    fn publish_active(&self) {
+        let ids: BTreeSet<DownloadId> = lock(&self.running).keys().copied().collect();
+        self.active_ids.send_if_modified(|current| {
+            let changed = *current != ids;
+            if changed {
+                current.clone_from(&ids);
+            }
+            changed
+        });
+    }
+
+    pub async fn stop_and_wait(&self, id: DownloadId) {
+        if let Some(run) = self.running(id) {
+            run.stop(StopReason::Discard);
+            run.wait_finished().await;
+        }
+    }
+
+    fn stop_all(&self, reason: StopReason) {
+        for run in lock(&self.running).values() {
+            run.stop(reason);
+        }
+    }
+
+    fn on_stopped(&self, run: &Run) {
+        let kind = match run.stop_reason() {
+            Some(StopReason::Discard | StopReason::Shutdown) => return,
+            Some(StopReason::SystemTimeout) => Some(ErrorKind::SystemTimeout),
+            Some(StopReason::Background) => Some(ErrorKind::BackgroundRestricted),
+            Some(StopReason::UserPause) | None => None,
+        };
+        self.publish_live(run);
+        self.stats.flush();
+        let active = run.active_ms();
+        let Some(d) = self.repo.update(run.id, |d| {
+            d.status = Status::Paused;
+            d.failure = kind.map(|kind| Failure { kind, message: None });
+            d.active_ms = active;
+        }) else {
+            return;
+        };
+        let (level, category, key) = match run.stop_reason() {
+            Some(StopReason::SystemTimeout) => (LogLevel::Warn, LogCategory::System, "log_paused_timeout"),
+            Some(StopReason::Background) => (LogLevel::Warn, LogCategory::System, "log_paused_background"),
+            _ => (LogLevel::Info, LogCategory::Queue, "log_paused_user"),
+        };
+        self.log.say(level, category, Some(&d), key, &[], None);
+    }
+
+    pub fn schedule(self: &Arc<Self>, id: DownloadId, at: i64) {
+        self.platform.schedule(id, at);
+        let weak = Arc::downgrade(self);
+        let wait = Duration::from_millis(u64::try_from(at - now_ms()).unwrap_or(0));
+        let task = tokio::spawn(async move {
+            tokio::time::sleep(wait).await;
+            if let Some(inner) = weak.upgrade() {
+                inner.on_schedule_fired(id);
+            }
+        });
+        if let Some(old) = lock(&self.timers).insert(id, task.abort_handle()) {
+            old.abort();
+        }
+    }
+
+    pub fn cancel_schedule(&self, id: DownloadId) {
+        self.platform.cancel_schedule(id);
+        if let Some(timer) = lock(&self.timers).remove(&id) {
+            timer.abort();
+        }
+    }
+
+    fn on_schedule_fired(self: &Arc<Self>, id: DownloadId) {
+        lock(&self.timers).remove(&id);
+        self.repo.update(id, |d| {
+            if d.status == Status::Scheduled {
+                d.status = Status::Queued;
+            }
+        });
+        self.pump();
+    }
+
+    /// Deletes a download's files; returns those still there afterwards.
+    fn delete_files(&self, d: &Download) -> Vec<String> {
+        [d.part_ref.as_ref(), d.file_ref.as_ref()]
+            .into_iter()
+            .flatten()
+            .filter(|r| {
+                let _ = self.storage.delete(&d.storage, r);
+                self.storage.exists(&d.storage, r)
+            })
+            .cloned()
+            .collect()
+    }
+}

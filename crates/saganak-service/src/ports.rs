@@ -1,0 +1,184 @@
+//! What the service needs from the platform it runs on.
+
+use std::fs;
+use std::io::{self, Read};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
+
+use saganak_domain::download::{Download, DownloadId, StorageKind, StorageTarget};
+use saganak_domain::files::{self, FileCategory};
+use saganak_domain::settings::ConflictPolicy;
+use saganak_engine::{FileSink, Sink};
+
+/// A file the service made: the name it got and the reference to reach it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Prepared {
+    pub name: String,
+    pub file_ref: String,
+}
+
+/// The folders downloads are written to. References are file paths, or document addresses on Android.
+pub trait Storage: Send + Sync {
+    /// Picks the final name to use and creates an empty partial file for it.
+    fn prepare(&self, target: &StorageTarget, desired: &str, policy: ConflictPolicy) -> io::Result<Prepared>;
+
+    fn exists(&self, target: &StorageTarget, file_ref: &str) -> bool;
+
+    fn open_sink(&self, target: &StorageTarget, part: &str, preallocate: Option<u64>) -> io::Result<Arc<dyn Sink>>;
+
+    fn open_input(&self, target: &StorageTarget, file_ref: &str) -> io::Result<Box<dyn Read + Send>>;
+
+    /// Moves the partial file to its final name.
+    fn finish(&self, target: &StorageTarget, part: &str, name: &str, policy: ConflictPolicy) -> io::Result<Prepared>;
+
+    fn delete(&self, target: &StorageTarget, file_ref: &str) -> io::Result<()>;
+
+    /// The reference as a local file, when it is one; streams keep their working files next to it.
+    fn local_path(&self, file_ref: &str) -> Option<PathBuf> {
+        let path = PathBuf::from(file_ref);
+        path.is_absolute().then_some(path)
+    }
+
+    /// The folder name a category goes to when downloads are sorted into folders.
+    fn category_folder(&self, category: FileCategory) -> &'static str {
+        match category {
+            FileCategory::Video => "Video",
+            FileCategory::Music => "Music",
+            FileCategory::Document => "Documents",
+            FileCategory::Archive => "Archives",
+            FileCategory::App => "Apps",
+            FileCategory::Image => "Images",
+            FileCategory::Other => "Other",
+        }
+    }
+}
+
+/// Plain folders on disk: the default folder, or the folder a download names.
+pub struct PathStorage {
+    default_dir: PathBuf,
+    /// Picking a free name and taking it must not interleave between downloads.
+    naming: Mutex<()>,
+}
+
+impl PathStorage {
+    pub fn new(default_dir: impl Into<PathBuf>) -> Self {
+        Self {
+            default_dir: default_dir.into(),
+            naming: Mutex::new(()),
+        }
+    }
+
+    fn dir(&self, target: &StorageTarget) -> PathBuf {
+        let base = match (target.kind, &target.dir_ref) {
+            (StorageKind::Path, Some(dir)) => PathBuf::from(dir),
+            _ => self.default_dir.clone(),
+        };
+        target.sub_dir.as_ref().map_or(base.clone(), |sub| base.join(sub))
+    }
+}
+
+fn unique_in(dir: &Path, desired: &str, also_part: bool) -> String {
+    files::unique_name(desired, |name| {
+        dir.join(name).exists() || (also_part && dir.join(format!("{name}.part")).exists())
+    })
+}
+
+impl Storage for PathStorage {
+    fn prepare(&self, target: &StorageTarget, desired: &str, policy: ConflictPolicy) -> io::Result<Prepared> {
+        let dir = self.dir(target);
+        fs::create_dir_all(&dir)?;
+        let _naming = self.naming.lock().unwrap_or_else(PoisonError::into_inner);
+        let name = match policy {
+            ConflictPolicy::Rename => unique_in(&dir, desired, true),
+            ConflictPolicy::Overwrite => desired.to_owned(),
+        };
+        let part = dir.join(unique_in(&dir, &format!("{name}.part"), false));
+        fs::OpenOptions::new().write(true).create_new(true).open(&part)?;
+        Ok(Prepared {
+            name,
+            file_ref: part.to_string_lossy().into_owned(),
+        })
+    }
+
+    fn exists(&self, _target: &StorageTarget, file_ref: &str) -> bool {
+        Path::new(file_ref).exists()
+    }
+
+    fn open_sink(&self, _target: &StorageTarget, part: &str, preallocate: Option<u64>) -> io::Result<Arc<dyn Sink>> {
+        if let Some(parent) = Path::new(part).parent() {
+            fs::create_dir_all(parent)?;
+        }
+        Ok(Arc::new(FileSink::open(Path::new(part), preallocate)?))
+    }
+
+    fn open_input(&self, _target: &StorageTarget, file_ref: &str) -> io::Result<Box<dyn Read + Send>> {
+        Ok(Box::new(fs::File::open(file_ref)?))
+    }
+
+    fn finish(&self, target: &StorageTarget, part: &str, name: &str, policy: ConflictPolicy) -> io::Result<Prepared> {
+        let dir = Path::new(part)
+            .parent()
+            .map_or_else(|| self.dir(target), Path::to_path_buf);
+        let _naming = self.naming.lock().unwrap_or_else(PoisonError::into_inner);
+        let name = match policy {
+            ConflictPolicy::Rename => unique_in(&dir, name, false),
+            ConflictPolicy::Overwrite => {
+                let _ = fs::remove_file(dir.join(name));
+                name.to_owned()
+            }
+        };
+        let dest = dir.join(&name);
+        if fs::rename(part, &dest).is_err() {
+            fs::copy(part, &dest)?;
+            fs::remove_file(part)?;
+        }
+        Ok(Prepared {
+            name,
+            file_ref: dest.to_string_lossy().into_owned(),
+        })
+    }
+
+    fn delete(&self, _target: &StorageTarget, file_ref: &str) -> io::Result<()> {
+        match fs::remove_file(file_ref) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        }
+    }
+}
+
+/// Tells the person about downloads outside the app's window; every method does nothing by default.
+pub trait Notifier: Send + Sync {
+    fn completed(&self, _download: &Download) {}
+    fn failed(&self, _download: &Download) {}
+    fn review_needed(&self, _download: &Download, _missing: usize) {}
+    fn cancel(&self, _id: DownloadId) {}
+    /// Downloads were paused by the system and need the person to resume them.
+    fn resume_needed(&self, _timeout: bool) {}
+}
+
+pub struct NoNotifier;
+
+impl Notifier for NoNotifier {}
+
+/// Facts about the device and ways to keep the process alive.
+pub trait Platform: Send + Sync {
+    /// ffmpeg, for streams whose audio comes separately.
+    fn ffmpeg(&self) -> Option<PathBuf>;
+
+    /// Where working files go when downloads aren't plain files.
+    fn cache_dir(&self) -> PathBuf;
+
+    /// The platform's name in the default browser identity ("Windows", "Android").
+    fn name(&self) -> &str;
+
+    /// Keeps downloads running while the app is in the background; `false` when the system refused.
+    fn keep_alive(&self) -> bool {
+        true
+    }
+
+    /// Wakes the service at `at` (epoch ms) for a scheduled download even if the process is gone; in-process timers
+    /// cover the rest.
+    fn schedule(&self, _id: DownloadId, _at: i64) {}
+
+    fn cancel_schedule(&self, _id: DownloadId) {}
+}

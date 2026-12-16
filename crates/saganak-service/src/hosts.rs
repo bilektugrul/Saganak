@@ -1,0 +1,135 @@
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, PoisonError};
+
+use saganak_engine::{HostLimits, RateGate, now_ms, remember_connection_limit};
+use saganak_store::Database;
+
+/// What servers taught earlier downloads: request limits, connection limits and servers that serve only slices.
+pub(crate) struct Hosts {
+    db: Arc<Database>,
+    gates: Mutex<HashMap<String, Arc<RateGate>>>,
+}
+
+pub(crate) fn host_of(url: &str) -> Option<String> {
+    url::Url::parse(url).ok()?.host_str().map(str::to_ascii_lowercase)
+}
+
+/// The server's domain: a.b.example.com → example.com, x.example.co.uk → example.co.uk.
+pub(crate) fn zone_of(host: &str) -> String {
+    let labels: Vec<&str> = host.split('.').collect();
+    if labels.len() <= 2 || host.chars().all(|c| c.is_ascii_digit() || c == '.') {
+        return host.to_owned();
+    }
+    let n = labels.len();
+    let country = labels[n - 1].len() == 2 && labels[n - 2].len() <= 3;
+    let keep = if country && n > 3 {
+        3
+    } else if country {
+        n
+    } else {
+        2
+    };
+    labels[n - keep..].join(".")
+}
+
+impl Hosts {
+    pub fn new(db: Arc<Database>) -> Self {
+        Self {
+            db,
+            gates: Mutex::default(),
+        }
+    }
+
+    fn value(&self, key: &str) -> Option<String> {
+        self.db.values().get(key).ok().flatten()
+    }
+
+    /// The request gate of a segment server, shared by every download from its domain: bans are per domain and
+    /// segment servers fall under the same ban even when their subdomain changes from episode to episode. Without a
+    /// record, the rate learned for the playlist server is used, but not its ban.
+    pub fn rate_gate(&self, segment_url: &str, playlist_url: &str, connections: u16) -> Arc<RateGate> {
+        let Some(zone) = host_of(segment_url).map(|h| zone_of(&h)) else {
+            return Arc::new(RateGate::new(connections, None));
+        };
+        let mut gates = self.gates.lock().unwrap_or_else(PoisonError::into_inner);
+        Arc::clone(gates.entry(zone.clone()).or_insert_with(|| {
+            let initial = self
+                .value(&format!("host_rate.{zone}"))
+                .and_then(|v| HostLimits::decode(&v))
+                .or_else(|| {
+                    let playlist = host_of(playlist_url)?;
+                    let limits = HostLimits::decode(&self.value(&format!("host_rate.{playlist}"))?)?;
+                    Some(HostLimits {
+                        banned_until: 0,
+                        ..limits
+                    })
+                })
+                .map(|l| l.aged(now_ms()));
+            let db = Arc::clone(&self.db);
+            let key = format!("host_rate.{zone}");
+            Arc::new(RateGate::with(
+                connections,
+                initial,
+                10_000,
+                20,
+                Box::new(move |limits| {
+                    let _ = db.values().set(&key, &limits.encode());
+                }),
+            ))
+        }))
+    }
+
+    /// The most connections the server allowed before.
+    pub fn known_limit(&self, url: &str) -> Option<u16> {
+        let host = host_of(url)?;
+        self.value(&format!("host_conns.{host}"))
+            .and_then(|v| v.parse().ok())
+            .filter(|n| *n > 0)
+    }
+
+    pub fn remember_limit(&self, url: &str, limit: u16) {
+        let Some(host) = host_of(url) else { return };
+        if limit == 0 {
+            return;
+        }
+        let kept = remember_connection_limit(self.known_limit(url), limit);
+        let _ = self.db.values().set(&format!("host_conns.{host}"), &kept.to_string());
+    }
+
+    /// The server serves the file only in bounded ranges.
+    pub fn bounded(&self, url: &str) -> bool {
+        host_of(url).is_some_and(|h| self.value(&format!("host_bounded.{h}")).is_some())
+    }
+
+    pub fn set_bounded(&self, url: &str) {
+        if let Some(host) = host_of(url) {
+            let _ = self.db.values().set(&format!("host_bounded.{host}"), "1");
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn zones() {
+        assert_eq!(zone_of("a.b.example.com"), "example.com");
+        assert_eq!(zone_of("x.example.co.uk"), "example.co.uk");
+        assert_eq!(zone_of("example.co.uk"), "example.co.uk");
+        assert_eq!(zone_of("192.168.1.10"), "192.168.1.10");
+        assert_eq!(zone_of("localhost"), "localhost");
+    }
+
+    #[test]
+    fn remembers_limits_and_bounded_servers() {
+        let hosts = Hosts::new(Arc::new(Database::open_in_memory().unwrap()));
+        assert_eq!(hosts.known_limit("https://a.example/x"), None);
+        hosts.remember_limit("https://a.example/x", 4);
+        hosts.remember_limit("https://a.example/y", 6);
+        assert_eq!(hosts.known_limit("https://A.example/z"), Some(4));
+        assert!(!hosts.bounded("https://b.example/"));
+        hosts.set_bounded("https://b.example/f");
+        assert!(hosts.bounded("https://b.example/g"));
+    }
+}

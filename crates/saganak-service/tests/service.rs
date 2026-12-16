@@ -1,0 +1,573 @@
+#![allow(clippy::unwrap_used, clippy::format_push_string, clippy::cast_possible_truncation)]
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use saganak_domain::checksum::{Checksum, ChecksumType};
+use saganak_domain::download::{Download, DownloadId, ErrorKind, Status, StorageKind, StorageTarget};
+use saganak_domain::log::LogFilter;
+use saganak_domain::network::{NetType, NetworkState};
+use saganak_domain::settings::{DeleteMode, Settings};
+use saganak_engine::now_ms;
+use saganak_service::{DownloadService, NoNotifier, PathStorage, Platform, ServiceConfig, ServiceEvent};
+use saganak_store::Database;
+use saganak_stream::{SegmentStatus, StreamProgress};
+use saganak_testkit::{Config, FileServer, Reply, TestServer, sample_data};
+use tokio::sync::watch;
+
+struct TestPlatform {
+    cache: PathBuf,
+}
+
+impl Platform for TestPlatform {
+    fn ffmpeg(&self) -> Option<PathBuf> {
+        None
+    }
+
+    fn cache_dir(&self) -> PathBuf {
+        self.cache.clone()
+    }
+
+    fn name(&self) -> &'static str {
+        "Windows"
+    }
+}
+
+const ONLINE: NetworkState = NetworkState {
+    connected: true,
+    unmetered: true,
+    kind: Some(NetType::Wired),
+};
+const OFFLINE: NetworkState = NetworkState {
+    connected: false,
+    unmetered: false,
+    kind: None,
+};
+
+struct App {
+    service: DownloadService,
+    network: watch::Sender<NetworkState>,
+}
+
+fn start(dir: &Path, network: NetworkState, settings: impl FnOnce(&mut Settings)) -> App {
+    let db = Arc::new(Database::open(dir.join("saganak.db")).unwrap());
+    let mut s = db.values().settings().unwrap();
+    settings(&mut s);
+    db.values().save_settings(&s).unwrap();
+    let (network, rx) = watch::channel(network);
+    let service = DownloadService::start(ServiceConfig {
+        db,
+        storage: Arc::new(PathStorage::new(dir.join("default"))),
+        notifier: Arc::new(NoNotifier),
+        platform: Arc::new(TestPlatform {
+            cache: dir.join("cache"),
+        }),
+        network: rx,
+        language: "en".into(),
+    })
+    .unwrap();
+    App { service, network }
+}
+
+fn item(url: &str, name: &str, out: &Path) -> Download {
+    let mut d = Download::new(url, name, now_ms());
+    d.storage = StorageTarget {
+        kind: StorageKind::Path,
+        dir_ref: Some(out.to_string_lossy().into_owned()),
+        ..StorageTarget::default()
+    };
+    d
+}
+
+async fn wait_for(app: &App, id: DownloadId, what: &str, done: impl Fn(&Download) -> bool) -> Download {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        let d = app.service.download(id).unwrap();
+        if done(&d) {
+            return d;
+        }
+        if Instant::now() > deadline {
+            app.service.logger().flush().await;
+            let log: Vec<String> = app
+                .service
+                .logger()
+                .query(&LogFilter::default())
+                .into_iter()
+                .map(|e| e.message)
+                .collect();
+            panic!("waited for {what}: {d:?}\nlog: {log:#?}");
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
+async fn wait_status(app: &App, id: DownloadId, status: Status) -> Download {
+    wait_for(app, id, &format!("{status:?}"), |d| d.status == status).await
+}
+
+async fn wait_live(app: &App, id: DownloadId, at_least: u64) {
+    let mut live = app.service.live();
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        if live
+            .borrow_and_update()
+            .get(&id)
+            .is_some_and(|l| l.downloaded >= at_least)
+        {
+            return;
+        }
+        assert!(Instant::now() < deadline, "no progress past {at_least}");
+        let _ = tokio::time::timeout(Duration::from_millis(100), live.changed()).await;
+    }
+}
+
+async fn log_text(app: &App) -> String {
+    app.service.logger().flush().await;
+    app.service
+        .logger()
+        .query(&LogFilter::default())
+        .into_iter()
+        .map(|e| e.message + "\n")
+        .collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn downloads_pauses_and_resumes_after_a_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = sample_data(6 << 20);
+    let server = TestServer::start(
+        data.clone(),
+        Config {
+            chunk_delay: Duration::from_millis(3),
+            ..Config::default()
+        },
+    )
+    .await;
+    let out = dir.path().join("out");
+    let first = start(dir.path(), ONLINE, |_| {});
+    let id = first.service.enqueue(vec![item(&server.url(), "file.bin", &out)])[0].id;
+    wait_live(&first, id, 1 << 20).await;
+    first.service.pause(&[id]);
+    let paused = wait_status(&first, id, Status::Paused).await;
+    assert!(
+        (1..data.len() as u64).contains(&paused.downloaded_bytes),
+        "partly downloaded: {}",
+        paused.downloaded_bytes
+    );
+    first.service.shutdown().await;
+    drop(first);
+
+    let second = start(dir.path(), ONLINE, |_| {});
+    assert_eq!(
+        second.service.download(id).unwrap().downloaded_bytes,
+        paused.downloaded_bytes
+    );
+    server.set(|c| c.chunk_delay = Duration::ZERO);
+    second.service.resume(&[id]);
+    let done = wait_status(&second, id, Status::Completed).await;
+    let file = PathBuf::from(done.file_ref.unwrap());
+    assert_eq!(file, out.join("test file.bin"), "the server's name, as none was typed");
+    assert_eq!(std::fs::read(&file).unwrap(), data);
+    assert_eq!(done.total_bytes, Some(data.len() as u64));
+    assert!(log_text(&second).await.contains("Continuing"));
+}
+
+fn ts_segment(index: usize) -> Vec<u8> {
+    (0..188 * 40)
+        .map(|b| if b % 188 == 0 { 0x47 } else { (index * 7 + b) as u8 })
+        .collect()
+}
+
+/// A playlist of `count` TS segments; `missing` ones are listed but answer 404. Each answer takes `delay`.
+fn publish_stream(server: &FileServer, dir: &str, count: usize, missing: &[usize], delay: Duration) -> Vec<Vec<u8>> {
+    let mut list = String::from("#EXTM3U\n#EXT-X-TARGETDURATION:4\n");
+    let segments: Vec<Vec<u8>> = (0..count).map(ts_segment).collect();
+    for (i, s) in segments.iter().enumerate() {
+        list.push_str(&format!("#EXTINF:4,\nseg{i}.jpg\n"));
+        if !missing.contains(&i) {
+            server.put(&format!("/{dir}/seg{i}.jpg"), s.clone());
+        }
+    }
+    list.push_str("#EXT-X-ENDLIST\n");
+    server.put(&format!("/{dir}/list.txt"), list);
+    if !delay.is_zero() {
+        server.route(&format!("/{dir}/seg"), move |_, file| match file {
+            Some(body) => Reply {
+                delay,
+                ..Reply::ok(body)
+            },
+            None => Reply::status(404),
+        });
+    }
+    segments
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stream_pauses_and_resumes_after_a_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    let server = FileServer::start().await;
+    let segments = publish_stream(&server, "film", 40, &[], Duration::from_millis(40));
+    let out = dir.path().join("out");
+    let first = start(dir.path(), ONLINE, |_| {});
+    let mut d = item(&format!("{}/film/list.txt", server.base()), "Film (720p).ts", &out);
+    d.user_named = true;
+    d.connections = 4;
+    let id = first.service.enqueue(vec![d])[0].id;
+    wait_live(&first, id, 40_000).await;
+    first.service.pause(&[id]);
+    let paused = wait_status(&first, id, Status::Paused).await;
+    assert!(
+        paused.progress_state.as_deref().is_some_and(|s| s.starts_with("hls:")),
+        "progress saved: {paused:?}"
+    );
+    first.service.shutdown().await;
+    drop(first);
+
+    let second = start(dir.path(), ONLINE, |_| {});
+    second.service.resume(&[id]);
+    let done = wait_status(&second, id, Status::Completed).await;
+    let file = PathBuf::from(done.file_ref.unwrap());
+    assert_eq!(file.file_name().unwrap(), "Film (720p).ts");
+    let bytes = std::fs::read(&file).unwrap();
+    assert_eq!(bytes, segments.concat());
+    assert_eq!(done.total_bytes, Some(bytes.len() as u64));
+    assert!(!out.join("Film (720p).ts.part.s0").exists(), "segment folder removed");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn failed_stream_segments_wait_for_review_then_retry_and_merge() {
+    let dir = tempfile::tempdir().unwrap();
+    let server = FileServer::start().await;
+    let segments = publish_stream(&server, "show", 40, &[20, 37], Duration::ZERO);
+    let app = start(dir.path(), ONLINE, |_| {});
+    let mut d = item(
+        &format!("{}/show/list.txt", server.base()),
+        "Show.ts",
+        &dir.path().join("out"),
+    );
+    d.user_named = true;
+    let id = app.service.enqueue(vec![d])[0].id;
+    wait_status(&app, id, Status::Review).await;
+    let view = app.service.stream_segments(id).await.unwrap();
+    let segs = &view.single().segments;
+    let failed: Vec<usize> = segs
+        .iter()
+        .filter(|s| s.status == SegmentStatus::Failed)
+        .map(|s| s.index)
+        .collect();
+    assert_eq!(failed, [20, 37]);
+    assert_eq!(segs[37].error.as_deref(), Some("404"));
+    assert_eq!(segs.iter().filter(|s| s.status == SegmentStatus::Done).count(), 38);
+
+    server.put("/show/seg37.jpg", segments[37].clone());
+    app.service.retry_stream_segments(id, 0, BTreeSet::from([37]));
+    wait_for(&app, id, "segment 37 to come down", |d| {
+        d.status == Status::Review && d.progress_state.as_deref().is_some_and(|p| !p.contains("37~"))
+    })
+    .await;
+    let view = app.service.stream_segments(id).await.unwrap();
+    let failed: Vec<usize> = view
+        .single()
+        .segments
+        .iter()
+        .filter(|s| s.status == SegmentStatus::Failed)
+        .map(|s| s.index)
+        .collect();
+    assert_eq!(failed, [20]);
+
+    app.service.merge_stream(id);
+    let done = wait_status(&app, id, Status::Completed).await;
+    let expected: Vec<u8> = segments
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| *i != 20)
+        .flat_map(|(_, s)| s.clone())
+        .collect();
+    assert_eq!(std::fs::read(done.file_ref.unwrap()).unwrap(), expected);
+    let saved = StreamProgress::decode_all(done.progress_state.as_deref().unwrap()).unwrap();
+    assert_eq!(saved.single().skipped, [20]);
+    assert!(log_text(&app).await.contains("1 failed segments"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_merge_ordered_as_review_starts_is_not_lost() {
+    let dir = tempfile::tempdir().unwrap();
+    let server = FileServer::start().await;
+    let segments = publish_stream(&server, "race", 12, &[3], Duration::ZERO);
+    let app = start(dir.path(), ONLINE, |_| {});
+    let mut events = app.service.subscribe();
+    let id = app.service.enqueue(vec![item(
+        &format!("{}/race/list.txt", server.base()),
+        "Race.ts",
+        &dir.path().join("out"),
+    )])[0]
+        .id;
+    loop {
+        if let Ok(ServiceEvent::Changed(d)) = events.recv().await
+            && d.id == id
+            && d.status == Status::Review
+        {
+            app.service.merge_stream(id);
+            break;
+        }
+    }
+    let done = wait_status(&app, id, Status::Completed).await;
+    let expected: Vec<u8> = segments
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| *i != 3)
+        .flat_map(|(_, s)| s.clone())
+        .collect();
+    assert_eq!(std::fs::read(done.file_ref.unwrap()).unwrap(), expected);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_queue_runs_no_more_than_allowed_at_once_in_order() {
+    let dir = tempfile::tempdir().unwrap();
+    let server = TestServer::start(
+        sample_data(300_000),
+        Config {
+            chunk_delay: Duration::from_millis(2),
+            ..Config::default()
+        },
+    )
+    .await;
+    let app = start(dir.path(), ONLINE, |s| s.max_concurrent = 1);
+    let mut active = app.service.active_ids();
+    let peak = tokio::spawn(async move {
+        let mut peak = 0;
+        while active.changed().await.is_ok() {
+            peak = peak.max(active.borrow().len());
+        }
+        peak
+    });
+    let out = dir.path().join("out");
+    let ids: Vec<DownloadId> = app
+        .service
+        .enqueue(
+            (0..3)
+                .map(|i| item(&server.url(), &format!("f{i}.bin"), &out))
+                .collect(),
+        )
+        .iter()
+        .map(|d| d.id)
+        .collect();
+    let mut finished = Vec::new();
+    for id in &ids {
+        finished.push(wait_status(&app, *id, Status::Completed).await.finished_at.unwrap());
+    }
+    assert!(
+        finished.windows(2).all(|w| w[0] <= w[1]),
+        "in the order added: {finished:?}"
+    );
+    app.service.shutdown().await;
+    drop(app);
+    assert_eq!(peak.await.unwrap(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_temporary_server_error_is_retried() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = sample_data(50_000);
+    let server = Arc::new(
+        TestServer::start(
+            data.clone(),
+            Config {
+                status: Some(503),
+                ..Config::default()
+            },
+        )
+        .await,
+    );
+    let app = start(dir.path(), ONLINE, |s| s.auto_retries = 2);
+    let id = app
+        .service
+        .enqueue(vec![item(&server.url(), "r.bin", &dir.path().join("out"))])[0]
+        .id;
+    wait_for(&app, id, "the first failure", |d| d.failure.is_some()).await;
+    server.set(|c| c.status = None);
+    let done = wait_status(&app, id, Status::Completed).await;
+    assert_eq!(done.failure, None);
+    assert_eq!(std::fs::read(done.file_ref.unwrap()).unwrap(), data);
+    assert!(log_text(&app).await.contains("retrying in 2 s (1/2)"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn failures_name_their_cause() {
+    let dir = tempfile::tempdir().unwrap();
+    let busy = TestServer::start(
+        sample_data(10),
+        Config {
+            status: Some(503),
+            ..Config::default()
+        },
+    )
+    .await;
+    let gone = TestServer::start(
+        sample_data(10),
+        Config {
+            status: Some(404),
+            ..Config::default()
+        },
+    )
+    .await;
+    let app = start(dir.path(), ONLINE, |s| s.auto_retries = 0);
+    let out = dir.path().join("out");
+    let saved = app
+        .service
+        .enqueue(vec![item(&busy.url(), "a.bin", &out), item(&gone.url(), "b.bin", &out)]);
+    let a = wait_status(&app, saved[0].id, Status::Failed).await;
+    let b = wait_status(&app, saved[1].id, Status::Failed).await;
+    assert_eq!(a.failure.unwrap().kind, ErrorKind::Network);
+    assert_eq!(b.failure.unwrap().kind, ErrorKind::LinkExpired);
+    let log = log_text(&app).await;
+    assert!(log.contains("Failed: The link may have expired"), "{log}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn waits_for_an_allowed_network() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = sample_data(80_000);
+    let server = TestServer::start(data.clone(), Config::default()).await;
+    let app = start(dir.path(), OFFLINE, |_| {});
+    let id = app
+        .service
+        .enqueue(vec![item(&server.url(), "n.bin", &dir.path().join("out"))])[0]
+        .id;
+    wait_status(&app, id, Status::WaitingNetwork).await;
+    assert!(server.requests().is_empty());
+    app.network.send_replace(ONLINE);
+    let done = wait_status(&app, id, Status::Completed).await;
+    assert_eq!(std::fs::read(done.file_ref.unwrap()).unwrap(), data);
+    let log = log_text(&app).await;
+    assert!(
+        log.contains("Waiting for network") && log.contains("Network is back"),
+        "{log}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn delete_modes() {
+    let dir = tempfile::tempdir().unwrap();
+    let server = TestServer::start(sample_data(20_000), Config::default()).await;
+    let app = start(dir.path(), ONLINE, |_| {});
+    let out = dir.path().join("out");
+    let saved = app.service.enqueue(
+        (0..3)
+            .map(|i| item(&server.url(), &format!("d{i}.bin"), &out))
+            .collect(),
+    );
+    let mut files = Vec::new();
+    for d in &saved {
+        files.push(PathBuf::from(
+            wait_status(&app, d.id, Status::Completed).await.file_ref.unwrap(),
+        ));
+    }
+    app.service.delete(&[saved[0].id], DeleteMode::Record).await;
+    assert!(app.service.download(saved[0].id).is_none() && files[0].exists());
+    app.service.delete(&[saved[1].id], DeleteMode::RecordAndFiles).await;
+    assert!(app.service.download(saved[1].id).is_none() && !files[1].exists());
+    app.service.delete(&[saved[2].id], DeleteMode::Files).await;
+    let kept = app.service.download(saved[2].id).unwrap();
+    assert!(!files[2].exists());
+    assert_eq!(
+        (kept.status, kept.downloaded_bytes, kept.file_ref),
+        (Status::Paused, 0, None)
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_scheduled_download_waits_for_its_time() {
+    let dir = tempfile::tempdir().unwrap();
+    let server = TestServer::start(sample_data(10_000), Config::default()).await;
+    let app = start(dir.path(), ONLINE, |_| {});
+    let mut d = item(&server.url(), "s.bin", &dir.path().join("out"));
+    d.status = Status::Scheduled;
+    d.scheduled_at = Some(now_ms() + 600);
+    let id = app.service.enqueue(vec![d])[0].id;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(app.service.download(id).unwrap().status, Status::Scheduled);
+    let done = wait_status(&app, id, Status::Completed).await;
+    assert!(done.finished_at.unwrap() >= done.scheduled_at.unwrap());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn checksums_are_verified_when_finishing() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = sample_data(30_000);
+    let server = TestServer::start(data.clone(), Config::default()).await;
+    let app = start(dir.path(), ONLINE, |_| {});
+    let out = dir.path().join("out");
+    let sha = saganak_service::compute_checksum(&data[..], ChecksumType::Sha256).unwrap();
+    let mut good = item(&server.url(), "good.bin", &out);
+    good.checksum = Some(Checksum {
+        kind: ChecksumType::Sha256,
+        expected: sha.to_uppercase(),
+        actual: None,
+    });
+    let mut bad = item(&server.url(), "bad.bin", &out);
+    bad.checksum = Some(Checksum {
+        kind: ChecksumType::Sha256,
+        expected: "00".repeat(32),
+        actual: None,
+    });
+    let saved = app.service.enqueue(vec![good, bad]);
+    let good = wait_status(&app, saved[0].id, Status::Completed).await;
+    let bad = wait_status(&app, saved[1].id, Status::Completed).await;
+    assert_eq!(good.failure, None);
+    assert_eq!(good.checksum.unwrap().actual.as_deref(), Some(sha.as_str()));
+    assert_eq!(bad.failure.unwrap().kind, ErrorKind::ChecksumMismatch);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn restart_downloads_again_from_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = sample_data(40_000);
+    let server = TestServer::start(data.clone(), Config::default()).await;
+    let app = start(dir.path(), ONLINE, |_| {});
+    let id = app
+        .service
+        .enqueue(vec![item(&server.url(), "x.bin", &dir.path().join("out"))])[0]
+        .id;
+    let first = wait_status(&app, id, Status::Completed).await;
+    let before = server.requests().len();
+    app.service.restart(&[id]).await;
+    let again = wait_for(&app, id, "a second completion", |d| {
+        d.status == Status::Completed && d.finished_at != first.finished_at
+    })
+    .await;
+    assert!(server.requests().len() > before);
+    assert_eq!(std::fs::read(again.file_ref.unwrap()).unwrap(), data);
+}
+
+trait Single<T> {
+    fn single(&self) -> &T;
+}
+
+impl<T> Single<T> for Vec<T> {
+    fn single(&self) -> &T {
+        assert_eq!(self.len(), 1);
+        &self[0]
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn downloads_of_the_same_name_get_their_own_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = sample_data(100_000);
+    let server = TestServer::start(data.clone(), Config::default()).await;
+    let app = start(dir.path(), ONLINE, |s| s.max_concurrent = 4);
+    let out = dir.path().join("out");
+    let saved = app
+        .service
+        .enqueue((0..4).map(|_| item(&server.url(), "same.bin", &out)).collect());
+    let mut names = BTreeSet::new();
+    for d in &saved {
+        let done = wait_status(&app, d.id, Status::Completed).await;
+        assert_eq!(std::fs::read(done.file_ref.as_ref().unwrap()).unwrap(), data);
+        names.insert(done.file_name);
+    }
+    assert_eq!(names.len(), 4, "{names:?}");
+}

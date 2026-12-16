@@ -1,0 +1,84 @@
+use std::sync::Arc;
+use std::time::Instant;
+
+use saganak_domain::download::{Download, DownloadId};
+use saganak_domain::segments::SegmentState;
+
+/// What the service announces; the interface keeps its list in step with these.
+#[derive(Clone, Debug)]
+pub enum ServiceEvent {
+    Changed(Arc<Download>),
+    Removed(Vec<DownloadId>),
+    /// Files a delete left behind, usually for lack of storage access.
+    DeleteFailed(Vec<String>),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MergeStage {
+    Joining,
+    Muxing,
+    Finalizing,
+    Saving,
+}
+
+/// Progress of turning a finished stream into its file. `done` and `total` are bytes, except while muxing, when they
+/// are milliseconds of media written; `factor` is how many times faster than real time ffmpeg works.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MergeProgress {
+    pub stage: MergeStage,
+    pub stages: Vec<MergeStage>,
+    pub done: u64,
+    pub total: u64,
+    pub speed: u64,
+    pub eta: Option<u64>,
+    pub elapsed_ms: u64,
+    pub output_bytes: u64,
+    pub factor: f64,
+    pub audio_tracks: usize,
+    pub subtitles: usize,
+}
+
+impl MergeProgress {
+    /// The current stage's number from 1.
+    pub fn step(&self) -> usize {
+        self.stages.iter().position(|s| *s == self.stage).map_or(0, |i| i + 1)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ThreadState {
+    Receiving,
+    Connecting,
+    Refused,
+    Idle,
+    Done,
+}
+
+/// One connection's part, progress and speed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ThreadStats {
+    pub segment: SegmentState,
+    pub speed: u64,
+    pub state: ThreadState,
+    pub error: Option<String>,
+    pub retry_at: Option<Instant>,
+    pub worker: Option<usize>,
+}
+
+/// A running download's figures, refreshed twice a second.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LiveStats {
+    pub downloaded: u64,
+    pub total: Option<u64>,
+    pub speed: u64,
+    pub eta: Option<u64>,
+    pub connections: usize,
+    pub segments: Vec<SegmentState>,
+    /// Recent speeds, oldest first.
+    pub history: Vec<u64>,
+    pub threads: Vec<ThreadStats>,
+    /// The connections the server allows when it refuses more; 0 otherwise.
+    pub server_limit: usize,
+    pub range_throttled: bool,
+    pub merge: Option<MergeProgress>,
+}
