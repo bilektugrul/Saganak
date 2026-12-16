@@ -1,0 +1,1012 @@
+use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
+use std::fs;
+use std::io::{self, Read};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicI64, AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+
+use saganak_domain::request::RequestOptions;
+use saganak_domain::segments::SegmentState;
+use saganak_engine::{EngineEvent, RateGate, SegmentInfo, Sink, Throttle};
+use saganak_net::headers;
+use saganak_net::{DownloadError, HttpClient, RangeRequest};
+use tokio::sync::watch;
+use tokio::task::JoinSet;
+
+use crate::crypto;
+use crate::model::{ByteRange, Key, Media, StreamProgress};
+
+/// A stream that got data this recently counts as receiving even between two requests.
+const RECEIVING_GRACE: Duration = Duration::from_secs(3);
+const INIT: &str = "init.seg";
+const MERGE_BUFFER: usize = 256 * 1024;
+const MAX_WORKERS: u16 = 16;
+
+/// A segment's state: `Done` waits in its own file, `Merged` is in the main file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SegmentStatus {
+    Pending,
+    Downloading,
+    Done,
+    Merged,
+    Failed,
+    Skipped,
+}
+
+/// A segment on the stream management screen; `start` and `duration` in seconds.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StreamSegmentInfo {
+    pub index: usize,
+    pub start: f64,
+    pub duration: f64,
+    pub status: SegmentStatus,
+    pub bytes: u64,
+    pub error: Option<String>,
+    /// The server that delivered it this session.
+    pub source: Option<String>,
+}
+
+/// A server segments come from, with this session's counts and its learned request limit.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StreamSourceInfo {
+    pub host: String,
+    pub segments: usize,
+    pub bytes: u64,
+    pub active: usize,
+    pub refused: usize,
+    pub errors: usize,
+    pub last_error: Option<String>,
+    pub waiting: Duration,
+    pub limit: u16,
+    pub interval_ms: u64,
+}
+
+/// The stream's state, to explain a slowdown.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Diagnosis {
+    pub remaining: usize,
+    pub average_segment: u64,
+    pub active: usize,
+    pub interval_ms: u64,
+    pub mirrors: Vec<(String, Duration)>,
+}
+
+pub type GateFor = Arc<dyn Fn(&str) -> Arc<RateGate> + Send + Sync>;
+
+pub struct StreamOptions {
+    pub connections: u16,
+    /// Where segments wait until they're joined.
+    pub segment_dir: PathBuf,
+    pub resume: Option<StreamProgress>,
+    /// Failed segments to try again; all of them when `None`.
+    pub retry: Option<BTreeSet<usize>>,
+    pub throttles: Vec<Arc<Throttle>>,
+    pub network: Option<watch::Receiver<bool>>,
+    pub checkpoint_interval: Duration,
+    pub max_retries: u32,
+    /// The request gate of an address's server; limits are learned per server.
+    pub gate_for: GateFor,
+    /// Gives up when request limits let no segment through for this long.
+    pub give_up_after: Duration,
+}
+
+impl StreamOptions {
+    pub fn new(connections: u16, segment_dir: impl Into<PathBuf>) -> Self {
+        let gate = Arc::new(RateGate::new(connections, None));
+        Self {
+            connections,
+            segment_dir: segment_dir.into(),
+            resume: None,
+            retry: None,
+            throttles: Vec::new(),
+            network: None,
+            checkpoint_interval: Duration::from_secs(2),
+            max_retries: 8,
+            gate_for: Arc::new(move |_| Arc::clone(&gate)),
+            give_up_after: Duration::from_mins(15),
+        }
+    }
+}
+
+type ProgressHook = Box<dyn Fn(&StreamProgress) + Send + Sync>;
+type EventHook = Box<dyn Fn(&EngineEvent) + Send + Sync>;
+
+pub struct StreamHooks {
+    pub on_checkpoint: ProgressHook,
+    pub on_event: EventHook,
+}
+
+impl Default for StreamHooks {
+    fn default() -> Self {
+        Self {
+            on_checkpoint: Box::new(|_| {}),
+            on_event: Box::new(|_| {}),
+        }
+    }
+}
+
+#[derive(Default)]
+struct SourceCounter {
+    segments: usize,
+    bytes: u64,
+    active: usize,
+    refused: usize,
+    errors: usize,
+    last_error: Option<String>,
+}
+
+struct State {
+    status: Vec<SegmentStatus>,
+    sizes: Vec<u64>,
+    served_by: Vec<Option<String>>,
+    failed: BTreeMap<usize, String>,
+    skipped: Vec<usize>,
+    /// Segments from the start already joined or skipped.
+    prefix: usize,
+    finished: bool,
+    last_progress: Instant,
+    last_checkpoint: Instant,
+    sources: BTreeMap<String, SourceCounter>,
+    queue: VecDeque<usize>,
+}
+
+struct Inner {
+    client: HttpClient,
+    media: Media,
+    request: RequestOptions,
+    options: StreamOptions,
+    sink: Arc<dyn Sink>,
+    hooks: StreamHooks,
+    starts: Vec<f64>,
+    state: Mutex<State>,
+    /// Bytes in the main file.
+    written: AtomicU64,
+    /// Bytes of segments waiting in their own files.
+    stored: AtomicU64,
+    /// Bytes received by requests still running.
+    pending: AtomicI64,
+    active: AtomicUsize,
+    merge_total: AtomicU64,
+    merge_done: AtomicU64,
+    keys: tokio::sync::Mutex<HashMap<String, [u8; 16]>>,
+}
+
+/// Downloads a media playlist: segments come down in parallel, each into its own file; a segment the server keeps
+/// refusing is marked failed instead of stopping the download. `merge` then appends them to the main file in order,
+/// skipping failed ones. On resume, downloaded segments are known from their files. Encrypted (AES-128) segments are
+/// decrypted, and TS segments disguised as images are cleaned.
+pub struct StreamDownloader {
+    inner: Arc<Inner>,
+}
+
+/// Counts a request on its server until it ends, however it ends.
+struct Active<'a> {
+    inner: &'a Inner,
+    host: String,
+}
+
+impl Drop for Active<'_> {
+    fn drop(&mut self) {
+        self.inner.active.fetch_sub(1, Ordering::SeqCst);
+        if let Some(c) = self.inner.lock().sources.get_mut(&self.host) {
+            c.active -= 1;
+        }
+    }
+}
+
+fn host_of(url: &str) -> String {
+    url::Url::parse(url)
+        .ok()
+        .and_then(|u| u.host_str().map(str::to_owned))
+        .unwrap_or_else(|| url.to_owned())
+}
+
+fn storage(e: &io::Error) -> DownloadError {
+    DownloadError::Storage(e.to_string())
+}
+
+impl StreamDownloader {
+    pub fn new(
+        client: HttpClient,
+        media: Media,
+        request: RequestOptions,
+        sink: Arc<dyn Sink>,
+        options: StreamOptions,
+        hooks: StreamHooks,
+    ) -> Self {
+        let count = media.segments.len();
+        let resume = options.resume.clone().unwrap_or_default();
+        let start_index = resume.segments.min(count);
+        let skipped: Vec<usize> = resume.skipped.iter().copied().filter(|i| *i < start_index).collect();
+        let mut failed: BTreeMap<usize, String> = resume
+            .failed
+            .into_iter()
+            .filter(|(i, _)| (start_index..count).contains(i))
+            .collect();
+        let mut starts = vec![0.0; count];
+        for i in 1..count {
+            starts[i] = starts[i - 1] + media.segments[i - 1].duration;
+        }
+        let mut status = Vec::with_capacity(count);
+        let mut sizes = vec![0; count];
+        let mut stored = 0;
+        for (i, size) in sizes.iter_mut().enumerate() {
+            let file = segment_file(&options.segment_dir, i);
+            status.push(if i < start_index {
+                if skipped.contains(&i) {
+                    SegmentStatus::Skipped
+                } else {
+                    SegmentStatus::Merged
+                }
+            } else if let Some(meta) = fs::metadata(&file).ok().filter(std::fs::Metadata::is_file) {
+                *size = meta.len();
+                stored += meta.len();
+                failed.remove(&i);
+                SegmentStatus::Done
+            } else if failed.contains_key(&i) {
+                SegmentStatus::Failed
+            } else {
+                SegmentStatus::Pending
+            });
+        }
+        let now = Instant::now();
+        let state = State {
+            status,
+            sizes,
+            served_by: vec![None; count],
+            failed,
+            skipped,
+            prefix: start_index,
+            finished: false,
+            last_progress: now,
+            last_checkpoint: now,
+            sources: BTreeMap::new(),
+            queue: VecDeque::new(),
+        };
+        let written = if start_index > 0 { resume.bytes } else { 0 };
+        Self {
+            inner: Arc::new(Inner {
+                client,
+                media,
+                request,
+                options,
+                sink,
+                hooks,
+                starts,
+                state: Mutex::new(state),
+                written: AtomicU64::new(written),
+                stored: AtomicU64::new(stored),
+                pending: AtomicI64::new(0),
+                active: AtomicUsize::new(0),
+                merge_total: AtomicU64::new(0),
+                merge_done: AtomicU64::new(0),
+                keys: tokio::sync::Mutex::default(),
+            }),
+        }
+    }
+
+    pub fn downloaded_bytes(&self) -> u64 {
+        self.saved_bytes()
+            .saturating_add_signed(self.inner.pending.load(Ordering::SeqCst))
+    }
+
+    /// Bytes on disk: in the main file and in segment files.
+    pub fn saved_bytes(&self) -> u64 {
+        self.inner.written.load(Ordering::SeqCst) + self.inner.stored.load(Ordering::SeqCst)
+    }
+
+    /// An estimate from the segments so far; `None` before the first one.
+    pub fn total_bytes(&self) -> Option<u64> {
+        let st = self.inner.lock();
+        if st.finished {
+            return Some(self.inner.written.load(Ordering::SeqCst));
+        }
+        let have = st
+            .status
+            .iter()
+            .filter(|s| matches!(s, SegmentStatus::Done | SegmentStatus::Merged))
+            .count() as u64;
+        drop(st);
+        if have == 0 {
+            return None;
+        }
+        let estimate = self.saved_bytes() * self.inner.media.segments.len() as u64 / have;
+        Some(estimate.max(self.downloaded_bytes() + 1))
+    }
+
+    pub fn connection_count(&self) -> usize {
+        self.inner.active.load(Ordering::SeqCst)
+    }
+
+    pub fn server_connection_limit(&self) -> u16 {
+        let gate = self.inner.main_gate();
+        if gate.is_limited() { gate.limit() } else { 0 }
+    }
+
+    pub fn failed_count(&self) -> usize {
+        self.inner.lock().failed.len()
+    }
+
+    /// The whole stream as one part, for the generic progress view.
+    pub fn segment_infos(&self) -> Vec<SegmentInfo> {
+        let total = self.total_bytes();
+        let downloaded = self.downloaded_bytes();
+        let gate = self.inner.main_gate();
+        let waiting = gate.waiting_ms();
+        let st = self.inner.lock();
+        let active = !st.finished
+            && st
+                .status
+                .iter()
+                .any(|s| matches!(s, SegmentStatus::Pending | SegmentStatus::Downloading));
+        let connected = waiting == 0
+            && (self.inner.active.load(Ordering::SeqCst) > 0 || st.last_progress.elapsed() < RECEIVING_GRACE);
+        vec![SegmentInfo {
+            state: SegmentState {
+                start: 0,
+                end: total.map(|t| t.saturating_sub(1)),
+                position: downloaded,
+            },
+            active,
+            connected,
+            last_error: (waiting > 0).then(|| "Server request limit".to_owned()),
+            retry_at: (waiting > 0).then(|| Instant::now() + Duration::from_millis(waiting)),
+            worker: Some(0),
+        }]
+    }
+
+    pub fn stream_segments(&self) -> Vec<StreamSegmentInfo> {
+        let st = self.inner.lock();
+        self.inner
+            .media
+            .segments
+            .iter()
+            .enumerate()
+            .map(|(i, s)| StreamSegmentInfo {
+                index: i,
+                start: self.inner.starts[i],
+                duration: s.duration,
+                status: st.status[i],
+                bytes: st.sizes[i],
+                error: st.failed.get(&i).cloned(),
+                source: st.served_by[i].clone(),
+            })
+            .collect()
+    }
+
+    /// Every server the segments come from, with what each delivered this session.
+    pub fn sources(&self) -> Vec<StreamSourceInfo> {
+        let bases = self.inner.bases();
+        let st = self.inner.lock();
+        let mut hosts: Vec<String> = bases.iter().map(|b| host_of(b)).collect();
+        for host in st.sources.keys() {
+            if !hosts.contains(host) {
+                hosts.push(host.clone());
+            }
+        }
+        hosts
+            .into_iter()
+            .map(|host| {
+                let base = bases
+                    .iter()
+                    .find(|b| host_of(b) == host)
+                    .cloned()
+                    .unwrap_or_else(|| format!("https://{host}/"));
+                let gate = (self.inner.options.gate_for)(&base);
+                let c = st.sources.get(&host);
+                StreamSourceInfo {
+                    segments: c.map_or(0, |c| c.segments),
+                    bytes: c.map_or(0, |c| c.bytes),
+                    active: c.map_or(0, |c| c.active),
+                    refused: c.map_or(0, |c| c.refused),
+                    errors: c.map_or(0, |c| c.errors),
+                    last_error: c.and_then(|c| c.last_error.clone()),
+                    waiting: Duration::from_millis(gate.waiting_ms()),
+                    limit: gate.limit(),
+                    interval_ms: gate.interval_ms(),
+                    host,
+                }
+            })
+            .collect()
+    }
+
+    pub fn diagnosis(&self) -> Diagnosis {
+        let (remaining, done) = {
+            let st = self.inner.lock();
+            let remaining = st
+                .status
+                .iter()
+                .filter(|s| matches!(s, SegmentStatus::Pending | SegmentStatus::Downloading))
+                .count();
+            let done = st
+                .status
+                .iter()
+                .filter(|s| matches!(s, SegmentStatus::Done | SegmentStatus::Merged))
+                .count();
+            (remaining, done as u64)
+        };
+        let bases = self.inner.bases();
+        Diagnosis {
+            remaining,
+            average_segment: self.saved_bytes().checked_div(done).unwrap_or(0),
+            active: self.connection_count(),
+            interval_ms: bases
+                .iter()
+                .map(|b| (self.inner.options.gate_for)(b).interval_ms())
+                .max()
+                .unwrap_or(0),
+            mirrors: bases
+                .iter()
+                .map(|b| {
+                    (
+                        host_of(b),
+                        Duration::from_millis((self.inner.options.gate_for)(b).waiting_ms()),
+                    )
+                })
+                .collect(),
+        }
+    }
+
+    /// Bytes joined so far by `merge`, and how many it has to join.
+    pub fn merge_progress(&self) -> (u64, u64) {
+        let total = self.inner.merge_total.load(Ordering::SeqCst);
+        let total = if total > 0 {
+            total
+        } else {
+            self.inner.stored.load(Ordering::SeqCst)
+        };
+        (self.inner.merge_done.load(Ordering::SeqCst), total)
+    }
+
+    /// Downloads and joins; fails without joining when any segment couldn't be downloaded.
+    pub async fn run(&self) -> Result<StreamProgress, DownloadError> {
+        let missing = self.download().await?;
+        if missing > 0 {
+            return Err(DownloadError::Unknown(format!(
+                "{missing} segments couldn't be downloaded"
+            )));
+        }
+        self.merge().await
+    }
+
+    /// Downloads missing segments into their own files; returns how many couldn't be downloaded.
+    pub async fn download(&self) -> Result<usize, DownloadError> {
+        let inner = &self.inner;
+        if !inner.media.end_list {
+            return Err(DownloadError::Unknown("Live streams can't be downloaded yet".into()));
+        }
+        if inner.media.segments.is_empty() {
+            return Err(DownloadError::Unknown("The playlist has no segments".into()));
+        }
+        fs::create_dir_all(&inner.options.segment_dir).map_err(|e| storage(&e))?;
+        if inner.lock().prefix == 0
+            && let Some(init) = &inner.media.init
+        {
+            let file = inner.options.segment_dir.join(INIT);
+            if !file.is_file() {
+                let data = inner.fetch(&init.url, init.range, None).await?;
+                save(&file, &data)?;
+            }
+        }
+        let queued = {
+            let mut st = inner.lock();
+            let retry = inner.options.retry.as_ref();
+            let queue: Vec<usize> = (0..st.status.len())
+                .filter(|i| match st.status[*i] {
+                    SegmentStatus::Pending | SegmentStatus::Downloading => true,
+                    SegmentStatus::Failed => retry.is_none_or(|r| r.contains(i)),
+                    _ => false,
+                })
+                .collect();
+            for i in &queue {
+                st.failed.remove(i);
+                st.status[*i] = SegmentStatus::Pending;
+            }
+            st.queue = queue.iter().copied().collect();
+            st.last_checkpoint = Instant::now();
+            queue.len()
+        };
+        let mut workers = JoinSet::new();
+        for _ in 0..inner.options.connections.clamp(1, MAX_WORKERS) {
+            let inner = Arc::clone(inner);
+            workers.spawn(async move { inner.work().await });
+        }
+        let _checkpoint = CheckpointOnDrop(Arc::clone(inner));
+        let mut failed_now = 0;
+        let mut first_error = None;
+        while let Some(joined) = workers.join_next().await {
+            let (failed, error) =
+                joined.map_err(|e| DownloadError::Unknown(format!("A connection stopped: {e}")))??;
+            failed_now += failed;
+            if first_error.is_none() {
+                first_error = error;
+            }
+        }
+        // When nothing at all came down, the trouble is the link, not single segments.
+        let any_done = inner
+            .lock()
+            .status
+            .iter()
+            .any(|s| matches!(s, SegmentStatus::Done | SegmentStatus::Merged));
+        if !any_done
+            && queued > 3
+            && failed_now == queued
+            && let Some(error) = first_error
+        {
+            return Err(error);
+        }
+        Ok(inner.lock().failed.len())
+    }
+
+    /// Appends downloaded segments to the main file in order; failed ones are skipped.
+    pub async fn merge(&self) -> Result<StreamProgress, DownloadError> {
+        let inner = Arc::clone(&self.inner);
+        tokio::task::spawn_blocking(move || inner.merge_blocking())
+            .await
+            .map_err(|e| DownloadError::Unknown(format!("Joining stopped: {e}")))?
+    }
+}
+
+struct CheckpointOnDrop(Arc<Inner>);
+
+impl Drop for CheckpointOnDrop {
+    fn drop(&mut self) {
+        self.0.checkpoint();
+    }
+}
+
+fn signed(bytes: u64) -> i64 {
+    i64::try_from(bytes).unwrap_or(i64::MAX)
+}
+
+fn segment_file(dir: &Path, index: usize) -> PathBuf {
+    dir.join(format!("{index:06}.seg"))
+}
+
+fn save(file: &Path, data: &[u8]) -> Result<(), DownloadError> {
+    let tmp = file.with_extension("seg.tmp");
+    fs::write(&tmp, data)
+        .and_then(|()| fs::rename(&tmp, file))
+        .map_err(|e| storage(&e))
+}
+
+impl Inner {
+    fn lock(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn emit(&self, event: &EngineEvent) {
+        (self.hooks.on_event)(event);
+    }
+
+    fn bases(&self) -> Vec<String> {
+        if self.media.mirrors.is_empty() {
+            self.media.segments.first().map_or_default(|s| vec![s.url.clone()])
+        } else {
+            self.media.mirrors.clone()
+        }
+    }
+
+    fn main_gate(&self) -> Arc<RateGate> {
+        let base = self.bases().into_iter().next().unwrap_or_default();
+        (self.options.gate_for)(&base)
+    }
+
+    fn progress(&self) -> StreamProgress {
+        let st = self.lock();
+        StreamProgress {
+            segments: st.prefix,
+            bytes: self.written.load(Ordering::SeqCst),
+            skipped: st.skipped.clone(),
+            failed: st.failed.clone(),
+        }
+    }
+
+    fn checkpoint(&self) {
+        self.lock().last_checkpoint = Instant::now();
+        match self.sink.sync() {
+            Ok(()) => (self.hooks.on_checkpoint)(&self.progress()),
+            Err(e) => self.emit(&EngineEvent::CheckpointFailed(e.to_string())),
+        }
+    }
+
+    fn maybe_checkpoint(&self) {
+        {
+            let mut st = self.lock();
+            if st.last_checkpoint.elapsed() < self.options.checkpoint_interval {
+                return;
+            }
+            st.last_checkpoint = Instant::now();
+        }
+        self.checkpoint();
+    }
+
+    /// One connection: takes segments until none are left. Returns how many failed and the first such error.
+    async fn work(&self) -> Result<(usize, Option<DownloadError>), DownloadError> {
+        let mut failed = 0;
+        let mut first = None;
+        loop {
+            let Some(index) = self.lock().queue.pop_front() else {
+                return Ok((failed, first));
+            };
+            if let Some(error) = self.fetch_segment(index).await? {
+                failed += 1;
+                first.get_or_insert(error);
+            }
+            self.maybe_checkpoint();
+        }
+    }
+
+    /// Downloads a segment into its own file. A permanent refusal marks it failed and is returned.
+    async fn fetch_segment(&self, index: usize) -> Result<Option<DownloadError>, DownloadError> {
+        self.lock().status[index] = SegmentStatus::Downloading;
+        let segment = &self.media.segments[index];
+        let raw = match self.fetch(&segment.url, segment.range, Some(index)).await {
+            Ok(raw) => raw,
+            Err(error @ DownloadError::Http { code, .. }) => {
+                let mut st = self.lock();
+                st.failed.insert(index, code.to_string());
+                st.status[index] = SegmentStatus::Failed;
+                return Ok(Some(error));
+            }
+            Err(error) => {
+                self.lock().status[index] = SegmentStatus::Pending;
+                return Err(error);
+            }
+        };
+        self.pending.fetch_sub(signed(raw.len() as u64), Ordering::SeqCst);
+        self.lock().last_progress = Instant::now();
+        let plain = match &segment.key {
+            Some(key) => self.decrypt(raw, key, segment.sequence).await?,
+            None => raw,
+        };
+        let data = if self.media.is_ts() {
+            crypto::strip_disguise(plain)
+        } else {
+            plain
+        };
+        save(&segment_file(&self.options.segment_dir, index), &data)?;
+        self.stored.fetch_add(data.len() as u64, Ordering::SeqCst);
+        let mut st = self.lock();
+        st.sizes[index] = data.len() as u64;
+        st.status[index] = SegmentStatus::Done;
+        Ok(None)
+    }
+
+    async fn key_bytes(&self, key: &Key) -> Result<[u8; 16], DownloadError> {
+        let uri = key
+            .uri
+            .as_ref()
+            .ok_or_else(|| DownloadError::Unknown("The encryption key has no address".into()))?;
+        let mut keys = self.keys.lock().await;
+        if let Some(k) = keys.get(uri) {
+            return Ok(*k);
+        }
+        let data = self.fetch(uri, None, None).await?;
+        let k: [u8; 16] = data
+            .as_slice()
+            .try_into()
+            .map_err(|_| DownloadError::Unknown(format!("Invalid encryption key ({} bytes)", data.len())))?;
+        keys.insert(uri.clone(), k);
+        Ok(k)
+    }
+
+    async fn decrypt(&self, data: Vec<u8>, key: &Key, sequence: u64) -> Result<Vec<u8>, DownloadError> {
+        if key.method != "AES-128" {
+            return Err(DownloadError::Unknown(format!(
+                "{} encrypted (DRM) streams can't be downloaded",
+                key.method
+            )));
+        }
+        let secret = self.key_bytes(key).await?;
+        let iv = key.iv.unwrap_or_else(|| crypto::sequence_iv(sequence));
+        crypto::decrypt(&data, &secret, &iv, self.media.is_ts())
+            .ok_or_else(|| DownloadError::Unknown(format!("Could not decrypt segment ({} bytes)", data.len())))
+    }
+
+    /// The mirror prefix an address belongs to.
+    fn mirror_of(&self, url: &str) -> Option<&str> {
+        self.media
+            .mirrors
+            .iter()
+            .filter(|m| url.starts_with(m.as_str()))
+            .max_by_key(|m| m.len())
+            .map(String::as_str)
+    }
+
+    /// A segment on a banned mirror goes to a free one; when all are banned, to the one whose ban ends first.
+    fn mirror_url(&self, url: &str, index: usize) -> String {
+        let Some(own) = self.mirror_of(url) else {
+            return url.to_owned();
+        };
+        if (self.options.gate_for)(url).waiting_ms() == 0 {
+            return url.to_owned();
+        }
+        let path = &url[own.len()..];
+        let others: Vec<&String> = self.media.mirrors.iter().filter(|m| m.as_str() != own).collect();
+        if others.is_empty() {
+            return url.to_owned();
+        }
+        let start = index % others.len();
+        let rotated: Vec<String> = others[start..]
+            .iter()
+            .chain(&others[..start])
+            .map(|m| format!("{m}{path}"))
+            .collect();
+        let waiting = |u: &String| (self.options.gate_for)(u).waiting_ms();
+        rotated
+            .iter()
+            .find(|u| waiting(u) == 0)
+            .cloned()
+            .or_else(|| {
+                rotated
+                    .iter()
+                    .chain(std::iter::once(&url.to_owned()))
+                    .min_by_key(|u| waiting(u))
+                    .cloned()
+            })
+            .unwrap_or_else(|| url.to_owned())
+    }
+
+    async fn wait_for_network(&self) {
+        if let Some(network) = &self.options.network {
+            let mut network = network.clone();
+            let _ = network.wait_for(|ok| *ok).await;
+        }
+    }
+
+    /// Fetches an address; `index` is the segment's, `None` for keys and the init segment (not gated).
+    async fn fetch(
+        &self,
+        original: &str,
+        range: Option<ByteRange>,
+        index: Option<usize>,
+    ) -> Result<Vec<u8>, DownloadError> {
+        let mut attempt = 0;
+        loop {
+            self.wait_for_network().await;
+            let url = index.map_or_else(|| original.to_owned(), |i| self.mirror_url(original, i));
+            let gate = (self.options.gate_for)(&url);
+            let host = host_of(&url);
+            if index.is_some() && !self.media.mirrors.is_empty() && gate.take_recovered() {
+                self.emit(&EngineEvent::MirrorRecovered { host: host.clone() });
+            }
+            let permit = match index {
+                Some(i) => Some(gate.acquire(i as u64).await),
+                None => None,
+            };
+            self.active.fetch_add(1, Ordering::SeqCst);
+            self.lock().sources.entry(host.clone()).or_default().active += 1;
+            let guard = Active {
+                inner: self,
+                host: host.clone(),
+            };
+            let mut received = 0u64;
+            let result = self.request(&url, range, &mut received).await;
+            let retry_in = match result {
+                Ok(body) => {
+                    if index.is_some() {
+                        gate.succeeded();
+                    } else {
+                        self.pending.fetch_sub(signed(received), Ordering::SeqCst);
+                    }
+                    let mut st = self.lock();
+                    let counter = st.sources.entry(host.clone()).or_default();
+                    counter.segments += 1;
+                    counter.bytes += received;
+                    if let Some(i) = index {
+                        st.served_by[i] = Some(host);
+                    }
+                    drop(st);
+                    drop(guard);
+                    return Ok(body);
+                }
+                Err(error @ DownloadError::Network { .. }) => {
+                    self.pending.fetch_sub(signed(received), Ordering::SeqCst);
+                    let code = error.http_code();
+                    let retry_after = match &error {
+                        DownloadError::Network { retry_after, .. } => *retry_after,
+                        _ => None,
+                    };
+                    let message = error.to_string();
+                    self.lock().sources.entry(host.clone()).or_default().last_error = Some(message.clone());
+                    if code == 429 || code == 503 {
+                        let stalled = {
+                            let mut st = self.lock();
+                            st.sources.entry(host.clone()).or_default().refused += 1;
+                            st.last_progress.elapsed() > self.options.give_up_after
+                        };
+                        if stalled {
+                            return Err(error);
+                        }
+                        let wait = u64::try_from(retry_after.unwrap_or_default().as_millis()).unwrap_or(u64::MAX);
+                        if let Some(wait) = gate.limited(wait) {
+                            self.report_limit(&url, &gate, wait, message);
+                        }
+                        if index.is_some() && self.mirror_of(&url).is_some() {
+                            Duration::ZERO
+                        } else {
+                            Duration::from_millis(500)
+                        }
+                    } else {
+                        self.lock().sources.entry(host.clone()).or_default().errors += 1;
+                        attempt += 1;
+                        if attempt > self.options.max_retries {
+                            return Err(error);
+                        }
+                        self.emit(&EngineEvent::SegmentRetry {
+                            segment: index.unwrap_or(0) as u64,
+                            message,
+                            attempt,
+                            max_attempts: self.options.max_retries,
+                        });
+                        let backoff = Duration::from_secs(1 << (attempt - 1).min(5)).min(Duration::from_secs(30));
+                        backoff.max(retry_after.unwrap_or_default())
+                    }
+                }
+                Err(error) => {
+                    let mut st = self.lock();
+                    let counter = st.sources.entry(host.clone()).or_default();
+                    counter.errors += 1;
+                    counter.last_error = Some(error.to_string());
+                    return Err(error);
+                }
+            };
+            drop(guard);
+            drop(permit);
+            tokio::time::sleep(retry_in).await;
+        }
+    }
+
+    fn report_limit(&self, url: &str, gate: &RateGate, wait: u64, message: String) {
+        let free: Vec<String> = if self.mirror_of(url).is_some() {
+            self.media
+                .mirrors
+                .iter()
+                .filter(|m| (self.options.gate_for)(m).waiting_ms() == 0)
+                .map(|m| host_of(m))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let retry_in = Duration::from_millis(wait);
+        self.emit(&if free.is_empty() {
+            EngineEvent::RequestLimit {
+                interval: Duration::from_millis(gate.interval_ms()),
+                connections: gate.limit(),
+                retry_in,
+                message,
+            }
+        } else {
+            EngineEvent::MirrorLimited {
+                host: host_of(url),
+                retry_in,
+                free,
+                message,
+            }
+        });
+    }
+
+    async fn request(&self, url: &str, range: Option<ByteRange>, received: &mut u64) -> Result<Vec<u8>, DownloadError> {
+        let range = range.map(|(first, last)| RangeRequest::closed(first, last));
+        let mut response = self
+            .client
+            .send(self.client.get(url, &self.request, range.as_ref()))
+            .await?;
+        if !response.status().is_success() {
+            return Err(headers::error_from_response(response).await);
+        }
+        let capacity = response
+            .content_length()
+            .filter(|l| *l <= 64 << 20)
+            .unwrap_or(256 * 1024);
+        let mut body = Vec::with_capacity(usize::try_from(capacity).unwrap_or(0));
+        while let Some(chunk) = response.chunk().await? {
+            for throttle in &self.options.throttles {
+                throttle.acquire(chunk.len()).await;
+            }
+            body.extend_from_slice(&chunk);
+            *received += chunk.len() as u64;
+            self.pending.fetch_add(signed(chunk.len() as u64), Ordering::SeqCst);
+        }
+        Ok(body)
+    }
+
+    fn append(&self, file: &Path, buffer: &mut [u8]) -> Result<(), DownloadError> {
+        let mut input = fs::File::open(file).map_err(|e| storage(&e))?;
+        loop {
+            let n = input.read(buffer).map_err(|e| storage(&e))?;
+            if n == 0 {
+                return Ok(());
+            }
+            let at = self.written.load(Ordering::SeqCst);
+            self.sink.write_at(at, &buffer[..n]).map_err(|e| storage(&e))?;
+            self.written.fetch_add(n as u64, Ordering::SeqCst);
+            self.merge_done.fetch_add(n as u64, Ordering::SeqCst);
+        }
+    }
+
+    fn merge_blocking(&self) -> Result<StreamProgress, DownloadError> {
+        let dir = &self.options.segment_dir;
+        let init = dir.join(INIT);
+        self.sink
+            .truncate(self.written.load(Ordering::SeqCst))
+            .map_err(|e| storage(&e))?;
+        let with_init = self.lock().prefix == 0 && self.written.load(Ordering::SeqCst) == 0 && init.is_file();
+        let init_len = if with_init {
+            fs::metadata(&init).map_or(0, |m| m.len())
+        } else {
+            0
+        };
+        self.merge_done.store(0, Ordering::SeqCst);
+        self.merge_total
+            .store(self.stored.load(Ordering::SeqCst) + init_len, Ordering::SeqCst);
+        let mut buffer = vec![0; MERGE_BUFFER];
+        let mut merged: Vec<PathBuf> = Vec::new();
+        let result = (|| {
+            if with_init {
+                self.append(&init, &mut buffer)?;
+                merged.push(init.clone());
+            }
+            let (from, count) = (self.lock().prefix, self.media.segments.len());
+            for i in from..count {
+                let status = self.lock().status[i];
+                match status {
+                    SegmentStatus::Done => {
+                        let file = segment_file(dir, i);
+                        self.append(&file, &mut buffer)?;
+                        let size = fs::metadata(&file).map_or(0, |m| m.len());
+                        self.stored.fetch_sub(size, Ordering::SeqCst);
+                        merged.push(file);
+                        self.lock().status[i] = SegmentStatus::Merged;
+                    }
+                    SegmentStatus::Merged | SegmentStatus::Skipped => {}
+                    _ => {
+                        let mut st = self.lock();
+                        st.skipped.push(i);
+                        st.failed.remove(&i);
+                        st.status[i] = SegmentStatus::Skipped;
+                    }
+                }
+                let due = {
+                    let mut st = self.lock();
+                    st.prefix = i + 1;
+                    st.last_checkpoint.elapsed() >= self.options.checkpoint_interval
+                };
+                if due {
+                    self.checkpoint();
+                    for f in merged.drain(..) {
+                        let _ = fs::remove_file(f);
+                    }
+                }
+            }
+            Ok(())
+        })();
+        if let Err(error) = result {
+            self.checkpoint();
+            for f in merged {
+                let _ = fs::remove_file(f);
+            }
+            return Err(error);
+        }
+        self.lock().finished = true;
+        self.checkpoint();
+        let _ = fs::remove_dir_all(dir);
+        let skipped = self.lock().skipped.clone();
+        if !skipped.is_empty() {
+            let seconds: f64 = skipped.iter().map(|i| self.media.segments[*i].duration).sum();
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            self.emit(&EngineEvent::SegmentsSkipped {
+                count: skipped.len(),
+                seconds: seconds.round() as u64,
+            });
+        }
+        Ok(StreamProgress {
+            segments: self.media.segments.len(),
+            bytes: self.written.load(Ordering::SeqCst),
+            skipped,
+            failed: BTreeMap::new(),
+        })
+    }
+}

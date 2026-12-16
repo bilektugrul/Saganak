@@ -11,6 +11,10 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
 
+mod files;
+
+pub use files::{FileServer, Reply};
+
 /// How the server behaves; change it while it runs with [`TestServer::set`].
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, Debug)]
@@ -345,7 +349,7 @@ async fn handle(inner: &Inner, socket: TcpStream, refuse: bool) -> std::io::Resu
 }
 
 /// `bytes=a-` or `bytes=a-b`.
-fn parse_range(value: &str) -> Option<(u64, Option<u64>)> {
+pub(crate) fn parse_range(value: &str) -> Option<(u64, Option<u64>)> {
     let (a, b) = value.trim().strip_prefix("bytes=")?.split_once('-')?;
     let b = if b.trim().is_empty() {
         None

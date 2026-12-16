@@ -34,6 +34,28 @@ pub enum EngineEvent {
         max_attempts: u32,
     },
     RestartingFromZero,
+    /// The server limits requests: now one every `interval` over `connections` connections, waiting `retry_in`.
+    RequestLimit {
+        interval: Duration,
+        connections: u16,
+        retry_in: Duration,
+        message: String,
+    },
+    /// A mirror limited requests for `retry_in`; `free` mirrors carry on meanwhile.
+    MirrorLimited {
+        host: String,
+        retry_in: Duration,
+        free: Vec<String>,
+        message: String,
+    },
+    MirrorRecovered {
+        host: String,
+    },
+    /// Stream segments that couldn't be downloaded were left out: how many, and how many seconds of video.
+    SegmentsSkipped {
+        count: usize,
+        seconds: u64,
+    },
     /// A mirror (or the link itself) kept failing or served something else, so other addresses carry on.
     SourceDropped {
         host: String,

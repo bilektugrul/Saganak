@@ -6,5 +6,23 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[dependencies]
+saganak-domain.workspace = true
+saganak-net.workspace = true
+saganak-engine.workspace = true
+reqwest.workspace = true
+tokio.workspace = true
+regex.workspace = true
+url.workspace = true
+roxmltree.workspace = true
+aes.workspace = true
+cbc.workspace = true
+
+[dev-dependencies]
+saganak-testkit.workspace = true
+saganak-media.workspace = true
+tempfile.workspace = true
+serde_json.workspace = true
+
 [lints]
 workspace = true
