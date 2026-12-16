@@ -21,6 +21,14 @@ encoding_rs = "0.8"
 regex = "1"
 rusqlite = { version = "0.37", features = ["bundled"] }
 tempfile = "3"
+saganak-net = { path = "crates/saganak-net" }
+saganak-testkit = { path = "crates/saganak-testkit" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "net", "io-util"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "http2"] }
+bytes = "1"
+httpdate = "1"
+fs4 = "0.13"
+windows-sys = { version = "0.60", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Ioctl"] }
 
 [workspace.lints.rust]
 unsafe_code = "deny"
