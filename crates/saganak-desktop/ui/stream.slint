@@ -446,8 +446,10 @@ export component SourcesPane inherits Rectangle {
         }
         if StreamState.state == 1 && StreamState.sources.length > 0: Flickable {
             vertical-stretch: 1;
+            content-width: self.width;
             content-height: body.preferred-height;
             body := VerticalLayout {
+                width: parent.width;
                 padding-left: 16px;
                 padding-right: 16px;
                 padding-top: 8px;

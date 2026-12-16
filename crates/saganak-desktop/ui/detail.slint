@@ -161,7 +161,7 @@ component InfoRow inherits VerticalLayout {
         value-text := Text {
             width: parent.width;
             text: root.value;
-            wrap: word-wrap;
+            wrap: char-wrap;
             color: Theme.on-surface;
             font-size: root.mono ? Type.body-small : Type.body-medium;
             font-family: root.mono ? "Consolas" : "";
@@ -296,7 +296,7 @@ component PartsCard inherits Section {
                     if DetailState.parts-reply != "": Text { text: @tr("Server response"); color: Theme.on-surface-variant; font-size: Type.label-small; }
                     if DetailState.parts-reply != "": Text {
                         text: DetailState.parts-reply;
-                        wrap: word-wrap;
+                        wrap: char-wrap;
                         color: Theme.on-surface;
                         font-size: Type.body-small;
                         font-family: "Consolas";
@@ -482,7 +482,7 @@ component ErrorCard inherits Rectangle {
         if DetailState.reply != "": Text { text: @tr("Server response"); color: root.content.with-alpha(0.8); font-size: Type.label-medium; }
         if DetailState.reply != "": Text {
             text: DetailState.reply;
-            wrap: word-wrap;
+            wrap: char-wrap;
             color: root.content;
             font-size: Type.body-small;
             font-family: "Consolas";
@@ -534,8 +534,10 @@ export component DetailPane inherits Rectangle {
         }
         if DetailState.found: Flickable {
             vertical-stretch: 1;
+            content-width: self.width;
             content-height: body.preferred-height;
             body := VerticalLayout {
+                width: parent.width;
                 padding: 16px;
                 padding-top: 4px;
                 spacing: 16px;
