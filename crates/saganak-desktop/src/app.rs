@@ -1,0 +1,567 @@
+//! The presenter: turns the service's state into the window's models and the window's callbacks into commands.
+
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::time::Duration;
+
+use saganak_domain::download::{Download, DownloadId, Status};
+use saganak_domain::format::{self, DurationUnits};
+use saganak_domain::settings::{DeleteMode, Settings};
+use saganak_service::{DownloadService, LiveStats, ServiceEvent};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
+
+use crate::list::{self, Formats, ListFilter, StatusFilter};
+use crate::platform::{open_file, show_in_folder};
+use crate::theme::{self, Rgb};
+use crate::{AppWindow, DownloadRow, SegmentBar, Theme};
+
+thread_local! {
+    static PRESENTER: RefCell<Option<Rc<Presenter>>> = const { RefCell::new(None) };
+}
+
+/// Runs `f` with the presenter on the interface thread.
+fn with_presenter(f: impl FnOnce(&Rc<Presenter>)) {
+    let p = PRESENTER.with(|cell| cell.borrow().clone());
+    if let Some(p) = p {
+        f(&p);
+    }
+}
+
+/// Asks the interface thread to run `f` with the presenter.
+fn later(f: impl FnOnce(&Rc<Presenter>) + Send + 'static) {
+    let _ = slint::invoke_from_event_loop(move || with_presenter(f));
+}
+
+#[derive(Default)]
+struct ListState {
+    items: Vec<Download>,
+    live: BTreeMap<DownloadId, LiveStats>,
+    filter: ListFilter,
+    selection: BTreeSet<DownloadId>,
+    /// Row index of each shown download.
+    shown: HashMap<DownloadId, usize>,
+    /// Downloads a dialog is asking about.
+    pending: Vec<DownloadId>,
+    refresh_queued: bool,
+}
+
+pub struct Presenter {
+    window: slint::Weak<AppWindow>,
+    service: DownloadService,
+    rt: tokio::runtime::Handle,
+    texts: saganak_i18n::Texts,
+    state: RefCell<ListState>,
+    rows: Rc<VecModel<DownloadRow>>,
+    settings: RefCell<Settings>,
+}
+
+fn color(c: Rgb) -> slint::Color {
+    slint::Color::from_rgb_u8(c.0, c.1, c.2)
+}
+
+fn id_of(i: i32) -> DownloadId {
+    DownloadId(i64::from(i))
+}
+
+fn ui_id(id: DownloadId) -> i32 {
+    i32::try_from(id.0).unwrap_or(-1)
+}
+
+pub fn ui_row(d: &Download, live: Option<&LiveStats>, selected: bool, f: &Formats<'_>) -> DownloadRow {
+    let r = list::row(d, live, f);
+    let scheduled = d
+        .scheduled_at
+        .and_then(|at| jiff::Timestamp::from_millisecond(at).ok())
+        .map_or_else(String::new, |t| {
+            t.to_zoned(jiff::tz::TimeZone::system())
+                .strftime("%d.%m.%Y %H:%M")
+                .to_string()
+        });
+    DownloadRow {
+        id: ui_id(r.id),
+        name: r.name.into(),
+        status: r.status,
+        error_kind: r.error_kind,
+        sizes: r.sizes.into(),
+        speed: r.speed.into(),
+        eta: r.eta.into(),
+        connections: r.connections,
+        category: r.category,
+        selected,
+        progress: r.progress,
+        indeterminate: r.indeterminate,
+        segments: ModelRc::new(VecModel::from(
+            r.segments
+                .into_iter()
+                .map(|(start, end, open)| SegmentBar { start, end, open })
+                .collect::<Vec<_>>(),
+        )),
+        single: r.single,
+        no_resume: r.no_resume,
+        checksum_bad: r.checksum_bad,
+        scheduled: scheduled.into(),
+    }
+}
+
+/// Colours, shapes and list options from the settings.
+pub fn apply_settings(w: &AppWindow, s: &Settings) {
+    let scheme = theme::scheme(s.theme_mode, s.accent, w.get_system_dark());
+    let t = w.global::<Theme>();
+    t.set_dark(scheme.dark);
+    t.set_primary(color(scheme.primary));
+    t.set_on_primary(color(scheme.on_primary));
+    t.set_primary_container(color(scheme.primary_container));
+    t.set_on_primary_container(color(scheme.on_primary_container));
+    t.set_secondary(color(scheme.secondary));
+    t.set_on_secondary(color(scheme.on_secondary));
+    t.set_secondary_container(color(scheme.secondary_container));
+    t.set_on_secondary_container(color(scheme.on_secondary_container));
+    t.set_tertiary(color(scheme.tertiary));
+    t.set_on_tertiary(color(scheme.on_tertiary));
+    t.set_tertiary_container(color(scheme.tertiary_container));
+    t.set_on_tertiary_container(color(scheme.on_tertiary_container));
+    t.set_error(color(scheme.error));
+    t.set_on_error(color(scheme.on_error));
+    t.set_error_container(color(scheme.error_container));
+    t.set_on_error_container(color(scheme.on_error_container));
+    t.set_background(color(scheme.background));
+    t.set_on_background(color(scheme.on_background));
+    t.set_surface(color(scheme.surface));
+    t.set_on_surface(color(scheme.on_surface));
+    t.set_surface_variant(color(scheme.surface_variant));
+    t.set_on_surface_variant(color(scheme.on_surface_variant));
+    t.set_surface_container_lowest(color(scheme.surface_container_lowest));
+    t.set_surface_container_low(color(scheme.surface_container_low));
+    t.set_surface_container(color(scheme.surface_container));
+    t.set_surface_container_high(color(scheme.surface_container_high));
+    t.set_surface_container_highest(color(scheme.surface_container_highest));
+    t.set_outline(color(scheme.outline));
+    t.set_outline_variant(color(scheme.outline_variant));
+    t.set_inverse_surface(color(scheme.inverse_surface));
+    t.set_inverse_on_surface(color(scheme.inverse_on_surface));
+    t.set_inverse_primary(color(scheme.inverse_primary));
+    t.set_radius(f32::from(s.corner_radius));
+    t.set_compact(s.density == saganak_domain::settings::ListDensity::Compact);
+    w.set_show_map(s.show_segment_map);
+    w.set_sort_order(list::sort_index(s.sort_order));
+}
+
+impl Presenter {
+    pub fn install(
+        window: &AppWindow,
+        service: DownloadService,
+        rt: tokio::runtime::Handle,
+        language: &str,
+    ) -> Rc<Self> {
+        let rows = Rc::new(VecModel::default());
+        window.set_rows(ModelRc::from(Rc::clone(&rows)));
+        let settings = service.settings();
+        let p = Rc::new(Self {
+            window: window.as_weak(),
+            service,
+            rt,
+            texts: saganak_i18n::Texts::new(language),
+            state: RefCell::default(),
+            rows,
+            settings: RefCell::new(settings),
+        });
+        PRESENTER.with(|cell| *cell.borrow_mut() = Some(Rc::clone(&p)));
+        p.connect(window);
+        p.apply_settings();
+        p.state.borrow_mut().items = p.service.downloads();
+        p.refresh();
+        p.listen();
+        p
+    }
+
+    fn window(&self) -> Option<AppWindow> {
+        self.window.upgrade()
+    }
+
+    /// Forwards the service's events to the interface thread.
+    fn listen(&self) {
+        let mut events = self.service.subscribe();
+        let mut live = self.service.live();
+        let mut settings = self.service.watch_settings();
+        self.rt.spawn(async move {
+            loop {
+                tokio::select! {
+                    e = events.recv() => match e {
+                        Ok(ServiceEvent::Changed(d)) => later(move |p| p.changed(&d)),
+                        Ok(ServiceEvent::Removed(ids)) => later(move |p| p.removed(&ids)),
+                        Ok(ServiceEvent::DeleteFailed(_)) => {}
+                        Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => later(Presenter::reload),
+                        Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
+                    },
+                    r = live.changed() => {
+                        if r.is_err() { return; }
+                        let map = live.borrow_and_update().clone();
+                        later(move |p| p.live(map));
+                    }
+                    r = settings.changed() => {
+                        if r.is_err() { return; }
+                        let s = settings.borrow_and_update().clone();
+                        later(move |p| p.settings_changed(s));
+                    }
+                }
+            }
+        });
+    }
+
+    fn reload(self: &Rc<Self>) {
+        self.state.borrow_mut().items = self.service.downloads();
+        self.queue_refresh();
+    }
+
+    fn changed(self: &Rc<Self>, d: &Download) {
+        {
+            let mut s = self.state.borrow_mut();
+            match s.items.iter_mut().find(|x| x.id == d.id) {
+                Some(x) => x.clone_from(d),
+                None => s.items.push(d.clone()),
+            }
+        }
+        self.queue_refresh();
+    }
+
+    fn removed(self: &Rc<Self>, ids: &[DownloadId]) {
+        {
+            let mut s = self.state.borrow_mut();
+            s.items.retain(|d| !ids.contains(&d.id));
+            for id in ids {
+                s.selection.remove(id);
+            }
+        }
+        self.queue_refresh();
+    }
+
+    /// Many changes arrive together; the list is rebuilt once for them.
+    fn queue_refresh(self: &Rc<Self>) {
+        if std::mem::replace(&mut self.state.borrow_mut().refresh_queued, true) {
+            return;
+        }
+        let weak = Rc::downgrade(self);
+        slint::Timer::single_shot(Duration::from_millis(30), move || {
+            if let Some(p) = weak.upgrade() {
+                p.state.borrow_mut().refresh_queued = false;
+                p.refresh();
+            }
+        });
+    }
+
+    fn formats(&self) -> (char, bool, [String; 4]) {
+        let units = ["unit_day", "unit_hour", "unit_minute", "unit_second"].map(|k| self.texts.get(k, &[]));
+        let decimal = if self.texts.language() == "tr" { ',' } else { '.' };
+        (decimal, self.settings.borrow().speed_in_bits, units)
+    }
+
+    fn to_ui(&self, d: &Download, live: Option<&LiveStats>, selected: bool) -> DownloadRow {
+        let (decimal, bits, u) = self.formats();
+        let f = Formats {
+            decimal,
+            bits,
+            units: DurationUnits {
+                day: &u[0],
+                hour: &u[1],
+                minute: &u[2],
+                second: &u[3],
+            },
+        };
+        ui_row(d, live, selected, &f)
+    }
+
+    /// Rebuilds the shown list from the downloads, the filter and the order.
+    fn refresh(&self) {
+        let Some(w) = self.window() else { return };
+        let sort = self.settings.borrow().sort_order;
+        let (rows, present, shown, selected) = {
+            let s = self.state.borrow();
+            let visible = list::visible(&s.items, &s.filter, sort);
+            let rows: Vec<DownloadRow> = visible
+                .iter()
+                .map(|d| self.to_ui(d, s.live.get(&d.id), s.selection.contains(&d.id)))
+                .collect();
+            let shown: HashMap<DownloadId, usize> = visible.iter().enumerate().map(|(i, d)| (d.id, i)).collect();
+            let present: Vec<i32> = list::categories_present(&s.items, s.filter.category)
+                .into_iter()
+                .map(list::category_index)
+                .collect();
+            (rows, present, shown, s.selection.len())
+        };
+        self.state.borrow_mut().shown = shown;
+        self.rows.set_vec(rows);
+        w.set_categories_present(ModelRc::new(VecModel::from(present)));
+        w.set_selected_count(i32::try_from(selected).unwrap_or(i32::MAX));
+    }
+
+    /// Updates only the rows of running downloads.
+    fn live(&self, map: BTreeMap<DownloadId, LiveStats>) {
+        let mut updates = Vec::new();
+        {
+            let mut s = self.state.borrow_mut();
+            let old: Vec<DownloadId> = s.live.keys().copied().collect();
+            s.live = map;
+            let touched: BTreeSet<DownloadId> = old.into_iter().chain(s.live.keys().copied()).collect();
+            for id in touched {
+                if let (Some(&index), Some(d)) = (s.shown.get(&id), s.items.iter().find(|d| d.id == id)) {
+                    updates.push((index, self.to_ui(d, s.live.get(&id), s.selection.contains(&id))));
+                }
+            }
+        }
+        for (index, row) in updates {
+            if index < self.rows.row_count() {
+                self.rows.set_row_data(index, row);
+            }
+        }
+    }
+
+    fn settings_changed(&self, s: Settings) {
+        *self.settings.borrow_mut() = s;
+        self.apply_settings();
+        self.refresh();
+    }
+
+    fn apply_settings(&self) {
+        if let Some(w) = self.window() {
+            apply_settings(&w, &self.settings.borrow());
+        }
+    }
+
+    // --- Commands ---------------------------------------------------------------------------------------------
+
+    fn download(&self, id: DownloadId) -> Option<Download> {
+        self.state.borrow().items.iter().find(|d| d.id == id).cloned()
+    }
+
+    fn file_path(d: &Download) -> Option<PathBuf> {
+        d.file_ref.as_deref().map(PathBuf::from)
+    }
+
+    /// Pauses at once, but first asks about downloads that would lose their progress.
+    fn pause(&self, ids: &[DownloadId]) {
+        let (lossy, lost): (Vec<DownloadId>, u64) = {
+            let s = self.state.borrow();
+            let lossy: Vec<&Download> = s
+                .items
+                .iter()
+                .filter(|d| ids.contains(&d.id) && list::loses_progress_on_pause(d, s.live.get(&d.id)))
+                .collect();
+            let lost = lossy
+                .iter()
+                .map(|d| s.live.get(&d.id).map_or(d.downloaded_bytes, |l| l.downloaded))
+                .sum();
+            (lossy.iter().map(|d| d.id).collect(), lost)
+        };
+        let now: Vec<DownloadId> = ids.iter().copied().filter(|id| !lossy.contains(id)).collect();
+        self.service.pause(&now);
+        if !lossy.is_empty()
+            && let Some(w) = self.window()
+        {
+            w.set_pause_confirm_count(i32::try_from(lossy.len()).unwrap_or(i32::MAX));
+            w.set_pause_confirm_lost(self.bytes(lost).into());
+            self.state.borrow_mut().pending = lossy;
+            w.set_pause_confirm(true);
+        }
+    }
+
+    fn bytes(&self, v: u64) -> String {
+        format::bytes(v, self.formats().0)
+    }
+
+    fn resume(&self, ids: &[DownloadId]) {
+        self.service.resume(ids);
+    }
+
+    fn ask_restart(&self, ids: Vec<DownloadId>) {
+        let Some(w) = self.window() else { return };
+        let lost: u64 = {
+            let s = self.state.borrow();
+            s.items
+                .iter()
+                .filter(|d| ids.contains(&d.id))
+                .map(|d| s.live.get(&d.id).map_or(d.downloaded_bytes, |l| l.downloaded))
+                .sum()
+        };
+        w.set_restart_lost(if lost > 0 {
+            self.bytes(lost).into()
+        } else {
+            SharedString::new()
+        });
+        w.set_restart_count(i32::try_from(ids.len()).unwrap_or(i32::MAX));
+        self.state.borrow_mut().pending = ids;
+    }
+
+    fn ask_delete(&self, ids: Vec<DownloadId>) {
+        let Some(w) = self.window() else { return };
+        let mode = match self.settings.borrow().delete_mode {
+            DeleteMode::Record => 0,
+            DeleteMode::RecordAndFiles => 1,
+            DeleteMode::Files => 2,
+        };
+        w.invoke_open_delete(i32::try_from(ids.len()).unwrap_or(i32::MAX), mode);
+        self.state.borrow_mut().pending = ids;
+    }
+
+    fn take_pending(&self) -> Vec<DownloadId> {
+        std::mem::take(&mut self.state.borrow_mut().pending)
+    }
+
+    fn selection(&self) -> Vec<DownloadId> {
+        self.state.borrow().selection.iter().copied().collect()
+    }
+
+    fn clear_selection(&self) {
+        self.state.borrow_mut().selection.clear();
+        self.refresh();
+    }
+
+    fn toggle(&self, id: DownloadId) {
+        {
+            let mut s = self.state.borrow_mut();
+            if !s.selection.remove(&id) {
+                s.selection.insert(id);
+            }
+        }
+        self.refresh();
+    }
+
+    fn primary_action(&self, id: DownloadId) {
+        let Some(d) = self.download(id) else { return };
+        if d.status == Status::Completed {
+            if let Some(path) = Self::file_path(&d) {
+                show_in_folder(&path);
+            }
+        } else if d.status.can_pause() {
+            self.pause(&[id]);
+        } else {
+            self.resume(&[id]);
+        }
+    }
+
+    fn row_menu(&self, id: DownloadId, action: &str) {
+        let Some(d) = self.download(id) else { return };
+        match action {
+            "open" => {
+                if let Some(path) = Self::file_path(&d) {
+                    open_file(&path);
+                }
+            }
+            "folder" => {
+                if let Some(path) = Self::file_path(&d) {
+                    show_in_folder(&path);
+                }
+            }
+            "pause" => self.pause(&[id]),
+            "resume" => self.resume(&[id]),
+            "restart" => self.ask_restart(vec![id]),
+            "copy" => crate::clipboard::set_text(&d.url),
+            "select" => self.toggle(id),
+            "delete" => self.ask_delete(vec![id]),
+            _ => {}
+        }
+    }
+
+    fn connect(self: &Rc<Self>, w: &AppWindow) {
+        let weak = Rc::downgrade(self);
+        let on = move |f: &dyn Fn(&Rc<Presenter>)| {
+            if let Some(p) = weak.upgrade() {
+                f(&p);
+            }
+        };
+        let on = Rc::new(on);
+        macro_rules! bind {
+            ($setter:ident, |$p:ident $(, $arg:ident : $ty:ty)*| $body:expr) => {{
+                let on = Rc::clone(&on);
+                w.$setter(move |$($arg: $ty),*| on(&|$p: &Rc<Presenter>| { $body; }));
+            }};
+        }
+        bind!(on_toggle_select, |p, id: i32| p.toggle(id_of(id)));
+        bind!(on_primary_action, |p, id: i32| p.primary_action(id_of(id)));
+        bind!(on_row_menu, |p, id: i32, action: SharedString| p
+            .row_menu(id_of(id), &action));
+        bind!(on_select_all, |p| {
+            let ids: Vec<DownloadId> = p.state.borrow().shown.keys().copied().collect();
+            p.state.borrow_mut().selection.extend(ids);
+            p.refresh();
+        });
+        bind!(on_clear_selection, |p| p.clear_selection());
+        bind!(on_selection_action, |p, action: SharedString| {
+            let ids = p.selection();
+            match action.as_str() {
+                "resume" => {
+                    p.resume(&ids);
+                    p.clear_selection();
+                }
+                "pause" => {
+                    p.pause(&ids);
+                    p.clear_selection();
+                }
+                "restart" => p.ask_restart(ids),
+                "delete" => p.ask_delete(ids),
+                _ => {}
+            }
+        });
+        bind!(on_set_category, |p, c: i32| {
+            p.state.borrow_mut().filter.category = list::category_at(c);
+            if let Some(w) = p.window() {
+                w.set_category_filter(c);
+            }
+            p.refresh();
+        });
+        bind!(on_set_status, |p, s: i32| {
+            p.state.borrow_mut().filter.status = StatusFilter::from_index(s);
+            if let Some(w) = p.window() {
+                w.set_status_filter(s);
+            }
+            p.refresh();
+        });
+        bind!(on_set_sort, |p, s: i32| {
+            p.service.update_settings(|x| x.sort_order = list::sort_at(s));
+        });
+        bind!(on_query_edited, |p, q: SharedString| {
+            p.state.borrow_mut().filter.query = q.to_string();
+            p.refresh();
+        });
+        bind!(on_more_action, |p, action: SharedString| match action.as_str() {
+            "resume-all" => p.service.resume_all(),
+            "pause-all" => p.service.pause_all(false),
+            "clear-completed" => {
+                let ids: Vec<DownloadId> = p
+                    .state
+                    .borrow()
+                    .items
+                    .iter()
+                    .filter(|d| d.status == Status::Completed)
+                    .map(|d| d.id)
+                    .collect();
+                let service = p.service.clone();
+                p.rt.spawn(async move { service.delete(&ids, DeleteMode::Record).await });
+            }
+            _ => {}
+        });
+        bind!(on_delete_confirmed, |p, mode: i32| {
+            let ids = p.take_pending();
+            let mode = match mode {
+                1 => DeleteMode::RecordAndFiles,
+                2 => DeleteMode::Files,
+                _ => DeleteMode::Record,
+            };
+            p.clear_selection();
+            let service = p.service.clone();
+            p.rt.spawn(async move { service.delete(&ids, mode).await });
+        });
+        bind!(on_restart_confirmed, |p| {
+            let ids = p.take_pending();
+            p.clear_selection();
+            let service = p.service.clone();
+            p.rt.spawn(async move { service.restart(&ids).await });
+        });
+        bind!(on_pause_confirmed, |p| {
+            let ids = p.take_pending();
+            p.service.pause(&ids);
+        });
+        bind!(on_dialog_dismissed, |p| drop(p.take_pending()));
+    }
+}

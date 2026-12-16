@@ -66,7 +66,7 @@ pub struct ThreadStats {
 }
 
 /// A running download's figures, refreshed twice a second.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct LiveStats {
     pub downloaded: u64,
     pub total: Option<u64>,

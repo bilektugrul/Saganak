@@ -6,5 +6,28 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[[bin]]
+name = "saganak"
+path = "src/main.rs"
+
+[dependencies]
+saganak-domain.workspace = true
+saganak-i18n.workspace = true
+saganak-media.workspace = true
+saganak-net.workspace = true
+saganak-service.workspace = true
+saganak-store.workspace = true
+slint.workspace = true
+tokio.workspace = true
+jiff.workspace = true
+arboard.workspace = true
+sys-locale.workspace = true
+
+[build-dependencies]
+slint-build.workspace = true
+
+[dev-dependencies]
+png.workspace = true
+
 [lints]
 workspace = true

@@ -1,0 +1,353 @@
+import { Palette } from "std-widgets.slint";
+import { Theme, Type } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Icon, Button, ButtonKind, Divider } from "components.slint";
+import { DownloadsPane, DownloadRow, Labels } from "downloads.slint";
+
+export { Theme, Icons, Labels, DownloadRow }
+
+component RailItem inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> selected;
+    callback clicked();
+    width: 80px;
+    height: 56px;
+    accessible-role: tab;
+    accessible-label: root.text;
+    VerticalLayout {
+        padding-top: 4px;
+        spacing: 4px;
+        alignment: start;
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            width: 56px;
+            height: 32px;
+            border-radius: 16px;
+            background: root.selected ? Theme.secondary-container
+                : touch.pressed ? Theme.on-surface.with-alpha(0.12)
+                : touch.has-hover ? Theme.on-surface.with-alpha(0.08) : transparent;
+            animate background { duration: 150ms; }
+            Icon {
+                source: root.icon;
+                colorize: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
+            }
+        }
+        Text {
+            text: root.text;
+            horizontal-alignment: center;
+            color: root.selected ? Theme.on-surface : Theme.on-surface-variant;
+            font-size: Type.label-medium;
+            font-weight: Type.medium;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export struct DeleteChoice {
+    title: string,
+    description: string,
+}
+
+/// A modal dialog drawn over a scrim.
+component Dialog inherits Rectangle {
+    in property <image> icon;
+    in property <string> title;
+    in property <string> confirm-text;
+    in property <string> dismiss-text: @tr("Cancel");
+    callback confirm();
+    callback dismiss();
+    background: #00000052;
+    TouchArea {
+        clicked => { root.dismiss(); }
+    }
+    Rectangle {
+        width: min(560px, max(280px, root.width - 96px));
+        height: body.preferred-height;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: 28px;
+        background: Theme.surface-container-high;
+        TouchArea { }
+        body := VerticalLayout {
+            padding: 24px;
+            spacing: 16px;
+            Icon {
+                x: (parent.width - self.width) / 2;
+                source: root.icon;
+                colorize: Theme.secondary;
+            }
+            Text {
+                text: root.title;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+                color: Theme.on-surface;
+                font-size: 24px;
+            }
+            @children
+            HorizontalLayout {
+                alignment: end;
+                spacing: 8px;
+                Button { text: root.dismiss-text; clicked => { root.dismiss(); } }
+                Button { text: root.confirm-text; clicked => { root.confirm(); } }
+            }
+        }
+    }
+}
+
+component Radio inherits Rectangle {
+    in property <bool> checked;
+    width: 40px;
+    height: 40px;
+    Icon {
+        source: root.checked ? Icons.radio-button-checked : Icons.radio-button-unchecked;
+        colorize: root.checked ? Theme.primary : Theme.on-surface-variant;
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "Sağanak";
+    icon: @image-url("../assets/saganak.svg");
+    preferred-width: 1180px;
+    preferred-height: 760px;
+    min-width: 720px;
+    min-height: 480px;
+    background: Theme.background;
+    default-font-size: 14px;
+
+    out property <bool> system-dark: Palette.color-scheme == ColorScheme.dark;
+    // 0 downloads, 1 statistics, 2 logs, 3 settings.
+    in-out property <int> section: 0;
+    in-out property <int> selected-id: -1;
+
+    // The list.
+    in property <[DownloadRow]> rows;
+    in property <bool> show-map: true;
+    in property <int> selected-count;
+    in property <int> category-filter: -1;
+    in property <int> status-filter: 0;
+    in property <[int]> categories-present;
+    in property <int> sort-order;
+    in property <string> clipboard-url;
+    callback toggle-select(int);
+    callback primary-action(int);
+    callback row-menu(int, string);
+    callback select-all();
+    callback clear-selection();
+    callback selection-action(string);
+    callback set-category(int);
+    callback set-status(int);
+    callback set-sort(int);
+    callback query-edited(string);
+    callback more-action(string);
+    callback add(string);
+    callback clipboard-download();
+    callback clipboard-ignore();
+    callback paste-shortcut();
+
+    // Dialogs: the downloads they act on are kept by the presenter.
+    in-out property <int> delete-count;
+    in-out property <int> delete-mode;
+    in-out property <int> restart-count;
+    in property <string> restart-lost;
+    in-out property <bool> pause-confirm;
+    in property <int> pause-confirm-count;
+    in property <string> pause-confirm-lost;
+    callback delete-confirmed(int);
+    callback restart-confirmed();
+    callback pause-confirmed();
+    callback dialog-dismissed();
+
+    public function open-delete(count: int, mode: int) {
+        root.delete-mode = mode;
+        root.delete-count = count;
+    }
+
+    forward-focus: keys;
+    keys := FocusScope {
+        key-pressed(e) => {
+            if (e.modifiers.control && (e.text == "n" || e.text == "N")) { root.add(""); return accept; }
+            if (e.modifiers.control && (e.text == "v" || e.text == "V")) { root.paste-shortcut(); return accept; }
+            if (e.modifiers.control && (e.text == "a" || e.text == "A")) { root.select-all(); return accept; }
+            if (e.modifiers.control && (e.text == "f" || e.text == "F")) {
+                root.section = 0;
+                pane.focus-search();
+                return accept;
+            }
+            if (e.text == Key.Delete && root.selected-count > 0) { root.selection-action("delete"); return accept; }
+            if (e.text == Key.Escape && root.selected-count > 0) { root.clear-selection(); return accept; }
+            reject
+        }
+        HorizontalLayout {
+            Rectangle {
+                width: 80px;
+                background: Theme.surface-container-low;
+                VerticalLayout {
+                    padding-top: 12px;
+                    alignment: start;
+                    spacing: 4px;
+                    RailItem { text: @tr("Downloads"); icon: Icons.download-o; selected: root.section == 0; clicked => { root.section = 0; } }
+                    RailItem { text: @tr("Statistics"); icon: Icons.insights-o; selected: root.section == 1; clicked => { root.section = 1; } }
+                    RailItem { text: @tr("Logs"); icon: Icons.receipt-long-o; selected: root.section == 2; clicked => { root.section = 2; } }
+                    RailItem { text: @tr("Settings"); icon: Icons.settings; selected: root.section == 3; clicked => { root.section = 3; } }
+                }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+                background: Theme.surface;
+            Rectangle {
+                visible: root.section == 0;
+            HorizontalLayout {
+                pane := DownloadsPane {
+                    width: 460px;
+                    rows: root.rows;
+                    show-map: root.show-map;
+                    selected-count: root.selected-count;
+                    category-filter: root.category-filter;
+                    status-filter: root.status-filter;
+                    categories-present: root.categories-present;
+                    sort-order: root.sort-order;
+                    clipboard-url: root.clipboard-url;
+                    open-detail(id) => { root.selected-id = id; }
+                    toggle-select(id) => { root.toggle-select(id); }
+                    primary-action(id) => { root.primary-action(id); }
+                    row-menu(id, action) => {
+                        if (action == "details") {
+                            root.selected-id = id;
+                        } else {
+                            root.row-menu(id, action);
+                        }
+                    }
+                    select-all => { root.select-all(); }
+                    clear-selection => { root.clear-selection(); }
+                    selection-action(a) => { root.selection-action(a); }
+                    set-category(c) => { root.set-category(c); }
+                    set-status(s) => { root.set-status(s); }
+                    set-sort(s) => { root.set-sort(s); }
+                    query-edited(q) => { root.query-edited(q); }
+                    more-action(a) => {
+                        if (a == "stats") {
+                            root.section = 1;
+                        } else if (a == "settings") {
+                            root.section = 3;
+                        } else {
+                            root.more-action(a);
+                        }
+                    }
+                    add => { root.add(""); }
+                    clipboard-download => { root.clipboard-download(); }
+                    clipboard-ignore => { root.clipboard-ignore(); }
+                }
+                Rectangle {
+                    width: 1px;
+                    background: Theme.outline-variant.with-alpha(0.5);
+                }
+                Rectangle {
+                    horizontal-stretch: 1;
+                    background: Theme.surface;
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 12px;
+                        Icon {
+                            x: (parent.width - self.width) / 2;
+                            size: 48px;
+                            source: Icons.download-o;
+                            colorize: Theme.outline;
+                        }
+                        Text {
+                            text: @tr("Select a download to see its details");
+                            horizontal-alignment: center;
+                            color: Theme.on-surface-variant;
+                        }
+                    }
+                }
+            }
+            }
+            }
+        }
+    }
+
+    if root.delete-count > 0: Dialog {
+        icon: Icons.delete;
+        title: @tr("Delete download?" | "Delete {n} downloads?" % root.delete-count);
+        confirm-text: @tr("Delete");
+        confirm => {
+            root.delete-confirmed(root.delete-mode);
+            root.delete-count = 0;
+        }
+        dismiss => {
+            root.delete-count = 0;
+            root.dialog-dismissed();
+        }
+        for choice[i] in [
+            { title: @tr("Download record only"), description: @tr("Removed from the list; the downloaded file stays on the device.") },
+            { title: @tr("Record and files"), description: @tr("Removed from the list and the files are deleted.") },
+            { title: @tr("Files only"), description: @tr("Files are deleted; the record stays in the list so you can download it again.") },
+        ]: Rectangle {
+            height: choice-row.preferred-height;
+            border-radius: Theme.radius-small;
+            background: choice-touch.has-hover ? Theme.on-surface.with-alpha(0.06) : transparent;
+            choice-touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.delete-mode = i; }
+            }
+            choice-row := HorizontalLayout {
+                padding-top: 4px;
+                padding-bottom: 4px;
+                spacing: 4px;
+                Radio { checked: root.delete-mode == i; y: (parent.height - self.height) / 2; }
+                VerticalLayout {
+                    alignment: center;
+                    Text { text: choice.title; color: Theme.on-surface; font-size: Type.body-large; }
+                    Text { text: choice.description; color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
+                }
+            }
+        }
+    }
+
+    if root.restart-count > 0: Dialog {
+        icon: Icons.refresh;
+        title: @tr("Restart download?" | "Restart {n} downloads?" % root.restart-count);
+        confirm-text: @tr("Restart");
+        confirm => {
+            root.restart-confirmed();
+            root.restart-count = 0;
+        }
+        dismiss => {
+            root.restart-count = 0;
+            root.dialog-dismissed();
+        }
+        Text {
+            text: root.restart-lost != "" ? @tr("The downloaded {} will be deleted and the download will start over.", root.restart-lost) : @tr("The download will start over.");
+            wrap: word-wrap;
+            color: Theme.on-surface-variant;
+            font-size: Type.body-medium;
+        }
+    }
+
+    if root.pause-confirm: Dialog {
+        icon: Icons.sync-disabled-o;
+        title: @tr("Can't be resumed");
+        confirm-text: @tr("Stop anyway");
+        dismiss-text: @tr("Keep downloading");
+        confirm => {
+            root.pause-confirmed();
+            root.pause-confirm = false;
+        }
+        dismiss => {
+            root.pause-confirm = false;
+            root.dialog-dismissed();
+        }
+        Text {
+            text: root.pause-confirm-count == 1
+                ? @tr("This server does not support resuming. If you stop, the {} downloaded so far is lost and the download starts over later.", root.pause-confirm-lost)
+                : @tr("The servers of these {} downloads do not support resuming. If you stop, the {} downloaded so far is lost and the downloads start over later.", root.pause-confirm-count, root.pause-confirm-lost);
+            wrap: word-wrap;
+            color: Theme.on-surface-variant;
+            font-size: Type.body-medium;
+        }
+    }
+}

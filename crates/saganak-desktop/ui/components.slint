@@ -1,0 +1,344 @@
+import { Theme, Type } from "theme.slint";
+import { Icons } from "icons.slint";
+
+export component Icon inherits Image {
+    in property <length> size: 24px;
+    width: self.size;
+    height: self.size;
+    colorize: Theme.on-surface;
+    image-fit: contain;
+}
+
+/// The translucent layer a pressable element shows on hover and press.
+component StateLayer inherits Rectangle {
+    in property <bool> hovered;
+    in property <bool> pressed;
+    in property <color> tint: Theme.on-surface;
+    background: root.pressed ? root.tint.with-alpha(0.12) : root.hovered ? root.tint.with-alpha(0.08) : transparent;
+    animate background { duration: 120ms; }
+}
+
+export component IconButton inherits Rectangle {
+    in property <image> icon;
+    in property <color> tint: Theme.on-surface-variant;
+    in property <string> tooltip;
+    in property <bool> enabled: true;
+    callback clicked();
+    width: 48px;
+    height: 48px;
+    accessible-role: button;
+    accessible-label: root.tooltip;
+    StateLayer {
+        width: 40px;
+        height: 40px;
+        border-radius: 20px;
+        hovered: touch.has-hover && root.enabled;
+        pressed: touch.pressed && root.enabled;
+        tint: root.tint;
+    }
+    Icon {
+        source: root.icon;
+        colorize: root.enabled ? root.tint : root.tint.with-alpha(0.38);
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export enum ButtonKind { text, tonal, filled, outlined }
+
+export component Button inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> has-icon: false;
+    in property <ButtonKind> kind: ButtonKind.text;
+    in property <bool> enabled: true;
+    callback clicked();
+    property <color> content: !root.enabled ? Theme.on-surface.with-alpha(0.38)
+        : root.kind == ButtonKind.filled ? Theme.on-primary
+        : root.kind == ButtonKind.tonal ? Theme.on-secondary-container
+        : Theme.primary;
+    height: 40px;
+    min-width: 48px;
+    border-radius: 20px;
+    background: root.kind == ButtonKind.filled ? (root.enabled ? Theme.primary : Theme.on-surface.with-alpha(0.12))
+        : root.kind == ButtonKind.tonal ? (root.enabled ? Theme.secondary-container : Theme.on-surface.with-alpha(0.12))
+        : transparent;
+    border-width: root.kind == ButtonKind.outlined ? 1px : 0;
+    border-color: Theme.outline;
+    accessible-role: button;
+    accessible-label: root.text;
+    StateLayer {
+        border-radius: root.border-radius;
+        hovered: touch.has-hover && root.enabled;
+        pressed: touch.pressed && root.enabled;
+        tint: root.content;
+    }
+    HorizontalLayout {
+        padding-left: root.kind == ButtonKind.text ? 12px : (root.has-icon ? 16px : 24px);
+        padding-right: root.kind == ButtonKind.text ? 12px : 24px;
+        spacing: 8px;
+        alignment: center;
+        if root.has-icon: Icon {
+            size: 18px;
+            y: (parent.height - self.height) / 2;
+            source: root.icon;
+            colorize: root.content;
+        }
+        Text {
+            text: root.text;
+            color: root.content;
+            font-size: Type.label-large;
+            font-weight: Type.medium;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component ExtendedFab inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    callback clicked();
+    height: 56px;
+    border-radius: 16px;
+    background: Theme.primary-container;
+    drop-shadow-blur: 6px;
+    drop-shadow-offset-y: 3px;
+    drop-shadow-color: #0000003a;
+    accessible-role: button;
+    accessible-label: root.text;
+    StateLayer {
+        border-radius: root.border-radius;
+        hovered: touch.has-hover;
+        pressed: touch.pressed;
+        tint: Theme.on-primary-container;
+    }
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 20px;
+        spacing: 12px;
+        Icon {
+            y: (parent.height - self.height) / 2;
+            source: root.icon;
+            colorize: Theme.on-primary-container;
+        }
+        Text {
+            text: root.text;
+            color: Theme.on-primary-container;
+            font-size: Type.label-large;
+            font-weight: Type.medium;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component FilterChip inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected;
+    in property <image> icon;
+    in property <bool> has-icon: false;
+    callback clicked();
+    height: 32px;
+    border-radius: 8px;
+    background: root.selected ? Theme.secondary-container : transparent;
+    border-width: root.selected ? 0 : 1px;
+    border-color: Theme.outline-variant;
+    accessible-role: checkbox;
+    accessible-checked: root.selected;
+    accessible-label: root.text;
+    StateLayer {
+        border-radius: root.border-radius;
+        hovered: touch.has-hover;
+        pressed: touch.pressed;
+        tint: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
+    }
+    HorizontalLayout {
+        padding-left: root.has-icon ? 8px : 16px;
+        padding-right: 16px;
+        spacing: 8px;
+        if root.has-icon: Icon {
+            size: 18px;
+            y: (parent.height - self.height) / 2;
+            source: root.icon;
+            colorize: root.selected ? Theme.on-secondary-container : Theme.primary;
+        }
+        Text {
+            text: root.text;
+            color: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
+            font-size: Type.label-large;
+            font-weight: Type.medium;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component Pill inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <color> container;
+    in property <color> content;
+    border-radius: Theme.radius-small;
+    background: root.container;
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        padding-top: 2px;
+        padding-bottom: 2px;
+        spacing: 4px;
+        Icon {
+            size: 14px;
+            y: (parent.height - self.height) / 2;
+            source: root.icon;
+            colorize: root.content;
+        }
+        Text {
+            text: root.text;
+            color: root.content;
+            font-size: Type.label-small;
+            font-weight: Type.medium;
+            vertical-alignment: center;
+        }
+    }
+}
+
+/// A Material 3 linear progress bar: the filled part, a gap, then the track.
+export component LinearProgress inherits Rectangle {
+    in property <float> progress;
+    in property <bool> indeterminate;
+    height: 4px;
+    property <length> filled: root.width * clamp(root.progress, 0, 1);
+    property <length> gap: root.progress <= 0 || root.progress >= 1 ? 0 : 4px;
+    if !root.indeterminate: Rectangle {
+        x: 0;
+        width: root.filled;
+        border-radius: root.height / 2;
+        background: Theme.primary;
+    }
+    if !root.indeterminate: Rectangle {
+        x: root.filled + root.gap;
+        width: max(0, root.width - root.filled - root.gap);
+        border-radius: root.height / 2;
+        background: Theme.secondary-container;
+    }
+    if root.indeterminate: Rectangle {
+        border-radius: root.height / 2;
+        background: Theme.secondary-container;
+        clip: true;
+        Rectangle {
+            property <float> phase: mod(animation-tick() / 1500ms, 1);
+            x: (root.width * 1.4) * self.phase - root.width * 0.4;
+            width: root.width * 0.4;
+            border-radius: root.height / 2;
+            background: Theme.primary;
+        }
+    }
+}
+
+export struct SegmentBar {
+    start: float,
+    end: float,
+    open: bool,
+}
+
+/// Which part of the file each connection has downloaded.
+export component SegmentMap inherits Rectangle {
+    in property <[SegmentBar]> segments;
+    in property <bool> done;
+    height: 6px;
+    border-radius: self.height / 2;
+    background: root.done ? Theme.primary : Theme.surface-container-highest;
+    clip: true;
+    for s in root.segments: Rectangle {
+        x: root.width * s.start;
+        width: max(0, root.width * (s.end - s.start));
+        background: Theme.primary;
+    }
+    for s in root.segments: Rectangle {
+        visible: s.open;
+        x: root.width * s.end - 1px;
+        width: 2px;
+        background: Theme.tertiary;
+    }
+}
+
+export component Divider inherits Rectangle {
+    height: 1px;
+    background: Theme.outline-variant;
+}
+
+export struct MenuEntry {
+    id: string,
+    text: string,
+    icon: image,
+    separator: bool,
+}
+
+/// A context menu that opens where it is placed; `pick` gives the chosen entry's id.
+export component ContextMenu inherits PopupWindow {
+    in property <[MenuEntry]> entries;
+    callback pick(string);
+    width: 220px;
+    Rectangle {
+        background: Theme.surface-container;
+        border-radius: 4px;
+        drop-shadow-blur: 8px;
+        drop-shadow-offset-y: 2px;
+        drop-shadow-color: #00000040;
+        VerticalLayout {
+            padding-top: 8px;
+            padding-bottom: 8px;
+            for e in root.entries: Rectangle {
+                height: e.separator ? 17px : 48px;
+                if e.separator: Divider {
+                    y: 8px;
+                    background: Theme.outline-variant;
+                }
+                if !e.separator: Rectangle {
+                    StateLayer {
+                        hovered: item-touch.has-hover;
+                        pressed: item-touch.pressed;
+                    }
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        spacing: 12px;
+                        Icon {
+                            y: (parent.height - self.height) / 2;
+                            source: e.icon;
+                            colorize: Theme.on-surface-variant;
+                        }
+                        Text {
+                            text: e.text;
+                            color: Theme.on-surface;
+                            font-size: Type.label-large;
+                            vertical-alignment: center;
+                        }
+                    }
+                    item-touch := TouchArea {
+                        clicked => { root.pick(e.id); }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component Card inherits Rectangle {
+    border-radius: Theme.radius-large;
+    background: Theme.surface-container-low;
+}

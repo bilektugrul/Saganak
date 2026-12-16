@@ -1,0 +1,175 @@
+//! Draws the window without a screen into PNG files under `target/snapshots`, to compare with 0.4.0.
+
+#![allow(clippy::unwrap_used)]
+
+use std::path::PathBuf;
+use std::rc::Rc;
+
+use saganak_domain::download::{Download, DownloadId, ErrorKind, Failure, ResumeSupport, Status};
+use saganak_domain::format::DurationUnits;
+use saganak_domain::segments::SegmentState;
+use saganak_domain::settings::{Settings, ThemeMode};
+use saganak_service::LiveStats;
+use slint::Rgb8Pixel;
+use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
+use slint::platform::{Platform, WindowAdapter};
+use slint::{ComponentHandle, ModelRc, VecModel};
+
+use crate::AppWindow;
+use crate::app::{apply_settings, ui_row};
+use crate::list::{self, Formats};
+
+struct Headless(Rc<MinimalSoftwareWindow>);
+
+impl Platform for Headless {
+    fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, slint::PlatformError> {
+        Ok(Rc::clone(&self.0) as Rc<dyn WindowAdapter>)
+    }
+}
+
+fn out_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/snapshots")
+}
+
+fn save(window: &MinimalSoftwareWindow, name: &str, width: u32, height: u32) {
+    window.set_size(slint::PhysicalSize::new(width, height));
+    let w = width as usize;
+    let mut pixels = vec![Rgb8Pixel::default(); w * height as usize];
+    for _ in 0..3 {
+        slint::platform::update_timers_and_animations();
+        window.request_redraw();
+        window.draw_if_needed(|r| {
+            r.render(&mut pixels, w);
+        });
+    }
+    std::fs::create_dir_all(out_dir()).unwrap();
+    let file = std::fs::File::create(out_dir().join(name)).unwrap();
+    let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), width, height);
+    encoder.set_color(png::ColorType::Rgb);
+    let mut writer = encoder.write_header().unwrap();
+    let bytes: Vec<u8> = pixels.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+    writer.write_image_data(&bytes).unwrap();
+}
+
+fn item(id: i64, name: &str, status: Status, total: u64, downloaded: u64) -> Download {
+    let mut d = Download::new(format!("https://example.com/{name}"), name, id);
+    d.id = DownloadId(id);
+    d.status = status;
+    d.total_bytes = Some(total);
+    d.downloaded_bytes = downloaded;
+    d.probed = true;
+    d.resume_support = ResumeSupport::Supported;
+    d
+}
+
+fn show(window: &AppWindow, items: &[(Download, Option<LiveStats>)], decimal: char, units: DurationUnits<'_>) {
+    let f = Formats {
+        decimal,
+        bits: false,
+        units,
+    };
+    let rows: Vec<_> = items.iter().map(|(d, l)| ui_row(d, l.as_ref(), false, &f)).collect();
+    let all: Vec<Download> = items.iter().map(|(d, _)| d.clone()).collect();
+    let present: Vec<i32> = list::categories_present(&all, None)
+        .into_iter()
+        .map(list::category_index)
+        .collect();
+    window.set_rows(ModelRc::new(VecModel::from(rows)));
+    window.set_categories_present(ModelRc::new(VecModel::from(present)));
+}
+
+#[test]
+fn renders_the_main_window() {
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Headless(Rc::clone(&window)))).unwrap();
+    let app = AppWindow::new().unwrap();
+    app.show().unwrap();
+
+    slint::select_bundled_translation("tr").unwrap();
+    apply_settings(
+        &app,
+        &Settings {
+            theme_mode: ThemeMode::Dark,
+            ..Settings::default()
+        },
+    );
+    let tr = DurationUnits {
+        day: "g",
+        hour: "sa",
+        minute: "dk",
+        second: "sn",
+    };
+    show(
+        &app,
+        &[(item(1, "file.bin", Status::Completed, 8 << 20, 8 << 20), None)],
+        ',',
+        tr,
+    );
+    save(&window, "desktop.png", 1180, 760);
+
+    slint::select_bundled_translation("en").unwrap();
+    apply_settings(
+        &app,
+        &Settings {
+            theme_mode: ThemeMode::Light,
+            ..Settings::default()
+        },
+    );
+    let live = LiveStats {
+        downloaded: 1_350 << 20,
+        total: Some(4_200 << 20),
+        speed: 18 << 20,
+        eta: Some(158),
+        connections: 8,
+        segments: (0..4)
+            .map(|i| {
+                let part = 1_050u64 << 20;
+                SegmentState {
+                    start: i * part,
+                    end: Some((i + 1) * part - 1),
+                    position: i * part + part / (i + 2),
+                }
+            })
+            .collect(),
+        ..LiveStats::default()
+    };
+    let mut failed = item(4, "dataset.zip", Status::Failed, 900 << 20, 120 << 20);
+    failed.failure = Some(Failure {
+        kind: ErrorKind::LinkExpired,
+        message: None,
+    });
+    let mut single = item(5, "podcast-episode-128.mp3", Status::Paused, 0, 34 << 20);
+    single.total_bytes = None;
+    single.resume_support = ResumeSupport::NotSupported;
+    let en = DurationUnits {
+        day: "d",
+        hour: "h",
+        minute: "m",
+        second: "s",
+    };
+    show(
+        &app,
+        &[
+            (
+                item(
+                    2,
+                    "ubuntu-26.04-desktop-amd64.iso",
+                    Status::Downloading,
+                    4_200 << 20,
+                    1_350 << 20,
+                ),
+                Some(live),
+            ),
+            (
+                item(3, "Annual report 2026.pdf", Status::Completed, 3 << 20, 3 << 20),
+                None,
+            ),
+            (failed, None),
+            (single, None),
+            (item(6, "holiday-photos.7z", Status::Queued, 2_300 << 20, 0), None),
+        ],
+        '.',
+        en,
+    );
+    save(&window, "list-light.png", 1180, 760);
+}

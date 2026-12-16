@@ -1,0 +1,58 @@
+/// The colour roles and shapes of the theme; set from Rust when the settings change.
+export global Theme {
+    in-out property <bool> dark;
+    in-out property <color> primary: #2f5bd6;
+    in-out property <color> on-primary: #ffffff;
+    in-out property <color> primary-container: #d8e2ff;
+    in-out property <color> on-primary-container: #04153d;
+    in-out property <color> secondary: #808080;
+    in-out property <color> on-secondary: #808080;
+    in-out property <color> secondary-container: #dde3f1;
+    in-out property <color> on-secondary-container: #808080;
+    in-out property <color> tertiary: #808080;
+    in-out property <color> on-tertiary: #808080;
+    in-out property <color> tertiary-container: #808080;
+    in-out property <color> on-tertiary-container: #808080;
+    in-out property <color> error: #808080;
+    in-out property <color> on-error: #808080;
+    in-out property <color> error-container: #808080;
+    in-out property <color> on-error-container: #808080;
+    in-out property <color> background: #808080;
+    in-out property <color> on-background: #808080;
+    in-out property <color> surface: #fafbfd;
+    in-out property <color> on-surface: #16181d;
+    in-out property <color> surface-variant: #808080;
+    in-out property <color> on-surface-variant: #474d5a;
+    in-out property <color> surface-container-lowest: #808080;
+    in-out property <color> surface-container-low: #f4f5f8;
+    in-out property <color> surface-container: #808080;
+    in-out property <color> surface-container-high: #808080;
+    in-out property <color> surface-container-highest: #808080;
+    in-out property <color> outline: #808080;
+    in-out property <color> outline-variant: #c6ccd8;
+    in-out property <color> inverse-surface: #808080;
+    in-out property <color> inverse-on-surface: #808080;
+    in-out property <color> inverse-primary: #808080;
+    in-out property <length> radius: 20px;
+    out property <length> radius-extra-small: root.radius * 0.3;
+    out property <length> radius-small: root.radius * 0.5;
+    out property <length> radius-medium: root.radius * 0.7;
+    out property <length> radius-large: root.radius;
+    out property <length> radius-extra-large: root.radius * 1.4;
+    in-out property <bool> compact;
+}
+
+/// The Material 3 type scale.
+export global Type {
+    out property <length> title-large: 22px;
+    out property <length> title-medium: 16px;
+    out property <length> title-small: 14px;
+    out property <length> body-large: 16px;
+    out property <length> body-medium: 14px;
+    out property <length> body-small: 12px;
+    out property <length> label-large: 14px;
+    out property <length> label-medium: 12px;
+    out property <length> label-small: 11px;
+    out property <int> medium: 500;
+    out property <int> semibold: 600;
+}

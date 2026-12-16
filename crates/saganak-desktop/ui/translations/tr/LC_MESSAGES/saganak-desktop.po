@@ -1,0 +1,403 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: tr\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "AppWindow"
+msgid "Can't be resumed"
+msgstr "Devam edemeyecek"
+
+msgctxt "AppWindow"
+msgid "Delete"
+msgstr "Sil"
+
+msgctxt "AppWindow"
+msgid "Delete download?"
+msgid_plural "Delete {n} downloads?"
+msgstr[0] "İndirme silinsin mi?"
+msgstr[1] "{n} indirme silinsin mi?"
+
+msgctxt "AppWindow"
+msgid "Download record only"
+msgstr "Yalnızca indirme kaydı"
+
+msgctxt "AppWindow"
+msgid "Downloads"
+msgstr "İndirmeler"
+
+msgctxt "AppWindow"
+msgid "Files are deleted; the record stays in the list so you can download it again."
+msgstr "Dosyalar silinir, kayıt listede kalır; istersen baştan indirebilirsin."
+
+msgctxt "AppWindow"
+msgid "Files only"
+msgstr "Yalnızca dosyalar"
+
+msgctxt "AppWindow"
+msgid "Keep downloading"
+msgstr "İndirmeye devam et"
+
+msgctxt "AppWindow"
+msgid "Logs"
+msgstr "Günlükler"
+
+msgctxt "AppWindow"
+msgid "Record and files"
+msgstr "Kayıt ve dosyalar"
+
+msgctxt "AppWindow"
+msgid "Removed from the list and the files are deleted."
+msgstr "Hem listeden kaldırılır hem dosyalar silinir."
+
+msgctxt "AppWindow"
+msgid "Removed from the list; the downloaded file stays on the device."
+msgstr "Liste temizlenir, indirilmiş dosya cihazda kalır."
+
+msgctxt "AppWindow"
+msgid "Restart"
+msgstr "Yeniden başlat"
+
+msgctxt "AppWindow"
+msgid "Restart download?"
+msgid_plural "Restart {n} downloads?"
+msgstr[0] "Baştan başlatılsın mı?"
+msgstr[1] "{n} indirme baştan başlatılsın mı?"
+
+msgctxt "AppWindow"
+msgid "Select a download to see its details"
+msgstr "Ayrıntıları görmek için bir indirme seçin"
+
+msgctxt "AppWindow"
+msgid "Settings"
+msgstr "Ayarlar"
+
+msgctxt "AppWindow"
+msgid "Statistics"
+msgstr "İstatistikler"
+
+msgctxt "AppWindow"
+msgid "Stop anyway"
+msgstr "Yine de durdur"
+
+msgctxt "AppWindow"
+msgid "The download will start over."
+msgstr "İndirme sıfırdan başlayacak."
+
+msgctxt "AppWindow"
+msgid "The downloaded {} will be deleted and the download will start over."
+msgstr "İndirilen {} silinecek ve indirme sıfırdan başlayacak."
+
+msgctxt "Dialog"
+msgid "Cancel"
+msgstr "İptal"
+
+msgctxt "DownloadCard"
+msgid "Checksum mismatch"
+msgstr "Özet uyuşmuyor"
+
+msgctxt "DownloadCard"
+msgid "No resume"
+msgstr "Devam yok"
+
+msgctxt "DownloadCard"
+msgid "Pause"
+msgstr "Duraklat"
+
+msgctxt "DownloadCard"
+msgid "Resume"
+msgstr "Devam et"
+
+msgctxt "DownloadCard"
+msgid "Show in folder"
+msgstr "Klasörde göster"
+
+msgctxt "DownloadCard"
+msgid "Single connection"
+msgstr "Tek bağlantı"
+
+msgctxt "DownloadsPane"
+msgid "Active"
+msgstr "Etkin"
+
+msgctxt "DownloadsPane"
+msgid "Add"
+msgstr "Ekle"
+
+msgctxt "DownloadsPane"
+msgid "Add a link, or choose “Open with Sağanak” in your browser."
+msgstr "Bir bağlantı ekleyin ya da tarayıcıdan “Sağanak ile aç”ı seçin."
+
+msgctxt "DownloadsPane"
+msgid "All"
+msgstr "Tümü"
+
+msgctxt "DownloadsPane"
+msgid "By name"
+msgstr "Ada göre"
+
+msgctxt "DownloadsPane"
+msgid "By progress"
+msgstr "İlerlemeye göre"
+
+msgctxt "DownloadsPane"
+msgid "By size"
+msgstr "Boyuta göre"
+
+msgctxt "DownloadsPane"
+msgid "Close"
+msgstr "Kapat"
+
+msgctxt "DownloadsPane"
+msgid "Completed"
+msgstr "Biten"
+
+msgctxt "DownloadsPane"
+msgid "Copy link"
+msgstr "Bağlantıyı kopyala"
+
+msgctxt "DownloadsPane"
+msgid "Delete"
+msgstr "Sil"
+
+msgctxt "DownloadsPane"
+msgid "Details"
+msgstr "Ayrıntılar"
+
+msgctxt "DownloadsPane"
+msgid "Download"
+msgstr "İndir"
+
+msgctxt "DownloadsPane"
+msgid "Failed"
+msgstr "Hatalı"
+
+msgctxt "DownloadsPane"
+msgid "Ignore"
+msgstr "Yoksay"
+
+msgctxt "DownloadsPane"
+msgid "More"
+msgstr "Diğer"
+
+msgctxt "DownloadsPane"
+msgid "Newest"
+msgstr "En yeni"
+
+msgctxt "DownloadsPane"
+msgid "No downloads yet"
+msgstr "Henüz indirme yok"
+
+msgctxt "DownloadsPane"
+msgid "Oldest"
+msgstr "En eski"
+
+msgctxt "DownloadsPane"
+msgid "Open"
+msgstr "Aç"
+
+msgctxt "DownloadsPane"
+msgid "Pause"
+msgstr "Duraklat"
+
+msgctxt "DownloadsPane"
+msgid "Pause all"
+msgstr "Tümünü duraklat"
+
+msgctxt "DownloadsPane"
+msgid "Paused"
+msgstr "Duraklatılan"
+
+msgctxt "DownloadsPane"
+msgid "Remove completed from list"
+msgstr "Bitenleri listeden kaldır"
+
+msgctxt "DownloadsPane"
+msgid "Restart"
+msgstr "Yeniden başlat"
+
+msgctxt "DownloadsPane"
+msgid "Resume"
+msgstr "Devam et"
+
+msgctxt "DownloadsPane"
+msgid "Resume all"
+msgstr "Tümünü sürdür"
+
+msgctxt "DownloadsPane"
+msgid "Sağanak"
+msgstr "Sağanak"
+
+msgctxt "DownloadsPane"
+msgid "Search"
+msgstr "Ara"
+
+msgctxt "DownloadsPane"
+msgid "Search downloads"
+msgstr "İndirmelerde ara"
+
+msgctxt "DownloadsPane"
+msgid "Select"
+msgstr "Seç"
+
+msgctxt "DownloadsPane"
+msgid "Select all"
+msgstr "Tümünü seç"
+
+msgctxt "DownloadsPane"
+msgid "Settings"
+msgstr "Ayarlar"
+
+msgctxt "DownloadsPane"
+msgid "Show in folder"
+msgstr "Klasörde göster"
+
+msgctxt "DownloadsPane"
+msgid "Sort"
+msgstr "Sırala"
+
+msgctxt "DownloadsPane"
+msgid "Statistics"
+msgstr "İstatistikler"
+
+msgctxt "DownloadsPane"
+msgid "There is a link on the clipboard"
+msgstr "Panoda bir bağlantı var"
+
+msgctxt "Labels"
+msgid "All"
+msgstr "Tümü"
+
+msgctxt "Labels"
+msgid "App"
+msgstr "Uygulama"
+
+msgctxt "Labels"
+msgid "Archive"
+msgstr "Arşiv"
+
+msgctxt "Labels"
+msgid "Bot check required"
+msgstr "Robot doğrulaması gerekiyor"
+
+msgctxt "Labels"
+msgid "Checksum mismatch; the file may be corrupt"
+msgstr "Özet uyuşmuyor; dosya bozuk olabilir"
+
+msgctxt "Labels"
+msgid "Completed"
+msgstr "Tamamlandı"
+
+msgctxt "Labels"
+msgid "Connecting"
+msgstr "Bağlanıyor"
+
+msgctxt "Labels"
+msgid "Document"
+msgstr "Belge"
+
+msgctxt "Labels"
+msgid "Downloading"
+msgstr "İndiriliyor"
+
+msgctxt "Labels"
+msgid "Failed"
+msgstr "Başarısız"
+
+msgctxt "Labels"
+msgid "Image"
+msgstr "Görsel"
+
+msgctxt "Labels"
+msgid "Merging"
+msgstr "Birleştiriliyor"
+
+msgctxt "Labels"
+msgid "Music"
+msgstr "Müzik"
+
+msgctxt "Labels"
+msgid "Needs review"
+msgstr "Kontrol bekliyor"
+
+msgctxt "Labels"
+msgid "Network error; retry limit reached"
+msgstr "Ağ hatası; yeniden deneme sınırı aşıldı"
+
+msgctxt "Labels"
+msgid "Other"
+msgstr "Diğer"
+
+msgctxt "Labels"
+msgid "Paused"
+msgstr "Duraklatıldı"
+
+msgctxt "Labels"
+msgid "Queued"
+msgstr "Sırada"
+
+msgctxt "Labels"
+msgid "Scheduled"
+msgstr "Zamanlandı"
+
+msgctxt "Labels"
+msgid "Storage error (space or permission)"
+msgstr "Depolama hatası (yer veya izin)"
+
+msgctxt "Labels"
+msgid "The file changed on the server; it will be downloaded again"
+msgstr "Sunucudaki dosya değişmiş; baştan indirilecek"
+
+msgctxt "Labels"
+msgid "The link may have expired; refresh the link"
+msgstr "Bağlantının süresi dolmuş olabilir; bağlantıyı yenileyin"
+
+msgctxt "Labels"
+msgid "The server does not support resuming"
+msgstr "Sunucu devam ettirmeyi desteklemiyor"
+
+msgctxt "Labels"
+msgid "The server returned an error"
+msgstr "Sunucu hata döndürdü"
+
+msgctxt "Labels"
+msgid "The system did not allow starting in the background"
+msgstr "Sistem arka planda başlatmaya izin vermedi"
+
+msgctxt "Labels"
+msgid "The system ended the background time limit"
+msgstr "Sistem arka plan süresini doldurdu"
+
+msgctxt "Labels"
+msgid "Unexpected error"
+msgstr "Beklenmeyen hata"
+
+msgctxt "Labels"
+msgid "Verifying"
+msgstr "Doğrulanıyor"
+
+msgctxt "Labels"
+msgid "Video"
+msgstr "Video"
+
+msgctxt "Labels"
+msgid "Waiting for network"
+msgstr "Ağ bekleniyor"
+
+msgctxt "Labels"
+msgid "{n} connection"
+msgid_plural "{n} connections"
+msgstr[0] "{n} bağlantı"
+msgstr[1] "{n} bağlantı"
+
+msgctxt "AppWindow"
+msgid "This server does not support resuming. If you stop, the {} downloaded so far is lost and the download starts over later."
+msgstr "Bu sunucu kaldığı yerden devam etmeyi desteklemiyor. Durdurursanız indirilen {} kaybolur ve indirme sonra baştan başlar."
+
+msgctxt "AppWindow"
+msgid "The servers of these {} downloads do not support resuming. If you stop, the {} downloaded so far is lost and the downloads start over later."
+msgstr "Bu {} indirmenin sunucusu kaldığı yerden devam etmeyi desteklemiyor. Durdurursanız indirilen {} kaybolur ve indirmeler sonra baştan başlar."
+
+msgctxt "DownloadsPane"
+msgid "{} selected"
+msgstr "{} seçili"

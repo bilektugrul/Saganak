@@ -1,0 +1,538 @@
+import { ListView, LineEdit } from "std-widgets.slint";
+import { Theme, Type } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Icon, IconButton, ExtendedFab, FilterChip, Pill, LinearProgress, SegmentMap, SegmentBar, ContextMenu, MenuEntry, Card, Button, ButtonKind } from "components.slint";
+
+export struct DownloadRow {
+    id: int,
+    name: string,
+    status: int,
+    error-kind: int,
+    sizes: string,
+    speed: string,
+    eta: string,
+    connections: int,
+    category: int,
+    selected: bool,
+    progress: float,
+    indeterminate: bool,
+    segments: [SegmentBar],
+    single: bool,
+    no-resume: bool,
+    checksum-bad: bool,
+    scheduled: string,
+}
+
+/// Download states, in the order the presenter numbers them.
+export global Labels {
+    pure public function status(s: int) -> string {
+        if (s == 0) { return @tr("Queued"); }
+        if (s == 1) { return @tr("Scheduled"); }
+        if (s == 2) { return @tr("Connecting"); }
+        if (s == 3) { return @tr("Downloading"); }
+        if (s == 4) { return @tr("Waiting for network"); }
+        if (s == 5) { return @tr("Verifying"); }
+        if (s == 6) { return @tr("Merging"); }
+        if (s == 7) { return @tr("Paused"); }
+        if (s == 8) { return @tr("Completed"); }
+        if (s == 9) { return @tr("Failed"); }
+        return @tr("Needs review");
+    }
+
+    pure public function error(e: int) -> string {
+        if (e == 0) { return @tr("Network error; retry limit reached"); }
+        if (e == 1) { return @tr("The link may have expired; refresh the link"); }
+        if (e == 2) { return @tr("The server returned an error"); }
+        if (e == 3) { return @tr("Bot check required"); }
+        if (e == 4) { return @tr("The file changed on the server; it will be downloaded again"); }
+        if (e == 5) { return @tr("The server does not support resuming"); }
+        if (e == 6) { return @tr("Storage error (space or permission)"); }
+        if (e == 7) { return @tr("Checksum mismatch; the file may be corrupt"); }
+        if (e == 8) { return @tr("The system ended the background time limit"); }
+        if (e == 9) { return @tr("The system did not allow starting in the background"); }
+        return @tr("Unexpected error");
+    }
+
+    pure public function category(c: int) -> string {
+        if (c == 0) { return @tr("Video"); }
+        if (c == 1) { return @tr("Music"); }
+        if (c == 2) { return @tr("Document"); }
+        if (c == 3) { return @tr("Archive"); }
+        if (c == 4) { return @tr("App"); }
+        if (c == 5) { return @tr("Image"); }
+        if (c == 6) { return @tr("Other"); }
+        return @tr("All");
+    }
+
+    pure public function category-icon(c: int) -> image {
+        if (c == 0) { return Icons.movie-o; }
+        if (c == 1) { return Icons.music-note-o; }
+        if (c == 2) { return Icons.description-o; }
+        if (c == 3) { return Icons.archive-o; }
+        if (c == 4) { return Icons.android-o; }
+        if (c == 5) { return Icons.image-o; }
+        return Icons.insert-drive-file-o;
+    }
+
+    pure public function connections(n: int) -> string {
+        return @tr("{n} connection" | "{n} connections" % n);
+    }
+}
+
+// Status numbers used below.
+global S {
+    out property <int> downloading: 3;
+    out property <int> paused: 7;
+    out property <int> completed: 8;
+    out property <int> failed: 9;
+}
+
+component DownloadCard inherits Rectangle {
+    in property <DownloadRow> item;
+    in property <bool> show-map;
+    callback clicked();
+    callback primary-action();
+    callback context-menu(length, length);
+    property <bool> compact: Theme.compact;
+    property <bool> finished: root.item.status == S.completed;
+    property <bool> running: root.item.status >= 2 && root.item.status <= 6;
+    property <bool> can-pause: root.item.status <= 6;
+    property <bool> badges: !root.compact && ((root.item.single && !root.finished) || (root.item.no-resume && !root.finished) || root.item.checksum-bad || root.item.status == 1);
+    property <string> subtitle: {
+        if (root.item.status == S.downloading) {
+            return root.item.sizes
+                + (root.item.speed != "" ? " · " + root.item.speed : "")
+                + (root.item.eta != "" ? " · " + root.item.eta : "")
+                + (root.item.connections > 0 ? " · " + Labels.connections(root.item.connections) : "");
+        }
+        if (root.finished) { return root.item.sizes + " · " + Labels.status(root.item.status); }
+        if (root.item.status == S.failed) { return Labels.error(root.item.error-kind); }
+        if (root.item.status == S.paused && root.item.error-kind >= 0) { return Labels.error(root.item.error-kind); }
+        return root.item.sizes + " · " + Labels.status(root.item.status);
+    }
+    border-radius: Theme.radius-large;
+    background: root.item.selected ? Theme.secondary-container : Theme.surface-container-low;
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.right && e.kind == PointerEventKind.down) {
+                root.context-menu(self.mouse-x, self.mouse-y);
+            }
+        }
+    }
+    Rectangle {
+        border-radius: root.border-radius;
+        background: touch.pressed ? Theme.on-surface.with-alpha(0.10) : touch.has-hover ? Theme.on-surface.with-alpha(0.05) : transparent;
+    }
+    VerticalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        padding-top: root.compact ? 8px : 14px;
+        padding-bottom: root.compact ? 8px : 14px;
+        spacing: 0;
+        HorizontalLayout {
+            spacing: 12px;
+            Rectangle {
+                width: root.compact ? 34px : 42px;
+                height: self.width;
+                y: (parent.height - self.height) / 2;
+                border-radius: self.width / 2;
+                background: root.item.selected ? Theme.primary : Theme.primary-container;
+                Icon {
+                    size: root.compact ? 18px : 22px;
+                    source: root.item.selected ? Icons.check : Labels.category-icon(root.item.category);
+                    colorize: root.item.selected ? Theme.on-primary : Theme.on-primary-container;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                Text {
+                    text: root.item.name;
+                    color: Theme.on-surface;
+                    font-size: root.compact ? Type.body-medium : Type.title-small;
+                    font-weight: root.compact ? 400 : Type.medium;
+                    wrap: root.compact ? no-wrap : word-wrap;
+                    overflow: elide;
+                    max-height: root.compact ? 20px : 40px;
+                }
+                Text {
+                    text: root.subtitle;
+                    color: root.item.status == S.failed ? Theme.error : Theme.on-surface-variant;
+                    font-size: Type.body-small;
+                    overflow: elide;
+                }
+            }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                tint: Theme.on-surface-variant;
+                icon: root.finished ? Icons.folder-open-o : root.can-pause ? Icons.pause : root.item.status == S.failed ? Icons.refresh : Icons.play-arrow;
+                tooltip: root.finished ? @tr("Show in folder") : root.can-pause ? @tr("Pause") : @tr("Resume");
+                clicked => { root.primary-action(); }
+            }
+        }
+        if !root.finished: Rectangle { height: root.compact ? 6px : 10px; }
+        if !root.finished && root.show-map && !root.compact && root.item.segments.length > 1: SegmentMap {
+            segments: root.item.segments;
+        }
+        if !root.finished && !(root.show-map && !root.compact && root.item.segments.length > 1): LinearProgress {
+            progress: root.item.progress;
+            indeterminate: root.item.indeterminate;
+        }
+        if root.badges: Rectangle { height: 8px; }
+        if root.badges: HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
+            if root.item.single && !root.finished: Pill {
+                text: @tr("Single connection");
+                icon: Icons.linear-scale-o;
+                container: Theme.secondary-container;
+                content: Theme.on-secondary-container;
+            }
+            if root.item.no-resume && !root.finished: Pill {
+                text: @tr("No resume");
+                icon: Icons.sync-disabled-o;
+                container: Theme.error-container;
+                content: Theme.on-error-container;
+            }
+            if root.item.checksum-bad: Pill {
+                text: @tr("Checksum mismatch");
+                icon: Icons.error-outline-o;
+                container: Theme.error-container;
+                content: Theme.on-error-container;
+            }
+            if root.item.status == 1: Pill {
+                text: root.item.scheduled;
+                icon: Icons.schedule-o;
+                container: Theme.tertiary-container;
+                content: Theme.on-tertiary-container;
+            }
+        }
+    }
+}
+
+export component DownloadsPane inherits Rectangle {
+    in property <[DownloadRow]> rows;
+    in property <bool> show-map;
+    in property <int> selected-count;
+    in property <int> category-filter: -1;
+    in property <int> status-filter: 0;
+    in property <[int]> categories-present;
+    in property <int> sort-order;
+    in property <string> clipboard-url;
+    in-out property <bool> searching;
+    in-out property <string> query;
+    callback open-detail(int);
+    callback toggle-select(int);
+    callback primary-action(int);
+    callback row-menu(int, string);
+    callback select-all();
+    callback clear-selection();
+    callback selection-action(string);
+    callback set-category(int);
+    callback set-status(int);
+    callback set-sort(int);
+    callback query-edited(string);
+    callback more-action(string);
+    callback add();
+    callback clipboard-download();
+    callback clipboard-ignore();
+    background: Theme.background;
+    property <int> menu-row: -1;
+    property <length> menu-x;
+    property <length> menu-y;
+    property <bool> menu-finished;
+    property <bool> menu-can-pause;
+    public function focus-search() {
+        root.searching = true;
+        search.focus();
+    }
+    VerticalLayout {
+        // Top bar: selection, search or the title.
+        Rectangle {
+            height: 64px;
+            background: root.selected-count > 0 ? Theme.secondary-container : Theme.background;
+            HorizontalLayout {
+                padding-left: 4px;
+                padding-right: 4px;
+                spacing: 0;
+                if root.selected-count > 0: IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.close;
+                    tooltip: @tr("Close");
+                    tint: Theme.on-surface;
+                    clicked => { root.clear-selection(); }
+                }
+                if root.selected-count > 0: Text {
+                    horizontal-stretch: 1;
+                    text: @tr("{} selected", root.selected-count);
+                    color: Theme.on-surface;
+                    font-size: Type.title-large;
+                    vertical-alignment: center;
+                }
+                if root.selected-count > 0: HorizontalLayout {
+                    IconButton { y: 8px; icon: Icons.select-all; tooltip: @tr("Select all"); clicked => { root.select-all(); } }
+                    IconButton { y: 8px; icon: Icons.play-arrow; tooltip: @tr("Resume"); clicked => { root.selection-action("resume"); } }
+                    IconButton { y: 8px; icon: Icons.pause; tooltip: @tr("Pause"); clicked => { root.selection-action("pause"); } }
+                    IconButton { y: 8px; icon: Icons.refresh; tooltip: @tr("Restart"); clicked => { root.selection-action("restart"); } }
+                    IconButton { y: 8px; icon: Icons.delete; tooltip: @tr("Delete"); clicked => { root.selection-action("delete"); } }
+                }
+                if root.selected-count == 0 && root.searching: IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.close;
+                    tooltip: @tr("Close");
+                    clicked => {
+                        root.searching = false;
+                        root.query = "";
+                        root.query-edited("");
+                    }
+                }
+                Rectangle {
+                    visible: root.selected-count == 0;
+                    horizontal-stretch: root.selected-count == 0 ? 1 : 0;
+                    max-width: root.selected-count == 0 ? 10000px : 0px;
+                    title := Text {
+                        x: 12px;
+                        visible: !root.searching;
+                        text: @tr("Sağanak");
+                        color: Theme.on-surface;
+                        font-size: Type.title-large;
+                        font-weight: Type.semibold;
+                        vertical-alignment: center;
+                        height: parent.height;
+                    }
+                    search := TextInput {
+                        x: 4px;
+                        width: parent.width - 8px;
+                        visible: root.searching;
+                        enabled: root.searching && root.selected-count == 0;
+                        height: parent.height;
+                        text <=> root.query;
+                        color: Theme.on-surface;
+                        font-size: Type.body-large;
+                        vertical-alignment: center;
+                        single-line: true;
+                        edited => { root.query-edited(self.text); }
+                    }
+                    Text {
+                        x: 4px;
+                        visible: root.searching && root.query == "";
+                        text: @tr("Search downloads");
+                        color: Theme.on-surface-variant;
+                        font-size: Type.body-large;
+                        vertical-alignment: center;
+                        height: parent.height;
+                    }
+                }
+                if root.selected-count == 0 && !root.searching: IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.search;
+                    tooltip: @tr("Search");
+                    clicked => { root.focus-search(); }
+                }
+                if root.selected-count == 0: sort-button := IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.sort;
+                    tooltip: @tr("Sort");
+                    clicked => { sort-menu.show(); }
+                }
+                if root.selected-count == 0: IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.more-vert;
+                    tooltip: @tr("More");
+                    clicked => { more-menu.show(); }
+                }
+            }
+        }
+        if root.clipboard-url != "": Rectangle {
+            height: 72px;
+            Rectangle {
+                x: 12px;
+                y: 4px;
+                width: parent.width - 24px;
+                height: parent.height - 8px;
+                border-radius: Theme.radius-medium;
+                background: Theme.tertiary-container;
+                HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 8px;
+                    spacing: 12px;
+                    Icon {
+                        y: (parent.height - self.height) / 2;
+                        source: Icons.content-paste;
+                        colorize: Theme.on-tertiary-container;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Text {
+                            text: @tr("There is a link on the clipboard");
+                            color: Theme.on-tertiary-container;
+                            font-size: Type.label-large;
+                            font-weight: Type.medium;
+                        }
+                        Text {
+                            text: root.clipboard-url;
+                            color: Theme.on-tertiary-container;
+                            font-size: Type.body-small;
+                            overflow: elide;
+                        }
+                    }
+                    Button { y: 12px; text: @tr("Ignore"); clicked => { root.clipboard-ignore(); } }
+                    Button { y: 12px; text: @tr("Download"); clicked => { root.clipboard-download(); } }
+                }
+            }
+        }
+        // Category and status filters.
+        HorizontalLayout {
+            height: 48px;
+            padding-left: 12px;
+            padding-right: 12px;
+            spacing: 8px;
+            alignment: start;
+            FilterChip {
+                y: 8px;
+                text: Labels.category(-1);
+                selected: root.category-filter == -1;
+                clicked => { root.set-category(-1); }
+            }
+            for c in root.categories-present: FilterChip {
+                y: 8px;
+                text: Labels.category(c);
+                icon: Labels.category-icon(c);
+                has-icon: true;
+                selected: root.category-filter == c;
+                clicked => { root.set-category(root.category-filter == c ? -1 : c); }
+            }
+        }
+        HorizontalLayout {
+            height: 48px;
+            padding-left: 12px;
+            padding-right: 12px;
+            spacing: 8px;
+            alignment: start;
+            FilterChip { y: 8px; text: @tr("All"); selected: root.status-filter == 0; clicked => { root.set-status(0); } }
+            FilterChip { y: 8px; text: @tr("Active"); selected: root.status-filter == 1; clicked => { root.set-status(1); } }
+            FilterChip { y: 8px; text: @tr("Completed"); selected: root.status-filter == 2; clicked => { root.set-status(2); } }
+            FilterChip { y: 8px; text: @tr("Paused"); selected: root.status-filter == 3; clicked => { root.set-status(3); } }
+            FilterChip { y: 8px; text: @tr("Failed"); selected: root.status-filter == 4; clicked => { root.set-status(4); } }
+        }
+        if root.rows.length == 0: VerticalLayout {
+            vertical-stretch: 1;
+            alignment: center;
+            padding: 32px;
+            spacing: 4px;
+            Icon {
+                x: (parent.width - self.width) / 2;
+                size: 72px;
+                source: Icons.cloud-download-o;
+                colorize: Theme.primary;
+            }
+            Rectangle { height: 12px; }
+            Text {
+                text: @tr("No downloads yet");
+                horizontal-alignment: center;
+                color: Theme.on-surface;
+                font-size: Type.title-medium;
+                font-weight: Type.medium;
+            }
+            Text {
+                text: @tr("Add a link, or choose “Open with Sağanak” in your browser.");
+                horizontal-alignment: center;
+                wrap: word-wrap;
+                color: Theme.on-surface-variant;
+                font-size: Type.body-medium;
+            }
+        }
+        if root.rows.length > 0: ListView {
+            vertical-stretch: 1;
+            for row[i] in root.rows: Rectangle {
+                height: card.preferred-height + (Theme.compact ? 6px : 10px) + (i == 0 ? 8px : 0);
+                card := DownloadCard {
+                    x: 12px;
+                    y: i == 0 ? 8px : 0;
+                    width: parent.width - 24px;
+                    height: self.preferred-height;
+                    item: row;
+                    show-map: root.show-map;
+                    clicked => {
+                        if (root.selected-count > 0) {
+                            root.toggle-select(row.id);
+                        } else {
+                            root.open-detail(row.id);
+                        }
+                    }
+                    primary-action => { root.primary-action(row.id); }
+                    context-menu(x, y) => {
+                        root.menu-row = row.id;
+                        root.menu-finished = row.status == S.completed;
+                        root.menu-can-pause = row.status <= 6;
+                        root.menu-x = self.absolute-position.x - root.absolute-position.x + x;
+                        root.menu-y = self.absolute-position.y - root.absolute-position.y + y;
+                        row-menu.show();
+                    }
+                }
+            }
+        }
+    }
+    ExtendedFab {
+        width: self.preferred-width;
+        visible: root.selected-count == 0;
+        x: parent.width - self.width - 16px;
+        y: parent.height - self.height - 16px;
+        text: @tr("Add");
+        icon: Icons.add;
+        clicked => { root.add(); }
+    }
+    row-menu := ContextMenu {
+        x: min(root.menu-x, root.width - self.width);
+        y: root.menu-y;
+        entries: root.menu-finished ? [
+            { id: "open", text: @tr("Open"), icon: Icons.open-in-new },
+            { id: "folder", text: @tr("Show in folder"), icon: Icons.folder-open-o },
+            { id: "restart", text: @tr("Restart"), icon: Icons.refresh },
+            { id: "copy", text: @tr("Copy link"), icon: Icons.link-o },
+            { separator: true },
+            { id: "details", text: @tr("Details"), icon: Icons.info-o },
+            { id: "select", text: @tr("Select"), icon: Icons.check-box-o },
+            { separator: true },
+            { id: "delete", text: @tr("Delete"), icon: Icons.delete },
+        ] : [
+            { id: root.menu-can-pause ? "pause" : "resume", text: root.menu-can-pause ? @tr("Pause") : @tr("Resume"), icon: root.menu-can-pause ? Icons.pause : Icons.play-arrow },
+            { id: "restart", text: @tr("Restart"), icon: Icons.refresh },
+            { id: "copy", text: @tr("Copy link"), icon: Icons.link-o },
+            { separator: true },
+            { id: "details", text: @tr("Details"), icon: Icons.info-o },
+            { id: "select", text: @tr("Select"), icon: Icons.check-box-o },
+            { separator: true },
+            { id: "delete", text: @tr("Delete"), icon: Icons.delete },
+        ];
+        pick(id) => { root.row-menu(root.menu-row, id); }
+    }
+    sort-menu := ContextMenu {
+        x: parent.width - self.width - 48px;
+        y: 56px;
+        width: 200px;
+        entries: [
+            { id: "0", text: @tr("Newest"), icon: root.sort-order == 0 ? Icons.radio-button-checked : Icons.radio-button-unchecked },
+            { id: "1", text: @tr("Oldest"), icon: root.sort-order == 1 ? Icons.radio-button-checked : Icons.radio-button-unchecked },
+            { id: "2", text: @tr("By name"), icon: root.sort-order == 2 ? Icons.radio-button-checked : Icons.radio-button-unchecked },
+            { id: "3", text: @tr("By size"), icon: root.sort-order == 3 ? Icons.radio-button-checked : Icons.radio-button-unchecked },
+            { id: "4", text: @tr("By progress"), icon: root.sort-order == 4 ? Icons.radio-button-checked : Icons.radio-button-unchecked },
+        ];
+        pick(id) => { root.set-sort(id.to-float()); }
+    }
+    more-menu := ContextMenu {
+        x: parent.width - self.width - 8px;
+        y: 56px;
+        width: 260px;
+        entries: [
+            { id: "resume-all", text: @tr("Resume all"), icon: Icons.play-arrow },
+            { id: "pause-all", text: @tr("Pause all"), icon: Icons.pause },
+            { id: "clear-completed", text: @tr("Remove completed from list"), icon: Icons.delete },
+            { id: "stats", text: @tr("Statistics"), icon: Icons.insights-o },
+            { id: "settings", text: @tr("Settings"), icon: Icons.settings },
+        ];
+        pick(id) => { root.more-action(id); }
+    }
+}
