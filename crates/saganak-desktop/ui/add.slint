@@ -1,0 +1,480 @@
+import { Theme, Type } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Icon, Button, ButtonKind, TextField, CheckRow, Slider, Dropdown, Spinner } from "components.slint";
+
+/// One audio track or subtitle the user can tick.
+export struct Pick {
+    text: string,
+    checked: bool,
+}
+
+// What the link check found: 0 nothing yet, 1 checking, 2 error, 3 a file, 4 a stream.
+export global AddState {
+    in-out property <string> text;
+    in-out property <string> file-name;
+    in property <int> link-count;
+    in property <string> source;
+    in property <int> probe-state;
+    // 0 the message as is, 1 bot check, 2 expired link, 3 another error status.
+    in property <int> probe-error-kind;
+    in property <string> probe-error;
+    in property <int> probe-code;
+    in property <bool> challenge;
+    // 0 supported, 1 not supported, 2 unknown.
+    in property <int> resume;
+    in property <string> size;
+    in property <string> mime;
+    in-out property <bool> accept-no-resume;
+    in property <bool> dash;
+    in property <string> stream-size;
+    in property <string> stream-resolution;
+    in property <string> stream-bitrate;
+    in property <string> stream-duration;
+    in property <int> stream-segments;
+    in property <string> stream-format;
+    in property <int> audio-count;
+    in property <[Pick]> audio;
+    in property <[Pick]> subtitles;
+    in property <bool> can-mux;
+    in-out property <int> connections: 8;
+    // 0 several connections can be used, 1 no ranges, 2 unknown size, 3 compressed.
+    in property <int> single-reason;
+    in property <string> location;
+    in-out property <bool> start-paused;
+    in property <string> schedule-label;
+    in-out property <bool> advanced;
+    in-out property <bool> avoid-metered;
+    in-out property <bool> wired: true;
+    in-out property <bool> wifi: true;
+    in-out property <string> speed-limit;
+    in property <[string]> agents;
+    in-out property <int> agent;
+    in-out property <string> custom-agent;
+    in-out property <string> referer;
+    in-out property <string> cookies;
+    in-out property <string> auth-user;
+    in-out property <string> auth-pass;
+    in-out property <string> headers;
+    in-out property <string> checksum;
+    in property <string> checksum-kind;
+
+    callback text-edited();
+    callback name-edited();
+    callback options-edited();
+    callback network-edited();
+    callback paste();
+    callback retry();
+    callback verify();
+    callback change-location();
+    callback pick-schedule();
+    callback toggle-audio(int, bool);
+    callback toggle-subtitle(int, bool);
+    callback checksum-edited();
+    callback submit();
+    callback cancel();
+}
+
+component SectionLabel inherits Text {
+    color: Theme.on-surface;
+    font-size: Type.title-small;
+    font-weight: Type.medium;
+}
+
+component PickRow inherits HorizontalLayout {
+    in property <[Pick]> picks;
+    in property <color> content;
+    callback toggled(int, bool);
+    alignment: start;
+    for p[i] in root.picks: CheckRow {
+        text: p.text;
+        checked: p.checked;
+        content: root.content;
+        toggled(on) => { root.toggled(i, on); }
+    }
+}
+
+component ProbeCard inherits Rectangle {
+    property <color> container: AddState.resume == 0 ? Theme.primary-container
+        : AddState.resume == 1 ? Theme.error-container : Theme.tertiary-container;
+    property <color> content: AddState.resume == 0 ? Theme.on-primary-container
+        : AddState.resume == 1 ? Theme.on-error-container : Theme.on-tertiary-container;
+    border-radius: Theme.radius-medium;
+    background: self.container;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 10px;
+            Icon {
+                source: AddState.resume == 0 ? Icons.check-circle-o : AddState.resume == 1 ? Icons.warning-amber-o : Icons.help-outline-o;
+                colorize: root.content;
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: AddState.resume == 0 ? @tr("Resuming is supported")
+                    : AddState.resume == 1 ? @tr("Resuming is NOT supported") : @tr("Resume support unknown");
+                color: root.content;
+                font-size: Type.title-small;
+                font-weight: Type.medium;
+                vertical-alignment: center;
+            }
+            Text {
+                text: AddState.size != "" ? AddState.size : @tr("Size unknown");
+                color: root.content;
+                font-size: Type.label-large;
+                font-weight: Type.medium;
+                vertical-alignment: center;
+            }
+        }
+        Text {
+            text: AddState.resume == 0 ? @tr("You can pause and resume, and speed it up with multiple connections.")
+                : AddState.resume == 1 ? @tr("The server rejects range requests. Only one connection is used; if the connection drops or you pause, the download starts over.")
+                : @tr("The server did not answer clearly. The download will still be attempted.");
+            wrap: word-wrap;
+            color: root.content;
+            font-size: Type.body-small;
+        }
+        if AddState.mime != "": Text { text: AddState.mime; color: root.content; font-size: Type.body-small; }
+        if AddState.resume == 1: CheckRow {
+            text: @tr("I understand, download anyway");
+            checked <=> AddState.accept-no-resume;
+            content: root.content;
+        }
+    }
+}
+
+component StreamCard inherits Rectangle {
+    border-radius: Theme.radius-medium;
+    background: Theme.primary-container;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 10px;
+            Icon { source: Icons.check-circle-o; colorize: Theme.on-primary-container; }
+            Text {
+                horizontal-stretch: 1;
+                text: AddState.dash ? @tr("DASH stream") : @tr("HLS stream");
+                color: Theme.on-primary-container;
+                font-size: Type.title-small;
+                font-weight: Type.medium;
+                vertical-alignment: center;
+            }
+            Text {
+                text: AddState.stream-size != "" ? @tr("~{}", AddState.stream-size) : @tr("Size unknown");
+                color: Theme.on-primary-container;
+                font-size: Type.label-large;
+                font-weight: Type.medium;
+                vertical-alignment: center;
+            }
+        }
+        Text {
+            text: (AddState.stream-resolution != "" ? AddState.stream-resolution + " · " : "")
+                + (AddState.stream-bitrate != "" ? AddState.stream-bitrate + " · " : "")
+                + (AddState.stream-duration != "" ? AddState.stream-duration + " · " : "")
+                + @tr("{n} piece" | "{n} pieces" % AddState.stream-segments) + " · " + AddState.stream-format;
+            color: Theme.on-primary-container;
+            font-size: Type.body-medium;
+            wrap: word-wrap;
+        }
+        Text {
+            text: @tr("Resuming is supported; pieces are downloaded over multiple connections.");
+            color: Theme.on-primary-container;
+            font-size: Type.body-small;
+            wrap: word-wrap;
+        }
+        if AddState.audio.length > 1: SectionLabel { text: @tr("Audio tracks"); color: Theme.on-primary-container; }
+        if AddState.audio.length > 1: PickRow {
+            picks: AddState.audio;
+            content: Theme.on-primary-container;
+            toggled(i, on) => { AddState.toggle-audio(i, on); }
+        }
+        if AddState.audio.length <= 1 && AddState.audio-count > 0: Text {
+            text: @tr("{} separate audio tracks; merged with the video after download.", AddState.audio-count);
+            color: Theme.on-primary-container;
+            font-size: Type.body-small;
+            wrap: word-wrap;
+        }
+        if AddState.subtitles.length > 0: SectionLabel { text: @tr("Subtitles (embedded in the video)"); color: Theme.on-primary-container; }
+        if AddState.subtitles.length > 0 && !AddState.can-mux: Text {
+            text: @tr("Embedding subtitles needs ffmpeg.");
+            color: Theme.on-primary-container;
+            font-size: Type.body-small;
+        }
+        if AddState.subtitles.length > 0 && AddState.can-mux: PickRow {
+            picks: AddState.subtitles;
+            content: Theme.on-primary-container;
+            toggled(i, on) => { AddState.toggle-subtitle(i, on); }
+        }
+    }
+}
+
+component Advanced inherits VerticalLayout {
+    spacing: 12px;
+    VerticalLayout {
+        SectionLabel { text: @tr("Connection rule for this download"); }
+        CheckRow {
+            text: @tr("Don't download on metered connections");
+            checked <=> AddState.avoid-metered;
+            toggled => { AddState.network-edited(); }
+        }
+        HorizontalLayout {
+            alignment: start;
+            CheckRow {
+                text: @tr("Wired");
+                checked <=> AddState.wired;
+                toggled(on) => {
+                    if (!on && !AddState.wifi) { AddState.wired = true; }
+                    AddState.network-edited();
+                }
+            }
+            CheckRow {
+                text: @tr("Wi-Fi");
+                checked <=> AddState.wifi;
+                toggled(on) => {
+                    if (!on && !AddState.wired) { AddState.wifi = true; }
+                    AddState.network-edited();
+                }
+            }
+        }
+    }
+    TextField {
+        label: @tr("Speed limit (KB/s)");
+        text <=> AddState.speed-limit;
+        supporting: @tr("Empty or 0 = unlimited");
+    }
+    Dropdown {
+        label: @tr("User agent");
+        options: AddState.agents;
+        current <=> AddState.agent;
+        picked => { AddState.options-edited(); }
+    }
+    if AddState.agent == AddState.agents.length - 1: TextField {
+        label: @tr("User agent");
+        text <=> AddState.custom-agent;
+        edited => { AddState.options-edited(); }
+    }
+    TextField { label: "Referer"; text <=> AddState.referer; edited => { AddState.options-edited(); } }
+    TextField { label: "Cookie"; text <=> AddState.cookies; multiline: true; edited => { AddState.options-edited(); } }
+    HorizontalLayout {
+        spacing: 8px;
+        TextField { label: @tr("Username"); text <=> AddState.auth-user; edited => { AddState.options-edited(); } }
+        TextField { label: @tr("Password"); text <=> AddState.auth-pass; password: true; edited => { AddState.options-edited(); } }
+    }
+    TextField {
+        label: @tr("Extra headers (Name: value)");
+        text <=> AddState.headers;
+        placeholder: "X-Token: abc";
+        multiline: true;
+        min-lines-height: 44px;
+        edited => { AddState.options-edited(); }
+    }
+    if AddState.link-count <= 1: TextField {
+        label: @tr("Expected checksum (MD5/SHA)");
+        text <=> AddState.checksum;
+        edited => { AddState.checksum-edited(); }
+        supporting: AddState.checksum-kind != "" ? AddState.checksum-kind : @tr("The file is verified against it when done");
+    }
+}
+
+/// The add form as a centred window over a scrim.
+export component AddDialog inherits Rectangle {
+    width: 100%;
+    height: 100%;
+    property <bool> blocked: AddState.link-count == 1 && AddState.probe-state == 3 && AddState.resume == 1 && !AddState.accept-no-resume;
+    background: #00000052;
+    TouchArea { }
+    panel := Rectangle {
+        width: min(600px, root.width * 0.92);
+        height: min(body.preferred-height + 32px, root.height - 48px, 760px);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: Theme.radius-large + 8px;
+        background: Theme.surface-container-high;
+        drop-shadow-blur: 12px;
+        drop-shadow-color: #00000050;
+        TouchArea { }
+        Flickable {
+            y: 16px;
+            height: parent.height - 32px;
+            content-height: body.preferred-height;
+            body := VerticalLayout {
+                padding-left: 20px;
+                padding-right: 20px;
+                spacing: 8px;
+                Text {
+                    text: @tr("New download");
+                    color: Theme.on-surface;
+                    font-size: Type.title-medium;
+                    font-weight: Type.medium;
+                }
+                if AddState.source != "": Text {
+                    text: @tr("Sent from: {}", AddState.source);
+                    color: Theme.on-surface-variant;
+                    font-size: Type.body-small;
+                    overflow: elide;
+                }
+                links := TextField {
+                    label: @tr("Link(s)");
+                    text <=> AddState.text;
+                    multiline: true;
+                    has-trailing: true;
+                    trailing-icon: Icons.content-paste;
+                    trailing-tooltip: @tr("Paste");
+                    supporting: AddState.link-count > 1 ? @tr("{n} link found" | "{n} links found" % AddState.link-count) : "";
+                    edited => { AddState.text-edited(); }
+                    trailing-clicked => { AddState.paste(); }
+                }
+                if AddState.link-count == 1 && AddState.probe-state == 1: HorizontalLayout {
+                    spacing: 12px;
+                    alignment: start;
+                    Spinner { y: (parent.height - self.height) / 2; }
+                    Text { text: @tr("Analyzing link…"); color: Theme.on-surface; font-size: Type.body-medium; vertical-alignment: center; }
+                }
+                if AddState.link-count == 1 && AddState.probe-state == 2: Rectangle {
+                    border-radius: Theme.radius-medium;
+                    background: Theme.error-container;
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 8px;
+                        padding-top: 8px;
+                        padding-bottom: 8px;
+                        Text {
+                            horizontal-stretch: 1;
+                            text: AddState.probe-error-kind == 1 ? @tr("Bot check required")
+                                : AddState.probe-error-kind == 2 ? @tr("The link may have expired; refresh the link") + " (HTTP " + AddState.probe-code + ")"
+                                : AddState.probe-error-kind == 3 ? @tr("The server returned an error") + " (HTTP " + AddState.probe-code + ")"
+                                : AddState.probe-error;
+                            color: Theme.on-error-container;
+                            wrap: word-wrap;
+                            vertical-alignment: center;
+                        }
+                        Button {
+                            text: AddState.challenge ? @tr("Open the check") : @tr("Retry");
+                            clicked => {
+                                if (AddState.challenge) { AddState.verify(); } else { AddState.retry(); }
+                            }
+                        }
+                    }
+                }
+                if AddState.link-count == 1 && AddState.probe-state == 3: ProbeCard { }
+                if AddState.link-count == 1 && AddState.probe-state == 4: StreamCard { }
+                if AddState.link-count == 1: TextField {
+                    label: @tr("File name");
+                    text <=> AddState.file-name;
+                    edited => { AddState.name-edited(); }
+                }
+                VerticalLayout {
+                    HorizontalLayout {
+                        spacing: 12px;
+                        Text { text: @tr("Connections"); color: Theme.on-surface; font-size: Type.body-medium; vertical-alignment: center; }
+                        Slider {
+                            horizontal-stretch: 1;
+                            minimum: 1;
+                            maximum: 32;
+                            value <=> AddState.connections;
+                            enabled: AddState.single-reason == 0;
+                        }
+                        Text {
+                            min-width: 20px;
+                            text: AddState.single-reason == 0 ? AddState.connections : "1";
+                            color: Theme.primary;
+                            font-size: Type.title-small;
+                            font-weight: Type.medium;
+                            vertical-alignment: center;
+                        }
+                    }
+                    if AddState.single-reason != 0: Text {
+                        text: @tr("Multi-connection download is not supported") + ". " + (
+                            AddState.single-reason == 1 ? @tr("The server does not allow requesting the file in parts (HTTP Range); it will be downloaded over a single connection.")
+                            : AddState.single-reason == 2 ? @tr("The server does not report the file size, so it cannot be split; it will be downloaded over a single connection.")
+                            : @tr("The server sends the file compressed, so byte positions are unknown; it will be downloaded over a single connection."));
+                        color: Theme.error;
+                        font-size: Type.body-small;
+                        wrap: word-wrap;
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    Icon { size: 20px; y: (parent.height - self.height) / 2; source: Icons.folder-o; colorize: Theme.on-surface; }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: AddState.location;
+                        color: Theme.on-surface;
+                        font-size: Type.body-medium;
+                        overflow: elide;
+                        vertical-alignment: center;
+                    }
+                    Button { text: @tr("Change"); clicked => { AddState.change-location(); } }
+                }
+                CheckRow { text: @tr("Add to queue, don't start now"); checked <=> AddState.start-paused; }
+                if AddState.advanced: Advanced { }
+                HorizontalLayout {
+                    padding-bottom: 4px;
+                    spacing: 8px;
+                    Button {
+                        text: AddState.schedule-label != "" ? @tr("Starts: {}", AddState.schedule-label) : @tr("Schedule");
+                        has-icon: true;
+                        icon: Icons.schedule-o;
+                        clicked => { AddState.pick-schedule(); }
+                    }
+                    Button {
+                        text: @tr("Advanced options");
+                        has-trailing: true;
+                        trailing-icon: AddState.advanced ? Icons.expand-less : Icons.expand-more;
+                        clicked => { AddState.advanced = !AddState.advanced; }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    Button { text: @tr("Cancel"); clicked => { AddState.cancel(); } }
+                    Button {
+                        kind: ButtonKind.filled;
+                        enabled: AddState.link-count > 0 && !root.blocked;
+                        text: AddState.link-count > 1 ? @tr("Download {n} file" | "Download {n} files" % AddState.link-count) : @tr("Download");
+                        clicked => { AddState.submit(); }
+                    }
+                }
+            }
+        }
+    }
+    init => { links.focus-input(); }
+}
+
+/// Picks a start time: date and time fields.
+export component ScheduleDialog inherits Rectangle {
+    width: 100%;
+    height: 100%;
+    in-out property <string> date;
+    in-out property <string> time;
+    in property <bool> invalid;
+    callback picked();
+    callback cleared();
+    callback dismissed();
+    background: #00000052;
+    TouchArea { clicked => { root.dismissed(); } }
+    Rectangle {
+        width: 360px;
+        height: inner.preferred-height;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: 28px;
+        background: Theme.surface-container-high;
+        TouchArea { }
+        inner := VerticalLayout {
+            padding: 24px;
+            spacing: 16px;
+            Text { text: @tr("Schedule"); color: Theme.on-surface; font-size: 24px; }
+            HorizontalLayout {
+                spacing: 8px;
+                TextField { label: @tr("Date (DD.MM.YYYY)"); text <=> root.date; error: root.invalid; }
+                TextField { width: 130px; label: @tr("Time (HH:MM)"); text <=> root.time; error: root.invalid; }
+            }
+            HorizontalLayout {
+                alignment: end;
+                spacing: 8px;
+                Button { text: @tr("Clear"); clicked => { root.cleared(); } }
+                Button { text: @tr("Cancel"); clicked => { root.dismissed(); } }
+                Button { text: @tr("OK"); clicked => { root.picked(); } }
+            }
+        }
+    }
+}

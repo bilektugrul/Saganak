@@ -1,0 +1,402 @@
+//! The add form's logic: links in the text, request options, and the downloads to queue.
+
+use std::collections::BTreeMap;
+
+use saganak_domain::checksum::{Checksum, ChecksumType};
+use saganak_domain::download::{Download, NetworkChoice, ResumeSupport, Status, StorageKind, StorageTarget};
+use saganak_domain::files;
+use saganak_domain::network::{NetType, NetworkRule};
+use saganak_domain::patterns;
+use saganak_domain::request::{RequestOptions, StreamChoice, Subtitle};
+use saganak_domain::settings::{Settings, UserAgentPreset};
+use saganak_net::ProbeResult;
+use saganak_stream::{Stream, dash, hls};
+
+/// Every address in the text: one per line, batch patterns expanded, addresses picked out of other text.
+pub fn links(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for line in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        let found = if patterns::is_http_url(line) && patterns::has_pattern(line) {
+            patterns::expand(line)
+        } else if patterns::is_http_url(line) {
+            vec![line.to_owned()]
+        } else {
+            patterns::extract_urls(line)
+        };
+        for url in found {
+            if !out.contains(&url) {
+                out.push(url);
+            }
+        }
+    }
+    out
+}
+
+/// Why only one connection can be used.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SingleReason {
+    NoRange,
+    UnknownSize,
+    Encoded,
+}
+
+pub fn single_reason(p: &ProbeResult) -> Option<SingleReason> {
+    if p.resume_support != ResumeSupport::Supported {
+        Some(SingleReason::NoRange)
+    } else if p.content_length.is_none_or(|n| n == 0) {
+        Some(SingleReason::UnknownSize)
+    } else if p.content_encoding.as_deref().is_some_and(|e| !e.is_empty()) {
+        Some(SingleReason::Encoded)
+    } else {
+        None
+    }
+}
+
+pub fn is_stream_link(p: &ProbeResult) -> bool {
+    hls::looks_like_hls(&p.final_url, p.mime_type.as_deref())
+        || dash::looks_like_dash(&p.final_url, p.mime_type.as_deref())
+}
+
+/// `name` with its extension replaced.
+pub fn with_extension(name: &str, ext: &str) -> String {
+    let base = match name.rfind('.') {
+        Some(dot) if dot > 0 => &name[..dot],
+        _ => name,
+    };
+    format!("{}.{ext}", if base.trim().is_empty() { "video" } else { base })
+}
+
+/// The stream's estimated size from its bandwidth and duration, with the chosen audio tracks.
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_precision_loss
+)]
+pub fn stream_estimate(stream: &Stream, audio: Option<&[String]>) -> Option<u64> {
+    let seconds = stream.video.media.duration();
+    let audio_bw: u64 = stream
+        .audio
+        .iter()
+        .filter(|t| audio.is_none_or(|names| track_name(t).is_some_and(|n| names.iter().any(|w| w == n))))
+        .map(|t| t.bandwidth)
+        .sum();
+    let bandwidth = stream.video.bandwidth + audio_bw;
+    (bandwidth > 0 && seconds > 0.0).then(|| (bandwidth as f64 / 8.0 * seconds) as u64)
+}
+
+/// A stream's subtitle as the download records it.
+pub fn domain_subtitle(s: &saganak_stream::Subtitle) -> Subtitle {
+    Subtitle {
+        url: s.url.clone(),
+        label: s.label.clone(),
+        language: s.language.clone(),
+        is_default: s.is_default,
+    }
+}
+
+fn track_name(t: &saganak_stream::Track) -> Option<&str> {
+    t.name.as_deref().or(t.language.as_deref())
+}
+
+/// What the user entered; plain data the view edits.
+#[allow(clippy::struct_excessive_bools)]
+#[derive(Clone, Debug)]
+pub struct Form {
+    pub text: String,
+    pub file_name: String,
+    pub name_edited: bool,
+    pub connections: u16,
+    pub kind: StorageKind,
+    pub dir_ref: Option<String>,
+    pub speed_limit_kb: u64,
+    pub schedule_at: Option<i64>,
+    pub start_paused: bool,
+    pub network_edited: bool,
+    pub avoid_metered: bool,
+    pub networks: Vec<NetType>,
+    /// Index into the identities; `agents.len()` for a custom one.
+    pub agent: usize,
+    pub custom_agent: String,
+    pub referer: String,
+    pub cookies: String,
+    pub auth_user: String,
+    pub auth_pass: String,
+    pub headers: String,
+    pub checksum: String,
+    /// Quality and the subtitles the browser sent.
+    pub choice: Option<StreamChoice>,
+    /// Chosen audio track names; `None` means all.
+    pub audio: Option<Vec<String>>,
+    pub subtitles: Vec<Subtitle>,
+}
+
+impl Form {
+    pub fn new(settings: &Settings, platform_agent: &str, text: &str) -> Self {
+        let effective = settings.effective_user_agent(platform_agent);
+        let agent = settings
+            .user_agents
+            .iter()
+            .position(|a| a.value == effective)
+            .unwrap_or(settings.user_agents.len());
+        Self {
+            text: text.to_owned(),
+            file_name: String::new(),
+            name_edited: false,
+            connections: settings.default_connections,
+            kind: settings.storage_kind,
+            dir_ref: settings.storage_dir.clone(),
+            speed_limit_kb: 0,
+            schedule_at: None,
+            start_paused: false,
+            network_edited: false,
+            avoid_metered: settings.network.avoid_metered,
+            networks: settings.network.types.iter().copied().collect(),
+            agent,
+            custom_agent: if agent == settings.user_agents.len() {
+                effective.to_owned()
+            } else {
+                String::new()
+            },
+            referer: String::new(),
+            cookies: String::new(),
+            auth_user: String::new(),
+            auth_pass: String::new(),
+            headers: String::new(),
+            checksum: String::new(),
+            choice: None,
+            audio: None,
+            subtitles: Vec::new(),
+        }
+    }
+
+    pub fn options(&self, agents: &[UserAgentPreset]) -> RequestOptions {
+        let blank = |s: &str| (!s.trim().is_empty()).then(|| s.trim().to_owned());
+        let user_agent = agents
+            .get(self.agent)
+            .map_or_else(|| blank(&self.custom_agent), |a| Some(a.value.clone()));
+        let headers: BTreeMap<String, String> = self
+            .headers
+            .lines()
+            .filter_map(|line| {
+                let (name, value) = line.split_once(':')?;
+                let name = name.trim();
+                (!name.is_empty()).then(|| (name.to_owned(), value.trim().to_owned()))
+            })
+            .collect();
+        RequestOptions {
+            user_agent,
+            referer: blank(&self.referer),
+            cookies: blank(&self.cookies),
+            basic_auth: blank(&self.auth_user).map(|u| format!("{u}:{}", self.auth_pass)),
+            headers,
+        }
+    }
+
+    /// The choice to probe a stream with: the quality, all audio tracks, every offered subtitle.
+    pub fn probe_choice(&self) -> StreamChoice {
+        let c = self.choice.clone().unwrap_or_default();
+        StreamChoice {
+            video: c.video,
+            video_bandwidth: c.video_bandwidth,
+            audio: None,
+            subtitles: c.subtitles,
+        }
+    }
+
+    fn stream_choice(&self, stream: &Stream) -> Option<StreamChoice> {
+        let c = self.choice.clone().unwrap_or_default();
+        let audio = self.audio.as_ref().and_then(|names| {
+            let kept: Vec<String> = names
+                .iter()
+                .filter(|n| stream.audio_options.contains(n))
+                .cloned()
+                .collect();
+            (!kept.is_empty() && kept.len() < stream.audio_options.len()).then_some(kept)
+        });
+        let choice = StreamChoice {
+            video: c.video,
+            video_bandwidth: c.video_bandwidth,
+            audio,
+            subtitles: if stream.can_mux {
+                self.subtitles.clone()
+            } else {
+                Vec::new()
+            },
+        };
+        (!choice.is_default()).then_some(choice)
+    }
+
+    fn checksum(&self) -> Option<Checksum> {
+        let expected = self.checksum.trim();
+        let kind = ChecksumType::guess(expected)?;
+        Some(Checksum {
+            kind,
+            expected: expected.to_owned(),
+            actual: None,
+        })
+    }
+
+    /// The downloads to queue. A single link carries what the probe found.
+    pub fn downloads(
+        &self,
+        settings: &Settings,
+        probe: Option<&ProbeResult>,
+        stream: Option<&Stream>,
+        now: i64,
+    ) -> Vec<Download> {
+        let urls = links(&self.text);
+        let single = urls.len() == 1;
+        let options = self.options(&settings.user_agents);
+        let status = match self.schedule_at {
+            Some(at) if at > now => Status::Scheduled,
+            _ if self.start_paused => Status::Paused,
+            _ => Status::Queued,
+        };
+        let network = if self.network_edited {
+            NetworkChoice::Own(NetworkRule {
+                avoid_metered: self.avoid_metered,
+                types: self.networks.iter().copied().collect(),
+            })
+        } else {
+            NetworkChoice::default()
+        };
+        urls.iter()
+            .map(|url| {
+                let name =
+                    files::from_url(url).map_or_else(|| "download".to_owned(), |n| files::sanitize(&n, "download"));
+                let mut d = Download::new(url.clone(), name, now);
+                d.connections = self.connections.clamp(1, 32);
+                d.speed_limit = self.speed_limit_kb * 1024;
+                d.network = network.clone();
+                d.storage = StorageTarget {
+                    kind: self.kind,
+                    dir_ref: self.dir_ref.clone(),
+                    sub_dir: None,
+                    category_subfolder: settings.category_subfolders && self.kind != StorageKind::Vault,
+                };
+                d.options = options.clone();
+                d.status = status;
+                d.scheduled_at = (status == Status::Scheduled).then_some(self.schedule_at).flatten();
+                if single {
+                    d.checksum = self.checksum();
+                    if self.name_edited && !self.file_name.trim().is_empty() {
+                        d.file_name = files::sanitize(&self.file_name, "download");
+                        d.user_named = true;
+                    }
+                    if let Some(p) = probe {
+                        self.apply_probe(&mut d, p, stream);
+                    }
+                }
+                d
+            })
+            .collect()
+    }
+
+    fn apply_probe(&self, d: &mut Download, p: &ProbeResult, stream: Option<&Stream>) {
+        d.final_url = Some(p.final_url.clone());
+        if !d.user_named {
+            let name = if self.file_name.trim().is_empty() {
+                &p.file_name
+            } else {
+                &self.file_name
+            };
+            d.file_name = files::sanitize(name, "download");
+        }
+        d.etag.clone_from(&p.etag);
+        d.last_modified.clone_from(&p.last_modified);
+        d.probed = true;
+        if let Some(s) = stream {
+            d.mime_type = Some(if s.dash { dash::MIME } else { hls::MIME }.to_owned());
+            d.resume_support = ResumeSupport::Supported;
+            d.stream = self.stream_choice(s);
+        } else {
+            d.mime_type.clone_from(&p.mime_type);
+            d.total_bytes = p.content_length;
+            d.resume_support = p.resume_support;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use super::*;
+
+    #[test]
+    fn links_expand_patterns_and_pick_addresses_out_of_text() {
+        let text = "https://x.com/a[1-3].jpg\n\nsee https://y.com/b.zip, thanks\nhttps://x.com/a1.jpg";
+        assert_eq!(
+            links(text),
+            [
+                "https://x.com/a1.jpg",
+                "https://x.com/a2.jpg",
+                "https://x.com/a3.jpg",
+                "https://y.com/b.zip"
+            ]
+        );
+    }
+
+    #[test]
+    fn options_read_the_fields() {
+        let settings = Settings::default();
+        let mut form = Form::new(&settings, "Platform/1", "");
+        form.agent = settings.user_agents.len();
+        form.custom_agent = " My/1 ".into();
+        form.auth_user = "ali".into();
+        form.auth_pass = "pw".into();
+        form.headers = "X-Token: abc\nbad line\n: no name".into();
+        let o = form.options(&settings.user_agents);
+        assert_eq!(o.user_agent.as_deref(), Some("My/1"));
+        assert_eq!(o.basic_auth.as_deref(), Some("ali:pw"));
+        assert_eq!(o.headers.len(), 1);
+        assert_eq!(o.headers["X-Token"], "abc");
+        assert_eq!(o.referer, None);
+    }
+
+    #[test]
+    fn one_link_carries_the_probe_and_several_do_not() {
+        let settings = Settings::default();
+        let probe = ProbeResult {
+            request_url: "https://x.com/f".into(),
+            final_url: "https://cdn.x.com/f.bin".into(),
+            http_code: 200,
+            content_length: Some(42),
+            resume_support: ResumeSupport::Supported,
+            file_name: "file.bin".into(),
+            mime_type: Some("application/octet-stream".into()),
+            etag: Some("\"v1\"".into()),
+            last_modified: None,
+            content_encoding: None,
+            user_agent: None,
+            bounded_ranges: false,
+            dropped_referer: false,
+        };
+        let mut form = Form::new(&settings, "P", "https://x.com/f");
+        form.checksum = "a".repeat(64);
+        form.start_paused = true;
+        let one = form.downloads(&settings, Some(&probe), None, 1000);
+        assert_eq!(one.len(), 1);
+        assert_eq!(one[0].file_name, "file.bin");
+        assert_eq!(one[0].total_bytes, Some(42));
+        assert_eq!(one[0].status, Status::Paused);
+        assert_eq!(one[0].checksum.as_ref().unwrap().kind, ChecksumType::Sha256);
+        assert!(single_reason(&probe).is_none());
+
+        form.text = "https://x.com/a.zip\nhttps://x.com/b.zip".into();
+        form.schedule_at = Some(5000);
+        let many = form.downloads(&settings, Some(&probe), None, 1000);
+        assert_eq!(many.len(), 2);
+        assert_eq!(many[1].file_name, "b.zip");
+        assert!(!many[1].probed && many[1].checksum.is_none());
+        assert_eq!(many[1].status, Status::Scheduled);
+        assert_eq!(many[1].scheduled_at, Some(5000));
+    }
+
+    #[test]
+    fn stream_names_get_the_container_extension() {
+        assert_eq!(with_extension("master.m3u8", "mp4"), "master.mp4");
+        assert_eq!(with_extension("", "ts"), "video.ts");
+        assert_eq!(with_extension("clip", "mp4"), "clip.mp4");
+    }
+}

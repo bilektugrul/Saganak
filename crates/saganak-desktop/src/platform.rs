@@ -74,3 +74,12 @@ pub fn show_in_folder(path: &Path) {
     arg.push(path);
     let _ = Command::new("explorer.exe").arg(arg).spawn();
 }
+
+/// Opens a web address in the default browser.
+pub fn open_url(url: &str) {
+    if url.starts_with("http://") || url.starts_with("https://") {
+        let _ = Command::new("rundll32.exe")
+            .args(["url.dll,FileProtocolHandler", url])
+            .spawn();
+    }
+}

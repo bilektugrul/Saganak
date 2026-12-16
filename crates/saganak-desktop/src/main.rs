@@ -1,5 +1,7 @@
 #![windows_subsystem = "windows"]
 
+mod add;
+mod adding;
 mod app;
 mod clipboard;
 mod list;
@@ -65,7 +67,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let primary = lang.split(['-', '_']).next().unwrap_or_default().to_ascii_lowercase();
     let _ = slint::select_bundled_translation(&primary);
     let window = AppWindow::new()?;
-    let _presenter = app::Presenter::install(&window, service.clone(), rt.handle().clone(), &primary);
+    let default_dir = platform::default_download_dir(settings.hide_default_folder);
+    let _presenter = app::Presenter::install(&window, service.clone(), rt.handle().clone(), &primary, default_dir);
     window.run()?;
     rt.block_on(service.shutdown());
     Ok(())

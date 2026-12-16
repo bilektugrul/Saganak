@@ -17,11 +17,13 @@ saganak-media.workspace = true
 saganak-net.workspace = true
 saganak-service.workspace = true
 saganak-store.workspace = true
+saganak-stream.workspace = true
 slint.workspace = true
 tokio.workspace = true
 jiff.workspace = true
 arboard.workspace = true
 sys-locale.workspace = true
+rfd.workspace = true
 
 [build-dependencies]
 slint-build.workspace = true

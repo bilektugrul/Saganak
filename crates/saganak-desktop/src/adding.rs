@@ -1,0 +1,656 @@
+//! Runs the add window: checks the link as it is typed, keeps the choices, queues the downloads.
+
+use std::cell::{Cell, RefCell};
+use std::path::PathBuf;
+use std::time::Duration;
+
+use saganak_domain::agents;
+use saganak_domain::checksum::ChecksumType;
+use saganak_domain::download::StorageKind;
+use saganak_domain::format::{self, DurationUnits};
+use saganak_domain::network::NetType;
+use saganak_domain::request::{StreamChoice, Subtitle};
+use saganak_domain::settings::Settings;
+use saganak_net::{DownloadError, ProbeResult};
+use saganak_service::DownloadService;
+use saganak_stream::Stream;
+use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+
+use crate::add::{self, Form, SingleReason};
+use crate::app::later;
+use crate::{AddState, AppWindow, Pick};
+
+/// What a link check found.
+enum Found {
+    File(ProbeResult),
+    Stream(ProbeResult, Box<Stream>),
+    Failed(DownloadError),
+}
+
+/// A download offered from outside the window: the browser extension or a dropped link.
+#[derive(Default)]
+pub struct Request {
+    pub text: String,
+    pub file_name: Option<String>,
+    pub source: Option<String>,
+    pub choice: Option<StreamChoice>,
+}
+
+struct State {
+    probe: Option<ProbeResult>,
+    stream: Option<Stream>,
+    name_edited: bool,
+    network_edited: bool,
+    kind: StorageKind,
+    dir_ref: Option<String>,
+    schedule_at: Option<i64>,
+    choice: Option<StreamChoice>,
+    audio: Option<Vec<String>>,
+    subtitles: Vec<Subtitle>,
+    subtitle_options: Vec<Subtitle>,
+}
+
+impl Default for State {
+    fn default() -> Self {
+        Self {
+            probe: None,
+            stream: None,
+            name_edited: false,
+            network_edited: false,
+            kind: StorageKind::Default,
+            dir_ref: None,
+            schedule_at: None,
+            choice: None,
+            audio: None,
+            subtitles: Vec::new(),
+            subtitle_options: Vec::new(),
+        }
+    }
+}
+
+pub struct AddView {
+    window: slint::Weak<AppWindow>,
+    service: DownloadService,
+    rt: tokio::runtime::Handle,
+    default_dir: PathBuf,
+    turkish: bool,
+    state: RefCell<State>,
+    /// Each check gets a number; a result for an older one is dropped.
+    generation: Cell<u64>,
+    debounce: slint::Timer,
+}
+
+fn now_ms() -> i64 {
+    jiff::Timestamp::now().as_millisecond()
+}
+
+fn picks(items: impl Iterator<Item = (String, bool)>) -> ModelRc<Pick> {
+    ModelRc::new(VecModel::from(
+        items
+            .map(|(text, checked)| Pick {
+                text: text.into(),
+                checked,
+            })
+            .collect::<Vec<_>>(),
+    ))
+}
+
+impl AddView {
+    pub fn new(
+        window: &AppWindow,
+        service: DownloadService,
+        rt: tokio::runtime::Handle,
+        default_dir: PathBuf,
+        language: &str,
+    ) -> Self {
+        Self {
+            window: window.as_weak(),
+            service,
+            rt,
+            default_dir,
+            turkish: language == "tr",
+            state: RefCell::default(),
+            generation: Cell::new(0),
+            debounce: slint::Timer::default(),
+        }
+    }
+
+    fn settings(&self) -> Settings {
+        self.service.settings()
+    }
+
+    pub fn open(&self, request: Request, decimal: char) {
+        let Some(w) = self.window.upgrade() else { return };
+        let settings = self.settings();
+        let form = Form::new(&settings, agents::for_platform("Windows"), &request.text);
+        *self.state.borrow_mut() = State {
+            kind: form.kind,
+            dir_ref: form.dir_ref.clone(),
+            name_edited: request.file_name.is_some(),
+            subtitles: request
+                .choice
+                .as_ref()
+                .map_or_else(Default::default, |c| c.subtitles.clone()),
+            choice: request.choice,
+            audio: None,
+            ..State::default()
+        };
+        let a = w.global::<AddState>();
+        a.set_text(request.text.into());
+        a.set_file_name(request.file_name.unwrap_or_default().into());
+        a.set_source(request.source.unwrap_or_default().into());
+        a.set_connections(i32::from(form.connections));
+        a.set_start_paused(false);
+        a.set_schedule_label(SharedString::new());
+        a.set_advanced(false);
+        a.set_avoid_metered(form.avoid_metered);
+        a.set_wired(form.networks.contains(&NetType::Wired));
+        a.set_wifi(form.networks.contains(&NetType::Wifi));
+        a.set_speed_limit(SharedString::new());
+        let mut names: Vec<SharedString> = settings.user_agents.iter().map(|u| u.name.as_str().into()).collect();
+        names.push(self.custom_label());
+        a.set_agents(ModelRc::new(VecModel::from(names)));
+        a.set_agent(i32::try_from(form.agent).unwrap_or(0));
+        a.set_custom_agent(form.custom_agent.into());
+        for set in [
+            AddState::set_referer,
+            AddState::set_cookies,
+            AddState::set_auth_user,
+            AddState::set_auth_pass,
+            AddState::set_headers,
+            AddState::set_checksum,
+            AddState::set_checksum_kind,
+        ] {
+            set(&a, SharedString::new());
+        }
+        self.show_location(&w);
+        self.clear_probe(&w);
+        w.set_adding(true);
+        self.text_edited(decimal);
+    }
+
+    fn custom_label(&self) -> SharedString {
+        if self.turkish { "Özel".into() } else { "Custom".into() }
+    }
+
+    fn show_location(&self, w: &AppWindow) {
+        let s = self.state.borrow();
+        let dir = match (s.kind, &s.dir_ref) {
+            (StorageKind::Path, Some(dir)) => dir.clone(),
+            _ => self.default_dir.display().to_string(),
+        };
+        w.global::<AddState>().set_location(dir.into());
+    }
+
+    fn clear_probe(&self, w: &AppWindow) {
+        let a = w.global::<AddState>();
+        a.set_probe_state(0);
+        a.set_single_reason(0);
+        a.set_accept_no_resume(false);
+        a.set_audio(picks(std::iter::empty()));
+        a.set_subtitles(picks(std::iter::empty()));
+        let mut s = self.state.borrow_mut();
+        s.probe = None;
+        s.stream = None;
+    }
+
+    fn links(&self) -> Vec<String> {
+        self.window
+            .upgrade()
+            .map_or_else(Default::default, |w| add::links(&w.global::<AddState>().get_text()))
+    }
+
+    /// The links changed: the count is shown and a single link is checked after a pause in typing.
+    pub fn text_edited(&self, decimal: char) {
+        let Some(w) = self.window.upgrade() else { return };
+        let links = self.links();
+        w.global::<AddState>()
+            .set_link_count(i32::try_from(links.len()).unwrap_or(i32::MAX));
+        self.generation.set(self.generation.get() + 1);
+        self.clear_probe(&w);
+        if links.len() == 1 {
+            self.schedule_probe(decimal);
+        } else {
+            self.debounce.stop();
+        }
+    }
+
+    fn schedule_probe(&self, decimal: char) {
+        self.debounce
+            .start(slint::TimerMode::SingleShot, Duration::from_millis(500), move || {
+                crate::app::with_adding(|v| v.probe(decimal));
+            });
+    }
+
+    /// Request options changed; a single link is checked again.
+    pub fn options_edited(&self, decimal: char) {
+        if self.links().len() == 1 {
+            self.generation.set(self.generation.get() + 1);
+            self.schedule_probe(decimal);
+        }
+    }
+
+    fn form(&self, w: &AppWindow) -> Form {
+        let a = w.global::<AddState>();
+        let settings = self.settings();
+        let s = self.state.borrow();
+        let mut networks = Vec::new();
+        if a.get_wired() {
+            networks.push(NetType::Wired);
+        }
+        if a.get_wifi() {
+            networks.push(NetType::Wifi);
+        }
+        networks.push(NetType::Cellular);
+        Form {
+            text: a.get_text().into(),
+            file_name: a.get_file_name().into(),
+            name_edited: s.name_edited,
+            connections: u16::try_from(a.get_connections()).unwrap_or(settings.default_connections),
+            kind: s.kind,
+            dir_ref: s.dir_ref.clone(),
+            speed_limit_kb: a.get_speed_limit().trim().parse().unwrap_or(0),
+            schedule_at: s.schedule_at,
+            start_paused: a.get_start_paused(),
+            network_edited: s.network_edited,
+            avoid_metered: a.get_avoid_metered(),
+            networks,
+            agent: usize::try_from(a.get_agent()).unwrap_or(0),
+            custom_agent: a.get_custom_agent().into(),
+            referer: a.get_referer().into(),
+            cookies: a.get_cookies().into(),
+            auth_user: a.get_auth_user().into(),
+            auth_pass: a.get_auth_pass().into(),
+            headers: a.get_headers().into(),
+            checksum: a.get_checksum().into(),
+            choice: s.choice.clone(),
+            audio: s.audio.clone(),
+            subtitles: s.subtitles.clone(),
+        }
+    }
+
+    fn probe(&self, decimal: char) {
+        let Some(w) = self.window.upgrade() else { return };
+        let links = self.links();
+        let [url] = links.as_slice() else { return };
+        let form = self.form(&w);
+        let options = form.options(&self.settings().user_agents);
+        let choice = form.probe_choice();
+        let generation = self.generation.get();
+        w.global::<AddState>().set_probe_state(1);
+        let service = self.service.clone();
+        let url = url.clone();
+        self.rt.spawn(async move {
+            let found = match service.probe(&url, &options).await {
+                Err(e) => Found::Failed(e),
+                Ok(p) if add::is_stream_link(&p) => {
+                    match service.probe_stream(&p.final_url, &options, Some(&choice)).await {
+                        Ok(Some(stream)) => Found::Stream(p, Box::new(stream)),
+                        _ => Found::File(p),
+                    }
+                }
+                Ok(p) => Found::File(p),
+            };
+            later(move |app| app.adding().found(generation, found, decimal));
+        });
+    }
+
+    fn found(&self, generation: u64, found: Found, decimal: char) {
+        if generation != self.generation.get() {
+            return;
+        }
+        let Some(w) = self.window.upgrade() else { return };
+        let a = w.global::<AddState>();
+        match found {
+            Found::Failed(e) => {
+                let (kind, code) = match &e {
+                    DownloadError::Challenge { code, .. } => (1, *code),
+                    DownloadError::Http {
+                        code: code @ (401 | 403 | 404 | 410),
+                        ..
+                    } => (2, *code),
+                    DownloadError::Http { code, .. } => (3, *code),
+                    _ => (0, 0),
+                };
+                a.set_probe_error_kind(kind);
+                a.set_probe_code(i32::from(code));
+                a.set_probe_error(e.to_string().into());
+                a.set_challenge(kind == 1);
+                a.set_probe_state(2);
+            }
+            Found::File(p) => {
+                self.take_identity(&a, &p);
+                a.set_resume(match p.resume_support {
+                    saganak_domain::download::ResumeSupport::Supported => 0,
+                    saganak_domain::download::ResumeSupport::NotSupported => 1,
+                    saganak_domain::download::ResumeSupport::Unknown => 2,
+                });
+                a.set_size(
+                    p.content_length
+                        .map_or_else(Default::default, |n| format::bytes(n, decimal))
+                        .into(),
+                );
+                a.set_mime(p.mime_type.clone().unwrap_or_default().into());
+                a.set_single_reason(match add::single_reason(&p) {
+                    None => 0,
+                    Some(SingleReason::NoRange) => 1,
+                    Some(SingleReason::UnknownSize) => 2,
+                    Some(SingleReason::Encoded) => 3,
+                });
+                if !self.state.borrow().name_edited {
+                    a.set_file_name(p.file_name.as_str().into());
+                }
+                self.state.borrow_mut().probe = Some(p);
+                a.set_probe_state(3);
+            }
+            Found::Stream(p, stream) => {
+                self.take_identity(&a, &p);
+                self.show_stream(&a, &stream, decimal);
+                if !self.state.borrow().name_edited {
+                    a.set_file_name(add::with_extension(&p.file_name, stream.extension()).into());
+                }
+                let mut s = self.state.borrow_mut();
+                s.probe = Some(p);
+                s.stream = Some(*stream);
+                drop(s);
+                a.set_single_reason(0);
+                a.set_probe_state(4);
+            }
+        }
+    }
+
+    /// The server only took another identity or no referrer; the download must use the same.
+    fn take_identity(&self, a: &AddState<'_>, p: &ProbeResult) {
+        if p.dropped_referer {
+            a.set_referer(SharedString::new());
+        }
+        if let Some(ua) = &p.user_agent {
+            a.set_agent(i32::try_from(self.settings().user_agents.len()).unwrap_or(0));
+            a.set_custom_agent(ua.as_str().into());
+        }
+    }
+
+    fn show_stream(&self, a: &AddState<'_>, stream: &Stream, decimal: char) {
+        let form_subs = {
+            let s = self.state.borrow();
+            let sent = s.choice.as_ref().map_or_else(Default::default, |c| c.subtitles.clone());
+            if sent.is_empty() {
+                stream.subtitle_options.iter().map(add::domain_subtitle).collect()
+            } else {
+                sent
+            }
+        };
+        {
+            let mut s = self.state.borrow_mut();
+            if s.subtitles.is_empty() && s.choice.as_ref().is_none_or(|c| c.subtitles.is_empty()) {
+                s.subtitles = form_subs.iter().filter(|x| x.is_default).cloned().collect();
+            }
+            s.subtitle_options = form_subs;
+        }
+        let video = &stream.video;
+        let seconds = video.media.duration();
+        let units = if self.turkish {
+            DurationUnits {
+                day: "g",
+                hour: "sa",
+                minute: "dk",
+                second: "sn",
+            }
+        } else {
+            DurationUnits {
+                day: "d",
+                hour: "h",
+                minute: "m",
+                second: "s",
+            }
+        };
+        a.set_dash(stream.dash);
+        let audio = self.state.borrow().audio.clone();
+        a.set_stream_size(
+            add::stream_estimate(stream, audio.as_deref())
+                .map_or_else(Default::default, |n| format::bytes(n, decimal))
+                .into(),
+        );
+        a.set_stream_resolution(video.resolution.clone().unwrap_or_default().replace('x', "×").into());
+        a.set_stream_bitrate(
+            if video.bandwidth > 0 {
+                format::speed(video.bandwidth / 8, true, decimal)
+            } else {
+                String::new()
+            }
+            .into(),
+        );
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let secs = seconds as u64;
+        a.set_stream_duration(
+            if secs > 0 {
+                format::duration(secs, units)
+            } else {
+                String::new()
+            }
+            .into(),
+        );
+        a.set_stream_segments(i32::try_from(video.media.segments.len()).unwrap_or(i32::MAX));
+        a.set_stream_format(stream.extension().to_uppercase().into());
+        a.set_audio_count(i32::try_from(stream.audio.len()).unwrap_or(0));
+        a.set_can_mux(stream.can_mux);
+        self.refresh_picks(a, stream);
+    }
+
+    fn refresh_picks(&self, a: &AddState<'_>, stream: &Stream) {
+        let s = self.state.borrow();
+        let audio_on = |name: &String| s.audio.as_ref().is_none_or(|on| on.contains(name));
+        a.set_audio(picks(stream.audio_options.iter().map(|n| (n.clone(), audio_on(n)))));
+        a.set_subtitles(picks(s.subtitle_options.iter().enumerate().map(|(i, sub)| {
+            let label = sub
+                .label
+                .clone()
+                .or_else(|| sub.language.clone())
+                .unwrap_or_else(|| format!("#{}", i + 1));
+            (label, s.subtitles.contains(sub))
+        })));
+    }
+
+    pub fn toggle_audio(&self, index: usize, on: bool, decimal: char) {
+        let Some(w) = self.window.upgrade() else { return };
+        let Some(stream) = self.state.borrow().stream.clone() else {
+            return;
+        };
+        let Some(name) = stream.audio_options.get(index).cloned() else {
+            return;
+        };
+        {
+            let mut s = self.state.borrow_mut();
+            let mut now = s.audio.clone().unwrap_or_else(|| stream.audio_options.clone());
+            if on {
+                if !now.contains(&name) {
+                    now.push(name);
+                }
+            } else {
+                now.retain(|n| *n != name);
+            }
+            if !now.is_empty() {
+                s.audio = (now.len() < stream.audio_options.len()).then_some(now);
+            }
+        }
+        let a = w.global::<AddState>();
+        self.refresh_picks(&a, &stream);
+        let audio = self.state.borrow().audio.clone();
+        a.set_stream_size(
+            add::stream_estimate(&stream, audio.as_deref())
+                .map_or_else(Default::default, |n| format::bytes(n, decimal))
+                .into(),
+        );
+    }
+
+    pub fn toggle_subtitle(&self, index: usize, on: bool) {
+        let Some(w) = self.window.upgrade() else { return };
+        {
+            let mut s = self.state.borrow_mut();
+            let Some(sub) = s.subtitle_options.get(index).cloned() else {
+                return;
+            };
+            s.subtitles.retain(|x| *x != sub);
+            if on {
+                s.subtitles.push(sub);
+            }
+        }
+        if let Some(stream) = self.state.borrow().stream.clone() {
+            self.refresh_picks(&w.global::<AddState>(), &stream);
+        }
+    }
+
+    pub fn name_edited(&self) {
+        self.state.borrow_mut().name_edited = true;
+    }
+
+    pub fn network_edited(&self) {
+        self.state.borrow_mut().network_edited = true;
+    }
+
+    pub fn checksum_edited(&self) {
+        let Some(w) = self.window.upgrade() else { return };
+        let a = w.global::<AddState>();
+        let kind = ChecksumType::guess(&a.get_checksum()).map_or_else(Default::default, |k| k.as_str().to_owned());
+        a.set_checksum_kind(kind.into());
+    }
+
+    pub fn paste(&self, decimal: char) {
+        let Some(w) = self.window.upgrade() else { return };
+        if let Some(text) = crate::clipboard::text() {
+            w.global::<AddState>().set_text(text.into());
+            self.text_edited(decimal);
+        }
+    }
+
+    pub fn change_location(&self) {
+        let Some(w) = self.window.upgrade() else { return };
+        let start = w.global::<AddState>().get_location().to_string();
+        let picked = rfd::FileDialog::new().set_directory(start).pick_folder();
+        if let Some(dir) = picked {
+            let mut s = self.state.borrow_mut();
+            s.kind = StorageKind::Path;
+            s.dir_ref = Some(dir.display().to_string());
+            drop(s);
+            self.show_location(&w);
+        }
+    }
+
+    pub fn open_schedule(&self) {
+        let Some(w) = self.window.upgrade() else { return };
+        let tz = jiff::tz::TimeZone::system();
+        let at = self
+            .state
+            .borrow()
+            .schedule_at
+            .and_then(|ms| jiff::Timestamp::from_millisecond(ms).ok())
+            .map_or_else(
+                || {
+                    let now = jiff::Timestamp::now().to_zoned(tz.clone());
+                    now.checked_add(jiff::Span::new().hours(1)).unwrap_or(now)
+                },
+                |t| t.to_zoned(tz.clone()),
+            );
+        w.set_schedule_date(at.strftime("%d.%m.%Y").to_string().into());
+        w.set_schedule_time(
+            if self.state.borrow().schedule_at.is_some() {
+                at.strftime("%H:%M").to_string()
+            } else {
+                at.strftime("%H:00").to_string()
+            }
+            .into(),
+        );
+        w.set_schedule_invalid(false);
+        w.set_scheduling(true);
+    }
+
+    pub fn schedule_picked(&self) {
+        let Some(w) = self.window.upgrade() else { return };
+        match parse_schedule(&w.get_schedule_date(), &w.get_schedule_time()) {
+            Some(ms) => {
+                self.state.borrow_mut().schedule_at = Some(ms);
+                w.global::<AddState>()
+                    .set_schedule_label(format!("{} {}", w.get_schedule_date(), w.get_schedule_time()).into());
+                w.set_scheduling(false);
+            }
+            None => w.set_schedule_invalid(true),
+        }
+    }
+
+    pub fn schedule_cleared(&self) {
+        let Some(w) = self.window.upgrade() else { return };
+        self.state.borrow_mut().schedule_at = None;
+        w.global::<AddState>().set_schedule_label(SharedString::new());
+        w.set_scheduling(false);
+    }
+
+    pub fn verify(&self) {
+        if let [url] = self.links().as_slice() {
+            crate::platform::open_url(url);
+        }
+    }
+
+    pub fn submit(&self) {
+        let Some(w) = self.window.upgrade() else { return };
+        let form = self.form(&w);
+        let settings = self.settings();
+        let downloads = {
+            let s = self.state.borrow();
+            form.downloads(&settings, s.probe.as_ref(), s.stream.as_ref(), now_ms())
+        };
+        if downloads.is_empty() {
+            return;
+        }
+        self.service.enqueue(downloads);
+        self.close();
+    }
+
+    pub fn close(&self) {
+        self.generation.set(self.generation.get() + 1);
+        self.debounce.stop();
+        if let Some(w) = self.window.upgrade() {
+            w.set_adding(false);
+            w.set_scheduling(false);
+        }
+    }
+}
+
+/// `DD.MM.YYYY` and `HH:MM` in local time, as epoch milliseconds.
+fn parse_schedule(date: &str, time: &str) -> Option<i64> {
+    let mut d = date.trim().split('.').map(|p| p.trim().parse::<i32>().ok());
+    let (day, month, year) = (d.next()??, d.next()??, d.next()??);
+    let mut t = time.trim().split(':').map(|p| p.trim().parse::<i32>().ok());
+    let (hour, minute) = (t.next()??, t.next().flatten().unwrap_or(0));
+    let dt = jiff::civil::DateTime::new(
+        i16::try_from(year).ok()?,
+        i8::try_from(month).ok()?,
+        i8::try_from(day).ok()?,
+        i8::try_from(hour).ok()?,
+        i8::try_from(minute).ok()?,
+        0,
+        0,
+    )
+    .ok()?;
+    Some(
+        dt.to_zoned(jiff::tz::TimeZone::system())
+            .ok()?
+            .timestamp()
+            .as_millisecond(),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_schedule;
+
+    #[test]
+    fn schedule_times_parse_in_local_time() {
+        assert!(parse_schedule("16.12.2026", "21:30").is_some());
+        assert!(parse_schedule("31.02.2026", "10:00").is_none());
+        assert!(parse_schedule("16.12.2026", "25:00").is_none());
+        assert!(parse_schedule("bad", "10:00").is_none());
+        let a = parse_schedule("16.12.2026", "21:00").unwrap_or_default();
+        let b = parse_schedule("16.12.2026", "22:00").unwrap_or_default();
+        assert_eq!(b - a, 3_600_000);
+    }
+}

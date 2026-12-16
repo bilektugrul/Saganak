@@ -3,8 +3,9 @@ import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Icon, Button, ButtonKind, Divider } from "components.slint";
 import { DownloadsPane, DownloadRow, Labels } from "downloads.slint";
+import { AddDialog, AddState, Pick, ScheduleDialog } from "add.slint";
 
-export { Theme, Icons, Labels, DownloadRow }
+export { Theme, Icons, Labels, DownloadRow, AddState, Pick }
 
 component RailItem inherits Rectangle {
     in property <string> text;
@@ -54,6 +55,8 @@ export struct DeleteChoice {
 
 /// A modal dialog drawn over a scrim.
 component Dialog inherits Rectangle {
+    width: 100%;
+    height: 100%;
     in property <image> icon;
     in property <string> title;
     in property <string> confirm-text;
@@ -148,6 +151,15 @@ export component AppWindow inherits Window {
     callback clipboard-ignore();
     callback paste-shortcut();
 
+    // The add window and its schedule picker.
+    in-out property <bool> adding;
+    in-out property <bool> scheduling;
+    in-out property <string> schedule-date;
+    in-out property <string> schedule-time;
+    in property <bool> schedule-invalid;
+    callback schedule-picked();
+    callback schedule-cleared();
+
     // Dialogs: the downloads they act on are kept by the presenter.
     in-out property <int> delete-count;
     in-out property <int> delete-mode;
@@ -170,6 +182,7 @@ export component AppWindow inherits Window {
     keys := FocusScope {
         key-pressed(e) => {
             if (e.modifiers.control && (e.text == "n" || e.text == "N")) { root.add(""); return accept; }
+            if (e.text == Key.Escape && root.adding) { AddState.cancel(); return accept; }
             if (e.modifiers.control && (e.text == "v" || e.text == "V")) { root.paste-shortcut(); return accept; }
             if (e.modifiers.control && (e.text == "a" || e.text == "A")) { root.select-all(); return accept; }
             if (e.modifiers.control && (e.text == "f" || e.text == "F")) {
@@ -268,6 +281,17 @@ export component AppWindow inherits Window {
             }
             }
         }
+    }
+
+    if root.adding: AddDialog { }
+
+    if root.scheduling: ScheduleDialog {
+        date <=> root.schedule-date;
+        time <=> root.schedule-time;
+        invalid: root.schedule-invalid;
+        picked => { root.schedule-picked(); }
+        cleared => { root.schedule-cleared(); }
+        dismissed => { root.scheduling = false; }
     }
 
     if root.delete-count > 0: Dialog {

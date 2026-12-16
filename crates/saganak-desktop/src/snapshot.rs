@@ -15,9 +15,9 @@ use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferTyp
 use slint::platform::{Platform, WindowAdapter};
 use slint::{ComponentHandle, ModelRc, VecModel};
 
-use crate::AppWindow;
 use crate::app::{apply_settings, ui_row};
 use crate::list::{self, Formats};
+use crate::{AddState, AppWindow, Pick};
 
 struct Headless(Rc<MinimalSoftwareWindow>);
 
@@ -172,4 +172,56 @@ fn renders_the_main_window() {
         en,
     );
     save(&window, "list-light.png", 1180, 760);
+    render_add(&app, &window);
+}
+
+fn render_add(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    slint::select_bundled_translation("tr").unwrap();
+    apply_settings(
+        app,
+        &Settings {
+            theme_mode: ThemeMode::Dark,
+            ..Settings::default()
+        },
+    );
+    let a = app.global::<AddState>();
+    a.set_text("http://127.0.0.1:8099/master.m3u8".into());
+    a.set_link_count(1);
+    a.set_probe_state(4);
+    a.set_stream_size("1,91 MB".into());
+    a.set_stream_resolution("640×360".into());
+    a.set_stream_bitrate("800 Kbit/s".into());
+    a.set_stream_duration("20 sn".into());
+    a.set_stream_segments(5);
+    a.set_stream_format("MP4".into());
+    a.set_can_mux(true);
+    let picks = |names: &[(&str, bool)]| {
+        ModelRc::new(VecModel::from(
+            names
+                .iter()
+                .map(|(t, c)| Pick {
+                    text: (*t).into(),
+                    checked: *c,
+                })
+                .collect::<Vec<_>>(),
+        ))
+    };
+    a.set_audio(picks(&[("Turkish", true), ("Original", true)]));
+    a.set_subtitles(picks(&[("Turkish", true), ("English", false)]));
+    a.set_file_name("master.mp4".into());
+    a.set_connections(8);
+    a.set_location(r"C:\Users\Ali\Downloads\Sağanak".into());
+    let agents: Vec<slint::SharedString> = ["Windows (Chrome)".into(), "Özel".into()].into();
+    a.set_agents(ModelRc::new(VecModel::from(agents)));
+    app.set_adding(true);
+    save(window, "add-stream.png", 640, 900);
+
+    a.set_probe_state(3);
+    a.set_resume(1);
+    a.set_size("8,00 MB".into());
+    a.set_mime("application/octet-stream".into());
+    a.set_single_reason(1);
+    a.set_file_name("file.bin".into());
+    a.set_advanced(true);
+    save(window, "add-file.png", 640, 1400);
 }

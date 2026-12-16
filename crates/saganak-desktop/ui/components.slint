@@ -53,6 +53,8 @@ export component Button inherits Rectangle {
     in property <string> text;
     in property <image> icon;
     in property <bool> has-icon: false;
+    in property <image> trailing-icon;
+    in property <bool> has-trailing: false;
     in property <ButtonKind> kind: ButtonKind.text;
     in property <bool> enabled: true;
     callback clicked();
@@ -93,6 +95,12 @@ export component Button inherits Rectangle {
             font-size: Type.label-large;
             font-weight: Type.medium;
             vertical-alignment: center;
+        }
+        if root.has-trailing: Icon {
+            size: 18px;
+            y: (parent.height - self.height) / 2;
+            source: root.trailing-icon;
+            colorize: root.content;
         }
     }
     touch := TouchArea {
@@ -341,4 +349,313 @@ export component ContextMenu inherits PopupWindow {
 export component Card inherits Rectangle {
     border-radius: Theme.radius-large;
     background: Theme.surface-container-low;
+}
+
+/// An outlined text field with a floating label, as in Material 3.
+export component TextField inherits Rectangle {
+    in property <string> label;
+    in-out property <string> text;
+    in property <string> placeholder;
+    in property <bool> multiline;
+    in property <bool> password;
+    in property <bool> enabled: true;
+    in property <string> supporting;
+    in property <bool> error;
+    in property <image> trailing-icon;
+    in property <bool> has-trailing: false;
+    in property <string> trailing-tooltip;
+    in property <length> min-lines-height: 24px;
+    callback edited(string);
+    callback trailing-clicked();
+    callback accepted();
+    out property <bool> has-focus: input.has-focus;
+    property <bool> floated: root.has-focus || root.text != "";
+    property <color> accent: root.error ? Theme.error : Theme.primary;
+    public function focus-input() { input.focus(); }
+    min-height: box.min-height + (root.supporting != "" ? 20px : 0);
+    preferred-height: box.preferred-height + (root.supporting != "" ? 20px : 0);
+    box := Rectangle {
+        y: 0;
+        height: root.height - (root.supporting != "" ? 20px : 0);
+        min-height: max(56px, input.preferred-height + 32px);
+        preferred-height: max(56px, input.preferred-height + 32px);
+        border-radius: 4px;
+        border-width: root.has-focus ? 2px : 1px;
+        border-color: !root.enabled ? Theme.on-surface.with-alpha(0.12)
+            : root.has-focus || root.error ? root.accent
+            : area.has-hover ? Theme.on-surface : Theme.outline;
+        area := TouchArea {
+            mouse-cursor: MouseCursor.text;
+            clicked => { input.focus(); }
+        }
+        input := TextInput {
+            x: 16px;
+            y: root.multiline ? 16px : (parent.height - self.height) / 2;
+            width: parent.width - 32px - (root.has-trailing ? 40px : 0);
+            height: root.multiline ? max(root.min-lines-height, self.preferred-height) : self.preferred-height;
+            text <=> root.text;
+            accessible-label: root.label;
+            enabled: root.enabled;
+            single-line: !root.multiline;
+            wrap: root.multiline ? word-wrap : no-wrap;
+            input-type: root.password ? InputType.password : InputType.text;
+            color: root.enabled ? Theme.on-surface : Theme.on-surface.with-alpha(0.38);
+            selection-background-color: Theme.primary.with-alpha(0.3);
+            selection-foreground-color: Theme.on-surface;
+            font-size: Type.body-large;
+            edited => { root.edited(self.text); }
+            accepted => { root.accepted(); }
+        }
+        if root.placeholder != "" && root.text == "" && root.has-focus: Text {
+            x: input.x;
+            y: input.y;
+            text: root.placeholder;
+            color: Theme.on-surface-variant;
+            font-size: Type.body-large;
+        }
+        if root.has-trailing: IconButton {
+            x: parent.width - self.width - 4px;
+            y: (parent.height - self.height) / 2;
+            icon: root.trailing-icon;
+            tooltip: root.trailing-tooltip;
+            clicked => { root.trailing-clicked(); }
+        }
+        if root.label != "": Rectangle {
+            x: 12px;
+            y: root.floated ? -self.height / 2 : (root.multiline ? 16px : (parent.height - self.height) / 2);
+            width: label-text.preferred-width + 8px;
+            height: label-text.preferred-height;
+            background: root.floated ? Theme.surface-container-high : transparent;
+            label-text := Text {
+                text: root.label;
+                color: !root.enabled ? Theme.on-surface.with-alpha(0.38)
+                    : root.has-focus || root.error ? root.accent : Theme.on-surface-variant;
+                font-size: root.floated ? Type.body-small : Type.body-large;
+            }
+            animate y { duration: 120ms; }
+        }
+    }
+    if root.supporting != "": Text {
+        x: 16px;
+        y: box.height + 4px;
+        width: parent.width - 32px;
+        text: root.supporting;
+        color: root.error ? Theme.error : Theme.on-surface-variant;
+        font-size: Type.body-small;
+        overflow: elide;
+    }
+}
+
+/// A small check box with its label, as in desktop dialogs.
+export component CheckRow inherits Rectangle {
+    in property <string> text;
+    in-out property <bool> checked;
+    in property <bool> enabled: true;
+    in property <color> content: Theme.on-surface;
+    callback toggled(bool);
+    height: 40px;
+    min-width: row.preferred-width;
+    preferred-width: row.preferred-width;
+    accessible-role: checkbox;
+    accessible-checked: root.checked;
+    accessible-label: root.text;
+    row := HorizontalLayout {
+        spacing: 4px;
+        padding-right: 8px;
+        Rectangle {
+            width: 40px;
+            StateLayer {
+                width: 40px;
+                height: 40px;
+                border-radius: 20px;
+                hovered: touch.has-hover && root.enabled;
+                pressed: touch.pressed && root.enabled;
+                tint: root.checked ? Theme.primary : root.content;
+            }
+            Rectangle {
+                width: 18px;
+                height: 18px;
+                border-radius: 2px;
+                border-width: root.checked ? 0 : 2px;
+                border-color: root.enabled ? root.content.with-alpha(0.7) : root.content.with-alpha(0.38);
+                background: root.checked ? (root.enabled ? Theme.primary : root.content.with-alpha(0.38)) : transparent;
+                if root.checked: Icon {
+                    size: 18px;
+                    source: Icons.check;
+                    colorize: Theme.on-primary;
+                }
+            }
+        }
+        Text {
+            text: root.text;
+            color: root.enabled ? root.content : root.content.with-alpha(0.38);
+            font-size: Type.body-medium;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+    }
+}
+
+/// A Material 3 slider over whole numbers.
+export component Slider inherits Rectangle {
+    in property <int> minimum: 0;
+    in property <int> maximum: 100;
+    in-out property <int> value;
+    in property <bool> enabled: true;
+    callback changed(int);
+    property <float> fraction: (root.value - root.minimum) / max(1, root.maximum - root.minimum);
+    property <length> track-width: root.width - 8px;
+    height: 44px;
+    min-width: 120px;
+    accessible-role: slider;
+    accessible-value: root.value;
+    accessible-value-minimum: root.minimum;
+    accessible-value-maximum: root.maximum;
+    Rectangle {
+        x: 4px;
+        y: (parent.height - self.height) / 2;
+        width: max(0px, root.track-width * root.fraction - 6px);
+        height: 16px;
+        border-radius: 8px;
+        background: root.enabled ? Theme.primary : Theme.on-surface.with-alpha(0.38);
+    }
+    Rectangle {
+        x: 4px + root.track-width * root.fraction + 6px;
+        y: (parent.height - self.height) / 2;
+        width: max(0px, root.track-width * (1 - root.fraction) - 6px);
+        height: 16px;
+        border-radius: 8px;
+        background: root.enabled ? Theme.secondary-container : Theme.on-surface.with-alpha(0.12);
+    }
+    Rectangle {
+        x: 4px + root.track-width * root.fraction - self.width / 2;
+        y: (parent.height - self.height) / 2;
+        width: 4px;
+        height: 44px;
+        border-radius: 2px;
+        background: root.enabled ? Theme.primary : Theme.on-surface.with-alpha(0.38);
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        function set(x: length) {
+            let v = Math.round(root.minimum + clamp((x - 4px) / root.track-width, 0, 1) * (root.maximum - root.minimum));
+            if (v != root.value) {
+                root.value = v;
+                root.changed(v);
+            }
+        }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { self.set(self.mouse-x); }
+        }
+        moved => { if (self.pressed) { self.set(self.mouse-x); } }
+    }
+}
+
+/// An outlined field that opens a list of choices.
+export component Dropdown inherits Rectangle {
+    in property <string> label;
+    in property <[string]> options;
+    in-out property <int> current;
+    callback picked(int);
+    height: 56px;
+    accessible-role: combobox;
+    accessible-label: root.label;
+    accessible-value: root.options[root.current];
+    Rectangle {
+        border-radius: 4px;
+        border-width: 1px;
+        border-color: touch.has-hover ? Theme.on-surface : Theme.outline;
+        Text {
+            x: 16px;
+            width: parent.width - 56px;
+            height: parent.height;
+            text: root.options[root.current];
+            color: Theme.on-surface;
+            font-size: Type.body-large;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Icon {
+            x: parent.width - self.width - 12px;
+            source: Icons.arrow-drop-down;
+            colorize: Theme.on-surface-variant;
+        }
+        Rectangle {
+            x: 12px;
+            y: -self.height / 2;
+            width: label-text.preferred-width + 8px;
+            height: label-text.preferred-height;
+            background: Theme.surface-container-high;
+            label-text := Text {
+                text: root.label;
+                color: Theme.on-surface-variant;
+                font-size: Type.body-small;
+            }
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { menu.show(); }
+    }
+    menu := PopupWindow {
+        y: root.height;
+        width: root.width;
+        Rectangle {
+            background: Theme.surface-container;
+            border-radius: 4px;
+            drop-shadow-blur: 8px;
+            drop-shadow-offset-y: 2px;
+            drop-shadow-color: #00000040;
+            VerticalLayout {
+                padding-top: 8px;
+                padding-bottom: 8px;
+                for option[i] in root.options: Rectangle {
+                    height: 48px;
+                    background: i == root.current ? Theme.on-surface.with-alpha(0.08) : transparent;
+                    StateLayer {
+                        hovered: option-touch.has-hover;
+                        pressed: option-touch.pressed;
+                    }
+                    Text {
+                        x: 12px;
+                        text: option;
+                        color: Theme.on-surface;
+                        font-size: Type.label-large;
+                        vertical-alignment: center;
+                    }
+                    option-touch := TouchArea {
+                        clicked => {
+                            root.current = i;
+                            root.picked(i);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// An indeterminate circular progress indicator.
+export component Spinner inherits Rectangle {
+    in property <length> size: 20px;
+    width: root.size;
+    height: root.size;
+    Path {
+        width: root.size;
+        height: root.size;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: Theme.primary;
+        stroke-width: 2.5px;
+        commands: "M 12 2.5 A 9.5 9.5 0 1 1 2.5 12";
+        transform-rotation: mod(animation-tick() / 1ms, 1000) * 0.36deg;
+    }
 }

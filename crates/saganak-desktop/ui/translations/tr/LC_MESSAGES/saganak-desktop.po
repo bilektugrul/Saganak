@@ -4,6 +4,158 @@ msgstr ""
 "Language: tr\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+msgctxt "AddDialog"
+msgid "Add to queue, don't start now"
+msgstr "Kuyruğa ekle, şimdi başlatma"
+
+msgctxt "AddDialog"
+msgid "Advanced options"
+msgstr "Gelişmiş seçenekler"
+
+msgctxt "AddDialog"
+msgid "Analyzing link…"
+msgstr "Bağlantı analiz ediliyor…"
+
+msgctxt "AddDialog"
+msgid "Bot check required"
+msgstr "Robot doğrulaması gerekiyor"
+
+msgctxt "AddDialog"
+msgid "Cancel"
+msgstr "İptal"
+
+msgctxt "AddDialog"
+msgid "Change"
+msgstr "Değiştir"
+
+msgctxt "AddDialog"
+msgid "Connections"
+msgstr "Bağlantı sayısı"
+
+msgctxt "AddDialog"
+msgid "Download"
+msgstr "İndir"
+
+msgctxt "AddDialog"
+msgid "Download {n} file"
+msgid_plural "Download {n} files"
+msgstr[0] "{n} dosyayı indir"
+msgstr[1] "{n} dosyayı indir"
+
+msgctxt "AddDialog"
+msgid "File name"
+msgstr "Dosya adı"
+
+msgctxt "AddDialog"
+msgid "Link(s)"
+msgstr "Bağlantı(lar)"
+
+msgctxt "AddDialog"
+msgid "Multi-connection download is not supported"
+msgstr "Çok bağlantılı indirme desteklenmiyor"
+
+msgctxt "AddDialog"
+msgid "New download"
+msgstr "Yeni indirme"
+
+msgctxt "AddDialog"
+msgid "Open the check"
+msgstr "Doğrulamayı aç"
+
+msgctxt "AddDialog"
+msgid "Paste"
+msgstr "Yapıştır"
+
+msgctxt "AddDialog"
+msgid "Retry"
+msgstr "Yeniden dene"
+
+msgctxt "AddDialog"
+msgid "Schedule"
+msgstr "Zamanla"
+
+msgctxt "AddDialog"
+msgid "Sent from: {}"
+msgstr "Gönderen sayfa: {}"
+
+msgctxt "AddDialog"
+msgid "Starts: {}"
+msgstr "Başlangıç: {}"
+
+msgctxt "AddDialog"
+msgid "The link may have expired; refresh the link"
+msgstr "Bağlantının süresi dolmuş olabilir; bağlantıyı yenileyin"
+
+msgctxt "AddDialog"
+msgid "The server does not allow requesting the file in parts (HTTP Range); it will be downloaded over a single connection."
+msgstr "Sunucu dosyanın parça parça istenmesine (HTTP Range) izin vermiyor; tek bağlantıyla indirilecek."
+
+msgctxt "AddDialog"
+msgid "The server does not report the file size, so it cannot be split; it will be downloaded over a single connection."
+msgstr "Sunucu dosya boyutunu bildirmiyor; parçalara bölünemediği için tek bağlantıyla indirilecek."
+
+msgctxt "AddDialog"
+msgid "The server returned an error"
+msgstr "Sunucu hata döndürdü"
+
+msgctxt "AddDialog"
+msgid "The server sends the file compressed, so byte positions are unknown; it will be downloaded over a single connection."
+msgstr "Sunucu dosyayı sıkıştırarak gönderiyor; bayt konumları belli olmadığı için tek bağlantıyla indirilecek."
+
+msgctxt "AddDialog"
+msgid "{n} link found"
+msgid_plural "{n} links found"
+msgstr[0] "{n} bağlantı bulundu"
+msgstr[1] "{n} bağlantı bulundu"
+
+msgctxt "Advanced"
+msgid "Connection rule for this download"
+msgstr "Bu indirmenin bağlantı kuralı"
+
+msgctxt "Advanced"
+msgid "Don't download on metered connections"
+msgstr "Sayaçlı bağlantıda indirme yapma"
+
+msgctxt "Advanced"
+msgid "Empty or 0 = unlimited"
+msgstr "Boş ya da 0 = sınırsız"
+
+msgctxt "Advanced"
+msgid "Expected checksum (MD5/SHA)"
+msgstr "Beklenen özet (MD5/SHA)"
+
+msgctxt "Advanced"
+msgid "Extra headers (Name: value)"
+msgstr "Ek başlıklar (Ad: değer)"
+
+msgctxt "Advanced"
+msgid "Password"
+msgstr "Parola"
+
+msgctxt "Advanced"
+msgid "Speed limit (KB/s)"
+msgstr "Hız sınırı (KB/s)"
+
+msgctxt "Advanced"
+msgid "The file is verified against it when done"
+msgstr "Bitince dosya bu özetle doğrulanır"
+
+msgctxt "Advanced"
+msgid "User agent"
+msgstr "Kullanıcı ajanı (User-Agent)"
+
+msgctxt "Advanced"
+msgid "Username"
+msgstr "Kullanıcı adı"
+
+msgctxt "Advanced"
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+msgctxt "Advanced"
+msgid "Wired"
+msgstr "Kablolu"
+
 msgctxt "AppWindow"
 msgid "Can't be resumed"
 msgstr "Devam edemeyecek"
@@ -87,6 +239,14 @@ msgstr "İndirme sıfırdan başlayacak."
 msgctxt "AppWindow"
 msgid "The downloaded {} will be deleted and the download will start over."
 msgstr "İndirilen {} silinecek ve indirme sıfırdan başlayacak."
+
+msgctxt "AppWindow"
+msgid "The servers of these {} downloads do not support resuming. If you stop, the {} downloaded so far is lost and the downloads start over later."
+msgstr "Bu {} indirmenin sunucusu kaldığı yerden devam etmeyi desteklemiyor. Durdurursanız indirilen {} kaybolur ve indirmeler sonra baştan başlar."
+
+msgctxt "AppWindow"
+msgid "This server does not support resuming. If you stop, the {} downloaded so far is lost and the download starts over later."
+msgstr "Bu sunucu kaldığı yerden devam etmeyi desteklemiyor. Durdurursanız indirilen {} kaybolur ve indirme sonra baştan başlar."
 
 msgctxt "Dialog"
 msgid "Cancel"
@@ -264,6 +424,10 @@ msgctxt "DownloadsPane"
 msgid "There is a link on the clipboard"
 msgstr "Panoda bir bağlantı var"
 
+msgctxt "DownloadsPane"
+msgid "{} selected"
+msgstr "{} seçili"
+
 msgctxt "Labels"
 msgid "All"
 msgstr "Tümü"
@@ -390,14 +554,100 @@ msgid_plural "{n} connections"
 msgstr[0] "{n} bağlantı"
 msgstr[1] "{n} bağlantı"
 
-msgctxt "AppWindow"
-msgid "This server does not support resuming. If you stop, the {} downloaded so far is lost and the download starts over later."
-msgstr "Bu sunucu kaldığı yerden devam etmeyi desteklemiyor. Durdurursanız indirilen {} kaybolur ve indirme sonra baştan başlar."
+msgctxt "ProbeCard"
+msgid "I understand, download anyway"
+msgstr "Anladım, yine de indir"
 
-msgctxt "AppWindow"
-msgid "The servers of these {} downloads do not support resuming. If you stop, the {} downloaded so far is lost and the downloads start over later."
-msgstr "Bu {} indirmenin sunucusu kaldığı yerden devam etmeyi desteklemiyor. Durdurursanız indirilen {} kaybolur ve indirmeler sonra baştan başlar."
+msgctxt "ProbeCard"
+msgid "Resume support unknown"
+msgstr "Devam desteği belirsiz"
 
-msgctxt "DownloadsPane"
-msgid "{} selected"
-msgstr "{} seçili"
+msgctxt "ProbeCard"
+msgid "Resuming is NOT supported"
+msgstr "Kaldığı yerden devam DESTEKLENMİYOR"
+
+msgctxt "ProbeCard"
+msgid "Resuming is supported"
+msgstr "Kaldığı yerden devam destekleniyor"
+
+msgctxt "ProbeCard"
+msgid "Size unknown"
+msgstr "Boyut bilinmiyor"
+
+msgctxt "ProbeCard"
+msgid "The server did not answer clearly. The download will still be attempted."
+msgstr "Sunucu net yanıt vermedi. İndirme yine de denenir."
+
+msgctxt "ProbeCard"
+msgid "The server rejects range requests. Only one connection is used; if the connection drops or you pause, the download starts over."
+msgstr "Sunucu aralık isteklerini kabul etmiyor. Yalnızca tek bağlantı kullanılır; bağlantı koparsa veya duraklatırsanız indirme baştan başlar."
+
+msgctxt "ProbeCard"
+msgid "You can pause and resume, and speed it up with multiple connections."
+msgstr "Duraklatıp sürdürebilir, çok bağlantıyla hızlandırabilirsiniz."
+
+msgctxt "ScheduleDialog"
+msgid "Cancel"
+msgstr "İptal"
+
+msgctxt "ScheduleDialog"
+msgid "Clear"
+msgstr "Temizle"
+
+msgctxt "ScheduleDialog"
+msgid "Date (DD.MM.YYYY)"
+msgstr "Tarih (GG.AA.YYYY)"
+
+msgctxt "ScheduleDialog"
+msgid "OK"
+msgstr "Tamam"
+
+msgctxt "ScheduleDialog"
+msgid "Schedule"
+msgstr "Zamanla"
+
+msgctxt "ScheduleDialog"
+msgid "Time (HH:MM)"
+msgstr "Saat (SS:DD)"
+
+msgctxt "StreamCard"
+msgid "Audio tracks"
+msgstr "Ses izleri"
+
+msgctxt "StreamCard"
+msgid "DASH stream"
+msgstr "DASH akışı"
+
+msgctxt "StreamCard"
+msgid "Embedding subtitles needs ffmpeg."
+msgstr "Altyazıları gömmek için ffmpeg gerekli."
+
+msgctxt "StreamCard"
+msgid "HLS stream"
+msgstr "HLS akışı"
+
+msgctxt "StreamCard"
+msgid "Resuming is supported; pieces are downloaded over multiple connections."
+msgstr "Kaldığı yerden devam edilebilir; parçalar çok bağlantıyla indirilir."
+
+msgctxt "StreamCard"
+msgid "Size unknown"
+msgstr "Boyut bilinmiyor"
+
+msgctxt "StreamCard"
+msgid "Subtitles (embedded in the video)"
+msgstr "Altyazılar (videonun içine gömülür)"
+
+msgctxt "StreamCard"
+msgid "{n} piece"
+msgid_plural "{n} pieces"
+msgstr[0] "{n} parça"
+msgstr[1] "{n} parça"
+
+msgctxt "StreamCard"
+msgid "{} separate audio tracks; merged with the video after download."
+msgstr "{} ayrı ses izi; indirince görüntüyle birleştirilir."
+
+msgctxt "StreamCard"
+msgid "~{}"
+msgstr "~{}"

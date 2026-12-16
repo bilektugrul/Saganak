@@ -12,10 +12,11 @@ use saganak_domain::settings::{DeleteMode, Settings};
 use saganak_service::{DownloadService, LiveStats, ServiceEvent};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
+use crate::adding::{AddView, Request};
 use crate::list::{self, Formats, ListFilter, StatusFilter};
 use crate::platform::{open_file, show_in_folder};
 use crate::theme::{self, Rgb};
-use crate::{AppWindow, DownloadRow, SegmentBar, Theme};
+use crate::{AddState, AppWindow, DownloadRow, SegmentBar, Theme};
 
 thread_local! {
     static PRESENTER: RefCell<Option<Rc<Presenter>>> = const { RefCell::new(None) };
@@ -29,8 +30,13 @@ fn with_presenter(f: impl FnOnce(&Rc<Presenter>)) {
     }
 }
 
+/// Runs `f` with the add window's presenter.
+pub fn with_adding(f: impl FnOnce(&AddView)) {
+    with_presenter(|p| f(&p.adding));
+}
+
 /// Asks the interface thread to run `f` with the presenter.
-fn later(f: impl FnOnce(&Rc<Presenter>) + Send + 'static) {
+pub fn later(f: impl FnOnce(&Rc<Presenter>) + Send + 'static) {
     let _ = slint::invoke_from_event_loop(move || with_presenter(f));
 }
 
@@ -55,6 +61,7 @@ pub struct Presenter {
     state: RefCell<ListState>,
     rows: Rc<VecModel<DownloadRow>>,
     settings: RefCell<Settings>,
+    adding: AddView,
 }
 
 fn color(c: Rgb) -> slint::Color {
@@ -148,16 +155,28 @@ pub fn apply_settings(w: &AppWindow, s: &Settings) {
     w.set_sort_order(list::sort_index(s.sort_order));
 }
 
+type On = Rc<dyn Fn(&dyn Fn(&Rc<Presenter>))>;
+
+/// Binds a window callback to a presenter method; the presenter is reached through a weak handle.
+macro_rules! bind {
+    ($target:expr, $on:expr, $setter:ident, |$p:ident $(, $arg:ident : $ty:ty)*| $body:expr) => {{
+        let on = Rc::clone($on);
+        $target.$setter(move |$($arg: $ty),*| on(&|$p: &Rc<Presenter>| { $body; }));
+    }};
+}
+
 impl Presenter {
     pub fn install(
         window: &AppWindow,
         service: DownloadService,
         rt: tokio::runtime::Handle,
         language: &str,
+        default_dir: PathBuf,
     ) -> Rc<Self> {
         let rows = Rc::new(VecModel::default());
         window.set_rows(ModelRc::from(Rc::clone(&rows)));
         let settings = service.settings();
+        let (service_for_add, rt_for_add) = (service.clone(), rt.clone());
         let p = Rc::new(Self {
             window: window.as_weak(),
             service,
@@ -166,6 +185,7 @@ impl Presenter {
             state: RefCell::default(),
             rows,
             settings: RefCell::new(settings),
+            adding: AddView::new(window, service_for_add, rt_for_add, default_dir, language),
         });
         PRESENTER.with(|cell| *cell.borrow_mut() = Some(Rc::clone(&p)));
         p.connect(window);
@@ -174,6 +194,14 @@ impl Presenter {
         p.refresh();
         p.listen();
         p
+    }
+
+    pub fn adding(&self) -> &AddView {
+        &self.adding
+    }
+
+    fn decimal(&self) -> char {
+        self.formats().0
     }
 
     fn window(&self) -> Option<AppWindow> {
@@ -470,24 +498,18 @@ impl Presenter {
                 f(&p);
             }
         };
-        let on = Rc::new(on);
-        macro_rules! bind {
-            ($setter:ident, |$p:ident $(, $arg:ident : $ty:ty)*| $body:expr) => {{
-                let on = Rc::clone(&on);
-                w.$setter(move |$($arg: $ty),*| on(&|$p: &Rc<Presenter>| { $body; }));
-            }};
-        }
-        bind!(on_toggle_select, |p, id: i32| p.toggle(id_of(id)));
-        bind!(on_primary_action, |p, id: i32| p.primary_action(id_of(id)));
-        bind!(on_row_menu, |p, id: i32, action: SharedString| p
+        let on: On = Rc::new(on);
+        bind!(w, &on, on_toggle_select, |p, id: i32| p.toggle(id_of(id)));
+        bind!(w, &on, on_primary_action, |p, id: i32| p.primary_action(id_of(id)));
+        bind!(w, &on, on_row_menu, |p, id: i32, action: SharedString| p
             .row_menu(id_of(id), &action));
-        bind!(on_select_all, |p| {
+        bind!(w, &on, on_select_all, |p| {
             let ids: Vec<DownloadId> = p.state.borrow().shown.keys().copied().collect();
             p.state.borrow_mut().selection.extend(ids);
             p.refresh();
         });
-        bind!(on_clear_selection, |p| p.clear_selection());
-        bind!(on_selection_action, |p, action: SharedString| {
+        bind!(w, &on, on_clear_selection, |p| p.clear_selection());
+        bind!(w, &on, on_selection_action, |p, action: SharedString| {
             let ids = p.selection();
             match action.as_str() {
                 "resume" => {
@@ -503,45 +525,54 @@ impl Presenter {
                 _ => {}
             }
         });
-        bind!(on_set_category, |p, c: i32| {
+        bind!(w, &on, on_set_category, |p, c: i32| {
             p.state.borrow_mut().filter.category = list::category_at(c);
             if let Some(w) = p.window() {
                 w.set_category_filter(c);
             }
             p.refresh();
         });
-        bind!(on_set_status, |p, s: i32| {
+        bind!(w, &on, on_set_status, |p, s: i32| {
             p.state.borrow_mut().filter.status = StatusFilter::from_index(s);
             if let Some(w) = p.window() {
                 w.set_status_filter(s);
             }
             p.refresh();
         });
-        bind!(on_set_sort, |p, s: i32| {
+        bind!(w, &on, on_set_sort, |p, s: i32| {
             p.service.update_settings(|x| x.sort_order = list::sort_at(s));
         });
-        bind!(on_query_edited, |p, q: SharedString| {
+        bind!(w, &on, on_query_edited, |p, q: SharedString| {
             p.state.borrow_mut().filter.query = q.to_string();
             p.refresh();
         });
-        bind!(on_more_action, |p, action: SharedString| match action.as_str() {
-            "resume-all" => p.service.resume_all(),
-            "pause-all" => p.service.pause_all(false),
-            "clear-completed" => {
-                let ids: Vec<DownloadId> = p
-                    .state
-                    .borrow()
-                    .items
-                    .iter()
-                    .filter(|d| d.status == Status::Completed)
-                    .map(|d| d.id)
-                    .collect();
-                let service = p.service.clone();
-                p.rt.spawn(async move { service.delete(&ids, DeleteMode::Record).await });
+        bind!(
+            w,
+            &on,
+            on_more_action,
+            |p, action: SharedString| match action.as_str() {
+                "resume-all" => p.service.resume_all(),
+                "pause-all" => p.service.pause_all(false),
+                "clear-completed" => {
+                    let ids: Vec<DownloadId> = p
+                        .state
+                        .borrow()
+                        .items
+                        .iter()
+                        .filter(|d| d.status == Status::Completed)
+                        .map(|d| d.id)
+                        .collect();
+                    let service = p.service.clone();
+                    p.rt.spawn(async move { service.delete(&ids, DeleteMode::Record).await });
+                }
+                _ => {}
             }
-            _ => {}
-        });
-        bind!(on_delete_confirmed, |p, mode: i32| {
+        );
+        Self::connect_dialogs(w, &on);
+    }
+
+    fn connect_dialogs(w: &AppWindow, on: &On) {
+        bind!(w, on, on_delete_confirmed, |p, mode: i32| {
             let ids = p.take_pending();
             let mode = match mode {
                 1 => DeleteMode::RecordAndFiles,
@@ -552,16 +583,60 @@ impl Presenter {
             let service = p.service.clone();
             p.rt.spawn(async move { service.delete(&ids, mode).await });
         });
-        bind!(on_restart_confirmed, |p| {
+        bind!(w, on, on_restart_confirmed, |p| {
             let ids = p.take_pending();
             p.clear_selection();
             let service = p.service.clone();
             p.rt.spawn(async move { service.restart(&ids).await });
         });
-        bind!(on_pause_confirmed, |p| {
+        bind!(w, on, on_pause_confirmed, |p| {
             let ids = p.take_pending();
             p.service.pause(&ids);
         });
-        bind!(on_dialog_dismissed, |p| drop(p.take_pending()));
+        bind!(w, on, on_dialog_dismissed, |p| drop(p.take_pending()));
+        bind!(w, on, on_add, |p, text: SharedString| p.adding.open(
+            Request {
+                text: text.to_string(),
+                ..Request::default()
+            },
+            p.decimal()
+        ));
+        bind!(w, on, on_paste_shortcut, |p| {
+            let text = crate::clipboard::text().unwrap_or_default();
+            let links = crate::add::links(&text);
+            p.adding.open(
+                Request {
+                    text: links.join("\n"),
+                    ..Request::default()
+                },
+                p.decimal(),
+            );
+        });
+        bind!(w, on, on_schedule_picked, |p| p.adding.schedule_picked());
+        bind!(w, on, on_schedule_cleared, |p| p.adding.schedule_cleared());
+        Self::connect_add(&w.global::<AddState>(), on);
+    }
+
+    fn connect_add(a: &AddState<'_>, on: &On) {
+        bind!(a, on, on_text_edited, |p| p.adding.text_edited(p.decimal()));
+        bind!(a, on, on_name_edited, |p| p.adding.name_edited());
+        bind!(a, on, on_options_edited, |p| p.adding.options_edited(p.decimal()));
+        bind!(a, on, on_network_edited, |p| p.adding.network_edited());
+        bind!(a, on, on_checksum_edited, |p| p.adding.checksum_edited());
+        bind!(a, on, on_paste, |p| p.adding.paste(p.decimal()));
+        bind!(a, on, on_retry, |p| p.adding.options_edited(p.decimal()));
+        bind!(a, on, on_verify, |p| p.adding.verify());
+        bind!(a, on, on_change_location, |p| p.adding.change_location());
+        bind!(a, on, on_pick_schedule, |p| p.adding.open_schedule());
+        bind!(a, on, on_toggle_audio, |p, i: i32, on: bool| p.adding.toggle_audio(
+            usize::try_from(i).unwrap_or(0),
+            on,
+            p.decimal()
+        ));
+        bind!(a, on, on_toggle_subtitle, |p, i: i32, on: bool| p
+            .adding
+            .toggle_subtitle(usize::try_from(i).unwrap_or(0), on));
+        bind!(a, on, on_submit, |p| p.adding.submit());
+        bind!(a, on, on_cancel, |p| p.adding.close());
     }
 }
