@@ -6,13 +6,15 @@ mod host;
 mod meter;
 mod plan;
 mod sink;
+mod sources;
 mod space;
 mod throttle;
 
-pub use downloader::{DownloadSpec, DownloaderOptions, Hooks, SegmentInfo, SegmentedDownloader};
+pub use downloader::{DownloadSpec, DownloaderOptions, Hooks, SegmentInfo, SegmentedDownloader, SourceInfo};
 pub use events::EngineEvent;
 pub use host::{GatePermit, HostLimits, RateGate, now_ms, remember_connection_limit};
 pub use meter::{SlowdownDetector, SpeedMeter, eta_seconds};
 pub use sink::{FileSink, MemorySink, Sink};
+pub use sources::{LinkRefresher, RefreshedLink, SAMPLE_LEN, Sample, Source, check_same_file, fetch_sample};
 pub use space::{available_space, ensure_space};
 pub use throttle::Throttle;

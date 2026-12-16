@@ -34,5 +34,14 @@ pub enum EngineEvent {
         max_attempts: u32,
     },
     RestartingFromZero,
+    /// A mirror (or the link itself) kept failing or served something else, so other addresses carry on.
+    SourceDropped {
+        host: String,
+        reason: String,
+    },
+    /// The link stopped working and a fresh one for the same file took its place.
+    LinkRefreshed {
+        host: String,
+    },
     CheckpointFailed(String),
 }

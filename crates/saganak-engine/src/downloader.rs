@@ -7,13 +7,14 @@ use saganak_domain::download::ResumeSupport;
 use saganak_domain::request::RequestOptions;
 use saganak_domain::segments::SegmentState;
 use saganak_net::headers::{self, content_range};
-use saganak_net::{DownloadError, HttpClient, NetCause, RangeRequest};
+use saganak_net::{DownloadError, HttpClient, NetCause, Prober, RangeRequest};
 use tokio::sync::watch;
 use tokio::task::JoinSet;
 
 use crate::events::EngineEvent;
 use crate::plan::{Plan, Seg};
 use crate::sink::Sink;
+use crate::sources::{LinkRefresher, Source};
 use crate::throttle::Throttle;
 
 const MIN_BOUNDED_CHUNK: u64 = 1 << 20;
@@ -30,6 +31,8 @@ const PLAIN_MIN_SAMPLE_BYTES: u64 = 512 * 1024;
 const PLAIN_RATE_MIN: Duration = Duration::from_millis(100);
 const PLAIN_FACTOR: u64 = 2;
 const MAX_WORKERS: u16 = 64;
+/// Failed tries in a row, without data, before a mirror is dropped.
+const SOURCE_STRIKES: u32 = 3;
 
 /// What to download and how hard to try.
 #[derive(Clone, Debug)]
@@ -47,6 +50,8 @@ pub struct DownloadSpec {
     pub max_retries: u32,
     /// Ask for at most this many bytes per request; for servers that send a page for open-ended requests.
     pub bounded_chunk: Option<u64>,
+    /// Other addresses already checked to serve the same file; requests are spread over them.
+    pub mirrors: Vec<Source>,
 }
 
 impl DownloadSpec {
@@ -62,6 +67,7 @@ impl DownloadSpec {
             min_split: 512 * 1024,
             max_retries: 8,
             bounded_chunk: None,
+            mirrors: Vec::new(),
         }
     }
 
@@ -85,6 +91,8 @@ pub struct DownloaderOptions {
     pub throttles: Vec<Arc<Throttle>>,
     /// Downloads wait while this is `false`.
     pub network: Option<watch::Receiver<bool>>,
+    /// Asked for a new address when the link stops working (401, 403, 404, 410).
+    pub refresher: Option<LinkRefresher>,
 }
 
 impl Default for DownloaderOptions {
@@ -94,6 +102,7 @@ impl Default for DownloaderOptions {
             restart_if_not_resumable: true,
             throttles: Vec::new(),
             network: None,
+            refresher: None,
         }
     }
 }
@@ -127,6 +136,38 @@ pub struct SegmentInfo {
     pub worker: Option<usize>,
 }
 
+/// An address the file comes from, as the screen shows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SourceInfo {
+    pub host: String,
+    pub busy: usize,
+    pub delivered: u64,
+    pub dropped: bool,
+    pub last_error: Option<String>,
+}
+
+struct SourceSlot {
+    source: Source,
+    busy: usize,
+    delivered: u64,
+    strikes: u32,
+    dropped: bool,
+    last_error: Option<String>,
+}
+
+impl SourceSlot {
+    const fn new(source: Source) -> Self {
+        Self {
+            source,
+            busy: 0,
+            delivered: 0,
+            strikes: 0,
+            dropped: false,
+            last_error: None,
+        }
+    }
+}
+
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Default)]
 struct State {
@@ -153,9 +194,32 @@ struct State {
     plain_started: Option<Instant>,
     /// The plain stream's state when ranged connections began, so both are measured over the same time.
     plain_base: Option<(Instant, u64)>,
+    /// The link itself first, then the mirrors.
+    sources: Vec<SourceSlot>,
+    /// Goes up each time the link is refreshed.
+    link_generation: u64,
+    refresh_failed_at: Option<u64>,
 }
 
 impl State {
+    /// The free address with the fewest requests; the plain request only goes to the link itself.
+    fn pick_source(&mut self, plain: bool) -> Option<(usize, Source)> {
+        let index = if plain {
+            (!self.sources[0].dropped).then_some(0)?
+        } else {
+            (0..self.sources.len())
+                .filter(|i| !self.sources[*i].dropped)
+                .min_by_key(|i| (self.sources[*i].busy, *i))?
+        };
+        let slot = &mut self.sources[index];
+        slot.busy += 1;
+        Some((index, slot.source.clone()))
+    }
+
+    fn live_sources(&self) -> usize {
+        self.sources.iter().filter(|s| !s.dropped).count()
+    }
+
     const fn server_limit(&self) -> usize {
         if self.refused_any { self.peak_receiving } else { 0 }
     }
@@ -270,6 +334,8 @@ struct Shared {
     options: DownloaderOptions,
     hooks: Hooks,
     state: Mutex<State>,
+    /// One link refresh at a time.
+    refreshing: tokio::sync::Mutex<()>,
     /// Writers hold it shared while they reserve and write; a checkpoint holds it alone, so saved positions are
     /// always on disk.
     io: RwLock<()>,
@@ -300,7 +366,17 @@ impl SegmentedDownloader {
             spec.connections,
             spec.min_split,
         );
+        let primary = Source {
+            url: spec.url.clone(),
+            options: spec.options.clone(),
+            validator: spec.validator(),
+        };
+        let sources = std::iter::once(primary)
+            .chain(spec.mirrors.iter().cloned())
+            .map(SourceSlot::new)
+            .collect();
         let state = State {
+            sources,
             downloaded: plan.downloaded(),
             plan,
             known_total: spec.total,
@@ -315,6 +391,7 @@ impl SegmentedDownloader {
                 options,
                 hooks,
                 state: Mutex::new(state),
+                refreshing: tokio::sync::Mutex::new(()),
                 io: RwLock::new(()),
             }),
         }
@@ -343,6 +420,21 @@ impl SegmentedDownloader {
 
     pub fn segments(&self) -> Vec<SegmentState> {
         self.shared.lock().plan.snapshot()
+    }
+
+    pub fn sources(&self) -> Vec<SourceInfo> {
+        self.shared
+            .lock()
+            .sources
+            .iter()
+            .map(|s| SourceInfo {
+                host: s.source.host(),
+                busy: s.busy,
+                delivered: s.delivered,
+                dropped: s.dropped,
+                last_error: s.last_error.clone(),
+            })
+            .collect()
     }
 
     pub fn segment_infos(&self) -> Vec<SegmentInfo> {
@@ -690,6 +782,90 @@ impl Shared {
         Ok(false)
     }
 
+    /// Decides what an address's error means. A link that expired is refreshed when possible; an address that keeps
+    /// failing, or serves something else, is dropped while another works. Either way the part retries elsewhere.
+    async fn source_failed(&self, index: usize, generation: u64, error: DownloadError) -> DownloadError {
+        if matches!(error, DownloadError::Storage(_)) || self.is_connection_refusal(&error) {
+            return error;
+        }
+        if index == 0 && error.is_link_expired() && self.refresh_link(generation).await {
+            return DownloadError::network("The link expired and was refreshed", NetCause::Other);
+        }
+        let event = {
+            let mut st = self.lock();
+            let live = st.live_sources();
+            let slot = &mut st.sources[index];
+            slot.last_error = Some(error.to_string());
+            if slot.dropped {
+                // Another connection already gave this address up.
+                None
+            } else {
+                slot.strikes += 1;
+                let hopeless = !error.is_retryable() || error.is_link_expired() || slot.strikes >= SOURCE_STRIKES;
+                if !(hopeless && live > 1) {
+                    return error;
+                }
+                slot.dropped = true;
+                Some(EngineEvent::SourceDropped {
+                    host: slot.source.host(),
+                    reason: error.to_string(),
+                })
+            }
+        };
+        self.emit_opt(event);
+        DownloadError::network(format!("{error}; trying another address"), NetCause::Other)
+    }
+
+    /// Asks for a fresh link once per expiry; it's used only if it serves a file of the same size with ranges.
+    async fn refresh_link(&self, generation: u64) -> bool {
+        let Some(refresher) = self.options.refresher.clone() else {
+            return false;
+        };
+        let _one_at_a_time = self.refreshing.lock().await;
+        {
+            let st = self.lock();
+            if st.link_generation != generation {
+                return true;
+            }
+            if st.refresh_failed_at == Some(generation) {
+                return false;
+            }
+        }
+        let fresh = refresher().await;
+        let checked = match fresh {
+            Some(link) => {
+                let options = link.options.unwrap_or_else(|| self.spec.options.clone());
+                let probe = Prober::new(self.client.clone()).probe(&link.url, &options).await;
+                probe
+                    .ok()
+                    .filter(|p| p.content_length == self.spec.total)
+                    .map(|p| Source {
+                        validator: p.etag.filter(|e| headers::is_strong_etag(e)).or(p.last_modified),
+                        url: p.final_url,
+                        options,
+                    })
+            }
+            None => None,
+        };
+        let event = {
+            let mut st = self.lock();
+            let Some(source) = checked else {
+                st.refresh_failed_at = Some(generation);
+                return false;
+            };
+            st.link_generation += 1;
+            let slot = &mut st.sources[0];
+            let host = source.host();
+            slot.source = source;
+            slot.dropped = false;
+            slot.strikes = 0;
+            slot.last_error = None;
+            EngineEvent::LinkRefreshed { host }
+        };
+        self.emit(&event);
+        true
+    }
+
     fn reset_to_start(&self, start: u64) {
         let _io = self.io.write().unwrap_or_else(PoisonError::into_inner);
         let mut st = self.lock();
@@ -716,14 +892,45 @@ impl Shared {
             // and serve a plain one at browser speed. Its reply runs to the end, and normal servers let it go once
             // its share is read.
             let plain = !bounded && can_segment && seg.pos == 0 && seg.start == 0 && !range_penalty;
-            seg.plain = plain;
             let worker = seg.worker;
             let (from, to) = (seg.pos, seg.end);
+            let plain = plain && !st.sources[0].dropped;
+            if let Some(seg) = st.plan.get_mut(start) {
+                seg.plain = plain;
+            }
             if plain {
                 st.plain_worker = worker;
             }
             (from, to, plain, chunk)
         };
+        let (index, source, generation) = {
+            let mut st = self.lock();
+            let generation = st.link_generation;
+            let (index, source) = st
+                .pick_source(plain)
+                .ok_or_else(|| DownloadError::Unknown("No address for the file works any more".into()))?;
+            (index, source, generation)
+        };
+        let result = self.stream_from(start, index, &source, from, to, plain, chunk).await;
+        self.lock().sources[index].busy -= 1;
+        match result {
+            Err(error) => Err(self.source_failed(index, generation, error).await),
+            ok => ok,
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn stream_from(
+        &self,
+        start: u64,
+        index: usize,
+        source: &Source,
+        from: u64,
+        to: Option<u64>,
+        plain: bool,
+        chunk: u64,
+    ) -> Result<bool, DownloadError> {
+        let can_segment = self.spec.can_segment();
         let bounded = self.spec.bounded_chunk.is_some() && can_segment;
         let send_range = (can_segment || from > 0) && !plain;
         // Open-ended, so a connection finishing its part can read on from the same reply. Some servers answer an
@@ -740,22 +947,23 @@ impl Shared {
             RangeRequest {
                 first: from,
                 last: if open_ended { None } else { last },
-                if_range: self.spec.validator(),
+                if_range: source.validator.clone(),
             }
         });
-        let request = self.client.get(&self.spec.url, &self.spec.options, range.as_ref());
+        let request = self.client.get(&source.url, &source.options, range.as_ref());
         let response = {
             self.lock().in_flight += 1;
             let _in_flight = InFlight(self);
             self.client.send(request).await?
         };
-        self.handle_response(start, response, from, send_range, asked.unwrap_or(chunk))
+        self.handle_response(start, index, response, from, send_range, asked.unwrap_or(chunk))
             .await
     }
 
     async fn handle_response(
         &self,
         start: u64,
+        source: usize,
         mut response: Response,
         from: u64,
         sent_range: bool,
@@ -812,7 +1020,7 @@ impl Shared {
         let _receiving = Receiving { shared: self, start };
         self.emit(&EngineEvent::ConnectionOpened { segment: start, code });
         self.emit_opt(event);
-        self.read_body(start, &mut response, to_end).await
+        self.read_body(start, source, &mut response, to_end).await
     }
 
     /// Checks a 206 reply; returns whether it runs to the end of the file.
@@ -892,7 +1100,13 @@ impl Shared {
         Ok(())
     }
 
-    async fn read_body(&self, start: u64, response: &mut Response, to_end: bool) -> Result<bool, DownloadError> {
+    async fn read_body(
+        &self,
+        start: u64,
+        source: usize,
+        response: &mut Response,
+        to_end: bool,
+    ) -> Result<bool, DownloadError> {
         loop {
             let remaining = {
                 let st = self.lock();
@@ -924,7 +1138,7 @@ impl Shared {
             };
             let mut offset = 0;
             while offset < chunk.len() {
-                let written = self.write_chunk(start, &chunk[offset..])?;
+                let written = self.write_chunk(start, source, &chunk[offset..])?;
                 for throttle in &self.options.throttles {
                     throttle.acquire(written).await;
                 }
@@ -982,7 +1196,7 @@ impl Shared {
     }
 
     /// Reserves room in the part, writes, and counts. Returns how many bytes fit.
-    fn write_chunk(&self, start: u64, data: &[u8]) -> Result<usize, DownloadError> {
+    fn write_chunk(&self, start: u64, source: usize, data: &[u8]) -> Result<usize, DownloadError> {
         let io = self.io.read().unwrap_or_else(PoisonError::into_inner);
         let (position, len) = {
             let mut st = self.lock();
@@ -1006,16 +1220,19 @@ impl Shared {
             self.lock().failed = true;
             return Err(DownloadError::Storage(format!("Could not write to disk: {e}")));
         }
-        let event = self.record(start, len as u64);
+        let event = self.record(start, source, len as u64);
         drop(io);
         self.emit_opt(event);
         Ok(len)
     }
 
-    fn record(&self, start: u64, len: u64) -> Option<EngineEvent> {
+    fn record(&self, start: u64, source: usize, len: u64) -> Option<EngineEvent> {
         let now = Instant::now();
         let mut st = self.lock();
         st.downloaded += len;
+        let slot = &mut st.sources[source];
+        slot.delivered += len;
+        slot.strikes = 0;
         st.last_data = Some(now);
         if st.plain_decided {
             return None;

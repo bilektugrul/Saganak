@@ -1005,6 +1005,7 @@ dependencies = [
  "saganak-testkit",
  "tempfile",
  "tokio",
+ "url",
  "windows-sys 0.60.2",
 ]
 
