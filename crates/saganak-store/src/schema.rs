@@ -1,0 +1,94 @@
+use rusqlite::Connection;
+
+/// Each entry moves the database one version up; the version is kept in `PRAGMA user_version`.
+const MIGRATIONS: &[&str] = &[r"
+CREATE TABLE downloads (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    url TEXT NOT NULL,
+    final_url TEXT,
+    file_name TEXT NOT NULL,
+    user_named INTEGER NOT NULL DEFAULT 0,
+    mime_type TEXT,
+    total_bytes INTEGER,
+    downloaded_bytes INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL,
+    resume_support TEXT NOT NULL,
+    probed INTEGER NOT NULL DEFAULT 0,
+    etag TEXT,
+    last_modified TEXT,
+    connections INTEGER NOT NULL,
+    speed_limit INTEGER NOT NULL DEFAULT 0,
+    avoid_metered INTEGER NOT NULL DEFAULT 0,
+    networks TEXT,
+    stream TEXT,
+    storage_kind TEXT NOT NULL,
+    dir_ref TEXT,
+    sub_dir TEXT,
+    category_subfolder INTEGER NOT NULL DEFAULT 0,
+    part_ref TEXT,
+    file_ref TEXT,
+    progress_state TEXT,
+    options TEXT,
+    checksum_type TEXT,
+    checksum_expected TEXT,
+    checksum_actual TEXT,
+    error_kind TEXT,
+    error_message TEXT,
+    scheduled_at INTEGER,
+    created_at INTEGER NOT NULL,
+    finished_at INTEGER,
+    active_ms INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX downloads_created ON downloads (created_at);
+
+CREATE TABLE logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    time INTEGER NOT NULL,
+    level TEXT NOT NULL,
+    level_rank INTEGER NOT NULL,
+    category TEXT NOT NULL,
+    download_id INTEGER,
+    title TEXT,
+    message TEXT NOT NULL,
+    detail TEXT,
+    repeat INTEGER NOT NULL DEFAULT 1
+);
+CREATE INDEX logs_time ON logs (time);
+CREATE INDEX logs_download ON logs (download_id, time);
+
+CREATE TABLE traffic (
+    hour INTEGER NOT NULL,
+    domain TEXT NOT NULL,
+    bytes INTEGER NOT NULL,
+    peak INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (hour, domain)
+) WITHOUT ROWID;
+
+CREATE TABLE files (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    domain TEXT NOT NULL,
+    category TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    active_ms INTEGER NOT NULL,
+    completed INTEGER NOT NULL,
+    finished_at INTEGER NOT NULL
+);
+CREATE INDEX files_finished ON files (finished_at);
+
+CREATE TABLE kv (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+) WITHOUT ROWID;
+"];
+
+pub fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
+    let current: usize = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    for (index, sql) in MIGRATIONS.iter().enumerate().skip(current) {
+        let tx = conn.transaction()?;
+        tx.execute_batch(sql)?;
+        tx.pragma_update(None, "user_version", index + 1)?;
+        tx.commit()?;
+    }
+    Ok(())
+}

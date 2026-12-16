@@ -1,0 +1,346 @@
+use std::collections::BTreeSet;
+use std::str::FromStr;
+
+use rusqlite::types::Type;
+use rusqlite::{OptionalExtension, Row, ToSql, params, params_from_iter};
+use saganak_domain::checksum::Checksum;
+use saganak_domain::download::{Download, DownloadId, Failure, NetworkChoice, StorageTarget};
+use saganak_domain::network::{NetType, NetworkRule};
+
+use crate::{Database, Result};
+
+const COLUMNS: [&str; 34] = [
+    "url",
+    "final_url",
+    "file_name",
+    "user_named",
+    "mime_type",
+    "total_bytes",
+    "downloaded_bytes",
+    "status",
+    "resume_support",
+    "probed",
+    "etag",
+    "last_modified",
+    "connections",
+    "speed_limit",
+    "avoid_metered",
+    "networks",
+    "stream",
+    "storage_kind",
+    "dir_ref",
+    "sub_dir",
+    "category_subfolder",
+    "part_ref",
+    "file_ref",
+    "progress_state",
+    "options",
+    "checksum_type",
+    "checksum_expected",
+    "checksum_actual",
+    "error_kind",
+    "error_message",
+    "scheduled_at",
+    "created_at",
+    "finished_at",
+    "active_ms",
+];
+
+pub struct Downloads<'a> {
+    db: &'a Database,
+}
+
+impl<'a> Downloads<'a> {
+    pub(crate) const fn new(db: &'a Database) -> Self {
+        Self { db }
+    }
+
+    /// Saves a new download and returns its id; the given id is ignored.
+    pub fn insert(&self, download: &Download) -> Result<DownloadId> {
+        let placeholders = (1..=COLUMNS.len())
+            .map(|i| format!("?{i}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let sql = format!("INSERT INTO downloads ({}) VALUES ({placeholders})", COLUMNS.join(", "));
+        let conn = self.db.conn();
+        conn.prepare_cached(&sql)?
+            .execute(params_from_iter(fields(download)?))?;
+        Ok(DownloadId(conn.last_insert_rowid()))
+    }
+
+    pub fn update(&self, download: &Download) -> Result<()> {
+        let sets = COLUMNS
+            .iter()
+            .enumerate()
+            .map(|(i, c)| format!("{c} = ?{}", i + 1))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let sql = format!("UPDATE downloads SET {sets} WHERE id = ?{}", COLUMNS.len() + 1);
+        let mut values = fields(download)?;
+        values.push(Box::new(download.id.0));
+        self.db.conn().prepare_cached(&sql)?.execute(params_from_iter(values))?;
+        Ok(())
+    }
+
+    /// Writes only what changes while bytes arrive.
+    pub fn save_progress(
+        &self,
+        id: DownloadId,
+        downloaded_bytes: u64,
+        progress_state: Option<&str>,
+        active_ms: u64,
+    ) -> Result<()> {
+        self.db
+            .conn()
+            .prepare_cached(
+                "UPDATE downloads SET downloaded_bytes = ?2, progress_state = ?3, active_ms = ?4 WHERE id = ?1",
+            )?
+            .execute(params![id.0, downloaded_bytes, progress_state, active_ms])?;
+        Ok(())
+    }
+
+    pub fn get(&self, id: DownloadId) -> Result<Option<Download>> {
+        let sql = format!("SELECT id, {} FROM downloads WHERE id = ?1", COLUMNS.join(", "));
+        Ok(self
+            .db
+            .conn()
+            .prepare_cached(&sql)?
+            .query_row([id.0], from_row)
+            .optional()?)
+    }
+
+    /// Oldest first.
+    pub fn all(&self) -> Result<Vec<Download>> {
+        let sql = format!("SELECT id, {} FROM downloads ORDER BY id", COLUMNS.join(", "));
+        let conn = self.db.conn();
+        let mut stmt = conn.prepare_cached(&sql)?;
+        let rows = stmt.query_map([], from_row)?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn delete(&self, ids: &[DownloadId]) -> Result<()> {
+        let mut conn = self.db.conn();
+        let tx = conn.transaction()?;
+        {
+            let mut stmt = tx.prepare_cached("DELETE FROM downloads WHERE id = ?1")?;
+            for id in ids {
+                stmt.execute([id.0])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+}
+
+fn fields(d: &Download) -> Result<Vec<Box<dyn ToSql>>> {
+    let (avoid_metered, networks) = match &d.network {
+        NetworkChoice::Settings { avoid_metered } => (*avoid_metered, None),
+        NetworkChoice::Own(rule) => (rule.avoid_metered, Some(net_names(&rule.types))),
+    };
+    let stream = d.stream.as_ref().map(serde_json::to_string).transpose()?;
+    let options = if d.options.is_empty() {
+        None
+    } else {
+        Some(serde_json::to_string(&d.options)?)
+    };
+    let checksum = d.checksum.as_ref();
+    let failure = d.failure.as_ref();
+    Ok(vec![
+        Box::new(d.url.clone()),
+        Box::new(d.final_url.clone()),
+        Box::new(d.file_name.clone()),
+        Box::new(d.user_named),
+        Box::new(d.mime_type.clone()),
+        Box::new(d.total_bytes),
+        Box::new(d.downloaded_bytes),
+        Box::new(d.status.as_str()),
+        Box::new(d.resume_support.as_str()),
+        Box::new(d.probed),
+        Box::new(d.etag.clone()),
+        Box::new(d.last_modified.clone()),
+        Box::new(d.connections),
+        Box::new(d.speed_limit),
+        Box::new(avoid_metered),
+        Box::new(networks),
+        Box::new(stream),
+        Box::new(d.storage.kind.as_str()),
+        Box::new(d.storage.dir_ref.clone()),
+        Box::new(d.storage.sub_dir.clone()),
+        Box::new(d.storage.category_subfolder),
+        Box::new(d.part_ref.clone()),
+        Box::new(d.file_ref.clone()),
+        Box::new(d.progress_state.clone()),
+        Box::new(options),
+        Box::new(checksum.map(|c| c.kind.as_str())),
+        Box::new(checksum.map(|c| c.expected.clone())),
+        Box::new(checksum.and_then(|c| c.actual.clone())),
+        Box::new(failure.map(|f| f.kind.as_str())),
+        Box::new(failure.and_then(|f| f.message.clone())),
+        Box::new(d.scheduled_at),
+        Box::new(d.created_at),
+        Box::new(d.finished_at),
+        Box::new(d.active_ms),
+    ])
+}
+
+fn from_row(row: &Row<'_>) -> rusqlite::Result<Download> {
+    let networks: Option<String> = row.get(16)?;
+    let avoid_metered: bool = row.get(15)?;
+    let network = match networks {
+        None => NetworkChoice::Settings { avoid_metered },
+        Some(names) => NetworkChoice::Own(NetworkRule {
+            avoid_metered,
+            types: parse_nets(&names),
+        }),
+    };
+    let checksum = match row.get::<_, Option<String>>(26)? {
+        Some(kind) => Some(Checksum {
+            kind: parse_text(26, &kind)?,
+            expected: row.get::<_, Option<String>>(27)?.unwrap_or_default(),
+            actual: row.get(28)?,
+        }),
+        None => None,
+    };
+    let failure = match row.get::<_, Option<String>>(29)? {
+        Some(kind) => Some(Failure {
+            kind: parse_text(29, &kind)?,
+            message: row.get(30)?,
+        }),
+        None => None,
+    };
+    Ok(Download {
+        id: DownloadId(row.get(0)?),
+        url: row.get(1)?,
+        final_url: row.get(2)?,
+        file_name: row.get(3)?,
+        user_named: row.get(4)?,
+        mime_type: row.get(5)?,
+        total_bytes: row.get(6)?,
+        downloaded_bytes: row.get(7)?,
+        status: parse_column(row, 8)?,
+        resume_support: parse_column(row, 9)?,
+        probed: row.get(10)?,
+        etag: row.get(11)?,
+        last_modified: row.get(12)?,
+        connections: row.get(13)?,
+        speed_limit: row.get(14)?,
+        network,
+        stream: parse_json(row, 17)?,
+        storage: StorageTarget {
+            kind: parse_column(row, 18)?,
+            dir_ref: row.get(19)?,
+            sub_dir: row.get(20)?,
+            category_subfolder: row.get(21)?,
+        },
+        part_ref: row.get(22)?,
+        file_ref: row.get(23)?,
+        progress_state: row.get(24)?,
+        options: parse_json(row, 25)?.unwrap_or_default(),
+        checksum,
+        failure,
+        scheduled_at: row.get(31)?,
+        created_at: row.get(32)?,
+        finished_at: row.get(33)?,
+        active_ms: row.get(34)?,
+    })
+}
+
+fn parse_column<T: FromStr>(row: &Row<'_>, index: usize) -> rusqlite::Result<T>
+where
+    T::Err: std::error::Error + Send + Sync + 'static,
+{
+    parse_text(index, &row.get::<_, String>(index)?)
+}
+
+fn parse_text<T: FromStr>(index: usize, text: &str) -> rusqlite::Result<T>
+where
+    T::Err: std::error::Error + Send + Sync + 'static,
+{
+    text.parse()
+        .map_err(|e| rusqlite::Error::FromSqlConversionFailure(index, Type::Text, Box::new(e)))
+}
+
+fn parse_json<T: serde::de::DeserializeOwned>(row: &Row<'_>, index: usize) -> rusqlite::Result<Option<T>> {
+    row.get::<_, Option<String>>(index)?
+        .map(|text| {
+            serde_json::from_str(&text)
+                .map_err(|e| rusqlite::Error::FromSqlConversionFailure(index, Type::Text, Box::new(e)))
+        })
+        .transpose()
+}
+
+fn net_names(types: &BTreeSet<NetType>) -> String {
+    types.iter().map(|t| t.as_str()).collect::<Vec<_>>().join(",")
+}
+
+fn parse_nets(names: &str) -> BTreeSet<NetType> {
+    names.split(',').filter_map(|name| name.trim().parse().ok()).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use saganak_domain::checksum::ChecksumType;
+    use saganak_domain::download::{ErrorKind, ResumeSupport, Status};
+    use saganak_domain::request::{RequestOptions, StreamChoice, Subtitle};
+
+    use super::*;
+
+    fn sample() -> Download {
+        let mut d = Download::new("https://example.com/a.mkv", "a.mkv", 1_000);
+        d.total_bytes = Some(1000);
+        d.status = Status::Paused;
+        d.resume_support = ResumeSupport::Supported;
+        d.network = NetworkChoice::Own(NetworkRule {
+            avoid_metered: true,
+            types: BTreeSet::from([NetType::Wifi]),
+        });
+        d.options = RequestOptions {
+            user_agent: Some("UA".into()),
+            cookies: Some("a=1; b=2".into()),
+            headers: [("X-Test".to_owned(), "1".to_owned())].into(),
+            ..RequestOptions::default()
+        };
+        d.stream = Some(StreamChoice {
+            subtitles: vec![Subtitle::new("https://x/tr.vtt")],
+            ..StreamChoice::default()
+        });
+        d.checksum = Some(Checksum {
+            kind: ChecksumType::Sha256,
+            expected: "ab".into(),
+            actual: None,
+        });
+        d.failure = Some(Failure {
+            kind: ErrorKind::Challenge,
+            message: Some("HTTP 403".into()),
+        });
+        d
+    }
+
+    #[test]
+    fn round_trips_updates_and_deletes() {
+        let db = Database::open_in_memory().unwrap();
+        let downloads = db.downloads();
+        let item = sample();
+        let id = downloads.insert(&item).unwrap();
+        let loaded = downloads.get(id).unwrap().unwrap();
+        assert_eq!(loaded, Download { id, ..item });
+
+        let mut changed = loaded.clone();
+        changed.downloaded_bytes = 500;
+        changed.failure = None;
+        changed.network = NetworkChoice::Settings { avoid_metered: true };
+        downloads.update(&changed).unwrap();
+        assert_eq!(downloads.all().unwrap(), [changed]);
+
+        downloads.save_progress(id, 700, Some("0:999:700"), 42).unwrap();
+        let saved = downloads.get(id).unwrap().unwrap();
+        assert_eq!(
+            (saved.downloaded_bytes, saved.progress_state.as_deref(), saved.active_ms),
+            (700, Some("0:999:700"), 42)
+        );
+
+        downloads.delete(&[id]).unwrap();
+        assert_eq!(downloads.all().unwrap(), Vec::<Download>::new());
+        assert!(downloads.get(id).unwrap().is_none());
+    }
+}
