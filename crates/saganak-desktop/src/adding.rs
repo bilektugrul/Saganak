@@ -397,6 +397,9 @@ impl AddView {
         if p.dropped_referer {
             a.set_referer(SharedString::new());
         }
+        if let Some(referer) = &p.added_referer {
+            a.set_referer(referer.as_str().into());
+        }
         if let Some(ua) = &p.user_agent {
             a.set_agent(i32::try_from(self.settings().user_agents.len()).unwrap_or(0));
             a.set_custom_agent(ua.as_str().into());

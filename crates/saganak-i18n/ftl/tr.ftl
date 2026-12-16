@@ -34,6 +34,7 @@ log_probe_failed = Analiz başarısız
 log_bounded_ranges = Sunucu dosyanın tamamını isteyene dosya yerine sayfa veriyor; dosya { $a1 }'lık dilimlerle isteniyor
 log_chunk_shrunk = Sunucu bu boydaki dilime de sayfa verdi; dilim { $a1 }'a küçültüldü
 log_dropped_referer = Sunucu, isteği gönderen sayfa bilgisiyle reddetti; Referer olmadan indiriliyor
+log_added_referer = Sunucu, isteği gönderen sayfa bilgisi olmadan reddetti; Referer olarak { $a1 } ile indiriliyor
 log_neutral_user_agent = Sunucu tarayıcı kimliğiyle gelen bağlantıyı yanıt vermeden kesti; «{ $a1 }» kimliğiyle indiriliyor
 log_file_prepared = Dosya hazırlandı: { $a1 }
 log_connections = { $a1 } bağlantıyla indiriliyor

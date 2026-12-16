@@ -208,6 +208,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
         try {
             val result = vm.probe(url, form.options())
             if (result.droppedReferer) form.referer = ""
+            result.addedReferer?.let { form.referer = it }
             val stream = if (Hls.looksLikeHls(result.finalUrl, result.mimeType) || Dash.looksLikeDash(result.finalUrl, result.mimeType)) {
                 runCatching { vm.probeStream(result.finalUrl, form.options(), form.probeChoice()) }
                     .onFailure { e ->

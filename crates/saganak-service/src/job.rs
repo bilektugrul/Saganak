@@ -417,11 +417,24 @@ impl Inner {
                 referer,
             );
         }
+        if let Some(referer) = &p.added_referer {
+            self.log.say(
+                LogLevel::Info,
+                LogCategory::Probe,
+                Some(&d),
+                "log_added_referer",
+                &[referer],
+                None,
+            );
+        }
         Ok(self
             .repo
             .update(d.id, |d| {
                 if p.dropped_referer {
                     d.options.referer = None;
+                }
+                if let Some(referer) = &p.added_referer {
+                    d.options.referer = Some(referer.clone());
                 }
                 if let Some(ua) = &p.user_agent {
                     d.options.user_agent = Some(ua.clone());

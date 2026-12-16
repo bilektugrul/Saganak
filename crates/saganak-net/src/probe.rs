@@ -30,6 +30,8 @@ pub struct ProbeResult {
     pub bounded_ranges: bool,
     /// The server refused the request with its referrer but served it without; the download must not send it.
     pub dropped_referer: bool,
+    /// The server refused the request without a referrer but served it with its own site as one; the download must send it.
+    pub added_referer: Option<String>,
 }
 
 impl ProbeResult {
@@ -63,6 +65,22 @@ impl Prober {
                 };
                 let mut result = self.probe_once(url, &without).await.map_err(|_| error)?;
                 result.dropped_referer = true;
+                Ok(result)
+            }
+            Err(
+                error @ DownloadError::Http {
+                    code: 401 | 403 | 404, ..
+                },
+            ) if options.referer.is_none() => {
+                let Some(origin) = site_of(url) else {
+                    return Err(error);
+                };
+                let with = RequestOptions {
+                    referer: Some(origin.clone()),
+                    ..options.clone()
+                };
+                let mut result = self.probe_once(url, &with).await.map_err(|_| error)?;
+                result.added_referer = Some(origin);
                 Ok(result)
             }
             Err(error) if self.dropped_browser_agent(&error, options) => {
@@ -206,5 +224,12 @@ fn describe(request_url: &str, response: &Response) -> ProbeResult {
         user_agent: None,
         bounded_ranges: false,
         dropped_referer: false,
+        added_referer: None,
     }
+}
+
+/// `https://host/` of a link.
+fn site_of(url: &str) -> Option<String> {
+    let origin = url::Url::parse(url).ok()?.origin();
+    origin.is_tuple().then(|| format!("{}/", origin.ascii_serialization()))
 }

@@ -415,6 +415,7 @@ pub struct FfiProbe {
     /// The identity the server only answered to, when it refused ours.
     pub user_agent: Option<String>,
     pub dropped_referer: bool,
+    pub added_referer: Option<String>,
 }
 
 impl From<saganak_net::ProbeResult> for FfiProbe {
@@ -430,6 +431,7 @@ impl From<saganak_net::ProbeResult> for FfiProbe {
             content_encoding: p.content_encoding,
             user_agent: p.user_agent,
             dropped_referer: p.dropped_referer,
+            added_referer: p.added_referer,
         }
     }
 }

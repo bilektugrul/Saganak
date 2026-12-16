@@ -77,6 +77,24 @@ async fn drops_a_referer_the_server_refuses() {
 }
 
 #[tokio::test]
+async fn sends_the_site_as_referer_when_the_server_wants_one() {
+    let s = server(Config {
+        need_referer: true,
+        ..Config::default()
+    })
+    .await;
+    let p = prober().probe(&s.url(), &options()).await.unwrap();
+    let site = format!("{}/", s.url().split('/').take(3).collect::<Vec<_>>().join("/"));
+    assert_eq!(p.added_referer.as_deref(), Some(site.as_str()));
+    assert_eq!(p.content_length, Some(SIZE as u64));
+    let normal = server(Config::default()).await;
+    assert_eq!(
+        prober().probe(&normal.url(), &options()).await.unwrap().added_referer,
+        None
+    );
+}
+
+#[tokio::test]
 async fn detects_files_served_only_in_bounded_ranges() {
     let s = server(Config {
         bounded_only: Some(256 * 1024),

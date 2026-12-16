@@ -371,6 +371,7 @@ mod tests {
             user_agent: None,
             bounded_ranges: false,
             dropped_referer: false,
+            added_referer: None,
         };
         let mut form = Form::new(&settings, "P", "https://x.com/f");
         form.checksum = "a".repeat(64);

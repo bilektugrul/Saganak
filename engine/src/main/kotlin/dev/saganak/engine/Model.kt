@@ -31,6 +31,8 @@ data class ProbeResult(
     val boundedRanges: Boolean = false,
     /** The server refused the request with the given Referer but served it without one; the download must not send it. */
     val droppedReferer: Boolean = false,
+    /** The server refused the request without a referrer but took its own site as one; the download must send it. */
+    val addedReferer: String? = null,
 ) {
     val sizeKnown: Boolean get() = contentLength >= 0
 

@@ -167,6 +167,7 @@ fun FfiProbe.toProbe(requestUrl: String) = ProbeResult(
     contentEncoding = contentEncoding,
     userAgent = userAgent,
     droppedReferer = droppedReferer,
+    addedReferer = addedReferer,
 )
 
 /** A track of a stream as the add screen shows it; [duration] in seconds. */

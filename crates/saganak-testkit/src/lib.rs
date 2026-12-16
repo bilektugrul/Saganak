@@ -47,6 +47,8 @@ pub struct Config {
     pub drop_browser_agents: bool,
     /// Requests with a referrer get 403.
     pub refuse_referer: bool,
+    /// Requests without a referrer get 404, like players that only serve their own pages.
+    pub need_referer: bool,
     /// Only bounded ranges up to this size are served; anything else gets a page.
     pub bounded_only: Option<u64>,
 }
@@ -72,6 +74,7 @@ impl Default for Config {
             clearance_cookie: None,
             drop_browser_agents: false,
             refuse_referer: false,
+            need_referer: false,
             bounded_only: None,
         }
     }
@@ -224,6 +227,9 @@ async fn handle(inner: &Inner, socket: TcpStream, refuse: bool) -> std::io::Resu
     }
     if config.refuse_referer && headers.contains_key("referer") {
         return reply(&mut out, "403 Forbidden", &[], b"").await;
+    }
+    if config.need_referer && !headers.contains_key("referer") {
+        return reply(&mut out, "404 Not Found", &["Content-Type: text/html"], b"").await;
     }
     if let Some(page) = &config.limit_redirect {
         if path == page {
