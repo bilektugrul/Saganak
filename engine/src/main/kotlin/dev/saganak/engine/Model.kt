@@ -77,43 +77,6 @@ data class SegmentState(
     }
 }
 
-/** A connection's current state: its segment, whether it has work and whether it's reading data from the server. */
-data class SegmentInfo(
-    val state: SegmentState,
-    val active: Boolean,
-    val connected: Boolean,
-    /** Error of the last connection attempt (e.g. HTTP 429 due to the server's connection limit); cleared when data arrives. */
-    val lastError: String? = null,
-    /** When a refused connection will be retried (epoch ms); 0 if not. */
-    val retryAt: Long = 0,
-    /** Index (from 0) of the connection downloading the segment right now; -1 if unowned. */
-    val worker: Int = -1,
-)
-
-/** Definition of a download task. */
-data class DownloadSpec(
-    val url: String,
-    val options: RequestOptions = RequestOptions(),
-    /** Known total size, -1 if unknown. */
-    val totalLength: Long,
-    val resumeSupport: ResumeSupport,
-    val etag: String? = null,
-    val lastModified: String? = null,
-    /** Maximum concurrent connections. */
-    val connections: Int = 8,
-    /** Smallest remaining size for a segment to be split. */
-    val minSplitSize: Long = 512 * 1024L,
-    /** Consecutive retries per segment (on network errors). */
-    val maxRetries: Int = 8,
-    val bufferSize: Int = 64 * 1024,
-    /** If no data arrives for this many ms, the connection is re-established. */
-    val stallTimeoutMs: Long = 30_000,
-    /** When above 0, each request asks for at most this many bytes; no open-ended or rangeless requests are sent. */
-    val boundedChunk: Long = 0,
-) {
-    val canSegment: Boolean get() = resumeSupport == ResumeSupport.SUPPORTED && totalLength > 0
-}
-
 /** Task error kinds. The UI suggests the right action to the user by kind. */
 sealed class DownloadError(message: String, cause: Throwable? = null) : Exception(message, cause) {
     /** Temporary network error; can be retried. */
