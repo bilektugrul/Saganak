@@ -189,6 +189,7 @@ impl Form {
             cookies: blank(&self.cookies),
             basic_auth: blank(&self.auth_user).map(|u| format!("{u}:{}", self.auth_pass)),
             headers,
+            browser_tls: false,
         }
     }
 
@@ -371,6 +372,7 @@ mod tests {
             user_agent: None,
             bounded_ranges: false,
             dropped_referer: false,
+            browser_tls: false,
             added_referer: None,
         };
         let mut form = Form::new(&settings, "P", "https://x.com/f");

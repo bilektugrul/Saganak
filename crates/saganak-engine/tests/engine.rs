@@ -89,6 +89,22 @@ async fn multi_segment_download_is_byte_exact() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn downloads_with_a_browser_handshake_from_servers_that_want_one() {
+    let s = server(Config {
+        need_browser: true,
+        ..Config::default()
+    })
+    .await;
+    let p = probe(&s).await;
+    assert!(p.browser_tls);
+    let mut spec = spec(&p, 4);
+    spec.options.browser_tls = true;
+    let sink = Arc::new(MemorySink::default());
+    downloader(spec, &[], sink.clone()).run().await.unwrap();
+    assert_eq!(sink.bytes(), data());
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn bounded_ranges_are_downloaded_in_slices_that_shrink_on_pages() {
     let s = server(Config {
         bounded_only: Some(256 * KB),

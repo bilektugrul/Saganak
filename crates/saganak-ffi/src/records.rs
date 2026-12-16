@@ -54,6 +54,7 @@ impl From<FfiRequestOptions> for RequestOptions {
             cookies: o.cookies,
             basic_auth: o.basic_auth,
             headers: o.headers.into_iter().collect(),
+            browser_tls: false,
         }
     }
 }

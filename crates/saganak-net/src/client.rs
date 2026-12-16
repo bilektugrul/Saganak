@@ -1,10 +1,12 @@
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
+use bytes::Bytes;
+use reqwest::StatusCode;
 use reqwest::header::{
-    ACCEPT, ACCEPT_ENCODING, AUTHORIZATION, COOKIE, HeaderName, HeaderValue, IF_RANGE, RANGE, REFERER, USER_AGENT,
+    ACCEPT, ACCEPT_ENCODING, AUTHORIZATION, COOKIE, HeaderMap, HeaderName, HeaderValue, IF_RANGE, RANGE, REFERER,
+    USER_AGENT,
 };
-use reqwest::{RequestBuilder, Response};
 use saganak_domain::agents::ANDROID_USER_AGENT;
 use saganak_domain::request::RequestOptions;
 
@@ -72,17 +74,34 @@ impl RangeRequest {
 pub struct HttpClient {
     inner: reqwest::Client,
     default_user_agent: Arc<str>,
+    #[cfg_attr(not(feature = "browser-tls"), allow(dead_code))]
+    config: Arc<ClientConfig>,
+    #[cfg_attr(not(feature = "browser-tls"), allow(dead_code))]
+    resolver: FallbackResolver,
+    #[cfg(feature = "browser-tls")]
+    browser: Arc<OnceLock<Result<wreq::Client, String>>>,
+}
+
+/// A request ready to send: plain, or with a browser's TLS and HTTP/2 handshake.
+pub struct Request(RequestKind);
+
+enum RequestKind {
+    Plain(reqwest::RequestBuilder),
+    #[cfg(feature = "browser-tls")]
+    Browser(wreq::RequestBuilder),
+    Failed(DownloadError),
 }
 
 impl HttpClient {
     pub fn new(config: &ClientConfig) -> Result<Self, DownloadError> {
+        let resolver = FallbackResolver::new();
         let mut builder = reqwest::Client::builder()
             .connect_timeout(config.connect_timeout)
             .read_timeout(config.read_timeout)
             .pool_idle_timeout(Duration::from_secs(90))
             .pool_max_idle_per_host(64)
             .tcp_nodelay(true)
-            .dns_resolver(Arc::new(FallbackResolver::new()));
+            .dns_resolver(Arc::new(resolver.clone()));
         if !config.http2 {
             builder = builder.http1_only();
         }
@@ -92,57 +111,211 @@ impl HttpClient {
         Ok(Self {
             inner,
             default_user_agent: config.default_user_agent.as_str().into(),
+            config: Arc::new(config.clone()),
+            resolver,
+            #[cfg(feature = "browser-tls")]
+            browser: Arc::new(OnceLock::new()),
         })
+    }
+
+    /// Whether requests can connect the way a browser does.
+    pub const fn can_act_as_browser() -> bool {
+        cfg!(feature = "browser-tls")
     }
 
     /// A GET with the download's identity, referrer, cookies, credentials and headers. Compression is turned off so
     /// sizes and byte positions match the file.
-    pub fn get(&self, url: &str, options: &RequestOptions, range: Option<&RangeRequest>) -> RequestBuilder {
+    pub fn get(&self, url: &str, options: &RequestOptions, range: Option<&RangeRequest>) -> Request {
         let agent = options
             .user_agent
             .as_deref()
             .filter(|a| !a.trim().is_empty())
             .unwrap_or(&self.default_user_agent);
-        let mut builder = self
-            .inner
-            .get(url)
-            .header(USER_AGENT, agent)
-            .header(ACCEPT_ENCODING, "identity")
-            .header(ACCEPT, "*/*");
-        if let Some(referer) = options.referer.as_deref().filter(|r| !r.trim().is_empty()) {
-            builder = builder.header(REFERER, referer);
+        let headers = request_headers(agent, options, range);
+        let auth = options.basic_auth.as_deref().and_then(|a| a.split_once(':'));
+        #[cfg(feature = "browser-tls")]
+        if options.browser_tls {
+            return Request(match self.browser_client() {
+                Ok(client) => {
+                    let mut builder = client.get(url).emulation(emulation_for(agent)).headers(headers);
+                    if let Some((user, password)) = auth {
+                        builder = builder.basic_auth(user, Some(password));
+                    }
+                    RequestKind::Browser(builder)
+                }
+                Err(e) => RequestKind::Failed(e),
+            });
         }
-        if let Some(cookies) = options.cookies.as_deref().filter(|c| !c.trim().is_empty()) {
-            builder = builder.header(COOKIE, cookies);
-        }
-        if let Some((user, password)) = options.basic_auth.as_deref().and_then(|a| a.split_once(':')) {
+        let mut builder = self.inner.get(url).headers(headers);
+        if let Some((user, password)) = auth {
             builder = builder.basic_auth(user, Some(password));
         }
-        for (name, value) in &options.headers {
-            let (Ok(name), Ok(value)) = (
-                HeaderName::from_bytes(name.trim().as_bytes()),
-                HeaderValue::from_str(value.trim()),
-            ) else {
-                continue;
-            };
-            if name != AUTHORIZATION || options.basic_auth.is_none() {
-                builder = builder.header(name, value);
-            }
-        }
-        if let Some(range) = range {
-            builder = builder.header(RANGE, range.header());
-            if let Some(validator) = &range.if_range {
-                builder = builder.header(IF_RANGE, validator);
-            }
-        }
-        builder
+        Request(RequestKind::Plain(builder))
     }
 
     pub fn default_user_agent(&self) -> &str {
         &self.default_user_agent
     }
 
-    pub async fn send(&self, request: RequestBuilder) -> Result<Response, DownloadError> {
-        Ok(request.send().await?)
+    pub async fn send(&self, request: Request) -> Result<Response, DownloadError> {
+        match request.0 {
+            RequestKind::Plain(builder) => {
+                let response = builder.send().await?;
+                Ok(Response {
+                    status: response.status(),
+                    url: response.url().to_string(),
+                    body: Body::Plain(response),
+                })
+            }
+            #[cfg(feature = "browser-tls")]
+            RequestKind::Browser(builder) => {
+                let response = builder.send().await?;
+                let status = StatusCode::from_u16(response.status().as_u16()).unwrap_or(StatusCode::OK);
+                let url = response.uri().to_string();
+                let headers = response.headers().clone();
+                let length = response.content_length();
+                Ok(Response {
+                    status,
+                    url,
+                    body: Body::Browser {
+                        headers,
+                        length,
+                        stream: Box::pin(futures_util::StreamExt::map(response.bytes_stream(), |r| {
+                            r.map_err(DownloadError::from)
+                        })),
+                    },
+                })
+            }
+            RequestKind::Failed(e) => Err(e),
+        }
+    }
+
+    #[cfg(feature = "browser-tls")]
+    fn browser_client(&self) -> Result<wreq::Client, DownloadError> {
+        let built = self.browser.get_or_init(|| {
+            let mut builder = wreq::Client::builder()
+                .connect_timeout(self.config.connect_timeout)
+                .read_timeout(self.config.read_timeout)
+                .pool_idle_timeout(Duration::from_secs(90))
+                .pool_max_idle_per_host(64)
+                .tcp_nodelay(true)
+                .dns_resolver(self.resolver.clone());
+            if !self.config.http2 {
+                builder = builder.http1_only();
+            }
+            builder.build().map_err(|e| e.to_string())
+        });
+        built
+            .clone()
+            .map_err(|e| DownloadError::Unknown(format!("Browser HTTP client: {e}")))
+    }
+}
+
+fn request_headers(agent: &str, options: &RequestOptions, range: Option<&RangeRequest>) -> HeaderMap {
+    let mut map = HeaderMap::new();
+    let mut put = |name: HeaderName, value: &str| {
+        if let Ok(value) = HeaderValue::from_str(value) {
+            map.insert(name, value);
+        }
+    };
+    put(USER_AGENT, agent);
+    put(ACCEPT_ENCODING, "identity");
+    put(ACCEPT, "*/*");
+    if let Some(referer) = options.referer.as_deref().filter(|r| !r.trim().is_empty()) {
+        put(REFERER, referer);
+    }
+    if let Some(cookies) = options.cookies.as_deref().filter(|c| !c.trim().is_empty()) {
+        put(COOKIE, cookies);
+    }
+    for (name, value) in &options.headers {
+        let Ok(name) = HeaderName::from_bytes(name.trim().as_bytes()) else {
+            continue;
+        };
+        if name != AUTHORIZATION || options.basic_auth.is_none() {
+            put(name, value.trim());
+        }
+    }
+    if let Some(range) = range {
+        put(RANGE, &range.header());
+        if let Some(validator) = &range.if_range {
+            put(IF_RANGE, validator);
+        }
+    }
+    map
+}
+
+#[cfg(feature = "browser-tls")]
+fn emulation_for(agent: &str) -> wreq_util::Profile {
+    use wreq_util::Emulation;
+    if agent.contains("Firefox/") {
+        Emulation::Firefox151
+    } else if agent.contains("Edg/") {
+        Emulation::Edge148
+    } else {
+        Emulation::Chrome149
+    }
+}
+
+/// A response's head and its body, read chunk by chunk.
+pub struct Response {
+    status: StatusCode,
+    url: String,
+    body: Body,
+}
+
+type ByteStream = std::pin::Pin<Box<dyn futures_util::Stream<Item = Result<Bytes, DownloadError>> + Send>>;
+
+enum Body {
+    Plain(reqwest::Response),
+    #[cfg_attr(not(feature = "browser-tls"), allow(dead_code))]
+    Browser {
+        headers: HeaderMap,
+        length: Option<u64>,
+        stream: ByteStream,
+    },
+}
+
+impl Response {
+    pub const fn status(&self) -> StatusCode {
+        self.status
+    }
+
+    /// Where the request ended up after redirects.
+    pub fn url(&self) -> &str {
+        &self.url
+    }
+
+    pub fn headers(&self) -> &HeaderMap {
+        match &self.body {
+            Body::Plain(r) => r.headers(),
+            Body::Browser { headers, .. } => headers,
+        }
+    }
+
+    pub fn content_length(&self) -> Option<u64> {
+        match &self.body {
+            Body::Plain(r) => r.content_length(),
+            Body::Browser { length, .. } => *length,
+        }
+    }
+
+    /// The whole body.
+    pub async fn bytes(mut self) -> Result<Vec<u8>, DownloadError> {
+        let mut all = Vec::new();
+        while let Some(chunk) = self.chunk().await? {
+            all.extend_from_slice(&chunk);
+        }
+        Ok(all)
+    }
+
+    /// The next piece of the body; `None` at its end.
+    pub async fn chunk(&mut self) -> Result<Option<Bytes>, DownloadError> {
+        match &mut self.body {
+            Body::Plain(r) => Ok(r.chunk().await?),
+            Body::Browser { stream, .. } => {
+                use futures_util::StreamExt;
+                stream.next().await.transpose()
+            }
+        }
     }
 }

@@ -35,6 +35,7 @@ log_bounded_ranges = The server returns a page instead of the file when asked fo
 log_chunk_shrunk = The server sent a page for slices of this size too; slice reduced to { $a1 }
 log_dropped_referer = The server refused the request with the referring page; downloading without a Referer
 log_added_referer = The server refused the request without a referring page; downloading with { $a1 } as the Referer
+log_browser_tls = The server turned the download client away; connecting the way a browser does
 log_neutral_user_agent = The server dropped the connection sent with a browser identity; downloading as «{ $a1 }»
 log_file_prepared = File prepared: { $a1 }
 log_connections = Downloading with { $a1 } connections

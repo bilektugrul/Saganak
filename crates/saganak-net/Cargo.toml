@@ -18,6 +18,13 @@ httpdate.workspace = true
 url.workspace = true
 serde_json.workspace = true
 bytes.workspace = true
+futures-util.workspace = true
+wreq = { workspace = true, optional = true }
+wreq-util = { workspace = true, optional = true }
+
+[features]
+default = ["browser-tls"]
+browser-tls = ["dep:wreq", "dep:wreq-util"]
 
 [dev-dependencies]
 saganak-testkit.workspace = true

@@ -28,7 +28,7 @@ val buildRustAndroid = tasks.register<Exec>("buildRustAndroid") {
     ndkDir()?.let { environment("ANDROID_NDK_HOME", it) }
     commandLine(
         listOf("cargo", "ndk") + abis.flatMap { listOf("-t", it) } +
-            listOf("-P", "26", "-o", rustOut.get().dir("jniLibs").asFile.path, "build", "-p", "saganak-ffi", "--profile", "android"),
+            listOf("-P", "26", "--link-libcxx-shared", "-o", rustOut.get().dir("jniLibs").asFile.path, "build", "-p", "saganak-ffi", "--profile", "android"),
     )
 }
 

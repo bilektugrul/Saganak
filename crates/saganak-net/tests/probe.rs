@@ -1,4 +1,4 @@
-#![allow(clippy::unwrap_used)]
+﻿#![allow(clippy::unwrap_used)]
 
 use saganak_domain::agents::{NEUTRAL_USER_AGENT, WINDOWS_USER_AGENT};
 use saganak_domain::download::ResumeSupport;
@@ -30,7 +30,7 @@ async fn detects_resumable_files_and_their_names() {
     let p = prober().probe(&s.url(), &options()).await.unwrap();
     assert_eq!(p.resume_support, ResumeSupport::Supported);
     assert_eq!(p.content_length, Some(SIZE as u64));
-    assert_eq!(p.file_name, "Café file.bin");
+    assert_eq!(p.file_name, "CafÃ© file.bin");
     assert!(p.supports_segmentation());
 }
 
@@ -91,6 +91,25 @@ async fn sends_the_site_as_referer_when_the_server_wants_one() {
     assert_eq!(
         prober().probe(&normal.url(), &options()).await.unwrap().added_referer,
         None
+    );
+}
+
+#[tokio::test]
+async fn connects_like_a_browser_when_turned_away() {
+    let s = server(Config {
+        need_browser: true,
+        ..Config::default()
+    })
+    .await;
+    let p = prober().probe(&s.url(), &options()).await.unwrap();
+    assert!(p.browser_tls);
+    assert_eq!(p.content_length, Some(SIZE as u64));
+    assert!(
+        !prober()
+            .probe(&server(Config::default()).await.url(), &options())
+            .await
+            .unwrap()
+            .browser_tls
     );
 }
 
@@ -187,4 +206,25 @@ async fn finds_hosts_over_https() {
         .await
         .unwrap();
     assert_ne!(ips, Vec::<std::net::IpAddr>::new());
+}
+
+#[tokio::test]
+#[ignore = "needs the internet"]
+async fn browser_handshake_looks_like_chrome() {
+    let client = HttpClient::new(&ClientConfig::default()).unwrap();
+    let options = RequestOptions {
+        user_agent: Some(WINDOWS_USER_AGENT.to_owned()),
+        browser_tls: true,
+        ..RequestOptions::default()
+    };
+    let reply = client
+        .send(client.get("https://tls.peet.ws/api/clean", &options, None))
+        .await
+        .unwrap()
+        .bytes()
+        .await
+        .unwrap();
+    let reply = String::from_utf8(reply).unwrap();
+    println!("{reply}");
+    assert!(reply.contains("t13d1516h2_8daaf6152771"), "{reply}");
 }

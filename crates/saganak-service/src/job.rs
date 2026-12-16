@@ -427,6 +427,16 @@ impl Inner {
                 None,
             );
         }
+        if p.browser_tls {
+            self.log.say(
+                LogLevel::Info,
+                LogCategory::Probe,
+                Some(&d),
+                "log_browser_tls",
+                &[],
+                None,
+            );
+        }
         Ok(self
             .repo
             .update(d.id, |d| {
@@ -435,6 +445,9 @@ impl Inner {
                 }
                 if let Some(referer) = &p.added_referer {
                     d.options.referer = Some(referer.clone());
+                }
+                if p.browser_tls {
+                    d.options.browser_tls = true;
                 }
                 if let Some(ua) = &p.user_agent {
                     d.options.user_agent = Some(ua.clone());

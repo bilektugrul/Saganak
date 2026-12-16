@@ -1,4 +1,4 @@
-use reqwest::Response;
+use crate::client::Response;
 use reqwest::header::{CONTENT_DISPOSITION, CONTENT_ENCODING, CONTENT_TYPE, ETAG, LAST_MODIFIED};
 use saganak_domain::agents::NEUTRAL_USER_AGENT;
 use saganak_domain::download::ResumeSupport;
@@ -32,6 +32,8 @@ pub struct ProbeResult {
     pub dropped_referer: bool,
     /// The server refused the request without a referrer but served it with its own site as one; the download must send it.
     pub added_referer: Option<String>,
+    /// The server turned the plain client away but served a browser's handshake; the download must use it too.
+    pub browser_tls: bool,
 }
 
 impl ProbeResult {
@@ -57,6 +59,21 @@ impl Prober {
     }
 
     pub async fn probe(&self, url: &str, options: &RequestOptions) -> Result<ProbeResult, DownloadError> {
+        match self.probe_plain(url, options).await {
+            Err(error) if HttpClient::can_act_as_browser() && !options.browser_tls && turns_clients_away(&error) => {
+                let browser = RequestOptions {
+                    browser_tls: true,
+                    ..options.clone()
+                };
+                let mut result = self.probe_plain(url, &browser).await.map_err(|_| error)?;
+                result.browser_tls = true;
+                Ok(result)
+            }
+            other => other,
+        }
+    }
+
+    async fn probe_plain(&self, url: &str, options: &RequestOptions) -> Result<ProbeResult, DownloadError> {
         match self.probe_once(url, options).await {
             Err(error @ DownloadError::Http { code: 401 | 403, .. }) if options.referer.is_some() => {
                 let without = RequestOptions {
@@ -207,7 +224,7 @@ async fn check(response: Response) -> Result<Response, DownloadError> {
 
 fn describe(request_url: &str, response: &Response) -> ProbeResult {
     let h = response.headers();
-    let final_url = response.url().to_string();
+    let final_url = response.url().to_owned();
     let mime = text(h, CONTENT_TYPE);
     let disposition = h.get(CONTENT_DISPOSITION).map(reqwest::header::HeaderValue::as_bytes);
     ProbeResult {
@@ -225,7 +242,23 @@ fn describe(request_url: &str, response: &Response) -> ProbeResult {
         bounded_ranges: false,
         dropped_referer: false,
         added_referer: None,
+        browser_tls: false,
     }
+}
+
+/// A bot check, a refusal or a connection closed without a reply: what servers do to clients that don't look like a
+/// browser.
+const fn turns_clients_away(error: &DownloadError) -> bool {
+    matches!(
+        error,
+        DownloadError::Challenge { .. }
+            | DownloadError::Http { code: 403 | 429, .. }
+            | DownloadError::Network {
+                cause: NetCause::Closed | NetCause::Other,
+                http_code: 0,
+                ..
+            }
+    )
 }
 
 /// `https://host/` of a link.

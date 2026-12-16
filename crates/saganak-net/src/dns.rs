@@ -108,25 +108,43 @@ impl Default for FallbackResolver {
     }
 }
 
+impl FallbackResolver {
+    async fn addresses(&self, host: String) -> Result<Vec<SocketAddr>, Box<dyn std::error::Error + Send + Sync>> {
+        match tokio::net::lookup_host((host.as_str(), 0)).await {
+            Ok(addrs) => {
+                let addrs: Vec<SocketAddr> = addrs.collect();
+                if addrs.is_empty() {
+                    return Err(format!("no address for {host}").into());
+                }
+                Ok(addrs)
+            }
+            Err(e) => match self.over_https(&host).await {
+                Some(ips) => Ok(ips.into_iter().map(|ip| SocketAddr::new(ip, 0)).collect()),
+                None => Err(e.into()),
+            },
+        }
+    }
+}
+
+#[cfg(feature = "browser-tls")]
+impl wreq::dns::Resolve for FallbackResolver {
+    fn resolve(&self, name: wreq::dns::Name) -> wreq::dns::Resolving {
+        let this = self.clone();
+        let host = name.as_str().to_owned();
+        Box::pin(async move {
+            let addrs = this.addresses(host).await?;
+            Ok(Box::new(addrs.into_iter()) as wreq::dns::Addrs)
+        })
+    }
+}
+
 impl Resolve for FallbackResolver {
     fn resolve(&self, name: Name) -> Resolving {
         let this = self.clone();
+        let host = name.as_str().to_owned();
         Box::pin(async move {
-            let host = name.as_str().to_owned();
-            let system = tokio::net::lookup_host((host.as_str(), 0)).await;
-            match system {
-                Ok(addrs) => {
-                    let addrs: Vec<SocketAddr> = addrs.collect();
-                    if !addrs.is_empty() {
-                        return Ok(Box::new(addrs.into_iter()) as Addrs);
-                    }
-                    Err(format!("no address for {host}").into())
-                }
-                Err(e) => match this.over_https(&host).await {
-                    Some(ips) => Ok(Box::new(ips.into_iter().map(|ip| SocketAddr::new(ip, 0))) as Addrs),
-                    None => Err(e.into()),
-                },
-            }
+            let addrs = this.addresses(host).await?;
+            Ok(Box::new(addrs.into_iter()) as Addrs)
         })
     }
 }

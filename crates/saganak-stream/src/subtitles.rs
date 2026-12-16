@@ -12,7 +12,7 @@ async fn fetch_bytes(client: &HttpClient, url: &str, options: &RequestOptions) -
     if !response.status().is_success() {
         return Err(headers::error_from_response(response).await);
     }
-    Ok(response.bytes().await?.to_vec())
+    response.bytes().await
 }
 
 /// One `WebVTT` file from an HLS subtitle playlist's segments: the first header, then every segment's cues.

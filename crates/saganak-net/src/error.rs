@@ -110,6 +110,25 @@ impl From<reqwest::Error> for DownloadError {
     }
 }
 
+#[cfg(feature = "browser-tls")]
+impl From<wreq::Error> for DownloadError {
+    fn from(error: wreq::Error) -> Self {
+        if error.is_builder() {
+            return Self::Unknown(format!("Invalid request: {error}"));
+        }
+        let cause = if error.is_timeout() {
+            NetCause::Timeout
+        } else if error.is_connect() || error.is_dns() || error.is_tls() {
+            NetCause::Connect
+        } else if error.is_request() || error.is_body() || error.is_connection_reset() {
+            NetCause::Closed
+        } else {
+            NetCause::Other
+        };
+        Self::network(describe_chain(&error), cause)
+    }
+}
+
 /// The error and its causes on one line: reqwest's own text alone is often just "error sending request".
 fn describe_chain(error: &dyn std::error::Error) -> String {
     let mut text = error.to_string();

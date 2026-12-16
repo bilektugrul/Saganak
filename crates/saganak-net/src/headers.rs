@@ -1,6 +1,6 @@
 use std::time::{Duration, SystemTime};
 
-use reqwest::Response;
+use crate::client::Response;
 use reqwest::header::{CONTENT_TYPE, HeaderMap, RETRY_AFTER, SERVER};
 
 use crate::error::{DownloadError, NetCause};

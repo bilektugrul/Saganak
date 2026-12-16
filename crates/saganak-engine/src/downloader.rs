@@ -1,11 +1,11 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 use std::time::{Duration, Instant};
 
-use reqwest::Response;
 use reqwest::header::CONTENT_RANGE;
 use saganak_domain::download::ResumeSupport;
 use saganak_domain::request::RequestOptions;
 use saganak_domain::segments::SegmentState;
+use saganak_net::Response;
 use saganak_net::headers::{self, content_range};
 use saganak_net::{DownloadError, HttpClient, NetCause, Prober, RangeRequest};
 use tokio::sync::watch;

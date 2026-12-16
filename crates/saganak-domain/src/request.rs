@@ -17,6 +17,9 @@ pub struct RequestOptions {
     pub basic_auth: Option<String>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub headers: BTreeMap<String, String>,
+    /// Connect with a browser's TLS and HTTP/2 handshake, for servers that turn other clients away.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub browser_tls: bool,
 }
 
 impl RequestOptions {
