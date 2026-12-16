@@ -1,0 +1,124 @@
+//! The running app's named pipe: one JSON message per line, answered with one JSON reply line. Its name comes from the
+//! data folder, so a test copy with its own folder runs beside the installed app.
+
+use std::io;
+use std::path::Path;
+use std::sync::Arc;
+use std::time::Duration;
+
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::net::windows::named_pipe::{ClientOptions, NamedPipeServer, ServerOptions};
+use windows_sys::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow};
+
+use crate::{Message, Reply};
+
+const PIPE_BUSY: i32 = 231;
+
+pub fn name(data: &Path) -> String {
+    let text = data.to_string_lossy().to_lowercase();
+    let hash = text.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
+        (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+    });
+    format!(r"\\.\pipe\saganak-{hash:016x}")
+}
+
+/// The pipe when this is the first copy; `None` when another copy owns it.
+pub fn claim(name: &str) -> io::Result<Option<NamedPipeServer>> {
+    match ServerOptions::new().first_pipe_instance(true).create(name) {
+        Ok(server) => Ok(Some(server)),
+        Err(e) if e.kind() == io::ErrorKind::PermissionDenied => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+/// Sends `message` to the running app and lets it bring its window to front; `Err` when no app is running.
+pub async fn send(name: &str, message: &Message) -> io::Result<Reply> {
+    let client = loop {
+        match ClientOptions::new().open(name) {
+            Ok(c) => break c,
+            Err(e) if e.raw_os_error() == Some(PIPE_BUSY) => tokio::time::sleep(Duration::from_millis(50)).await,
+            Err(e) => return Err(e),
+        }
+    };
+    #[allow(unsafe_code)]
+    unsafe {
+        AllowSetForegroundWindow(ASFW_ANY);
+    }
+    let mut line = serde_json::to_string(message).map_err(io::Error::other)?;
+    line.push('\n');
+    let mut stream = BufReader::new(client);
+    stream.get_mut().write_all(line.as_bytes()).await?;
+    let mut reply = String::new();
+    tokio::time::timeout(Duration::from_secs(10), stream.read_line(&mut reply))
+        .await
+        .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "no reply"))??;
+    serde_json::from_str(reply.trim()).map_err(io::Error::other)
+}
+
+/// Answers messages for as long as the program runs.
+pub async fn serve(
+    mut server: NamedPipeServer,
+    name: String,
+    on_message: impl Fn(Message) -> Reply + Send + Sync + 'static,
+) {
+    let on_message = Arc::new(on_message);
+    loop {
+        if server.connect().await.is_err() {
+            break;
+        }
+        let Ok(next) = ServerOptions::new().create(&name) else {
+            break;
+        };
+        let connected = std::mem::replace(&mut server, next);
+        let on_message = Arc::clone(&on_message);
+        tokio::spawn(async move {
+            let mut stream = BufReader::new(connected);
+            let mut line = String::new();
+            let read = tokio::time::timeout(Duration::from_secs(5), stream.read_line(&mut line)).await;
+            if !matches!(read, Ok(Ok(n)) if n > 0) {
+                return;
+            }
+            let reply = match serde_json::from_str::<Message>(line.trim()) {
+                Ok(message) => on_message(message),
+                Err(_) => Reply::error("message"),
+            };
+            if let Ok(mut text) = serde_json::to_string(&reply) {
+                text.push('\n');
+                let _ = stream.get_mut().write_all(text.as_bytes()).await;
+                let _ = stream.get_mut().flush().await;
+            }
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_follow_the_folder() {
+        assert_ne!(name(Path::new("C:/a")), name(Path::new("C:/b")));
+        assert_eq!(name(Path::new("C:/A")), name(Path::new("c:/a")));
+    }
+
+    #[tokio::test]
+    async fn a_message_gets_its_reply() {
+        let pipe = name(Path::new("saganak-ipc-test"));
+        let server = claim(&pipe).ok().flatten();
+        assert!(server.is_some());
+        assert!(matches!(claim(&pipe), Ok(None)));
+        let serving = tokio::spawn(serve(server.unwrap_or_else(|| unreachable!()), pipe.clone(), |m| {
+            if m == Message::Ping {
+                Reply::ok()
+            } else {
+                Reply::error("other")
+            }
+        }));
+        let reply = send(&pipe, &Message::Ping).await.ok();
+        assert_eq!(reply, Some(Reply::ok()));
+        let reply = send(&pipe, &Message::Show).await.ok();
+        assert_eq!(reply.map(|r| r.ok), Some(false));
+        serving.abort();
+        assert!(send(&name(Path::new("saganak-no-app")), &Message::Ping).await.is_err());
+    }
+}
