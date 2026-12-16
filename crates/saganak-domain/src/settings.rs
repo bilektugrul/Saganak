@@ -1,0 +1,216 @@
+use serde::{Deserialize, Serialize};
+
+use crate::agents::{ANDROID_USER_AGENT, WINDOWS_USER_AGENT};
+use crate::download::StorageKind;
+use crate::network::NetworkRule;
+
+text_enum! {
+    pub enum ThemeMode {
+        System = "SYSTEM",
+        Light = "LIGHT",
+        Dark = "DARK",
+        Amoled = "AMOLED",
+    }
+}
+
+text_enum! {
+    pub enum ListDensity {
+        Comfortable = "COMFORTABLE",
+        Compact = "COMPACT",
+    }
+}
+
+text_enum! {
+    pub enum ConflictPolicy {
+        Rename = "RENAME",
+        Overwrite = "OVERWRITE",
+    }
+}
+
+text_enum! {
+    pub enum SortOrder {
+        DateDesc = "DATE_DESC",
+        DateAsc = "DATE_ASC",
+        Name = "NAME",
+        Size = "SIZE",
+        Progress = "PROGRESS",
+    }
+}
+
+text_enum! {
+    pub enum DeleteMode {
+        Record = "RECORD",
+        RecordAndFiles = "RECORD_AND_FILES",
+        Files = "FILES",
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UserAgentPreset {
+    pub name: String,
+    pub value: String,
+}
+
+impl UserAgentPreset {
+    pub fn new(name: impl Into<String>, value: impl Into<String>) -> Self {
+        Self {
+            name: name.into(),
+            value: value.into(),
+        }
+    }
+}
+
+pub fn default_user_agents() -> Vec<UserAgentPreset> {
+    vec![
+        UserAgentPreset::new("Android (Chrome)", ANDROID_USER_AGENT),
+        UserAgentPreset::new("Windows (Chrome)", WINDOWS_USER_AGENT),
+        UserAgentPreset::new(
+            "Windows (Edge)",
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0",
+        ),
+        UserAgentPreset::new(
+            "Windows (Firefox)",
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        ),
+        UserAgentPreset::new(
+            "macOS (Safari)",
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",
+        ),
+        UserAgentPreset::new(
+            "iPhone (Safari)",
+            "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
+        ),
+        UserAgentPreset::new("Wget", "Wget/1.25.0"),
+        UserAgentPreset::new("curl", "curl/8.17.0"),
+    ]
+}
+
+/// Every setting, with the defaults of a fresh install. Fields missing from saved settings take their default, so
+/// settings saved by an older version still load.
+#[allow(clippy::struct_excessive_bools)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    pub theme_mode: ThemeMode,
+    pub dynamic_color: bool,
+    pub accent: u32,
+    pub density: ListDensity,
+    pub corner_radius: u8,
+    pub show_segment_map: bool,
+    pub speed_in_bits: bool,
+    pub max_concurrent: u8,
+    pub default_connections: u16,
+    /// Bytes per second; 0 for no limit.
+    pub global_speed_limit: u64,
+    pub network: NetworkRule,
+    pub auto_retries: u8,
+    pub restart_non_resumable: bool,
+    pub use_http2: bool,
+    /// Take links from the browser extension on another computer over the local network.
+    pub receive_links: bool,
+    pub auto_resume: bool,
+    pub preallocate: bool,
+    /// Move a merged video's index to its start so it plays over the web before it has fully loaded.
+    pub web_ready_video: bool,
+    pub permissions_prompt_seen: bool,
+    pub storage_kind: StorageKind,
+    pub storage_dir: Option<String>,
+    pub hide_default_folder: bool,
+    pub category_subfolders: bool,
+    pub conflict_policy: ConflictPolicy,
+    pub clipboard_detection: bool,
+    pub notify_per_download: bool,
+    pub verbose_log: bool,
+    pub delete_mode: DeleteMode,
+    pub sort_order: SortOrder,
+    pub user_agents: Vec<UserAgentPreset>,
+    /// The list name of the default identity; `None` for the platform's own.
+    pub default_user_agent: Option<String>,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            theme_mode: ThemeMode::System,
+            dynamic_color: true,
+            accent: 0,
+            density: ListDensity::Comfortable,
+            corner_radius: 20,
+            show_segment_map: true,
+            speed_in_bits: false,
+            max_concurrent: 3,
+            default_connections: 8,
+            global_speed_limit: 0,
+            network: NetworkRule::default(),
+            auto_retries: 5,
+            restart_non_resumable: true,
+            use_http2: false,
+            receive_links: false,
+            auto_resume: true,
+            preallocate: true,
+            web_ready_video: false,
+            permissions_prompt_seen: false,
+            storage_kind: StorageKind::Default,
+            storage_dir: None,
+            hide_default_folder: false,
+            category_subfolders: false,
+            conflict_policy: ConflictPolicy::Rename,
+            clipboard_detection: true,
+            notify_per_download: true,
+            verbose_log: false,
+            delete_mode: DeleteMode::Record,
+            sort_order: SortOrder::DateDesc,
+            user_agents: default_user_agents(),
+            default_user_agent: None,
+        }
+    }
+}
+
+impl Settings {
+    /// The default identity's value, else the platform's own.
+    pub fn effective_user_agent<'a>(&'a self, platform: &'a str) -> &'a str {
+        self.default_user_agent
+            .as_deref()
+            .and_then(|name| self.user_agents.iter().find(|preset| preset.name == name))
+            .map_or(platform, |preset| preset.value.as_str())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use super::*;
+    use crate::network::NetType;
+
+    #[test]
+    fn round_trips_and_fills_missing_fields() {
+        let mut settings = Settings {
+            theme_mode: ThemeMode::Dark,
+            global_speed_limit: 5_000_000_000,
+            ..Settings::default()
+        };
+        settings.network = NetworkRule {
+            avoid_metered: true,
+            types: BTreeSet::from([NetType::Wired]),
+        };
+        settings.storage_dir = Some(r"C:\Downloads".into());
+        let text = serde_json::to_string(&settings).unwrap();
+        assert_eq!(serde_json::from_str::<Settings>(&text).unwrap(), settings);
+        let partial: Settings = serde_json::from_str(r#"{"max_concurrent":5,"unknown_future_field":1}"#).unwrap();
+        assert_eq!(partial.max_concurrent, 5);
+        assert_eq!(partial.default_connections, 8);
+    }
+
+    #[test]
+    fn effective_user_agent_falls_back_to_the_platform() {
+        let mine = UserAgentPreset::new("Benim Firefox", "Mozilla/5.0 Firefox/162.0");
+        let mut settings = Settings::default();
+        assert_eq!(settings.effective_user_agent("platform"), "platform");
+        settings.user_agents.push(mine.clone());
+        settings.default_user_agent = Some(mine.name.clone());
+        assert_eq!(settings.effective_user_agent("platform"), mine.value);
+        settings.default_user_agent = Some("gone".into());
+        assert_eq!(settings.effective_user_agent("platform"), "platform");
+    }
+}

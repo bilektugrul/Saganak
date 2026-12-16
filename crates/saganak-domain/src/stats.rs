@@ -1,0 +1,443 @@
+use jiff::civil::Date;
+use jiff::{Span, Timestamp, ToSpan, Unit, Zoned};
+
+const TOP_DOMAINS: usize = 10;
+/// Files smaller than this don't count for the fastest download.
+const MIN_FASTEST_SIZE: u64 = 1024 * 1024;
+
+/// `Day` is a day the user picks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum StatsPeriod {
+    Today,
+    Yesterday,
+    Day,
+    Week,
+    Month,
+    Year,
+    All,
+}
+
+impl StatsPeriod {
+    const fn is_single_day(self) -> bool {
+        matches!(self, Self::Yesterday | Self::Day)
+    }
+}
+
+/// The time a chart bar covers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BucketUnit {
+    Hour,
+    Day,
+    Month,
+    Year,
+}
+
+impl BucketUnit {
+    fn span(self) -> Span {
+        match self {
+            Self::Hour => 1.hour(),
+            Self::Day => 1.day(),
+            Self::Month => 1.month(),
+            Self::Year => 1.year(),
+        }
+    }
+}
+
+/// Bytes moved for a domain in one UTC epoch hour, and the top speed in it.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct TrafficRow {
+    pub hour: i64,
+    pub domain: String,
+    pub bytes: u64,
+    pub peak: u64,
+}
+
+/// A finished or failed download, kept even after it leaves the list.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FileRow {
+    pub name: String,
+    pub domain: String,
+    pub category: String,
+    pub size: u64,
+    pub active_ms: u64,
+    pub completed: bool,
+    pub finished_at: i64,
+}
+
+/// A chart bar; `start` is its local start in epoch milliseconds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StatsBucket {
+    pub start: i64,
+    pub bytes: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DomainStat {
+    pub domain: String,
+    pub bytes: u64,
+    pub files: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CategoryStat {
+    pub category: String,
+    pub bytes: u64,
+    pub files: usize,
+}
+
+/// The time a report covers: bars of `unit` from `start` (inclusive) to `end` (exclusive).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StatsRange {
+    pub unit: BucketUnit,
+    pub start: Zoned,
+    pub end: Zoned,
+}
+
+/// What a report is built from: rows in its range, and every row for the all-time totals.
+#[derive(Clone, Copy, Debug)]
+pub struct StatsInput<'a> {
+    pub traffic: &'a [TrafficRow],
+    pub files: &'a [FileRow],
+    pub all_traffic: &'a [TrafficRow],
+    pub all_files: &'a [FileRow],
+    pub first_hour: Option<i64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StatsReport {
+    pub period: StatsPeriod,
+    /// The picked day for [`StatsPeriod::Day`].
+    pub day: Option<Date>,
+    pub unit: BucketUnit,
+    pub buckets: Vec<StatsBucket>,
+    pub bytes: u64,
+    pub completed: usize,
+    pub failed: usize,
+    pub average_speed: u64,
+    pub peak_speed: u64,
+    pub active_ms: u64,
+    pub busiest_day: Option<(Date, u64)>,
+    pub domains: Vec<DomainStat>,
+    pub categories: Vec<CategoryStat>,
+    pub largest: Option<FileRow>,
+    pub fastest: Option<FileRow>,
+    pub all_time_bytes: u64,
+    pub all_time_files: usize,
+    pub first_record: Option<i64>,
+}
+
+/// The host without `www.`, lower-cased; `?` when there is none.
+pub fn domain_of(url: &str) -> String {
+    url::Url::parse(url)
+        .ok()
+        .and_then(|u| u.host_str().map(str::to_lowercase))
+        .map(|host| host.strip_prefix("www.").map(str::to_owned).unwrap_or(host))
+        .filter(|host| !host.is_empty())
+        .unwrap_or_else(|| "?".to_owned())
+}
+
+fn hour_start(hour: i64, now: &Zoned) -> Zoned {
+    Timestamp::from_second(hour * 3600)
+        .expect("hour within range")
+        .to_zoned(now.time_zone().clone())
+}
+
+/// The bars and the time a period covers. Single past days end at midnight; every other period ends now.
+pub fn range(period: StatsPeriod, now: &Zoned, first_hour: Option<i64>, day: Option<Date>) -> StatsRange {
+    let today = now.start_of_day().expect("start of day exists");
+    let back = |span: Span| today.checked_sub(span).expect("date within range");
+    let (unit, start) = match period {
+        StatsPeriod::Today => (BucketUnit::Hour, today.clone()),
+        StatsPeriod::Yesterday => (BucketUnit::Hour, back(1.day())),
+        StatsPeriod::Day => (
+            BucketUnit::Hour,
+            day.map_or_else(
+                || today.clone(),
+                |d| d.to_zoned(now.time_zone().clone()).expect("date within range"),
+            ),
+        ),
+        StatsPeriod::Week => (BucketUnit::Day, back(6.days())),
+        StatsPeriod::Month => (BucketUnit::Day, back(29.days())),
+        StatsPeriod::Year => (
+            BucketUnit::Month,
+            today
+                .first_of_month()
+                .expect("month start exists")
+                .checked_sub(11.months())
+                .expect("date within range"),
+        ),
+        StatsPeriod::All => {
+            let first = first_hour.map_or_else(|| now.clone(), |h| hour_start(h, now));
+            let month_start = first
+                .start_of_day()
+                .expect("start of day exists")
+                .first_of_month()
+                .expect("month start exists");
+            let months = now.since((Unit::Month, &month_start)).map_or(0, |s| s.get_months());
+            if months > 24 {
+                (
+                    BucketUnit::Year,
+                    month_start.first_of_year().expect("year start exists"),
+                )
+            } else {
+                (BucketUnit::Month, month_start)
+            }
+        }
+    };
+    let end = if period.is_single_day() {
+        let next = start.checked_add(1.day()).expect("date within range");
+        if next < *now { next } else { now.clone() }
+    } else {
+        now.clone()
+    };
+    StatsRange { unit, start, end }
+}
+
+pub fn build(period: StatsPeriod, day: Option<Date>, range: &StatsRange, input: StatsInput<'_>) -> StatsReport {
+    let starts = bucket_starts(period, range);
+    let mut sums = vec![0u64; starts.len()];
+    for row in input.traffic {
+        let time = hour_start(row.hour, &range.end);
+        if let Some(index) = starts.iter().rposition(|start| *start <= time) {
+            sums[index] += row.bytes;
+        }
+    }
+    let completed: Vec<&FileRow> = input.files.iter().filter(|f| f.completed).collect();
+    let active_ms: u64 = completed.iter().map(|f| f.active_ms).sum();
+    let completed_bytes: u64 = completed.iter().map(|f| f.size).sum();
+    StatsReport {
+        period,
+        day: if period == StatsPeriod::Day { day } else { None },
+        unit: range.unit,
+        buckets: starts
+            .iter()
+            .zip(&sums)
+            .map(|(start, bytes)| StatsBucket {
+                start: start.timestamp().as_millisecond(),
+                bytes: *bytes,
+            })
+            .collect(),
+        bytes: input.traffic.iter().map(|r| r.bytes).sum(),
+        completed: completed.len(),
+        failed: input.files.iter().filter(|f| !f.completed).count(),
+        average_speed: (completed_bytes * 1000).checked_div(active_ms).unwrap_or(0),
+        peak_speed: input.traffic.iter().map(|r| r.peak).max().unwrap_or(0),
+        active_ms,
+        busiest_day: busiest_day(input.traffic, &range.end),
+        domains: domains(input.traffic, input.files),
+        categories: categories(&completed),
+        largest: first_max_by(completed.iter().copied(), |f| f.size).cloned(),
+        fastest: first_max_by(
+            completed
+                .iter()
+                .copied()
+                .filter(|f| f.active_ms > 0 && f.size >= MIN_FASTEST_SIZE),
+            |f| f.size * 1000 / f.active_ms,
+        )
+        .cloned(),
+        all_time_bytes: input.all_traffic.iter().map(|r| r.bytes).sum(),
+        all_time_files: input.all_files.iter().filter(|f| f.completed).count(),
+        first_record: input.first_hour.map(|h| h * 3_600_000),
+    }
+}
+
+fn bucket_starts(period: StatsPeriod, range: &StatsRange) -> Vec<Zoned> {
+    let limit = if period.is_single_day() {
+        range.start.checked_add(1.day()).expect("date within range")
+    } else {
+        range.end.clone()
+    };
+    let mut starts = Vec::new();
+    let mut current = range.start.clone();
+    while if period.is_single_day() {
+        current < limit
+    } else {
+        current <= limit
+    } {
+        let next = current.checked_add(range.unit.span()).expect("date within range");
+        starts.push(current);
+        current = next;
+    }
+    starts
+}
+
+fn busiest_day(traffic: &[TrafficRow], reference: &Zoned) -> Option<(Date, u64)> {
+    let mut days: Vec<(Date, u64)> = Vec::new();
+    for row in traffic {
+        let date = hour_start(row.hour, reference).date();
+        match days.iter_mut().find(|(d, _)| *d == date) {
+            Some((_, sum)) => *sum += row.bytes,
+            None => days.push((date, row.bytes)),
+        }
+    }
+    first_max_by(days.into_iter(), |(_, sum)| *sum).filter(|(_, sum)| *sum > 0)
+}
+
+fn domains(traffic: &[TrafficRow], files: &[FileRow]) -> Vec<DomainStat> {
+    let mut stats: Vec<DomainStat> = Vec::new();
+    for row in traffic {
+        match stats.iter_mut().find(|s| s.domain == row.domain) {
+            Some(stat) => stat.bytes += row.bytes,
+            None => stats.push(DomainStat {
+                domain: row.domain.clone(),
+                bytes: row.bytes,
+                files: 0,
+            }),
+        }
+    }
+    for stat in &mut stats {
+        stat.files = files.iter().filter(|f| f.domain == stat.domain).count();
+    }
+    stats.sort_by_key(|s| std::cmp::Reverse(s.bytes));
+    stats.truncate(TOP_DOMAINS);
+    stats
+}
+
+fn categories(completed: &[&FileRow]) -> Vec<CategoryStat> {
+    let mut stats: Vec<CategoryStat> = Vec::new();
+    for file in completed {
+        match stats.iter_mut().find(|s| s.category == file.category) {
+            Some(stat) => {
+                stat.bytes += file.size;
+                stat.files += 1;
+            }
+            None => stats.push(CategoryStat {
+                category: file.category.clone(),
+                bytes: file.size,
+                files: 1,
+            }),
+        }
+    }
+    stats.sort_by_key(|s| std::cmp::Reverse(s.bytes));
+    stats
+}
+
+/// The first item with the largest key (`Iterator::max_by_key` keeps the last).
+fn first_max_by<T, K: Ord>(items: impl Iterator<Item = T>, key: impl Fn(&T) -> K) -> Option<T> {
+    items
+        .fold(None, |best: Option<(K, T)>, item| {
+            let k = key(&item);
+            match best {
+                Some((best_key, best_item)) if best_key >= k => Some((best_key, best_item)),
+                _ => Some((k, item)),
+            }
+        })
+        .map(|(_, item)| item)
+}
+
+#[cfg(test)]
+mod tests {
+    use jiff::civil::date;
+
+    use super::*;
+
+    fn now() -> Zoned {
+        date(2026, 12, 15).at(13, 30, 0, 0).in_tz("Europe/Istanbul").unwrap()
+    }
+
+    fn empty() -> StatsInput<'static> {
+        StatsInput {
+            traffic: &[],
+            files: &[],
+            all_traffic: &[],
+            all_files: &[],
+            first_hour: None,
+        }
+    }
+
+    #[test]
+    fn yesterday_covers_the_whole_previous_day() {
+        let now = now();
+        let range = range(StatsPeriod::Yesterday, &now, None, None);
+        assert_eq!(range.unit, BucketUnit::Hour);
+        assert_eq!(range.start, date(2026, 12, 14).in_tz("Europe/Istanbul").unwrap());
+        assert_eq!(range.end, date(2026, 12, 15).in_tz("Europe/Istanbul").unwrap());
+        assert_eq!(build(StatsPeriod::Yesterday, None, &range, empty()).buckets.len(), 24);
+    }
+
+    #[test]
+    fn picked_day_counts_only_that_day() {
+        let now = now();
+        let day = date(2026, 12, 3);
+        let range = range(StatsPeriod::Day, &now, None, Some(day));
+        let at_five = range.start.checked_add(5.hours()).unwrap();
+        let hour = at_five.timestamp().as_second() / 3600;
+        let traffic = [TrafficRow {
+            hour,
+            domain: "a.com".into(),
+            bytes: 1000,
+            peak: 10,
+        }];
+        let file = FileRow {
+            name: "f".into(),
+            domain: "a.com".into(),
+            category: "VIDEO".into(),
+            size: 1000,
+            active_ms: 2000,
+            completed: true,
+            finished_at: at_five.timestamp().as_millisecond(),
+        };
+        let files = [file];
+        let input = StatsInput {
+            traffic: &traffic,
+            files: &files,
+            all_traffic: &traffic,
+            all_files: &files,
+            first_hour: Some(hour),
+        };
+        let report = build(StatsPeriod::Day, Some(day), &range, input);
+        assert_eq!(report.day, Some(day));
+        assert_eq!(report.buckets.len(), 24);
+        assert_eq!(report.buckets[5].bytes, 1000);
+        assert_eq!(report.completed, 1);
+        assert_eq!(report.average_speed, 500);
+        assert_eq!(
+            report.domains,
+            [DomainStat {
+                domain: "a.com".into(),
+                bytes: 1000,
+                files: 1
+            }]
+        );
+    }
+
+    #[test]
+    fn picked_today_ends_now() {
+        let now = now();
+        assert_eq!(range(StatsPeriod::Day, &now, None, Some(now.date())).end, now);
+    }
+
+    #[test]
+    fn longer_periods_and_all_time() {
+        let now = now();
+        assert_eq!(
+            build(
+                StatsPeriod::Week,
+                None,
+                &range(StatsPeriod::Week, &now, None, None),
+                empty()
+            )
+            .buckets
+            .len(),
+            7
+        );
+        let year = range(StatsPeriod::Year, &now, None, None);
+        assert_eq!(year.start, date(2026, 1, 1).in_tz("Europe/Istanbul").unwrap());
+        assert_eq!(build(StatsPeriod::Year, None, &year, empty()).buckets.len(), 12);
+        let three_years_ago = date(2023, 6, 10)
+            .in_tz("Europe/Istanbul")
+            .unwrap()
+            .timestamp()
+            .as_second()
+            / 3600;
+        let all = range(StatsPeriod::All, &now, Some(three_years_ago), None);
+        assert_eq!(all.unit, BucketUnit::Year);
+        assert_eq!(all.start, date(2023, 1, 1).in_tz("Europe/Istanbul").unwrap());
+    }
+
+    #[test]
+    fn domains_drop_www() {
+        assert_eq!(domain_of("https://WWW.Example.com/a"), "example.com");
+        assert_eq!(domain_of("not a url"), "?");
+    }
+}

@@ -1,0 +1,279 @@
+use serde::{Deserialize, Serialize};
+
+use crate::checksum::Checksum;
+use crate::files::{self, FileCategory};
+use crate::network::NetworkRule;
+use crate::request::{RequestOptions, StreamChoice};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct DownloadId(pub i64);
+
+impl std::fmt::Display for DownloadId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
+text_enum! {
+    pub enum Status {
+        Queued = "QUEUED",
+        Scheduled = "SCHEDULED",
+        Connecting = "CONNECTING",
+        Downloading = "DOWNLOADING",
+        WaitingNetwork = "WAITING_NETWORK",
+        Verifying = "VERIFYING",
+        Merging = "MERGING",
+        Paused = "PAUSED",
+        Completed = "COMPLETED",
+        Failed = "FAILED",
+        /// A stream has segments that could not be downloaded; the user checks them and approves merging.
+        Review = "REVIEW",
+    }
+}
+
+impl Status {
+    pub const fn is_running(self) -> bool {
+        matches!(
+            self,
+            Self::Connecting | Self::Downloading | Self::WaitingNetwork | Self::Verifying | Self::Merging
+        )
+    }
+
+    pub const fn is_pending(self) -> bool {
+        matches!(self, Self::Queued | Self::Scheduled)
+    }
+
+    pub const fn can_resume(self) -> bool {
+        matches!(self, Self::Paused | Self::Failed | Self::Review)
+    }
+
+    pub const fn can_pause(self) -> bool {
+        self.is_running() || self.is_pending()
+    }
+}
+
+text_enum! {
+    pub enum ErrorKind {
+        Network = "NETWORK",
+        LinkExpired = "LINK_EXPIRED",
+        Http = "HTTP",
+        FileChanged = "FILE_CHANGED",
+        ResumeUnsupported = "RESUME_UNSUPPORTED",
+        Storage = "STORAGE",
+        ChecksumMismatch = "CHECKSUM_MISMATCH",
+        SystemTimeout = "SYSTEM_TIMEOUT",
+        BackgroundRestricted = "BACKGROUND_RESTRICTED",
+        Challenge = "CHALLENGE",
+        Unknown = "UNKNOWN",
+    }
+}
+
+text_enum! {
+    pub enum ResumeSupport {
+        Supported = "SUPPORTED",
+        NotSupported = "NOT_SUPPORTED",
+        Unknown = "UNKNOWN",
+    }
+}
+
+text_enum! {
+    pub enum StorageKind {
+        Default = "DEFAULT",
+        Path = "PATH",
+        /// An Android Storage Access Framework folder.
+        Saf = "SAF",
+        /// The app's private folder.
+        Vault = "VAULT",
+    }
+}
+
+/// Where a download is saved.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StorageTarget {
+    pub kind: StorageKind,
+    pub dir_ref: Option<String>,
+    pub sub_dir: Option<String>,
+    pub category_subfolder: bool,
+}
+
+impl Default for StorageTarget {
+    fn default() -> Self {
+        Self {
+            kind: StorageKind::Default,
+            dir_ref: None,
+            sub_dir: None,
+            category_subfolder: false,
+        }
+    }
+}
+
+/// The connections a download may use: the rule in settings (optionally also avoiding metered ones) or its own.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NetworkChoice {
+    Settings { avoid_metered: bool },
+    Own(NetworkRule),
+}
+
+impl Default for NetworkChoice {
+    fn default() -> Self {
+        Self::Settings { avoid_metered: false }
+    }
+}
+
+impl NetworkChoice {
+    pub fn effective(&self, settings: &NetworkRule) -> NetworkRule {
+        match self {
+            Self::Own(rule) => rule.clone(),
+            Self::Settings { avoid_metered } => NetworkRule {
+                avoid_metered: settings.avoid_metered || *avoid_metered,
+                types: settings.types.clone(),
+            },
+        }
+    }
+}
+
+/// Why a download last failed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Failure {
+    pub kind: ErrorKind,
+    pub message: Option<String>,
+}
+
+/// A download and everything needed to resume it. Times are epoch milliseconds.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Download {
+    pub id: DownloadId,
+    pub url: String,
+    /// The address after redirects.
+    pub final_url: Option<String>,
+    pub file_name: String,
+    /// The user typed the name; it isn't replaced by the server's.
+    pub user_named: bool,
+    pub mime_type: Option<String>,
+    pub total_bytes: Option<u64>,
+    pub downloaded_bytes: u64,
+    pub status: Status,
+    pub resume_support: ResumeSupport,
+    pub probed: bool,
+    pub etag: Option<String>,
+    pub last_modified: Option<String>,
+    pub connections: u16,
+    /// Bytes per second; 0 for no limit.
+    pub speed_limit: u64,
+    pub network: NetworkChoice,
+    pub stream: Option<StreamChoice>,
+    pub storage: StorageTarget,
+    /// The partial file while downloading.
+    pub part_ref: Option<String>,
+    /// The finished file.
+    pub file_ref: Option<String>,
+    /// Saved progress: segment states for files, track and segment progress for streams.
+    pub progress_state: Option<String>,
+    pub options: RequestOptions,
+    pub checksum: Option<Checksum>,
+    pub failure: Option<Failure>,
+    pub scheduled_at: Option<i64>,
+    pub created_at: i64,
+    pub finished_at: Option<i64>,
+    /// Time spent connected; pauses not counted.
+    pub active_ms: u64,
+}
+
+impl Download {
+    pub const DEFAULT_CONNECTIONS: u16 = 8;
+
+    /// A queued download not yet saved (its id is 0 until then).
+    pub fn new(url: impl Into<String>, file_name: impl Into<String>, created_at: i64) -> Self {
+        Self {
+            id: DownloadId(0),
+            url: url.into(),
+            final_url: None,
+            file_name: file_name.into(),
+            user_named: false,
+            mime_type: None,
+            total_bytes: None,
+            downloaded_bytes: 0,
+            status: Status::Queued,
+            resume_support: ResumeSupport::Unknown,
+            probed: false,
+            etag: None,
+            last_modified: None,
+            connections: Self::DEFAULT_CONNECTIONS,
+            speed_limit: 0,
+            network: NetworkChoice::default(),
+            stream: None,
+            storage: StorageTarget::default(),
+            part_ref: None,
+            file_ref: None,
+            progress_state: None,
+            options: RequestOptions::default(),
+            checksum: None,
+            failure: None,
+            scheduled_at: None,
+            created_at,
+            finished_at: None,
+            active_ms: 0,
+        }
+    }
+
+    pub fn category(&self) -> FileCategory {
+        files::category_of(&self.file_name, self.mime_type.as_deref())
+    }
+
+    /// The address requests go to.
+    pub fn request_url(&self) -> &str {
+        self.final_url.as_deref().unwrap_or(&self.url)
+    }
+
+    /// From 0 to 1; 0 while the size is unknown.
+    #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+    pub fn fraction_done(&self) -> f32 {
+        match self.total_bytes {
+            Some(total) if total > 0 => (self.downloaded_bytes as f64 / total as f64).clamp(0.0, 1.0) as f32,
+            _ => 0.0,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use super::*;
+    use crate::network::NetType;
+
+    #[test]
+    fn status_groups() {
+        assert!(Status::Merging.is_running());
+        assert!(Status::Scheduled.can_pause());
+        assert!(Status::Review.can_resume());
+        assert!(!Status::Completed.can_pause());
+        assert_eq!("WAITING_NETWORK".parse::<Status>(), Ok(Status::WaitingNetwork));
+    }
+
+    #[test]
+    fn own_network_rule_replaces_settings_and_avoid_metered_adds_to_it() {
+        let settings = NetworkRule::default();
+        let wired = NetworkRule {
+            avoid_metered: false,
+            types: BTreeSet::from([NetType::Wired]),
+        };
+        assert_eq!(NetworkChoice::Own(wired.clone()).effective(&settings), wired);
+        assert!(
+            NetworkChoice::Settings { avoid_metered: true }
+                .effective(&settings)
+                .avoid_metered
+        );
+    }
+
+    #[test]
+    fn fraction_is_clamped_and_zero_when_size_unknown() {
+        let mut d = Download::new("https://x/a.mkv", "a.mkv", 0);
+        assert!(d.fraction_done().abs() < f32::EPSILON);
+        d.total_bytes = Some(100);
+        d.downloaded_bytes = 150;
+        assert!((d.fraction_done() - 1.0).abs() < f32::EPSILON);
+        assert_eq!(d.category(), FileCategory::Video);
+    }
+}

@@ -1,1 +1,17 @@
+#[macro_use]
+mod text_enum;
 
+pub mod agents;
+pub mod checksum;
+pub mod download;
+pub mod files;
+pub mod format;
+pub mod log;
+pub mod network;
+pub mod patterns;
+pub mod request;
+pub mod segments;
+pub mod settings;
+pub mod stats;
+
+pub use text_enum::UnknownName;
