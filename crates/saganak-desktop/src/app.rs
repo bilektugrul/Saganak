@@ -136,6 +136,22 @@ pub fn apply_settings(w: &AppWindow, s: &Settings) {
     w.global::<crate::LogState>().set_verbose(s.verbose_log);
     let scheme = theme::scheme(s.theme_mode, s.accent, w.get_system_dark());
     let t = w.global::<Theme>();
+    paint_theme(&t, &scheme, s);
+    {
+        use saganak_domain::settings::ListColumn;
+        let has = |c: ListColumn| s.list_columns.contains(&c);
+        t.set_col_size(has(ListColumn::Size));
+        t.set_col_speed(has(ListColumn::Speed));
+        t.set_col_eta(has(ListColumn::TimeLeft));
+        t.set_col_added(has(ListColumn::Added));
+        t.set_col_site(has(ListColumn::Site));
+    }
+    w.set_show_map(s.show_segment_map);
+    w.set_sort_order(list::sort_index(s.sort_order));
+}
+
+/// The colour scheme and shapes, on any window's copy of the theme.
+pub fn paint_theme(t: &Theme<'_>, scheme: &theme::Scheme, s: &Settings) {
     t.set_dark(scheme.dark);
     t.set_primary(color(scheme.primary));
     t.set_on_primary(color(scheme.on_primary));
@@ -171,17 +187,6 @@ pub fn apply_settings(w: &AppWindow, s: &Settings) {
     t.set_inverse_primary(color(scheme.inverse_primary));
     t.set_radius(f32::from(s.corner_radius));
     t.set_compact(s.density == saganak_domain::settings::ListDensity::Compact);
-    {
-        use saganak_domain::settings::ListColumn;
-        let has = |c: ListColumn| s.list_columns.contains(&c);
-        t.set_col_size(has(ListColumn::Size));
-        t.set_col_speed(has(ListColumn::Speed));
-        t.set_col_eta(has(ListColumn::TimeLeft));
-        t.set_col_added(has(ListColumn::Added));
-        t.set_col_site(has(ListColumn::Site));
-    }
-    w.set_show_map(s.show_segment_map);
-    w.set_sort_order(list::sort_index(s.sort_order));
 }
 
 type On = Rc<dyn Fn(&dyn Fn(&Rc<Presenter>))>;

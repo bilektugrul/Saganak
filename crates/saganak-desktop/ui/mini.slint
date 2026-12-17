@@ -2,40 +2,86 @@ import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Icon, LinearProgress } from "components.slint";
 
-/// A small always-on-top window with the total speed of running downloads; clicking it shows the main window.
+/// A small frameless always-on-top window with the total speed of running downloads. Dragging moves it, clicking
+/// shows the main window and the close button turns it off.
 export component MiniWindow inherits Window {
     in property <string> speed;
     in property <string> summary;
     in property <float> progress;
     in property <bool> active;
     callback open-main();
+    callback turn-off();
+    callback dragged(length, length);
     title: "Sağanak";
+    icon: @image-url("../assets/saganak.svg");
     always-on-top: true;
-    width: 260px;
-    height: 76px;
-    background: Theme.surface-container-high;
-    TouchArea { clicked => { root.open-main(); } }
-    VerticalLayout {
-        padding: 12px;
-        spacing: 6px;
+    no-frame: true;
+    background: transparent;
+    width: 280px;
+    height: 72px;
+    Rectangle {
+        border-radius: 16px;
+        background: Theme.surface-container-high;
+        border-width: 1px;
+        border-color: Theme.outline-variant;
+        clip: true;
+        drag := TouchArea {
+            mouse-cursor: move;
+            property <bool> was-dragged;
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down) { self.was-dragged = false; }
+            }
+            moved => {
+                if (abs(self.mouse-x - self.pressed-x) > 2px || abs(self.mouse-y - self.pressed-y) > 2px) {
+                    self.was-dragged = true;
+                    root.dragged(self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y);
+                }
+            }
+            clicked => { if (!self.was-dragged) { root.open-main(); } }
+        }
         HorizontalLayout {
-            spacing: 8px;
-            Icon { source: Icons.download-o; colorize: root.active ? Theme.primary : Theme.on-surface-variant; width: 20px; height: 20px; }
-            Text {
-                text: root.active ? root.speed : @tr("Nothing downloading");
-                color: Theme.on-surface;
-                font-size: Type.title-small;
-                font-weight: Type.medium;
-                vertical-alignment: center;
+            padding-left: 12px;
+            padding-right: 6px;
+            padding-top: 10px;
+            padding-bottom: 10px;
+            spacing: 12px;
+            Image {
+                source: @image-url("../assets/saganak.svg");
+                width: 40px;
+                height: 40px;
+                y: (parent.height - self.height) / 2;
+            }
+            VerticalLayout {
                 horizontal-stretch: 1;
+                alignment: center;
+                spacing: 3px;
+                Text {
+                    text: root.active ? root.speed : @tr("Nothing downloading");
+                    color: Theme.on-surface;
+                    font-size: Type.title-small;
+                    font-weight: Type.medium;
+                    overflow: elide;
+                }
+                Text {
+                    text: root.active ? root.summary : "Sağanak";
+                    color: Theme.on-surface-variant;
+                    font-size: Type.body-small;
+                    overflow: elide;
+                }
+                if root.active: LinearProgress { progress: root.progress; }
+            }
+            close-button := Rectangle {
+                width: 28px;
+                height: 28px;
+                y: 0;
+                border-radius: 14px;
+                background: close-touch.has-hover ? Theme.on-surface.with-alpha(0.08) : transparent;
+                Icon { source: Icons.close; width: 16px; height: 16px; colorize: Theme.on-surface-variant; }
+                close-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.turn-off(); }
+                }
             }
         }
-        Text {
-            text: root.summary;
-            color: Theme.on-surface-variant;
-            font-size: Type.body-small;
-            overflow: elide;
-        }
-        if root.active: LinearProgress { progress: root.progress; }
     }
 }

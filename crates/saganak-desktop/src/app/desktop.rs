@@ -170,6 +170,10 @@ impl Presenter {
     pub(super) fn apply_mini(&self) {
         let wanted = self.settings.borrow().mini_window;
         let open = DESKTOP.with_borrow(|d| d.mini.is_some());
+        if wanted && open {
+            self.paint_mini();
+            return;
+        }
         if wanted == open {
             return;
         }
@@ -181,9 +185,34 @@ impl Presenter {
         }
         let Ok(mini) = crate::MiniWindow::new() else { return };
         mini.on_open_main(|| super::with_presenter(|p| p.show_window()));
+        mini.on_turn_off(|| super::with_presenter(|p| p.setting_bool("mini-window", false)));
+        let handle = mini.as_weak();
+        mini.on_dragged(move |dx, dy| {
+            let Some(mini) = handle.upgrade() else { return };
+            let window = mini.window();
+            let scale = window.scale_factor();
+            let at = window.position();
+            #[allow(clippy::cast_possible_truncation)]
+            window.set_position(slint::PhysicalPosition::new(
+                at.x + (dx * scale).round() as i32,
+                at.y + (dy * scale).round() as i32,
+            ));
+        });
         let _ = mini.show();
         DESKTOP.with_borrow_mut(|d| d.mini = Some(mini));
+        self.paint_mini();
         self.update_mini();
+    }
+
+    fn paint_mini(&self) {
+        let system_dark = self.window().is_some_and(|w| w.get_system_dark());
+        let s = self.settings.borrow();
+        let scheme = crate::theme::scheme(s.theme_mode, s.accent, system_dark);
+        DESKTOP.with_borrow(|d| {
+            if let Some(mini) = &d.mini {
+                super::paint_theme(&mini.global::<crate::Theme>(), &scheme, &s);
+            }
+        });
     }
 
     fn update_mini(&self) {
