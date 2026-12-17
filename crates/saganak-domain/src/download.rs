@@ -216,11 +216,11 @@ impl Download {
         matches!((name(&new), name(&old)), (Some(a), Some(b)) if a == b)
     }
 
-    /// Web addresses from `text`, one per line or separated by spaces, without the download's own link or repeats.
+    /// Web and FTP addresses from `text`, one per line or separated by spaces, without the download's own link or repeats.
     pub fn parse_mirrors(&self, text: &str) -> Vec<String> {
         let mut out: Vec<String> = Vec::new();
         for word in text.split_whitespace() {
-            let ok = url::Url::parse(word).is_ok_and(|u| matches!(u.scheme(), "http" | "https"));
+            let ok = url::Url::parse(word).is_ok_and(|u| matches!(u.scheme(), "http" | "https" | "ftp"));
             if ok && word != self.url && !out.iter().any(|m| m == word) {
                 out.push(word.to_owned());
             }

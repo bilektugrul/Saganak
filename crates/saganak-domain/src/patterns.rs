@@ -89,10 +89,11 @@ pub fn extract_urls(text: &str) -> Vec<String> {
     out
 }
 
-pub fn is_http_url(text: &str) -> bool {
+/// A web or FTP address that can be downloaded.
+pub fn is_download_url(text: &str) -> bool {
     let text = text.trim();
     let lower = text.to_ascii_lowercase();
-    (lower.starts_with("http://") || lower.starts_with("https://")) && text.len() > 10 && !text.contains(' ')
+    ["http://", "https://", "ftp://"].iter().any(|s| lower.starts_with(s)) && text.len() > 9 && !text.contains(' ')
 }
 
 #[cfg(test)]
@@ -118,7 +119,8 @@ mod tests {
     fn extracts_addresses_from_text() {
         let text = "Bak: https://a.com/x.zip, ve (http://b.com/y). Tekrar https://a.com/x.zip!";
         assert_eq!(extract_urls(text), ["https://a.com/x.zip", "http://b.com/y"]);
-        assert!(is_http_url(" HTTPS://example.com/a "));
-        assert!(!is_http_url("https://a b.com/"));
+        assert!(is_download_url(" HTTPS://example.com/a "));
+        assert!(!is_download_url("https://a b.com/"));
+        assert!(is_download_url("ftp://ftp.example.org/pub/file.iso"));
     }
 }

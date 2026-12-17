@@ -998,3 +998,19 @@ async fn undoes_compressed_replies_but_keeps_archives() {
     assert_eq!(std::fs::read(out.join("data.tar.gz")).unwrap(), packed, "archive kept");
     assert_eq!(std::fs::read(out.join("log.txt")).unwrap(), plain, "zstd undone");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn downloads_an_ftp_link() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = sample_data(1_500_000);
+    let server = saganak_testkit::FtpServer::start("/pub/disk.img", data.clone(), None, Duration::ZERO).await;
+    let out = dir.path().join("out");
+    let app = start(dir.path(), ONLINE, |_| {});
+    let id = app
+        .service
+        .enqueue(vec![item(&server.url("/pub/disk.img"), "disk.img", &out)])[0]
+        .id;
+    let done = wait_status(&app, id, Status::Completed).await;
+    assert_eq!(done.total_bytes, Some(1_500_000));
+    assert_eq!(std::fs::read(out.join("disk.img")).unwrap(), data);
+}

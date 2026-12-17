@@ -25,7 +25,7 @@ pub fn media_links(html: &str, base: &str) -> Vec<String> {
             Some(b) => b.join(raw).ok(),
             None => url::Url::parse(raw).ok(),
         };
-        let Some(url) = absolute.filter(|u| matches!(u.scheme(), "http" | "https")) else {
+        let Some(url) = absolute.filter(|u| matches!(u.scheme(), "http" | "https" | "ftp")) else {
             continue;
         };
         let url = url.to_string();

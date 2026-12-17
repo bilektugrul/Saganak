@@ -17,9 +17,9 @@ use saganak_stream::{Stream, dash, hls};
 pub fn links(text: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for line in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
-        let found = if patterns::is_http_url(line) && patterns::has_pattern(line) {
+        let found = if patterns::is_download_url(line) && patterns::has_pattern(line) {
             patterns::expand(line)
-        } else if patterns::is_http_url(line) {
+        } else if patterns::is_download_url(line) {
             vec![line.to_owned()]
         } else {
             patterns::extract_urls(line)
