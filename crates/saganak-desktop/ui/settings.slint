@@ -654,41 +654,6 @@ component Network inherits VerticalLayout {
             }
         }
     }
-    init => { SettingsState.servers-refresh(); }
-    Group {
-        title: @tr("Server limits");
-        description: @tr("When a server refuses requests (HTTP 429/503) or more connections, Sağanak remembers its limit and keeps to it in later downloads. Forget a server to start fresh with it.");
-        if SettingsState.servers.length == 0: Text {
-            text: @tr("Nothing learned yet");
-            color: Theme.on-surface-variant;
-            font-size: Type.body-medium;
-        }
-        for server in SettingsState.servers: HorizontalLayout {
-            spacing: 8px;
-            VerticalLayout {
-                horizontal-stretch: 1;
-                alignment: center;
-                spacing: 2px;
-                Text { text: server.host; color: Theme.on-surface; font-size: Type.body-medium; overflow: elide; }
-                Text {
-                    text: (server.banned-until != "" ? @tr("Banned until {}", server.banned-until) + " · " : "")
-                        + (server.connections > 0 ? @tr("At most {} connections", server.connections) : "")
-                        + (server.connections > 0 && server.pace != "" ? " · " : "")
-                        + (server.pace != "" ? @tr("One request every {}", server.pace) : "")
-                        + ((server.connections > 0 || server.pace != "") && server.bounded ? " · " : "")
-                        + (server.bounded ? @tr("Serves files only in parts") : "");
-                    color: server.banned-until != "" ? Theme.error : Theme.on-surface-variant;
-                    font-size: Type.body-small;
-                    wrap: word-wrap;
-                }
-            }
-            Button { kind: ButtonKind.text; text: @tr("Forget"); clicked => { SettingsState.server-forget(server.host); } }
-        }
-        if SettingsState.servers.length > 1: HorizontalLayout {
-            alignment: start;
-            Button { text: @tr("Forget all"); clicked => { SettingsState.servers-forget-all(); } }
-        }
-    }
 }
 
 component Storage inherits VerticalLayout {
@@ -745,6 +710,114 @@ component Storage inherits VerticalLayout {
         font-size: Type.body-medium;
         wrap: word-wrap;
     }
+}
+
+component ServerFact inherits VerticalLayout {
+    in property <string> label;
+    in property <string> value;
+    horizontal-stretch: 1;
+    preferred-width: 0px;
+    min-width: 0px;
+    spacing: 2px;
+    Text { text: root.label; color: Theme.on-surface-variant; font-size: Type.label-small; }
+    Text { text: root.value; color: Theme.on-surface; font-size: Type.body-medium; overflow: elide; }
+}
+
+component ServerCard inherits Rectangle {
+    in property <ServerItem> server;
+    property <bool> banned: root.server.banned-until != "";
+    property <bool> limited: root.banned || root.server.pace != "";
+    border-radius: Theme.radius-large;
+    background: Theme.surface-container-low;
+    height: body.preferred-height;
+    body := VerticalLayout {
+        padding: 16px;
+        spacing: 14px;
+        HorizontalLayout {
+            spacing: 12px;
+            Rectangle {
+                width: 40px;
+                height: 40px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 20px;
+                background: root.banned ? Theme.error-container : root.limited ? Theme.tertiary-container : Theme.secondary-container;
+                Icon {
+                    source: Icons.dns-o;
+                    colorize: root.banned ? Theme.on-error-container : root.limited ? Theme.on-tertiary-container : Theme.on-secondary-container;
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 4px;
+                Text { text: root.server.host; color: Theme.on-surface; font-size: Type.title-small; font-weight: Type.medium; overflow: elide; }
+                HorizontalLayout {
+                    alignment: start;
+                    Rectangle {
+                        height: 20px;
+                        width: badge.preferred-width + 16px;
+                        border-radius: 10px;
+                        background: root.banned ? Theme.error-container : root.limited ? Theme.tertiary-container : Theme.surface-container-highest;
+                        badge := Text {
+                            text: root.banned ? @tr("Banned until {}", root.server.banned-until)
+                                : root.limited ? @tr("Slowed down")
+                                : @tr("Connection limit only");
+                            color: root.banned ? Theme.on-error-container : root.limited ? Theme.on-tertiary-container : Theme.on-surface-variant;
+                            font-size: Type.label-small;
+                            font-weight: Type.medium;
+                        }
+                    }
+                }
+            }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.delete-o;
+                tooltip: @tr("Forget");
+                clicked => { SettingsState.server-forget(root.server.host); }
+            }
+        }
+        HorizontalLayout {
+            padding-left: 52px;
+            spacing: 16px;
+            ServerFact { label: @tr("Connections"); value: root.server.connections > 0 ? @tr("At most {}", root.server.connections) : @tr("No limit"); }
+            ServerFact { label: @tr("Between requests"); value: root.server.pace != "" ? root.server.pace : @tr("No wait"); }
+            ServerFact { label: @tr("Files"); value: root.server.bounded ? @tr("Only in parts") : @tr("Whole"); }
+        }
+    }
+}
+
+component ServerLimits inherits VerticalLayout {
+    spacing: 14px;
+    init => { SettingsState.servers-refresh(); }
+    Text {
+        text: @tr("When a server refuses requests (HTTP 429/503) or more connections, Sağanak remembers its limit and keeps to it in later downloads; the wait between requests shrinks again an hour after the last ban. Forget a server to start fresh with it.");
+        color: Theme.on-surface-variant;
+        font-size: Type.body-small;
+        wrap: word-wrap;
+    }
+    if SettingsState.servers.length == 0: VerticalLayout {
+        padding-top: 32px;
+        padding-bottom: 32px;
+        spacing: 8px;
+        alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            Icon { source: Icons.dns-o; colorize: Theme.on-surface-variant; width: 40px; height: 40px; }
+        }
+        Text { text: @tr("No server has set a limit yet"); horizontal-alignment: center; color: Theme.on-surface; font-size: Type.title-small; }
+        Text { text: @tr("Servers that slow Sağanak down show up here."); horizontal-alignment: center; color: Theme.on-surface-variant; font-size: Type.body-small; }
+    }
+    if SettingsState.servers.length > 0: HorizontalLayout {
+        Text {
+            horizontal-stretch: 1;
+            text: @tr("{n} server" | "{n} servers" % SettingsState.servers.length);
+            color: Theme.on-surface-variant;
+            font-size: Type.label-large;
+            vertical-alignment: center;
+        }
+        Button { kind: ButtonKind.tonal; has-icon: true; icon: Icons.delete-o; text: @tr("Forget all"); clicked => { SettingsState.servers-forget-all(); } }
+    }
+    for server in SettingsState.servers: ServerCard { server: server; }
 }
 
 component SiteRules inherits VerticalLayout {
@@ -905,6 +978,7 @@ export component SettingsPane inherits Rectangle {
         if (i == 4) { return @tr("Storage"); }
         if (i == 5) { return @tr("Notifications"); }
         if (i == 6) { return @tr("Site rules"); }
+        if (i == 8) { return @tr("Server limits"); }
         return @tr("About");
     }
     HorizontalLayout {
@@ -920,6 +994,7 @@ export component SettingsPane inherits Rectangle {
             CategoryItem { text: root.title(4); icon: Icons.folder-o; selected: SettingsState.category == 4; clicked => { SettingsState.category = 4; } }
             CategoryItem { text: root.title(5); icon: Icons.notifications-o; selected: SettingsState.category == 5; clicked => { SettingsState.category = 5; } }
             CategoryItem { text: root.title(6); icon: Icons.public-o; selected: SettingsState.category == 6; clicked => { SettingsState.category = 6; } }
+            CategoryItem { text: root.title(8); icon: Icons.dns-o; selected: SettingsState.category == 8; clicked => { SettingsState.category = 8; } }
             CategoryItem { text: root.title(7); icon: Icons.info-o; selected: SettingsState.category == 7; clicked => { SettingsState.category = 7; } }
         }
         Rectangle { width: 1px; background: Theme.outline-variant.with-alpha(0.5); }
@@ -947,6 +1022,7 @@ export component SettingsPane inherits Rectangle {
                     if SettingsState.category == 4: Storage { }
                     if SettingsState.category == 5: Notifications { }
                     if SettingsState.category == 6: SiteRules { }
+                    if SettingsState.category == 8: ServerLimits { }
                     if SettingsState.category == 7: About { }
                     if SettingsState.category < 6: HorizontalLayout {
                         padding-top: 16px;

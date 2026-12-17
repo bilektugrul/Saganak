@@ -787,8 +787,10 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
         st.set_category(category);
         save(window, name, 1180, 760);
     }
-    st.set_category(3);
-    save(window, "settings-network-full.png", 1180, 2000);
+    st.set_category(8);
+    save(window, "settings-servers.png", 1180, 760);
+    st.set_servers(ModelRc::default());
+    save(window, "settings-servers-empty.png", 1180, 760);
     st.set_showing_libraries(true);
     save(window, "settings-libraries.png", 1180, 760);
     st.set_showing_libraries(false);

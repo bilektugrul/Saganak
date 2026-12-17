@@ -1930,7 +1930,7 @@ msgstr "Henüz bir şeyi değiştirmiyor"
 
 msgctxt "SettingsPane"
 msgid "Site rules"
-msgstr "Site kuralları"
+msgstr "Site Kuralları"
 
 msgctxt "SettingsPane"
 msgid "Add site rule"
@@ -2616,38 +2616,76 @@ msgctxt "MergeCard"
 msgid "Downloading subtitles"
 msgstr "Altyazılar indiriliyor"
 
-msgctxt "Network"
+msgctxt "SettingsPane"
 msgid "Server limits"
-msgstr "Sunucu sınırları"
+msgstr "Sunucu Sınırları"
 
-msgctxt "Network"
-msgid "When a server refuses requests (HTTP 429/503) or more connections, Sağanak remembers its limit and keeps to it in later downloads. Forget a server to start fresh with it."
-msgstr "Bir sunucu istekleri (HTTP 429/503) ya da fazla bağlantıyı reddederse Sağanak sınırını hatırlar ve sonraki indirmelerde ona uyar. Sunucuyla sıfırdan başlamak için onu unutun."
-
-msgctxt "Network"
-msgid "Nothing learned yet"
-msgstr "Henüz öğrenilen bir şey yok"
-
-msgctxt "Network"
+msgctxt "ServerCard"
 msgid "Banned until {}"
 msgstr "{} saatine kadar yasaklı"
 
-msgctxt "Network"
-msgid "At most {} connections"
-msgstr "En fazla {} bağlantı"
+msgctxt "ServerCard"
+msgid "Slowed down"
+msgstr "Yavaşlatılmış"
 
-msgctxt "Network"
-msgid "One request every {}"
-msgstr "{} arayla bir istek"
+msgctxt "ServerCard"
+msgid "Connection limit only"
+msgstr "Yalnızca bağlantı sınırı"
 
-msgctxt "Network"
-msgid "Serves files only in parts"
-msgstr "Dosyaları yalnızca parça parça veriyor"
-
-msgctxt "Network"
+msgctxt "ServerCard"
 msgid "Forget"
 msgstr "Unut"
 
-msgctxt "Network"
+msgctxt "ServerCard"
+msgid "Connections"
+msgstr "Bağlantı"
+
+msgctxt "ServerCard"
+msgid "At most {}"
+msgstr "En fazla {}"
+
+msgctxt "ServerCard"
+msgid "No limit"
+msgstr "Sınır yok"
+
+msgctxt "ServerCard"
+msgid "Between requests"
+msgstr "İstekler arası"
+
+msgctxt "ServerCard"
+msgid "No wait"
+msgstr "Bekleme yok"
+
+msgctxt "ServerCard"
+msgid "Files"
+msgstr "Dosyalar"
+
+msgctxt "ServerCard"
+msgid "Only in parts"
+msgstr "Yalnızca parça parça"
+
+msgctxt "ServerCard"
+msgid "Whole"
+msgstr "Tek parça"
+
+msgctxt "ServerLimits"
+msgid "When a server refuses requests (HTTP 429/503) or more connections, Sağanak remembers its limit and keeps to it in later downloads; the wait between requests shrinks again an hour after the last ban. Forget a server to start fresh with it."
+msgstr "Bir sunucu istekleri (HTTP 429/503) ya da fazla bağlantıyı reddederse Sağanak sınırını hatırlar ve sonraki indirmelerde ona uyar; istekler arasındaki bekleme, son yasaktan bir saat sonra yeniden kısalır. Sunucuyla sıfırdan başlamak için onu unutun."
+
+msgctxt "ServerLimits"
+msgid "No server has set a limit yet"
+msgstr "Henüz sınır koyan bir sunucu yok"
+
+msgctxt "ServerLimits"
+msgid "Servers that slow Sağanak down show up here."
+msgstr "Sağanak'ı yavaşlatan sunucular burada görünür."
+
+msgctxt "ServerLimits"
 msgid "Forget all"
 msgstr "Tümünü unut"
+
+msgctxt "ServerLimits"
+msgid "{n} server"
+msgid_plural "{n} servers"
+msgstr[0] "{n} sunucu"
+msgstr[1] "{n} sunucu"
