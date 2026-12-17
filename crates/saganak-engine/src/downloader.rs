@@ -631,7 +631,8 @@ impl Shared {
             if let Some(start) = st.plan.claim_idle() {
                 (start, None)
             } else if self.spec.can_segment() {
-                let (split, fresh) = st.plan.split_largest(self.spec.min_split)?;
+                let thief = st.plan.rate_of(worker);
+                let (split, fresh) = st.plan.split_slowest(self.spec.min_split, thief)?;
                 let event = EngineEvent::SegmentSplit {
                     segment: split,
                     new_segment: fresh.start,

@@ -165,22 +165,49 @@ impl Plan {
         Some(seg.start)
     }
 
-    /// Splits the busy part with the most left in two and claims the second half, unless that would leave halves
-    /// smaller than `min_split`. Returns the split part and the new one.
-    pub fn split_largest(&mut self, min_split: u64) -> Option<(u64, Seg)> {
+    /// Splits the busy part that will finish last and claims its tail, unless that would leave pieces smaller than
+    /// `min_split`. When both speeds are known the tail is sized so the two finish together, so a fast connection
+    /// takes most of a slow one's work; otherwise the part is halved. Returns the split part and the new one.
+    pub fn split_slowest(&mut self, min_split: u64, thief_rate: u64) -> Option<(u64, Seg)> {
         let victim = self
             .segs
             .iter_mut()
             .filter(|s| s.active && !s.is_done() && s.worth_splitting(min_split))
-            .max_by_key(|s| s.remaining())?;
+            .max_by_key(|s| {
+                let eta = s
+                    .remaining()
+                    .saturating_mul(1000)
+                    .checked_div(s.rate())
+                    .unwrap_or(u64::MAX);
+                (eta, s.remaining())
+            })?;
         let remaining = victim.remaining();
-        let mid = victim.pos + remaining / 2;
-        let mut fresh = Seg::new(mid, victim.end, mid);
+        let rate = victim.rate();
+        let kept = if rate > 0 && thief_rate > 0 {
+            let share = u128::from(remaining) * u128::from(rate) / (u128::from(rate) + u128::from(thief_rate));
+            u64::try_from(share)
+                .unwrap_or(remaining / 2)
+                .clamp(min_split, remaining - min_split)
+        } else {
+            remaining / 2
+        };
+        let at = victim.pos + kept;
+        let mut fresh = Seg::new(at, victim.end, at);
         fresh.active = true;
-        victim.end = Some(mid - 1);
+        victim.end = Some(at - 1);
         let split = victim.start;
         self.segs.push(fresh.clone());
         Some((split, fresh))
+    }
+
+    /// The speed `worker` reached on the parts it finished, 0 when unknown.
+    pub fn rate_of(&self, worker: usize) -> u64 {
+        self.segs
+            .iter()
+            .filter(|s| s.worker == Some(worker))
+            .map(Seg::rate)
+            .max()
+            .unwrap_or(0)
     }
 
     pub fn has_unclaimed_work(&self, can_split: bool, min_split: u64) -> bool {
@@ -211,6 +238,34 @@ impl Plan {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn a_fast_connection_takes_most_of_the_slowest_part() {
+        use std::time::{Duration, Instant};
+        let mut p = plan(200 * 1024 * 1024, 2);
+        let now = Instant::now();
+        let measure = |seg: &mut super::Seg, bytes: u64| {
+            seg.first_data = Some(now);
+            seg.last_data = Some(now + Duration::from_secs(1));
+            seg.measured = bytes;
+        };
+        let (fast, slow) = (p.segs[0].start, p.segs[1].start);
+        let seg = p.get_mut(fast).unwrap();
+        seg.pos = seg.end.unwrap() + 1;
+        seg.worker = Some(0);
+        measure(seg, 9 * 1024 * 1024);
+        let seg = p.get_mut(slow).unwrap();
+        seg.active = true;
+        seg.worker = Some(1);
+        measure(seg, 1024 * 1024);
+        let remaining = p.get(slow).unwrap().remaining();
+        assert_eq!(p.rate_of(0), 9 * 1024 * 1024);
+        let (split, fresh) = p.split_slowest(512 * 1024, p.rate_of(0)).unwrap();
+        assert_eq!(split, slow);
+        let kept = p.get(slow).unwrap().remaining();
+        assert_eq!(kept + fresh.remaining(), remaining);
+        assert_eq!(kept, remaining / 10, "the slow part keeps a tenth, as fast as it goes");
+    }
+
+    #[test]
     fn leaves_parts_that_finish_soon() {
         use std::time::{Duration, Instant};
         let mut p = plan(100 * 1024 * 1024, 2);
@@ -229,13 +284,13 @@ mod tests {
         seg.first_data = Some(now);
         seg.last_data = Some(now + Duration::from_secs(1));
         seg.measured = 100 * 1024;
-        let (split, _) = p.split_largest(512 * 1024).unwrap();
+        let (split, _) = p.split_slowest(512 * 1024, 0).unwrap();
         assert_eq!(split, slow, "only the slow part has seconds left");
         for seg in p.segs.iter_mut().filter(|s| s.start != fast) {
             seg.pos = seg.end.unwrap() + 1;
         }
         assert!(
-            p.split_largest(512 * 1024).is_none(),
+            p.split_slowest(512 * 1024, 0).is_none(),
             "a 2 MB tail at 10 MB/s is not split"
         );
     }
@@ -305,9 +360,9 @@ mod tests {
         p.segs[1].pos = p.segs[1].end.unwrap() - 10;
         assert_eq!(p.claim_idle(), Some(250 * KB));
         while p.claim_idle().is_some() {}
-        let (split, fresh) = p.split_largest(64 * KB).unwrap();
+        let (split, fresh) = p.split_slowest(64 * KB, 0).unwrap();
         assert_eq!(fresh.start, split + 125 * KB);
-        while p.split_largest(64 * KB).is_some() {}
+        while p.split_slowest(64 * KB, 0).is_some() {}
         assert!(covers_exactly(&p, 1000 * KB));
         assert!(
             p.segs.iter().all(|s| s.remaining() < 128 * KB),
@@ -344,7 +399,7 @@ mod tests {
                     p.claim_idle();
                 }
                 1 => {
-                    p.split_largest(16 * KB);
+                    p.split_slowest(16 * KB, 0);
                 }
                 2 => {
                     let i = usize::try_from(state % p.segs.len() as u64).unwrap();
