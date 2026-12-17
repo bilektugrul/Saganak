@@ -277,7 +277,7 @@ pub fn fill(s: &DetailState<'_>, d: &Download, live: Option<&LiveStats>, f: &For
     });
     s.set_completed(d.status == Status::Completed);
     s.set_can_pause(d.status.can_pause());
-    s.set_is_stream(d.stream.is_some() || is_stream_mime(d));
+    s.set_is_stream(crate::detail::is_stream(d));
     s.set_review(d.status == Status::Review);
     s.set_retrying(retrying);
 
@@ -350,13 +350,6 @@ pub fn fill(s: &DetailState<'_>, d: &Download, live: Option<&LiveStats>, f: &For
     s.set_hash_name(text(&x.hash_name));
     s.set_hash(text(&x.hash));
     s.set_checksum_ok(x.checksum_ok);
-}
-
-fn is_stream_mime(d: &Download) -> bool {
-    matches!(
-        d.mime_type.as_deref(),
-        Some(saganak_stream::hls::MIME | saganak_stream::dash::MIME)
-    )
 }
 
 /// Pictures larger than this aren't previewed.

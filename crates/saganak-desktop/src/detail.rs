@@ -235,18 +235,17 @@ fn parts(d: &Download, live: Option<&LiveStats>, now: Instant, f: &Formats<'_>) 
             }
         }
     }
-    if d.stream.is_some() {
+    let stream = is_stream(d);
+    if stream && threads.len() > 1 {
         for part in p.working.iter_mut().chain(&mut p.waiting) {
             part.track = if part.index == 1 { 1 } else { 2 };
         }
     }
     p.retry_in = next_retry.map_or_else(String::new, |at| format::duration((at - now).as_secs(), f.units));
     p.done_bytes = format::bytes(done_bytes, f.decimal);
-    let single = d.probed && (d.resume_support != ResumeSupport::Supported || d.total_bytes.is_none());
+    let single = !stream && d.probed && (d.resume_support != ResumeSupport::Supported || d.total_bytes.is_none());
     let throttled = live.is_some_and(|l| l.range_throttled);
-    if d.stream.is_some()
-        && let Some(l) = live
-    {
+    if stream && let Some(l) = live {
         p.receiving = l.connections;
     }
     p.connections = if single || throttled {
@@ -255,6 +254,15 @@ fn parts(d: &Download, live: Option<&LiveStats>, now: Instant, f: &Formats<'_>) 
         usize::from(d.connections)
     };
     Some(p)
+}
+
+/// A stream download, whether or not tracks were picked for it.
+pub fn is_stream(d: &Download) -> bool {
+    d.stream.is_some()
+        || matches!(
+            d.mime_type.as_deref(),
+            Some(saganak_stream::hls::MIME | saganak_stream::dash::MIME)
+        )
 }
 
 fn merge(m: &MergeProgress, f: &Formats<'_>) -> Merge {
