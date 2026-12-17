@@ -865,7 +865,6 @@ export component SettingsPane inherits Rectangle {
             alignment: start;
             HorizontalLayout { padding-left: 12px; height: 52px; Text { text: @tr("Settings"); color: Theme.on-surface; font-size: Type.title-large; vertical-alignment: center; } }
             CategoryItem { text: root.title(0); icon: Icons.dark-mode-o; selected: SettingsState.category == 0; clicked => { SettingsState.category = 0; } }
-            CategoryItem { text: root.title(1); icon: Icons.palette-o; selected: SettingsState.category == 1; clicked => { SettingsState.category = 1; } }
             CategoryItem { text: root.title(2); icon: Icons.download-o; selected: SettingsState.category == 2; clicked => { SettingsState.category = 2; } }
             CategoryItem { text: root.title(3); icon: Icons.wifi-o; selected: SettingsState.category == 3; clicked => { SettingsState.category = 3; } }
             CategoryItem { text: root.title(4); icon: Icons.folder-o; selected: SettingsState.category == 4; clicked => { SettingsState.category = 4; } }
@@ -892,7 +891,7 @@ export component SettingsPane inherits Rectangle {
                     padding-bottom: 24px;
                     spacing: 14px;
                     if SettingsState.category == 0: Appearance { }
-                    if SettingsState.category == 1: Colors { }
+                    if SettingsState.category == 0: Colors { }
                     if SettingsState.category == 2: Downloads { }
                     if SettingsState.category == 3: Network { }
                     if SettingsState.category == 4: Storage { }

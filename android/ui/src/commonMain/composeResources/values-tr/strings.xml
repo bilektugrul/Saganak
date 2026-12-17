@@ -204,7 +204,7 @@
     <string name="settings_notifications">Bildirimler</string>
     <string name="settings_permissions">İzinler ve arka plan</string>
     <string name="settings_about">Hakkında</string>
-    <string name="settings_summary_appearance">Tema, dil, liste yoğunluğu, köşeler</string>
+    <string name="settings_summary_appearance">Tema, renkler, dil, liste yoğunluğu, köşeler</string>
     <string name="settings_summary_colors">Dinamik renk ve vurgu rengi</string>
     <string name="settings_summary_downloads">Eşzamanlı indirme, bağlantı sayısı, yeniden deneme</string>
     <string name="settings_summary_network">Hız sınırı, yalnızca Wi-Fi, HTTP/2</string>

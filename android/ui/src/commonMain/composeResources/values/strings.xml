@@ -194,7 +194,7 @@
     <string name="settings_notifications">Notifications</string>
     <string name="settings_permissions">Permissions &amp; background</string>
     <string name="settings_about">About</string>
-    <string name="settings_summary_appearance">Theme, language, list density, corners</string>
+    <string name="settings_summary_appearance">Theme, colors, language, list density, corners</string>
     <string name="settings_summary_colors">Dynamic color and accent color</string>
     <string name="settings_summary_downloads">Simultaneous downloads, connections, retries</string>
     <string name="settings_summary_network">Speed limit, Wi-Fi only, HTTP/2</string>

@@ -108,7 +108,6 @@ import kotlinx.coroutines.delay
 
 enum class SettingsCategory {
     APPEARANCE,
-    COLORS,
     DOWNLOADS,
     NETWORK,
     STORAGE,
@@ -126,8 +125,8 @@ enum class SettingsCategory {
             APPEARANCE -> settings.copy(
                 themeMode = d.themeMode, density = d.density, cornerRadius = d.cornerRadius, uiScale = d.uiScale,
                 showSegmentMap = d.showSegmentMap, speedInBits = d.speedInBits,
+                dynamicColor = d.dynamicColor, accent = d.accent,
             )
-            COLORS -> settings.copy(dynamicColor = d.dynamicColor, accent = d.accent)
             DOWNLOADS -> settings.copy(
                 maxConcurrent = d.maxConcurrent, defaultConnections = d.defaultConnections, autoRetries = d.autoRetries,
                 restartNonResumable = d.restartNonResumable, autoResume = d.autoResume, preallocate = d.preallocate, webReadyVideo = d.webReadyVideo,
@@ -154,7 +153,6 @@ enum class SettingsCategory {
 private fun SettingsCategory.titleRes() = when (this) {
     SettingsCategory.LOGS -> Res.string.settings_logs
     SettingsCategory.APPEARANCE -> Res.string.settings_appearance
-    SettingsCategory.COLORS -> Res.string.settings_colors
     SettingsCategory.DOWNLOADS -> Res.string.settings_downloads
     SettingsCategory.NETWORK -> Res.string.settings_network
     SettingsCategory.STORAGE -> Res.string.settings_storage
@@ -167,7 +165,6 @@ private fun SettingsCategory.titleRes() = when (this) {
 private fun SettingsCategory.summaryRes() = when (this) {
     SettingsCategory.LOGS -> Res.string.settings_summary_logs
     SettingsCategory.APPEARANCE -> Res.string.settings_summary_appearance
-    SettingsCategory.COLORS -> Res.string.settings_summary_colors
     SettingsCategory.DOWNLOADS -> Res.string.settings_summary_downloads
     SettingsCategory.NETWORK -> Res.string.settings_summary_network
     SettingsCategory.STORAGE -> Res.string.settings_summary_storage
@@ -180,7 +177,6 @@ private fun SettingsCategory.summaryRes() = when (this) {
 private fun SettingsCategory.icon(): ImageVector = when (this) {
     SettingsCategory.LOGS -> Icons.AutoMirrored.Outlined.ReceiptLong
     SettingsCategory.APPEARANCE -> Icons.Outlined.DarkMode
-    SettingsCategory.COLORS -> Icons.Outlined.Palette
     SettingsCategory.DOWNLOADS -> Icons.Outlined.Download
     SettingsCategory.NETWORK -> Icons.Outlined.Wifi
     SettingsCategory.STORAGE -> Icons.Outlined.Folder
@@ -252,8 +248,10 @@ fun SettingsCategoryScreen(vm: MainViewModel, category: SettingsCategory, onBack
         ) {
             when (category) {
                 SettingsCategory.LOGS -> Unit
-                SettingsCategory.APPEARANCE -> AppearanceSection(s, vm::updateSettings)
-                SettingsCategory.COLORS -> ColorsSection(s, vm::updateSettings)
+                SettingsCategory.APPEARANCE -> {
+                    AppearanceSection(s, vm::updateSettings)
+                    ColorsSection(s, vm::updateSettings)
+                }
                 SettingsCategory.DOWNLOADS -> DownloadsSection(s, vm::updateSettings)
                 SettingsCategory.NETWORK -> NetworkSection(s, vm::updateSettings)
                 SettingsCategory.STORAGE -> StorageSection(vm, s)

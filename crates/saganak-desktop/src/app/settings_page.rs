@@ -75,8 +75,9 @@ pub fn reset(category: i32, mut s: Settings) -> Settings {
             s.corner_radius = d.corner_radius;
             s.show_segment_map = d.show_segment_map;
             s.speed_in_bits = d.speed_in_bits;
+            s.accent = d.accent;
+            s.dynamic_color = d.dynamic_color;
         }
-        1 => s.accent = d.accent,
         2 => {
             s.max_concurrent = d.max_concurrent;
             s.default_connections = d.default_connections;
