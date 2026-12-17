@@ -9,7 +9,7 @@ use saganak_domain::network::{NetType, NetworkRule};
 
 use crate::{Database, Result};
 
-const COLUMNS: [&str; 37] = [
+const COLUMNS: [&str; 38] = [
     "url",
     "final_url",
     "file_name",
@@ -47,6 +47,7 @@ const COLUMNS: [&str; 37] = [
     "mirrors",
     "queue",
     "own_folder",
+    "output",
 ];
 
 pub struct Downloads<'a> {
@@ -146,6 +147,11 @@ fn fields(d: &Download) -> Result<Vec<Box<dyn ToSql>>> {
     } else {
         Some(serde_json::to_string(&d.options)?)
     };
+    let output = if d.output.is_default() {
+        None
+    } else {
+        Some(serde_json::to_string(&d.output)?)
+    };
     let checksum = d.checksum.as_ref();
     let failure = d.failure.as_ref();
     Ok(vec![
@@ -186,6 +192,7 @@ fn fields(d: &Download) -> Result<Vec<Box<dyn ToSql>>> {
         Box::new((!d.mirrors.is_empty()).then(|| d.mirrors.join("\n"))),
         Box::new(d.queue.clone()),
         Box::new(d.storage.own_folder),
+        Box::new(output),
     ])
 }
 
@@ -253,6 +260,7 @@ fn from_row(row: &Row<'_>) -> rusqlite::Result<Download> {
             .get::<_, Option<String>>(35)?
             .map_or_default(|m| m.lines().filter(|l| !l.trim().is_empty()).map(str::to_owned).collect()),
         queue: row.get(36)?,
+        output: parse_json(row, 38)?.unwrap_or_default(),
     })
 }
 
@@ -324,6 +332,16 @@ mod tests {
             kind: ErrorKind::Challenge,
             message: Some("HTTP 403".into()),
         });
+        d.output = saganak_domain::output::OutputSpec {
+            container: Some(saganak_domain::output::Container::Mp3),
+            audio_bitrate: Some(192),
+            clip: Some(saganak_domain::output::Clip {
+                start_ms: 1000,
+                end_ms: 9000,
+                precise: false,
+            }),
+            ..Default::default()
+        };
         d
     }
 

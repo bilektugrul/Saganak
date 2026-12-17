@@ -8,6 +8,7 @@ pub mod files;
 pub mod format;
 pub mod log;
 pub mod network;
+pub mod output;
 pub mod patterns;
 pub mod queues;
 pub mod request;

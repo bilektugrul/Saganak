@@ -1,6 +1,7 @@
 //! A backup file: the settings and the download list, so both can be carried to another install.
 
 use saganak_domain::download::{Download, Status, StorageKind, StorageTarget};
+use saganak_domain::output::OutputSpec;
 use saganak_domain::request::{RequestOptions, StreamChoice};
 use saganak_domain::settings::Settings;
 use serde::{Deserialize, Serialize};
@@ -41,6 +42,8 @@ struct Item {
     finished_at: Option<i64>,
     mirrors: Vec<String>,
     queue: Option<String>,
+    #[serde(default, skip_serializing_if = "OutputSpec::is_default")]
+    output: OutputSpec,
 }
 
 impl Default for Item {
@@ -65,6 +68,7 @@ impl Default for Item {
             finished_at: None,
             mirrors: Vec::new(),
             queue: None,
+            output: OutputSpec::default(),
         }
     }
 }
@@ -91,6 +95,7 @@ impl From<&Download> for Item {
             finished_at: d.finished_at,
             mirrors: d.mirrors.clone(),
             queue: d.queue.clone(),
+            output: d.output.clone(),
         }
     }
 }
@@ -119,6 +124,7 @@ impl Item {
         d.options = self.options;
         d.mirrors = self.mirrors;
         d.queue = self.queue;
+        d.output = self.output;
         if self.finished {
             d.status = Status::Completed;
             d.downloaded_bytes = self.total_bytes.unwrap_or(0);

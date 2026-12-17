@@ -85,6 +85,7 @@ CREATE TABLE kv (
     "ALTER TABLE downloads ADD COLUMN mirrors TEXT;",
     "ALTER TABLE downloads ADD COLUMN queue TEXT;",
     "ALTER TABLE downloads ADD COLUMN own_folder INTEGER NOT NULL DEFAULT 0;",
+    "ALTER TABLE downloads ADD COLUMN output TEXT;",
 ];
 
 pub fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {

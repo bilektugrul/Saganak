@@ -185,6 +185,8 @@ pub struct Download {
     pub mirrors: Vec<String>,
     /// The named queue it waits in; `None` for the main one.
     pub queue: Option<String>,
+    /// What the file becomes after downloading.
+    pub output: crate::output::OutputSpec,
 }
 
 impl Download {
@@ -259,6 +261,7 @@ impl Download {
             active_ms: 0,
             mirrors: Vec::new(),
             queue: None,
+            output: crate::output::OutputSpec::default(),
         }
     }
 
