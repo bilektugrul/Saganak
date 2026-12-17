@@ -497,6 +497,55 @@ impl Presenter {
 }
 
 impl Presenter {
+    pub(super) fn servers_refresh(&self) {
+        let Some(w) = self.window() else { return };
+        let (_, _, units) = self.formats();
+        let now = jiff::Timestamp::now().as_millisecond();
+        let items: Vec<crate::ServerItem> = self
+            .service
+            .server_records()
+            .into_iter()
+            .map(|r| {
+                let interval = r.rate.map_or(0, |l| l.interval_ms);
+                let banned_until = r.rate.map_or(0, |l| l.banned_until);
+                let banned = banned_until > now;
+                crate::ServerItem {
+                    host: r.host.into(),
+                    connections: i32::from(r.connections.or(r.rate.map(|l| l.concurrent)).unwrap_or(0)),
+                    pace: match interval {
+                        0 => slint::SharedString::new(),
+                        ms if ms < 1000 => format!("{ms} ms").into(),
+                        ms => saganak_domain::format::duration(
+                            ms / 1000,
+                            saganak_domain::format::DurationUnits {
+                                day: &units[0],
+                                hour: &units[1],
+                                minute: &units[2],
+                                second: &units[3],
+                            },
+                        )
+                        .into(),
+                    },
+                    banned_until: if banned {
+                        crate::calendar::local(banned_until)
+                            .map_or_else(String::new, |z| z.strftime("%H:%M").to_string())
+                            .into()
+                    } else {
+                        slint::SharedString::new()
+                    },
+                    bounded: r.bounded,
+                }
+            })
+            .collect();
+        w.global::<SettingsState>()
+            .set_servers(slint::ModelRc::new(slint::VecModel::from(items)));
+    }
+
+    pub(super) fn server_forget(&self, host: Option<&str>) {
+        self.service.forget_server(host);
+        self.servers_refresh();
+    }
+
     pub(super) fn backup_export(&self) {
         let Some(w) = self.window() else { return };
         let Some(path) = rfd::FileDialog::new()

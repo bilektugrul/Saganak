@@ -2615,3 +2615,39 @@ msgstr "Ortalama hız"
 msgctxt "MergeCard"
 msgid "Downloading subtitles"
 msgstr "Altyazılar indiriliyor"
+
+msgctxt "Network"
+msgid "Server limits"
+msgstr "Sunucu sınırları"
+
+msgctxt "Network"
+msgid "When a server refuses requests (HTTP 429/503) or more connections, Sağanak remembers its limit and keeps to it in later downloads. Forget a server to start fresh with it."
+msgstr "Bir sunucu istekleri (HTTP 429/503) ya da fazla bağlantıyı reddederse Sağanak sınırını hatırlar ve sonraki indirmelerde ona uyar. Sunucuyla sıfırdan başlamak için onu unutun."
+
+msgctxt "Network"
+msgid "Nothing learned yet"
+msgstr "Henüz öğrenilen bir şey yok"
+
+msgctxt "Network"
+msgid "Banned until {}"
+msgstr "{} saatine kadar yasaklı"
+
+msgctxt "Network"
+msgid "At most {} connections"
+msgstr "En fazla {} bağlantı"
+
+msgctxt "Network"
+msgid "One request every {}"
+msgstr "{} arayla bir istek"
+
+msgctxt "Network"
+msgid "Serves files only in parts"
+msgstr "Dosyaları yalnızca parça parça veriyor"
+
+msgctxt "Network"
+msgid "Forget"
+msgstr "Unut"
+
+msgctxt "Network"
+msgid "Forget all"
+msgstr "Tümünü unut"

@@ -282,6 +282,18 @@ impl DownloadService {
         self.inner.client()
     }
 
+    // --- Servers -----------------------------------------------------------------------------------------------
+
+    /// What earlier downloads learned about servers: request limits and bans, connection limits.
+    pub fn server_records(&self) -> Vec<crate::ServerRecord> {
+        self.inner.hosts.records()
+    }
+
+    /// Forgets what was learned about `host`, or about every server with `None`.
+    pub fn forget_server(&self, host: Option<&str>) {
+        self.inner.hosts.forget(host);
+    }
+
     // --- Settings ----------------------------------------------------------------------------------------------
 
     pub fn update_settings(&self, change: impl FnOnce(&mut Settings)) -> Settings {

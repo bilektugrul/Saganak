@@ -741,6 +741,7 @@ impl Presenter {
         Self::connect_add(&w.global::<AddState>(), on);
         bind!(w.global::<crate::DiagnoseState>(), on, on_again, |p| p.run_diagnose());
         Self::connect_detail(w, &w.global::<DetailState>(), on);
+        Self::connect_servers(&w.global::<crate::SettingsState>(), on);
     }
 
     fn connect_add(a: &AddState<'_>, on: &On) {
@@ -785,6 +786,13 @@ impl Presenter {
             p.decimal()
         ));
         bind!(a, on, on_zip_all, |p, v: bool| p.adding.zip_all(v, p.decimal()));
+    }
+
+    fn connect_servers(se: &crate::SettingsState<'_>, on: &On) {
+        bind!(se, on, on_servers_refresh, |p| p.servers_refresh());
+        bind!(se, on, on_server_forget, |p, host: SharedString| p
+            .server_forget(Some(host.as_str())));
+        bind!(se, on, on_servers_forget_all, |p| p.server_forget(None));
     }
 
     fn connect_detail(w: &AppWindow, d: &DetailState<'_>, on: &On) {

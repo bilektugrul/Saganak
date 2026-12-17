@@ -765,6 +765,18 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
     );
     crate::app::site_rules_page::fill(&st, &s, ',');
     app.set_section(3);
+    let server = |host: &str, connections, pace: &str, banned: &str, bounded| crate::ServerItem {
+        host: host.into(),
+        connections,
+        pace: pace.into(),
+        banned_until: banned.into(),
+        bounded,
+    };
+    st.set_servers(ModelRc::new(VecModel::from(vec![
+        server("fq6ay6al70.com", 19, "1 sn", "", false),
+        server("gew2tjg5up.com", 13, "", "16:40", false),
+        server("files.example.org", 4, "", "", true),
+    ])));
     for (category, name) in [
         (0, "settings.png"),
         (2, "settings-downloads.png"),
@@ -775,6 +787,8 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
         st.set_category(category);
         save(window, name, 1180, 760);
     }
+    st.set_category(3);
+    save(window, "settings-network-full.png", 1180, 2000);
     st.set_showing_libraries(true);
     save(window, "settings-libraries.png", 1180, 760);
     st.set_showing_libraries(false);

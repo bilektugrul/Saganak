@@ -10,6 +10,17 @@ export struct LibraryItem {
     url: string,
 }
 
+export struct ServerItem {
+    host: string,
+    // 0 when no connection limit is known.
+    connections: int,
+    // The wait between requests it asked for; empty when none.
+    pace: string,
+    // When its ban ends; empty when it isn't banning.
+    banned-until: string,
+    bounded: bool,
+}
+
 export struct AgentItem {
     name: string,
     value: string,
@@ -144,6 +155,10 @@ export global SettingsState {
     callback rule-clear-folder();
     callback rule-save();
     in property <string> backup-message;
+    in property <[ServerItem]> servers;
+    callback servers-refresh();
+    callback server-forget(string);
+    callback servers-forget-all();
     callback backup-export();
     callback backup-import();
 }
@@ -637,6 +652,41 @@ component Network inherits VerticalLayout {
                 Button { kind: ButtonKind.text; text: @tr("New code"); clicked => { SettingsState.remote-new-code(); } }
                 Rectangle { horizontal-stretch: 1; }
             }
+        }
+    }
+    init => { SettingsState.servers-refresh(); }
+    Group {
+        title: @tr("Server limits");
+        description: @tr("When a server refuses requests (HTTP 429/503) or more connections, Sağanak remembers its limit and keeps to it in later downloads. Forget a server to start fresh with it.");
+        if SettingsState.servers.length == 0: Text {
+            text: @tr("Nothing learned yet");
+            color: Theme.on-surface-variant;
+            font-size: Type.body-medium;
+        }
+        for server in SettingsState.servers: HorizontalLayout {
+            spacing: 8px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 2px;
+                Text { text: server.host; color: Theme.on-surface; font-size: Type.body-medium; overflow: elide; }
+                Text {
+                    text: (server.banned-until != "" ? @tr("Banned until {}", server.banned-until) + " · " : "")
+                        + (server.connections > 0 ? @tr("At most {} connections", server.connections) : "")
+                        + (server.connections > 0 && server.pace != "" ? " · " : "")
+                        + (server.pace != "" ? @tr("One request every {}", server.pace) : "")
+                        + ((server.connections > 0 || server.pace != "") && server.bounded ? " · " : "")
+                        + (server.bounded ? @tr("Serves files only in parts") : "");
+                    color: server.banned-until != "" ? Theme.error : Theme.on-surface-variant;
+                    font-size: Type.body-small;
+                    wrap: word-wrap;
+                }
+            }
+            Button { kind: ButtonKind.text; text: @tr("Forget"); clicked => { SettingsState.server-forget(server.host); } }
+        }
+        if SettingsState.servers.length > 1: HorizontalLayout {
+            alignment: start;
+            Button { text: @tr("Forget all"); clicked => { SettingsState.servers-forget-all(); } }
         }
     }
 }
