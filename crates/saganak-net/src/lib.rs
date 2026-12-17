@@ -2,6 +2,7 @@
 
 mod client;
 mod decode;
+pub mod diagnose;
 mod dns;
 mod error;
 mod ftp;

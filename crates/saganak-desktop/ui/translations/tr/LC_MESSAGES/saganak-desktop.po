@@ -2567,3 +2567,27 @@ msgstr "Eşleştirme kodu"
 msgctxt "Network"
 msgid "New code"
 msgstr "Yeni kod"
+
+msgctxt "DiagnoseDialog"
+msgid "Connection check"
+msgstr "Bağlantı denetimi"
+
+msgctxt "DiagnoseDialog"
+msgid "Checking…"
+msgstr "Denetleniyor…"
+
+msgctxt "DiagnoseDialog"
+msgid "Check again"
+msgstr "Yeniden denetle"
+
+msgctxt "DiagnoseDialog"
+msgid "Close"
+msgstr "Kapat"
+
+msgctxt "DetailPane"
+msgid "Check connection"
+msgstr "Bağlantıyı denetle"
+
+msgctxt "AddDialog"
+msgid "Check connection"
+msgstr "Bağlantıyı denetle"

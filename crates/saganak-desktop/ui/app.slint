@@ -11,8 +11,9 @@ import { LogPane, LogState, LogRow } from "logs.slint";
 import { SettingsPane, SettingsState, AgentItem, LibraryItem } from "settings.slint";
 import { CollectorDialog, CollectorState, CollectedLink } from "collector.slint";
 export { MiniWindow } from "mini.slint";
+import { DiagnoseDialog, DiagnoseState, DiagnoseStep } from "diagnose.slint";
 
-export { Theme, Icons, Labels, DownloadRow, AddState, Pick, DetailState, PartRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, SettingsState, AgentItem, LibraryItem, CollectorState, CollectedLink }
+export { DiagnoseState, DiagnoseStep, Theme, Icons, Labels, DownloadRow, AddState, Pick, DetailState, PartRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, SettingsState, AgentItem, LibraryItem, CollectorState, CollectedLink }
 
 component RailItem inherits Rectangle {
     in property <string> text;
@@ -366,6 +367,7 @@ export component AppWindow inherits Window {
     }
 
     if CollectorState.open: CollectorDialog { }
+    if DiagnoseState.open: DiagnoseDialog { }
 
     if root.adding: AddDialog { }
 

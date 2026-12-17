@@ -366,6 +366,15 @@ impl AddView {
         }
     }
 
+    /// The single link and its request options, for the connection check.
+    pub fn probe_target(&self) -> Option<(String, saganak_domain::request::RequestOptions)> {
+        let w = self.window.upgrade()?;
+        let links = self.links();
+        let [url] = links.as_slice() else { return None };
+        let options = self.form(&w).options(&self.settings().user_agents);
+        Some((url.clone(), options))
+    }
+
     fn probe(&self, decimal: char) {
         let Some(w) = self.window.upgrade() else { return };
         let links = self.links();

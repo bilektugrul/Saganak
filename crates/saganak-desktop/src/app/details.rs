@@ -104,6 +104,7 @@ impl Presenter {
             "delete" => self.ask_delete(vec![id]),
             "copy" => crate::clipboard::set_text(&d.url),
             "verify" => crate::platform::open_url(&d.url),
+            "diagnose" => self.open_diagnose(d.url.clone(), d.options.clone()),
             "refresh" => {
                 w.set_refresh_url(SharedString::new());
                 w.set_refresh_message(SharedString::new());

@@ -183,6 +183,7 @@ fn renders_the_main_window() {
     render_logs(&app, &window);
     render_settings(&app, &window);
     render_collector(&app, &window);
+    render_diagnose(&app, &window);
     render_add(&app, &window);
 }
 
@@ -225,6 +226,27 @@ fn render_collector(app: &AppWindow, window: &MinimalSoftwareWindow) {
     ])));
     save(window, "collector.png", 900, 760);
     c.set_open(false);
+}
+
+fn render_diagnose(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    let d = app.global::<crate::DiagnoseState>();
+    d.set_open(true);
+    d.set_url("https://files.example.com/big/disk.iso".into());
+    let step = |title: &str, detail: &str, ok: bool, time: &str| crate::DiagnoseStep {
+        title: title.into(),
+        detail: detail.into(),
+        ok,
+        time: time.into(),
+    };
+    d.set_steps(ModelRc::new(VecModel::from(vec![
+        step("Ad bulundu", "93.184.216.34", true, "12 ms"),
+        step("Sunucuya bağlanıldı", "93.184.216.34:443", true, "48 ms"),
+        step("İstek başarısız oldu", "HTTP 403 Forbidden", false, "210 ms"),
+    ])));
+    d.set_advice_title("Sunucu erişimi reddetti".into());
+    d.set_advice("Oturum açmanızı, sayfayı Referer olarak, çerezlerini ya da bir tarayıcı isteyebilir.".into());
+    save(window, "diagnose.png", 900, 760);
+    d.set_open(false);
 }
 
 fn render_page(a: &AddState<'_>, window: &MinimalSoftwareWindow) {

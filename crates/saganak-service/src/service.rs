@@ -326,6 +326,16 @@ impl DownloadService {
         self.inner.probe(url, options).await
     }
 
+    /// Why `url` can't be reached: the name, the connection and the request tried one by one.
+    pub async fn diagnose(&self, url: &str, options: &RequestOptions) -> saganak_net::diagnose::Diagnosis {
+        let settings = self.inner.settings();
+        let proxy = matches!(settings.proxy_mode, ProxyMode::Manual | ProxyMode::Pac);
+        let resolver = saganak_net::FallbackResolver::with_mode(settings.dns_mode);
+        let direct = saganak_net::sites::direct_link(url).map(|(u, _)| u);
+        let url = direct.as_deref().unwrap_or(url);
+        saganak_net::diagnose::diagnose(&self.inner.client(), &resolver, url, options, proxy).await
+    }
+
     /// The video and audio links in the page at `url`, streams first.
     pub async fn find_media(&self, url: &str, options: &RequestOptions) -> Result<Vec<String>, DownloadError> {
         let html = saganak_stream::fetch_text(&self.inner.client(), url, options, |_| true)

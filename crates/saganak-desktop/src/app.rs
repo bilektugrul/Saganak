@@ -22,6 +22,7 @@ use crate::{AddState, AppWindow, DetailState, DownloadRow, SegmentBar, Theme};
 pub mod collector;
 pub mod desktop;
 pub mod details;
+mod diagnose;
 pub mod logs;
 mod remote_server;
 pub mod settings_page;
@@ -732,6 +733,7 @@ impl Presenter {
         bind!(w, on, on_schedule_picked, |p| p.adding.schedule_picked());
         bind!(w, on, on_schedule_cleared, |p| p.adding.schedule_cleared());
         Self::connect_add(&w.global::<AddState>(), on);
+        bind!(w.global::<crate::DiagnoseState>(), on, on_again, |p| p.run_diagnose());
         Self::connect_detail(w, &w.global::<DetailState>(), on);
     }
 
@@ -743,6 +745,11 @@ impl Presenter {
         bind!(a, on, on_checksum_edited, |p| p.adding.checksum_edited());
         bind!(a, on, on_paste, |p| p.adding.paste(p.decimal()));
         bind!(a, on, on_retry, |p| p.adding.options_edited(p.decimal()));
+        bind!(a, on, on_diagnose, |p| {
+            if let Some((url, options)) = p.adding.probe_target() {
+                p.open_diagnose(url, options);
+            }
+        });
         bind!(a, on, on_verify, |p| {
             p.adding.verify();
         });

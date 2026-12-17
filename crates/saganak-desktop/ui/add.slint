@@ -69,6 +69,7 @@ export global AddState {
     callback options-edited();
     callback network-edited();
     callback paste();
+    callback diagnose();
     callback retry();
     callback verify();
     callback change-location();
@@ -581,6 +582,10 @@ export component AddDialog inherits Rectangle {
                             color: Theme.on-error-container;
                             wrap: char-wrap;
                             vertical-alignment: center;
+                        }
+                        if !AddState.challenge: Button {
+                            text: @tr("Check connection");
+                            clicked => { AddState.diagnose(); }
                         }
                         Button {
                             text: AddState.challenge ? @tr("Open the check") : @tr("Retry");

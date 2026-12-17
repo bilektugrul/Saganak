@@ -1,0 +1,100 @@
+import { Theme, Type } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Icon, Button, Spinner } from "components.slint";
+
+export struct DiagnoseStep {
+    title: string,
+    detail: string,
+    ok: bool,
+    time: string,
+}
+
+export global DiagnoseState {
+    in-out property <bool> open;
+    in property <bool> running;
+    in property <string> url;
+    in property <[DiagnoseStep]> steps;
+    in property <string> advice-title;
+    in property <string> advice;
+    in property <bool> fine;
+    callback again();
+}
+
+/// Why a server can't be reached: each step with its result, then what to do.
+export component DiagnoseDialog inherits Rectangle {
+    width: 100%;
+    height: 100%;
+    background: #00000052;
+    TouchArea { clicked => { DiagnoseState.open = false; } }
+    Rectangle {
+        width: min(parent.width - 48px, 560px);
+        height: min(parent.height - 48px, inner.preferred-height);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: 28px;
+        background: Theme.surface-container-high;
+        TouchArea { }
+        inner := VerticalLayout {
+            padding: 24px;
+            spacing: 12px;
+            Text { text: @tr("Connection check"); color: Theme.on-surface; font-size: 24px; }
+            Text { text: DiagnoseState.url; color: Theme.on-surface-variant; font-size: Type.body-small; wrap: char-wrap; }
+            for step in DiagnoseState.steps: HorizontalLayout {
+                spacing: 12px;
+                Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    y: 2px;
+                    border-radius: 14px;
+                    background: step.ok ? Theme.primary-container : Theme.error-container;
+                    Icon {
+                        size: 16px;
+                        source: step.ok ? Icons.check : Icons.close;
+                        colorize: step.ok ? Theme.on-primary-container : Theme.on-error-container;
+                    }
+                }
+                VerticalLayout {
+                    spacing: 2px;
+                    horizontal-stretch: 1;
+                    HorizontalLayout {
+                        Text { text: step.title; color: Theme.on-surface; font-size: Type.title-small; font-weight: Type.medium; horizontal-stretch: 1; }
+                        Text { text: step.time; color: Theme.on-surface-variant; font-size: Type.body-small; }
+                    }
+                    if step.detail != "": Text { text: step.detail; color: Theme.on-surface-variant; font-size: Type.body-small; wrap: char-wrap; }
+                }
+            }
+            if DiagnoseState.running: HorizontalLayout {
+                spacing: 12px;
+                Spinner { size: 24px; }
+                Text { text: @tr("Checking…"); color: Theme.on-surface; vertical-alignment: center; }
+            }
+            if !DiagnoseState.running && DiagnoseState.advice-title != "": Rectangle {
+                border-radius: Theme.radius-medium;
+                background: DiagnoseState.fine ? Theme.secondary-container : Theme.tertiary-container;
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 4px;
+                    Text {
+                        text: DiagnoseState.advice-title;
+                        color: DiagnoseState.fine ? Theme.on-secondary-container : Theme.on-tertiary-container;
+                        font-size: Type.title-small;
+                        font-weight: Type.medium;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: DiagnoseState.advice;
+                        color: DiagnoseState.fine ? Theme.on-secondary-container : Theme.on-tertiary-container;
+                        font-size: Type.body-medium;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+            HorizontalLayout {
+                alignment: end;
+                spacing: 8px;
+                Button { text: @tr("Check again"); enabled: !DiagnoseState.running; clicked => { DiagnoseState.again(); } }
+                Button { text: @tr("Close"); clicked => { DiagnoseState.open = false; } }
+            }
+        }
+    }
+}
