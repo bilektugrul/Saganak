@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Per-user install into %LOCALAPPDATA%\Saganak. The upgrade code is the one Sağanak 0.4 used, so this replaces it. -->
+<!-- Per-user install into %LOCALAPPDATA%\Saganak. The upgrade code is the one Sağanak 0.4.0 used, so this replaces it. -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <Product Id="*" Name="Sağanak" Language="1033" Codepage="65001" Version="$(var.Version)" Manufacturer="Saganak"
            UpgradeCode="118c6827-548b-415d-b37f-7cf07d4f5857">

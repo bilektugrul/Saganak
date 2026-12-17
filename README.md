@@ -158,7 +158,7 @@ receiver.
 | Native messaging host manifests | `%APPDATA%\Saganak\native-host*.json` | — |
 
 `SAGANAK_DATA` points the Windows app at another data folder, so a test copy keeps its own downloads and
-settings. Statistics from Sağanak 0.4 are imported on the first start.
+settings. Settings and statistics from Sağanak 0.4.0 are kept.
 
 ## Building
 
