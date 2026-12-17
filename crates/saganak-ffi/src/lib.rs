@@ -363,6 +363,15 @@ impl Core {
         saganak_domain::download::Download::new(url, "", 0).parse_mirrors(&text)
     }
 
+    /// The files in the ZIP at `url`; the server must serve ranges.
+    pub async fn list_zip(&self, url: String, options: FfiRequestOptions) -> Result<Vec<FfiZipEntry>, CoreError> {
+        self.service
+            .list_zip(&url, &options.into())
+            .await
+            .map(|entries| entries.into_iter().map(Into::into).collect())
+            .map_err(Into::into)
+    }
+
     /// A newer release with an APK, if there is one.
     pub async fn check_update(&self, current: String) -> Result<Option<FfiRelease>, CoreError> {
         self.service

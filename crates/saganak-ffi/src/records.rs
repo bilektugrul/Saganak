@@ -230,6 +230,28 @@ pub struct FfiDownload {
     pub mirrors: Vec<String>,
     pub queue: Option<String>,
     pub output: FfiOutput,
+    pub zip_pick: Vec<String>,
+}
+
+/// A file inside a ZIP on the server.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiZipEntry {
+    pub name: String,
+    pub size: u64,
+    pub compressed: u64,
+    /// Not encrypted and in a compression Sağanak can unpack.
+    pub supported: bool,
+}
+
+impl From<saganak_net::zip::ZipEntry> for FfiZipEntry {
+    fn from(e: saganak_net::zip::ZipEntry) -> Self {
+        Self {
+            supported: e.supported(),
+            name: e.name,
+            size: e.size,
+            compressed: e.compressed,
+        }
+    }
 }
 
 impl From<&Download> for FfiDownload {
@@ -281,6 +303,7 @@ impl From<&Download> for FfiDownload {
             mirrors: d.mirrors.clone(),
             queue: d.queue.clone(),
             output: (&d.output).into(),
+            zip_pick: d.zip_pick.clone(),
         }
     }
 }
@@ -348,6 +371,7 @@ impl From<FfiDownload> for Download {
         d.mirrors = f.mirrors;
         d.queue = f.queue;
         d.output = f.output.into();
+        d.zip_pick = f.zip_pick;
         d
     }
 }
