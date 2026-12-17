@@ -9,7 +9,7 @@ pub const SLOW_START: u16 = 2;
 pub const SLOW_START_STEP: u32 = 4;
 pub const RECOVER_EVERY: u32 = 50;
 pub const LONG_BAN_RECOVER_EVERY: u32 = 20;
-/// On servers with long bans, at most one request per second.
+/// On servers with long bans, at most one request per second until an hour has passed without one.
 pub const LONG_BAN_INTERVAL_MS: u64 = 1_000;
 const MAX_INTERVAL_MS: u64 = 60_000;
 const MAX_BACKOFF_MS: u64 = 3_600_000;
@@ -265,7 +265,7 @@ impl RateGate {
                 }
                 return;
             }
-            let floor = if st.long_ban {
+            let floor = if st.long_ban && now_ms() - st.pause_until < HOUR_MS {
                 self.min_interval_ms.max(LONG_BAN_INTERVAL_MS)
             } else {
                 0
@@ -286,7 +286,8 @@ impl RateGate {
             st.interval_ms = if st.interval_ms <= floor {
                 st.interval_ms
             } else if st.long_ban {
-                floor.max(st.interval_ms * 8 / 10)
+                let next = floor.max(st.interval_ms * 8 / 10);
+                if next < self.min_interval_ms { 0 } else { next }
             } else {
                 let next = st.interval_ms * 9 / 10;
                 if next < self.min_interval_ms { 0 } else { next }
@@ -433,6 +434,23 @@ mod tests {
         assert!(banned.waiting_ms() > 4 * 60_000);
     }
 
+    #[test]
+    fn the_long_ban_pace_lifts_an_hour_after_the_ban() {
+        let old = HostLimits {
+            long_ban: true,
+            banned_until: now_ms() - 2 * HOUR_MS,
+            at: now_ms(),
+            ..HostLimits::new(8, 1_000)
+        };
+        let gate = RateGate::with(8, Some(old), 10_000, 20, Box::new(|_| {}));
+        (0..LONG_BAN_RECOVER_EVERY).for_each(|_| gate.succeeded());
+        assert_eq!(gate.interval_ms(), 800);
+        for _ in 0..40 {
+            (0..LONG_BAN_RECOVER_EVERY).for_each(|_| gate.succeeded());
+        }
+        assert_eq!(gate.interval_ms(), 0, "the gap goes away");
+    }
+
     #[tokio::test]
     async fn a_leftover_ban_doesnt_slow_down_and_long_ban_gaps_recover() {
         let long = HostLimits {
@@ -453,6 +471,7 @@ mod tests {
             8,
             Some(HostLimits {
                 interval_ms: 8_000,
+                banned_until: now_ms(),
                 ..long
             }),
             10_000,
@@ -462,7 +481,11 @@ mod tests {
         (0..LONG_BAN_RECOVER_EVERY).for_each(|_| slow.succeeded());
         assert_eq!(slow.interval_ms(), 6_400);
         (0..LONG_BAN_RECOVER_EVERY * 20).for_each(|_| slow.succeeded());
-        assert_eq!(slow.interval_ms(), LONG_BAN_INTERVAL_MS, "never below one a second");
+        assert_eq!(
+            slow.interval_ms(),
+            LONG_BAN_INTERVAL_MS,
+            "never below one a second within an hour of the ban"
+        );
     }
 
     #[test]
