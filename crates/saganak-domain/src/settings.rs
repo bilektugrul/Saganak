@@ -133,6 +133,8 @@ pub struct Settings {
     pub default_user_agent: Option<String>,
     pub site_rules: Vec<SiteRule>,
     pub queues: Vec<crate::queues::Queue>,
+    /// Look for a newer Sağanak on GitHub at start.
+    pub check_updates: bool,
 }
 
 impl Default for Settings {
@@ -173,6 +175,7 @@ impl Default for Settings {
             default_user_agent: None,
             site_rules: Vec::new(),
             queues: Vec::new(),
+            check_updates: true,
         }
     }
 }

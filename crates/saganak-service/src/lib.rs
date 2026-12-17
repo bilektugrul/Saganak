@@ -13,6 +13,7 @@ mod run;
 mod service;
 mod stats;
 mod stream;
+mod update;
 
 pub use backup::BackupError;
 pub use checksum::compute as compute_checksum;
@@ -22,3 +23,4 @@ pub use ports::{NoNotifier, Notifier, PathStorage, Platform, Prepared, Storage};
 pub use run::StreamTrackView;
 pub use service::{DownloadService, RefreshResult, ServiceConfig, StartError};
 pub use stats::StatsRecorder;
+pub use update::{Release, is_newer};

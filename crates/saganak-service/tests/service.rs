@@ -783,3 +783,30 @@ async fn a_backup_carries_settings_and_the_list_to_another_install() {
         "nothing is added twice"
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_update_installer_is_saved_whole() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = sample_data(50_000);
+    let server = TestServer::start(data.clone(), Config::default()).await;
+    let app = start(dir.path(), ONLINE, |_| {});
+    let release = saganak_service::Release {
+        version: "9.9.9".into(),
+        notes: String::new(),
+        page: String::new(),
+        asset_name: "Saganak 9.9.9.msi".into(),
+        asset_url: server.url(),
+        size: 0,
+    };
+    let seen = std::sync::atomic::AtomicU64::new(0);
+    let path = app
+        .service
+        .download_update(&release, dir.path(), |done, _| {
+            seen.store(done, std::sync::atomic::Ordering::Relaxed);
+        })
+        .await
+        .unwrap();
+    assert_eq!(path.file_name().unwrap(), "Saganak_9.9.9.msi");
+    assert_eq!(std::fs::read(&path).unwrap(), data);
+    assert_eq!(seen.into_inner(), 50_000);
+}

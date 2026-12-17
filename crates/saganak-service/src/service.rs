@@ -468,6 +468,60 @@ impl DownloadService {
         inner.pump();
     }
 
+    /// A release on GitHub newer than `current` with an installer ending in `extension` (".msi", ".apk").
+    pub async fn check_update(&self, current: &str, extension: &str) -> Result<Option<crate::Release>, DownloadError> {
+        let mut options = RequestOptions::default();
+        options
+            .headers
+            .insert("Accept".into(), "application/vnd.github+json".into());
+        let client = self.inner.client();
+        let response = client
+            .send(client.get(crate::update::RELEASES_URL, &options, None))
+            .await?;
+        if !response.status().is_success() {
+            let code = response.status().as_u16();
+            return Err(DownloadError::Http {
+                code,
+                message: format!("HTTP {code}"),
+            });
+        }
+        let text = String::from_utf8_lossy(&response.bytes().await?).into_owned();
+        Ok(crate::update::newest(&text, current, extension))
+    }
+
+    /// Saves the release's installer into `dir`, reporting bytes received; returns the file.
+    pub async fn download_update(
+        &self,
+        release: &crate::Release,
+        dir: &std::path::Path,
+        progress: impl Fn(u64, u64),
+    ) -> Result<std::path::PathBuf, DownloadError> {
+        let client = self.inner.client();
+        let mut response = client
+            .send(client.get(&release.asset_url, &RequestOptions::default(), None))
+            .await?;
+        if !response.status().is_success() {
+            let code = response.status().as_u16();
+            return Err(DownloadError::Http {
+                code,
+                message: format!("HTTP {code}"),
+            });
+        }
+        let total = response.content_length().unwrap_or(release.size);
+        let path = crate::update::installer_path(dir, release);
+        let part = path.with_extension("part");
+        let mut file = std::fs::File::create(&part).map_err(|e| DownloadError::Storage(e.to_string()))?;
+        let mut done = 0;
+        while let Some(chunk) = response.chunk().await? {
+            std::io::Write::write_all(&mut file, &chunk).map_err(|e| DownloadError::Storage(e.to_string()))?;
+            done += chunk.len() as u64;
+            progress(done, total);
+        }
+        drop(file);
+        std::fs::rename(&part, &path).map_err(|e| DownloadError::Storage(e.to_string()))?;
+        Ok(path)
+    }
+
     /// The settings and/or the download list as a backup file's text.
     pub fn export_backup(&self, settings: bool, downloads: bool) -> String {
         let s = settings.then(|| self.inner.settings());
