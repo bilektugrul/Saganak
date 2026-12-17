@@ -186,6 +186,7 @@ impl AddView {
             AddState::set_headers,
             AddState::set_checksum,
             AddState::set_checksum_kind,
+            AddState::set_mirrors,
         ] {
             set(&a, SharedString::new());
         }
@@ -296,6 +297,7 @@ impl AddView {
             auth_pass: a.get_auth_pass().into(),
             headers: a.get_headers().into(),
             checksum: a.get_checksum().into(),
+            mirrors: a.get_mirrors().into(),
             choice: s.choice.clone(),
             audio: s.audio.clone(),
             subtitles: s.subtitles.clone(),

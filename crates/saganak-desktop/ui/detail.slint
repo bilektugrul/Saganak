@@ -22,6 +22,7 @@ export global DetailState {
     in property <int> error-kind: -1;
     in property <bool> completed;
     in property <bool> file-missing;
+    in property <string> mirrors;
     in property <bool> can-pause;
     in property <bool> is-stream;
     in property <bool> review;
@@ -628,6 +629,7 @@ export component DetailPane inherits Rectangle {
                         }
                         if DetailState.is-stream: ActionButton { icon: Icons.dns-o; text: @tr("Mirror details"); action: "sources"; }
                         if !DetailState.completed: ActionButton { icon: Icons.speed-o; text: @tr("Speed & connections"); action: "limits"; }
+                        if !DetailState.completed && !DetailState.is-stream: ActionButton { icon: Icons.dns-o; text: @tr("Sources"); action: "mirrors"; }
                     }
                 }
                 if DetailState.error-kind >= 0 || DetailState.retrying: ErrorCard { }
@@ -644,6 +646,7 @@ export component DetailPane inherits Rectangle {
                             copyable: true;
                             copy => { DetailState.copy(DetailState.final-url); }
                         }
+                        if DetailState.mirrors != "": InfoRow { label: @tr("Other sources"); value: DetailState.mirrors; mono: true; }
                         InfoRow { label: @tr("Size"); value: DetailState.size != "" ? DetailState.size : @tr("Size unknown"); }
                         InfoRow { label: @tr("Type"); value: DetailState.mime != "" ? DetailState.mime : "—"; }
                         InfoRow {
@@ -759,6 +762,49 @@ export component LimitsDialog inherits Rectangle {
             Text { text: @tr("Connections") + ": " + root.connections; color: Theme.on-surface; }
             Slider { minimum: 1; maximum: 32; value <=> root.connections; }
             Text { text: @tr("The connection count applies on the next start."); wrap: word-wrap; color: Theme.on-surface-variant; font-size: Type.body-small; }
+            HorizontalLayout {
+                alignment: end;
+                spacing: 8px;
+                Button { text: @tr("Cancel"); clicked => { root.dismissed(); } }
+                Button { text: @tr("Apply"); clicked => { root.apply(); } }
+            }
+        }
+    }
+}
+
+export component MirrorsDialog inherits Rectangle {
+    in-out property <string> text;
+    callback apply();
+    callback dismissed();
+    width: 100%;
+    height: 100%;
+    background: #00000052;
+    TouchArea { clicked => { root.dismissed(); } }
+    Rectangle {
+        width: min(parent.width - 48px, 560px);
+        height: inner.preferred-height;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: 28px;
+        background: Theme.surface-container-high;
+        TouchArea { }
+        inner := VerticalLayout {
+            padding: 24px;
+            spacing: 12px;
+            Text { text: @tr("Sources"); color: Theme.on-surface; font-size: 24px; }
+            Text {
+                text: @tr("Other addresses of the same file, one per line. Each is checked first: it is used only if it has the same size and the same bytes.");
+                wrap: word-wrap;
+                color: Theme.on-surface-variant;
+                font-size: Type.body-small;
+            }
+            TextField {
+                label: @tr("Other sources (one link per line)");
+                text <=> root.text;
+                placeholder: "https://mirror.example/file.iso";
+                multiline: true;
+                min-lines-height: 120px;
+            }
             HorizontalLayout {
                 alignment: end;
                 spacing: 8px;

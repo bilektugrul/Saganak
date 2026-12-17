@@ -2045,3 +2045,39 @@ msgstr "Listeden kaldır"
 msgctxt "DetailPane"
 msgid "File not found"
 msgstr "Dosya bulunamadı"
+
+msgctxt "Advanced"
+msgid "Other sources (one link per line)"
+msgstr "Diğer kaynaklar (her satıra bir bağlantı)"
+
+msgctxt "Advanced"
+msgid "Other addresses of the same file; each is used once it proves to serve the same bytes"
+msgstr "Aynı dosyanın başka adresleri; her biri aynı baytları verdiği doğrulanınca kullanılır"
+
+msgctxt "DetailPane"
+msgid "Sources"
+msgstr "Kaynaklar"
+
+msgctxt "DetailPane"
+msgid "Other sources"
+msgstr "Diğer kaynaklar"
+
+msgctxt "MirrorsDialog"
+msgid "Sources"
+msgstr "Kaynaklar"
+
+msgctxt "MirrorsDialog"
+msgid "Other addresses of the same file, one per line. Each is checked first: it is used only if it has the same size and the same bytes."
+msgstr "Aynı dosyanın başka adresleri, her satıra bir tane. Her biri önce denetlenir: yalnızca boyutu ve baytları aynıysa kullanılır."
+
+msgctxt "MirrorsDialog"
+msgid "Other sources (one link per line)"
+msgstr "Diğer kaynaklar (her satıra bir bağlantı)"
+
+msgctxt "MirrorsDialog"
+msgid "Cancel"
+msgstr "İptal"
+
+msgctxt "MirrorsDialog"
+msgid "Apply"
+msgstr "Uygula"

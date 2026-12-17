@@ -110,6 +110,10 @@ impl Presenter {
                 w.set_refresh_busy(false);
                 w.set_refreshing(true);
             }
+            "mirrors" => {
+                w.set_mirrors_text(d.mirrors.join("\n").into());
+                w.set_editing_mirrors(true);
+            }
             "limits" => {
                 w.set_limits_value(
                     if d.speed_limit > 0 {
@@ -178,6 +182,17 @@ impl Presenter {
                 }
             });
         });
+    }
+
+    pub(super) fn apply_mirrors(&self) {
+        let (Some(id), Some(w)) = (self.selected(), self.window()) else {
+            return;
+        };
+        let Some(d) = self.download(id) else { return };
+        let mirrors = d.parse_mirrors(&w.get_mirrors_text());
+        w.set_editing_mirrors(false);
+        let service = self.service.clone();
+        self.rt.spawn(async move { service.set_mirrors(id, mirrors).await });
     }
 
     pub(super) fn apply_limits(&self) {
@@ -298,6 +313,7 @@ pub fn fill(s: &DetailState<'_>, d: &Download, live: Option<&LiveStats>, f: &For
     s.set_reply(text(&x.reply));
 
     s.set_url(text(&d.url));
+    s.set_mirrors(d.mirrors.join("\n").into());
     s.set_final_url(text(d.final_url.as_deref().filter(|u| *u != d.url).unwrap_or_default()));
     s.set_size(text(&x.size));
     s.set_mime(text(d.mime_type.as_deref().unwrap_or_default()));

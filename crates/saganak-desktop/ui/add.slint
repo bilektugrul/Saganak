@@ -51,6 +51,7 @@ export global AddState {
     in-out property <int> agent;
     in-out property <string> custom-agent;
     in-out property <string> referer;
+    in-out property <string> mirrors;
     in-out property <string> cookies;
     in-out property <string> auth-user;
     in-out property <string> auth-pass;
@@ -268,6 +269,14 @@ component Advanced inherits VerticalLayout {
         multiline: true;
         min-lines-height: 44px;
         edited => { AddState.options-edited(); }
+    }
+    if AddState.link-count <= 1 && AddState.probe-state != 4: TextField {
+        label: @tr("Other sources (one link per line)");
+        text <=> AddState.mirrors;
+        placeholder: "https://mirror.example/file.iso";
+        supporting: @tr("Other addresses of the same file; each is used once it proves to serve the same bytes");
+        multiline: true;
+        min-lines-height: 44px;
     }
     if AddState.link-count <= 1: TextField {
         label: @tr("Expected checksum (MD5/SHA)");

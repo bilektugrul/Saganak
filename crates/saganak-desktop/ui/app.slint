@@ -4,7 +4,7 @@ import { Icons } from "icons.slint";
 import { Icon, Button, ButtonKind, Divider } from "components.slint";
 import { DownloadsPane, DownloadRow, Labels } from "downloads.slint";
 import { AddDialog, AddState, Pick, ScheduleDialog } from "add.slint";
-import { DetailPane, DetailState, PartRow, RefreshDialog, LimitsDialog, ChecksumDialog } from "detail.slint";
+import { DetailPane, DetailState, PartRow, RefreshDialog, LimitsDialog, MirrorsDialog, ChecksumDialog } from "detail.slint";
 import { StreamPane, SourcesPane, StreamState, SegmentRow, TimelineRun, SourceCard } from "stream.slint";
 import { StatsPane, StatsState, ChartBar, RankRow, DayCell } from "stats.slint";
 import { LogPane, LogState, LogRow } from "logs.slint";
@@ -154,6 +154,9 @@ export component AppWindow inherits Window {
     in-out property <string> limits-value;
     in-out property <int> limits-connections;
     callback limits-apply();
+    in-out property <bool> editing-mirrors;
+    in-out property <string> mirrors-text;
+    callback mirrors-apply();
     in-out property <bool> checking;
     in property <[string]> checksum-kinds;
     in-out property <int> checksum-kind;
@@ -357,6 +360,11 @@ export component AppWindow inherits Window {
         dismissed => { root.refreshing = false; }
     }
 
+    if root.editing-mirrors: MirrorsDialog {
+        text <=> root.mirrors-text;
+        apply => { root.mirrors-apply(); }
+        dismissed => { root.editing-mirrors = false; }
+    }
     if root.limiting: LimitsDialog {
         limit <=> root.limits-value;
         connections <=> root.limits-connections;

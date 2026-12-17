@@ -123,6 +123,8 @@ pub struct Form {
     pub auth_pass: String,
     pub headers: String,
     pub checksum: String,
+    /// Other addresses for the same file, one per line.
+    pub mirrors: String,
     /// Quality and the subtitles the browser sent.
     pub choice: Option<StreamChoice>,
     /// Chosen audio track names; `None` means all.
@@ -163,6 +165,7 @@ impl Form {
             auth_pass: String::new(),
             headers: String::new(),
             checksum: String::new(),
+            mirrors: String::new(),
             choice: None,
             audio: None,
             subtitles: Vec::new(),
@@ -280,6 +283,7 @@ impl Form {
                 d.scheduled_at = (status == Status::Scheduled).then_some(self.schedule_at).flatten();
                 if single {
                     d.checksum = self.checksum();
+                    d.mirrors = d.parse_mirrors(&self.mirrors);
                     if self.name_edited && !self.file_name.trim().is_empty() {
                         d.file_name = files::sanitize(&self.file_name, "download");
                         d.user_named = true;

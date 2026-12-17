@@ -339,6 +339,10 @@ fn render_details(app: &AppWindow, window: &MinimalSoftwareWindow) {
         r"C:\Users\Ali\Downloads\Sağanak",
     );
     save(window, "details-running.png", 1180, 1000);
+    app.set_mirrors_text("https://mirror-1.example/ubuntu.iso\nhttps://mirror-2.example/ubuntu.iso".into());
+    app.set_editing_mirrors(true);
+    save(window, "details-mirrors.png", 1180, 760);
+    app.set_editing_mirrors(false);
     app.set_selected_id(-1);
 }
 

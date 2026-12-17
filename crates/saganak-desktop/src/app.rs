@@ -802,6 +802,7 @@ impl Presenter {
         bind!(st, on, on_merge, |p| p.stream_merge());
         bind!(w, on, on_refresh_apply, |p, force: bool| p.apply_refresh(force));
         bind!(w, on, on_limits_apply, |p| p.apply_limits());
+        bind!(w, on, on_mirrors_apply, |p| p.apply_mirrors());
         bind!(w, on, on_checksum_calculate, |p| p.calculate_checksum());
         bind!(w, on, on_checksum_expected_edited, |p| p.checksum_edited());
     }
