@@ -73,6 +73,11 @@ data class Settings(
     val autoRetries: Int = 5,
     val restartNonResumable: Boolean = true,
     val useHttp2: Boolean = true,
+    val proxyMode: dev.saganak.core.ProxyMode = dev.saganak.core.ProxyMode.SYSTEM,
+    val proxyUrl: String = "",
+    val pacUrl: String = "",
+    val dnsMode: dev.saganak.core.DnsMode = dev.saganak.core.DnsMode.FALLBACK,
+    val bindAddress: String = "",
     /** Links are received from the browser extension on the computer over the local network. */
     val receiveLinks: Boolean = false,
     val autoResume: Boolean = true,

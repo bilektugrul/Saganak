@@ -1,5 +1,7 @@
 package dev.saganak.ui
 
+import dev.saganak.core.DnsMode
+import dev.saganak.core.ProxyMode
 import org.jetbrains.compose.resources.getString
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -129,7 +131,7 @@ enum class SettingsCategory {
                 clipboardDetection = d.clipboardDetection, deleteMode = d.deleteMode,
             )
             NETWORK -> settings.copy(
-                globalSpeedLimit = d.globalSpeedLimit, avoidMetered = d.avoidMetered, allowedNetworks = d.allowedNetworks, useHttp2 = d.useHttp2, receiveLinks = d.receiveLinks,
+                globalSpeedLimit = d.globalSpeedLimit, avoidMetered = d.avoidMetered, allowedNetworks = d.allowedNetworks, useHttp2 = d.useHttp2, proxyMode = d.proxyMode, proxyUrl = d.proxyUrl, dnsMode = d.dnsMode, receiveLinks = d.receiveLinks,
                 userAgents = d.userAgents, defaultUserAgent = d.defaultUserAgent,
             )
             STORAGE -> settings.copy(
@@ -418,6 +420,46 @@ private fun NetworkSection(s: Settings, update: Update) {
         Text(stringResource(Res.string.settings_networks), style = MaterialTheme.typography.bodyLarge)
         Text(stringResource(Res.string.settings_networks_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         NetTypeChecks(s.allowedNetworks) { types -> update { it.copy(allowedNetworks = types) } }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Label(stringResource(Res.string.settings_proxy))
+        val modes = listOf(ProxyMode.SYSTEM, ProxyMode.DIRECT, ProxyMode.MANUAL)
+        Segmented(modes, if (s.proxyMode in modes) s.proxyMode else ProxyMode.SYSTEM, {
+            stringResource(
+                when (it) {
+                    ProxyMode.DIRECT -> Res.string.settings_proxy_none
+                    ProxyMode.MANUAL -> Res.string.settings_proxy_manual
+                    else -> Res.string.settings_proxy_system
+                },
+            )
+        }) { m -> update { it.copy(proxyMode = m) } }
+        if (s.proxyMode == ProxyMode.MANUAL) {
+            var proxy by remember { mutableStateOf(s.proxyUrl) }
+            OutlinedTextField(
+                value = proxy,
+                onValueChange = { v ->
+                    proxy = v
+                    update { it.copy(proxyUrl = v.trim()) }
+                },
+                label = { Text(stringResource(Res.string.settings_proxy_address)) },
+                supportingText = { Text(stringResource(Res.string.settings_proxy_address_hint)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Label(stringResource(Res.string.settings_dns))
+        Text(stringResource(Res.string.settings_dns_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Segmented(DnsMode.entries, s.dnsMode, {
+            stringResource(
+                when (it) {
+                    DnsMode.FALLBACK -> Res.string.settings_dns_fallback
+                    DnsMode.DOH -> Res.string.settings_dns_doh
+                    DnsMode.SYSTEM -> Res.string.settings_dns_system
+                },
+            )
+        }) { m -> update { it.copy(dnsMode = m) } }
     }
     ToggleRow(stringResource(Res.string.settings_http2), s.useHttp2, stringResource(Res.string.settings_http2_desc)) { v ->
         update { it.copy(useHttp2 = v) }

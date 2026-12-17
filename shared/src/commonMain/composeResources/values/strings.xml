@@ -685,4 +685,15 @@
     <string name="update_check_now">Check now</string>
     <string name="update_none">You have the newest version (%1$s)</string>
     <string name="update_failed">Could not check for updates: %1$s</string>
+    <string name="settings_proxy">Proxy</string>
+    <string name="settings_proxy_system">System</string>
+    <string name="settings_proxy_none">None</string>
+    <string name="settings_proxy_manual">Manual</string>
+    <string name="settings_proxy_address">Proxy address</string>
+    <string name="settings_proxy_address_hint">host:port, or http://, https://, socks5:// with user:password@ if it asks for one</string>
+    <string name="settings_dns">Name lookup (DNS)</string>
+    <string name="settings_dns_desc">DNS-over-HTTPS asks Cloudflare and Google over an encrypted connection, past a provider that blocks sites in its DNS.</string>
+    <string name="settings_dns_fallback">System, then DoH</string>
+    <string name="settings_dns_doh">DoH first</string>
+    <string name="settings_dns_system">System only</string>
 </resources>

@@ -696,4 +696,15 @@
     <string name="update_check_now">Şimdi denetle</string>
     <string name="update_none">En yeni sürüm sizde (%1$s)</string>
     <string name="update_failed">Güncellemeler denetlenemedi: %1$s</string>
+    <string name="settings_proxy">Vekil sunucu</string>
+    <string name="settings_proxy_system">Sistem</string>
+    <string name="settings_proxy_none">Yok</string>
+    <string name="settings_proxy_manual">Elle</string>
+    <string name="settings_proxy_address">Vekil sunucu adresi</string>
+    <string name="settings_proxy_address_hint">sunucu:port ya da http://, https://, socks5://; parola istiyorsa kullanıcı:parola@ ile</string>
+    <string name="settings_dns">Ad çözümleme (DNS)</string>
+    <string name="settings_dns_desc">DNS-over-HTTPS, Cloudflare ve Google\'a şifreli bağlantıyla sorar; sağlayıcının DNS\'te engellediği sitelere de ulaşır.</string>
+    <string name="settings_dns_fallback">Önce sistem, sonra DoH</string>
+    <string name="settings_dns_doh">Önce DoH</string>
+    <string name="settings_dns_system">Yalnızca sistem</string>
 </resources>

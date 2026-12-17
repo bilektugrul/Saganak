@@ -54,6 +54,11 @@ object SettingsJson {
             autoRetries = o.int("auto_retries", d.autoRetries),
             restartNonResumable = o.bool("restart_non_resumable", d.restartNonResumable),
             useHttp2 = o.bool("use_http2", d.useHttp2),
+            proxyMode = o.enum("proxy_mode", d.proxyMode),
+            proxyUrl = o.text("proxy_url") ?: d.proxyUrl,
+            pacUrl = o.text("pac_url") ?: d.pacUrl,
+            dnsMode = o.enum("dns_mode", d.dnsMode),
+            bindAddress = o.text("bind_address") ?: d.bindAddress,
             receiveLinks = o.bool("receive_links", d.receiveLinks),
             autoResume = o.bool("auto_resume", d.autoResume),
             preallocate = o.bool("preallocate", d.preallocate),
@@ -135,6 +140,11 @@ object SettingsJson {
         o["auto_retries"] = JsonPrimitive(s.autoRetries)
         o["restart_non_resumable"] = JsonPrimitive(s.restartNonResumable)
         o["use_http2"] = JsonPrimitive(s.useHttp2)
+        o["proxy_mode"] = JsonPrimitive(s.proxyMode.name)
+        o["proxy_url"] = JsonPrimitive(s.proxyUrl)
+        o["pac_url"] = JsonPrimitive(s.pacUrl)
+        o["dns_mode"] = JsonPrimitive(s.dnsMode.name)
+        o["bind_address"] = JsonPrimitive(s.bindAddress)
         o["receive_links"] = JsonPrimitive(s.receiveLinks)
         o["auto_resume"] = JsonPrimitive(s.autoResume)
         o["preallocate"] = JsonPrimitive(s.preallocate)
