@@ -62,10 +62,7 @@ pub fn newest(json: &str, current: &str, extension: &str) -> Option<Release> {
         .into_iter()
         .filter(|r| !r.draft && !r.prerelease && r.tag_name.starts_with('v') && is_newer(&r.tag_name, current))
         .filter_map(|r| {
-            let asset = r
-                .assets
-                .into_iter()
-                .find(|a| a.name.to_lowercase().ends_with(extension))?;
+            let asset = pick_asset(r.assets, extension)?;
             Some(Release {
                 version: r.tag_name.trim_start_matches('v').to_owned(),
                 notes: r.body,
@@ -76,6 +73,41 @@ pub fn newest(json: &str, current: &str, extension: &str) -> Option<Release> {
             })
         })
         .max_by_key(|r| parts(&r.version))
+}
+
+const ABIS: [&str; 4] = ["arm64-v8a", "armeabi-v7a", "x86_64", "x86"];
+
+/// The Android ABI this program was built for, as release file names spell it.
+fn own_abi() -> Option<&'static str> {
+    match std::env::consts::ARCH {
+        "aarch64" => Some("arm64-v8a"),
+        "arm" => Some("armeabi-v7a"),
+        "x86_64" => Some("x86_64"),
+        "x86" => Some("x86"),
+        _ => None,
+    }
+}
+
+fn abi_of(name: &str) -> Option<&'static str> {
+    let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
+    ABIS.into_iter().find(|abi| stem.ends_with(&format!("-{abi}")))
+}
+
+/// The installer to download: one built for this device's ABI, else one for every ABI.
+fn pick_asset(assets: Vec<GhAsset>, extension: &str) -> Option<GhAsset> {
+    pick_for(assets, extension, own_abi())
+}
+
+fn pick_for(assets: Vec<GhAsset>, extension: &str, abi: Option<&str>) -> Option<GhAsset> {
+    let mut matching: Vec<GhAsset> = assets
+        .into_iter()
+        .filter(|a| a.name.to_lowercase().ends_with(extension))
+        .collect();
+    let at = matching
+        .iter()
+        .position(|a| abi.is_some() && abi_of(&a.name) == abi)
+        .or_else(|| matching.iter().position(|a| abi_of(&a.name).is_none()))?;
+    Some(matching.swap_remove(at))
 }
 
 /// Where an installer is saved: a plain file name in `dir`.
@@ -115,6 +147,35 @@ mod tests {
         assert_eq!(newest(SAMPLE, "0.5.0", ".apk").unwrap().asset_url, "https://dl/apk");
         assert!(newest(SAMPLE, "0.5.1", ".msi").is_none());
         assert!(newest("not json", "0.5.0", ".msi").is_none());
+    }
+
+    #[test]
+    fn picks_the_installer_for_the_devices_abi() {
+        let assets = || {
+            serde_json::from_str::<Vec<GhAsset>>(
+                r#"[
+                {"name":"Saganak-0.5.1-arm64-v8a.apk","browser_download_url":"arm64"},
+                {"name":"Saganak-0.5.1-armeabi-v7a.apk","browser_download_url":"armv7"},
+                {"name":"Saganak-0.5.1-x86_64.apk","browser_download_url":"x64"},
+                {"name":"Saganak-0.5.1.apk","browser_download_url":"all"},
+                {"name":"Saganak-0.5.1.msi","browser_download_url":"msi"}]"#,
+            )
+            .unwrap()
+        };
+        let url = |abi| pick_for(assets(), ".apk", abi).unwrap().browser_download_url;
+        assert_eq!(url(Some("armeabi-v7a")), "armv7");
+        assert_eq!(url(Some("x86_64")), "x64");
+        assert_eq!(url(Some("x86")), "all");
+        assert_eq!(url(None), "all");
+        assert_eq!(
+            pick_for(assets(), ".msi", Some("x86_64")).unwrap().browser_download_url,
+            "msi"
+        );
+        let only_split = serde_json::from_str::<Vec<GhAsset>>(
+            r#"[{"name":"Saganak-0.5.1-arm64-v8a.apk","browser_download_url":"arm64"}]"#,
+        )
+        .unwrap();
+        assert!(pick_for(only_split, ".apk", Some("x86_64")).is_none());
     }
 
     #[test]
