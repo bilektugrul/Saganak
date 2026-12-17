@@ -120,6 +120,8 @@ pub struct Settings {
     pub storage_dir: Option<String>,
     pub hide_default_folder: bool,
     pub category_subfolders: bool,
+    /// Put each download in a folder named after its file.
+    pub own_folders: bool,
     pub conflict_policy: ConflictPolicy,
     pub clipboard_detection: bool,
     pub notify_per_download: bool,
@@ -160,6 +162,7 @@ impl Default for Settings {
             storage_dir: None,
             hide_default_folder: false,
             category_subfolders: false,
+            own_folders: false,
             conflict_policy: ConflictPolicy::Rename,
             clipboard_detection: true,
             notify_per_download: true,

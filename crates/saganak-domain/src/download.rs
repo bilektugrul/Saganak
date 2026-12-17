@@ -95,6 +95,8 @@ pub struct StorageTarget {
     pub dir_ref: Option<String>,
     pub sub_dir: Option<String>,
     pub category_subfolder: bool,
+    /// Put the file in a folder named after it.
+    pub own_folder: bool,
 }
 
 impl Default for StorageTarget {
@@ -104,6 +106,7 @@ impl Default for StorageTarget {
             dir_ref: None,
             sub_dir: None,
             category_subfolder: false,
+            own_folder: false,
         }
     }
 }

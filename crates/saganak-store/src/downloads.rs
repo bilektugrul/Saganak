@@ -9,7 +9,7 @@ use saganak_domain::network::{NetType, NetworkRule};
 
 use crate::{Database, Result};
 
-const COLUMNS: [&str; 36] = [
+const COLUMNS: [&str; 37] = [
     "url",
     "final_url",
     "file_name",
@@ -46,6 +46,7 @@ const COLUMNS: [&str; 36] = [
     "active_ms",
     "mirrors",
     "queue",
+    "own_folder",
 ];
 
 pub struct Downloads<'a> {
@@ -184,6 +185,7 @@ fn fields(d: &Download) -> Result<Vec<Box<dyn ToSql>>> {
         Box::new(d.active_ms),
         Box::new((!d.mirrors.is_empty()).then(|| d.mirrors.join("\n"))),
         Box::new(d.queue.clone()),
+        Box::new(d.storage.own_folder),
     ])
 }
 
@@ -235,6 +237,7 @@ fn from_row(row: &Row<'_>) -> rusqlite::Result<Download> {
             dir_ref: row.get(19)?,
             sub_dir: row.get(20)?,
             category_subfolder: row.get(21)?,
+            own_folder: row.get(37)?,
         },
         part_ref: row.get(22)?,
         file_ref: row.get(23)?,

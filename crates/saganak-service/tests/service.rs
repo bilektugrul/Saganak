@@ -732,3 +732,21 @@ async fn named_queues_run_on_their_own_and_the_end_action_fires_once() {
     app.service.update_settings(|s| s.queues[0].paused = false);
     wait_status(&app, ids[0], Status::Completed).await;
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_download_can_get_a_folder_named_after_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = sample_data(10_000);
+    let server = TestServer::start(data.clone(), Config::default()).await;
+    let app = start(dir.path(), ONLINE, |_| {});
+    let out = dir.path().join("out");
+    let mut d = item(&server.url(), "Some Show 01.mkv", &out);
+    d.storage.own_folder = true;
+    let id = app.service.enqueue(vec![d])[0].id;
+    let done = wait_status(&app, id, Status::Completed).await;
+    assert_eq!(
+        std::path::PathBuf::from(done.file_ref.unwrap()),
+        out.join("test file").join("test file.bin"),
+        "the folder follows the name the server gave"
+    );
+}

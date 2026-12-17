@@ -527,8 +527,17 @@ impl Inner {
             return Ok(d);
         }
         let mut target = d.storage.clone();
-        if target.sub_dir.is_none() && target.category_subfolder {
-            target.sub_dir = Some(self.storage.category_folder(d.category()).to_owned());
+        if target.sub_dir.is_none() {
+            let category = target
+                .category_subfolder
+                .then(|| self.storage.category_folder(d.category()).to_owned());
+            let own = target.own_folder.then(|| {
+                saganak_domain::files::sanitize(saganak_domain::files::base_name_of(&d.file_name), "download")
+            });
+            target.sub_dir = match (category, own) {
+                (Some(c), Some(o)) => Some(format!("{c}/{o}")),
+                (c, o) => c.or(o),
+            };
         }
         let prepared = self
             .storage
