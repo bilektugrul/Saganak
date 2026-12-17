@@ -8,6 +8,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import dev.saganak.data.DownloadQueue
 import dev.saganak.resources.*
 import dev.saganak.resources.Res
+import dev.saganak.resources.saganak_logo
+import org.jetbrains.compose.resources.painterResource
+import androidx.compose.foundation.Image
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
@@ -862,7 +865,17 @@ private fun AboutSection(vm: MainViewModel, s: Settings) {
     var updateStatus by remember { mutableStateOf<String?>(null) }
     val uri = LocalUriHandler.current
     var libraries by remember { mutableStateOf(false) }
-    NavRow(stringResource(Res.string.app_name), stringResource(Res.string.settings_version, platform.appVersion), enabled = false) {}
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Image(painterResource(Res.drawable.saganak_logo), null, Modifier.size(56.dp))
+        Column(Modifier.padding(start = 16.dp)) {
+            Text(stringResource(Res.string.app_name), style = MaterialTheme.typography.titleLarge)
+            Text(
+                stringResource(Res.string.settings_version, platform.appVersion),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
     ToggleRow(stringResource(Res.string.update_check_at_start), s.checkUpdates, updateStatus ?: stringResource(Res.string.update_check_desc)) { v ->
         vm.updateSettings { it.copy(checkUpdates = v) }
     }
