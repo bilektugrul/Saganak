@@ -178,10 +178,24 @@ pub struct Download {
     pub finished_at: Option<i64>,
     /// Time spent connected; pauses not counted.
     pub active_ms: u64,
+    /// Other addresses the user gave for the same file; used once they prove to serve the same bytes.
+    pub mirrors: Vec<String>,
 }
 
 impl Download {
     pub const DEFAULT_CONNECTIONS: u16 = 8;
+
+    /// Web addresses from `text`, one per line or separated by spaces, without the download's own link or repeats.
+    pub fn parse_mirrors(&self, text: &str) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for word in text.split_whitespace() {
+            let ok = url::Url::parse(word).is_ok_and(|u| matches!(u.scheme(), "http" | "https"));
+            if ok && word != self.url && !out.iter().any(|m| m == word) {
+                out.push(word.to_owned());
+            }
+        }
+        out
+    }
 
     /// A queued download not yet saved (its id is 0 until then).
     pub fn new(url: impl Into<String>, file_name: impl Into<String>, created_at: i64) -> Self {
@@ -214,6 +228,7 @@ impl Download {
             created_at,
             finished_at: None,
             active_ms: 0,
+            mirrors: Vec::new(),
         }
     }
 

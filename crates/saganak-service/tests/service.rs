@@ -635,3 +635,26 @@ async fn finished_files_moved_away_are_noticed_and_can_be_found_again() {
     assert_eq!(found.file_ref.as_deref(), Some(&*moved.to_string_lossy()));
     assert!(app.service.missing_files().await.is_empty());
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn extra_sources_serving_the_same_file_share_the_download() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = sample_data(4 << 20);
+    let main = TestServer::start(data.clone(), Config::default()).await;
+    let mirror = TestServer::start(data.clone(), Config::default()).await;
+    let mut other = data.clone();
+    other[(2 << 20) + 100] ^= 0xff;
+    let wrong = TestServer::start(other, Config::default()).await;
+    let app = start(dir.path(), ONLINE, |_| {});
+    let mut d = item(&main.url(), "s.bin", &dir.path().join("out"));
+    d.connections = 4;
+    d.mirrors = d.parse_mirrors(&format!("{}\n{} {} not-a-link", mirror.url(), wrong.url(), main.url()));
+    assert_eq!(d.mirrors, vec![mirror.url(), wrong.url()]);
+    let id = app.service.enqueue(vec![d])[0].id;
+    let done = wait_status(&app, id, Status::Completed).await;
+    assert_eq!(std::fs::read(done.file_ref.unwrap()).unwrap(), data);
+    let log = log_text(&app).await;
+    assert!(log.contains("serves the same file"), "{log}");
+    assert!(log.contains("not used: its bytes differ"), "{log}");
+    assert!(mirror.range_requests() > 1, "the source served parts");
+}

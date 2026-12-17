@@ -564,6 +564,72 @@ impl Inner {
         }))
     }
 
+    /// The download's extra addresses that serve the very same file; the others are logged and left out.
+    async fn checked_mirrors(&self, d: &Download) -> Vec<saganak_engine::Source> {
+        let total = d.total_bytes.unwrap_or(0);
+        if d.mirrors.is_empty() {
+            return Vec::new();
+        }
+        if total < saganak_engine::SAMPLE_LEN * 2 || d.resume_support != ResumeSupport::Supported {
+            self.log.say(
+                LogLevel::Warn,
+                LogCategory::Connection,
+                Some(d),
+                "log_mirrors_unusable",
+                &[],
+                None,
+            );
+            return Vec::new();
+        }
+        let client = self.client();
+        let start = total / 2;
+        let sample =
+            match saganak_engine::fetch_sample(&client, d.request_url(), &d.options, start, saganak_engine::SAMPLE_LEN)
+                .await
+            {
+                Ok(sample) => sample,
+                Err(e) => {
+                    let message = e.to_string();
+                    self.log.say(
+                        LogLevel::Warn,
+                        LogCategory::Connection,
+                        Some(d),
+                        "log_mirrors_unusable",
+                        &[],
+                        Some(&message),
+                    );
+                    return Vec::new();
+                }
+            };
+        let mut accepted = Vec::new();
+        for url in &d.mirrors {
+            match saganak_engine::check_same_file(&client, url, &d.options, total, &sample).await {
+                Ok(source) => {
+                    self.log.say(
+                        LogLevel::Info,
+                        LogCategory::Connection,
+                        Some(d),
+                        "log_mirror_added",
+                        &[url],
+                        None,
+                    );
+                    accepted.push(source);
+                }
+                Err(reason) => {
+                    self.log.say(
+                        LogLevel::Warn,
+                        LogCategory::Connection,
+                        Some(d),
+                        "log_mirror_rejected",
+                        &[url, &reason],
+                        None,
+                    );
+                }
+            }
+        }
+        accepted
+    }
+
     async fn run_file(self: &Arc<Self>, run: &Arc<Run>, d: Download, sink: Arc<dyn Sink>) -> Result<(), DownloadError> {
         let url = d.request_url().to_owned();
         let connections = d
@@ -575,6 +641,7 @@ impl Inner {
         spec.etag.clone_from(&d.etag);
         spec.last_modified.clone_from(&d.last_modified);
         spec.connections = connections;
+        spec.mirrors = self.checked_mirrors(&d).await;
         if self.hosts.bounded(&url) {
             spec.bounded_chunk = Some(BOUNDED_CHUNK);
             self.log.say(

@@ -465,6 +465,24 @@ impl DownloadService {
         inner.pump();
     }
 
+    /// Replaces the download's extra sources; a running download picks them up at once.
+    pub async fn set_mirrors(&self, id: DownloadId, mirrors: Vec<String>) {
+        let inner = &self.inner;
+        let running = inner.running(id).is_some();
+        if running {
+            inner.stop_and_wait(id).await;
+        }
+        inner.repo.update(id, |d| {
+            d.mirrors = mirrors;
+            if running {
+                d.status = Status::Queued;
+            }
+        });
+        if running {
+            inner.pump();
+        }
+    }
+
     /// Finished downloads whose file is no longer where it was saved: moved, renamed or deleted outside the app.
     pub async fn missing_files(&self) -> BTreeSet<DownloadId> {
         let inner = Arc::clone(&self.inner);
