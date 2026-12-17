@@ -1,4 +1,5 @@
-//! Introduces the native messaging host to Firefox: a manifest in the data folder, named in the user's registry.
+//! Introduces the native messaging host to Firefox, Chrome, Edge, Brave and Chromium: a manifest in the data folder,
+//! named in each browser's place in the user's registry.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -14,6 +15,28 @@ use super::wide;
 
 fn key_path() -> String {
     format!(r"Software\Mozilla\NativeMessagingHosts\{}", saganak_ipc::HOST_NAME)
+}
+
+const CHROMIUM_BROWSERS: [&str; 4] = [
+    r"Software\Google\Chrome",
+    r"Software\Microsoft\Edge",
+    r"Software\BraveSoftware\Brave-Browser",
+    r"Software\Chromium",
+];
+
+fn chromium_key_path(browser: &str) -> String {
+    format!(r"{browser}\NativeMessagingHosts\{}", saganak_ipc::HOST_NAME)
+}
+
+fn chromium_manifest(host: &Path) -> String {
+    serde_json::json!({
+        "name": saganak_ipc::HOST_NAME,
+        "description": "Sağanak download manager",
+        "path": host,
+        "type": "stdio",
+        "allowed_origins": [format!("chrome-extension://{}/", saganak_ipc::CHROMIUM_EXTENSION_ID)],
+    })
+    .to_string()
 }
 
 /// The helper beside the app.
@@ -34,13 +57,13 @@ fn manifest(host: &Path) -> String {
 }
 
 /// The manifest path the registry names, if any.
-fn registered_manifest() -> Option<PathBuf> {
+fn registered_manifest(path: &str) -> Option<PathBuf> {
     let mut buf = vec![0_u16; 1024];
     let mut size = u32::try_from(buf.len() * 2).unwrap_or(0);
     let status = unsafe {
         RegGetValueW(
             HKEY_CURRENT_USER,
-            wide(&key_path()).as_ptr(),
+            wide(path).as_ptr(),
             null_mut(),
             RRF_RT_REG_SZ,
             null_mut(),
@@ -57,10 +80,15 @@ fn registered_manifest() -> Option<PathBuf> {
 
 /// Whether Firefox will start this app's helper.
 pub fn registered(data: &Path) -> bool {
-    let (Some(file), Some(host)) = (registered_manifest(), host_exe()) else {
-        return false;
+    let Some(host) = host_exe() else { return false };
+    let names = |path: &str, file: &Path, text: &str| {
+        registered_manifest(path).as_deref() == Some(file) && std::fs::read_to_string(file).is_ok_and(|t| t == text)
     };
-    file == data.join("native-host.json") && std::fs::read_to_string(&file).is_ok_and(|text| text == manifest(&host))
+    let chromium = data.join("native-host-chromium.json");
+    names(&key_path(), &data.join("native-host.json"), &manifest(&host))
+        && CHROMIUM_BROWSERS
+            .iter()
+            .all(|b| names(&chromium_key_path(b), &chromium, &chromium_manifest(&host)))
 }
 
 /// Writes the manifest and names it in the registry.
@@ -75,11 +103,21 @@ pub fn register(data: &Path) -> io::Result<()> {
     }
     let file = data.join("native-host.json");
     std::fs::write(&file, manifest(&host))?;
+    let chromium = data.join("native-host-chromium.json");
+    std::fs::write(&chromium, chromium_manifest(&host))?;
+    for browser in CHROMIUM_BROWSERS {
+        set_default(&chromium_key_path(browser), &chromium)?;
+    }
+    set_default(&key_path(), &file)
+}
+
+/// Names `file` as the default value of `path` under the user's registry.
+fn set_default(path: &str, file: &Path) -> io::Result<()> {
     let mut key: HKEY = null_mut();
     let status = unsafe {
         RegCreateKeyExW(
             HKEY_CURRENT_USER,
-            wide(&key_path()).as_ptr(),
+            wide(path).as_ptr(),
             0,
             null_mut(),
             REG_OPTION_NON_VOLATILE,

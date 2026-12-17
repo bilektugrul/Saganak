@@ -15,6 +15,8 @@ use std::path::PathBuf;
 pub const HOST_NAME: &str = "dev.saganak";
 /// The Firefox extension allowed to start the host.
 pub const EXTENSION_ID: &str = "saganak@dev.saganak";
+/// The Chrome, Edge and Brave extension, fixed by the public key in its manifest.
+pub const CHROMIUM_EXTENSION_ID: &str = "lpefabigiejpgoddmmbkjodonbkplnnb";
 
 /// The data folder; `SAGANAK_DATA` overrides it, so a test copy keeps its own.
 pub fn data_dir() -> PathBuf {
