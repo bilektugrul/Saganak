@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Per-user install into %LOCALAPPDATA%\Saganak. The upgrade code is the one Sağanak 0.4 used, so this replaces it. -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="Sağanak" Language="1033" Codepage="65001" Version="$(var.Version)" Manufacturer="Saganak"
+           UpgradeCode="118c6827-548b-415d-b37f-7cf07d4f5857">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited"
+             Description="Saganak download manager" SummaryCodepage="1252" />
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Sağanak is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Icon Id="saganak.ico" SourceFile="$(var.Assets)\saganak.ico" />
+    <Property Id="ARPPRODUCTICON" Value="saganak.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/bilektugrul/Saganak" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="INSTALLDIR" Name="Saganak" />
+      </Directory>
+      <Directory Id="ProgramMenuFolder" />
+      <Directory Id="DesktopFolder" />
+    </Directory>
+
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="App" Guid="6E0C5B8E-3F2A-4B71-9D4C-2A7E51F0B3C9">
+        <RegistryValue Root="HKCU" Key="Software\Saganak" Name="InstallDir" Type="string" Value="[INSTALLDIR]" KeyPath="yes" />
+        <File Id="SaganakExe" Name="Saganak.exe" Source="$(var.BinDir)\saganak.exe" />
+        <File Id="HostExe" Name="saganak-nmhost.exe" Source="$(var.BinDir)\saganak-nmhost.exe" />
+        <RemoveFolder Id="RemoveInstallDir" On="uninstall" />
+      </Component>
+    </DirectoryRef>
+
+    <DirectoryRef Id="ProgramMenuFolder">
+      <Component Id="StartMenuShortcut" Guid="*">
+        <Shortcut Id="StartMenu" Name="Sağanak" Target="[INSTALLDIR]Saganak.exe" WorkingDirectory="INSTALLDIR" Icon="saganak.ico" />
+        <RegistryValue Root="HKCU" Key="Software\Saganak" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <DirectoryRef Id="DesktopFolder">
+      <Component Id="DesktopShortcut" Guid="*">
+        <Shortcut Id="Desktop" Name="Sağanak" Target="[INSTALLDIR]Saganak.exe" WorkingDirectory="INSTALLDIR" Icon="saganak.ico" />
+        <RegistryValue Root="HKCU" Key="Software\Saganak" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <Feature Id="Main" Level="1">
+      <ComponentRef Id="App" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="DesktopShortcut" />
+    </Feature>
+  </Product>
+</Wix>
