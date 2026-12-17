@@ -28,6 +28,7 @@ export global LogState {
     in-out property <bool> searching;
     in-out property <bool> confirm-clear;
     in property <bool> verbose;
+    in property <string> download-name;
 
     callback level-picked(int);
     callback search-edited(string);
@@ -36,6 +37,7 @@ export global LogState {
     callback export();
     callback clear();
     callback verbose-toggled();
+    callback clear-download();
 }
 
 export global LogColors {
@@ -55,7 +57,7 @@ component Dot inherits Rectangle {
     background: LogColors.of(root.level);
 }
 
-component Entry inherits Rectangle {
+export component LogEntryItem inherits Rectangle {
     in property <LogRow> item;
     pure function category(c: int) -> string {
         if (c == 0) { return @tr("Queue"); }
@@ -192,6 +194,12 @@ export component LogPane inherits Rectangle {
             FilterChip { y: 4px; text: @tr("Info"); selected: LogState.level == 1; clicked => { LogState.level-picked(1); } }
             FilterChip { y: 4px; text: @tr("Warning"); selected: LogState.level == 2; clicked => { LogState.level-picked(2); } }
             FilterChip { y: 4px; text: @tr("Error"); selected: LogState.level == 3; clicked => { LogState.level-picked(3); } }
+            if LogState.download-name != "": FilterChip {
+                y: 4px;
+                text: LogState.download-name + "  ×";
+                selected: true;
+                clicked => { LogState.clear-download(); }
+            }
         }
         if LogState.loaded && LogState.rows.length == 0: VerticalLayout {
             vertical-stretch: 1;
@@ -208,7 +216,7 @@ export component LogPane inherits Rectangle {
         }
         if LogState.rows.length > 0: ListView {
             vertical-stretch: 1;
-            for r in LogState.rows: Entry { item: r; }
+            for r in LogState.rows: LogEntryItem { item: r; }
         }
         if LogState.rows.length > 0: HorizontalLayout {
             padding-left: 16px;

@@ -391,6 +391,27 @@ fn render_add(app: &AppWindow, window: &MinimalSoftwareWindow) {
     save(window, "add-error-small.png", 700, 760);
 }
 
+fn render_detail_log(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    let log_row = |id, time: &str, level, category, message: &str| crate::LogRow {
+        id,
+        time: time.into(),
+        level,
+        category,
+        message: message.into(),
+        ..crate::LogRow::default()
+    };
+    let ds = app.global::<DetailState>();
+    ds.set_log_rows(ModelRc::new(VecModel::from(vec![
+        log_row(3, "14:02:11", 2, 3, "Server asked to slow down (HTTP 429); waiting 4 s"),
+        log_row(2, "14:01:58", 1, 2, "8 connections opened"),
+        log_row(1, "14:01:57", 1, 1, "Size 5.8 GB, resuming supported"),
+    ])));
+    ds.set_log_open(true);
+    save(window, "details-log.png", 1180, 1600);
+    ds.set_log_open(false);
+    ds.set_log_rows(ModelRc::default());
+}
+
 fn render_details(app: &AppWindow, window: &MinimalSoftwareWindow) {
     slint::select_bundled_translation("tr").unwrap();
     apply_settings(
@@ -482,6 +503,7 @@ fn render_details(app: &AppWindow, window: &MinimalSoftwareWindow) {
         r"C:\Users\Ali\Downloads\Sağanak",
     );
     save(window, "details-running.png", 1180, 1000);
+    render_detail_log(app, window);
     app.set_mirrors_text("https://mirror-1.example/ubuntu.iso\nhttps://mirror-2.example/ubuntu.iso".into());
     app.set_editing_mirrors(true);
     save(window, "details-mirrors.png", 1180, 760);

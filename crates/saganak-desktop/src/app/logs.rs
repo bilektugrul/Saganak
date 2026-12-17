@@ -5,18 +5,24 @@ use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::time::Duration;
 
+use saganak_domain::download::DownloadId;
 use saganak_domain::log::{LogCategory, LogEntry, LogFilter, LogLevel};
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 use super::{Presenter, later};
 use crate::calendar::{self, Names};
-use crate::{LogRow, LogState};
+use crate::{DetailState, LogRow, LogState};
 
 const LEVELS: [LogLevel; 4] = [LogLevel::Debug, LogLevel::Info, LogLevel::Warn, LogLevel::Error];
 
 #[derive(Default)]
 struct Page {
     entries: Vec<LogEntry>,
+    /// Only this download's records, when opened from its details.
+    download: Option<i64>,
+    /// The latest records of the download shown in the details, and which download they belong to.
+    detail_entries: Vec<LogEntry>,
+    detail_for: Option<i64>,
     expanded: BTreeSet<i64>,
     search: String,
     debounce: Option<slint::Timer>,
@@ -100,6 +106,7 @@ impl Presenter {
         let filter = LogFilter {
             min_level: LEVELS[usize::try_from(s.get_level()).unwrap_or(0).min(3)],
             search: PAGE.with_borrow(|p| p.search.clone()),
+            download_id: PAGE.with_borrow(|p| p.download).map(DownloadId),
             ..LogFilter::default()
         };
         let service = self.service.clone();
@@ -107,6 +114,70 @@ impl Presenter {
             let entries = service.logger().query(&filter);
             later(move |p| p.logs_loaded(entries));
         });
+    }
+
+    /// Loads the latest records of the download in the details; `force` reloads the same download's.
+    pub(super) fn refresh_detail_logs(&self, force: bool) {
+        let id = self.selected().map(|d| d.0);
+        if !force && PAGE.with_borrow(|p| p.detail_for) == id {
+            return;
+        }
+        PAGE.with_borrow_mut(|p| p.detail_for = id);
+        let Some(id) = id else {
+            self.detail_logs_loaded(None, Vec::new());
+            return;
+        };
+        let filter = LogFilter {
+            download_id: Some(DownloadId(id)),
+            min_level: LogLevel::Info,
+            limit: 5,
+            ..LogFilter::default()
+        };
+        let service = self.service.clone();
+        self.rt.spawn_blocking(move || {
+            let entries = service.logger().query(&filter);
+            later(move |p| p.detail_logs_loaded(Some(id), entries));
+        });
+    }
+
+    fn detail_logs_loaded(&self, id: Option<i64>, entries: Vec<LogEntry>) {
+        if PAGE.with_borrow(|p| p.detail_for) != id {
+            return;
+        }
+        PAGE.with_borrow_mut(|p| p.detail_entries = entries);
+        self.show_detail_logs();
+    }
+
+    fn show_detail_logs(&self) {
+        let Some(w) = self.window() else { return };
+        let names = Names::new(&self.texts);
+        let list: Vec<LogRow> = PAGE.with_borrow(|p| {
+            rows(&p.detail_entries, &p.expanded, &names)
+                .into_iter()
+                .filter(|r| !r.header)
+                .collect()
+        });
+        w.global::<DetailState>()
+            .set_log_rows(ModelRc::new(VecModel::from(list)));
+    }
+
+    /// Opens the log screen with only the download in the details.
+    pub(super) fn show_all_logs(&self) {
+        let Some(w) = self.window() else { return };
+        let Some(id) = self.selected() else { return };
+        let name = self.download(id).map_or_default(|d| d.file_name);
+        PAGE.with_borrow_mut(|p| p.download = Some(id.0));
+        w.global::<LogState>().set_download_name(name.into());
+        w.set_section(2);
+        self.refresh_logs();
+    }
+
+    pub(super) fn log_clear_download(&self) {
+        PAGE.with_borrow_mut(|p| p.download = None);
+        if let Some(w) = self.window() {
+            w.global::<LogState>().set_download_name(slint::SharedString::new());
+        }
+        self.refresh_logs();
     }
 
     fn logs_loaded(&self, entries: Vec<LogEntry>) {
@@ -153,20 +224,25 @@ impl Presenter {
             }
         });
         self.show_logs();
+        self.show_detail_logs();
     }
 
     #[allow(clippy::unused_self)]
     pub(super) fn log_copy(&self, id: i32) {
         let text = PAGE.with_borrow(|p| {
-            p.entries.iter().find(|e| e.id == i64::from(id)).map(|e| {
-                let time = calendar::local(e.time).map_or_else(String::new, |z| z.strftime("%H:%M:%S").to_string());
-                let mut s = format!("{time} {}", e.message);
-                if let Some(d) = &e.detail {
-                    s.push('\n');
-                    s.push_str(d);
-                }
-                s
-            })
+            p.entries
+                .iter()
+                .chain(&p.detail_entries)
+                .find(|e| e.id == i64::from(id))
+                .map(|e| {
+                    let time = calendar::local(e.time).map_or_else(String::new, |z| z.strftime("%H:%M:%S").to_string());
+                    let mut s = format!("{time} {}", e.message);
+                    if let Some(d) = &e.detail {
+                        s.push('\n');
+                        s.push_str(d);
+                    }
+                    s
+                })
         });
         if let Some(text) = text {
             crate::clipboard::set_text(&text);
@@ -205,7 +281,10 @@ pub fn watch(presenter: &Rc<Presenter>) {
     let mut version = presenter.service.logger().version();
     presenter.rt.spawn(async move {
         while version.changed().await.is_ok() {
-            later(|p| p.refresh_logs());
+            later(|p| {
+                p.refresh_logs();
+                p.refresh_detail_logs(true);
+            });
             tokio::time::sleep(Duration::from_millis(500)).await;
         }
     });

@@ -857,6 +857,9 @@ impl Presenter {
         bind!(ls, on, on_copy, |p, id: i32| p.log_copy(id));
         bind!(ls, on, on_export, |p| p.log_export());
         bind!(ls, on, on_clear, |p| p.log_clear());
+        bind!(ls, on, on_clear_download, |p| p.log_clear_download());
+        bind!(w.global::<crate::DetailState>(), on, on_show_all_logs, |p| p
+            .show_all_logs());
         bind!(ls, on, on_verbose_toggled, |p| {
             p.service.update_settings(|s| s.verbose_log = !s.verbose_log);
         });

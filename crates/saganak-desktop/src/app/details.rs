@@ -49,6 +49,7 @@ impl Presenter {
         let Some(window) = self.window() else { return };
         let state = window.global::<DetailState>();
         let Some(id) = self.selected() else { return };
+        self.refresh_detail_logs(false);
         let Some(download) = self.download(id) else {
             state.set_found(false);
             return;

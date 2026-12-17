@@ -824,35 +824,35 @@ msgctxt "Empty"
 msgid "No data for this period"
 msgstr "Bu dönemde veri yok"
 
-msgctxt "Entry"
+msgctxt "LogEntryItem"
 msgid "Connection"
 msgstr "Bağlantı"
 
-msgctxt "Entry"
+msgctxt "LogEntryItem"
 msgid "Network"
 msgstr "Ağ"
 
-msgctxt "Entry"
+msgctxt "LogEntryItem"
 msgid "Probe"
 msgstr "Analiz"
 
-msgctxt "Entry"
+msgctxt "LogEntryItem"
 msgid "Queue"
 msgstr "Kuyruk"
 
-msgctxt "Entry"
+msgctxt "LogEntryItem"
 msgid "Storage"
 msgstr "Depolama"
 
-msgctxt "Entry"
+msgctxt "LogEntryItem"
 msgid "System"
 msgstr "Sistem"
 
-msgctxt "Entry"
+msgctxt "LogEntryItem"
 msgid "Today"
 msgstr "Bugün"
 
-msgctxt "Entry"
+msgctxt "LogEntryItem"
 msgid "Yesterday"
 msgstr "Dün"
 
@@ -2591,3 +2591,11 @@ msgstr "Bağlantıyı denetle"
 msgctxt "AddDialog"
 msgid "Check connection"
 msgstr "Bağlantıyı denetle"
+
+msgctxt "LogCard"
+msgid "Log"
+msgstr "Günlük"
+
+msgctxt "LogCard"
+msgid "Show all"
+msgstr "Tümünü göster"
