@@ -75,6 +75,9 @@ interface PlatformUi {
 
     /** Rewrites the registration the extension needs to find the app. */
     fun repairBrowserLink(): Boolean = false
+
+    /** Closes the app for good, stopping its background work. */
+    fun quitApp() {}
 }
 
 val LocalPlatformUi = staticCompositionLocalOf<PlatformUi> { error("PlatformUi not provided") }

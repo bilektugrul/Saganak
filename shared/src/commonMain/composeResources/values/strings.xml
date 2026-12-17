@@ -657,4 +657,12 @@
     <string name="add_refresh_action">Refresh that download\'s link</string>
     <string name="add_refresh_done">The link was refreshed; the download continues</string>
     <string name="add_refresh_differs">The new link serves a different file; refresh it from the download details to decide</string>
+    <string name="when_done_quit">Quit when all finish</string>
+    <string name="queues_title">Queues</string>
+    <string name="queues_desc">Each queue runs its own downloads side by side with the main queue, as many at a time as you set. A stopped queue starts nothing.</string>
+    <string name="queue_new_name">New queue name</string>
+    <string name="queue_add">Add queue</string>
+    <string name="add_queue">Queue</string>
+    <string name="add_queue_main">Main queue</string>
+    <string name="queue_at_a_time">%1$d at a time</string>
 </resources>

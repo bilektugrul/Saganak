@@ -1,5 +1,6 @@
 package dev.saganak.ui
 
+import androidx.compose.material3.FilterChip
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import dev.saganak.core.RefreshResult
@@ -155,6 +156,7 @@ class AddForm(settings: Settings, initial: AddRequest) {
     var checksumType by mutableStateOf<ChecksumType?>(null)
     var checksum by mutableStateOf("")
     var mirrors by mutableStateOf("")
+    var queue by mutableStateOf<String?>(null)
     val agents = settings.userAgents
     private val defaultIndex = agents.indexOfFirst { it.value == settings.effectiveUserAgent }
     var uaIndex by mutableStateOf(if (initial.options.userAgent != null || defaultIndex < 0) agents.size else defaultIndex)
@@ -188,7 +190,7 @@ class AddForm(settings: Settings, initial: AddRequest) {
 }
 
 /** The add form: a bottom sheet on the phone, a centred window on desktop ([dialog]). */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -283,6 +285,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                 dirRef = dirRef,
                 categorySubfolder = settings.categorySubfolders && form.kind != StorageKind.VAULT,
                 options = options,
+                queue = form.queue,
                 checksumType = form.checksumType.takeIf { form.checksum.isNotBlank() && single },
                 checksumExpected = form.checksum.trim().takeIf { it.isNotEmpty() && single },
                 scheduledAt = if (status == DownloadStatus.SCHEDULED) form.scheduleAt else 0,
@@ -476,6 +479,16 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                         )
                     }
                     Text(stringResource(Res.string.action_change), color = MaterialTheme.colorScheme.primary)
+                }
+            }
+
+            if (settings.queues.isNotEmpty()) {
+                Text(stringResource(Res.string.add_queue), style = MaterialTheme.typography.labelLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(form.queue == null, { form.queue = null }, label = { Text(stringResource(Res.string.add_queue_main)) })
+                    settings.queues.forEach { q ->
+                        FilterChip(form.queue == q.name, { form.queue = q.name }, label = { Text(q.name) })
+                    }
                 }
             }
 

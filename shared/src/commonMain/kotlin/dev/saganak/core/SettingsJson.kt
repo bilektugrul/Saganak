@@ -1,5 +1,6 @@
 package dev.saganak.core
 
+import dev.saganak.data.DownloadQueue
 import dev.saganak.data.DefaultUserAgents
 import dev.saganak.data.NetType
 import dev.saganak.data.Settings
@@ -88,6 +89,10 @@ object SettingsJson {
                     browserTls = r.bool("browser_tls", false),
                 )
             } ?: emptyList(),
+            queues = (o["queues"] as? JsonArray)?.mapNotNull { e ->
+                val q = e as? JsonObject ?: return@mapNotNull null
+                DownloadQueue(q.text("name") ?: return@mapNotNull null, q["max_concurrent"]?.jsonPrimitive?.intOrNull ?: 1, q.bool("paused", false))
+            } ?: emptyList(),
         )
     }
 
@@ -146,6 +151,7 @@ object SettingsJson {
         o["user_agents"] = JsonArray(s.userAgents.map { JsonObject(mapOf("name" to JsonPrimitive(it.name), "value" to JsonPrimitive(it.value))) })
         o["default_user_agent"] = text(s.defaultUserAgent)
         o["site_rules"] = JsonArray(s.siteRules.map(::ruleJson))
+        o["queues"] = JsonArray(s.queues.map { JsonObject(mapOf("name" to JsonPrimitive(it.name), "max_concurrent" to JsonPrimitive(it.maxConcurrent), "paused" to JsonPrimitive(it.paused))) })
         return JsonObject(o).toString()
     }
 }

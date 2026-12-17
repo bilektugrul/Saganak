@@ -53,6 +53,16 @@ class DownloadController private constructor() : Listener, SettingsSource {
     private val _deleteFailures = MutableSharedFlow<List<String>>(extraBufferCapacity = 4)
     /** Files a delete left behind, usually for lack of storage access. */
     val deleteFailures: SharedFlow<List<String>> = _deleteFailures
+    private val _allDone = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    /** The finish action that came due once every download ended. */
+    val allDone: SharedFlow<String> = _allDone
+    private val _whenDone = MutableStateFlow("NOTHING")
+    val whenDone: StateFlow<String> = _whenDone
+
+    fun setWhenDone(action: String) {
+        _whenDone.value = action
+        core.setWhenDone(action)
+    }
 
     private val _logVersion = MutableStateFlow(0L)
     val logVersion: StateFlow<Long> = _logVersion.asStateFlow()
@@ -98,6 +108,11 @@ class DownloadController private constructor() : Listener, SettingsSource {
 
     override fun deleteFailed(paths: List<String>) {
         _deleteFailures.tryEmit(paths)
+    }
+
+    override fun allDone(action: String) {
+        _whenDone.value = "NOTHING"
+        _allDone.tryEmit(action)
     }
 
     override fun live(stats: List<FfiLive>) {

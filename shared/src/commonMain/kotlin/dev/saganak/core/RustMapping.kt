@@ -77,6 +77,7 @@ fun FfiDownload.toItem() = DownloadItem(
     finishedAt = finishedAt,
     activeMs = activeMs,
     mirrors = mirrors,
+    queue = queue,
 )
 
 fun DownloadItem.toFfi() = FfiDownload(
@@ -116,6 +117,7 @@ fun DownloadItem.toFfi() = FfiDownload(
     finishedAt = finishedAt,
     activeMs = activeMs,
     mirrors = mirrors,
+    queue = queue,
 )
 
 private fun FfiSegment.toSegment() = SegmentState(start, end, position)

@@ -48,6 +48,7 @@ impl Listener for Quiet {
     }
     fn removed(&self, _ids: Vec<i64>) {}
     fn delete_failed(&self, _paths: Vec<String>) {}
+    fn all_done(&self, _action: String) {}
     fn live(&self, _stats: Vec<FfiLive>) {}
     fn log_changed(&self) {}
     fn stats_changed(&self) {}

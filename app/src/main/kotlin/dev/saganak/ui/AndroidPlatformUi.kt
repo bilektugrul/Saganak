@@ -48,6 +48,11 @@ class AndroidPlatformUi(
 ) : PlatformUi {
 
     override val appVersion: String = BuildConfig.VERSION_NAME
+
+    override fun quitApp() {
+        activity.stopService(android.content.Intent(activity, dev.saganak.service.DownloadService::class.java))
+        activity.finishAndRemoveTask()
+    }
     override val dynamicColorAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     override val languageSelectable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
     override val hasSystemPermissions = true

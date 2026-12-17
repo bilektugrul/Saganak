@@ -11,6 +11,9 @@ enum class SortOrder { DATE_DESC, DATE_ASC, NAME, SIZE, PROGRESS }
 data class UserAgentPreset(val name: String, val value: String)
 
 /** How downloads from one site (and its subdomains) are made; null fields leave the default alone. */
+/** A named line of downloads with its own concurrency; a stopped one starts nothing. */
+data class DownloadQueue(val name: String, val maxConcurrent: Int = 1, val paused: Boolean = false)
+
 data class SiteRule(
     val site: String,
     val enabled: Boolean = true,
@@ -92,6 +95,7 @@ data class Settings(
     /** The list name of the default identity; null means the platform's own identity. */
     val defaultUserAgent: String? = null,
     val siteRules: List<SiteRule> = emptyList(),
+    val queues: List<DownloadQueue> = emptyList(),
 ) {
     val networkRule: NetworkRule get() = NetworkRule(avoidMetered, allowedNetworks)
 

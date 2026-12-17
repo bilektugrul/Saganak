@@ -69,6 +69,8 @@ data class DownloadItem(
     val activeMs: Long = 0,
     /** Other addresses of the same file, used once they prove to serve the same bytes. */
     val mirrors: List<String> = emptyList(),
+    /** The named queue it waits in; null for the main one. */
+    val queue: String? = null,
 ) {
     val category: FileCategory get() = FileNames.categoryOf(fileName, mimeType)
     val segmentStates: List<SegmentState> get() = SegmentState.decodeAll(segments)

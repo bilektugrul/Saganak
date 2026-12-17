@@ -1,5 +1,7 @@
 package dev.saganak.ui
 
+import androidx.compose.runtime.collectAsState
+import kotlinx.coroutines.launch
 import dev.saganak.core.errorText
 import dev.saganak.resources.*
 import dev.saganak.resources.Res
@@ -155,6 +157,7 @@ fun MainScreen(
     }
     val deleteFailedText = stringResource(Res.string.delete_failed_toast)
     LaunchedEffect(Unit) {
+        launch { vm.allDone.collect { if (it == "QUIT") platform.quitApp() } }
         vm.deleteFailures.collect {
             platform.toast(deleteFailedText)
             permissionsFor = PermissionsReason.DELETE
@@ -262,6 +265,12 @@ fun MainScreen(
                                         vm.delete(all.filter { it.status == DownloadStatus.COMPLETED }.map { it.id }, DeleteMode.RECORD)
                                         menu = false
                                     },
+                                )
+                                val quitWhenDone = vm.whenDone.collectAsState().value == "QUIT"
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(Res.string.when_done_quit)) },
+                                    leadingIcon = { Checkbox(quitWhenDone, null) },
+                                    onClick = { vm.setWhenDone(if (quitWhenDone) "NOTHING" else "QUIT"); menu = false },
                                 )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(Res.string.settings_stats)) },

@@ -159,6 +159,9 @@ class MainViewModel(
     fun delete(ids: Collection<Long>, mode: DeleteMode) = controller.delete(ids, mode)
 
     val deleteFailures get() = controller.deleteFailures
+    val allDone get() = controller.allDone
+    val whenDone get() = controller.whenDone
+    fun setWhenDone(action: String) = controller.setWhenDone(action)
     fun pauseAll() = pause(all.value.filter { it.status.canPause }.map { it.id })
     fun resumeAll() { controller.start(); controller.resumeAll() }
 

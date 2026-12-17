@@ -668,4 +668,12 @@
     <string name="add_refresh_action">O indirmenin bağlantısını yenile</string>
     <string name="add_refresh_done">Bağlantı yenilendi; indirme devam ediyor</string>
     <string name="add_refresh_differs">Yeni bağlantı farklı bir dosya veriyor; karar vermek için indirme ayrıntılarından yenileyin</string>
+    <string name="when_done_quit">Hepsi bitince çık</string>
+    <string name="queues_title">Kuyruklar</string>
+    <string name="queues_desc">Her kuyruk kendi indirmelerini ana kuyrukla yan yana, ayarladığınız sayıda aynı anda çalıştırır. Durdurulan kuyruk hiçbir indirme başlatmaz.</string>
+    <string name="queue_new_name">Yeni kuyruk adı</string>
+    <string name="queue_add">Kuyruk ekle</string>
+    <string name="add_queue">Kuyruk</string>
+    <string name="add_queue_main">Ana kuyruk</string>
+    <string name="queue_at_a_time">aynı anda %1$d</string>
 </resources>

@@ -79,6 +79,8 @@ pub trait Listener: Send + Sync {
     fn changed(&self, download: FfiDownload);
     fn removed(&self, ids: Vec<i64>);
     fn delete_failed(&self, paths: Vec<String>);
+    /// Every download finished and the chosen finish action (a `WhenDone` name) is due.
+    fn all_done(&self, action: String);
     /// Running downloads' progress, about twice a second.
     fn live(&self, stats: Vec<FfiLive>);
     fn log_changed(&self);
@@ -331,6 +333,20 @@ impl Core {
     }
 
     /// Web addresses in `text` usable as other sources for the download of `url`.
+    pub fn set_when_done(&self, action: String) {
+        self.service
+            .set_when_done(action.parse().unwrap_or(saganak_domain::queues::WhenDone::Nothing));
+    }
+
+    pub fn when_done(&self) -> String {
+        self.service.when_done().as_str().to_owned()
+    }
+
+    pub fn set_queue(&self, ids: Vec<i64>, queue: Option<String>) {
+        let ids: Vec<DownloadId> = ids.into_iter().map(DownloadId).collect();
+        self.service.set_queue(&ids, queue.as_deref());
+    }
+
     pub fn parse_mirrors(&self, url: String, text: String) -> Vec<String> {
         saganak_domain::download::Download::new(url, "", 0).parse_mirrors(&text)
     }
@@ -424,6 +440,7 @@ fn forward(
                 Ok(ServiceEvent::Changed(d)) => to.changed((&*d).into()),
                 Ok(ServiceEvent::Removed(list)) => to.removed(list.iter().map(|i| i.0).collect()),
                 Ok(ServiceEvent::DeleteFailed(paths)) => to.delete_failed(paths),
+                Ok(ServiceEvent::AllDone(action)) => to.all_done(action.as_str().to_owned()),
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
             }

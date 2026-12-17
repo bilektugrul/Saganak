@@ -1,5 +1,6 @@
 package dev.saganak.ui
 
+import dev.saganak.data.DownloadQueue
 import dev.saganak.resources.*
 import dev.saganak.resources.Res
 import org.jetbrains.compose.resources.pluralStringResource
@@ -347,6 +348,7 @@ private fun ColorsSection(s: Settings, update: Update) {
 @Composable
 private fun DownloadsSection(s: Settings, update: Update) {
     SliderRow(stringResource(Res.string.settings_max_concurrent), s.maxConcurrent, 1..10) { v -> update { it.copy(maxConcurrent = v) } }
+    QueuesBlock(s, update)
     SliderRow(stringResource(Res.string.settings_default_connections), s.defaultConnections, 1..32) { v -> update { it.copy(defaultConnections = v) } }
     SliderRow(stringResource(Res.string.settings_retries), s.autoRetries, 0..20) { v -> update { it.copy(autoRetries = v) } }
     ToggleRow(stringResource(Res.string.settings_restart_nonresumable), s.restartNonResumable, stringResource(Res.string.settings_restart_nonresumable_desc)) { v ->
@@ -598,6 +600,34 @@ private fun NotificationsSection(s: Settings, update: Update) {
         update { it.copy(notifyPerDownload = v) }
     }
     LocalPlatformUi.current.notificationPermission(tick)?.let { PermissionRow(it) }
+}
+
+@Composable
+private fun QueuesBlock(s: Settings, update: Update) {
+    var name by remember { mutableStateOf("") }
+    Text(stringResource(Res.string.queues_title), style = MaterialTheme.typography.titleSmall)
+    Text(stringResource(Res.string.queues_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    s.queues.forEachIndexed { i, q ->
+        fun change(f: (DownloadQueue) -> DownloadQueue) = update { st -> st.copy(queues = st.queues.mapIndexed { j, x -> if (j == i) f(x) else x }) }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text(q.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            TextButton(onClick = { change { it.copy(maxConcurrent = (it.maxConcurrent - 1).coerceAtLeast(1)) } }) { Text("−") }
+            Text(stringResource(Res.string.queue_at_a_time, q.maxConcurrent), style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = { change { it.copy(maxConcurrent = (it.maxConcurrent + 1).coerceAtMost(10)) } }) { Text("+") }
+            Switch(!q.paused, { on -> change { it.copy(paused = !on) } })
+            IconButton(onClick = { update { st -> st.copy(queues = st.queues.filterIndexed { j, _ -> j != i }) } }) {
+                Icon(Icons.Outlined.Delete, stringResource(Res.string.action_delete))
+            }
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(name, { name = it }, label = { Text(stringResource(Res.string.queue_new_name)) }, singleLine = true, modifier = Modifier.weight(1f))
+        TextButton(onClick = {
+            val n = name.trim()
+            if (n.isNotEmpty() && s.queues.none { it.name == n }) update { it.copy(queues = it.queues + DownloadQueue(n)) }
+            name = ""
+        }) { Text(stringResource(Res.string.queue_add)) }
+    }
 }
 
 @Composable
