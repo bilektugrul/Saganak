@@ -29,10 +29,10 @@ aes = "0.8"
 cbc = { version = "0.1", features = ["alloc"] }
 saganak-engine = { path = "crates/saganak-engine" }
 saganak-media = { path = "crates/saganak-media" }
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "http2"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "http2", "socks", "system-proxy"] }
 bytes = "1"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
-wreq = { version = "6.0.0-rc.31", default-features = false, features = ["webpki-roots", "tokio-rt", "stream"] }
+wreq = { version = "6.0.0-rc.31", default-features = false, features = ["webpki-roots", "tokio-rt", "stream", "socks", "system-proxy"] }
 wreq-util = { version = "3.0.0-rc.14", default-features = false, features = ["emulation"] }
 httpdate = "1"
 fs4 = "0.13"
@@ -53,7 +53,7 @@ arboard = { version = "3", default-features = false }
 sys-locale = "0.3"
 png = "0.17"
 rfd = { version = "0.15", default-features = false }
-windows-sys = { version = "0.60", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Ioctl", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell", "Win32_System_Registry", "Win32_System_LibraryLoader", "Win32_System_DataExchange", "Win32_Graphics_Gdi", "Win32_Security", "Win32_System_Power"] }
+windows-sys = { version = "0.60", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Ioctl", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell", "Win32_System_Registry", "Win32_System_LibraryLoader", "Win32_System_DataExchange", "Win32_Graphics_Gdi", "Win32_Security", "Win32_System_Power", "Win32_Networking_WinHttp", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock"] }
 windows = { version = "0.62", features = ["Win32_UI_Shell", "Win32_System_Com", "Win32_Foundation", "Networking_Connectivity", "Foundation"] }
 raw-window-handle = "0.6"
 embed-resource = "3"

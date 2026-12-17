@@ -6,7 +6,7 @@ mod error;
 pub mod headers;
 mod probe;
 
-pub use client::{ClientConfig, HttpClient, RangeRequest, Request, Response};
+pub use client::{ClientConfig, HttpClient, ProxyChoice, ProxyLookup, RangeRequest, Request, Response};
 pub use dns::FallbackResolver;
 pub use error::{DownloadError, NetCause};
 pub use probe::{ProbeResult, Prober};

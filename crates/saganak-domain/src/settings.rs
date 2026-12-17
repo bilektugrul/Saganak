@@ -46,6 +46,25 @@ text_enum! {
     }
 }
 
+text_enum! {
+    pub enum ProxyMode {
+        System = "SYSTEM",
+        Direct = "DIRECT",
+        Manual = "MANUAL",
+        Pac = "PAC",
+    }
+}
+
+text_enum! {
+    /// How host names are looked up: the system first with public DNS-over-HTTPS when it fails, DNS-over-HTTPS
+    /// first, or only the system.
+    pub enum DnsMode {
+        Fallback = "FALLBACK",
+        Doh = "DOH",
+        System = "SYSTEM",
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UserAgentPreset {
     pub name: String,
@@ -109,6 +128,13 @@ pub struct Settings {
     pub auto_retries: u8,
     pub restart_non_resumable: bool,
     pub use_http2: bool,
+    pub proxy_mode: ProxyMode,
+    /// `http://`, `https://` or `socks5://`, with `user:password@` when the proxy asks for it.
+    pub proxy_url: String,
+    pub pac_url: String,
+    pub dns_mode: DnsMode,
+    /// A local address to connect from (a VPN adapter's, say); empty for any.
+    pub bind_address: String,
     /// Take links from the browser extension on another computer over the local network.
     pub receive_links: bool,
     pub auto_resume: bool,
@@ -155,6 +181,11 @@ impl Default for Settings {
             auto_retries: 5,
             restart_non_resumable: true,
             use_http2: true,
+            proxy_mode: ProxyMode::System,
+            proxy_url: String::new(),
+            pac_url: String::new(),
+            dns_mode: DnsMode::Fallback,
+            bind_address: String::new(),
             receive_links: false,
             auto_resume: true,
             preallocate: true,

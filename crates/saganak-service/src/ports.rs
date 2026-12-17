@@ -200,4 +200,10 @@ pub trait Platform: Send + Sync {
     fn schedule(&self, _id: DownloadId, _at: i64) {}
 
     fn cancel_schedule(&self, _id: DownloadId) {}
+
+    /// Picks the proxy per address: from the operating system's settings, or from the PAC script at `pac`. `None`
+    /// when the platform can't.
+    fn proxy_lookup(&self, _pac: Option<&str>) -> Option<saganak_net::ProxyLookup> {
+        None
+    }
 }

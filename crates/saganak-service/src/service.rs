@@ -9,10 +9,10 @@ use saganak_domain::log::{LogCategory, LogLevel};
 use saganak_domain::network::NetworkState;
 use saganak_domain::queues::WhenDone;
 use saganak_domain::request::RequestOptions;
-use saganak_domain::settings::{DeleteMode, Settings};
+use saganak_domain::settings::{DeleteMode, DnsMode, ProxyMode, Settings};
 use saganak_domain::site_rules;
 use saganak_engine::{Throttle, now_ms};
-use saganak_net::{ClientConfig, DownloadError, HttpClient, ProbeResult, Prober};
+use saganak_net::{ClientConfig, DownloadError, HttpClient, ProbeResult, Prober, ProxyChoice};
 use saganak_store::Database;
 use saganak_stream::{Stream, StreamChoice};
 use tokio::sync::{broadcast, watch};
@@ -104,8 +104,52 @@ fn client_for(settings: &Settings, platform: &dyn Platform) -> Result<HttpClient
         default_user_agent: settings
             .effective_user_agent(saganak_domain::agents::for_platform(platform.name()))
             .to_owned(),
+        proxy: proxy_for(settings, platform),
+        dns: settings.dns_mode,
+        local_address: settings.bind_address.trim().parse().ok(),
         ..ClientConfig::default()
     })
+}
+
+fn proxy_for(settings: &Settings, platform: &dyn Platform) -> ProxyChoice {
+    match settings.proxy_mode {
+        ProxyMode::System => platform
+            .proxy_lookup(None)
+            .map_or(ProxyChoice::System, ProxyChoice::Lookup),
+        ProxyMode::Direct => ProxyChoice::Direct,
+        ProxyMode::Manual => {
+            let url = settings.proxy_url.trim();
+            if url.is_empty() {
+                ProxyChoice::Direct
+            } else if url.contains("://") {
+                ProxyChoice::Fixed(url.to_owned())
+            } else {
+                ProxyChoice::Fixed(format!("http://{url}"))
+            }
+        }
+        ProxyMode::Pac => {
+            let pac = settings.pac_url.trim();
+            if pac.is_empty() {
+                ProxyChoice::Direct
+            } else {
+                platform
+                    .proxy_lookup(Some(pac))
+                    .map_or(ProxyChoice::Direct, ProxyChoice::Lookup)
+            }
+        }
+    }
+}
+
+/// The settings that shape the HTTP client.
+fn connection_settings(s: &Settings) -> (bool, ProxyMode, &str, &str, DnsMode, &str) {
+    (
+        s.use_http2,
+        s.proxy_mode,
+        &s.proxy_url,
+        &s.pac_url,
+        s.dns_mode,
+        &s.bind_address,
+    )
 }
 
 fn merge_cookies(old: Option<&str>, new: &str) -> String {
@@ -263,7 +307,7 @@ impl DownloadService {
             s.effective_user_agent(saganak_domain::agents::for_platform(inner.platform.name()))
                 .to_owned()
         };
-        if before.use_http2 != after.use_http2 || identity(&before) != identity(&after) {
+        if connection_settings(&before) != connection_settings(&after) || identity(&before) != identity(&after) {
             match client_for(&after, inner.platform.as_ref()) {
                 Ok(client) => *inner.client.write().unwrap_or_else(PoisonError::into_inner) = client,
                 Err(e) => inner

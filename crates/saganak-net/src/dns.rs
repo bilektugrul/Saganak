@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
+use saganak_domain::settings::DnsMode;
 
 /// Public resolvers asked by address, so reaching them needs no DNS of its own.
 const SERVERS: [&str; 2] = ["https://1.1.1.1/dns-query", "https://8.8.8.8/resolve"];
@@ -17,12 +18,17 @@ pub struct FallbackResolver {
 }
 
 struct Inner {
+    mode: DnsMode,
     doh: reqwest::Client,
     cache: Mutex<HashMap<String, (Instant, Vec<IpAddr>)>>,
 }
 
 impl FallbackResolver {
     pub fn new() -> Self {
+        Self::with_mode(DnsMode::Fallback)
+    }
+
+    pub fn with_mode(mode: DnsMode) -> Self {
         let doh = reqwest::Client::builder()
             .connect_timeout(Duration::from_secs(5))
             .timeout(Duration::from_secs(8))
@@ -30,6 +36,7 @@ impl FallbackResolver {
             .unwrap_or_default();
         Self {
             inner: Arc::new(Inner {
+                mode,
                 doh,
                 cache: Mutex::new(HashMap::new()),
             }),
@@ -110,6 +117,13 @@ impl Default for FallbackResolver {
 
 impl FallbackResolver {
     async fn addresses(&self, host: String) -> Result<Vec<SocketAddr>, Box<dyn std::error::Error + Send + Sync>> {
+        let direct = host.parse::<IpAddr>().is_ok() || host == "localhost";
+        if self.inner.mode == DnsMode::Doh
+            && !direct
+            && let Some(ips) = self.over_https(&host).await
+        {
+            return Ok(ips.into_iter().map(|ip| SocketAddr::new(ip, 0)).collect());
+        }
         match tokio::net::lookup_host((host.as_str(), 0)).await {
             Ok(addrs) => {
                 let addrs: Vec<SocketAddr> = addrs.collect();
@@ -118,6 +132,7 @@ impl FallbackResolver {
                 }
                 Ok(addrs)
             }
+            Err(e) if self.inner.mode == DnsMode::System || direct => Err(e.into()),
             Err(e) => match self.over_https(&host).await {
                 Some(ips) => Ok(ips.into_iter().map(|ip| SocketAddr::new(ip, 0)).collect()),
                 None => Err(e.into()),

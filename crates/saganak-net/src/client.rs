@@ -1,3 +1,4 @@
+use std::net::IpAddr;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
@@ -9,9 +10,35 @@ use reqwest::header::{
 };
 use saganak_domain::agents::ANDROID_USER_AGENT;
 use saganak_domain::request::RequestOptions;
+use saganak_domain::settings::DnsMode;
 
 use crate::dns::FallbackResolver;
 use crate::error::DownloadError;
+
+/// The proxy for an address, or `None` to connect directly.
+pub type ProxyLookup = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
+
+#[derive(Clone, Default)]
+pub enum ProxyChoice {
+    /// What the environment says (`HTTPS_PROXY` and the like).
+    #[default]
+    System,
+    Direct,
+    Fixed(String),
+    /// Asked per address, as a PAC script or the operating system decides.
+    Lookup(ProxyLookup),
+}
+
+impl std::fmt::Debug for ProxyChoice {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::System => f.write_str("System"),
+            Self::Direct => f.write_str("Direct"),
+            Self::Fixed(url) => write!(f, "Fixed({url})"),
+            Self::Lookup(_) => f.write_str("Lookup"),
+        }
+    }
+}
 
 #[derive(Clone, Debug)]
 pub struct ClientConfig {
@@ -22,6 +49,9 @@ pub struct ClientConfig {
     pub read_timeout: Duration,
     /// Sent when a request names no identity.
     pub default_user_agent: String,
+    pub proxy: ProxyChoice,
+    pub dns: DnsMode,
+    pub local_address: Option<IpAddr>,
 }
 
 impl Default for ClientConfig {
@@ -31,6 +61,9 @@ impl Default for ClientConfig {
             connect_timeout: Duration::from_secs(20),
             read_timeout: Duration::from_secs(30),
             default_user_agent: ANDROID_USER_AGENT.to_owned(),
+            proxy: ProxyChoice::System,
+            dns: DnsMode::Fallback,
+            local_address: None,
         }
     }
 }
@@ -94,17 +127,29 @@ enum RequestKind {
 
 impl HttpClient {
     pub fn new(config: &ClientConfig) -> Result<Self, DownloadError> {
-        let resolver = FallbackResolver::new();
+        let resolver = FallbackResolver::with_mode(config.dns);
         let mut builder = reqwest::Client::builder()
             .connect_timeout(config.connect_timeout)
             .read_timeout(config.read_timeout)
             .pool_idle_timeout(Duration::from_secs(90))
             .pool_max_idle_per_host(64)
             .tcp_nodelay(true)
+            .local_address(config.local_address)
             .dns_resolver(Arc::new(resolver.clone()));
         if !config.http2 {
             builder = builder.http1_only();
         }
+        builder = match &config.proxy {
+            ProxyChoice::System => builder,
+            ProxyChoice::Direct => builder.no_proxy(),
+            ProxyChoice::Fixed(url) => builder.proxy(
+                reqwest::Proxy::all(url.as_str()).map_err(|e| DownloadError::Unknown(format!("Proxy {url}: {e}")))?,
+            ),
+            ProxyChoice::Lookup(lookup) => {
+                let lookup = lookup.clone();
+                builder.proxy(reqwest::Proxy::custom(move |url| lookup(url.as_str())))
+            }
+        };
         let inner = builder
             .build()
             .map_err(|e| DownloadError::Unknown(format!("HTTP client: {e}")))?;
@@ -138,6 +183,11 @@ impl HttpClient {
             return Request(match self.browser_client() {
                 Ok(client) => {
                     let mut builder = client.get(url).emulation(emulation_for(agent)).headers(headers);
+                    if let ProxyChoice::Lookup(lookup) = &self.config.proxy
+                        && let Some(proxy) = lookup(url).and_then(|p| wreq::Proxy::all(p.as_str()).ok())
+                    {
+                        builder = builder.proxy(proxy);
+                    }
                     if let Some((user, password)) = auth {
                         builder = builder.basic_auth(user, Some(password));
                     }
@@ -199,10 +249,19 @@ impl HttpClient {
                 .pool_idle_timeout(Duration::from_secs(90))
                 .pool_max_idle_per_host(64)
                 .tcp_nodelay(true)
+                .local_address(self.config.local_address)
                 .dns_resolver(self.resolver.clone());
             if !self.config.http2 {
                 builder = builder.http1_only();
             }
+            builder = match &self.config.proxy {
+                ProxyChoice::System => builder,
+                ProxyChoice::Direct | ProxyChoice::Lookup(_) => builder.no_proxy(),
+                ProxyChoice::Fixed(url) => match wreq::Proxy::all(url.as_str()) {
+                    Ok(proxy) => builder.proxy(proxy),
+                    Err(e) => return Err(format!("proxy {url}: {e}")),
+                },
+            };
             builder.build().map_err(|e| e.to_string())
         });
         built
