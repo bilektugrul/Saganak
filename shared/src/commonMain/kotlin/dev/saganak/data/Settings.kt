@@ -10,6 +10,29 @@ enum class SortOrder { DATE_DESC, DATE_ASC, NAME, SIZE, PROGRESS }
 
 data class UserAgentPreset(val name: String, val value: String)
 
+/** How downloads from one site (and its subdomains) are made; null fields leave the default alone. */
+data class SiteRule(
+    val site: String,
+    val enabled: Boolean = true,
+    val connections: Int? = null,
+    /** Bytes per second. */
+    val speedLimit: Long? = null,
+    val userAgent: String? = null,
+    val referer: String? = null,
+    val folderKind: StorageKind? = null,
+    val folderRef: String? = null,
+    val browserTls: Boolean = false,
+) {
+    companion object {
+        /** `https://www.Example.com/x` or `*.example.com` → `example.com`. */
+        fun normalize(text: String): String {
+            var host = text.trim().substringAfter("://").substringBefore('/').substringBefore(':')
+            host = host.removePrefix("*.").trimEnd('.').lowercase()
+            return host.removePrefix("www.")
+        }
+    }
+}
+
 /** The connection's type; downloads happen only on allowed types. */
 enum class NetType { WIRED, WIFI, CELLULAR }
 
@@ -68,6 +91,7 @@ data class Settings(
     val userAgents: List<UserAgentPreset> = DefaultUserAgents,
     /** The list name of the default identity; null means the platform's own identity. */
     val defaultUserAgent: String? = null,
+    val siteRules: List<SiteRule> = emptyList(),
 ) {
     val networkRule: NetworkRule get() = NetworkRule(avoidMetered, allowedNetworks)
 

@@ -627,4 +627,29 @@
     <string name="merge_output">çıktı %1$s</string>
     <string name="merge_tracks">%1$d ses izi</string>
     <string name="merge_subtitles">%1$d altyazı</string>
+    <string name="settings_site_rules">Site kuralları</string>
+    <string name="settings_summary_site_rules">Siteye göre bağlantı, kimlik, klasör</string>
+    <string name="site_rules_desc">Kural, bir siteden yapılan indirmelerin nasıl yapılacağını belirler. Sitenin alt alan adlarını da kapsar; ekleme penceresinde seçilen değerler kuralın önüne geçer.</string>
+    <string name="site_rules_empty">Henüz site kuralı yok.</string>
+    <string name="site_rule_add">Site kuralı ekle</string>
+    <string name="site_rule_edit">Site kuralını düzenle</string>
+    <string name="site_rule_site">Site</string>
+    <string name="site_rule_taken">Bu sitenin zaten bir kuralı var</string>
+    <string name="site_rule_subdomains">Alt alan adlarını da kapsar</string>
+    <string name="site_rule_connections_label">Bağlantı sayısı</string>
+    <string name="site_rule_empty_default">Boş = varsayılan</string>
+    <string name="site_rule_speed">Hız sınırı (KB/sn)</string>
+    <string name="site_rule_empty_unlimited">Boş = sınırsız</string>
+    <string name="site_rule_referer_hint">İndirmede yoksa gönderilir</string>
+    <string name="site_rule_folder">Klasör</string>
+    <string name="site_rule_default_folder">Varsayılan konum</string>
+    <string name="site_rule_use_default_folder">Varsayılan klasörü kullan</string>
+    <string name="site_rule_browser">Tarayıcı gibi bağlan</string>
+    <string name="site_rule_browser_desc">Başka istemcileri geri çeviren siteler için baştan tarayıcının TLS el sıkışmasını kullan.</string>
+    <string name="site_rule_browser_short">Tarayıcı gibi bağlanır</string>
+    <string name="site_rule_nothing">Henüz bir şeyi değiştirmiyor</string>
+    <plurals name="site_rule_connections">
+        <item quantity="one">%1$d bağlantı</item>
+        <item quantity="other">%1$d bağlantı</item>
+    </plurals>
 </resources>

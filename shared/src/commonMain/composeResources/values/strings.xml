@@ -616,4 +616,29 @@
     <string name="merge_output">output %1$s</string>
     <string name="merge_tracks">%1$d audio tracks</string>
     <string name="merge_subtitles">%1$d subtitles</string>
+    <string name="settings_site_rules">Site rules</string>
+    <string name="settings_summary_site_rules">Per-site connections, identity, folder</string>
+    <string name="site_rules_desc">A rule sets how downloads from a site are made. It also covers the site\'s subdomains; values chosen in the add window win over the rule.</string>
+    <string name="site_rules_empty">No site rules yet.</string>
+    <string name="site_rule_add">Add site rule</string>
+    <string name="site_rule_edit">Edit site rule</string>
+    <string name="site_rule_site">Site</string>
+    <string name="site_rule_taken">This site already has a rule</string>
+    <string name="site_rule_subdomains">Also covers its subdomains</string>
+    <string name="site_rule_connections_label">Connections</string>
+    <string name="site_rule_empty_default">Empty = default</string>
+    <string name="site_rule_speed">Speed limit (KB/s)</string>
+    <string name="site_rule_empty_unlimited">Empty = unlimited</string>
+    <string name="site_rule_referer_hint">Sent when the download has none</string>
+    <string name="site_rule_folder">Folder</string>
+    <string name="site_rule_default_folder">The default location</string>
+    <string name="site_rule_use_default_folder">Use the default folder</string>
+    <string name="site_rule_browser">Connect like a browser</string>
+    <string name="site_rule_browser_desc">Use a browser\'s TLS handshake from the start, for sites that turn other clients away.</string>
+    <string name="site_rule_browser_short">Connects like a browser</string>
+    <string name="site_rule_nothing">Changes nothing yet</string>
+    <plurals name="site_rule_connections">
+        <item quantity="one">%1$d connection</item>
+        <item quantity="other">%1$d connections</item>
+    </plurals>
 </resources>

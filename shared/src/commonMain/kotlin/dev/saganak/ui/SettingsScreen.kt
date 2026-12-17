@@ -2,6 +2,7 @@ package dev.saganak.ui
 
 import dev.saganak.resources.*
 import dev.saganak.resources.Res
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Info
@@ -52,6 +54,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -85,6 +88,7 @@ import dev.saganak.core.DeleteMode
 import dev.saganak.data.ConflictPolicy
 import dev.saganak.data.ListDensity
 import dev.saganak.data.Settings
+import dev.saganak.data.SiteRule
 import dev.saganak.data.StorageKind
 import dev.saganak.data.ThemeMode
 import dev.saganak.data.UserAgentPreset
@@ -100,6 +104,7 @@ enum class SettingsCategory {
     NETWORK,
     STORAGE,
     NOTIFICATIONS,
+    SITE_RULES,
     PERMISSIONS,
     LOGS,
     ABOUT,
@@ -128,7 +133,7 @@ enum class SettingsCategory {
                 categorySubfolders = d.categorySubfolders, conflictPolicy = d.conflictPolicy,
             )
             NOTIFICATIONS -> settings.copy(notifyPerDownload = d.notifyPerDownload)
-            LOGS, PERMISSIONS, ABOUT -> null
+            LOGS, SITE_RULES, PERMISSIONS, ABOUT -> null
         }
     }
 
@@ -145,6 +150,7 @@ private fun SettingsCategory.titleRes() = when (this) {
     SettingsCategory.NETWORK -> Res.string.settings_network
     SettingsCategory.STORAGE -> Res.string.settings_storage
     SettingsCategory.NOTIFICATIONS -> Res.string.settings_notifications
+    SettingsCategory.SITE_RULES -> Res.string.settings_site_rules
     SettingsCategory.PERMISSIONS -> Res.string.settings_permissions
     SettingsCategory.ABOUT -> Res.string.settings_about
 }
@@ -157,6 +163,7 @@ private fun SettingsCategory.summaryRes() = when (this) {
     SettingsCategory.NETWORK -> Res.string.settings_summary_network
     SettingsCategory.STORAGE -> Res.string.settings_summary_storage
     SettingsCategory.NOTIFICATIONS -> Res.string.settings_summary_notifications
+    SettingsCategory.SITE_RULES -> Res.string.settings_summary_site_rules
     SettingsCategory.PERMISSIONS -> Res.string.settings_summary_permissions
     SettingsCategory.ABOUT -> Res.string.settings_summary_about
 }
@@ -169,6 +176,7 @@ private fun SettingsCategory.icon(): ImageVector = when (this) {
     SettingsCategory.NETWORK -> Icons.Outlined.Wifi
     SettingsCategory.STORAGE -> Icons.Outlined.Folder
     SettingsCategory.NOTIFICATIONS -> Icons.Outlined.Notifications
+    SettingsCategory.SITE_RULES -> Icons.Outlined.Public
     SettingsCategory.PERMISSIONS -> Icons.Outlined.Shield
     SettingsCategory.ABOUT -> Icons.Outlined.Info
 }
@@ -241,6 +249,7 @@ fun SettingsCategoryScreen(vm: MainViewModel, category: SettingsCategory, onBack
                 SettingsCategory.NETWORK -> NetworkSection(s, vm::updateSettings)
                 SettingsCategory.STORAGE -> StorageSection(vm, s)
                 SettingsCategory.NOTIFICATIONS -> NotificationsSection(s, vm::updateSettings)
+                SettingsCategory.SITE_RULES -> SiteRulesSection(s, vm::updateSettings)
                 SettingsCategory.PERMISSIONS -> PermissionsSection()
                 SettingsCategory.ABOUT -> AboutSection()
             }
@@ -589,6 +598,152 @@ private fun NotificationsSection(s: Settings, update: Update) {
         update { it.copy(notifyPerDownload = v) }
     }
     LocalPlatformUi.current.notificationPermission(tick)?.let { PermissionRow(it) }
+}
+
+@Composable
+private fun SiteRulesSection(s: Settings, update: Update) {
+    /** Index of the rule being edited; -1 for a new one. */
+    var editing by remember { mutableStateOf<Int?>(null) }
+    Text(
+        stringResource(Res.string.site_rules_desc),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (s.siteRules.isEmpty()) {
+        Text(stringResource(Res.string.site_rules_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    s.siteRules.forEachIndexed { i, rule ->
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { editing = i }.padding(vertical = 6.dp),
+        ) {
+            Icon(
+                Icons.Outlined.Public, null, Modifier.padding(horizontal = 12.dp),
+                tint = if (rule.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Column(Modifier.weight(1f)) {
+                Text(rule.site, style = MaterialTheme.typography.bodyLarge)
+                Text(ruleSummary(rule), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(rule.enabled, { on -> update { it.copy(siteRules = it.siteRules.mapIndexed { j, r -> if (j == i) r.copy(enabled = on) else r }) } })
+            IconButton(onClick = { update { it.copy(siteRules = it.siteRules.filterIndexed { j, _ -> j != i }) } }) {
+                Icon(Icons.Outlined.Delete, stringResource(Res.string.action_delete))
+            }
+        }
+    }
+    TextButton(onClick = { editing = -1 }) {
+        Icon(Icons.Default.Add, null, Modifier.padding(end = 8.dp))
+        Text(stringResource(Res.string.site_rule_add))
+    }
+    editing?.let { i ->
+        val current = s.siteRules.getOrNull(i)
+        SiteRuleDialog(current, taken = s.siteRules.filter { it != current }.map { it.site }, onDismiss = { editing = null }) { saved ->
+            editing = null
+            update {
+                val list = it.siteRules.toMutableList()
+                if (current != null && i < list.size) list[i] = saved.copy(enabled = current.enabled) else list += saved
+                it.copy(siteRules = list)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ruleSummary(rule: SiteRule): String {
+    val parts = buildList {
+        rule.connections?.let { add(pluralStringResource(Res.plurals.site_rule_connections, it, it)) }
+        rule.speedLimit?.let { add(speedText(it)) }
+        if (rule.userAgent != null) add("User-Agent")
+        if (rule.referer != null) add("Referer")
+        if (rule.folderRef != null) add(LocalPlatformUi.current.describeLocation(rule.folderKind ?: StorageKind.PATH, rule.folderRef))
+        if (rule.browserTls) add(stringResource(Res.string.site_rule_browser_short))
+    }
+    return if (parts.isEmpty()) stringResource(Res.string.site_rule_nothing) else parts.joinToString(" · ")
+}
+
+@Composable
+private fun SiteRuleDialog(initial: SiteRule?, taken: List<String>, onDismiss: () -> Unit, onSave: (SiteRule) -> Unit) {
+    val platform = LocalPlatformUi.current
+    var site by remember { mutableStateOf(initial?.site.orEmpty()) }
+    var connections by remember { mutableStateOf(initial?.connections?.toString().orEmpty()) }
+    var speed by remember { mutableStateOf(initial?.speedLimit?.let { (it / 1024).toString() }.orEmpty()) }
+    var agent by remember { mutableStateOf(initial?.userAgent.orEmpty()) }
+    var referer by remember { mutableStateOf(initial?.referer.orEmpty()) }
+    var folder by remember { mutableStateOf(initial?.folderKind?.let { k -> initial.folderRef?.let { k to it } }) }
+    var browser by remember { mutableStateOf(initial?.browserTls ?: false) }
+    var choosing by remember { mutableStateOf(false) }
+    val normalized = SiteRule.normalize(site)
+    val siteTaken = normalized in taken
+    fun digits(t: String) = t.filter(Char::isDigit).take(8)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(if (initial == null) Res.string.site_rule_add else Res.string.site_rule_edit)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    site, { site = it.trim() }, label = { Text(stringResource(Res.string.site_rule_site)) }, singleLine = true,
+                    placeholder = { Text("example.com") },
+                    isError = siteTaken,
+                    supportingText = { Text(stringResource(if (siteTaken) Res.string.site_rule_taken else Res.string.site_rule_subdomains)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    connections, { connections = digits(it) }, label = { Text(stringResource(Res.string.site_rule_connections_label)) }, singleLine = true,
+                    supportingText = { Text(stringResource(Res.string.site_rule_empty_default)) }, modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    speed, { speed = digits(it) }, label = { Text(stringResource(Res.string.site_rule_speed)) }, singleLine = true,
+                    supportingText = { Text(stringResource(Res.string.site_rule_empty_unlimited)) }, modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    agent, { agent = it.replace(Regex("[\\t\\r\\n]+"), " ") }, label = { Text("User-Agent") }, maxLines = 3,
+                    supportingText = { Text(stringResource(Res.string.site_rule_empty_default)) }, modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    referer, { referer = it.trim() }, label = { Text("Referer") }, singleLine = true,
+                    supportingText = { Text(stringResource(Res.string.site_rule_referer_hint)) }, modifier = Modifier.fillMaxWidth(),
+                )
+                NavRow(
+                    stringResource(Res.string.site_rule_folder),
+                    folder?.let { (k, r) -> platform.describeLocation(k, r) } ?: stringResource(Res.string.site_rule_default_folder),
+                ) { choosing = true }
+                if (folder != null) {
+                    TextButton(onClick = { folder = null }) { Text(stringResource(Res.string.site_rule_use_default_folder)) }
+                }
+                ToggleRow(stringResource(Res.string.site_rule_browser), browser, stringResource(Res.string.site_rule_browser_desc)) { browser = it }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = normalized.isNotEmpty() && !siteTaken,
+                onClick = {
+                    onSave(
+                        SiteRule(
+                            site = normalized,
+                            connections = connections.toIntOrNull()?.takeIf { it > 0 }?.coerceAtMost(32),
+                            speedLimit = speed.toLongOrNull()?.takeIf { it > 0 }?.let { it * 1024 },
+                            userAgent = agent.trim().ifEmpty { null },
+                            referer = referer.ifEmpty { null },
+                            folderKind = folder?.first,
+                            folderRef = folder?.second,
+                            browserTls = browser,
+                        ),
+                    )
+                },
+            ) { Text(stringResource(Res.string.action_ok)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
+    )
+    if (choosing) {
+        platform.LocationChooser(
+            hideDefault = false,
+            onChosen = { kind, ref ->
+                folder = if ((kind == StorageKind.PATH || kind == StorageKind.SAF) && ref != null) kind to ref else null
+                choosing = false
+            },
+            onDismiss = { choosing = false },
+        )
+    }
 }
 
 @Composable

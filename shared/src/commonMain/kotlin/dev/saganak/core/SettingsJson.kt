@@ -3,6 +3,8 @@ package dev.saganak.core
 import dev.saganak.data.DefaultUserAgents
 import dev.saganak.data.NetType
 import dev.saganak.data.Settings
+import dev.saganak.data.SiteRule
+import dev.saganak.data.StorageKind
 import dev.saganak.data.UserAgentPreset
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -71,10 +73,38 @@ object SettingsJson {
                 UserAgentPreset(a.text("name") ?: return@mapNotNull null, a.text("value") ?: "")
             } ?: DefaultUserAgents,
             defaultUserAgent = o.text("default_user_agent"),
+            siteRules = (o["site_rules"] as? JsonArray)?.mapNotNull { e ->
+                val r = e as? JsonObject ?: return@mapNotNull null
+                val folder = r["folder"] as? JsonObject
+                SiteRule(
+                    site = r.text("site") ?: return@mapNotNull null,
+                    enabled = r.bool("enabled", true),
+                    connections = r["connections"]?.jsonPrimitive?.intOrNull,
+                    speedLimit = r["speed_limit"]?.jsonPrimitive?.longOrNull,
+                    userAgent = r.text("user_agent"),
+                    referer = r.text("referer"),
+                    folderKind = folder?.text("kind")?.let { n -> StorageKind.entries.firstOrNull { it.name == n } },
+                    folderRef = folder?.text("dir_ref"),
+                    browserTls = r.bool("browser_tls", false),
+                )
+            } ?: emptyList(),
         )
     }
 
     private fun text(value: String?): JsonElement = value?.let(::JsonPrimitive) ?: JsonNull
+
+    private fun ruleJson(r: SiteRule): JsonObject {
+        val o = mutableMapOf<String, JsonElement>("site" to JsonPrimitive(r.site), "enabled" to JsonPrimitive(r.enabled))
+        r.connections?.let { o["connections"] = JsonPrimitive(it) }
+        r.speedLimit?.let { o["speed_limit"] = JsonPrimitive(it) }
+        r.userAgent?.let { o["user_agent"] = JsonPrimitive(it) }
+        r.referer?.let { o["referer"] = JsonPrimitive(it) }
+        if (r.folderKind != null && r.folderRef != null) {
+            o["folder"] = JsonObject(mapOf("kind" to JsonPrimitive(r.folderKind.name), "dir_ref" to JsonPrimitive(r.folderRef)))
+        }
+        if (r.browserTls) o["browser_tls"] = JsonPrimitive(true)
+        return JsonObject(o)
+    }
 
     /** `base` with the Kotlin settings written over it; fields Kotlin doesn't know stay as they were. */
     fun write(base: String, s: Settings): String {
@@ -115,6 +145,7 @@ object SettingsJson {
         o["sort_order"] = JsonPrimitive(s.sortOrder.name)
         o["user_agents"] = JsonArray(s.userAgents.map { JsonObject(mapOf("name" to JsonPrimitive(it.name), "value" to JsonPrimitive(it.value))) })
         o["default_user_agent"] = text(s.defaultUserAgent)
+        o["site_rules"] = JsonArray(s.siteRules.map(::ruleJson))
         return JsonObject(o).toString()
     }
 }
