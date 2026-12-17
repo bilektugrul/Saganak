@@ -47,5 +47,5 @@ object UrlPatterns {
         URL_REGEX.findAll(text).map { it.value.trimEnd('.', ',', ')', ';', '!', '?') }.distinct().toList()
 
     fun isHttpUrl(text: String): Boolean =
-        text.trim().let { (it.startsWith("http://", true) || it.startsWith("https://", true)) && it.length > 10 && !it.contains(' ') }
+        text.trim().let { t -> listOf("http://", "https://", "ftp://").any { t.startsWith(it, true) } && t.length > 9 && !t.contains(' ') }
 }
