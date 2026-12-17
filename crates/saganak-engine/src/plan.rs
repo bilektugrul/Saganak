@@ -61,6 +61,18 @@ impl Seg {
         }
     }
 
+    /// Whether handing half of it to another connection saves time: each half keeps at least `min_split` bytes, and
+    /// at its own measured speed it has more than [`SPLIT_SECONDS`] left, so a new request isn't spent on a tail that
+    /// would be done before the new connection gets going.
+    pub fn worth_splitting(&self, min_split: u64) -> bool {
+        let remaining = self.remaining();
+        if self.end.is_none() || remaining < 2 * min_split {
+            return false;
+        }
+        let rate = self.rate();
+        rate == 0 || remaining / rate >= SPLIT_SECONDS
+    }
+
     /// This connection's own speed while it was measured.
     pub fn rate(&self) -> u64 {
         match (self.first_data, self.last_data) {
@@ -74,6 +86,9 @@ impl Seg {
         }
     }
 }
+
+/// A busy part is split only if it would still take this many seconds at its own speed.
+pub const SPLIT_SECONDS: u64 = 4;
 
 /// The parts of a file. Pure bookkeeping: which part a connection takes, how parts split and join.
 #[derive(Debug, Default)]
@@ -156,12 +171,9 @@ impl Plan {
         let victim = self
             .segs
             .iter_mut()
-            .filter(|s| s.active && !s.is_done())
+            .filter(|s| s.active && !s.is_done() && s.worth_splitting(min_split))
             .max_by_key(|s| s.remaining())?;
         let remaining = victim.remaining();
-        if remaining < 2 * min_split || victim.end.is_none() {
-            return None;
-        }
         let mid = victim.pos + remaining / 2;
         let mut fresh = Seg::new(mid, victim.end, mid);
         fresh.active = true;
@@ -177,7 +189,7 @@ impl Plan {
                 && self
                     .segs
                     .iter()
-                    .any(|s| s.active && !s.is_done() && s.remaining() >= 2 * min_split))
+                    .any(|s| s.active && !s.is_done() && s.worth_splitting(min_split)))
     }
 
     /// Lets the part at `start` take over the idle part right behind it. `take_done` also takes one that already has
@@ -198,6 +210,36 @@ impl Plan {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn leaves_parts_that_finish_soon() {
+        use std::time::{Duration, Instant};
+        let mut p = plan(100 * 1024 * 1024, 2);
+        let now = Instant::now();
+        for seg in &mut p.segs {
+            seg.active = true;
+        }
+        let (fast, slow) = (p.segs[0].start, p.segs[1].start);
+        let seg = p.get_mut(fast).unwrap();
+        seg.pos = seg.end.unwrap() - 2 * 1024 * 1024;
+        seg.first_data = Some(now);
+        seg.last_data = Some(now + Duration::from_secs(1));
+        seg.measured = 10 * 1024 * 1024;
+        let seg = p.get_mut(slow).unwrap();
+        seg.pos = seg.end.unwrap() - 2 * 1024 * 1024;
+        seg.first_data = Some(now);
+        seg.last_data = Some(now + Duration::from_secs(1));
+        seg.measured = 100 * 1024;
+        let (split, _) = p.split_largest(512 * 1024).unwrap();
+        assert_eq!(split, slow, "only the slow part has seconds left");
+        for seg in p.segs.iter_mut().filter(|s| s.start != fast) {
+            seg.pos = seg.end.unwrap() + 1;
+        }
+        assert!(
+            p.split_largest(512 * 1024).is_none(),
+            "a 2 MB tail at 10 MB/s is not split"
+        );
+    }
+
     use super::*;
 
     const KB: u64 = 1024;
