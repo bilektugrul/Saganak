@@ -1,6 +1,6 @@
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, IconButton, Button, ButtonKind, Slider, TextField, StateLayer } from "components.slint";
+import { Icon, IconButton, Button, ButtonKind, Slider, TextField, StateLayer, Dropdown } from "components.slint";
 import { ListView } from "std-widgets.slint";
 
 export struct LibraryItem {
@@ -59,6 +59,13 @@ export global SettingsState {
     in property <bool> wired;
     in property <bool> wifi;
     in property <bool> http2;
+    in property <int> proxy-mode;
+    in property <string> proxy-url;
+    in property <string> pac-url;
+    in property <int> dns-mode;
+    in property <[string]> adapters;
+    in property <int> adapter;
+    out property <string> any-adapter: @tr("Any adapter (automatic)");
     in property <string> auto-agent;
     in property <[AgentItem]> agents;
     // -1 for the automatic identity.
@@ -538,6 +545,41 @@ component Network inherits VerticalLayout {
         description: @tr("Downloads wait on unchecked connection types.");
         CheckLine { text: @tr("Wired"); checked: SettingsState.wired; toggled(v) => { SettingsState.set-bool("wired", v); } }
         CheckLine { text: @tr("Wi-Fi"); checked: SettingsState.wifi; toggled(v) => { SettingsState.set-bool("wifi", v); } }
+    }
+    Group {
+        title: @tr("Proxy");
+        Segmented {
+            options: [@tr("System"), @tr("None"), @tr("Manual"), @tr("PAC script")];
+            selected: SettingsState.proxy-mode;
+            picked(i) => { SettingsState.set-int("proxy-mode", i); }
+        }
+        if SettingsState.proxy-mode == 2: TextField {
+            label: @tr("Proxy address");
+            text: SettingsState.proxy-url;
+            supporting: @tr("host:port, or http://, https://, socks5:// with user:password@ if it asks for one");
+            edited(t) => { SettingsState.set-text("proxy-url", t); }
+        }
+        if SettingsState.proxy-mode == 3: TextField {
+            label: @tr("PAC script address");
+            text: SettingsState.pac-url;
+            supporting: @tr("The proxy is picked per address by this script");
+            edited(t) => { SettingsState.set-text("pac-url", t); }
+        }
+    }
+    Group {
+        title: @tr("Name lookup (DNS)");
+        description: @tr("DNS-over-HTTPS asks Cloudflare and Google over an encrypted connection, past a provider that blocks sites in its DNS.");
+        Segmented {
+            options: [@tr("System, then DNS-over-HTTPS"), @tr("DNS-over-HTTPS first"), @tr("System only")];
+            selected: SettingsState.dns-mode;
+            picked(i) => { SettingsState.set-int("dns-mode", i); }
+        }
+    }
+    Dropdown {
+        label: @tr("Connect through");
+        options: SettingsState.adapters;
+        current: SettingsState.adapter;
+        picked(i) => { SettingsState.set-int("adapter", i); }
     }
     ToggleRow {
         title: @tr("Use HTTP/2");

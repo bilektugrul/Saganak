@@ -2,7 +2,9 @@
 
 use saganak_domain::download::StorageKind;
 use saganak_domain::network::NetType;
-use saganak_domain::settings::{ConflictPolicy, DeleteMode, ListDensity, Settings, ThemeMode, UserAgentPreset};
+use saganak_domain::settings::{
+    ConflictPolicy, DeleteMode, DnsMode, ListDensity, ProxyMode, Settings, ThemeMode, UserAgentPreset,
+};
 use slint::{Color, ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use super::Presenter;
@@ -12,6 +14,23 @@ use crate::{AgentItem, LibraryItem, SettingsState};
 const THEMES: [ThemeMode; 4] = [ThemeMode::System, ThemeMode::Light, ThemeMode::Dark, ThemeMode::Amoled];
 const DELETE_MODES: [DeleteMode; 3] = [DeleteMode::Record, DeleteMode::RecordAndFiles, DeleteMode::Files];
 const LANGUAGES: [Option<&str>; 3] = [None, Some("tr"), Some("en")];
+const PROXY_MODES: [ProxyMode; 4] = [ProxyMode::System, ProxyMode::Direct, ProxyMode::Manual, ProxyMode::Pac];
+const DNS_MODES: [DnsMode; 3] = [DnsMode::Fallback, DnsMode::Doh, DnsMode::System];
+
+/// The addresses behind the "Connect through" choices; the first, empty, is "any adapter".
+fn adapter_addresses(saved: &str) -> Vec<(String, String)> {
+    let mut list = vec![(String::new(), String::new())];
+    list.extend(
+        crate::win::proxy::adapters()
+            .into_iter()
+            .map(|a| (a.address.to_string(), format!("{} ({})", a.name, a.address))),
+    );
+    let saved = saved.trim();
+    if !saved.is_empty() && !list.iter().any(|(a, _)| a == saved) {
+        list.push((saved.to_owned(), saved.to_owned()));
+    }
+    list
+}
 
 fn index_of<T: PartialEq>(list: &[T], value: &T) -> i32 {
     list.iter()
@@ -62,6 +81,11 @@ pub fn reset(category: i32, mut s: Settings) -> Settings {
             s.global_speed_limit = d.global_speed_limit;
             s.network = d.network;
             s.use_http2 = d.use_http2;
+            s.proxy_mode = d.proxy_mode;
+            s.proxy_url = d.proxy_url;
+            s.pac_url = d.pac_url;
+            s.dns_mode = d.dns_mode;
+            s.bind_address = d.bind_address;
             s.user_agents = d.user_agents;
             s.default_user_agent = d.default_user_agent;
         }
@@ -123,6 +147,14 @@ fn set_int(s: &mut Settings, key: &str, v: i32) {
         "connections" => s.default_connections = u16::try_from(v).unwrap_or(8).max(1),
         "retries" => s.auto_retries = small(v),
         "delete-mode" => s.delete_mode = pick(&DELETE_MODES, v).unwrap_or(DeleteMode::Record),
+        "proxy-mode" => s.proxy_mode = pick(&PROXY_MODES, v).unwrap_or(ProxyMode::System),
+        "dns-mode" => s.dns_mode = pick(&DNS_MODES, v).unwrap_or(DnsMode::Fallback),
+        "adapter" => {
+            s.bind_address = usize::try_from(v)
+                .ok()
+                .and_then(|i| adapter_addresses(&s.bind_address).into_iter().nth(i))
+                .map_or_default(|(a, _)| a);
+        }
         "conflict" => {
             s.conflict_policy = if v == 1 {
                 ConflictPolicy::Overwrite
@@ -170,6 +202,29 @@ pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location
     st.set_wired(s.network.types.contains(&NetType::Wired));
     st.set_wifi(s.network.types.contains(&NetType::Wifi));
     st.set_http2(s.use_http2);
+    st.set_proxy_mode(index_of(&PROXY_MODES, &s.proxy_mode));
+    st.set_proxy_url(s.proxy_url.as_str().into());
+    st.set_pac_url(s.pac_url.as_str().into());
+    st.set_dns_mode(index_of(&DNS_MODES, &s.dns_mode));
+    let adapters = adapter_addresses(&s.bind_address);
+    st.set_adapter(
+        adapters
+            .iter()
+            .position(|(a, _)| a == s.bind_address.trim())
+            .and_then(|i| i32::try_from(i).ok())
+            .unwrap_or(0),
+    );
+    st.set_adapters(ModelRc::new(VecModel::from(
+        adapters
+            .into_iter()
+            .enumerate()
+            .map(
+                |(i, (_, label))| {
+                    if i == 0 { st.get_any_adapter() } else { label.into() }
+                },
+            )
+            .collect::<Vec<_>>(),
+    )));
     st.set_auto_agent(platform_agent.into());
     st.set_agents(ModelRc::new(VecModel::from(
         s.user_agents
@@ -272,6 +327,12 @@ impl Presenter {
                 .parse()
                 .unwrap_or(0);
             self.service.update_settings(|s| s.global_speed_limit = kb * 1024);
+        }
+        if key == "proxy-url" {
+            self.service.update_settings(|s| v.trim().clone_into(&mut s.proxy_url));
+        }
+        if key == "pac-url" {
+            self.service.update_settings(|s| v.trim().clone_into(&mut s.pac_url));
         }
     }
 

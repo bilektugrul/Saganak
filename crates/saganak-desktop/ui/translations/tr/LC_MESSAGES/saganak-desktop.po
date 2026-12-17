@@ -2229,3 +2229,67 @@ msgstr "GitHub'da daha yeni bir Sağanak arar"
 msgctxt "About"
 msgid "Check now"
 msgstr "Şimdi denetle"
+
+msgctxt "Network"
+msgid "Proxy"
+msgstr "Vekil sunucu"
+
+msgctxt "Network"
+msgid "System"
+msgstr "Sistem"
+
+msgctxt "Network"
+msgid "None"
+msgstr "Yok"
+
+msgctxt "Network"
+msgid "Manual"
+msgstr "Elle"
+
+msgctxt "Network"
+msgid "PAC script"
+msgstr "PAC betiği"
+
+msgctxt "Network"
+msgid "Proxy address"
+msgstr "Vekil sunucu adresi"
+
+msgctxt "Network"
+msgid "host:port, or http://, https://, socks5:// with user:password@ if it asks for one"
+msgstr "sunucu:port ya da http://, https://, socks5://; parola istiyorsa kullanıcı:parola@ ile"
+
+msgctxt "Network"
+msgid "PAC script address"
+msgstr "PAC betiği adresi"
+
+msgctxt "Network"
+msgid "The proxy is picked per address by this script"
+msgstr "Vekil sunucu her adres için bu betikle seçilir"
+
+msgctxt "Network"
+msgid "Name lookup (DNS)"
+msgstr "Ad çözümleme (DNS)"
+
+msgctxt "Network"
+msgid "DNS-over-HTTPS asks Cloudflare and Google over an encrypted connection, past a provider that blocks sites in its DNS."
+msgstr "DNS-over-HTTPS, Cloudflare ve Google'a şifreli bağlantıyla sorar; sağlayıcının DNS'te engellediği sitelere de ulaşır."
+
+msgctxt "Network"
+msgid "System, then DNS-over-HTTPS"
+msgstr "Önce sistem, sonra DNS-over-HTTPS"
+
+msgctxt "Network"
+msgid "DNS-over-HTTPS first"
+msgstr "Önce DNS-over-HTTPS"
+
+msgctxt "Network"
+msgid "System only"
+msgstr "Yalnızca sistem"
+
+msgctxt "Network"
+msgid "Connect through"
+msgstr "Bağlantı arayüzü"
+
+msgctxt "SettingsState"
+msgid "Any adapter (automatic)"
+msgstr "Herhangi bir bağdaştırıcı (otomatik)"

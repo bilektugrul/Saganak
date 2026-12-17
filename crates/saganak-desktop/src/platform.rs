@@ -59,6 +59,10 @@ impl Platform for DesktopPlatform {
     fn name(&self) -> &str {
         Self::NAME
     }
+
+    fn proxy_lookup(&self, pac: Option<&str>) -> Option<saganak_net::ProxyLookup> {
+        crate::win::proxy::lookup(pac)
+    }
 }
 
 /// Opens a file with the program the system uses for it.

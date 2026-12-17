@@ -1,5 +1,5 @@
 //! Windows integration: tray icon and notifications, taskbar progress, one running copy, starting with Windows,
-//! the Recycle Bin and the network state.
+//! the Recycle Bin, the network state and the proxy settings.
 
 #![allow(unsafe_code)]
 
@@ -7,6 +7,7 @@ pub mod autostart;
 pub mod firefox;
 pub mod network;
 pub mod power;
+pub mod proxy;
 pub mod taskbar;
 pub mod trash;
 pub mod tray;
