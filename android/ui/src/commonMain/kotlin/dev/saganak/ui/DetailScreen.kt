@@ -851,9 +851,9 @@ private fun StreamPartsTable(tracks: List<ThreadStats>, connections: List<Stream
                     else -> stringResource(Res.string.thread_connecting) to colors.tertiary
                 }
                 StreamRow(
-                    label = "#${i + 1}",
+                    label = "#${i + 1} · " + track + stringResource(Res.string.parts_segment_of, c.segment, c.segments),
                     fraction = if (c.expected > 0) c.received.toFloat() / c.expected else -1f,
-                    status = track + stringResource(Res.string.parts_segment_of, c.segment, c.segments) + " · " + state,
+                    status = state,
                     statusColor = color,
                     bytes = when {
                         c.received <= 0 -> ""
@@ -872,21 +872,19 @@ private fun StreamPartsTable(tracks: List<ThreadStats>, connections: List<Stream
 @Composable
 private fun StreamRow(label: String, fraction: Float, status: String, statusColor: Color, bytes: String, showPercent: Boolean = true) {
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.padding(vertical = 6.dp)) {
+    Column(Modifier.padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, Modifier.width(56.dp), style = MaterialTheme.typography.labelMedium)
-            if (fraction >= 0f) {
-                androidx.compose.material3.LinearProgressIndicator(progress = { fraction.coerceIn(0f, 1f) }, modifier = Modifier.weight(1f))
-            } else {
-                androidx.compose.material3.LinearProgressIndicator(Modifier.weight(1f))
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (showPercent) {
+                Text(if (fraction >= 0f) "${(fraction * 100).toInt().coerceIn(0, 100)}%" else "—", style = MaterialTheme.typography.labelMedium)
             }
-            Text(
-                if (!showPercent) "" else if (fraction >= 0f) "${(fraction * 100).toInt().coerceIn(0, 100)}%" else "—",
-                Modifier.width(48.dp).padding(start = 8.dp),
-                style = MaterialTheme.typography.labelMedium,
-            )
         }
-        Row(Modifier.padding(start = 56.dp)) {
+        if (fraction >= 0f) {
+            androidx.compose.material3.LinearProgressIndicator(progress = { fraction.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+        } else {
+            androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+        Row {
             Text(status, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (bytes.isNotEmpty()) Text(bytes, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }

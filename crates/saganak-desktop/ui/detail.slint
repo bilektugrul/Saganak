@@ -236,46 +236,42 @@ component PartLine inherits VerticalLayout {
         : root.part.state == 5 ? @tr("Queued · starts when a connection frees up")
         : root.part.state == 7 ? @tr("Waiting for a part")
         : @tr("Done");
-    property <string> track-text: root.part.of-track == 1 ? @tr("Video") + " · "
-        : root.part.of-track == 2 ? @tr("Audio {}", root.part.audio) + " · "
+    property <string> track-text: root.part.of-track == 1 ? " · " + @tr("Video")
+        : root.part.of-track == 2 ? " · " + @tr("Audio {}", root.part.audio)
         : "";
-    property <string> segment-text: root.part.segment > 0 ? @tr("part {} / {}", root.part.segment, root.part.segments) + " · " : "";
+    property <string> segment-text: root.part.segment > 0 ? " · " + @tr("part {} / {}", root.part.segment, root.part.segments) : "";
+    property <string> title: root.part.track == 1 ? @tr("Video")
+        : root.part.track == 2 ? @tr("Audio {}", root.part.index - 1)
+        : root.part.track == 3 ? "#" + root.part.index + root.track-text + root.segment-text
+        : "#" + root.part.index;
     padding-top: 6px;
     padding-bottom: 6px;
-    spacing: 2px;
+    spacing: 4px;
     HorizontalLayout {
-        spacing: 0;
+        spacing: 8px;
         Text {
-            width: root.part.track == 0 ? 36px : 64px;
-            text: root.part.track == 1 ? @tr("Video")
-                : root.part.track == 2 ? @tr("Audio {}", root.part.index - 1)
-                : "#" + root.part.index;
+            horizontal-stretch: 1;
+            text: root.title;
             color: root.dim ? Theme.on-surface-variant : Theme.on-surface;
             font-size: Type.label-medium;
-            vertical-alignment: center;
-        }
-        LinearProgress {
-            y: (parent.height - self.height) / 2;
-            horizontal-stretch: 1;
-            progress: root.part.fraction;
-            indeterminate: !root.part.known;
+            font-weight: Type.medium;
+            overflow: elide;
         }
         Text {
-            width: 48px;
             text: root.part.state == 7 ? "" : root.part.known ? Math.round(root.part.fraction * 100) + "%" : "—";
-            horizontal-alignment: right;
             color: Theme.on-surface;
             font-size: Type.label-medium;
-            vertical-alignment: center;
         }
     }
+    LinearProgress {
+        progress: root.part.fraction;
+        indeterminate: !root.part.known;
+    }
     HorizontalLayout {
-        padding-left: 36px;
+        spacing: 8px;
         Text {
             horizontal-stretch: 1;
-            text: root.part.track == 3 ? root.track-text + root.segment-text + root.state-text
-                : root.part.worker > 0 && root.part.state <= 1 ? @tr("Connection {} · {}", root.part.worker, root.state-text)
-                : root.state-text;
+            text: root.part.track != 3 && root.part.worker > 0 && root.part.state <= 1 ? @tr("Connection {} · {}", root.part.worker, root.state-text) : root.state-text;
             color: root.part.state == 0 ? Theme.primary : root.part.state == 1 ? Theme.tertiary : root.part.state == 2 ? Theme.error : Theme.on-surface-variant;
             font-size: Type.label-medium;
             overflow: elide;
@@ -295,6 +291,7 @@ component PartsCard inherits Section {
         padding-bottom: 12px;
         HorizontalLayout {
             min-height: 40px;
+            padding-right: root.collapsible ? 0 : 8px;
             Text {
                 horizontal-stretch: 1;
                 text: @tr("Parts");
