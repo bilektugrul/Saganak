@@ -324,6 +324,7 @@ pub fn fill(s: &DetailState<'_>, d: &Download, live: Option<&LiveStats>, f: &For
     s.set_has_parts(x.parts.is_some());
     if let Some(p) = &x.parts {
         s.set_parts_tracks(rows(&p.tracks));
+        s.set_parts_connections_view(p.connections_view);
         s.set_parts_working(rows(&p.working));
         s.set_parts_waiting(rows(&p.waiting));
         s.set_parts_refused(i32::try_from(p.refused).unwrap_or(0));

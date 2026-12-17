@@ -76,6 +76,7 @@ export global DetailState {
 
     in property <bool> has-parts;
     in property <[PartRow]> parts-tracks;
+    in property <bool> parts-connections-view;
     in property <[PartRow]> parts-working;
     in property <[PartRow]> parts-waiting;
     in property <int> parts-refused;
@@ -301,7 +302,7 @@ component PartsCard inherits Section {
             padding-right: root.collapsible ? 0 : 8px;
             Text {
                 horizontal-stretch: 1;
-                text: @tr("Parts");
+                text: DetailState.parts-connections-view ? @tr("Tracks and Connections") : @tr("Parts");
                 color: Theme.on-surface;
                 font-size: Type.title-small;
                 font-weight: Type.medium;

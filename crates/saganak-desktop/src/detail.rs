@@ -38,6 +38,8 @@ pub struct Part {
 pub struct Parts {
     /// A stream's tracks, when it has more than one; the connections are then in `working`.
     pub tracks: Vec<Part>,
+    /// `working` lists a stream's connections rather than parts.
+    pub connections_view: bool,
     pub working: Vec<Part>,
     /// Refused, queued or stopped parts listed one by one once the table is opened.
     pub waiting: Vec<Part>,
@@ -233,7 +235,7 @@ fn stream_connection_parts(p: &mut Parts, live: &LiveStats, threads: &[ThreadSta
             .iter()
             .filter(move |c| c.state != ThreadState::Idle && c.track == i)
     };
-    if tracks > 1 {
+    if tracks > 0 {
         p.tracks = threads
             .iter()
             .enumerate()
@@ -270,6 +272,7 @@ fn stream_connection_parts(p: &mut Parts, live: &LiveStats, threads: &[ThreadSta
         .filter(|c| c.state == ThreadState::Receiving)
         .count();
     p.connections = live.stream_connections.len().max(1);
+    p.connections_view = true;
     p.working = live
         .stream_connections
         .iter()

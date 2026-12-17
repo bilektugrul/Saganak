@@ -810,4 +810,5 @@
         <item quantity="one">%1$d part downloaded</item>
         <item quantity="other">%1$d parts downloaded</item>
     </plurals>
+    <string name="parts_tracks_and_connections">Tracks and Connections</string>
 </resources>

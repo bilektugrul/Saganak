@@ -818,10 +818,14 @@ private fun StreamPartsTable(tracks: List<ThreadStats>, connections: List<Stream
     Card(colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 40.dp)) {
-                Text(stringResource(Res.string.detail_segments), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text(
+                    stringResource(Res.string.parts_tracks_and_connections),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f),
+                )
                 Text(stringResource(Res.string.threads_active, receiving, connections.size.coerceAtLeast(1)), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
             }
-            if (tracks.size > 1) {
+            if (tracks.isNotEmpty()) {
                 Text(stringResource(Res.string.parts_tracks), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
                 tracks.forEachIndexed { i, t ->
                     val s = t.segment

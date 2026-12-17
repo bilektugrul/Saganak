@@ -821,4 +821,5 @@
         <item quantity="one">%1$d parça indirdi</item>
         <item quantity="other">%1$d parça indirdi</item>
     </plurals>
+    <string name="parts_tracks_and_connections">İzler ve Bağlantılar</string>
 </resources>
