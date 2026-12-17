@@ -227,7 +227,7 @@
     <string name="about_libraries_desc">Sağanak\'ın kullandığı kitaplıklar ve lisansları</string>
     <string name="about_close">Kapat</string>
     <string name="settings_receive_links">Bilgisayardan bağlantı al</string>
-    <string name="settings_receive_links_desc">Aynı Wi-Fi ağındaki bilgisayarda Firefox eklentisi bağlantıları bu telefona gönderebilir</string>
+    <string name="settings_receive_links_desc">Aynı Wi-Fi ağındaki bilgisayardaki tarayıcı eklentisi bağlantıları bu telefona gönderebilir; adres orada bir tarayıcıda açılınca indirmeler listelenip yönetilebilir</string>
     <string name="link_pairing">Eklentiye girilecek bilgiler</string>
     <string name="link_pairing_value">Adres: %1$s · Kod: %2$s</string>
     <string name="link_pairing_no_network">Wi-Fi'ye bağlı değil · Kod: %1$s</string>

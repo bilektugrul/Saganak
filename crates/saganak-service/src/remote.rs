@@ -1,9 +1,9 @@
 //! Answers for the command line and the remote control: the download list and commands on downloads.
 
+use crate::DownloadService;
 use saganak_domain::download::{DownloadId, Status};
 use saganak_domain::settings::DeleteMode;
 use saganak_ipc::{DownloadInfo, Message, Reply};
-use saganak_service::DownloadService;
 
 /// The reply to a list or control message; `None` for the other messages.
 pub fn answer(service: &DownloadService, message: &Message, rt: &tokio::runtime::Handle) -> Option<Reply> {

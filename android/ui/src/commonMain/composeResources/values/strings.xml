@@ -217,7 +217,7 @@
     <string name="about_libraries_desc">Libraries Sağanak is built with and their licenses</string>
     <string name="about_close">Close</string>
     <string name="settings_receive_links">Receive links from computer</string>
-    <string name="settings_receive_links_desc">The Firefox extension on a computer on the same Wi-Fi can send links to this phone</string>
+    <string name="settings_receive_links_desc">The browser extension on a computer on the same Wi-Fi can send links to this phone; opening the address in a browser there lists and controls the downloads</string>
     <string name="link_pairing">Details for the extension</string>
     <string name="link_pairing_value">Address: %1$s · Code: %2$s</string>
     <string name="link_pairing_no_network">Not on Wi-Fi · Code: %1$s</string>

@@ -11,7 +11,6 @@ mod detail;
 mod list;
 mod notifier;
 mod platform;
-mod remote;
 #[cfg(test)]
 mod snapshot;
 mod stats_view;
@@ -115,7 +114,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let pipe_service = service.clone();
     let pipe_rt = rt.handle().clone();
     rt.spawn(saganak_ipc::pipe::serve(server, pipe, move |message| {
-        if let Some(reply) = remote::answer(&pipe_service, &message, &pipe_rt) {
+        if let Some(reply) = saganak_service::remote::answer(&pipe_service, &message, &pipe_rt) {
             return reply;
         }
         let reply = match &message {

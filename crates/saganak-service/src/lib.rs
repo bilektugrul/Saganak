@@ -11,6 +11,7 @@ mod logger;
 mod output;
 mod page;
 mod ports;
+pub mod remote;
 mod repo;
 mod run;
 mod service;

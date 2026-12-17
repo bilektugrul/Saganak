@@ -363,6 +363,20 @@ impl Core {
         saganak_domain::download::Download::new(url, "", 0).parse_mirrors(&text)
     }
 
+    /// Answers a remote control message (`{"type":"list"}`, `{"type":"control",…}`) with the reply as JSON.
+    pub fn remote_answer(&self, message: String) -> String {
+        let reply = serde_json::from_str::<saganak_ipc::Message>(&message)
+            .ok()
+            .and_then(|m| saganak_service::remote::answer(&self.service, &m, self.rt.handle()))
+            .unwrap_or_else(|| saganak_ipc::Reply::error("message"));
+        serde_json::to_string(&reply).unwrap_or_default()
+    }
+
+    /// The remote control page the local network server serves at `/`.
+    pub fn remote_page(&self) -> String {
+        saganak_ipc::lan::PAGE.to_owned()
+    }
+
     /// Every downloadable link in the page at `url`.
     pub async fn collect_links(&self, url: String) -> Result<Vec<FfiPageLink>, CoreError> {
         self.service

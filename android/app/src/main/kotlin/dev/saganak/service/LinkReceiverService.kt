@@ -19,7 +19,13 @@ import dev.saganak.core.LinkReceiver
 class LinkReceiverService : Service() {
 
     private val receiver by lazy {
-        LinkReceiver({ app.prefs.linkCode() }, "${Build.MANUFACTURER} ${Build.MODEL}", BuildConfig.VERSION_NAME) { app.deliverIncoming(it) }
+        LinkReceiver(
+            code = { app.prefs.linkCode() },
+            deviceName = "${Build.MANUFACTURER} ${Build.MODEL}",
+            version = BuildConfig.VERSION_NAME,
+            page = { app.controller.remotePage() },
+            onRemote = { app.controller.remoteAnswer(it) },
+        ) { app.deliverIncoming(it) }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

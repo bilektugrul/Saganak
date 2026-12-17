@@ -100,13 +100,17 @@ private fun subtitlesOf(item: JsonObject?): List<Pair<Subtitle, Boolean>> {
  * Each request must carry the pairing code in the `X-Saganak-Code` header; after repeated wrong codes no request is
  * accepted for a while.
  *
+ * - `GET /` → the remote control page
  * - `GET /ping` → `{"ok":true,"name":…,"version":…}`
  * - `POST /add` → the body is the same as the `add` message the extension sends to the desktop app.
+ * - `GET /downloads`, `POST /control` → the download list and commands on it, answered by [onRemote].
  */
 class LinkReceiver(
     private val code: () -> String,
     private val deviceName: String,
     private val version: String,
+    private val page: () -> String = { "" },
+    private val onRemote: (String) -> String = { """{"ok":false,"error":"message"}""" },
     private val onAdd: (AddRequest) -> Unit,
 ) {
     @Volatile private var server: ServerSocket? = null
@@ -146,6 +150,10 @@ class LinkReceiver(
             val head = readHead(input) ?: return@use
             val (method, path) = head.first.split(' ').let { it.getOrElse(0) { "" } to it.getOrElse(1) { "" } }
             val headers = head.second
+            val route = path.substringBefore('?')
+            if (method == "GET" && (route == "/" || route == "/index.html")) {
+                return@use respondText(out, 200, "text/html; charset=utf-8", page())
+            }
             if (method == "OPTIONS") return@use respond(out, 204, null)
             if (System.currentTimeMillis() < lockedUntil) return@use respond(out, 429, error("locked"))
             val sent = headers["x-saganak-code"].orEmpty().toByteArray()
@@ -171,6 +179,21 @@ class LinkReceiver(
                         ?: return@use respond(out, 400, error("items"))
                     onAdd(request)
                     respond(out, 200, buildJsonObject { put("ok", true) })
+                }
+                method == "GET" && route == "/downloads" ->
+                    respondText(out, 200, "application/json", onRemote("""{"type":"list"}"""))
+                method == "POST" && route == "/control" -> {
+                    val length = headers["content-length"]?.toIntOrNull() ?: return@use respond(out, 411, error("length"))
+                    if (length !in 1..MAX_BODY) return@use respond(out, 413, error("size"))
+                    val body = ByteArray(length).also { DataInputStream(input).readFully(it) }
+                    val command = runCatching { Json.parseToJsonElement(body.decodeToString()).jsonObject }.getOrNull()
+                        ?: return@use respond(out, 400, error("body"))
+                    val message = buildJsonObject {
+                        put("type", "control")
+                        command["action"]?.let { put("action", it) }
+                        command["ids"]?.let { put("ids", it) }
+                    }
+                    respondText(out, 200, "application/json", onRemote(message.toString()))
                 }
                 else -> respond(out, 404, error("path"))
             }
@@ -204,14 +227,17 @@ class LinkReceiver(
         return lines.first() to headers
     }
 
-    private fun respond(out: OutputStream, status: Int, body: JsonObject?) {
-        val bytes = body?.toString()?.toByteArray() ?: ByteArray(0)
+    private fun respond(out: OutputStream, status: Int, body: JsonObject?) =
+        respondText(out, status, if (body != null) "application/json" else null, body?.toString())
+
+    private fun respondText(out: OutputStream, status: Int, type: String?, text: String?) {
+        val bytes = text?.toByteArray() ?: ByteArray(0)
         val head = buildString {
             append("HTTP/1.1 $status ${REASONS[status] ?: "Error"}\r\n")
             append("Access-Control-Allow-Origin: *\r\n")
             append("Access-Control-Allow-Headers: Content-Type, X-Saganak-Code\r\n")
             append("Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n")
-            if (body != null) append("Content-Type: application/json\r\n")
+            if (type != null) append("Content-Type: $type\r\n")
             append("Content-Length: ${bytes.size}\r\n")
             append("Connection: close\r\n\r\n")
         }

@@ -50,7 +50,7 @@ impl Presenter {
             name: hostname(),
             version: env!("CARGO_PKG_VERSION").to_owned(),
             on_message: Box::new(move |message| {
-                if let Some(reply) = crate::remote::answer(&service, &message, &rt) {
+                if let Some(reply) = saganak_service::remote::answer(&service, &message, &rt) {
                     return reply;
                 }
                 let Message::Add(add) = message else {

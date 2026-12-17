@@ -11,6 +11,7 @@ workspace = true
 
 [dependencies]
 saganak-domain.workspace = true
+saganak-ipc.workspace = true
 saganak-net.workspace = true
 saganak-engine.workspace = true
 saganak-stream.workspace = true

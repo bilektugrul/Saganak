@@ -196,6 +196,10 @@ class DownloadController private constructor() : Listener, SettingsSource {
         core.enqueue(items.map { it.toFfi() }).map { it.toItem() }
     }
 
+    fun remoteAnswer(message: String): String = core.remoteAnswer(message)
+
+    fun remotePage(): String = core.remotePage()
+
     fun pause(ids: Collection<Long>) = core.pause(ids.toList())
     fun pauseAll(skipNonResumable: Boolean = false) = core.pauseAll(skipNonResumable)
     fun resume(ids: Collection<Long>) = core.resume(ids.toList())

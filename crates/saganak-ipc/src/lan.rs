@@ -21,7 +21,8 @@ use tokio::net::{TcpListener, TcpStream};
 
 use crate::{Message, Reply};
 
-const PAGE: &str = include_str!("remote.html");
+/// The remote control page.
+pub const PAGE: &str = include_str!("remote.html");
 
 pub const DEFAULT_PORT: u16 = 48733;
 const MAX_FAILURES: u32 = 10;
