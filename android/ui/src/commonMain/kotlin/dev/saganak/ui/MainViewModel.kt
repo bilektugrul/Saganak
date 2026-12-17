@@ -172,7 +172,7 @@ class MainViewModel(
     val update get() = controller.update
     suspend fun checkUpdate(current: String) = controller.checkUpdate(current)
     fun dismissUpdate() = controller.dismissUpdate()
-    suspend fun downloadUpdate(release: uniffi.saganak_core.FfiRelease, dir: String) = controller.downloadUpdate(release, dir)
+    suspend fun downloadUpdate(release: dev.saganak.core.ffi.FfiRelease, dir: String) = controller.downloadUpdate(release, dir)
     fun importBackup(text: String) = controller.importBackup(text)
     fun pauseAll() = pause(all.value.filter { it.status.canPause }.map { it.id })
     fun resumeAll() { controller.start(); controller.resumeAll() }

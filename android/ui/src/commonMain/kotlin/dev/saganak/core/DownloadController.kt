@@ -1,7 +1,7 @@
 package dev.saganak.core
 
-import uniffi.saganak_core.FfiRelease
-import uniffi.saganak_core.FfiDiagnosis
+import dev.saganak.core.ffi.FfiRelease
+import dev.saganak.core.ffi.FfiDiagnosis
 import dev.saganak.core.ffi.Core
 import dev.saganak.core.ffi.CoreConfig
 import dev.saganak.core.ffi.CoreException

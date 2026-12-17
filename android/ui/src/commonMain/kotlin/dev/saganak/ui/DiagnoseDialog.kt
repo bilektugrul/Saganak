@@ -33,7 +33,7 @@ import dev.saganak.resources.*
 import dev.saganak.resources.Res
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-import uniffi.saganak_core.FfiDiagnosis
+import dev.saganak.core.ffi.FfiDiagnosis
 
 private val STEP_TITLES = mapOf(
     "NAME" to (Res.string.diag_name_ok to Res.string.diag_name_failed),
