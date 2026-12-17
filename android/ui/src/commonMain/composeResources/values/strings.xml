@@ -797,6 +797,17 @@
     <string name="settings_join_early_desc">Adds a stream's parts to its file as they arrive, so the download finishes almost right after the last part instead of joining everything at the end; the parts also don't take up space twice. Turn it off to keep every part in its own file until the end.</string>
     <string name="parts_tracks">Tracks</string>
     <string name="parts_connections">Connections</string>
-    <string name="parts_segment_of">part %1$d / %2$d</string>
     <string name="parts_waiting_for_segment">Waiting for a part</string>
+    <string name="parts_segment">part %1$d</string>
+    <string name="parts_done_of">%1$d / %2$d parts</string>
+    <string name="parts_server_wait">Server is making it wait</string>
+    <string name="parts_server_wait_for">Server is making it wait · %1$s</string>
+    <plurals name="parts_connection_count">
+        <item quantity="one">%1$d connection</item>
+        <item quantity="other">%1$d connections</item>
+    </plurals>
+    <plurals name="parts_downloaded">
+        <item quantity="one">%1$d part downloaded</item>
+        <item quantity="other">%1$d parts downloaded</item>
+    </plurals>
 </resources>

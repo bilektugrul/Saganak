@@ -32,6 +32,8 @@ fn rows(parts: &[Part]) -> ModelRc<PartRow> {
                 audio: p.audio,
                 segment: p.segment,
                 segments: p.segments,
+                conns: p.conns,
+                parts: p.parts,
             })
             .collect::<Vec<_>>(),
     ))

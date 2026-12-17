@@ -568,9 +568,17 @@ pub struct FfiConnection {
     /// -1 when unknown.
     pub expected: i64,
     pub speed: i64,
-    /// RECEIVING, CONNECTING or REFUSED.
+    /// RECEIVING, CONNECTING or IDLE.
     pub state: String,
-    pub retry_in_ms: i64,
+    /// Segments it has downloaded so far.
+    pub parts: i32,
+}
+
+/// How far a stream's track got, in segments.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiTrackParts {
+    pub done: i32,
+    pub segments: i32,
 }
 
 impl From<&ConnectionStats> for FfiConnection {
@@ -583,9 +591,7 @@ impl From<&ConnectionStats> for FfiConnection {
             expected: c.expected.map_or(-1, int),
             speed: int(c.speed),
             state: format!("{:?}", c.state).to_uppercase(),
-            retry_in_ms: c.retry_at.map_or(0, |at| {
-                i64::try_from(at.saturating_duration_since(std::time::Instant::now()).as_millis()).unwrap_or(0)
-            }),
+            parts: i32::try_from(c.parts).unwrap_or(i32::MAX),
         }
     }
 }
@@ -646,8 +652,9 @@ pub struct FfiLive {
     pub recording_ms: i64,
     /// Average speed over the time spent downloading; 0 until a second has passed.
     pub average: i64,
-    /// A stream's connections that hold a segment, those receiving first.
+    /// A stream's connections, one per place in its pool.
     pub stream_connections: Vec<FfiConnection>,
+    pub track_parts: Vec<FfiTrackParts>,
 }
 
 impl FfiLive {
@@ -672,6 +679,14 @@ impl FfiLive {
                 0
             },
             stream_connections: l.stream_connections.iter().map(Into::into).collect(),
+            track_parts: l
+                .track_parts
+                .iter()
+                .map(|t| FfiTrackParts {
+                    done: i32::try_from(t.done).unwrap_or(i32::MAX),
+                    segments: i32::try_from(t.segments).unwrap_or(i32::MAX),
+                })
+                .collect(),
         }
     }
 }

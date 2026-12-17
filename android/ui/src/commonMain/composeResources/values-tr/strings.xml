@@ -808,6 +808,17 @@
     <string name="settings_join_early_desc">Akışın parçalarını indikçe dosyasına ekler; böylece indirme, sonda her şeyi birleştirmek yerine son parçadan hemen sonra biter ve parçalar diskte iki kat yer kaplamaz. Kapatırsanız her parça sona kadar kendi dosyasında kalır.</string>
     <string name="parts_tracks">İzler</string>
     <string name="parts_connections">Bağlantılar</string>
-    <string name="parts_segment_of">parça %1$d / %2$d</string>
     <string name="parts_waiting_for_segment">Parça bekliyor</string>
+    <string name="parts_segment">parça %1$d</string>
+    <string name="parts_done_of">%1$d / %2$d parça</string>
+    <string name="parts_server_wait">Sunucu bekletiyor</string>
+    <string name="parts_server_wait_for">Sunucu bekletiyor · %1$s</string>
+    <plurals name="parts_connection_count">
+        <item quantity="one">%1$d bağlantı</item>
+        <item quantity="other">%1$d bağlantı</item>
+    </plurals>
+    <plurals name="parts_downloaded">
+        <item quantity="one">%1$d parça indirdi</item>
+        <item quantity="other">%1$d parça indirdi</item>
+    </plurals>
 </resources>

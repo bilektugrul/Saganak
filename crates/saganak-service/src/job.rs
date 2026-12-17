@@ -19,7 +19,7 @@ use saganak_stream::{Stream, StreamDownloader, StreamProgress, dash, hls};
 use tokio::sync::watch;
 
 use crate::checksum::compute;
-use crate::events::{ConnectionStats, LiveStats, MergeStage, ThreadState, ThreadStats};
+use crate::events::{ConnectionStats, LiveStats, MergeStage, ThreadState, ThreadStats, TrackParts};
 use crate::run::{AbortOnDrop, Active, MergeTracker, Run, StreamTracks};
 use crate::service::{Inner, stream_choice};
 
@@ -1070,9 +1070,12 @@ impl Inner {
                 }
             })
             .collect();
-        let stream_connections = match &active {
-            Active::Stream(st) => stream_connections(&st.downloaders, &mut s.connection_meters, now),
-            _ => Vec::new(),
+        let (stream_connections, track_parts) = match &active {
+            Active::Stream(st) => (
+                stream_connections(&st.downloaders, &mut s.connection_meters, now),
+                track_parts(&st.downloaders),
+            ),
+            _ => (Vec::new(), Vec::new()),
         };
         let merge = s.merge.clone();
         if let (Some(m), Some((done, all))) = (&merge, joining)
@@ -1106,6 +1109,7 @@ impl Inner {
             recording_ms,
             active_ms: run.active_ms(),
             stream_connections,
+            track_parts,
         };
         self.live.send_modify(|map| {
             map.insert(run.id, live);
@@ -1243,49 +1247,54 @@ impl Inner {
     }
 }
 
+fn track_parts(downloaders: &[Arc<StreamDownloader>]) -> Vec<TrackParts> {
+    downloaders
+        .iter()
+        .map(|d| TrackParts {
+            done: d.segments_done(),
+            segments: d.segment_count(),
+        })
+        .collect()
+}
+
+/// A connection that got no data for this long is shown as connecting again.
+const QUIET: Duration = Duration::from_secs(2);
+
 fn stream_connections(
     downloaders: &[Arc<StreamDownloader>],
     meters: &mut HashMap<u64, SpeedMeter>,
     now: u64,
 ) -> Vec<ConnectionStats> {
-    let mut keys = std::collections::HashSet::new();
-    let mut out = Vec::new();
-    for (track, dl) in downloaders.iter().enumerate() {
-        let segments = dl.segment_count();
-        for (worker, c) in dl.connection_infos().into_iter().enumerate() {
-            let key = (track as u64) << 32 | worker as u64;
-            keys.insert(key);
-            let sampled = meters.entry(key).or_default().sample(c.bytes, now);
-            let Some(segment) = c.segment else { continue };
-            let state = if c.requesting && c.received > 0 {
+    let Some(first) = downloaders.first() else {
+        return Vec::new();
+    };
+    let counts: Vec<usize> = downloaders.iter().map(|d| d.segment_count()).collect();
+    let slots = first.pool().snapshot();
+    meters.retain(|k, _| *k < slots.len() as u64);
+    slots
+        .into_iter()
+        .enumerate()
+        .map(|(id, s)| {
+            let sampled = meters.entry(id as u64).or_default().sample(s.bytes, now);
+            let state = if !s.busy {
+                ThreadState::Idle
+            } else if s.last_data.is_some_and(|t| t.elapsed() < QUIET) {
                 ThreadState::Receiving
-            } else if c.retry_at.is_some() {
-                ThreadState::Refused
             } else {
                 ThreadState::Connecting
             };
-            out.push(ConnectionStats {
-                track,
-                segment,
-                segments,
-                received: c.received,
-                expected: c.expected,
-                speed: if state == ThreadState::Receiving { sampled } else { 0 },
+            ConnectionStats {
                 state,
-                retry_at: c.retry_at,
-            });
-        }
-    }
-    meters.retain(|k, _| keys.contains(k));
-    out.sort_by_key(|c| {
-        (
-            c.state != ThreadState::Receiving,
-            c.state == ThreadState::Refused,
-            c.track,
-            c.segment,
-        )
-    });
-    out
+                track: s.track,
+                segment: s.segment,
+                segments: counts.get(s.track).copied().unwrap_or(0),
+                received: s.received,
+                expected: s.expected,
+                speed: if state == ThreadState::Receiving { sampled } else { 0 },
+                parts: s.parts,
+            }
+        })
+        .collect()
 }
 
 fn thread_state(info: &saganak_engine::SegmentInfo) -> ThreadState {

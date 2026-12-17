@@ -440,30 +440,52 @@ fn render_stream_connections(app: &AppWindow, window: &MinimalSoftwareWindow, f:
         track(44 << 20, 21 << 20),
         track(44 << 20, 20 << 20),
     ];
-    let conn =
-        |track: usize, segment: usize, segments: usize, received: u64, expected: u64, speed: u64| ConnectionStats {
-            track,
-            segment,
-            segments,
-            received,
-            expected: Some(expected),
-            speed,
-            state: ThreadState::Receiving,
-            retry_at: None,
-        };
-    let mut stream_connections = vec![
-        conn(0, 157, 255, 3 << 20, 5 << 20, 6 << 20),
-        conn(0, 158, 255, 1 << 20, 5 << 20, 5 << 20),
-        conn(0, 159, 255, 512 << 10, 6 << 20, 4 << 20),
-        conn(1, 409, 850, 30 << 10, 52 << 10, 90 << 10),
-        conn(2, 402, 850, 12 << 10, 52 << 10, 80 << 10),
-    ];
-    stream_connections.push(ConnectionStats {
-        state: ThreadState::Connecting,
+    let conn = |track: usize, segment: usize, received: u64, expected: u64, speed: u64, parts: u32| ConnectionStats {
+        state: ThreadState::Receiving,
+        track,
+        segment,
+        segments: if track == 0 { 255 } else { 850 },
+        received,
+        expected: Some(expected),
+        speed,
+        parts,
+    };
+    let idle = ConnectionStats {
+        state: ThreadState::Idle,
         received: 0,
+        expected: None,
         speed: 0,
-        ..conn(1, 410, 850, 0, 52 << 10, 0)
-    });
+        ..conn(0, 0, 0, 0, 0, 12)
+    };
+    let stream_connections = vec![
+        conn(0, 157, 3 << 20, 5 << 20, 6 << 20, 41),
+        conn(0, 158, 1 << 20, 5 << 20, 5 << 20, 38),
+        conn(1, 409, 30 << 10, 52 << 10, 90 << 10, 130),
+        ConnectionStats {
+            state: ThreadState::Connecting,
+            received: 0,
+            speed: 0,
+            ..conn(2, 402, 0, 52 << 10, 0, 122)
+        },
+        conn(0, 159, 512 << 10, 6 << 20, 4 << 20, 40),
+        idle.clone(),
+        conn(2, 403, 12 << 10, 52 << 10, 80 << 10, 125),
+        idle,
+    ];
+    let track_parts = vec![
+        saganak_service::TrackParts {
+            done: 156,
+            segments: 255,
+        },
+        saganak_service::TrackParts {
+            done: 408,
+            segments: 850,
+        },
+        saganak_service::TrackParts {
+            done: 401,
+            segments: 850,
+        },
+    ];
     let live = LiveStats {
         downloaded: 870 << 20,
         total: Some(1_400 << 20),
@@ -473,6 +495,7 @@ fn render_stream_connections(app: &AppWindow, window: &MinimalSoftwareWindow, f:
         history: (0..40u64).map(|i| (10 + (i * 7) % 9) << 20).collect(),
         threads,
         stream_connections,
+        track_parts,
         ..LiveStats::default()
     };
     show(app, &[(d.clone(), Some(live.clone()))], ',', f.units);

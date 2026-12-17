@@ -11,7 +11,9 @@ use saganak_domain::output::Container;
 use saganak_engine::{EngineEvent, FileSink, MemorySink, Sink};
 use saganak_media::{Faststart, Input, Source};
 use saganak_net::DownloadError;
-use saganak_stream::{GateFor, Stream, StreamDownloader, StreamHooks, StreamOptions, StreamProgress, fetch_subtitle};
+use saganak_stream::{
+    ConnectionPool, GateFor, Stream, StreamDownloader, StreamHooks, StreamOptions, StreamProgress, fetch_subtitle,
+};
 use tokio::task::JoinSet;
 
 use crate::events::MergeStage;
@@ -177,7 +179,7 @@ impl Inner {
         let (network, gate_task) = self.network_gate(run);
         run.lock().network_gate = Some(gate_task);
         let all: Arc<OnceLock<Vec<Arc<StreamDownloader>>>> = Arc::default();
-        let slots = Arc::new(tokio::sync::Semaphore::new(usize::from(connections.max(1))));
+        let pool = ConnectionPool::new(usize::from(connections.max(1)));
         let downloaders: Vec<Arc<StreamDownloader>> = tracks
             .iter()
             .enumerate()
@@ -194,7 +196,8 @@ impl Inner {
                     throttles: vec![Arc::clone(&run.throttle), Arc::clone(&self.global_throttle)],
                     network: Some(network.clone()),
                     gate_for: Arc::clone(&gate_for),
-                    slots: Some(Arc::clone(&slots)),
+                    pool: Some(Arc::clone(&pool)),
+                    track: i,
                     join_early: self.settings().join_while_downloading,
                     ..StreamOptions::new(connections, Self::with_suffix(base, &format!(".s{i}")))
                 };

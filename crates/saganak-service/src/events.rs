@@ -68,18 +68,27 @@ pub struct ThreadStats {
     pub worker: Option<usize>,
 }
 
-/// One connection of a stream download: the segment it is fetching and how far that got.
+/// One connection of a stream download, in its fixed place: the segment it fetches while busy and how far that got.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ConnectionStats {
-    /// The track it works for, from 0.
+    /// Receiving, connecting (no data for a while) or idle (waiting for a segment).
+    pub state: ThreadState,
+    /// The track it works for, from 0, and the segment from 0 of `segments`.
     pub track: usize,
     pub segment: usize,
     pub segments: usize,
     pub received: u64,
     pub expected: Option<u64>,
     pub speed: u64,
-    pub state: ThreadState,
-    pub retry_at: Option<Instant>,
+    /// Segments it has downloaded so far.
+    pub parts: u32,
+}
+
+/// How far a stream's track got, in segments.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TrackParts {
+    pub done: usize,
+    pub segments: usize,
 }
 
 /// A running download's figures, refreshed twice a second.
@@ -102,6 +111,7 @@ pub struct LiveStats {
     pub recording_ms: Option<u64>,
     /// Time spent downloading over every session.
     pub active_ms: u64,
-    /// A stream's connections that hold a segment, those receiving first.
+    /// A stream's connections, one per place in its pool.
     pub stream_connections: Vec<ConnectionStats>,
+    pub track_parts: Vec<TrackParts>,
 }

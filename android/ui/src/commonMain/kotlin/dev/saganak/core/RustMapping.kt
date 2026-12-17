@@ -168,8 +168,8 @@ private fun FfiConnection.toConnection() = StreamConnection(
     received = received,
     expected = expected,
     speed = speed,
-    state = enumOf(state, ThreadState.CONNECTING),
-    retryAt = if (retryInMs > 0) System.currentTimeMillis() + retryInMs else 0,
+    state = enumOf(state, ThreadState.IDLE),
+    parts = parts,
 )
 
 private fun FfiMerge.toMerge() = MergeProgress(
@@ -201,6 +201,7 @@ fun FfiLive.toLive() = LiveStats(
     recordingMs = recordingMs,
     average = average,
     streamConnections = streamConnections.map { it.toConnection() },
+    trackParts = trackParts.map { it.done to it.segments },
 )
 
 fun FfiProbe.toProbe(requestUrl: String) = ProbeResult(

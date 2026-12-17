@@ -20,6 +20,9 @@ export struct PartRow {
     audio: int,
     segment: int,
     segments: int,
+    // For a track: the connections working on it; for a connection: the segments it has downloaded.
+    conns: int,
+    parts: int,
 }
 
 export global DetailState {
@@ -235,15 +238,19 @@ component PartLine inherits VerticalLayout {
         : root.part.state == 4 ? @tr("Stopped · another connection will take over")
         : root.part.state == 5 ? @tr("Queued · starts when a connection frees up")
         : root.part.state == 7 ? @tr("Waiting for a part")
+        : root.part.state == 8 ? (root.part.value != "" ? @tr("Server is making it wait · {}", root.part.value) : @tr("Server is making it wait"))
         : @tr("Done");
     property <string> track-text: root.part.of-track == 1 ? " · " + @tr("Video")
         : root.part.of-track == 2 ? " · " + @tr("Audio {}", root.part.audio)
         : "";
-    property <string> segment-text: root.part.segment > 0 ? " · " + @tr("part {} / {}", root.part.segment, root.part.segments) : "";
-    property <string> title: root.part.track == 1 ? @tr("Video")
-        : root.part.track == 2 ? @tr("Audio {}", root.part.index - 1)
+    property <string> segment-text: root.part.segment > 0 ? " · " + @tr("part {}", root.part.segment) : "";
+    property <string> track-parts: (root.part.segments > 0 ? " · " + @tr("{} / {} parts", root.part.segment, root.part.segments) : "")
+        + (root.part.conns > 0 ? " · " + @tr("{n} connection" | "{n} connections" % root.part.conns) : "");
+    property <string> title: root.part.track == 1 ? @tr("Video") + root.track-parts
+        : root.part.track == 2 ? @tr("Audio {}", root.part.index - 1) + root.track-parts
         : root.part.track == 3 ? "#" + root.part.index + root.track-text + root.segment-text
         : "#" + root.part.index;
+    property <string> downloaded-text: root.part.track == 3 && root.part.parts > 0 ? " · " + @tr("{n} part downloaded" | "{n} parts downloaded" % root.part.parts) : "";
     padding-top: 6px;
     padding-bottom: 6px;
     spacing: 4px;
@@ -271,8 +278,8 @@ component PartLine inherits VerticalLayout {
         spacing: 8px;
         Text {
             horizontal-stretch: 1;
-            text: root.part.track != 3 && root.part.worker > 0 && root.part.state <= 1 ? @tr("Connection {} · {}", root.part.worker, root.state-text) : root.state-text;
-            color: root.part.state == 0 ? Theme.primary : root.part.state == 1 ? Theme.tertiary : root.part.state == 2 ? Theme.error : Theme.on-surface-variant;
+            text: root.part.track != 3 && root.part.worker > 0 && root.part.state <= 1 ? @tr("Connection {} · {}", root.part.worker, root.state-text) : root.state-text + root.downloaded-text;
+            color: root.part.state == 0 ? Theme.primary : root.part.state == 1 ? Theme.tertiary : root.part.state == 2 || root.part.state == 8 ? Theme.error : Theme.on-surface-variant;
             font-size: Type.label-medium;
             overflow: elide;
         }

@@ -2713,3 +2713,31 @@ msgstr "İzler"
 msgctxt "PartsCard"
 msgid "Connections"
 msgstr "Bağlantılar"
+
+msgctxt "PartLine"
+msgid "Server is making it wait · {}"
+msgstr "Sunucu bekletiyor · {}"
+
+msgctxt "PartLine"
+msgid "Server is making it wait"
+msgstr "Sunucu bekletiyor"
+
+msgctxt "PartLine"
+msgid "part {}"
+msgstr "parça {}"
+
+msgctxt "PartLine"
+msgid "{} / {} parts"
+msgstr "{} / {} parça"
+
+msgctxt "PartLine"
+msgid "{n} connection"
+msgid_plural "{n} connections"
+msgstr[0] "{n} bağlantı"
+msgstr[1] "{n} bağlantı"
+
+msgctxt "PartLine"
+msgid "{n} part downloaded"
+msgid_plural "{n} parts downloaded"
+msgstr[0] "{n} parça indirdi"
+msgstr[1] "{n} parça indirdi"

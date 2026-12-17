@@ -263,7 +263,7 @@ fun DetailScreen(
                         ThreadStats(it, 0, if (it.done) ThreadState.DONE else ThreadState.IDLE)
                     }
                 val streamLive = live?.takeIf { it.merge == null && item.isStream() }
-                if (streamLive != null && threads.isNotEmpty()) StreamPartsTable(threads, streamLive.streamConnections, item.connections)
+                if (streamLive != null && threads.isNotEmpty() && streamLive.streamConnections.isNotEmpty()) StreamPartsTable(threads, streamLive.streamConnections, streamLive.trackParts)
                 else if (threads.isNotEmpty()) PartsTable(
                     threads, connections = if (item.singleReason() != null || live?.rangeThrottled == true) 1 else item.connections,
                     running = live != null, serverLimit = live?.serverLimit ?: 0, rangeThrottled = live?.rangeThrottled == true,
@@ -809,62 +809,77 @@ private fun PartsTable(threads: List<ThreadStats>, connections: Int, running: Bo
 private fun DownloadItem.isStream() =
     stream != null || mimeType == "application/vnd.apple.mpegurl" || mimeType == "application/dash+xml"
 
-/** A stream's tracks (when it has several) and one row per connection, showing the segment each one fetches. */
+/** A stream's tracks (when it has several) and its connections in their fixed places, with the part each one fetches. */
 @Composable
-private fun StreamPartsTable(tracks: List<ThreadStats>, connections: List<StreamConnection>, count: Int) {
+private fun StreamPartsTable(tracks: List<ThreadStats>, connections: List<StreamConnection>, trackParts: List<Pair<Int, Int>>) {
     val colors = MaterialTheme.colorScheme
     val receiving = connections.count { it.state == ThreadState.RECEIVING }
-    val rows = connections.take(count.coerceAtLeast(1))
+    val working = { i: Int -> connections.filter { it.state != ThreadState.IDLE && it.track == i } }
     Card(colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 40.dp)) {
                 Text(stringResource(Res.string.detail_segments), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Text(stringResource(Res.string.threads_active, receiving, count), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                Text(stringResource(Res.string.threads_active, receiving, connections.size.coerceAtLeast(1)), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
             }
             if (tracks.size > 1) {
                 Text(stringResource(Res.string.parts_tracks), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
                 tracks.forEachIndexed { i, t ->
                     val s = t.segment
                     val len = if (s.end >= 0) s.end - s.start + 1 else -1L
+                    val on = working(i)
+                    val held = t.state == ThreadState.REFUSED && on.isEmpty()
+                    val left = (t.retryAt - System.currentTimeMillis()) / 1000
+                    var title = if (i == 0) stringResource(Res.string.stream_video) else stringResource(Res.string.stream_audio, i)
+                    trackParts.getOrNull(i)?.let { (done, all) -> title += " · " + stringResource(Res.string.parts_done_of, done, all) }
+                    if (on.isNotEmpty()) title += " · " + pluralStringResource(Res.plurals.parts_connection_count, on.size, on.size)
                     StreamRow(
-                        label = if (i == 0) stringResource(Res.string.stream_video) else stringResource(Res.string.stream_audio, i),
+                        label = title,
                         fraction = if (len > 0) s.downloaded.toFloat() / len else -1f,
-                        status = if (t.state == ThreadState.DONE) stringResource(Res.string.thread_done)
-                        else speedText(connections.filter { it.track == i }.sumOf { it.speed }),
-                        statusColor = if (t.state == ThreadState.DONE) colors.onSurfaceVariant else colors.primary,
+                        status = when {
+                            t.state == ThreadState.DONE -> stringResource(Res.string.thread_done)
+                            held && left > 0 -> stringResource(Res.string.parts_server_wait_for, durationText(left))
+                            held -> stringResource(Res.string.parts_server_wait)
+                            else -> speedText(on.sumOf { it.speed })
+                        },
+                        statusColor = when {
+                            t.state == ThreadState.DONE -> colors.onSurfaceVariant
+                            held -> colors.error
+                            else -> colors.primary
+                        },
                         bytes = if (len > 0) Format.bytes(s.downloaded) + " / " + Format.bytes(len) else Format.bytes(s.downloaded),
                     )
                 }
                 Text(stringResource(Res.string.parts_connections), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
             }
-            rows.forEachIndexed { i, c ->
-                val track = when {
-                    tracks.size <= 1 -> ""
-                    c.track == 0 -> stringResource(Res.string.stream_video) + " · "
-                    else -> stringResource(Res.string.stream_audio, c.track) + " · "
+            connections.forEachIndexed { i, c ->
+                val busy = c.state != ThreadState.IDLE
+                var title = "#${i + 1}"
+                if (busy && tracks.size > 1) {
+                    title += " · " + if (c.track == 0) stringResource(Res.string.stream_video) else stringResource(Res.string.stream_audio, c.track)
                 }
+                if (busy) title += " · " + stringResource(Res.string.parts_segment, c.segment)
                 val (state, color) = when (c.state) {
                     ThreadState.RECEIVING -> speedText(c.speed) to colors.primary
-                    ThreadState.REFUSED -> {
-                        val left = (c.retryAt - System.currentTimeMillis()) / 1000
-                        (if (left > 0) stringResource(Res.string.thread_refused_wait, durationText(left)) else stringResource(Res.string.thread_refused)) to colors.error
-                    }
+                    ThreadState.IDLE -> stringResource(Res.string.parts_waiting_for_segment) to colors.onSurfaceVariant
                     else -> stringResource(Res.string.thread_connecting) to colors.tertiary
                 }
+                val downloaded = if (c.parts > 0) " · " + pluralStringResource(Res.plurals.parts_downloaded, c.parts, c.parts) else ""
                 StreamRow(
-                    label = "#${i + 1} · " + track + stringResource(Res.string.parts_segment_of, c.segment, c.segments),
-                    fraction = if (c.expected > 0) c.received.toFloat() / c.expected else -1f,
-                    status = state,
+                    label = title,
+                    fraction = when {
+                        !busy -> 0f
+                        c.expected > 0 -> c.received.toFloat() / c.expected
+                        else -> -1f
+                    },
+                    status = state + downloaded,
                     statusColor = color,
                     bytes = when {
                         c.received <= 0 -> ""
                         c.expected > 0 -> Format.bytes(c.received) + " / " + Format.bytes(c.expected)
                         else -> Format.bytes(c.received)
                     },
+                    showPercent = busy,
                 )
-            }
-            for (i in rows.size until count) {
-                StreamRow("#${i + 1}", 0f, stringResource(Res.string.parts_waiting_for_segment), colors.onSurfaceVariant, "", showPercent = false)
             }
         }
     }

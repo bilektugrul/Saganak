@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use saganak_domain::request::RequestOptions;
 use saganak_domain::segments::SegmentState;
-use saganak_engine::{EngineEvent, RateGate, SegmentInfo, Sink, Throttle};
+use saganak_engine::{EngineEvent, GatePermit, RateGate, SegmentInfo, Sink, Throttle};
 use saganak_net::headers;
 use saganak_net::{DownloadError, HttpClient, RangeRequest};
 use tokio::sync::watch;
@@ -16,6 +16,7 @@ use tokio::task::JoinSet;
 
 use crate::crypto;
 use crate::model::{ByteRange, Key, Media, StreamProgress};
+use crate::pool::{ConnectionPool, Slot};
 
 /// A stream that got data this recently counts as receiving even between two requests.
 const RECEIVING_GRACE: Duration = Duration::from_secs(3);
@@ -89,8 +90,10 @@ pub struct StreamOptions {
     pub gate_for: GateFor,
     /// Gives up when request limits let no segment through for this long.
     pub give_up_after: Duration,
-    /// Requests in flight across every track of one download; without it each track counts on its own.
-    pub slots: Option<Arc<tokio::sync::Semaphore>>,
+    /// The connections every track of one download shares; without it each track has its own.
+    pub pool: Option<Arc<ConnectionPool>>,
+    /// This track's number in its download, as the pool reports it.
+    pub track: usize,
     /// Append segments to the main file as they arrive instead of all at the end.
     pub join_early: bool,
 }
@@ -109,7 +112,8 @@ impl StreamOptions {
             max_retries: 8,
             gate_for: Arc::new(move |_| Arc::clone(&gate)),
             give_up_after: Duration::from_mins(15),
-            slots: None,
+            pool: None,
+            track: 0,
             join_early: false,
         }
     }
@@ -140,22 +144,6 @@ struct SourceCounter {
     refused: usize,
     errors: usize,
     last_error: Option<String>,
-}
-
-/// What one connection is doing, as the screen shows it.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct ConnectionInfo {
-    /// The segment it holds; `None` while it has nothing to do.
-    pub segment: Option<usize>,
-    /// Bytes of that segment received so far, and its size once the server tells.
-    pub received: u64,
-    pub expected: Option<u64>,
-    /// Bytes this connection has received over every segment.
-    pub bytes: u64,
-    /// A request is under way, past the server's request limit.
-    pub requesting: bool,
-    /// When a refused request is tried again.
-    pub retry_at: Option<Instant>,
 }
 
 struct State {
@@ -196,7 +184,7 @@ struct Inner {
     keys: tokio::sync::Mutex<HashMap<String, [u8; 16]>>,
     /// Held while segments go into the main file, and while a checkpoint reads how far that got.
     joining: Mutex<()>,
-    connections: Mutex<Vec<ConnectionInfo>>,
+    pool: Arc<ConnectionPool>,
 }
 
 /// Downloads a media playlist: segments come down in parallel, each into its own file; a segment the server keeps
@@ -243,6 +231,10 @@ impl StreamDownloader {
         hooks: StreamHooks,
     ) -> Self {
         let count = media.segments.len();
+        let pool = options
+            .pool
+            .clone()
+            .unwrap_or_else(|| ConnectionPool::new(usize::from(options.connections)));
         let resume = options.resume.clone().unwrap_or_default();
         let start_index = resume.segments.min(count);
         let skipped: Vec<usize> = resume.skipped.iter().copied().filter(|i| *i < start_index).collect();
@@ -311,7 +303,7 @@ impl StreamDownloader {
                 merge_done: AtomicU64::new(0),
                 keys: tokio::sync::Mutex::default(),
                 joining: Mutex::new(()),
-                connections: Mutex::new(Vec::new()),
+                pool,
             }),
         }
     }
@@ -396,13 +388,23 @@ impl StreamDownloader {
         }]
     }
 
-    /// What each connection is doing, in connection order.
-    pub fn connection_infos(&self) -> Vec<ConnectionInfo> {
-        self.inner.connections().clone()
+    /// The connections this download's tracks share.
+    pub fn pool(&self) -> Arc<ConnectionPool> {
+        Arc::clone(&self.inner.pool)
     }
 
     pub fn segment_count(&self) -> usize {
         self.inner.media.segments.len()
+    }
+
+    /// Segments downloaded so far, joined or not.
+    pub fn segments_done(&self) -> usize {
+        self.inner
+            .lock()
+            .status
+            .iter()
+            .filter(|s| matches!(s, SegmentStatus::Done | SegmentStatus::Merged))
+            .count()
     }
 
     pub fn stream_segments(&self) -> Vec<StreamSegmentInfo> {
@@ -534,7 +536,7 @@ impl StreamDownloader {
         {
             let file = inner.options.segment_dir.join(INIT);
             if !file.is_file() {
-                let data = inner.fetch(&init.url, init.range, None, None).await?;
+                let data = inner.fetch(&init.url, init.range, None).await?;
                 save(&file, &data)?;
             }
         }
@@ -557,11 +559,9 @@ impl StreamDownloader {
             queue.len()
         };
         let mut workers = JoinSet::new();
-        let count = inner.options.connections.clamp(1, MAX_WORKERS);
-        *inner.connections() = vec![ConnectionInfo::default(); usize::from(count)];
-        for worker in 0..usize::from(count) {
+        for _ in 0..inner.options.connections.clamp(1, MAX_WORKERS) {
             let inner = Arc::clone(inner);
-            workers.spawn(async move { inner.work(worker).await });
+            workers.spawn(async move { inner.work().await });
         }
         let _checkpoint = CheckpointOnDrop(Arc::clone(inner));
         let mut failed_now = 0;
@@ -623,25 +623,6 @@ fn save(file: &Path, data: &[u8]) -> Result<(), DownloadError> {
 }
 
 impl Inner {
-    fn connections(&self) -> MutexGuard<'_, Vec<ConnectionInfo>> {
-        self.connections.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    fn hold(&self, worker: Option<usize>, segment: Option<usize>) {
-        self.connection(worker, |c| {
-            c.segment = segment;
-            c.retry_at = None;
-        });
-    }
-
-    fn connection(&self, worker: Option<usize>, change: impl FnOnce(&mut ConnectionInfo)) {
-        if let Some(w) = worker
-            && let Some(c) = self.connections().get_mut(w)
-        {
-            change(c);
-        }
-    }
-
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -762,14 +743,14 @@ impl Inner {
     }
 
     /// One connection: takes segments until none are left. Returns how many failed and the first such error.
-    async fn work(&self, worker: usize) -> Result<(usize, Option<DownloadError>), DownloadError> {
+    async fn work(&self) -> Result<(usize, Option<DownloadError>), DownloadError> {
         let mut failed = 0;
         let mut first = None;
         loop {
             let Some(index) = self.lock().queue.pop_front() else {
                 return Ok((failed, first));
             };
-            if let Some(error) = self.fetch_segment(index, worker).await? {
+            if let Some(error) = self.fetch_segment(index).await? {
                 failed += 1;
                 first.get_or_insert(error);
             }
@@ -781,10 +762,10 @@ impl Inner {
     }
 
     /// Downloads a segment into its own file. A permanent refusal marks it failed and is returned.
-    async fn fetch_segment(&self, index: usize, worker: usize) -> Result<Option<DownloadError>, DownloadError> {
+    async fn fetch_segment(&self, index: usize) -> Result<Option<DownloadError>, DownloadError> {
         self.lock().status[index] = SegmentStatus::Downloading;
         let segment = &self.media.segments[index];
-        let raw = match self.fetch(&segment.url, segment.range, Some(index), Some(worker)).await {
+        let raw = match self.fetch(&segment.url, segment.range, Some(index)).await {
             Ok(raw) => raw,
             Err(error @ DownloadError::Http { code, .. }) => {
                 let mut st = self.lock();
@@ -825,7 +806,7 @@ impl Inner {
         if let Some(k) = keys.get(uri) {
             return Ok(*k);
         }
-        let data = self.fetch(uri, None, None, None).await?;
+        let data = self.fetch(uri, None, None).await?;
         let k: [u8; 16] = data
             .as_slice()
             .try_into()
@@ -904,26 +885,8 @@ impl Inner {
         original: &str,
         range: Option<ByteRange>,
         index: Option<usize>,
-        worker: Option<usize>,
     ) -> Result<Vec<u8>, DownloadError> {
         let mut attempt = 0;
-        let result = self.fetch_as(original, range, index, worker, &mut attempt).await;
-        self.connection(worker, |c| {
-            c.segment = None;
-            c.requesting = false;
-            c.retry_at = None;
-        });
-        result
-    }
-
-    async fn fetch_as(
-        &self,
-        original: &str,
-        range: Option<ByteRange>,
-        index: Option<usize>,
-        worker: Option<usize>,
-        attempt: &mut u32,
-    ) -> Result<Vec<u8>, DownloadError> {
         loop {
             self.wait_for_network().await;
             let url = index.map_or_else(|| original.to_owned(), |i| self.mirror_url(original, i));
@@ -932,12 +895,7 @@ impl Inner {
             if index.is_some() && !self.media.mirrors.is_empty() && gate.take_recovered() {
                 self.emit(&EngineEvent::MirrorRecovered { host: host.clone() });
             }
-            let slot = self.slot().await;
-            self.hold(worker, index);
-            let permit = match index {
-                Some(i) => Some(gate.acquire(self.gate_priority(i)).await),
-                None => None,
-            };
+            let (permit, slot) = self.take_turn(&gate, index).await;
             self.active.fetch_add(1, Ordering::SeqCst);
             self.lock().sources.entry(host.clone()).or_default().active += 1;
             let guard = Active {
@@ -945,12 +903,14 @@ impl Inner {
                 host: host.clone(),
             };
             let mut received = 0u64;
-            let result = self.request(&url, range, &mut received, worker).await;
-            self.connection(worker, |c| c.requesting = false);
+            let result = self.request(&url, range, &mut received, slot.as_ref()).await;
             let retry_in = match result {
                 Ok(body) => {
                     if index.is_some() {
                         gate.succeeded();
+                        if let Some(slot) = &slot {
+                            slot.update(|s| s.parts += 1);
+                        }
                     } else {
                         self.pending.fetch_sub(signed(received), Ordering::SeqCst);
                     }
@@ -994,17 +954,17 @@ impl Inner {
                         }
                     } else {
                         self.lock().sources.entry(host.clone()).or_default().errors += 1;
-                        *attempt += 1;
-                        if *attempt > self.options.max_retries {
+                        attempt += 1;
+                        if attempt > self.options.max_retries {
                             return Err(error);
                         }
                         self.emit(&EngineEvent::SegmentRetry {
                             segment: index.unwrap_or(0) as u64,
                             message,
-                            attempt: *attempt,
+                            attempt,
                             max_attempts: self.options.max_retries,
                         });
-                        let backoff = Duration::from_secs(1 << (*attempt - 1).min(5)).min(Duration::from_secs(30));
+                        let backoff = Duration::from_secs(1 << (attempt - 1).min(5)).min(Duration::from_secs(30));
                         backoff.max(retry_after.unwrap_or_default())
                     }
                 }
@@ -1019,9 +979,16 @@ impl Inner {
             drop(guard);
             drop(permit);
             drop(slot);
-            self.connection(worker, |c| c.retry_at = Some(Instant::now() + retry_in));
             tokio::time::sleep(retry_in).await;
         }
+    }
+
+    /// Waits for the server's request limit, then for a free connection; a segment waiting on a busy server holds
+    /// no connection, so other tracks can use it.
+    async fn take_turn<'g>(&self, gate: &'g RateGate, index: Option<usize>) -> (Option<GatePermit<'g>>, Option<Slot>) {
+        let Some(i) = index else { return (None, None) };
+        let permit = gate.acquire(self.gate_priority(i)).await;
+        (Some(permit), self.pool.take(self.options.track, i).await)
     }
 
     /// Where segment `index` stands in its track, so tracks with many small segments aren't kept behind one with few
@@ -1032,11 +999,6 @@ impl Inner {
     }
 
     /// A place among the download's requests in flight, when its tracks share them.
-    async fn slot(&self) -> Option<tokio::sync::OwnedSemaphorePermit> {
-        let slots = Arc::clone(self.options.slots.as_ref()?);
-        slots.acquire_owned().await.ok()
-    }
-
     fn report_limit(&self, url: &str, gate: &RateGate, wait: u64, message: String) {
         let free: Vec<String> = if self.mirror_of(url).is_some() {
             self.media
@@ -1071,13 +1033,8 @@ impl Inner {
         url: &str,
         range: Option<ByteRange>,
         received: &mut u64,
-        worker: Option<usize>,
+        slot: Option<&Slot>,
     ) -> Result<Vec<u8>, DownloadError> {
-        self.connection(worker, |c| {
-            c.received = 0;
-            c.expected = None;
-            c.requesting = true;
-        });
         let range = range.map(|(first, last)| RangeRequest::closed(first, last));
         let mut response = self
             .client
@@ -1087,7 +1044,9 @@ impl Inner {
             return Err(headers::error_from_response(response).await);
         }
         let length = response.content_length();
-        self.connection(worker, |c| c.expected = length);
+        if let Some(slot) = slot {
+            slot.update(|s| s.expected = length);
+        }
         let capacity = length.filter(|l| *l <= 64 << 20).unwrap_or(256 * 1024);
         let mut body = Vec::with_capacity(usize::try_from(capacity).unwrap_or(0));
         while let Some(chunk) = response.chunk().await? {
@@ -1097,10 +1056,13 @@ impl Inner {
             body.extend_from_slice(&chunk);
             *received += chunk.len() as u64;
             self.pending.fetch_add(signed(chunk.len() as u64), Ordering::SeqCst);
-            self.connection(worker, |c| {
-                c.received += chunk.len() as u64;
-                c.bytes += chunk.len() as u64;
-            });
+            if let Some(slot) = slot {
+                slot.update(|s| {
+                    s.received += chunk.len() as u64;
+                    s.bytes += chunk.len() as u64;
+                    s.last_data = Some(Instant::now());
+                });
+            }
         }
         Ok(body)
     }

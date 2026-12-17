@@ -29,6 +29,9 @@ pub struct Part {
     pub audio: i32,
     pub segment: i32,
     pub segments: i32,
+    /// For a track: the connections working on it; for a connection: the segments it has downloaded.
+    pub conns: i32,
+    pub parts: i32,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -177,17 +180,12 @@ fn part(index: usize, t: &ThreadStats, running: bool, now: Instant, f: &Formats<
     }
 }
 
-fn connection_part(number: usize, c: &ConnectionStats, tracks: usize, now: Instant, f: &Formats<'_>) -> Part {
-    let (state, value) = match c.state {
-        ThreadState::Receiving => (0, format::speed(c.speed, f.bits, f.decimal)),
-        ThreadState::Refused => (
-            2,
-            c.retry_at
-                .and_then(|at| at.checked_duration_since(now))
-                .filter(|d| d.as_secs() > 0)
-                .map_or_else(String::new, |d| format::duration(d.as_secs(), f.units)),
-        ),
-        _ => (1, String::new()),
+fn connection_part(number: usize, c: &ConnectionStats, tracks: usize, f: &Formats<'_>) -> Part {
+    let busy = c.state != ThreadState::Idle;
+    let state = match c.state {
+        ThreadState::Receiving => 0,
+        ThreadState::Idle => 7,
+        _ => 1,
     };
     let bytes = match c.expected {
         Some(e) if c.received > 0 => format!(
@@ -201,26 +199,40 @@ fn connection_part(number: usize, c: &ConnectionStats, tracks: usize, now: Insta
     Part {
         index: number,
         fraction: c.expected.map_or(0.0, |e| fraction(c.received, e)),
-        known: c.expected.is_some(),
+        known: !busy || c.expected.is_some(),
         state,
-        value,
+        value: if state == 0 {
+            format::speed(c.speed, f.bits, f.decimal)
+        } else {
+            String::new()
+        },
         bytes,
         track: 3,
-        of_track: match (tracks, c.track) {
-            (0 | 1, _) => 0,
-            (_, 0) => 1,
+        of_track: match (busy, tracks, c.track) {
+            (false, ..) | (_, 0 | 1, _) => 0,
+            (_, _, 0) => 1,
             _ => 2,
         },
         audio: i32::try_from(c.track).unwrap_or(0),
-        segment: i32::try_from(c.segment + 1).unwrap_or(0),
+        segment: if busy {
+            i32::try_from(c.segment + 1).unwrap_or(0)
+        } else {
+            0
+        },
         segments: i32::try_from(c.segments).unwrap_or(0),
+        parts: i32::try_from(c.parts).unwrap_or(0),
         ..Part::default()
     }
 }
 
-/// A stream's connections, one row each up to the connection count; free ones wait for a segment.
+/// A stream's tracks, when it has several, and its connections in their fixed places.
 fn stream_connection_parts(p: &mut Parts, live: &LiveStats, threads: &[ThreadStats], now: Instant, f: &Formats<'_>) {
     let tracks = threads.len();
+    let working = |i: usize| {
+        live.stream_connections
+            .iter()
+            .filter(move |c| c.state != ThreadState::Idle && c.track == i)
+    };
     if tracks > 1 {
         p.tracks = threads
             .iter()
@@ -228,18 +240,22 @@ fn stream_connection_parts(p: &mut Parts, live: &LiveStats, threads: &[ThreadSta
             .map(|(i, t)| {
                 let mut row = part(i, t, true, now, f);
                 row.track = if i == 0 { 1 } else { 2 };
-                row.state = if t.state == ThreadState::Done { 6 } else { 0 };
-                let speed: u64 = live
-                    .stream_connections
-                    .iter()
-                    .filter(|c| c.track == i)
-                    .map(|c| c.speed)
-                    .sum();
-                row.value = if row.state == 6 {
-                    String::new()
-                } else {
-                    format::speed(speed, f.bits, f.decimal)
+                let held = t.state == ThreadState::Refused && working(i).next().is_none();
+                row.state = match t.state {
+                    ThreadState::Done => 6,
+                    _ if held => 8,
+                    _ => 0,
                 };
+                row.value = match row.state {
+                    0 => format::speed(working(i).map(|c| c.speed).sum(), f.bits, f.decimal),
+                    8 => row.value,
+                    _ => String::new(),
+                };
+                if let Some(tp) = live.track_parts.get(i) {
+                    row.segment = i32::try_from(tp.done).unwrap_or(0);
+                    row.segments = i32::try_from(tp.segments).unwrap_or(0);
+                }
+                row.conns = i32::try_from(working(i).count()).unwrap_or(0);
                 row
             })
             .collect();
@@ -253,23 +269,13 @@ fn stream_connection_parts(p: &mut Parts, live: &LiveStats, threads: &[ThreadSta
         .iter()
         .filter(|c| c.state == ThreadState::Receiving)
         .count();
-    let count = p.connections.max(1);
+    p.connections = live.stream_connections.len().max(1);
     p.working = live
         .stream_connections
         .iter()
-        .take(count)
         .enumerate()
-        .map(|(i, c)| connection_part(i + 1, c, tracks, now, f))
+        .map(|(i, c)| connection_part(i + 1, c, tracks, f))
         .collect();
-    for i in p.working.len()..count {
-        p.working.push(Part {
-            index: i + 1,
-            known: true,
-            state: 7,
-            track: 3,
-            ..Part::default()
-        });
-    }
 }
 
 fn parts(d: &Download, live: Option<&LiveStats>, now: Instant, f: &Formats<'_>) -> Option<Parts> {
