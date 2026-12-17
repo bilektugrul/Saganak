@@ -183,7 +183,12 @@
     "message": " · $1 new items"
   },
   "deepRunning": {
-    "message": "Scanning linked pages: $1/$2$3 (⇶ to stop)"
+    "message": "Scanning linked pages: $DONE$/$TOTAL$$FOUND$ (⇶ to stop)",
+    "placeholders": {
+      "done": { "content": "$1" },
+      "total": { "content": "$2" },
+      "found": { "content": "$3" }
+    }
   },
   "deepCancelled": {
     "message": "Deep scan stopped: $1 pages$2"

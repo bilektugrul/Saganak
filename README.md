@@ -1,8 +1,8 @@
 # Sağanak
 
-A multi-connection download manager for Android and Windows, with a Firefox extension. It splits files into
-segments and downloads them over many connections at once, resumes where it left off, and tells you plainly what
-went wrong when something does.
+A multi-connection download manager for Android and Windows, with extensions for Firefox and Chromium browsers.
+It splits files into segments and downloads them over many connections at once, resumes where it left off, and
+tells you plainly what went wrong when something does.
 
 [Download the latest release](https://github.com/bilektugrul/Saganak/releases/latest)
 
@@ -31,7 +31,8 @@ went wrong when something does.
 - **Look**: Material 3, dynamic color, System / Light / Dark / AMOLED themes, English and Turkish.
 - **Statistics**: amount downloaded and speed for today, this week, this month, this year and all time.
 - **Firefox extension**: finds the videos, audio, images, streams and files on a page and sends the ones you pick
-  to Sağanak with the page's cookies. See [browser/firefox](browser/firefox/README.md).
+  to Sağanak with the page's cookies. See [browser/firefox](browser/firefox/README.md); the same extension for Chrome,
+  Edge and Brave is built from it ([browser/chromium](browser/chromium/README.md)).
 
 ## Requirements
 
@@ -60,7 +61,7 @@ remux-only build (see `ffmpeg-android/`).
 - `shared/` — code shared by Android and desktop: the Compose UI, download queue, SQLite records, settings and logs.
 - `app/` — the Android app: foreground service, notifications, storage and the in-app browser.
 - `desktop/` — the desktop app: window, tray, the Firefox native messaging bridge and the MSI package.
-- `browser/` — the Firefox extension and its release script.
+- `browser/` — the Firefox extension, its Chromium build and the release scripts.
 
 ## License
 
