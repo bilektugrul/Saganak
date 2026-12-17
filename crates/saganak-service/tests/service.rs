@@ -658,3 +658,34 @@ async fn extra_sources_serving_the_same_file_share_the_download() {
     assert!(log.contains("not used: its bytes differ"), "{log}");
     assert!(mirror.range_requests() > 1, "the source served parts");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_fresh_link_is_matched_to_the_download_it_belongs_to() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = sample_data(30_000);
+    let server = TestServer::start(
+        data.clone(),
+        Config {
+            status: Some(403),
+            ..Config::default()
+        },
+    )
+    .await;
+    let app = start(dir.path(), ONLINE, |s| s.auto_retries = 0);
+    let old = format!("{}?sig=old", server.url());
+    let id = app
+        .service
+        .enqueue(vec![item(&old, "test file.bin", &dir.path().join("out"))])[0]
+        .id;
+    wait_status(&app, id, Status::Failed).await;
+    let fresh = format!("{}?sig=new", server.url());
+    assert_eq!(app.service.expired_match(&fresh).map(|d| d.id), Some(id));
+    assert!(app.service.expired_match(&old).is_none());
+    server.set(|c| c.status = None);
+    assert_eq!(
+        app.service.refresh_link(id, &fresh, false).await,
+        saganak_service::RefreshResult::Ok
+    );
+    let done = wait_status(&app, id, Status::Completed).await;
+    assert_eq!(std::fs::read(done.file_ref.unwrap()).unwrap(), data);
+}

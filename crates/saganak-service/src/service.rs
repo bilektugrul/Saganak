@@ -465,6 +465,26 @@ impl DownloadService {
         inner.pump();
     }
 
+    /// An unfinished download that `url` is likely a fresh link for: one stopped by an expired link first, then any
+    /// paused or failed one for the same file.
+    pub fn expired_match(&self, url: &str) -> Option<Download> {
+        let candidates: Vec<Download> = self
+            .inner
+            .repo
+            .all()
+            .into_iter()
+            .filter(|d| matches!(d.status, Status::Failed | Status::Paused) && d.stream.is_none())
+            .filter(|d| d.same_file_link(url))
+            .collect();
+        let expired = |d: &Download| d.failure.as_ref().is_some_and(|f| f.kind == ErrorKind::LinkExpired);
+        candidates
+            .iter()
+            .rev()
+            .find(|d| expired(d))
+            .or_else(|| candidates.last())
+            .cloned()
+    }
+
     /// Replaces the download's extra sources; a running download picks them up at once.
     pub async fn set_mirrors(&self, id: DownloadId, mirrors: Vec<String>) {
         let inner = &self.inner;

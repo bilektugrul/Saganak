@@ -185,6 +185,30 @@ pub struct Download {
 impl Download {
     pub const DEFAULT_CONNECTIONS: u16 = 8;
 
+    /// Whether `url` looks like a new address for this download's file: the same file at the same place with a new
+    /// query (a fresh signature or token), or the same file name on the same site.
+    pub fn same_file_link(&self, url: &str) -> bool {
+        let (Ok(new), Ok(old)) = (url::Url::parse(url), url::Url::parse(&self.url)) else {
+            return false;
+        };
+        if url == self.url {
+            return false;
+        }
+        let site = |u: &url::Url| {
+            let host = u.host_str().unwrap_or_default();
+            let parts: Vec<&str> = host.rsplit('.').take(2).collect();
+            parts.join(".")
+        };
+        if site(&new) != site(&old) {
+            return false;
+        }
+        if new.path() == old.path() && new.path().len() > 1 {
+            return true;
+        }
+        let name = |u: &url::Url| crate::files::from_url(u.as_str()).filter(|n| n.contains('.'));
+        matches!((name(&new), name(&old)), (Some(a), Some(b)) if a == b)
+    }
+
     /// Web addresses from `text`, one per line or separated by spaces, without the download's own link or repeats.
     pub fn parse_mirrors(&self, text: &str) -> Vec<String> {
         let mut out: Vec<String> = Vec::new();
@@ -256,6 +280,18 @@ mod tests {
     use std::collections::BTreeSet;
 
     use super::*;
+
+    #[test]
+    fn recognises_fresh_links_for_the_same_file() {
+        let d = Download::new("https://cdn1.files.example/dl/movie.mkv?sig=old&exp=1", "movie.mkv", 0);
+        assert!(d.same_file_link("https://cdn1.files.example/dl/movie.mkv?sig=new&exp=2"));
+        assert!(d.same_file_link("https://cdn7.files.example/other/path/movie.mkv?t=9"));
+        assert!(!d.same_file_link("https://cdn1.files.example/dl/movie.mkv?sig=old&exp=1"));
+        assert!(!d.same_file_link("https://cdn1.files.example/dl/other.mkv?sig=new"));
+        assert!(!d.same_file_link("https://elsewhere.test/dl/movie.mkv"));
+        let root = Download::new("https://example.com/?id=1", "f", 0);
+        assert!(!root.same_file_link("https://example.com/?id=2"));
+    }
     use crate::network::NetType;
 
     #[test]
