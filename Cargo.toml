@@ -31,6 +31,9 @@ saganak-engine = { path = "crates/saganak-engine" }
 saganak-media = { path = "crates/saganak-media" }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "http2", "socks", "system-proxy"] }
 bytes = "1"
+flate2 = "1"
+brotli-decompressor = "5"
+zstd = { version = "0.13", default-features = false }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 wreq = { version = "6.0.0-rc.31", default-features = false, features = ["webpki-roots", "tokio-rt", "stream", "socks", "system-proxy"] }
 wreq-util = { version = "3.0.0-rc.14", default-features = false, features = ["emulation"] }

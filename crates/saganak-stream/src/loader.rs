@@ -22,10 +22,11 @@ pub async fn fetch_text(
     options: &RequestOptions,
     accept: impl Fn(&str) -> bool,
 ) -> Result<Option<String>, DownloadError> {
-    let mut response = client.send(client.get(url, options, None)).await?;
+    let mut response = client.send(client.get_compressed(url, options)).await?;
     if !response.status().is_success() {
         return Err(headers::error_from_response(response).await);
     }
+    response.decode_body();
     let mut body = Vec::new();
     let mut checked = false;
     while let Some(chunk) = response.chunk().await? {

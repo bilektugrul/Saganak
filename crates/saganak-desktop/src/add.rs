@@ -389,6 +389,7 @@ mod tests {
             etag: Some("\"v1\"".into()),
             last_modified: None,
             content_encoding: None,
+            decoded: false,
             user_agent: None,
             bounded_ranges: false,
             dropped_referer: false,

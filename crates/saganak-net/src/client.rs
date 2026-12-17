@@ -13,7 +13,7 @@ use saganak_domain::request::RequestOptions;
 use saganak_domain::settings::DnsMode;
 
 use crate::dns::FallbackResolver;
-use crate::error::DownloadError;
+use crate::error::{DownloadError, NetCause};
 
 /// The proxy for an address, or `None` to connect directly.
 pub type ProxyLookup = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
@@ -168,6 +168,20 @@ impl HttpClient {
         cfg!(feature = "browser-tls")
     }
 
+    /// A GET that takes a compressed reply, for text read whole (playlists, pages); undo it with
+    /// [`Response::decode_body`].
+    pub fn get_compressed(&self, url: &str, options: &RequestOptions) -> Request {
+        let mut request = self.get(url, options, None);
+        let value = HeaderValue::from_static(crate::decode::Encoding::ACCEPTED);
+        request.0 = match request.0 {
+            RequestKind::Plain(b) => RequestKind::Plain(b.header(ACCEPT_ENCODING, value)),
+            #[cfg(feature = "browser-tls")]
+            RequestKind::Browser(b) => RequestKind::Browser(b.header(ACCEPT_ENCODING, value)),
+            other @ RequestKind::Failed(_) => other,
+        };
+        request
+    }
+
     /// A GET with the download's identity, referrer, cookies, credentials and headers. Compression is turned off so
     /// sizes and byte positions match the file.
     pub fn get(&self, url: &str, options: &RequestOptions, range: Option<&RangeRequest>) -> Request {
@@ -215,6 +229,8 @@ impl HttpClient {
                     status: response.status(),
                     url: response.url().to_string(),
                     body: Body::Plain(response),
+                    decoder: None,
+                    ended: false,
                 })
             }
             #[cfg(feature = "browser-tls")]
@@ -234,6 +250,8 @@ impl HttpClient {
                             r.map_err(DownloadError::from)
                         })),
                     },
+                    decoder: None,
+                    ended: false,
                 })
             }
             RequestKind::Failed(e) => Err(e),
@@ -320,6 +338,8 @@ pub struct Response {
     status: StatusCode,
     url: String,
     body: Body,
+    decoder: Option<crate::decode::Decoder>,
+    ended: bool,
 }
 
 type ByteStream = std::pin::Pin<Box<dyn futures_util::Stream<Item = Result<Bytes, DownloadError>> + Send>>;
@@ -367,8 +387,62 @@ impl Response {
         Ok(all)
     }
 
+    /// The body's `Content-Encoding`, when it's one this can undo.
+    pub fn encoding(&self) -> Option<crate::decode::Encoding> {
+        self.headers()
+            .get(reqwest::header::CONTENT_ENCODING)
+            .and_then(|v| v.to_str().ok())
+            .and_then(crate::decode::Encoding::from_header)
+    }
+
+    /// Undoes the body's `Content-Encoding` from here on, so [`Self::chunk`] gives the real bytes. Returns whether it
+    /// will.
+    pub fn decode_body(&mut self) -> bool {
+        if self.decoder.is_none()
+            && let Some(encoding) = self.encoding()
+        {
+            self.decoder = crate::decode::Decoder::new(encoding).ok();
+        }
+        self.decoder.is_some()
+    }
+
     /// The next piece of the body; `None` at its end.
     pub async fn chunk(&mut self) -> Result<Option<Bytes>, DownloadError> {
+        if self.decoder.is_none() {
+            return self.raw_chunk().await;
+        }
+        loop {
+            if self.ended {
+                return Ok(None);
+            }
+            let Some(raw) = self.raw_chunk().await? else {
+                self.ended = true;
+                let rest = self
+                    .decoder
+                    .take()
+                    .map(crate::decode::Decoder::finish)
+                    .transpose()
+                    .map_err(|e| DownloadError::network(format!("Could not decode the reply: {e}"), NetCause::Closed))?
+                    .unwrap_or_default();
+                return Ok((!rest.is_empty()).then(|| Bytes::from(rest)));
+            };
+            let decoder = self
+                .decoder
+                .as_mut()
+                .ok_or_else(|| DownloadError::Unknown("decoder".into()))?;
+            let out = decoder
+                .push(&raw)
+                .map_err(|e| DownloadError::network(format!("Could not decode the reply: {e}"), NetCause::Closed))?;
+            if !out.is_empty() {
+                return Ok(Some(Bytes::from(out)));
+            }
+        }
+    }
+
+    async fn raw_chunk(&mut self) -> Result<Option<Bytes>, DownloadError> {
+        if self.ended {
+            return Ok(None);
+        }
         match &mut self.body {
             Body::Plain(r) => Ok(r.chunk().await?),
             Body::Browser { stream, .. } => {

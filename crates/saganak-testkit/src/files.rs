@@ -18,6 +18,8 @@ pub struct Reply {
     pub content_type: &'static str,
     /// A wait before the reply is sent.
     pub delay: Duration,
+    /// Sent as `Content-Encoding`; the body is served as given.
+    pub encoding: Option<&'static str>,
 }
 
 impl Reply {
@@ -27,6 +29,7 @@ impl Reply {
             body: Vec::new(),
             content_type: "text/plain",
             delay: Duration::ZERO,
+            encoding: None,
         }
     }
 
@@ -36,6 +39,7 @@ impl Reply {
             body,
             content_type: "application/octet-stream",
             delay: Duration::ZERO,
+            encoding: None,
         }
     }
 }
@@ -210,6 +214,9 @@ async fn serve(inner: &Inner, socket: TcpStream) -> std::io::Result<()> {
     };
     let mut text = format!("HTTP/1.1 {status} {reason}\r\nContent-Type: {}\r\n", reply.content_type);
     text.push_str(&head);
+    if let Some(encoding) = reply.encoding {
+        let _ = write!(text, "Content-Encoding: {encoding}\r\n");
+    }
     let _ = write!(text, "Content-Length: {}\r\nConnection: close\r\n\r\n", body.len());
     out.write_all(text.as_bytes()).await?;
     out.write_all(body).await?;

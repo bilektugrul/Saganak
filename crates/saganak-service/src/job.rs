@@ -665,6 +665,7 @@ impl Inner {
         spec.last_modified.clone_from(&d.last_modified);
         spec.connections = connections;
         spec.mirrors = self.checked_mirrors(&d).await;
+        spec.file_name = Some(d.file_name.clone());
         if self.hosts.bounded(&url) {
             spec.bounded_chunk = Some(BOUNDED_CHUNK);
             self.log.say(

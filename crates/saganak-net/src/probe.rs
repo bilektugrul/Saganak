@@ -11,6 +11,7 @@ use crate::headers::{self, content_range, text};
 
 /// What a link turned out to be.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[allow(clippy::struct_excessive_bools)]
 pub struct ProbeResult {
     pub request_url: String,
     /// The address after redirects.
@@ -23,6 +24,8 @@ pub struct ProbeResult {
     pub etag: Option<String>,
     pub last_modified: Option<String>,
     pub content_encoding: Option<String>,
+    /// The body comes compressed and the download undoes it, so its real size isn't known up front.
+    pub decoded: bool,
     /// The server refused the given identity but took this one; the download must use it too.
     pub user_agent: Option<String>,
     /// The server sends a page instead of the file when asked for all of it, but serves bounded ranges (Google Drive
@@ -132,6 +135,15 @@ impl Prober {
     }
 
     async fn probe_once(&self, url: &str, options: &RequestOptions) -> Result<ProbeResult, DownloadError> {
+        let mut result = self.probe_reply(url, options).await?;
+        if result.decoded {
+            result.content_length = None;
+            result.resume_support = ResumeSupport::NotSupported;
+        }
+        Ok(result)
+    }
+
+    async fn probe_reply(&self, url: &str, options: &RequestOptions) -> Result<ProbeResult, DownloadError> {
         let response = self.fetch(url, options, Some(&RangeRequest::open(0))).await?;
         let code = response.status().as_u16();
         if code == 416 {
@@ -227,9 +239,13 @@ fn describe(request_url: &str, response: &Response) -> ProbeResult {
     let final_url = response.url().to_owned();
     let mime = text(h, CONTENT_TYPE);
     let disposition = h.get(CONTENT_DISPOSITION).map(reqwest::header::HeaderValue::as_bytes);
+    let file_name = files::resolve(disposition, &final_url, mime.as_deref());
+    // A reply the download will decode is longer than its Content-Length and can't be continued by range.
+    let decoded = response.encoding().is_some_and(|e| !e.is_file_format(&file_name));
     ProbeResult {
         request_url: request_url.to_owned(),
-        file_name: files::resolve(disposition, &final_url, mime.as_deref()),
+        file_name,
+        decoded,
         final_url,
         http_code: response.status().as_u16(),
         content_length: None,

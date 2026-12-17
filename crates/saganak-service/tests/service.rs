@@ -946,3 +946,55 @@ async fn output_settings_cut_streams_and_convert_files() {
     assert!((length - 6.0).abs() < 0.5, "{length}");
     assert!(log_text(&app).await.contains("MP3"));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn undoes_compressed_replies_but_keeps_archives() {
+    use std::io::Write;
+    let dir = tempfile::tempdir().unwrap();
+    let plain: Vec<u8> = (0..300_000u32).flat_map(|i| (i % 97).to_le_bytes()).collect();
+    let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+    gz.write_all(&plain).unwrap();
+    let packed = gz.finish().unwrap();
+    let zst = zstd::encode_all(plain.as_slice(), 3).unwrap();
+    let server = FileServer::start().await;
+    server.put("/data.json", packed.clone());
+    server.put("/data.tar.gz", packed.clone());
+    server.put("/log.txt", zst);
+    server.route("/", |path, file| {
+        let encoding = if path.contains(".txt") { "zstd" } else { "gzip" };
+        file.map_or_else(
+            || Reply::status(404),
+            |body| Reply {
+                encoding: Some(encoding),
+                ..Reply::ok(body)
+            },
+        )
+    });
+    let out = dir.path().join("out");
+    let app = start(dir.path(), ONLINE, |_| {});
+    let base = server.base();
+    let ids: Vec<DownloadId> = app
+        .service
+        .enqueue(vec![
+            item(&format!("{base}/data.json"), "data.json", &out),
+            item(&format!("{base}/data.tar.gz"), "data.tar.gz", &out),
+            item(&format!("{base}/log.txt"), "log.txt", &out),
+        ])
+        .iter()
+        .map(|d| d.id)
+        .collect();
+    for id in &ids {
+        wait_status(&app, *id, Status::Completed).await;
+    }
+    let got = std::fs::read(out.join("data.json")).unwrap();
+    assert_eq!(
+        got.len(),
+        plain.len(),
+        "gzip undone (packed {}) log: {}",
+        packed.len(),
+        log_text(&app).await
+    );
+    assert_eq!(got, plain, "gzip undone");
+    assert_eq!(std::fs::read(out.join("data.tar.gz")).unwrap(), packed, "archive kept");
+    assert_eq!(std::fs::read(out.join("log.txt")).unwrap(), plain, "zstd undone");
+}

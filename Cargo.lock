@@ -4867,7 +4867,9 @@ dependencies = [
 name = "saganak-net"
 version = "0.5.0"
 dependencies = [
+ "brotli-decompressor",
  "bytes",
+ "flate2",
  "futures-util",
  "httpdate",
  "reqwest",
@@ -4879,6 +4881,7 @@ dependencies = [
  "url",
  "wreq",
  "wreq-util",
+ "zstd",
 ]
 
 [[package]]
@@ -4894,6 +4897,7 @@ dependencies = [
 name = "saganak-service"
 version = "0.5.0"
 dependencies = [
+ "flate2",
  "jiff",
  "md-5",
  "regex",
@@ -4913,6 +4917,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "url",
+ "zstd",
 ]
 
 [[package]]

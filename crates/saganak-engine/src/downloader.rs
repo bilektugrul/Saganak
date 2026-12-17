@@ -52,6 +52,8 @@ pub struct DownloadSpec {
     pub bounded_chunk: Option<u64>,
     /// Other addresses already checked to serve the same file; requests are spread over them.
     pub mirrors: Vec<Source>,
+    /// The file's name; a compressed reply is kept as it is when the name says it is the archive itself.
+    pub file_name: Option<String>,
 }
 
 impl DownloadSpec {
@@ -68,6 +70,7 @@ impl DownloadSpec {
             max_retries: 8,
             bounded_chunk: None,
             mirrors: Vec::new(),
+            file_name: None,
         }
     }
 
@@ -976,7 +979,16 @@ impl Shared {
                 self.shrink_chunk(asked)?;
                 return Ok(false);
             }
-            200 => self.check_whole(start, &response, sent_range)?,
+            200 => {
+                // A compressed whole reply is undone as it's read; its Content-Length is the compressed size.
+                let decoded = !self.spec.can_segment()
+                    && from == 0
+                    && response
+                        .encoding()
+                        .is_some_and(|e| !self.spec.file_name.as_deref().is_some_and(|n| e.is_file_format(n)))
+                    && response.decode_body();
+                self.check_whole(start, &response, sent_range, decoded)?
+            }
             416 => {
                 let mut st = self.lock();
                 if st.known_total.is_some_and(|total| from >= total)
@@ -1043,7 +1055,13 @@ impl Shared {
     }
 
     /// Checks a 200 reply; returns whether it runs to the end of the file.
-    fn check_whole(&self, start: u64, response: &Response, sent_range: bool) -> Result<bool, DownloadError> {
+    fn check_whole(
+        &self,
+        start: u64,
+        response: &Response,
+        sent_range: bool,
+        decoded: bool,
+    ) -> Result<bool, DownloadError> {
         if sent_range {
             if self.spec.can_segment() && self.lock().plan.segs.len() > 1 {
                 return Err(if self.spec.etag.is_some() || self.spec.last_modified.is_some() {
@@ -1058,7 +1076,7 @@ impl Shared {
                 self.reset_to_start(start);
             }
         }
-        let length = response.content_length().filter(|l| *l > 0);
+        let length = response.content_length().filter(|l| *l > 0 && !decoded);
         if let (Some(total), Some(length)) = (self.spec.total, length)
             && total != length
         {
