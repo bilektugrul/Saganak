@@ -829,8 +829,9 @@ private fun StreamPartsTable(tracks: List<ThreadStats>, connections: List<Stream
                     StreamRow(
                         label = if (i == 0) stringResource(Res.string.stream_video) else stringResource(Res.string.stream_audio, i),
                         fraction = if (len > 0) s.downloaded.toFloat() / len else -1f,
-                        status = if (t.state == ThreadState.DONE) stringResource(Res.string.thread_done) else "",
-                        statusColor = colors.onSurfaceVariant,
+                        status = if (t.state == ThreadState.DONE) stringResource(Res.string.thread_done)
+                        else speedText(connections.filter { it.track == i }.sumOf { it.speed }),
+                        statusColor = if (t.state == ThreadState.DONE) colors.onSurfaceVariant else colors.primary,
                         bytes = if (len > 0) Format.bytes(s.downloaded) + " / " + Format.bytes(len) else Format.bytes(s.downloaded),
                     )
                 }

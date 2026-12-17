@@ -229,7 +229,17 @@ fn stream_connection_parts(p: &mut Parts, live: &LiveStats, threads: &[ThreadSta
                 let mut row = part(i, t, true, now, f);
                 row.track = if i == 0 { 1 } else { 2 };
                 row.state = if t.state == ThreadState::Done { 6 } else { 0 };
-                row.value = String::new();
+                let speed: u64 = live
+                    .stream_connections
+                    .iter()
+                    .filter(|c| c.track == i)
+                    .map(|c| c.speed)
+                    .sum();
+                row.value = if row.state == 6 {
+                    String::new()
+                } else {
+                    format::speed(speed, f.bits, f.decimal)
+                };
                 row
             })
             .collect();
