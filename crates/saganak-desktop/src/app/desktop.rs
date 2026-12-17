@@ -105,6 +105,10 @@ impl Presenter {
             }
             Message::OpenPage(page) => {
                 self.show_window();
+                if page.focus.as_deref() == Some("links") {
+                    self.open_collector(Some(page.page));
+                    return;
+                }
                 let mut request: crate::adding::Request = page.add().request().unwrap_or_default().into();
                 request.page = Some(page.page.clone());
                 request.focus_clip = page.focus.as_deref() == Some("clip");

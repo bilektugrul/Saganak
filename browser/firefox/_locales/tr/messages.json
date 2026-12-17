@@ -59,6 +59,9 @@
   "menuPhone": {
     "message": "Telefona gönder"
   },
+  "menuCollectLinks": {
+    "message": "Sayfadaki bütün bağlantıları topla"
+  },
   "menuGrabPage": {
     "message": "Sayfadaki tüm medyayı yakala"
   },

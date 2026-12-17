@@ -1,7 +1,6 @@
 //! The link collector: reads a page, lists the files it links to and hands the picked ones to the add window.
 
 use std::cell::RefCell;
-use std::rc::Rc;
 
 use saganak_domain::files::FileCategory;
 use saganak_domain::request::RequestOptions;
@@ -51,7 +50,7 @@ impl Found {
 }
 
 impl Presenter {
-    pub(super) fn open_collector(self: &Rc<Self>, page: Option<String>) {
+    pub(super) fn open_collector(&self, page: Option<String>) {
         let Some(w) = self.window() else { return };
         let c = w.global::<CollectorState>();
         c.set_open(true);
@@ -61,7 +60,7 @@ impl Presenter {
         }
     }
 
-    pub(super) fn collect_links(self: &Rc<Self>) {
+    pub(super) fn collect_links(&self) {
         let Some(w) = self.window() else { return };
         let c = w.global::<CollectorState>();
         let page = c.get_page().trim().to_owned();

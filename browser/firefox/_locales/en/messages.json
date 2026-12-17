@@ -59,6 +59,9 @@
   "menuPhone": {
     "message": "Send to phone"
   },
+  "menuCollectLinks": {
+    "message": "Collect all links on the page"
+  },
   "menuGrabPage": {
     "message": "Grab all media on the page"
   },

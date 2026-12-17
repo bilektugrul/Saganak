@@ -795,6 +795,19 @@ async function overlayOpenPage(tabId, msg) {
   }
 }
 
+// Opens the app's link collector for the page.
+async function collectLinks(tab) {
+  if (!tab || !/^(https?|ftp):/.test(tab.url || "")) return { ok: false, error: UNRESOLVED };
+  try {
+    const res = await browser.runtime.sendNativeMessage(NATIVE_HOST, {
+      type: "openPage", page: tab.url, title: tab.title || null, userAgent: navigator.userAgent, items: [], focus: "links",
+    });
+    return { ok: !!(res && res.ok), error: res && res.ok ? null : i18n("errAppRefused") };
+  } catch (e) {
+    return { ok: false, error: (e && e.message) || String(e) };
+  }
+}
+
 // What the app's ffmpeg can make, asked now and then; unknown (null) while the app isn't running.
 let appCapabilities = { value: null, at: 0 };
 
@@ -940,6 +953,7 @@ async function buildMenus() {
     browser.menus.create({ id: "saganak-phone-media", title: i18n("menuPhone"), contexts: ["image", "video", "audio"] });
   }
   browser.menus.create({ id: "saganak-page", title: i18n("menuGrabPage"), contexts: ["page"] });
+  browser.menus.create({ id: "saganak-links", title: i18n("menuCollectLinks"), contexts: ["page"] });
 }
 
 // Firefox on Android has no context menu.
@@ -950,6 +964,10 @@ if (browser.menus) {
 }
 
 function onMenuClicked(info, tab) {
+  if (info.menuItemId === "saganak-links") {
+    collectLinks(tab).catch(() => {});
+    return;
+  }
   if (info.menuItemId === "saganak-page") {
     // A popup can only open inside a user action, without waiting.
     browser.action.openPopup().catch(() => {});
