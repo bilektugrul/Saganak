@@ -1,5 +1,6 @@
 //! What one download goes through: probe, download, finish, with retries and waiting for the network.
 
+use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::sync::Arc;
 use std::time::Duration;
@@ -10,13 +11,15 @@ use saganak_domain::files;
 use saganak_domain::log::{LogCategory, LogLevel};
 use saganak_domain::network::{NetType, NetworkRule};
 use saganak_domain::segments::{self, SegmentState};
-use saganak_engine::{DownloadSpec, DownloaderOptions, EngineEvent, Hooks, SegmentedDownloader, Sink, now_ms};
+use saganak_engine::{
+    DownloadSpec, DownloaderOptions, EngineEvent, Hooks, SegmentedDownloader, Sink, SpeedMeter, now_ms,
+};
 use saganak_net::{DownloadError, ProbeResult};
-use saganak_stream::{Stream, StreamProgress, dash, hls};
+use saganak_stream::{Stream, StreamDownloader, StreamProgress, dash, hls};
 use tokio::sync::watch;
 
 use crate::checksum::compute;
-use crate::events::{LiveStats, MergeStage, ThreadState, ThreadStats};
+use crate::events::{ConnectionStats, LiveStats, MergeStage, ThreadState, ThreadStats};
 use crate::run::{AbortOnDrop, Active, MergeTracker, Run, StreamTracks};
 use crate::service::{Inner, stream_choice};
 
@@ -1051,17 +1054,7 @@ impl Inner {
         let threads: Vec<ThreadStats> = infos
             .iter()
             .map(|(key, info)| {
-                let state = if info.state.is_done() {
-                    ThreadState::Done
-                } else if info.connected {
-                    ThreadState::Receiving
-                } else if info.active && info.last_error.is_none() {
-                    ThreadState::Connecting
-                } else if info.last_error.is_some() {
-                    ThreadState::Refused
-                } else {
-                    ThreadState::Idle
-                };
+                let state = thread_state(info);
                 let sampled = s
                     .thread_meters
                     .entry(*key)
@@ -1077,6 +1070,10 @@ impl Inner {
                 }
             })
             .collect();
+        let stream_connections = match &active {
+            Active::Stream(st) => stream_connections(&st.downloaders, &mut s.connection_meters, now),
+            _ => Vec::new(),
+        };
         let merge = s.merge.clone();
         if let (Some(m), Some((done, all))) = (&merge, joining)
             && m.stage() == MergeStage::Joining
@@ -1108,6 +1105,7 @@ impl Inner {
             merge: merge.map(|m| m.snapshot()),
             recording_ms,
             active_ms: run.active_ms(),
+            stream_connections,
         };
         self.live.send_modify(|map| {
             map.insert(run.id, live);
@@ -1242,5 +1240,64 @@ impl Inner {
                 Some(&detail),
             );
         }
+    }
+}
+
+fn stream_connections(
+    downloaders: &[Arc<StreamDownloader>],
+    meters: &mut HashMap<u64, SpeedMeter>,
+    now: u64,
+) -> Vec<ConnectionStats> {
+    let mut keys = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for (track, dl) in downloaders.iter().enumerate() {
+        let segments = dl.segment_count();
+        for (worker, c) in dl.connection_infos().into_iter().enumerate() {
+            let key = (track as u64) << 32 | worker as u64;
+            keys.insert(key);
+            let sampled = meters.entry(key).or_default().sample(c.bytes, now);
+            let Some(segment) = c.segment else { continue };
+            let state = if c.requesting && c.received > 0 {
+                ThreadState::Receiving
+            } else if c.retry_at.is_some() {
+                ThreadState::Refused
+            } else {
+                ThreadState::Connecting
+            };
+            out.push(ConnectionStats {
+                track,
+                segment,
+                segments,
+                received: c.received,
+                expected: c.expected,
+                speed: if state == ThreadState::Receiving { sampled } else { 0 },
+                state,
+                retry_at: c.retry_at,
+            });
+        }
+    }
+    meters.retain(|k, _| keys.contains(k));
+    out.sort_by_key(|c| {
+        (
+            c.state != ThreadState::Receiving,
+            c.state == ThreadState::Refused,
+            c.track,
+            c.segment,
+        )
+    });
+    out
+}
+
+fn thread_state(info: &saganak_engine::SegmentInfo) -> ThreadState {
+    if info.state.is_done() {
+        ThreadState::Done
+    } else if info.connected {
+        ThreadState::Receiving
+    } else if info.active && info.last_error.is_none() {
+        ThreadState::Connecting
+    } else if info.last_error.is_some() {
+        ThreadState::Refused
+    } else {
+        ThreadState::Idle
     }
 }

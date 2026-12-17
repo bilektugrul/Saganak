@@ -412,6 +412,81 @@ fn render_detail_log(app: &AppWindow, window: &MinimalSoftwareWindow) {
     ds.set_log_rows(ModelRc::default());
 }
 
+fn render_stream_connections(app: &AppWindow, window: &MinimalSoftwareWindow, f: &Formats<'_>) {
+    use saganak_service::{ConnectionStats, ThreadState, ThreadStats};
+    let mut d = item(
+        3,
+        "Bones 1.Sezon 1.Bölüm (1080p).mp4",
+        Status::Downloading,
+        1_400 << 20,
+        870 << 20,
+    );
+    d.connections = 8;
+    d.mime_type = Some(saganak_stream::hls::MIME.to_owned());
+    let track = |size: u64, got: u64| ThreadStats {
+        segment: SegmentState {
+            start: 0,
+            end: Some(size - 1),
+            position: got,
+        },
+        speed: 0,
+        state: ThreadState::Receiving,
+        error: None,
+        retry_at: None,
+        worker: None,
+    };
+    let threads = vec![
+        track(1_310 << 20, 820 << 20),
+        track(44 << 20, 21 << 20),
+        track(44 << 20, 20 << 20),
+    ];
+    let conn =
+        |track: usize, segment: usize, segments: usize, received: u64, expected: u64, speed: u64| ConnectionStats {
+            track,
+            segment,
+            segments,
+            received,
+            expected: Some(expected),
+            speed,
+            state: ThreadState::Receiving,
+            retry_at: None,
+        };
+    let mut stream_connections = vec![
+        conn(0, 157, 255, 3 << 20, 5 << 20, 6 << 20),
+        conn(0, 158, 255, 1 << 20, 5 << 20, 5 << 20),
+        conn(0, 159, 255, 512 << 10, 6 << 20, 4 << 20),
+        conn(1, 409, 850, 30 << 10, 52 << 10, 90 << 10),
+        conn(2, 402, 850, 12 << 10, 52 << 10, 80 << 10),
+    ];
+    stream_connections.push(ConnectionStats {
+        state: ThreadState::Connecting,
+        received: 0,
+        speed: 0,
+        ..conn(1, 410, 850, 0, 52 << 10, 0)
+    });
+    let live = LiveStats {
+        downloaded: 870 << 20,
+        total: Some(1_400 << 20),
+        speed: 16 << 20,
+        eta: Some(35),
+        connections: 6,
+        history: (0..40u64).map(|i| (10 + (i * 7) % 9) << 20).collect(),
+        threads,
+        stream_connections,
+        ..LiveStats::default()
+    };
+    show(app, &[(d.clone(), Some(live.clone()))], ',', f.units);
+    app.set_selected_id(3);
+    fill(
+        &app.global::<DetailState>(),
+        &d,
+        Some(&live),
+        f,
+        r"C:\Users\Ali\Downloads\Sağanak",
+    );
+    save(window, "details-stream-connections.png", 1180, 1500);
+}
+
 fn render_details(app: &AppWindow, window: &MinimalSoftwareWindow) {
     slint::select_bundled_translation("tr").unwrap();
     apply_settings(
@@ -503,6 +578,7 @@ fn render_details(app: &AppWindow, window: &MinimalSoftwareWindow) {
         r"C:\Users\Ali\Downloads\Sağanak",
     );
     save(window, "details-running.png", 1180, 1000);
+    render_stream_connections(app, window, &f);
     render_detail_log(app, window);
     app.set_mirrors_text("https://mirror-1.example/ubuntu.iso\nhttps://mirror-2.example/ubuntu.iso".into());
     app.set_editing_mirrors(true);

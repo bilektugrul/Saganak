@@ -11,6 +11,7 @@ import dev.saganak.core.ffi.FfiStream
 import dev.saganak.core.ffi.FfiStreamChoice
 import dev.saganak.core.ffi.FfiStreamTrack
 import dev.saganak.core.ffi.FfiSubtitle
+import dev.saganak.core.ffi.FfiConnection
 import dev.saganak.core.ffi.FfiThread
 import dev.saganak.core.ffi.FfiTrack
 import dev.saganak.data.DownloadItem
@@ -160,6 +161,17 @@ private fun FfiThread.toThread() = ThreadStats(
     retryAt = if (retryInMs > 0) System.currentTimeMillis() + retryInMs else 0,
 )
 
+private fun FfiConnection.toConnection() = StreamConnection(
+    track = track,
+    segment = segment,
+    segments = segments,
+    received = received,
+    expected = expected,
+    speed = speed,
+    state = enumOf(state, ThreadState.CONNECTING),
+    retryAt = if (retryInMs > 0) System.currentTimeMillis() + retryInMs else 0,
+)
+
 private fun FfiMerge.toMerge() = MergeProgress(
     stage = enumOf(stage, MergeStage.JOINING),
     stages = stages.map { enumOf(it, MergeStage.JOINING) },
@@ -188,6 +200,7 @@ fun FfiLive.toLive() = LiveStats(
     merge = merge?.toMerge(),
     recordingMs = recordingMs,
     average = average,
+    streamConnections = streamConnections.map { it.toConnection() },
 )
 
 fun FfiProbe.toProbe(requestUrl: String) = ProbeResult(

@@ -795,4 +795,8 @@
     </plurals>
     <string name="settings_join_early">Join streams while downloading</string>
     <string name="settings_join_early_desc">Adds a stream's parts to its file as they arrive, so the download finishes almost right after the last part instead of joining everything at the end; the parts also don't take up space twice. Turn it off to keep every part in its own file until the end.</string>
+    <string name="parts_tracks">Tracks</string>
+    <string name="parts_connections">Connections</string>
+    <string name="parts_segment_of">part %1$d / %2$d</string>
+    <string name="parts_waiting_for_segment">Waiting for a part</string>
 </resources>

@@ -22,7 +22,7 @@ mod zip;
 
 pub use backup::BackupError;
 pub use checksum::compute as compute_checksum;
-pub use events::{LiveStats, MergeProgress, MergeStage, ServiceEvent, ThreadState, ThreadStats};
+pub use events::{ConnectionStats, LiveStats, MergeProgress, MergeStage, ServiceEvent, ThreadState, ThreadStats};
 pub use hosts::ServerRecord;
 pub use logger::{Logger, mask, mask_url};
 pub use page::PageLink;

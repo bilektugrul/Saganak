@@ -12,7 +12,7 @@ use saganak_domain::network::{NetType, NetworkRule};
 use saganak_domain::output::{ChapterMode, Clip, Container, OutputSpec};
 use saganak_domain::request::{RequestOptions, StreamChoice, Subtitle};
 use saganak_domain::segments::SegmentState;
-use saganak_service::{LiveStats, MergeProgress, StreamTrackView, ThreadStats};
+use saganak_service::{ConnectionStats, LiveStats, MergeProgress, StreamTrackView, ThreadStats};
 
 pub(crate) fn int(value: u64) -> i64 {
     i64::try_from(value).unwrap_or(i64::MAX)
@@ -556,6 +556,40 @@ impl From<&ThreadStats> for FfiThread {
     }
 }
 
+/// One connection of a stream download.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiConnection {
+    /// The track it works for, from 0.
+    pub track: i32,
+    /// The segment it fetches, from 1, of `segments`.
+    pub segment: i32,
+    pub segments: i32,
+    pub received: i64,
+    /// -1 when unknown.
+    pub expected: i64,
+    pub speed: i64,
+    /// RECEIVING, CONNECTING or REFUSED.
+    pub state: String,
+    pub retry_in_ms: i64,
+}
+
+impl From<&ConnectionStats> for FfiConnection {
+    fn from(c: &ConnectionStats) -> Self {
+        Self {
+            track: i32::try_from(c.track).unwrap_or(0),
+            segment: i32::try_from(c.segment + 1).unwrap_or(0),
+            segments: i32::try_from(c.segments).unwrap_or(0),
+            received: int(c.received),
+            expected: c.expected.map_or(-1, int),
+            speed: int(c.speed),
+            state: format!("{:?}", c.state).to_uppercase(),
+            retry_in_ms: c.retry_at.map_or(0, |at| {
+                i64::try_from(at.saturating_duration_since(std::time::Instant::now()).as_millis()).unwrap_or(0)
+            }),
+        }
+    }
+}
+
 #[derive(Clone, Debug, uniffi::Record)]
 pub struct FfiMerge {
     /// JOINING, SUBTITLES, MUXING, FINALIZING or SAVING.
@@ -612,6 +646,8 @@ pub struct FfiLive {
     pub recording_ms: i64,
     /// Average speed over the time spent downloading; 0 until a second has passed.
     pub average: i64,
+    /// A stream's connections that hold a segment, those receiving first.
+    pub stream_connections: Vec<FfiConnection>,
 }
 
 impl FfiLive {
@@ -635,6 +671,7 @@ impl FfiLive {
             } else {
                 0
             },
+            stream_connections: l.stream_connections.iter().map(Into::into).collect(),
         }
     }
 }

@@ -20,6 +20,7 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -103,6 +104,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.animation.animateContentSize
 import dev.saganak.core.RefreshResult
 import dev.saganak.core.ThreadState
+import dev.saganak.core.StreamConnection
 import dev.saganak.core.ThreadStats
 import dev.saganak.data.DownloadItem
 import dev.saganak.data.DownloadStatus
@@ -260,7 +262,9 @@ fun DetailScreen(
                     ?: item.segmentStates.sortedBy { it.start }.map {
                         ThreadStats(it, 0, if (it.done) ThreadState.DONE else ThreadState.IDLE)
                     }
-                if (threads.isNotEmpty()) PartsTable(
+                val streamLive = live?.takeIf { it.merge == null && item.isStream() }
+                if (streamLive != null && threads.isNotEmpty()) StreamPartsTable(threads, streamLive.streamConnections, item.connections)
+                else if (threads.isNotEmpty()) PartsTable(
                     threads, connections = if (item.singleReason() != null || live?.rangeThrottled == true) 1 else item.connections,
                     running = live != null, serverLimit = live?.serverLimit ?: 0, rangeThrottled = live?.rangeThrottled == true,
                 )
@@ -798,6 +802,93 @@ private fun PartsTable(threads: List<ThreadStats>, connections: Int, running: Bo
                     )
                 }
             }
+        }
+    }
+}
+
+private fun DownloadItem.isStream() =
+    stream != null || mimeType == "application/vnd.apple.mpegurl" || mimeType == "application/dash+xml"
+
+/** A stream's tracks (when it has several) and one row per connection, showing the segment each one fetches. */
+@Composable
+private fun StreamPartsTable(tracks: List<ThreadStats>, connections: List<StreamConnection>, count: Int) {
+    val colors = MaterialTheme.colorScheme
+    val receiving = connections.count { it.state == ThreadState.RECEIVING }
+    val rows = connections.take(count.coerceAtLeast(1))
+    Card(colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 40.dp)) {
+                Text(stringResource(Res.string.detail_segments), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text(stringResource(Res.string.threads_active, receiving, count), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+            }
+            if (tracks.size > 1) {
+                Text(stringResource(Res.string.parts_tracks), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                tracks.forEachIndexed { i, t ->
+                    val s = t.segment
+                    val len = if (s.end >= 0) s.end - s.start + 1 else -1L
+                    StreamRow(
+                        label = if (i == 0) stringResource(Res.string.stream_video) else stringResource(Res.string.stream_audio, i),
+                        fraction = if (len > 0) s.downloaded.toFloat() / len else -1f,
+                        status = if (t.state == ThreadState.DONE) stringResource(Res.string.thread_done) else "",
+                        statusColor = colors.onSurfaceVariant,
+                        bytes = if (len > 0) Format.bytes(s.downloaded) + " / " + Format.bytes(len) else Format.bytes(s.downloaded),
+                    )
+                }
+                Text(stringResource(Res.string.parts_connections), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+            }
+            rows.forEachIndexed { i, c ->
+                val track = when {
+                    tracks.size <= 1 -> ""
+                    c.track == 0 -> stringResource(Res.string.stream_video) + " · "
+                    else -> stringResource(Res.string.stream_audio, c.track) + " · "
+                }
+                val (state, color) = when (c.state) {
+                    ThreadState.RECEIVING -> speedText(c.speed) to colors.primary
+                    ThreadState.REFUSED -> {
+                        val left = (c.retryAt - System.currentTimeMillis()) / 1000
+                        (if (left > 0) stringResource(Res.string.thread_refused_wait, durationText(left)) else stringResource(Res.string.thread_refused)) to colors.error
+                    }
+                    else -> stringResource(Res.string.thread_connecting) to colors.tertiary
+                }
+                StreamRow(
+                    label = "#${i + 1}",
+                    fraction = if (c.expected > 0) c.received.toFloat() / c.expected else -1f,
+                    status = track + stringResource(Res.string.parts_segment_of, c.segment, c.segments) + " · " + state,
+                    statusColor = color,
+                    bytes = when {
+                        c.received <= 0 -> ""
+                        c.expected > 0 -> Format.bytes(c.received) + " / " + Format.bytes(c.expected)
+                        else -> Format.bytes(c.received)
+                    },
+                )
+            }
+            for (i in rows.size until count) {
+                StreamRow("#${i + 1}", 0f, stringResource(Res.string.parts_waiting_for_segment), colors.onSurfaceVariant, "", showPercent = false)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StreamRow(label: String, fraction: Float, status: String, statusColor: Color, bytes: String, showPercent: Boolean = true) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.padding(vertical = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.width(56.dp), style = MaterialTheme.typography.labelMedium)
+            if (fraction >= 0f) {
+                androidx.compose.material3.LinearProgressIndicator(progress = { fraction.coerceIn(0f, 1f) }, modifier = Modifier.weight(1f))
+            } else {
+                androidx.compose.material3.LinearProgressIndicator(Modifier.weight(1f))
+            }
+            Text(
+                if (!showPercent) "" else if (fraction >= 0f) "${(fraction * 100).toInt().coerceIn(0, 100)}%" else "—",
+                Modifier.width(48.dp).padding(start = 8.dp),
+                style = MaterialTheme.typography.labelMedium,
+            )
+        }
+        Row(Modifier.padding(start = 56.dp)) {
+            Text(status, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (bytes.isNotEmpty()) Text(bytes, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
     }
 }

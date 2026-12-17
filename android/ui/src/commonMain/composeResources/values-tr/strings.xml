@@ -806,4 +806,8 @@
     </plurals>
     <string name="settings_join_early">Akışları indirirken birleştir</string>
     <string name="settings_join_early_desc">Akışın parçalarını indikçe dosyasına ekler; böylece indirme, sonda her şeyi birleştirmek yerine son parçadan hemen sonra biter ve parçalar diskte iki kat yer kaplamaz. Kapatırsanız her parça sona kadar kendi dosyasında kalır.</string>
+    <string name="parts_tracks">İzler</string>
+    <string name="parts_connections">Bağlantılar</string>
+    <string name="parts_segment_of">parça %1$d / %2$d</string>
+    <string name="parts_waiting_for_segment">Parça bekliyor</string>
 </resources>

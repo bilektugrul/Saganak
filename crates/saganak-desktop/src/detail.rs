@@ -5,12 +5,12 @@ use std::time::Instant;
 use saganak_domain::download::{Download, ResumeSupport, Status};
 use saganak_domain::format;
 use saganak_domain::segments::{self, SegmentState};
-use saganak_service::{LiveStats, MergeProgress, MergeStage, ThreadState, ThreadStats};
+use saganak_service::{ConnectionStats, LiveStats, MergeProgress, MergeStage, ThreadState, ThreadStats};
 
 use crate::list::Formats;
 
 /// One part's row: its share done and what its connection is doing.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Part {
     pub index: usize,
     pub fraction: f32,
@@ -22,12 +22,19 @@ pub struct Part {
     /// The connection's number from 1; 0 when none.
     pub worker: i32,
     pub bytes: String,
-    /// 0 a numbered part, 1 a stream's video track, 2 one of its audio tracks.
+    /// 0 a numbered part, 1 a stream's video track, 2 one of its audio tracks, 3 a stream connection.
     pub track: i32,
+    /// For a stream connection: its track (0 none, 1 video, 2 audio `audio`), and the segment it fetches.
+    pub of_track: i32,
+    pub audio: i32,
+    pub segment: i32,
+    pub segments: i32,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Parts {
+    /// A stream's tracks, when it has more than one; the connections are then in `working`.
+    pub tracks: Vec<Part>,
     pub working: Vec<Part>,
     /// Refused, queued or stopped parts listed one by one once the table is opened.
     pub waiting: Vec<Part>,
@@ -166,6 +173,92 @@ fn part(index: usize, t: &ThreadStats, running: bool, now: Instant, f: &Formats<
         worker: t.worker.map_or(0, |w| i32::try_from(w + 1).unwrap_or(0)),
         bytes,
         track: 0,
+        ..Part::default()
+    }
+}
+
+fn connection_part(number: usize, c: &ConnectionStats, tracks: usize, now: Instant, f: &Formats<'_>) -> Part {
+    let (state, value) = match c.state {
+        ThreadState::Receiving => (0, format::speed(c.speed, f.bits, f.decimal)),
+        ThreadState::Refused => (
+            2,
+            c.retry_at
+                .and_then(|at| at.checked_duration_since(now))
+                .filter(|d| d.as_secs() > 0)
+                .map_or_else(String::new, |d| format::duration(d.as_secs(), f.units)),
+        ),
+        _ => (1, String::new()),
+    };
+    let bytes = match c.expected {
+        Some(e) if c.received > 0 => format!(
+            "{} / {}",
+            format::bytes(c.received, f.decimal),
+            format::bytes(e, f.decimal)
+        ),
+        None if c.received > 0 => format::bytes(c.received, f.decimal),
+        _ => String::new(),
+    };
+    Part {
+        index: number,
+        fraction: c.expected.map_or(0.0, |e| fraction(c.received, e)),
+        known: c.expected.is_some(),
+        state,
+        value,
+        bytes,
+        track: 3,
+        of_track: match (tracks, c.track) {
+            (0 | 1, _) => 0,
+            (_, 0) => 1,
+            _ => 2,
+        },
+        audio: i32::try_from(c.track).unwrap_or(0),
+        segment: i32::try_from(c.segment + 1).unwrap_or(0),
+        segments: i32::try_from(c.segments).unwrap_or(0),
+        ..Part::default()
+    }
+}
+
+/// A stream's connections, one row each up to the connection count; free ones wait for a segment.
+fn stream_connection_parts(p: &mut Parts, live: &LiveStats, threads: &[ThreadStats], now: Instant, f: &Formats<'_>) {
+    let tracks = threads.len();
+    if tracks > 1 {
+        p.tracks = threads
+            .iter()
+            .enumerate()
+            .map(|(i, t)| {
+                let mut row = part(i, t, true, now, f);
+                row.track = if i == 0 { 1 } else { 2 };
+                row.state = if t.state == ThreadState::Done { 6 } else { 0 };
+                row.value = String::new();
+                row
+            })
+            .collect();
+    }
+    p.waiting.clear();
+    p.waiting_total = 0;
+    p.refused = 0;
+    p.done = 0;
+    p.receiving = live
+        .stream_connections
+        .iter()
+        .filter(|c| c.state == ThreadState::Receiving)
+        .count();
+    let count = p.connections.max(1);
+    p.working = live
+        .stream_connections
+        .iter()
+        .take(count)
+        .enumerate()
+        .map(|(i, c)| connection_part(i + 1, c, tracks, now, f))
+        .collect();
+    for i in p.working.len()..count {
+        p.working.push(Part {
+            index: i + 1,
+            known: true,
+            state: 7,
+            track: 3,
+            ..Part::default()
+        });
     }
 }
 
@@ -253,6 +346,9 @@ fn parts(d: &Download, live: Option<&LiveStats>, now: Instant, f: &Formats<'_>) 
     } else {
         usize::from(d.connections)
     };
+    if stream && let Some(l) = live.filter(|l| l.merge.is_none()) {
+        stream_connection_parts(&mut p, l, &threads, now, f);
+    }
     Some(p)
 }
 

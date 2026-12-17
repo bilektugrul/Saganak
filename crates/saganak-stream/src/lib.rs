@@ -10,7 +10,7 @@ mod model;
 mod subtitles;
 
 pub use downloader::{
-    Diagnosis, GateFor, SegmentStatus, StreamDownloader, StreamHooks, StreamOptions, StreamSegmentInfo,
+    ConnectionInfo, Diagnosis, GateFor, SegmentStatus, StreamDownloader, StreamHooks, StreamOptions, StreamSegmentInfo,
     StreamSourceInfo,
 };
 pub use live::{LiveEnd, LiveProgress, LiveRecorder};

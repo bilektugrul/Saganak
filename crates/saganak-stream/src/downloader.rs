@@ -142,6 +142,22 @@ struct SourceCounter {
     last_error: Option<String>,
 }
 
+/// What one connection is doing, as the screen shows it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ConnectionInfo {
+    /// The segment it holds; `None` while it has nothing to do.
+    pub segment: Option<usize>,
+    /// Bytes of that segment received so far, and its size once the server tells.
+    pub received: u64,
+    pub expected: Option<u64>,
+    /// Bytes this connection has received over every segment.
+    pub bytes: u64,
+    /// A request is under way, past the server's request limit.
+    pub requesting: bool,
+    /// When a refused request is tried again.
+    pub retry_at: Option<Instant>,
+}
+
 struct State {
     status: Vec<SegmentStatus>,
     sizes: Vec<u64>,
@@ -180,6 +196,7 @@ struct Inner {
     keys: tokio::sync::Mutex<HashMap<String, [u8; 16]>>,
     /// Held while segments go into the main file, and while a checkpoint reads how far that got.
     joining: Mutex<()>,
+    connections: Mutex<Vec<ConnectionInfo>>,
 }
 
 /// Downloads a media playlist: segments come down in parallel, each into its own file; a segment the server keeps
@@ -294,6 +311,7 @@ impl StreamDownloader {
                 merge_done: AtomicU64::new(0),
                 keys: tokio::sync::Mutex::default(),
                 joining: Mutex::new(()),
+                connections: Mutex::new(Vec::new()),
             }),
         }
     }
@@ -376,6 +394,15 @@ impl StreamDownloader {
             retry_at: blocked.then(|| Instant::now() + Duration::from_millis(waiting)),
             worker: None,
         }]
+    }
+
+    /// What each connection is doing, in connection order.
+    pub fn connection_infos(&self) -> Vec<ConnectionInfo> {
+        self.inner.connections().clone()
+    }
+
+    pub fn segment_count(&self) -> usize {
+        self.inner.media.segments.len()
     }
 
     pub fn stream_segments(&self) -> Vec<StreamSegmentInfo> {
@@ -507,7 +534,7 @@ impl StreamDownloader {
         {
             let file = inner.options.segment_dir.join(INIT);
             if !file.is_file() {
-                let data = inner.fetch(&init.url, init.range, None).await?;
+                let data = inner.fetch(&init.url, init.range, None, None).await?;
                 save(&file, &data)?;
             }
         }
@@ -530,9 +557,11 @@ impl StreamDownloader {
             queue.len()
         };
         let mut workers = JoinSet::new();
-        for _ in 0..inner.options.connections.clamp(1, MAX_WORKERS) {
+        let count = inner.options.connections.clamp(1, MAX_WORKERS);
+        *inner.connections() = vec![ConnectionInfo::default(); usize::from(count)];
+        for worker in 0..usize::from(count) {
             let inner = Arc::clone(inner);
-            workers.spawn(async move { inner.work().await });
+            workers.spawn(async move { inner.work(worker).await });
         }
         let _checkpoint = CheckpointOnDrop(Arc::clone(inner));
         let mut failed_now = 0;
@@ -594,6 +623,25 @@ fn save(file: &Path, data: &[u8]) -> Result<(), DownloadError> {
 }
 
 impl Inner {
+    fn connections(&self) -> MutexGuard<'_, Vec<ConnectionInfo>> {
+        self.connections.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn hold(&self, worker: Option<usize>, segment: Option<usize>) {
+        self.connection(worker, |c| {
+            c.segment = segment;
+            c.retry_at = None;
+        });
+    }
+
+    fn connection(&self, worker: Option<usize>, change: impl FnOnce(&mut ConnectionInfo)) {
+        if let Some(w) = worker
+            && let Some(c) = self.connections().get_mut(w)
+        {
+            change(c);
+        }
+    }
+
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -714,14 +762,14 @@ impl Inner {
     }
 
     /// One connection: takes segments until none are left. Returns how many failed and the first such error.
-    async fn work(&self) -> Result<(usize, Option<DownloadError>), DownloadError> {
+    async fn work(&self, worker: usize) -> Result<(usize, Option<DownloadError>), DownloadError> {
         let mut failed = 0;
         let mut first = None;
         loop {
             let Some(index) = self.lock().queue.pop_front() else {
                 return Ok((failed, first));
             };
-            if let Some(error) = self.fetch_segment(index).await? {
+            if let Some(error) = self.fetch_segment(index, worker).await? {
                 failed += 1;
                 first.get_or_insert(error);
             }
@@ -733,10 +781,10 @@ impl Inner {
     }
 
     /// Downloads a segment into its own file. A permanent refusal marks it failed and is returned.
-    async fn fetch_segment(&self, index: usize) -> Result<Option<DownloadError>, DownloadError> {
+    async fn fetch_segment(&self, index: usize, worker: usize) -> Result<Option<DownloadError>, DownloadError> {
         self.lock().status[index] = SegmentStatus::Downloading;
         let segment = &self.media.segments[index];
-        let raw = match self.fetch(&segment.url, segment.range, Some(index)).await {
+        let raw = match self.fetch(&segment.url, segment.range, Some(index), Some(worker)).await {
             Ok(raw) => raw,
             Err(error @ DownloadError::Http { code, .. }) => {
                 let mut st = self.lock();
@@ -777,7 +825,7 @@ impl Inner {
         if let Some(k) = keys.get(uri) {
             return Ok(*k);
         }
-        let data = self.fetch(uri, None, None).await?;
+        let data = self.fetch(uri, None, None, None).await?;
         let k: [u8; 16] = data
             .as_slice()
             .try_into()
@@ -856,8 +904,26 @@ impl Inner {
         original: &str,
         range: Option<ByteRange>,
         index: Option<usize>,
+        worker: Option<usize>,
     ) -> Result<Vec<u8>, DownloadError> {
         let mut attempt = 0;
+        let result = self.fetch_as(original, range, index, worker, &mut attempt).await;
+        self.connection(worker, |c| {
+            c.segment = None;
+            c.requesting = false;
+            c.retry_at = None;
+        });
+        result
+    }
+
+    async fn fetch_as(
+        &self,
+        original: &str,
+        range: Option<ByteRange>,
+        index: Option<usize>,
+        worker: Option<usize>,
+        attempt: &mut u32,
+    ) -> Result<Vec<u8>, DownloadError> {
         loop {
             self.wait_for_network().await;
             let url = index.map_or_else(|| original.to_owned(), |i| self.mirror_url(original, i));
@@ -867,6 +933,7 @@ impl Inner {
                 self.emit(&EngineEvent::MirrorRecovered { host: host.clone() });
             }
             let slot = self.slot().await;
+            self.hold(worker, index);
             let permit = match index {
                 Some(i) => Some(gate.acquire(self.gate_priority(i)).await),
                 None => None,
@@ -878,7 +945,8 @@ impl Inner {
                 host: host.clone(),
             };
             let mut received = 0u64;
-            let result = self.request(&url, range, &mut received).await;
+            let result = self.request(&url, range, &mut received, worker).await;
+            self.connection(worker, |c| c.requesting = false);
             let retry_in = match result {
                 Ok(body) => {
                     if index.is_some() {
@@ -926,17 +994,17 @@ impl Inner {
                         }
                     } else {
                         self.lock().sources.entry(host.clone()).or_default().errors += 1;
-                        attempt += 1;
-                        if attempt > self.options.max_retries {
+                        *attempt += 1;
+                        if *attempt > self.options.max_retries {
                             return Err(error);
                         }
                         self.emit(&EngineEvent::SegmentRetry {
                             segment: index.unwrap_or(0) as u64,
                             message,
-                            attempt,
+                            attempt: *attempt,
                             max_attempts: self.options.max_retries,
                         });
-                        let backoff = Duration::from_secs(1 << (attempt - 1).min(5)).min(Duration::from_secs(30));
+                        let backoff = Duration::from_secs(1 << (*attempt - 1).min(5)).min(Duration::from_secs(30));
                         backoff.max(retry_after.unwrap_or_default())
                     }
                 }
@@ -951,6 +1019,7 @@ impl Inner {
             drop(guard);
             drop(permit);
             drop(slot);
+            self.connection(worker, |c| c.retry_at = Some(Instant::now() + retry_in));
             tokio::time::sleep(retry_in).await;
         }
     }
@@ -997,7 +1066,18 @@ impl Inner {
         });
     }
 
-    async fn request(&self, url: &str, range: Option<ByteRange>, received: &mut u64) -> Result<Vec<u8>, DownloadError> {
+    async fn request(
+        &self,
+        url: &str,
+        range: Option<ByteRange>,
+        received: &mut u64,
+        worker: Option<usize>,
+    ) -> Result<Vec<u8>, DownloadError> {
+        self.connection(worker, |c| {
+            c.received = 0;
+            c.expected = None;
+            c.requesting = true;
+        });
         let range = range.map(|(first, last)| RangeRequest::closed(first, last));
         let mut response = self
             .client
@@ -1006,10 +1086,9 @@ impl Inner {
         if !response.status().is_success() {
             return Err(headers::error_from_response(response).await);
         }
-        let capacity = response
-            .content_length()
-            .filter(|l| *l <= 64 << 20)
-            .unwrap_or(256 * 1024);
+        let length = response.content_length();
+        self.connection(worker, |c| c.expected = length);
+        let capacity = length.filter(|l| *l <= 64 << 20).unwrap_or(256 * 1024);
         let mut body = Vec::with_capacity(usize::try_from(capacity).unwrap_or(0));
         while let Some(chunk) = response.chunk().await? {
             for throttle in &self.options.throttles {
@@ -1018,6 +1097,10 @@ impl Inner {
             body.extend_from_slice(&chunk);
             *received += chunk.len() as u64;
             self.pending.fetch_add(signed(chunk.len() as u64), Ordering::SeqCst);
+            self.connection(worker, |c| {
+                c.received += chunk.len() as u64;
+                c.bytes += chunk.len() as u64;
+            });
         }
         Ok(body)
     }

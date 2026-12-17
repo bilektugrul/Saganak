@@ -13,8 +13,13 @@ export struct PartRow {
     value: string,
     worker: int,
     bytes: string,
-    // 0 a numbered part, 1 a stream's video track, 2 one of its audio tracks.
+    // 0 a numbered part, 1 a stream's video track, 2 one of its audio tracks, 3 a stream connection.
     track: int,
+    // For a stream connection: its track (0 none, 1 video, 2 audio `audio`) and the segment it fetches.
+    of-track: int,
+    audio: int,
+    segment: int,
+    segments: int,
 }
 
 export global DetailState {
@@ -67,6 +72,7 @@ export global DetailState {
     in property <int> merge-subtitles;
 
     in property <bool> has-parts;
+    in property <[PartRow]> parts-tracks;
     in property <[PartRow]> parts-working;
     in property <[PartRow]> parts-waiting;
     in property <int> parts-refused;
@@ -228,7 +234,12 @@ component PartLine inherits VerticalLayout {
         : root.part.state == 3 ? @tr("Stopped")
         : root.part.state == 4 ? @tr("Stopped · another connection will take over")
         : root.part.state == 5 ? @tr("Queued · starts when a connection frees up")
+        : root.part.state == 7 ? @tr("Waiting for a part")
         : @tr("Done");
+    property <string> track-text: root.part.of-track == 1 ? @tr("Video") + " · "
+        : root.part.of-track == 2 ? @tr("Audio {}", root.part.audio) + " · "
+        : "";
+    property <string> segment-text: root.part.segment > 0 ? @tr("part {} / {}", root.part.segment, root.part.segments) + " · " : "";
     padding-top: 6px;
     padding-bottom: 6px;
     spacing: 2px;
@@ -251,7 +262,7 @@ component PartLine inherits VerticalLayout {
         }
         Text {
             width: 48px;
-            text: root.part.known ? Math.round(root.part.fraction * 100) + "%" : "—";
+            text: root.part.state == 7 ? "" : root.part.known ? Math.round(root.part.fraction * 100) + "%" : "—";
             horizontal-alignment: right;
             color: Theme.on-surface;
             font-size: Type.label-medium;
@@ -262,7 +273,9 @@ component PartLine inherits VerticalLayout {
         padding-left: 36px;
         Text {
             horizontal-stretch: 1;
-            text: root.part.worker > 0 && root.part.state <= 1 ? @tr("Connection {} · {}", root.part.worker, root.state-text) : root.state-text;
+            text: root.part.track == 3 ? root.track-text + root.segment-text + root.state-text
+                : root.part.worker > 0 && root.part.state <= 1 ? @tr("Connection {} · {}", root.part.worker, root.state-text)
+                : root.state-text;
             color: root.part.state == 0 ? Theme.primary : root.part.state == 1 ? Theme.tertiary : root.part.state == 2 ? Theme.error : Theme.on-surface-variant;
             font-size: Type.label-medium;
             overflow: elide;
@@ -313,6 +326,19 @@ component PartsCard inherits Section {
         VerticalLayout {
             padding-right: 8px;
             spacing: 4px;
+            if DetailState.parts-tracks.length > 0: Text {
+                text: @tr("Tracks");
+                color: Theme.on-surface-variant;
+                font-size: Type.label-medium;
+                font-weight: Type.medium;
+            }
+            for p in DetailState.parts-tracks: PartLine { part: p; }
+            if DetailState.parts-tracks.length > 0: Text {
+                text: @tr("Connections");
+                color: Theme.on-surface-variant;
+                font-size: Type.label-medium;
+                font-weight: Type.medium;
+            }
             for p in DetailState.parts-working: PartLine { part: p; }
             if (root.open ? DetailState.parts-refused : DetailState.parts-waiting-total) > 0: Rectangle {
                 border-radius: Theme.radius-medium;

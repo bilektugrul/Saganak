@@ -31,6 +31,8 @@ data class LiveStats(
     val recordingMs: Long = -1,
     /** Average speed over the time spent downloading; 0 until known. */
     val average: Long = 0,
+    /** A stream's connections that hold a segment, those receiving first. */
+    val streamConnections: List<StreamConnection> = emptyList(),
 ) {
     val recording get() = recordingMs >= 0
 }
@@ -68,6 +70,19 @@ data class ThreadStats(
     val error: String? = null,
     val retryAt: Long = 0,
     val worker: Int = -1,
+)
+
+/** One connection of a stream download: [segment] (from 1) of [segments] in track [track] (from 0). */
+data class StreamConnection(
+    val track: Int,
+    val segment: Int,
+    val segments: Int,
+    val received: Long,
+    /** -1 when unknown. */
+    val expected: Long,
+    val speed: Long,
+    val state: ThreadState,
+    val retryAt: Long = 0,
 )
 
 sealed interface RefreshResult {
