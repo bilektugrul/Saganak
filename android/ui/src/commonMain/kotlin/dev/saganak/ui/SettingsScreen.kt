@@ -121,7 +121,7 @@ enum class SettingsCategory {
         val d = DEFAULTS
         return when (this) {
             APPEARANCE -> settings.copy(
-                themeMode = d.themeMode, density = d.density, cornerRadius = d.cornerRadius,
+                themeMode = d.themeMode, density = d.density, cornerRadius = d.cornerRadius, uiScale = d.uiScale,
                 showSegmentMap = d.showSegmentMap, speedInBits = d.speedInBits,
             )
             COLORS -> settings.copy(dynamicColor = d.dynamicColor, accent = d.accent)
@@ -311,6 +311,13 @@ private fun AppearanceSection(s: Settings, update: Update) {
         selected = s.density,
         label = { stringResource(if (it == ListDensity.COMFORTABLE) Res.string.density_comfortable else Res.string.density_compact) },
         onSelect = { d -> update { it.copy(density = d) } },
+    )
+    Label(stringResource(Res.string.settings_ui_scale))
+    Segmented(
+        options = listOf(80, 90, 100, 110, 125, 150),
+        selected = s.uiScale,
+        label = { "$it%" },
+        onSelect = { v -> update { it.copy(uiScale = v) } },
     )
     SliderRow(stringResource(Res.string.settings_corner), s.cornerRadius, 0..32, suffix = " dp") { v -> update { it.copy(cornerRadius = v) } }
     ToggleRow(stringResource(Res.string.settings_segment_map), s.showSegmentMap, stringResource(Res.string.settings_segment_map_desc)) { v ->

@@ -12,6 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import dev.saganak.data.Settings
 import dev.saganak.data.ThemeMode
@@ -37,7 +39,12 @@ fun SaganakTheme(settings: Settings, content: @Composable () -> Unit) {
         large = RoundedCornerShape(r.dp),
         extraLarge = RoundedCornerShape((r * 1.4f).dp),
     )
-    CompositionLocalProvider(LocalSettings provides settings) {
+    val density = LocalDensity.current
+    val scaled = remember(density, settings.uiScale) {
+        val f = settings.uiScale.coerceIn(50, 300) / 100f
+        Density(density.density * f, density.fontScale)
+    }
+    CompositionLocalProvider(LocalSettings provides settings, LocalDensity provides scaled) {
         MaterialTheme(colorScheme = scheme, shapes = shapes, content = content)
     }
 }

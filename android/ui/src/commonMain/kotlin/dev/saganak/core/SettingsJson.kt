@@ -42,6 +42,7 @@ object SettingsJson {
             accent = o.int("accent", d.accent),
             density = o.enum("density", d.density),
             cornerRadius = o.int("corner_radius", d.cornerRadius),
+            uiScale = o.int("ui_scale", d.uiScale),
             showSegmentMap = o.bool("show_segment_map", d.showSegmentMap),
             speedInBits = o.bool("speed_in_bits", d.speedInBits),
             maxConcurrent = o.int("max_concurrent", d.maxConcurrent),
@@ -126,6 +127,7 @@ object SettingsJson {
         o["accent"] = JsonPrimitive(s.accent)
         o["density"] = JsonPrimitive(s.density.name)
         o["corner_radius"] = JsonPrimitive(s.cornerRadius)
+        o["ui_scale"] = JsonPrimitive(s.uiScale)
         o["show_segment_map"] = JsonPrimitive(s.showSegmentMap)
         o["speed_in_bits"] = JsonPrimitive(s.speedInBits)
         o["max_concurrent"] = JsonPrimitive(s.maxConcurrent)

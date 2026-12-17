@@ -745,4 +745,5 @@
         <item quantity="one">%1$d bağlantıyı ekle</item>
         <item quantity="other">%1$d bağlantıyı ekle</item>
     </plurals>
+    <string name="settings_ui_scale">Arayüz boyutu</string>
 </resources>

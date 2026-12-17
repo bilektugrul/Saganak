@@ -1,5 +1,11 @@
 package dev.saganak.ui
 
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.runtime.produceState
+import dev.saganak.engine.FileNames
+import dev.saganak.engine.FileCategory
 import dev.saganak.core.errorText
 import dev.saganak.core.str
 import androidx.compose.material.icons.outlined.Layers
@@ -174,6 +180,22 @@ fun DetailScreen(
                 }
             }
 
+            if (!missing && item.status == DownloadStatus.COMPLETED && FileNames.categoryOf(item.fileName, item.mimeType) == FileCategory.IMAGE) {
+                val platform = LocalPlatformUi.current
+                val preview by produceState<ImageBitmap?>(null, item.id, item.fileRef) {
+                    value = platform.previewImage(item, 1600)
+                }
+                preview?.let {
+                    Card {
+                        Image(
+                            it,
+                            contentDescription = item.fileName,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).padding(8.dp),
+                        )
+                    }
+                }
+            }
             if (missing) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

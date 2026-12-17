@@ -2,6 +2,7 @@ package dev.saganak.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.ImageBitmap
 import dev.saganak.data.DownloadItem
 import dev.saganak.data.StorageKind
 import org.jetbrains.compose.resources.StringResource
@@ -30,6 +31,9 @@ interface PlatformUi {
     fun setLanguage(tag: String)
 
     fun open(item: DownloadItem)
+
+    /** A finished picture, decoded at most [maxSide] pixels wide or high; null when it can't be shown. */
+    suspend fun previewImage(item: DownloadItem, maxSide: Int): ImageBitmap? = null
     fun share(item: DownloadItem)
     fun copy(text: String)
     fun toast(text: String)

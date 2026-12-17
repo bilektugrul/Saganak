@@ -62,6 +62,7 @@ data class Settings(
     val accent: Int = 0,
     val density: ListDensity = ListDensity.COMFORTABLE,
     val cornerRadius: Int = 20,
+    val uiScale: Int = 100,
     val showSegmentMap: Boolean = true,
     val speedInBits: Boolean = false,
     val maxConcurrent: Int = 3,

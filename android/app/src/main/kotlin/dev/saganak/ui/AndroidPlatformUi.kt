@@ -1,5 +1,10 @@
 package dev.saganak.ui
 
+import android.graphics.ImageDecoder
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.LocaleManager
@@ -94,6 +99,19 @@ class AndroidPlatformUi(
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         activity.getSystemService(LocaleManager::class.java).applicationLocales =
             if (tag.isEmpty()) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(tag)
+    }
+
+    override suspend fun previewImage(item: DownloadItem, maxSide: Int): ImageBitmap? = withContext(Dispatchers.IO) {
+        val uri = storage.contentUri(item) ?: return@withContext null
+        try {
+            val source = ImageDecoder.createSource(activity.contentResolver, uri)
+            ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                val side = maxOf(info.size.width, info.size.height)
+                if (side > maxSide) decoder.setTargetSampleSize((side + maxSide - 1) / maxSide)
+            }.asImageBitmap()
+        } catch (e: Exception) {
+            null
+        }
     }
 
     override fun open(item: DownloadItem) {
