@@ -50,5 +50,5 @@ def write(path, libraries):
 
 
 write("crates/saganak-desktop/assets/third-party.json", crates("saganak-desktop", "x86_64-pc-windows-msvc") + [FFMPEG])
-write("shared/src/commonMain/composeResources/files/third-party.json",
+write("android/ui/src/commonMain/composeResources/files/third-party.json",
       crates("saganak-ffi", "aarch64-linux-android") + ANDROID + [FFMPEG])

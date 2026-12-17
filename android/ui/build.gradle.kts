@@ -18,7 +18,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            api(project(":engine"))
+            api(project(":model"))
             api(libs.compose.runtime)
             api(libs.compose.ui)
             api(libs.compose.foundation)

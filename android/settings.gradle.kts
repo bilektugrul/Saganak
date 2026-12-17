@@ -20,6 +20,6 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Saganak"
-include(":engine")
-include(":shared")
+include(":model")
+include(":ui")
 include(":app")

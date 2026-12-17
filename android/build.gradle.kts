@@ -9,6 +9,8 @@ plugins {
     alias(libs.plugins.android.kotlin.multiplatform.library) apply false
 }
 
+/** The Rust workspace, one folder up. */
+val rustRoot = rootDir.parentFile
 val rustOut = layout.buildDirectory.dir("rust")
 val abis = listOf("arm64-v8a", "armeabi-v7a", "x86_64")
 /** `-Psaganak.release` builds the fully optimized core for a release; everything else builds the quick one. */
@@ -24,8 +26,9 @@ fun ndkDir(): String? {
 /** The Rust core for every Android ABI: build/rust/jniLibs/<abi>/libsaganak_core.so. */
 val buildRustAndroid = tasks.register<Exec>("buildRustAndroid") {
     group = "rust"
-    inputs.dir("crates")
-    inputs.files("Cargo.toml", "Cargo.lock")
+    workingDir(rustRoot)
+    inputs.dir(rustRoot.resolve("crates"))
+    inputs.files(rustRoot.resolve("Cargo.toml"), rustRoot.resolve("Cargo.lock"))
     outputs.dir(rustOut.map { it.dir("jniLibs") })
     inputs.property("profile", rustAndroidProfile)
     ndkDir()?.let { environment("ANDROID_NDK_HOME", it) }
@@ -38,9 +41,10 @@ val buildRustAndroid = tasks.register<Exec>("buildRustAndroid") {
 /** The core and its binding generator for this computer; the bindings are read from it. */
 val buildRustHost = tasks.register<Exec>("buildRustHost") {
     group = "rust"
-    inputs.dir("crates")
-    inputs.files("Cargo.toml", "Cargo.lock")
-    outputs.dir("target/debug")
+    workingDir(rustRoot)
+    inputs.dir(rustRoot.resolve("crates"))
+    inputs.files(rustRoot.resolve("Cargo.toml"), rustRoot.resolve("Cargo.lock"))
+    outputs.dir(rustRoot.resolve("target/debug"))
     commandLine("cargo", "build", "-p", "saganak-ffi", "--features", "bindgen")
 }
 
@@ -48,8 +52,8 @@ val buildRustHost = tasks.register<Exec>("buildRustHost") {
 tasks.register<Exec>("generateRustBindings") {
     group = "rust"
     dependsOn(buildRustHost)
-    inputs.dir("crates/saganak-ffi")
-    inputs.files("Cargo.lock")
+    inputs.dir(rustRoot.resolve("crates/saganak-ffi"))
+    inputs.files(rustRoot.resolve("Cargo.lock"))
     outputs.dir(rustOut.map { it.dir("kotlin") })
     val os = System.getProperty("os.name").lowercase()
     val (library, bindgen) = when {
@@ -58,8 +62,8 @@ tasks.register<Exec>("generateRustBindings") {
         else -> "libsaganak_core.so" to "uniffi-bindgen"
     }
     commandLine(
-        file("target/debug/$bindgen").path,
-        "generate", "--library", file("target/debug/$library").path, "--language", "kotlin", "--no-format",
+        rustRoot.resolve("target/debug/$bindgen").path,
+        "generate", "--library", rustRoot.resolve("target/debug/$library").path, "--language", "kotlin", "--no-format",
         "--out-dir", rustOut.get().dir("kotlin").asFile.path,
     )
 }

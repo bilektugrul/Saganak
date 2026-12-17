@@ -9,8 +9,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build
-        run: ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" bash ffmpeg-android/build.sh
+        run: ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" bash android/ffmpeg/build.sh
       - uses: actions/upload-artifact@v4
         with:
           name: ffmpeg-android
-          path: ffmpeg-android/out
+          path: android/ffmpeg/out

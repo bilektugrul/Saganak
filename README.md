@@ -159,10 +159,11 @@ for at `SAGANAK_FFMPEG`, then on `PATH`.
 
 ### Android app
 
-Needs JDK 17 or later, the Android SDK (`sdk.dir` in `local.properties`), the NDK and `cargo-ndk`. Gradle builds
-the Rust core for the three ABIs and generates the Kotlin bindings itself.
+Needs JDK 17 or later, the Android SDK (`sdk.dir` in `android/local.properties`), the NDK and `cargo-ndk`. Gradle
+builds the Rust core for the three ABIs and generates the Kotlin bindings itself. Run it from `android/`:
 
 ```sh
+cd android
 ./gradlew :app:assembleDebug
 ./gradlew :app:assembleRelease -Psaganak.release   # fully optimised core, for releases
 ```
@@ -197,11 +198,12 @@ node browser/release.mjs <version>      # signs and releases the Firefox extensi
 | `crates/saganak-desktop` | The Windows app: Slint interface (`ui/`), presenters, tray, notifications and the rest of the Windows integration. |
 | `crates/saganak-ffi` | The service for Android, exposed to Kotlin through UniFFI. |
 | `crates/saganak-testkit` | A local HTTP server with ranges and injectable faults, for tests. |
-| `app/` | The Android app: activity, foreground service, notifications, storage, the in-app browser. |
-| `shared/` | The Android interface in Compose and the Kotlin side of the core. |
-| `engine/` | Small Kotlin helpers the Android interface still uses (formatting, file names, stream types). |
+| `android/` | The Android Gradle project. |
+| `android/app/` | The Android app: activity, foreground service, notifications, storage, the in-app browser. |
+| `android/ui/` | The Android interface in Compose and the Kotlin side of the core. |
+| `android/model/` | Small Kotlin helpers the Android interface uses (formatting, file names, stream types). |
 | `browser/` | The Firefox extension, its Chromium build and the release scripts. |
-| `ffmpeg-android/` | The script and workflow that build the remux-only ffmpeg for Android. |
+| `android/ffmpeg/` | The script and workflow that build the remux-only ffmpeg for Android. |
 
 ## Design
 
@@ -230,7 +232,7 @@ English is the default; Turkish follows the system language.
 
 - Windows interface: `crates/saganak-desktop/ui/translations/<language>/LC_MESSAGES/saganak-desktop.po`
 - Log and notification texts: `crates/saganak-i18n/ftl/<language>.ftl`
-- Android interface: `shared/src/commonMain/composeResources/values-<language>/strings.xml`
+- Android interface: `android/ui/src/commonMain/composeResources/values-<language>/strings.xml`
 - Extensions: `browser/firefox/_locales/<language>/messages.json`
 
 ## License
