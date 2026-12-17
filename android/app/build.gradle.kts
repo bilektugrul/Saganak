@@ -13,6 +13,7 @@ android {
         targetSdk = 36
         versionCode = 12
         versionName = "0.5.0"
+        if (!providers.gradleProperty("saganak.release").isPresent) ndk { abiFilters += "arm64-v8a" }
     }
 
     buildTypes {

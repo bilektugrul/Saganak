@@ -12,9 +12,10 @@ plugins {
 /** The Rust workspace, one folder up. */
 val rustRoot = rootDir.parentFile
 val rustOut = layout.buildDirectory.dir("rust")
-val abis = listOf("arm64-v8a", "armeabi-v7a", "x86_64")
-/** `-Psaganak.release` builds the fully optimized core for a release; everything else builds the quick one. */
-val rustAndroidProfile = if (providers.gradleProperty("saganak.release").isPresent) "android" else "android-quick"
+/** `-Psaganak.release` builds the fully optimized core for every ABI; everything else a quick one for arm64 phones. */
+val releaseBuild = providers.gradleProperty("saganak.release").isPresent
+val abis = if (releaseBuild) listOf("arm64-v8a", "armeabi-v7a", "x86_64") else listOf("arm64-v8a")
+val rustAndroidProfile = if (releaseBuild) "android" else "android-quick"
 
 fun ndkDir(): String? {
     System.getenv("ANDROID_NDK_HOME")?.let { return it }
@@ -31,6 +32,8 @@ val buildRustAndroid = tasks.register<Exec>("buildRustAndroid") {
     inputs.files(rustRoot.resolve("Cargo.toml"), rustRoot.resolve("Cargo.lock"))
     outputs.dir(rustOut.map { it.dir("jniLibs") })
     inputs.property("profile", rustAndroidProfile)
+    inputs.property("abis", abis)
+    doFirst { delete(rustOut.map { it.dir("jniLibs") }) }
     ndkDir()?.let { environment("ANDROID_NDK_HOME", it) }
     commandLine(
         listOf("cargo", "ndk") + abis.flatMap { listOf("-t", it) } +
