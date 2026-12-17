@@ -50,6 +50,10 @@ interface PlatformUi {
     @Composable
     fun rememberStorageAccess(): (StorageKind, () -> Unit) -> Unit
 
+    /** A launcher for the system file picker; the picked file comes back as a reference and whether it is a document Uri. */
+    @Composable
+    fun rememberFilePicker(onPicked: (String, Boolean) -> Unit): () -> Unit
+
     @Composable
     fun LocationChooser(hideDefault: Boolean, onChosen: (StorageKind, String?) -> Unit, onDismiss: () -> Unit)
 

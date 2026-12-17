@@ -652,4 +652,11 @@
         <item quantity="one">%1$d bağlantı</item>
         <item quantity="other">%1$d bağlantı</item>
     </plurals>
+    <string name="file_missing">Dosya bulunamadı</string>
+    <string name="badge_file_missing">Taşınmış ya da silinmiş</string>
+    <string name="action_find_file">Dosyayı bul</string>
+    <string name="action_download_again">Yeniden indir</string>
+    <string name="action_remove_from_list">Listeden kaldır</string>
+    <string name="file_missing_title">Dosya taşınmış ya da silinmiş</string>
+    <string name="file_missing_desc">Dosya kaydedildiği yerde değil. Taşıdıysanız ya da adını değiştirdiyseniz şimdiki yerini gösterin; değilse yeniden indirin.</string>
 </resources>

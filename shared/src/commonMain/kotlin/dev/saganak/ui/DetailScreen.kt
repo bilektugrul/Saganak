@@ -38,6 +38,9 @@ import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Speed
@@ -122,6 +125,10 @@ fun DetailScreen(
     var checksum by remember { mutableStateOf(false) }
     var limit by remember { mutableStateOf(false) }
     var confirmRestart by remember { mutableStateOf(false) }
+    val missingIds by vm.missing.collectAsStateWithLifecycle()
+    val missing = item != null && item.status == DownloadStatus.COMPLETED && item.id in missingIds
+    val pickFile = platform.rememberFilePicker { ref, saf -> vm.relocate(id, ref, saf) }
+    LaunchedEffect(id) { vm.checkMissing() }
 
     Scaffold(
         topBar = {
@@ -156,11 +163,36 @@ fun DetailScreen(
                 Column(Modifier.weight(1f)) {
                     SelectionContainer { Text(item.fileName, style = MaterialTheme.typography.titleMedium) }
                     Text(
-                        if (item.status == DownloadStatus.FAILED || item.errorKind != null) stringResource(errorText(item.errorKind))
+                        if (missing) stringResource(Res.string.file_missing)
+                        else if (item.status == DownloadStatus.FAILED || item.errorKind != null) stringResource(errorText(item.errorKind))
                         else statusLabel(item.status),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (item.errorKind != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (item.errorKind != null || missing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+
+            if (missing) {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.WarningAmber, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(Res.string.file_missing_title), style = MaterialTheme.typography.titleSmall)
+                        }
+                        Text(stringResource(Res.string.file_missing_desc), style = MaterialTheme.typography.bodyMedium)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = pickFile) {
+                                Icon(Icons.Default.Search, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_find_file))
+                            }
+                            FilledTonalButton(onClick = { confirmRestart = true }) {
+                                Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_download_again))
+                            }
+                            FilledTonalButton(onClick = { confirmDelete = true }) {
+                                Icon(Icons.Default.Delete, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_remove_from_list))
+                            }
+                        }
+                    }
                 }
             }
 
@@ -210,6 +242,7 @@ fun DetailScreen(
             // Actions
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when {
+                    missing -> Unit
                     item.status == DownloadStatus.COMPLETED -> Button(onClick = { platform.open(item) }) {
                         Icon(Icons.Outlined.FolderOpen, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_open))
                     }
@@ -230,7 +263,7 @@ fun DetailScreen(
                         Icon(Icons.Outlined.Dns, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.stream_sources))
                     }
                 }
-                FilledTonalButton(onClick = { confirmRestart = true }) {
+                if (!missing) FilledTonalButton(onClick = { confirmRestart = true }) {
                     Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_restart))
                 }
                 if (item.status != DownloadStatus.COMPLETED) {

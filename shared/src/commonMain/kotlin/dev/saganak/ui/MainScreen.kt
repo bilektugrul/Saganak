@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.CloudDownload
@@ -130,8 +131,14 @@ fun MainScreen(
     val live by vm.live.collectAsStateWithLifecycle()
     val filter by vm.filter.collectAsStateWithLifecycle()
     val selection by vm.selection.collectAsStateWithLifecycle()
+    val missing by vm.missing.collectAsStateWithLifecycle()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { vm.checkMissing() } }
     val settings = LocalSettings.current
     val platform = LocalPlatformUi.current
+    var locating by remember { mutableStateOf<Long?>(null) }
+    val pickFile = platform.rememberFilePicker { ref, saf -> locating?.let { vm.relocate(it, ref, saf) }; locating = null }
+    val locate = { id: Long -> locating = id; pickFile() }
     val selecting = selection.isNotEmpty()
 
     var searching by rememberSaveable { mutableStateOf(false) }
@@ -309,12 +316,15 @@ fun MainScreen(
                             item = item,
                             live = live[item.id],
                             selected = item.id in selection,
+                            missing = item.id in missing && item.status == DownloadStatus.COMPLETED,
                             onClick = { if (selecting) vm.toggleSelection(item.id) else onOpenDetail(item.id) },
                             onLongClick = { vm.toggleSelection(item.id) },
                             menu = { close ->
                                 RowMenu(
                                     vm = vm,
                                     item = item,
+                                    missing = item.id in missing && item.status == DownloadStatus.COMPLETED,
+                                    onLocate = { locate(item.id) },
                                     onOpenDetail = { onOpenDetail(item.id) },
                                     onSelect = { vm.toggleSelection(item.id) },
                                     onRestart = { confirmRestart = setOf(item.id) },
@@ -324,6 +334,7 @@ fun MainScreen(
                             },
                             onPrimaryAction = {
                                 when {
+                                    item.status == DownloadStatus.COMPLETED && item.id in missing -> locate(item.id)
                                     item.status == DownloadStatus.COMPLETED -> platform.open(item)
                                     item.status.canPause -> vm.pause(listOf(item.id))
                                     else -> vm.resume(listOf(item.id))
@@ -469,6 +480,7 @@ fun DownloadRow(
     onLongClick: () -> Unit,
     onPrimaryAction: () -> Unit,
     modifier: Modifier = Modifier,
+    missing: Boolean = false,
     menu: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
 ) {
     val settings = LocalSettings.current
@@ -512,9 +524,9 @@ fun DownloadRow(
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        subtitle(item, live, downloaded, total),
+                        if (missing) Format.bytes(item.totalBytes) + " · " + stringResource(Res.string.file_missing) else subtitle(item, live, downloaded, total),
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (item.status == DownloadStatus.FAILED) colors.error else colors.onSurfaceVariant,
+                        color = if (item.status == DownloadStatus.FAILED || missing) colors.error else colors.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -522,6 +534,7 @@ fun DownloadRow(
                 IconButton(onClick = onPrimaryAction) {
                     Icon(
                         when {
+                            missing -> Icons.Default.Search
                             item.status == DownloadStatus.COMPLETED -> Icons.Outlined.FolderOpen
                             item.status.canPause -> Icons.Default.Pause
                             item.status == DownloadStatus.FAILED -> Icons.Default.Refresh
@@ -548,7 +561,7 @@ fun DownloadRow(
             }
             val single = item.singleReason() != null && item.status != DownloadStatus.COMPLETED
             val badges = single || item.resumeSupport == ResumeSupport.NOT_SUPPORTED && item.status != DownloadStatus.COMPLETED ||
-                item.errorKind == ErrorKind.CHECKSUM_MISMATCH || item.status == DownloadStatus.SCHEDULED
+                item.errorKind == ErrorKind.CHECKSUM_MISMATCH || item.status == DownloadStatus.SCHEDULED || missing
             if (badges && !compact) {
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -557,6 +570,9 @@ fun DownloadRow(
                     }
                     if (item.resumeSupport == ResumeSupport.NOT_SUPPORTED && item.status != DownloadStatus.COMPLETED) {
                         Pill(stringResource(Res.string.badge_no_resume), colors.errorContainer, colors.onErrorContainer, Icons.Outlined.SyncDisabled)
+                    }
+                    if (missing) {
+                        Pill(stringResource(Res.string.badge_file_missing), colors.errorContainer, colors.onErrorContainer, Icons.Outlined.WarningAmber)
                     }
                     if (item.errorKind == ErrorKind.CHECKSUM_MISMATCH) {
                         Pill(stringResource(Res.string.badge_checksum_bad), colors.errorContainer, colors.onErrorContainer, Icons.Outlined.ErrorOutline)
@@ -578,6 +594,8 @@ fun DownloadRow(
 private fun ColumnScope.RowMenu(
     vm: MainViewModel,
     item: DownloadItem,
+    missing: Boolean,
+    onLocate: () -> Unit,
     onOpenDetail: () -> Unit,
     onSelect: () -> Unit,
     onRestart: () -> Unit,
@@ -591,7 +609,9 @@ private fun ColumnScope.RowMenu(
         leadingIcon = { Icon(icon, null) },
         onClick = { close(); action() },
     )
-    if (item.status == DownloadStatus.COMPLETED) {
+    if (missing) {
+        entry(Res.string.action_find_file, Icons.Default.Search, onLocate)
+    } else if (item.status == DownloadStatus.COMPLETED) {
         entry(Res.string.action_open, Icons.AutoMirrored.Filled.OpenInNew) { platform.open(item) }
         entry(Res.string.action_show_in_folder, Icons.Outlined.FolderOpen) { platform.share(item) }
     } else if (item.status.canPause) {
@@ -599,7 +619,7 @@ private fun ColumnScope.RowMenu(
     } else {
         entry(Res.string.action_resume, Icons.Default.PlayArrow) { vm.resume(listOf(item.id)) }
     }
-    entry(Res.string.action_restart, Icons.Default.Refresh, onRestart)
+    entry(if (missing) Res.string.action_download_again else Res.string.action_restart, Icons.Default.Refresh, onRestart)
     entry(Res.string.action_copy_link, Icons.Outlined.Link) { platform.copy(item.url) }
     HorizontalDivider()
     entry(Res.string.action_details, Icons.Outlined.Info, onOpenDetail)

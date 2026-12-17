@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 use std::time::Duration;
 
 use saganak_domain::checksum::{self, Checksum, ChecksumType};
-use saganak_domain::download::{Download, DownloadId, ErrorKind, Failure, ResumeSupport, Status};
+use saganak_domain::download::{Download, DownloadId, ErrorKind, Failure, ResumeSupport, Status, StorageTarget};
 use saganak_domain::log::{LogCategory, LogLevel};
 use saganak_domain::network::NetworkState;
 use saganak_domain::request::RequestOptions;
@@ -486,16 +486,18 @@ impl DownloadService {
         .unwrap_or_default()
     }
 
-    /// Points a finished download at its file's new place.
-    pub fn relocate(&self, id: DownloadId, file_ref: &str) -> bool {
+    /// Points a finished download at its file's new place; `target` when the new place is a different kind of storage.
+    pub fn relocate(&self, id: DownloadId, file_ref: &str, target: Option<StorageTarget>) -> bool {
         let inner = &self.inner;
         let Some(d) = inner.repo.get(id) else { return false };
-        if d.status != Status::Completed || !inner.storage.exists(&d.storage, file_ref) {
+        let target = target.unwrap_or_else(|| d.storage.clone());
+        if d.status != Status::Completed || !inner.storage.exists(&target, file_ref) {
             return false;
         }
         let path = inner.storage.local_path(file_ref);
         let moved = inner.repo.update(id, |d| {
             d.file_ref = Some(file_ref.to_owned());
+            d.storage = target;
             if let Some(path) = &path {
                 if let Some(name) = path.file_name() {
                     d.file_name = name.to_string_lossy().into_owned();

@@ -147,6 +147,9 @@ class MainViewModel(
         viewModelScope.launch { controller.applyVerification(id, cookies, userAgent) }
     }
     fun restart(ids: Collection<Long>) = controller.restart(ids)
+    val missing: StateFlow<Set<Long>> = controller.missing
+    fun checkMissing() = controller.checkMissing()
+    fun relocate(id: Long, fileRef: String, saf: Boolean) = controller.relocate(id, fileRef, saf)
     suspend fun streamSegments(id: Long) = controller.streamSegments(id)
     fun retryStreamSegments(id: Long, track: Int, indices: Set<Int>) { controller.start(); controller.retryStreamSegments(id, track, indices) }
     fun mergeStream(id: Long) { controller.start(); controller.mergeStream(id) }

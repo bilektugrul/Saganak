@@ -325,6 +325,20 @@ impl Core {
             .map_err(Into::into)
     }
 
+    /// Finished downloads whose file was moved or deleted outside the app.
+    pub async fn missing_files(&self) -> Vec<i64> {
+        self.service.missing_files().await.into_iter().map(|id| id.0).collect()
+    }
+
+    /// Points a finished download at the file the user picked; `saf` for a document picked through the system.
+    pub fn relocate(&self, id: i64, file_ref: String, saf: bool) -> bool {
+        let target = saf.then(|| saganak_domain::download::StorageTarget {
+            kind: saganak_domain::download::StorageKind::Saf,
+            ..saganak_domain::download::StorageTarget::default()
+        });
+        self.service.relocate(DownloadId(id), &file_ref, target)
+    }
+
     pub async fn restart(&self, ids_: Vec<i64>) {
         self.service.restart(&ids(&ids_)).await;
     }

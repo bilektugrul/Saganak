@@ -518,7 +518,7 @@ impl Presenter {
             dialog = dialog.set_directory(dir);
         }
         let Some(path) = dialog.pick_file() else { return };
-        if self.service.relocate(id, &path.to_string_lossy()) {
+        if self.service.relocate(id, &path.to_string_lossy(), None) {
             self.state.borrow_mut().missing.remove(&id);
             self.queue_refresh();
         }

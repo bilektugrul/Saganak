@@ -628,8 +628,8 @@ async fn finished_files_moved_away_are_noticed_and_can_be_found_again() {
     std::fs::rename(&old, &moved).unwrap();
     assert!(app.service.missing_files().await.contains(&id));
 
-    assert!(!app.service.relocate(id, &old.to_string_lossy()));
-    assert!(app.service.relocate(id, &moved.to_string_lossy()));
+    assert!(!app.service.relocate(id, &old.to_string_lossy(), None));
+    assert!(app.service.relocate(id, &moved.to_string_lossy(), None));
     let found = app.service.download(id).unwrap();
     assert_eq!(found.file_name, "renamed.bin");
     assert_eq!(found.file_ref.as_deref(), Some(&*moved.to_string_lossy()));

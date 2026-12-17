@@ -181,6 +181,17 @@ class AndroidPlatformUi(
     }
 
     @Composable
+    override fun rememberFilePicker(onPicked: (String, Boolean) -> Unit): () -> Unit {
+        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                storage.persistDocument(uri)
+                onPicked(uri.toString(), true)
+            }
+        }
+        return { launcher.launch(arrayOf("*/*")) }
+    }
+
+    @Composable
     override fun LocationChooser(hideDefault: Boolean, onChosen: (StorageKind, String?) -> Unit, onDismiss: () -> Unit) {
         LocationChooserDialog(storage, hideDefault, onChosen, onDismiss)
     }

@@ -51,6 +51,13 @@ class StorageManager(private val context: Context) {
         (if (volume == "primary") "" else "[$volume] ") + "/" + path
     }.getOrElse { DocumentFile.fromTreeUri(context, uri)?.name ?: uri.toString() }
 
+    /** Keeps access to a picked file across restarts; write access when the provider grants it, so it can be deleted. */
+    fun persistDocument(uri: Uri) {
+        val read = Intent.FLAG_GRANT_READ_URI_PERMISSION
+        runCatching { context.contentResolver.takePersistableUriPermission(uri, read or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+            .onFailure { runCatching { context.contentResolver.takePersistableUriPermission(uri, read) } }
+    }
+
     fun persistTree(uri: Uri) {
         val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         runCatching { context.contentResolver.takePersistableUriPermission(uri, flags) }

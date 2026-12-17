@@ -60,7 +60,21 @@ class DownloadController private constructor() : Listener, SettingsSource {
     private val _statsVersion = MutableStateFlow(0L)
     val statsVersion: StateFlow<Long> = _statsVersion.asStateFlow()
 
+    private val _missing = MutableStateFlow<Set<Long>>(emptySet())
+    /** Finished downloads whose file was moved or deleted outside the app. */
+    val missing: StateFlow<Set<Long>> = _missing.asStateFlow()
+
     fun get(id: Long): DownloadItem? = _items.value.firstOrNull { it.id == id }
+
+    fun checkMissing() {
+        scope.launch { _missing.value = core.missingFiles().toSet() }
+    }
+
+    fun relocate(id: Long, fileRef: String, saf: Boolean): Boolean {
+        val moved = core.relocate(id, fileRef, saf)
+        if (moved) _missing.update { it - id }
+        return moved
+    }
 
     private fun publish(list: List<DownloadItem>) {
         _items.value = list

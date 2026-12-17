@@ -641,4 +641,11 @@
         <item quantity="one">%1$d connection</item>
         <item quantity="other">%1$d connections</item>
     </plurals>
+    <string name="file_missing">File not found</string>
+    <string name="badge_file_missing">Moved or deleted</string>
+    <string name="action_find_file">Find the file</string>
+    <string name="action_download_again">Download again</string>
+    <string name="action_remove_from_list">Remove from list</string>
+    <string name="file_missing_title">The file was moved or deleted</string>
+    <string name="file_missing_desc">It is no longer where it was saved. If you moved or renamed it, show where it is now; otherwise download it again.</string>
 </resources>
