@@ -345,10 +345,20 @@ impl StreamDownloader {
                 .any(|s| matches!(s, SegmentStatus::Pending | SegmentStatus::Downloading));
         let connected = self.inner.active.load(Ordering::SeqCst) > 0 || st.last_progress.elapsed() < RECEIVING_GRACE;
         let blocked = waiting > 0 && !connected;
+        let complete = st.finished
+            || st
+                .status
+                .iter()
+                .all(|s| matches!(s, SegmentStatus::Done | SegmentStatus::Merged | SegmentStatus::Skipped));
+        let end = if complete {
+            Some(downloaded.saturating_sub(1))
+        } else {
+            total.map(|t| t.saturating_sub(1).max(downloaded))
+        };
         vec![SegmentInfo {
             state: SegmentState {
                 start: 0,
-                end: total.map(|t| t.saturating_sub(1)),
+                end,
                 position: downloaded,
             },
             active,
@@ -777,7 +787,7 @@ impl Inner {
             }
             let slot = self.slot().await;
             let permit = match index {
-                Some(i) => Some(gate.acquire(i as u64).await),
+                Some(i) => Some(gate.acquire(self.gate_priority(i)).await),
                 None => None,
             };
             self.active.fetch_add(1, Ordering::SeqCst);
@@ -862,6 +872,13 @@ impl Inner {
             drop(slot);
             tokio::time::sleep(retry_in).await;
         }
+    }
+
+    /// Where segment `index` stands in its track, so tracks with many small segments aren't kept behind one with few
+    /// large ones on a server they share.
+    fn gate_priority(&self, index: usize) -> u64 {
+        let count = self.media.segments.len().max(1) as u64;
+        index as u64 * 1_000_000 / count
     }
 
     /// A place among the download's requests in flight, when its tracks share them.
