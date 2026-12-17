@@ -115,6 +115,9 @@ export global SettingsState {
     callback open-url(string);
     callback repair-firefox();
     callback show-libraries();
+    in property <bool> check-updates;
+    in property <string> update-status;
+    callback update-check();
     callback rule-edit(int);
     callback rule-delete(int);
     callback rule-toggle(int, bool);
@@ -715,6 +718,16 @@ component About inherits VerticalLayout {
             Text { text: "Sağanak"; color: Theme.on-surface; font-size: Type.title-large; }
             Text { text: @tr("Version {}", SettingsState.version); color: Theme.on-surface-variant; font-size: Type.body-medium; }
         }
+    }
+    ToggleRow {
+        title: @tr("Check for updates at start");
+        description: SettingsState.update-status != "" ? SettingsState.update-status : @tr("Looks for a newer Sağanak on GitHub");
+        checked: SettingsState.check-updates;
+        toggled(v) => { SettingsState.set-bool("check-updates", v); }
+    }
+    HorizontalLayout {
+        alignment: start;
+        Button { text: @tr("Check now"); clicked => { SettingsState.update-check(); } }
     }
     LinkRow {
         icon: Icons.code-o;

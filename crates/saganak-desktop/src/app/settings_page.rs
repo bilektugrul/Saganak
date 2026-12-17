@@ -91,6 +91,7 @@ fn set_bool(s: &mut Settings, key: &str, v: bool) {
         "http2" => s.use_http2 = v,
         "category-dirs" => s.category_subfolders = v,
         "own-dirs" => s.own_folders = v,
+        "check-updates" => s.check_updates = v,
         "notify-each" => s.notify_per_download = v,
         "wired" | "wifi" => {
             let kind = if key == "wired" { NetType::Wired } else { NetType::Wifi };
@@ -190,6 +191,7 @@ pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location
     st.set_custom_location(s.storage_kind == StorageKind::Path && s.storage_dir.is_some());
     st.set_category_dirs(s.category_subfolders);
     st.set_own_dirs(s.own_folders);
+    st.set_check_updates(s.check_updates);
     st.set_conflict(i32::from(s.conflict_policy == ConflictPolicy::Overwrite));
     st.set_notify_each(s.notify_per_download);
     st.set_version(env!("CARGO_PKG_VERSION").into());

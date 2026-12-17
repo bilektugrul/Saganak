@@ -2197,3 +2197,35 @@ msgstr "Yedeği dışa aktar…"
 msgctxt "Storage"
 msgid "Import backup…"
 msgstr "Yedeği içe aktar…"
+
+msgctxt "DownloadsPane"
+msgid "Sağanak {} is available"
+msgstr "Sağanak {} çıktı"
+
+msgctxt "DownloadsPane"
+msgid "It downloads and installs; Sağanak closes while it does."
+msgstr "İndirilip kurulur; kurulum sırasında Sağanak kapanır."
+
+msgctxt "DownloadsPane"
+msgid "Downloading… {}%"
+msgstr "İndiriliyor… %{}"
+
+msgctxt "DownloadsPane"
+msgid "Later"
+msgstr "Sonra"
+
+msgctxt "DownloadsPane"
+msgid "Update"
+msgstr "Güncelle"
+
+msgctxt "About"
+msgid "Check for updates at start"
+msgstr "Açılışta güncellemeleri denetle"
+
+msgctxt "About"
+msgid "Looks for a newer Sağanak on GitHub"
+msgstr "GitHub'da daha yeni bir Sağanak arar"
+
+msgctxt "About"
+msgid "Check now"
+msgstr "Şimdi denetle"

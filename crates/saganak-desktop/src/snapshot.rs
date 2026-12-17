@@ -289,6 +289,9 @@ fn render_details(app: &AppWindow, window: &MinimalSoftwareWindow) {
         r"C:\Users\Ali\Downloads\Sağanak",
     );
     save(window, "details.png", 1180, 760);
+    app.set_update_version("0.5.1".into());
+    save(window, "details-update.png", 1180, 760);
+    app.set_update_version(slint::SharedString::new());
     app.set_rows(ModelRc::new(VecModel::from(vec![ui_row(&done, None, false, true, &f)])));
     app.global::<DetailState>().set_file_missing(true);
     save(window, "details-missing.png", 1180, 760);

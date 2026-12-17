@@ -113,3 +113,6 @@ log_all_done = Tüm indirmeler bitti · { $a1 }
 log_backup_restored = Yedek geri yüklendi · { $a1 } indirme eklendi
 backup_saved = Yedek { $a1 } konumuna kaydedildi
 backup_restored = Yedek geri yüklendi · { $a1 } indirme eklendi
+update_found = Sağanak { $a1 } çıktı
+update_none = En yeni sürüm sizde ({ $a1 })
+update_failed = Güncellemeler denetlenemedi: { $a1 }

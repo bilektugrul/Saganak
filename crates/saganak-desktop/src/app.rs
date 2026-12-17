@@ -26,6 +26,7 @@ pub mod settings_page;
 pub mod site_rules_page;
 pub mod stats;
 pub mod streams;
+pub mod update;
 
 thread_local! {
     static PRESENTER: RefCell<Option<Rc<Presenter>>> = const { RefCell::new(None) };
@@ -211,6 +212,9 @@ impl Presenter {
         stats::watch(&p);
         logs::watch(&p);
         desktop::install(&p);
+        if p.settings.borrow().check_updates {
+            p.check_update(true);
+        }
         p
     }
 
@@ -697,6 +701,8 @@ impl Presenter {
             );
         });
         bind!(w, on, on_clipboard_download, |p| p.clipboard_download());
+        bind!(w, on, on_update_install, |p| p.update_install());
+        bind!(w, on, on_update_later, |p| p.update_later());
         bind!(w, on, on_clipboard_ignore, |p| p.clipboard_ignore());
         bind!(w, on, on_schedule_picked, |p| p.adding.schedule_picked());
         bind!(w, on, on_schedule_cleared, |p| p.adding.schedule_cleared());
@@ -777,6 +783,7 @@ impl Presenter {
         bind!(se, on, on_rule_save, |p| p.rule_save());
         bind!(se, on, on_queue_add, |p| p.queue_add());
         bind!(se, on, on_backup_export, |p| p.backup_export());
+        bind!(se, on, on_update_check, |p| p.check_update(false));
         bind!(se, on, on_backup_import, |p| p.backup_import());
         bind!(se, on, on_queue_max, |p, i: i32, d: i32| p.queue_max(i, d));
         bind!(se, on, on_queue_toggle, |p, i: i32, v: bool| p.queue_toggle(i, v));

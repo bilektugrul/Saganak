@@ -113,3 +113,6 @@ log_all_done = All downloads finished · { $a1 }
 log_backup_restored = Backup restored · { $a1 } downloads added
 backup_saved = Backup saved to { $a1 }
 backup_restored = Backup restored · { $a1 } downloads added
+update_found = Sağanak { $a1 } is available
+update_none = You have the newest version ({ $a1 })
+update_failed = Could not check for updates: { $a1 }
