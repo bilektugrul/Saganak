@@ -25,6 +25,7 @@ log_net_none = bağlantı yok
 log_net_unmetered = sayaçsız
 log_net_metered = sayaçlı
 log_added = Eklendi · { $a1 } bağlantı
+log_relocated = Dosya { $a1 } konumunda bulundu
 log_site_rule = { $a1 } site kuralı uygulandı
 log_scheduled = { $a1 } için zamanlandı
 log_started = Başladı

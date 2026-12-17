@@ -608,3 +608,30 @@ async fn site_rules_fill_in_what_was_left_at_its_default() {
     assert_eq!(std::fs::read(file).unwrap(), data);
     assert!(log_text(&app).await.contains("Site rule for 127.0.0.1 applied"));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn finished_files_moved_away_are_noticed_and_can_be_found_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = sample_data(20_000);
+    let server = TestServer::start(data.clone(), Config::default()).await;
+    let app = start(dir.path(), ONLINE, |_| {});
+    let id = app
+        .service
+        .enqueue(vec![item(&server.url(), "m.bin", &dir.path().join("out"))])[0]
+        .id;
+    let done = wait_status(&app, id, Status::Completed).await;
+    assert!(app.service.missing_files().await.is_empty());
+
+    let old = std::path::PathBuf::from(done.file_ref.unwrap());
+    let moved = dir.path().join("elsewhere").join("renamed.bin");
+    std::fs::create_dir_all(moved.parent().unwrap()).unwrap();
+    std::fs::rename(&old, &moved).unwrap();
+    assert!(app.service.missing_files().await.contains(&id));
+
+    assert!(!app.service.relocate(id, &old.to_string_lossy()));
+    assert!(app.service.relocate(id, &moved.to_string_lossy()));
+    let found = app.service.download(id).unwrap();
+    assert_eq!(found.file_name, "renamed.bin");
+    assert_eq!(found.file_ref.as_deref(), Some(&*moved.to_string_lossy()));
+    assert!(app.service.missing_files().await.is_empty());
+}

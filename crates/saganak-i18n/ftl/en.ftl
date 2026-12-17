@@ -25,6 +25,7 @@ log_net_none = disconnected
 log_net_unmetered = unmetered
 log_net_metered = metered
 log_added = Added · { $a1 } connections
+log_relocated = File found at { $a1 }
 log_site_rule = Site rule for { $a1 } applied
 log_scheduled = Scheduled for { $a1 }
 log_started = Started

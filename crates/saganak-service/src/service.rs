@@ -465,6 +465,61 @@ impl DownloadService {
         inner.pump();
     }
 
+    /// Finished downloads whose file is no longer where it was saved: moved, renamed or deleted outside the app.
+    pub async fn missing_files(&self) -> BTreeSet<DownloadId> {
+        let inner = Arc::clone(&self.inner);
+        tokio::task::spawn_blocking(move || {
+            inner
+                .repo
+                .all()
+                .into_iter()
+                .filter(|d| d.status == Status::Completed)
+                .filter(|d| {
+                    d.file_ref
+                        .as_deref()
+                        .is_some_and(|f| !inner.storage.exists(&d.storage, f))
+                })
+                .map(|d| d.id)
+                .collect()
+        })
+        .await
+        .unwrap_or_default()
+    }
+
+    /// Points a finished download at its file's new place.
+    pub fn relocate(&self, id: DownloadId, file_ref: &str) -> bool {
+        let inner = &self.inner;
+        let Some(d) = inner.repo.get(id) else { return false };
+        if d.status != Status::Completed || !inner.storage.exists(&d.storage, file_ref) {
+            return false;
+        }
+        let path = inner.storage.local_path(file_ref);
+        let moved = inner.repo.update(id, |d| {
+            d.file_ref = Some(file_ref.to_owned());
+            if let Some(path) = &path {
+                if let Some(name) = path.file_name() {
+                    d.file_name = name.to_string_lossy().into_owned();
+                }
+                if let Some(dir) = path.parent() {
+                    d.storage.kind = saganak_domain::download::StorageKind::Path;
+                    d.storage.dir_ref = Some(dir.to_string_lossy().into_owned());
+                    d.storage.sub_dir = None;
+                }
+            }
+        });
+        if let Some(d) = &moved {
+            inner.log.say(
+                LogLevel::Info,
+                LogCategory::Storage,
+                Some(d),
+                "log_relocated",
+                &[&file_ref],
+                None,
+            );
+        }
+        moved.is_some()
+    }
+
     pub async fn delete(&self, ids: &[DownloadId], mode: DeleteMode) {
         let inner = &self.inner;
         for &id in ids {
