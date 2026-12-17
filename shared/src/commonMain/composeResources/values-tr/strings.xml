@@ -676,4 +676,7 @@
     <string name="add_queue">Kuyruk</string>
     <string name="add_queue_main">Ana kuyruk</string>
     <string name="queue_at_a_time">aynı anda %1$d</string>
+    <string name="settings_own_dirs">Her indirmeye ayrı klasör</string>
+    <string name="settings_own_dirs_desc">Her dosyayı kendi adında bir klasöre koyar; indirme başına değiştirilebilir</string>
+    <string name="add_own_folder">Dosya adında bir klasöre koy</string>
 </resources>

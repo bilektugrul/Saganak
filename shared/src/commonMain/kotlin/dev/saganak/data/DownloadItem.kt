@@ -53,6 +53,8 @@ data class DownloadItem(
     val dirRef: String? = null,
     val subDir: String? = null,
     val categorySubfolder: Boolean = false,
+    /** Put the file in a folder named after it. */
+    val ownFolder: Boolean = false,
     val partRef: String? = null,
     val fileRef: String? = null,
     val segments: String? = null,

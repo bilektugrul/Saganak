@@ -157,6 +157,7 @@ class AddForm(settings: Settings, initial: AddRequest) {
     var checksum by mutableStateOf("")
     var mirrors by mutableStateOf("")
     var queue by mutableStateOf<String?>(null)
+    var ownFolder by mutableStateOf(settings.ownFolders)
     val agents = settings.userAgents
     private val defaultIndex = agents.indexOfFirst { it.value == settings.effectiveUserAgent }
     var uaIndex by mutableStateOf(if (initial.options.userAgent != null || defaultIndex < 0) agents.size else defaultIndex)
@@ -284,6 +285,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                 storageKind = form.kind,
                 dirRef = dirRef,
                 categorySubfolder = settings.categorySubfolders && form.kind != StorageKind.VAULT,
+                ownFolder = form.ownFolder,
                 options = options,
                 queue = form.queue,
                 checksumType = form.checksumType.takeIf { form.checksum.isNotBlank() && single },
@@ -462,6 +464,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                     )
                     TextButton(onClick = { chooseLocation = true }) { Text(stringResource(Res.string.action_change)) }
                 }
+                CheckRow(stringResource(Res.string.add_own_folder), form.ownFolder) { form.ownFolder = it }
                 CheckRow(stringResource(Res.string.add_start_paused), form.startPaused) { form.startPaused = it }
             } else Card(
                 onClick = { chooseLocation = true },
@@ -497,6 +500,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                 DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(form.scheduleAt)),
             ) else stringResource(Res.string.add_schedule)
             if (!compact) {
+            ToggleRow(stringResource(Res.string.add_own_folder), form.ownFolder) { form.ownFolder = it }
             ToggleRow(stringResource(Res.string.add_start_paused), form.startPaused) { form.startPaused = it }
 
             OutlinedButton(onClick = { pickSchedule = true }, modifier = Modifier.fillMaxWidth()) {

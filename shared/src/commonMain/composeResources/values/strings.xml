@@ -665,4 +665,7 @@
     <string name="add_queue">Queue</string>
     <string name="add_queue_main">Main queue</string>
     <string name="queue_at_a_time">%1$d at a time</string>
+    <string name="settings_own_dirs">A folder for each download</string>
+    <string name="settings_own_dirs_desc">Put each file in a folder named after it; can be changed per download</string>
+    <string name="add_own_folder">Put it in a folder named after the file</string>
 </resources>

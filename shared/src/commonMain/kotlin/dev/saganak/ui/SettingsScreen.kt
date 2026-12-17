@@ -131,7 +131,7 @@ enum class SettingsCategory {
             )
             STORAGE -> settings.copy(
                 storageKind = d.storageKind, storageDir = d.storageDir, hideDefaultFolder = d.hideDefaultFolder,
-                categorySubfolders = d.categorySubfolders, conflictPolicy = d.conflictPolicy,
+                categorySubfolders = d.categorySubfolders, ownFolders = d.ownFolders, conflictPolicy = d.conflictPolicy,
             )
             NOTIFICATIONS -> settings.copy(notifyPerDownload = d.notifyPerDownload)
             LOGS, SITE_RULES, PERMISSIONS, ABOUT -> null
@@ -573,6 +573,9 @@ private fun StorageSection(vm: MainViewModel, s: Settings) {
     }
     ToggleRow(stringResource(Res.string.settings_category_dirs), s.categorySubfolders, stringResource(Res.string.settings_category_dirs_desc)) { v ->
         vm.updateSettings { it.copy(categorySubfolders = v) }
+    }
+    ToggleRow(stringResource(Res.string.settings_own_dirs), s.ownFolders, stringResource(Res.string.settings_own_dirs_desc)) { v ->
+        vm.updateSettings { it.copy(ownFolders = v) }
     }
     Label(stringResource(Res.string.settings_conflict))
     Segmented(
