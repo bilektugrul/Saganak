@@ -707,4 +707,11 @@
     <string name="add_clip_quick">The part starts at the nearest key frame, a few seconds early at most.</string>
     <string name="add_embed_subtitles">Put the subtitles in the video (otherwise saved beside it)</string>
     <string name="add_drop_chapters">Leave out chapters</string>
+    <string name="add_zip_title">Archive contents</string>
+    <string name="add_zip_show">Show the files</string>
+    <string name="add_zip_all">All</string>
+    <string name="add_zip_none">None</string>
+    <string name="add_zip_hint">Pick files to download only them; they are unpacked into a folder named after the archive.</string>
+    <string name="add_zip_whole">The whole archive is downloaded.</string>
+    <string name="add_zip_picked">%1$d of %2$d files picked (%3$s)</string>
 </resources>

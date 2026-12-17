@@ -718,4 +718,11 @@
     <string name="add_clip_quick">Bölüm en yakın anahtar kareden başlar; en fazla birkaç saniye erken.</string>
     <string name="add_embed_subtitles">Altyazıları videoya yerleştir (yoksa yanına kaydedilir)</string>
     <string name="add_drop_chapters">Bölüm işaretlerini çıkar</string>
+    <string name="add_zip_title">Arşivin içeriği</string>
+    <string name="add_zip_show">Dosyaları göster</string>
+    <string name="add_zip_all">Tümü</string>
+    <string name="add_zip_none">Hiçbiri</string>
+    <string name="add_zip_hint">Yalnızca istediğiniz dosyaları seçip indirin; arşivin adındaki bir klasöre açılırlar.</string>
+    <string name="add_zip_whole">Arşivin tamamı indirilir.</string>
+    <string name="add_zip_picked">%2$d dosyadan %1$d tanesi seçili (%3$s)</string>
 </resources>

@@ -11,6 +11,7 @@ import dev.saganak.core.ffi.FfiStatsReport
 import dev.saganak.core.ffi.Host
 import dev.saganak.core.ffi.Listener
 import dev.saganak.data.DownloadItem
+import dev.saganak.data.ZipItem
 import dev.saganak.data.DownloadStatus
 import dev.saganak.data.NetType
 import dev.saganak.data.Settings
@@ -162,6 +163,13 @@ class DownloadController private constructor() : Listener, SettingsSource {
     suspend fun probe(url: String, item: DownloadItem): ProbeResult =
         try {
             core.probe(url, item.options.toFfi()).toProbe(url)
+        } catch (e: CoreException) {
+            throw e.toError()
+        }
+
+    suspend fun listZip(url: String, options: RequestOptions): List<ZipItem> =
+        try {
+            core.listZip(url, options.toFfi()).map { ZipItem(it.name, it.size.toLong(), it.supported) }
         } catch (e: CoreException) {
             throw e.toError()
         }

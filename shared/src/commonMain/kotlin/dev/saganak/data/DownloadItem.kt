@@ -27,6 +27,9 @@ enum class ErrorKind {
 
 enum class StorageKind { DEFAULT, PATH, SAF, VAULT }
 
+/** A file inside a ZIP on the server. */
+data class ZipItem(val name: String, val size: Long, val supported: Boolean)
+
 data class DownloadItem(
     val id: Long = 0,
     val url: String,
@@ -74,6 +77,8 @@ data class DownloadItem(
     /** The named queue it waits in; null for the main one. */
     val queue: String? = null,
     val output: OutputSpec = OutputSpec(),
+    /** For a ZIP: the entries to fetch and unpack instead of the whole archive. */
+    val zipPick: List<String> = emptyList(),
 ) {
     val category: FileCategory get() = FileNames.categoryOf(fileName, mimeType)
     val segmentStates: List<SegmentState> get() = SegmentState.decodeAll(segments)

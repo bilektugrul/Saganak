@@ -13,6 +13,7 @@ import dev.saganak.core.StatsReport
 import dev.saganak.data.DownloadItem
 import dev.saganak.data.DownloadStatus
 import dev.saganak.data.OutputSpec
+import dev.saganak.data.ZipItem
 import dev.saganak.data.Settings
 import dev.saganak.data.SortOrder
 import dev.saganak.engine.ChecksumType
@@ -180,6 +181,8 @@ class MainViewModel(
 
     suspend fun probeStream(url: String, options: RequestOptions, choice: StreamChoice = StreamChoice()): StreamInfo? =
         controller.probeStream(url, options, choice)
+
+    suspend fun listZip(url: String, options: RequestOptions): List<ZipItem> = controller.listZip(url, options)
 
     fun enqueue(items: List<DownloadItem>) {
         viewModelScope.launch { controller.enqueue(items) }

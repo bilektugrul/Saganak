@@ -89,6 +89,7 @@ import androidx.compose.ui.window.Dialog
 import dev.saganak.data.DownloadItem
 import dev.saganak.data.DownloadStatus
 import dev.saganak.data.OutputSpec
+import dev.saganak.data.ZipItem
 import dev.saganak.data.Settings
 import dev.saganak.data.StorageKind
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -167,6 +168,18 @@ class AddForm(settings: Settings, initial: AddRequest) {
     var embedSubtitles by mutableStateOf(initial.output?.separateSubtitles != true)
     var dropChapters by mutableStateOf(initial.output?.dropChapters == true)
     val durationMs = initial.durationMs
+    /** A ZIP's files once listed, and the ones picked. */
+    var zipEntries by mutableStateOf<List<ZipItem>?>(null)
+    var zipOn by mutableStateOf(emptySet<String>())
+    var zipListing by mutableStateOf(false)
+    var zipError by mutableStateOf<String?>(null)
+
+    /** The entries to fetch on their own; empty when the whole archive is downloaded. */
+    fun zipPick(): List<String> {
+        val entries = zipEntries ?: return emptyList()
+        val picked = entries.map { it.name }.filter { it in zipOn }
+        return if (picked.size == entries.size) emptyList() else picked
+    }
 
     /** The part's start and end in milliseconds; null while the times don't make a part. */
     fun clip(): Pair<Long, Long>? {
@@ -314,6 +327,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                 options = options,
                 queue = form.queue,
                 output = form.output(),
+                zipPick = if (single) form.zipPick() else emptyList(),
                 checksumType = form.checksumType.takeIf { form.checksum.isNotBlank() && single },
                 checksumExpected = form.checksum.trim().takeIf { it.isNotEmpty() && single },
                 scheduledAt = if (status == DownloadStatus.SCHEDULED) form.scheduleAt else 0,
@@ -427,7 +441,26 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutputSection(form)
+                val p = form.probe
+                if (p != null && form.stream == null && p.resumeSupport == ResumeSupport.SUPPORTED && p.contentLength > 0 &&
+                    (p.fileName.endsWith(".zip", true) || p.mimeType?.contains("zip") == true)
+                ) {
+                    ZipSection(form) {
+                        val url = urls.singleOrNull() ?: return@ZipSection
+                        form.zipListing = true
+                        form.zipError = null
+                        scope.launch {
+                            try {
+                                val entries = vm.listZip(url, form.options())
+                                form.zipEntries = entries
+                                form.zipOn = entries.map { it.name }.toSet()
+                            } catch (e: Exception) {
+                                form.zipError = e.message
+                            }
+                            form.zipListing = false
+                        }
+                    }
+                } else OutputSection(form)
             }
 
             // Connection count
@@ -942,5 +975,45 @@ private fun OutputSection(form: AddForm) {
             ToggleRow(stringResource(Res.string.add_embed_subtitles), form.embedSubtitles) { form.embedSubtitles = it }
         }
         ToggleRow(stringResource(Res.string.add_drop_chapters), form.dropChapters) { form.dropChapters = it }
+    }
+}
+
+/** A ZIP's files on the server: pick some to fetch and unpack only them. */
+@Composable
+private fun ZipSection(form: AddForm, onList: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(Res.string.add_zip_title), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+            val entries = form.zipEntries
+            when {
+                form.zipListing -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                entries == null -> TextButton(onClick = onList) { Text(stringResource(Res.string.add_zip_show)) }
+                else -> {
+                    TextButton(onClick = { form.zipOn = entries.map { it.name }.toSet() }) { Text(stringResource(Res.string.add_zip_all)) }
+                    TextButton(onClick = { form.zipOn = emptySet() }) { Text(stringResource(Res.string.add_zip_none)) }
+                }
+            }
+        }
+        val entries = form.zipEntries
+        val error = form.zipError
+        when {
+            error != null -> Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            entries == null -> Text(stringResource(Res.string.add_zip_hint), style = MaterialTheme.typography.bodySmall)
+            else -> {
+                val picked = entries.filter { it.name in form.zipOn }
+                Text(
+                    if (picked.isEmpty() || picked.size == entries.size) stringResource(Res.string.add_zip_whole)
+                    else stringResource(Res.string.add_zip_picked, picked.size, entries.size, Format.bytes(picked.sumOf { it.size })),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
+                    entries.forEach { e ->
+                        CheckRow("${e.name} · ${Format.bytes(e.size)}", e.name in form.zipOn) { on ->
+                            form.zipOn = if (on) form.zipOn + e.name else form.zipOn - e.name
+                        }
+                    }
+                }
+            }
+        }
     }
 }

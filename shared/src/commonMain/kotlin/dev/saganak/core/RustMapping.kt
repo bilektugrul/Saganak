@@ -82,6 +82,7 @@ fun FfiDownload.toItem() = DownloadItem(
     mirrors = mirrors,
     queue = queue,
     output = output.toSpec(),
+    zipPick = zipPick,
 )
 
 fun FfiOutput.toSpec() = OutputSpec(
@@ -146,6 +147,7 @@ fun DownloadItem.toFfi() = FfiDownload(
     mirrors = mirrors,
     queue = queue,
     output = output.toFfi(),
+    zipPick = zipPick,
 )
 
 private fun FfiSegment.toSegment() = SegmentState(start, end, position)
