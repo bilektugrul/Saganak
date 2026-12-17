@@ -1,11 +1,39 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const FIELDS = Object.keys(DEFAULT_SETTINGS);
+const FIELDS = Object.keys(DEFAULT_SETTINGS).filter((key) => !Array.isArray(DEFAULT_SETTINGS[key]));
+let blocked = [];
+
+function showBlocked() {
+  const list = $("overlayBlocked");
+  if (!blocked.length) {
+    const none = document.createElement("li");
+    none.className = "muted";
+    none.textContent = i18n("optBlockedNone");
+    list.replaceChildren(none);
+    return;
+  }
+  list.replaceChildren(...blocked.map((host) => {
+    const li = document.createElement("li");
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "×";
+    remove.title = i18n("optRemove");
+    remove.onclick = () => {
+      blocked = blocked.filter((h) => h !== host);
+      showBlocked();
+      save();
+    };
+    li.append(document.createTextNode(host), remove);
+    return li;
+  }));
+}
 
 localize(document);
 
 function show(settings) {
+  blocked = (settings.overlayBlocked || []).slice();
+  showBlocked();
   for (const key of FIELDS) {
     const el = $(key);
     if (el.type === "checkbox") el.checked = settings[key];
@@ -14,7 +42,7 @@ function show(settings) {
 }
 
 function read() {
-  const settings = {};
+  const settings = { overlayBlocked: blocked.slice() };
   for (const key of FIELDS) {
     const el = $(key);
     settings[key] = el.type === "checkbox" ? el.checked
@@ -45,6 +73,13 @@ async function save() {
     const res = await browser.runtime.sendMessage({ type: "phone-ping", settings: read() });
     $("phoneResult").textContent = res.ok ? i18n("optConnected", res.name, res.version) : i18n("optNotConnected", res.error);
   };
+  $("resetPositions").onclick = () => browser.storage.local.remove("overlayOffsets");
+  browser.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && changes.settings) {
+      blocked = ((changes.settings.newValue || {}).overlayBlocked || []).slice();
+      showBlocked();
+    }
+  });
   $("reset").onclick = async () => {
     show(DEFAULT_SETTINGS);
     await save();

@@ -347,86 +347,176 @@
   // Overlapping items (e.g. a video and its cover image) share one button, which opens a menu asking what to download.
 
   const i18n = (key, ...subs) => browser.i18n.getMessage(key, subs.map(String)) || key;
-  const OVERLAY_LABEL = i18n("menuDownload");
   const OVERLAY_STYLE = `
+    :host { all: initial; }
     .box {
       position: fixed;
       transform: translateX(-100%);
       pointer-events: auto;
-      font: 600 12px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font: 500 13px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: #eef1f8;
+      width: max-content;
     }
-    button {
-      font: inherit;
-      color: #fff;
-      background: #3d6bff;
-      border: 0;
-      cursor: pointer;
-      text-align: left;
-    }
-    .box { width: max-content; }
-    .main {
-      display: block;
+    button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; text-align: left; }
+    .bar {
+      display: flex;
+      align-items: stretch;
       margin-left: auto;
-      white-space: nowrap;
-      border-radius: 999px;
-      padding: 6px 12px;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-      opacity: 0.92;
-    }
-    .main:hover { opacity: 1; }
-    .main[disabled] { cursor: default; border-radius: 12px; }
-    .menu {
-      margin-top: 4px;
-      min-width: 190px;
-      background: #1f2330;
+      width: max-content;
+      height: 34px;
+      background: #3d6bff;
       border-radius: 10px;
-      padding: 4px;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 4px 14px rgba(10, 20, 60, 0.35), 0 1px 0 rgba(255, 255, 255, 0.18) inset;
+      overflow: hidden;
+      opacity: 0.94;
+      transition: opacity 0.15s, box-shadow 0.15s;
+    }
+    .bar:hover { opacity: 1; box-shadow: 0 6px 20px rgba(10, 20, 60, 0.45), 0 1px 0 rgba(255, 255, 255, 0.2) inset; }
+    .bar > * { display: flex; align-items: center; }
+    .bar > * + * { border-left: 1px solid rgba(255, 255, 255, 0.18); }
+    .bar button:hover { background: rgba(255, 255, 255, 0.12); }
+    .handle { width: 16px; justify-content: center; cursor: grab; color: rgba(255, 255, 255, 0.7); }
+    .handle:active { cursor: grabbing; }
+    .handle svg { width: 8px; height: 14px; }
+    .main { gap: 8px; padding: 0 12px 0 10px; font-weight: 600; white-space: nowrap; }
+    .main svg { width: 16px; height: 16px; flex: none; }
+    .main[disabled] { cursor: default; }
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.22);
+      min-width: 28px;
+      text-align: center;
+    }
+    .badge.loading {
+      color: transparent;
+      background: linear-gradient(90deg, rgba(255,255,255,.15) 0%, rgba(255,255,255,.4) 50%, rgba(255,255,255,.15) 100%);
+      background-size: 200% 100%;
+      animation: shimmer 1.1s linear infinite;
+    }
+    @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+    .chev, .close { width: 30px; justify-content: center; }
+    .chev svg, .close svg { width: 12px; height: 12px; }
+    .menu {
+      margin-top: 6px;
+      margin-left: auto;
+      width: 340px;
+      max-height: min(70vh, 560px);
+      overflow: auto;
+      background: #171b26;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+      padding: 6px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+      scrollbar-width: thin;
     }
     .menu[hidden] { display: none; }
-    .menu button {
-      display: block;
-      width: 100%;
-      background: transparent;
-      border-radius: 6px;
-      padding: 7px 10px;
-      font-weight: 500;
-      white-space: nowrap;
+    .box.open { z-index: 2; }
+    .box.up .menu { position: absolute; right: 0; bottom: 40px; margin: 0; }
+    .head { display: flex; gap: 10px; padding: 8px; align-items: center; }
+    .thumb { width: 72px; height: 40px; border-radius: 6px; object-fit: cover; background: #2a3042; flex: none; }
+    .head .text { min-width: 0; }
+    .title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 230px; }
+    .sub { color: #8d96ad; font-size: 12px; margin-top: 2px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 8px 6px; align-items: center; }
+    .chips .label { color: #8d96ad; font-size: 11px; margin-right: 2px; }
+    .chip {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 12px;
     }
-    .menu button:hover { background: #3d6bff; }
-    .menu .section {
-      padding: 8px 10px 3px;
-      color: #9aa3b8;
-      font-size: 11px;
-      font-weight: 600;
-      white-space: nowrap;
-    }
-    .menu label {
+    .chip:hover { background: rgba(255, 255, 255, 0.06); }
+    .chip.on { background: #3d6bff; border-color: #3d6bff; color: #fff; }
+    .best {
       display: flex;
       align-items: center;
-      gap: 7px;
-      padding: 4px 10px;
+      gap: 10px;
+      width: calc(100% - 8px);
+      margin: 4px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #3d6bff, #5b4dff);
       color: #fff;
-      font-weight: 500;
-      white-space: nowrap;
-      cursor: pointer;
-      border-radius: 6px;
+      box-sizing: border-box;
     }
-    .menu label:hover { background: rgba(255, 255, 255, 0.08); }
-    .menu input { margin: 0; accent-color: #3d6bff; }
+    .best svg { width: 18px; height: 18px; flex: none; }
+    .best .what { flex: 1; font-weight: 600; }
+    .best .info { font-size: 12px; opacity: 0.9; white-space: nowrap; }
+    .section { padding: 10px 10px 4px; color: #8d96ad; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      box-sizing: border-box;
+    }
+    .row:hover, .row:focus-visible, .row.focus { background: rgba(61, 107, 255, 0.18); outline: none; }
+    .row .q { font-weight: 600; min-width: 52px; }
+    .row .d { flex: 1; color: #a3abbf; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .row .s { color: #c9cfdd; font-size: 12px; white-space: nowrap; }
+    .tag { font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px; background: #2a3a7a; color: #b9c8ff; }
+    .tag.best-tag { background: #1f5133; color: #9de6b6; }
+    .check { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; cursor: pointer; }
+    .check:hover { background: rgba(255, 255, 255, 0.06); }
+    .check input { margin: 0; accent-color: #3d6bff; }
+    .sep { height: 1px; background: rgba(255, 255, 255, 0.08); margin: 6px 4px; }
+    .action { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border-radius: 8px; box-sizing: border-box; color: #d5dae6; }
+    .action:hover, .action.focus { background: rgba(255, 255, 255, 0.07); }
+    .action .k { margin-left: auto; font-size: 11px; color: #8d96ad; border: 1px solid rgba(255,255,255,.15); border-radius: 4px; padding: 0 5px; }
+    .action .tick { margin-left: auto; color: #6f8dff; }
+    .empty { padding: 14px 10px; color: #8d96ad; text-align: center; }
+    .status { padding: 0 12px; display: flex; align-items: center; white-space: nowrap; font-weight: 600; }
   `;
 
-  const overlay = { on: false, outer: true, host: null, root: null, boxes: new Map(), timer: 0, frame: 0 };
+  const ICONS = {
+    download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>',
+    chevron: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5 6 7.5l3-3"/></svg>',
+    close: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 3l6 6M9 3 3 9"/></svg>',
+    handle: '<svg viewBox="0 0 8 14" fill="currentColor"><circle cx="2" cy="2" r="1.2"/><circle cx="6" cy="2" r="1.2"/><circle cx="2" cy="7" r="1.2"/><circle cx="6" cy="7" r="1.2"/><circle cx="2" cy="12" r="1.2"/><circle cx="6" cy="12" r="1.2"/></svg>',
+  };
 
-  function readOverlayPosition(settings) {
-    overlay.outer = !settings || settings.overlayPosition !== "inner";
+  const overlay = {
+    on: false, outer: true, badge: true, hideFullscreen: false, blocked: [], offsets: {},
+    host: null, root: null, boxes: new Map(), hidden: new WeakSet(), timer: 0, frame: 0, open: null,
+  };
+  const SITE = location.hostname.replace(/^www\./, "");
+
+  function readOverlaySettings(settings) {
+    const s = settings || {};
+    overlay.outer = s.overlayPosition !== "inner";
+    overlay.badge = s.overlayBadge !== false;
+    overlay.hideFullscreen = !!s.overlayHideFullscreen;
+    overlay.blocked = Array.isArray(s.overlayBlocked) ? s.overlayBlocked : [];
     scheduleOverlay();
   }
 
-  browser.storage.local.get("settings").then((r) => readOverlayPosition(r.settings), () => {});
+  function siteBlocked() {
+    return overlay.blocked.some((h) => SITE === h || SITE.endsWith("." + h));
+  }
+
+  browser.storage.local.get(["settings", "overlayOffsets"]).then((r) => {
+    overlay.offsets = r.overlayOffsets || {};
+    readOverlaySettings(r.settings);
+  }, () => {});
   browser.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && changes.settings) readOverlayPosition(changes.settings.newValue);
+    if (area !== "local") return;
+    if (changes.settings) readOverlaySettings(changes.settings.newValue);
+    if (changes.overlayOffsets) {
+      overlay.offsets = changes.overlayOffsets.newValue || {};
+      scheduleOverlay();
+    }
   });
+
+  function saveSettingsPatch(patch) {
+    browser.storage.local.get("settings").then((r) => {
+      browser.storage.local.set({ settings: Object.assign({}, r.settings, patch) });
+    }, () => {});
+  }
 
   function mediaUrl(el) {
     if (el.tagName === "IMG") return absolute(largestFromSrcset(el.getAttribute("srcset")) || el.currentSrc || el.src);
@@ -529,58 +619,138 @@
       info.width = el.videoWidth || 0;
       info.height = el.videoHeight || 0;
       info.duration = Number.isFinite(el.duration) ? el.duration : 0;
+      info.poster = el.poster ? absolute(el.poster) : null;
     }
     return info;
   }
 
-  async function sendMember(box, el, choice, picks) {
-    const main = box.main;
-    const url = choice ? choice.url : mediaUrl(el);
-    if (!url || main.disabled) return;
-    box.menu.hidden = true;
-    main.disabled = true;
-    main.textContent = i18n("sending");
-    const tracks = picks && choice && choice.member === picks.member ? picks : {};
-    const res = await browser.runtime.sendMessage({
-      type: "overlay-download", url, variant: choice && choice.variant, kind: mediaKind(el), page: location.href, title: document.title,
-      audio: tracks.audio ? tracks.audio() : null, subtitles: tracks.subtitles ? tracks.subtitles() : null,
-    })
-      .catch((err) => ({ via: "none", error: String(err) }));
-    main.textContent = res.via === "saganak" ? i18n("sentToApp")
-      : res.via === "firefox" ? i18n("fallbackFirefox")
-      : res.error ? i18n("downloadFailedReason", res.error)
-      : res.skipped ? i18n("streamUnsupported") : i18n("downloadFailed");
+  function node(tag, cls, text) {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text != null) el.textContent = text;
+    return el;
+  }
+
+  function icon(name) {
+    const span = node("span");
+    span.innerHTML = ICONS[name];
+    return span.firstChild;
+  }
+
+  function clock(seconds) {
+    const s = Math.round(seconds);
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const pad = (n) => String(n).padStart(2, "0");
+    return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
+  }
+
+  function sizeText(row) {
+    if (!(row.size > 0)) return "";
+    return (row.estimated ? "~" : "") + formatBytes(row.size);
+  }
+
+  function formatBytes(n) {
+    const units = ["B", "KB", "MB", "GB", "TB"];
+    let i = 0;
+    let v = n;
+    while (v >= 1024 && i < units.length - 1) {
+      v /= 1024;
+      i++;
+    }
+    const text = i === 0 ? String(v) : v.toFixed(v >= 100 ? 0 : 1);
+    return `${text.replace(".", i18n("decimalSeparator"))} ${units[i]}`;
+  }
+
+  function mainLabel(box) {
+    const kind = box.members[0] ? mediaKind(box.members[0]) : "video";
+    return i18n(kind === "image" ? "ovDownloadImage" : kind === "audio" ? "ovDownloadAudio" : "ovDownloadVideo");
+  }
+
+  function bestRow(options) {
+    return options && options.rows.find((r) => r.best);
+  }
+
+  /** Fills the button: its label, and the best quality on the badge once the menu's options are known. */
+  function labelBox(box) {
+    if (box.busy) return;
+    box.text.textContent = mainLabel(box);
+    const best = bestRow(box.options);
+    box.badge.hidden = !overlay.badge || (box.options && !best);
+    box.badge.classList.toggle("loading", !box.options);
+    box.badge.textContent = best ? (best.kind === "video" ? best.quality : best.container || best.quality) : "";
+  }
+
+  async function loadOptions(box, force) {
+    const key = box.members.map(mediaUrl).join("\n");
+    if (!force && box.options && box.optionsKey === key) return box.options;
+    if (box.loading && box.optionsKey === key) return box.loading;
+    box.optionsKey = key;
+    const members = box.members.slice();
+    box.loading = browser.runtime.sendMessage({ type: "overlay-options", members: members.map(memberInfo), page: location.href })
+      .catch(() => null)
+      .then((options) => {
+        box.loading = null;
+        box.options = options && Array.isArray(options.rows) ? options : { rows: [], formats: [], title: document.title, host: SITE };
+        box.optionMembers = members;
+        labelBox(box);
+        return box.options;
+      });
+    return box.loading;
+  }
+
+  function flash(box, text) {
+    box.busy = true;
+    box.text.textContent = text;
+    box.badge.hidden = true;
     setTimeout(() => {
-      main.disabled = false;
+      box.busy = false;
+      box.main.disabled = false;
       labelBox(box);
     }, 3500);
   }
 
-  function section(text) {
-    const el = document.createElement("div");
-    el.className = "section";
-    el.textContent = text;
-    return el;
+  async function sendRow(box, row, picks) {
+    if (!row || row.unresolved || box.main.disabled) return;
+    closeMenu();
+    box.main.disabled = true;
+    flash(box, i18n("sending"));
+    const el = box.optionMembers[row.member] || box.members[0];
+    const info = memberInfo(el);
+    const tracks = picks && picks.member === row.member ? picks : {};
+    const res = await browser.runtime.sendMessage({
+      type: "overlay-download", url: row.url, variant: row.variant || null, kind: mediaKind(el), page: location.href,
+      title: document.title, audio: tracks.audio ? tracks.audio() : null, subtitles: tracks.subtitles ? tracks.subtitles() : null,
+      output: row.output || null, poster: info.poster || null, duration: info.duration || 0,
+    }).catch((err) => ({ via: "none", error: String(err) }));
+    box.text.textContent = res.via === "saganak" ? i18n("sentToApp")
+      : res.via === "firefox" ? i18n("fallbackFirefox")
+      : res.error ? i18n("downloadFailedReason", res.error)
+      : res.skipped ? i18n("streamUnsupported") : i18n("downloadFailed");
   }
 
-  function checkRow(text, checked, onChange) {
-    const label = document.createElement("label");
-    const input = document.createElement("input");
-    input.type = "checkbox";
-    input.checked = checked;
-    input.addEventListener("change", () => onChange(input));
-    label.append(input, document.createTextNode(text));
-    return label;
+  async function openPage(box, focus) {
+    closeMenu();
+    const res = await browser.runtime.sendMessage({
+      type: "overlay-open-page", members: box.members.map(memberInfo), page: location.href, title: document.title, focus,
+    }).catch((err) => ({ ok: false, error: String(err) }));
+    if (!res || !res.ok) {
+      box.main.disabled = true;
+      flash(box, i18n("downloadFailedReason", (res && res.error) || ""));
+    }
   }
 
-  /**
-   * Checkboxes for audio tracks (all selected; at least one stays selected) and subtitles (the player's default
-   * selected); returns functions that read the selection.
-   */
+  function hideBox(box) {
+    for (const el of box.members) overlay.hidden.add(el);
+    closeMenu();
+    scheduleOverlay();
+  }
+
+  /** Checkboxes for audio tracks (all on; one always stays on) and subtitles (the player's default on). */
   function trackPicks(tracks, parts) {
     const audio = new Set(tracks.audio);
     if (tracks.audio.length > 1) {
-      parts.push(section(i18n("kindAudio")));
+      parts.push(node("div", "section", i18n("ovGroupTracks")));
       for (const name of tracks.audio) {
         parts.push(checkRow(name, true, (input) => {
           if (input.checked) audio.add(name);
@@ -591,7 +761,7 @@
     }
     const subs = tracks.subtitles.map((s) => Object.assign({}, s, { selected: !!s.default }));
     if (subs.length) {
-      parts.push(section(i18n("subtitlesEmbedded")));
+      parts.push(node("div", "section", i18n("ovGroupSubtitles")));
       subs.forEach((s, i) => parts.push(checkRow(s.label || s.language || i18n("subtitleN", i + 1), s.selected, (input) => { s.selected = input.checked; })));
     }
     return {
@@ -601,50 +771,253 @@
     };
   }
 
-  function labelBox(box) {
-    const many = box.members.length > 1 || box.members.some((el) => el.tagName === "IMG" && el.hasAttribute("srcset"));
-    if (!box.main.disabled) box.main.textContent = many ? `${OVERLAY_LABEL} ▾` : OVERLAY_LABEL;
+  function checkRow(text, checked, onChange) {
+    const label = node("label", "check");
+    const input = node("input");
+    input.type = "checkbox";
+    input.checked = checked;
+    input.addEventListener("change", () => onChange(input));
+    label.append(input, document.createTextNode(text));
+    return label;
+  }
+
+  function chip(text, on, onClick) {
+    const b = node("button", on ? "chip on" : "chip", text);
+    b.addEventListener("click", (e) => {
+      e.preventDefault();
+      onClick();
+    });
+    return b;
+  }
+
+  function action(text, onClick, extra) {
+    const b = node("button", "action", text);
+    if (extra) b.append(extra);
+    b.addEventListener("click", (e) => {
+      e.preventDefault();
+      onClick();
+    });
+    return b;
+  }
+
+  function rowButton(box, row, picks) {
+    const b = node("button", "row");
+    b.append(node("span", "q", row.quality), node("span", "d", row.detail || ""));
+    if (row.best) b.append(node("span", "tag best-tag", i18n("ovBestBadge")));
+    else if (row.container && row.kind !== "image") b.append(node("span", "tag", row.container));
+    b.append(node("span", "s", sizeText(row)));
+    if (row.convert) b.title = i18n("ovConverted");
+    b.addEventListener("click", (e) => {
+      e.preventDefault();
+      sendRow(box, row, picks());
+    });
+    return b;
+  }
+
+  /** The menu: header, type and file-type chips, the best quality, grouped rows, track choices and actions. */
+  function renderMenu(box) {
+    const o = box.options;
+    const view = box.view || (box.view = { type: "all", format: null });
+    const parts = [];
+    const head = node("div", "head");
+    if (o.poster) {
+      const img = node("img", "thumb");
+      img.src = o.poster;
+      img.alt = "";
+      head.append(img);
+    }
+    const text = node("div", "text");
+    text.append(node("div", "title", o.title || document.title));
+    text.append(node("div", "sub", [o.host, o.duration > 0 ? clock(o.duration) : null].filter(Boolean).join(" · ")));
+    head.append(text);
+    parts.push(head);
+
+    const usable = o.rows.filter((r) => !r.unresolved);
+    const hasVideo = usable.some((r) => r.kind === "video");
+    const hasAudio = usable.some((r) => r.kind === "audio");
+    if (hasVideo && hasAudio) {
+      const types = node("div", "chips");
+      for (const [type, key] of [["all", "ovAll"], ["video", "ovVideo"], ["audio", "ovAudioOnly"]]) {
+        types.append(chip(i18n(key), view.type === type, () => {
+          view.type = type;
+          view.format = null;
+          renderMenu(box);
+        }));
+      }
+      parts.push(types);
+    }
+    const shown = usable.filter((r) => view.type === "all" || r.kind === view.type || (view.type === "video" && r.kind === "image"));
+    const formats = [...new Set(shown.map((r) => r.container).filter(Boolean))];
+    if (formats.length > 1) {
+      const row = node("div", "chips");
+      row.append(node("span", "label", i18n("ovFileType")));
+      for (const f of formats) {
+        row.append(chip(f, view.format === f, () => {
+          view.format = view.format === f ? null : f;
+          renderMenu(box);
+        }));
+      }
+      parts.push(row);
+    }
+    const list = shown.filter((r) => !view.format || r.container === view.format);
+
+    let picks = null;
+    const getPicks = () => picks;
+    const best = list.find((r) => r.best) || (view.type === "audio" ? list.find((r) => r.kind === "audio") : null);
+    if (best) {
+      const b = node("button", "best");
+      b.append(icon("download"), node("span", "what", i18n("ovBest")));
+      b.append(node("span", "info", [best.kind === "video" ? best.quality : null, best.container, sizeText(best)].filter(Boolean).join(" ")));
+      b.addEventListener("click", (e) => {
+        e.preventDefault();
+        sendRow(box, best, getPicks());
+      });
+      parts.push(b);
+    }
+    for (const [kind, key] of [["video", "ovGroupVideo"], ["audio", "ovGroupAudio"], ["image", "ovGroupImage"]]) {
+      const rows = list.filter((r) => r.kind === kind);
+      if (!rows.length) continue;
+      parts.push(node("div", "section", i18n(key)));
+      for (const row of rows) parts.push(rowButton(box, row, getPicks));
+    }
+    if (!list.length) parts.push(node("div", "empty", i18n("ovNothing")));
+    if (o.tracks && view.type !== "audio") picks = trackPicks(o.tracks, parts);
+
+    parts.push(node("div", "sep"));
+    if (o.canPage) parts.push(action(i18n("ovAllQualities"), () => openPage(box, "all")));
+    if (o.canClip) parts.push(action(i18n("ovClip"), () => openPage(box, "clip")));
+    parts.push(action(i18n("ovHideHere"), () => hideBox(box), node("span", "k", "Esc")));
+    parts.push(action(i18n("ovHideFullscreen"), () => {
+      overlay.hideFullscreen = !overlay.hideFullscreen;
+      saveSettingsPatch({ overlayHideFullscreen: overlay.hideFullscreen });
+      renderMenu(box);
+    }, overlay.hideFullscreen ? node("span", "tick", "✓") : null));
+    parts.push(action(i18n("ovBlockSite", SITE), () => {
+      overlay.blocked = [...new Set([...overlay.blocked, SITE])];
+      saveSettingsPatch({ overlayBlocked: overlay.blocked });
+      closeMenu();
+      scheduleOverlay();
+    }));
+    parts.push(action(i18n("ovButtonSettings"), () => {
+      closeMenu();
+      browser.runtime.sendMessage({ type: "open-options" }).catch(() => {});
+    }));
+    box.menu.replaceChildren(...parts);
+  }
+
+  /** Opens the menu below the button, or above it when there's more room there, never past the window's edge. */
+  function placeMenu(box) {
+    const bar = box.el.firstChild.getBoundingClientRect();
+    const below = innerHeight - bar.bottom - 14;
+    const above = bar.top - 14;
+    const up = below < 320 && above > below;
+    box.el.classList.toggle("up", up);
+    box.menu.style.maxHeight = `${Math.max(160, Math.min(560, up ? above : below))}px`;
+  }
+
+  async function openMenu(box) {
+    closeMenu();
+    overlay.open = box;
+    box.el.classList.add("open");
+    box.menu.replaceChildren(node("div", "empty", i18n("ovLoading")));
+    box.menu.hidden = false;
+    placeMenu(box);
+    await loadOptions(box, true);
+    if (overlay.open !== box) return;
+    renderMenu(box);
+    const first = box.menu.querySelector(".best, .row");
+    if (first) first.focus({ preventScroll: true });
+  }
+
+  function closeMenu() {
+    if (overlay.open) {
+      overlay.open.menu.hidden = true;
+      overlay.open.el.classList.remove("open", "up");
+    }
+    overlay.open = null;
+  }
+
+  function focusables(box) {
+    return [...box.menu.querySelectorAll(".best, .row, .action, .chip")];
+  }
+
+  function onMenuKey(e) {
+    const box = overlay.open;
+    if (!box) return;
+    const items = focusables(box);
+    const at = items.indexOf(overlay.root.activeElement);
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      e.stopPropagation();
+      const next = items[(at + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length];
+      if (next) next.focus();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      hideBox(box);
+    }
+  }
+
+  function startDrag(box, e) {
+    e.preventDefault();
+    const start = { x: e.clientX, y: e.clientY };
+    const base = Object.assign({ x: 0, y: 0 }, overlay.offsets[SITE]);
+    const move = (ev) => {
+      overlay.offsets[SITE] = { x: base.x + ev.clientX - start.x, y: base.y + ev.clientY - start.y };
+      scheduleOverlay();
+    };
+    const up = () => {
+      removeEventListener("pointermove", move, true);
+      removeEventListener("pointerup", up, true);
+      browser.storage.local.set({ overlayOffsets: overlay.offsets }).catch(() => {});
+    };
+    addEventListener("pointermove", move, true);
+    addEventListener("pointerup", up, true);
   }
 
   function overlayBox() {
-    const box = { el: document.createElement("div"), main: document.createElement("button"), menu: document.createElement("div"), members: [] };
-    box.el.className = "box";
-    box.main.className = "main";
-    box.menu.className = "menu";
+    const box = { el: node("div", "box"), members: [], options: null, view: null };
+    const bar = node("div", "bar");
+    const handle = node("div", "handle");
+    handle.title = i18n("ovDrag");
+    handle.append(icon("handle"));
+    box.main = node("button", "main");
+    box.text = node("span");
+    box.badge = node("span", "badge loading");
+    box.main.append(icon("download"), box.text, box.badge);
+    const chev = node("button", "chev");
+    chev.title = i18n("ovMore");
+    chev.append(icon("chevron"));
+    const close = node("button", "close");
+    close.title = i18n("ovClose");
+    close.append(icon("close"));
+    bar.append(handle, box.main, chev, close);
+    box.menu = node("div", "menu");
     box.menu.hidden = true;
-    box.el.append(box.main, box.menu);
+    box.el.append(bar, box.menu);
     // So the player doesn't take the click as play/pause.
-    for (const type of ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick"]) {
+    for (const type of ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "keydown"]) {
       box.el.addEventListener(type, (e) => e.stopPropagation());
     }
+    box.menu.addEventListener("keydown", onMenuKey);
+    handle.addEventListener("pointerdown", (e) => startDrag(box, e));
     box.main.addEventListener("click", async (e) => {
       e.preventDefault();
-      if (!box.menu.hidden) {
-        box.menu.hidden = true;
-        return;
-      }
-      const members = box.members.slice();
-      const options = await browser.runtime.sendMessage({ type: "overlay-options", members: members.map(memberInfo), page: location.href })
-        .catch(() => ({ choices: [], tracks: null }));
-      const { choices, tracks } = options;
-      if (choices.length <= 1 && !tracks) {
-        sendMember(box, members[0], choices[0]);
-        return;
-      }
-      const parts = [];
-      const picks = tracks ? trackPicks(tracks, parts) : null;
-      if (picks) parts.push(section(i18n(choices.length > 1 ? "qualityPick" : "download")));
-      for (const choice of choices) {
-        const entry = document.createElement("button");
-        entry.textContent = choice.label;
-        entry.addEventListener("click", (ev) => {
-          ev.preventDefault();
-          sendMember(box, members[choice.member], choice, picks);
-        });
-        parts.push(entry);
-      }
-      box.menu.replaceChildren(...parts);
-      box.menu.hidden = false;
+      const options = await loadOptions(box);
+      const best = bestRow(options);
+      const many = options.rows.filter((r) => !r.unresolved).length > 1 || options.tracks;
+      if (best && !best.unresolved) sendRow(box, best, null);
+      else if (many) openMenu(box);
+      else sendRow(box, options.rows[0], null);
+    });
+    chev.addEventListener("click", (e) => {
+      e.preventDefault();
+      if (overlay.open === box) closeMenu();
+      else openMenu(box);
+    });
+    close.addEventListener("click", (e) => {
+      e.preventDefault();
+      hideBox(box);
     });
     return box;
   }
@@ -660,10 +1033,14 @@
       style.textContent = OVERLAY_STYLE;
       overlay.root.append(style);
     }
-    if (!overlay.host.isConnected) document.documentElement.append(overlay.host);
+    const parent = document.fullscreenElement || document.documentElement;
+    if (overlay.host.parentNode !== parent) parent.append(overlay.host);
+    const suppressed = siteBlocked() || (overlay.hideFullscreen && document.fullscreenElement);
     const shown = new Set();
-    for (const group of overlayGroups()) {
+    const offset = Object.assign({ x: 0, y: 0 }, overlay.offsets[SITE]);
+    for (const group of suppressed ? [] : overlayGroups()) {
       const { el, rect } = group[0];
+      if (group.some((g) => overlay.hidden.has(g.el))) continue;
       shown.add(el);
       let box = overlay.boxes.get(el);
       if (!box) {
@@ -671,16 +1048,26 @@
         overlay.boxes.set(el, box);
         overlay.root.append(box.el);
       }
-      box.members = group.map((g) => g.el);
+      const members = group.map((g) => g.el);
+      if (members.map(mediaUrl).join("\n") !== box.optionsKey) {
+        box.members = members;
+        box.options = null;
+        loadOptions(box);
+      }
+      box.members = members;
       labelBox(box);
       // Outside, the button sits just above the item's top edge; if there's no room above it goes inside.
-      const height = box.main.offsetHeight || 26;
-      const outside = overlay.outer && rect.top - height - 4 >= 0;
-      box.el.style.top = `${outside ? rect.top - height - 4 : Math.max(rect.top, 0) + 8}px`;
-      box.el.style.left = `${Math.min(rect.right, innerWidth) - (outside ? 0 : 8)}px`;
+      const height = 34;
+      const outside = overlay.outer && rect.top - height - 6 >= 0;
+      const top = (outside ? rect.top - height - 6 : Math.max(rect.top, 0) + 8) + offset.y;
+      const left = Math.min(rect.right, innerWidth) - (outside ? 0 : 8) + offset.x;
+      box.el.style.top = `${Math.max(0, Math.min(top, innerHeight - height))}px`;
+      box.el.style.left = `${Math.max(120, Math.min(left, innerWidth))}px`;
     }
+    if (overlay.open && shown.has([...overlay.boxes].find(([, b]) => b === overlay.open)?.[0])) placeMenu(overlay.open);
     for (const [el, box] of overlay.boxes) {
       if (!shown.has(el)) {
+        if (overlay.open === box) closeMenu();
         box.el.remove();
         overlay.boxes.delete(el);
       }
@@ -700,15 +1087,15 @@
       scheduleOverlay();
       return;
     }
+    closeMenu();
     for (const box of overlay.boxes.values()) box.el.remove();
     overlay.boxes.clear();
     if (overlay.host) overlay.host.remove();
   }
 
-  // Clicks inside the button don't reach here; a click outside closes open menus.
-  document.addEventListener("click", () => {
-    for (const box of overlay.boxes.values()) box.menu.hidden = true;
-  });
+  // Clicks inside the button don't reach here; a click outside closes the open menu.
+  document.addEventListener("click", closeMenu);
+  document.addEventListener("fullscreenchange", scheduleOverlay);
   addEventListener("scroll", scheduleOverlay, { capture: true, passive: true });
   addEventListener("resize", scheduleOverlay, { passive: true });
 

@@ -185,9 +185,15 @@
   "deepRunning": {
     "message": "Bağlantılı sayfalar taranıyor: $DONE$/$TOTAL$$FOUND$ (durdurmak için ⇶)",
     "placeholders": {
-      "done": { "content": "$1" },
-      "total": { "content": "$2" },
-      "found": { "content": "$3" }
+      "done": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "found": {
+        "content": "$3"
+      }
     }
   },
   "deepCancelled": {
@@ -372,5 +378,112 @@
   },
   "optSaved": {
     "message": "Kaydedildi"
+  },
+  "ovDownloadVideo": {
+    "message": "Videoyu indir"
+  },
+  "ovDownloadAudio": {
+    "message": "Sesi indir"
+  },
+  "ovDownloadImage": {
+    "message": "Resmi indir"
+  },
+  "ovAll": {
+    "message": "Tümü"
+  },
+  "ovVideo": {
+    "message": "Video"
+  },
+  "ovAudioOnly": {
+    "message": "Yalnızca ses"
+  },
+  "ovFileType": {
+    "message": "Dosya türü"
+  },
+  "ovBest": {
+    "message": "En iyi kaliteyi indir"
+  },
+  "ovBestBadge": {
+    "message": "en iyi"
+  },
+  "ovGroupVideo": {
+    "message": "VİDEO"
+  },
+  "ovGroupAudio": {
+    "message": "SES"
+  },
+  "ovGroupImage": {
+    "message": "RESİM"
+  },
+  "ovGroupSubtitles": {
+    "message": "ALTYAZI"
+  },
+  "ovGroupTracks": {
+    "message": "SES İZLERİ"
+  },
+  "ovAllQualities": {
+    "message": "Tüm kaliteler ve altyazılar…"
+  },
+  "ovClip": {
+    "message": "Buradan bir bölüm indir…"
+  },
+  "ovHideHere": {
+    "message": "Yalnızca bu videoda gizle"
+  },
+  "ovHideFullscreen": {
+    "message": "Tam ekrandayken indirme düğmesini gizle"
+  },
+  "ovButtonSettings": {
+    "message": "Düğme ayarları…"
+  },
+  "ovDrag": {
+    "message": "Taşımak için sürükle"
+  },
+  "ovClose": {
+    "message": "Gizle"
+  },
+  "ovMore": {
+    "message": "Diğer seçenekler"
+  },
+  "ovLoading": {
+    "message": "Bakılıyor…"
+  },
+  "ovLossless": {
+    "message": "kayıpsız"
+  },
+  "ovOriginal": {
+    "message": "özgün kalite"
+  },
+  "ovConverted": {
+    "message": "Sağanak dönüştürür"
+  },
+  "ovNothing": {
+    "message": "İndirilecek bir şey bulunamadı"
+  },
+  "optHideFullscreen": {
+    "message": "Tam ekranda düğmeyi gizle"
+  },
+  "optBadge": {
+    "message": "Düğmede kaliteyi göster"
+  },
+  "optBlocked": {
+    "message": "Düğmenin gösterilmediği siteler"
+  },
+  "optBlockedNone": {
+    "message": "Yok"
+  },
+  "optRemove": {
+    "message": "Kaldır"
+  },
+  "optResetPositions": {
+    "message": "Taşınan düğmeleri yerine koy"
+  },
+  "ovBlockSite": {
+    "message": "$HOST$ sitesinde bir daha gösterme",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
   }
 }

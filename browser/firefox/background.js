@@ -307,6 +307,10 @@ function onMessage(msg, sender) {
       return overlayReady.then(() => !!sender.tab && overlayTabs.has(sender.tab.id));
     case "overlay-options":
       return sender.tab ? overlayOptions(sender.tab.id, msg) : Promise.resolve([]);
+    case "overlay-open-page":
+      return sender.tab ? overlayOpenPage(sender.tab.id, msg) : Promise.resolve({ ok: false });
+    case "open-options":
+      return browser.runtime.openOptionsPage();
     case "overlay-download":
       return sender.tab ? overlayDownload(sender.tab.id, msg) : Promise.resolve({ via: "none" });
   }
@@ -588,6 +592,9 @@ function payloadOf(files, tabUrl, tabId) {
     return Object.assign(
       { url: req.url, fileName: req.fileName, referer: i.referer || tabUrl, cookies: await cookieHeader(req.url, tabUrl) },
       stream ? { stream } : {},
+      i.output ? { output: i.output } : {},
+      i.thumb ? { thumbnail: i.thumb } : {},
+      i.duration > 0 ? { duration: i.duration } : {},
     );
   }));
 }
@@ -746,8 +753,70 @@ async function overlayDownload(tabId, msg) {
   if (!item) return { via: "none", error: UNRESOLVED };
   const target = variantTarget(Object.assign({ referer: msg.page }, item), msg.variant || null);
   if (target.kind === "stream") Object.assign(target, { audioChoice: msg.audio || null, subtitleChoice: msg.subtitles || null });
+  Object.assign(target, {
+    output: msg.output || null,
+    thumb: target.thumb || msg.poster || null,
+    duration: target.duration || msg.duration || 0,
+  });
+  if (target.output && target.output.container) {
+    const base = (target.name || fileNameOf(target.url) || "").replace(/\.[a-z0-9]{1,5}$/i, "");
+    if (base) target.name = `${base}.${target.output.container.toLowerCase()}`;
+  }
   return download([target], t.title || msg.title, tabId);
 }
+
+/** Opens the app's "download from a page" window for the page and the videos found on it. */
+async function overlayOpenPage(tabId, msg) {
+  const t = tabState(tabId);
+  const items = [];
+  for (const m of msg.members || []) {
+    if (m.kind === "image") continue;
+    const item = overlayItem(t, m.url, m.kind, msg.page);
+    if (item && !items.some((i) => i.url === item.url)) {
+      items.push(Object.assign({ referer: msg.page, thumb: m.poster || null, duration: m.duration || 0 }, item));
+    }
+  }
+  if (!items.length) return { ok: false, error: UNRESOLVED };
+  let tabUrl = null;
+  try { tabUrl = (await browser.tabs.get(tabId)).url; } catch (e) { /* tab closed */ }
+  const payload = await payloadOf(items, tabUrl, tabId);
+  if (await onAndroid) {
+    const error = await sendToApp(payload, t.title || msg.title);
+    return { ok: !error, error };
+  }
+  try {
+    const res = await browser.runtime.sendNativeMessage(NATIVE_HOST, {
+      type: "openPage", page: msg.page, title: t.title || msg.title || null, userAgent: navigator.userAgent,
+      items: payload, focus: msg.focus || null,
+    });
+    return { ok: !!(res && res.ok), error: res && res.ok ? null : i18n("errAppRefused") };
+  } catch (e) {
+    return { ok: false, error: (e && e.message) || String(e) };
+  }
+}
+
+// What the app's ffmpeg can make, asked now and then; unknown (null) while the app isn't running.
+let appCapabilities = { value: null, at: 0 };
+
+async function capabilities() {
+  if (await onAndroid) return { ffmpeg: false, containers: [], preciseCut: false };
+  if (appCapabilities.value && Date.now() - appCapabilities.at < 5 * 60 * 1000) return appCapabilities.value;
+  try {
+    const res = await browser.runtime.sendNativeMessage(NATIVE_HOST, { type: "ping" });
+    if (res && res.capabilities) appCapabilities = { value: res.capabilities, at: Date.now() };
+  } catch (e) { /* app not reachable */ }
+  return appCapabilities.value;
+}
+
+const AUDIO_FORMATS = [
+  { container: "MP3", bitrate: 320 },
+  { container: "MP3", bitrate: 256 },
+  { container: "MP3", bitrate: 192 },
+  { container: "MP3", bitrate: 128 },
+  { container: "M4A", bitrate: 0 },
+  { container: "OPUS", bitrate: 160 },
+  { container: "FLAC", bitrate: 0 },
+];
 
 function codecName(codecs) {
   const names = { avc1: "H.264", avc3: "H.264", hev1: "H.265", hvc1: "H.265", vp09: "VP9", vp9: "VP9", vp8: "VP8", av01: "AV1", mp4a: "AAC", opus: "Opus", "ec-3": "E-AC-3", "ac-3": "AC-3", flac: "FLAC" };
@@ -764,16 +833,33 @@ function choiceLabel(kind, parts) {
   return [kind, ...parts].filter(Boolean).join(" · ");
 }
 
-/** Options shown in the button's menu: for each item its qualities if any, with size, bitrate and codec. */
+function hostOf(url) {
+  try { return new URL(url).hostname.replace(/^www\./, ""); } catch (e) { return ""; }
+}
+
+function containerOf(item, variant) {
+  if (variant && variant.direct) return (extensionOf(variant.url) || "mp4").toUpperCase();
+  if (item.kind === "stream") return variant && /webm/i.test(variant.mimeType || "") ? "WEBM" : "MP4";
+  return (extensionOf(item.url) || "").toUpperCase() || null;
+}
+
+/**
+ * The button's menu: a header (title, site, length, picture), rows grouped as video, audio and image with quality,
+ * details and size (estimated from the bit rate where the server doesn't say), the best video marked, and audio
+ * files Sağanak can make from the video when the app's ffmpeg can.
+ */
 async function overlayOptions(tabId, msg) {
   const t = tabState(tabId);
-  // The playlist of a stream with unknown qualities is read first.
   await Promise.all(msg.members.map((m) => {
     const item = m.kind !== "image" && overlayItem(t, m.url, m.kind, msg.page);
     return item && item.kind === "stream" && !item.variants ? fetchManifest(tabId, item.url) : null;
   }));
-  const choices = [];
+  const caps = await capabilities();
+  const android = await onAndroid;
+  const rows = [];
   let tracks = null;
+  let duration = 0;
+  let poster = null;
   msg.members.forEach((m, member) => {
     if (m.kind === "image") {
       const seen = new Set();
@@ -781,46 +867,65 @@ async function overlayOptions(tabId, msg) {
         if (seen.has(c.url)) continue;
         seen.add(c.url);
         const known = t.items.get(c.url);
-        choices.push({ member, url: c.url, label: choiceLabel(i18n("kindImage"), [c.desc, known && known.size > 0 ? formatBytes(known.size) : null]) });
+        rows.push({
+          member, kind: "image", url: c.url, quality: c.desc || i18n("kindImage"), detail: null,
+          container: (extensionOf(c.url) || "").toUpperCase() || null, size: known && known.size > 0 ? known.size : 0,
+        });
       }
       return;
     }
-    const kind = i18n(m.kind === "audio" ? "kindAudio" : "kindVideo");
+    poster = poster || m.poster || null;
     const item = overlayItem(t, m.url, m.kind, msg.page);
+    const length = (item && item.duration) || m.duration || 0;
+    duration = duration || length;
     if (!item) {
-      choices.push({ member, url: m.url, label: choiceLabel(kind, [i18n("notRecognised")]) });
+      rows.push({ member, kind: m.kind === "audio" ? "audio" : "video", url: m.url, quality: i18n("notRecognised"), unresolved: true });
       return;
     }
     if (!tracks) {
       const options = trackOptions(t, item);
       if (options.audio.length > 1 || options.subtitles.length) tracks = Object.assign({ member }, options);
     }
-    if (item.variants && item.variants.length > 1) {
-      for (const v of item.variants) {
-        const resolution = v.height ? `${v.height}p` : null;
-        const label = resolution ? null : v.label;
-        choices.push({
-          member, url: m.url, variant: v.url,
-          label: choiceLabel(kind, [resolution, label, v.width && v.height ? `${v.width}×${v.height}` : null, bitrateLabel(v.bandwidth), codecName(v.codecs)]),
-        });
-      }
-      return;
+    const variants = item.variants && item.variants.length ? item.variants : [null];
+    for (const v of variants) {
+      const width = (v && v.width) || (variants.length === 1 && (item.width || m.width)) || 0;
+      const height = (v && v.height) || (variants.length === 1 && (item.height || m.height)) || 0;
+      const bandwidth = (v && v.bandwidth) || (item.size > 0 && length > 0 ? (item.size * 8) / length : 0);
+      const size = !v && item.size > 0 ? item.size : bandwidth > 0 && length > 0 ? Math.round((bandwidth * length) / 8) : 0;
+      const audioOnly = m.kind === "audio" || (v && !v.height && /audio/i.test(v.mimeType || ""));
+      rows.push({
+        member, kind: audioOnly ? "audio" : "video", url: m.url, variant: v ? v.url : null,
+        quality: height ? `${height}p` : (v && v.label) || i18n(audioOnly ? "kindAudio" : "kindVideo"),
+        detail: [width && height ? `${width}×${height}` : null, bitrateLabel(bandwidth), codecName((v && v.codecs) || item.codecs)]
+          .filter(Boolean).join(" · ") || null,
+        container: containerOf(item, v), size, estimated: !(!v && item.size > 0), height, bandwidth,
+      });
     }
-    const v = item.variants && item.variants[0];
-    const width = item.width || (v && v.width) || m.width;
-    const height = item.height || (v && v.height) || m.height;
-    choices.push({
-      member, url: m.url,
-      label: choiceLabel(kind, [
-        height ? `${height}p` : null,
-        width && height ? `${width}×${height}` : null,
-        bitrateLabel((v && v.bandwidth) || (item.size > 0 && (item.duration || m.duration) > 0 ? (item.size * 8) / (item.duration || m.duration) : 0)),
-        codecName((v && v.codecs) || item.codecs),
-        item.size > 0 ? formatBytes(item.size) : null,
-      ]),
-    });
   });
-  return { choices, tracks };
+  const videos = rows.filter((r) => r.kind === "video" && !r.unresolved);
+  const best = videos.slice().sort((a, b) => (b.height || 0) - (a.height || 0) || (b.bandwidth || 0) - (a.bandwidth || 0))[0]
+    || rows.find((r) => r.kind === "audio" && !r.unresolved) || rows.find((r) => !r.unresolved) || null;
+  if (best) best.best = true;
+  const source = videos.find((r) => r.best) || rows.find((r) => r.kind === "audio" && !r.unresolved);
+  const makeable = caps ? caps.containers || [] : android ? [] : AUDIO_FORMATS.map((f) => f.container);
+  if (source && makeable.length) {
+    for (const f of AUDIO_FORMATS) {
+      if (!makeable.includes(f.container)) continue;
+      const rate = f.bitrate || (f.container === "FLAC" ? 900 : 160);
+      rows.push({
+        member: source.member, kind: "audio", url: source.url, variant: source.variant, convert: true,
+        quality: f.container,
+        detail: f.bitrate ? `${f.bitrate} kbit/s` : i18n(f.container === "FLAC" ? "ovLossless" : "ovOriginal"),
+        container: f.container, size: duration > 0 ? Math.round((rate * 1000 * duration) / 8) : 0, estimated: true,
+        output: f.bitrate ? { container: f.container, audio_bitrate: f.bitrate } : { container: f.container },
+      });
+    }
+  }
+  const formats = [...new Set(rows.filter((r) => r.container && !r.unresolved).map((r) => r.container))];
+  return {
+    title: t.title || msg.title || "", host: hostOf(msg.page), duration, poster, rows, tracks, formats,
+    canPage: !android, canClip: !android && !!source && source.kind === "video" && duration > 0,
+  };
 }
 
 // --- Context menu ---

@@ -15,6 +15,9 @@ const DEFAULT_SETTINGS = {
   deepDepth: 1,
   deepMaxPages: 50,
   overlayPosition: "outer",
+  overlayHideFullscreen: false,
+  overlayBadge: true,
+  overlayBlocked: [],
   phoneAddress: "",
   phoneCode: "",
 };

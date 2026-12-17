@@ -185,9 +185,15 @@
   "deepRunning": {
     "message": "Scanning linked pages: $DONE$/$TOTAL$$FOUND$ (⇶ to stop)",
     "placeholders": {
-      "done": { "content": "$1" },
-      "total": { "content": "$2" },
-      "found": { "content": "$3" }
+      "done": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "found": {
+        "content": "$3"
+      }
     }
   },
   "deepCancelled": {
@@ -372,5 +378,112 @@
   },
   "optSaved": {
     "message": "Saved"
+  },
+  "ovDownloadVideo": {
+    "message": "Download video"
+  },
+  "ovDownloadAudio": {
+    "message": "Download audio"
+  },
+  "ovDownloadImage": {
+    "message": "Download image"
+  },
+  "ovAll": {
+    "message": "All"
+  },
+  "ovVideo": {
+    "message": "Video"
+  },
+  "ovAudioOnly": {
+    "message": "Audio only"
+  },
+  "ovFileType": {
+    "message": "File type"
+  },
+  "ovBest": {
+    "message": "Download the best quality"
+  },
+  "ovBestBadge": {
+    "message": "best"
+  },
+  "ovGroupVideo": {
+    "message": "VIDEO"
+  },
+  "ovGroupAudio": {
+    "message": "AUDIO"
+  },
+  "ovGroupImage": {
+    "message": "IMAGE"
+  },
+  "ovGroupSubtitles": {
+    "message": "SUBTITLES"
+  },
+  "ovGroupTracks": {
+    "message": "AUDIO TRACKS"
+  },
+  "ovAllQualities": {
+    "message": "All qualities and subtitles…"
+  },
+  "ovClip": {
+    "message": "Download a part from here…"
+  },
+  "ovHideHere": {
+    "message": "Hide on this video only"
+  },
+  "ovHideFullscreen": {
+    "message": "Hide the download button in full screen"
+  },
+  "ovButtonSettings": {
+    "message": "Button settings…"
+  },
+  "ovDrag": {
+    "message": "Drag to move"
+  },
+  "ovClose": {
+    "message": "Hide"
+  },
+  "ovMore": {
+    "message": "More options"
+  },
+  "ovLoading": {
+    "message": "Looking…"
+  },
+  "ovLossless": {
+    "message": "lossless"
+  },
+  "ovOriginal": {
+    "message": "original quality"
+  },
+  "ovConverted": {
+    "message": "converted by Sağanak"
+  },
+  "ovNothing": {
+    "message": "Nothing to download was found"
+  },
+  "optHideFullscreen": {
+    "message": "Hide the button in full screen"
+  },
+  "optBadge": {
+    "message": "Show the quality on the button"
+  },
+  "optBlocked": {
+    "message": "Sites where the button is not shown"
+  },
+  "optBlockedNone": {
+    "message": "None"
+  },
+  "optRemove": {
+    "message": "Remove"
+  },
+  "optResetPositions": {
+    "message": "Put moved buttons back"
+  },
+  "ovBlockSite": {
+    "message": "Don't show again on $HOST$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
   }
 }
