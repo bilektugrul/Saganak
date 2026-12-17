@@ -255,7 +255,7 @@ fun SettingsCategoryScreen(vm: MainViewModel, category: SettingsCategory, onBack
                 SettingsCategory.NOTIFICATIONS -> NotificationsSection(s, vm::updateSettings)
                 SettingsCategory.SITE_RULES -> SiteRulesSection(s, vm::updateSettings)
                 SettingsCategory.PERMISSIONS -> PermissionsSection()
-                SettingsCategory.ABOUT -> AboutSection()
+                SettingsCategory.ABOUT -> AboutSection(vm, s)
             }
             if (category.reset(s) != null) {
                 OutlinedButton(onClick = { confirmReset = true }, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
@@ -807,11 +807,24 @@ private fun PermissionsSection() {
 }
 
 @Composable
-private fun AboutSection() {
+private fun AboutSection(vm: MainViewModel, s: Settings) {
     val platform = LocalPlatformUi.current
+    val scope = rememberCoroutineScope()
+    var updateStatus by remember { mutableStateOf<String?>(null) }
     val uri = LocalUriHandler.current
     var libraries by remember { mutableStateOf(false) }
     NavRow(stringResource(Res.string.app_name), stringResource(Res.string.settings_version, platform.appVersion), enabled = false) {}
+    ToggleRow(stringResource(Res.string.update_check_at_start), s.checkUpdates, updateStatus ?: stringResource(Res.string.update_check_desc)) { v ->
+        vm.updateSettings { it.copy(checkUpdates = v) }
+    }
+    TextButton(onClick = {
+        scope.launch {
+            updateStatus = vm.checkUpdate(platform.appVersion).fold(
+                onSuccess = { r -> if (r == null) getString(Res.string.update_none, platform.appVersion) else getString(Res.string.update_available, r.version) },
+                onFailure = { e -> getString(Res.string.update_failed, e.message ?: "") },
+            )
+        }
+    }) { Text(stringResource(Res.string.update_check_now)) }
     NavRow(stringResource(Res.string.about_source), stringResource(Res.string.about_source_desc)) { uri.openUri(REPOSITORY) }
     NavRow(stringResource(Res.string.about_issues), stringResource(Res.string.about_issues_desc)) { uri.openUri("$REPOSITORY/issues") }
     NavRow(stringResource(Res.string.about_license), stringResource(Res.string.about_license_desc)) {

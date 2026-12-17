@@ -49,6 +49,24 @@ class AndroidPlatformUi(
 
     override val appVersion: String = BuildConfig.VERSION_NAME
 
+    override val updateDir: String
+        get() = java.io.File(activity.cacheDir, "updates").apply { mkdirs() }.path
+
+    override fun installApk(path: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !activity.packageManager.canRequestPackageInstalls()) {
+            activity.startActivity(
+                android.content.Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:${activity.packageName}")),
+            )
+            return
+        }
+        val uri = FileProvider.getUriForFile(activity, "${BuildConfig.APPLICATION_ID}.files", java.io.File(path))
+        activity.startActivity(
+            android.content.Intent(android.content.Intent.ACTION_VIEW)
+                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+
     override fun quitApp() {
         activity.stopService(android.content.Intent(activity, dev.saganak.service.DownloadService::class.java))
         activity.finishAndRemoveTask()

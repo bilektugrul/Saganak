@@ -363,6 +363,25 @@ impl Core {
         saganak_domain::download::Download::new(url, "", 0).parse_mirrors(&text)
     }
 
+    /// A newer release with an APK, if there is one.
+    pub async fn check_update(&self, current: String) -> Result<Option<FfiRelease>, CoreError> {
+        self.service
+            .check_update(&current, ".apk")
+            .await
+            .map(|r| r.map(Into::into))
+            .map_err(Into::into)
+    }
+
+    /// Saves the release's APK into `dir`; returns its path.
+    pub async fn download_update(&self, release: FfiRelease, dir: String) -> Result<String, CoreError> {
+        let release: saganak_service::Release = release.into();
+        self.service
+            .download_update(&release, std::path::Path::new(&dir), |_, _| {})
+            .await
+            .map(|p| p.to_string_lossy().into_owned())
+            .map_err(Into::into)
+    }
+
     pub async fn set_mirrors(&self, id: i64, mirrors: Vec<String>) {
         self.service.set_mirrors(DownloadId(id), mirrors).await;
     }

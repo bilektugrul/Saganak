@@ -1,5 +1,6 @@
 package dev.saganak.core
 
+import uniffi.saganak_core.FfiRelease
 import dev.saganak.core.ffi.Core
 import dev.saganak.core.ffi.CoreConfig
 import dev.saganak.core.ffi.CoreException
@@ -58,6 +59,20 @@ class DownloadController private constructor() : Listener, SettingsSource {
     val allDone: SharedFlow<String> = _allDone
     private val _whenDone = MutableStateFlow("NOTHING")
     val whenDone: StateFlow<String> = _whenDone
+
+    private val _update = MutableStateFlow<FfiRelease?>(null)
+    /** A newer release with an APK, once a check found one. */
+    val update: StateFlow<FfiRelease?> = _update
+
+    /** Null when there is nothing newer; the failure when the check could not be made. */
+    suspend fun checkUpdate(current: String): Result<FfiRelease?> =
+        runCatching { core.checkUpdate(current) }.onSuccess { _update.value = it }
+
+    fun dismissUpdate() {
+        _update.value = null
+    }
+
+    suspend fun downloadUpdate(release: FfiRelease, dir: String): Result<String> = runCatching { core.downloadUpdate(release, dir) }
 
     fun exportBackup(): String = core.exportBackup()
 

@@ -675,4 +675,14 @@
     <string name="backup_saved">Backup saved</string>
     <string name="backup_failed">The backup could not be saved or read</string>
     <string name="backup_restored">Backup restored · %1$d downloads added</string>
+    <string name="update_available">Sağanak %1$s is available</string>
+    <string name="update_hint">It downloads, then the system installer opens.</string>
+    <string name="update_downloading">Downloading…</string>
+    <string name="update_later">Later</string>
+    <string name="update_install">Update</string>
+    <string name="update_check_at_start">Check for updates at start</string>
+    <string name="update_check_desc">Looks for a newer Sağanak on GitHub</string>
+    <string name="update_check_now">Check now</string>
+    <string name="update_none">You have the newest version (%1$s)</string>
+    <string name="update_failed">Could not check for updates: %1$s</string>
 </resources>

@@ -296,6 +296,42 @@ impl From<FfiDownload> for Download {
 }
 
 #[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiRelease {
+    pub version: String,
+    pub notes: String,
+    pub page: String,
+    pub asset_name: String,
+    pub asset_url: String,
+    pub size: u64,
+}
+
+impl From<saganak_service::Release> for FfiRelease {
+    fn from(r: saganak_service::Release) -> Self {
+        Self {
+            version: r.version,
+            notes: r.notes,
+            page: r.page,
+            asset_name: r.asset_name,
+            asset_url: r.asset_url,
+            size: r.size,
+        }
+    }
+}
+
+impl From<FfiRelease> for saganak_service::Release {
+    fn from(r: FfiRelease) -> Self {
+        Self {
+            version: r.version,
+            notes: r.notes,
+            page: r.page,
+            asset_name: r.asset_name,
+            asset_url: r.asset_url,
+            size: r.size,
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
 pub struct FfiSegment {
     pub start: i64,
     /// -1 when the size is unknown.

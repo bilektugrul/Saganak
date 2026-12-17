@@ -3,5 +3,6 @@
     <external-path name="external" path="." />
     <files-path name="vault" path="vault/" />
     <cache-path name="logs" path="logs/" />
+    <cache-path name="updates" path="updates/" />
     <root-path name="root" path="." />
 </paths>

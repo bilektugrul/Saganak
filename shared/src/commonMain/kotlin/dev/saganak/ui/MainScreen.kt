@@ -1,5 +1,8 @@
 package dev.saganak.ui
 
+import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.launch
 import dev.saganak.core.errorText
@@ -158,6 +161,7 @@ fun MainScreen(
     val deleteFailedText = stringResource(Res.string.delete_failed_toast)
     LaunchedEffect(Unit) {
         launch { vm.allDone.collect { if (it == "QUIT") platform.quitApp() } }
+        if (settings.checkUpdates) launch { vm.checkUpdate(platform.appVersion) }
         vm.deleteFailures.collect {
             platform.toast(deleteFailedText)
             permissionsFor = PermissionsReason.DELETE
@@ -298,6 +302,26 @@ fun MainScreen(
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
+            val update by vm.update.collectAsState()
+            var updating by remember { mutableStateOf(false) }
+            val updateScope = rememberCoroutineScope()
+            AnimatedVisibility(update != null) {
+                val r = update
+                if (r != null) UpdateBanner(
+                    version = r.version,
+                    busy = updating,
+                    onUpdate = {
+                        updating = true
+                        updateScope.launch {
+                            vm.downloadUpdate(r, platform.updateDir)
+                                .onSuccess { platform.installApk(it) }
+                                .onFailure { e -> platform.toast(e.message ?: "") }
+                            updating = false
+                        }
+                    },
+                    onLater = { vm.dismissUpdate() },
+                )
+            }
             AnimatedVisibility(clipUrl != null) {
                 ClipboardBanner(
                     url = clipUrl.orEmpty(),
@@ -394,6 +418,28 @@ fun sortLabel(order: SortOrder) = stringResource(
         SortOrder.PROGRESS -> Res.string.sort_progress
     }
 )
+
+@Composable
+private fun UpdateBanner(version: String, busy: Boolean, onUpdate: () -> Unit, onLater: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+    ) {
+        Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.SystemUpdate, null)
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text(stringResource(Res.string.update_available, version), style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(if (busy) Res.string.update_downloading else Res.string.update_hint), style = MaterialTheme.typography.bodySmall)
+            }
+            if (busy) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            } else {
+                TextButton(onClick = onLater) { Text(stringResource(Res.string.update_later)) }
+                TextButton(onClick = onUpdate) { Text(stringResource(Res.string.update_install)) }
+            }
+        }
+    }
+}
 
 @Composable
 private fun ClipboardBanner(url: String, onDownload: () -> Unit, onDismiss: () -> Unit) {

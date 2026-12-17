@@ -80,6 +80,12 @@ interface PlatformUi {
     /** Rewrites the registration the extension needs to find the app. */
     fun repairBrowserLink(): Boolean = false
 
+    /** A folder for downloaded app updates. */
+    val updateDir: String get() = ""
+
+    /** Hands a downloaded APK to the system installer, asking for the permission first when needed. */
+    fun installApk(path: String) {}
+
     /** Closes the app for good, stopping its background work. */
     fun quitApp() {}
 }

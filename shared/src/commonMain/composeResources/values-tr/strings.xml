@@ -686,4 +686,14 @@
     <string name="backup_saved">Yedek kaydedildi</string>
     <string name="backup_failed">Yedek kaydedilemedi ya da okunamadı</string>
     <string name="backup_restored">Yedek geri yüklendi · %1$d indirme eklendi</string>
+    <string name="update_available">Sağanak %1$s çıktı</string>
+    <string name="update_hint">İndirilir, ardından sistemin kurulum ekranı açılır.</string>
+    <string name="update_downloading">İndiriliyor…</string>
+    <string name="update_later">Sonra</string>
+    <string name="update_install">Güncelle</string>
+    <string name="update_check_at_start">Açılışta güncellemeleri denetle</string>
+    <string name="update_check_desc">GitHub\'da daha yeni bir Sağanak arar</string>
+    <string name="update_check_now">Şimdi denetle</string>
+    <string name="update_none">En yeni sürüm sizde (%1$s)</string>
+    <string name="update_failed">Güncellemeler denetlenemedi: %1$s</string>
 </resources>

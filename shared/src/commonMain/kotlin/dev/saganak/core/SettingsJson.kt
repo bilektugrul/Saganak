@@ -64,6 +64,7 @@ object SettingsJson {
             hideDefaultFolder = o.bool("hide_default_folder", d.hideDefaultFolder),
             categorySubfolders = o.bool("category_subfolders", d.categorySubfolders),
             ownFolders = o.bool("own_folders", d.ownFolders),
+            checkUpdates = o.bool("check_updates", d.checkUpdates),
             conflictPolicy = o.enum("conflict_policy", d.conflictPolicy),
             clipboardDetection = o.bool("clipboard_detection", d.clipboardDetection),
             notifyPerDownload = o.bool("notify_per_download", d.notifyPerDownload),
@@ -144,6 +145,7 @@ object SettingsJson {
         o["hide_default_folder"] = JsonPrimitive(s.hideDefaultFolder)
         o["category_subfolders"] = JsonPrimitive(s.categorySubfolders)
         o["own_folders"] = JsonPrimitive(s.ownFolders)
+        o["check_updates"] = JsonPrimitive(s.checkUpdates)
         o["conflict_policy"] = JsonPrimitive(s.conflictPolicy.name)
         o["clipboard_detection"] = JsonPrimitive(s.clipboardDetection)
         o["notify_per_download"] = JsonPrimitive(s.notifyPerDownload)

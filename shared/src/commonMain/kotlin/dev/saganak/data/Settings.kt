@@ -86,6 +86,7 @@ data class Settings(
     val hideDefaultFolder: Boolean = false,
     val categorySubfolders: Boolean = false,
     val ownFolders: Boolean = false,
+    val checkUpdates: Boolean = true,
     val conflictPolicy: ConflictPolicy = ConflictPolicy.RENAME,
     val clipboardDetection: Boolean = true,
     val notifyPerDownload: Boolean = true,
