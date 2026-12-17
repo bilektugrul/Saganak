@@ -4,6 +4,7 @@ mod crypto;
 pub mod dash;
 mod downloader;
 pub mod hls;
+mod live;
 mod loader;
 mod model;
 mod subtitles;
@@ -12,6 +13,7 @@ pub use downloader::{
     Diagnosis, GateFor, SegmentStatus, StreamDownloader, StreamHooks, StreamOptions, StreamSegmentInfo,
     StreamSourceInfo,
 };
+pub use live::{LiveEnd, LiveProgress, LiveRecorder};
 pub use loader::{fetch_text, load_dash, load_media, load_stream};
 pub use model::{
     ByteRange, Init, Key, Media, Segment, Stream, StreamChoice, StreamProgress, Subtitle, Track, VideoOption,

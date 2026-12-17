@@ -1106,3 +1106,56 @@ async fn lists_a_zip_and_unpacks_only_the_chosen_files() {
     assert!(!out.join("evil.txt").exists() && !dir.path().join("evil.txt").exists());
     assert!(log_text(&app).await.contains("its path leads outside"));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn records_a_live_broadcast_until_paused_and_keeps_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let server = FileServer::start().await;
+    let reads = Arc::new(std::sync::atomic::AtomicU64::new(0));
+    server.route("/live/", move |path, _| {
+        if std::path::Path::new(path).extension().is_some_and(|e| e == "m3u8") {
+            let first = reads.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+            let mut text = format!("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:{first}\n");
+            for n in first..first + 4 {
+                text += &format!("#EXTINF:1.0,\nseg{n}.ts\n");
+            }
+            return Reply::ok(text.into_bytes());
+        }
+        let n = path.trim_start_matches("/live/seg").trim_end_matches(".ts");
+        Reply::ok(format!("<{n}>").into_bytes())
+    });
+    let out = dir.path().join("out");
+    let app = start(dir.path(), ONLINE, |_| {});
+    let url = format!("{}/live/index.m3u8", server.base());
+    let id = app.service.enqueue(vec![item(&url, "news.m3u8", &out)])[0].id;
+    let mut live = app.service.live();
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while live
+        .borrow_and_update()
+        .get(&id)
+        .and_then(|l| l.recording_ms)
+        .is_none_or(|ms| ms < 4000)
+    {
+        assert!(Instant::now() < deadline, "the recording didn't advance");
+        let _ = tokio::time::timeout(Duration::from_millis(100), live.changed()).await;
+    }
+    app.service.pause(&[id]);
+    let done = wait_status(&app, id, Status::Completed).await;
+    let text = String::from_utf8(std::fs::read(out.join(&done.file_name)).unwrap()).unwrap();
+    let numbers: Vec<u64> = text
+        .trim_matches(|c| c == '<' || c == '>')
+        .split("><")
+        .map(|n| n.parse().unwrap())
+        .collect();
+    assert!(numbers.len() >= 4, "{text}");
+    assert!(
+        numbers.windows(2).all(|w| w[1] == w[0] + 1),
+        "in order without gaps: {text}"
+    );
+    assert_eq!(done.total_bytes, Some(text.len() as u64));
+    let log = log_text(&app).await;
+    assert!(
+        log.contains("Recording the live broadcast") && log.contains("Recording stopped"),
+        "{log}"
+    );
+}

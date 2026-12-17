@@ -32,7 +32,7 @@ impl Inner {
         }
     }
 
-    fn with_suffix(base: &Path, suffix: &str) -> PathBuf {
+    pub(crate) fn with_suffix(base: &Path, suffix: &str) -> PathBuf {
         let mut name = base.file_name().unwrap_or_default().to_os_string();
         name.push(suffix);
         base.with_file_name(name)
@@ -118,7 +118,7 @@ impl Inner {
         Ok(())
     }
 
-    fn track_sinks(files: &[PathBuf]) -> Result<Vec<Arc<dyn Sink>>, DownloadError> {
+    pub(crate) fn track_sinks(files: &[PathBuf]) -> Result<Vec<Arc<dyn Sink>>, DownloadError> {
         files
             .iter()
             .map(|f| -> Result<Arc<dyn Sink>, DownloadError> {
@@ -303,7 +303,7 @@ impl Inner {
         self.notifier.review_needed(&waiting, missing);
     }
 
-    fn merge_tracker(&self, d: &Download, stream: &Stream, needs_mux: bool, direct: bool) -> MergeTracker {
+    pub(crate) fn merge_tracker(&self, d: &Download, stream: &Stream, needs_mux: bool, direct: bool) -> MergeTracker {
         let mut stages = vec![MergeStage::Joining];
         if needs_mux {
             stages.push(MergeStage::Muxing);
@@ -321,7 +321,7 @@ impl Inner {
         )
     }
 
-    fn live_ticker_for(self: &Arc<Self>, run: &Arc<Run>) -> crate::run::AbortOnDrop {
+    pub(crate) fn live_ticker_for(self: &Arc<Self>, run: &Arc<Run>) -> crate::run::AbortOnDrop {
         let (inner, run) = (Arc::clone(self), Arc::clone(run));
         crate::run::AbortOnDrop(tokio::spawn(async move {
             loop {
@@ -359,7 +359,7 @@ impl Inner {
 
     /// Merges the tracks into the download's file (converting them when the output settings ask for it); returns
     /// its size and the subtitles to save beside it.
-    async fn mux(
+    pub(crate) async fn mux(
         self: &Arc<Self>,
         run: &Arc<Run>,
         d: &Download,

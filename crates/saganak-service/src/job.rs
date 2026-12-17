@@ -359,6 +359,7 @@ impl Inner {
             .map_err(|e| storage_error(&e))?;
         run.throttle.set_rate(d.speed_limit);
         match stream {
+            Some(stream) if stream.is_live() => self.run_live(run, d, stream, sink).await,
             Some(stream) => self.run_stream(run, d, stream, sink).await,
             None => self.run_file(run, d, sink).await,
         }
@@ -491,7 +492,9 @@ impl Inner {
         else {
             return Ok((d, None));
         };
-        clip_stream(&mut stream, &d);
+        if !stream.is_live() {
+            clip_stream(&mut stream, &d);
+        }
         let source_extension = stream.extension().to_owned();
         let fresh = d
             .progress_state
@@ -1026,7 +1029,11 @@ impl Inner {
                     .map(|d| d.merge_progress())
                     .fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1)),
             ),
-            Active::File(_) | Active::Zip(_) => None,
+            Active::File(_) | Active::Zip(_) | Active::Live(_) => None,
+        };
+        let recording_ms = match &active {
+            Active::Live(l) => Some(l.millis()),
+            _ => None,
         };
         let now = u64::try_from(now_ms()).unwrap_or(0);
         let mut s = run.lock();
@@ -1099,6 +1106,7 @@ impl Inner {
             server_limit,
             range_throttled,
             merge: merge.map(|m| m.snapshot()),
+            recording_ms,
         };
         self.live.send_modify(|map| {
             map.insert(run.id, live);

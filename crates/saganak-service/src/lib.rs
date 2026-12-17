@@ -6,6 +6,7 @@ mod checksum;
 mod events;
 mod hosts;
 mod job;
+mod live;
 mod logger;
 mod output;
 mod page;

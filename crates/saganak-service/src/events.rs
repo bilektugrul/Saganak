@@ -83,4 +83,6 @@ pub struct LiveStats {
     pub server_limit: usize,
     pub range_throttled: bool,
     pub merge: Option<MergeProgress>,
+    /// For a live recording: the media time recorded so far.
+    pub recording_ms: Option<u64>,
 }

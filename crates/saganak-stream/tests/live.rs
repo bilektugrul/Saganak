@@ -1,0 +1,115 @@
+#![allow(
+    clippy::unwrap_used,
+    clippy::format_push_string,
+    clippy::case_sensitive_file_extension_comparisons
+)]
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
+
+use saganak_domain::request::RequestOptions;
+use saganak_engine::MemorySink;
+use saganak_net::{ClientConfig, HttpClient};
+use saganak_stream::{LiveEnd, LiveProgress, LiveRecorder};
+use saganak_testkit::{FileServer, Reply};
+use tokio::sync::watch;
+
+fn client() -> HttpClient {
+    HttpClient::new(&ClientConfig::default()).unwrap()
+}
+
+fn segment(n: u64) -> Vec<u8> {
+    format!("[segment {n}]").into_bytes()
+}
+
+/// A live playlist whose window moves forward one segment every time it is read; `end` closes it.
+fn serve(server: &FileServer, reads: Arc<AtomicU64>, end: Option<u64>) {
+    server.route("/live/", move |path, _| {
+        if path.ends_with(".m3u8") {
+            let first = reads.fetch_add(1, Ordering::SeqCst) + 10;
+            let mut text = format!("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:{first}\n");
+            let last = end.map_or(first + 4, |e| (first + 4).min(e));
+            for n in first..=last {
+                text.push_str(&format!("#EXTINF:1.0,\nseg{n}.ts\n"));
+            }
+            if end.is_some_and(|e| first + 4 >= e) {
+                text.push_str("#EXT-X-ENDLIST\n");
+            }
+            return Reply::ok(text.into_bytes());
+        }
+        let n: u64 = path
+            .trim_start_matches("/live/seg")
+            .trim_end_matches(".ts")
+            .parse()
+            .unwrap();
+        Reply::ok(segment(n))
+    });
+}
+
+fn make(server: &FileServer, sink: &Arc<MemorySink>, limit: Option<Duration>) -> (LiveRecorder, Arc<LiveProgress>) {
+    let progress = Arc::new(LiveProgress::default());
+    let recorder = LiveRecorder {
+        client: client(),
+        url: format!("{}/live/index.m3u8", server.base()),
+        request: RequestOptions::default(),
+        sink: Arc::clone(sink) as _,
+        progress: Arc::clone(&progress),
+        throttles: Vec::new(),
+        limit,
+    };
+    (recorder, progress)
+}
+
+#[tokio::test]
+async fn records_new_segments_in_order_until_the_broadcast_ends() {
+    let server = FileServer::start().await;
+    serve(&server, Arc::new(AtomicU64::new(0)), Some(18));
+    let sink = Arc::new(MemorySink::with_bytes(Vec::new()));
+    let (recorder, progress) = make(&server, &sink, None);
+    let (_stop, rx) = watch::channel(false);
+    let end = tokio::time::timeout(Duration::from_secs(60), recorder.record(rx))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(end, LiveEnd::Ended);
+    let expected: Vec<u8> = (12..=18).flat_map(segment).collect();
+    assert_eq!(
+        sink.bytes(),
+        expected,
+        "starts three segments before the edge, no gaps or repeats"
+    );
+    assert_eq!(progress.segments.load(Ordering::Relaxed), 7);
+    assert_eq!(progress.millis.load(Ordering::Relaxed), 7000);
+}
+
+#[tokio::test]
+async fn stops_when_told_and_at_the_time_limit() {
+    let server = FileServer::start().await;
+    serve(&server, Arc::new(AtomicU64::new(0)), None);
+    let sink = Arc::new(MemorySink::with_bytes(Vec::new()));
+    let (recorder, _) = make(&server, &sink, Some(Duration::from_secs(5)));
+    let (_stop, rx) = watch::channel(false);
+    let end = tokio::time::timeout(Duration::from_secs(60), recorder.record(rx))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(end, LiveEnd::Limit);
+    let expected: Vec<u8> = (12..=16).flat_map(segment).collect();
+    assert_eq!(sink.bytes(), expected);
+
+    let sink = Arc::new(MemorySink::with_bytes(Vec::new()));
+    let (recorder, progress) = make(&server, &sink, None);
+    let (stop, rx) = watch::channel(false);
+    let task = tokio::spawn(async move { recorder.record(rx).await });
+    while progress.segments.load(Ordering::Relaxed) < 4 {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    stop.send(true).unwrap();
+    let end = tokio::time::timeout(Duration::from_secs(10), task)
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    assert_eq!(end, LiveEnd::Stopped);
+}

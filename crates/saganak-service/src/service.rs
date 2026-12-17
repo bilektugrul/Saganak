@@ -415,7 +415,10 @@ impl DownloadService {
         let inner = &self.inner;
         for &id in ids {
             if let Some(run) = inner.running(id) {
-                run.stop(StopReason::UserPause);
+                match run.active() {
+                    Some(crate::run::Active::Live(live)) => live.stop(),
+                    _ => run.stop(StopReason::UserPause),
+                }
                 continue;
             }
             let Some(d) = inner.repo.get(id) else { continue };

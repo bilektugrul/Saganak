@@ -143,6 +143,11 @@ impl Stream {
         std::iter::once(&self.video).chain(&self.audio)
     }
 
+    /// A live HLS broadcast: its playlist is still growing.
+    pub fn is_live(&self) -> bool {
+        !self.dash && !self.video.media.end_list
+    }
+
     pub fn needs_mux(&self) -> bool {
         !self.audio.is_empty() || !self.subtitles.is_empty()
     }
