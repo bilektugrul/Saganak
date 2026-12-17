@@ -86,6 +86,7 @@ pub fn reset(category: i32, mut s: Settings) -> Settings {
             s.auto_resume = d.auto_resume;
             s.preallocate = d.preallocate;
             s.web_ready_video = d.web_ready_video;
+            s.join_while_downloading = d.join_while_downloading;
             s.clipboard_detection = d.clipboard_detection;
             s.delete_mode = d.delete_mode;
         }
@@ -132,6 +133,7 @@ fn set_bool(s: &mut Settings, key: &str, v: bool) {
         "auto-resume" => s.auto_resume = v,
         "preallocate" => s.preallocate = v,
         "web-ready" => s.web_ready_video = v,
+        "join-early" => s.join_while_downloading = v,
         "clipboard" => s.clipboard_detection = v,
         "remote-control" => {
             s.remote_control = v;
@@ -202,6 +204,14 @@ fn set_int(s: &mut Settings, key: &str, v: i32) {
 }
 
 /// Puts the settings into the settings screen's properties.
+fn fill_columns(st: &SettingsState<'_>, s: &Settings) {
+    st.set_col_size(s.list_columns.contains(&ListColumn::Size));
+    st.set_col_speed(s.list_columns.contains(&ListColumn::Speed));
+    st.set_col_eta(s.list_columns.contains(&ListColumn::TimeLeft));
+    st.set_col_added(s.list_columns.contains(&ListColumn::Added));
+    st.set_col_site(s.list_columns.contains(&ListColumn::Site));
+}
+
 pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location: &str) {
     st.set_theme_mode(index_of(&THEMES, &s.theme_mode));
     st.set_language(index_of(&LANGUAGES, &s.language.as_deref()));
@@ -213,11 +223,7 @@ pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location
             .and_then(|i| i32::try_from(i).ok())
             .unwrap_or(2),
     );
-    st.set_col_size(s.list_columns.contains(&ListColumn::Size));
-    st.set_col_speed(s.list_columns.contains(&ListColumn::Speed));
-    st.set_col_eta(s.list_columns.contains(&ListColumn::TimeLeft));
-    st.set_col_added(s.list_columns.contains(&ListColumn::Added));
-    st.set_col_site(s.list_columns.contains(&ListColumn::Site));
+    fill_columns(st, s);
     st.set_mini_window(s.mini_window);
     st.set_corner(i32::from(s.corner_radius));
     st.set_segment_map(s.show_segment_map);
@@ -236,6 +242,7 @@ pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location
     st.set_auto_resume(s.auto_resume);
     st.set_preallocate(s.preallocate);
     st.set_web_ready(s.web_ready_video);
+    st.set_join_early(s.join_while_downloading);
     st.set_clipboard(s.clipboard_detection);
     st.set_remote_control(s.remote_control);
     st.set_remote_code(s.remote_code.clone().into());

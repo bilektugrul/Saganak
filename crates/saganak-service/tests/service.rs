@@ -268,7 +268,12 @@ async fn failed_stream_segments_wait_for_review_then_retry_and_merge() {
         .collect();
     assert_eq!(failed, [20, 37]);
     assert_eq!(segs[37].error.as_deref(), Some("404"));
-    assert_eq!(segs.iter().filter(|s| s.status == SegmentStatus::Done).count(), 38);
+    assert_eq!(
+        segs.iter()
+            .filter(|s| matches!(s.status, SegmentStatus::Done | SegmentStatus::Merged))
+            .count(),
+        38
+    );
 
     server.put("/show/seg37.jpg", segments[37].clone());
     app.service.retry_stream_segments(id, 0, BTreeSet::from([37]));

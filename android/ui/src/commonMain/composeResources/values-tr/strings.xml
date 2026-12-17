@@ -804,4 +804,6 @@
         <item quantity="one">%1$d sunucu</item>
         <item quantity="other">%1$d sunucu</item>
     </plurals>
+    <string name="settings_join_early">Akışları indirirken birleştir</string>
+    <string name="settings_join_early_desc">Akışın parçalarını indikçe dosyasına ekler; böylece indirme, sonda her şeyi birleştirmek yerine son parçadan hemen sonra biter ve parçalar diskte iki kat yer kaplamaz. Kapatırsanız her parça sona kadar kendi dosyasında kalır.</string>
 </resources>

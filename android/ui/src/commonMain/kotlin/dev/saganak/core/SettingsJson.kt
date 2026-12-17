@@ -64,6 +64,7 @@ object SettingsJson {
             autoResume = o.bool("auto_resume", d.autoResume),
             preallocate = o.bool("preallocate", d.preallocate),
             webReadyVideo = o.bool("web_ready_video", d.webReadyVideo),
+            joinWhileDownloading = o.bool("join_while_downloading", d.joinWhileDownloading),
             permissionsPromptSeen = o.bool("permissions_prompt_seen", d.permissionsPromptSeen),
             storageKind = o.enum("storage_kind", d.storageKind),
             storageDir = o.text("storage_dir"),
@@ -151,6 +152,7 @@ object SettingsJson {
         o["auto_resume"] = JsonPrimitive(s.autoResume)
         o["preallocate"] = JsonPrimitive(s.preallocate)
         o["web_ready_video"] = JsonPrimitive(s.webReadyVideo)
+        o["join_while_downloading"] = JsonPrimitive(s.joinWhileDownloading)
         o["permissions_prompt_seen"] = JsonPrimitive(s.permissionsPromptSeen)
         o["storage_kind"] = JsonPrimitive(s.storageKind.name)
         o["storage_dir"] = text(s.storageDir)

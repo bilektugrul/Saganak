@@ -793,4 +793,6 @@
         <item quantity="one">%1$d server</item>
         <item quantity="other">%1$d servers</item>
     </plurals>
+    <string name="settings_join_early">Join streams while downloading</string>
+    <string name="settings_join_early_desc">Adds a stream's parts to its file as they arrive, so the download finishes almost right after the last part instead of joining everything at the end; the parts also don't take up space twice. Turn it off to keep every part in its own file until the end.</string>
 </resources>

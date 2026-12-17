@@ -2689,3 +2689,11 @@ msgid "{n} server"
 msgid_plural "{n} servers"
 msgstr[0] "{n} sunucu"
 msgstr[1] "{n} sunucu"
+
+msgctxt "Downloads"
+msgid "Join streams while downloading"
+msgstr "Akışları indirirken birleştir"
+
+msgctxt "Downloads"
+msgid "Adds a stream's parts to its file as they arrive, so the download finishes almost right after the last part instead of joining everything at the end; the parts also don't take up space twice. Turn it off to keep every part in its own file until the end."
+msgstr "Akışın parçalarını indikçe dosyasına ekler; böylece indirme, sonda her şeyi birleştirmek yerine son parçadan hemen sonra biter ve parçalar diskte iki kat yer kaplamaz. Kapatırsanız her parça sona kadar kendi dosyasında kalır."

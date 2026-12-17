@@ -162,6 +162,8 @@ pub struct Settings {
     pub preallocate: bool,
     /// Move a merged video's index to its start so it plays over the web before it has fully loaded.
     pub web_ready_video: bool,
+    /// Append a stream's segments to its track file as they arrive, so little is left to join at the end.
+    pub join_while_downloading: bool,
     pub permissions_prompt_seen: bool,
     pub storage_kind: StorageKind,
     pub storage_dir: Option<String>,
@@ -216,6 +218,7 @@ impl Default for Settings {
             auto_resume: true,
             preallocate: true,
             web_ready_video: false,
+            join_while_downloading: true,
             permissions_prompt_seen: false,
             storage_kind: StorageKind::Default,
             storage_dir: None,

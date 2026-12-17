@@ -69,6 +69,7 @@ export global SettingsState {
     in property <bool> auto-resume;
     in property <bool> preallocate;
     in property <bool> web-ready;
+    in property <bool> join-early;
     in property <bool> clipboard;
     in property <bool> autostart;
     in property <int> delete-mode;
@@ -505,6 +506,12 @@ component Downloads inherits VerticalLayout {
         description: @tr("Fails at the start if there is not enough space");
         checked: SettingsState.preallocate;
         toggled(v) => { SettingsState.set-bool("preallocate", v); }
+    }
+    ToggleRow {
+        title: @tr("Join streams while downloading");
+        description: @tr("Adds a stream's parts to its file as they arrive, so the download finishes almost right after the last part instead of joining everything at the end; the parts also don't take up space twice. Turn it off to keep every part in its own file until the end.");
+        checked: SettingsState.join-early;
+        toggled(v) => { SettingsState.set-bool("join-early", v); }
     }
     ToggleRow {
         title: @tr("Make videos web-ready");

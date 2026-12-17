@@ -99,8 +99,16 @@ impl Inner {
         let merge = Arc::new(self.merge_tracker(&d, &stream, needs_mux, direct));
         run.lock().merge = Some(Arc::clone(&merge));
         self.set_status(&d, Status::Merging);
-        for dl in &downloaders {
-            dl.merge().await?;
+        let joins: Vec<_> = downloaders
+            .iter()
+            .map(|dl| {
+                let dl = Arc::clone(dl);
+                tokio::spawn(async move { dl.merge().await })
+            })
+            .collect();
+        for join in joins {
+            join.await
+                .map_err(|e| DownloadError::Unknown(format!("Joining stopped: {e}")))??;
         }
         drop(ticker);
         self.publish_live(run);
@@ -187,6 +195,7 @@ impl Inner {
                     network: Some(network.clone()),
                     gate_for: Arc::clone(&gate_for),
                     slots: Some(Arc::clone(&slots)),
+                    join_early: self.settings().join_while_downloading,
                     ..StreamOptions::new(connections, Self::with_suffix(base, &format!(".s{i}")))
                 };
                 let hooks = self.track_hooks(run, d, i, &progress, &all);

@@ -211,6 +211,31 @@ async fn a_disguised_encrypted_stream_is_joined_byte_exact() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn segments_join_while_downloading_up_to_the_first_gap() {
+    let f = Fixture::new().await;
+    f.publish_with_missing("gap", &[3]);
+    let media = f.media("/gap/list.txt").await;
+    let dir = tempfile::tempdir().unwrap();
+    let segments = dir.path().join("s");
+    let sink = Arc::new(MemorySink::default());
+    let (hooks, _) = saving();
+    let options = StreamOptions {
+        join_early: true,
+        ..StreamOptions::new(1, &segments)
+    };
+    let d = downloader(media, &sink, options, hooks);
+    assert_eq!(d.download().await.unwrap(), 1);
+    use SegmentStatus::{Done, Failed, Merged};
+    assert_eq!(
+        d.stream_segments().iter().map(|s| s.status).collect::<Vec<_>>(),
+        [Merged, Merged, Merged, Failed, Done, Done]
+    );
+    assert_eq!(sink.bytes(), f.joined(|i| i < 3));
+    d.merge().await.unwrap();
+    assert_eq!(sink.bytes(), f.joined(|i| i != 3));
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn failed_segments_wait_in_their_files_until_merge_skips_them() {
     let f = Fixture::new().await;
     f.publish_with_missing("tail", &[1, 4, 5]);

@@ -91,6 +91,8 @@ pub struct StreamOptions {
     pub give_up_after: Duration,
     /// Requests in flight across every track of one download; without it each track counts on its own.
     pub slots: Option<Arc<tokio::sync::Semaphore>>,
+    /// Append segments to the main file as they arrive instead of all at the end.
+    pub join_early: bool,
 }
 
 impl StreamOptions {
@@ -108,6 +110,7 @@ impl StreamOptions {
             gate_for: Arc::new(move |_| Arc::clone(&gate)),
             give_up_after: Duration::from_mins(15),
             slots: None,
+            join_early: false,
         }
     }
 }
@@ -152,6 +155,8 @@ struct State {
     last_checkpoint: Instant,
     sources: BTreeMap<String, SourceCounter>,
     queue: VecDeque<usize>,
+    /// Segment files already in the main file, removed once a checkpoint records them.
+    joined: Vec<PathBuf>,
 }
 
 struct Inner {
@@ -173,6 +178,8 @@ struct Inner {
     merge_total: AtomicU64,
     merge_done: AtomicU64,
     keys: tokio::sync::Mutex<HashMap<String, [u8; 16]>>,
+    /// Held while segments go into the main file, and while a checkpoint reads how far that got.
+    joining: Mutex<()>,
 }
 
 /// Downloads a media playlist: segments come down in parallel, each into its own file; a segment the server keeps
@@ -266,6 +273,7 @@ impl StreamDownloader {
             last_checkpoint: now,
             sources: BTreeMap::new(),
             queue: VecDeque::new(),
+            joined: Vec::new(),
         };
         let written = if start_index > 0 { resume.bytes } else { 0 };
         Self {
@@ -285,6 +293,7 @@ impl StreamDownloader {
                 merge_total: AtomicU64::new(0),
                 merge_done: AtomicU64::new(0),
                 keys: tokio::sync::Mutex::default(),
+                joining: Mutex::new(()),
             }),
         }
     }
@@ -617,10 +626,79 @@ impl Inner {
     }
 
     fn checkpoint(&self) {
-        self.lock().last_checkpoint = Instant::now();
+        let _joining = self.joining.lock().unwrap_or_else(PoisonError::into_inner);
+        self.checkpoint_joined();
+    }
+
+    /// A checkpoint while `joining` is held: the progress then matches the main file, and the segment files it
+    /// covers can go.
+    fn checkpoint_joined(&self) {
+        let joined = {
+            let mut st = self.lock();
+            st.last_checkpoint = Instant::now();
+            std::mem::take(&mut st.joined)
+        };
         match self.sink.sync() {
-            Ok(()) => (self.hooks.on_checkpoint)(&self.progress()),
-            Err(e) => self.emit(&EngineEvent::CheckpointFailed(e.to_string())),
+            Ok(()) => {
+                (self.hooks.on_checkpoint)(&self.progress());
+                for f in joined {
+                    let _ = fs::remove_file(f);
+                }
+            }
+            Err(e) => {
+                self.lock().joined.extend(joined);
+                self.emit(&EngineEvent::CheckpointFailed(e.to_string()));
+            }
+        }
+    }
+
+    /// Appends the segments downloaded without a gap from the start to the main file, so little is left to join
+    /// when the download ends. Does nothing while another connection is already at it; that one picks these up.
+    fn join_ready(&self) -> Result<(), DownloadError> {
+        let mut buffer = Vec::new();
+        loop {
+            let Ok(joining) = self.joining.try_lock() else {
+                return Ok(());
+            };
+            let init = self.options.segment_dir.join(INIT);
+            let first = {
+                let st = self.lock();
+                st.status.get(st.prefix) == Some(&SegmentStatus::Done)
+            };
+            if !first {
+                return Ok(());
+            }
+            if buffer.is_empty() {
+                buffer = vec![0; MERGE_BUFFER];
+            }
+            if self.lock().prefix == 0 && self.written.load(Ordering::SeqCst) == 0 && init.is_file() {
+                self.append(&init, &mut buffer)?;
+                self.lock().joined.push(init);
+            }
+            loop {
+                let index = {
+                    let st = self.lock();
+                    match st.status.get(st.prefix) {
+                        Some(SegmentStatus::Done) => st.prefix,
+                        _ => break,
+                    }
+                };
+                let file = segment_file(&self.options.segment_dir, index);
+                self.append(&file, &mut buffer)?;
+                let mut st = self.lock();
+                self.stored.fetch_sub(st.sizes[index], Ordering::SeqCst);
+                st.status[index] = SegmentStatus::Merged;
+                st.prefix = index + 1;
+                st.joined.push(file);
+            }
+            drop(joining);
+            let more = {
+                let st = self.lock();
+                st.status.get(st.prefix) == Some(&SegmentStatus::Done)
+            };
+            if !more {
+                return Ok(());
+            }
         }
     }
 
@@ -646,6 +724,9 @@ impl Inner {
             if let Some(error) = self.fetch_segment(index).await? {
                 failed += 1;
                 first.get_or_insert(error);
+            }
+            if self.options.join_early {
+                self.join_ready()?;
             }
             self.maybe_checkpoint();
         }
@@ -956,6 +1037,7 @@ impl Inner {
     }
 
     fn merge_blocking(&self) -> Result<StreamProgress, DownloadError> {
+        let _joining = self.joining.lock().unwrap_or_else(PoisonError::into_inner);
         let dir = &self.options.segment_dir;
         let init = dir.join(INIT);
         self.sink
@@ -971,11 +1053,10 @@ impl Inner {
         self.merge_total
             .store(self.stored.load(Ordering::SeqCst) + init_len, Ordering::SeqCst);
         let mut buffer = vec![0; MERGE_BUFFER];
-        let mut merged: Vec<PathBuf> = Vec::new();
         let result = (|| {
             if with_init {
                 self.append(&init, &mut buffer)?;
-                merged.push(init.clone());
+                self.lock().joined.push(init.clone());
             }
             let (from, count) = (self.lock().prefix, self.media.segments.len());
             for i in from..count {
@@ -986,8 +1067,9 @@ impl Inner {
                         self.append(&file, &mut buffer)?;
                         let size = fs::metadata(&file).map_or(0, |m| m.len());
                         self.stored.fetch_sub(size, Ordering::SeqCst);
-                        merged.push(file);
-                        self.lock().status[i] = SegmentStatus::Merged;
+                        let mut st = self.lock();
+                        st.joined.push(file);
+                        st.status[i] = SegmentStatus::Merged;
                     }
                     SegmentStatus::Merged | SegmentStatus::Skipped => {}
                     _ => {
@@ -1003,23 +1085,17 @@ impl Inner {
                     st.last_checkpoint.elapsed() >= self.options.checkpoint_interval
                 };
                 if due {
-                    self.checkpoint();
-                    for f in merged.drain(..) {
-                        let _ = fs::remove_file(f);
-                    }
+                    self.checkpoint_joined();
                 }
             }
             Ok(())
         })();
         if let Err(error) = result {
-            self.checkpoint();
-            for f in merged {
-                let _ = fs::remove_file(f);
-            }
+            self.checkpoint_joined();
             return Err(error);
         }
         self.lock().finished = true;
-        self.checkpoint();
+        self.checkpoint_joined();
         let _ = fs::remove_dir_all(dir);
         let skipped = self.lock().skipped.clone();
         if !skipped.is_empty() {
