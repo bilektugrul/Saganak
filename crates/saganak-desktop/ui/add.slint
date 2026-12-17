@@ -50,6 +50,7 @@ export global AddState {
     in property <[string]> agents;
     in property <[string]> queues;
     in-out property <int> queue;
+    in-out property <bool> own-folder;
     in-out property <int> agent;
     in-out property <string> custom-agent;
     in-out property <string> referer;
@@ -446,6 +447,7 @@ export component AddDialog inherits Rectangle {
                     options: AddState.queues;
                     current <=> AddState.queue;
                 }
+                CheckRow { text: @tr("Put it in a folder named after the file"); checked <=> AddState.own-folder; }
                 CheckRow { text: @tr("Add to queue, don't start now"); checked <=> AddState.start-paused; }
                 if AddState.advanced: Advanced { }
             }

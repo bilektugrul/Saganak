@@ -127,6 +127,7 @@ pub struct Form {
     pub mirrors: String,
     /// 0 for the main queue, otherwise the named queue at this place plus one.
     pub queue: usize,
+    pub own_folder: bool,
     /// Quality and the subtitles the browser sent.
     pub choice: Option<StreamChoice>,
     /// Chosen audio track names; `None` means all.
@@ -169,6 +170,7 @@ impl Form {
             checksum: String::new(),
             mirrors: String::new(),
             queue: 0,
+            own_folder: settings.own_folders,
             choice: None,
             audio: None,
             subtitles: Vec::new(),
@@ -280,6 +282,7 @@ impl Form {
                     dir_ref: self.dir_ref.clone(),
                     sub_dir: None,
                     category_subfolder: settings.category_subfolders && self.kind != StorageKind::Vault,
+                    own_folder: self.own_folder,
                 };
                 d.options = options.clone();
                 d.queue = self

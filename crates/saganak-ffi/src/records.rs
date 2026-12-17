@@ -157,6 +157,7 @@ pub struct FfiDownload {
     pub dir_ref: Option<String>,
     pub sub_dir: Option<String>,
     pub category_subfolder: bool,
+    pub own_folder: bool,
     pub part_ref: Option<String>,
     pub file_ref: Option<String>,
     pub progress_state: Option<String>,
@@ -208,6 +209,7 @@ impl From<&Download> for FfiDownload {
             dir_ref: d.storage.dir_ref.clone(),
             sub_dir: d.storage.sub_dir.clone(),
             category_subfolder: d.storage.category_subfolder,
+            own_folder: d.storage.own_folder,
             part_ref: d.part_ref.clone(),
             file_ref: d.file_ref.clone(),
             progress_state: d.progress_state.clone(),
@@ -273,6 +275,7 @@ impl From<FfiDownload> for Download {
             dir_ref: f.dir_ref,
             sub_dir: f.sub_dir,
             category_subfolder: f.category_subfolder,
+            own_folder: f.own_folder,
         };
         d.part_ref = f.part_ref;
         d.file_ref = f.file_ref;

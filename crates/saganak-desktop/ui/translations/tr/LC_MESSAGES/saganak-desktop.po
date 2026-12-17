@@ -2169,3 +2169,15 @@ msgstr "İptal"
 msgctxt "AppWindow"
 msgid "Now"
 msgstr "Şimdi"
+
+msgctxt "AddDialog"
+msgid "Put it in a folder named after the file"
+msgstr "Dosya adında bir klasöre koy"
+
+msgctxt "Storage"
+msgid "A folder for each download"
+msgstr "Her indirmeye ayrı klasör"
+
+msgctxt "Storage"
+msgid "Put each file in a folder named after it; can be changed per download"
+msgstr "Her dosyayı kendi adında bir klasöre koyar; indirme başına değiştirilebilir"

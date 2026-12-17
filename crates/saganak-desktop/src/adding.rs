@@ -184,6 +184,7 @@ impl AddView {
         queues.extend(settings.queues.iter().map(|q| SharedString::from(q.name.as_str())));
         a.set_queues(ModelRc::new(VecModel::from(queues)));
         a.set_queue(0);
+        a.set_own_folder(settings.own_folders);
         a.set_custom_agent(form.custom_agent.into());
         for set in [
             AddState::set_referer,
@@ -316,6 +317,7 @@ impl AddView {
             checksum: a.get_checksum().into(),
             mirrors: a.get_mirrors().into(),
             queue: usize::try_from(a.get_queue()).unwrap_or(0),
+            own_folder: a.get_own_folder(),
             choice: s.choice.clone(),
             audio: s.audio.clone(),
             subtitles: s.subtitles.clone(),

@@ -66,6 +66,7 @@ export global SettingsState {
     in property <string> location;
     in property <bool> custom-location;
     in property <bool> category-dirs;
+    in property <bool> own-dirs;
     in property <int> conflict;
     in property <bool> notify-each;
     in property <string> version;
@@ -579,6 +580,12 @@ component Storage inherits VerticalLayout {
         description: @tr("Sort into Video, Music, Documents… folders");
         checked: SettingsState.category-dirs;
         toggled(v) => { SettingsState.set-bool("category-dirs", v); }
+    }
+    ToggleRow {
+        title: @tr("A folder for each download");
+        description: @tr("Put each file in a folder named after it; can be changed per download");
+        checked: SettingsState.own-dirs;
+        toggled(v) => { SettingsState.set-bool("own-dirs", v); }
     }
     Group {
         title: @tr("If a file with the same name exists");

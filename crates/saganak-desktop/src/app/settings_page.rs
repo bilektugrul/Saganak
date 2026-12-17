@@ -69,6 +69,7 @@ pub fn reset(category: i32, mut s: Settings) -> Settings {
             s.storage_kind = d.storage_kind;
             s.storage_dir = d.storage_dir;
             s.category_subfolders = d.category_subfolders;
+            s.own_folders = d.own_folders;
             s.conflict_policy = d.conflict_policy;
         }
         5 => s.notify_per_download = d.notify_per_download,
@@ -89,6 +90,7 @@ fn set_bool(s: &mut Settings, key: &str, v: bool) {
         "avoid-metered" => s.network.avoid_metered = v,
         "http2" => s.use_http2 = v,
         "category-dirs" => s.category_subfolders = v,
+        "own-dirs" => s.own_folders = v,
         "notify-each" => s.notify_per_download = v,
         "wired" | "wifi" => {
             let kind = if key == "wired" { NetType::Wired } else { NetType::Wifi };
@@ -187,6 +189,7 @@ pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location
     st.set_location(location.into());
     st.set_custom_location(s.storage_kind == StorageKind::Path && s.storage_dir.is_some());
     st.set_category_dirs(s.category_subfolders);
+    st.set_own_dirs(s.own_folders);
     st.set_conflict(i32::from(s.conflict_policy == ConflictPolicy::Overwrite));
     st.set_notify_each(s.notify_per_download);
     st.set_version(env!("CARGO_PKG_VERSION").into());
