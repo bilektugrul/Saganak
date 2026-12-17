@@ -253,7 +253,10 @@ fun SettingsCategoryScreen(vm: MainViewModel, category: SettingsCategory, onBack
                     ColorsSection(s, vm::updateSettings)
                 }
                 SettingsCategory.DOWNLOADS -> DownloadsSection(s, vm::updateSettings)
-                SettingsCategory.NETWORK -> NetworkSection(s, vm::updateSettings)
+                SettingsCategory.NETWORK -> {
+                    NetworkSection(s, vm::updateSettings)
+                    ServerLimitsRows(vm)
+                }
                 SettingsCategory.STORAGE -> StorageSection(vm, s)
                 SettingsCategory.NOTIFICATIONS -> NotificationsSection(s, vm::updateSettings)
                 SettingsCategory.SITE_RULES -> SiteRulesSection(s, vm::updateSettings)
@@ -402,6 +405,51 @@ private fun DownloadsSection(s: Settings, update: Update) {
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ServerLimitsRows(vm: MainViewModel) {
+    var servers by remember { mutableStateOf(vm.serverRecords()) }
+    val colors = MaterialTheme.colorScheme
+    val time = remember { java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Label(stringResource(Res.string.settings_servers))
+        Text(stringResource(Res.string.settings_servers_desc), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        if (servers.isEmpty()) {
+            Text(stringResource(Res.string.settings_servers_empty), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        }
+        servers.forEach { r ->
+            val parts = buildList {
+                if (r.bannedUntil > 0) add(stringResource(Res.string.settings_servers_banned, time.format(java.util.Date(r.bannedUntil))))
+                if (r.connections.toInt() > 0) add(stringResource(Res.string.settings_servers_connections, r.connections.toInt()))
+                if (r.intervalMs.toLong() > 0) {
+                    val ms = r.intervalMs.toLong()
+                    add(stringResource(Res.string.settings_servers_pace, if (ms < 1000) "$ms ms" else durationText(ms / 1000)))
+                }
+                if (r.bounded) add(stringResource(Res.string.settings_servers_bounded))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(r.host, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        parts.joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (r.bannedUntil > 0) colors.error else colors.onSurfaceVariant,
+                    )
+                }
+                TextButton(onClick = {
+                    vm.forgetServer(r.host)
+                    servers = vm.serverRecords()
+                }) { Text(stringResource(Res.string.settings_servers_forget)) }
+            }
+        }
+        if (servers.size > 1) {
+            TextButton(onClick = {
+                vm.forgetServer(null)
+                servers = vm.serverRecords()
+            }) { Text(stringResource(Res.string.settings_servers_forget_all)) }
         }
     }
 }

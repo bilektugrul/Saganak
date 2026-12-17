@@ -771,4 +771,13 @@
     <string name="diag_checking">Checking…</string>
     <string name="diag_again">Check again</string>
     <string name="diag_check">Check connection</string>
+    <string name="settings_servers">Server limits</string>
+    <string name="settings_servers_desc">When a server refuses requests (HTTP 429/503) or more connections, Sağanak remembers its limit and keeps to it in later downloads. Forget a server to start fresh with it.</string>
+    <string name="settings_servers_empty">Nothing learned yet</string>
+    <string name="settings_servers_banned">Banned until %1$s</string>
+    <string name="settings_servers_connections">At most %1$d connections</string>
+    <string name="settings_servers_pace">One request every %1$s</string>
+    <string name="settings_servers_bounded">Serves files only in parts</string>
+    <string name="settings_servers_forget">Forget</string>
+    <string name="settings_servers_forget_all">Forget all</string>
 </resources>

@@ -1,6 +1,7 @@
 package dev.saganak.core
 
 import dev.saganak.core.ffi.FfiRelease
+import dev.saganak.core.ffi.FfiServerRecord
 import dev.saganak.core.ffi.FfiDiagnosis
 import dev.saganak.core.ffi.Core
 import dev.saganak.core.ffi.CoreConfig
@@ -79,6 +80,10 @@ class DownloadController private constructor() : Listener, SettingsSource {
     suspend fun downloadUpdate(release: FfiRelease, dir: String): Result<String> = runCatching { core.downloadUpdate(release, dir) }
 
     fun exportBackup(): String = core.exportBackup()
+
+    fun serverRecords(): List<FfiServerRecord> = core.serverRecords()
+
+    fun forgetServer(host: String?) = core.forgetServer(host)
 
     /** Downloads added, or the reason the file was refused. */
     fun importBackup(text: String): Result<Int> = runCatching { core.importBackup(text).toInt() }

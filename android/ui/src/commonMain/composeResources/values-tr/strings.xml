@@ -782,4 +782,13 @@
     <string name="diag_checking">Denetleniyor…</string>
     <string name="diag_again">Yeniden denetle</string>
     <string name="diag_check">Bağlantıyı denetle</string>
+    <string name="settings_servers">Sunucu sınırları</string>
+    <string name="settings_servers_desc">Bir sunucu istekleri (HTTP 429/503) ya da fazla bağlantıyı reddederse Sağanak sınırını hatırlar ve sonraki indirmelerde ona uyar. Sunucuyla sıfırdan başlamak için onu unutun.</string>
+    <string name="settings_servers_empty">Henüz öğrenilen bir şey yok</string>
+    <string name="settings_servers_banned">%1$s saatine kadar yasaklı</string>
+    <string name="settings_servers_connections">En fazla %1$d bağlantı</string>
+    <string name="settings_servers_pace">%1$s arayla bir istek</string>
+    <string name="settings_servers_bounded">Dosyaları yalnızca parça parça veriyor</string>
+    <string name="settings_servers_forget">Unut</string>
+    <string name="settings_servers_forget_all">Tümünü unut</string>
 </resources>

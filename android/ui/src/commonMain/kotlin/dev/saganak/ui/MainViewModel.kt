@@ -169,6 +169,8 @@ class MainViewModel(
     val whenDone get() = controller.whenDone
     fun setWhenDone(action: String) = controller.setWhenDone(action)
     fun exportBackup() = controller.exportBackup()
+    fun serverRecords() = controller.serverRecords()
+    fun forgetServer(host: String?) = controller.forgetServer(host)
     val update get() = controller.update
     suspend fun checkUpdate(current: String) = controller.checkUpdate(current)
     fun dismissUpdate() = controller.dismissUpdate()

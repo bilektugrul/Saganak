@@ -332,6 +332,16 @@ impl Core {
             .map_err(Into::into)
     }
 
+    /// What earlier downloads learned about servers.
+    pub fn server_records(&self) -> Vec<FfiServerRecord> {
+        self.service.server_records().into_iter().map(Into::into).collect()
+    }
+
+    /// Forgets what was learned about `host`, or about every server when it is `None`.
+    pub fn forget_server(&self, host: Option<String>) {
+        self.service.forget_server(host.as_deref());
+    }
+
     /// Web addresses in `text` usable as other sources for the download of `url`.
     pub fn export_backup(&self) -> String {
         self.service.export_backup(true, true)

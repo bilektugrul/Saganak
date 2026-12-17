@@ -26,6 +26,30 @@ fn parse<T: FromStr>(text: &str, fallback: T) -> T {
     text.parse().unwrap_or(fallback)
 }
 
+/// What was learned about one server. `interval_ms` 0 when it set no pace, `banned_until` 0 when it isn't banning
+/// (epoch milliseconds otherwise), `connections` 0 when no limit is known.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiServerRecord {
+    pub host: String,
+    pub connections: u32,
+    pub interval_ms: u64,
+    pub banned_until: i64,
+    pub bounded: bool,
+}
+
+impl From<saganak_service::ServerRecord> for FfiServerRecord {
+    fn from(r: saganak_service::ServerRecord) -> Self {
+        let now = jiff::Timestamp::now().as_millisecond();
+        Self {
+            host: r.host,
+            connections: u32::from(r.connections.or(r.rate.map(|l| l.concurrent)).unwrap_or(0)),
+            interval_ms: r.rate.map_or(0, |l| l.interval_ms),
+            banned_until: r.rate.map(|l| l.banned_until).filter(|t| *t > now).unwrap_or(0),
+            bounded: r.bounded,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, uniffi::Record)]
 pub struct FfiRequestOptions {
     pub user_agent: Option<String>,
