@@ -233,6 +233,27 @@ pub struct FfiDownload {
     pub zip_pick: Vec<String>,
 }
 
+/// A link the link collector found in a page.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiPageLink {
+    pub url: String,
+    pub name: String,
+    /// VIDEO, MUSIC, DOCUMENT, ARCHIVE, APP or IMAGE.
+    pub category: String,
+    pub text: Option<String>,
+}
+
+impl From<saganak_service::PageLink> for FfiPageLink {
+    fn from(l: saganak_service::PageLink) -> Self {
+        Self {
+            category: l.category.as_str().to_owned(),
+            url: l.url,
+            name: l.name,
+            text: l.text,
+        }
+    }
+}
+
 /// A file inside a ZIP on the server.
 #[derive(Clone, Debug, uniffi::Record)]
 pub struct FfiZipEntry {

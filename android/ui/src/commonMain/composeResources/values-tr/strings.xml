@@ -728,4 +728,21 @@
     <string name="live_recording">Kaydediliyor %1$s</string>
     <string name="live_recorded">Kaydedilen</string>
     <string name="live_stop">Kaydı durdur</string>
+    <string name="collector_title">Bağlantı toplayıcı</string>
+    <string name="collector_page">Sayfa adresi</string>
+    <string name="collector_none">Bu sayfada indirilebilir bağlantı bulunamadı</string>
+    <string name="collector_all">Tümü</string>
+    <string name="collector_video">Video</string>
+    <string name="collector_music">Müzik</string>
+    <string name="collector_documents">Belgeler</string>
+    <string name="collector_archives">Arşivler</string>
+    <string name="collector_apps">Programlar</string>
+    <string name="collector_images">Resimler</string>
+    <string name="collector_filter">Ada ya da uzantıya göre süz</string>
+    <string name="collector_found">%1$d bulundu, %2$d gösteriliyor, %3$d seçili</string>
+    <string name="collector_close">Kapat</string>
+    <plurals name="collector_add">
+        <item quantity="one">%1$d bağlantıyı ekle</item>
+        <item quantity="other">%1$d bağlantıyı ekle</item>
+    </plurals>
 </resources>

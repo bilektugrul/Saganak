@@ -12,6 +12,8 @@ import dev.saganak.core.ffi.Host
 import dev.saganak.core.ffi.Listener
 import dev.saganak.data.DownloadItem
 import dev.saganak.data.ZipItem
+import dev.saganak.data.PageLink
+import dev.saganak.engine.FileCategory
 import dev.saganak.data.DownloadStatus
 import dev.saganak.data.NetType
 import dev.saganak.data.Settings
@@ -163,6 +165,15 @@ class DownloadController private constructor() : Listener, SettingsSource {
     suspend fun probe(url: String, item: DownloadItem): ProbeResult =
         try {
             core.probe(url, item.options.toFfi()).toProbe(url)
+        } catch (e: CoreException) {
+            throw e.toError()
+        }
+
+    suspend fun collectLinks(url: String): List<PageLink> =
+        try {
+            core.collectLinks(url).map {
+                PageLink(it.url, it.name, FileCategory.entries.firstOrNull { c -> c.name == it.category } ?: FileCategory.OTHER, it.text)
+            }
         } catch (e: CoreException) {
             throw e.toError()
         }

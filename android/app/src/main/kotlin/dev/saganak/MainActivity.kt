@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import dev.saganak.ui.AddRequest
 import dev.saganak.ui.AddSheet
+import dev.saganak.ui.CollectorDialog
 import dev.saganak.ui.AndroidPlatformUi
 import dev.saganak.ui.LocalPlatformUi
 import dev.saganak.ui.DetailScreen
@@ -112,6 +113,9 @@ class MainActivity : ComponentActivity() {
                         is Screen.Logs -> LogScreen(vm, screen.downloadId) { stack.removeAt(stack.lastIndex) }
                         is Screen.Verify -> VerifyScreen(vm, screen.id) { stack.removeAt(stack.lastIndex) }
                     }
+                }
+                vm.collecting.collectAsState().value?.let { page ->
+                    CollectorDialog(vm, page) { vm.collecting.value = null }
                 }
                 addRequest?.let { request ->
                     AddSheet(vm, request) { vm.addRequest.value = null }

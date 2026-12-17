@@ -717,4 +717,21 @@
     <string name="live_recording">Recording %1$s</string>
     <string name="live_recorded">Recorded</string>
     <string name="live_stop">Stop recording</string>
+    <string name="collector_title">Link collector</string>
+    <string name="collector_page">Page address</string>
+    <string name="collector_none">No downloadable links were found on this page</string>
+    <string name="collector_all">All</string>
+    <string name="collector_video">Video</string>
+    <string name="collector_music">Music</string>
+    <string name="collector_documents">Documents</string>
+    <string name="collector_archives">Archives</string>
+    <string name="collector_apps">Apps</string>
+    <string name="collector_images">Images</string>
+    <string name="collector_filter">Filter by name or extension</string>
+    <string name="collector_found">%1$d found, %2$d shown, %3$d picked</string>
+    <string name="collector_close">Close</string>
+    <plurals name="collector_add">
+        <item quantity="one">Add %1$d link</item>
+        <item quantity="other">Add %1$d links</item>
+    </plurals>
 </resources>

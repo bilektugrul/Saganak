@@ -264,6 +264,11 @@ fun MainScreen(
                                     onClick = { vm.pauseAll(); menu = false },
                                 )
                                 DropdownMenuItem(
+                                    text = { Text(stringResource(Res.string.collector_title)) },
+                                    leadingIcon = { Icon(Icons.Default.Search, null) },
+                                    onClick = { vm.collecting.value = ""; menu = false },
+                                )
+                                DropdownMenuItem(
                                     text = { Text(stringResource(Res.string.action_clear_completed)) },
                                     leadingIcon = { Icon(Icons.Default.Delete, null) },
                                     onClick = {

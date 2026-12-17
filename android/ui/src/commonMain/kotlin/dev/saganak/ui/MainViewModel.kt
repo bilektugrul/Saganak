@@ -14,6 +14,7 @@ import dev.saganak.data.DownloadItem
 import dev.saganak.data.DownloadStatus
 import dev.saganak.data.OutputSpec
 import dev.saganak.data.ZipItem
+import dev.saganak.data.PageLink
 import dev.saganak.data.Settings
 import dev.saganak.data.SortOrder
 import dev.saganak.engine.ChecksumType
@@ -183,6 +184,11 @@ class MainViewModel(
         controller.probeStream(url, options, choice)
 
     suspend fun listZip(url: String, options: RequestOptions): List<ZipItem> = controller.listZip(url, options)
+
+    suspend fun collectLinks(url: String): List<PageLink> = controller.collectLinks(url)
+
+    /** The link collector's page while it is open. */
+    val collecting = MutableStateFlow<String?>(null)
 
     fun enqueue(items: List<DownloadItem>) {
         viewModelScope.launch { controller.enqueue(items) }

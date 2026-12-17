@@ -363,6 +363,15 @@ impl Core {
         saganak_domain::download::Download::new(url, "", 0).parse_mirrors(&text)
     }
 
+    /// Every downloadable link in the page at `url`.
+    pub async fn collect_links(&self, url: String) -> Result<Vec<FfiPageLink>, CoreError> {
+        self.service
+            .collect_links(&url, &saganak_domain::request::RequestOptions::default())
+            .await
+            .map(|links| links.into_iter().map(Into::into).collect())
+            .map_err(Into::into)
+    }
+
     /// The files in the ZIP at `url`; the server must serve ranges.
     pub async fn list_zip(&self, url: String, options: FfiRequestOptions) -> Result<Vec<FfiZipEntry>, CoreError> {
         self.service

@@ -27,6 +27,9 @@ enum class ErrorKind {
 
 enum class StorageKind { DEFAULT, PATH, SAF, VAULT }
 
+/** A link the link collector found in a page. */
+data class PageLink(val url: String, val name: String, val category: FileCategory, val text: String?)
+
 /** A file inside a ZIP on the server. */
 data class ZipItem(val name: String, val size: Long, val supported: Boolean)
 
