@@ -4719,7 +4719,7 @@ checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
 
 [[package]]
 name = "saganak-desktop"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "arboard",
  "embed-resource",
@@ -4747,7 +4747,7 @@ dependencies = [
 
 [[package]]
 name = "saganak-domain"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "encoding_rs",
  "jiff",
@@ -4760,7 +4760,7 @@ dependencies = [
 
 [[package]]
 name = "saganak-engine"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "bytes",
  "fs4",
@@ -4776,7 +4776,7 @@ dependencies = [
 
 [[package]]
 name = "saganak-ffi"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "jiff",
  "saganak-domain",
@@ -4794,7 +4794,7 @@ dependencies = [
 
 [[package]]
 name = "saganak-i18n"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "fluent-bundle",
  "unic-langid",
@@ -4802,7 +4802,7 @@ dependencies = [
 
 [[package]]
 name = "saganak-ipc"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "saganak-domain",
  "serde",
@@ -4814,7 +4814,7 @@ dependencies = [
 
 [[package]]
 name = "saganak-media"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "saganak-domain",
  "serde_json",
@@ -4825,7 +4825,7 @@ dependencies = [
 
 [[package]]
 name = "saganak-net"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "brotli-decompressor",
  "bytes",
@@ -4847,7 +4847,7 @@ dependencies = [
 
 [[package]]
 name = "saganak-nmhost"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "saganak-ipc",
  "serde_json",
@@ -4856,7 +4856,7 @@ dependencies = [
 
 [[package]]
 name = "saganak-service"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "crc32fast",
  "flate2",
@@ -4885,7 +4885,7 @@ dependencies = [
 
 [[package]]
 name = "saganak-store"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "rusqlite",
  "saganak-domain",
@@ -4897,7 +4897,7 @@ dependencies = [
 
 [[package]]
 name = "saganak-stream"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "aes",
  "cbc",
@@ -4917,7 +4917,7 @@ dependencies = [
 
 [[package]]
 name = "saganak-testkit"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "tokio",
 ]
