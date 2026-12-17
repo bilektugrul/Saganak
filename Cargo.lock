@@ -4856,6 +4856,7 @@ dependencies = [
 name = "saganak-media"
 version = "0.5.0"
 dependencies = [
+ "saganak-domain",
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",

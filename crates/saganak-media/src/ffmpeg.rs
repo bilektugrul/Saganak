@@ -147,11 +147,20 @@ pub async fn mux(
     audio: &[Input],
     output: &Path,
     subtitles: &[Input],
+    on_progress: impl FnMut(Progress) + Send,
+) -> Result<(), MuxError> {
+    run(ffmpeg, arguments(video, audio, output, subtitles), on_progress).await
+}
+
+/// Runs ffmpeg with `args` (which ask for `-progress pipe:1`), passing its reports on.
+pub(crate) async fn run(
+    ffmpeg: &Path,
+    args: Vec<OsString>,
     mut on_progress: impl FnMut(Progress) + Send,
 ) -> Result<(), MuxError> {
     let mut command = Command::new(ffmpeg);
     command
-        .args(arguments(video, audio, output, subtitles))
+        .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
