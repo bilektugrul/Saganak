@@ -17,6 +17,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.LocaleList
 import android.os.PowerManager
+import android.provider.DocumentsContract
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -140,6 +141,18 @@ class AndroidPlatformUi(
             intent.setType("text/plain").putExtra(Intent.EXTRA_TEXT, item.url)
         }
         activity.startActivity(Intent.createChooser(intent, item.fileName))
+    }
+
+    override fun showInFolder(item: DownloadItem) {
+        val uri = storage.folderUri(item) ?: return open(item)
+        val intent = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, DocumentsContract.Document.MIME_TYPE_DIR)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try {
+            activity.startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            open(item)
+        }
     }
 
     override fun copy(text: String) {

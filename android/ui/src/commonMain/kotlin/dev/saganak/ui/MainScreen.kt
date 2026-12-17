@@ -374,7 +374,7 @@ fun MainScreen(
                             onPrimaryAction = {
                                 when {
                                     item.status == DownloadStatus.COMPLETED && item.id in missing -> locate(item.id)
-                                    item.status == DownloadStatus.COMPLETED -> platform.open(item)
+                                    item.status == DownloadStatus.COMPLETED -> platform.showInFolder(item)
                                     item.status.canPause -> vm.pause(listOf(item.id))
                                     else -> vm.resume(listOf(item.id))
                                 }
@@ -675,7 +675,7 @@ private fun ColumnScope.RowMenu(
         entry(Res.string.action_find_file, Icons.Default.Search, onLocate)
     } else if (item.status == DownloadStatus.COMPLETED) {
         entry(Res.string.action_open, Icons.AutoMirrored.Filled.OpenInNew) { platform.open(item) }
-        entry(Res.string.action_show_in_folder, Icons.Outlined.FolderOpen) { platform.share(item) }
+        entry(Res.string.action_show_in_folder, Icons.Outlined.FolderOpen) { platform.showInFolder(item) }
     } else if (item.status.canPause) {
         entry(Res.string.action_pause, Icons.Default.Pause) { vm.pause(listOf(item.id)) }
     } else {

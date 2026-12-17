@@ -35,6 +35,9 @@ interface PlatformUi {
     /** A finished picture, decoded at most [maxSide] pixels wide or high; null when it can't be shown. */
     suspend fun previewImage(item: DownloadItem, maxSide: Int): ImageBitmap? = null
     fun share(item: DownloadItem)
+
+    /** Opens the download's folder in the system file manager. */
+    fun showInFolder(item: DownloadItem)
     fun copy(text: String)
     fun toast(text: String)
     fun clipboardText(): String?

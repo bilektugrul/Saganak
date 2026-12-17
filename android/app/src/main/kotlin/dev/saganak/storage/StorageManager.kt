@@ -89,6 +89,23 @@ class StorageManager(private val context: Context) {
         return runCatching { FileProvider.getUriForFile(context, authority, file) }.getOrNull()
     }
 
+    /** The download's folder as a document the system file manager can open; null for the private vault. */
+    fun folderUri(item: DownloadItem): Uri? = runCatching {
+        when (item.storageKind) {
+            StorageKind.SAF -> item.dirRef?.let { Uri.parse(it) }?.let { tree ->
+                DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+            }
+            StorageKind.VAULT -> null
+            StorageKind.DEFAULT, StorageKind.PATH -> {
+                val folder = item.fileRef?.let { File(it).parentFile } ?: item.dirRef?.let { File(it) } ?: return@runCatching null
+                val root = Environment.getExternalStorageDirectory().absolutePath
+                val relative = folder.absolutePath.removePrefix(root).trimStart('/')
+                if (!folder.absolutePath.startsWith(root)) return@runCatching null
+                DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:$relative")
+            }
+        }
+    }.getOrNull()
+
     fun fileExists(item: DownloadItem): Boolean {
         val ref = item.fileRef ?: return false
         return if (item.storageKind == StorageKind.SAF) {
