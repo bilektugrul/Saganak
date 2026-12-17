@@ -47,6 +47,14 @@ app keeps a native Jetpack Compose interface and calls the same core through Uni
 - **Referrers.** A link that only works with its own site as the referrer is retried that way by itself.
 - **Bot checks.** Links that need a Cloudflare check open in the browser (an in-app browser on Android); once the
   check passes, its cookies come back and the download continues.
+- **Share links.** Share and preview links of Google Drive, Dropbox, GitHub, GitLab, Pixeldrain and OneDrive are
+  turned into the file's own address.
+- **FTP and compression.** `ftp://` links download over several connections and resume like HTTP ones; files a
+  server sends compressed (gzip, deflate, Brotli, Zstd) are unpacked as they arrive.
+- **Inside a ZIP.** A ZIP on a server that serves ranges can be opened before downloading: its file list is read
+  from the end of the archive, and only the picked files are fetched, unpacked and checked.
+- **Connection check.** When a server can't be reached, the name lookup, the connection and the request are tried
+  one by one, and the step that fails says what to do (DNS-over-HTTPS, the proxy, the clock, an expired link …).
 
 ### Streams
 
@@ -57,6 +65,12 @@ app keeps a native Jetpack Compose interface and calls the same core through Uni
   before it has fully loaded.
 - **Stream manager.** Every segment's state and the server it came from, retrying failed segments or merging with
   what arrived; a sources view shows each server's share, refusals and learned limits.
+- **Output.** Another container (MP4, MKV) or audio only (MP3, M4A, Opus, FLAC), only a part of the video (a quick
+  or an exact cut), subtitles embedded, chapters and the cover picture.
+- **Live broadcasts.** A live HLS stream is recorded from a few segments behind live until it ends, a time limit is
+  reached or "Stop recording" is pressed; what was recorded is kept.
+- **Download from a page.** A page address finds the videos on it; the browser extension opens the same window with
+  what it found on the page.
 
 ### Organising
 
@@ -90,13 +104,21 @@ app keeps a native Jetpack Compose interface and calls the same core through Uni
   links from any app, and the storage permissions it needs, asked for when needed.
 - **Adding.** Clipboard detection, batches and patterns like `img[001-120].jpg`, custom headers, cookies, Basic
   authentication and a browser identity per download.
+- **Link collector.** Lists every file a page links to by type (video, music, documents, archives, programs,
+  pictures), with a filter; the picked ones open in the add window together.
+- **Remote control.** A page served on the local network lists the downloads, pauses, resumes and removes them and
+  takes new links, from a phone or another computer, behind a pairing code. Programs can use the same address as an
+  HTTP API (`GET /downloads`, `POST /control`, `POST /add`).
+- **Command line (Windows).** `saganak list`, `saganak pause <ids | all>`, `resume`, `retry`, `remove` and
+  `saganak add <links>` talk to the running app.
 - **Statistics.** Amount and speed for today, yesterday, the last 7 and 30 days, 12 months, all time or any picked
   day, by site and by category, with records.
 - **Log.** Each download's events, filterable and shareable; failed requests are logged with the headers sent.
 - **Backup.** Settings and the download list export to one file and import on another install.
 - **Updates.** New releases are found on GitHub and installed from the app (the MSI on Windows, the APK on Android).
-- **Look.** Material 3, System / Light / Dark / AMOLED themes, accent colours, two list densities, English and
-  Turkish.
+- **Look.** Material 3, System / Light / Dark / AMOLED themes, accent colours, two list densities with chosen
+  columns, an interface size, a preview of finished pictures, a small always-on-top window with the total speed
+  (Windows), English and Turkish.
 
 ## Browser extensions
 
@@ -186,14 +208,14 @@ node browser/release.mjs <version>      # signs and releases the Firefox extensi
 | Path | What's there |
 |---|---|
 | `crates/saganak-domain` | Plain data and rules: downloads, settings, site rules, queues, file names, statistics. No I/O. |
-| `crates/saganak-net` | HTTP: the client (plain and browser-like), proxies, DNS with DNS-over-HTTPS, error kinds, the link probe. |
+| `crates/saganak-net` | HTTP and FTP: the client (plain and browser-like), proxies, DNS with DNS-over-HTTPS, error kinds, the link probe, site handlers, ZIP listing and the connection check. |
 | `crates/saganak-engine` | One file over many connections: segments, work stealing, sources, sparse files, throttling. |
 | `crates/saganak-stream` | HLS and DASH: playlists, track choice and downloading segments. |
 | `crates/saganak-media` | Merging tracks with ffmpeg, and moving an MP4's index to the front. |
 | `crates/saganak-store` | Everything kept between runs, in one SQLite file with migrations. |
 | `crates/saganak-service` | The download service: queues, retries, network rules, scheduling, streams, the log, statistics, backups and updates. The apps drive it and listen to its events. |
 | `crates/saganak-i18n` | Texts shown to people, from Fluent files built into the program. |
-| `crates/saganak-ipc` | How other programs reach the app: extension messages, a named pipe for later copies, the link receiver. |
+| `crates/saganak-ipc` | How other programs reach the app: extension messages, a named pipe for later copies and the command line, the local network server with the remote control page. |
 | `crates/saganak-nmhost` | The small native messaging host browsers start; it passes messages to the app. |
 | `crates/saganak-desktop` | The Windows app: Slint interface (`ui/`), presenters, tray, notifications and the rest of the Windows integration. |
 | `crates/saganak-ffi` | The service for Android, exposed to Kotlin through UniFFI. |
