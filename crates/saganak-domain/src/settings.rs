@@ -15,6 +15,17 @@ text_enum! {
 }
 
 text_enum! {
+    /// Columns of the compact list.
+    pub enum ListColumn {
+        Size = "SIZE",
+        Speed = "SPEED",
+        TimeLeft = "TIME_LEFT",
+        Added = "ADDED",
+        Site = "SITE",
+    }
+}
+
+text_enum! {
     pub enum ListDensity {
         Comfortable = "COMFORTABLE",
         Compact = "COMPACT",
@@ -117,6 +128,12 @@ pub struct Settings {
     pub dynamic_color: bool,
     pub accent: u32,
     pub density: ListDensity,
+    /// The columns the compact list shows.
+    pub list_columns: Vec<ListColumn>,
+    /// The interface's size in percent; applied at the next start.
+    pub ui_scale: u16,
+    /// Show the small always-on-top window with the total speed.
+    pub mini_window: bool,
     pub corner_radius: u8,
     pub show_segment_map: bool,
     pub speed_in_bits: bool,
@@ -171,6 +188,9 @@ impl Default for Settings {
             dynamic_color: true,
             accent: 0,
             density: ListDensity::Comfortable,
+            list_columns: vec![ListColumn::Size, ListColumn::Speed, ListColumn::TimeLeft],
+            ui_scale: 100,
+            mini_window: false,
             corner_radius: 20,
             show_segment_map: true,
             speed_in_bits: false,

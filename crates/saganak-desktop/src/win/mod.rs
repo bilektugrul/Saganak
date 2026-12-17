@@ -4,6 +4,7 @@
 #![allow(unsafe_code)]
 
 pub mod autostart;
+pub mod dpi;
 pub mod firefox;
 pub mod network;
 pub mod power;

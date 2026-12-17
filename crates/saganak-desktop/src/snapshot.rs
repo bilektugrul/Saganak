@@ -176,6 +176,7 @@ fn renders_the_main_window() {
         en,
     );
     save(&window, "list-light.png", 1180, 760);
+    render_compact(&app, &window);
     render_details(&app, &window);
     render_stream(&app, &window);
     render_stats(&app, &window);
@@ -186,6 +187,22 @@ fn renders_the_main_window() {
 }
 
 /// The add window opened for a page, with qualities and the output section.
+fn render_compact(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    let compact = |on: bool| Settings {
+        theme_mode: ThemeMode::Light,
+        density: if on {
+            saganak_domain::settings::ListDensity::Compact
+        } else {
+            saganak_domain::settings::ListDensity::Comfortable
+        },
+        list_columns: saganak_domain::settings::ListColumn::ALL.to_vec(),
+        ..Settings::default()
+    };
+    apply_settings(app, &compact(true));
+    save(window, "list-compact.png", 1180, 760);
+    apply_settings(app, &compact(false));
+}
+
 fn render_collector(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let c = app.global::<crate::CollectorState>();
     c.set_open(true);

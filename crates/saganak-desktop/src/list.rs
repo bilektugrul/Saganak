@@ -186,6 +186,26 @@ pub struct Row {
     pub no_resume: bool,
     pub checksum_bad: bool,
     pub recording: bool,
+    pub added: String,
+    pub site: String,
+}
+
+fn added_date(ms: i64) -> String {
+    jiff::Timestamp::from_millisecond(ms).map_or_else(
+        |_| String::new(),
+        |t| {
+            t.to_zoned(jiff::tz::TimeZone::system())
+                .strftime("%d.%m.%Y")
+                .to_string()
+        },
+    )
+}
+
+fn site_of(url: &str) -> String {
+    let rest = url.split_once("://").map_or(url, |(_, r)| r);
+    let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let host = host.rsplit_once('@').map_or(host, |(_, h)| h);
+    host.strip_prefix("www.").unwrap_or(host).to_owned()
 }
 
 /// A recorded length as a clock: 4:05, 1:02:03.
@@ -273,6 +293,8 @@ pub fn row(d: &Download, live: Option<&LiveStats>, f: &Formats<'_>) -> Row {
             .as_ref()
             .is_some_and(|e| e.kind == ErrorKind::ChecksumMismatch),
         recording: live.is_some_and(|l| l.recording_ms.is_some()) && d.status.is_running(),
+        added: added_date(d.created_at),
+        site: site_of(&d.url),
     }
 }
 

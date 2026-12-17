@@ -1,6 +1,6 @@
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, IconButton, Button, ButtonKind, Slider, TextField, StateLayer, Dropdown, Segmented } from "components.slint";
+import { Icon, IconButton, Button, ButtonKind, Slider, TextField, StateLayer, Dropdown, Segmented, CheckRow } from "components.slint";
 import { ListView } from "std-widgets.slint";
 
 export struct LibraryItem {
@@ -39,6 +39,13 @@ export global SettingsState {
     // 0 system, 1 Türkçe, 2 English.
     in property <int> language;
     in property <int> density;
+    in property <int> ui-scale;
+    in property <bool> col-size;
+    in property <bool> col-speed;
+    in property <bool> col-eta;
+    in property <bool> col-added;
+    in property <bool> col-site;
+    in property <bool> mini-window;
     in property <int> corner;
     in property <bool> segment-map;
     in property <bool> bits;
@@ -341,6 +348,37 @@ component Appearance inherits VerticalLayout {
             selected: SettingsState.density;
             picked(i) => { SettingsState.set-int("density", i); }
         }
+    }
+    Group {
+        title: @tr("Columns in the compact list");
+        HorizontalLayout {
+            spacing: 4px;
+            CheckRow { text: @tr("Size"); checked: SettingsState.col-size; toggled(v) => { SettingsState.set-bool("col-size", v); } }
+            CheckRow { text: @tr("Speed"); checked: SettingsState.col-speed; toggled(v) => { SettingsState.set-bool("col-speed", v); } }
+            CheckRow { text: @tr("Time left"); checked: SettingsState.col-eta; toggled(v) => { SettingsState.set-bool("col-eta", v); } }
+            CheckRow { text: @tr("Added"); checked: SettingsState.col-added; toggled(v) => { SettingsState.set-bool("col-added", v); } }
+            CheckRow { text: @tr("Site"); checked: SettingsState.col-site; toggled(v) => { SettingsState.set-bool("col-site", v); } }
+            Rectangle { horizontal-stretch: 1; }
+        }
+    }
+    Group {
+        title: @tr("Interface size");
+        Segmented {
+            options: ["80%", "90%", "100%", "110%", "125%", "150%"];
+            selected: SettingsState.ui-scale;
+            picked(i) => { SettingsState.set-int("ui-scale", i); }
+        }
+        Text {
+            text: @tr("Applied the next time Sağanak starts.");
+            color: Theme.on-surface-variant;
+            font-size: Type.body-small;
+        }
+    }
+    ToggleRow {
+        title: @tr("Mini window");
+        description: @tr("A small always-on-top window with the total speed and running downloads");
+        checked: SettingsState.mini-window;
+        toggled(v) => { SettingsState.set-bool("mini-window", v); }
     }
     SliderRow {
         title: @tr("Corner radius");

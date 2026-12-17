@@ -2503,3 +2503,43 @@ msgid "Add {n} link"
 msgid_plural "Add {n} links"
 msgstr[0] "{n} bağlantıyı ekle"
 msgstr[1] "{n} bağlantıyı ekle"
+
+msgctxt "Appearance"
+msgid "Columns in the compact list"
+msgstr "Sıkı listedeki sütunlar"
+
+msgctxt "Appearance"
+msgid "Size"
+msgstr "Boyut"
+
+msgctxt "Appearance"
+msgid "Speed"
+msgstr "Hız"
+
+msgctxt "Appearance"
+msgid "Time left"
+msgstr "Kalan süre"
+
+msgctxt "Appearance"
+msgid "Added"
+msgstr "Eklenme"
+
+msgctxt "Appearance"
+msgid "Site"
+msgstr "Site"
+
+msgctxt "Appearance"
+msgid "Interface size"
+msgstr "Arayüz boyutu"
+
+msgctxt "Appearance"
+msgid "Applied the next time Sağanak starts."
+msgstr "Sağanak bir sonraki açılışta uygulanır."
+
+msgctxt "Appearance"
+msgid "Mini window"
+msgstr "Küçük pencere"
+
+msgctxt "Appearance"
+msgid "A small always-on-top window with the total speed and running downloads"
+msgstr "Toplam hızı ve süren indirmeleri gösteren, hep üstte duran küçük bir pencere"

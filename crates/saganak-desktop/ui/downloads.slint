@@ -23,6 +23,8 @@ export struct DownloadRow {
     file-missing: bool,
     // A live broadcast being recorded; `eta` then holds the recorded time.
     recording: bool,
+    added: string,
+    site: string,
     scheduled: string,
 }
 
@@ -90,6 +92,15 @@ global S {
     out property <int> failed: 9;
 }
 
+/// One value in the compact list's columns.
+component Column inherits Text {
+    color: Theme.on-surface-variant;
+    font-size: Type.body-small;
+    horizontal-alignment: right;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
 component DownloadCard inherits Rectangle {
     in property <DownloadRow> item;
     in property <bool> show-map;
@@ -101,6 +112,22 @@ component DownloadCard inherits Rectangle {
     property <bool> running: root.item.status >= 2 && root.item.status <= 6;
     property <bool> can-pause: root.item.status <= 6;
     property <bool> badges: !root.compact && ((root.item.single && !root.finished) || (root.item.no-resume && !root.finished) || root.item.checksum-bad || root.item.file-missing || root.item.status == 1);
+    property <string> state-text: {
+        if (root.item.recording) { return @tr("Recording {}", root.item.eta); }
+        if (root.item.file-missing) { return @tr("File not found"); }
+        if (root.item.status == S.failed) { return Labels.error(root.item.error-kind); }
+        if (root.item.status == S.paused && root.item.error-kind >= 0) { return Labels.error(root.item.error-kind); }
+        if (root.item.status == S.downloading) {
+            return Labels.status(root.item.status)
+                + (!root.show-size ? " · " + root.item.sizes : "")
+                + (!root.show-speed && root.item.speed != "" ? " · " + root.item.speed : "")
+                + (!root.show-eta && root.item.eta != "" ? " · " + root.item.eta : "");
+        }
+        return Labels.status(root.item.status);
+    }
+    property <bool> show-size: root.compact && Theme.col-size && root.width > 380px;
+    property <bool> show-speed: root.compact && Theme.col-speed && root.width > 480px;
+    property <bool> show-eta: root.compact && Theme.col-eta && root.width > 560px;
     property <string> subtitle: {
         if (root.item.recording) {
             return @tr("Recording {}", root.item.eta) + " · " + root.item.sizes
@@ -156,6 +183,8 @@ component DownloadCard inherits Rectangle {
             VerticalLayout {
                 alignment: center;
                 spacing: 2px;
+                min-width: 120px;
+                horizontal-stretch: 1;
                 Text {
                     text: root.item.name;
                     color: Theme.on-surface;
@@ -166,12 +195,18 @@ component DownloadCard inherits Rectangle {
                     max-height: root.compact ? 20px : 40px;
                 }
                 Text {
-                    text: root.subtitle;
+                    text: root.compact ? root.state-text : root.subtitle;
                     color: root.item.status == S.failed || root.item.file-missing ? Theme.error : Theme.on-surface-variant;
                     font-size: Type.body-small;
                     overflow: elide;
                 }
             }
+            // Columns give way to the name in a narrow list, the least important first.
+            if root.show-size: Column { width: 120px; text: root.item.sizes; }
+            if root.show-speed: Column { width: 80px; text: root.item.status == S.downloading ? root.item.speed : ""; }
+            if root.show-eta: Column { width: 70px; text: root.item.status == S.downloading ? root.item.eta : ""; }
+            if root.compact && Theme.col-added && root.width > 680px: Column { width: 90px; text: root.item.added; }
+            if root.compact && Theme.col-site && root.width > 820px: Column { width: 130px; text: root.item.site; }
             IconButton {
                 y: (parent.height - self.height) / 2;
                 tint: Theme.on-surface-variant;

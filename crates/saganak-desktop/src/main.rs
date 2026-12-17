@@ -56,6 +56,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Message::Add(saganak_ipc::AddMessage::of_urls(links))
     };
 
+    apply_scale(&data);
     let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
     let _guard = rt.enter();
     let pipe = saganak_ipc::pipe::name(&data);
@@ -124,4 +125,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     win::tray::remove();
     rt.block_on(service.shutdown());
     Ok(())
+}
+
+/// Sets the interface size before any window or thread exists; Slint reads it when it creates the window.
+fn apply_scale(data: &std::path::Path) {
+    let scale = Database::open(data.join("saganak.db"))
+        .ok()
+        .and_then(|db| db.values().settings().ok())
+        .map_or(100, |s| s.ui_scale);
+    if scale != 100 && (50..=300).contains(&scale) && std::env::var_os("SLINT_SCALE_FACTOR").is_none() {
+        // SAFETY: called at the start of `main`, before the runtime or any other thread is started.
+        #[allow(unsafe_code)]
+        unsafe {
+            std::env::set_var(
+                "SLINT_SCALE_FACTOR",
+                format!("{}", win::dpi::system_scale() * f64::from(scale) / 100.0),
+            );
+        }
+    }
 }

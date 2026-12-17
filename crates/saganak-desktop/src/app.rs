@@ -122,6 +122,8 @@ pub fn ui_row(d: &Download, live: Option<&LiveStats>, selected: bool, missing: b
         no_resume: r.no_resume,
         checksum_bad: r.checksum_bad,
         recording: r.recording,
+        added: r.added.into(),
+        site: r.site.into(),
         file_missing: missing && d.status == Status::Completed,
         scheduled: scheduled.into(),
     }
@@ -167,6 +169,15 @@ pub fn apply_settings(w: &AppWindow, s: &Settings) {
     t.set_inverse_primary(color(scheme.inverse_primary));
     t.set_radius(f32::from(s.corner_radius));
     t.set_compact(s.density == saganak_domain::settings::ListDensity::Compact);
+    {
+        use saganak_domain::settings::ListColumn;
+        let has = |c: ListColumn| s.list_columns.contains(&c);
+        t.set_col_size(has(ListColumn::Size));
+        t.set_col_speed(has(ListColumn::Speed));
+        t.set_col_eta(has(ListColumn::TimeLeft));
+        t.set_col_added(has(ListColumn::Added));
+        t.set_col_site(has(ListColumn::Site));
+    }
     w.set_show_map(s.show_segment_map);
     w.set_sort_order(list::sort_index(s.sort_order));
 }

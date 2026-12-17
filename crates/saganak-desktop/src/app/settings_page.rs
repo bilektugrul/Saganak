@@ -3,7 +3,7 @@
 use saganak_domain::download::StorageKind;
 use saganak_domain::network::NetType;
 use saganak_domain::settings::{
-    ConflictPolicy, DeleteMode, DnsMode, ListDensity, ProxyMode, Settings, ThemeMode, UserAgentPreset,
+    ConflictPolicy, DeleteMode, DnsMode, ListColumn, ListDensity, ProxyMode, Settings, ThemeMode, UserAgentPreset,
 };
 use slint::{Color, ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
@@ -15,6 +15,14 @@ const THEMES: [ThemeMode; 4] = [ThemeMode::System, ThemeMode::Light, ThemeMode::
 const DELETE_MODES: [DeleteMode; 3] = [DeleteMode::Record, DeleteMode::RecordAndFiles, DeleteMode::Files];
 const LANGUAGES: [Option<&str>; 3] = [None, Some("tr"), Some("en")];
 const PROXY_MODES: [ProxyMode; 4] = [ProxyMode::System, ProxyMode::Direct, ProxyMode::Manual, ProxyMode::Pac];
+const SCALES: [u16; 6] = [80, 90, 100, 110, 125, 150];
+const COLUMNS: [(&str, ListColumn); 5] = [
+    ("col-size", ListColumn::Size),
+    ("col-speed", ListColumn::Speed),
+    ("col-eta", ListColumn::TimeLeft),
+    ("col-added", ListColumn::Added),
+    ("col-site", ListColumn::Site),
+];
 const DNS_MODES: [DnsMode; 3] = [DnsMode::Fallback, DnsMode::Doh, DnsMode::System];
 
 /// The addresses behind the "Connect through" choices; the first, empty, is "any adapter".
@@ -61,6 +69,9 @@ pub fn reset(category: i32, mut s: Settings) -> Settings {
             s.theme_mode = d.theme_mode;
             s.language = d.language;
             s.density = d.density;
+            s.list_columns = d.list_columns;
+            s.ui_scale = d.ui_scale;
+            s.mini_window = d.mini_window;
             s.corner_radius = d.corner_radius;
             s.show_segment_map = d.show_segment_map;
             s.speed_in_bits = d.speed_in_bits;
@@ -103,7 +114,17 @@ pub fn reset(category: i32, mut s: Settings) -> Settings {
 }
 
 fn set_bool(s: &mut Settings, key: &str, v: bool) {
+    if let Some((_, column)) = COLUMNS.iter().find(|(k, _)| *k == key) {
+        s.list_columns.retain(|c| c != column);
+        if v {
+            s.list_columns.push(*column);
+            s.list_columns
+                .sort_by_key(|c| COLUMNS.iter().position(|(_, x)| x == c).unwrap_or(0));
+        }
+        return;
+    }
     match key {
+        "mini-window" => s.mini_window = v,
         "segment-map" => s.show_segment_map = v,
         "bits" => s.speed_in_bits = v,
         "restart-nonresumable" => s.restart_non_resumable = v,
@@ -142,6 +163,13 @@ fn set_int(s: &mut Settings, key: &str, v: i32) {
             }
         }
         "corner" => s.corner_radius = small(v),
+        "ui-scale" => {
+            s.ui_scale = usize::try_from(v)
+                .ok()
+                .and_then(|i| SCALES.get(i))
+                .copied()
+                .unwrap_or(100);
+        }
         "accent" => s.accent = u32::try_from(v).unwrap_or(0),
         "max-concurrent" => s.max_concurrent = small(v).max(1),
         "connections" => s.default_connections = u16::try_from(v).unwrap_or(8).max(1),
@@ -171,6 +199,19 @@ pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location
     st.set_theme_mode(index_of(&THEMES, &s.theme_mode));
     st.set_language(index_of(&LANGUAGES, &s.language.as_deref()));
     st.set_density(i32::from(s.density == ListDensity::Compact));
+    st.set_ui_scale(
+        SCALES
+            .iter()
+            .position(|x| *x == s.ui_scale)
+            .and_then(|i| i32::try_from(i).ok())
+            .unwrap_or(2),
+    );
+    st.set_col_size(s.list_columns.contains(&ListColumn::Size));
+    st.set_col_speed(s.list_columns.contains(&ListColumn::Speed));
+    st.set_col_eta(s.list_columns.contains(&ListColumn::TimeLeft));
+    st.set_col_added(s.list_columns.contains(&ListColumn::Added));
+    st.set_col_site(s.list_columns.contains(&ListColumn::Site));
+    st.set_mini_window(s.mini_window);
     st.set_corner(i32::from(s.corner_radius));
     st.set_segment_map(s.show_segment_map);
     st.set_bits(s.speed_in_bits);

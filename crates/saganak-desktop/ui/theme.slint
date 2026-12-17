@@ -40,6 +40,12 @@ export global Theme {
     out property <length> radius-large: root.radius;
     out property <length> radius-extra-large: root.radius * 1.4;
     in-out property <bool> compact;
+    // The compact list's columns.
+    in-out property <bool> col-size: true;
+    in-out property <bool> col-speed: true;
+    in-out property <bool> col-eta: true;
+    in-out property <bool> col-added;
+    in-out property <bool> col-site;
 }
 
 /// The Material 3 type scale.
