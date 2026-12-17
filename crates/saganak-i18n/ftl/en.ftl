@@ -134,3 +134,4 @@ mini_summary = { $a1 ->
     [one] 1 download running
    *[other] { $a1 } downloads running
 }
+log_site_handler = The { $a1 } link was turned into the file's own address

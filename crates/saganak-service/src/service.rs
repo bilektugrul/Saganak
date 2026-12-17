@@ -360,6 +360,13 @@ impl DownloadService {
     pub fn enqueue(&self, mut downloads: Vec<Download>) -> Vec<Download> {
         let inner = &self.inner;
         let settings = inner.settings();
+        let mut handled = Vec::new();
+        for (i, d) in downloads.iter_mut().enumerate() {
+            if let Some((direct, site)) = saganak_net::sites::direct_link(&d.url) {
+                d.url = direct;
+                handled.push((i, site));
+            }
+        }
         let mut ruled = Vec::new();
         if !settings.site_rules.is_empty() {
             let platform_agent = saganak_domain::agents::for_platform(inner.platform.name());
@@ -377,6 +384,18 @@ impl DownloadService {
             }
         }
         let saved = inner.repo.insert(downloads);
+        for (i, site) in handled {
+            if let Some(d) = saved.get(i) {
+                inner.log.say(
+                    LogLevel::Info,
+                    LogCategory::Queue,
+                    Some(d),
+                    "log_site_handler",
+                    &[&site.name()],
+                    None,
+                );
+            }
+        }
         for (i, site) in ruled {
             if let Some(d) = saved.get(i) {
                 inner.log.say(
@@ -1078,6 +1097,8 @@ impl Inner {
     }
 
     pub async fn probe(&self, url: &str, options: &RequestOptions) -> Result<ProbeResult, DownloadError> {
+        let direct = saganak_net::sites::direct_link(url).map(|(u, _)| u);
+        let url = direct.as_deref().unwrap_or(url);
         let p = match Prober::new(self.client()).probe(url, options).await {
             Ok(p) => p,
             Err(e) => {

@@ -7,6 +7,7 @@ mod error;
 mod ftp;
 pub mod headers;
 mod probe;
+pub mod sites;
 pub mod zip;
 
 pub use client::{ClientConfig, HttpClient, ProxyChoice, ProxyLookup, RangeRequest, Request, Response};
