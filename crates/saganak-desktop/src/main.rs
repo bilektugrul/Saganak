@@ -94,7 +94,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let lang = language(&settings);
     let service = DownloadService::start(ServiceConfig {
         db: Arc::clone(&db),
-        storage: Arc::new(PathStorage::new(download_dir).with_remover(win::trash::remove)),
+        storage: Arc::new(PathStorage::new(download_dir).with_remover(win::trash::delete)),
         notifier: Arc::new(notifier::TrayNotifier::new(Arc::clone(&db))),
         platform: Arc::new(platform::DesktopPlatform::new(data.clone())),
         network: network_rx,

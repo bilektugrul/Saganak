@@ -73,6 +73,7 @@ export global SettingsState {
     in property <bool> clipboard;
     in property <bool> autostart;
     in property <int> delete-mode;
+    in property <bool> recycle;
     in property <string> speed-limit;
     in property <bool> avoid-metered;
     in property <bool> wired;
@@ -552,6 +553,12 @@ component Downloads inherits VerticalLayout {
             selected: SettingsState.delete-mode == 2;
             picked => { SettingsState.set-int("delete-mode", 2); }
         }
+    }
+    ToggleRow {
+        title: @tr("Move deleted files to the Recycle Bin");
+        description: @tr("Deleted downloads can then be restored from the Recycle Bin, but they keep taking up space until it is emptied. When off, files are deleted for good.");
+        checked: SettingsState.recycle;
+        toggled(v) => { SettingsState.set-bool("recycle", v); }
     }
 }
 

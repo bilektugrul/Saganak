@@ -1,12 +1,30 @@
-//! Deleting into the Recycle Bin, so a deleted download can still be restored.
+//! Deleting into the Recycle Bin, so a deleted download can still be restored, when the setting asks for it.
 
 use std::io;
 use std::path::Path;
 use std::ptr::null_mut;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use windows_sys::Win32::UI::Shell::{
     FO_DELETE, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, SHFILEOPSTRUCTW, SHFileOperationW,
 };
+
+static ENABLED: AtomicBool = AtomicBool::new(false);
+
+pub fn set_enabled(on: bool) {
+    ENABLED.store(on, Ordering::Relaxed);
+}
+
+/// Removes a finished file: into the Recycle Bin when that is turned on, for good otherwise.
+pub fn delete(path: &Path) -> io::Result<()> {
+    if ENABLED.load(Ordering::Relaxed) {
+        return remove(path);
+    }
+    match std::fs::remove_file(path) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
+}
 
 pub fn remove(path: &Path) -> io::Result<()> {
     if !path.exists() {

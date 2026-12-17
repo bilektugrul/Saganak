@@ -89,6 +89,7 @@ pub fn reset(category: i32, mut s: Settings) -> Settings {
             s.join_while_downloading = d.join_while_downloading;
             s.clipboard_detection = d.clipboard_detection;
             s.delete_mode = d.delete_mode;
+            s.recycle_deleted = d.recycle_deleted;
         }
         3 => {
             s.global_speed_limit = d.global_speed_limit;
@@ -134,6 +135,7 @@ fn set_bool(s: &mut Settings, key: &str, v: bool) {
         "preallocate" => s.preallocate = v,
         "web-ready" => s.web_ready_video = v,
         "join-early" => s.join_while_downloading = v,
+        "recycle" => s.recycle_deleted = v,
         "clipboard" => s.clipboard_detection = v,
         "remote-control" => {
             s.remote_control = v;
@@ -247,6 +249,7 @@ pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location
     st.set_remote_control(s.remote_control);
     st.set_remote_code(s.remote_code.clone().into());
     st.set_delete_mode(index_of(&DELETE_MODES, &s.delete_mode));
+    st.set_recycle(s.recycle_deleted);
     st.set_speed_limit(
         if s.global_speed_limit > 0 {
             (s.global_speed_limit / 1024).to_string()

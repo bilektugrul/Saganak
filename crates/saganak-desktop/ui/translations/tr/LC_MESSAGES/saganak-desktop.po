@@ -2745,3 +2745,11 @@ msgstr[1] "{n} parça indirdi"
 msgctxt "PartsCard"
 msgid "Tracks and Connections"
 msgstr "İzler ve Bağlantılar"
+
+msgctxt "Downloads"
+msgid "Move deleted files to the Recycle Bin"
+msgstr "Silinen dosyaları Geri Dönüşüm Kutusu'na taşı"
+
+msgctxt "Downloads"
+msgid "Deleted downloads can then be restored from the Recycle Bin, but they keep taking up space until it is emptied. When off, files are deleted for good."
+msgstr "Silinen indirmeler Geri Dönüşüm Kutusu'ndan geri alınabilir, ama kutu boşaltılana kadar yer kaplamaya devam eder. Kapalıyken dosyalar kalıcı olarak silinir."

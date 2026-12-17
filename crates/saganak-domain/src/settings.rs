@@ -176,6 +176,8 @@ pub struct Settings {
     pub notify_per_download: bool,
     pub verbose_log: bool,
     pub delete_mode: DeleteMode,
+    /// Deleted files go to the Recycle Bin instead of being removed for good (Windows).
+    pub recycle_deleted: bool,
     pub sort_order: SortOrder,
     pub user_agents: Vec<UserAgentPreset>,
     /// The list name of the default identity; `None` for the platform's own.
@@ -230,6 +232,7 @@ impl Default for Settings {
             notify_per_download: true,
             verbose_log: false,
             delete_mode: DeleteMode::Record,
+            recycle_deleted: false,
             sort_order: SortOrder::DateDesc,
             user_agents: default_user_agents(),
             default_user_agent: None,
