@@ -294,9 +294,6 @@ impl HttpClient {
                 .tcp_nodelay(true)
                 .local_address(self.config.local_address)
                 .dns_resolver(self.resolver.clone());
-            if !self.config.http2 {
-                builder = builder.http1_only();
-            }
             builder = match &self.config.proxy {
                 ProxyChoice::System => builder,
                 ProxyChoice::Direct | ProxyChoice::Lookup(_) => builder.no_proxy(),
