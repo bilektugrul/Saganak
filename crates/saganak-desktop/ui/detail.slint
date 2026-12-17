@@ -21,6 +21,7 @@ export global DetailState {
     in property <int> status;
     in property <int> error-kind: -1;
     in property <bool> completed;
+    in property <bool> file-missing;
     in property <bool> can-pause;
     in property <bool> is-stream;
     in property <bool> review;
@@ -507,6 +508,41 @@ component ActionButton inherits Button {
     clicked => { DetailState.act(self.action); }
 }
 
+component MissingCard inherits Rectangle {
+    border-radius: Theme.radius-large;
+    background: Theme.error-container;
+    height: col.preferred-height;
+    col := VerticalLayout {
+        padding: 16px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 8px;
+            Icon { y: (parent.height - self.height) / 2; source: Icons.warning-amber-o; colorize: Theme.on-error-container; }
+            Text {
+                horizontal-stretch: 1;
+                text: @tr("The file was moved or deleted");
+                color: Theme.on-error-container;
+                font-size: Type.title-small;
+                font-weight: Type.medium;
+                wrap: word-wrap;
+            }
+        }
+        Text {
+            text: @tr("It is no longer where it was saved. If you moved or renamed it, show where it is now; otherwise download it again.");
+            color: Theme.on-error-container;
+            font-size: Type.body-medium;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            ActionButton { kind: ButtonKind.filled; icon: Icons.search; text: @tr("Find the file"); action: "locate"; }
+            ActionButton { icon: Icons.refresh; text: @tr("Download again"); action: "restart"; }
+            ActionButton { icon: Icons.delete-o; text: @tr("Remove from list"); action: "delete"; }
+        }
+    }
+}
+
 /// The selected download's progress, parts, actions and facts.
 export component DetailPane inherits Rectangle {
     background: Theme.surface;
@@ -559,12 +595,13 @@ export component DetailPane inherits Rectangle {
                             font-weight: Type.medium;
                         }
                         Text {
-                            text: DetailState.error-kind >= 0 ? Labels.error(DetailState.error-kind) : Labels.status(DetailState.status);
-                            color: DetailState.error-kind >= 0 ? Theme.error : Theme.on-surface-variant;
+                            text: DetailState.file-missing ? @tr("File not found") : DetailState.error-kind >= 0 ? Labels.error(DetailState.error-kind) : Labels.status(DetailState.status);
+                            color: DetailState.error-kind >= 0 || DetailState.file-missing ? Theme.error : Theme.on-surface-variant;
                             font-size: Type.body-medium;
                         }
                     }
                 }
+                if DetailState.file-missing: MissingCard { }
                 if DetailState.merging: MergeCard { }
                 if !DetailState.merging: ProgressCard { }
                 if DetailState.has-parts: PartsCard { }
@@ -573,12 +610,12 @@ export component DetailPane inherits Rectangle {
                     HorizontalLayout {
                         spacing: 8px;
                         alignment: start;
-                        if DetailState.completed: ActionButton { kind: ButtonKind.filled; icon: Icons.folder-open-o; text: @tr("Open"); action: "open"; }
+                        if DetailState.completed && !DetailState.file-missing: ActionButton { kind: ButtonKind.filled; icon: Icons.folder-open-o; text: @tr("Open"); action: "open"; }
                         if !DetailState.completed && DetailState.can-pause: ActionButton { kind: ButtonKind.filled; icon: Icons.pause; text: @tr("Pause"); action: "pause"; }
                         if !DetailState.completed && !DetailState.can-pause: ActionButton { kind: ButtonKind.filled; icon: Icons.play-arrow; text: @tr("Resume"); action: "resume"; }
-                        ActionButton { icon: Icons.refresh; text: @tr("Restart"); action: "restart"; }
+                        if !DetailState.file-missing: ActionButton { icon: Icons.refresh; text: @tr("Restart"); action: "restart"; }
                         if !DetailState.completed: ActionButton { icon: Icons.link; text: @tr("Refresh link"); action: "refresh"; }
-                        if DetailState.completed: ActionButton { icon: Icons.verified-user-o; text: @tr("Verify checksum"); action: "checksum"; }
+                        if DetailState.completed && !DetailState.file-missing: ActionButton { icon: Icons.verified-user-o; text: @tr("Verify checksum"); action: "checksum"; }
                     }
                     if DetailState.is-stream || !DetailState.completed: HorizontalLayout {
                         spacing: 8px;

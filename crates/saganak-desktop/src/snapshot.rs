@@ -69,7 +69,10 @@ fn show(window: &AppWindow, items: &[(Download, Option<LiveStats>)], decimal: ch
         bits: false,
         units,
     };
-    let rows: Vec<_> = items.iter().map(|(d, l)| ui_row(d, l.as_ref(), false, &f)).collect();
+    let rows: Vec<_> = items
+        .iter()
+        .map(|(d, l)| ui_row(d, l.as_ref(), false, false, &f))
+        .collect();
     let all: Vec<Download> = items.iter().map(|(d, _)| d.clone()).collect();
     let present: Vec<i32> = list::categories_present(&all, None)
         .into_iter()
@@ -283,6 +286,10 @@ fn render_details(app: &AppWindow, window: &MinimalSoftwareWindow) {
         r"C:\Users\Ali\Downloads\Sağanak",
     );
     save(window, "details.png", 1180, 760);
+    app.set_rows(ModelRc::new(VecModel::from(vec![ui_row(&done, None, false, true, &f)])));
+    app.global::<DetailState>().set_file_missing(true);
+    save(window, "details-missing.png", 1180, 760);
+    app.global::<DetailState>().set_file_missing(false);
 
     let mut running = item(
         2,

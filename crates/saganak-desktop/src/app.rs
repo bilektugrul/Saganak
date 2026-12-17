@@ -2,7 +2,7 @@
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -59,6 +59,8 @@ struct ListState {
     /// Downloads a dialog is asking about.
     pending: Vec<DownloadId>,
     refresh_queued: bool,
+    /// Finished downloads whose file is gone from where it was saved.
+    missing: BTreeSet<DownloadId>,
 }
 
 pub struct Presenter {
@@ -84,7 +86,7 @@ fn ui_id(id: DownloadId) -> i32 {
     i32::try_from(id.0).unwrap_or(-1)
 }
 
-pub fn ui_row(d: &Download, live: Option<&LiveStats>, selected: bool, f: &Formats<'_>) -> DownloadRow {
+pub fn ui_row(d: &Download, live: Option<&LiveStats>, selected: bool, missing: bool, f: &Formats<'_>) -> DownloadRow {
     let r = list::row(d, live, f);
     let scheduled = d
         .scheduled_at
@@ -116,6 +118,7 @@ pub fn ui_row(d: &Download, live: Option<&LiveStats>, selected: bool, f: &Format
         single: r.single,
         no_resume: r.no_resume,
         checksum_bad: r.checksum_bad,
+        file_missing: missing && d.status == Status::Completed,
         scheduled: scheduled.into(),
     }
 }
@@ -203,6 +206,7 @@ impl Presenter {
         p.state.borrow_mut().items = p.service.downloads();
         p.refresh();
         p.listen();
+        p.check_missing();
         stats::watch(&p);
         logs::watch(&p);
         desktop::install(&p);
@@ -298,7 +302,7 @@ impl Presenter {
         (decimal, self.settings.borrow().speed_in_bits, units)
     }
 
-    fn to_ui(&self, d: &Download, live: Option<&LiveStats>, selected: bool) -> DownloadRow {
+    fn to_ui(&self, d: &Download, live: Option<&LiveStats>, selected: bool, missing: bool) -> DownloadRow {
         let (decimal, bits, u) = self.formats();
         let f = Formats {
             decimal,
@@ -310,7 +314,7 @@ impl Presenter {
                 second: &u[3],
             },
         };
-        ui_row(d, live, selected, &f)
+        ui_row(d, live, selected, missing, &f)
     }
 
     /// Rebuilds the shown list from the downloads, the filter and the order.
@@ -323,7 +327,14 @@ impl Presenter {
             let visible = list::visible(&s.items, &s.filter, sort);
             let rows: Vec<DownloadRow> = visible
                 .iter()
-                .map(|d| self.to_ui(d, s.live.get(&d.id), s.selection.contains(&d.id)))
+                .map(|d| {
+                    self.to_ui(
+                        d,
+                        s.live.get(&d.id),
+                        s.selection.contains(&d.id),
+                        s.missing.contains(&d.id),
+                    )
+                })
                 .collect();
             let shown: HashMap<DownloadId, usize> = visible.iter().enumerate().map(|(i, d)| (d.id, i)).collect();
             let present: Vec<i32> = list::categories_present(&s.items, s.filter.category)
@@ -348,7 +359,10 @@ impl Presenter {
             let touched: BTreeSet<DownloadId> = old.into_iter().chain(s.live.keys().copied()).collect();
             for id in touched {
                 if let (Some(&index), Some(d)) = (s.shown.get(&id), s.items.iter().find(|d| d.id == id)) {
-                    updates.push((index, self.to_ui(d, s.live.get(&id), s.selection.contains(&id))));
+                    updates.push((
+                        index,
+                        self.to_ui(d, s.live.get(&id), s.selection.contains(&id), s.missing.contains(&id)),
+                    ));
                 }
             }
         }
@@ -472,9 +486,49 @@ impl Presenter {
         self.refresh();
     }
 
-    fn primary_action(&self, id: DownloadId) {
+    /// Looks again for finished files that were moved or deleted outside the app.
+    pub(super) fn check_missing(&self) {
+        let service = self.service.clone();
+        self.rt.spawn(async move {
+            let missing = service.missing_files().await;
+            later(move |p| p.set_missing(missing));
+        });
+    }
+
+    fn set_missing(self: &Rc<Self>, missing: BTreeSet<DownloadId>) {
+        if self.state.borrow().missing == missing {
+            return;
+        }
+        self.state.borrow_mut().missing = missing;
+        self.queue_refresh();
+    }
+
+    pub(super) fn is_missing(&self, id: DownloadId) -> bool {
+        self.state.borrow().missing.contains(&id)
+    }
+
+    /// Asks where a moved file is now and points the download at it.
+    pub(super) fn locate(self: &Rc<Self>, id: DownloadId) {
         let Some(d) = self.download(id) else { return };
-        if d.status == Status::Completed {
+        let mut dialog = rfd::FileDialog::new().set_file_name(&d.file_name);
+        if let Some(dir) = Self::file_path(&d)
+            .and_then(|p| p.parent().map(Path::to_path_buf))
+            .filter(|p| p.is_dir())
+        {
+            dialog = dialog.set_directory(dir);
+        }
+        let Some(path) = dialog.pick_file() else { return };
+        if self.service.relocate(id, &path.to_string_lossy()) {
+            self.state.borrow_mut().missing.remove(&id);
+            self.queue_refresh();
+        }
+    }
+
+    fn primary_action(self: &Rc<Self>, id: DownloadId) {
+        let Some(d) = self.download(id) else { return };
+        if d.status == Status::Completed && self.is_missing(id) {
+            self.locate(id);
+        } else if d.status == Status::Completed {
             if let Some(path) = Self::file_path(&d) {
                 show_in_folder(&path);
             }
@@ -485,7 +539,7 @@ impl Presenter {
         }
     }
 
-    fn row_menu(&self, id: DownloadId, action: &str) {
+    fn row_menu(self: &Rc<Self>, id: DownloadId, action: &str) {
         let Some(d) = self.download(id) else { return };
         match action {
             "open" => {
@@ -501,6 +555,7 @@ impl Presenter {
             "pause" => self.pause(&[id]),
             "resume" => self.resume(&[id]),
             "restart" => self.ask_restart(vec![id]),
+            "locate" => self.locate(id),
             "copy" => crate::clipboard::set_text(&d.url),
             "select" => self.toggle(id),
             "delete" => self.ask_delete(vec![id]),

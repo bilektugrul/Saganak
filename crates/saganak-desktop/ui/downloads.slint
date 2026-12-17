@@ -20,6 +20,7 @@ export struct DownloadRow {
     single: bool,
     no-resume: bool,
     checksum-bad: bool,
+    file-missing: bool,
     scheduled: string,
 }
 
@@ -97,7 +98,7 @@ component DownloadCard inherits Rectangle {
     property <bool> finished: root.item.status == S.completed;
     property <bool> running: root.item.status >= 2 && root.item.status <= 6;
     property <bool> can-pause: root.item.status <= 6;
-    property <bool> badges: !root.compact && ((root.item.single && !root.finished) || (root.item.no-resume && !root.finished) || root.item.checksum-bad || root.item.status == 1);
+    property <bool> badges: !root.compact && ((root.item.single && !root.finished) || (root.item.no-resume && !root.finished) || root.item.checksum-bad || root.item.file-missing || root.item.status == 1);
     property <string> subtitle: {
         if (root.item.status == S.downloading) {
             return root.item.sizes
@@ -105,6 +106,7 @@ component DownloadCard inherits Rectangle {
                 + (root.item.eta != "" ? " · " + root.item.eta : "")
                 + (root.item.connections > 0 ? " · " + Labels.connections(root.item.connections) : "");
         }
+        if (root.item.file-missing) { return root.item.sizes + " · " + @tr("File not found"); }
         if (root.finished) { return root.item.sizes + " · " + Labels.status(root.item.status); }
         if (root.item.status == S.failed) { return Labels.error(root.item.error-kind); }
         if (root.item.status == S.paused && root.item.error-kind >= 0) { return Labels.error(root.item.error-kind); }
@@ -159,7 +161,7 @@ component DownloadCard inherits Rectangle {
                 }
                 Text {
                     text: root.subtitle;
-                    color: root.item.status == S.failed ? Theme.error : Theme.on-surface-variant;
+                    color: root.item.status == S.failed || root.item.file-missing ? Theme.error : Theme.on-surface-variant;
                     font-size: Type.body-small;
                     overflow: elide;
                 }
@@ -167,8 +169,8 @@ component DownloadCard inherits Rectangle {
             IconButton {
                 y: (parent.height - self.height) / 2;
                 tint: Theme.on-surface-variant;
-                icon: root.finished ? Icons.folder-open-o : root.can-pause ? Icons.pause : root.item.status == S.failed ? Icons.refresh : Icons.play-arrow;
-                tooltip: root.finished ? @tr("Show in folder") : root.can-pause ? @tr("Pause") : @tr("Resume");
+                icon: root.item.file-missing ? Icons.search : root.finished ? Icons.folder-open-o : root.can-pause ? Icons.pause : root.item.status == S.failed ? Icons.refresh : Icons.play-arrow;
+                tooltip: root.item.file-missing ? @tr("Find the file") : root.finished ? @tr("Show in folder") : root.can-pause ? @tr("Pause") : @tr("Resume");
                 clicked => { root.primary-action(); }
             }
         }
@@ -193,6 +195,12 @@ component DownloadCard inherits Rectangle {
             if root.item.no-resume && !root.finished: Pill {
                 text: @tr("No resume");
                 icon: Icons.sync-disabled-o;
+                container: Theme.error-container;
+                content: Theme.on-error-container;
+            }
+            if root.item.file-missing: Pill {
+                text: @tr("Moved or deleted");
+                icon: Icons.warning-amber-o;
                 container: Theme.error-container;
                 content: Theme.on-error-container;
             }
@@ -243,6 +251,7 @@ export component DownloadsPane inherits Rectangle {
     property <length> menu-x;
     property <length> menu-y;
     property <bool> menu-finished;
+    property <bool> menu-missing;
     property <bool> menu-can-pause;
     public function focus-search() {
         root.searching = true;
@@ -466,6 +475,7 @@ export component DownloadsPane inherits Rectangle {
                     context-menu(x, y) => {
                         root.menu-row = row.id;
                         root.menu-finished = row.status == S.completed;
+                        root.menu-missing = row.file-missing;
                         root.menu-can-pause = row.status <= 6;
                         root.menu-x = self.absolute-position.x - root.absolute-position.x + x;
                         root.menu-y = self.absolute-position.y - root.absolute-position.y + y;
@@ -487,7 +497,16 @@ export component DownloadsPane inherits Rectangle {
     row-menu := ContextMenu {
         x: min(root.menu-x, root.width - self.width);
         y: root.menu-y;
-        entries: root.menu-finished ? [
+        entries: root.menu-missing ? [
+            { id: "locate", text: @tr("Find the file"), icon: Icons.search },
+            { id: "restart", text: @tr("Download again"), icon: Icons.refresh },
+            { id: "copy", text: @tr("Copy link"), icon: Icons.link-o },
+            { separator: true },
+            { id: "details", text: @tr("Details"), icon: Icons.info-o },
+            { id: "select", text: @tr("Select"), icon: Icons.check-box-o },
+            { separator: true },
+            { id: "delete", text: @tr("Delete"), icon: Icons.delete },
+        ] : root.menu-finished ? [
             { id: "open", text: @tr("Open"), icon: Icons.open-in-new },
             { id: "folder", text: @tr("Show in folder"), icon: Icons.folder-open-o },
             { id: "restart", text: @tr("Restart"), icon: Icons.refresh },

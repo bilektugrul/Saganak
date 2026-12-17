@@ -66,6 +66,7 @@ impl Presenter {
             },
         };
         fill(&state, &download, live.as_ref(), &formats, &self.location_of(&download));
+        state.set_file_missing(download.status == Status::Completed && self.is_missing(id));
     }
 
     fn location_of(&self, d: &Download) -> String {
@@ -97,6 +98,7 @@ impl Presenter {
             "pause" => self.pause(&[id]),
             "resume" => self.resume(&[id]),
             "restart" => self.ask_restart(vec![id]),
+            "locate" => self.locate(id),
             "delete" => self.ask_delete(vec![id]),
             "copy" => crate::clipboard::set_text(&d.url),
             "verify" => crate::platform::open_url(&d.url),

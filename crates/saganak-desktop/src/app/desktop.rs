@@ -47,8 +47,16 @@ pub fn install(p: &std::rc::Rc<Presenter>) {
         });
     });
     let timer = slint::Timer::default();
-    timer.start(slint::TimerMode::Repeated, Duration::from_secs(1), || {
-        super::later(|p| p.check_clipboard());
+    let ticks = Cell::new(0_u32);
+    timer.start(slint::TimerMode::Repeated, Duration::from_secs(1), move || {
+        let tick = ticks.get().wrapping_add(1);
+        ticks.set(tick);
+        super::later(move |p| {
+            p.check_clipboard();
+            if tick.is_multiple_of(15) && VISIBLE.get() {
+                p.check_missing();
+            }
+        });
     });
     DESKTOP.with_borrow_mut(|d| {
         d.clipboard_seq = clipboard_seq();
@@ -71,6 +79,7 @@ impl Presenter {
         }
         self.update_taskbar();
         self.check_clipboard();
+        self.check_missing();
     }
 
     pub fn hide_window(&self) {

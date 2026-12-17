@@ -2001,3 +2001,47 @@ msgid "{n} connection"
 msgid_plural "{n} connections"
 msgstr[0] "{n} bağlantı"
 msgstr[1] "{n} bağlantı"
+
+msgctxt "DownloadCard"
+msgid "File not found"
+msgstr "Dosya bulunamadı"
+
+msgctxt "DownloadCard"
+msgid "Find the file"
+msgstr "Dosyayı bul"
+
+msgctxt "DownloadCard"
+msgid "Moved or deleted"
+msgstr "Taşınmış ya da silinmiş"
+
+msgctxt "DownloadsPane"
+msgid "Find the file"
+msgstr "Dosyayı bul"
+
+msgctxt "DownloadsPane"
+msgid "Download again"
+msgstr "Yeniden indir"
+
+msgctxt "MissingCard"
+msgid "The file was moved or deleted"
+msgstr "Dosya taşınmış ya da silinmiş"
+
+msgctxt "MissingCard"
+msgid "It is no longer where it was saved. If you moved or renamed it, show where it is now; otherwise download it again."
+msgstr "Dosya kaydedildiği yerde değil. Taşıdıysanız ya da adını değiştirdiyseniz şimdiki yerini gösterin; değilse yeniden indirin."
+
+msgctxt "MissingCard"
+msgid "Find the file"
+msgstr "Dosyayı bul"
+
+msgctxt "MissingCard"
+msgid "Download again"
+msgstr "Yeniden indir"
+
+msgctxt "MissingCard"
+msgid "Remove from list"
+msgstr "Listeden kaldır"
+
+msgctxt "DetailPane"
+msgid "File not found"
+msgstr "Dosya bulunamadı"
