@@ -12,6 +12,7 @@ import dev.saganak.core.StatsPeriod
 import dev.saganak.core.StatsReport
 import dev.saganak.data.DownloadItem
 import dev.saganak.data.DownloadStatus
+import dev.saganak.data.OutputSpec
 import dev.saganak.data.Settings
 import dev.saganak.data.SortOrder
 import dev.saganak.engine.ChecksumType
@@ -47,6 +48,9 @@ data class AddRequest(
     val source: String? = null,
     val stream: StreamChoice? = null,
     val subtitleOptions: List<Subtitle> = emptyList(),
+    val output: OutputSpec? = null,
+    val thumbnail: String? = null,
+    val durationMs: Long? = null,
 )
 
 enum class StatusFilter { ALL, ACTIVE, COMPLETED, PAUSED, FAILED }

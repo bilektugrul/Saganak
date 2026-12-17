@@ -707,4 +707,15 @@
     <string name="settings_dns_fallback">Önce sistem, sonra DoH</string>
     <string name="settings_dns_doh">Önce DoH</string>
     <string name="settings_dns_system">Yalnızca sistem</string>
+    <string name="add_output">Çıktı</string>
+    <string name="add_output_same">Kaynak gibi</string>
+    <string name="add_output_audio_only">Yalnızca ses alınır.</string>
+    <string name="add_clip">Yalnızca bir bölümü indir</string>
+    <string name="add_clip_from">Başlangıç</string>
+    <string name="add_clip_to">Bitiş</string>
+    <string name="add_clip_length">Bölümün uzunluğu: %1$s</string>
+    <string name="add_clip_invalid">Başlangıç ve bitişi 1:30 ya da 1:02:03 gibi yazın; bitiş başlangıçtan sonra olmalı.</string>
+    <string name="add_clip_quick">Bölüm en yakın anahtar kareden başlar; en fazla birkaç saniye erken.</string>
+    <string name="add_embed_subtitles">Altyazıları videoya yerleştir (yoksa yanına kaydedilir)</string>
+    <string name="add_drop_chapters">Bölüm işaretlerini çıkar</string>
 </resources>

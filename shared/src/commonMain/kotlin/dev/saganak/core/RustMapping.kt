@@ -3,6 +3,7 @@ package dev.saganak.core
 import dev.saganak.core.ffi.FfiDownload
 import dev.saganak.core.ffi.FfiLive
 import dev.saganak.core.ffi.FfiMerge
+import dev.saganak.core.ffi.FfiOutput
 import dev.saganak.core.ffi.FfiProbe
 import dev.saganak.core.ffi.FfiRequestOptions
 import dev.saganak.core.ffi.FfiSegment
@@ -16,6 +17,7 @@ import dev.saganak.data.DownloadItem
 import dev.saganak.data.DownloadStatus
 import dev.saganak.data.ErrorKind
 import dev.saganak.data.NetType
+import dev.saganak.data.OutputSpec
 import dev.saganak.data.StorageKind
 import dev.saganak.engine.ChecksumType
 import dev.saganak.engine.ProbeResult
@@ -79,6 +81,29 @@ fun FfiDownload.toItem() = DownloadItem(
     activeMs = activeMs,
     mirrors = mirrors,
     queue = queue,
+    output = output.toSpec(),
+)
+
+fun FfiOutput.toSpec() = OutputSpec(
+    container = container,
+    audioBitrate = audioBitrate?.toInt(),
+    clipStartMs = clipStartMs?.toLong(),
+    clipEndMs = clipEndMs?.toLong(),
+    precise = precise,
+    separateSubtitles = separateSubtitles,
+    dropChapters = dropChapters,
+    coverUrl = coverUrl,
+)
+
+fun OutputSpec.toFfi() = FfiOutput(
+    container = container,
+    audioBitrate = audioBitrate?.toUInt(),
+    clipStartMs = clipStartMs?.toULong(),
+    clipEndMs = clipEndMs?.toULong(),
+    precise = precise,
+    separateSubtitles = separateSubtitles,
+    dropChapters = dropChapters,
+    coverUrl = coverUrl,
 )
 
 fun DownloadItem.toFfi() = FfiDownload(
@@ -120,6 +145,7 @@ fun DownloadItem.toFfi() = FfiDownload(
     activeMs = activeMs,
     mirrors = mirrors,
     queue = queue,
+    output = output.toFfi(),
 )
 
 private fun FfiSegment.toSegment() = SegmentState(start, end, position)

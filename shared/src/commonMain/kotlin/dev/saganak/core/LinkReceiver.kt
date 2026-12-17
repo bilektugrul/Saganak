@@ -1,5 +1,6 @@
 package dev.saganak.core
 
+import dev.saganak.data.OutputSpec
 import dev.saganak.engine.RequestOptions
 import dev.saganak.engine.StreamChoice
 import dev.saganak.engine.Subtitle
@@ -22,9 +23,12 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull?.ifBlank { null }
@@ -49,7 +53,26 @@ fun addRequestOf(msg: JsonObject): AddRequest? {
         source = msg.str("title")?.trim()?.takeIf { it.isNotEmpty() },
         stream = streamOf(items.singleOrNull()),
         subtitleOptions = subtitlesOf(items.singleOrNull()).map { it.first },
+        output = outputOf(items.singleOrNull()),
+        thumbnail = items.singleOrNull()?.str("thumbnail"),
+        durationMs = (items.singleOrNull()?.get("duration") as? JsonPrimitive)?.doubleOrNull
+            ?.takeIf { it > 0 }?.let { Math.round(it * 1000) },
     )
+}
+
+/** The extension's `output: {container, audio_bitrate, clip: {start_ms, end_ms, precise}, ...}`; null when default. */
+private fun outputOf(item: JsonObject?): OutputSpec? {
+    val o = item?.get("output") as? JsonObject ?: return null
+    val clip = o["clip"] as? JsonObject
+    val num = { obj: JsonObject?, key: String -> (obj?.get(key) as? JsonPrimitive)?.longOrNull }
+    val spec = OutputSpec(
+        container = o.str("container")?.uppercase()?.takeIf { it in OutputSpec.PHONE_CONTAINERS },
+        clipStartMs = num(clip, "start_ms"),
+        clipEndMs = num(clip, "end_ms"),
+        separateSubtitles = (o["separate_subtitles"] as? JsonPrimitive)?.booleanOrNull == true,
+        dropChapters = o.str("chapters") == "DROP",
+    )
+    return spec.takeUnless { it == OutputSpec() }
 }
 
 /** The extension's choice for a stream: `stream: {video, bandwidth, audio: [name], subtitles: [{url, label, language, selected}]}`. */

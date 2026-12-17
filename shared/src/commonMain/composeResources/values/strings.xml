@@ -696,4 +696,15 @@
     <string name="settings_dns_fallback">System, then DoH</string>
     <string name="settings_dns_doh">DoH first</string>
     <string name="settings_dns_system">System only</string>
+    <string name="add_output">Output</string>
+    <string name="add_output_same">Same as the source</string>
+    <string name="add_output_audio_only">Only the sound is kept.</string>
+    <string name="add_clip">Download only a part</string>
+    <string name="add_clip_from">From</string>
+    <string name="add_clip_to">To</string>
+    <string name="add_clip_length">The part is %1$s long</string>
+    <string name="add_clip_invalid">Type the start and end like 1:30 or 1:02:03; the end must come after the start.</string>
+    <string name="add_clip_quick">The part starts at the nearest key frame, a few seconds early at most.</string>
+    <string name="add_embed_subtitles">Put the subtitles in the video (otherwise saved beside it)</string>
+    <string name="add_drop_chapters">Leave out chapters</string>
 </resources>

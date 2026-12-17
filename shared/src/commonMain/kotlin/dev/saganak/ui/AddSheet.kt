@@ -88,6 +88,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Dialog
 import dev.saganak.data.DownloadItem
 import dev.saganak.data.DownloadStatus
+import dev.saganak.data.OutputSpec
 import dev.saganak.data.Settings
 import dev.saganak.data.StorageKind
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -158,6 +159,30 @@ class AddForm(settings: Settings, initial: AddRequest) {
     var mirrors by mutableStateOf("")
     var queue by mutableStateOf<String?>(null)
     var ownFolder by mutableStateOf(settings.ownFolders)
+    /** Output: a container the phone can make (null keeps the source's), a part, subtitles, chapters. */
+    var container by mutableStateOf(initial.output?.container)
+    var clipOn by mutableStateOf(initial.output?.clipEndMs != null)
+    var clipStart by mutableStateOf(initial.output?.clipStartMs?.let { OutputSpec.formatTime(it) }.orEmpty())
+    var clipEnd by mutableStateOf(initial.output?.clipEndMs?.let { OutputSpec.formatTime(it) }.orEmpty())
+    var embedSubtitles by mutableStateOf(initial.output?.separateSubtitles != true)
+    var dropChapters by mutableStateOf(initial.output?.dropChapters == true)
+    val durationMs = initial.durationMs
+
+    /** The part's start and end in milliseconds; null while the times don't make a part. */
+    fun clip(): Pair<Long, Long>? {
+        if (!clipOn) return null
+        val start = OutputSpec.parseTime(clipStart) ?: if (clipStart.isBlank()) 0L else return null
+        val end = (OutputSpec.parseTime(clipEnd) ?: durationMs ?: return null).let { e -> durationMs?.let { minOf(e, it) } ?: e }
+        return (start to end).takeIf { end > start }
+    }
+
+    fun output() = OutputSpec(
+        container = container,
+        clipStartMs = clip()?.first,
+        clipEndMs = clip()?.second,
+        separateSubtitles = !embedSubtitles,
+        dropChapters = dropChapters,
+    )
     val agents = settings.userAgents
     private val defaultIndex = agents.indexOfFirst { it.value == settings.effectiveUserAgent }
     var uaIndex by mutableStateOf(if (initial.options.userAgent != null || defaultIndex < 0) agents.size else defaultIndex)
@@ -288,6 +313,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                 ownFolder = form.ownFolder,
                 options = options,
                 queue = form.queue,
+                output = form.output(),
                 checksumType = form.checksumType.takeIf { form.checksum.isNotBlank() && single },
                 checksumExpected = form.checksum.trim().takeIf { it.isNotEmpty() && single },
                 scheduledAt = if (status == DownloadStatus.SCHEDULED) form.scheduleAt else 0,
@@ -298,7 +324,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
             if (single && p != null) base.copy(
                 mirrors = if (stream == null) vm.parseMirrors(url, form.mirrors) else emptyList(),
                 finalUrl = p.finalUrl,
-                fileName = FileNames.sanitize(form.fileName.ifBlank { p.fileName }),
+                fileName = form.output().fileName(FileNames.sanitize(form.fileName.ifBlank { p.fileName })),
                 userNamed = form.nameEdited,
                 mimeType = if (stream == null) p.mimeType else if (stream.dash) Dash.MIME else Hls.MIME,
                 totalBytes = if (stream == null) p.contentLength else -1,
@@ -308,7 +334,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                 etag = p.etag,
                 lastModified = p.lastModified,
             ) else if (single && form.nameEdited && form.fileName.isNotBlank()) {
-                base.copy(fileName = FileNames.sanitize(form.fileName), userNamed = true)
+                base.copy(fileName = form.output().fileName(FileNames.sanitize(form.fileName)), userNamed = true)
             } else base
         }
         vm.enqueue(items)
@@ -401,6 +427,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                OutputSection(form)
             }
 
             // Connection count
@@ -861,5 +888,59 @@ fun ScheduleDialog(onPicked: (Long) -> Unit, onClear: () -> Unit, onDismiss: () 
             },
             dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
         )
+    }
+}
+
+/** Container, a part and subtitles; the phone's ffmpeg copies the tracks, so nothing here encodes again. */
+@Composable
+private fun OutputSection(form: AddForm) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(Res.string.add_output), style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(form.container == null, { form.container = null }, label = { Text(stringResource(Res.string.add_output_same)) })
+            OutputSpec.PHONE_CONTAINERS.forEach { c ->
+                FilterChip(form.container == c, {
+                    form.container = c
+                    if (form.fileName.isNotBlank()) form.fileName = OutputSpec(container = c).fileName(form.fileName)
+                }, label = { Text(c) })
+            }
+        }
+        if (form.container == "M4A") {
+            Text(stringResource(Res.string.add_output_audio_only), style = MaterialTheme.typography.bodySmall)
+        }
+        ToggleRow(stringResource(Res.string.add_clip), form.clipOn) { form.clipOn = it }
+        if (form.clipOn) {
+            if (form.clipEnd.isBlank() && form.durationMs != null) form.clipEnd = OutputSpec.formatTime(form.durationMs)
+            val clip = form.clip()
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    form.clipStart, { form.clipStart = it },
+                    label = { Text(stringResource(Res.string.add_clip_from)) },
+                    placeholder = { Text("0:00") },
+                    isError = clip == null,
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedTextField(
+                    form.clipEnd, { form.clipEnd = it },
+                    label = { Text(stringResource(Res.string.add_clip_to)) },
+                    placeholder = { Text("1:30") },
+                    isError = clip == null,
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Text(
+                if (clip != null) stringResource(Res.string.add_clip_length, OutputSpec.formatTime(clip.second - clip.first))
+                else stringResource(Res.string.add_clip_invalid),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (clip == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(stringResource(Res.string.add_clip_quick), style = MaterialTheme.typography.bodySmall)
+        }
+        if (form.subtitleOptions.isNotEmpty() && form.container != "M4A") {
+            ToggleRow(stringResource(Res.string.add_embed_subtitles), form.embedSubtitles) { form.embedSubtitles = it }
+        }
+        ToggleRow(stringResource(Res.string.add_drop_chapters), form.dropChapters) { form.dropChapters = it }
     }
 }

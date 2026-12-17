@@ -73,6 +73,7 @@ data class DownloadItem(
     val mirrors: List<String> = emptyList(),
     /** The named queue it waits in; null for the main one. */
     val queue: String? = null,
+    val output: OutputSpec = OutputSpec(),
 ) {
     val category: FileCategory get() = FileNames.categoryOf(fileName, mimeType)
     val segmentStates: List<SegmentState> get() = SegmentState.decodeAll(segments)
