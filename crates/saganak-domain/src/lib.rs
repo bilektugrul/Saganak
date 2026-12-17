@@ -9,6 +9,7 @@ pub mod format;
 pub mod log;
 pub mod network;
 pub mod patterns;
+pub mod queues;
 pub mod request;
 pub mod segments;
 pub mod settings;

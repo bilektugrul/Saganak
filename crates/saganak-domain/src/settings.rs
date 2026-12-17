@@ -130,6 +130,7 @@ pub struct Settings {
     /// The list name of the default identity; `None` for the platform's own.
     pub default_user_agent: Option<String>,
     pub site_rules: Vec<SiteRule>,
+    pub queues: Vec<crate::queues::Queue>,
 }
 
 impl Default for Settings {
@@ -168,6 +169,7 @@ impl Default for Settings {
             user_agents: default_user_agents(),
             default_user_agent: None,
             site_rules: Vec::new(),
+            queues: Vec::new(),
         }
     }
 }

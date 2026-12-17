@@ -83,6 +83,7 @@ CREATE TABLE kv (
 ) WITHOUT ROWID;
 ",
     "ALTER TABLE downloads ADD COLUMN mirrors TEXT;",
+    "ALTER TABLE downloads ADD COLUMN queue TEXT;",
 ];
 
 pub fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {

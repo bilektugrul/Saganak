@@ -689,3 +689,46 @@ async fn a_fresh_link_is_matched_to_the_download_it_belongs_to() {
     let done = wait_status(&app, id, Status::Completed).await;
     assert_eq!(std::fs::read(done.file_ref.unwrap()).unwrap(), data);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn named_queues_run_on_their_own_and_the_end_action_fires_once() {
+    use saganak_domain::queues::{Queue, WhenDone};
+    let dir = tempfile::tempdir().unwrap();
+    let server = TestServer::start(sample_data(20_000), Config::default()).await;
+    let app = start(dir.path(), ONLINE, |s| {
+        s.queues = vec![Queue {
+            paused: true,
+            ..Queue::new("Night")
+        }];
+    });
+    let mut events = app.service.subscribe();
+    app.service.set_when_done(WhenDone::Sleep);
+    let out = dir.path().join("out");
+    let mut night = item(&server.url(), "night.bin", &out);
+    night.queue = Some("Night".into());
+    let ids: Vec<_> = app
+        .service
+        .enqueue(vec![night, item(&server.url(), "main.bin", &out)])
+        .iter()
+        .map(|d| d.id)
+        .collect();
+    wait_status(&app, ids[1], Status::Completed).await;
+    let fired = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        loop {
+            if let Ok(ServiceEvent::AllDone(action)) = events.recv().await {
+                return action;
+            }
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!(
+        fired,
+        WhenDone::Sleep,
+        "a stopped queue's downloads don't hold the end action back"
+    );
+    assert_eq!(app.service.when_done(), WhenDone::Nothing);
+    assert_eq!(app.service.download(ids[0]).unwrap().status, Status::Queued);
+    app.service.update_settings(|s| s.queues[0].paused = false);
+    wait_status(&app, ids[0], Status::Completed).await;
+}

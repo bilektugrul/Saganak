@@ -109,3 +109,4 @@ notify_review = { $a1 }: { $a2 } segments failed. Review them and approve mergin
 notify_checksum = { $a1 } downloaded, but the checksum does not match
 notify_paused = Downloads paused
 notify_paused_text = Some downloads are waiting. Click to open Sağanak.
+log_all_done = All downloads finished · { $a1 }

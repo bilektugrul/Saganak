@@ -7,6 +7,7 @@ use saganak_domain::checksum::{self, Checksum, ChecksumType};
 use saganak_domain::download::{Download, DownloadId, ErrorKind, Failure, ResumeSupport, Status, StorageTarget};
 use saganak_domain::log::{LogCategory, LogLevel};
 use saganak_domain::network::NetworkState;
+use saganak_domain::queues::WhenDone;
 use saganak_domain::request::RequestOptions;
 use saganak_domain::settings::{DeleteMode, Settings};
 use saganak_domain::site_rules;
@@ -83,6 +84,7 @@ pub(crate) struct Inner {
     pub stream_views: Mutex<HashMap<DownloadId, Arc<StreamTracks>>>,
     timers: Mutex<HashMap<DownloadId, AbortHandle>>,
     closing: AtomicBool,
+    when_done: Mutex<WhenDone>,
 }
 
 /// Queue, concurrency, retries, waiting for the network and scheduling. Each running download is its own task; the
@@ -172,6 +174,7 @@ impl DownloadService {
             pump_lock: tokio::sync::Mutex::new(()),
             live: watch::Sender::new(BTreeMap::new()),
             active_ids: watch::Sender::new(BTreeSet::new()),
+            when_done: Mutex::new(WhenDone::Nothing),
             events,
             stream_orders: Mutex::default(),
             stream_views: Mutex::default(),
@@ -463,6 +466,23 @@ impl DownloadService {
             inner.notifier.cancel(id);
         }
         inner.pump();
+    }
+
+    /// What happens once every download has finished; it is done once, then reset.
+    pub fn set_when_done(&self, action: WhenDone) {
+        *lock(&self.inner.when_done) = action;
+    }
+
+    pub fn when_done(&self) -> WhenDone {
+        *lock(&self.inner.when_done)
+    }
+
+    /// Moves downloads to a named queue, or the main one with `None`.
+    pub fn set_queue(&self, ids: &[DownloadId], queue: Option<&str>) {
+        for id in ids {
+            self.inner.repo.update(*id, |d| d.queue = queue.map(str::to_owned));
+        }
+        self.inner.pump();
     }
 
     /// An unfinished download that `url` is likely a fresh link for: one stopped by an expired link first, then any
@@ -978,7 +998,15 @@ impl Inner {
         if self.closing.load(Ordering::SeqCst) {
             return;
         }
-        let max = usize::from(self.settings().max_concurrent.max(1));
+        let settings = self.settings();
+        let max = usize::from(settings.max_concurrent.max(1));
+        let line = |d: &Download| settings.queues.iter().find(|q| d.queue.as_ref() == Some(&q.name));
+        let mut busy: HashMap<Option<String>, usize> = HashMap::new();
+        for id in lock(&self.running).keys() {
+            if let Some(d) = self.repo.get(*id) {
+                *busy.entry(line(&d).map(|q| q.name.clone())).or_default() += 1;
+            }
+        }
         let mut queued: Vec<Download> = {
             let running = lock(&self.running);
             self.repo
@@ -990,9 +1018,16 @@ impl Inner {
         queued.sort_by_key(|d| (d.created_at, d.id));
         let mut launched = Vec::new();
         for d in queued {
-            if lock(&self.running).len() >= max {
-                break;
+            let queue = line(&d);
+            let limit = queue.map_or(max, |q| usize::from(q.max_concurrent.max(1)));
+            if queue.is_some_and(|q| q.paused) {
+                continue;
             }
+            let count = busy.entry(queue.map(|q| q.name.clone())).or_default();
+            if *count >= limit {
+                continue;
+            }
+            *count += 1;
             launched.push(self.launch(d.id));
         }
         self.publish_active();
@@ -1038,13 +1073,41 @@ impl Inner {
 
     fn publish_active(&self) {
         let ids: BTreeSet<DownloadId> = lock(&self.running).keys().copied().collect();
+        let mut emptied = false;
         self.active_ids.send_if_modified(|current| {
             let changed = *current != ids;
             if changed {
+                emptied = ids.is_empty();
                 current.clone_from(&ids);
             }
             changed
         });
+        if emptied && !self.work_left() {
+            let action = std::mem::replace(&mut *lock(&self.when_done), WhenDone::Nothing);
+            if action != WhenDone::Nothing {
+                self.log.say(
+                    LogLevel::Info,
+                    LogCategory::Queue,
+                    None,
+                    "log_all_done",
+                    &[&action.as_str()],
+                    None,
+                );
+                let _ = self.events.send(ServiceEvent::AllDone(action));
+            }
+        }
+    }
+
+    /// Whether a queued download could still start: one in the main queue or a running named queue.
+    fn work_left(&self) -> bool {
+        let settings = self.settings();
+        self.repo.all().iter().any(|d| {
+            d.status == Status::Queued
+                && !settings
+                    .queues
+                    .iter()
+                    .any(|q| q.paused && d.queue.as_ref() == Some(&q.name))
+        })
     }
 
     pub async fn stop_and_wait(&self, id: DownloadId) {

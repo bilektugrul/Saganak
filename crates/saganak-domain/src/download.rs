@@ -180,6 +180,8 @@ pub struct Download {
     pub active_ms: u64,
     /// Other addresses the user gave for the same file; used once they prove to serve the same bytes.
     pub mirrors: Vec<String>,
+    /// The named queue it waits in; `None` for the main one.
+    pub queue: Option<String>,
 }
 
 impl Download {
@@ -253,6 +255,7 @@ impl Download {
             finished_at: None,
             active_ms: 0,
             mirrors: Vec::new(),
+            queue: None,
         }
     }
 

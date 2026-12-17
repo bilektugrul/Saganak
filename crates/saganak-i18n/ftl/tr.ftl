@@ -109,3 +109,4 @@ notify_review = { $a1 }: { $a2 } parça inemedi. Kontrol edip birleştirmeyi ona
 notify_checksum = { $a1 } indirildi, ancak özet uyuşmuyor
 notify_paused = İndirmeler duraklatıldı
 notify_paused_text = Bekleyen indirmeler var. Sağanak'ı açmak için tıklayın.
+log_all_done = Tüm indirmeler bitti · { $a1 }
