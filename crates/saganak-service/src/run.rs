@@ -60,6 +60,7 @@ impl StreamTracks {
 pub(crate) enum Active {
     File(Arc<SegmentedDownloader>),
     Stream(Arc<StreamTracks>),
+    Zip(Arc<crate::zip::ZipProgress>),
 }
 
 impl Active {
@@ -67,6 +68,7 @@ impl Active {
         match self {
             Self::File(d) => d.downloaded_bytes(),
             Self::Stream(s) => s.downloaders.iter().map(|d| d.downloaded_bytes()).sum(),
+            Self::Zip(z) => z.downloaded.load(std::sync::atomic::Ordering::Relaxed),
         }
     }
 
@@ -74,6 +76,7 @@ impl Active {
         match self {
             Self::File(d) => d.total_bytes(),
             Self::Stream(s) => s.downloaders.iter().map(|d| d.total_bytes()).sum(),
+            Self::Zip(z) => Some(z.total),
         }
     }
 
@@ -81,6 +84,7 @@ impl Active {
         match self {
             Self::File(d) => d.connection_count(),
             Self::Stream(s) => s.downloaders.iter().map(|d| d.connection_count()).sum(),
+            Self::Zip(_) => 1,
         }
     }
 
@@ -93,6 +97,7 @@ impl Active {
                 .map(|d| usize::from(d.server_connection_limit()))
                 .max()
                 .unwrap_or(0),
+            Self::Zip(_) => 0,
         }
     }
 
@@ -115,6 +120,7 @@ impl Active {
                 .enumerate()
                 .map(|(i, info)| (i as u64, info))
                 .collect(),
+            Self::Zip(_) => Vec::new(),
         }
     }
 }

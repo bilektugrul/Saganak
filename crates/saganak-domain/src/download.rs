@@ -187,6 +187,8 @@ pub struct Download {
     pub queue: Option<String>,
     /// What the file becomes after downloading.
     pub output: crate::output::OutputSpec,
+    /// For a ZIP file: the entries to fetch and unpack, instead of the whole archive.
+    pub zip_pick: Vec<String>,
 }
 
 impl Download {
@@ -262,6 +264,7 @@ impl Download {
             mirrors: Vec::new(),
             queue: None,
             output: crate::output::OutputSpec::default(),
+            zip_pick: Vec::new(),
         }
     }
 

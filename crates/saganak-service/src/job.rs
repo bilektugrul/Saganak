@@ -343,6 +343,9 @@ impl Inner {
         if !d.probed {
             d = self.probe_download(d).await?;
         }
+        if !d.zip_pick.is_empty() {
+            return self.run_zip(run, d).await;
+        }
         let (d, stream) = self.detect_stream(d).await?;
         let d = self.prepare_part(d)?;
         let part = d.part_ref.clone().unwrap_or_default();
@@ -577,7 +580,7 @@ impl Inner {
             .unwrap_or(d))
     }
 
-    fn live_ticker(self: &Arc<Self>, run: &Arc<Run>) -> AbortOnDrop {
+    pub(crate) fn live_ticker(self: &Arc<Self>, run: &Arc<Run>) -> AbortOnDrop {
         let (inner, run) = (Arc::clone(self), Arc::clone(run));
         AbortOnDrop(tokio::spawn(async move {
             loop {
@@ -1023,7 +1026,7 @@ impl Inner {
                     .map(|d| d.merge_progress())
                     .fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1)),
             ),
-            Active::File(_) => None,
+            Active::File(_) | Active::Zip(_) => None,
         };
         let now = u64::try_from(now_ms()).unwrap_or(0);
         let mut s = run.lock();

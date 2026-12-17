@@ -120,3 +120,6 @@ update_failed = Could not check for updates: { $a1 }
 log_converting = Making the { $a1 } file with ffmpeg
 log_cover_failed = The cover picture could not be downloaded; the file has none
 log_convert_skipped = The file is not on a local disk, so it was kept as it is
+log_zip_pick = Unpacking { $a1 } files from the archive ({ $a2 })
+log_zip_skipped = Left out { $a1 }: its path leads outside the folder
+log_zip_done = Unpacked { $a1 } files · { $a2 } · { $a3 }

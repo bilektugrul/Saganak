@@ -10,6 +10,7 @@ use saganak_domain::download::{Download, DownloadId, ErrorKind, Status, StorageK
 use saganak_domain::log::LogFilter;
 use saganak_domain::network::{NetType, NetworkState};
 use saganak_domain::output::{Clip, Container};
+use saganak_domain::request::RequestOptions;
 use saganak_domain::settings::{DeleteMode, Settings};
 use saganak_domain::site_rules::{RuleFolder, SiteRule};
 use saganak_engine::now_ms;
@@ -1013,4 +1014,95 @@ async fn downloads_an_ftp_link() {
     let done = wait_status(&app, id, Status::Completed).await;
     assert_eq!(done.total_bytes, Some(1_500_000));
     assert_eq!(std::fs::read(out.join("disk.img")).unwrap(), data);
+}
+
+/// A ZIP with each `(name, data, deflate)` entry.
+fn make_zip(entries: &[(&str, &[u8], bool)]) -> Vec<u8> {
+    use std::io::Write;
+    let mut out = Vec::new();
+    let mut central = Vec::new();
+    for (name, data, deflate) in entries {
+        let packed = if *deflate {
+            let mut e = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::default());
+            e.write_all(data).unwrap();
+            e.finish().unwrap()
+        } else {
+            data.to_vec()
+        };
+        let crc = crc32fast::hash(data);
+        let method: u16 = if *deflate { 8 } else { 0 };
+        let offset = u32::try_from(out.len()).unwrap();
+        let sizes = |v: &mut Vec<u8>| {
+            v.extend(crc.to_le_bytes());
+            v.extend(u32::try_from(packed.len()).unwrap().to_le_bytes());
+            v.extend(u32::try_from(data.len()).unwrap().to_le_bytes());
+        };
+        let name_len = u16::try_from(name.len()).unwrap();
+        out.extend(0x0403_4b50u32.to_le_bytes());
+        out.extend([20, 0, 0, 8]);
+        out.extend(method.to_le_bytes());
+        out.extend([0, 0, 0, 0]);
+        sizes(&mut out);
+        out.extend(name_len.to_le_bytes());
+        out.extend([3, 0]);
+        out.extend(name.as_bytes());
+        out.extend([0, 0, 0]);
+        out.extend(&packed);
+        central.extend(0x0201_4b50u32.to_le_bytes());
+        central.extend([20, 0, 20, 0, 0, 8]);
+        central.extend(method.to_le_bytes());
+        central.extend([0, 0, 0, 0]);
+        sizes(&mut central);
+        central.extend(name_len.to_le_bytes());
+        central.extend([0u8; 12]);
+        central.extend(offset.to_le_bytes());
+        central.extend(name.as_bytes());
+    }
+    let cd_offset = u32::try_from(out.len()).unwrap();
+    let count = u16::try_from(entries.len()).unwrap();
+    out.extend(&central);
+    out.extend(0x0605_4b50u32.to_le_bytes());
+    out.extend([0, 0, 0, 0]);
+    out.extend(count.to_le_bytes());
+    out.extend(count.to_le_bytes());
+    out.extend(u32::try_from(central.len()).unwrap().to_le_bytes());
+    out.extend(cd_offset.to_le_bytes());
+    out.extend([0, 0]);
+    out
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn lists_a_zip_and_unpacks_only_the_chosen_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let big = sample_data(400_000);
+    let text = b"hello from inside the archive".repeat(500);
+    let archive = make_zip(&[
+        ("readme.txt", &text, true),
+        ("data/big.bin", &big, false),
+        ("data/skip.bin", &sample_data(300_000), true),
+        ("../evil.txt", b"no", false),
+    ]);
+    let server = FileServer::start().await;
+    server.put("/pack.zip", archive.clone());
+    let url = format!("{}/pack.zip", server.base());
+    let out = dir.path().join("out");
+    let app = start(dir.path(), ONLINE, |_| {});
+    let entries = app.service.list_zip(&url, &RequestOptions::default()).await.unwrap();
+    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    assert_eq!(names, ["readme.txt", "data/big.bin", "data/skip.bin", "../evil.txt"]);
+    assert_eq!(entries[1].size, 400_000);
+    server.reset_hits();
+    let mut d = item(&url, "pack.zip", &out);
+    d.zip_pick = vec!["readme.txt".into(), "data/big.bin".into(), "../evil.txt".into()];
+    let id = app.service.enqueue(vec![d])[0].id;
+    let done = wait_status(&app, id, Status::Completed).await;
+    assert_eq!(done.file_name, "pack");
+    assert_eq!(std::fs::read(out.join("pack").join("readme.txt")).unwrap(), text);
+    assert_eq!(
+        std::fs::read(out.join("pack").join("data").join("big.bin")).unwrap(),
+        big
+    );
+    assert!(!out.join("pack").join("data").join("skip.bin").exists());
+    assert!(!out.join("evil.txt").exists() && !dir.path().join("evil.txt").exists());
+    assert!(log_text(&app).await.contains("its path leads outside"));
 }

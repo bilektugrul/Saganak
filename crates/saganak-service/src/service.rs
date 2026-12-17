@@ -91,7 +91,7 @@ pub(crate) struct Inner {
 /// interface talks to it only through these methods and the announced events.
 #[derive(Clone)]
 pub struct DownloadService {
-    inner: Arc<Inner>,
+    pub(crate) inner: Arc<Inner>,
 }
 
 pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {

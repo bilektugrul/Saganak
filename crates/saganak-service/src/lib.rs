@@ -16,6 +16,7 @@ mod service;
 mod stats;
 mod stream;
 mod update;
+mod zip;
 
 pub use backup::BackupError;
 pub use checksum::compute as compute_checksum;

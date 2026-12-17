@@ -4869,6 +4869,7 @@ version = "0.5.0"
 dependencies = [
  "brotli-decompressor",
  "bytes",
+ "crc32fast",
  "flate2",
  "futures-util",
  "httpdate",
@@ -4897,6 +4898,7 @@ dependencies = [
 name = "saganak-service"
 version = "0.5.0"
 dependencies = [
+ "crc32fast",
  "flate2",
  "jiff",
  "md-5",

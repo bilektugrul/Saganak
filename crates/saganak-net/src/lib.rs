@@ -7,6 +7,7 @@ mod error;
 mod ftp;
 pub mod headers;
 mod probe;
+pub mod zip;
 
 pub use client::{ClientConfig, HttpClient, ProxyChoice, ProxyLookup, RangeRequest, Request, Response};
 pub use decode::{Decoder, Encoding};

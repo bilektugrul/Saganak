@@ -120,3 +120,6 @@ update_failed = Güncellemeler denetlenemedi: { $a1 }
 log_converting = ffmpeg ile { $a1 } dosyası hazırlanıyor
 log_cover_failed = Kapak resmi indirilemedi; dosyada kapak yok
 log_convert_skipped = Dosya yerel bir diskte olmadığı için olduğu gibi bırakıldı
+log_zip_pick = Arşivden { $a1 } dosya açılıyor ({ $a2 })
+log_zip_skipped = { $a1 } atlandı: yolu klasörün dışına çıkıyor
+log_zip_done = { $a1 } dosya açıldı · { $a2 } · { $a3 }

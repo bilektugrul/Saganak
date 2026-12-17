@@ -9,7 +9,7 @@ use saganak_domain::network::{NetType, NetworkRule};
 
 use crate::{Database, Result};
 
-const COLUMNS: [&str; 38] = [
+const COLUMNS: [&str; 39] = [
     "url",
     "final_url",
     "file_name",
@@ -48,6 +48,7 @@ const COLUMNS: [&str; 38] = [
     "queue",
     "own_folder",
     "output",
+    "zip_pick",
 ];
 
 pub struct Downloads<'a> {
@@ -152,6 +153,11 @@ fn fields(d: &Download) -> Result<Vec<Box<dyn ToSql>>> {
     } else {
         Some(serde_json::to_string(&d.output)?)
     };
+    let zip_pick = if d.zip_pick.is_empty() {
+        None
+    } else {
+        Some(serde_json::to_string(&d.zip_pick)?)
+    };
     let checksum = d.checksum.as_ref();
     let failure = d.failure.as_ref();
     Ok(vec![
@@ -193,6 +199,7 @@ fn fields(d: &Download) -> Result<Vec<Box<dyn ToSql>>> {
         Box::new(d.queue.clone()),
         Box::new(d.storage.own_folder),
         Box::new(output),
+        Box::new(zip_pick),
     ])
 }
 
@@ -261,6 +268,7 @@ fn from_row(row: &Row<'_>) -> rusqlite::Result<Download> {
             .map_or_default(|m| m.lines().filter(|l| !l.trim().is_empty()).map(str::to_owned).collect()),
         queue: row.get(36)?,
         output: parse_json(row, 38)?.unwrap_or_default(),
+        zip_pick: parse_json(row, 39)?.unwrap_or_default(),
     })
 }
 
