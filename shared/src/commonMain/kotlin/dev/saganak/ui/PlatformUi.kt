@@ -54,6 +54,10 @@ interface PlatformUi {
     @Composable
     fun rememberFilePicker(onPicked: (String, Boolean) -> Unit): () -> Unit
 
+    /** Launchers that save `text()` to a file the user names, and read back a file the user picks. */
+    @Composable
+    fun rememberBackupFiles(text: () -> String, onSaved: (Boolean) -> Unit, onRead: (String) -> Unit): Pair<() -> Unit, () -> Unit>
+
     @Composable
     fun LocationChooser(hideDefault: Boolean, onChosen: (StorageKind, String?) -> Unit, onDismiss: () -> Unit)
 

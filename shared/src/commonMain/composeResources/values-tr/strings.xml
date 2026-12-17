@@ -679,4 +679,11 @@
     <string name="settings_own_dirs">Her indirmeye ayrı klasör</string>
     <string name="settings_own_dirs_desc">Her dosyayı kendi adında bir klasöre koyar; indirme başına değiştirilebilir</string>
     <string name="add_own_folder">Dosya adında bir klasöre koy</string>
+    <string name="backup_title">Yedek</string>
+    <string name="backup_desc">Ayarları ve indirme listesini bir dosyaya kaydedin ya da bir dosyadan geri getirin. Listede zaten olan indirmeler atlanır; bitmemiş olanlar duraklatılmış olarak gelir ve baştan başlar.</string>
+    <string name="backup_export">Yedeği dışa aktar</string>
+    <string name="backup_import">Yedeği içe aktar</string>
+    <string name="backup_saved">Yedek kaydedildi</string>
+    <string name="backup_failed">Yedek kaydedilemedi ya da okunamadı</string>
+    <string name="backup_restored">Yedek geri yüklendi · %1$d indirme eklendi</string>
 </resources>

@@ -59,6 +59,11 @@ class DownloadController private constructor() : Listener, SettingsSource {
     private val _whenDone = MutableStateFlow("NOTHING")
     val whenDone: StateFlow<String> = _whenDone
 
+    fun exportBackup(): String = core.exportBackup()
+
+    /** Downloads added, or the reason the file was refused. */
+    fun importBackup(text: String): Result<Int> = runCatching { core.importBackup(text).toInt() }
+
     fun setWhenDone(action: String) {
         _whenDone.value = action
         core.setWhenDone(action)

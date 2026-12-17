@@ -197,6 +197,21 @@ class AndroidPlatformUi(
     }
 
     @Composable
+    override fun rememberBackupFiles(text: () -> String, onSaved: (Boolean) -> Unit, onRead: (String) -> Unit): Pair<() -> Unit, () -> Unit> {
+        val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+            if (uri != null) {
+                onSaved(runCatching { activity.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text().toByteArray()) } }.isSuccess)
+            }
+        }
+        val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                runCatching { activity.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() } }.onSuccess(onRead)
+            }
+        }
+        return Pair({ save.launch("saganak-backup.json") }, { open.launch(arrayOf("application/json", "*/*")) })
+    }
+
+    @Composable
     override fun LocationChooser(hideDefault: Boolean, onChosen: (StorageKind, String?) -> Unit, onDismiss: () -> Unit) {
         LocationChooserDialog(storage, hideDefault, onChosen, onDismiss)
     }

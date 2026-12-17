@@ -1,5 +1,8 @@
 package dev.saganak.ui
 
+import org.jetbrains.compose.resources.getString
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import dev.saganak.data.DownloadQueue
 import dev.saganak.resources.*
 import dev.saganak.resources.Res
@@ -576,6 +579,24 @@ private fun StorageSection(vm: MainViewModel, s: Settings) {
     }
     ToggleRow(stringResource(Res.string.settings_own_dirs), s.ownFolders, stringResource(Res.string.settings_own_dirs_desc)) { v ->
         vm.updateSettings { it.copy(ownFolders = v) }
+    }
+    val scope = rememberCoroutineScope()
+    val (saveBackup, openBackup) = platform.rememberBackupFiles(
+        text = { vm.exportBackup() },
+        onSaved = { ok -> scope.launch { platform.toast(getString(if (ok) Res.string.backup_saved else Res.string.backup_failed)) } },
+        onRead = { text ->
+            scope.launch {
+                vm.importBackup(text)
+                    .onSuccess { n -> platform.toast(getString(Res.string.backup_restored, n)) }
+                    .onFailure { e -> platform.toast(e.message ?: getString(Res.string.backup_failed)) }
+            }
+        },
+    )
+    Label(stringResource(Res.string.backup_title))
+    Text(stringResource(Res.string.backup_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = saveBackup) { Text(stringResource(Res.string.backup_export)) }
+        OutlinedButton(onClick = openBackup) { Text(stringResource(Res.string.backup_import)) }
     }
     Label(stringResource(Res.string.settings_conflict))
     Segmented(

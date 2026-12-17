@@ -333,6 +333,18 @@ impl Core {
     }
 
     /// Web addresses in `text` usable as other sources for the download of `url`.
+    pub fn export_backup(&self) -> String {
+        self.service.export_backup(true, true)
+    }
+
+    /// Restores a backup; the number of downloads added, or the reason it was refused.
+    pub fn import_backup(&self, text: String) -> Result<u32, HostError> {
+        self.service
+            .import_backup(&text, true, true)
+            .map(|n| u32::try_from(n).unwrap_or(u32::MAX))
+            .map_err(|e| HostError::Failed { reason: e.to_string() })
+    }
+
     pub fn set_when_done(&self, action: String) {
         self.service
             .set_when_done(action.parse().unwrap_or(saganak_domain::queues::WhenDone::Nothing));

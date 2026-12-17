@@ -668,4 +668,11 @@
     <string name="settings_own_dirs">A folder for each download</string>
     <string name="settings_own_dirs_desc">Put each file in a folder named after it; can be changed per download</string>
     <string name="add_own_folder">Put it in a folder named after the file</string>
+    <string name="backup_title">Backup</string>
+    <string name="backup_desc">Save the settings and the download list to a file, or bring them back from one. Downloads already in the list are skipped; unfinished ones come back paused and start over.</string>
+    <string name="backup_export">Export backup</string>
+    <string name="backup_import">Import backup</string>
+    <string name="backup_saved">Backup saved</string>
+    <string name="backup_failed">The backup could not be saved or read</string>
+    <string name="backup_restored">Backup restored · %1$d downloads added</string>
 </resources>

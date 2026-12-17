@@ -162,6 +162,8 @@ class MainViewModel(
     val allDone get() = controller.allDone
     val whenDone get() = controller.whenDone
     fun setWhenDone(action: String) = controller.setWhenDone(action)
+    fun exportBackup() = controller.exportBackup()
+    fun importBackup(text: String) = controller.importBackup(text)
     fun pauseAll() = pause(all.value.filter { it.status.canPause }.map { it.id })
     fun resumeAll() { controller.start(); controller.resumeAll() }
 
