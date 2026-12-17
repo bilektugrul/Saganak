@@ -45,6 +45,26 @@ impl Media {
     pub fn is_ts(&self) -> bool {
         self.extension == "ts"
     }
+
+    /// Keeps only the segments that overlap `start..end` (seconds) and returns where the first kept one starts, so
+    /// the cut inside it can be made after joining. A single-file track is kept whole.
+    pub fn clip(&mut self, start: f64, end: f64) -> f64 {
+        if self.segments.len() <= 1 {
+            return 0.0;
+        }
+        let mut at = 0.0;
+        let mut first = None;
+        self.segments.retain(|segment| {
+            let (from, to) = (at, at + segment.duration);
+            at = to;
+            let keep = to > start && from < end;
+            if keep && first.is_none() {
+                first = Some(from);
+            }
+            keep
+        });
+        first.unwrap_or(0.0)
+    }
 }
 
 /// `bandwidth` (bit/s) and `resolution` ("1920x1080") when the playlist states them.
@@ -112,6 +132,14 @@ impl Stream {
 
     pub fn needs_mux(&self) -> bool {
         !self.audio.is_empty() || !self.subtitles.is_empty()
+    }
+
+    /// Cuts every track down to the segments around `start..end` (seconds); returns where each track (video
+    /// first, then audio) now starts.
+    pub fn clip(&mut self, start: f64, end: f64) -> Vec<f64> {
+        let mut offsets = vec![self.video.media.clip(start, end)];
+        offsets.extend(self.audio.iter_mut().map(|t| t.media.clip(start, end)));
+        offsets
     }
 
     pub fn extension(&self) -> &str {
@@ -198,6 +226,46 @@ impl StreamProgress {
 
 #[cfg(test)]
 mod tests {
+    fn media(durations: &[f64]) -> Media {
+        Media {
+            segments: durations
+                .iter()
+                .enumerate()
+                .map(|(i, d)| Segment {
+                    url: format!("s{i}.ts"),
+                    duration: *d,
+                    sequence: i as u64,
+                    key: None,
+                    range: None,
+                })
+                .collect(),
+            end_list: true,
+            init: None,
+            extension: "ts".into(),
+            mirrors: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn clips_to_the_segments_around_a_part() {
+        let mut m = media(&[10.0; 12]);
+        let offset = m.clip(25.0, 65.0);
+        assert_eq!(offset, 20.0);
+        assert_eq!(
+            m.segments.iter().map(|s| s.url.as_str()).collect::<Vec<_>>(),
+            ["s2.ts", "s3.ts", "s4.ts", "s5.ts", "s6.ts"]
+        );
+        assert!((m.duration() - 50.0).abs() < f64::EPSILON);
+
+        let mut edge = media(&[10.0; 3]);
+        assert_eq!(edge.clip(10.0, 20.0), 10.0);
+        assert_eq!(edge.segments.len(), 1);
+
+        let mut whole = media(&[600.0]);
+        assert_eq!(whole.clip(100.0, 200.0), 0.0);
+        assert_eq!(whole.segments.len(), 1);
+    }
+
     use super::*;
 
     #[test]
