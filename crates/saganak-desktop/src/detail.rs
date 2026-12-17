@@ -234,6 +234,11 @@ fn parts(d: &Download, live: Option<&LiveStats>, now: Instant, f: &Formats<'_>) 
     p.done_bytes = format::bytes(done_bytes, f.decimal);
     let single = d.probed && (d.resume_support != ResumeSupport::Supported || d.total_bytes.is_none());
     let throttled = live.is_some_and(|l| l.range_throttled);
+    if d.stream.is_some()
+        && let Some(l) = live
+    {
+        p.receiving = l.connections;
+    }
     p.connections = if single || throttled {
         1
     } else {
@@ -363,7 +368,9 @@ pub fn build(d: &Download, live: Option<&LiveStats>, f: &Formats<'_>, now: Insta
         }),
         merge: live.and_then(|l| l.merge.as_ref()).map(|m| merge(m, f)),
         parts: parts(d, live, now, f),
-        server_limit: live.map_or(0, |l| i32::try_from(l.server_limit).unwrap_or(0)),
+        server_limit: live
+            .filter(|l| l.server_limit < usize::from(d.connections))
+            .map_or(0, |l| i32::try_from(l.server_limit).unwrap_or(0)),
         range_throttled: live.is_some_and(|l| l.range_throttled),
         http_code: http_code_of(&reply).map_or(0, i32::from),
         reply,

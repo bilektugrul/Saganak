@@ -169,6 +169,7 @@ impl Inner {
         let (network, gate_task) = self.network_gate(run);
         run.lock().network_gate = Some(gate_task);
         let all: Arc<OnceLock<Vec<Arc<StreamDownloader>>>> = Arc::default();
+        let slots = Arc::new(tokio::sync::Semaphore::new(usize::from(connections.max(1))));
         let downloaders: Vec<Arc<StreamDownloader>> = tracks
             .iter()
             .enumerate()
@@ -185,6 +186,7 @@ impl Inner {
                     throttles: vec![Arc::clone(&run.throttle), Arc::clone(&self.global_throttle)],
                     network: Some(network.clone()),
                     gate_for: Arc::clone(&gate_for),
+                    slots: Some(Arc::clone(&slots)),
                     ..StreamOptions::new(connections, Self::with_suffix(base, &format!(".s{i}")))
                 };
                 let hooks = self.track_hooks(run, d, i, &progress, &all);

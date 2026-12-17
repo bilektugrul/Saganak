@@ -89,6 +89,8 @@ pub struct StreamOptions {
     pub gate_for: GateFor,
     /// Gives up when request limits let no segment through for this long.
     pub give_up_after: Duration,
+    /// Requests in flight across every track of one download; without it each track counts on its own.
+    pub slots: Option<Arc<tokio::sync::Semaphore>>,
 }
 
 impl StreamOptions {
@@ -105,6 +107,7 @@ impl StreamOptions {
             max_retries: 8,
             gate_for: Arc::new(move |_| Arc::clone(&gate)),
             give_up_after: Duration::from_mins(15),
+            slots: None,
         }
     }
 }
@@ -772,6 +775,7 @@ impl Inner {
             if index.is_some() && !self.media.mirrors.is_empty() && gate.take_recovered() {
                 self.emit(&EngineEvent::MirrorRecovered { host: host.clone() });
             }
+            let slot = self.slot().await;
             let permit = match index {
                 Some(i) => Some(gate.acquire(i as u64).await),
                 None => None,
@@ -855,8 +859,15 @@ impl Inner {
             };
             drop(guard);
             drop(permit);
+            drop(slot);
             tokio::time::sleep(retry_in).await;
         }
+    }
+
+    /// A place among the download's requests in flight, when its tracks share them.
+    async fn slot(&self) -> Option<tokio::sync::OwnedSemaphorePermit> {
+        let slots = Arc::clone(self.options.slots.as_ref()?);
+        slots.acquire_owned().await.ok()
     }
 
     fn report_limit(&self, url: &str, gate: &RateGate, wait: u64, message: String) {
