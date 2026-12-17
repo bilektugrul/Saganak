@@ -9,6 +9,7 @@ use saganak_domain::download::{
     Download, DownloadId, ErrorKind, Failure, NetworkChoice, ResumeSupport, Status, StorageKind, StorageTarget,
 };
 use saganak_domain::network::{NetType, NetworkRule};
+use saganak_domain::output::{ChapterMode, Clip, Container, OutputSpec};
 use saganak_domain::request::{RequestOptions, StreamChoice, Subtitle};
 use saganak_domain::segments::SegmentState;
 use saganak_service::{LiveStats, MergeProgress, StreamTrackView, ThreadStats};
@@ -130,6 +131,59 @@ impl From<FfiStreamChoice> for StreamChoice {
     }
 }
 
+/// How the file comes out: container (`"MP4"`, …; none keeps the source's), a part in milliseconds, subtitles
+/// beside the file, chapters left out, a cover picture.
+#[derive(Clone, Debug, Default, uniffi::Record)]
+pub struct FfiOutput {
+    pub container: Option<String>,
+    pub audio_bitrate: Option<u32>,
+    pub clip_start_ms: Option<u64>,
+    pub clip_end_ms: Option<u64>,
+    pub precise: bool,
+    pub separate_subtitles: bool,
+    pub drop_chapters: bool,
+    pub cover_url: Option<String>,
+}
+
+impl From<&OutputSpec> for FfiOutput {
+    fn from(o: &OutputSpec) -> Self {
+        Self {
+            container: o.container.map(|c| c.as_str().to_owned()),
+            audio_bitrate: o.audio_bitrate,
+            clip_start_ms: o.clip.map(|c| c.start_ms),
+            clip_end_ms: o.clip.map(|c| c.end_ms),
+            precise: o.clip.is_some_and(|c| c.precise),
+            separate_subtitles: o.separate_subtitles,
+            drop_chapters: o.chapters == ChapterMode::Drop,
+            cover_url: o.cover_url.clone(),
+        }
+    }
+}
+
+impl From<FfiOutput> for OutputSpec {
+    fn from(o: FfiOutput) -> Self {
+        Self {
+            container: o.container.as_deref().and_then(|c| Container::from_str(c).ok()),
+            audio_bitrate: o.audio_bitrate,
+            clip: match (o.clip_start_ms, o.clip_end_ms) {
+                (start, Some(end)) if end > start.unwrap_or(0) => Some(Clip {
+                    start_ms: start.unwrap_or(0),
+                    end_ms: end,
+                    precise: o.precise,
+                }),
+                _ => None,
+            },
+            separate_subtitles: o.separate_subtitles,
+            chapters: if o.drop_chapters {
+                ChapterMode::Drop
+            } else {
+                ChapterMode::Keep
+            },
+            cover_url: o.cover_url,
+        }
+    }
+}
+
 /// A download, field for field as the Kotlin interface shows it.
 #[derive(Clone, Debug, uniffi::Record)]
 pub struct FfiDownload {
@@ -175,6 +229,7 @@ pub struct FfiDownload {
     pub active_ms: i64,
     pub mirrors: Vec<String>,
     pub queue: Option<String>,
+    pub output: FfiOutput,
 }
 
 impl From<&Download> for FfiDownload {
@@ -225,6 +280,7 @@ impl From<&Download> for FfiDownload {
             active_ms: int(d.active_ms),
             mirrors: d.mirrors.clone(),
             queue: d.queue.clone(),
+            output: (&d.output).into(),
         }
     }
 }
@@ -291,6 +347,7 @@ impl From<FfiDownload> for Download {
         d.active_ms = uint(f.active_ms);
         d.mirrors = f.mirrors;
         d.queue = f.queue;
+        d.output = f.output.into();
         d
     }
 }
