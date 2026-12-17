@@ -147,6 +147,8 @@ class MainViewModel(
         viewModelScope.launch { controller.applyVerification(id, cookies, userAgent) }
     }
     fun restart(ids: Collection<Long>) = controller.restart(ids)
+    fun parseMirrors(url: String, text: String) = controller.parseMirrors(url, text)
+    fun setMirrors(id: Long, mirrors: List<String>) = controller.setMirrors(id, mirrors)
     val missing: StateFlow<Set<Long>> = controller.missing
     fun checkMissing() = controller.checkMissing()
     fun relocate(id: Long, fileRef: String, saf: Boolean) = controller.relocate(id, fileRef, saf)

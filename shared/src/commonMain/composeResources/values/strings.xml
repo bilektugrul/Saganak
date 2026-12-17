@@ -648,4 +648,9 @@
     <string name="action_remove_from_list">Remove from list</string>
     <string name="file_missing_title">The file was moved or deleted</string>
     <string name="file_missing_desc">It is no longer where it was saved. If you moved or renamed it, show where it is now; otherwise download it again.</string>
+    <string name="add_mirrors">Other sources (one link per line)</string>
+    <string name="add_mirrors_hint">Other addresses of the same file; each is used once it proves to serve the same bytes</string>
+    <string name="action_mirrors">Sources</string>
+    <string name="info_mirrors">Other sources</string>
+    <string name="mirrors_desc">Other addresses of the same file, one per line. Each is checked first: it is used only if it has the same size and the same bytes.</string>
 </resources>

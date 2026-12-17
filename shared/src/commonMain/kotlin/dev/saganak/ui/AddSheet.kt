@@ -148,6 +148,7 @@ class AddForm(settings: Settings, initial: AddRequest) {
     var startPaused by mutableStateOf(false)
     var checksumType by mutableStateOf<ChecksumType?>(null)
     var checksum by mutableStateOf("")
+    var mirrors by mutableStateOf("")
     val agents = settings.userAgents
     private val defaultIndex = agents.indexOfFirst { it.value == settings.effectiveUserAgent }
     var uaIndex by mutableStateOf(if (initial.options.userAgent != null || defaultIndex < 0) agents.size else defaultIndex)
@@ -281,6 +282,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
             val p = form.probe
             val stream = form.stream
             if (single && p != null) base.copy(
+                mirrors = if (stream == null) vm.parseMirrors(url, form.mirrors) else emptyList(),
                 finalUrl = p.finalUrl,
                 fileName = FileNames.sanitize(form.fileName.ifBlank { p.fileName }),
                 userNamed = form.nameEdited,
@@ -720,6 +722,15 @@ private fun AdvancedOptions(form: AddForm, single: Boolean) {
             placeholder = { Text("X-Token: abc") },
             minLines = 2, maxLines = 6, modifier = Modifier.fillMaxWidth(),
         )
+        if (single && form.stream == null) {
+            OutlinedTextField(
+                form.mirrors, { form.mirrors = it },
+                label = { Text(stringResource(Res.string.add_mirrors)) },
+                placeholder = { Text("https://mirror.example/file.iso") },
+                supportingText = { Text(stringResource(Res.string.add_mirrors_hint)) },
+                minLines = 2, maxLines = 6, modifier = Modifier.fillMaxWidth(),
+            )
+        }
         if (single) {
             OutlinedTextField(
                 value = form.checksum,

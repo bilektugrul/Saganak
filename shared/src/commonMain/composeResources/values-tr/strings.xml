@@ -659,4 +659,9 @@
     <string name="action_remove_from_list">Listeden kaldır</string>
     <string name="file_missing_title">Dosya taşınmış ya da silinmiş</string>
     <string name="file_missing_desc">Dosya kaydedildiği yerde değil. Taşıdıysanız ya da adını değiştirdiyseniz şimdiki yerini gösterin; değilse yeniden indirin.</string>
+    <string name="add_mirrors">Diğer kaynaklar (her satıra bir bağlantı)</string>
+    <string name="add_mirrors_hint">Aynı dosyanın başka adresleri; her biri aynı baytları verdiği doğrulanınca kullanılır</string>
+    <string name="action_mirrors">Kaynaklar</string>
+    <string name="info_mirrors">Diğer kaynaklar</string>
+    <string name="mirrors_desc">Aynı dosyanın başka adresleri, her satıra bir tane. Her biri önce denetlenir: yalnızca boyutu ve baytları aynıysa kullanılır.</string>
 </resources>

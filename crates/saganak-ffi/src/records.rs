@@ -172,6 +172,7 @@ pub struct FfiDownload {
     /// 0 while unfinished.
     pub finished_at: i64,
     pub active_ms: i64,
+    pub mirrors: Vec<String>,
 }
 
 impl From<&Download> for FfiDownload {
@@ -219,6 +220,7 @@ impl From<&Download> for FfiDownload {
             created_at: d.created_at,
             finished_at: d.finished_at.unwrap_or(0),
             active_ms: int(d.active_ms),
+            mirrors: d.mirrors.clone(),
         }
     }
 }
@@ -282,6 +284,7 @@ impl From<FfiDownload> for Download {
         d.scheduled_at = (f.scheduled_at > 0).then_some(f.scheduled_at);
         d.finished_at = (f.finished_at > 0).then_some(f.finished_at);
         d.active_ms = uint(f.active_ms);
+        d.mirrors = f.mirrors;
         d
     }
 }

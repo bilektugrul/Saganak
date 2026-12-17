@@ -147,6 +147,12 @@ class DownloadController private constructor() : Listener, SettingsSource {
     fun resume(ids: Collection<Long>) = core.resume(ids.toList())
     fun resumeAll() = core.resumeAll()
 
+    fun parseMirrors(url: String, text: String): List<String> = core.parseMirrors(url, text)
+
+    fun setMirrors(id: Long, mirrors: List<String>) {
+        scope.launch { core.setMirrors(id, mirrors) }
+    }
+
     fun restart(ids: Collection<Long>) {
         val list = ids.toList()
         scope.launch { core.restart(list) }

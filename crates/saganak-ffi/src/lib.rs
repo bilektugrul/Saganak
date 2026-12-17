@@ -325,6 +325,15 @@ impl Core {
             .map_err(Into::into)
     }
 
+    /// Web addresses in `text` usable as other sources for the download of `url`.
+    pub fn parse_mirrors(&self, url: String, text: String) -> Vec<String> {
+        saganak_domain::download::Download::new(url, "", 0).parse_mirrors(&text)
+    }
+
+    pub async fn set_mirrors(&self, id: i64, mirrors: Vec<String>) {
+        self.service.set_mirrors(DownloadId(id), mirrors).await;
+    }
+
     /// Finished downloads whose file was moved or deleted outside the app.
     pub async fn missing_files(&self) -> Vec<i64> {
         self.service.missing_files().await.into_iter().map(|id| id.0).collect()

@@ -124,6 +124,7 @@ fun DetailScreen(
     var refresh by remember { mutableStateOf(false) }
     var checksum by remember { mutableStateOf(false) }
     var limit by remember { mutableStateOf(false) }
+    var editMirrors by remember { mutableStateOf(false) }
     var confirmRestart by remember { mutableStateOf(false) }
     val missingIds by vm.missing.collectAsStateWithLifecycle()
     val missing = item != null && item.status == DownloadStatus.COMPLETED && item.id in missingIds
@@ -273,6 +274,9 @@ fun DetailScreen(
                     FilledTonalButton(onClick = { limit = true }) {
                         Icon(Icons.Outlined.Speed, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_limits))
                     }
+                    if (item.mimeType != Hls.MIME && item.mimeType != Dash.MIME) FilledTonalButton(onClick = { editMirrors = true }) {
+                        Icon(Icons.Outlined.Dns, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_mirrors))
+                    }
                 } else {
                     FilledTonalButton(onClick = { checksum = true }) {
                         Icon(Icons.Outlined.VerifiedUser, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_verify))
@@ -290,6 +294,7 @@ fun DetailScreen(
                     if (finalUrl != null && finalUrl != item.url) {
                         InfoRow(stringResource(Res.string.info_final_url), finalUrl, mono = true, onLongClick = { platform.copy(finalUrl) })
                     }
+                    if (item.mirrors.isNotEmpty()) InfoRow(stringResource(Res.string.info_mirrors), item.mirrors.joinToString("\n"), mono = true)
                     InfoRow(stringResource(Res.string.info_size), if (item.totalBytes >= 0) "${Format.bytes(item.totalBytes)} (${item.totalBytes} B)" else stringResource(Res.string.size_unknown))
                     InfoRow(stringResource(Res.string.info_type), item.mimeType ?: "—")
                     InfoRow(
@@ -340,7 +345,31 @@ fun DetailScreen(
         if (refresh) RefreshLinkDialog(vm, item) { refresh = false }
         if (checksum) ChecksumDialog(vm, item) { checksum = false }
         if (limit) LimitsDialog(vm, item) { limit = false }
+        if (editMirrors) MirrorsDialog(vm, item) { editMirrors = false }
     }
+}
+
+@Composable
+private fun MirrorsDialog(vm: MainViewModel, item: DownloadItem, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf(item.mirrors.joinToString("\n")) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.action_mirrors)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(Res.string.mirrors_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(
+                    text, { text = it }, label = { Text(stringResource(Res.string.add_mirrors)) },
+                    placeholder = { Text("https://mirror.example/file.iso") },
+                    minLines = 3, maxLines = 8, modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { vm.setMirrors(item.id, vm.parseMirrors(item.url, text)); onDismiss() }) { Text(stringResource(Res.string.action_apply)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
+    )
 }
 
 private fun formatDate(ms: Long): String = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(ms))
