@@ -204,6 +204,26 @@ impl Presenter {
         self.update_mini();
     }
 
+    /// Scales the windows to the interface size setting right away.
+    pub(super) fn apply_ui_scale(&self) {
+        let ui = f32::from(self.settings.borrow().ui_scale) / 100.0;
+        #[allow(clippy::cast_possible_truncation)]
+        let factor = crate::win::dpi::system_scale() as f32 * ui;
+        let rescale = |window: &slint::Window| {
+            if (window.scale_factor() - factor).abs() > 0.001 {
+                window.dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged { scale_factor: factor });
+            }
+        };
+        if let Some(w) = self.window() {
+            rescale(w.window());
+        }
+        DESKTOP.with_borrow(|d| {
+            if let Some(mini) = &d.mini {
+                rescale(mini.window());
+            }
+        });
+    }
+
     fn paint_mini(&self) {
         let system_dark = self.window().is_some_and(|w| w.get_system_dark());
         let s = self.settings.borrow();

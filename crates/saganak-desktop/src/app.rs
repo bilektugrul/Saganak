@@ -413,6 +413,7 @@ impl Presenter {
             apply_settings(&w, &self.settings.borrow());
         }
         self.apply_mini();
+        self.apply_ui_scale();
         self.apply_remote();
     }
 

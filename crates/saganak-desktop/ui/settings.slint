@@ -372,11 +372,6 @@ component Appearance inherits VerticalLayout {
             selected: SettingsState.ui-scale;
             picked(i) => { SettingsState.set-int("ui-scale", i); }
         }
-        Text {
-            text: @tr("Applied the next time Sağanak starts.");
-            color: Theme.on-surface-variant;
-            font-size: Type.body-small;
-        }
     }
     ToggleRow {
         title: @tr("Mini window");
