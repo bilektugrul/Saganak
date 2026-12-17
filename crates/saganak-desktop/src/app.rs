@@ -740,6 +740,13 @@ impl Presenter {
         bind!(a, on, on_search_page, |p| p.adding.search_page(p.decimal()));
         bind!(a, on, on_page_link_picked, |p| p.adding.page_link_picked(p.decimal()));
         bind!(a, on, on_later, |p| p.adding.later());
+        bind!(a, on, on_list_zip, |p| p.adding.list_zip(p.decimal()));
+        bind!(a, on, on_toggle_zip, |p, i: i32, v: bool| p.adding.toggle_zip(
+            usize::try_from(i).unwrap_or(0),
+            v,
+            p.decimal()
+        ));
+        bind!(a, on, on_zip_all, |p, v: bool| p.adding.zip_all(v, p.decimal()));
     }
 
     fn connect_detail(w: &AppWindow, d: &DetailState<'_>, on: &On) {

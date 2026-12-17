@@ -282,6 +282,30 @@ fn render_add(app: &AppWindow, window: &MinimalSoftwareWindow) {
     a.set_file_name("file.bin".into());
     a.set_advanced(true);
     save(window, "add-file.png", 640, 1400);
+    a.set_advanced(false);
+    a.set_file_name("pack.zip".into());
+    a.set_single_reason(0);
+    a.set_resume(0);
+    a.set_zip_available(true);
+    a.set_zip_state(2);
+    a.set_zip_note("3 dosyadan 2 tanesi seçili (420 KB); bunlar arşivin adındaki klasöre açılır.".into());
+    a.set_zip_entries(ModelRc::new(VecModel::from(vec![
+        Pick {
+            text: "readme.txt · 14,6 KB".into(),
+            checked: true,
+        },
+        Pick {
+            text: "data/big.bin · 400 KB".into(),
+            checked: true,
+        },
+        Pick {
+            text: "data/skip.bin · 300 KB".into(),
+            checked: false,
+        },
+    ])));
+    save(window, "add-zip.png", 640, 1000);
+    a.set_zip_available(false);
+    a.set_advanced(true);
     a.set_refresh_name("ubuntu-26.04-desktop-amd64.iso".into());
     save(window, "add-refresh.png", 640, 900);
     a.set_refresh_name(slint::SharedString::new());

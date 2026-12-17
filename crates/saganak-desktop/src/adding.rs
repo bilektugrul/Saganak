@@ -19,6 +19,7 @@ use saganak_stream::{Stream, VideoOption};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 mod output;
+mod zip;
 
 use crate::add::{self, Form, SingleReason};
 use crate::app::later;
@@ -86,6 +87,8 @@ struct State {
     formats: Vec<Container>,
     qualities: Vec<VideoOption>,
     page_links: Vec<String>,
+    zip_entries: Vec<saganak_net::zip::ZipEntry>,
+    zip_on: Vec<bool>,
     /// The bot check waiting for the browser, by its token.
     verifying: Option<String>,
     /// A stopped download the single link looks like a fresh address for.
@@ -112,6 +115,8 @@ impl Default for State {
             formats: Vec::new(),
             qualities: Vec::new(),
             page_links: Vec::new(),
+            zip_entries: Vec::new(),
+            zip_on: Vec::new(),
             verifying: None,
             refresh_for: None,
         }
@@ -274,6 +279,7 @@ impl AddView {
         a.set_subtitles(picks(std::iter::empty()));
         a.set_refresh_name(SharedString::new());
         a.set_qualities(ModelRc::new(VecModel::from(Vec::<SharedString>::new())));
+        self.reset_zip(&a, false);
         let mut s = self.state.borrow_mut();
         s.probe = None;
         s.stream = None;
@@ -356,6 +362,7 @@ impl AddView {
             audio: s.audio.clone(),
             subtitles: s.subtitles.clone(),
             output: self.output_spec(&a, &s),
+            zip_pick: self.zip_pick(),
         }
     }
 
@@ -437,6 +444,7 @@ impl AddView {
                 if !self.state.borrow().name_edited {
                     a.set_file_name(p.file_name.as_str().into());
                 }
+                self.reset_zip(&a, zip::is_zip(&p));
                 self.state.borrow_mut().probe = Some(p);
                 a.set_probe_state(3);
             }

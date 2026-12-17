@@ -135,6 +135,8 @@ pub struct Form {
     pub audio: Option<Vec<String>>,
     pub subtitles: Vec<Subtitle>,
     pub output: OutputSpec,
+    /// A ZIP's entries to fetch on their own; empty for the whole file.
+    pub zip_pick: Vec<String>,
 }
 
 impl Form {
@@ -177,6 +179,7 @@ impl Form {
             audio: None,
             subtitles: Vec::new(),
             output: OutputSpec::default(),
+            zip_pick: Vec::new(),
         }
     }
 
@@ -307,6 +310,7 @@ impl Form {
                     if let Some(p) = probe {
                         self.apply_probe(&mut d, p, stream);
                     }
+                    d.zip_pick.clone_from(&self.zip_pick);
                 }
                 d
             })

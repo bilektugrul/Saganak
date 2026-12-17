@@ -1,5 +1,6 @@
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
+import { ListView } from "std-widgets.slint";
 import { Icon, Button, ButtonKind, TextField, CheckRow, Slider, Dropdown, Spinner, Segmented } from "components.slint";
 
 /// One audio track or subtitle the user can tick.
@@ -110,6 +111,14 @@ export global AddState {
     callback format-picked();
     callback clip-edited();
     callback later();
+    // A ZIP's contents: 0 not listed, 1 listing, 2 listed, 3 could not be listed.
+    in property <bool> zip-available;
+    in property <int> zip-state;
+    in property <[Pick]> zip-entries;
+    in property <string> zip-note;
+    callback list-zip();
+    callback toggle-zip(int, bool);
+    callback zip-all(bool);
     out property <string> same-label: @tr("Same as the source");
     out property <string> auto-label: @tr("Automatic");
 }
@@ -245,6 +254,59 @@ component StreamCard inherits Rectangle {
             picks: AddState.subtitles;
             content: Theme.on-primary-container;
             toggled(i, on) => { AddState.toggle-subtitle(i, on); }
+        }
+    }
+}
+
+/// The files in a ZIP on the server; only the checked ones are downloaded and unpacked.
+component ZipCard inherits Rectangle {
+    border-radius: Theme.radius-medium;
+    border-width: 1px;
+    border-color: Theme.outline-variant;
+    height: col.preferred-height;
+    col := VerticalLayout {
+        padding: 16px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 10px;
+            Icon { source: Icons.archive-o; colorize: Theme.on-surface-variant; width: 20px; height: 20px; y: 2px; }
+            Text {
+                text: @tr("Archive contents");
+                color: Theme.on-surface;
+                font-size: Type.title-small;
+                font-weight: Type.medium;
+                horizontal-stretch: 1;
+            }
+            if AddState.zip-state == 0 || AddState.zip-state == 3: Button {
+                kind: ButtonKind.tonal;
+                text: @tr("Show the files");
+                clicked => { AddState.list-zip(); }
+            }
+            if AddState.zip-state == 1: Spinner { width: 20px; height: 20px; }
+            if AddState.zip-state == 2: Button {
+                kind: ButtonKind.text;
+                text: @tr("All");
+                clicked => { AddState.zip-all(true); }
+            }
+            if AddState.zip-state == 2: Button {
+                kind: ButtonKind.text;
+                text: @tr("None");
+                clicked => { AddState.zip-all(false); }
+            }
+        }
+        Text {
+            text: AddState.zip-state == 0 ? @tr("Pick files to download only them; Sağanak unpacks them into a folder named after the archive.") : AddState.zip-note;
+            color: AddState.zip-state == 3 ? Theme.error : Theme.on-surface-variant;
+            font-size: Type.body-small;
+            wrap: word-wrap;
+        }
+        if AddState.zip-state == 2: ListView {
+            height: min(AddState.zip-entries.length * 40px, 280px);
+            for e[i] in AddState.zip-entries: CheckRow {
+                text: e.text;
+                checked: e.checked;
+                toggled(on) => { AddState.toggle-zip(i, on); }
+            }
         }
     }
 }
@@ -540,7 +602,8 @@ export component AddDialog inherits Rectangle {
                     text <=> AddState.file-name;
                     edited => { AddState.name-edited(); }
                 }
-                if AddState.link-count == 1 && AddState.formats.length > 1: OutputCard { }
+                if AddState.link-count == 1 && AddState.zip-available: ZipCard { }
+                if AddState.link-count == 1 && AddState.formats.length > 1 && !AddState.zip-available: OutputCard { }
                 VerticalLayout {
                     HorizontalLayout {
                         spacing: 12px;

@@ -2389,3 +2389,23 @@ msgstr "Sonra"
 msgctxt "AddDialog"
 msgid "Download now"
 msgstr "Şimdi indir"
+
+msgctxt "ZipCard"
+msgid "Archive contents"
+msgstr "Arşivin içeriği"
+
+msgctxt "ZipCard"
+msgid "Show the files"
+msgstr "Dosyaları göster"
+
+msgctxt "ZipCard"
+msgid "All"
+msgstr "Tümü"
+
+msgctxt "ZipCard"
+msgid "None"
+msgstr "Hiçbiri"
+
+msgctxt "ZipCard"
+msgid "Pick files to download only them; Sağanak unpacks them into a folder named after the archive."
+msgstr "Yalnızca istediğiniz dosyaları seçip indirin; Sağanak onları arşivin adındaki bir klasöre açar."
