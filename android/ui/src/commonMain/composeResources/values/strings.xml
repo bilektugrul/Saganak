@@ -772,12 +772,25 @@
     <string name="diag_again">Check again</string>
     <string name="diag_check">Check connection</string>
     <string name="settings_servers">Server limits</string>
-    <string name="settings_servers_desc">When a server refuses requests (HTTP 429/503) or more connections, Sağanak remembers its limit and keeps to it in later downloads. Forget a server to start fresh with it.</string>
-    <string name="settings_servers_empty">Nothing learned yet</string>
     <string name="settings_servers_banned">Banned until %1$s</string>
-    <string name="settings_servers_connections">At most %1$d connections</string>
-    <string name="settings_servers_pace">One request every %1$s</string>
-    <string name="settings_servers_bounded">Serves files only in parts</string>
     <string name="settings_servers_forget">Forget</string>
     <string name="settings_servers_forget_all">Forget all</string>
+    <string name="settings_summary_servers">Request limits and bans servers set</string>
+    <string name="settings_servers_desc">When a server refuses requests (HTTP 429/503) or more connections, Sağanak remembers its limit and keeps to it in later downloads; the wait between requests shrinks again an hour after the last ban. Forget a server to start fresh with it.</string>
+    <string name="settings_servers_empty">No server has set a limit yet</string>
+    <string name="settings_servers_empty_desc">Servers that slow Sağanak down show up here.</string>
+    <string name="settings_servers_slowed">Slowed down</string>
+    <string name="settings_servers_connection_only">Connection limit only</string>
+    <string name="settings_servers_connections_label">Connections</string>
+    <string name="settings_servers_at_most">At most %1$d</string>
+    <string name="settings_servers_no_limit">No limit</string>
+    <string name="settings_servers_pace_label">Between requests</string>
+    <string name="settings_servers_no_wait">No wait</string>
+    <string name="settings_servers_files_label">Files</string>
+    <string name="settings_servers_parts">Only in parts</string>
+    <string name="settings_servers_whole">Whole</string>
+    <plurals name="settings_servers_count">
+        <item quantity="one">%1$d server</item>
+        <item quantity="other">%1$d servers</item>
+    </plurals>
 </resources>

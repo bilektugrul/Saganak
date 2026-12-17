@@ -43,6 +43,11 @@ import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
+import dev.saganak.core.ffi.FfiServerRecord
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Info
@@ -113,6 +118,7 @@ enum class SettingsCategory {
     STORAGE,
     NOTIFICATIONS,
     SITE_RULES,
+    SERVERS,
     PERMISSIONS,
     LOGS,
     ABOUT,
@@ -141,7 +147,7 @@ enum class SettingsCategory {
                 categorySubfolders = d.categorySubfolders, ownFolders = d.ownFolders, conflictPolicy = d.conflictPolicy,
             )
             NOTIFICATIONS -> settings.copy(notifyPerDownload = d.notifyPerDownload)
-            LOGS, SITE_RULES, PERMISSIONS, ABOUT -> null
+            LOGS, SITE_RULES, SERVERS, PERMISSIONS, ABOUT -> null
         }
     }
 
@@ -158,6 +164,7 @@ private fun SettingsCategory.titleRes() = when (this) {
     SettingsCategory.STORAGE -> Res.string.settings_storage
     SettingsCategory.NOTIFICATIONS -> Res.string.settings_notifications
     SettingsCategory.SITE_RULES -> Res.string.settings_site_rules
+    SettingsCategory.SERVERS -> Res.string.settings_servers
     SettingsCategory.PERMISSIONS -> Res.string.settings_permissions
     SettingsCategory.ABOUT -> Res.string.settings_about
 }
@@ -170,6 +177,7 @@ private fun SettingsCategory.summaryRes() = when (this) {
     SettingsCategory.STORAGE -> Res.string.settings_summary_storage
     SettingsCategory.NOTIFICATIONS -> Res.string.settings_summary_notifications
     SettingsCategory.SITE_RULES -> Res.string.settings_summary_site_rules
+    SettingsCategory.SERVERS -> Res.string.settings_summary_servers
     SettingsCategory.PERMISSIONS -> Res.string.settings_summary_permissions
     SettingsCategory.ABOUT -> Res.string.settings_summary_about
 }
@@ -182,6 +190,7 @@ private fun SettingsCategory.icon(): ImageVector = when (this) {
     SettingsCategory.STORAGE -> Icons.Outlined.Folder
     SettingsCategory.NOTIFICATIONS -> Icons.Outlined.Notifications
     SettingsCategory.SITE_RULES -> Icons.Outlined.Public
+    SettingsCategory.SERVERS -> Icons.Outlined.Dns
     SettingsCategory.PERMISSIONS -> Icons.Outlined.Shield
     SettingsCategory.ABOUT -> Icons.Outlined.Info
 }
@@ -253,10 +262,8 @@ fun SettingsCategoryScreen(vm: MainViewModel, category: SettingsCategory, onBack
                     ColorsSection(s, vm::updateSettings)
                 }
                 SettingsCategory.DOWNLOADS -> DownloadsSection(s, vm::updateSettings)
-                SettingsCategory.NETWORK -> {
-                    NetworkSection(s, vm::updateSettings)
-                    ServerLimitsRows(vm)
-                }
+                SettingsCategory.NETWORK -> NetworkSection(s, vm::updateSettings)
+                SettingsCategory.SERVERS -> ServerLimitsSection(vm)
                 SettingsCategory.STORAGE -> StorageSection(vm, s)
                 SettingsCategory.NOTIFICATIONS -> NotificationsSection(s, vm::updateSettings)
                 SettingsCategory.SITE_RULES -> SiteRulesSection(s, vm::updateSettings)
@@ -410,47 +417,96 @@ private fun DownloadsSection(s: Settings, update: Update) {
 }
 
 @Composable
-private fun ServerLimitsRows(vm: MainViewModel) {
+private fun ServerLimitsSection(vm: MainViewModel) {
     var servers by remember { mutableStateOf(vm.serverRecords()) }
     val colors = MaterialTheme.colorScheme
-    val time = remember { java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()) }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Label(stringResource(Res.string.settings_servers))
-        Text(stringResource(Res.string.settings_servers_desc), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-        if (servers.isEmpty()) {
-            Text(stringResource(Res.string.settings_servers_empty), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+    Text(stringResource(Res.string.settings_servers_desc), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+    if (servers.isEmpty()) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(Icons.Outlined.Dns, null, Modifier.size(40.dp), tint = colors.onSurfaceVariant)
+            Text(stringResource(Res.string.settings_servers_empty), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(Res.string.settings_servers_empty_desc), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
-        servers.forEach { r ->
-            val parts = buildList {
-                if (r.bannedUntil > 0) add(stringResource(Res.string.settings_servers_banned, time.format(java.util.Date(r.bannedUntil))))
-                if (r.connections.toInt() > 0) add(stringResource(Res.string.settings_servers_connections, r.connections.toInt()))
-                if (r.intervalMs.toLong() > 0) {
-                    val ms = r.intervalMs.toLong()
-                    add(stringResource(Res.string.settings_servers_pace, if (ms < 1000) "$ms ms" else durationText(ms / 1000)))
+        return
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(pluralStringResource(Res.plurals.settings_servers_count, servers.size, servers.size), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+        FilledTonalButton(onClick = {
+            vm.forgetServer(null)
+            servers = vm.serverRecords()
+        }) { Text(stringResource(Res.string.settings_servers_forget_all)) }
+    }
+    servers.forEach { r ->
+        ServerCard(r) {
+            vm.forgetServer(r.host)
+            servers = vm.serverRecords()
+        }
+    }
+}
+
+@Composable
+private fun ServerCard(r: FfiServerRecord, onForget: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val time = remember { java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()) }
+    val banned = r.bannedUntil > 0
+    val limited = banned || r.intervalMs.toLong() > 0
+    val (container, content) = when {
+        banned -> colors.errorContainer to colors.onErrorContainer
+        limited -> colors.tertiaryContainer to colors.onTertiaryContainer
+        else -> colors.secondaryContainer to colors.onSecondaryContainer
+    }
+    Card(colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(40.dp).clip(CircleShape).background(container), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.Dns, null, tint = content)
                 }
-                if (r.bounded) add(stringResource(Res.string.settings_servers_bounded))
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(r.host, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(r.host, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        parts.joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (r.bannedUntil > 0) colors.error else colors.onSurfaceVariant,
+                        when {
+                            banned -> stringResource(Res.string.settings_servers_banned, time.format(java.util.Date(r.bannedUntil)))
+                            limited -> stringResource(Res.string.settings_servers_slowed)
+                            else -> stringResource(Res.string.settings_servers_connection_only)
+                        },
+                        Modifier.clip(CircleShape).background(if (limited) container else colors.surfaceContainerHighest).padding(horizontal = 8.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (limited) content else colors.onSurfaceVariant,
                     )
                 }
-                TextButton(onClick = {
-                    vm.forgetServer(r.host)
-                    servers = vm.serverRecords()
-                }) { Text(stringResource(Res.string.settings_servers_forget)) }
+                IconButton(onClick = onForget) { Icon(Icons.Outlined.Delete, stringResource(Res.string.settings_servers_forget)) }
+            }
+            Row(Modifier.padding(start = 52.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                val ms = r.intervalMs.toLong()
+                ServerFact(
+                    stringResource(Res.string.settings_servers_connections_label),
+                    if (r.connections.toInt() > 0) stringResource(Res.string.settings_servers_at_most, r.connections.toInt()) else stringResource(Res.string.settings_servers_no_limit),
+                    Modifier.weight(1f),
+                )
+                ServerFact(
+                    stringResource(Res.string.settings_servers_pace_label),
+                    when {
+                        ms <= 0 -> stringResource(Res.string.settings_servers_no_wait)
+                        ms < 1000 -> "$ms ms"
+                        else -> durationText(ms / 1000)
+                    },
+                    Modifier.weight(1f),
+                )
+                ServerFact(
+                    stringResource(Res.string.settings_servers_files_label),
+                    stringResource(if (r.bounded) Res.string.settings_servers_parts else Res.string.settings_servers_whole),
+                    Modifier.weight(1f),
+                )
             }
         }
-        if (servers.size > 1) {
-            TextButton(onClick = {
-                vm.forgetServer(null)
-                servers = vm.serverRecords()
-            }) { Text(stringResource(Res.string.settings_servers_forget_all)) }
-        }
+    }
+}
+
+@Composable
+private fun ServerFact(label: String, value: String, modifier: Modifier) {
+    Column(modifier) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

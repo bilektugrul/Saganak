@@ -629,7 +629,7 @@
     <string name="merge_output">çıktı %1$s</string>
     <string name="merge_tracks">%1$d ses izi</string>
     <string name="merge_subtitles">%1$d altyazı</string>
-    <string name="settings_site_rules">Site kuralları</string>
+    <string name="settings_site_rules">Site Kuralları</string>
     <string name="settings_summary_site_rules">Siteye göre bağlantı, kimlik, klasör</string>
     <string name="site_rules_desc">Kural, bir siteden yapılan indirmelerin nasıl yapılacağını belirler. Sitenin alt alan adlarını da kapsar; ekleme penceresinde seçilen değerler kuralın önüne geçer.</string>
     <string name="site_rules_empty">Henüz site kuralı yok.</string>
@@ -782,13 +782,26 @@
     <string name="diag_checking">Denetleniyor…</string>
     <string name="diag_again">Yeniden denetle</string>
     <string name="diag_check">Bağlantıyı denetle</string>
-    <string name="settings_servers">Sunucu sınırları</string>
-    <string name="settings_servers_desc">Bir sunucu istekleri (HTTP 429/503) ya da fazla bağlantıyı reddederse Sağanak sınırını hatırlar ve sonraki indirmelerde ona uyar. Sunucuyla sıfırdan başlamak için onu unutun.</string>
-    <string name="settings_servers_empty">Henüz öğrenilen bir şey yok</string>
+    <string name="settings_servers">Sunucu Sınırları</string>
     <string name="settings_servers_banned">%1$s saatine kadar yasaklı</string>
-    <string name="settings_servers_connections">En fazla %1$d bağlantı</string>
-    <string name="settings_servers_pace">%1$s arayla bir istek</string>
-    <string name="settings_servers_bounded">Dosyaları yalnızca parça parça veriyor</string>
     <string name="settings_servers_forget">Unut</string>
     <string name="settings_servers_forget_all">Tümünü unut</string>
+    <string name="settings_summary_servers">Sunucuların koyduğu istek sınırları ve yasaklar</string>
+    <string name="settings_servers_desc">Bir sunucu istekleri (HTTP 429/503) ya da fazla bağlantıyı reddederse Sağanak sınırını hatırlar ve sonraki indirmelerde ona uyar; istekler arasındaki bekleme, son yasaktan bir saat sonra yeniden kısalır. Sunucuyla sıfırdan başlamak için onu unutun.</string>
+    <string name="settings_servers_empty">Henüz sınır koyan bir sunucu yok</string>
+    <string name="settings_servers_empty_desc">Sağanak'ı yavaşlatan sunucular burada görünür.</string>
+    <string name="settings_servers_slowed">Yavaşlatılmış</string>
+    <string name="settings_servers_connection_only">Yalnızca bağlantı sınırı</string>
+    <string name="settings_servers_connections_label">Bağlantı</string>
+    <string name="settings_servers_at_most">En fazla %1$d</string>
+    <string name="settings_servers_no_limit">Sınır yok</string>
+    <string name="settings_servers_pace_label">İstekler arası</string>
+    <string name="settings_servers_no_wait">Bekleme yok</string>
+    <string name="settings_servers_files_label">Dosyalar</string>
+    <string name="settings_servers_parts">Yalnızca parça parça</string>
+    <string name="settings_servers_whole">Tek parça</string>
+    <plurals name="settings_servers_count">
+        <item quantity="one">%1$d sunucu</item>
+        <item quantity="other">%1$d sunucu</item>
+    </plurals>
 </resources>
