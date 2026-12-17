@@ -326,6 +326,14 @@ impl DownloadService {
         self.inner.probe(url, options).await
     }
 
+    /// The video and audio links in the page at `url`, streams first.
+    pub async fn find_media(&self, url: &str, options: &RequestOptions) -> Result<Vec<String>, DownloadError> {
+        let html = saganak_stream::fetch_text(&self.inner.client(), url, options, |_| true)
+            .await?
+            .unwrap_or_default();
+        Ok(crate::page::media_links(&html, url))
+    }
+
     /// The tracks to download when the link is an HLS or DASH stream.
     pub async fn probe_stream(
         &self,

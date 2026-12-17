@@ -4,7 +4,7 @@ use saganak_net::{DownloadError, HttpClient, RangeRequest};
 
 use crate::dash::{self, Adaptation, Representation};
 use crate::hls::{self, Master, Playlist};
-use crate::model::{Media, Segment, Stream, StreamChoice, Subtitle, Track, chosen};
+use crate::model::{Media, Segment, Stream, StreamChoice, Subtitle, Track, VideoOption, chosen};
 
 const HEAD_BYTES: usize = 2048;
 const TEXT_LIMIT: usize = 8 << 20;
@@ -92,6 +92,7 @@ pub async fn load_stream(
                 subtitles,
                 audio_options: Vec::new(),
                 subtitle_options: Vec::new(),
+                video_options: Vec::new(),
                 can_mux,
                 offsets: Vec::new(),
             }));
@@ -138,6 +139,17 @@ pub async fn load_stream(
         };
         (v, Vec::new(), Vec::new())
     };
+    let mut video_options: Vec<VideoOption> = master
+        .variants
+        .iter()
+        .map(|v| VideoOption {
+            url: v.url.clone(),
+            bandwidth: v.bandwidth,
+            resolution: v.resolution.clone(),
+        })
+        .collect();
+    video_options.sort_by_key(|v| std::cmp::Reverse(v.bandwidth));
+    video_options.dedup_by(|a, b| a.url == b.url);
     let media = fetch_media(client, &variant.url, options).await?;
     let video = Track {
         bandwidth: variant.bandwidth,
@@ -151,6 +163,7 @@ pub async fn load_stream(
         subtitles,
         audio_options,
         subtitle_options: offered,
+        video_options,
         can_mux,
         offsets: Vec::new(),
     }))
@@ -358,6 +371,7 @@ pub async fn load_dash(
         },
         audio_options,
         subtitle_options: Vec::new(),
+        video_options: Vec::new(),
         can_mux: can_mux && with_video,
         offsets: Vec::new(),
     })

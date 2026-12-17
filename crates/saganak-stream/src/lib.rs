@@ -13,5 +13,7 @@ pub use downloader::{
     StreamSourceInfo,
 };
 pub use loader::{fetch_text, load_dash, load_media, load_stream};
-pub use model::{ByteRange, Init, Key, Media, Segment, Stream, StreamChoice, StreamProgress, Subtitle, Track};
+pub use model::{
+    ByteRange, Init, Key, Media, Segment, Stream, StreamChoice, StreamProgress, Subtitle, Track, VideoOption,
+};
 pub use subtitles::{fetch_subtitle, join_webvtt};

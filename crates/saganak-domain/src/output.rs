@@ -181,6 +181,39 @@ impl OutputSpec {
     }
 }
 
+/// Reads a time typed as `ss`, `mm:ss` or `h:mm:ss` (seconds may have a fraction, `.` or `,`) as milliseconds.
+pub fn parse_time(text: &str) -> Option<u64> {
+    let text = text.trim().replace(',', ".");
+    if text.is_empty() {
+        return None;
+    }
+    let parts: Vec<&str> = text.split(':').collect();
+    if parts.len() > 3 {
+        return None;
+    }
+    let mut ms = 0f64;
+    for (i, part) in parts.iter().enumerate() {
+        let value: f64 = part.trim().parse().ok().filter(|v: &f64| v.is_finite() && *v >= 0.0)?;
+        if (i + 1 < parts.len() && value.fract() != 0.0) || (i > 0 && value >= 60.0) {
+            return None;
+        }
+        ms = ms * 60.0 + value;
+    }
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    Some((ms * 1000.0).round() as u64)
+}
+
+/// Writes milliseconds as `m:ss` or `h:mm:ss`.
+pub fn format_time(ms: u64) -> String {
+    let s = ms / 1000;
+    let (h, m, s) = (s / 3600, (s % 3600) / 60, s % 60);
+    if h > 0 {
+        format!("{h}:{m:02}:{s:02}")
+    } else {
+        format!("{m}:{s:02}")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -243,5 +276,17 @@ mod tests {
         };
         let text = serde_json::to_string(&spec).unwrap();
         assert_eq!(serde_json::from_str::<OutputSpec>(&text).unwrap(), spec);
+    }
+
+    #[test]
+    fn reads_and_writes_times() {
+        assert_eq!(parse_time("90"), Some(90_000));
+        assert_eq!(parse_time("1:30"), Some(90_000));
+        assert_eq!(parse_time(" 1:02:03,5 "), Some(3_723_500));
+        assert_eq!(parse_time("1:75"), None);
+        assert_eq!(parse_time("a:10"), None);
+        assert_eq!(parse_time(""), None);
+        assert_eq!(format_time(90_000), "1:30");
+        assert_eq!(format_time(3_723_500), "1:02:03");
     }
 }

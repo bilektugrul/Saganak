@@ -110,6 +110,14 @@ pub struct StreamChoice {
     pub subtitles: Vec<Subtitle>,
 }
 
+/// A quality of an HLS stream.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VideoOption {
+    pub url: String,
+    pub bandwidth: u64,
+    pub resolution: Option<String>,
+}
+
 /// The tracks to download: video (which may hold audio), separate audio tracks, and subtitles to embed.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Stream {
@@ -121,6 +129,8 @@ pub struct Stream {
     pub audio_options: Vec<String>,
     /// Subtitles the stream itself offers.
     pub subtitle_options: Vec<Subtitle>,
+    /// The qualities an HLS master playlist offers, best first; empty for other streams.
+    pub video_options: Vec<VideoOption>,
     /// Audio tracks and subtitles can be merged in (ffmpeg is there).
     pub can_mux: bool,
     /// Where each track (video first, then audio) starts on the original timeline once cut to a part; empty when

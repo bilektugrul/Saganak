@@ -8,6 +8,7 @@ mod hosts;
 mod job;
 mod logger;
 mod output;
+mod page;
 mod ports;
 mod repo;
 mod run;
