@@ -104,7 +104,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if std::env::var_os("SLINT_BACKEND").is_none() {
         let _ = slint::BackendSelector::new()
             .backend_name("winit".into())
-            .renderer_name("software".into())
+            .renderer_name("skia".into())
             .select();
     }
     let _ = slint::select_bundled_translation(&lang);
