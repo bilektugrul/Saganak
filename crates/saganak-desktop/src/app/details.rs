@@ -66,7 +66,9 @@ impl Presenter {
             },
         };
         fill(&state, &download, live.as_ref(), &formats, &self.location_of(&download));
-        state.set_file_missing(download.status == Status::Completed && self.is_missing(id));
+        let missing = download.status == Status::Completed && self.is_missing(id);
+        state.set_file_missing(missing);
+        show_preview(&state, &download, missing);
     }
 
     fn location_of(&self, d: &Download) -> String {
@@ -351,4 +353,44 @@ fn is_stream_mime(d: &Download) -> bool {
         d.mime_type.as_deref(),
         Some(saganak_stream::hls::MIME | saganak_stream::dash::MIME)
     )
+}
+
+/// Pictures larger than this aren't previewed.
+const PREVIEW_LIMIT: u64 = 40 << 20;
+
+thread_local! {
+    static PREVIEW: std::cell::RefCell<Option<(DownloadId, slint::Image)>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Shows a finished picture; it is decoded once and kept while the same download stays selected.
+fn show_preview(state: &DetailState<'_>, d: &Download, missing: bool) {
+    let path = d.file_ref.as_deref().map(std::path::Path::new).filter(|p| {
+        !missing
+            && d.status == Status::Completed
+            && d.category() == saganak_domain::files::FileCategory::Image
+            && p.extension().and_then(|e| e.to_str()).is_some_and(|e| {
+                ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg"].contains(&e.to_ascii_lowercase().as_str())
+            })
+            && std::fs::metadata(p).is_ok_and(|m| m.len() <= PREVIEW_LIMIT)
+    });
+    let Some(path) = path else {
+        PREVIEW.with_borrow_mut(|p| *p = None);
+        state.set_has_preview(false);
+        return;
+    };
+    let image = PREVIEW.with_borrow_mut(|cached| {
+        if let Some((_, image)) = cached.as_ref().filter(|(id, _)| *id == d.id) {
+            return Some(image.clone());
+        }
+        let image = slint::Image::load_from_path(path).ok()?;
+        *cached = Some((d.id, image.clone()));
+        Some(image)
+    });
+    match image {
+        Some(image) => {
+            state.set_preview(image);
+            state.set_has_preview(true);
+        }
+        None => state.set_has_preview(false),
+    }
 }

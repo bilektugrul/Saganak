@@ -130,3 +130,7 @@ log_live_limit = Recorded { $a1 }, the time limit
 log_live_broken = The recording broke off after { $a1 }; what was recorded is kept
 collector_none = No downloadable links were found on this page
 collector_found = { $a1 } links found, { $a2 } shown, { $a3 } picked
+mini_summary = { $a1 ->
+    [one] 1 download running
+   *[other] { $a1 } downloads running
+}

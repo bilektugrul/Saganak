@@ -130,3 +130,4 @@ log_live_limit = Süre sınırına ulaşıldı; { $a1 } kaydedildi
 log_live_broken = Kayıt { $a1 } sonra kesildi; kaydedilen kısım saklandı
 collector_none = Bu sayfada indirilebilir bağlantı bulunamadı
 collector_found = { $a1 } bağlantı bulundu, { $a2 } gösteriliyor, { $a3 } seçili
+mini_summary = { $a1 } indirme sürüyor

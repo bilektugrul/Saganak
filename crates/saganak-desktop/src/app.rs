@@ -34,7 +34,7 @@ thread_local! {
 }
 
 /// Runs `f` with the presenter on the interface thread.
-fn with_presenter(f: impl FnOnce(&Rc<Presenter>)) {
+pub(crate) fn with_presenter(f: impl FnOnce(&Rc<Presenter>)) {
     let p = PRESENTER.with(|cell| cell.borrow().clone());
     if let Some(p) = p {
         f(&p);
@@ -405,6 +405,7 @@ impl Presenter {
         if let Some(w) = self.window() {
             apply_settings(&w, &self.settings.borrow());
         }
+        self.apply_mini();
     }
 
     // --- Commands ---------------------------------------------------------------------------------------------

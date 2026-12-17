@@ -17,6 +17,7 @@ use saganak_ipc::Message;
 #[derive(Default)]
 struct Desktop {
     taskbar: Option<Taskbar>,
+    mini: Option<crate::MiniWindow>,
     clipboard_seq: u32,
     /// The link last offered or dismissed, so it isn't offered again.
     offered: Option<String>,
@@ -161,6 +162,62 @@ impl Presenter {
             if let Some(t) = &d.taskbar {
                 t.set(progress);
             }
+        });
+        self.update_mini();
+    }
+
+    /// Opens or closes the mini window to follow the setting.
+    pub(super) fn apply_mini(&self) {
+        let wanted = self.settings.borrow().mini_window;
+        let open = DESKTOP.with_borrow(|d| d.mini.is_some());
+        if wanted == open {
+            return;
+        }
+        if !wanted {
+            if let Some(mini) = DESKTOP.with_borrow_mut(|d| d.mini.take()) {
+                let _ = mini.hide();
+            }
+            return;
+        }
+        let Ok(mini) = crate::MiniWindow::new() else { return };
+        mini.on_open_main(|| super::with_presenter(|p| p.show_window()));
+        let _ = mini.show();
+        DESKTOP.with_borrow_mut(|d| d.mini = Some(mini));
+        self.update_mini();
+    }
+
+    fn update_mini(&self) {
+        let (speed, running, done, total) = {
+            let s = self.state.borrow();
+            let running: Vec<_> = s.items.iter().filter(|d| d.status.is_running()).collect();
+            let speed: u64 = running.iter().filter_map(|d| s.live.get(&d.id)).map(|l| l.speed).sum();
+            let done: u64 = running
+                .iter()
+                .map(|d| s.live.get(&d.id).map_or(d.downloaded_bytes, |l| l.downloaded))
+                .sum();
+            let total: u64 = running
+                .iter()
+                .map(|d| s.live.get(&d.id).and_then(|l| l.total).or(d.total_bytes).unwrap_or(0))
+                .sum();
+            (speed, running.len(), done, total)
+        };
+        let (decimal, bits, _) = self.formats();
+        let summary = self.texts.get("mini_summary", &[&running]);
+        DESKTOP.with_borrow(|d| {
+            let Some(mini) = &d.mini else { return };
+            mini.set_active(running > 0);
+            mini.set_speed(saganak_domain::format::speed(speed, bits, decimal).into());
+            mini.set_summary(if running > 0 {
+                summary.into()
+            } else {
+                slint::SharedString::new()
+            });
+            #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+            mini.set_progress(if total > 0 {
+                (done as f64 / total as f64) as f32
+            } else {
+                0.0
+            });
         });
     }
 

@@ -1,0 +1,41 @@
+import { Theme, Type } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Icon, LinearProgress } from "components.slint";
+
+/// A small always-on-top window with the total speed of running downloads; clicking it shows the main window.
+export component MiniWindow inherits Window {
+    in property <string> speed;
+    in property <string> summary;
+    in property <float> progress;
+    in property <bool> active;
+    callback open-main();
+    title: "Sağanak";
+    always-on-top: true;
+    width: 260px;
+    height: 76px;
+    background: Theme.surface-container-high;
+    TouchArea { clicked => { root.open-main(); } }
+    VerticalLayout {
+        padding: 12px;
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 8px;
+            Icon { source: Icons.download-o; colorize: root.active ? Theme.primary : Theme.on-surface-variant; width: 20px; height: 20px; }
+            Text {
+                text: root.active ? root.speed : @tr("Nothing downloading");
+                color: Theme.on-surface;
+                font-size: Type.title-small;
+                font-weight: Type.medium;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+        }
+        Text {
+            text: root.summary;
+            color: Theme.on-surface-variant;
+            font-size: Type.body-small;
+            overflow: elide;
+        }
+        if root.active: LinearProgress { progress: root.progress; }
+    }
+}

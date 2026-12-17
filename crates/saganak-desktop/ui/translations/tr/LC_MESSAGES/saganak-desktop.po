@@ -2543,3 +2543,7 @@ msgstr "Küçük pencere"
 msgctxt "Appearance"
 msgid "A small always-on-top window with the total speed and running downloads"
 msgstr "Toplam hızı ve süren indirmeleri gösteren, hep üstte duran küçük bir pencere"
+
+msgctxt "MiniWindow"
+msgid "Nothing downloading"
+msgstr "İndirme yok"

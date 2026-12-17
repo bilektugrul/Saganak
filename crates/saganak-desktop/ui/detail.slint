@@ -22,6 +22,9 @@ export global DetailState {
     in property <int> error-kind: -1;
     in property <bool> completed;
     in property <bool> file-missing;
+    // A finished picture, shown above the figures.
+    in property <bool> has-preview;
+    in property <image> preview;
     in property <string> mirrors;
     in property <bool> can-pause;
     in property <bool> is-stream;
@@ -604,6 +607,18 @@ export component DetailPane inherits Rectangle {
                     }
                 }
                 if DetailState.file-missing: MissingCard { }
+                if DetailState.has-preview && !DetailState.file-missing: Rectangle {
+                    height: min(self.width * 0.6, 360px);
+                    border-radius: Theme.radius-medium;
+                    background: Theme.surface-container;
+                    clip: true;
+                    Image {
+                        width: parent.width - 16px;
+                        height: parent.height - 16px;
+                        source: DetailState.preview;
+                        image-fit: contain;
+                    }
+                }
                 if DetailState.merging: MergeCard { }
                 if !DetailState.merging: ProgressCard { }
                 if DetailState.has-parts: PartsCard { }
