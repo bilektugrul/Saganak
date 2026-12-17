@@ -96,7 +96,7 @@ impl Presenter {
 
     pub fn handle_message(&self, message: Message) {
         match message {
-            Message::Ping => {}
+            Message::Ping | Message::List | Message::Control { .. } => {}
             Message::Show => self.show_window(),
             Message::Add(add) => {
                 if let Some(request) = add.request() {

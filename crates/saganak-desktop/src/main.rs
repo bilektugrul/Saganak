@@ -5,11 +5,13 @@ mod adding;
 mod app;
 mod calendar;
 mod capabilities;
+mod cli;
 mod clipboard;
 mod detail;
 mod list;
 mod notifier;
 mod platform;
+mod remote;
 #[cfg(test)]
 mod snapshot;
 mod stats_view;
@@ -49,7 +51,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let background = args.iter().any(|a| a == win::autostart::BACKGROUND_FLAG);
     let data = saganak_ipc::data_dir();
     std::fs::create_dir_all(&data)?;
-    let links = add::links(&args.join("\n"));
+    let links = match cli::parse(&args) {
+        None => add::links(&args.join("\n")),
+        Some(cli::Cli::Add(text)) => add::links(&text),
+        Some(command) => {
+            run_command(command, &data);
+            return Ok(());
+        }
+    };
     let launch = if links.is_empty() {
         Message::Show
     } else {
@@ -103,7 +112,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     rt.spawn(async {
         capabilities::detect().await;
     });
-    rt.spawn(saganak_ipc::pipe::serve(server, pipe, |message| {
+    let pipe_service = service.clone();
+    let pipe_rt = rt.handle().clone();
+    rt.spawn(saganak_ipc::pipe::serve(server, pipe, move |message| {
+        if let Some(reply) = remote::answer(&pipe_service, &message, &pipe_rt) {
+            return reply;
+        }
         let reply = match &message {
             Message::Add(add) if add.request().is_none() => saganak_ipc::Reply::error("items"),
             Message::Ping => saganak_ipc::Reply {
@@ -142,5 +156,32 @@ fn apply_scale(data: &std::path::Path) {
                 format!("{}", win::dpi::system_scale() * f64::from(scale) / 100.0),
             );
         }
+    }
+}
+
+/// Runs a command-line command against the running app and prints the answer.
+fn run_command(command: cli::Cli, data: &std::path::Path) {
+    let console = win::console::attach();
+    let say = |text: &str| {
+        if console {
+            println!("\n{text}");
+        }
+    };
+    let message = match command {
+        cli::Cli::Ask(message) => message,
+        cli::Cli::Wrong(error) => return say(&format!("{error}\n\n{}", cli::USAGE)),
+        cli::Cli::Help | cli::Cli::Add(_) => return say(cli::USAGE),
+    };
+    let Ok(rt) = tokio::runtime::Builder::new_current_thread().enable_all().build() else {
+        return;
+    };
+    let pipe = saganak_ipc::pipe::name(data);
+    match rt.block_on(saganak_ipc::pipe::send(&pipe, &message)) {
+        Err(_) => say("Sağanak is not running."),
+        Ok(reply) if !reply.ok => say(&format!("Failed: {}", reply.error.unwrap_or_default())),
+        Ok(reply) => match reply.downloads {
+            Some(downloads) => say(&cli::table(&downloads)),
+            None => say("Done."),
+        },
     }
 }

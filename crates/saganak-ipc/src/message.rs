@@ -24,6 +24,31 @@ pub enum Message {
     /// Open the "download from a page" window for the page, with what the extension found on it.
     #[serde(rename = "openPage")]
     OpenPage(PageMessage),
+    /// The downloads with their progress; the reply carries them.
+    List,
+    /// `pause`, `resume`, `retry` or `remove` the downloads with these ids; no ids: all of them.
+    Control {
+        action: String,
+        #[serde(default)]
+        ids: Vec<i64>,
+    },
+}
+
+/// One download as the command line and the remote control see it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DownloadInfo {
+    pub id: i64,
+    pub name: String,
+    pub url: String,
+    /// The status name, as stored: `DOWNLOADING`, `PAUSED`, `COMPLETED`, …
+    pub status: String,
+    pub downloaded: u64,
+    #[serde(default)]
+    pub total: Option<u64>,
+    /// Bytes per second while it runs.
+    #[serde(default)]
+    pub speed: u64,
 }
 
 /// A page and its videos; `focus` says what to show first (`"clip"` for the part picker).
@@ -146,6 +171,8 @@ pub struct Reply {
     pub capabilities: Option<Capabilities>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub downloads: Option<Vec<DownloadInfo>>,
 }
 
 /// Containers the app's ffmpeg can make (`"MP3"`, …), and whether it can cut exactly.
