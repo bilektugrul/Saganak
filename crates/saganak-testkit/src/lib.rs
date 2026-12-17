@@ -12,8 +12,10 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
 
 mod files;
+mod ftp;
 
 pub use files::{FileServer, Reply};
+pub use ftp::FtpServer;
 
 /// How the server behaves; change it while it runs with [`TestServer::set`].
 #[allow(clippy::struct_excessive_bools)]

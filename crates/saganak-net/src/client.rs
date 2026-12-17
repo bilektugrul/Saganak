@@ -107,7 +107,6 @@ impl RangeRequest {
 pub struct HttpClient {
     inner: reqwest::Client,
     default_user_agent: Arc<str>,
-    #[cfg_attr(not(feature = "browser-tls"), allow(dead_code))]
     config: Arc<ClientConfig>,
     #[cfg_attr(not(feature = "browser-tls"), allow(dead_code))]
     resolver: FallbackResolver,
@@ -120,6 +119,7 @@ pub struct Request(RequestKind);
 
 enum RequestKind {
     Plain(reqwest::RequestBuilder),
+    Ftp(crate::ftp::FtpRequest),
     #[cfg(feature = "browser-tls")]
     Browser(wreq::RequestBuilder),
     Failed(DownloadError),
@@ -177,7 +177,7 @@ impl HttpClient {
             RequestKind::Plain(b) => RequestKind::Plain(b.header(ACCEPT_ENCODING, value)),
             #[cfg(feature = "browser-tls")]
             RequestKind::Browser(b) => RequestKind::Browser(b.header(ACCEPT_ENCODING, value)),
-            other @ RequestKind::Failed(_) => other,
+            other @ (RequestKind::Failed(_) | RequestKind::Ftp(_)) => other,
         };
         request
     }
@@ -190,6 +190,15 @@ impl HttpClient {
             .as_deref()
             .filter(|a| !a.trim().is_empty())
             .unwrap_or(&self.default_user_agent);
+        if url.get(..6).is_some_and(|s| s.eq_ignore_ascii_case("ftp://")) {
+            return Request(RequestKind::Ftp(crate::ftp::FtpRequest {
+                url: url.to_owned(),
+                first: range.map_or(0, |r| r.first),
+                last: range.and_then(|r| r.last),
+                ranged: range.is_some(),
+                auth: options.basic_auth.clone(),
+            }));
+        }
         let headers = request_headers(agent, options, range);
         let auth = options.basic_auth.as_deref().and_then(|a| a.split_once(':'));
         #[cfg(feature = "browser-tls")]
@@ -243,12 +252,28 @@ impl HttpClient {
                 Ok(Response {
                     status,
                     url,
-                    body: Body::Browser {
+                    body: Body::Stream {
                         headers,
                         length,
                         stream: Box::pin(futures_util::StreamExt::map(response.bytes_stream(), |r| {
                             r.map_err(DownloadError::from)
                         })),
+                    },
+                    decoder: None,
+                    ended: false,
+                })
+            }
+            RequestKind::Ftp(request) => {
+                let url = request.url.clone();
+                let reply =
+                    crate::ftp::fetch(request, self.config.connect_timeout.max(Duration::from_secs(20))).await?;
+                Ok(Response {
+                    status: reply.status,
+                    url,
+                    body: Body::Stream {
+                        headers: reply.headers,
+                        length: reply.length,
+                        stream: reply.body,
                     },
                     decoder: None,
                     ended: false,
@@ -346,8 +371,7 @@ type ByteStream = std::pin::Pin<Box<dyn futures_util::Stream<Item = Result<Bytes
 
 enum Body {
     Plain(reqwest::Response),
-    #[cfg_attr(not(feature = "browser-tls"), allow(dead_code))]
-    Browser {
+    Stream {
         headers: HeaderMap,
         length: Option<u64>,
         stream: ByteStream,
@@ -367,14 +391,14 @@ impl Response {
     pub fn headers(&self) -> &HeaderMap {
         match &self.body {
             Body::Plain(r) => r.headers(),
-            Body::Browser { headers, .. } => headers,
+            Body::Stream { headers, .. } => headers,
         }
     }
 
     pub fn content_length(&self) -> Option<u64> {
         match &self.body {
             Body::Plain(r) => r.content_length(),
-            Body::Browser { length, .. } => *length,
+            Body::Stream { length, .. } => *length,
         }
     }
 
@@ -445,7 +469,7 @@ impl Response {
         }
         match &mut self.body {
             Body::Plain(r) => Ok(r.chunk().await?),
-            Body::Browser { stream, .. } => {
+            Body::Stream { stream, .. } => {
                 use futures_util::StreamExt;
                 stream.next().await.transpose()
             }

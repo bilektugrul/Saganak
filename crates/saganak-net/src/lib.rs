@@ -4,6 +4,7 @@ mod client;
 mod decode;
 mod dns;
 mod error;
+mod ftp;
 pub mod headers;
 mod probe;
 
