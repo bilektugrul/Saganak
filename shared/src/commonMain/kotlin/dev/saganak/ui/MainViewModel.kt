@@ -148,6 +148,7 @@ class MainViewModel(
     }
     fun restart(ids: Collection<Long>) = controller.restart(ids)
     fun parseMirrors(url: String, text: String) = controller.parseMirrors(url, text)
+    fun expiredMatch(url: String) = controller.expiredMatch(url)
     fun setMirrors(id: Long, mirrors: List<String>) = controller.setMirrors(id, mirrors)
     val missing: StateFlow<Set<Long>> = controller.missing
     fun checkMissing() = controller.checkMissing()

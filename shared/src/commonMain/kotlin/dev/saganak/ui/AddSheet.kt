@@ -1,5 +1,9 @@
 package dev.saganak.ui
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import dev.saganak.core.RefreshResult
+import org.jetbrains.compose.resources.getString
 import dev.saganak.core.str
 import dev.saganak.resources.*
 import dev.saganak.resources.Res
@@ -133,6 +137,8 @@ class AddForm(settings: Settings, initial: AddRequest) {
             .takeUnless { it.isDefault }
     }
     var probing by mutableStateOf(false)
+    /** A stopped download the single link looks like a fresh address for. */
+    var refreshFor by mutableStateOf<DownloadItem?>(null)
     var probeError by mutableStateOf<String?>(null)
     var challenge by mutableStateOf(false)
     var acceptNoResume by mutableStateOf(false)
@@ -185,6 +191,7 @@ class AddForm(settings: Settings, initial: AddRequest) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
     val settings = LocalSettings.current
     val platform = LocalPlatformUi.current
     val form = remember { AddForm(settings, request) }
@@ -203,9 +210,11 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
         form.probeError = null
         form.challenge = false
         form.acceptNoResume = false
+        form.refreshFor = null
         if (url == null) return@LaunchedEffect
         delay(500)
         form.probing = true
+        form.refreshFor = vm.expiredMatch(url)
         try {
             val result = vm.probe(url, form.options())
             if (result.droppedReferer) form.referer = ""
@@ -353,6 +362,29 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 modifier = Modifier.fillMaxWidth(),
             )
+
+            val target = form.refreshFor
+            val link = urls.singleOrNull()
+            if (single && target != null && link != null) {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer, contentColor = MaterialTheme.colorScheme.onTertiaryContainer)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(Res.string.add_refresh_match, target.fileName), style = MaterialTheme.typography.bodyMedium)
+                        Button(onClick = {
+                            scope.launch {
+                                val r = vm.refreshLink(target.id, link, false)
+                                platform.toast(
+                                    when (r) {
+                                        RefreshResult.Ok -> getString(Res.string.add_refresh_done)
+                                        is RefreshResult.SizeMismatch, RefreshResult.FileChanged -> getString(Res.string.add_refresh_differs)
+                                        is RefreshResult.Error -> r.message
+                                    },
+                                )
+                                if (r == RefreshResult.Ok) onDismiss()
+                            }
+                        }) { Text(stringResource(Res.string.add_refresh_action)) }
+                    }
+                }
+            }
 
             if (single) ProbeCard(form, onRetry = { probeKey++ }, onVerify = { verifying = true })
 

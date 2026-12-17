@@ -158,6 +158,11 @@ impl Core {
         self.service.download(DownloadId(id)).as_ref().map(Into::into)
     }
 
+    /// A stopped download that `url` is likely a fresh link for.
+    pub fn expired_match(&self, url: String) -> Option<FfiDownload> {
+        self.service.expired_match(&url).as_ref().map(Into::into)
+    }
+
     pub fn enqueue(&self, downloads: Vec<FfiDownload>) -> Vec<FfiDownload> {
         let _guard = self.rt.enter();
         self.service

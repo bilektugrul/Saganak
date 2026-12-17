@@ -653,4 +653,8 @@
     <string name="action_mirrors">Sources</string>
     <string name="info_mirrors">Other sources</string>
     <string name="mirrors_desc">Other addresses of the same file, one per line. Each is checked first: it is used only if it has the same size and the same bytes.</string>
+    <string name="add_refresh_match">This looks like a new link for “%1$s”, which stopped. Use it to continue that download?</string>
+    <string name="add_refresh_action">Refresh that download\'s link</string>
+    <string name="add_refresh_done">The link was refreshed; the download continues</string>
+    <string name="add_refresh_differs">The new link serves a different file; refresh it from the download details to decide</string>
 </resources>

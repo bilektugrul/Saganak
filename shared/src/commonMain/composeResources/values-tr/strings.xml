@@ -664,4 +664,8 @@
     <string name="action_mirrors">Kaynaklar</string>
     <string name="info_mirrors">Diğer kaynaklar</string>
     <string name="mirrors_desc">Aynı dosyanın başka adresleri, her satıra bir tane. Her biri önce denetlenir: yalnızca boyutu ve baytları aynıysa kullanılır.</string>
+    <string name="add_refresh_match">Bu, durmuş olan “%1$s” indirmesinin yeni bağlantısı gibi görünüyor. O indirmeye bununla devam edilsin mi?</string>
+    <string name="add_refresh_action">O indirmenin bağlantısını yenile</string>
+    <string name="add_refresh_done">Bağlantı yenilendi; indirme devam ediyor</string>
+    <string name="add_refresh_differs">Yeni bağlantı farklı bir dosya veriyor; karar vermek için indirme ayrıntılarından yenileyin</string>
 </resources>
