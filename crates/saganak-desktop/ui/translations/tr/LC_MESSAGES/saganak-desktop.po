@@ -2181,3 +2181,19 @@ msgstr "Her indirmeye ayrı klasör"
 msgctxt "Storage"
 msgid "Put each file in a folder named after it; can be changed per download"
 msgstr "Her dosyayı kendi adında bir klasöre koyar; indirme başına değiştirilebilir"
+
+msgctxt "Storage"
+msgid "Backup"
+msgstr "Yedek"
+
+msgctxt "Storage"
+msgid "Save the settings and the download list to a file, or bring them back from one. Downloads already in the list are skipped; unfinished ones come back paused and start over."
+msgstr "Ayarları ve indirme listesini bir dosyaya kaydedin ya da bir dosyadan geri getirin. Listede zaten olan indirmeler atlanır; bitmemiş olanlar duraklatılmış olarak gelir ve baştan başlar."
+
+msgctxt "Storage"
+msgid "Export backup…"
+msgstr "Yedeği dışa aktar…"
+
+msgctxt "Storage"
+msgid "Import backup…"
+msgstr "Yedeği içe aktar…"

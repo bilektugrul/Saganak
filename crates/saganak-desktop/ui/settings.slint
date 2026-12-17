@@ -122,6 +122,9 @@ export global SettingsState {
     callback rule-pick-folder();
     callback rule-clear-folder();
     callback rule-save();
+    in property <string> backup-message;
+    callback backup-export();
+    callback backup-import();
 }
 
 component Switch inherits Rectangle {
@@ -594,6 +597,28 @@ component Storage inherits VerticalLayout {
             selected: SettingsState.conflict;
             picked(i) => { SettingsState.set-int("conflict", i); }
         }
+    }
+    VerticalLayout {
+        spacing: 4px;
+        Text { text: @tr("Backup"); color: Theme.on-surface; font-size: Type.title-small; }
+        Text {
+            text: @tr("Save the settings and the download list to a file, or bring them back from one. Downloads already in the list are skipped; unfinished ones come back paused and start over.");
+            color: Theme.on-surface-variant;
+            font-size: Type.body-small;
+            wrap: word-wrap;
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        spacing: 8px;
+        Button { text: @tr("Export backup…"); clicked => { SettingsState.backup-export(); } }
+        Button { text: @tr("Import backup…"); clicked => { SettingsState.backup-import(); } }
+    }
+    if SettingsState.backup-message != "": Text {
+        text: SettingsState.backup-message;
+        color: Theme.on-surface-variant;
+        font-size: Type.body-medium;
+        wrap: word-wrap;
     }
 }
 

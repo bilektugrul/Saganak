@@ -383,6 +383,40 @@ impl Presenter {
     }
 }
 
+impl Presenter {
+    pub(super) fn backup_export(&self) {
+        let Some(w) = self.window() else { return };
+        let Some(path) = rfd::FileDialog::new()
+            .set_file_name("saganak-backup.json")
+            .add_filter("JSON", &["json"])
+            .save_file()
+        else {
+            return;
+        };
+        let text = self.service.export_backup(true, true);
+        let message = match std::fs::write(&path, text) {
+            Ok(()) => self.texts.get("backup_saved", &[&path.display()]),
+            Err(e) => e.to_string(),
+        };
+        w.global::<SettingsState>().set_backup_message(message.into());
+    }
+
+    pub(super) fn backup_import(&self) {
+        let Some(w) = self.window() else { return };
+        let Some(path) = rfd::FileDialog::new().add_filter("JSON", &["json"]).pick_file() else {
+            return;
+        };
+        let message = match std::fs::read_to_string(&path) {
+            Err(e) => e.to_string(),
+            Ok(text) => match self.service.import_backup(&text, true, true) {
+                Ok(added) => self.texts.get("backup_restored", &[&added]),
+                Err(e) => e.to_string(),
+            },
+        };
+        w.global::<SettingsState>().set_backup_message(message.into());
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

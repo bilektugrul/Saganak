@@ -776,6 +776,8 @@ impl Presenter {
         bind!(se, on, on_rule_clear_folder, |p| p.rule_clear_folder());
         bind!(se, on, on_rule_save, |p| p.rule_save());
         bind!(se, on, on_queue_add, |p| p.queue_add());
+        bind!(se, on, on_backup_export, |p| p.backup_export());
+        bind!(se, on, on_backup_import, |p| p.backup_import());
         bind!(se, on, on_queue_max, |p, i: i32, d: i32| p.queue_max(i, d));
         bind!(se, on, on_queue_toggle, |p, i: i32, v: bool| p.queue_toggle(i, v));
         bind!(se, on, on_queue_delete, |p, i: i32| p.queue_delete(i));
