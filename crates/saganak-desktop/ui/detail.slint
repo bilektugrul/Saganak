@@ -692,7 +692,6 @@ export component DetailPane inherits Rectangle {
                 }
                 if DetailState.merging: MergeCard { }
                 if !DetailState.merging: ProgressCard { }
-                if DetailState.has-parts: PartsCard { }
                 VerticalLayout {
                     spacing: 8px;
                     HorizontalLayout {
@@ -720,6 +719,7 @@ export component DetailPane inherits Rectangle {
                         if !DetailState.completed && !DetailState.is-stream: ActionButton { icon: Icons.dns-o; text: @tr("Sources"); action: "mirrors"; }
                     }
                 }
+                if DetailState.has-parts: PartsCard { }
                 if DetailState.error-kind >= 0 || DetailState.retrying: ErrorCard { }
                 Section {
                     height: info.preferred-height;

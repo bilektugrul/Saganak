@@ -257,19 +257,6 @@ fun DetailScreen(
                 }
             }
 
-            if (item.status != DownloadStatus.COMPLETED) {
-                val threads = live?.threads?.takeIf { it.isNotEmpty() }
-                    ?: item.segmentStates.sortedBy { it.start }.map {
-                        ThreadStats(it, 0, if (it.done) ThreadState.DONE else ThreadState.IDLE)
-                    }
-                val streamLive = live?.takeIf { it.merge == null && item.isStream() }
-                if (streamLive != null && threads.isNotEmpty() && streamLive.streamConnections.isNotEmpty()) StreamPartsTable(threads, streamLive.streamConnections, streamLive.trackParts)
-                else if (threads.isNotEmpty()) PartsTable(
-                    threads, connections = if (item.singleReason() != null || live?.rangeThrottled == true) 1 else item.connections,
-                    running = live != null, serverLimit = live?.serverLimit ?: 0, rangeThrottled = live?.rangeThrottled == true,
-                )
-            }
-
             // Actions
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when {
@@ -320,6 +307,19 @@ fun DetailScreen(
                         Icon(Icons.Outlined.VerifiedUser, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_verify))
                     }
                 }
+            }
+
+            if (item.status != DownloadStatus.COMPLETED) {
+                val threads = live?.threads?.takeIf { it.isNotEmpty() }
+                    ?: item.segmentStates.sortedBy { it.start }.map {
+                        ThreadStats(it, 0, if (it.done) ThreadState.DONE else ThreadState.IDLE)
+                    }
+                val streamLive = live?.takeIf { it.merge == null && item.isStream() }
+                if (streamLive != null && threads.isNotEmpty() && streamLive.streamConnections.isNotEmpty()) StreamPartsTable(threads, streamLive.streamConnections, streamLive.trackParts)
+                else if (threads.isNotEmpty()) PartsTable(
+                    threads, connections = if (item.singleReason() != null || live?.rangeThrottled == true) 1 else item.connections,
+                    running = live != null, serverLimit = live?.serverLimit ?: 0, rangeThrottled = live?.rangeThrottled == true,
+                )
             }
 
             ErrorCard(item, verified, onVerify)
