@@ -132,6 +132,12 @@ fn set_bool(s: &mut Settings, key: &str, v: bool) {
         "preallocate" => s.preallocate = v,
         "web-ready" => s.web_ready_video = v,
         "clipboard" => s.clipboard_detection = v,
+        "remote-control" => {
+            s.remote_control = v;
+            if v && s.remote_code.is_empty() {
+                s.remote_code = saganak_ipc::lan::new_code();
+            }
+        }
         "avoid-metered" => s.network.avoid_metered = v,
         "http2" => s.use_http2 = v,
         "category-dirs" => s.category_subfolders = v,
@@ -230,6 +236,8 @@ pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location
     st.set_preallocate(s.preallocate);
     st.set_web_ready(s.web_ready_video);
     st.set_clipboard(s.clipboard_detection);
+    st.set_remote_control(s.remote_control);
+    st.set_remote_code(s.remote_code.clone().into());
     st.set_delete_mode(index_of(&DELETE_MODES, &s.delete_mode));
     st.set_speed_limit(
         if s.global_speed_limit > 0 {

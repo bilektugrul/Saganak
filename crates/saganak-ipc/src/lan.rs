@@ -1,8 +1,12 @@
-//! A small HTTP server receiving links that the browser extension on a computer on the same network sends. Each
-//! request carries the pairing code in `X-Saganak-Code`; after repeated wrong codes nothing is accepted for a while.
+//! A small HTTP server for the local network: the browser extension on another computer sends links to it, and a
+//! browser can list and control the downloads. Each request carries the pairing code in `X-Saganak-Code`; after
+//! repeated wrong codes nothing is accepted for a while.
 //!
+//! - `GET /` → the remote control page (it asks for the code itself)
 //! - `GET /ping` → `{"ok":true,"name":…,"version":…}`
-//! - `POST /add` → the body is the same `add` message the extension sends to the desktop app.
+//! - `POST /add` → the body is the same `add` message the extension sends to the desktop app
+//! - `GET /downloads` → `{"ok":true,"downloads":[…]}`
+//! - `POST /control` → `{"action":"pause"|"resume"|"retry"|"remove","ids":[…]}`; no ids: all downloads
 
 use std::collections::BTreeMap;
 use std::hash::{BuildHasher, Hasher};
@@ -15,7 +19,9 @@ use serde_json::json;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 
-use crate::{AddRequest, Message};
+use crate::{Message, Reply};
+
+const PAGE: &str = include_str!("remote.html");
 
 pub const DEFAULT_PORT: u16 = 48733;
 const MAX_FAILURES: u32 = 10;
@@ -49,7 +55,8 @@ pub struct Receiver {
     pub code: String,
     pub name: String,
     pub version: String,
-    pub on_add: Box<dyn Fn(AddRequest) + Send + Sync>,
+    /// Answers an `add`, `list` or `control` message.
+    pub on_message: Box<dyn Fn(Message) -> Reply + Send + Sync>,
 }
 
 struct Guard {
@@ -140,6 +147,10 @@ async fn handle(socket: TcpStream, r: &Receiver, guard: &Guard) {
     };
     let mut parts = first.split(' ');
     let (method, path) = (parts.next().unwrap_or_default(), parts.next().unwrap_or_default());
+    let path = path.split('?').next().unwrap_or_default();
+    if method == "GET" && (path == "/" || path == "/index.html") {
+        return respond(input.get_mut(), 200, "text/html; charset=utf-8", PAGE).await;
+    }
     let (status, body) = if method == "OPTIONS" {
         (204, None)
     } else if now_ms() < guard.locked_until.load(Ordering::Relaxed) {
@@ -157,31 +168,59 @@ async fn handle(socket: TcpStream, r: &Receiver, guard: &Guard) {
         guard.failures.store(0, Ordering::Relaxed);
         match (method, path) {
             ("GET", "/ping") => (200, Some(json!({"ok": true, "name": r.name, "version": r.version}))),
-            ("POST", "/add") => match headers.get("content-length").and_then(|l| l.parse::<usize>().ok()) {
-                None => (411, Some(json!({"ok": false, "error": "length"}))),
-                Some(n) if n == 0 || n > MAX_BODY => (413, Some(json!({"ok": false, "error": "size"}))),
-                Some(n) => {
-                    let mut body = vec![0; n];
-                    let request = match input.read_exact(&mut body).await {
-                        Ok(_) => match serde_json::from_slice::<Message>(&body) {
-                            Ok(Message::Add(add)) => add.request(),
-                            _ => None,
-                        },
-                        Err(_) => None,
-                    };
-                    match request {
-                        Some(request) => {
-                            (r.on_add)(request);
-                            (200, Some(json!({"ok": true})))
-                        }
-                        None => (400, Some(json!({"ok": false, "error": "items"}))),
+            ("GET", "/downloads") => (200, serde_json::to_value((r.on_message)(Message::List)).ok()),
+            ("POST", "/add" | "/control") => match read_body(&mut input, &headers).await {
+                Err(status) => (status, Some(json!({"ok": false, "error": "body"}))),
+                Ok(body) => match message_for(path, &body) {
+                    Some(message) => {
+                        let reply = (r.on_message)(message);
+                        (if reply.ok { 200 } else { 400 }, serde_json::to_value(reply).ok())
                     }
-                }
+                    None => (400, Some(json!({"ok": false, "error": "items"}))),
+                },
             },
             _ => (404, Some(json!({"ok": false, "error": "path"}))),
         }
     };
     let bytes = body.map_or_else(String::new, |b| b.to_string());
+    let content_type = if bytes.is_empty() { "" } else { "application/json" };
+    respond(input.get_mut(), status, content_type, &bytes).await;
+}
+
+/// The body of a POST, or the status to answer when it is missing or too large.
+async fn read_body(input: &mut BufReader<TcpStream>, headers: &BTreeMap<String, String>) -> Result<Vec<u8>, u16> {
+    match headers.get("content-length").and_then(|l| l.parse::<usize>().ok()) {
+        None => Err(411),
+        Some(n) if n == 0 || n > MAX_BODY => Err(413),
+        Some(n) => {
+            let mut body = vec![0; n];
+            input.read_exact(&mut body).await.map_err(|_| 400_u16)?;
+            Ok(body)
+        }
+    }
+}
+
+fn message_for(path: &str, body: &[u8]) -> Option<Message> {
+    #[derive(serde::Deserialize)]
+    struct Control {
+        action: String,
+        #[serde(default)]
+        ids: Vec<i64>,
+    }
+    if path == "/control" {
+        let c: Control = serde_json::from_slice(body).ok()?;
+        return Some(Message::Control {
+            action: c.action,
+            ids: c.ids,
+        });
+    }
+    match serde_json::from_slice::<Message>(body).ok()? {
+        Message::Add(add) if add.request().is_some() => Some(Message::Add(add)),
+        _ => None,
+    }
+}
+
+async fn respond(socket: &mut TcpStream, status: u16, content_type: &str, bytes: &str) {
     let reason = match status {
         200 => "OK",
         204 => "No Content",
@@ -193,10 +232,10 @@ async fn handle(socket: TcpStream, r: &Receiver, guard: &Guard) {
         429 => "Too Many Requests",
         _ => "Error",
     };
-    let content_type = if bytes.is_empty() {
-        ""
+    let content_type = if content_type.is_empty() {
+        String::new()
     } else {
-        "Content-Type: application/json\r\n"
+        format!("Content-Type: {content_type}\r\n")
     };
     let head = format!(
         "HTTP/1.1 {status} {reason}\r\nAccess-Control-Allow-Origin: *\r\n\
@@ -204,7 +243,6 @@ async fn handle(socket: TcpStream, r: &Receiver, guard: &Guard) {
          Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n{content_type}Content-Length: {}\r\nConnection: close\r\n\r\n",
         bytes.len()
     );
-    let socket = input.get_mut();
     let _ = socket.write_all(head.as_bytes()).await;
     let _ = socket.write_all(bytes.as_bytes()).await;
     let _ = socket.flush().await;
@@ -232,8 +270,20 @@ mod tests {
             code: "123456".into(),
             name: "Phone".into(),
             version: "0.5.0".into(),
-            on_add: Box::new(move |r| {
-                let _ = tx.send(r);
+            on_message: Box::new(move |m| {
+                let reply = match &m {
+                    Message::List => Reply {
+                        downloads: Some(vec![crate::DownloadInfo {
+                            id: 1,
+                            name: "a.iso".into(),
+                            ..crate::DownloadInfo::default()
+                        }]),
+                        ..Reply::ok()
+                    },
+                    _ => Reply::ok(),
+                };
+                let _ = tx.send(m);
+                reply
             }),
         };
         let (port, task) = start(receiver, 0).await.unwrap_or_else(|e| panic!("{e}"));
@@ -258,7 +308,37 @@ mod tests {
             .await
             .ok()
             .flatten();
-        assert_eq!(got.map(|r| r.text).as_deref(), Some("https://example.com/a.iso"));
+        let Some(Message::Add(add)) = got else {
+            panic!("{got:?}")
+        };
+        assert_eq!(
+            add.request().map(|r| r.text).as_deref(),
+            Some("https://example.com/a.iso")
+        );
+
+        let list = request(port, "GET /downloads HTTP/1.1\r\nX-Saganak-Code: 123456\r\n\r\n".into()).await;
+        assert!(list.contains(r#""name":"a.iso""#), "{list}");
+        let body = r#"{"action":"pause","ids":[1]}"#;
+        let control = request(
+            port,
+            format!(
+                "POST /control HTTP/1.1\r\nX-Saganak-Code: 123456\r\nContent-Length: {}\r\n\r\n{body}",
+                body.len()
+            ),
+        )
+        .await;
+        assert!(control.starts_with("HTTP/1.1 200"), "{control}");
+        let _ = rx.recv().await;
+        let got = rx.recv().await;
+        assert_eq!(
+            got,
+            Some(Message::Control {
+                action: "pause".into(),
+                ids: vec![1]
+            })
+        );
+        let page = request(port, "GET / HTTP/1.1\r\n\r\n".into()).await;
+        assert!(page.starts_with("HTTP/1.1 200") && page.contains("text/html"), "{page}");
         task.abort();
         assert_eq!(new_code().len(), 6);
     }

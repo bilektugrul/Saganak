@@ -154,6 +154,10 @@ pub struct Settings {
     pub bind_address: String,
     /// Take links from the browser extension on another computer over the local network.
     pub receive_links: bool,
+    /// Serve the remote control page and API on the local network.
+    pub remote_control: bool,
+    /// The remote control's pairing code; made when it is first turned on.
+    pub remote_code: String,
     pub auto_resume: bool,
     pub preallocate: bool,
     /// Move a merged video's index to its start so it plays over the web before it has fully loaded.
@@ -207,6 +211,8 @@ impl Default for Settings {
             dns_mode: DnsMode::Fallback,
             bind_address: String::new(),
             receive_links: false,
+            remote_control: false,
+            remote_code: String::new(),
             auto_resume: true,
             preallocate: true,
             web_ready_video: false,

@@ -71,6 +71,9 @@ pub struct PageMessage {
 pub struct AddMessage {
     #[serde(default)]
     pub items: Vec<Item>,
+    /// Queue the links at once instead of opening the add window (the remote control sends this).
+    #[serde(default)]
+    pub direct: bool,
     #[serde(default)]
     pub user_agent: Option<String>,
     #[serde(default)]
@@ -304,6 +307,7 @@ impl PageMessage {
             items: self.items.clone(),
             user_agent: self.user_agent.clone(),
             title: self.title.clone(),
+            direct: false,
         }
     }
 }

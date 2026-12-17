@@ -115,6 +115,10 @@ export global SettingsState {
     in property <string> rule-folder;
     in-out property <bool> rule-browser;
 
+    in property <bool> remote-control;
+    in property <string> remote-address;
+    in property <string> remote-code;
+    callback remote-new-code();
     callback set-bool(string, bool);
     callback set-int(string, int);
     callback set-text(string, string);
@@ -615,6 +619,29 @@ component Network inherits VerticalLayout {
         HorizontalLayout {
             alignment: start;
             Button { has-icon: true; icon: Icons.add; text: @tr("Add user agent"); clicked => { SettingsState.agent-edit(-1); } }
+        }
+    }
+    ToggleRow {
+        title: @tr("Remote control");
+        description: @tr("Control downloads from a phone or another computer on the same network: open the address in a browser and enter the code. Programs can use the same address as an API.");
+        checked: SettingsState.remote-control;
+        toggled(v) => { SettingsState.set-bool("remote-control", v); }
+    }
+    if SettingsState.remote-control: Rectangle {
+        border-radius: Theme.radius-medium;
+        background: Theme.surface-container;
+        VerticalLayout {
+            padding: 14px;
+            spacing: 6px;
+            Text { text: @tr("Address"); color: Theme.on-surface-variant; font-size: Type.body-small; }
+            Text { text: SettingsState.remote-address; color: Theme.on-surface; font-size: Type.title-small; font-weight: Type.medium; }
+            Text { text: @tr("Pairing code"); color: Theme.on-surface-variant; font-size: Type.body-small; }
+            HorizontalLayout {
+                spacing: 12px;
+                Text { text: SettingsState.remote-code; color: Theme.on-surface; font-size: Type.title-medium; font-weight: Type.medium; letter-spacing: 2px; vertical-alignment: center; }
+                Button { kind: ButtonKind.text; text: @tr("New code"); clicked => { SettingsState.remote-new-code(); } }
+                Rectangle { horizontal-stretch: 1; }
+            }
         }
     }
 }

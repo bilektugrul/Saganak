@@ -23,6 +23,7 @@ pub mod collector;
 pub mod desktop;
 pub mod details;
 pub mod logs;
+mod remote_server;
 pub mod settings_page;
 pub mod site_rules_page;
 pub mod stats;
@@ -406,6 +407,7 @@ impl Presenter {
             apply_settings(&w, &self.settings.borrow());
         }
         self.apply_mini();
+        self.apply_remote();
     }
 
     // --- Commands ---------------------------------------------------------------------------------------------
@@ -820,6 +822,7 @@ impl Presenter {
         bind!(se, on, on_queue_add, |p| p.queue_add());
         bind!(se, on, on_backup_export, |p| p.backup_export());
         bind!(se, on, on_update_check, |p| p.check_update(false));
+        bind!(se, on, on_remote_new_code, |p| p.remote_new_code());
         bind!(se, on, on_backup_import, |p| p.backup_import());
         bind!(se, on, on_queue_max, |p, i: i32, d: i32| p.queue_max(i, d));
         bind!(se, on, on_queue_toggle, |p, i: i32, v: bool| p.queue_toggle(i, v));

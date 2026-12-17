@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sağanak</title>
+<style>
+  :root { color-scheme: light dark; --primary: #2f5bd6; --bg: #f6f7fb; --card: #ffffff; --text: #1b1c22; --muted: #5d6070; --line: #e1e3ec; --error: #ba1a1a; }
+  @media (prefers-color-scheme: dark) { :root { --primary: #b3c5ff; --bg: #121318; --card: #1d1f26; --text: #e3e3ec; --muted: #a8abba; --line: #2f323c; --error: #ffb4ab; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.4 system-ui, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  main { max-width: 760px; margin: 0 auto; padding: 20px 16px 40px; }
+  h1 { font-size: 22px; margin: 0 0 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; margin-bottom: 10px; }
+  input, textarea { width: 100%; font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  textarea { min-height: 70px; resize: vertical; }
+  button { font: inherit; border: 0; border-radius: 999px; padding: 8px 16px; cursor: pointer; background: var(--primary); color: var(--card); }
+  button.tonal { background: transparent; color: var(--primary); border: 1px solid var(--line); }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .grow { flex: 1; min-width: 0; }
+  .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .bar { height: 4px; border-radius: 2px; background: var(--line); margin-top: 8px; overflow: hidden; }
+  .bar > div { height: 100%; background: var(--primary); }
+  .error { color: var(--error); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Sağanak</h1>
+  <section id="login" class="card" hidden>
+    <p data-t="code"></p>
+    <div class="row"><input id="code" class="grow" inputmode="numeric" autocomplete="off"><button id="save" data-t="connect"></button></div>
+    <p id="login-error" class="error" hidden></p>
+  </section>
+  <section id="app" hidden>
+    <div class="card">
+      <textarea id="links"></textarea>
+      <div class="row" style="margin-top:8px"><button id="add" data-t="add"></button><button id="pause-all" class="tonal" data-t="pauseAll"></button><button id="resume-all" class="tonal" data-t="resumeAll"></button><span id="note" class="muted"></span></div>
+    </div>
+    <div id="list"></div>
+  </section>
+</main>
+<script>
+const tr = navigator.language.toLowerCase().startsWith("tr");
+const T = tr ? {
+  code: "Sağanak'ın Ayarlar → Uzaktan kontrol bölümündeki eşleştirme kodunu girin.", connect: "Bağlan", wrong: "Kod yanlış.",
+  locked: "Çok fazla yanlış deneme; biraz bekleyin.", add: "Ekle", pauseAll: "Tümünü duraklat", resumeAll: "Tümünü sürdür",
+  links: "Bağlantıları yapıştırın, her satıra bir tane", none: "İndirme yok.", added: "Eklendi.", offline: "Sağanak'a ulaşılamıyor.",
+  pause: "Duraklat", resume: "Sürdür", remove: "Kaldır", confirm: "Bu indirme listeden kaldırılsın mı? Dosya silinmez.",
+  status: { DOWNLOADING: "İndiriliyor", CONNECTING: "Bağlanıyor", QUEUED: "Sırada", PAUSED: "Duraklatıldı", COMPLETED: "Tamamlandı", FAILED: "Başarısız", MERGING: "Birleştiriliyor", SCHEDULED: "Zamanlandı", WAITING_NETWORK: "Ağ bekleniyor", REVIEW: "Gözden geçirilecek" },
+} : {
+  code: "Enter the pairing code from Sağanak's Settings → Remote control.", connect: "Connect", wrong: "Wrong code.",
+  locked: "Too many wrong tries; wait a moment.", add: "Add", pauseAll: "Pause all", resumeAll: "Resume all",
+  links: "Paste links, one per line", none: "No downloads.", added: "Added.", offline: "Can't reach Sağanak.",
+  pause: "Pause", resume: "Resume", remove: "Remove", confirm: "Remove this download from the list? The file stays.",
+  status: { DOWNLOADING: "Downloading", CONNECTING: "Connecting", QUEUED: "Queued", PAUSED: "Paused", COMPLETED: "Completed", FAILED: "Failed", MERGING: "Merging", SCHEDULED: "Scheduled", WAITING_NETWORK: "Waiting for network", REVIEW: "Needs review" },
+};
+document.documentElement.lang = tr ? "tr" : "en";
+document.querySelectorAll("[data-t]").forEach(e => e.textContent = T[e.dataset.t]);
+const $ = id => document.getElementById(id);
+$("links").placeholder = T.links;
+let code = localStorage.getItem("saganak-code") || "";
+
+async function call(path, body) {
+  const r = await fetch(path, { method: body ? "POST" : "GET", headers: { "X-Saganak-Code": code, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 401 || r.status === 429) { showLogin(r.status === 429 ? T.locked : T.wrong); throw new Error("auth"); }
+  return r.json();
+}
+function showLogin(error) {
+  $("app").hidden = true; $("login").hidden = false;
+  $("login-error").hidden = !error; $("login-error").textContent = error || "";
+}
+function size(n) {
+  const u = ["B", "KB", "MB", "GB", "TB"]; let i = 0;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+  return (i ? n.toFixed(1) : n) + " " + u[i];
+}
+function render(downloads) {
+  const list = $("list"); list.textContent = "";
+  if (!downloads.length) { const p = document.createElement("p"); p.className = "muted"; p.textContent = T.none; list.append(p); return; }
+  for (const d of downloads.slice().reverse()) {
+    const card = document.createElement("div"); card.className = "card";
+    const row = document.createElement("div"); row.className = "row";
+    const info = document.createElement("div"); info.className = "grow";
+    const name = document.createElement("div"); name.className = "name"; name.textContent = d.name; name.title = d.url;
+    const meta = document.createElement("div"); meta.className = "muted";
+    const parts = [T.status[d.status] || d.status, d.total ? size(d.downloaded) + " / " + size(d.total) : size(d.downloaded)];
+    if (d.speed) parts.push(size(d.speed) + "/s");
+    meta.textContent = parts.join(" · ");
+    info.append(name, meta);
+    row.append(info);
+    const running = ["DOWNLOADING", "CONNECTING", "QUEUED", "WAITING_NETWORK"].includes(d.status);
+    if (d.status !== "COMPLETED") row.append(button(running ? T.pause : T.resume, running ? "pause" : "resume", d.id));
+    row.append(button(T.remove, "remove", d.id));
+    card.append(row);
+    if (d.total && d.status !== "COMPLETED") {
+      const bar = document.createElement("div"); bar.className = "bar";
+      const fill = document.createElement("div"); fill.style.width = Math.min(100, d.downloaded * 100 / d.total) + "%";
+      bar.append(fill); card.append(bar);
+    }
+    list.append(card);
+  }
+}
+function button(text, action, id) {
+  const b = document.createElement("button"); b.className = "tonal"; b.textContent = text;
+  b.onclick = async () => {
+    if (action === "remove" && !confirm(T.confirm)) return;
+    await call("/control", { action, ids: [id] }); refresh();
+  };
+  return b;
+}
+async function refresh() {
+  try {
+    const r = await call("/downloads");
+    $("login").hidden = true; $("app").hidden = false;
+    render(r.downloads || []);
+  } catch (e) {
+    if (e.message !== "auth") $("note").textContent = T.offline;
+  }
+}
+$("save").onclick = () => { code = $("code").value.trim(); localStorage.setItem("saganak-code", code); refresh(); };
+$("add").onclick = async () => {
+  const urls = $("links").value.split(/\s+/).filter(u => /^(https?|ftp):\/\//i.test(u));
+  if (!urls.length) return;
+  const r = await call("/add", { type: "add", direct: true, items: urls.map(url => ({ url })) });
+  if (r.ok) { $("links").value = ""; $("note").textContent = T.added; refresh(); }
+};
+$("pause-all").onclick = async () => { await call("/control", { action: "pause" }); refresh(); };
+$("resume-all").onclick = async () => { await call("/control", { action: "resume" }); refresh(); };
+if (code) refresh(); else showLogin();
+setInterval(() => { if (!$("app").hidden) refresh(); }, 2000);
+</script>
+</body>
+</html>

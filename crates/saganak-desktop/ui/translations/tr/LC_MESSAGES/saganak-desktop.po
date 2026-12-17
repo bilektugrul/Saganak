@@ -2547,3 +2547,23 @@ msgstr "Toplam hızı ve süren indirmeleri gösteren, hep üstte duran küçük
 msgctxt "MiniWindow"
 msgid "Nothing downloading"
 msgstr "İndirme yok"
+
+msgctxt "Network"
+msgid "Remote control"
+msgstr "Uzaktan kontrol"
+
+msgctxt "Network"
+msgid "Control downloads from a phone or another computer on the same network: open the address in a browser and enter the code. Programs can use the same address as an API."
+msgstr "İndirmeleri aynı ağdaki bir telefondan ya da başka bir bilgisayardan yönetin: adresi bir tarayıcıda açıp kodu girin. Programlar aynı adresi API olarak kullanabilir."
+
+msgctxt "Network"
+msgid "Address"
+msgstr "Adres"
+
+msgctxt "Network"
+msgid "Pairing code"
+msgstr "Eşleştirme kodu"
+
+msgctxt "Network"
+msgid "New code"
+msgstr "Yeni kod"
