@@ -120,6 +120,7 @@ pub fn ui_row(d: &Download, live: Option<&LiveStats>, selected: bool, missing: b
         single: r.single,
         no_resume: r.no_resume,
         checksum_bad: r.checksum_bad,
+        recording: r.recording,
         file_missing: missing && d.status == Status::Completed,
         scheduled: scheduled.into(),
     }

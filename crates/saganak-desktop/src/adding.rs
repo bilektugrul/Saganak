@@ -515,6 +515,7 @@ impl AddView {
             }
         };
         a.set_dash(stream.dash);
+        a.set_stream_live(stream.is_live());
         let audio = self.state.borrow().audio.clone();
         a.set_stream_size(
             add::stream_estimate(stream, audio.as_deref())

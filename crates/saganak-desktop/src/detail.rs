@@ -63,6 +63,8 @@ pub struct Detail {
     pub sizes: String,
     pub segments: Vec<(f32, f32, bool)>,
     pub running: bool,
+    /// A live broadcast is being recorded; `eta` then holds the recorded time.
+    pub recording: bool,
     pub speed: String,
     pub eta: String,
     pub connections: String,
@@ -347,10 +349,14 @@ pub fn build(d: &Download, live: Option<&LiveStats>, f: &Formats<'_>, now: Insta
         },
         segments,
         running: live.is_some(),
+        recording: live.is_some_and(|l| l.recording_ms.is_some()),
         speed: live.map_or_else(String::new, |l| format::speed(l.speed, f.bits, f.decimal)),
-        eta: live
-            .and_then(|l| l.eta)
-            .map_or_else(|| "—".to_owned(), |s| format::duration(s, f.units)),
+        eta: match live.and_then(|l| l.recording_ms) {
+            Some(ms) => crate::list::clock(ms),
+            None => live
+                .and_then(|l| l.eta)
+                .map_or_else(|| "—".to_owned(), |s| format::duration(s, f.units)),
+        },
         connections: live.map_or_else(String::new, |l| l.connections.to_string()),
         history: live.map_or_else(Vec::new, |l| {
             l.history.iter().map(|v| *v as f32 / peak as f32).collect()

@@ -35,6 +35,7 @@ export global DetailState {
     in property <bool> running;
     in property <string> speed;
     in property <string> eta;
+    in property <bool> recording;
     in property <string> connections;
     // The speed graph as path commands over a box `history-width` wide and 1.05 high.
     in property <string> history-path;
@@ -450,7 +451,7 @@ component ProgressCard inherits Section {
         }
         if DetailState.running: HorizontalLayout {
             Stat { label: @tr("Speed"); value: DetailState.speed; }
-            Stat { label: @tr("Time left"); value: DetailState.eta; }
+            Stat { label: DetailState.recording ? @tr("Recorded") : @tr("Time left"); value: DetailState.eta; }
             Stat { label: @tr("Connections"); value: DetailState.connections; }
         }
         if DetailState.running: SpeedGraph { commands: DetailState.history-path; points: DetailState.history-width; }
@@ -612,7 +613,7 @@ export component DetailPane inherits Rectangle {
                         spacing: 8px;
                         alignment: start;
                         if DetailState.completed && !DetailState.file-missing: ActionButton { kind: ButtonKind.filled; icon: Icons.folder-open-o; text: @tr("Open"); action: "open"; }
-                        if !DetailState.completed && DetailState.can-pause: ActionButton { kind: ButtonKind.filled; icon: Icons.pause; text: @tr("Pause"); action: "pause"; }
+                        if !DetailState.completed && DetailState.can-pause: ActionButton { kind: ButtonKind.filled; icon: DetailState.recording ? Icons.stop : Icons.pause; text: DetailState.recording ? @tr("Stop recording") : @tr("Pause"); action: "pause"; }
                         if !DetailState.completed && !DetailState.can-pause: ActionButton { kind: ButtonKind.filled; icon: Icons.play-arrow; text: @tr("Resume"); action: "resume"; }
                         if !DetailState.file-missing: ActionButton { icon: Icons.refresh; text: @tr("Restart"); action: "restart"; }
                         if !DetailState.completed: ActionButton { icon: Icons.link; text: @tr("Refresh link"); action: "refresh"; }

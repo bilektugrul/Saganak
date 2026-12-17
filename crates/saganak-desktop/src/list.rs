@@ -185,6 +185,17 @@ pub struct Row {
     pub single: bool,
     pub no_resume: bool,
     pub checksum_bad: bool,
+    pub recording: bool,
+}
+
+/// A recorded length as a clock: 4:05, 1:02:03.
+pub fn clock(ms: u64) -> String {
+    let s = ms / 1000;
+    if s >= 3600 {
+        format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
+    } else {
+        format!("{}:{:02}", s / 60, s % 60)
+    }
 }
 
 #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
@@ -230,9 +241,13 @@ pub fn row(d: &Download, live: Option<&LiveStats>, f: &Formats<'_>) -> Row {
         speed: live
             .filter(|_| d.status == Status::Downloading)
             .map_or_else(String::new, |l| format::speed(l.speed, f.bits, f.decimal)),
-        eta: live
-            .and_then(|l| l.eta)
-            .map_or_else(String::new, |s| format::duration(s, f.units)),
+        eta: live.and_then(|l| l.recording_ms).map_or_else(
+            || {
+                live.and_then(|l| l.eta)
+                    .map_or_else(String::new, |s| format::duration(s, f.units))
+            },
+            clock,
+        ),
         connections: live.map_or(0, |l| i32::try_from(l.connections).unwrap_or(i32::MAX)),
         category: category_index(d.category()),
         progress: if total > 0 { fraction(downloaded, total) } else { 0.0 },
@@ -257,6 +272,7 @@ pub fn row(d: &Download, live: Option<&LiveStats>, f: &Formats<'_>) -> Row {
             .failure
             .as_ref()
             .is_some_and(|e| e.kind == ErrorKind::ChecksumMismatch),
+        recording: live.is_some_and(|l| l.recording_ms.is_some()) && d.status.is_running(),
     }
 }
 

@@ -32,6 +32,7 @@ export global AddState {
     in property <string> stream-bitrate;
     in property <string> stream-duration;
     in property <int> stream-segments;
+    in property <bool> stream-live;
     in property <string> stream-format;
     in property <int> audio-count;
     in property <[Pick]> audio;
@@ -203,14 +204,14 @@ component StreamCard inherits Rectangle {
             Icon { source: Icons.check-circle-o; colorize: Theme.on-primary-container; }
             Text {
                 horizontal-stretch: 1;
-                text: AddState.dash ? @tr("DASH stream") : @tr("HLS stream");
+                text: AddState.stream-live ? @tr("Live broadcast") : AddState.dash ? @tr("DASH stream") : @tr("HLS stream");
                 color: Theme.on-primary-container;
                 font-size: Type.title-small;
                 font-weight: Type.medium;
                 vertical-alignment: center;
             }
             Text {
-                text: AddState.stream-size != "" ? @tr("~{}", AddState.stream-size) : @tr("Size unknown");
+                text: AddState.stream-live ? "● LIVE" : AddState.stream-size != "" ? @tr("~{}", AddState.stream-size) : @tr("Size unknown");
                 color: Theme.on-primary-container;
                 font-size: Type.label-large;
                 font-weight: Type.medium;
@@ -227,7 +228,7 @@ component StreamCard inherits Rectangle {
             wrap: word-wrap;
         }
         Text {
-            text: @tr("Resuming is supported; pieces are downloaded over multiple connections.");
+            text: AddState.stream-live ? @tr("Recorded from now until you stop it or the broadcast ends. Pausing stops and keeps the recording.") : @tr("Resuming is supported; pieces are downloaded over multiple connections.");
             color: Theme.on-primary-container;
             font-size: Type.body-small;
             wrap: word-wrap;

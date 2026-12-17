@@ -287,6 +287,7 @@ pub fn fill(s: &DetailState<'_>, d: &Download, live: Option<&LiveStats>, f: &For
     s.set_running(x.running);
     s.set_speed(text(&x.speed));
     s.set_eta(text(&x.eta));
+    s.set_recording(x.recording);
     s.set_connections(text(&x.connections));
     s.set_history_path(text(&detail::graph_path(&x.history)));
     s.set_history_width(i32::try_from(x.history.len()).unwrap_or(0));

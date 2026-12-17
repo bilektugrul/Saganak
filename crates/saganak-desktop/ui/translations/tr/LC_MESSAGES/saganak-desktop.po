@@ -2409,3 +2409,27 @@ msgstr "Hiçbiri"
 msgctxt "ZipCard"
 msgid "Pick files to download only them; Sağanak unpacks them into a folder named after the archive."
 msgstr "Yalnızca istediğiniz dosyaları seçip indirin; Sağanak onları arşivin adındaki bir klasöre açar."
+
+msgctxt "DownloadCard"
+msgid "Recording {}"
+msgstr "Kaydediliyor {}"
+
+msgctxt "DownloadCard"
+msgid "Stop recording"
+msgstr "Kaydı durdur"
+
+msgctxt "ProgressCard"
+msgid "Recorded"
+msgstr "Kaydedilen"
+
+msgctxt "DetailPane"
+msgid "Stop recording"
+msgstr "Kaydı durdur"
+
+msgctxt "StreamCard"
+msgid "Live broadcast"
+msgstr "Canlı yayın"
+
+msgctxt "StreamCard"
+msgid "Recorded from now until you stop it or the broadcast ends. Pausing stops and keeps the recording."
+msgstr "Şu andan itibaren, siz durdurana ya da yayın bitene kadar kaydedilir. Duraklatmak kaydı bitirip saklar."

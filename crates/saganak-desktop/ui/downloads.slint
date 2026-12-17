@@ -21,6 +21,8 @@ export struct DownloadRow {
     no-resume: bool,
     checksum-bad: bool,
     file-missing: bool,
+    // A live broadcast being recorded; `eta` then holds the recorded time.
+    recording: bool,
     scheduled: string,
 }
 
@@ -100,6 +102,10 @@ component DownloadCard inherits Rectangle {
     property <bool> can-pause: root.item.status <= 6;
     property <bool> badges: !root.compact && ((root.item.single && !root.finished) || (root.item.no-resume && !root.finished) || root.item.checksum-bad || root.item.file-missing || root.item.status == 1);
     property <string> subtitle: {
+        if (root.item.recording) {
+            return @tr("Recording {}", root.item.eta) + " · " + root.item.sizes
+                + (root.item.speed != "" ? " · " + root.item.speed : "");
+        }
         if (root.item.status == S.downloading) {
             return root.item.sizes
                 + (root.item.speed != "" ? " · " + root.item.speed : "")
@@ -169,8 +175,8 @@ component DownloadCard inherits Rectangle {
             IconButton {
                 y: (parent.height - self.height) / 2;
                 tint: Theme.on-surface-variant;
-                icon: root.item.file-missing ? Icons.search : root.finished ? Icons.folder-open-o : root.can-pause ? Icons.pause : root.item.status == S.failed ? Icons.refresh : Icons.play-arrow;
-                tooltip: root.item.file-missing ? @tr("Find the file") : root.finished ? @tr("Show in folder") : root.can-pause ? @tr("Pause") : @tr("Resume");
+                icon: root.item.file-missing ? Icons.search : root.finished ? Icons.folder-open-o : root.item.recording ? Icons.stop : root.can-pause ? Icons.pause : root.item.status == S.failed ? Icons.refresh : Icons.play-arrow;
+                tooltip: root.item.file-missing ? @tr("Find the file") : root.finished ? @tr("Show in folder") : root.item.recording ? @tr("Stop recording") : root.can-pause ? @tr("Pause") : @tr("Resume");
                 clicked => { root.primary-action(); }
             }
         }
