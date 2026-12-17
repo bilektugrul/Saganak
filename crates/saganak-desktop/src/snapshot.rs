@@ -184,6 +184,53 @@ fn renders_the_main_window() {
     render_add(&app, &window);
 }
 
+/// The add window opened for a page, with qualities and the output section.
+fn render_page(a: &AddState<'_>, window: &MinimalSoftwareWindow) {
+    let strings = |items: &[&str]| {
+        ModelRc::new(VecModel::from(
+            items.iter().map(|t| slint::SharedString::from(*t)).collect::<Vec<_>>(),
+        ))
+    };
+    a.set_page("https://site.example/film/izle".into());
+    a.set_search_note("Sayfada 2 bağlantı bulundu".into());
+    a.set_page_links(strings(&[
+        "http://127.0.0.1:8099/master.m3u8",
+        "http://127.0.0.1:8099/trailer.mp4",
+    ]));
+    a.set_qualities(strings(&[
+        "1080p · 4.2 Mbit/s",
+        "720p · 2.8 Mbit/s",
+        "360p · 956 kbit/s",
+    ]));
+    a.set_quality(1);
+    a.set_formats(strings(&["Kaynak gibi", "MP4", "MKV", "MP3", "M4A", "OPUS", "FLAC"]));
+    a.set_format(3);
+    a.set_format_audio(true);
+    a.set_format_lossy(true);
+    a.set_format_cover(true);
+    a.set_has_cover(true);
+    a.set_bitrate(1);
+    a.set_clip_on(true);
+    a.set_clip_start("1:30".into());
+    a.set_clip_end("3:10".into());
+    a.set_clip_note("Bölümün uzunluğu: 1:40".into());
+    a.set_can_precise(true);
+    save(window, "add-page.png", 640, 1500);
+    a.set_probe_state(0);
+    save(window, "add-page-output.png", 640, 1500);
+    a.set_format(1);
+    a.set_format_audio(false);
+    a.set_format_lossy(false);
+    a.set_clip_mode(1);
+    save(window, "add-page-video.png", 640, 1500);
+    a.set_probe_state(4);
+    a.set_page(slint::SharedString::new());
+    a.set_page_links(strings(&[]));
+    a.set_qualities(strings(&[]));
+    a.set_formats(strings(&[]));
+    a.set_clip_on(false);
+}
+
 fn render_add(app: &AppWindow, window: &MinimalSoftwareWindow) {
     slint::select_bundled_translation("tr").unwrap();
     apply_settings(
@@ -224,6 +271,8 @@ fn render_add(app: &AppWindow, window: &MinimalSoftwareWindow) {
     a.set_agents(ModelRc::new(VecModel::from(agents)));
     app.set_adding(true);
     save(window, "add-stream.png", 640, 900);
+
+    render_page(&a, window);
 
     a.set_probe_state(3);
     a.set_resume(1);

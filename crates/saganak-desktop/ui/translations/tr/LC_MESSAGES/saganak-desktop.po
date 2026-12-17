@@ -2293,3 +2293,99 @@ msgstr "Bağlantı arayüzü"
 msgctxt "SettingsState"
 msgid "Any adapter (automatic)"
 msgstr "Herhangi bir bağdaştırıcı (otomatik)"
+
+msgctxt "AddState"
+msgid "Same as the source"
+msgstr "Kaynak gibi"
+
+msgctxt "AddState"
+msgid "Automatic"
+msgstr "Otomatik"
+
+msgctxt "OutputCard"
+msgid "Output"
+msgstr "Çıktı"
+
+msgctxt "OutputCard"
+msgid "Format"
+msgstr "Biçim"
+
+msgctxt "OutputCard"
+msgid "Audio quality"
+msgstr "Ses kalitesi"
+
+msgctxt "OutputCard"
+msgid "Only the sound is kept; Sağanak converts it with ffmpeg after the download."
+msgstr "Yalnızca ses alınır; Sağanak indirmeden sonra ffmpeg ile dönüştürür."
+
+msgctxt "OutputCard"
+msgid "Download only a part"
+msgstr "Yalnızca bir bölümü indir"
+
+msgctxt "OutputCard"
+msgid "From"
+msgstr "Başlangıç"
+
+msgctxt "OutputCard"
+msgid "To"
+msgstr "Bitiş"
+
+msgctxt "OutputCard"
+msgid "Quick cut"
+msgstr "Hızlı kesim"
+
+msgctxt "OutputCard"
+msgid "Exact cut"
+msgstr "Tam kesim"
+
+msgctxt "OutputCard"
+msgid "A quick cut keeps the video as it is and starts at the nearest key frame, a few seconds early at most."
+msgstr "Hızlı kesim videoyu olduğu gibi bırakır ve en yakın anahtar kareden başlar; en fazla birkaç saniye erken."
+
+msgctxt "OutputCard"
+msgid "An exact cut encodes the video again; it takes longer."
+msgstr "Tam kesim videoyu yeniden kodlar; daha uzun sürer."
+
+msgctxt "OutputCard"
+msgid "Put the subtitles in the video (otherwise saved beside it)"
+msgstr "Altyazıları videoya yerleştir (yoksa yanına kaydedilir)"
+
+msgctxt "OutputCard"
+msgid "Leave out chapters"
+msgstr "Bölüm işaretlerini çıkar"
+
+msgctxt "OutputCard"
+msgid "Add the page's picture as the cover"
+msgstr "Sayfadaki resmi kapak olarak ekle"
+
+msgctxt "AddDialog"
+msgid "Download from a page"
+msgstr "Bir sayfadan video indir"
+
+msgctxt "AddDialog"
+msgid "Page address"
+msgstr "Sayfa adresi"
+
+msgctxt "AddDialog"
+msgid "Search"
+msgstr "Ara"
+
+msgctxt "AddDialog"
+msgid "Looking for videos on the page…"
+msgstr "Sayfada videolar aranıyor…"
+
+msgctxt "AddDialog"
+msgid "Videos on the page"
+msgstr "Sayfadaki videolar"
+
+msgctxt "AddDialog"
+msgid "Quality"
+msgstr "Kalite"
+
+msgctxt "AddDialog"
+msgid "Later"
+msgstr "Sonra"
+
+msgctxt "AddDialog"
+msgid "Download now"
+msgstr "Şimdi indir"

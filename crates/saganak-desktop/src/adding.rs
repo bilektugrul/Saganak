@@ -9,13 +9,16 @@ use saganak_domain::checksum::ChecksumType;
 use saganak_domain::download::{DownloadId, StorageKind};
 use saganak_domain::format::{self, DurationUnits};
 use saganak_domain::network::NetType;
+use saganak_domain::output::Container;
 use saganak_domain::output::OutputSpec;
 use saganak_domain::request::{RequestOptions, StreamChoice, Subtitle};
 use saganak_domain::settings::Settings;
 use saganak_net::{DownloadError, ProbeResult};
 use saganak_service::DownloadService;
-use saganak_stream::Stream;
+use saganak_stream::{Stream, VideoOption};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+
+mod output;
 
 use crate::add::{self, Form, SingleReason};
 use crate::app::later;
@@ -39,6 +42,12 @@ pub struct Request {
     /// Subtitles found on the page, which can still be chosen.
     pub page_subtitles: Vec<Subtitle>,
     pub output: OutputSpec,
+    /// The page, when the window opens as "download from a page".
+    pub page: Option<String>,
+    /// Open with the part picker on.
+    pub focus_clip: bool,
+    pub thumbnail: Option<String>,
+    pub duration_ms: Option<u64>,
 }
 
 impl From<saganak_ipc::AddRequest> for Request {
@@ -51,6 +60,10 @@ impl From<saganak_ipc::AddRequest> for Request {
             options: r.options,
             page_subtitles: r.subtitle_options,
             output: r.output.unwrap_or_default(),
+            page: None,
+            focus_clip: false,
+            thumbnail: r.thumbnail,
+            duration_ms: r.duration_ms,
         }
     }
 }
@@ -68,7 +81,11 @@ struct State {
     subtitles: Vec<Subtitle>,
     subtitle_options: Vec<Subtitle>,
     page_subtitles: Vec<Subtitle>,
-    output: OutputSpec,
+    thumbnail: Option<String>,
+    duration_ms: Option<u64>,
+    formats: Vec<Container>,
+    qualities: Vec<VideoOption>,
+    page_links: Vec<String>,
     /// The bot check waiting for the browser, by its token.
     verifying: Option<String>,
     /// A stopped download the single link looks like a fresh address for.
@@ -90,7 +107,11 @@ impl Default for State {
             subtitles: Vec::new(),
             subtitle_options: Vec::new(),
             page_subtitles: Vec::new(),
-            output: OutputSpec::default(),
+            thumbnail: None,
+            duration_ms: None,
+            formats: Vec::new(),
+            qualities: Vec::new(),
+            page_links: Vec::new(),
             verifying: None,
             refresh_for: None,
         }
@@ -166,11 +187,13 @@ impl AddView {
                 .map_or_else(Default::default, |c| c.subtitles.clone()),
             choice: request.choice,
             page_subtitles: request.page_subtitles,
-            output: request.output,
+            thumbnail: request.thumbnail.clone(),
+            duration_ms: request.duration_ms,
             audio: None,
             ..State::default()
         };
         let a = w.global::<AddState>();
+        let empty = request.text.trim().is_empty();
         a.set_text(request.text.into());
         a.set_file_name(request.file_name.unwrap_or_default().into());
         a.set_source(request.source.unwrap_or_default().into());
@@ -211,10 +234,14 @@ impl AddView {
             a.set_agent(i32::try_from(settings.user_agents.len()).unwrap_or(0));
             a.set_custom_agent(ua.into());
         }
+        self.reset_output(&a, &request.output, request.page.as_deref(), request.focus_clip);
         self.show_location(&w);
         self.clear_probe(&w);
         w.set_adding(true);
         self.text_edited(decimal);
+        if empty && request.page.is_some() {
+            self.search_page(decimal);
+        }
     }
 
     fn main_queue_label(&self) -> SharedString {
@@ -246,6 +273,7 @@ impl AddView {
         a.set_audio(picks(std::iter::empty()));
         a.set_subtitles(picks(std::iter::empty()));
         a.set_refresh_name(SharedString::new());
+        a.set_qualities(ModelRc::new(VecModel::from(Vec::<SharedString>::new())));
         let mut s = self.state.borrow_mut();
         s.probe = None;
         s.stream = None;
@@ -327,7 +355,7 @@ impl AddView {
             choice: s.choice.clone(),
             audio: s.audio.clone(),
             subtitles: s.subtitles.clone(),
-            output: s.output.clone(),
+            output: self.output_spec(&a, &s),
         }
     }
 
@@ -509,6 +537,7 @@ impl AddView {
         a.set_audio_count(i32::try_from(stream.audio.len()).unwrap_or(0));
         a.set_can_mux(stream.can_mux);
         self.refresh_picks(a, stream);
+        self.show_qualities(a, stream);
     }
 
     fn refresh_picks(&self, a: &AddState<'_>, stream: &Stream) {

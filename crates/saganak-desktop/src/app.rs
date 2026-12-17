@@ -734,6 +734,12 @@ impl Presenter {
         bind!(a, on, on_submit, |p| p.adding.submit());
         bind!(a, on, on_cancel, |p| p.adding.close());
         bind!(a, on, on_refresh_existing, |p| p.refresh_existing());
+        bind!(a, on, on_format_picked, |p| p.adding.format_picked());
+        bind!(a, on, on_clip_edited, |p| p.adding.clip_edited());
+        bind!(a, on, on_quality_picked, |p| p.adding.quality_picked(p.decimal()));
+        bind!(a, on, on_search_page, |p| p.adding.search_page(p.decimal()));
+        bind!(a, on, on_page_link_picked, |p| p.adding.page_link_picked(p.decimal()));
+        bind!(a, on, on_later, |p| p.adding.later());
     }
 
     fn connect_detail(w: &AppWindow, d: &DetailState<'_>, on: &On) {

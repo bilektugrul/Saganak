@@ -1,6 +1,6 @@
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, Button, ButtonKind, TextField, CheckRow, Slider, Dropdown, Spinner } from "components.slint";
+import { Icon, Button, ButtonKind, TextField, CheckRow, Slider, Dropdown, Spinner, Segmented } from "components.slint";
 
 /// One audio track or subtitle the user can tick.
 export struct Pick {
@@ -78,6 +78,40 @@ export global AddState {
     callback cancel();
     in property <string> refresh-name;
     callback refresh-existing();
+    // "Download from a page": the page, the media links found in it, and the stream's qualities.
+    in-out property <string> page;
+    in property <[string]> page-links;
+    in-out property <int> page-link;
+    in property <bool> searching;
+    in property <string> search-note;
+    in property <[string]> qualities;
+    in-out property <int> quality;
+    callback search-page();
+    callback page-link-picked();
+    callback quality-picked();
+    // How the file comes out. `formats[0]` keeps the source's container.
+    in property <[string]> formats;
+    in-out property <int> format;
+    in property <bool> format-audio;
+    in property <bool> format-lossy;
+    in property <bool> format-cover;
+    in-out property <int> bitrate;
+    in-out property <bool> clip-on;
+    in-out property <string> clip-start;
+    in-out property <string> clip-end;
+    in-out property <int> clip-mode;
+    in property <bool> can-precise;
+    in property <string> clip-note;
+    in property <bool> clip-error;
+    in-out property <bool> embed-subs: true;
+    in-out property <bool> drop-chapters;
+    in property <bool> has-cover;
+    in-out property <bool> cover: true;
+    callback format-picked();
+    callback clip-edited();
+    callback later();
+    out property <string> same-label: @tr("Same as the source");
+    out property <string> auto-label: @tr("Automatic");
 }
 
 component SectionLabel inherits Text {
@@ -215,6 +249,92 @@ component StreamCard inherits Rectangle {
     }
 }
 
+/// How the file comes out: container, audio bit rate, a part of the video, subtitles, chapters and a cover.
+component OutputCard inherits Rectangle {
+    border-radius: Theme.radius-medium;
+    border-width: 1px;
+    border-color: Theme.outline-variant;
+    height: col.preferred-height;
+    col := VerticalLayout {
+        padding: 16px;
+        spacing: 10px;
+        Text { text: @tr("Output"); color: Theme.on-surface; font-size: Type.title-small; font-weight: Type.medium; }
+        HorizontalLayout {
+            spacing: 8px;
+            Dropdown {
+                label: @tr("Format");
+                options: AddState.formats;
+                current <=> AddState.format;
+                picked => { AddState.format-picked(); }
+            }
+            if AddState.format-lossy: Dropdown {
+                label: @tr("Audio quality");
+                options: [AddState.auto-label, "320 kbit/s", "256 kbit/s", "192 kbit/s", "128 kbit/s"];
+                current <=> AddState.bitrate;
+            }
+        }
+        if AddState.format-audio: Text {
+            text: @tr("Only the sound is kept; Sağanak converts it with ffmpeg after the download.");
+            color: Theme.on-surface-variant;
+            font-size: Type.body-small;
+            wrap: word-wrap;
+        }
+        CheckRow {
+            text: @tr("Download only a part");
+            checked <=> AddState.clip-on;
+            toggled => { AddState.clip-edited(); }
+        }
+        if AddState.clip-on: VerticalLayout {
+            spacing: 8px;
+            HorizontalLayout {
+                spacing: 8px;
+                TextField {
+                    label: @tr("From");
+                    text <=> AddState.clip-start;
+                    placeholder: "0:00";
+                    error: AddState.clip-error;
+                    edited => { AddState.clip-edited(); }
+                }
+                TextField {
+                    label: @tr("To");
+                    text <=> AddState.clip-end;
+                    placeholder: "1:30";
+                    error: AddState.clip-error;
+                    edited => { AddState.clip-edited(); }
+                }
+            }
+            if AddState.can-precise && !AddState.format-audio: Segmented {
+                options: [@tr("Quick cut"), @tr("Exact cut")];
+                selected: AddState.clip-mode;
+                picked(i) => { AddState.clip-mode = i; }
+            }
+            Text {
+                text: AddState.clip-note;
+                color: AddState.clip-error ? Theme.error : Theme.on-surface-variant;
+                font-size: Type.body-small;
+                wrap: word-wrap;
+            }
+            if !AddState.format-audio: Text {
+                text: AddState.clip-mode == 0
+                    ? @tr("A quick cut keeps the video as it is and starts at the nearest key frame, a few seconds early at most.")
+                    : @tr("An exact cut encodes the video again; it takes longer.");
+                color: Theme.on-surface-variant;
+                font-size: Type.body-small;
+                wrap: word-wrap;
+            }
+        }
+        if AddState.subtitles.length > 0 && !AddState.format-audio: CheckRow {
+            text: @tr("Put the subtitles in the video (otherwise saved beside it)");
+            checked <=> AddState.embed-subs;
+        }
+        CheckRow { text: @tr("Leave out chapters"); checked <=> AddState.drop-chapters; }
+        if AddState.has-cover && AddState.format-cover: CheckRow {
+            text: @tr("Add the page's picture as the cover");
+            checked <=> AddState.cover;
+        }
+    }
+}
+
 component Advanced inherits VerticalLayout {
     spacing: 12px;
     VerticalLayout {
@@ -319,10 +439,25 @@ export component AddDialog inherits Rectangle {
                 padding-right: 20px;
                 spacing: 8px;
                 Text {
-                    text: @tr("New download");
+                    text: AddState.page != "" ? @tr("Download from a page") : @tr("New download");
                     color: Theme.on-surface;
                     font-size: Type.title-medium;
                     font-weight: Type.medium;
+                }
+                if AddState.page != "": TextField {
+                    label: @tr("Page address");
+                    text <=> AddState.page;
+                    has-trailing: true;
+                    trailing-icon: Icons.search;
+                    trailing-tooltip: @tr("Search");
+                    supporting: AddState.searching ? @tr("Looking for videos on the page…") : AddState.search-note;
+                    trailing-clicked => { AddState.search-page(); }
+                }
+                if AddState.page-links.length > 1: Dropdown {
+                    label: @tr("Videos on the page");
+                    options: AddState.page-links;
+                    current <=> AddState.page-link;
+                    picked => { AddState.page-link-picked(); }
                 }
                 if AddState.source != "": Text {
                     text: @tr("Sent from: {}", AddState.source);
@@ -393,12 +528,19 @@ export component AddDialog inherits Rectangle {
                     }
                 }
                 if AddState.link-count == 1 && AddState.probe-state == 3: ProbeCard { }
+                if AddState.link-count == 1 && AddState.probe-state == 4 && AddState.qualities.length > 1: Dropdown {
+                    label: @tr("Quality");
+                    options: AddState.qualities;
+                    current <=> AddState.quality;
+                    picked => { AddState.quality-picked(); }
+                }
                 if AddState.link-count == 1 && AddState.probe-state == 4: StreamCard { }
                 if AddState.link-count == 1: TextField {
                     label: @tr("File name");
                     text <=> AddState.file-name;
                     edited => { AddState.name-edited(); }
                 }
+                if AddState.link-count == 1 && AddState.formats.length > 1: OutputCard { }
                 VerticalLayout {
                     HorizontalLayout {
                         spacing: 12px;
@@ -472,10 +614,16 @@ export component AddDialog inherits Rectangle {
             }
             Rectangle { horizontal-stretch: 1; }
             Button { text: @tr("Cancel"); clicked => { AddState.cancel(); } }
+            if AddState.page != "": Button {
+                enabled: AddState.link-count > 0 && !root.blocked;
+                text: @tr("Later");
+                clicked => { AddState.later(); }
+            }
             Button {
                 kind: ButtonKind.filled;
                 enabled: AddState.link-count > 0 && !root.blocked;
-                text: AddState.link-count > 1 ? @tr("Download {n} file" | "Download {n} files" % AddState.link-count) : @tr("Download");
+                text: AddState.link-count > 1 ? @tr("Download {n} file" | "Download {n} files" % AddState.link-count)
+                    : AddState.page != "" ? @tr("Download now") : @tr("Download");
                 clicked => { AddState.submit(); }
             }
         }

@@ -105,9 +105,10 @@ impl Presenter {
             }
             Message::OpenPage(page) => {
                 self.show_window();
-                if let Some(request) = page.add().request() {
-                    self.adding.open(request.into(), self.decimal());
-                }
+                let mut request: crate::adding::Request = page.add().request().unwrap_or_default().into();
+                request.page = Some(page.page.clone());
+                request.focus_clip = page.focus.as_deref() == Some("clip");
+                self.adding.open(request, self.decimal());
             }
             Message::Verified {
                 token,

@@ -661,3 +661,33 @@ export component Spinner inherits Rectangle {
         transform-rotation: mod(animation-tick() / 1ms, 1000) * 0.36deg;
     }
 }
+
+export component Segmented inherits HorizontalLayout {
+    in property <[string]> options;
+    in property <int> selected;
+    callback picked(int);
+    height: 40px;
+    for o[i] in root.options: Rectangle {
+        horizontal-stretch: 1;
+        border-width: 1px;
+        border-color: Theme.outline;
+        border-top-left-radius: i == 0 ? 20px : 0;
+        border-bottom-left-radius: i == 0 ? 20px : 0;
+        border-top-right-radius: i == root.options.length - 1 ? 20px : 0;
+        border-bottom-right-radius: i == root.options.length - 1 ? 20px : 0;
+        background: i == root.selected ? Theme.secondary-container : transparent;
+        HorizontalLayout {
+            alignment: center;
+            spacing: 6px;
+            if i == root.selected: Icon { size: 16px; y: (parent.height - self.height) / 2; source: Icons.check; colorize: Theme.on-secondary-container; }
+            Text {
+                text: o;
+                color: i == root.selected ? Theme.on-secondary-container : Theme.on-surface;
+                font-size: Type.label-large;
+                font-weight: Type.medium;
+                vertical-alignment: center;
+            }
+        }
+        TouchArea { mouse-cursor: pointer; clicked => { root.picked(i); } }
+    }
+}

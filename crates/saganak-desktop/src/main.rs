@@ -4,6 +4,7 @@ mod add;
 mod adding;
 mod app;
 mod calendar;
+mod capabilities;
 mod clipboard;
 mod detail;
 mod list;
@@ -41,36 +42,6 @@ pub fn language(settings: &saganak_domain::settings::Settings) -> String {
         .or_else(sys_locale::get_locale)
         .unwrap_or_else(|| "en".to_owned());
     tag.split(['-', '_']).next().unwrap_or_default().to_ascii_lowercase()
-}
-
-static CAPABILITIES: std::sync::OnceLock<saganak_ipc::Capabilities> = std::sync::OnceLock::new();
-
-/// What this machine's ffmpeg can make, for the extension's menu.
-async fn capabilities() -> saganak_ipc::Capabilities {
-    use saganak_domain::output::Container;
-    let Some(ffmpeg) = saganak_media::find(std::env::var_os("SAGANAK_FFMPEG").as_deref().map(std::path::Path::new))
-    else {
-        return saganak_ipc::Capabilities::default();
-    };
-    let encoders = saganak_media::Encoders::of(&ffmpeg).await;
-    let all = [
-        Container::Mp4,
-        Container::Mkv,
-        Container::Webm,
-        Container::Mp3,
-        Container::M4a,
-        Container::Opus,
-        Container::Flac,
-    ];
-    saganak_ipc::Capabilities {
-        ffmpeg: true,
-        containers: all
-            .into_iter()
-            .filter(|c| encoders.can_make(*c, false))
-            .map(|c| c.as_str().to_owned())
-            .collect(),
-        precise_cut: encoders.can_make(Container::Mp4, true),
-    }
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -129,13 +100,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         slint::CloseRequestResponse::HideWindow
     });
     rt.spawn(async {
-        let _ = CAPABILITIES.set(capabilities().await);
+        capabilities::detect().await;
     });
     rt.spawn(saganak_ipc::pipe::serve(server, pipe, |message| {
         let reply = match &message {
             Message::Add(add) if add.request().is_none() => saganak_ipc::Reply::error("items"),
             Message::Ping => saganak_ipc::Reply {
-                capabilities: CAPABILITIES.get().cloned(),
+                capabilities: capabilities::get(),
                 ..saganak_ipc::Reply::ok()
             },
             _ => saganak_ipc::Reply::ok(),
