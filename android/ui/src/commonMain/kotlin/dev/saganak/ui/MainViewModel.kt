@@ -187,6 +187,8 @@ class MainViewModel(
 
     suspend fun collectLinks(url: String): List<PageLink> = controller.collectLinks(url)
 
+    suspend fun diagnose(url: String, id: Long?) = controller.diagnose(url, id)
+
     /** The link collector's page while it is open. */
     val collecting = MutableStateFlow<String?>(null)
 

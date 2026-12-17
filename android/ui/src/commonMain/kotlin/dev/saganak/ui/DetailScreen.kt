@@ -133,6 +133,7 @@ fun DetailScreen(
     var limit by remember { mutableStateOf(false) }
     var editMirrors by remember { mutableStateOf(false) }
     var confirmRestart by remember { mutableStateOf(false) }
+    var diagnosing by remember { mutableStateOf(false) }
     val missingIds by vm.missing.collectAsStateWithLifecycle()
     val missing = item != null && item.status == DownloadStatus.COMPLETED && item.id in missingIds
     val pickFile = platform.rememberFilePicker { ref, saf -> vm.relocate(id, ref, saf) }
@@ -294,6 +295,11 @@ fun DetailScreen(
                 if (!missing) FilledTonalButton(onClick = { confirmRestart = true }) {
                     Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_restart))
                 }
+                if (item.status == DownloadStatus.FAILED) {
+                    FilledTonalButton(onClick = { diagnosing = true }) {
+                        Icon(Icons.Default.Search, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.diag_check))
+                    }
+                }
                 if (item.status != DownloadStatus.COMPLETED) {
                     FilledTonalButton(onClick = { refresh = true }) {
                         Icon(Icons.Default.Link, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_refresh_link))
@@ -366,7 +372,8 @@ fun DetailScreen(
                 if (mode != DeleteMode.FILES) onBack()
             }, onDismiss = { confirmDelete = false })
         }
-        if (confirmRestart) {
+        if (diagnosing) DiagnoseDialog(vm, item) { diagnosing = false }
+    if (confirmRestart) {
             RestartDialog(1, downloaded, onConfirm = { vm.restart(listOf(item.id)); confirmRestart = false }, onDismiss = { confirmRestart = false })
         }
         if (refresh) RefreshLinkDialog(vm, item) { refresh = false }

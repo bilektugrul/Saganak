@@ -377,6 +377,14 @@ impl Core {
         saganak_ipc::lan::PAGE.to_owned()
     }
 
+    /// Why `url` can't be reached; the download's own request options are used when `id` is given.
+    pub async fn diagnose(&self, url: String, id: Option<i64>) -> FfiDiagnosis {
+        let options = id
+            .and_then(|id| self.service.downloads().into_iter().find(|d| d.id.0 == id))
+            .map_or_default(|d| d.options);
+        self.service.diagnose(&url, &options).await.into()
+    }
+
     /// Every downloadable link in the page at `url`.
     pub async fn collect_links(&self, url: String) -> Result<Vec<FfiPageLink>, CoreError> {
         self.service

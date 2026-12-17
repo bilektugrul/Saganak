@@ -233,6 +233,62 @@ pub struct FfiDownload {
     pub zip_pick: Vec<String>,
 }
 
+/// One step of a connection check.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiDiagnoseStep {
+    /// NAME, CONNECT or REQUEST.
+    pub kind: String,
+    pub ok: bool,
+    pub detail: String,
+    pub millis: u64,
+}
+
+/// Why a server can't be reached; `advice` names what to do (FINE, ADDRESS, DOH, UNREACHABLE, PROXY, SECURE,
+/// FORBIDDEN, GONE, `TOO_MANY`, SERVER, BOT, SLOW).
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiDiagnosis {
+    pub steps: Vec<FfiDiagnoseStep>,
+    pub advice: String,
+}
+
+impl From<saganak_net::diagnose::Diagnosis> for FfiDiagnosis {
+    fn from(d: saganak_net::diagnose::Diagnosis) -> Self {
+        use saganak_net::diagnose::{Advice, StepKind};
+        Self {
+            steps: d
+                .steps
+                .into_iter()
+                .map(|s| FfiDiagnoseStep {
+                    kind: match s.kind {
+                        StepKind::Name => "NAME",
+                        StepKind::Connect => "CONNECT",
+                        StepKind::Request => "REQUEST",
+                    }
+                    .to_owned(),
+                    ok: s.ok,
+                    detail: s.detail,
+                    millis: s.millis,
+                })
+                .collect(),
+            advice: match d.advice {
+                Advice::Fine => "FINE",
+                Advice::CheckAddress => "ADDRESS",
+                Advice::UseDoh => "DOH",
+                Advice::Unreachable => "UNREACHABLE",
+                Advice::CheckProxy => "PROXY",
+                Advice::Secure => "SECURE",
+                Advice::Forbidden => "FORBIDDEN",
+                Advice::Gone => "GONE",
+                Advice::TooMany => "TOO_MANY",
+                Advice::ServerError => "SERVER",
+                Advice::BotCheck => "BOT",
+                Advice::Slow => "SLOW",
+            }
+            .to_owned(),
+        }
+    }
+}
+
 /// A link the link collector found in a page.
 #[derive(Clone, Debug, uniffi::Record)]
 pub struct FfiPageLink {

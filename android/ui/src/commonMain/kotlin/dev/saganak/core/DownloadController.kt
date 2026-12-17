@@ -1,6 +1,7 @@
 package dev.saganak.core
 
 import uniffi.saganak_core.FfiRelease
+import uniffi.saganak_core.FfiDiagnosis
 import dev.saganak.core.ffi.Core
 import dev.saganak.core.ffi.CoreConfig
 import dev.saganak.core.ffi.CoreException
@@ -195,6 +196,8 @@ class DownloadController private constructor() : Listener, SettingsSource {
     suspend fun enqueue(items: List<DownloadItem>): List<DownloadItem> = withContext(Dispatchers.IO) {
         core.enqueue(items.map { it.toFfi() }).map { it.toItem() }
     }
+
+    suspend fun diagnose(url: String, id: Long?): FfiDiagnosis = core.diagnose(url, id)
 
     fun remoteAnswer(message: String): String = core.remoteAnswer(message)
 
