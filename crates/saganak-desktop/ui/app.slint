@@ -20,7 +20,7 @@ component RailItem inherits Rectangle {
     in property <image> icon;
     in property <bool> selected;
     callback clicked();
-    width: 80px;
+    width: 88px;
     height: 56px;
     accessible-role: tab;
     accessible-label: root.text;
@@ -45,6 +45,7 @@ component RailItem inherits Rectangle {
         Text {
             text: root.text;
             horizontal-alignment: center;
+            overflow: elide;
             color: root.selected ? Theme.on-surface : Theme.on-surface-variant;
             font-size: Type.label-medium;
             font-weight: Type.medium;
@@ -250,7 +251,7 @@ export component AppWindow inherits Window {
         }
         HorizontalLayout {
             Rectangle {
-                width: 80px;
+                width: 88px;
                 background: Theme.surface-container-low;
                 VerticalLayout {
                     padding-top: 12px;

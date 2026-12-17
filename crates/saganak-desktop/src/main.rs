@@ -50,6 +50,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let background = args.iter().any(|a| a == win::autostart::BACKGROUND_FLAG);
     let data = saganak_ipc::data_dir();
     std::fs::create_dir_all(&data)?;
+    log_panics(&data);
     let links = match cli::parse(&args) {
         None => add::links(&args.join("\n")),
         Some(cli::Cli::Add(text)) => add::links(&text),
@@ -100,6 +101,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         language: lang.clone(),
     })?;
 
+    if std::env::var_os("SLINT_BACKEND").is_none() {
+        let _ = slint::BackendSelector::new()
+            .backend_name("winit".into())
+            .renderer_name("software".into())
+            .select();
+    }
     let _ = slint::select_bundled_translation(&lang);
     let window = AppWindow::new()?;
     let default_dir = platform::default_download_dir(settings.hide_default_folder);
@@ -141,6 +148,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 /// Sets the interface size before any window or thread exists; Slint reads it when it creates the window.
+/// Writes a panic's message, place and stack to `crash.log` in the data folder before the default handler runs.
+fn log_panics(data: &std::path::Path) {
+    let path = data.join("crash.log");
+    let default = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let text = format!(
+            "Sağanak {} at {}\n{info}\n{}\n\n",
+            env!("CARGO_PKG_VERSION"),
+            jiff::Zoned::now().strftime("%Y-%m-%d %H:%M:%S"),
+            std::backtrace::Backtrace::force_capture()
+        );
+        if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+            let _ = std::io::Write::write_all(&mut file, text.as_bytes());
+        }
+        default(info);
+    }));
+}
+
 fn apply_scale(data: &std::path::Path) {
     let scale = Database::open(data.join("saganak.db"))
         .ok()
