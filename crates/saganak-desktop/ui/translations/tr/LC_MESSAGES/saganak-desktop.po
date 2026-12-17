@@ -2089,3 +2089,83 @@ msgstr "Bu, durmuş olan “{}” indirmesinin yeni bağlantısı gibi görünü
 msgctxt "AddDialog"
 msgid "Refresh that download's link"
 msgstr "O indirmenin bağlantısını yenile"
+
+msgctxt "Advanced"
+msgid "Queue"
+msgstr "Kuyruk"
+
+msgctxt "AddDialog"
+msgid "Queue"
+msgstr "Kuyruk"
+
+msgctxt "Downloads"
+msgid "Queues"
+msgstr "Kuyruklar"
+
+msgctxt "Downloads"
+msgid "Each queue runs its own downloads side by side with the main queue, as many at a time as you set. A stopped queue starts nothing."
+msgstr "Her kuyruk kendi indirmelerini ana kuyrukla yan yana, ayarladığınız sayıda aynı anda çalıştırır. Durdurulan kuyruk hiçbir indirme başlatmaz."
+
+msgctxt "Downloads"
+msgid "{} at a time"
+msgstr "aynı anda {}"
+
+msgctxt "Downloads"
+msgid "Delete"
+msgstr "Sil"
+
+msgctxt "Downloads"
+msgid "New queue name"
+msgstr "Yeni kuyruk adı"
+
+msgctxt "Downloads"
+msgid "Add queue"
+msgstr "Kuyruk ekle"
+
+msgctxt "DownloadsPane"
+msgid "When all finish: do nothing"
+msgstr "Hepsi bitince: hiçbir şey yapma"
+
+msgctxt "DownloadsPane"
+msgid "When all finish: quit Sağanak"
+msgstr "Hepsi bitince: Sağanak'tan çık"
+
+msgctxt "DownloadsPane"
+msgid "When all finish: sleep"
+msgstr "Hepsi bitince: uyku"
+
+msgctxt "DownloadsPane"
+msgid "When all finish: hibernate"
+msgstr "Hepsi bitince: hazırda beklet"
+
+msgctxt "DownloadsPane"
+msgid "When all finish: shut down"
+msgstr "Hepsi bitince: bilgisayarı kapat"
+
+msgctxt "AppWindow"
+msgid "All downloads finished"
+msgstr "Tüm indirmeler bitti"
+
+msgctxt "AppWindow"
+msgid "Sağanak will quit in {} seconds."
+msgstr "Sağanak {} saniye içinde kapanacak."
+
+msgctxt "AppWindow"
+msgid "The computer will sleep in {} seconds."
+msgstr "Bilgisayar {} saniye içinde uykuya geçecek."
+
+msgctxt "AppWindow"
+msgid "The computer will hibernate in {} seconds."
+msgstr "Bilgisayar {} saniye içinde hazırda bekletilecek."
+
+msgctxt "AppWindow"
+msgid "The computer will shut down in {} seconds."
+msgstr "Bilgisayar {} saniye içinde kapanacak."
+
+msgctxt "AppWindow"
+msgid "Cancel"
+msgstr "İptal"
+
+msgctxt "AppWindow"
+msgid "Now"
+msgstr "Şimdi"

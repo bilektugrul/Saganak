@@ -180,6 +180,10 @@ impl AddView {
         names.push(self.custom_label());
         a.set_agents(ModelRc::new(VecModel::from(names)));
         a.set_agent(i32::try_from(form.agent).unwrap_or(0));
+        let mut queues: Vec<SharedString> = vec![self.main_queue_label()];
+        queues.extend(settings.queues.iter().map(|q| SharedString::from(q.name.as_str())));
+        a.set_queues(ModelRc::new(VecModel::from(queues)));
+        a.set_queue(0);
         a.set_custom_agent(form.custom_agent.into());
         for set in [
             AddState::set_referer,
@@ -204,6 +208,14 @@ impl AddView {
         self.clear_probe(&w);
         w.set_adding(true);
         self.text_edited(decimal);
+    }
+
+    fn main_queue_label(&self) -> SharedString {
+        if self.turkish {
+            "Ana kuyruk".into()
+        } else {
+            "Main queue".into()
+        }
     }
 
     fn custom_label(&self) -> SharedString {
@@ -303,6 +315,7 @@ impl AddView {
             headers: a.get_headers().into(),
             checksum: a.get_checksum().into(),
             mirrors: a.get_mirrors().into(),
+            queue: usize::try_from(a.get_queue()).unwrap_or(0),
             choice: s.choice.clone(),
             audio: s.audio.clone(),
             subtitles: s.subtitles.clone(),

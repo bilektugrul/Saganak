@@ -5,6 +5,7 @@ use std::cell::{Cell, RefCell};
 use std::time::Duration;
 
 use saganak_domain::download::Status;
+use saganak_domain::queues::WhenDone;
 use slint::ComponentHandle;
 
 use super::Presenter;
@@ -25,7 +26,10 @@ struct Desktop {
 thread_local! {
     static DESKTOP: RefCell<Desktop> = RefCell::default();
     static VISIBLE: Cell<bool> = const { Cell::new(false) };
+    static ENDING: (slint::Timer, Cell<Option<(WhenDone, i32)>>) = (slint::Timer::default(), Cell::new(None));
 }
+
+const ENDING_SECONDS: i32 = 30;
 
 fn clipboard_seq() -> u32 {
     #[allow(unsafe_code)]
@@ -187,6 +191,56 @@ impl Presenter {
     pub(super) fn clipboard_ignore(&self) {
         if let Some(w) = self.window() {
             w.set_clipboard_url("".into());
+        }
+    }
+}
+
+impl Presenter {
+    /// Every download finished with a finish action chosen: it runs after a countdown the user can stop.
+    pub(super) fn all_done(&self, action: WhenDone) {
+        let Some(w) = self.window() else { return };
+        w.set_when_done(0);
+        let index = WhenDone::ALL.iter().position(|a| *a == action).unwrap_or(0);
+        self.show_window();
+        w.set_ending(i32::try_from(index).unwrap_or(0));
+        w.set_ending_seconds(ENDING_SECONDS);
+        ENDING.with(|(timer, state)| {
+            state.set(Some((action, ENDING_SECONDS)));
+            timer.start(slint::TimerMode::Repeated, Duration::from_secs(1), || {
+                let left = ENDING.with(|(_, s)| {
+                    let (a, n) = s.get()?;
+                    s.set(Some((a, n - 1)));
+                    Some(n - 1)
+                });
+                super::later(move |p| match left {
+                    Some(n) if n <= 0 => p.end_action(true),
+                    Some(n) => {
+                        if let Some(w) = p.window() {
+                            w.set_ending_seconds(n);
+                        }
+                    }
+                    None => {}
+                });
+            });
+        });
+    }
+
+    /// Runs the waiting finish action now, or drops it.
+    pub(super) fn end_action(&self, run: bool) {
+        let action = ENDING.with(|(timer, state)| {
+            timer.stop();
+            state.take().map(|(a, _)| a)
+        });
+        if let Some(w) = self.window() {
+            w.set_ending(0);
+        }
+        match action {
+            Some(WhenDone::Quit) if run => {
+                tray::remove();
+                let _ = slint::quit_event_loop();
+            }
+            Some(a) if run => crate::win::power::carry_out(a),
+            _ => {}
         }
     }
 }

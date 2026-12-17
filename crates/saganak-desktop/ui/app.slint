@@ -175,6 +175,12 @@ export component AppWindow inherits Window {
     in property <int> status-filter: 0;
     in property <[int]> categories-present;
     in property <int> sort-order;
+    in-out property <int> when-done;
+    // The finish action waiting to run (index into the when-done list), or 0; seconds left before it runs.
+    in property <int> ending;
+    in property <int> ending-seconds;
+    callback ending-cancel();
+    callback ending-now();
     in property <string> clipboard-url;
     callback toggle-select(int);
     callback primary-action(int);
@@ -271,6 +277,7 @@ export component AppWindow inherits Window {
                     status-filter: root.status-filter;
                     categories-present: root.categories-present;
                     sort-order: root.sort-order;
+                    when-done: root.when-done;
                     clipboard-url: root.clipboard-url;
                     open-detail(id) => { root.selected-id = id; }
                     toggle-select(id) => { root.toggle-select(id); }
@@ -364,6 +371,37 @@ export component AppWindow inherits Window {
         text <=> root.mirrors-text;
         apply => { root.mirrors-apply(); }
         dismissed => { root.editing-mirrors = false; }
+    }
+    if root.ending > 0: Rectangle {
+        background: #00000052;
+        TouchArea { }
+        Rectangle {
+            width: 420px;
+            height: ending-col.preferred-height;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            border-radius: 28px;
+            background: Theme.surface-container-high;
+            ending-col := VerticalLayout {
+                padding: 24px;
+                spacing: 12px;
+                Text { text: @tr("All downloads finished"); color: Theme.on-surface; font-size: 24px; }
+                Text {
+                    text: root.ending == 1 ? @tr("Sağanak will quit in {} seconds.", root.ending-seconds)
+                        : root.ending == 2 ? @tr("The computer will sleep in {} seconds.", root.ending-seconds)
+                        : root.ending == 3 ? @tr("The computer will hibernate in {} seconds.", root.ending-seconds)
+                        : @tr("The computer will shut down in {} seconds.", root.ending-seconds);
+                    color: Theme.on-surface-variant;
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    Button { text: @tr("Cancel"); clicked => { root.ending-cancel(); } }
+                    Button { kind: ButtonKind.filled; text: @tr("Now"); clicked => { root.ending-now(); } }
+                }
+            }
+        }
     }
     if root.limiting: LimitsDialog {
         limit <=> root.limits-value;

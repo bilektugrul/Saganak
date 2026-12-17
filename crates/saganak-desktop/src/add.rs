@@ -125,6 +125,8 @@ pub struct Form {
     pub checksum: String,
     /// Other addresses for the same file, one per line.
     pub mirrors: String,
+    /// 0 for the main queue, otherwise the named queue at this place plus one.
+    pub queue: usize,
     /// Quality and the subtitles the browser sent.
     pub choice: Option<StreamChoice>,
     /// Chosen audio track names; `None` means all.
@@ -166,6 +168,7 @@ impl Form {
             headers: String::new(),
             checksum: String::new(),
             mirrors: String::new(),
+            queue: 0,
             choice: None,
             audio: None,
             subtitles: Vec::new(),
@@ -279,6 +282,11 @@ impl Form {
                     category_subfolder: settings.category_subfolders && self.kind != StorageKind::Vault,
                 };
                 d.options = options.clone();
+                d.queue = self
+                    .queue
+                    .checked_sub(1)
+                    .and_then(|i| settings.queues.get(i))
+                    .map(|q| q.name.clone());
                 d.status = status;
                 d.scheduled_at = (status == Status::Scheduled).then_some(self.schedule_at).flatten();
                 if single {

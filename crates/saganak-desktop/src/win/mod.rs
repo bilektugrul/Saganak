@@ -6,6 +6,7 @@
 pub mod autostart;
 pub mod firefox;
 pub mod network;
+pub mod power;
 pub mod taskbar;
 pub mod trash;
 pub mod tray;

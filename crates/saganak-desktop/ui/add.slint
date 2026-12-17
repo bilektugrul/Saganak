@@ -48,6 +48,8 @@ export global AddState {
     in-out property <bool> wifi: true;
     in-out property <string> speed-limit;
     in property <[string]> agents;
+    in property <[string]> queues;
+    in-out property <int> queue;
     in-out property <int> agent;
     in-out property <string> custom-agent;
     in-out property <string> referer;
@@ -438,6 +440,11 @@ export component AddDialog inherits Rectangle {
                         vertical-alignment: center;
                     }
                     Button { text: @tr("Change"); clicked => { AddState.change-location(); } }
+                }
+                if AddState.queues.length > 1: Dropdown {
+                    label: @tr("Queue");
+                    options: AddState.queues;
+                    current <=> AddState.queue;
                 }
                 CheckRow { text: @tr("Add to queue, don't start now"); checked <=> AddState.start-paused; }
                 if AddState.advanced: Advanced { }

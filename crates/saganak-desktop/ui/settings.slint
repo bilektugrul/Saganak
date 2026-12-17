@@ -15,6 +15,12 @@ export struct AgentItem {
     value: string,
 }
 
+export struct QueueItem {
+    name: string,
+    max: int,
+    running: bool,
+}
+
 export struct RuleItem {
     site: string,
     enabled: bool,
@@ -76,6 +82,12 @@ export global SettingsState {
     in-out property <bool> confirm-reset;
 
     in property <[RuleItem]> rules;
+    in property <[QueueItem]> queues;
+    in-out property <string> new-queue;
+    callback queue-add();
+    callback queue-max(int, int);
+    callback queue-toggle(int, bool);
+    callback queue-delete(int);
     in-out property <bool> editing-rule;
     // -1 while adding a new one.
     in-out property <int> rule-index;
@@ -399,6 +411,32 @@ component Downloads inherits VerticalLayout {
         maximum: 10;
         value: SettingsState.max-concurrent;
         changed(v) => { SettingsState.set-int("max-concurrent", v); }
+    }
+    VerticalLayout {
+        spacing: 4px;
+        Text { text: @tr("Queues"); color: Theme.on-surface; font-size: Type.title-small; }
+        Text {
+            text: @tr("Each queue runs its own downloads side by side with the main queue, as many at a time as you set. A stopped queue starts nothing.");
+            color: Theme.on-surface-variant;
+            font-size: Type.body-small;
+            wrap: word-wrap;
+        }
+    }
+    for q[i] in SettingsState.queues: HorizontalLayout {
+        spacing: 8px;
+        height: 48px;
+        Icon { y: (parent.height - self.height) / 2; source: Icons.list; colorize: q.running ? Theme.primary : Theme.on-surface-variant; }
+        Text { text: q.name; color: Theme.on-surface; font-size: Type.body-large; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+        Button { text: "−"; clicked => { SettingsState.queue-max(i, -1); } }
+        Text { text: @tr("{} at a time", q.max); color: Theme.on-surface-variant; font-size: Type.body-medium; vertical-alignment: center; }
+        Button { text: "+"; clicked => { SettingsState.queue-max(i, 1); } }
+        Switch { y: (parent.height - self.height) / 2; checked: q.running; toggled(v) => { SettingsState.queue-toggle(i, v); } }
+        IconButton { y: (parent.height - self.height) / 2; icon: Icons.delete-o; tooltip: @tr("Delete"); clicked => { SettingsState.queue-delete(i); } }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        TextField { label: @tr("New queue name"); text <=> SettingsState.new-queue; }
+        Button { y: (parent.height - self.height) / 2; has-icon: true; icon: Icons.add; text: @tr("Add queue"); clicked => { SettingsState.queue-add(); } }
     }
     SliderRow {
         title: @tr("Default connections");

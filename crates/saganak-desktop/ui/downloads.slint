@@ -228,6 +228,7 @@ export component DownloadsPane inherits Rectangle {
     in property <int> status-filter: 0;
     in property <[int]> categories-present;
     in property <int> sort-order;
+    in property <int> when-done;
     in property <string> clipboard-url;
     in-out property <bool> searching;
     in-out property <string> query;
@@ -544,11 +545,18 @@ export component DownloadsPane inherits Rectangle {
     more-menu := ContextMenu {
         x: parent.width - self.width - 8px;
         y: 56px;
-        width: 260px;
+        width: 300px;
         entries: [
             { id: "resume-all", text: @tr("Resume all"), icon: Icons.play-arrow },
             { id: "pause-all", text: @tr("Pause all"), icon: Icons.pause },
             { id: "clear-completed", text: @tr("Remove completed from list"), icon: Icons.delete },
+            { separator: true },
+            { id: "done-0", text: @tr("When all finish: do nothing"), icon: root.when-done == 0 ? Icons.radio-button-checked : Icons.radio-button-unchecked },
+            { id: "done-1", text: @tr("When all finish: quit Sağanak"), icon: root.when-done == 1 ? Icons.radio-button-checked : Icons.radio-button-unchecked },
+            { id: "done-2", text: @tr("When all finish: sleep"), icon: root.when-done == 2 ? Icons.radio-button-checked : Icons.radio-button-unchecked },
+            { id: "done-3", text: @tr("When all finish: hibernate"), icon: root.when-done == 3 ? Icons.radio-button-checked : Icons.radio-button-unchecked },
+            { id: "done-4", text: @tr("When all finish: shut down"), icon: root.when-done == 4 ? Icons.radio-button-checked : Icons.radio-button-unchecked },
+            { separator: true },
             { id: "stats", text: @tr("Statistics"), icon: Icons.insights-o },
             { id: "settings", text: @tr("Settings"), icon: Icons.settings },
         ];

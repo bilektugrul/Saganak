@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use saganak_domain::download::{Download, DownloadId, Status};
 use saganak_domain::format::{self, DurationUnits};
+use saganak_domain::queues::WhenDone;
 use saganak_domain::settings::{DeleteMode, Settings};
 use saganak_service::{DownloadService, LiveStats, ServiceEvent};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
@@ -237,6 +238,7 @@ impl Presenter {
                         Ok(ServiceEvent::Changed(d)) => later(move |p| p.changed(&d)),
                         Ok(ServiceEvent::Removed(ids)) => later(move |p| p.removed(&ids)),
                         Ok(ServiceEvent::DeleteFailed(_)) => {}
+                        Ok(ServiceEvent::AllDone(action)) => later(move |p| p.all_done(action)),
                         Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => later(Presenter::reload),
                         Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
                     },
@@ -623,6 +625,14 @@ impl Presenter {
             &on,
             on_more_action,
             |p, action: SharedString| match action.as_str() {
+                done if done.starts_with("done-") => {
+                    let i: usize = done[5..].parse().unwrap_or(0);
+                    let action = WhenDone::ALL.get(i).copied().unwrap_or(WhenDone::Nothing);
+                    p.service.set_when_done(action);
+                    if let Some(w) = p.window() {
+                        w.set_when_done(i32::try_from(i).unwrap_or(0));
+                    }
+                }
                 "resume-all" => p.service.resume_all(),
                 "pause-all" => p.service.pause_all(false),
                 "clear-completed" => {
@@ -641,6 +651,8 @@ impl Presenter {
             }
         );
         Self::connect_dialogs(w, &on);
+        bind!(w, &on, on_ending_cancel, |p| p.end_action(false));
+        bind!(w, &on, on_ending_now, |p| p.end_action(true));
     }
 
     fn connect_dialogs(w: &AppWindow, on: &On) {
@@ -763,6 +775,10 @@ impl Presenter {
         bind!(se, on, on_rule_pick_folder, |p| p.rule_pick_folder());
         bind!(se, on, on_rule_clear_folder, |p| p.rule_clear_folder());
         bind!(se, on, on_rule_save, |p| p.rule_save());
+        bind!(se, on, on_queue_add, |p| p.queue_add());
+        bind!(se, on, on_queue_max, |p, i: i32, d: i32| p.queue_max(i, d));
+        bind!(se, on, on_queue_toggle, |p, i: i32, v: bool| p.queue_toggle(i, v));
+        bind!(se, on, on_queue_delete, |p, i: i32| p.queue_delete(i));
         bind!(se, on, on_open_url, |_p, url: SharedString| crate::platform::open_url(
             &url
         ));
