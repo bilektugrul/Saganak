@@ -2081,3 +2081,11 @@ msgstr "İptal"
 msgctxt "MirrorsDialog"
 msgid "Apply"
 msgstr "Uygula"
+
+msgctxt "AddDialog"
+msgid "This looks like a new link for “{}”, which stopped. Use it to continue that download?"
+msgstr "Bu, durmuş olan “{}” indirmesinin yeni bağlantısı gibi görünüyor. O indirmeye bununla devam edilsin mi?"
+
+msgctxt "AddDialog"
+msgid "Refresh that download's link"
+msgstr "O indirmenin bağlantısını yenile"

@@ -233,6 +233,9 @@ fn render_add(app: &AppWindow, window: &MinimalSoftwareWindow) {
     a.set_file_name("file.bin".into());
     a.set_advanced(true);
     save(window, "add-file.png", 640, 1400);
+    a.set_refresh_name("ubuntu-26.04-desktop-amd64.iso".into());
+    save(window, "add-refresh.png", 640, 900);
+    a.set_refresh_name(slint::SharedString::new());
 
     let long = format!(
         "https://four.pichive.online/nm.php?v={}&p=7vz",

@@ -147,6 +147,20 @@ impl Presenter {
         }
     }
 
+    /// Gives the add window's link to the stopped download it belongs to, through the usual refresh dialog.
+    pub(super) fn refresh_existing(self: &Rc<Self>) {
+        let (Some((id, url)), Some(w)) = (self.adding.take_refresh(), self.window()) else {
+            return;
+        };
+        w.set_selected_id(super::ui_id(id));
+        w.set_detail_page(0);
+        w.set_refresh_url(url.into());
+        w.set_refresh_message(SharedString::new());
+        w.set_refresh_mismatch(false);
+        w.set_refreshing(true);
+        self.apply_refresh(false);
+    }
+
     pub(super) fn apply_refresh(self: &Rc<Self>, force: bool) {
         let (Some(id), Some(w)) = (self.selected(), self.window()) else {
             return;

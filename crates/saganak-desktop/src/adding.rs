@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use saganak_domain::agents;
 use saganak_domain::checksum::ChecksumType;
-use saganak_domain::download::StorageKind;
+use saganak_domain::download::{DownloadId, StorageKind};
 use saganak_domain::format::{self, DurationUnits};
 use saganak_domain::network::NetType;
 use saganak_domain::request::{RequestOptions, StreamChoice, Subtitle};
@@ -67,6 +67,8 @@ struct State {
     page_subtitles: Vec<Subtitle>,
     /// The bot check waiting for the browser, by its token.
     verifying: Option<String>,
+    /// A stopped download the single link looks like a fresh address for.
+    refresh_for: Option<(DownloadId, String)>,
 }
 
 impl Default for State {
@@ -85,6 +87,7 @@ impl Default for State {
             subtitle_options: Vec::new(),
             page_subtitles: Vec::new(),
             verifying: None,
+            refresh_for: None,
         }
     }
 }
@@ -223,9 +226,11 @@ impl AddView {
         a.set_accept_no_resume(false);
         a.set_audio(picks(std::iter::empty()));
         a.set_subtitles(picks(std::iter::empty()));
+        a.set_refresh_name(SharedString::new());
         let mut s = self.state.borrow_mut();
         s.probe = None;
         s.stream = None;
+        s.refresh_for = None;
     }
 
     fn links(&self) -> Vec<String> {
@@ -313,6 +318,13 @@ impl AddView {
         let choice = form.probe_choice();
         let generation = self.generation.get();
         w.global::<AddState>().set_probe_state(1);
+        let matched = self.service.expired_match(url);
+        w.global::<AddState>().set_refresh_name(
+            matched
+                .as_ref()
+                .map_or_else(SharedString::new, |d| d.file_name.as_str().into()),
+        );
+        self.state.borrow_mut().refresh_for = matched.map(|d| (d.id, url.clone()));
         let service = self.service.clone();
         let url = url.clone();
         self.rt.spawn(async move {
@@ -679,6 +691,15 @@ impl AddView {
         }
         self.service.enqueue(downloads);
         self.close();
+    }
+
+    /// The stopped download to give the single link to, if the user chose that over adding a new one.
+    pub fn take_refresh(&self) -> Option<(DownloadId, String)> {
+        let target = self.state.borrow_mut().refresh_for.take();
+        if target.is_some() {
+            self.close();
+        }
+        target
     }
 
     pub fn close(&self) {

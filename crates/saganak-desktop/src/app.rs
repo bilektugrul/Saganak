@@ -715,6 +715,7 @@ impl Presenter {
             .toggle_subtitle(usize::try_from(i).unwrap_or(0), on));
         bind!(a, on, on_submit, |p| p.adding.submit());
         bind!(a, on, on_cancel, |p| p.adding.close());
+        bind!(a, on, on_refresh_existing, |p| p.refresh_existing());
     }
 
     fn connect_detail(w: &AppWindow, d: &DetailState<'_>, on: &On) {

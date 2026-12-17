@@ -73,6 +73,8 @@ export global AddState {
     callback checksum-edited();
     callback submit();
     callback cancel();
+    in property <string> refresh-name;
+    callback refresh-existing();
 }
 
 component SectionLabel inherits Text {
@@ -335,6 +337,25 @@ export component AddDialog inherits Rectangle {
                     supporting: AddState.link-count > 1 ? @tr("{n} link found" | "{n} links found" % AddState.link-count) : "";
                     edited => { AddState.text-edited(); }
                     trailing-clicked => { AddState.paste(); }
+                }
+                if AddState.link-count == 1 && AddState.refresh-name != "": Rectangle {
+                    border-radius: Theme.radius-large;
+                    background: Theme.tertiary-container;
+                    height: refresh-col.preferred-height;
+                    refresh-col := VerticalLayout {
+                        padding: 16px;
+                        spacing: 8px;
+                        Text {
+                            text: @tr("This looks like a new link for “{}”, which stopped. Use it to continue that download?", AddState.refresh-name);
+                            color: Theme.on-tertiary-container;
+                            font-size: Type.body-medium;
+                            wrap: word-wrap;
+                        }
+                        HorizontalLayout {
+                            alignment: start;
+                            Button { kind: ButtonKind.filled; has-icon: true; icon: Icons.link; text: @tr("Refresh that download's link"); clicked => { AddState.refresh-existing(); } }
+                        }
+                    }
                 }
                 if AddState.link-count == 1 && AddState.probe-state == 1: HorizontalLayout {
                     spacing: 12px;
