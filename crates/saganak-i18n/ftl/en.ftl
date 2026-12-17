@@ -116,3 +116,7 @@ backup_restored = Backup restored · { $a1 } downloads added
 update_found = Sağanak { $a1 } is available
 update_none = You have the newest version ({ $a1 })
 update_failed = Could not check for updates: { $a1 }
+
+log_converting = Making the { $a1 } file with ffmpeg
+log_cover_failed = The cover picture could not be downloaded; the file has none
+log_convert_skipped = The file is not on a local disk, so it was kept as it is

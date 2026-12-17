@@ -93,6 +93,7 @@ pub async fn load_stream(
                 audio_options: Vec::new(),
                 subtitle_options: Vec::new(),
                 can_mux,
+                offsets: Vec::new(),
             }));
         }
         Playlist::Master(master) => master,
@@ -151,6 +152,7 @@ pub async fn load_stream(
         audio_options,
         subtitle_options: offered,
         can_mux,
+        offsets: Vec::new(),
     }))
 }
 
@@ -357,5 +359,6 @@ pub async fn load_dash(
         audio_options,
         subtitle_options: Vec::new(),
         can_mux: can_mux && with_video,
+        offsets: Vec::new(),
     })
 }

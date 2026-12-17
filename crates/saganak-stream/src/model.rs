@@ -123,6 +123,9 @@ pub struct Stream {
     pub subtitle_options: Vec<Subtitle>,
     /// Audio tracks and subtitles can be merged in (ffmpeg is there).
     pub can_mux: bool,
+    /// Where each track (video first, then audio) starts on the original timeline once cut to a part; empty when
+    /// it wasn't.
+    pub offsets: Vec<f64>,
 }
 
 impl Stream {
@@ -134,12 +137,11 @@ impl Stream {
         !self.audio.is_empty() || !self.subtitles.is_empty()
     }
 
-    /// Cuts every track down to the segments around `start..end` (seconds); returns where each track (video
-    /// first, then audio) now starts.
-    pub fn clip(&mut self, start: f64, end: f64) -> Vec<f64> {
+    /// Cuts every track down to the segments around `start..end` (seconds) and notes where each now starts.
+    pub fn clip(&mut self, start: f64, end: f64) {
         let mut offsets = vec![self.video.media.clip(start, end)];
         offsets.extend(self.audio.iter_mut().map(|t| t.media.clip(start, end)));
-        offsets
+        self.offsets = offsets;
     }
 
     pub fn extension(&self) -> &str {

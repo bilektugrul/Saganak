@@ -17,7 +17,7 @@ use tokio::sync::watch;
 
 use crate::checksum::compute;
 use crate::events::{LiveStats, MergeStage, ThreadState, ThreadStats};
-use crate::run::{AbortOnDrop, Active, Run, StreamTracks};
+use crate::run::{AbortOnDrop, Active, MergeTracker, Run, StreamTracks};
 use crate::service::{Inner, stream_choice};
 
 /// The slice asked per request from a server that serves the file only in bounded ranges.
@@ -82,6 +82,14 @@ fn may_be_stream(d: &Download) -> bool {
         && mime.as_deref().is_none_or(|m| {
             m.starts_with("text/") || m.contains("octet-stream") || m.contains("json") || m.contains("xml")
         })
+}
+
+/// Keeps only the part of the stream the output settings ask for.
+pub fn clip_stream(stream: &mut Stream, d: &Download) {
+    if let Some(clip) = d.output.clip {
+        #[allow(clippy::cast_precision_loss)]
+        stream.clip(clip.start_ms as f64 / 1000.0, clip.end_ms as f64 / 1000.0);
+    }
 }
 
 fn stream_file_name(name: &str, extension: &str) -> String {
@@ -461,7 +469,7 @@ impl Inner {
                     d.mime_type.clone_from(&p.mime_type);
                 }
                 if !d.user_named {
-                    d.file_name.clone_from(&p.file_name);
+                    d.file_name = d.output.file_name(&p.file_name);
                 }
                 d.probed = true;
             })
@@ -475,11 +483,13 @@ impl Inner {
         }
         let can_mux = self.platform.ffmpeg().is_some();
         let choice = stream_choice(d.stream.as_ref());
-        let Some(stream) =
+        let Some(mut stream) =
             saganak_stream::load_stream(&self.client(), d.request_url(), &d.options, can_mux, &choice).await?
         else {
             return Ok((d, None));
         };
+        clip_stream(&mut stream, &d);
+        let source_extension = stream.extension().to_owned();
         let fresh = d
             .progress_state
             .as_deref()
@@ -491,7 +501,11 @@ impl Inner {
                 d.mime_type = Some(if stream.dash { dash::MIME } else { hls::MIME }.to_owned());
                 d.resume_support = ResumeSupport::Supported;
                 if d.part_ref.is_none() {
-                    d.file_name = stream_file_name(&d.file_name, stream.extension());
+                    let extension = match d.output.container {
+                        Some(c) => c.extension(),
+                        None => source_extension.as_str(),
+                    };
+                    d.file_name = stream_file_name(&d.file_name, extension);
                 }
                 if fresh {
                     d.total_bytes = None;
@@ -720,6 +734,17 @@ impl Inner {
             .unwrap_or_else(|| downloader.downloaded_bytes());
         run.lock().active = None;
         drop(downloader);
+        let total = if d.output.needs_processing() {
+            let tracker = Arc::new(MergeTracker::new(vec![MergeStage::Muxing], 0, 0));
+            run.lock().merge = Some(Arc::clone(&tracker));
+            self.set_status(&d, Status::Merging);
+            let ticker = self.live_ticker(run);
+            let size = self.process_file(&d, total, &tracker).await?;
+            drop(ticker);
+            size
+        } else {
+            total
+        };
         self.finish(run, d, total).await
     }
 

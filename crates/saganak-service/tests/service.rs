@@ -9,6 +9,7 @@ use saganak_domain::checksum::{Checksum, ChecksumType};
 use saganak_domain::download::{Download, DownloadId, ErrorKind, Status, StorageKind, StorageTarget};
 use saganak_domain::log::LogFilter;
 use saganak_domain::network::{NetType, NetworkState};
+use saganak_domain::output::{Clip, Container};
 use saganak_domain::settings::{DeleteMode, Settings};
 use saganak_domain::site_rules::{RuleFolder, SiteRule};
 use saganak_engine::now_ms;
@@ -20,11 +21,12 @@ use tokio::sync::watch;
 
 struct TestPlatform {
     cache: PathBuf,
+    ffmpeg: Option<PathBuf>,
 }
 
 impl Platform for TestPlatform {
     fn ffmpeg(&self) -> Option<PathBuf> {
-        None
+        self.ffmpeg.clone()
     }
 
     fn cache_dir(&self) -> PathBuf {
@@ -53,6 +55,10 @@ struct App {
 }
 
 fn start(dir: &Path, network: NetworkState, settings: impl FnOnce(&mut Settings)) -> App {
+    start_with(dir, network, None, settings)
+}
+
+fn start_with(dir: &Path, network: NetworkState, ffmpeg: Option<PathBuf>, settings: impl FnOnce(&mut Settings)) -> App {
     let db = Arc::new(Database::open(dir.join("saganak.db")).unwrap());
     let mut s = db.values().settings().unwrap();
     settings(&mut s);
@@ -64,6 +70,7 @@ fn start(dir: &Path, network: NetworkState, settings: impl FnOnce(&mut Settings)
         notifier: Arc::new(NoNotifier),
         platform: Arc::new(TestPlatform {
             cache: dir.join("cache"),
+            ffmpeg,
         }),
         network: rx,
         language: "en".into(),
@@ -809,4 +816,133 @@ async fn an_update_installer_is_saved_whole() {
     assert_eq!(path.file_name().unwrap(), "Saganak_9.9.9.msi");
     assert_eq!(std::fs::read(&path).unwrap(), data);
     assert_eq!(seen.into_inner(), 50_000);
+}
+
+fn run_ffmpeg(ffmpeg: &Path, dir: &Path, args: &[&str]) {
+    let status = std::process::Command::new(ffmpeg)
+        .current_dir(dir)
+        .args(args)
+        .status()
+        .unwrap();
+    assert!(status.success(), "ffmpeg {args:?}");
+}
+
+/// What ffmpeg says about `file`: its stream lines and its length in seconds.
+fn describe(ffmpeg: &Path, file: &Path) -> (String, f64) {
+    let out = std::process::Command::new(ffmpeg)
+        .arg("-hide_banner")
+        .arg("-i")
+        .arg(file)
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stderr).into_owned();
+    let at = text.find("Duration: ").unwrap() + 10;
+    let parts: Vec<f64> = text[at..at + 11].split(':').map(|p| p.parse().unwrap()).collect();
+    (text, parts[0] * 3600.0 + parts[1] * 60.0 + parts[2])
+}
+
+/// Runs only where a full ffmpeg is installed.
+#[tokio::test(flavor = "multi_thread")]
+async fn output_settings_cut_streams_and_convert_files() {
+    let Some(ffmpeg) = saganak_media::find(None) else {
+        return;
+    };
+    let encoders = saganak_media::Encoders::of(&ffmpeg).await;
+    if !encoders.mp3 || !encoders.h264 {
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let media = dir.path().join("media");
+    std::fs::create_dir_all(&media).unwrap();
+    run_ffmpeg(
+        &ffmpeg,
+        &media,
+        &[
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=duration=12:size=320x240:rate=25",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:duration=12",
+            "-c:v",
+            "libx264",
+            "-g",
+            "25",
+            "-c:a",
+            "aac",
+            "-shortest",
+            "-f",
+            "hls",
+            "-hls_time",
+            "2",
+            "-hls_list_size",
+            "0",
+            "-hls_segment_filename",
+            "seg%d.ts",
+            "list.m3u8",
+        ],
+    );
+    run_ffmpeg(
+        &ffmpeg,
+        &media,
+        &[
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=duration=6:size=160x120:rate=25",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=330:duration=6",
+            "-c:v",
+            "libx264",
+            "-c:a",
+            "aac",
+            "-shortest",
+            "clip.mp4",
+        ],
+    );
+    let server = FileServer::start().await;
+    for entry in std::fs::read_dir(&media).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        server.put(&format!("/m/{name}"), std::fs::read(&path).unwrap());
+    }
+    let out = dir.path().join("out");
+    let app = start_with(dir.path(), ONLINE, Some(ffmpeg.clone()), |_| {});
+
+    let mut part = item(&format!("{}/m/list.m3u8", server.base()), "Part.mp4", &out);
+    part.output.clip = Some(Clip {
+        start_ms: 3_000,
+        end_ms: 7_000,
+        precise: false,
+    });
+    let mut song = item(&format!("{}/m/clip.mp4", server.base()), "Song.mp4", &out);
+    song.output.container = Some(Container::Mp3);
+    song.output.audio_bitrate = Some(128);
+    song.file_name = song.output.file_name(&song.file_name);
+    let ids: Vec<DownloadId> = app.service.enqueue(vec![part, song]).iter().map(|d| d.id).collect();
+
+    let part = wait_status(&app, ids[0], Status::Completed).await;
+    let (text, length) = describe(&ffmpeg, Path::new(part.file_ref.as_deref().unwrap()));
+    assert!(text.contains("Video: h264") && text.contains("Audio: aac"), "{text}");
+    assert!((length - 4.0).abs() < 1.2, "a 4-second part, got {length}");
+
+    let song = wait_status(&app, ids[1], Status::Completed).await;
+    let file = PathBuf::from(song.file_ref.unwrap());
+    assert_eq!(file.extension().unwrap(), "mp3");
+    let (text, length) = describe(&ffmpeg, &file);
+    assert!(text.contains("Audio: mp3") && !text.contains("Video:"), "{text}");
+    assert!((length - 6.0).abs() < 0.5, "{length}");
+    assert!(log_text(&app).await.contains("MP3"));
 }

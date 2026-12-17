@@ -7,14 +7,16 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use saganak_domain::download::{Download, DownloadId, Status};
 use saganak_domain::log::{LogCategory, LogLevel};
+use saganak_domain::output::Container;
 use saganak_engine::{EngineEvent, FileSink, MemorySink, Sink};
-use saganak_media::{Faststart, Input};
+use saganak_media::{Faststart, Input, Source};
 use saganak_net::DownloadError;
 use saganak_stream::{GateFor, Stream, StreamDownloader, StreamHooks, StreamOptions, StreamProgress, fetch_subtitle};
 use tokio::task::JoinSet;
 
 use crate::events::MergeStage;
-use crate::job::storage_error;
+use crate::job::{clip_stream, storage_error};
+use crate::output::OutputJob;
 use crate::run::{Active, MergeTracker, Run, StreamTrackView, StreamTracks};
 use crate::service::{Inner, StreamOrder, lock, stream_choice};
 
@@ -61,7 +63,7 @@ impl Inner {
         let order = lock(&self.stream_orders).remove(&d.id);
         lock(&self.stream_views).remove(&d.id);
         let base = self.working_base(&d);
-        let needs_mux = stream.needs_mux();
+        let needs_mux = stream.needs_mux() || d.output.needs_processing();
         let count = stream.tracks().count();
         let track_files: Vec<PathBuf> = if needs_mux {
             (0..count)
@@ -94,7 +96,7 @@ impl Inner {
             .as_deref()
             .and_then(|p| self.storage.local_path(p))
             .is_some_and(|p| p.is_file());
-        let merge = Arc::new(self.merge_tracker(&stream, needs_mux, direct));
+        let merge = Arc::new(self.merge_tracker(&d, &stream, needs_mux, direct));
         run.lock().merge = Some(Arc::clone(&merge));
         self.set_status(&d, Status::Merging);
         for dl in &downloaders {
@@ -105,12 +107,15 @@ impl Inner {
         let joined: u64 = downloaders.iter().map(|d| d.saved_bytes()).sum();
         run.lock().active = None;
         drop((views, downloaders, sinks));
-        let size = if needs_mux {
+        let (size, beside) = if needs_mux {
             self.mux(run, &d, &stream, &track_files, &merge, direct).await?
         } else {
-            joined
+            (joined, Vec::new())
         };
-        self.finish(run, d, size).await
+        let id = d.id;
+        self.finish(run, d, size).await?;
+        self.place_subtitles(id, &beside);
+        Ok(())
     }
 
     fn track_sinks(files: &[PathBuf]) -> Result<Vec<Arc<dyn Sink>>, DownloadError> {
@@ -298,11 +303,11 @@ impl Inner {
         self.notifier.review_needed(&waiting, missing);
     }
 
-    fn merge_tracker(&self, stream: &Stream, needs_mux: bool, direct: bool) -> MergeTracker {
+    fn merge_tracker(&self, d: &Download, stream: &Stream, needs_mux: bool, direct: bool) -> MergeTracker {
         let mut stages = vec![MergeStage::Joining];
         if needs_mux {
             stages.push(MergeStage::Muxing);
-            if self.settings().web_ready_video {
+            if self.settings().web_ready_video && d.output.container.is_none_or(|c| c == Container::Mp4) {
                 stages.push(MergeStage::Finalizing);
             }
             if !direct {
@@ -352,7 +357,8 @@ impl Inner {
         inputs
     }
 
-    /// Merges the tracks into the download's file and returns its size.
+    /// Merges the tracks into the download's file (converting them when the output settings ask for it); returns
+    /// its size and the subtitles to save beside it.
     async fn mux(
         self: &Arc<Self>,
         run: &Arc<Run>,
@@ -361,7 +367,7 @@ impl Inner {
         files: &[PathBuf],
         tracker: &Arc<MergeTracker>,
         direct: bool,
-    ) -> Result<u64, DownloadError> {
+    ) -> Result<(u64, Vec<Input>), DownloadError> {
         let ffmpeg = self.platform.ffmpeg().ok_or_else(|| {
             DownloadError::Unknown("ffmpeg is needed for streams with separate audio and video".into())
         })?;
@@ -414,13 +420,19 @@ impl Inner {
         };
         let ticker = self.live_ticker_for(run);
         let cleanup = scopeguard(muxed.clone(), output.clone());
-        let progress = Arc::clone(tracker);
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        saganak_media::mux(&ffmpeg, &files[0], &audio, &muxed, &subtitles, move |p| {
-            progress.muxed((p.seconds * 1000.0) as u64, p.bytes, p.speed);
-        })
-        .await
-        .map_err(|e| DownloadError::Unknown(e.to_string()))?;
+        let mut beside = Vec::new();
+        if d.output.needs_processing() {
+            let job = output_job(stream, &files[0], &audio, &subtitles, &muxed);
+            beside = self.convert_output(d, job, tracker).await?;
+        } else {
+            let progress = Arc::clone(tracker);
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            saganak_media::mux(&ffmpeg, &files[0], &audio, &muxed, &subtitles, move |p| {
+                progress.muxed((p.seconds * 1000.0) as u64, p.bytes, p.speed);
+            })
+            .await
+            .map_err(|e| DownloadError::Unknown(e.to_string()))?;
+        }
         if web_ready {
             let (from, to, t) = (muxed.clone(), output.clone(), Arc::clone(tracker));
             t.enter(MergeStage::Finalizing, std::fs::metadata(&from).map_or(0, |m| m.len()));
@@ -439,13 +451,16 @@ impl Inner {
         if !direct {
             self.copy_merged(d, &output, tracker).await?;
         }
+        let kept: Vec<&Path> = beside.iter().map(|s| s.file.as_path()).collect();
         for f in files.iter().chain(subtitles.iter().map(|s| &s.file)) {
-            let _ = std::fs::remove_file(f);
+            if !kept.contains(&f.as_path()) {
+                let _ = std::fs::remove_file(f);
+            }
         }
         self.repo.update(d.id, |d| d.progress_state = None);
         drop(ticker);
         drop(cleanup);
-        Ok(size)
+        Ok((size, beside))
     }
 
     /// Copies a file merged in the cache into the download's own (non-local) file.
@@ -493,7 +508,7 @@ impl Inner {
         let saved = StreamProgress::decode_all(d.progress_state.as_deref()?)?;
         d.part_ref.as_ref()?;
         let can_mux = self.platform.ffmpeg().is_some();
-        let stream = saganak_stream::load_stream(
+        let mut stream = saganak_stream::load_stream(
             &self.client(),
             d.request_url(),
             &d.options,
@@ -502,6 +517,7 @@ impl Inner {
         )
         .await
         .ok()??;
+        clip_stream(&mut stream, &d);
         if stream.tracks().count() != saved.len() {
             return None;
         }
@@ -529,6 +545,33 @@ impl Inner {
             lock(&self.stream_views).insert(id, Arc::clone(&tracks));
         }
         Some(tracks.view())
+    }
+}
+
+/// The tracks of a downloaded stream, each with where it starts, for the output step.
+fn output_job(stream: &Stream, video: &Path, audio: &[Input], subtitles: &[Input], output: &Path) -> OutputJob {
+    let start = |i: usize| stream.offsets.get(i).copied().unwrap_or(0.0);
+    OutputJob {
+        main: Source {
+            input: Input::new(video),
+            starts_at: start(0),
+        },
+        audio: audio
+            .iter()
+            .enumerate()
+            .map(|(i, a)| Source {
+                input: a.clone(),
+                starts_at: start(i + 1),
+            })
+            .collect(),
+        subtitles: subtitles.to_vec(),
+        output: output.to_path_buf(),
+        length: stream.video.media.duration(),
+        fallback: if stream.video.media.extension == "webm" {
+            Container::Webm
+        } else {
+            Container::Mp4
+        },
     }
 }
 

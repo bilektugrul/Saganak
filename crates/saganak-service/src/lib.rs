@@ -7,6 +7,7 @@ mod events;
 mod hosts;
 mod job;
 mod logger;
+mod output;
 mod ports;
 mod repo;
 mod run;
