@@ -3,6 +3,12 @@ package dev.saganak.engine
 import java.util.Locale
 
 object Format {
+    /** A recorded length as a clock: 4:05, 1:02:03. */
+    fun clock(ms: Long): String {
+        val s = ms / 1000
+        return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
+    }
+
     private val UNITS = arrayOf("B", "KB", "MB", "GB", "TB")
     private val BIT_UNITS = arrayOf("bit", "Kbit", "Mbit", "Gbit", "Tbit")
 

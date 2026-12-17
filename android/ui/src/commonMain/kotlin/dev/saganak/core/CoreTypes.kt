@@ -27,7 +27,11 @@ data class LiveStats(
     val serverLimit: Int = 0,
     val rangeThrottled: Boolean = false,
     val merge: MergeProgress? = null,
-)
+    /** Recorded milliseconds of a live broadcast; -1 for other downloads. */
+    val recordingMs: Long = -1,
+) {
+    val recording get() = recordingMs >= 0
+}
 
 enum class MergeStage { JOINING, MUXING, FINALIZING, SAVING }
 

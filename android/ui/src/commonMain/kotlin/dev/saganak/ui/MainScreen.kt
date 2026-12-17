@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
@@ -591,6 +592,7 @@ fun DownloadRow(
                         when {
                             missing -> Icons.Default.Search
                             item.status == DownloadStatus.COMPLETED -> Icons.Outlined.FolderOpen
+                            live?.recording == true -> Icons.Default.Stop
                             item.status.canPause -> Icons.Default.Pause
                             item.status == DownloadStatus.FAILED -> Icons.Default.Refresh
                             else -> Icons.Default.PlayArrow
@@ -687,7 +689,9 @@ private fun ColumnScope.RowMenu(
 private fun subtitle(item: DownloadItem, live: LiveStats?, downloaded: Long, total: Long): String {
     val size = if (total > 0) "${Format.bytes(downloaded)} / ${Format.bytes(total)}" else Format.bytes(downloaded)
     return when (item.status) {
-        DownloadStatus.DOWNLOADING -> buildString {
+        DownloadStatus.DOWNLOADING -> if (live?.recording == true) {
+            stringResource(Res.string.live_recording, Format.clock(live.recordingMs)) + " · $size · " + speedText(live.speed)
+        } else buildString {
             append(size)
             if (live != null) {
                 append(" · ").append(speedText(live.speed))

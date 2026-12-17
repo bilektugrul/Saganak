@@ -714,4 +714,7 @@
     <string name="add_zip_hint">Pick files to download only them; they are unpacked into a folder named after the archive.</string>
     <string name="add_zip_whole">The whole archive is downloaded.</string>
     <string name="add_zip_picked">%1$d of %2$d files picked (%3$s)</string>
+    <string name="live_recording">Recording %1$s</string>
+    <string name="live_recorded">Recorded</string>
+    <string name="live_stop">Stop recording</string>
 </resources>

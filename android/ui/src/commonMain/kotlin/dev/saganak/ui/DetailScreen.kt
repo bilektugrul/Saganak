@@ -34,6 +34,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -220,7 +221,8 @@ fun DetailScreen(
                         Spacer(Modifier.height(12.dp))
                         Row {
                             Stat(stringResource(Res.string.detail_speed), speedText(live.speed), Modifier.weight(1f))
-                            Stat(stringResource(Res.string.detail_eta), if (live.eta >= 0) durationText(live.eta) else "—", Modifier.weight(1f))
+                            if (live.recording) Stat(stringResource(Res.string.live_recorded), Format.clock(live.recordingMs), Modifier.weight(1f))
+                            else Stat(stringResource(Res.string.detail_eta), if (live.eta >= 0) durationText(live.eta) else "—", Modifier.weight(1f))
                             Stat(stringResource(Res.string.detail_connections), live.connections.toString(), Modifier.weight(1f))
                         }
                         Spacer(Modifier.height(8.dp))
@@ -246,6 +248,9 @@ fun DetailScreen(
                     missing -> Unit
                     item.status == DownloadStatus.COMPLETED -> Button(onClick = { platform.open(item) }) {
                         Icon(Icons.Outlined.FolderOpen, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_open))
+                    }
+                    live?.recording == true -> Button(onClick = { vm.pause(listOf(item.id)) }) {
+                        Icon(Icons.Default.Stop, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.live_stop))
                     }
                     item.status.canPause -> Button(onClick = { vm.pause(listOf(item.id)) }) {
                         Icon(Icons.Default.Pause, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_pause))

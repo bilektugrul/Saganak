@@ -725,4 +725,7 @@
     <string name="add_zip_hint">Yalnızca istediğiniz dosyaları seçip indirin; arşivin adındaki bir klasöre açılırlar.</string>
     <string name="add_zip_whole">Arşivin tamamı indirilir.</string>
     <string name="add_zip_picked">%2$d dosyadan %1$d tanesi seçili (%3$s)</string>
+    <string name="live_recording">Kaydediliyor %1$s</string>
+    <string name="live_recorded">Kaydedilen</string>
+    <string name="live_stop">Kaydı durdur</string>
 </resources>

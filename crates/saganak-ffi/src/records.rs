@@ -507,6 +507,8 @@ pub struct FfiLive {
     pub server_limit: i32,
     pub range_throttled: bool,
     pub merge: Option<FfiMerge>,
+    /// Recorded milliseconds of a live broadcast; -1 for other downloads.
+    pub recording_ms: i64,
 }
 
 impl FfiLive {
@@ -524,6 +526,7 @@ impl FfiLive {
             server_limit: i32::try_from(l.server_limit).unwrap_or(i32::MAX),
             range_throttled: l.range_throttled,
             merge: l.merge.as_ref().map(Into::into),
+            recording_ms: l.recording_ms.map_or(-1, int),
         }
     }
 }
