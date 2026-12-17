@@ -33,7 +33,8 @@ val buildRustAndroid = tasks.register<Exec>("buildRustAndroid") {
     outputs.dir(rustOut.map { it.dir("jniLibs") })
     inputs.property("profile", rustAndroidProfile)
     inputs.property("abis", abis)
-    doFirst { delete(rustOut.map { it.dir("jniLibs") }) }
+    val jniLibs = rustOut.get().dir("jniLibs").asFile
+    doFirst { jniLibs.deleteRecursively() }
     ndkDir()?.let { environment("ANDROID_NDK_HOME", it) }
     commandLine(
         listOf("cargo", "ndk") + abis.flatMap { listOf("-t", it) } +
