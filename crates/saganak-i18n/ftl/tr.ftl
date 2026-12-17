@@ -110,3 +110,4 @@ notify_checksum = { $a1 } indirildi, ancak özet uyuşmuyor
 notify_paused = İndirmeler duraklatıldı
 notify_paused_text = Bekleyen indirmeler var. Sağanak'ı açmak için tıklayın.
 log_all_done = Tüm indirmeler bitti · { $a1 }
+log_backup_restored = Yedek geri yüklendi · { $a1 } indirme eklendi

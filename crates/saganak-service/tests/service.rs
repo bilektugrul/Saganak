@@ -750,3 +750,36 @@ async fn a_download_can_get_a_folder_named_after_it() {
         "the folder follows the name the server gave"
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_backup_carries_settings_and_the_list_to_another_install() {
+    let dir = tempfile::tempdir().unwrap();
+    let server = TestServer::start(sample_data(10_000), Config::default()).await;
+    let app = start(dir.path(), ONLINE, |s| s.max_concurrent = 7);
+    let out = dir.path().join("out");
+    let done = app.service.enqueue(vec![item(&server.url(), "done.bin", &out)])[0].id;
+    wait_status(&app, done, Status::Completed).await;
+    let mut waiting = item(&format!("{}?w", server.url()), "waiting.bin", &out);
+    waiting.status = Status::Paused;
+    waiting.queue = Some("Night".into());
+    app.service.enqueue(vec![waiting]);
+    let text = app.service.export_backup(true, true);
+
+    let other_dir = tempfile::tempdir().unwrap();
+    let other = start(other_dir.path(), ONLINE, |_| {});
+    assert!(other.service.import_backup("{\"hello\":1}", true, true).is_err());
+    assert_eq!(other.service.import_backup(&text, true, true).unwrap(), 2);
+    assert_eq!(other.service.settings().max_concurrent, 7);
+    let list = other.service.downloads();
+    let finished = list.iter().find(|d| d.file_name == "test file.bin").unwrap();
+    assert_eq!(finished.status, Status::Completed);
+    assert!(finished.file_ref.is_some());
+    let paused = list.iter().find(|d| d.file_name == "waiting.bin").unwrap();
+    assert_eq!(paused.status, Status::Paused);
+    assert_eq!(paused.queue.as_deref(), Some("Night"));
+    assert_eq!(
+        other.service.import_backup(&text, false, true).unwrap(),
+        0,
+        "nothing is added twice"
+    );
+}

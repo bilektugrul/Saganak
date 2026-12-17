@@ -1,6 +1,7 @@
 //! The download service: queue, retries, network rules, scheduling, streams, the log and statistics. Interfaces
 //! (desktop, Android) drive it and listen to its events.
 
+mod backup;
 mod checksum;
 mod events;
 mod hosts;
@@ -13,6 +14,7 @@ mod service;
 mod stats;
 mod stream;
 
+pub use backup::BackupError;
 pub use checksum::compute as compute_checksum;
 pub use events::{LiveStats, MergeProgress, MergeStage, ServiceEvent, ThreadState, ThreadStats};
 pub use logger::{Logger, mask, mask_url};

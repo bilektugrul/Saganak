@@ -468,6 +468,42 @@ impl DownloadService {
         inner.pump();
     }
 
+    /// The settings and/or the download list as a backup file's text.
+    pub fn export_backup(&self, settings: bool, downloads: bool) -> String {
+        let s = settings.then(|| self.inner.settings());
+        let list = if downloads { self.inner.repo.all() } else { Vec::new() };
+        crate::backup::write(s.as_ref(), &list)
+    }
+
+    /// Restores what the backup holds of what was asked for: the settings replace the current ones, and downloads
+    /// not already in the list are added (unfinished ones paused). Returns how many downloads were added.
+    pub fn import_backup(&self, text: &str, settings: bool, downloads: bool) -> Result<usize, crate::BackupError> {
+        let contents = crate::backup::read(text, jiff::Timestamp::now().as_millisecond())?;
+        if settings && let Some(s) = contents.settings {
+            self.update_settings(|current| *current = s);
+        }
+        let mut added = 0;
+        if downloads {
+            let existing = self.inner.repo.all();
+            let fresh: Vec<Download> = contents
+                .downloads
+                .into_iter()
+                .filter(|d| !existing.iter().any(|e| e.url == d.url && e.file_name == d.file_name))
+                .collect();
+            added = fresh.len();
+            self.inner.repo.insert(fresh);
+        }
+        self.inner.log.say(
+            LogLevel::Info,
+            LogCategory::System,
+            None,
+            "log_backup_restored",
+            &[&added],
+            None,
+        );
+        Ok(added)
+    }
+
     /// What happens once every download has finished; it is done once, then reset.
     pub fn set_when_done(&self, action: WhenDone) {
         *lock(&self.inner.when_done) = action;
