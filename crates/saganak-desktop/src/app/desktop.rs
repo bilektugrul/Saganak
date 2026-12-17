@@ -103,6 +103,12 @@ impl Presenter {
                     self.adding.open(request.into(), self.decimal());
                 }
             }
+            Message::OpenPage(page) => {
+                self.show_window();
+                if let Some(request) = page.add().request() {
+                    self.adding.open(request.into(), self.decimal());
+                }
+            }
             Message::Verified {
                 token,
                 url,

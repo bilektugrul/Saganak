@@ -43,6 +43,36 @@ pub fn language(settings: &saganak_domain::settings::Settings) -> String {
     tag.split(['-', '_']).next().unwrap_or_default().to_ascii_lowercase()
 }
 
+static CAPABILITIES: std::sync::OnceLock<saganak_ipc::Capabilities> = std::sync::OnceLock::new();
+
+/// What this machine's ffmpeg can make, for the extension's menu.
+async fn capabilities() -> saganak_ipc::Capabilities {
+    use saganak_domain::output::Container;
+    let Some(ffmpeg) = saganak_media::find(std::env::var_os("SAGANAK_FFMPEG").as_deref().map(std::path::Path::new))
+    else {
+        return saganak_ipc::Capabilities::default();
+    };
+    let encoders = saganak_media::Encoders::of(&ffmpeg).await;
+    let all = [
+        Container::Mp4,
+        Container::Mkv,
+        Container::Webm,
+        Container::Mp3,
+        Container::M4a,
+        Container::Opus,
+        Container::Flac,
+    ];
+    saganak_ipc::Capabilities {
+        ffmpeg: true,
+        containers: all
+            .into_iter()
+            .filter(|c| encoders.can_make(*c, false))
+            .map(|c| c.as_str().to_owned())
+            .collect(),
+        precise_cut: encoders.can_make(Container::Mp4, true),
+    }
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let background = args.iter().any(|a| a == win::autostart::BACKGROUND_FLAG);
@@ -98,9 +128,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         app::later(|p| p.hide_window());
         slint::CloseRequestResponse::HideWindow
     });
+    rt.spawn(async {
+        let _ = CAPABILITIES.set(capabilities().await);
+    });
     rt.spawn(saganak_ipc::pipe::serve(server, pipe, |message| {
         let reply = match &message {
             Message::Add(add) if add.request().is_none() => saganak_ipc::Reply::error("items"),
+            Message::Ping => saganak_ipc::Reply {
+                capabilities: CAPABILITIES.get().cloned(),
+                ..saganak_ipc::Reply::ok()
+            },
             _ => saganak_ipc::Reply::ok(),
         };
         app::later(move |p| p.handle_message(message));

@@ -9,6 +9,7 @@ use saganak_domain::checksum::ChecksumType;
 use saganak_domain::download::{DownloadId, StorageKind};
 use saganak_domain::format::{self, DurationUnits};
 use saganak_domain::network::NetType;
+use saganak_domain::output::OutputSpec;
 use saganak_domain::request::{RequestOptions, StreamChoice, Subtitle};
 use saganak_domain::settings::Settings;
 use saganak_net::{DownloadError, ProbeResult};
@@ -37,6 +38,7 @@ pub struct Request {
     pub options: RequestOptions,
     /// Subtitles found on the page, which can still be chosen.
     pub page_subtitles: Vec<Subtitle>,
+    pub output: OutputSpec,
 }
 
 impl From<saganak_ipc::AddRequest> for Request {
@@ -48,6 +50,7 @@ impl From<saganak_ipc::AddRequest> for Request {
             choice: r.stream,
             options: r.options,
             page_subtitles: r.subtitle_options,
+            output: r.output.unwrap_or_default(),
         }
     }
 }
@@ -65,6 +68,7 @@ struct State {
     subtitles: Vec<Subtitle>,
     subtitle_options: Vec<Subtitle>,
     page_subtitles: Vec<Subtitle>,
+    output: OutputSpec,
     /// The bot check waiting for the browser, by its token.
     verifying: Option<String>,
     /// A stopped download the single link looks like a fresh address for.
@@ -86,6 +90,7 @@ impl Default for State {
             subtitles: Vec::new(),
             subtitle_options: Vec::new(),
             page_subtitles: Vec::new(),
+            output: OutputSpec::default(),
             verifying: None,
             refresh_for: None,
         }
@@ -161,6 +166,7 @@ impl AddView {
                 .map_or_else(Default::default, |c| c.subtitles.clone()),
             choice: request.choice,
             page_subtitles: request.page_subtitles,
+            output: request.output,
             audio: None,
             ..State::default()
         };
@@ -321,6 +327,7 @@ impl AddView {
             choice: s.choice.clone(),
             audio: s.audio.clone(),
             subtitles: s.subtitles.clone(),
+            output: s.output.clone(),
         }
     }
 

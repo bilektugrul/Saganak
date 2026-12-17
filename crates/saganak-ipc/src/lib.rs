@@ -7,7 +7,7 @@ pub mod message;
 #[cfg(windows)]
 pub mod pipe;
 
-pub use message::{AddMessage, AddRequest, Item, Message, Reply};
+pub use message::{AddMessage, AddRequest, Capabilities, Item, Message, PageMessage, Reply};
 
 use std::path::PathBuf;
 

@@ -6,6 +6,7 @@ use saganak_domain::checksum::{Checksum, ChecksumType};
 use saganak_domain::download::{Download, NetworkChoice, ResumeSupport, Status, StorageKind, StorageTarget};
 use saganak_domain::files;
 use saganak_domain::network::{NetType, NetworkRule};
+use saganak_domain::output::OutputSpec;
 use saganak_domain::patterns;
 use saganak_domain::request::{RequestOptions, StreamChoice, Subtitle};
 use saganak_domain::settings::{Settings, UserAgentPreset};
@@ -133,6 +134,7 @@ pub struct Form {
     /// Chosen audio track names; `None` means all.
     pub audio: Option<Vec<String>>,
     pub subtitles: Vec<Subtitle>,
+    pub output: OutputSpec,
 }
 
 impl Form {
@@ -174,6 +176,7 @@ impl Form {
             choice: None,
             audio: None,
             subtitles: Vec::new(),
+            output: OutputSpec::default(),
         }
     }
 
@@ -285,6 +288,8 @@ impl Form {
                     own_folder: self.own_folder,
                 };
                 d.options = options.clone();
+                d.output = self.output.clone();
+                d.file_name = d.output.file_name(&d.file_name);
                 d.queue = self
                     .queue
                     .checked_sub(1)
@@ -296,7 +301,7 @@ impl Form {
                     d.checksum = self.checksum();
                     d.mirrors = d.parse_mirrors(&self.mirrors);
                     if self.name_edited && !self.file_name.trim().is_empty() {
-                        d.file_name = files::sanitize(&self.file_name, "download");
+                        d.file_name = d.output.file_name(&files::sanitize(&self.file_name, "download"));
                         d.user_named = true;
                     }
                     if let Some(p) = probe {
@@ -316,7 +321,7 @@ impl Form {
             } else {
                 &self.file_name
             };
-            d.file_name = files::sanitize(name, "download");
+            d.file_name = d.output.file_name(&files::sanitize(name, "download"));
         }
         d.etag.clone_from(&p.etag);
         d.last_modified.clone_from(&p.last_modified);

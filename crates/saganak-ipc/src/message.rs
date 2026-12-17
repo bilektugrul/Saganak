@@ -1,5 +1,6 @@
 //! The messages, as the Firefox extension sends them.
 
+use saganak_domain::output::OutputSpec;
 use saganak_domain::request::{RequestOptions, StreamChoice, Subtitle};
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -20,6 +21,24 @@ pub enum Message {
         #[serde(default, rename = "userAgent")]
         user_agent: Option<String>,
     },
+    /// Open the "download from a page" window for the page, with what the extension found on it.
+    #[serde(rename = "openPage")]
+    OpenPage(PageMessage),
+}
+
+/// A page and its videos; `focus` says what to show first (`"clip"` for the part picker).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PageMessage {
+    pub page: String,
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub user_agent: Option<String>,
+    #[serde(default)]
+    pub items: Vec<Item>,
+    #[serde(default)]
+    pub focus: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -45,6 +64,19 @@ pub struct Item {
     pub cookies: Option<String>,
     #[serde(default)]
     pub stream: Option<ItemStream>,
+    /// How the file should come out: another container, audio only, a part.
+    #[serde(default)]
+    pub output: Option<OutputSpec>,
+    #[serde(default)]
+    pub thumbnail: Option<String>,
+    /// The video's length; the extension sends it in seconds.
+    #[serde(
+        default,
+        rename = "duration",
+        deserialize_with = "seconds_ms",
+        serialize_with = "ms_seconds"
+    )]
+    pub duration_ms: Option<u64>,
 }
 
 /// The extension's choice for a stream: the quality (a variant address), audio track names (none: all) and subtitles.
@@ -71,6 +103,20 @@ pub struct ItemSubtitle {
     pub selected: bool,
 }
 
+fn seconds_ms<'de, D: Deserializer<'de>>(d: D) -> Result<Option<u64>, D::Error> {
+    let seconds = Option::<f64>::deserialize(d)?;
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    Ok(seconds
+        .filter(|s| s.is_finite() && *s > 0.0)
+        .map(|s| (s * 1000.0).round() as u64))
+}
+
+#[allow(clippy::ref_option, clippy::trivially_copy_pass_by_ref)]
+fn ms_seconds<S: serde::Serializer>(ms: &Option<u64>, s: S) -> Result<S::Ok, S::Error> {
+    #[allow(clippy::cast_precision_loss)]
+    ms.map(|ms| ms as f64 / 1000.0).serialize(s)
+}
+
 fn number_or_text<'de, D: Deserializer<'de>>(d: D) -> Result<u64, D::Error> {
     #[derive(Deserialize)]
     #[serde(untagged)]
@@ -95,8 +141,22 @@ pub struct Reply {
     pub ok: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
+    /// What the app can make, so the extension offers only that.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub capabilities: Option<Capabilities>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+}
+
+/// Containers the app's ffmpeg can make (`"MP3"`, …), and whether it can cut exactly.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Capabilities {
+    pub ffmpeg: bool,
+    #[serde(default)]
+    pub containers: Vec<String>,
+    #[serde(default)]
+    pub precise_cut: bool,
 }
 
 impl Reply {
@@ -126,6 +186,9 @@ pub struct AddRequest {
     pub stream: Option<StreamChoice>,
     /// Subtitles on the page that can still be chosen.
     pub subtitle_options: Vec<Subtitle>,
+    pub output: Option<OutputSpec>,
+    pub thumbnail: Option<String>,
+    pub duration_ms: Option<u64>,
 }
 
 fn host(url: &str) -> Option<String> {
@@ -192,6 +255,9 @@ impl AddMessage {
             }),
             subtitle_options: stream
                 .map_or_else(Vec::new, |s| s.subtitles.iter().map(ItemSubtitle::subtitle).collect()),
+            output: single.and_then(|i| i.output.clone()).filter(|o| !o.is_default()),
+            thumbnail: single.and_then(|i| nonblank(i.thumbnail.as_ref())),
+            duration_ms: single.and_then(|i| i.duration_ms).filter(|d| *d > 0),
         })
     }
 
@@ -200,6 +266,17 @@ impl AddMessage {
         Self {
             items: urls.into_iter().map(|url| Item { url, ..Item::default() }).collect(),
             ..Self::default()
+        }
+    }
+}
+
+impl PageMessage {
+    /// The page's videos as an add message, for opening the add window.
+    pub fn add(&self) -> AddMessage {
+        AddMessage {
+            items: self.items.clone(),
+            user_agent: self.user_agent.clone(),
+            title: self.title.clone(),
         }
     }
 }
@@ -278,6 +355,50 @@ mod tests {
         assert_eq!(
             serde_json::to_string(&Reply::ok()).unwrap_or_default(),
             r#"{"ok":true}"#
+        );
+    }
+
+    #[test]
+    fn carries_output_settings_and_pages() {
+        let json = r#"{"type":"add","items":[{"url":"https://cdn.example.com/v.m3u8","thumbnail":"https://x/p.jpg",
+            "duration":95.5,"output":{"container":"MP3","audio_bitrate":320,
+            "clip":{"start_ms":1000,"end_ms":5000}}}]}"#;
+        let Ok(Message::Add(add)) = serde_json::from_str::<Message>(json) else {
+            panic!("not an add message")
+        };
+        let r = add.request().unwrap_or_default();
+        let output = r.output.unwrap_or_default();
+        assert_eq!(output.container, Some(saganak_domain::output::Container::Mp3));
+        assert_eq!(output.audio_bitrate, Some(320));
+        assert_eq!(output.clip.map(|c| c.length_ms()), Some(4000));
+        assert_eq!(
+            (r.thumbnail.as_deref(), r.duration_ms),
+            (Some("https://x/p.jpg"), Some(95_500))
+        );
+
+        let page = r#"{"type":"openPage","page":"https://site.example/watch","title":"Film","focus":"clip",
+            "items":[{"url":"https://cdn.example.com/v.m3u8"}]}"#;
+        let Ok(Message::OpenPage(p)) = serde_json::from_str::<Message>(page) else {
+            panic!("not a page message")
+        };
+        assert_eq!(p.focus.as_deref(), Some("clip"));
+        assert_eq!(
+            p.add().request().map(|r| r.text),
+            Some("https://cdn.example.com/v.m3u8".into())
+        );
+
+        let reply = Reply {
+            capabilities: Some(Capabilities {
+                ffmpeg: true,
+                containers: vec!["MP3".into()],
+                precise_cut: true,
+            }),
+            ..Reply::ok()
+        };
+        let text = serde_json::to_string(&reply).unwrap_or_default();
+        assert!(
+            text.contains(r#""capabilities":{"ffmpeg":true,"containers":["MP3"],"preciseCut":true}"#),
+            "{text}"
         );
     }
 }
