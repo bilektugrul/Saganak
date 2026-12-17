@@ -334,6 +334,18 @@ impl DownloadService {
         Ok(crate::page::media_links(&html, url))
     }
 
+    /// Every downloadable link in the page at `url`, for the link collector.
+    pub async fn collect_links(
+        &self,
+        url: &str,
+        options: &RequestOptions,
+    ) -> Result<Vec<crate::page::PageLink>, DownloadError> {
+        let html = saganak_stream::fetch_text(&self.inner.client(), url, options, |_| true)
+            .await?
+            .unwrap_or_default();
+        Ok(crate::page::page_links(&html, url))
+    }
+
     /// The tracks to download when the link is an HLS or DASH stream.
     pub async fn probe_stream(
         &self,

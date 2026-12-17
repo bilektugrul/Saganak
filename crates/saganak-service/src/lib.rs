@@ -23,6 +23,7 @@ pub use backup::BackupError;
 pub use checksum::compute as compute_checksum;
 pub use events::{LiveStats, MergeProgress, MergeStage, ServiceEvent, ThreadState, ThreadStats};
 pub use logger::{Logger, mask, mask_url};
+pub use page::PageLink;
 pub use ports::{NoNotifier, Notifier, PathStorage, Platform, Prepared, Storage};
 pub use run::StreamTrackView;
 pub use service::{DownloadService, RefreshResult, ServiceConfig, StartError};
