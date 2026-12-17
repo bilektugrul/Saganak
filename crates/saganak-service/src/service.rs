@@ -9,6 +9,7 @@ use saganak_domain::log::{LogCategory, LogLevel};
 use saganak_domain::network::NetworkState;
 use saganak_domain::request::RequestOptions;
 use saganak_domain::settings::{DeleteMode, Settings};
+use saganak_domain::site_rules;
 use saganak_engine::{Throttle, now_ms};
 use saganak_net::{ClientConfig, DownloadError, HttpClient, ProbeResult, Prober};
 use saganak_store::Database;
@@ -289,9 +290,38 @@ impl DownloadService {
         saganak_stream::load_stream(&self.inner.client(), url, options, can_mux, &stream_choice(choice)).await
     }
 
-    pub fn enqueue(&self, downloads: Vec<Download>) -> Vec<Download> {
+    pub fn enqueue(&self, mut downloads: Vec<Download>) -> Vec<Download> {
         let inner = &self.inner;
+        let settings = inner.settings();
+        let mut ruled = Vec::new();
+        if !settings.site_rules.is_empty() {
+            let platform_agent = saganak_domain::agents::for_platform(inner.platform.name());
+            let defaults = site_rules::Defaults {
+                connections: settings.default_connections,
+                storage_kind: settings.storage_kind,
+                storage_dir: settings.storage_dir.as_deref(),
+                user_agent: settings.effective_user_agent(platform_agent),
+            };
+            for (i, d) in downloads.iter_mut().enumerate() {
+                if let Some(rule) = site_rules::rule_for(&settings.site_rules, &d.url) {
+                    rule.apply(d, &defaults);
+                    ruled.push((i, rule.site.clone()));
+                }
+            }
+        }
         let saved = inner.repo.insert(downloads);
+        for (i, site) in ruled {
+            if let Some(d) = saved.get(i) {
+                inner.log.say(
+                    LogLevel::Info,
+                    LogCategory::Queue,
+                    Some(d),
+                    "log_site_rule",
+                    &[&site],
+                    None,
+                );
+            }
+        }
         for d in &saved {
             inner.log.say(
                 LogLevel::Info,

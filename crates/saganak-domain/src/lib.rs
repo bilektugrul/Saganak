@@ -12,6 +12,7 @@ pub mod patterns;
 pub mod request;
 pub mod segments;
 pub mod settings;
+pub mod site_rules;
 pub mod stats;
 
 pub use text_enum::UnknownName;

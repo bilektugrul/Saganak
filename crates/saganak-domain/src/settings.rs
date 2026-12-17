@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use crate::agents::{ANDROID_USER_AGENT, WINDOWS_USER_AGENT};
 use crate::download::StorageKind;
 use crate::network::NetworkRule;
+use crate::site_rules::SiteRule;
 
 text_enum! {
     pub enum ThemeMode {
@@ -128,6 +129,7 @@ pub struct Settings {
     pub user_agents: Vec<UserAgentPreset>,
     /// The list name of the default identity; `None` for the platform's own.
     pub default_user_agent: Option<String>,
+    pub site_rules: Vec<SiteRule>,
 }
 
 impl Default for Settings {
@@ -165,6 +167,7 @@ impl Default for Settings {
             sort_order: SortOrder::DateDesc,
             user_agents: default_user_agents(),
             default_user_agent: None,
+            site_rules: Vec::new(),
         }
     }
 }

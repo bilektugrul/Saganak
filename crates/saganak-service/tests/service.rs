@@ -10,6 +10,7 @@ use saganak_domain::download::{Download, DownloadId, ErrorKind, Status, StorageK
 use saganak_domain::log::LogFilter;
 use saganak_domain::network::{NetType, NetworkState};
 use saganak_domain::settings::{DeleteMode, Settings};
+use saganak_domain::site_rules::{RuleFolder, SiteRule};
 use saganak_engine::now_ms;
 use saganak_service::{DownloadService, NoNotifier, PathStorage, Platform, ServiceConfig, ServiceEvent};
 use saganak_store::Database;
@@ -570,4 +571,40 @@ async fn downloads_of_the_same_name_get_their_own_files() {
         names.insert(done.file_name);
     }
     assert_eq!(names.len(), 4, "{names:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn site_rules_fill_in_what_was_left_at_its_default() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = sample_data(50_000);
+    let server = TestServer::start(
+        data.clone(),
+        Config {
+            need_referer: true,
+            ..Config::default()
+        },
+    )
+    .await;
+    let out = dir.path().join("ruled");
+    let app = start(dir.path(), ONLINE, |s| {
+        s.site_rules = vec![SiteRule {
+            connections: Some(3),
+            referer: Some("https://player.example/".into()),
+            folder: Some(RuleFolder {
+                kind: StorageKind::Path,
+                dir_ref: out.to_string_lossy().into_owned(),
+            }),
+            ..SiteRule::new("127.0.0.1")
+        }];
+    });
+    let mut d = Download::new(server.url(), "s.bin", now_ms());
+    d.connections = 8;
+    let added = app.service.enqueue(vec![d]).remove(0);
+    assert_eq!(added.connections, 3);
+    assert_eq!(added.options.referer.as_deref(), Some("https://player.example/"));
+    let done = wait_status(&app, added.id, Status::Completed).await;
+    let file = done.file_ref.unwrap();
+    assert!(file.starts_with(&*out.to_string_lossy()), "{file}");
+    assert_eq!(std::fs::read(file).unwrap(), data);
+    assert!(log_text(&app).await.contains("Site rule for 127.0.0.1 applied"));
 }
