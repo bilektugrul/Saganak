@@ -22,6 +22,8 @@ pub struct Part {
     /// The connection's number from 1; 0 when none.
     pub worker: i32,
     pub bytes: String,
+    /// 0 a numbered part, 1 a stream's video track, 2 one of its audio tracks.
+    pub track: i32,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -68,6 +70,8 @@ pub struct Detail {
     pub speed: String,
     pub eta: String,
     pub connections: String,
+    /// Bytes downloaded over the time spent downloading.
+    pub average: String,
     /// Recent speeds scaled to the highest, oldest first.
     pub history: Vec<f32>,
     pub merge: Option<Merge>,
@@ -161,6 +165,7 @@ fn part(index: usize, t: &ThreadStats, running: bool, now: Instant, f: &Formats<
         value,
         worker: t.worker.map_or(0, |w| i32::try_from(w + 1).unwrap_or(0)),
         bytes,
+        track: 0,
     }
 }
 
@@ -230,6 +235,11 @@ fn parts(d: &Download, live: Option<&LiveStats>, now: Instant, f: &Formats<'_>) 
             }
         }
     }
+    if d.stream.is_some() {
+        for part in p.working.iter_mut().chain(&mut p.waiting) {
+            part.track = if part.index == 1 { 1 } else { 2 };
+        }
+    }
     p.retry_in = next_retry.map_or_else(String::new, |at| format::duration((at - now).as_secs(), f.units));
     p.done_bytes = format::bytes(done_bytes, f.decimal);
     let single = d.probed && (d.resume_support != ResumeSupport::Supported || d.total_bytes.is_none());
@@ -253,6 +263,7 @@ fn merge(m: &MergeProgress, f: &Formats<'_>) -> Merge {
         MergeStage::Muxing => 1,
         MergeStage::Finalizing => 2,
         MergeStage::Saving => 3,
+        MergeStage::Subtitles => 4,
     };
     let frac = if m.total > 0 { fraction(m.done, m.total) } else { 0.0 };
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
@@ -363,6 +374,9 @@ pub fn build(d: &Download, live: Option<&LiveStats>, f: &Formats<'_>, now: Insta
                 .map_or_else(|| "—".to_owned(), |s| format::duration(s, f.units)),
         },
         connections: live.map_or_else(String::new, |l| l.connections.to_string()),
+        average: live.filter(|l| l.active_ms >= 1000).map_or_else(String::new, |l| {
+            format::speed(l.downloaded * 1000 / l.active_ms, f.bits, f.decimal)
+        }),
         history: live.map_or_else(Vec::new, |l| {
             l.history.iter().map(|v| *v as f32 / peak as f32).collect()
         }),

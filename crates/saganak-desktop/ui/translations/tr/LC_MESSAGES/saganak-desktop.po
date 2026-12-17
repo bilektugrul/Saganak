@@ -2599,3 +2599,19 @@ msgstr "Günlük"
 msgctxt "LogCard"
 msgid "Show all"
 msgstr "Tümünü göster"
+
+msgctxt "PartLine"
+msgid "Video"
+msgstr "Görüntü"
+
+msgctxt "PartLine"
+msgid "Audio {}"
+msgstr "Ses {}"
+
+msgctxt "ProgressCard"
+msgid "Average speed"
+msgstr "Ortalama hız"
+
+msgctxt "MergeCard"
+msgid "Downloading subtitles"
+msgstr "Altyazılar indiriliyor"

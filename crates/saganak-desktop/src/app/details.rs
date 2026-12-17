@@ -27,6 +27,7 @@ fn rows(parts: &[Part]) -> ModelRc<PartRow> {
                 value: p.value.as_str().into(),
                 worker: p.worker,
                 bytes: p.bytes.as_str().into(),
+                track: p.track,
             })
             .collect::<Vec<_>>(),
     ))
@@ -290,6 +291,7 @@ pub fn fill(s: &DetailState<'_>, d: &Download, live: Option<&LiveStats>, f: &For
     )));
     s.set_running(x.running);
     s.set_speed(text(&x.speed));
+    s.set_average_speed(text(&x.average));
     s.set_eta(text(&x.eta));
     s.set_recording(x.recording);
     s.set_connections(text(&x.connections));

@@ -152,6 +152,7 @@
     <string name="thread_connecting">Bağlanıyor</string>
     <string name="thread_done">Bitti</string>
     <string name="detail_speed">Hız</string>
+    <string name="detail_average_speed">Ortalama</string>
     <string name="detail_eta">Kalan süre</string>
     <string name="detail_connections">Bağlantı</string>
     <string name="detail_link_expired_hint">Sunucu erişimi reddetti. İmzalı/süreli bir bağlantıysa sayfayı yeniden açıp yeni bağlantıyı “Bağlantıyı yenile” ile verin; indirme kaldığı yerden sürer.</string>
@@ -617,6 +618,7 @@
     <string name="merge_title">Dosya birleştiriliyor</string>
     <string name="merge_step_of">Adım %1$d / %2$d · %3$s</string>
     <string name="merge_step_join">Parçalar birleştiriliyor</string>
+    <string name="merge_step_subtitles">Altyazılar indiriliyor</string>
     <string name="merge_step_mux">Görüntü ve ses birleştiriliyor</string>
     <string name="merge_step_mux_subtitles">Görüntü, ses ve altyazılar birleştiriliyor</string>
     <string name="merge_step_finalize">Web'de oynatmaya hazırlanıyor</string>

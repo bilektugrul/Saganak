@@ -18,6 +18,7 @@ pub enum ServiceEvent {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MergeStage {
     Joining,
+    Subtitles,
     Muxing,
     Finalizing,
     Saving,
@@ -85,4 +86,6 @@ pub struct LiveStats {
     pub merge: Option<MergeProgress>,
     /// For a live recording: the media time recorded so far.
     pub recording_ms: Option<u64>,
+    /// Time spent downloading over every session.
+    pub active_ms: u64,
 }

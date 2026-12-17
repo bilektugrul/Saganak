@@ -144,6 +144,7 @@
     <string name="thread_connecting">Connecting</string>
     <string name="thread_done">Done</string>
     <string name="detail_speed">Speed</string>
+    <string name="detail_average_speed">Average</string>
     <string name="detail_eta">Time left</string>
     <string name="detail_connections">Connections</string>
     <string name="detail_link_expired_hint">The server denied access. If this is a signed or expiring link, open the page again and paste the new link with “Refresh link”; the download continues where it stopped.</string>
@@ -606,6 +607,7 @@
     <string name="merge_title">Merging the file</string>
     <string name="merge_step_of">Step %1$d of %2$d · %3$s</string>
     <string name="merge_step_join">Joining segments</string>
+    <string name="merge_step_subtitles">Downloading subtitles</string>
     <string name="merge_step_mux">Merging video and audio</string>
     <string name="merge_step_mux_subtitles">Merging video, audio and subtitles</string>
     <string name="merge_step_finalize">Preparing for web playback</string>

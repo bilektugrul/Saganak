@@ -244,6 +244,7 @@ fun DetailScreen(
                         Spacer(Modifier.height(12.dp))
                         Row {
                             Stat(stringResource(Res.string.detail_speed), speedText(live.speed), Modifier.weight(1f))
+                            if (!live.recording) Stat(stringResource(Res.string.detail_average_speed), if (live.average > 0) speedText(live.average) else "—", Modifier.weight(1f))
                             if (live.recording) Stat(stringResource(Res.string.live_recorded), Format.clock(live.recordingMs), Modifier.weight(1f))
                             else Stat(stringResource(Res.string.detail_eta), if (live.eta >= 0) durationText(live.eta) else "—", Modifier.weight(1f))
                             Stat(stringResource(Res.string.detail_connections), live.connections.toString(), Modifier.weight(1f))
@@ -419,6 +420,7 @@ fun MergeCard(m: MergeProgress) {
         stage to stringResource(
             when (stage) {
                 MergeStage.JOINING -> Res.string.merge_step_join
+                MergeStage.SUBTITLES -> Res.string.merge_step_subtitles
                 MergeStage.MUXING -> if (m.subtitles > 0) Res.string.merge_step_mux_subtitles else Res.string.merge_step_mux
                 MergeStage.FINALIZING -> Res.string.merge_step_finalize
                 MergeStage.SAVING -> Res.string.merge_step_save

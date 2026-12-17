@@ -187,6 +187,7 @@ fun FfiLive.toLive() = LiveStats(
     rangeThrottled = rangeThrottled,
     merge = merge?.toMerge(),
     recordingMs = recordingMs,
+    average = average,
 )
 
 fun FfiProbe.toProbe(requestUrl: String) = ProbeResult(

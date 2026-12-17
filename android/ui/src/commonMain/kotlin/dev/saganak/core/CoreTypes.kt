@@ -29,11 +29,13 @@ data class LiveStats(
     val merge: MergeProgress? = null,
     /** Recorded milliseconds of a live broadcast; -1 for other downloads. */
     val recordingMs: Long = -1,
+    /** Average speed over the time spent downloading; 0 until known. */
+    val average: Long = 0,
 ) {
     val recording get() = recordingMs >= 0
 }
 
-enum class MergeStage { JOINING, MUXING, FINALIZING, SAVING }
+enum class MergeStage { JOINING, SUBTITLES, MUXING, FINALIZING, SAVING }
 
 /**
  * Progress of turning a finished stream into its file, through [stages]; [step] is the current one's number from 1. [done] and [total] are bytes, except for

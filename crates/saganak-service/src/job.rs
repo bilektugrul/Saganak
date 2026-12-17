@@ -1107,6 +1107,7 @@ impl Inner {
             range_throttled,
             merge: merge.map(|m| m.snapshot()),
             recording_ms,
+            active_ms: run.active_ms(),
         };
         self.live.send_modify(|map| {
             map.insert(run.id, live);

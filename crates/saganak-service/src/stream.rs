@@ -308,6 +308,9 @@ impl Inner {
     pub(crate) fn merge_tracker(&self, d: &Download, stream: &Stream, needs_mux: bool, direct: bool) -> MergeTracker {
         let mut stages = vec![MergeStage::Joining];
         if needs_mux {
+            if !stream.subtitles.is_empty() {
+                stages.push(MergeStage::Subtitles);
+            }
             stages.push(MergeStage::Muxing);
             if self.settings().web_ready_video && d.output.container.is_none_or(|c| c == Container::Mp4) {
                 stages.push(MergeStage::Finalizing);
@@ -374,6 +377,9 @@ impl Inner {
             DownloadError::Unknown("ffmpeg is needed for streams with separate audio and video".into())
         })?;
         let base = self.working_base(d);
+        if !stream.subtitles.is_empty() {
+            tracker.enter(MergeStage::Subtitles, 0);
+        }
         let subtitles = self.fetch_subtitles(d, stream, &base).await;
         if subtitles.is_empty() {
             self.log.say(

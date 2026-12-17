@@ -13,6 +13,8 @@ export struct PartRow {
     value: string,
     worker: int,
     bytes: string,
+    // 0 a numbered part, 1 a stream's video track, 2 one of its audio tracks.
+    track: int,
 }
 
 export global DetailState {
@@ -41,6 +43,7 @@ export global DetailState {
     in property <[SegmentBar]> segments;
     in property <bool> running;
     in property <string> speed;
+    in property <string> average-speed;
     in property <string> eta;
     in property <bool> recording;
     in property <string> connections;
@@ -232,8 +235,10 @@ component PartLine inherits VerticalLayout {
     HorizontalLayout {
         spacing: 0;
         Text {
-            width: 36px;
-            text: "#" + root.part.index;
+            width: root.part.track == 0 ? 36px : 64px;
+            text: root.part.track == 1 ? @tr("Video")
+                : root.part.track == 2 ? @tr("Audio {}", root.part.index - 1)
+                : "#" + root.part.index;
             color: root.dim ? Theme.on-surface-variant : Theme.on-surface;
             font-size: Type.label-medium;
             vertical-alignment: center;
@@ -387,6 +392,7 @@ component MergeCard inherits Section {
         if (stage == 0) { return @tr("Joining segments"); }
         if (stage == 1) { return DetailState.merge-subtitles > 0 ? @tr("Merging video, audio and subtitles") : @tr("Merging video and audio"); }
         if (stage == 2) { return @tr("Preparing for web playback"); }
+        if (stage == 4) { return @tr("Downloading subtitles"); }
         return @tr("Saving to the folder");
     }
     height: col.preferred-height;
@@ -488,6 +494,7 @@ component ProgressCard inherits Section {
         }
         if DetailState.running: HorizontalLayout {
             Stat { label: @tr("Speed"); value: DetailState.speed; }
+            if !DetailState.recording: Stat { label: @tr("Average speed"); value: DetailState.average-speed != "" ? DetailState.average-speed : "—"; }
             Stat { label: DetailState.recording ? @tr("Recorded") : @tr("Time left"); value: DetailState.eta; }
             Stat { label: @tr("Connections"); value: DetailState.connections; }
         }

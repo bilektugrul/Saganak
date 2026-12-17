@@ -534,7 +534,7 @@ impl From<&ThreadStats> for FfiThread {
 
 #[derive(Clone, Debug, uniffi::Record)]
 pub struct FfiMerge {
-    /// JOINING, MUXING, FINALIZING or SAVING.
+    /// JOINING, SUBTITLES, MUXING, FINALIZING or SAVING.
     pub stage: String,
     pub stages: Vec<String>,
     pub done: i64,
@@ -586,6 +586,8 @@ pub struct FfiLive {
     pub merge: Option<FfiMerge>,
     /// Recorded milliseconds of a live broadcast; -1 for other downloads.
     pub recording_ms: i64,
+    /// Average speed over the time spent downloading; 0 until a second has passed.
+    pub average: i64,
 }
 
 impl FfiLive {
@@ -604,6 +606,11 @@ impl FfiLive {
             range_throttled: l.range_throttled,
             merge: l.merge.as_ref().map(Into::into),
             recording_ms: l.recording_ms.map_or(-1, int),
+            average: if l.active_ms >= 1000 {
+                int(l.downloaded * 1000 / l.active_ms)
+            } else {
+                0
+            },
         }
     }
 }
