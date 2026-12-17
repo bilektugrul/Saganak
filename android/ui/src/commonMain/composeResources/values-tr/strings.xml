@@ -218,13 +218,13 @@
     <string name="settings_notify_each_desc">Her indirme için ayrı ilerleme bildirimi göster</string>
     <string name="settings_version">Sürüm %1$s</string>
     <string name="about_source">Kaynak kodu</string>
-    <string name="about_source_desc">GitHub\'da Sağanak</string>
+    <string name="about_source_desc">GitHub'da Sağanak</string>
     <string name="about_issues">Sorun bildir</string>
-    <string name="about_issues_desc">GitHub\'da bir kayıt aç</string>
+    <string name="about_issues_desc">GitHub'da bir kayıt aç</string>
     <string name="about_license">Lisans</string>
     <string name="about_license_desc">CC BY-NC-SA 4.0: ücretsiz kullan, değiştir ve paylaş; satılamaz</string>
     <string name="about_libraries">Açık kaynak kitaplıklar</string>
-    <string name="about_libraries_desc">Sağanak\'ın kullandığı kitaplıklar ve lisansları</string>
+    <string name="about_libraries_desc">Sağanak'ın kullandığı kitaplıklar ve lisansları</string>
     <string name="about_close">Kapat</string>
     <string name="settings_receive_links">Bilgisayardan bağlantı al</string>
     <string name="settings_receive_links_desc">Aynı Wi-Fi ağındaki bilgisayardaki tarayıcı eklentisi bağlantıları bu telefona gönderebilir; adres orada bir tarayıcıda açılınca indirmeler listelenip yönetilebilir</string>
@@ -692,7 +692,7 @@
     <string name="update_later">Sonra</string>
     <string name="update_install">Güncelle</string>
     <string name="update_check_at_start">Açılışta güncellemeleri denetle</string>
-    <string name="update_check_desc">GitHub\'da daha yeni bir Sağanak arar</string>
+    <string name="update_check_desc">GitHub'da daha yeni bir Sağanak arar</string>
     <string name="update_check_now">Şimdi denetle</string>
     <string name="update_none">En yeni sürüm sizde (%1$s)</string>
     <string name="update_failed">Güncellemeler denetlenemedi: %1$s</string>
@@ -703,7 +703,7 @@
     <string name="settings_proxy_address">Vekil sunucu adresi</string>
     <string name="settings_proxy_address_hint">sunucu:port ya da http://, https://, socks5://; parola istiyorsa kullanıcı:parola@ ile</string>
     <string name="settings_dns">Ad çözümleme (DNS)</string>
-    <string name="settings_dns_desc">DNS-over-HTTPS, Cloudflare ve Google\'a şifreli bağlantıyla sorar; sağlayıcının DNS\'te engellediği sitelere de ulaşır.</string>
+    <string name="settings_dns_desc">DNS-over-HTTPS, Cloudflare ve Google'a şifreli bağlantıyla sorar; sağlayıcının DNS'te engellediği sitelere de ulaşır.</string>
     <string name="settings_dns_fallback">Önce sistem, sonra DoH</string>
     <string name="settings_dns_doh">Önce DoH</string>
     <string name="settings_dns_system">Yalnızca sistem</string>
@@ -747,7 +747,7 @@
     </plurals>
     <string name="settings_ui_scale">Arayüz boyutu</string>
     <string name="diag_name_ok">Ad bulundu</string>
-    <string name="diag_name_failed">Ad, sistemin DNS\'inde bulunamadı</string>
+    <string name="diag_name_failed">Ad, sistemin DNS'inde bulunamadı</string>
     <string name="diag_connect_ok">Sunucuya bağlanıldı</string>
     <string name="diag_connect_failed">Sunucuya bağlanılamadı</string>
     <string name="diag_request_ok">Sunucu yanıt verdi</string>
@@ -756,12 +756,12 @@
     <string name="diag_fine">Sunucuya ulaşılabiliyor ve yanıt veriyor. İndirme yine de başarısız oluyorsa daha sonra yeniden deneyin ya da bağlantıyı yenileyin.</string>
     <string name="diag_address_title">Bu adres yok</string>
     <string name="diag_address">Sunucunun adı hiçbir yerde bulunamıyor. Bağlantıda yazım hatası olup olmadığına bakın; site kapanmış da olabilir.</string>
-    <string name="diag_doh_title">DNS\'iniz bu sunucuyu bulamıyor</string>
-    <string name="diag_doh">Sistemin DNS\'i adı bilmiyor ama DNS-over-HTTPS biliyor; yani ağınızda engellenmiş ya da bozuk. Ayarlar → Ağ\'da DNS\'i “DNS-over-HTTPS” yapın.</string>
+    <string name="diag_doh_title">DNS'iniz bu sunucuyu bulamıyor</string>
+    <string name="diag_doh">Sistemin DNS'i adı bilmiyor ama DNS-over-HTTPS biliyor; yani ağınızda engellenmiş ya da bozuk. Ayarlar → Ağ'da DNS'i “DNS-over-HTTPS” yapın.</string>
     <string name="diag_unreachable_title">Sunucuya ulaşılamıyor</string>
     <string name="diag_unreachable">Bağlantı reddedildi ya da zaman aşımına uğradı. Araya bir güvenlik duvarı, virüs programı, VPN ya da ağınız giriyor olabilir; sunucu kapalı da olabilir.</string>
     <string name="diag_proxy_title">Sorun vekil sunucuda olabilir</string>
-    <string name="diag_proxy">Bir vekil sunucu kullanılıyor ve bağlantı kurulamadı. Ayarlar → Ağ\'daki vekil adresine bakın ya da onsuz deneyin.</string>
+    <string name="diag_proxy">Bir vekil sunucu kullanılıyor ve bağlantı kurulamadı. Ayarlar → Ağ'daki vekil adresine bakın ya da onsuz deneyin.</string>
     <string name="diag_secure_title">Güvenli bağlantı kurulamadı</string>
     <string name="diag_secure">Bilgisayarın tarih ve saatinin doğru olduğundan emin olun. HTTPS trafiğini denetleyen bir virüs programı da buna yol açabilir.</string>
     <string name="diag_forbidden_title">Sunucu erişimi reddetti</string>
