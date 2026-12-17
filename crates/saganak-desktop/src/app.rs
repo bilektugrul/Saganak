@@ -19,6 +19,7 @@ use crate::platform::{open_file, show_in_folder};
 use crate::theme::{self, Rgb};
 use crate::{AddState, AppWindow, DetailState, DownloadRow, SegmentBar, Theme};
 
+pub mod collector;
 pub mod desktop;
 pub mod details;
 pub mod logs;
@@ -579,6 +580,14 @@ impl Presenter {
         };
         let on: On = Rc::new(on);
         bind!(w, &on, on_toggle_select, |p, id: i32| p.toggle(id_of(id)));
+        let c = w.global::<crate::CollectorState>();
+        bind!(c, &on, on_search, |p| p.collect_links());
+        bind!(c, &on, on_toggle, |p, i: i32, v: bool| p
+            .collector_toggle(usize::try_from(i).unwrap_or(0), v));
+        bind!(c, &on, on_all, |p, v: bool| p.collector_all(v));
+        bind!(c, &on, on_pick_category, |p, i: i32| p.collector_category(i));
+        bind!(c, &on, on_filter_edited, |p, t: SharedString| p.collector_filter(&t));
+        bind!(c, &on, on_add, |p| p.collector_add());
         bind!(w, &on, on_primary_action, |p, id: i32| p.primary_action(id_of(id)));
         bind!(w, &on, on_row_menu, |p, id: i32, action: SharedString| p
             .row_menu(id_of(id), &action));
@@ -640,6 +649,7 @@ impl Presenter {
                 }
                 "resume-all" => p.service.resume_all(),
                 "pause-all" => p.service.pause_all(false),
+                "collect" => p.open_collector(None),
                 "clear-completed" => {
                     let ids: Vec<DownloadId> = p
                         .state

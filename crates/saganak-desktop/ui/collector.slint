@@ -1,0 +1,147 @@
+import { ListView } from "std-widgets.slint";
+import { Theme, Type } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Icon, Button, ButtonKind, FilterChip, TextField, CheckRow, Spinner } from "components.slint";
+
+export struct CollectedLink {
+    name: string,
+    detail: string,
+    checked: bool,
+}
+
+/// The link collector: lists every downloadable link in a page; the checked ones go to the add window.
+export global CollectorState {
+    in-out property <bool> open;
+    in-out property <string> page;
+    // 0 nothing yet, 1 reading the page, 2 listed, 3 could not read it.
+    in property <int> state;
+    in property <string> note;
+    in property <[CollectedLink]> links;
+    in property <int> category: -1;
+    in property <[int]> counts;
+    in property <int> picked;
+    in-out property <string> filter;
+    callback search();
+    callback toggle(int, bool);
+    callback all(bool);
+    callback pick-category(int);
+    callback filter-edited(string);
+    callback add();
+}
+
+component CategoryChip inherits FilterChip {
+    in property <int> index;
+    in property <string> label;
+    text: CollectorState.counts.length > index + 1 ? label + " " + CollectorState.counts[index + 1] : label;
+    selected: CollectorState.category == index;
+    clicked => { CollectorState.pick-category(index); }
+}
+
+export component CollectorDialog inherits Rectangle {
+    width: 100%;
+    height: 100%;
+    background: #00000052;
+    TouchArea { clicked => { CollectorState.open = false; } }
+    Rectangle {
+        width: min(parent.width - 48px, 720px);
+        height: min(parent.height - 48px, inner.preferred-height);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: 28px;
+        background: Theme.surface-container-high;
+        TouchArea { }
+        inner := VerticalLayout {
+            padding: 24px;
+            spacing: 12px;
+            Text { text: @tr("Link collector"); color: Theme.on-surface; font-size: 24px; }
+            Text {
+                text: @tr("Lists every file a page links to. Pick the ones you want; they open in the add window together.");
+                wrap: word-wrap;
+                color: Theme.on-surface-variant;
+                font-size: Type.body-small;
+            }
+            TextField {
+                label: @tr("Page address");
+                text <=> CollectorState.page;
+                placeholder: "https://example.com/downloads/";
+                has-trailing: true;
+                trailing-icon: Icons.search;
+                trailing-tooltip: @tr("Find links");
+                trailing-clicked => { CollectorState.search(); }
+                accepted => { CollectorState.search(); }
+            }
+            if CollectorState.state == 1: HorizontalLayout {
+                spacing: 10px;
+                Spinner { width: 20px; height: 20px; }
+                Text { text: @tr("Reading the page…"); color: Theme.on-surface-variant; vertical-alignment: center; }
+            }
+            if CollectorState.state == 3: Text {
+                text: CollectorState.note;
+                color: Theme.error;
+                font-size: Type.body-small;
+                wrap: word-wrap;
+            }
+            if CollectorState.state == 2: HorizontalLayout {
+                spacing: 8px;
+                CategoryChip { index: -1; label: @tr("All"); }
+                CategoryChip { index: 0; label: @tr("Video"); }
+                CategoryChip { index: 1; label: @tr("Music"); }
+                CategoryChip { index: 2; label: @tr("Documents"); }
+                CategoryChip { index: 3; label: @tr("Archives"); }
+                CategoryChip { index: 4; label: @tr("Apps"); }
+                CategoryChip { index: 5; label: @tr("Images"); }
+                Rectangle { horizontal-stretch: 1; }
+            }
+            if CollectorState.state == 2: HorizontalLayout {
+                spacing: 8px;
+                TextField {
+                    horizontal-stretch: 1;
+                    label: @tr("Filter by name or extension");
+                    text <=> CollectorState.filter;
+                    placeholder: ".zip";
+                    edited(t) => { CollectorState.filter-edited(t); }
+                }
+                Button { kind: ButtonKind.text; text: @tr("All"); y: 8px; clicked => { CollectorState.all(true); } }
+                Button { kind: ButtonKind.text; text: @tr("None"); y: 8px; clicked => { CollectorState.all(false); } }
+            }
+            if CollectorState.state == 2: Text {
+                text: CollectorState.note;
+                color: Theme.on-surface-variant;
+                font-size: Type.body-small;
+            }
+            if CollectorState.state == 2: ListView {
+                min-height: 120px;
+                preferred-height: min(CollectorState.links.length * 56px, 420px);
+                vertical-stretch: 1;
+                for link[i] in CollectorState.links: Rectangle {
+                    height: 56px;
+                    HorizontalLayout {
+                        CheckRow {
+                            text: "";
+                            width: 48px;
+                            checked: link.checked;
+                            toggled(on) => { CollectorState.toggle(i, on); }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 2px;
+                            Text { text: link.name; color: Theme.on-surface; font-size: Type.body-large; overflow: elide; }
+                            Text { text: link.detail; color: Theme.on-surface-variant; font-size: Type.body-small; overflow: elide; }
+                        }
+                    }
+                }
+            }
+            HorizontalLayout {
+                alignment: end;
+                spacing: 8px;
+                Button { text: @tr("Close"); clicked => { CollectorState.open = false; } }
+                Button {
+                    kind: ButtonKind.filled;
+                    enabled: CollectorState.picked > 0;
+                    text: @tr("Add {n} link" | "Add {n} links" % CollectorState.picked);
+                    clicked => { CollectorState.add(); }
+                }
+            }
+        }
+    }
+}

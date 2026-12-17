@@ -128,3 +128,5 @@ log_live_stopped = Kayıt { $a1 } sonra durduruldu
 log_live_ended = Yayın bitti; { $a1 } kaydedildi
 log_live_limit = Süre sınırına ulaşıldı; { $a1 } kaydedildi
 log_live_broken = Kayıt { $a1 } sonra kesildi; kaydedilen kısım saklandı
+collector_none = Bu sayfada indirilebilir bağlantı bulunamadı
+collector_found = { $a1 } bağlantı bulundu, { $a2 } gösteriliyor, { $a3 } seçili

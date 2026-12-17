@@ -2433,3 +2433,73 @@ msgstr "Canlı yayın"
 msgctxt "StreamCard"
 msgid "Recorded from now until you stop it or the broadcast ends. Pausing stops and keeps the recording."
 msgstr "Şu andan itibaren, siz durdurana ya da yayın bitene kadar kaydedilir. Duraklatmak kaydı bitirip saklar."
+
+msgctxt "CollectorDialog"
+msgid "Link collector"
+msgstr "Bağlantı toplayıcı"
+
+msgctxt "CollectorDialog"
+msgid "Lists every file a page links to. Pick the ones you want; they open in the add window together."
+msgstr "Bir sayfanın bağlantı verdiği bütün dosyaları listeler. İstediklerinizi seçin; hepsi birlikte ekleme penceresinde açılır."
+
+msgctxt "CollectorDialog"
+msgid "Page address"
+msgstr "Sayfa adresi"
+
+msgctxt "CollectorDialog"
+msgid "Find links"
+msgstr "Bağlantıları bul"
+
+msgctxt "CollectorDialog"
+msgid "Reading the page…"
+msgstr "Sayfa okunuyor…"
+
+msgctxt "CollectorDialog"
+msgid "All"
+msgstr "Tümü"
+
+msgctxt "CollectorDialog"
+msgid "Video"
+msgstr "Video"
+
+msgctxt "CollectorDialog"
+msgid "Music"
+msgstr "Müzik"
+
+msgctxt "CollectorDialog"
+msgid "Documents"
+msgstr "Belgeler"
+
+msgctxt "CollectorDialog"
+msgid "Archives"
+msgstr "Arşivler"
+
+msgctxt "CollectorDialog"
+msgid "Apps"
+msgstr "Programlar"
+
+msgctxt "CollectorDialog"
+msgid "Images"
+msgstr "Resimler"
+
+msgctxt "CollectorDialog"
+msgid "Filter by name or extension"
+msgstr "Ada ya da uzantıya göre süz"
+
+msgctxt "CollectorDialog"
+msgid "None"
+msgstr "Hiçbiri"
+
+msgctxt "CollectorDialog"
+msgid "Close"
+msgstr "Kapat"
+
+msgctxt "DownloadsPane"
+msgid "Link collector…"
+msgstr "Bağlantı toplayıcı…"
+
+msgctxt "CollectorDialog"
+msgid "Add {n} link"
+msgid_plural "Add {n} links"
+msgstr[0] "{n} bağlantıyı ekle"
+msgstr[1] "{n} bağlantıyı ekle"

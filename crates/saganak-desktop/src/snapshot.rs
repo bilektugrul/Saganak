@@ -181,10 +181,35 @@ fn renders_the_main_window() {
     render_stats(&app, &window);
     render_logs(&app, &window);
     render_settings(&app, &window);
+    render_collector(&app, &window);
     render_add(&app, &window);
 }
 
 /// The add window opened for a page, with qualities and the output section.
+fn render_collector(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    let c = app.global::<crate::CollectorState>();
+    c.set_open(true);
+    c.set_page("https://example.com/downloads/".into());
+    c.set_state(2);
+    c.set_counts(ModelRc::new(VecModel::from(vec![5, 1, 0, 1, 2, 1, 0])));
+    c.set_picked(2);
+    c.set_note("5 bağlantı bulundu, 5 gösteriliyor, 2 seçili".into());
+    let link = |name: &str, detail: &str, checked: bool| crate::CollectedLink {
+        name: name.into(),
+        detail: detail.into(),
+        checked,
+    };
+    c.set_links(ModelRc::new(VecModel::from(vec![
+        link("setup v2.exe", "Installer (64-bit) · example.com", true),
+        link("manual.pdf", "Manual · example.com", false),
+        link("disk.iso", "ISO · mirror.example", true),
+        link("trailer.mp4", "cdn.example.com", false),
+        link("source.tar.gz", "example.com", false),
+    ])));
+    save(window, "collector.png", 900, 760);
+    c.set_open(false);
+}
+
 fn render_page(a: &AddState<'_>, window: &MinimalSoftwareWindow) {
     let strings = |items: &[&str]| {
         ModelRc::new(VecModel::from(

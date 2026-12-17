@@ -9,8 +9,9 @@ import { StreamPane, SourcesPane, StreamState, SegmentRow, TimelineRun, SourceCa
 import { StatsPane, StatsState, ChartBar, RankRow, DayCell } from "stats.slint";
 import { LogPane, LogState, LogRow } from "logs.slint";
 import { SettingsPane, SettingsState, AgentItem, LibraryItem } from "settings.slint";
+import { CollectorDialog, CollectorState, CollectedLink } from "collector.slint";
 
-export { Theme, Icons, Labels, DownloadRow, AddState, Pick, DetailState, PartRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, SettingsState, AgentItem, LibraryItem }
+export { Theme, Icons, Labels, DownloadRow, AddState, Pick, DetailState, PartRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, SettingsState, AgentItem, LibraryItem, CollectorState, CollectedLink }
 
 component RailItem inherits Rectangle {
     in property <string> text;
@@ -362,6 +363,8 @@ export component AppWindow inherits Window {
             }
         }
     }
+
+    if CollectorState.open: CollectorDialog { }
 
     if root.adding: AddDialog { }
 
