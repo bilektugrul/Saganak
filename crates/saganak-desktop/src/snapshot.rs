@@ -559,7 +559,27 @@ fn render_logs(app: &AppWindow, window: &MinimalSoftwareWindow) {
 }
 
 fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
-    let s = saganak_domain::settings::Settings::default();
+    use saganak_domain::site_rules::{RuleFolder, SiteRule};
+    let s = saganak_domain::settings::Settings {
+        site_rules: vec![
+            SiteRule {
+                connections: Some(4),
+                referer: Some("https://player.example/".into()),
+                browser_tls: true,
+                ..SiteRule::new("https://www.pichive.online/x")
+            },
+            SiteRule {
+                enabled: false,
+                speed_limit: Some(2 * 1024 * 1024),
+                folder: Some(RuleFolder {
+                    kind: saganak_domain::download::StorageKind::Path,
+                    dir_ref: r"D:\Videos".into(),
+                }),
+                ..SiteRule::new("example.com")
+            },
+        ],
+        ..saganak_domain::settings::Settings::default()
+    };
     let st = app.global::<crate::SettingsState>();
     crate::app::settings_page::fill(
         &st,
@@ -567,12 +587,14 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
         saganak_domain::agents::WINDOWS_USER_AGENT,
         r"C:\Users\Ali\Downloads\Sağanak",
     );
+    crate::app::site_rules_page::fill(&st, &s, ',');
     app.set_section(3);
     for (category, name) in [
         (0, "settings.png"),
         (2, "settings-downloads.png"),
         (3, "settings-network.png"),
-        (6, "settings-about.png"),
+        (6, "settings-sites.png"),
+        (7, "settings-about.png"),
     ] {
         st.set_category(category);
         save(window, name, 1180, 760);
@@ -580,6 +602,15 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
     st.set_showing_libraries(true);
     save(window, "settings-libraries.png", 1180, 760);
     st.set_showing_libraries(false);
+    st.set_category(6);
+    st.set_rule_index(0);
+    st.set_rule_site("pichive.online".into());
+    st.set_rule_connections("4".into());
+    st.set_rule_referer("https://player.example/".into());
+    st.set_rule_browser(true);
+    st.set_editing_rule(true);
+    save(window, "settings-site-rule.png", 1180, 760);
+    st.set_editing_rule(false);
     st.set_category(0);
     app.set_section(0);
 }

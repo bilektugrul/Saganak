@@ -1903,3 +1903,101 @@ msgstr "Bekliyor"
 msgctxt "TopBar"
 msgid "Back"
 msgstr "Geri"
+
+msgctxt "SiteRules"
+msgid "A rule sets how downloads from a site are made. It also covers the site's subdomains; values chosen in the add window win over the rule."
+msgstr "Kural, bir siteden yapılan indirmelerin nasıl yapılacağını belirler. Sitenin alt alan adlarını da kapsar; ekleme penceresinde seçilen değerler kuralın önüne geçer."
+
+msgctxt "SiteRules"
+msgid "No site rules yet."
+msgstr "Henüz site kuralı yok."
+
+msgctxt "SiteRules"
+msgid "Delete"
+msgstr "Sil"
+
+msgctxt "SiteRules"
+msgid "Add site rule"
+msgstr "Site kuralı ekle"
+
+msgctxt "SiteRules"
+msgid "Connects like a browser"
+msgstr "Tarayıcı gibi bağlanır"
+
+msgctxt "SiteRules"
+msgid "Changes nothing yet"
+msgstr "Henüz bir şeyi değiştirmiyor"
+
+msgctxt "SettingsPane"
+msgid "Site rules"
+msgstr "Site kuralları"
+
+msgctxt "SettingsPane"
+msgid "Add site rule"
+msgstr "Site kuralı ekle"
+
+msgctxt "SettingsPane"
+msgid "Edit site rule"
+msgstr "Site kuralını düzenle"
+
+msgctxt "SettingsPane"
+msgid "Site"
+msgstr "Site"
+
+msgctxt "SettingsPane"
+msgid "This site already has a rule"
+msgstr "Bu sitenin zaten bir kuralı var"
+
+msgctxt "SettingsPane"
+msgid "Also covers its subdomains"
+msgstr "Alt alan adlarını da kapsar"
+
+msgctxt "SettingsPane"
+msgid "Connections"
+msgstr "Bağlantı sayısı"
+
+msgctxt "SettingsPane"
+msgid "Empty = default"
+msgstr "Boş = varsayılan"
+
+msgctxt "SettingsPane"
+msgid "Speed limit (KB/s)"
+msgstr "Hız sınırı (KB/sn)"
+
+msgctxt "SettingsPane"
+msgid "Empty = unlimited"
+msgstr "Boş = sınırsız"
+
+msgctxt "SettingsPane"
+msgid "Sent when the download has none"
+msgstr "İndirmede yoksa gönderilir"
+
+msgctxt "SettingsPane"
+msgid "Folder"
+msgstr "Klasör"
+
+msgctxt "SettingsPane"
+msgid "The default location"
+msgstr "Varsayılan konum"
+
+msgctxt "SettingsPane"
+msgid "Change"
+msgstr "Değiştir"
+
+msgctxt "SettingsPane"
+msgid "Use the default folder"
+msgstr "Varsayılan klasörü kullan"
+
+msgctxt "SettingsPane"
+msgid "Connect like a browser"
+msgstr "Tarayıcı gibi bağlan"
+
+msgctxt "SettingsPane"
+msgid "Use a browser's TLS handshake from the start, for sites that turn other clients away."
+msgstr "Başka istemcileri geri çeviren siteler için baştan tarayıcının TLS el sıkışmasını kullan."
+
+msgctxt "SiteRules"
+msgid "{n} connection"
+msgid_plural "{n} connections"
+msgstr[0] "{n} bağlantı"
+msgstr[1] "{n} bağlantı"

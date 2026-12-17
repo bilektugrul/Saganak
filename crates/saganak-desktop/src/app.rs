@@ -22,6 +22,7 @@ pub mod desktop;
 pub mod details;
 pub mod logs;
 pub mod settings_page;
+pub mod site_rules_page;
 pub mod stats;
 pub mod streams;
 
@@ -699,6 +700,13 @@ impl Presenter {
         bind!(se, on, on_agent_delete, |p, i: i32| p.agent_delete(i));
         bind!(se, on, on_agent_name_edited, |p| p.agent_name_edited());
         bind!(se, on, on_agent_save, |p| p.agent_save());
+        bind!(se, on, on_rule_edit, |p, i: i32| p.rule_edit(i));
+        bind!(se, on, on_rule_delete, |p, i: i32| p.rule_delete(i));
+        bind!(se, on, on_rule_toggle, |p, i: i32, v: bool| p.rule_toggle(i, v));
+        bind!(se, on, on_rule_site_edited, |p| p.rule_site_edited());
+        bind!(se, on, on_rule_pick_folder, |p| p.rule_pick_folder());
+        bind!(se, on, on_rule_clear_folder, |p| p.rule_clear_folder());
+        bind!(se, on, on_rule_save, |p| p.rule_save());
         bind!(se, on, on_open_url, |_p, url: SharedString| crate::platform::open_url(
             &url
         ));

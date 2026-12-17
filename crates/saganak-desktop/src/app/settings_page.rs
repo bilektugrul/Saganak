@@ -236,6 +236,7 @@ impl Presenter {
         let agent = saganak_domain::agents::for_platform(crate::platform::DesktopPlatform::NAME);
         let st = w.global::<SettingsState>();
         fill(&st, &s, agent, &location);
+        super::site_rules_page::fill(&st, &s, self.decimal());
         st.set_autostart(crate::win::autostart::enabled());
         st.set_firefox_linked(crate::win::firefox::registered(&saganak_ipc::data_dir()));
     }

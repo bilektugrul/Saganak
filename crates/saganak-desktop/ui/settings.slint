@@ -15,6 +15,18 @@ export struct AgentItem {
     value: string,
 }
 
+export struct RuleItem {
+    site: string,
+    enabled: bool,
+    // 0 when the rule leaves it at the default.
+    connections: int,
+    speed: string,
+    agent: bool,
+    referer: bool,
+    folder: string,
+    browser: bool,
+}
+
 export global SettingsState {
     in-out property <int> category;
     in property <int> theme-mode;
@@ -63,6 +75,19 @@ export global SettingsState {
     in property <bool> agent-name-taken;
     in-out property <bool> confirm-reset;
 
+    in property <[RuleItem]> rules;
+    in-out property <bool> editing-rule;
+    // -1 while adding a new one.
+    in-out property <int> rule-index;
+    in-out property <string> rule-site;
+    in property <bool> rule-site-taken;
+    in-out property <string> rule-connections;
+    in-out property <string> rule-speed;
+    in-out property <string> rule-agent;
+    in-out property <string> rule-referer;
+    in property <string> rule-folder;
+    in-out property <bool> rule-browser;
+
     callback set-bool(string, bool);
     callback set-int(string, int);
     callback set-text(string, string);
@@ -77,6 +102,13 @@ export global SettingsState {
     callback open-url(string);
     callback repair-firefox();
     callback show-libraries();
+    callback rule-edit(int);
+    callback rule-delete(int);
+    callback rule-toggle(int, bool);
+    callback rule-site-edited();
+    callback rule-pick-folder();
+    callback rule-clear-folder();
+    callback rule-save();
 }
 
 component Switch inherits Rectangle {
@@ -520,6 +552,55 @@ component Storage inherits VerticalLayout {
     }
 }
 
+component SiteRules inherits VerticalLayout {
+    spacing: 14px;
+    pure function join(all: string, text: string, on: bool) -> string {
+        return !on ? all : all == "" ? text : all + " · " + text;
+    }
+    pure function summary(r: RuleItem) -> string {
+        let a1 = root.join("", @tr("{n} connection" | "{n} connections" % r.connections), r.connections > 0);
+        let a2 = root.join(a1, r.speed, r.speed != "");
+        let a3 = root.join(a2, "User-Agent", r.agent);
+        let a4 = root.join(a3, "Referer", r.referer);
+        let a5 = root.join(a4, r.folder, r.folder != "");
+        let all = root.join(a5, @tr("Connects like a browser"), r.browser);
+        return all == "" ? @tr("Changes nothing yet") : all;
+    }
+    Text {
+        text: @tr("A rule sets how downloads from a site are made. It also covers the site's subdomains; values chosen in the add window win over the rule.");
+        color: Theme.on-surface-variant;
+        font-size: Type.body-small;
+        wrap: word-wrap;
+    }
+    if SettingsState.rules.length == 0: Text {
+        text: @tr("No site rules yet.");
+        color: Theme.on-surface-variant;
+        font-size: Type.body-medium;
+    }
+    for r[i] in SettingsState.rules: Rectangle {
+        height: max(56px, row.preferred-height);
+        StateLayer { border-radius: 8px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
+        touch := TouchArea { mouse-cursor: pointer; clicked => { SettingsState.rule-edit(i); } }
+        row := HorizontalLayout {
+            padding: 8px;
+            spacing: 12px;
+            Icon { y: (parent.height - self.height) / 2; source: Icons.public-o; colorize: r.enabled ? Theme.primary : Theme.on-surface-variant; }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Text { text: r.site; color: r.enabled ? Theme.on-surface : Theme.on-surface-variant; font-size: Type.body-large; }
+                Text { text: root.summary(r); color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
+            }
+            Switch { y: (parent.height - self.height) / 2; checked: r.enabled; toggled(v) => { SettingsState.rule-toggle(i, v); } }
+            IconButton { y: (parent.height - self.height) / 2; icon: Icons.delete-o; tooltip: @tr("Delete"); clicked => { SettingsState.rule-delete(i); } }
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        Button { has-icon: true; icon: Icons.add; text: @tr("Add site rule"); clicked => { SettingsState.rule-edit(-1); } }
+    }
+}
+
 component Notifications inherits VerticalLayout {
     spacing: 14px;
     ToggleRow {
@@ -618,6 +699,7 @@ export component SettingsPane inherits Rectangle {
         if (i == 3) { return @tr("Network"); }
         if (i == 4) { return @tr("Storage"); }
         if (i == 5) { return @tr("Notifications"); }
+        if (i == 6) { return @tr("Site rules"); }
         return @tr("About");
     }
     HorizontalLayout {
@@ -633,7 +715,8 @@ export component SettingsPane inherits Rectangle {
             CategoryItem { text: root.title(3); icon: Icons.wifi-o; selected: SettingsState.category == 3; clicked => { SettingsState.category = 3; } }
             CategoryItem { text: root.title(4); icon: Icons.folder-o; selected: SettingsState.category == 4; clicked => { SettingsState.category = 4; } }
             CategoryItem { text: root.title(5); icon: Icons.notifications-o; selected: SettingsState.category == 5; clicked => { SettingsState.category = 5; } }
-            CategoryItem { text: root.title(6); icon: Icons.info-o; selected: SettingsState.category == 6; clicked => { SettingsState.category = 6; } }
+            CategoryItem { text: root.title(6); icon: Icons.public-o; selected: SettingsState.category == 6; clicked => { SettingsState.category = 6; } }
+            CategoryItem { text: root.title(7); icon: Icons.info-o; selected: SettingsState.category == 7; clicked => { SettingsState.category = 7; } }
         }
         Rectangle { width: 1px; background: Theme.outline-variant.with-alpha(0.5); }
         VerticalLayout {
@@ -659,8 +742,9 @@ export component SettingsPane inherits Rectangle {
                     if SettingsState.category == 3: Network { }
                     if SettingsState.category == 4: Storage { }
                     if SettingsState.category == 5: Notifications { }
-                    if SettingsState.category == 6: About { }
-                    if SettingsState.category != 6: HorizontalLayout {
+                    if SettingsState.category == 6: SiteRules { }
+                    if SettingsState.category == 7: About { }
+                    if SettingsState.category < 6: HorizontalLayout {
                         padding-top: 16px;
                         alignment: start;
                         Button {
@@ -774,6 +858,64 @@ export component SettingsPane inherits Rectangle {
                         text: @tr("OK");
                         enabled: SettingsState.agent-name != "" && SettingsState.agent-value != "" && !SettingsState.agent-name-taken;
                         clicked => { SettingsState.agent-save(); }
+                    }
+                }
+            }
+        }
+    }
+
+    if SettingsState.editing-rule: Rectangle {
+        background: #00000052;
+        TouchArea { clicked => { SettingsState.editing-rule = false; } }
+        Rectangle {
+            width: min(parent.width - 48px, 520px);
+            height: min(parent.height - 48px, rule.preferred-height);
+            border-radius: 28px;
+            background: Theme.surface-container-high;
+            TouchArea { }
+            rule := VerticalLayout {
+                padding: 24px;
+                spacing: 12px;
+                Text { text: SettingsState.rule-index < 0 ? @tr("Add site rule") : @tr("Edit site rule"); color: Theme.on-surface; font-size: 24px; }
+                TextField {
+                    label: @tr("Site");
+                    placeholder: "example.com";
+                    text <=> SettingsState.rule-site;
+                    error: SettingsState.rule-site-taken;
+                    supporting: SettingsState.rule-site-taken ? @tr("This site already has a rule") : @tr("Also covers its subdomains");
+                    edited => { SettingsState.rule-site-edited(); }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    TextField { label: @tr("Connections"); text <=> SettingsState.rule-connections; supporting: @tr("Empty = default"); }
+                    TextField { label: @tr("Speed limit (KB/s)"); text <=> SettingsState.rule-speed; supporting: @tr("Empty = unlimited"); }
+                }
+                TextField { label: "User-Agent"; text <=> SettingsState.rule-agent; supporting: @tr("Empty = default"); }
+                TextField { label: "Referer"; text <=> SettingsState.rule-referer; supporting: @tr("Sent when the download has none"); }
+                Group {
+                    title: @tr("Folder");
+                    Text { text: SettingsState.rule-folder != "" ? SettingsState.rule-folder : @tr("The default location"); color: Theme.on-surface-variant; font-size: Type.body-medium; wrap: char-wrap; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        Button { kind: ButtonKind.tonal; has-icon: true; icon: Icons.folder-open-o; text: @tr("Change"); clicked => { SettingsState.rule-pick-folder(); } }
+                        if SettingsState.rule-folder != "": Button { text: @tr("Use the default folder"); clicked => { SettingsState.rule-clear-folder(); } }
+                    }
+                }
+                ToggleRow {
+                    title: @tr("Connect like a browser");
+                    description: @tr("Use a browser's TLS handshake from the start, for sites that turn other clients away.");
+                    checked: SettingsState.rule-browser;
+                    toggled(v) => { SettingsState.rule-browser = v; }
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    Button { text: @tr("Cancel"); clicked => { SettingsState.editing-rule = false; } }
+                    Button {
+                        text: @tr("OK");
+                        enabled: SettingsState.rule-site != "" && !SettingsState.rule-site-taken;
+                        clicked => { SettingsState.rule-save(); }
                     }
                 }
             }
