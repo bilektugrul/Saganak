@@ -70,11 +70,21 @@ pub fn open_file(path: &Path) {
     let _ = Command::new("explorer.exe").arg(path).spawn();
 }
 
-/// Opens the file's folder with the file selected.
+/// Opens the file's folder with the file selected, or just the folder while the file isn't there yet.
 pub fn show_in_folder(path: &Path) {
-    let mut arg = std::ffi::OsString::from("/select,");
+    use std::os::windows::process::CommandExt;
+    if !path.exists() {
+        if let Some(folder) = path.parent().filter(|f| f.is_dir()) {
+            let _ = Command::new("explorer.exe").arg(folder).spawn();
+        }
+        return;
+    }
+    // Explorer reads `/select,"path"` itself and doesn't understand the whole argument quoted, which is what `arg`
+    // does for paths with spaces.
+    let mut arg = std::ffi::OsString::from("/select,\"");
     arg.push(path);
-    let _ = Command::new("explorer.exe").arg(arg).spawn();
+    arg.push("\"");
+    let _ = Command::new("explorer.exe").raw_arg(arg).spawn();
 }
 
 /// Opens a web address in the default browser.
