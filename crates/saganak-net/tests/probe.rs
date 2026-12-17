@@ -30,7 +30,7 @@ async fn detects_resumable_files_and_their_names() {
     let p = prober().probe(&s.url(), &options()).await.unwrap();
     assert_eq!(p.resume_support, ResumeSupport::Supported);
     assert_eq!(p.content_length, Some(SIZE as u64));
-    assert_eq!(p.file_name, "CafÃ© file.bin");
+    assert_eq!(p.file_name, "Café file.bin");
     assert!(p.supports_segmentation());
 }
 
