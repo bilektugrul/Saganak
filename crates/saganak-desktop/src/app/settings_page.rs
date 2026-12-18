@@ -85,10 +85,12 @@ mod cat {
     pub const FILES: i32 = 6;
     pub const DELETING: i32 = 7;
     pub const STREAMS: i32 = 8;
-    pub const CONNECTION: i32 = 9;
-    pub const PROXY: i32 = 10;
-    pub const DNS: i32 = 11;
-    pub const REMOTE: i32 = 15;
+    pub const VIDEO: i32 = 9;
+    pub const YTDLP: i32 = 10;
+    pub const CONNECTION: i32 = 11;
+    pub const PROXY: i32 = 12;
+    pub const DNS: i32 = 13;
+    pub const REMOTE: i32 = 17;
 }
 
 /// The settings of one category back at their defaults.
@@ -164,6 +166,8 @@ pub fn reset(category: i32, mut s: Settings) -> Settings {
             s.dns_nextdns_id = d.dns_nextdns_id;
             s.dns_fallback = d.dns_fallback;
         }
+        cat::VIDEO => super::ytdlp_page::reset_video(&mut s, &d),
+        cat::YTDLP => super::ytdlp_page::reset_ytdlp(&mut s, &d),
         cat::REMOTE => s.remote_control = d.remote_control,
         _ => {}
     }
@@ -171,6 +175,9 @@ pub fn reset(category: i32, mut s: Settings) -> Settings {
 }
 
 fn set_bool(s: &mut Settings, key: &str, v: bool) {
+    if super::ytdlp_page::set_bool(s, key, v) {
+        return;
+    }
     if let Some((_, column)) = COLUMNS.iter().find(|(k, _)| *k == key) {
         s.list_columns.retain(|c| c != column);
         if v {
@@ -220,6 +227,9 @@ fn set_bool(s: &mut Settings, key: &str, v: bool) {
 }
 
 fn set_int(s: &mut Settings, key: &str, v: i32) {
+    if super::ytdlp_page::set_int(s, key, v) {
+        return;
+    }
     let small = |v: i32| u8::try_from(v).unwrap_or(0);
     match key {
         "theme" => s.theme_mode = pick(&THEMES, v).unwrap_or(ThemeMode::System),
@@ -487,6 +497,7 @@ impl Presenter {
         let st = w.global::<SettingsState>();
         fill(&st, &s, agent, &location);
         super::site_rules_page::fill(&st, &s, self.decimal());
+        super::ytdlp_page::fill(&st, &s);
         st.set_autostart(crate::os::autostart::enabled());
         st.set_firefox_linked(crate::os::firefox::registered(&saganak_ipc::data_dir()));
     }
@@ -500,7 +511,11 @@ impl Presenter {
         self.service.update_settings(|s| set_bool(s, key, v));
     }
 
-    pub(super) fn setting_int(&self, key: &str, v: i32) {
+    pub(super) fn setting_int(self: &Rc<Self>, key: &str, v: i32) {
+        if key == "ytdlp-channel" {
+            self.ytdlp_channel_picked(v);
+            return;
+        }
         let after = self.service.update_settings(|s| set_int(s, key, v));
         if key == "language" {
             apply_language(&after);
@@ -508,6 +523,12 @@ impl Presenter {
     }
 
     pub(super) fn setting_text(&self, key: &str, v: &str) {
+        if key.starts_with("video-") || key.starts_with("ytdlp-") {
+            self.service.update_settings(|s| {
+                super::ytdlp_page::set_text(s, key, v);
+            });
+            return;
+        }
         if key == "speed-limit" {
             let kb: u64 = v
                 .chars()

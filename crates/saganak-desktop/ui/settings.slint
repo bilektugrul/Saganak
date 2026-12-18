@@ -1,6 +1,6 @@
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, IconButton, Button, ButtonKind, Slider, TextField, StateLayer, Dropdown, Segmented, CheckRow, Spinner } from "components.slint";
+import { Icon, IconButton, Button, ButtonKind, Slider, TextField, StateLayer, Dropdown, Segmented, CheckRow, Spinner, LinearProgress } from "components.slint";
 import { ListView } from "std-widgets.slint";
 
 export struct LibraryItem {
@@ -193,6 +193,50 @@ export global SettingsState {
     callback servers-forget-all();
     callback backup-export();
     callback backup-import();
+
+    // Video preferences.
+    in property <int> video-height;
+    in property <bool> video-compatible;
+    in property <string> video-language;
+    in property <string> video-subtitle-languages;
+    in property <bool> video-auto-subtitles;
+    in property <bool> video-subtitles-beside;
+    in property <int> video-container;
+
+    // yt-dlp: 0 Sağanak's own copy, 1 a chosen program, 2 the system's, 3 none.
+    in property <int> ytdlp-source: 3;
+    in property <string> ytdlp-version;
+    in property <string> ytdlp-path;
+    in property <string> ytdlp-checked;
+    in property <string> ytdlp-latest;
+    in property <string> ytdlp-previous;
+    in property <bool> ytdlp-warning;
+    in property <bool> ytdlp-busy;
+    in property <float> ytdlp-progress;
+    in property <string> ytdlp-message;
+    in property <int> ytdlp-channel;
+    in property <string> ytdlp-pinned;
+    in property <[string]> ytdlp-versions;
+    in property <string> ytdlp-downgrade;
+    in property <int> ytdlp-check;
+    in property <bool> ytdlp-auto-update;
+    in property <bool> ytdlp-update-on-failure;
+    in property <bool> ytdlp-check-metered;
+    in property <bool> ytdlp-notify;
+    in property <bool> ytdlp-use-config;
+    in property <string> ytdlp-extra-args;
+    in property <string> ytdlp-extra-error;
+    in property <int> ytdlp-timeout;
+    in property <int> ytdlp-cache;
+    in property <bool> ytdlp-verbose;
+    in property <string> ytdlp-disk;
+    in-out property <bool> ytdlp-advanced;
+    in property <int> node-source: 3;
+    in property <string> node-version;
+    in property <bool> node-busy;
+    in property <string> node-message;
+    callback ytdlp-action(string);
+    callback ytdlp-pin(int);
 }
 
 component Switch inherits Rectangle {
@@ -387,19 +431,31 @@ global Cat {
     out property <int> files: 6;
     out property <int> deleting: 7;
     out property <int> streams: 8;
-    out property <int> connection: 9;
-    out property <int> proxy: 10;
-    out property <int> dns: 11;
-    out property <int> site-rules: 12;
-    out property <int> servers: 13;
-    out property <int> browser: 14;
-    out property <int> remote: 15;
-    out property <int> about: 16;
+    out property <int> video: 9;
+    out property <int> ytdlp: 10;
+    out property <int> connection: 11;
+    out property <int> proxy: 12;
+    out property <int> dns: 13;
+    out property <int> site-rules: 14;
+    out property <int> servers: 15;
+    out property <int> browser: 16;
+    out property <int> remote: 17;
+    out property <int> about: 18;
 }
 
 global SettingsIndex {
     out property <[SearchEntry]> entries: [
         { category: Cat.general, title: @tr("Language"), keywords: "language dil türkçe english" },
+        { category: Cat.video, title: @tr("Highest resolution"), keywords: "resolution quality çözünürlük kalite 1080p 4k video" },
+        { category: Cat.video, title: @tr("Prefer the most compatible format"), keywords: "compatible h264 aac uyumlu biçim codec" },
+        { category: Cat.video, title: @tr("Sound language"), keywords: "audio sound language ses dil dublaj" },
+        { category: Cat.video, title: @tr("Subtitles"), keywords: "subtitle caption altyazı srt otomatik" },
+        { category: Cat.video, title: @tr("File type"), keywords: "container mp4 mkv kapsayıcı dosya türü" },
+        { category: Cat.ytdlp, title: @tr("Release channel"), keywords: "yt-dlp channel nightly master stable kanal sürüm beta" },
+        { category: Cat.ytdlp, title: @tr("Updates"), keywords: "yt-dlp update version güncelleme sürüm denetle" },
+        { category: Cat.ytdlp, title: @tr("Which yt-dlp to use"), keywords: "yt-dlp path pip winget scoop program kopya" },
+        { category: Cat.ytdlp, title: @tr("JavaScript runtime (Node.js)"), keywords: "node nodejs javascript youtube betik" },
+        { category: Cat.ytdlp, title: @tr("Extra options (one per line)"), keywords: "yt-dlp options arguments seçenek argüman gelişmiş config" },
         { category: Cat.general, title: @tr("Clipboard detection"), keywords: "clipboard pano copy kopyala link" },
         { category: Cat.general, title: @tr("Check for updates at start"), keywords: "update güncelleme version sürüm" },
         { category: Cat.general, title: @tr("Backup"), keywords: "backup yedek export import dışa aktar içe aktar" },
@@ -757,6 +813,391 @@ component Streams inherits VerticalLayout {
         description: @tr("Lets a browser or web server play the video before it fully loads. Not needed on a computer or phone; joining takes longer.");
         checked: SettingsState.web-ready;
         toggled(v) => { SettingsState.set-bool("web-ready", v); }
+    }
+}
+
+component VideoPrefs inherits VerticalLayout {
+    spacing: 14px;
+    Text {
+        text: @tr("What to pick by default when a video page offers several qualities. Each download can still be changed in the add window.");
+        color: Theme.on-surface-variant;
+        font-size: Type.body-medium;
+        wrap: word-wrap;
+    }
+    Dropdown {
+        label: @tr("Highest resolution");
+        options: [@tr("Best available"), "2160p (4K)", "1440p", "1080p", "720p", "480p", "360p"];
+        current: SettingsState.video-height;
+        picked(i) => { SettingsState.set-int("video-height", i); }
+    }
+    ToggleRow {
+        title: @tr("Prefer the most compatible format");
+        description: @tr("H.264 video with AAC sound, for older TVs and players; files are usually a little larger");
+        checked: SettingsState.video-compatible;
+        toggled(v) => { SettingsState.set-bool("video-compatible", v); }
+    }
+    TextField {
+        label: @tr("Sound language");
+        text: SettingsState.video-language;
+        placeholder: "tr";
+        supporting: @tr("For videos with several sound tracks, like a language code (tr, en, de); empty keeps the original");
+        edited(t) => { SettingsState.set-text("video-language", t); }
+    }
+    Group {
+        title: @tr("Subtitles");
+        TextField {
+            label: @tr("Languages to tick by default");
+            text: SettingsState.video-subtitle-languages;
+            placeholder: "tr, en";
+            edited(t) => { SettingsState.set-text("video-subtitle-languages", t); }
+        }
+        ToggleRow {
+            title: @tr("Offer automatic subtitles");
+            description: @tr("Subtitles the site made by speech recognition; often inaccurate");
+            checked: SettingsState.video-auto-subtitles;
+            toggled(v) => { SettingsState.set-bool("video-auto-subtitles", v); }
+        }
+        ToggleRow {
+            title: @tr("Save subtitles as separate files");
+            description: @tr("Puts .srt files next to the video instead of inside it; some players only read those");
+            checked: SettingsState.video-subtitles-beside;
+            toggled(v) => { SettingsState.set-bool("video-subtitles-beside", v); }
+        }
+    }
+    Group {
+        title: @tr("File type");
+        description: @tr("Used when video and sound come separately and are put together. MP4 plays nearly everywhere; MKV keeps every track and subtitle exactly.");
+        Segmented {
+            options: ["MP4", "MKV"];
+            selected: SettingsState.video-container;
+            picked(i) => { SettingsState.set-int("video-container", i); }
+        }
+    }
+}
+
+/// The status card at the top of the yt-dlp page.
+component HelperStatusCard inherits Rectangle {
+    border-radius: Theme.radius-medium;
+    background: SettingsState.ytdlp-source == 3 ? Theme.secondary-container : Theme.surface-container;
+    height: col.preferred-height;
+    property <color> fg: SettingsState.ytdlp-source == 3 ? Theme.on-secondary-container : Theme.on-surface;
+    property <color> soft: SettingsState.ytdlp-source == 3 ? Theme.on-secondary-container : Theme.on-surface-variant;
+    col := VerticalLayout {
+        padding: 16px;
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 10px;
+            Icon {
+                y: 2px;
+                source: SettingsState.ytdlp-source == 3 ? Icons.info-o : SettingsState.ytdlp-warning ? Icons.warning-amber-o : Icons.check-circle-o;
+                colorize: SettingsState.ytdlp-warning ? Theme.error : root.fg;
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: SettingsState.ytdlp-source == 3 ? @tr("yt-dlp isn't installed")
+                    : "yt-dlp " + SettingsState.ytdlp-version;
+                color: root.fg;
+                font-size: Type.title-medium;
+                font-weight: Type.medium;
+            }
+            if SettingsState.ytdlp-pinned != "": Text {
+                text: @tr("Pinned");
+                color: Theme.primary;
+                font-size: Type.label-large;
+                font-weight: Type.medium;
+                vertical-alignment: center;
+            }
+        }
+        Text {
+            text: SettingsState.ytdlp-source == 0 ? @tr("Sağanak's own copy, signature checked")
+                : SettingsState.ytdlp-source == 1 ? @tr("The program you chose: {}", SettingsState.ytdlp-path)
+                : SettingsState.ytdlp-source == 2 ? @tr("Found on the system: {}", SettingsState.ytdlp-path)
+                : @tr("It reads video pages (YouTube, Vimeo, X and over a thousand more). Sağanak downloads it from its official release and checks its signature.");
+            color: root.soft;
+            font-size: Type.body-medium;
+            wrap: word-wrap;
+        }
+        if SettingsState.ytdlp-checked != "": Text {
+            text: SettingsState.ytdlp-checked;
+            color: SettingsState.ytdlp-warning ? Theme.error : root.soft;
+            font-size: Type.body-small;
+            wrap: word-wrap;
+        }
+        if SettingsState.ytdlp-latest != "": Text {
+            text: @tr("A newer version is out: {}", SettingsState.ytdlp-latest);
+            color: Theme.primary;
+            font-size: Type.body-medium;
+            font-weight: Type.medium;
+        }
+        if SettingsState.ytdlp-busy: LinearProgress {
+            progress: SettingsState.ytdlp-progress;
+            indeterminate: SettingsState.ytdlp-progress <= 0;
+        }
+        if SettingsState.ytdlp-message != "": Text {
+            text: SettingsState.ytdlp-message;
+            color: root.soft;
+            font-size: Type.body-small;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            padding-top: 6px;
+            spacing: 8px;
+            alignment: start;
+            if SettingsState.ytdlp-source == 3: Button {
+                kind: ButtonKind.filled;
+                has-icon: true;
+                icon: Icons.download-o;
+                text: @tr("Install yt-dlp");
+                enabled: !SettingsState.ytdlp-busy;
+                clicked => { SettingsState.ytdlp-action("install"); }
+            }
+            if SettingsState.ytdlp-latest != "": Button {
+                kind: ButtonKind.filled;
+                text: @tr("Update");
+                enabled: !SettingsState.ytdlp-busy;
+                clicked => { SettingsState.ytdlp-action("update"); }
+            }
+            if SettingsState.ytdlp-source != 3: Button {
+                text: @tr("Check now");
+                enabled: !SettingsState.ytdlp-busy;
+                clicked => { SettingsState.ytdlp-action("check"); }
+            }
+            if SettingsState.ytdlp-source == 0 && SettingsState.ytdlp-previous != "": Button {
+                text: @tr("Go back to {}", SettingsState.ytdlp-previous);
+                enabled: !SettingsState.ytdlp-busy;
+                clicked => { SettingsState.ytdlp-action("rollback"); }
+            }
+            if SettingsState.ytdlp-source == 0: Button {
+                text: @tr("Open folder");
+                clicked => { SettingsState.ytdlp-action("open-folder"); }
+            }
+        }
+    }
+}
+
+component Ytdlp inherits VerticalLayout {
+    spacing: 14px;
+    init => { SettingsState.ytdlp-action("refresh"); }
+    HelperStatusCard { }
+    if SettingsState.ytdlp-downgrade != "": Rectangle {
+        border-radius: Theme.radius-medium;
+        background: Theme.error-container;
+        height: dg.preferred-height;
+        dg := VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+            Text {
+                text: SettingsState.ytdlp-downgrade;
+                color: Theme.on-error-container;
+                font-size: Type.body-medium;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Button { kind: ButtonKind.filled; text: @tr("Install the older version"); clicked => { SettingsState.ytdlp-action("confirm-downgrade"); } }
+                Button { text: @tr("Keep the current one"); clicked => { SettingsState.ytdlp-action("cancel-downgrade"); } }
+            }
+        }
+    }
+    Group {
+        title: @tr("Release channel");
+        description: @tr("Which yt-dlp builds Sağanak installs. When a site stops working, a fix usually reaches the nightly build first.");
+        RadioRow {
+            title: @tr("Stable");
+            description: @tr("Releases every few weeks; tested the most. Recommended.");
+            selected: SettingsState.ytdlp-channel == 0;
+            picked => { SettingsState.set-int("ytdlp-channel", 0); }
+        }
+        RadioRow {
+            title: @tr("Nightly");
+            description: @tr("A build every night there were changes; yt-dlp's own suggestion for most users.");
+            selected: SettingsState.ytdlp-channel == 1;
+            picked => { SettingsState.set-int("ytdlp-channel", 1); }
+        }
+        RadioRow {
+            title: @tr("Master (latest build)");
+            description: @tr("A build for every change, several a day; the newest fixes, tested the least.");
+            selected: SettingsState.ytdlp-channel == 2;
+            picked => { SettingsState.set-int("ytdlp-channel", 2); }
+        }
+        if SettingsState.ytdlp-pinned == "": HorizontalLayout {
+            alignment: start;
+            Button {
+                text: SettingsState.ytdlp-versions.length > 0 ? @tr("Pick a version below") : @tr("Stay on a version…");
+                enabled: SettingsState.ytdlp-source == 0 && !SettingsState.ytdlp-busy;
+                clicked => { SettingsState.ytdlp-action("load-versions"); }
+            }
+        }
+        if SettingsState.ytdlp-pinned == "" && SettingsState.ytdlp-versions.length > 0: Dropdown {
+            label: @tr("Version to stay on");
+            options: SettingsState.ytdlp-versions;
+            current: -1;
+            picked(i) => { SettingsState.ytdlp-pin(i); }
+        }
+        if SettingsState.ytdlp-pinned != "": HorizontalLayout {
+            spacing: 12px;
+            Text {
+                horizontal-stretch: 1;
+                text: @tr("Staying on {}; it isn't updated until you let go of it.", SettingsState.ytdlp-pinned);
+                color: Theme.on-surface-variant;
+                font-size: Type.body-medium;
+                vertical-alignment: center;
+                wrap: word-wrap;
+            }
+            Button { text: @tr("Let go"); clicked => { SettingsState.ytdlp-action("unpin"); } }
+        }
+    }
+    Group {
+        title: @tr("Updates");
+        ToggleRow {
+            title: @tr("Update automatically");
+            description: @tr("Installs a newer yt-dlp from the chosen channel when one is found");
+            checked: SettingsState.ytdlp-auto-update;
+            toggled(v) => { SettingsState.set-bool("ytdlp-auto-update", v); }
+        }
+        Dropdown {
+            label: @tr("Look for updates");
+            options: [@tr("At every start"), @tr("Once a day"), @tr("Once a week"), @tr("Never")];
+            current: SettingsState.ytdlp-check;
+            picked(i) => { SettingsState.set-int("ytdlp-check", i); }
+        }
+        ToggleRow {
+            title: @tr("Update and retry when a site can't be read");
+            description: @tr("Sites change often; an older yt-dlp is the usual reason a video page stops working");
+            checked: SettingsState.ytdlp-update-on-failure;
+            toggled(v) => { SettingsState.set-bool("ytdlp-update-on-failure", v); }
+        }
+        ToggleRow {
+            title: @tr("Also on metered connections");
+            description: @tr("An update is about 18 MB");
+            checked: SettingsState.ytdlp-check-metered;
+            toggled(v) => { SettingsState.set-bool("ytdlp-check-metered", v); }
+        }
+        ToggleRow {
+            title: @tr("Notify after an update");
+            checked: SettingsState.ytdlp-notify;
+            toggled(v) => { SettingsState.set-bool("ytdlp-notify", v); }
+        }
+    }
+    Group {
+        title: @tr("Which yt-dlp to use");
+        description: @tr("Sağanak doesn't update a program you chose yourself, so a pip, winget or Scoop install stays as it is.");
+        RadioRow {
+            title: @tr("Sağanak's own copy");
+            description: @tr("Recommended; kept up to date and checked");
+            selected: SettingsState.ytdlp-source == 0 || SettingsState.ytdlp-source == 3;
+            picked => { SettingsState.ytdlp-action("use-own"); }
+        }
+        RadioRow {
+            title: @tr("A program I choose…");
+            description: SettingsState.ytdlp-source == 1 ? SettingsState.ytdlp-path : "";
+            selected: SettingsState.ytdlp-source == 1;
+            picked => { SettingsState.ytdlp-action("choose"); }
+        }
+        RadioRow {
+            title: @tr("The one on the system (PATH)");
+            description: SettingsState.ytdlp-source == 2 ? SettingsState.ytdlp-path : "";
+            selected: SettingsState.ytdlp-source == 2;
+            picked => { SettingsState.ytdlp-action("use-system"); }
+        }
+    }
+    Group {
+        title: @tr("JavaScript runtime (Node.js)");
+        description: @tr("Some sites, YouTube among them, need a script run to find the video. yt-dlp uses Node.js for that.");
+        Text {
+            text: SettingsState.node-source == 3 ? @tr("Not installed")
+                : SettingsState.node-source == 0 ? @tr("Node.js {} · Sağanak's own copy", SettingsState.node-version)
+                : @tr("Node.js {}", SettingsState.node-version);
+            color: Theme.on-surface;
+            font-size: Type.body-large;
+        }
+        if SettingsState.node-message != "": Text {
+            text: SettingsState.node-message;
+            color: Theme.on-surface-variant;
+            font-size: Type.body-small;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            Button {
+                text: SettingsState.node-source == 0 ? @tr("Update Node.js") : @tr("Install Node.js (about 35 MB)");
+                enabled: !SettingsState.node-busy;
+                clicked => { SettingsState.ytdlp-action("node-install"); }
+            }
+            Button { text: @tr("Choose…"); clicked => { SettingsState.ytdlp-action("node-choose"); } }
+            if SettingsState.node-source == 0: Button {
+                text: @tr("Remove");
+                enabled: !SettingsState.node-busy;
+                clicked => { SettingsState.ytdlp-action("node-uninstall"); }
+            }
+        }
+    }
+    Rectangle {
+        height: 40px;
+        StateLayer { border-radius: 8px; hovered: adv.has-hover; pressed: adv.pressed; tint: Theme.on-surface; }
+        adv := TouchArea { mouse-cursor: pointer; clicked => { SettingsState.ytdlp-advanced = !SettingsState.ytdlp-advanced; } }
+        HorizontalLayout {
+            padding-left: 8px;
+            spacing: 8px;
+            Text { text: @tr("Advanced"); color: Theme.on-surface; font-size: Type.title-small; font-weight: Type.medium; vertical-alignment: center; }
+            Icon { y: (parent.height - self.height) / 2; source: SettingsState.ytdlp-advanced ? Icons.expand-less : Icons.expand-more; colorize: Theme.on-surface-variant; }
+        }
+    }
+    if SettingsState.ytdlp-advanced: VerticalLayout {
+        spacing: 14px;
+        ToggleRow {
+            title: @tr("Use yt-dlp's own config files and plugins");
+            description: @tr("Off by default so a stray config can't change what Sağanak reads");
+            checked: SettingsState.ytdlp-use-config;
+            toggled(v) => { SettingsState.set-bool("ytdlp-use-config", v); }
+        }
+        TextField {
+            label: @tr("Extra options (one per line)");
+            text: SettingsState.ytdlp-extra-args;
+            placeholder: "--extractor-args youtube:player_client=web";
+            supporting: SettingsState.ytdlp-extra-error != "" ? SettingsState.ytdlp-extra-error
+                : @tr("Options that write, run or read files (--exec, -o, --config-locations…) aren't allowed");
+            multiline: true;
+            min-lines-height: 64px;
+            edited(t) => { SettingsState.set-text("ytdlp-extra-args", t); }
+        }
+        SliderRow {
+            title: @tr("Time limit for reading a page");
+            minimum: 30;
+            maximum: 300;
+            value: SettingsState.ytdlp-timeout;
+            suffix: @tr(" s");
+            changed(v) => { SettingsState.set-int("ytdlp-timeout", v); }
+        }
+        SliderRow {
+            title: @tr("Remember a read page for");
+            description: @tr("Adding the same video again soon doesn't read the page twice; 0 always reads it anew");
+            minimum: 0;
+            maximum: 60;
+            value: SettingsState.ytdlp-cache;
+            suffix: @tr(" min");
+            changed(v) => { SettingsState.set-int("ytdlp-cache", v); }
+        }
+        ToggleRow {
+            title: @tr("Write yt-dlp's messages to the log");
+            description: @tr("For finding out why a site doesn't work");
+            checked: SettingsState.ytdlp-verbose;
+            toggled(v) => { SettingsState.set-bool("ytdlp-verbose", v); }
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            Text {
+                horizontal-stretch: 1;
+                text: @tr("Sağanak's helper programs take {} on disk.", SettingsState.ytdlp-disk);
+                color: Theme.on-surface-variant;
+                font-size: Type.body-medium;
+                vertical-alignment: center;
+                wrap: word-wrap;
+            }
+            if SettingsState.ytdlp-source == 0: Button { text: @tr("Remove yt-dlp"); clicked => { SettingsState.ytdlp-action("uninstall"); } }
+        }
     }
 }
 
@@ -1356,7 +1797,9 @@ export component SettingsPane inherits Rectangle {
         if (i == Cat.speed) { return @tr("Speed and connections"); }
         if (i == Cat.files) { return @tr("Files and folders"); }
         if (i == Cat.deleting) { return @tr("Deleting"); }
-        if (i == Cat.streams) { return @tr("Streams and video"); }
+        if (i == Cat.streams) { return @tr("Streams"); }
+        if (i == Cat.video) { return @tr("Video preferences"); }
+        if (i == Cat.ytdlp) { return "yt-dlp"; }
         if (i == Cat.connection) { return @tr("Connection"); }
         if (i == Cat.proxy) { return @tr("Proxy"); }
         if (i == Cat.dns) { return @tr("DNS"); }
@@ -1375,7 +1818,9 @@ export component SettingsPane inherits Rectangle {
         if (i == Cat.speed) { return Icons.speed-o; }
         if (i == Cat.files) { return Icons.folder-o; }
         if (i == Cat.deleting) { return Icons.delete-o; }
-        if (i == Cat.streams) { return Icons.movie-o; }
+        if (i == Cat.streams) { return Icons.layers-o; }
+        if (i == Cat.video) { return Icons.movie-o; }
+        if (i == Cat.ytdlp) { return Icons.cloud-download-o; }
         if (i == Cat.connection) { return Icons.lan-o; }
         if (i == Cat.proxy) { return Icons.vpn-lock-o; }
         if (i == Cat.dns) { return Icons.dns-o; }
@@ -1445,6 +1890,7 @@ export component SettingsPane inherits Rectangle {
                     for section in [
                         { title: @tr("App"), from: Cat.general, to: Cat.notifications },
                         { title: @tr("Downloading"), from: Cat.downloads, to: Cat.streams },
+                        { title: @tr("Video"), from: Cat.video, to: Cat.ytdlp },
                         { title: @tr("Network"), from: Cat.connection, to: Cat.servers },
                         { title: @tr("Browser and devices"), from: Cat.browser, to: Cat.remote },
                         { title: "", from: Cat.about, to: Cat.about },
@@ -1494,6 +1940,8 @@ export component SettingsPane inherits Rectangle {
                     if SettingsState.category == Cat.files: Files { }
                     if SettingsState.category == Cat.deleting: Deleting { }
                     if SettingsState.category == Cat.streams: Streams { }
+                    if SettingsState.category == Cat.video: VideoPrefs { }
+                    if SettingsState.category == Cat.ytdlp: Ytdlp { }
                     if SettingsState.category == Cat.connection: Connection { }
                     if SettingsState.category == Cat.proxy: Proxy { }
                     if SettingsState.category == Cat.dns: Dns { }

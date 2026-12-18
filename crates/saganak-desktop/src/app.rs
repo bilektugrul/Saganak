@@ -30,6 +30,7 @@ pub mod site_rules_page;
 pub mod stats;
 pub mod streams;
 pub mod update;
+pub mod ytdlp_page;
 
 thread_local! {
     static PRESENTER: RefCell<Option<Rc<Presenter>>> = const { RefCell::new(None) };
@@ -836,6 +837,8 @@ impl Presenter {
         bind!(se, on, on_set_int, |p, k: SharedString, v: i32| p.setting_int(&k, v));
         bind!(se, on, on_set_text, |p, k: SharedString, v: SharedString| p
             .setting_text(&k, &v));
+        bind!(se, on, on_ytdlp_action, |p, a: SharedString| p.ytdlp_action(&a));
+        bind!(se, on, on_ytdlp_pin, |p, i: i32| p.ytdlp_pin(i));
         bind!(se, on, on_change_location, |p| p.settings_change_location());
         bind!(se, on, on_default_location, |p| p.settings_default_location());
         bind!(se, on, on_reset, |p| p.settings_reset());

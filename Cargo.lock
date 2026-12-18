@@ -5689,6 +5689,7 @@ dependencies = [
  "raw-window-handle",
  "rfd",
  "saganak-domain",
+ "saganak-helpers",
  "saganak-i18n",
  "saganak-ipc",
  "saganak-media",

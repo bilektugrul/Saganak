@@ -930,18 +930,20 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
         (6, "settings-files.png"),
         (7, "settings-deleting.png"),
         (8, "settings-streams.png"),
-        (9, "settings-connection.png"),
-        (10, "settings-proxy.png"),
-        (11, "settings-dns.png"),
-        (12, "settings-sites.png"),
-        (14, "settings-browser.png"),
-        (15, "settings-remote.png"),
-        (16, "settings-about.png"),
+        (9, "settings-video.png"),
+        (11, "settings-connection.png"),
+        (12, "settings-proxy.png"),
+        (13, "settings-dns.png"),
+        (14, "settings-sites.png"),
+        (16, "settings-browser.png"),
+        (17, "settings-remote.png"),
+        (18, "settings-about.png"),
     ] {
         st.set_category(category);
         save(window, name, 1180, 760);
     }
-    st.set_category(10);
+    render_ytdlp_settings(&st, window);
+    st.set_category(12);
     st.set_proxy_mode(2);
     st.set_proxy_kind(3);
     st.set_proxy_host("10.0.0.2".into());
@@ -951,7 +953,7 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
     save(window, "settings-proxy-manual.png", 1180, 900);
     st.set_proxy_mode(0);
     st.set_connection_test(slint::SharedString::new());
-    st.set_category(11);
+    st.set_category(13);
     st.set_dns_mode(1);
     st.set_dns_provider(5);
     st.set_dns_protocol(1);
@@ -959,14 +961,14 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
     st.set_dns_mode(0);
     st.set_dns_provider(0);
     st.set_dns_protocol(0);
-    st.set_category(13);
+    st.set_category(15);
     save(window, "settings-servers.png", 1180, 760);
     st.set_servers(ModelRc::default());
     save(window, "settings-servers-empty.png", 1180, 760);
     st.set_showing_libraries(true);
     save(window, "settings-libraries.png", 1180, 760);
     st.set_showing_libraries(false);
-    st.set_category(12);
+    st.set_category(14);
     st.set_rule_index(0);
     st.set_rule_site("pichive.online".into());
     st.set_rule_connections("4".into());
@@ -977,4 +979,39 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
     st.set_editing_rule(false);
     st.set_category(0);
     app.set_section(0);
+}
+
+fn render_ytdlp_settings(st: &crate::SettingsState<'_>, window: &MinimalSoftwareWindow) {
+    st.set_category(10);
+    st.set_ytdlp_source(3);
+    save(window, "settings-ytdlp-missing.png", 1180, 760);
+    st.set_ytdlp_source(0);
+    st.set_ytdlp_version("2026.12.12".into());
+    st.set_ytdlp_checked("Güncellemeler 2 sa önce denetlendi".into());
+    st.set_ytdlp_latest("2026.12.17.232812".into());
+    st.set_ytdlp_previous("2026.12.06".into());
+    st.set_ytdlp_channel(1);
+    st.set_ytdlp_check(1);
+    st.set_ytdlp_auto_update(true);
+    st.set_ytdlp_update_on_failure(true);
+    st.set_node_source(0);
+    st.set_node_version("24.12.0".into());
+    st.set_ytdlp_disk("172 MB".into());
+    save(window, "settings-ytdlp.png", 1180, 1500);
+    st.set_ytdlp_busy(true);
+    st.set_ytdlp_progress(0.4);
+    st.set_ytdlp_downgrade(
+        "Kararlı kanalının en yeni sürümü (2026.12.12), kullanılandan (2026.12.17.232812) daha eski. Yine de kurulsun mu?"
+            .into(),
+    );
+    st.set_ytdlp_pinned("2026.12.06".into());
+    st.set_ytdlp_advanced(true);
+    st.set_ytdlp_extra_error("--exec".into());
+    st.set_ytdlp_timeout(120);
+    st.set_ytdlp_cache(10);
+    save(window, "settings-ytdlp-busy.png", 1180, 1900);
+    st.set_ytdlp_busy(false);
+    st.set_ytdlp_downgrade(slint::SharedString::new());
+    st.set_ytdlp_pinned(slint::SharedString::new());
+    st.set_ytdlp_advanced(false);
 }

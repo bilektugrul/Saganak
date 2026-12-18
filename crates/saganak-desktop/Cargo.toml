@@ -12,6 +12,7 @@ path = "src/main.rs"
 
 [dependencies]
 saganak-domain.workspace = true
+saganak-helpers.workspace = true
 saganak-i18n.workspace = true
 saganak-media.workspace = true
 saganak-net.workspace = true
