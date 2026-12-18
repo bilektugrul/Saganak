@@ -883,4 +883,6 @@
     <string name="connection_test">Bağlantıyı dene</string>
     <string name="connection_test_ok">%1$d ms içinde bağlanıldı</string>
     <string name="connection_test_failed">Bağlanılamadı: %1$s</string>
+    <string name="settings_search">Ayarlarda ara</string>
+    <string name="settings_search_none">Ayar bulunamadı</string>
 </resources>

@@ -872,4 +872,6 @@
     <string name="connection_test">Test the connection</string>
     <string name="connection_test_ok">Connected in %1$d ms</string>
     <string name="connection_test_failed">Couldn't connect: %1$s</string>
+    <string name="settings_search">Search settings</string>
+    <string name="settings_search_none">No settings found</string>
 </resources>

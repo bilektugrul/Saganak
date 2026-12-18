@@ -40,6 +40,8 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Speed
@@ -295,7 +297,41 @@ fun SettingsHomeScreen(onBack: () -> Unit, onCategory: (SettingsCategory) -> Uni
         },
     ) { padding ->
         val visible = SettingsCategory.entries.filter { shown(it) }
+        var query by remember { mutableStateOf("") }
+        val titles = SETTINGS_INDEX.associateWith { stringResource(it.title) }
+        val found = remember(query, titles) { searchSettings(query, SETTINGS_INDEX.filter { it.category in visible }) { titles[it].orEmpty() } }
         LazyColumn(Modifier.fillMaxSize().padding(padding)) {
+            item(key = "search") {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text(stringResource(Res.string.settings_search)) },
+                    leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, stringResource(Res.string.action_clear)) }
+                    },
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.extraLarge,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+            if (query.isNotBlank()) {
+                if (found.isEmpty()) {
+                    item(key = "none") {
+                        Text(
+                            stringResource(Res.string.settings_search_none),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(24.dp),
+                        )
+                    }
+                }
+                items(found, key = { "${it.category}-${it.title.key}" }) { e ->
+                    CategoryRow(e.category.icon(), titles[e].orEmpty(), stringResource(e.category.titleRes())) {
+                        onCategory(e.category)
+                    }
+                }
+                return@LazyColumn
+            }
             for (section in SettingsSection.entries) {
                 val members = visible.filter { it.section == section }
                 if (members.isEmpty()) continue
