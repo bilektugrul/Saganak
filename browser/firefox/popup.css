@@ -237,6 +237,13 @@ select.variant { margin-top: 4px; padding: 3px 6px; font-size: 12px; max-width: 
 footer { display: flex; align-items: center; gap: 6px; padding: 10px 12px 12px 16px; border-top: 1px solid var(--outline-soft); }
 #selinfo { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+body.full { padding: 8px 16px 0; }
+body.full .featured { max-width: 720px; }
+body.full ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 4px; align-content: start; }
+body.full .more-row { grid-column: 1 / -1; }
+body.full .thumb { width: 64px; height: 64px; }
+body.full .menu { max-height: 70vh; }
+
 @media (max-width: 400px) {
   #copy span, #phone span { display: none; }
   #copy, #phone { padding: 7px 10px; }
