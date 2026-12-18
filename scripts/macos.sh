@@ -51,5 +51,7 @@ stage="$out/dmg"
 mkdir -p "$stage"
 cp -R "$app" "$stage/"
 ln -s /Applications "$stage/Applications"
-hdiutil create -volname "Sağanak" -srcfolder "$stage" -ov -format UDZO "target/Saganak-$version.dmg"
+# hdiutil's own size guess for -srcfolder is too small for this app ("No space left on device").
+size_mb=$(( $(du -sm "$stage" | cut -f1) + 64 ))
+hdiutil create -volname "Sağanak" -srcfolder "$stage" -size "${size_mb}m" -fs HFS+ -ov -format UDZO "target/Saganak-$version.dmg"
 ls -l "target/Saganak-$version.dmg"
