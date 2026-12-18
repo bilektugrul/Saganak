@@ -325,6 +325,9 @@
       return Promise.resolve(deep ? deep.state : null);
     } else if (msg.type === "overlay") {
       setOverlay(msg.on);
+    } else if (msg.type === "featured-members") {
+      const featured = featuredMembers();
+      if (featured) return Promise.resolve(featured);
     }
     return undefined;
   });
@@ -588,6 +591,15 @@
       else groups.push([item]);
     }
     return groups;
+  }
+
+  /** The video the page is about: the one playing, else the largest on screen; with what overlaps it. */
+  function featuredMembers() {
+    const groups = overlayGroups().filter((g) => g[0].el.tagName === "VIDEO");
+    const playing = groups.find((g) => !g[0].el.paused && g[0].el.currentTime > 0);
+    const group = playing || groups.find((g) => g[0].rect.width >= 240 && g[0].rect.height >= 135);
+    if (!group) return null;
+    return { members: group.map((x) => memberInfo(x.el)), page: location.href, title: document.title, playing: !!playing };
   }
 
   /** Downloadable sizes of an image: srcset candidates (largest first) and the copy on screen. */

@@ -341,8 +341,10 @@ function onMessage(msg, sender) {
       return overlayReady.then(() => setOverlay(msg.tabId, msg.on));
     case "overlay-state":
       return overlayReady.then(() => !!sender.tab && overlayOn(sender.tab.id));
-    case "overlay-options":
-      return sender.tab ? overlayOptions(sender.tab.id, msg) : Promise.resolve([]);
+    case "overlay-options": {
+      const tabId = msg.tabId || (sender.tab && sender.tab.id);
+      return tabId ? overlayOptions(tabId, msg) : Promise.resolve([]);
+    }
     case "app-status":
       return appStatus(!!msg.fresh);
     case "collect-links":
@@ -351,8 +353,10 @@ function onMessage(msg, sender) {
       return sender.tab ? overlayOpenPage(sender.tab.id, msg) : Promise.resolve({ ok: false });
     case "open-options":
       return browser.runtime.openOptionsPage();
-    case "overlay-download":
-      return sender.tab ? overlayDownload(sender.tab.id, msg) : Promise.resolve({ via: "none" });
+    case "overlay-download": {
+      const tabId = msg.tabId || (sender.tab && sender.tab.id);
+      return tabId ? overlayDownload(tabId, msg) : Promise.resolve({ via: "none" });
+    }
   }
   return undefined;
 }

@@ -569,5 +569,11 @@
   },
   "appMissingBanner": {
     "message": "Sağanak bulunamadı. Uygulamayı kurun ya da Sağanak’ta Ayarlar → Tarayıcı eklentisi → Tarayıcı bağlantısını onar’ı kullanın. O zamana kadar düz dosyaları tarayıcı indirir."
+  },
+  "featuredPlaying": {
+    "message": "Şu an oynatılan"
+  },
+  "featuredOnPage": {
+    "message": "Bu sayfadaki video"
   }
 }

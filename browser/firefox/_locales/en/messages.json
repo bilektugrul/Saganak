@@ -569,5 +569,11 @@
   },
   "appMissingBanner": {
     "message": "Sağanak wasn’t found. Install it, or in Sağanak open Settings → Browser extension → Repair browser connection. Until then the browser downloads plain files itself."
+  },
+  "featuredPlaying": {
+    "message": "Playing now"
+  },
+  "featuredOnPage": {
+    "message": "Video on this page"
   }
 }

@@ -446,6 +446,103 @@ function showDeep(s) {
   $("deepStop").hidden = !s.running;
 }
 
+const featured = { info: null, options: null, rows: [], audio: null, subs: null };
+
+function optionLabel(r) {
+  return [r.quality, r.container, r.detail, r.size ? (r.estimated ? "~" : "") + formatBytes(r.size) : null].filter(Boolean).join(" · ");
+}
+
+async function loadFeatured() {
+  const info = await browser.tabs.sendMessage(state.tabId, { type: "featured-members" }).catch(() => null);
+  if (!info || !info.members || !info.members.length) { $("featured").hidden = true; return; }
+  const options = await browser.runtime.sendMessage({ type: "overlay-options", tabId: state.tabId, members: info.members, page: info.page, title: info.title }).catch(() => null);
+  const rows = options && Array.isArray(options.rows) ? options.rows.filter((r) => !r.unresolved && r.kind !== "image") : [];
+  if (!rows.length) { $("featured").hidden = true; return; }
+  featured.info = info;
+  featured.options = options;
+  featured.rows = rows;
+  $("fLabel").textContent = i18n(info.playing ? "featuredPlaying" : "featuredOnPage");
+  $("featuredTitle").textContent = options.title || info.title || "";
+  $("featuredTitle").title = options.title || info.title || "";
+  $("fMeta").textContent = [options.duration ? duration(Math.round(options.duration)) : null, options.host].filter(Boolean).join(" · ");
+  const thumb = $("fThumb");
+  thumb.replaceChildren();
+  if (options.poster) {
+    const img = document.createElement("img");
+    img.alt = "";
+    img.src = options.poster;
+    img.onerror = () => { img.remove(); thumb.append(icon("play", 28)); };
+    thumb.append(img);
+  } else {
+    thumb.append(icon("play", 28));
+  }
+  const select = $("fQuality");
+  select.replaceChildren();
+  for (const kind of ["video", "audio"]) {
+    const group = document.createElement("optgroup");
+    group.label = i18n(kind === "video" ? "ovGroupVideo" : "ovGroupAudio");
+    rows.forEach((r, i) => {
+      if (r.kind !== kind) return;
+      const o = document.createElement("option");
+      o.value = String(i);
+      o.textContent = optionLabel(r);
+      if (r.best) o.selected = true;
+      group.append(o);
+    });
+    if (group.children.length) select.append(group);
+  }
+  featured.audio = null;
+  featured.subs = null;
+  const tracks = options.tracks;
+  const box = $("fTracks");
+  box.replaceChildren();
+  if (tracks) {
+    featured.audio = new Set(tracks.audio);
+    featured.subs = tracks.subtitles.map((s) => Object.assign({}, s, { selected: !!s.default }));
+    if (tracks.audio.length > 1) {
+      const row = document.createElement("div");
+      row.className = "tracks";
+      row.append(Object.assign(document.createElement("span"), { textContent: i18n("audioLabel") }));
+      for (const name of tracks.audio) {
+        row.append(chip(name, true, () => {
+          if (!featured.audio.has(name)) return featured.audio.add(name), true;
+          if (featured.audio.size === 1) return false;
+          return featured.audio.delete(name), true;
+        }));
+      }
+      box.append(row);
+    }
+    if (featured.subs.length) {
+      const row = document.createElement("div");
+      row.className = "tracks";
+      row.title = i18n("subtitlesTitle");
+      row.append(Object.assign(document.createElement("span"), { textContent: i18n("subtitlesLabel") }));
+      featured.subs.forEach((s, i) => row.append(chip(s.label || s.language || `${i + 1}`, s.selected, () => { s.selected = !s.selected; return true; })));
+      box.append(row);
+    }
+  }
+  $("featured").hidden = false;
+}
+
+async function downloadFeatured() {
+  const row = featured.rows[Number($("fQuality").value)];
+  if (!row) return;
+  const info = featured.info;
+  const member = info.members[row.member] || info.members[0];
+  const tracks = featured.options.tracks;
+  const own = tracks && tracks.member === row.member;
+  $("fDownload").disabled = true;
+  const res = await browser.runtime.sendMessage({
+    type: "overlay-download", tabId: state.tabId, url: row.url, variant: row.variant || null, kind: member.kind, page: info.page,
+    title: info.title, audio: own && featured.audio && featured.audio.size < tracks.audio.length ? [...featured.audio] : null,
+    subtitles: own ? featured.subs : null, output: row.output || null, poster: member.poster || null, duration: member.duration || 0,
+  }).catch((err) => ({ via: "none", error: String(err) }));
+  $("fDownload").disabled = false;
+  say(res.via === "saganak" ? i18n("sentToApp") : res.via === "firefox" ? i18n("fallbackFirefox")
+    : res.error ? i18n("downloadFailedReason", res.error) : res.skipped ? i18n("streamUnsupported") : i18n("downloadFailed"));
+  if (res.via === "firefox") { $("installText").textContent = i18n("noAppBanner"); $("install").hidden = false; }
+}
+
 async function sendDownload(items) {
   const res = await browser.runtime.sendMessage({ type: "download", items: items.map(target), folder: state.title, tabId: state.tabId });
   const head = res.via === "saganak" ? i18n("sentN", res.started)
@@ -631,7 +728,9 @@ async function init() {
     renderSelection();
   };
 
+  $("fDownload").onclick = downloadFeatured;
   await load();
+  loadFeatured();
   // The list refreshes while open for what comes from the network and size queries; not while a menu or a list is open.
   setInterval(async () => {
     if (!$("menu").hidden || (document.activeElement && document.activeElement.tagName === "SELECT")) return;
