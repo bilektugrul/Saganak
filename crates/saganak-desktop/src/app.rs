@@ -742,7 +742,7 @@ impl Presenter {
         Self::connect_add(&w.global::<AddState>(), on);
         bind!(w.global::<crate::DiagnoseState>(), on, on_again, |p| p.run_diagnose());
         Self::connect_detail(w, &w.global::<DetailState>(), on);
-        Self::connect_servers(&w.global::<crate::SettingsState>(), on);
+        Self::connect_settings_tools(&w.global::<crate::SettingsState>(), on);
     }
 
     fn connect_add(a: &AddState<'_>, on: &On) {
@@ -789,11 +789,19 @@ impl Presenter {
         bind!(a, on, on_zip_all, |p, v: bool| p.adding.zip_all(v, p.decimal()));
     }
 
-    fn connect_servers(se: &crate::SettingsState<'_>, on: &On) {
+    fn connect_settings_tools(se: &crate::SettingsState<'_>, on: &On) {
         bind!(se, on, on_servers_refresh, |p| p.servers_refresh());
         bind!(se, on, on_server_forget, |p, host: SharedString| p
             .server_forget(Some(host.as_str())));
         bind!(se, on, on_servers_forget_all, |p| p.server_forget(None));
+        bind!(
+            se,
+            on,
+            on_search,
+            |p, text: SharedString, entries: ModelRc<crate::SearchEntry>| p.settings_search(&text, &entries)
+        );
+        bind!(se, on, on_test_connection, |p| p.test_connection());
+        bind!(se, on, on_proxy_from_system, |p| p.proxy_from_system());
     }
 
     fn connect_detail(w: &AppWindow, d: &DetailState<'_>, on: &On) {
@@ -853,8 +861,6 @@ impl Presenter {
             &url
         ));
         bind!(se, on, on_repair_firefox, |p| p.repair_firefox());
-        bind!(se, on, on_test_connection, |p| p.test_connection());
-        bind!(se, on, on_proxy_from_system, |p| p.proxy_from_system());
         bind!(se, on, on_show_libraries, |p| {
             if let Some(w) = p.window() {
                 w.global::<crate::SettingsState>().set_showing_libraries(true);

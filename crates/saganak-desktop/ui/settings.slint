@@ -21,6 +21,13 @@ export struct ServerItem {
     bounded: bool,
 }
 
+// Everything the settings search can find: the setting's title as the page shows it, and words people may type.
+export struct SearchEntry {
+    category: int,
+    title: string,
+    keywords: string,
+}
+
 export struct AgentItem {
     name: string,
     value: string,
@@ -154,6 +161,9 @@ export global SettingsState {
     callback set-bool(string, bool);
     callback set-int(string, int);
     callback set-text(string, string);
+    in-out property <string> search-text;
+    in property <[SearchEntry]> search-results;
+    callback search(string, [SearchEntry]);
     callback change-location();
     callback default-location();
     callback reset();
@@ -385,6 +395,60 @@ global Cat {
     out property <int> browser: 14;
     out property <int> remote: 15;
     out property <int> about: 16;
+}
+
+global SettingsIndex {
+    out property <[SearchEntry]> entries: [
+        { category: Cat.general, title: @tr("Language"), keywords: "language dil türkçe english" },
+        { category: Cat.general, title: @tr("Clipboard detection"), keywords: "clipboard pano copy kopyala link" },
+        { category: Cat.general, title: @tr("Check for updates at start"), keywords: "update güncelleme version sürüm" },
+        { category: Cat.general, title: @tr("Backup"), keywords: "backup yedek export import dışa aktar içe aktar" },
+        { category: Cat.appearance, title: @tr("Theme"), keywords: "theme tema dark light koyu açık amoled" },
+        { category: Cat.appearance, title: @tr("Accent color"), keywords: "accent color renk vurgu" },
+        { category: Cat.appearance, title: @tr("Interface size"), keywords: "scale size zoom boyut ölçek büyüt" },
+        { category: Cat.appearance, title: @tr("List density"), keywords: "density compact yoğunluk sıkı liste" },
+        { category: Cat.appearance, title: @tr("Columns in the compact list"), keywords: "columns sütun liste" },
+        { category: Cat.appearance, title: @tr("Segment map"), keywords: "segment map parça harita" },
+        { category: Cat.appearance, title: @tr("Mini window"), keywords: "mini window küçük pencere" },
+        { category: Cat.appearance, title: @tr("Corner radius"), keywords: "corner radius köşe yuvarlak" },
+        { category: Cat.regional, title: @tr("Show speed in bit/s"), keywords: "bits bit mbps units birim hız" },
+        { category: Cat.notifications, title: @tr("Notification per download"), keywords: "notification bildirim" },
+        { category: Cat.downloads, title: @tr("Simultaneous downloads"), keywords: "simultaneous concurrent eşzamanlı aynı anda" },
+        { category: Cat.downloads, title: @tr("Queues"), keywords: "queue kuyruk" },
+        { category: Cat.downloads, title: @tr("Automatic retries"), keywords: "retry retries yeniden dene tekrar" },
+        { category: Cat.downloads, title: @tr("Restart non-resumable downloads"), keywords: "restart resume devam yeniden başlat" },
+        { category: Cat.downloads, title: @tr("Resume unfinished downloads"), keywords: "resume startup devam başlangıç" },
+        { category: Cat.speed, title: @tr("Total speed limit (KB/s)"), keywords: "speed limit hız sınır throttle" },
+        { category: Cat.speed, title: @tr("Don't download on metered connections"), keywords: "metered mobile data tarifeli mobil veri" },
+        { category: Cat.speed, title: @tr("Allowed connections"), keywords: "wifi wired ethernet kablolu bağlantı türü network ağ" },
+        { category: Cat.files, title: @tr("Default location"), keywords: "folder location klasör konum dizin directory" },
+        { category: Cat.files, title: @tr("Category subfolders"), keywords: "category subfolder kategori alt klasör" },
+        { category: Cat.files, title: @tr("A folder for each download"), keywords: "folder own klasör ayrı" },
+        { category: Cat.files, title: @tr("If a file with the same name exists"), keywords: "conflict overwrite rename çakışma üzerine yaz ad" },
+        { category: Cat.files, title: @tr("Preallocate space"), keywords: "preallocate disk space yer ayır" },
+        { category: Cat.deleting, title: @tr("Default choice when deleting"), keywords: "delete sil kaldır record kayıt" },
+        { category: Cat.deleting, title: @tr("Move deleted files to the Recycle Bin"), keywords: "recycle bin trash çöp geri dönüşüm kutusu" },
+        { category: Cat.streams, title: @tr("Join streams while downloading"), keywords: "join merge stream birleştir akış" },
+        { category: Cat.streams, title: @tr("Make videos web-ready"), keywords: "web faststart mp4 video" },
+        { category: Cat.connection, title: @tr("Default connections"), keywords: "connections threads segments bağlantı parça" },
+        { category: Cat.connection, title: @tr("Use HTTP/2"), keywords: "http2 http/2 protocol protokol" },
+        { category: Cat.connection, title: @tr("Connect through"), keywords: "adapter interface vpn bind bağdaştırıcı arayüz" },
+        { category: Cat.connection, title: @tr("User agents"), keywords: "user agent kimlik tarayıcı browser identity" },
+        { category: Cat.proxy, title: @tr("Manual"), keywords: "proxy socks socks5 socks4 http vekil manual elle" },
+        { category: Cat.proxy, title: @tr("Look up site names through the proxy"), keywords: "remote dns socks5h uzak çözümle" },
+        { category: Cat.proxy, title: @tr("Use the proxy for"), keywords: "proxy http https protocol protokol" },
+        { category: Cat.proxy, title: @tr("PAC script"), keywords: "pac script betik wpad" },
+        { category: Cat.dns, title: @tr("Provider"), keywords: "dns cloudflare google quad9 adguard nextdns sağlayıcı resolver çözümleyici" },
+        { category: Cat.dns, title: @tr("Protocol"), keywords: "dns doh dot tls https encrypted şifreli" },
+        { category: Cat.dns, title: @tr("Use the system's DNS when the server can't be reached"), keywords: "dns fallback system sistem yedek" },
+        { category: Cat.site-rules, title: @tr("Add site rule"), keywords: "site rule kural referer cookie çerez" },
+        { category: Cat.servers, title: @tr("Forget all"), keywords: "server limit ban 429 503 sunucu sınır yasak" },
+        { category: Cat.browser, title: @tr("Repair browser connection"), keywords: "extension firefox chrome eklenti tarayıcı native" },
+        { category: Cat.browser, title: @tr("Get the extension"), keywords: "extension install eklenti kur" },
+        { category: Cat.remote, title: @tr("Remote control"), keywords: "remote api phone uzaktan telefon kontrol" },
+        { category: Cat.about, title: @tr("Source code"), keywords: "about github version hakkında sürüm kaynak" },
+        { category: Cat.about, title: @tr("Open-source libraries"), keywords: "license libraries lisans kütüphane" },
+    ];
 }
 
 component SectionHeader inherits Text {
@@ -1259,6 +1323,28 @@ component About inherits VerticalLayout {
 }
 
 /// Settings by category: the categories on the left, the chosen one on the right.
+component SearchResultItem inherits Rectangle {
+    in property <string> text;
+    in property <string> place;
+    in property <image> icon;
+    callback clicked();
+    height: 52px;
+    border-radius: 26px;
+    StateLayer { border-radius: 26px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 12px;
+        spacing: 12px;
+        Icon { y: (parent.height - self.height) / 2; source: root.icon; colorize: Theme.on-surface-variant; }
+        VerticalLayout {
+            alignment: center;
+            Text { text: root.text; color: Theme.on-surface; font-size: Type.label-large; font-weight: Type.medium; overflow: elide; }
+            Text { text: root.place; color: Theme.on-surface-variant; font-size: Type.body-small; overflow: elide; }
+        }
+    }
+}
+
 export component SettingsPane inherits Rectangle {
     background: Theme.surface;
     pure function title(i: int) -> string {
@@ -1307,7 +1393,46 @@ export component SettingsPane inherits Rectangle {
         VerticalLayout {
             width: 260px;
             HorizontalLayout { padding-left: 24px; height: 64px; Text { text: @tr("Settings"); color: Theme.on-surface; font-size: Type.title-large; vertical-alignment: center; } }
-            categories := Flickable {
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                padding-bottom: 8px;
+                TextField {
+                    placeholder: @tr("Search settings");
+                    text: SettingsState.search-text;
+                    edited(t) => {
+                        SettingsState.search-text = t;
+                        SettingsState.search(t, SettingsIndex.entries);
+                    }
+                }
+            }
+            if SettingsState.search-text != "": Flickable {
+                vertical-stretch: 1;
+                content-height: results.preferred-height;
+                results := VerticalLayout {
+                    x: 0;
+                    width: parent.width;
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    spacing: 2px;
+                    for r in SettingsState.search-results: SearchResultItem {
+                        text: r.title;
+                        place: root.title(r.category);
+                        icon: root.icon(r.category);
+                        clicked => {
+                            SettingsState.category = r.category;
+                            SettingsState.search-text = "";
+                        }
+                    }
+                    if SettingsState.search-results.length == 0: Text {
+                        text: @tr("No settings found");
+                        color: Theme.on-surface-variant;
+                        font-size: Type.body-medium;
+                        horizontal-alignment: center;
+                    }
+                }
+            }
+            if SettingsState.search-text == "": categories := Flickable {
                 vertical-stretch: 1;
                 content-height: list.preferred-height;
                 list := VerticalLayout {

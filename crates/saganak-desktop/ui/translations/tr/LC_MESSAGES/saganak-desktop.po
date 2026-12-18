@@ -2969,3 +2969,207 @@ msgstr "HTTPS adresleri"
 msgctxt "Proxy"
 msgid "Fill in from the system"
 msgstr "Sistemden doldur"
+
+msgctxt "SettingsIndex"
+msgid "Language"
+msgstr "Dil"
+
+msgctxt "SettingsIndex"
+msgid "Clipboard detection"
+msgstr "Pano algılama"
+
+msgctxt "SettingsIndex"
+msgid "Check for updates at start"
+msgstr "Açılışta güncellemeleri denetle"
+
+msgctxt "SettingsIndex"
+msgid "Backup"
+msgstr "Yedek"
+
+msgctxt "SettingsIndex"
+msgid "Theme"
+msgstr "Tema"
+
+msgctxt "SettingsIndex"
+msgid "Accent color"
+msgstr "Vurgu rengi"
+
+msgctxt "SettingsIndex"
+msgid "Interface size"
+msgstr "Arayüz boyutu"
+
+msgctxt "SettingsIndex"
+msgid "List density"
+msgstr "Liste yoğunluğu"
+
+msgctxt "SettingsIndex"
+msgid "Columns in the compact list"
+msgstr "Sıkı listedeki sütunlar"
+
+msgctxt "SettingsIndex"
+msgid "Segment map"
+msgstr "Segment haritası"
+
+msgctxt "SettingsIndex"
+msgid "Mini window"
+msgstr "Küçük pencere"
+
+msgctxt "SettingsIndex"
+msgid "Corner radius"
+msgstr "Köşe yuvarlaklığı"
+
+msgctxt "SettingsIndex"
+msgid "Show speed in bit/s"
+msgstr "Hızı bit/s olarak göster"
+
+msgctxt "SettingsIndex"
+msgid "Notification per download"
+msgstr "Her indirme için bildirim"
+
+msgctxt "SettingsIndex"
+msgid "Simultaneous downloads"
+msgstr "Aynı anda indirme"
+
+msgctxt "SettingsIndex"
+msgid "Queues"
+msgstr "Kuyruklar"
+
+msgctxt "SettingsIndex"
+msgid "Automatic retries"
+msgstr "Otomatik yeniden deneme"
+
+msgctxt "SettingsIndex"
+msgid "Restart non-resumable downloads"
+msgstr "Devam desteklemeyenleri baştan başlat"
+
+msgctxt "SettingsIndex"
+msgid "Resume unfinished downloads"
+msgstr "Yarım kalanları sürdür"
+
+msgctxt "SettingsIndex"
+msgid "Total speed limit (KB/s)"
+msgstr "Toplam hız sınırı (KB/s)"
+
+msgctxt "SettingsIndex"
+msgid "Don't download on metered connections"
+msgstr "Sayaçlı bağlantıda indirme yapma"
+
+msgctxt "SettingsIndex"
+msgid "Allowed connections"
+msgstr "İzin verilen bağlantılar"
+
+msgctxt "SettingsIndex"
+msgid "Default location"
+msgstr "Varsayılan konum"
+
+msgctxt "SettingsIndex"
+msgid "Category subfolders"
+msgstr "Kategori alt klasörleri"
+
+msgctxt "SettingsIndex"
+msgid "A folder for each download"
+msgstr "Her indirmeye ayrı klasör"
+
+msgctxt "SettingsIndex"
+msgid "If a file with the same name exists"
+msgstr "Aynı adlı dosya varsa"
+
+msgctxt "SettingsIndex"
+msgid "Preallocate space"
+msgstr "Alanı önceden ayır"
+
+msgctxt "SettingsIndex"
+msgid "Default choice when deleting"
+msgstr "Silme onayında varsayılan seçim"
+
+msgctxt "SettingsIndex"
+msgid "Move deleted files to the Recycle Bin"
+msgstr "Silinen dosyaları Geri Dönüşüm Kutusu'na taşı"
+
+msgctxt "SettingsIndex"
+msgid "Join streams while downloading"
+msgstr "Akışları indirirken birleştir"
+
+msgctxt "SettingsIndex"
+msgid "Make videos web-ready"
+msgstr "Videoları web'de oynatmaya hazırla"
+
+msgctxt "SettingsIndex"
+msgid "Default connections"
+msgstr "Varsayılan bağlantı sayısı"
+
+msgctxt "SettingsIndex"
+msgid "Use HTTP/2"
+msgstr "HTTP/2 kullan"
+
+msgctxt "SettingsIndex"
+msgid "Connect through"
+msgstr "Bağlantı arayüzü"
+
+msgctxt "SettingsIndex"
+msgid "User agents"
+msgstr "Tarayıcı kimlikleri"
+
+msgctxt "SettingsIndex"
+msgid "Manual"
+msgstr "Elle"
+
+msgctxt "SettingsIndex"
+msgid "Look up site names through the proxy"
+msgstr "Site adlarını proxy üzerinden çözümle"
+
+msgctxt "SettingsIndex"
+msgid "Use the proxy for"
+msgstr "Proxy'nin kullanılacağı adresler"
+
+msgctxt "SettingsIndex"
+msgid "PAC script"
+msgstr "PAC betiği"
+
+msgctxt "SettingsIndex"
+msgid "Provider"
+msgstr "Sağlayıcı"
+
+msgctxt "SettingsIndex"
+msgid "Protocol"
+msgstr "Protokol"
+
+msgctxt "SettingsIndex"
+msgid "Use the system's DNS when the server can't be reached"
+msgstr "Sunucuya ulaşılamazsa sistemin DNS'ini kullan"
+
+msgctxt "SettingsIndex"
+msgid "Add site rule"
+msgstr "Site kuralı ekle"
+
+msgctxt "SettingsIndex"
+msgid "Forget all"
+msgstr "Tümünü unut"
+
+msgctxt "SettingsIndex"
+msgid "Repair browser connection"
+msgstr "Tarayıcı bağlantısını onar"
+
+msgctxt "SettingsIndex"
+msgid "Get the extension"
+msgstr "Eklentiyi edin"
+
+msgctxt "SettingsIndex"
+msgid "Remote control"
+msgstr "Uzaktan kontrol"
+
+msgctxt "SettingsIndex"
+msgid "Source code"
+msgstr "Kaynak kodu"
+
+msgctxt "SettingsIndex"
+msgid "Open-source libraries"
+msgstr "Açık kaynak kitaplıklar"
+
+msgctxt "SettingsPane"
+msgid "Search settings"
+msgstr "Ayarlarda ara"
+
+msgctxt "SettingsPane"
+msgid "No settings found"
+msgstr "Ayar bulunamadı"
