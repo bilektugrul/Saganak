@@ -1,7 +1,6 @@
-//! Offering a newer Sağanak: the check at start, the banner, and installing it with Windows Installer.
+//! Offering a newer Sağanak: the check at start, the banner, and installing it.
 
 use std::cell::RefCell;
-use std::os::windows::process::CommandExt;
 use std::rc::Rc;
 
 use saganak_service::Release;
@@ -11,7 +10,6 @@ use super::{Presenter, later};
 use crate::SettingsState;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-const DETACHED: u32 = 0x0000_0008;
 
 thread_local! {
     static OFFER: RefCell<Option<Release>> = const { RefCell::new(None) };
@@ -22,7 +20,7 @@ impl Presenter {
     pub(super) fn check_update(self: &Rc<Self>, quiet: bool) {
         let service = self.service.clone();
         self.rt.spawn(async move {
-            let found = service.check_update(VERSION, ".msi").await;
+            let found = service.check_update(VERSION, crate::os::update::EXTENSION).await;
             later(move |p| {
                 let status = match &found {
                     Ok(Some(r)) => p.texts.get("update_found", &[&r.version]),
@@ -74,14 +72,8 @@ impl Presenter {
                 .await;
             later(move |p| match result {
                 Ok(path) => {
-                    let started = std::process::Command::new("msiexec")
-                        .arg("/i")
-                        .arg(&path)
-                        .arg("/passive")
-                        .creation_flags(DETACHED)
-                        .spawn();
-                    if started.is_ok() {
-                        crate::win::tray::remove();
+                    if crate::os::update::install(&path) {
+                        crate::os::tray::remove();
                         let _ = slint::quit_event_loop();
                     } else if let Some(w) = p.window() {
                         w.set_update_progress(-1.0);

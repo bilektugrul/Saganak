@@ -26,25 +26,25 @@ impl TrayNotifier {
 impl Notifier for TrayNotifier {
     fn completed(&self, d: &Download) {
         if let Some(t) = self.texts() {
-            crate::win::tray::notify("Sağanak", &t.get("notify_completed", &[&d.file_name]));
+            crate::os::tray::notify("Sağanak", &t.get("notify_completed", &[&d.file_name]));
         }
     }
 
     fn failed(&self, d: &Download) {
         if let Some(t) = self.texts() {
-            crate::win::tray::notify("Sağanak", &t.get("notify_failed", &[&d.file_name]));
+            crate::os::tray::notify("Sağanak", &t.get("notify_failed", &[&d.file_name]));
         }
     }
 
     fn review_needed(&self, d: &Download, missing: usize) {
         if let Some(t) = self.texts() {
-            crate::win::tray::notify("Sağanak", &t.get("notify_review", &[&d.file_name, &missing]));
+            crate::os::tray::notify("Sağanak", &t.get("notify_review", &[&d.file_name, &missing]));
         }
     }
 
     fn resume_needed(&self, _timeout: bool) {
         if let Some(t) = self.texts() {
-            crate::win::tray::notify(&t.get("notify_paused", &[]), &t.get("notify_paused_text", &[]));
+            crate::os::tray::notify(&t.get("notify_paused", &[]), &t.get("notify_paused_text", &[]));
         }
     }
 }

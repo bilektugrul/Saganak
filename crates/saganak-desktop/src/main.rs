@@ -10,13 +10,18 @@ mod clipboard;
 mod detail;
 mod list;
 mod notifier;
+#[cfg(windows)]
+#[path = "win/mod.rs"]
+mod os;
+#[cfg(unix)]
+#[path = "unix/mod.rs"]
+mod os;
 mod platform;
 #[cfg(test)]
 mod snapshot;
 mod stats_view;
 mod stream_view;
 mod theme;
-mod win;
 
 use std::sync::Arc;
 
@@ -47,7 +52,7 @@ pub fn language(settings: &saganak_domain::settings::Settings) -> String {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let background = args.iter().any(|a| a == win::autostart::BACKGROUND_FLAG);
+    let background = args.iter().any(|a| a == os::autostart::BACKGROUND_FLAG);
     let data = saganak_ipc::data_dir();
     std::fs::create_dir_all(&data)?;
     log_panics(&data);
@@ -73,8 +78,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         rt.block_on(saganak_ipc::pipe::send(&pipe, &launch))?;
         return Ok(());
     };
-    if saganak_ipc::default_data_dir() && !win::firefox::registered(&data) {
-        let _ = win::firefox::register(&data);
+    if saganak_ipc::default_data_dir() && !os::firefox::registered(&data) {
+        let _ = os::firefox::register(&data);
     }
 
     let db = Arc::new(Database::open(data.join("saganak.db"))?);
@@ -90,11 +95,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         unmetered: true,
         kind: Some(NetType::Wired),
     });
-    let _network_watch = win::network::watch(network);
+    let _network_watch = os::network::watch(network);
     let lang = language(&settings);
     let service = DownloadService::start(ServiceConfig {
         db: Arc::clone(&db),
-        storage: Arc::new(PathStorage::new(download_dir).with_remover(win::trash::delete)),
+        storage: Arc::new(PathStorage::new(download_dir).with_remover(os::trash::delete)),
         notifier: Arc::new(notifier::TrayNotifier::new(Arc::clone(&db))),
         platform: Arc::new(platform::DesktopPlatform::new(data.clone())),
         network: network_rx,
@@ -112,6 +117,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let default_dir = platform::default_download_dir(settings.hide_default_folder);
     let presenter = app::Presenter::install(&window, service.clone(), rt.handle().clone(), &lang, default_dir);
     window.window().on_close_requested(|| {
+        if !os::tray::installed() {
+            let _ = slint::quit_event_loop();
+        }
         app::later(|p| p.hide_window());
         slint::CloseRequestResponse::HideWindow
     });
@@ -142,7 +150,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         presenter.handle_message(launch);
     }
     slint::run_event_loop_until_quit()?;
-    win::tray::remove();
+    os::tray::remove();
     rt.block_on(service.shutdown());
     Ok(())
 }
@@ -171,13 +179,17 @@ fn apply_scale(data: &std::path::Path) {
         .ok()
         .and_then(|db| db.values().settings().ok())
         .map_or(100, |s| s.ui_scale);
-    if scale != 100 && (50..=300).contains(&scale) && std::env::var_os("SLINT_SCALE_FACTOR").is_none() {
+    if os::dpi::SCALE_AT_START
+        && scale != 100
+        && (50..=300).contains(&scale)
+        && std::env::var_os("SLINT_SCALE_FACTOR").is_none()
+    {
         // SAFETY: called at the start of `main`, before the runtime or any other thread is started.
         #[allow(unsafe_code)]
         unsafe {
             std::env::set_var(
                 "SLINT_SCALE_FACTOR",
-                format!("{}", win::dpi::system_scale() * f64::from(scale) / 100.0),
+                format!("{}", os::dpi::system_scale() * f64::from(scale) / 100.0),
             );
         }
     }
@@ -185,7 +197,7 @@ fn apply_scale(data: &std::path::Path) {
 
 /// Runs a command-line command against the running app and prints the answer.
 fn run_command(command: cli::Cli, data: &std::path::Path) {
-    let console = win::console::attach();
+    let console = os::console::attach();
     let say = |text: &str| {
         if console {
             println!("\n{text}");

@@ -206,6 +206,11 @@ pub fn notify(title: &str, text: &str) {
     unsafe { Shell_NotifyIconW(NIM_MODIFY, &raw const nid) };
 }
 
+/// Whether the app keeps running in the tray after its window is closed.
+pub fn installed() -> bool {
+    WINDOW.load(Ordering::Relaxed) != 0
+}
+
 pub fn remove() {
     let hwnd = WINDOW.swap(0, Ordering::Relaxed);
     if hwnd != 0 {

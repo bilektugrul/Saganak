@@ -29,7 +29,7 @@ const DNS_MODES: [DnsMode; 3] = [DnsMode::Fallback, DnsMode::Doh, DnsMode::Syste
 fn adapter_addresses(saved: &str) -> Vec<(String, String)> {
     let mut list = vec![(String::new(), String::new())];
     list.extend(
-        crate::win::proxy::adapters()
+        crate::os::proxy::adapters()
             .into_iter()
             .map(|a| (a.address.to_string(), format!("{} ({})", a.name, a.address))),
     );
@@ -320,7 +320,7 @@ fn apply_language(s: &Settings) {
     let language = crate::language(s);
     let _ = slint::select_bundled_translation(&language);
     let t = saganak_i18n::Texts::new(&language);
-    crate::win::tray::set_labels("Sağanak", &t.get("tray_show", &[]), &t.get("tray_quit", &[]));
+    crate::os::tray::set_labels("Sağanak", &t.get("tray_show", &[]), &t.get("tray_quit", &[]));
 }
 
 #[derive(serde::Deserialize)]
@@ -357,13 +357,13 @@ impl Presenter {
         let st = w.global::<SettingsState>();
         fill(&st, &s, agent, &location);
         super::site_rules_page::fill(&st, &s, self.decimal());
-        st.set_autostart(crate::win::autostart::enabled());
-        st.set_firefox_linked(crate::win::firefox::registered(&saganak_ipc::data_dir()));
+        st.set_autostart(crate::os::autostart::enabled());
+        st.set_firefox_linked(crate::os::firefox::registered(&saganak_ipc::data_dir()));
     }
 
     pub(super) fn setting_bool(&self, key: &str, v: bool) {
         if key == "autostart" {
-            let _ = crate::win::autostart::set(v);
+            let _ = crate::os::autostart::set(v);
             self.show_settings();
             return;
         }
@@ -406,7 +406,7 @@ impl Presenter {
     }
 
     pub(super) fn repair_firefox(&self) {
-        let _ = crate::win::firefox::register(&saganak_ipc::data_dir());
+        let _ = crate::os::firefox::register(&saganak_ipc::data_dir());
         self.show_settings();
     }
 

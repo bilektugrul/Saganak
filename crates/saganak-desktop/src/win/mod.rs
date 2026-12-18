@@ -13,9 +13,16 @@ pub mod proxy;
 pub mod taskbar;
 pub mod trash;
 pub mod tray;
+pub mod update;
 
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use windows_sys::Win32::UI::WindowsAndMessaging::{IsIconic, SW_RESTORE, SetForegroundWindow, ShowWindow};
+
+/// Changes whenever the clipboard's contents change.
+pub fn clipboard_seq() -> u32 {
+    // SAFETY: a plain call without pointers.
+    unsafe { windows_sys::Win32::System::DataExchange::GetClipboardSequenceNumber() }
+}
 
 /// NUL-terminated UTF-16, for Win32 calls.
 pub(crate) fn wide(text: &str) -> Vec<u16> {

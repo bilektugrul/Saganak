@@ -10,8 +10,9 @@ use slint::ComponentHandle;
 
 use super::Presenter;
 use crate::adding::Request;
-use crate::win::taskbar::{Progress, Taskbar};
-use crate::win::tray::{self, TrayEvent};
+use crate::os::clipboard_seq;
+use crate::os::taskbar::{Progress, Taskbar};
+use crate::os::tray::{self, TrayEvent};
 use saganak_ipc::Message;
 
 #[derive(Default)]
@@ -31,13 +32,6 @@ thread_local! {
 }
 
 const ENDING_SECONDS: i32 = 30;
-
-fn clipboard_seq() -> u32 {
-    #[allow(unsafe_code)]
-    unsafe {
-        windows_sys::Win32::System::DataExchange::GetClipboardSequenceNumber()
-    }
-}
 
 /// Adds the tray icon and starts the clipboard watch.
 pub fn install(p: &std::rc::Rc<Presenter>) {
@@ -74,8 +68,11 @@ impl Presenter {
         let Some(w) = self.window() else { return };
         let _ = w.show();
         VISIBLE.set(true);
-        if let Some(hwnd) = crate::win::hwnd(w.window()) {
-            crate::win::raise(hwnd);
+        if crate::os::dpi::note_window(w.window().scale_factor()) && self.settings.borrow().ui_scale != 100 {
+            self.apply_ui_scale();
+        }
+        if let Some(hwnd) = crate::os::hwnd(w.window()) {
+            crate::os::raise(hwnd);
             DESKTOP.with_borrow_mut(|d| {
                 if d.taskbar.is_none() {
                     d.taskbar = Taskbar::new(hwnd);
@@ -208,7 +205,7 @@ impl Presenter {
     pub(super) fn apply_ui_scale(&self) {
         let ui = f32::from(self.settings.borrow().ui_scale) / 100.0;
         #[allow(clippy::cast_possible_truncation)]
-        let factor = crate::win::dpi::system_scale() as f32 * ui;
+        let factor = crate::os::dpi::system_scale() as f32 * ui;
         let rescale = |window: &slint::Window| {
             if (window.scale_factor() - factor).abs() > 0.001 {
                 window.dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged { scale_factor: factor });
@@ -356,7 +353,7 @@ impl Presenter {
                 tray::remove();
                 let _ = slint::quit_event_loop();
             }
-            Some(a) if run => crate::win::power::carry_out(a),
+            Some(a) if run => crate::os::power::carry_out(a),
             _ => {}
         }
     }

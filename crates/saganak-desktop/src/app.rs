@@ -133,7 +133,7 @@ pub fn ui_row(d: &Download, live: Option<&LiveStats>, selected: bool, missing: b
 
 /// Colours, shapes and list options from the settings.
 pub fn apply_settings(w: &AppWindow, s: &Settings) {
-    crate::win::trash::set_enabled(s.recycle_deleted);
+    crate::os::trash::set_enabled(s.recycle_deleted);
     w.global::<crate::LogState>().set_verbose(s.verbose_log);
     let scheme = theme::scheme(s.theme_mode, s.accent, w.get_system_dark());
     let t = w.global::<Theme>();

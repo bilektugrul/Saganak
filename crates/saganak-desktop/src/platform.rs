@@ -34,7 +34,13 @@ pub struct DesktopPlatform {
 }
 
 impl DesktopPlatform {
-    pub const NAME: &'static str = "Windows";
+    pub const NAME: &'static str = if cfg!(windows) {
+        "Windows"
+    } else if cfg!(target_os = "macos") {
+        "macOS"
+    } else {
+        "Linux"
+    };
 
     pub fn new(data: PathBuf) -> Self {
         Self {
@@ -61,16 +67,56 @@ impl Platform for DesktopPlatform {
     }
 
     fn proxy_lookup(&self, pac: Option<&str>) -> Option<saganak_net::ProxyLookup> {
-        crate::win::proxy::lookup(pac)
+        crate::os::proxy::lookup(pac)
     }
 }
 
 /// Opens a file with the program the system uses for it.
+#[cfg(windows)]
 pub fn open_file(path: &Path) {
     let _ = Command::new("explorer.exe").arg(path).spawn();
 }
 
+#[cfg(target_os = "macos")]
+const OPENER: &str = "open";
+#[cfg(all(unix, not(target_os = "macos")))]
+const OPENER: &str = "xdg-open";
+
+/// Opens a file with the program the system uses for it.
+#[cfg(unix)]
+pub fn open_file(path: &Path) {
+    let _ = Command::new(OPENER).arg(path).spawn();
+}
+
 /// Opens the file's folder with the file selected, or just the folder while the file isn't there yet.
+#[cfg(target_os = "macos")]
+pub fn show_in_folder(path: &Path) {
+    if path.exists() {
+        let _ = Command::new("open").arg("-R").arg(path).spawn();
+    } else if let Some(folder) = path.parent().filter(|f| f.is_dir()) {
+        let _ = Command::new("open").arg(folder).spawn();
+    }
+}
+
+/// Opens the file's folder; Linux file managers have no common way to select the file.
+#[cfg(all(unix, not(target_os = "macos")))]
+pub fn show_in_folder(path: &Path) {
+    let folder = if path.is_dir() { Some(path) } else { path.parent() };
+    if let Some(folder) = folder.filter(|f| f.is_dir()) {
+        let _ = Command::new("xdg-open").arg(folder).spawn();
+    }
+}
+
+/// Opens a web address in the default browser.
+#[cfg(unix)]
+pub fn open_url(url: &str) {
+    if url.starts_with("http://") || url.starts_with("https://") {
+        let _ = Command::new(OPENER).arg(url).spawn();
+    }
+}
+
+/// Opens the file's folder with the file selected, or just the folder while the file isn't there yet.
+#[cfg(windows)]
 pub fn show_in_folder(path: &Path) {
     use std::os::windows::process::CommandExt;
     if !path.exists() {
@@ -88,6 +134,7 @@ pub fn show_in_folder(path: &Path) {
 }
 
 /// Opens a web address in the default browser.
+#[cfg(windows)]
 pub fn open_url(url: &str) {
     if url.starts_with("http://") || url.starts_with("https://") {
         let _ = Command::new("rundll32.exe")

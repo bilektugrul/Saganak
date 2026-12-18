@@ -13,3 +13,11 @@ pub fn system_scale() -> f64 {
     };
     if dpi == 0 { 1.0 } else { f64::from(dpi) / 96.0 }
 }
+
+/// Windows reports the screen's scale itself, so a shown window adds nothing.
+pub fn note_window(_scale: f32) -> bool {
+    false
+}
+
+/// Whether the interface size is set through `SLINT_SCALE_FACTOR` before the window opens.
+pub const SCALE_AT_START: bool = true;
