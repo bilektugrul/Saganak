@@ -113,7 +113,40 @@ impl Inner {
             extractor.forget(url);
         }
         let (options, _tunnel) = self.probe_options(url, playlist).await;
-        extractor.probe(url, &options).await
+        match extractor.probe(url, &options).await {
+            Err(ExtractError::Outdated(why)) if self.may_update_ytdlp() => {
+                if matches!(self.update_ytdlp().await, Ok(Some(_))) {
+                    let extractor = self.extractor()?;
+                    extractor.probe(url, &options).await
+                } else {
+                    Err(ExtractError::Outdated(why))
+                }
+            }
+            other => other,
+        }
+    }
+
+    /// Whether Sağanak may update its own yt-dlp now: it is the one in use, updates are on and the connection
+    /// isn't metered.
+    fn may_update_ytdlp(&self) -> bool {
+        self.settings().ytdlp_auto_update
+            && self.network.borrow().unmetered
+            && self
+                .find_helper(Helper::YtDlp)
+                .is_some_and(|f| f.source == saganak_helpers::Source::Own)
+    }
+
+    /// Installs the newest yt-dlp when it differs from Sağanak's own copy; the new version, or `None` when it was
+    /// already the newest.
+    pub(crate) async fn update_ytdlp(&self) -> Result<Option<String>, crate::HelperError> {
+        let client = self.client();
+        let release = crate::helpers::latest_ytdlp(&client, crate::helpers::YTDLP_RELEASE_URL).await?;
+        let dir = self.helpers_dir();
+        if saganak_helpers::install::current_version(&dir, Helper::YtDlp).as_deref() == Some(release.version.as_str()) {
+            return Ok(None);
+        }
+        crate::helpers::install_ytdlp(&client, &release, saganak_helpers::YTDLP_KEY, &dir, |_, _| {}).await?;
+        Ok(Some(release.version))
     }
 
     /// The stream for a download made from a video page, read anew, and the request options its formats need.
@@ -208,6 +241,36 @@ impl DownloadService {
             can_mux: self.inner.platform.ffmpeg().is_some(),
             audio_only,
         }
+    }
+
+    /// Installs the newest yt-dlp as Sağanak's own copy when it isn't already; the new version, or `None` when it
+    /// was the newest.
+    pub async fn update_ytdlp(&self) -> Result<Option<String>, crate::HelperError> {
+        self.inner.update_ytdlp().await
+    }
+
+    /// Makes the yt-dlp used before the last update the one in use again; its version.
+    pub fn roll_back_ytdlp(&self) -> std::io::Result<Option<String>> {
+        let dir = self.inner.helpers_dir();
+        let back = saganak_helpers::install::roll_back(&dir, Helper::YtDlp)?;
+        *lock(&self.inner.extractor) = None;
+        Ok(back)
+    }
+
+    /// Installs the newest long-term-support Node.js as Sağanak's own copy.
+    pub async fn install_own_node(&self, progress: impl Fn(u64, u64)) -> Result<PathBuf, crate::HelperError> {
+        let release = self.latest_node().await?;
+        self.install_node(&release, &self.inner.helpers_dir(), progress).await
+    }
+
+    /// Installs the newest yt-dlp as Sağanak's own copy.
+    pub async fn install_own_ytdlp(&self, progress: impl Fn(u64, u64)) -> Result<PathBuf, crate::HelperError> {
+        let release = self.latest_ytdlp().await?;
+        let path = self
+            .install_ytdlp(&release, &self.inner.helpers_dir(), progress)
+            .await?;
+        *lock(&self.inner.extractor) = None;
+        Ok(path)
     }
 
     /// What `url` holds: one video with its formats, or (with `playlist`) a list of videos.
