@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Sağanak
+Comment=Download manager
+Exec=saganak %U
+Icon=saganak
+Terminal=false
+Categories=Network;FileTransfer;
+StartupWMClass=saganak

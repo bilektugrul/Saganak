@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Builds the release macOS app for Apple silicon and Intel and packs it into target/Saganak-<version>.dmg.
+# Needs rsvg-convert; run on macOS (the GitHub workflow does). The app is signed ad hoc only.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root"
+version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+for target in aarch64-apple-darwin x86_64-apple-darwin; do
+    cargo build --release --target "$target" -p saganak-desktop -p saganak-nmhost
+done
+out="target/macos"
+app="$out/Sağanak.app"
+rm -rf "$out"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+for bin in saganak saganak-nmhost; do
+    lipo -create -output "$app/Contents/MacOS/$bin" \
+        "target/aarch64-apple-darwin/release/$bin" "target/x86_64-apple-darwin/release/$bin"
+done
+sed "s/@VERSION@/$version/g" crates/saganak-desktop/packaging/Info.plist > "$app/Contents/Info.plist"
+icons="$out/saganak.iconset"
+mkdir -p "$icons"
+for size in 16 32 128 256 512; do
+    rsvg-convert -w "$size" -h "$size" crates/saganak-desktop/assets/saganak.svg -o "$icons/icon_${size}x${size}.png"
+    rsvg-convert -w $((size * 2)) -h $((size * 2)) crates/saganak-desktop/assets/saganak.svg -o "$icons/icon_${size}x${size}@2x.png"
+done
+iconutil -c icns "$icons" -o "$app/Contents/Resources/saganak.icns"
+codesign --force --deep --sign - "$app"
+stage="$out/dmg"
+mkdir -p "$stage"
+cp -R "$app" "$stage/"
+ln -s /Applications "$stage/Applications"
+hdiutil create -volname "Sağanak" -srcfolder "$stage" -ov -format UDZO "target/Saganak-$version.dmg"
+ls -l "target/Saganak-$version.dmg"
