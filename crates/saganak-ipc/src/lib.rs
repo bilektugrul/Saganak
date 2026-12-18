@@ -1,10 +1,9 @@
 //! How other programs reach the app: the browser extension through the native messaging host, later copies of the
-//! app through a named pipe, and the extension on another computer through the local network.
+//! app through a named pipe or Unix socket, and the extension on another computer through the local network.
 
 pub mod frames;
 pub mod lan;
 pub mod message;
-#[cfg(windows)]
 pub mod pipe;
 
 pub use message::{AddMessage, AddRequest, Capabilities, DownloadInfo, Item, Message, PageMessage, Reply};
@@ -23,14 +22,32 @@ pub fn data_dir() -> PathBuf {
     if let Some(dir) = std::env::var_os("SAGANAK_DATA") {
         return PathBuf::from(dir);
     }
-    let home = || {
-        std::env::var_os("USERPROFILE")
-            .or_else(|| std::env::var_os("HOME"))
-            .map_or_else(PathBuf::new, PathBuf::from)
-    };
+    platform_data_dir()
+}
+
+fn home() -> PathBuf {
+    std::env::var_os("USERPROFILE")
+        .or_else(|| std::env::var_os("HOME"))
+        .map_or_else(PathBuf::new, PathBuf::from)
+}
+
+#[cfg(windows)]
+fn platform_data_dir() -> PathBuf {
     std::env::var_os("APPDATA")
         .map_or_else(home, PathBuf::from)
         .join("Saganak")
+}
+
+#[cfg(target_os = "macos")]
+fn platform_data_dir() -> PathBuf {
+    home().join("Library/Application Support/Saganak")
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+fn platform_data_dir() -> PathBuf {
+    std::env::var_os("XDG_DATA_HOME")
+        .map_or_else(|| home().join(".local/share"), PathBuf::from)
+        .join("saganak")
 }
 
 /// Whether the data folder is the usual one; a copy with its own folder leaves the Firefox registration alone.

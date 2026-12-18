@@ -39,7 +39,6 @@ fn start_app(data: &Path, target_app: Option<&Path>) -> bool {
         .is_ok()
 }
 
-#[cfg(windows)]
 async fn deliver(data: &Path, app: Option<&Path>, message: &Message, log: &Path) -> Reply {
     let pipe = saganak_ipc::pipe::name(data);
     if let Ok(reply) = saganak_ipc::pipe::send(&pipe, message).await {
@@ -60,11 +59,6 @@ async fn deliver(data: &Path, app: Option<&Path>, message: &Message, log: &Path)
         }
     }
     Reply::error("timeout")
-}
-
-#[cfg(not(windows))]
-async fn deliver(_data: &Path, _app: Option<&Path>, _message: &Message, _log: &Path) -> Reply {
-    Reply::error("platform")
 }
 
 fn main() {

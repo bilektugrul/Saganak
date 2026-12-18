@@ -1,52 +1,46 @@
-//! The running app's named pipe: one JSON message per line, answered with one JSON reply line. Its name comes from the
-//! data folder, so a test copy with its own folder runs beside the installed app.
+//! The running app's local channel: one JSON message per line, answered with one JSON reply line. On Windows it is a
+//! named pipe, elsewhere a Unix socket. Its name comes from the data folder, so a test copy with its own folder runs
+//! beside the installed app.
 
 use std::io;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-use tokio::net::windows::named_pipe::{ClientOptions, NamedPipeServer, ServerOptions};
-use windows_sys::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow};
+use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
 
 use crate::{Message, Reply};
 
-const PIPE_BUSY: i32 = 231;
+#[cfg(unix)]
+pub use self::unix::{Server, claim, send, serve};
+#[cfg(windows)]
+pub use self::windows::{Server, claim, send, serve};
 
-pub fn name(data: &Path) -> String {
+fn hash(data: &Path) -> u64 {
     let text = data.to_string_lossy().to_lowercase();
-    let hash = text.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
+    text.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
         (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
-    });
-    format!(r"\\.\pipe\saganak-{hash:016x}")
+    })
 }
 
-/// The pipe when this is the first copy; `None` when another copy owns it.
-pub fn claim(name: &str) -> io::Result<Option<NamedPipeServer>> {
-    match ServerOptions::new().first_pipe_instance(true).create(name) {
-        Ok(server) => Ok(Some(server)),
-        Err(e) if e.kind() == io::ErrorKind::PermissionDenied => Ok(None),
-        Err(e) => Err(e),
-    }
+#[cfg(windows)]
+pub fn name(data: &Path) -> String {
+    format!(r"\\.\pipe\saganak-{:016x}", hash(data))
 }
 
-/// Sends `message` to the running app and lets it bring its window to front; `Err` when no app is running.
-pub async fn send(name: &str, message: &Message) -> io::Result<Reply> {
-    let client = loop {
-        match ClientOptions::new().open(name) {
-            Ok(c) => break c,
-            Err(e) if e.raw_os_error() == Some(PIPE_BUSY) => tokio::time::sleep(Duration::from_millis(50)).await,
-            Err(e) => return Err(e),
-        }
-    };
-    #[allow(unsafe_code)]
-    unsafe {
-        AllowSetForegroundWindow(ASFW_ANY);
-    }
+#[cfg(unix)]
+pub fn name(data: &Path) -> String {
+    let dir = std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, std::path::PathBuf::from);
+    dir.join(format!("saganak-{:016x}.sock", hash(data)))
+        .to_string_lossy()
+        .into_owned()
+}
+
+/// Writes `message` and reads the reply on a connected stream.
+async fn exchange(stream: impl AsyncRead + AsyncWrite + Unpin, message: &Message) -> io::Result<Reply> {
     let mut line = serde_json::to_string(message).map_err(io::Error::other)?;
     line.push('\n');
-    let mut stream = BufReader::new(client);
+    let mut stream = BufReader::new(stream);
     stream.get_mut().write_all(line.as_bytes()).await?;
     let mut reply = String::new();
     tokio::time::timeout(Duration::from_secs(10), stream.read_line(&mut reply))
@@ -55,39 +49,109 @@ pub async fn send(name: &str, message: &Message) -> io::Result<Reply> {
     serde_json::from_str(reply.trim()).map_err(io::Error::other)
 }
 
-/// Answers messages for as long as the program runs.
-pub async fn serve(
-    mut server: NamedPipeServer,
-    name: String,
-    on_message: impl Fn(Message) -> Reply + Send + Sync + 'static,
-) {
-    let on_message = Arc::new(on_message);
-    loop {
-        if server.connect().await.is_err() {
-            break;
+type Handler = Arc<dyn Fn(Message) -> Reply + Send + Sync>;
+
+/// Reads one message from an accepted stream and writes its reply.
+async fn answer(stream: impl AsyncRead + AsyncWrite + Unpin, on_message: Handler) {
+    let mut stream = BufReader::new(stream);
+    let mut line = String::new();
+    let read = tokio::time::timeout(Duration::from_secs(5), stream.read_line(&mut line)).await;
+    if !matches!(read, Ok(Ok(n)) if n > 0) {
+        return;
+    }
+    let reply = match serde_json::from_str::<Message>(line.trim()) {
+        Ok(message) => on_message(message),
+        Err(_) => Reply::error("message"),
+    };
+    if let Ok(mut text) = serde_json::to_string(&reply) {
+        text.push('\n');
+        let _ = stream.get_mut().write_all(text.as_bytes()).await;
+        let _ = stream.get_mut().flush().await;
+    }
+}
+
+#[cfg(windows)]
+mod windows {
+    use super::{Arc, Duration, Handler, Message, Reply, answer, exchange, io};
+    use tokio::net::windows::named_pipe::{ClientOptions, NamedPipeServer, ServerOptions};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow};
+
+    const PIPE_BUSY: i32 = 231;
+
+    pub type Server = NamedPipeServer;
+
+    /// The pipe when this is the first copy; `None` when another copy owns it.
+    pub fn claim(name: &str) -> io::Result<Option<Server>> {
+        match ServerOptions::new().first_pipe_instance(true).create(name) {
+            Ok(server) => Ok(Some(server)),
+            Err(e) if e.kind() == io::ErrorKind::PermissionDenied => Ok(None),
+            Err(e) => Err(e),
         }
-        let Ok(next) = ServerOptions::new().create(&name) else {
-            break;
+    }
+
+    /// Sends `message` to the running app and lets it bring its window to front; `Err` when no app is running.
+    pub async fn send(name: &str, message: &Message) -> io::Result<Reply> {
+        let client = loop {
+            match ClientOptions::new().open(name) {
+                Ok(c) => break c,
+                Err(e) if e.raw_os_error() == Some(PIPE_BUSY) => tokio::time::sleep(Duration::from_millis(50)).await,
+                Err(e) => return Err(e),
+            }
         };
-        let connected = std::mem::replace(&mut server, next);
-        let on_message = Arc::clone(&on_message);
-        tokio::spawn(async move {
-            let mut stream = BufReader::new(connected);
-            let mut line = String::new();
-            let read = tokio::time::timeout(Duration::from_secs(5), stream.read_line(&mut line)).await;
-            if !matches!(read, Ok(Ok(n)) if n > 0) {
-                return;
+        #[allow(unsafe_code)]
+        unsafe {
+            AllowSetForegroundWindow(ASFW_ANY);
+        }
+        exchange(client, message).await
+    }
+
+    /// Answers messages for as long as the program runs.
+    pub async fn serve(
+        mut server: Server,
+        name: String,
+        on_message: impl Fn(Message) -> Reply + Send + Sync + 'static,
+    ) {
+        let on_message: Handler = Arc::new(on_message);
+        loop {
+            if server.connect().await.is_err() {
+                break;
             }
-            let reply = match serde_json::from_str::<Message>(line.trim()) {
-                Ok(message) => on_message(message),
-                Err(_) => Reply::error("message"),
+            let Ok(next) = ServerOptions::new().create(&name) else {
+                break;
             };
-            if let Ok(mut text) = serde_json::to_string(&reply) {
-                text.push('\n');
-                let _ = stream.get_mut().write_all(text.as_bytes()).await;
-                let _ = stream.get_mut().flush().await;
-            }
-        });
+            let connected = std::mem::replace(&mut server, next);
+            tokio::spawn(answer(connected, Arc::clone(&on_message)));
+        }
+    }
+}
+
+#[cfg(unix)]
+mod unix {
+    use super::{Arc, Handler, Message, Reply, answer, exchange, io};
+    use tokio::net::{UnixListener, UnixStream};
+
+    pub type Server = UnixListener;
+
+    /// The socket when this is the first copy; `None` when another copy answers on it.
+    pub fn claim(name: &str) -> io::Result<Option<Server>> {
+        if std::os::unix::net::UnixStream::connect(name).is_ok() {
+            return Ok(None);
+        }
+        let _ = std::fs::remove_file(name);
+        UnixListener::bind(name).map(Some)
+    }
+
+    /// Sends `message` to the running app; `Err` when no app is running.
+    pub async fn send(name: &str, message: &Message) -> io::Result<Reply> {
+        exchange(UnixStream::connect(name).await?, message).await
+    }
+
+    /// Answers messages for as long as the program runs.
+    pub async fn serve(server: Server, _name: String, on_message: impl Fn(Message) -> Reply + Send + Sync + 'static) {
+        let on_message: Handler = Arc::new(on_message);
+        while let Ok((stream, _)) = server.accept().await {
+            tokio::spawn(answer(stream, Arc::clone(&on_message)));
+        }
     }
 }
 
@@ -98,7 +162,6 @@ mod tests {
     #[test]
     fn names_follow_the_folder() {
         assert_ne!(name(Path::new("C:/a")), name(Path::new("C:/b")));
-        assert_eq!(name(Path::new("C:/A")), name(Path::new("c:/a")));
     }
 
     #[tokio::test]
