@@ -77,6 +77,14 @@ pub struct Format {
     pub hdr: bool,
     pub drm: bool,
     pub headers: BTreeMap<String, String>,
+    /// A DASH format's segments, when yt-dlp lists them.
+    pub fragments: Vec<Fragment>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Fragment {
+    pub url: String,
+    pub duration: Option<f64>,
 }
 
 impl Format {
@@ -163,6 +171,33 @@ struct RawFormat {
     has_drm: Value,
     #[serde(default)]
     http_headers: BTreeMap<String, String>,
+    fragment_base_url: Option<String>,
+    #[serde(default)]
+    fragments: Vec<RawFragment>,
+}
+
+#[derive(Deserialize)]
+struct RawFragment {
+    url: Option<String>,
+    path: Option<String>,
+    duration: Option<f64>,
+}
+
+fn fragments(base: Option<&str>, raw: Vec<RawFragment>) -> Vec<Fragment> {
+    raw.into_iter()
+        .filter_map(|f| {
+            let url = match (f.url, f.path, base) {
+                (Some(url), _, _) => url,
+                (None, Some(path), Some(base)) if !path.starts_with("http") => format!("{base}{path}"),
+                (None, Some(path), _) => path,
+                _ => return None,
+            };
+            Some(Fragment {
+                url,
+                duration: f.duration,
+            })
+        })
+        .collect()
 }
 
 fn real_codec(codec: Option<String>) -> Option<String> {
@@ -195,6 +230,7 @@ impl From<RawFormat> for Format {
             (false, false) => FormatKind::Other,
         };
         let size = raw.filesize.or(raw.filesize_approx);
+        let fragments = fragments(raw.fragment_base_url.as_deref(), raw.fragments);
         Self {
             id: raw.format_id.unwrap_or_default(),
             ext: raw.ext.unwrap_or_default(),
@@ -215,6 +251,7 @@ impl From<RawFormat> for Format {
             hdr: raw.dynamic_range.as_deref().is_some_and(|r| r != "SDR"),
             drm: raw.has_drm.as_bool().unwrap_or(false) || raw.has_drm.as_str() == Some("maybe"),
             headers: raw.http_headers,
+            fragments,
         }
     }
 }
@@ -406,6 +443,21 @@ mod tests {
         assert_eq!(p.entries.len(), 5);
         assert!(p.entries.iter().all(|e| e.url.contains("youtube.com/") && e.available));
         assert!(p.entries[0].duration.is_some());
+    }
+
+    #[test]
+    fn joins_dash_fragments_to_their_base() {
+        let Page::Video(v) = parse(r#"{"id":"x","formats":[{"format_id":"d","protocol":"http_dash_segments","vcodec":"avc1","acodec":"none","height":720,
+            "fragment_base_url":"https://cdn/v/","fragments":[{"path":"init.mp4"},{"path":"s1.m4s","duration":4.0},{"url":"https://other/s2.m4s","duration":4.0}]}]}"#).unwrap() else {
+            panic!()
+        };
+        let f = &v.formats[0];
+        assert_eq!(f.protocol, Protocol::Dash);
+        let urls: Vec<&str> = f.fragments.iter().map(|x| x.url.as_str()).collect();
+        assert_eq!(
+            urls,
+            ["https://cdn/v/init.mp4", "https://cdn/v/s1.m4s", "https://other/s2.m4s"]
+        );
     }
 
     #[test]

@@ -3,10 +3,11 @@
 mod error;
 mod extractor;
 mod model;
+pub mod stream;
 
 pub use error::{ExtractError, classify};
 pub use extractor::{Extractor, ProbeOptions, probe_args};
 pub use model::{
-    Chapter, Format, FormatKind, LiveStatus, Page, Playlist, PlaylistEntry, Protocol, SubtitleFile, SubtitleTrack,
-    VideoInfo, parse,
+    Chapter, Format, FormatKind, Fragment, LiveStatus, Page, Playlist, PlaylistEntry, Protocol, SubtitleFile,
+    SubtitleTrack, VideoInfo, parse,
 };

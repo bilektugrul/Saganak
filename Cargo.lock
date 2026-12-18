@@ -5904,7 +5904,10 @@ dependencies = [
 name = "saganak-ytdlp"
 version = "0.5.1"
 dependencies = [
+ "saganak-domain",
  "saganak-helpers",
+ "saganak-net",
+ "saganak-stream",
  "serde",
  "serde_json",
  "tempfile",
