@@ -624,6 +624,28 @@ impl DownloadService {
         Ok(crate::update::newest(&text, current, extension))
     }
 
+    /// The newest yt-dlp release for this computer.
+    pub async fn latest_ytdlp(&self) -> Result<crate::HelperRelease, crate::HelperError> {
+        crate::helpers::latest_ytdlp(&self.inner.client(), crate::helpers::YTDLP_RELEASE_URL).await
+    }
+
+    /// Downloads and checks yt-dlp's `release` into `helpers` and makes it the one in use; returns the program.
+    pub async fn install_ytdlp(
+        &self,
+        release: &crate::HelperRelease,
+        helpers: &std::path::Path,
+        progress: impl Fn(u64, u64),
+    ) -> Result<std::path::PathBuf, crate::HelperError> {
+        crate::helpers::install_ytdlp(
+            &self.inner.client(),
+            release,
+            saganak_helpers::YTDLP_KEY,
+            helpers,
+            progress,
+        )
+        .await
+    }
+
     /// Saves the release's installer into `dir`, reporting bytes received; returns the file.
     pub async fn download_update(
         &self,

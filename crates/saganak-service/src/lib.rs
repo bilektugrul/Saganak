@@ -4,6 +4,7 @@
 mod backup;
 mod checksum;
 mod events;
+pub mod helpers;
 mod hosts;
 mod job;
 mod live;
@@ -25,6 +26,7 @@ pub use checksum::compute as compute_checksum;
 pub use events::{
     ConnectionStats, LiveStats, MergeProgress, MergeStage, ServiceEvent, ThreadState, ThreadStats, TrackParts,
 };
+pub use helpers::{HelperError, HelperRelease};
 pub use hosts::ServerRecord;
 pub use logger::{Logger, mask, mask_url};
 pub use page::PageLink;

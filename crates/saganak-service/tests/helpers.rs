@@ -1,0 +1,87 @@
+use saganak_net::{ClientConfig, HttpClient};
+use saganak_service::HelperError;
+use saganak_service::helpers::{HelperRelease, install_ytdlp};
+use saganak_testkit::FileServer;
+
+const SUMS: &[u8] = include_bytes!("../../saganak-helpers/tests/data/SHA2-256SUMS");
+const SIG: &[u8] = include_bytes!("../../saganak-helpers/tests/data/SHA2-256SUMS.sig");
+
+fn release(base: &str) -> HelperRelease {
+    HelperRelease {
+        version: "2026.12.12".into(),
+        asset: "yt-dlp.exe".into(),
+        asset_url: format!("{base}/yt-dlp.exe"),
+        size: 5,
+        sums_url: format!("{base}/sums"),
+        signature_url: format!("{base}/sig"),
+    }
+}
+
+#[tokio::test]
+async fn refuses_a_program_that_isnt_the_signed_one() {
+    let server = FileServer::start().await;
+    server.put("/sums", SUMS.to_vec());
+    server.put("/sig", SIG.to_vec());
+    server.put("/yt-dlp.exe", b"fake!".to_vec());
+    let client = HttpClient::new(&ClientConfig::default()).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let res = install_ytdlp(
+        &client,
+        &release(&server.base()),
+        saganak_helpers::YTDLP_KEY,
+        dir.path(),
+        |_, _| {},
+    )
+    .await;
+    assert!(
+        matches!(
+            res,
+            Err(HelperError::Verify(saganak_helpers::verify::VerifyError::Mismatch))
+        ),
+        "{res:?}"
+    );
+    assert!(saganak_helpers::install::current(dir.path(), saganak_helpers::Helper::YtDlp).is_none());
+}
+
+#[tokio::test]
+async fn refuses_a_checksum_list_with_a_bad_signature() {
+    let server = FileServer::start().await;
+    let mut sums = SUMS.to_vec();
+    sums[3] ^= 1;
+    server.put("/sums", sums);
+    server.put("/sig", SIG.to_vec());
+    server.put("/yt-dlp.exe", b"fake!".to_vec());
+    let client = HttpClient::new(&ClientConfig::default()).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let res = install_ytdlp(
+        &client,
+        &release(&server.base()),
+        saganak_helpers::YTDLP_KEY,
+        dir.path(),
+        |_, _| {},
+    )
+    .await;
+    assert!(
+        matches!(
+            res,
+            Err(HelperError::Verify(saganak_helpers::verify::VerifyError::BadSignature))
+        ),
+        "{res:?}"
+    );
+    assert_eq!(server.hits(), 2, "the program isn't fetched once the list fails");
+}
+
+#[tokio::test]
+#[ignore = "downloads yt-dlp from GitHub"]
+async fn installs_the_real_ytdlp() {
+    let client = HttpClient::new(&ClientConfig::default()).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let release = saganak_service::helpers::latest_ytdlp(&client, saganak_service::helpers::YTDLP_RELEASE_URL)
+        .await
+        .unwrap();
+    let program = install_ytdlp(&client, &release, saganak_helpers::YTDLP_KEY, dir.path(), |_, _| {})
+        .await
+        .unwrap();
+    let version = saganak_helpers::process::version(&program).await.unwrap();
+    assert_eq!(version, release.version);
+}

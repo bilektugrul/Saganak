@@ -18,6 +18,7 @@ saganak-stream.workspace = true
 saganak-media.workspace = true
 saganak-store.workspace = true
 saganak-i18n.workspace = true
+saganak-helpers.workspace = true
 tokio.workspace = true
 regex.workspace = true
 url.workspace = true
