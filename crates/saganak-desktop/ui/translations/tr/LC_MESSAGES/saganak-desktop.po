@@ -3173,3 +3173,49 @@ msgstr "Ayarlarda ara"
 msgctxt "SettingsPane"
 msgid "No settings found"
 msgstr "Ayar bulunamadı"
+
+msgctxt "VideoCard"
+msgid "Video"
+msgstr "Video"
+
+msgctxt "VideoCard"
+msgid "{n} chapter"
+msgid_plural "{n} chapters"
+msgstr[0] "{n} bölüm"
+msgstr[1] "{n} bölüm"
+
+msgctxt "VideoCard"
+msgid "Video and sound come separately; they are downloaded over multiple connections and put together."
+msgstr "Görüntü ve ses ayrı geliyor; çoklu bağlantıyla indirilip birleştirilir."
+
+msgctxt "VideoCard"
+msgid "Downloaded over multiple connections; pausing and resuming are supported."
+msgstr "Çoklu bağlantıyla indirilir; duraklatıp sürdürebilirsiniz."
+
+msgctxt "VideoCard"
+msgid "ffmpeg isn't installed, so only qualities with video and sound in one file are offered."
+msgstr "ffmpeg kurulu değil; yalnızca görüntü ve sesin tek dosyada olduğu kaliteler sunuluyor."
+
+msgctxt "VideoCard"
+msgid "Subtitles (embedded in the video)"
+msgstr "Altyazılar (videoya gömülür)"
+
+msgctxt "VideoCard"
+msgid "Embedding subtitles needs ffmpeg."
+msgstr "Altyazıları gömmek için ffmpeg gerekli."
+
+msgctxt "HelperCard"
+msgid "This is a video page"
+msgstr "Bu bir video sayfası"
+
+msgctxt "HelperCard"
+msgid "Reading video pages needs yt-dlp, a free program (about 18 MB). Sağanak downloads it from its official release and checks its signature before using it."
+msgstr "Video sayfalarını okumak için ücretsiz yt-dlp programı gerekiyor (yaklaşık 18 MB). Sağanak onu resmi sürümünden indirir ve kullanmadan önce imzasını doğrular."
+
+msgctxt "HelperCard"
+msgid "Installing…"
+msgstr "Kuruluyor…"
+
+msgctxt "HelperCard"
+msgid "Install yt-dlp"
+msgstr "yt-dlp'yi kur"

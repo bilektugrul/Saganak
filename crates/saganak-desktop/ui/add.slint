@@ -93,6 +93,20 @@ export global AddState {
     callback page-link-picked();
     callback quality-picked();
     // How the file comes out. `formats[0]` keeps the source's container.
+    // A video page read with yt-dlp (probe-state 5), or one that needs yt-dlp first (6).
+    in property <string> video-title;
+    in property <string> video-channel;
+    in property <string> video-site;
+    in property <string> video-duration;
+    in property <bool> video-live;
+    in property <int> video-chapters;
+    in property <[string]> video-qualities;
+    in-out property <int> video-quality;
+    in property <bool> video-separate;
+    in property <bool> helper-busy;
+    in property <string> helper-progress;
+    callback video-quality-picked();
+    callback install-ytdlp();
     in property <[string]> formats;
     in-out property <int> format;
     in property <bool> format-audio;
@@ -256,6 +270,116 @@ component StreamCard inherits Rectangle {
             picks: AddState.subtitles;
             content: Theme.on-primary-container;
             toggled(i, on) => { AddState.toggle-subtitle(i, on); }
+        }
+    }
+}
+
+/// A video page yt-dlp read: what it is, and what will be downloaded.
+component VideoCard inherits Rectangle {
+    border-radius: Theme.radius-medium;
+    background: Theme.primary-container;
+    height: col.preferred-height;
+    col := VerticalLayout {
+        padding: 16px;
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 10px;
+            Icon { source: Icons.movie-o; colorize: Theme.on-primary-container; y: 2px; }
+            Text {
+                horizontal-stretch: 1;
+                text: AddState.video-title != "" ? AddState.video-title : @tr("Video");
+                color: Theme.on-primary-container;
+                font-size: Type.title-small;
+                font-weight: Type.medium;
+                wrap: word-wrap;
+            }
+            if AddState.video-live: Text {
+                text: "● LIVE";
+                color: Theme.on-primary-container;
+                font-size: Type.label-large;
+                font-weight: Type.medium;
+            }
+        }
+        Text {
+            text: (AddState.video-channel != "" ? AddState.video-channel + " · " : "")
+                + (AddState.video-duration != "" ? AddState.video-duration + " · " : "")
+                + (AddState.video-chapters > 0 ? @tr("{n} chapter" | "{n} chapters" % AddState.video-chapters) + " · " : "")
+                + AddState.video-site;
+            color: Theme.on-primary-container;
+            font-size: Type.body-medium;
+            wrap: word-wrap;
+        }
+        Text {
+            text: AddState.video-separate ? @tr("Video and sound come separately; they are downloaded over multiple connections and put together.")
+                : @tr("Downloaded over multiple connections; pausing and resuming are supported.");
+            color: Theme.on-primary-container;
+            font-size: Type.body-small;
+            wrap: word-wrap;
+        }
+        if !AddState.can-mux: Text {
+            text: @tr("ffmpeg isn't installed, so only qualities with video and sound in one file are offered.");
+            color: Theme.on-primary-container;
+            font-size: Type.body-small;
+            wrap: word-wrap;
+        }
+        if AddState.subtitles.length > 0: SectionLabel { text: @tr("Subtitles (embedded in the video)"); color: Theme.on-primary-container; }
+        if AddState.subtitles.length > 0 && AddState.can-mux: PickRow {
+            picks: AddState.subtitles;
+            content: Theme.on-primary-container;
+            toggled(i, on) => { AddState.toggle-subtitle(i, on); }
+        }
+        if AddState.subtitles.length > 0 && !AddState.can-mux: Text {
+            text: @tr("Embedding subtitles needs ffmpeg.");
+            color: Theme.on-primary-container;
+            font-size: Type.body-small;
+        }
+    }
+}
+
+/// A video page, but the program that reads video pages (yt-dlp) isn't installed yet.
+component HelperCard inherits Rectangle {
+    border-radius: Theme.radius-medium;
+    background: Theme.secondary-container;
+    height: col.preferred-height;
+    col := VerticalLayout {
+        padding: 16px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 10px;
+            Icon { source: Icons.movie-o; colorize: Theme.on-secondary-container; y: 2px; }
+            Text {
+                horizontal-stretch: 1;
+                text: @tr("This is a video page");
+                color: Theme.on-secondary-container;
+                font-size: Type.title-small;
+                font-weight: Type.medium;
+            }
+        }
+        Text {
+            text: @tr("Reading video pages needs yt-dlp, a free program (about 18 MB). Sağanak downloads it from its official release and checks its signature before using it.");
+            color: Theme.on-secondary-container;
+            font-size: Type.body-medium;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            Button {
+                kind: ButtonKind.filled;
+                has-icon: true;
+                icon: Icons.download-o;
+                text: AddState.helper-busy ? @tr("Installing…") : @tr("Install yt-dlp");
+                enabled: !AddState.helper-busy;
+                clicked => { AddState.install-ytdlp(); }
+            }
+            if AddState.helper-busy: Spinner { y: (parent.height - self.height) / 2; }
+            Text {
+                text: AddState.helper-progress;
+                color: Theme.on-secondary-container;
+                font-size: Type.body-small;
+                vertical-alignment: center;
+                wrap: word-wrap;
+            }
         }
     }
 }
@@ -459,7 +583,7 @@ component Advanced inherits VerticalLayout {
         min-lines-height: 44px;
         edited => { AddState.options-edited(); }
     }
-    if AddState.link-count <= 1 && AddState.probe-state != 4: TextField {
+    if AddState.link-count <= 1 && AddState.probe-state != 4 && AddState.probe-state != 5: TextField {
         label: @tr("Other sources (one link per line)");
         text <=> AddState.mirrors;
         placeholder: "https://mirror.example/file.iso";
@@ -479,7 +603,7 @@ component Advanced inherits VerticalLayout {
 export component AddDialog inherits Rectangle {
     width: 100%;
     height: 100%;
-    property <bool> blocked: AddState.link-count == 1 && AddState.probe-state == 3 && AddState.resume == 1 && !AddState.accept-no-resume;
+    property <bool> blocked: AddState.link-count == 1 && ((AddState.probe-state == 3 && AddState.resume == 1 && !AddState.accept-no-resume) || AddState.probe-state == 6);
     background: #00000052;
     TouchArea { }
     panel := Rectangle {
@@ -603,6 +727,14 @@ export component AddDialog inherits Rectangle {
                     picked => { AddState.quality-picked(); }
                 }
                 if AddState.link-count == 1 && AddState.probe-state == 4: StreamCard { }
+                if AddState.link-count == 1 && AddState.probe-state == 5: VideoCard { }
+                if AddState.link-count == 1 && AddState.probe-state == 5 && AddState.video-qualities.length > 0: Dropdown {
+                    label: @tr("Quality");
+                    options: AddState.video-qualities;
+                    current <=> AddState.video-quality;
+                    picked => { AddState.video-quality-picked(); }
+                }
+                if AddState.link-count == 1 && AddState.probe-state == 6: HelperCard { }
                 if AddState.link-count == 1: TextField {
                     label: @tr("File name");
                     text <=> AddState.file-name;

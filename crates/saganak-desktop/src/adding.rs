@@ -19,7 +19,10 @@ use saganak_stream::{Stream, VideoOption};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 mod output;
+mod video;
 mod zip;
+
+use output::strings;
 
 use crate::add::{self, Form, SingleReason};
 use crate::app::later;
@@ -30,6 +33,11 @@ enum Found {
     File(ProbeResult),
     Stream(ProbeResult, Box<Stream>),
     Failed(DownloadError),
+    /// A video page read with yt-dlp.
+    Video(Box<saganak_ytdlp::VideoInfo>),
+    VideoFailed(saganak_ytdlp::ExtractError),
+    /// A video page, but yt-dlp isn't installed.
+    NeedsYtdlp,
 }
 
 /// A download offered from outside the window: the browser extension or a dropped link.
@@ -93,6 +101,10 @@ struct State {
     verifying: Option<String>,
     /// A stopped download the single link looks like a fresh address for.
     refresh_for: Option<(DownloadId, String)>,
+    /// The video page read with yt-dlp, its qualities and the picked one.
+    video: Option<saganak_ytdlp::VideoInfo>,
+    video_choices: Vec<video::Choice>,
+    video_pick: usize,
 }
 
 impl Default for State {
@@ -119,6 +131,9 @@ impl Default for State {
             zip_on: Vec::new(),
             verifying: None,
             refresh_for: None,
+            video: None,
+            video_choices: Vec::new(),
+            video_pick: 0,
         }
     }
 }
@@ -284,6 +299,8 @@ impl AddView {
         s.probe = None;
         s.stream = None;
         s.refresh_for = None;
+        s.video = None;
+        s.video_choices.clear();
     }
 
     fn links(&self) -> Vec<String> {
@@ -363,6 +380,10 @@ impl AddView {
             subtitles: s.subtitles.clone(),
             output: self.output_spec(&a, &s),
             zip_pick: self.zip_pick(),
+            page: {
+                drop(s);
+                self.page_choice()
+            },
         }
     }
 
@@ -393,16 +414,30 @@ impl AddView {
         self.state.borrow_mut().refresh_for = matched.map(|d| (d.id, url.clone()));
         let service = self.service.clone();
         let url = url.clone();
+        let has_ytdlp = service.ytdlp().is_some();
+        let video_site = saganak_ytdlp::is_video_site(&url);
         self.rt.spawn(async move {
-            let found = match service.probe(&url, &options).await {
-                Err(e) => Found::Failed(e),
-                Ok(p) if add::is_stream_link(&p) => {
-                    match service.probe_stream(&p.final_url, &options, Some(&choice)).await {
-                        Ok(Some(stream)) => Found::Stream(p, Box::new(stream)),
-                        _ => Found::File(p),
+            let found = if video_site && has_ytdlp {
+                video::found(service.probe_page(&url, false).await)
+            } else if video_site {
+                Found::NeedsYtdlp
+            } else {
+                match service.probe(&url, &options).await {
+                    Ok(p) if has_ytdlp && p.mime_type.as_deref().is_some_and(|m| m.starts_with("text/html")) => {
+                        match video::found(service.probe_page(&url, false).await) {
+                            found @ Found::Video(_) => found,
+                            _ => Found::File(p),
+                        }
                     }
+                    Err(e) => Found::Failed(e),
+                    Ok(p) if add::is_stream_link(&p) => {
+                        match service.probe_stream(&p.final_url, &options, Some(&choice)).await {
+                            Ok(Some(stream)) => Found::Stream(p, Box::new(stream)),
+                            _ => Found::File(p),
+                        }
+                    }
+                    Ok(p) => Found::File(p),
                 }
-                Ok(p) => Found::File(p),
             };
             later(move |app| app.adding().found(generation, found, decimal));
         });
@@ -457,6 +492,19 @@ impl AddView {
                 self.state.borrow_mut().probe = Some(p);
                 a.set_probe_state(3);
             }
+            Found::Video(info) => {
+                self.show_video(&a, *info, decimal);
+                a.set_single_reason(0);
+                a.set_probe_state(5);
+            }
+            Found::VideoFailed(e) => {
+                a.set_probe_error_kind(0);
+                a.set_probe_code(0);
+                a.set_probe_error(self.video_error(&e).into());
+                a.set_challenge(false);
+                a.set_probe_state(2);
+            }
+            Found::NeedsYtdlp => a.set_probe_state(6),
             Found::Stream(p, stream) => {
                 self.take_identity(&a, &p);
                 self.show_stream(&a, &stream, decimal);
@@ -559,9 +607,16 @@ impl AddView {
     }
 
     fn refresh_picks(&self, a: &AddState<'_>, stream: &Stream) {
+        {
+            let s = self.state.borrow();
+            let audio_on = |name: &String| s.audio.as_ref().is_none_or(|on| on.contains(name));
+            a.set_audio(picks(stream.audio_options.iter().map(|n| (n.clone(), audio_on(n)))));
+        }
+        self.refresh_subtitle_picks(a);
+    }
+
+    fn refresh_subtitle_picks(&self, a: &AddState<'_>) {
         let s = self.state.borrow();
-        let audio_on = |name: &String| s.audio.as_ref().is_none_or(|on| on.contains(name));
-        a.set_audio(picks(stream.audio_options.iter().map(|n| (n.clone(), audio_on(n)))));
         a.set_subtitles(picks(s.subtitle_options.iter().enumerate().map(|(i, sub)| {
             let label = sub
                 .label
@@ -616,8 +671,10 @@ impl AddView {
                 s.subtitles.push(sub);
             }
         }
-        if let Some(stream) = self.state.borrow().stream.clone() {
-            self.refresh_picks(&w.global::<AddState>(), &stream);
+        let stream = self.state.borrow().stream.clone();
+        match stream {
+            Some(stream) => self.refresh_picks(&w.global::<AddState>(), &stream),
+            None => self.refresh_subtitle_picks(&w.global::<AddState>()),
         }
     }
 

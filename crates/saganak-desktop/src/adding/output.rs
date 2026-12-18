@@ -11,7 +11,7 @@ use crate::{AddState, capabilities};
 
 const BITRATES: [u32; 4] = [320, 256, 192, 128];
 
-fn strings(items: impl IntoIterator<Item = String>) -> ModelRc<SharedString> {
+pub(super) fn strings(items: impl IntoIterator<Item = String>) -> ModelRc<SharedString> {
     ModelRc::new(VecModel::from(
         items.into_iter().map(SharedString::from).collect::<Vec<_>>(),
     ))

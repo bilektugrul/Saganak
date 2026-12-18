@@ -137,6 +137,8 @@ pub struct Form {
     pub output: OutputSpec,
     /// A ZIP's entries to fetch on their own; empty for the whole file.
     pub zip_pick: Vec<String>,
+    /// For a video page read with yt-dlp: the formats picked.
+    pub page: Option<saganak_domain::request::PageSource>,
 }
 
 impl Form {
@@ -180,6 +182,7 @@ impl Form {
             subtitles: Vec::new(),
             output: OutputSpec::default(),
             zip_pick: Vec::new(),
+            page: None,
         }
     }
 
@@ -307,7 +310,12 @@ impl Form {
                         d.file_name = d.output.file_name(&files::sanitize(&self.file_name, "download"));
                         d.user_named = true;
                     }
-                    if let Some(p) = probe {
+                    if let Some(page) = &self.page {
+                        d.page = Some(page.clone());
+                        if !d.user_named {
+                            d.file_name = d.output.file_name(&files::sanitize(&self.file_name, "video"));
+                        }
+                    } else if let Some(p) = probe {
                         self.apply_probe(&mut d, p, stream);
                     }
                     d.zip_pick.clone_from(&self.zip_pick);

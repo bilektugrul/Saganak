@@ -753,6 +753,8 @@ impl Presenter {
         bind!(a, on, on_checksum_edited, |p| p.adding.checksum_edited());
         bind!(a, on, on_paste, |p| p.adding.paste(p.decimal()));
         bind!(a, on, on_retry, |p| p.adding.options_edited(p.decimal()));
+        bind!(a, on, on_video_quality_picked, |p| p.adding.video_quality_picked());
+        bind!(a, on, on_install_ytdlp, |p| p.adding.install_ytdlp(p.decimal()));
         bind!(a, on, on_diagnose, |p| {
             if let Some((url, options)) = p.adding.probe_target() {
                 p.open_diagnose(url, options);

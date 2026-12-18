@@ -389,6 +389,52 @@ fn render_add(app: &AppWindow, window: &MinimalSoftwareWindow) {
         .into(),
     );
     save(window, "add-error-small.png", 700, 760);
+    render_video(&a, window);
+}
+
+fn render_video(a: &AddState<'_>, window: &MinimalSoftwareWindow) {
+    let picks = |names: &[(&str, bool)]| {
+        ModelRc::new(VecModel::from(
+            names
+                .iter()
+                .map(|(t, c)| Pick {
+                    text: (*t).into(),
+                    checked: *c,
+                })
+                .collect::<Vec<_>>(),
+        ))
+    };
+    a.set_text("https://www.youtube.com/watch?v=jNQXAC9IVRw".into());
+    a.set_probe_state(5);
+    a.set_video_title("Me at the zoo".into());
+    a.set_video_channel("jawed".into());
+    a.set_video_site("Youtube".into());
+    a.set_video_duration("19 sn".into());
+    a.set_video_chapters(3);
+    a.set_video_separate(true);
+    a.set_can_mux(true);
+    let qualities: Vec<slint::SharedString> = [
+        "Önerilen · 1080p60 · VP9 · Opus 160 kbps · 245 MB".into(),
+        "En uyumlu · 1080p60 · H.264 · AAC 130 kbps · 260 MB".into(),
+        "720p60 · VP9 · Opus 160 kbps · 140 MB".into(),
+        "Yalnız ses · Opus 160 kbps · 12,1 MB".into(),
+    ]
+    .into();
+    a.set_video_qualities(ModelRc::new(VecModel::from(qualities)));
+    a.set_video_quality(0);
+    a.set_subtitles(picks(&[
+        ("English", true),
+        ("Deutsch", false),
+        ("Türkçe (otomatik)", false),
+    ]));
+    a.set_file_name("Me at the zoo.mp4".into());
+    save(window, "add-video.png", 640, 900);
+    a.set_probe_state(6);
+    a.set_helper_busy(true);
+    a.set_helper_progress("7,2 MB / 18,1 MB".into());
+    save(window, "add-video-helper.png", 640, 760);
+    a.set_helper_busy(false);
+    a.set_helper_progress(slint::SharedString::new());
 }
 
 fn render_detail_log(app: &AppWindow, window: &MinimalSoftwareWindow) {
