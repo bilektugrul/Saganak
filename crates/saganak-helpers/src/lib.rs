@@ -1,6 +1,7 @@
 //! Finding, checking and installing the helper programs videos need (yt-dlp, Node.js).
 
 pub mod asset;
+pub mod channel;
 pub mod install;
 pub mod locate;
 pub mod process;
@@ -8,6 +9,7 @@ pub mod unpack;
 pub mod verify;
 
 pub use asset::Helper;
+pub use channel::Channel;
 pub use locate::{Found, Source};
 
 /// yt-dlp's release signing key, from its repository's `public.key`.

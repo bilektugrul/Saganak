@@ -4,9 +4,11 @@
 use std::path::{Path, PathBuf};
 
 use crate::asset::Helper;
+use crate::channel::Channel;
 
 const CURRENT: &str = "current";
 const PREVIOUS: &str = "previous";
+const CHANNEL: &str = "channel";
 
 fn root(helpers: &Path, helper: Helper) -> PathBuf {
     helpers.join(helper.id())
@@ -55,6 +57,50 @@ fn safe_version(version: &str) -> bool {
 /// Moves the checked `program` file in as `version` and makes it the one in use; the one in use until now stays
 /// as the previous one, and older ones are removed. Returns the installed program.
 pub fn install(helpers: &Path, helper: Helper, version: &str, program: &Path) -> std::io::Result<PathBuf> {
+    install_from(helpers, helper, None, version, program)
+}
+
+/// The channel the own copy in use came from; `None` for one installed before channels were noted.
+pub fn current_channel(helpers: &Path, helper: Helper) -> Option<Channel> {
+    let dir = root(helpers, helper);
+    let version = read_marker(&dir, CURRENT)?;
+    let text = std::fs::read_to_string(dir.join(version).join(CHANNEL)).ok()?;
+    Channel::from_id(text.trim())
+}
+
+/// Removes Sağanak's own copies of `helper`.
+pub fn uninstall(helpers: &Path, helper: Helper) -> std::io::Result<()> {
+    match std::fs::remove_dir_all(root(helpers, helper)) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
+}
+
+/// The bytes the own copies take on disk.
+pub fn disk_usage(helpers: &Path) -> u64 {
+    fn walk(dir: &Path) -> u64 {
+        std::fs::read_dir(dir).map_or(0, |entries| {
+            entries
+                .flatten()
+                .map(|e| match e.metadata() {
+                    Ok(m) if m.is_dir() => walk(&e.path()),
+                    Ok(m) => m.len(),
+                    Err(_) => 0,
+                })
+                .sum()
+        })
+    }
+    walk(helpers)
+}
+
+/// Like [`install`], noting the channel the version came from.
+pub fn install_from(
+    helpers: &Path,
+    helper: Helper,
+    channel: Option<Channel>,
+    version: &str,
+    program: &Path,
+) -> std::io::Result<PathBuf> {
     if !safe_version(version) {
         return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "bad version"));
     }
@@ -66,6 +112,9 @@ pub fn install(helpers: &Path, helper: Helper, version: &str, program: &Path) ->
         let _ = std::fs::remove_file(program);
     }
     make_executable(&target)?;
+    if let (Some(channel), Some(folder)) = (channel, target.parent()) {
+        std::fs::write(folder.join(CHANNEL), channel.id())?;
+    }
     let before = read_marker(&dir, CURRENT).filter(|v| v != version);
     write_marker(&dir, CURRENT, version)?;
     match &before {
@@ -158,6 +207,27 @@ mod tests {
             "b"
         );
         assert_eq!(previous(&helpers, Helper::YtDlp).unwrap().0, "2026.12.12");
+    }
+
+    #[test]
+    fn notes_the_channel_and_removes_everything() {
+        let dir = tempfile::tempdir().unwrap();
+        let helpers = dir.path().join("helpers");
+        install(&helpers, Helper::YtDlp, "2026.12.12", &staged(dir.path(), "a")).unwrap();
+        assert_eq!(current_channel(&helpers, Helper::YtDlp), None);
+        install_from(
+            &helpers,
+            Helper::YtDlp,
+            Some(Channel::Nightly),
+            "2026.12.17.232812",
+            &staged(dir.path(), "b"),
+        )
+        .unwrap();
+        assert_eq!(current_channel(&helpers, Helper::YtDlp), Some(Channel::Nightly));
+        assert!(disk_usage(&helpers) >= 2);
+        uninstall(&helpers, Helper::YtDlp).unwrap();
+        assert!(current(&helpers, Helper::YtDlp).is_none());
+        uninstall(&helpers, Helper::YtDlp).unwrap();
     }
 
     #[test]
