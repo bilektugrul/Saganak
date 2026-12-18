@@ -528,15 +528,19 @@ impl Inner {
         let saved = StreamProgress::decode_all(d.progress_state.as_deref()?)?;
         d.part_ref.as_ref()?;
         let can_mux = self.platform.ffmpeg().is_some();
-        let mut stream = saganak_stream::load_stream(
-            &self.client(),
-            d.request_url(),
-            &d.options,
-            can_mux,
-            &stream_choice(d.stream.as_ref()),
-        )
-        .await
-        .ok()??;
+        let mut stream = if d.page.is_some() {
+            self.page_stream(&d).await.ok()?.0
+        } else {
+            saganak_stream::load_stream(
+                &self.client(),
+                d.request_url(),
+                &d.options,
+                can_mux,
+                &stream_choice(d.stream.as_ref()),
+            )
+            .await
+            .ok()??
+        };
         clip_stream(&mut stream, &d);
         if stream.tracks().count() != saved.len() {
             return None;

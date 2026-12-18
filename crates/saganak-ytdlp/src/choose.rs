@@ -120,13 +120,13 @@ fn fits(f: &Format, pref: &Preference) -> bool {
 }
 
 /// Whether video `v` is a better pick than muxed `m`: one within the height limit beats one over it; within it
-/// the taller wins, over it the shorter.
+/// the taller wins (separate video and sound on a tie, as they are better copies), over it the shorter.
 fn video_beats(v: &Format, m: &Format, pref: &Preference) -> bool {
     let (hv, hm) = (v.height.unwrap_or(0), m.height.unwrap_or(0));
     match (fits(v, pref), fits(m, pref)) {
         (true, false) => true,
         (false, true) => false,
-        (true, true) => hv > hm,
+        (true, true) => hv >= hm,
         (false, false) => hv < hm,
     }
 }

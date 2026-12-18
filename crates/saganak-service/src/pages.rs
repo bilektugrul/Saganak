@@ -1,0 +1,217 @@
+//! Video pages read with yt-dlp: finding the program, reading a page, and turning a saved choice back into a
+//! stream each time the download starts (the format addresses expire).
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use saganak_domain::download::Download;
+use saganak_domain::request::{PageSource, RequestOptions};
+use saganak_domain::settings::ProxyMode;
+use saganak_engine::now_ms;
+use saganak_helpers::{Found, Helper, locate};
+use saganak_net::DownloadError;
+use saganak_net::tunnel::Tunnel;
+use saganak_stream::{Stream, Subtitle};
+use saganak_ytdlp::choose::{Preference, Selection, find_again};
+use saganak_ytdlp::{ExtractError, Extractor, Page, ProbeOptions, VideoInfo};
+
+use crate::service::{DownloadService, Inner, lock, proxy_for};
+
+/// How long a page read before adding stays good for starting the download.
+const FRESH_MS: i64 = 10 * 60 * 1000;
+
+/// The saved choice for `selection`, with the subtitle languages to fetch.
+pub fn page_source(selection: &Selection<'_>, subtitles: Vec<String>) -> PageSource {
+    PageSource {
+        video: selection.main.id.clone(),
+        audio: selection.audio.iter().map(|a| a.id.clone()).collect(),
+        subtitles,
+        height: selection.main.height,
+        vcodec: selection.main.vcodec.clone(),
+    }
+}
+
+fn to_download_error(e: ExtractError) -> DownloadError {
+    match e {
+        ExtractError::Network(_) | ExtractError::Timeout | ExtractError::RateLimited => {
+            DownloadError::network(e.to_string(), saganak_net::NetCause::Other)
+        }
+        other => DownloadError::Http {
+            code: 0,
+            message: other.to_string(),
+        },
+    }
+}
+
+impl Inner {
+    fn helpers_dir(&self) -> PathBuf {
+        self.platform
+            .helpers_dir()
+            .unwrap_or_else(|| self.platform.cache_dir().join("helpers"))
+    }
+
+    pub(crate) fn find_helper(&self, helper: Helper) -> Option<Found> {
+        let settings = self.settings();
+        let chosen = match helper {
+            Helper::YtDlp => settings.ytdlp_path.clone(),
+            Helper::Node => settings.node_path.clone(),
+        };
+        locate::find(helper, chosen.as_deref().map(std::path::Path::new), &self.helpers_dir())
+    }
+
+    fn extractor(&self) -> Result<Arc<Extractor>, ExtractError> {
+        let found = self
+            .find_helper(Helper::YtDlp)
+            .ok_or_else(|| ExtractError::Program("yt-dlp is not installed".into()))?;
+        let mut slot = lock(&self.extractor);
+        match slot.as_ref() {
+            Some(e) if e.program() == found.path => Ok(Arc::clone(e)),
+            _ => {
+                let e = Arc::new(Extractor::new(found.path));
+                *slot = Some(Arc::clone(&e));
+                Ok(e)
+            }
+        }
+    }
+
+    /// The options for reading `url`, and the local proxy they point to while it lives.
+    async fn probe_options(&self, url: &str, playlist: bool) -> (ProbeOptions, Option<Tunnel>) {
+        let settings = self.settings();
+        let mut options = ProbeOptions {
+            playlist,
+            playlist_limit: playlist.then_some(1000),
+            js_runtime: self.find_helper(Helper::Node).map(|n| n.path),
+            use_config: settings.ytdlp_use_config,
+            ..ProbeOptions::default()
+        };
+        let user_proxy = match settings.proxy_mode {
+            ProxyMode::Direct => None,
+            _ => match proxy_for(&settings, self.platform.as_ref()) {
+                saganak_net::ProxyChoice::Fixed(p) => Some(p),
+                saganak_net::ProxyChoice::Lookup(f) => f(url),
+                _ => None,
+            },
+        };
+        if let Some(proxy) = user_proxy {
+            options.proxy = Some(proxy);
+            return (options, None);
+        }
+        let client = self.client();
+        match Tunnel::start(client.resolver(), client.config().local_address).await {
+            Ok(tunnel) => {
+                options.proxy = Some(tunnel.proxy_url());
+                (options, Some(tunnel))
+            }
+            Err(_) => (options, None),
+        }
+    }
+
+    pub(crate) async fn probe_page(&self, url: &str, playlist: bool, fresh: bool) -> Result<Page, ExtractError> {
+        let extractor = self.extractor()?;
+        if fresh {
+            extractor.forget(url);
+        }
+        let (options, _tunnel) = self.probe_options(url, playlist).await;
+        extractor.probe(url, &options).await
+    }
+
+    /// The stream for a download made from a video page, read anew, and the request options its formats need.
+    pub(crate) async fn page_stream(&self, d: &Download) -> Result<(Stream, RequestOptions), DownloadError> {
+        let source = d
+            .page
+            .as_ref()
+            .ok_or_else(|| DownloadError::Unknown("not a video page".into()))?;
+        let fresh = d.failure.is_some() || now_ms() - d.created_at > FRESH_MS;
+        let page = self.probe_page(&d.url, false, fresh).await.map_err(to_download_error)?;
+        let Page::Video(info) = page else {
+            return Err(DownloadError::Unknown("the page is a list, not a video".into()));
+        };
+        let unavailable = || DownloadError::Http {
+            code: 0,
+            message: "the chosen format is no longer offered".into(),
+        };
+        let video =
+            find_again(&info, &source.video, source.height, source.vcodec.as_deref()).ok_or_else(unavailable)?;
+        let audio = source
+            .audio
+            .iter()
+            .map(|id| find_again(&info, id, None, None).ok_or_else(unavailable))
+            .collect::<Result<Vec<_>, _>>()?;
+        let mut headers: BTreeMap<String, String> = BTreeMap::new();
+        for f in std::iter::once(video).chain(audio.iter().copied()) {
+            headers.extend(f.headers.clone());
+        }
+        let mut request = d.options.clone();
+        if let Some(ua) = headers.remove("User-Agent") {
+            request.user_agent = Some(ua);
+        }
+        request.headers.extend(headers);
+        let subtitles = subtitles_for(&info, &source.subtitles);
+        let can_mux = self.platform.ffmpeg().is_some();
+        let stream = saganak_ytdlp::stream::build(
+            &self.client(),
+            video,
+            &audio,
+            subtitles,
+            info.duration,
+            &request,
+            can_mux,
+        )
+        .await?;
+        Ok((stream, request))
+    }
+}
+
+fn subtitles_for(info: &VideoInfo, languages: &[String]) -> Vec<Subtitle> {
+    languages
+        .iter()
+        .filter_map(|lang| {
+            let track = info
+                .subtitles
+                .iter()
+                .filter(|t| &t.language == lang)
+                .min_by_key(|t| t.automatic)?;
+            Some(Subtitle {
+                url: track.best()?.url.clone(),
+                label: track.name.clone(),
+                language: Some(lang.clone()),
+                is_default: false,
+            })
+        })
+        .collect()
+}
+
+impl DownloadService {
+    /// The yt-dlp in use, if there is one.
+    pub fn ytdlp(&self) -> Option<Found> {
+        self.inner.find_helper(Helper::YtDlp)
+    }
+
+    /// The Node.js yt-dlp runs site scripts with, if there is one.
+    pub fn node(&self) -> Option<Found> {
+        self.inner.find_helper(Helper::Node)
+    }
+
+    /// Where Sağanak keeps its own copies of yt-dlp and Node.js.
+    pub fn helpers_dir(&self) -> PathBuf {
+        self.inner.helpers_dir()
+    }
+
+    /// What to pick from a video page by default, by the settings.
+    pub fn video_preference(&self, audio_only: bool) -> Preference {
+        let settings = self.inner.settings();
+        Preference {
+            max_height: (settings.video_max_height > 0).then_some(settings.video_max_height),
+            compatible: settings.video_compatible,
+            audio_language: Some(settings.video_audio_language.trim().to_owned()).filter(|l| !l.is_empty()),
+            can_mux: self.inner.platform.ffmpeg().is_some(),
+            audio_only,
+        }
+    }
+
+    /// What `url` holds: one video with its formats, or (with `playlist`) a list of videos.
+    pub async fn probe_page(&self, url: &str, playlist: bool) -> Result<Page, ExtractError> {
+        self.inner.probe_page(url, playlist, false).await
+    }
+}

@@ -485,15 +485,22 @@ impl Inner {
 
     /// Reads the link as an HLS or DASH playlist when it may be one.
     async fn detect_stream(&self, d: Download) -> Result<(Download, Option<Stream>), DownloadError> {
-        if !may_be_stream(&d) {
-            return Ok((d, None));
-        }
-        let can_mux = self.platform.ffmpeg().is_some();
-        let choice = stream_choice(d.stream.as_ref());
-        let Some(mut stream) =
-            saganak_stream::load_stream(&self.client(), d.request_url(), &d.options, can_mux, &choice).await?
-        else {
-            return Ok((d, None));
+        let (d, mut stream) = if d.page.is_some() {
+            let (stream, request) = self.page_stream(&d).await?;
+            let d = self.repo.update(d.id, |d| d.options = request).unwrap_or(d);
+            (d, stream)
+        } else {
+            if !may_be_stream(&d) {
+                return Ok((d, None));
+            }
+            let can_mux = self.platform.ffmpeg().is_some();
+            let choice = stream_choice(d.stream.as_ref());
+            let Some(stream) =
+                saganak_stream::load_stream(&self.client(), d.request_url(), &d.options, can_mux, &choice).await?
+            else {
+                return Ok((d, None));
+            };
+            (d, stream)
         };
         if !stream.is_live() {
             clip_stream(&mut stream, &d);

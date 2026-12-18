@@ -187,6 +187,11 @@ pub trait Platform: Send + Sync {
     /// Where working files go when downloads aren't plain files.
     fn cache_dir(&self) -> PathBuf;
 
+    /// Where Sağanak keeps its own helper programs (yt-dlp, Node.js); under the cache folder when `None`.
+    fn helpers_dir(&self) -> Option<PathBuf> {
+        None
+    }
+
     /// The platform's name ("Windows", "Android"); picks the default browser identity.
     fn name(&self) -> &str;
 

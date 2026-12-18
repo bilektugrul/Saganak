@@ -5850,6 +5850,7 @@ dependencies = [
  "saganak-store",
  "saganak-stream",
  "saganak-testkit",
+ "saganak-ytdlp",
  "serde",
  "serde_json",
  "sha1",

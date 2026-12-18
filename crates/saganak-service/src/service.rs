@@ -88,6 +88,7 @@ pub(crate) struct Inner {
     timers: Mutex<HashMap<DownloadId, AbortHandle>>,
     closing: AtomicBool,
     when_done: Mutex<WhenDone>,
+    pub(crate) extractor: Mutex<Option<Arc<saganak_ytdlp::Extractor>>>,
 }
 
 /// Queue, concurrency, retries, waiting for the network and scheduling. Each running download is its own task; the
@@ -114,7 +115,7 @@ fn client_for(settings: &Settings, platform: &dyn Platform) -> Result<HttpClient
     })
 }
 
-fn proxy_for(settings: &Settings, platform: &dyn Platform) -> ProxyChoice {
+pub(crate) fn proxy_for(settings: &Settings, platform: &dyn Platform) -> ProxyChoice {
     match settings.proxy_mode {
         ProxyMode::System => platform
             .proxy_lookup(None)
@@ -239,6 +240,7 @@ impl DownloadService {
             stream_views: Mutex::default(),
             timers: Mutex::default(),
             closing: AtomicBool::new(false),
+            extractor: Mutex::default(),
             log,
         });
         let resume = inner.settings().auto_resume;

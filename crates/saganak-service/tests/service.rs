@@ -1164,3 +1164,37 @@ async fn records_a_live_broadcast_until_paused_and_keeps_it() {
         "{log}"
     );
 }
+
+#[tokio::test]
+#[ignore = "needs yt-dlp (SAGANAK_YTDLP), ffmpeg on PATH and the internet"]
+async fn downloads_a_youtube_video_from_its_page() {
+    let program = std::env::var("SAGANAK_YTDLP").expect("SAGANAK_YTDLP");
+    let ffmpeg = saganak_helpers::locate::on_path("ffmpeg").expect("ffmpeg on PATH");
+    let dir = tempfile::tempdir().unwrap();
+    let app = start_with(dir.path(), ONLINE, Some(ffmpeg), |s| s.ytdlp_path = Some(program));
+    let url = "https://www.youtube.com/watch?v=jNQXAC9IVRw";
+    let saganak_ytdlp::Page::Video(info) = app.service.probe_page(url, false).await.unwrap() else {
+        panic!("a video")
+    };
+    let selection = saganak_ytdlp::choose::choose(&info, &app.service.video_preference(false)).unwrap();
+    assert_eq!(selection.audio.len(), 1, "separate video and sound");
+    let mut d = item(url, &info.title, &dir.path().join("out"));
+    d.page = Some(saganak_service::page_source(&selection, vec!["en".into()]));
+    let id = app.service.enqueue(vec![d])[0].id;
+    let done = wait_status(&app, id, Status::Completed).await;
+    let file = PathBuf::from(done.file_ref.unwrap());
+    let size = std::fs::metadata(&file).unwrap().len();
+    assert!(size > 200_000, "{} is {size} bytes", file.display());
+    assert!(done.options.user_agent.is_some(), "the format's identity is kept");
+    if let Some(ffprobe) = saganak_helpers::locate::on_path("ffprobe") {
+        let out = std::process::Command::new(ffprobe)
+            .args(["-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0"])
+            .arg(&file)
+            .output()
+            .unwrap();
+        let kinds = String::from_utf8_lossy(&out.stdout);
+        for kind in ["video", "audio", "subtitle"] {
+            assert!(kinds.lines().any(|l| l.trim() == kind), "no {kind} track: {kinds}");
+        }
+    }
+}
