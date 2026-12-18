@@ -176,12 +176,6 @@
   "downloadSelected": {
     "message": "Download selected"
   },
-  "deepTitle": {
-    "message": "Also scan linked pages"
-  },
-  "deepStop": {
-    "message": "Stop deep scan"
-  },
   "deepFound": {
     "message": " · $1 new items"
   },
@@ -235,26 +229,11 @@
   "skippedStreams": {
     "message": "$1 · $2 streams can't be downloaded (DRM, live or with Firefox)"
   },
-  "popupScroll": {
-    "message": "Scan while scrolling the page"
-  },
-  "popupExpand": {
-    "message": "Open in a full page"
-  },
-  "popupRescan": {
-    "message": "Scan again"
-  },
-  "popupOptions": {
-    "message": "Settings"
-  },
   "popupLink": {
     "message": "Paste a link: sent to Sağanak with its cookies"
   },
   "popupSend": {
     "message": "Send"
-  },
-  "popupOverlay": {
-    "message": "\"Download with Sağanak\" button over items on the page"
   },
   "popupSearch": {
     "message": "Search by name, address or domain"
@@ -274,17 +253,8 @@
   "popupEmpty": {
     "message": "Nothing downloadable was found on this page. Try scanning while scrolling the page."
   },
-  "installMissing": {
-    "message": "Sağanak isn't installed or its Firefox connection is broken."
-  },
   "installDownload": {
     "message": "Download Sağanak"
-  },
-  "installRepair": {
-    "message": "; if it's installed, use Settings → About → \"Repair Firefox connection\" in the app."
-  },
-  "copyLinks": {
-    "message": "Copy links"
   },
   "optTakeoverTitle": {
     "message": "Taking over downloads"
@@ -488,5 +458,95 @@
         "content": "$1"
       }
     }
+  },
+  "moreTitle": {
+    "message": "More"
+  },
+  "menuPasteLink": {
+    "message": "Paste a link…"
+  },
+  "menuRescan": {
+    "message": "Scan the page again"
+  },
+  "menuDeep": {
+    "message": "Deep scan (follow links)"
+  },
+  "menuDeepStop": {
+    "message": "Stop the deep scan"
+  },
+  "menuScroll": {
+    "message": "Scroll to the end of the page"
+  },
+  "menuExpand": {
+    "message": "Open in a larger view"
+  },
+  "menuOpenInApp": {
+    "message": "Open the page in Sağanak"
+  },
+  "menuOverlayTab": {
+    "message": "Download button in this tab"
+  },
+  "menuOverlaySite": {
+    "message": "Never on $1"
+  },
+  "menuSettings": {
+    "message": "Settings"
+  },
+  "closeLink": {
+    "message": "Close"
+  },
+  "deepCancel": {
+    "message": "Stop"
+  },
+  "filterTitle": {
+    "message": "Filter"
+  },
+  "emptyHint": {
+    "message": "Play a video and it shows up here."
+  },
+  "emptyRescan": {
+    "message": "Scan again"
+  },
+  "emptyDeep": {
+    "message": "Deep scan"
+  },
+  "noAppBanner": {
+    "message": "The Sağanak app wasn’t found, so the browser downloaded the plain files."
+  },
+  "qualityLabel": {
+    "message": "Quality"
+  },
+  "showMore": {
+    "message": "Show $1 more"
+  },
+  "badgeDrm": {
+    "message": "DRM"
+  },
+  "badgeEncrypted": {
+    "message": "Encrypted"
+  },
+  "badgePlaying": {
+    "message": "Playing"
+  },
+  "rowCopy": {
+    "message": "Copy link"
+  },
+  "rowDownload": {
+    "message": "Download"
+  },
+  "selectHint": {
+    "message": "Click items to select them"
+  },
+  "copyN": {
+    "message": "Copy $1 links"
+  },
+  "copyAll": {
+    "message": "Copy all links"
+  },
+  "scrolling": {
+    "message": "Scrolling the page…"
+  },
+  "openedInApp": {
+    "message": "Opened in Sağanak"
   }
 }

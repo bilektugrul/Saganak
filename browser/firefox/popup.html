@@ -5,71 +5,90 @@
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <header>
+  <header class="bar">
+    <img class="logo" src="icons/icon-32.png" alt="">
     <div class="title">
       <h1>Sağanak</h1>
       <span id="page" class="muted"></span>
     </div>
-    <div class="actions">
-      <button id="scroll" class="icon" data-i18n-title="popupScroll">⇣</button>
-      <button id="deep" class="icon" data-i18n-title="deepTitle">⇶</button>
-      <button id="expand" class="icon" data-i18n-title="popupExpand">⤢</button>
-      <button id="rescan" class="icon" data-i18n-title="popupRescan">↻</button>
-      <button id="options" class="icon" data-i18n-title="popupOptions">⚙</button>
+    <div class="menu-wrap">
+      <button id="more" class="icon-btn" type="button" aria-haspopup="menu" aria-expanded="false" data-icon="more" data-i18n-title="moreTitle" data-i18n-aria="moreTitle"></button>
+      <div id="menu" class="menu" role="menu" hidden>
+        <button type="button" role="menuitem" id="mLink" data-icon="link" data-i18n="menuPasteLink"></button>
+        <button type="button" role="menuitem" id="mRescan" data-icon="refresh" data-i18n="menuRescan"></button>
+        <button type="button" role="menuitem" id="mDeep" data-icon="layers"><span data-i18n="menuDeep"></span></button>
+        <button type="button" role="menuitem" id="mScroll" data-icon="scroll" data-i18n="menuScroll"></button>
+        <button type="button" role="menuitem" id="mExpand" data-icon="expand" data-i18n="menuExpand"></button>
+        <button type="button" role="menuitem" id="mOpenApp" data-icon="app" data-i18n="menuOpenInApp"></button>
+        <hr>
+        <button type="button" role="menuitemcheckbox" id="mOverlay" aria-checked="false"><span class="tick" aria-hidden="true"></span><span data-i18n="menuOverlayTab"></span></button>
+        <button type="button" role="menuitemcheckbox" id="mBlock" aria-checked="false"><span class="tick" aria-hidden="true"></span><span id="mBlockText"></span></button>
+        <hr>
+        <button type="button" role="menuitem" id="mOptions" data-icon="settings" data-i18n="menuSettings"></button>
+      </div>
     </div>
   </header>
 
-  <form id="linkForm" class="link">
+  <form id="linkForm" class="link" hidden>
     <input id="link" type="url" data-i18n-placeholder="popupLink" required>
     <button id="sendLink" class="tonal" type="submit" data-i18n="popupSend"></button>
+    <button id="closeLink" class="icon-btn small" type="button" data-icon="close" data-icon-size="18" data-i18n-title="closeLink" data-i18n-aria="closeLink"></button>
   </form>
-  <p id="linkStatus" class="link-status muted" hidden></p>
 
-  <label class="overlay-toggle"><input id="overlay" type="checkbox"> <span data-i18n="popupOverlay"></span></label>
+  <div id="deepStatus" class="deep" hidden>
+    <div class="progress"><div id="deepBar"></div></div>
+    <span id="deepText" class="muted"></span>
+    <button id="deepStop" class="text-btn" type="button" data-i18n="deepCancel"></button>
+  </div>
 
-  <nav id="kinds"></nav>
+  <nav id="kinds" aria-label=""></nav>
 
-  <section class="filters">
-    <input id="search" type="search" data-i18n-placeholder="popupSearch">
-    <label><span data-i18n="popupMinSize"></span>
-      <select id="minSize">
-        <option value="0" data-i18n="anySize"></option>
-        <option value="102400">100 KB</option>
-        <option value="1048576">1 MB</option>
-        <option value="10485760">10 MB</option>
-        <option value="104857600">100 MB</option>
-      </select>
+  <div class="searchrow">
+    <label class="search" data-icon="search" data-icon-size="18">
+      <input id="search" type="search" data-i18n-placeholder="popupSearch" data-i18n-aria="popupSearch">
     </label>
-    <label><span data-i18n="resolution"></span>
-      <select id="minDim">
-        <option value="0" data-i18n="allSizes"></option>
-        <option value="200">200 px</option>
-        <option value="500">500 px</option>
-        <option value="1000">1000 px</option>
-      </select>
-    </label>
+    <button id="filterBtn" class="outlined" type="button" aria-expanded="false" aria-controls="filters" data-icon="tune" data-icon-size="18"><span data-i18n="filterTitle"></span><span id="filterCount" class="count" hidden></span></button>
+  </div>
+
+  <section id="filters" class="filters" hidden>
+    <div class="group"><span class="label" data-i18n="popupMinSize"></span><div id="sizeChips" class="chips"></div></div>
+    <div class="group"><span class="label" data-i18n="resolution"></span><div id="dimChips" class="chips"></div></div>
   </section>
 
-  <p id="deepStatus" class="deep muted" hidden></p>
-
-  <div class="selectbar">
+  <div class="listhead">
     <label><input id="all" type="checkbox"> <span id="summary"></span></label>
   </div>
 
   <ul id="list"></ul>
-  <p id="empty" class="empty" hidden data-i18n="popupEmpty"></p>
 
-  <p id="install" class="install" hidden><span data-i18n="installMissing"></span>
-    <a href="https://github.com/bilektugrul/Saganak/releases/latest" target="_blank" data-i18n="installDownload"></a><span data-i18n="installRepair"></span></p>
+  <div id="empty" class="empty" hidden>
+    <span class="big" data-icon="search" data-icon-size="36"></span>
+    <p data-i18n="popupEmpty"></p>
+    <p class="muted" data-i18n="emptyHint"></p>
+    <div class="row">
+      <button id="emptyRescan" class="tonal" type="button" data-i18n="emptyRescan"></button>
+      <button id="emptyDeep" class="outlined" type="button" data-i18n="emptyDeep"></button>
+    </div>
+  </div>
+
+  <div id="install" class="banner" hidden>
+    <span data-i18n="noAppBanner"></span>
+    <a href="https://github.com/bilektugrul/Saganak/releases/latest" target="_blank" data-i18n="installDownload"></a>
+  </div>
+
+  <p id="status" class="status" role="status" aria-live="polite"></p>
 
   <footer>
-    <button id="copy" class="tonal" data-i18n="copyLinks"></button>
-    <button id="phone" class="tonal" hidden data-i18n="menuPhone"></button>
-    <button id="download" class="filled" data-i18n="downloadSelected"></button>
+    <span id="selinfo" class="muted"></span>
+    <button id="copy" class="tonal" type="button" data-icon="copy" data-icon-size="18"><span id="copyText"></span></button>
+    <button id="phone" class="tonal" type="button" hidden data-icon="phone" data-icon-size="18"><span data-i18n="menuPhone"></span></button>
+    <button id="download" class="filled" type="button" data-icon="download" data-icon-size="18"><span id="downloadText"></span></button>
   </footer>
 
   <script src="common.js"></script>
   <script src="settings.js"></script>
+  <script src="icons.js"></script>
+  <script src="group.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

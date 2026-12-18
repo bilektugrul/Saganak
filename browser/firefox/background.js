@@ -343,6 +343,8 @@ function onMessage(msg, sender) {
       return overlayReady.then(() => !!sender.tab && overlayOn(sender.tab.id));
     case "overlay-options":
       return sender.tab ? overlayOptions(sender.tab.id, msg) : Promise.resolve([]);
+    case "collect-links":
+      return browser.tabs.get(msg.tabId).then(collectLinks, (e) => ({ ok: false, error: String(e) }));
     case "overlay-open-page":
       return sender.tab ? overlayOpenPage(sender.tab.id, msg) : Promise.resolve({ ok: false });
     case "open-options":

@@ -176,12 +176,6 @@
   "downloadSelected": {
     "message": "Seçilenleri indir"
   },
-  "deepTitle": {
-    "message": "Bağlantılı sayfaları da tara"
-  },
-  "deepStop": {
-    "message": "Derin taramayı durdur"
-  },
   "deepFound": {
     "message": " · $1 yeni öğe"
   },
@@ -235,26 +229,11 @@
   "skippedStreams": {
     "message": "$1 · $2 akış indirilemiyor (DRM, canlı yayın ya da Firefox ile)"
   },
-  "popupScroll": {
-    "message": "Sayfayı kaydırarak tara"
-  },
-  "popupExpand": {
-    "message": "Tam sayfada aç"
-  },
-  "popupRescan": {
-    "message": "Yeniden tara"
-  },
-  "popupOptions": {
-    "message": "Ayarlar"
-  },
   "popupLink": {
     "message": "Bağlantı yapıştır: çerezleriyle Sağanak'a gönderilir"
   },
   "popupSend": {
     "message": "Gönder"
-  },
-  "popupOverlay": {
-    "message": "Sayfadaki öğelerin üstünde \"Sağanak ile indir\" düğmesi"
   },
   "popupSearch": {
     "message": "Ad, adres ya da alan adında ara"
@@ -274,17 +253,8 @@
   "popupEmpty": {
     "message": "Bu sayfada indirilebilir bir şey bulunamadı. Sayfayı kaydırarak taramayı deneyin."
   },
-  "installMissing": {
-    "message": "Sağanak kurulu değil ya da Firefox bağlantısı bozuk."
-  },
   "installDownload": {
     "message": "Sağanak'ı indir"
-  },
-  "installRepair": {
-    "message": "; kuruluysa uygulamada Ayarlar → Hakkında → \"Firefox bağlantısını onar\"."
-  },
-  "copyLinks": {
-    "message": "Bağlantıları kopyala"
   },
   "optTakeoverTitle": {
     "message": "İndirmeleri devralma"
@@ -488,5 +458,95 @@
         "content": "$1"
       }
     }
+  },
+  "moreTitle": {
+    "message": "Diğer"
+  },
+  "menuPasteLink": {
+    "message": "Bağlantı yapıştır…"
+  },
+  "menuRescan": {
+    "message": "Sayfayı yeniden tara"
+  },
+  "menuDeep": {
+    "message": "Derin tara (bağlantıları izle)"
+  },
+  "menuDeepStop": {
+    "message": "Derin taramayı durdur"
+  },
+  "menuScroll": {
+    "message": "Sayfanın sonuna kadar kaydır"
+  },
+  "menuExpand": {
+    "message": "Geniş görünümde aç"
+  },
+  "menuOpenInApp": {
+    "message": "Sayfayı Sağanak’ta aç"
+  },
+  "menuOverlayTab": {
+    "message": "Bu sekmede indirme düğmesi"
+  },
+  "menuOverlaySite": {
+    "message": "$1 sitesinde asla"
+  },
+  "menuSettings": {
+    "message": "Ayarlar"
+  },
+  "closeLink": {
+    "message": "Kapat"
+  },
+  "deepCancel": {
+    "message": "Durdur"
+  },
+  "filterTitle": {
+    "message": "Filtre"
+  },
+  "emptyHint": {
+    "message": "Bir video oynatın, burada görünür."
+  },
+  "emptyRescan": {
+    "message": "Yeniden tara"
+  },
+  "emptyDeep": {
+    "message": "Derin tara"
+  },
+  "noAppBanner": {
+    "message": "Sağanak uygulaması bulunamadı; düz dosyaları tarayıcı indirdi."
+  },
+  "qualityLabel": {
+    "message": "Kalite"
+  },
+  "showMore": {
+    "message": "$1 tane daha göster"
+  },
+  "badgeDrm": {
+    "message": "DRM"
+  },
+  "badgeEncrypted": {
+    "message": "Şifreli"
+  },
+  "badgePlaying": {
+    "message": "Oynatılıyor"
+  },
+  "rowCopy": {
+    "message": "Bağlantıyı kopyala"
+  },
+  "rowDownload": {
+    "message": "İndir"
+  },
+  "selectHint": {
+    "message": "Seçmek için öğelere tıklayın"
+  },
+  "copyN": {
+    "message": "$1 bağlantıyı kopyala"
+  },
+  "copyAll": {
+    "message": "Tüm bağlantıları kopyala"
+  },
+  "scrolling": {
+    "message": "Sayfa kaydırılıyor…"
+  },
+  "openedInApp": {
+    "message": "Sağanak’ta açıldı"
   }
 }
