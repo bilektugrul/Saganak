@@ -224,6 +224,20 @@ pub struct Settings {
     pub queues: Vec<crate::queues::Queue>,
     /// Look for a newer Sağanak on GitHub at start.
     pub check_updates: bool,
+    /// The yt-dlp to use instead of Sağanak's own copy.
+    pub ytdlp_path: Option<String>,
+    /// The Node.js yt-dlp runs site scripts with, instead of Sağanak's own copy.
+    pub node_path: Option<String>,
+    /// Keep Sağanak's own yt-dlp up to date.
+    pub ytdlp_auto_update: bool,
+    /// Let yt-dlp read the user's own config files and plugins.
+    pub ytdlp_use_config: bool,
+    /// The highest video height to pick by default; 0 for the best there is.
+    pub video_max_height: u32,
+    /// Pick H.264 video with AAC sound when there is a choice, for players that know nothing else.
+    pub video_compatible: bool,
+    /// The sound language to pick when a video has several ("tr", "en"); empty for the original.
+    pub video_audio_language: String,
 }
 
 impl Default for Settings {
@@ -287,6 +301,13 @@ impl Default for Settings {
             site_rules: Vec::new(),
             queues: Vec::new(),
             check_updates: true,
+            ytdlp_path: None,
+            node_path: None,
+            ytdlp_auto_update: true,
+            ytdlp_use_config: false,
+            video_max_height: 0,
+            video_compatible: false,
+            video_audio_language: String::new(),
         }
     }
 }

@@ -189,6 +189,8 @@ pub struct Download {
     pub output: crate::output::OutputSpec,
     /// For a ZIP file: the entries to fetch and unpack, instead of the whole archive.
     pub zip_pick: Vec<String>,
+    /// For a video page read with yt-dlp: the formats to fetch.
+    pub page: Option<crate::request::PageSource>,
 }
 
 impl Download {
@@ -265,6 +267,7 @@ impl Download {
             queue: None,
             output: crate::output::OutputSpec::default(),
             zip_pick: Vec::new(),
+            page: None,
         }
     }
 

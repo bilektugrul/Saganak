@@ -73,6 +73,23 @@ impl StreamChoice {
     }
 }
 
+/// A video page read with yt-dlp: the formats chosen from it, looked up again by id each time the download
+/// starts, since their addresses expire. `height` and `vcodec` find the nearest format when the id is gone.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PageSource {
+    pub video: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub audio: Vec<String>,
+    /// Subtitle languages to fetch.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub subtitles: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub height: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub vcodec: Option<String>,
+}
+
 #[allow(clippy::trivially_copy_pass_by_ref)]
 fn is_zero(value: &u64) -> bool {
     *value == 0

@@ -1,5 +1,6 @@
 //! Reading video pages with yt-dlp: what a page holds, its formats, subtitles and chapters.
 
+pub mod choose;
 mod error;
 mod extractor;
 mod model;

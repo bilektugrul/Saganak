@@ -9,7 +9,7 @@ use saganak_domain::network::{NetType, NetworkRule};
 
 use crate::{Database, Result};
 
-const COLUMNS: [&str; 39] = [
+const COLUMNS: [&str; 40] = [
     "url",
     "final_url",
     "file_name",
@@ -49,6 +49,7 @@ const COLUMNS: [&str; 39] = [
     "own_folder",
     "output",
     "zip_pick",
+    "page",
 ];
 
 pub struct Downloads<'a> {
@@ -158,6 +159,7 @@ fn fields(d: &Download) -> Result<Vec<Box<dyn ToSql>>> {
     } else {
         Some(serde_json::to_string(&d.zip_pick)?)
     };
+    let page = d.page.as_ref().map(serde_json::to_string).transpose()?;
     let checksum = d.checksum.as_ref();
     let failure = d.failure.as_ref();
     Ok(vec![
@@ -200,6 +202,7 @@ fn fields(d: &Download) -> Result<Vec<Box<dyn ToSql>>> {
         Box::new(d.storage.own_folder),
         Box::new(output),
         Box::new(zip_pick),
+        Box::new(page),
     ])
 }
 
@@ -269,6 +272,7 @@ fn from_row(row: &Row<'_>) -> rusqlite::Result<Download> {
         queue: row.get(36)?,
         output: parse_json(row, 38)?.unwrap_or_default(),
         zip_pick: parse_json(row, 39)?.unwrap_or_default(),
+        page: parse_json(row, 40)?,
     })
 }
 
