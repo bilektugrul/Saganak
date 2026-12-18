@@ -1,4 +1,4 @@
-//! Runs against the real yt-dlp and YouTube: `SAGANAK_YTDLP=<path to yt-dlp> cargo test -p saganak-ytdlp --test real -- --ignored`.
+//! Runs against the real yt-dlp and `YouTube`: `SAGANAK_YTDLP=<path to yt-dlp> cargo test -p saganak-ytdlp --test real -- --ignored`.
 
 use saganak_domain::request::RequestOptions;
 use saganak_net::tunnel::Tunnel;
