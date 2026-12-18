@@ -548,5 +548,26 @@
   },
   "openedInApp": {
     "message": "Sağanak’ta açıldı"
+  },
+  "appRunning": {
+    "message": "Bağlı"
+  },
+  "appClosed": {
+    "message": "Kapalı"
+  },
+  "appMissing": {
+    "message": "Bulunamadı"
+  },
+  "appRunningHint": {
+    "message": "Sağanak uygulaması çalışıyor."
+  },
+  "appClosedHint": {
+    "message": "Sağanak uygulaması açık değil; indirme gönderince açılır."
+  },
+  "appMissingHint": {
+    "message": "Sağanak uygulaması ya da tarayıcı yardımcısı bulunamadı."
+  },
+  "appMissingBanner": {
+    "message": "Sağanak bulunamadı. Uygulamayı kurun ya da Sağanak’ta Ayarlar → Tarayıcı eklentisi → Tarayıcı bağlantısını onar’ı kullanın. O zamana kadar düz dosyaları tarayıcı indirir."
   }
 }

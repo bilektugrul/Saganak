@@ -89,6 +89,11 @@ button.icon-btn.small { width: 30px; height: 30px; }
 .logo { width: 26px; height: 26px; }
 .title { flex: 1; min-width: 0; }
 h1 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.2; }
+.app-state { display: inline-flex; align-items: center; gap: 5px; margin-left: 6px; font-size: 11.5px; font-weight: 500; color: var(--muted); vertical-align: 2px; }
+.app-state .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.app-state.running .dot { background: #2e9d5b; }
+.app-state.closed .dot { background: var(--warn); }
+.app-state.missing .dot { background: var(--error); }
 #page { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .menu-wrap { position: relative; }

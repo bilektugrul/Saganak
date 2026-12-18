@@ -343,6 +343,8 @@ function onMessage(msg, sender) {
       return overlayReady.then(() => !!sender.tab && overlayOn(sender.tab.id));
     case "overlay-options":
       return sender.tab ? overlayOptions(sender.tab.id, msg) : Promise.resolve([]);
+    case "app-status":
+      return appStatus(!!msg.fresh);
     case "collect-links":
       return browser.tabs.get(msg.tabId).then(collectLinks, (e) => ({ ok: false, error: String(e) }));
     case "overlay-open-page":
@@ -870,11 +872,35 @@ let appCapabilities = { value: null, at: 0 };
 async function capabilities() {
   if (await onAndroid) return { ffmpeg: false, containers: [], preciseCut: false };
   if (appCapabilities.value && Date.now() - appCapabilities.at < 5 * 60 * 1000) return appCapabilities.value;
-  try {
-    const res = await browser.runtime.sendNativeMessage(NATIVE_HOST, { type: "ping" });
-    if (res && res.capabilities) appCapabilities = { value: res.capabilities, at: Date.now() };
-  } catch (e) { /* app not reachable */ }
+  await appStatus(true);
   return appCapabilities.value;
+}
+
+/**
+ * Whether the app answers: "running", "closed" (the helper is there, the app isn't open; sending a download
+ * opens it) or "missing" (no helper). Remembered for the session so a popup doesn't wait for it.
+ */
+async function appStatus(fresh) {
+  if (!fresh) {
+    const { appStatus: saved } = await browser.storage.session.get("appStatus").catch(() => ({}));
+    if (saved && Date.now() - saved.at < 60 * 1000) return saved;
+  }
+  let status;
+  if (await onAndroid) {
+    const res = await phoneRequest(localTarget(await loadSettings()), "/ping").catch(() => null);
+    status = { state: res && res.ok ? "running" : "missing" };
+  } else {
+    try {
+      const res = await browser.runtime.sendNativeMessage(NATIVE_HOST, { type: "ping" });
+      if (res && res.capabilities) appCapabilities = { value: res.capabilities, at: Date.now() };
+      status = { state: res && res.ok ? "running" : "closed", version: (res && res.version) || null, accent: (res && res.accent) || null };
+    } catch (e) {
+      status = { state: "missing" };
+    }
+  }
+  status.at = Date.now();
+  browser.storage.session.set({ appStatus: status }).catch(() => {});
+  return status;
 }
 
 const AUDIO_FORMATS = [

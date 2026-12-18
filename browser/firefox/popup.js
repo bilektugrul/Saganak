@@ -451,7 +451,10 @@ async function sendDownload(items) {
   const head = res.via === "saganak" ? i18n("sentN", res.started)
     : res.via === "firefox" ? i18n("firefoxStarted", res.error, res.started)
     : i18n("nothingToDownload");
-  $("install").hidden = res.via !== "firefox";
+  if (res.via === "firefox") {
+    $("installText").textContent = i18n("noAppBanner");
+    $("install").hidden = false;
+  }
   say(res.skipped ? i18n("skippedStreams", head, res.skipped) : head);
   return res;
 }
@@ -477,6 +480,22 @@ function setChecked(el, on) {
   el.setAttribute("aria-checked", String(on));
 }
 
+function showAppStatus(s) {
+  if (!s) return;
+  const el = $("appState");
+  el.hidden = false;
+  el.className = `app-state ${s.state}`;
+  $("appStateText").textContent = i18n(s.state === "running" ? "appRunning" : s.state === "closed" ? "appClosed" : "appMissing");
+  el.title = i18n(s.state === "running" ? "appRunningHint" : s.state === "closed" ? "appClosedHint" : "appMissingHint") + (s.version ? ` (${s.version})` : "");
+  if (s.state === "missing" && $("install").hidden) {
+    $("installText").textContent = i18n("appMissingBanner");
+    $("install").hidden = false;
+  }
+  if (s.accent && /^#[0-9a-f]{6}$/i.test(s.accent) && !matchMedia("(prefers-color-scheme: dark)").matches) {
+    document.documentElement.style.setProperty("--primary", s.accent);
+  }
+}
+
 async function init() {
   const fromTab = Number(new URLSearchParams(location.search).get("tab"));
   if (fromTab) {
@@ -487,6 +506,10 @@ async function init() {
     const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
     state.tabId = tab.id;
   }
+  browser.runtime.sendMessage({ type: "app-status" }).then((s) => {
+    showAppStatus(s);
+    if (s && Date.now() - s.at > 5000) browser.runtime.sendMessage({ type: "app-status", fresh: true }).then(showAppStatus, () => {});
+  }, () => {});
   const android = await onAndroid;
   const settings = await loadSettings();
   state.minSize = SIZE_STEPS.includes(settings.popupMinSize) ? settings.popupMinSize : 0;

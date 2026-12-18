@@ -50,6 +50,15 @@ pub fn language(settings: &saganak_domain::settings::Settings) -> String {
     tag.split(['-', '_']).next().unwrap_or_default().to_ascii_lowercase()
 }
 
+fn ping_reply(service: &DownloadService) -> saganak_ipc::Reply {
+    let accent = theme::accent(service.settings().accent) & 0x00ff_ffff;
+    saganak_ipc::Reply {
+        capabilities: capabilities::get(),
+        accent: Some(format!("#{accent:06x}")),
+        ..saganak_ipc::Reply::ok()
+    }
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let background = args.iter().any(|a| a == os::autostart::BACKGROUND_FLAG);
@@ -134,10 +143,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         let reply = match &message {
             Message::Add(add) if add.request().is_none() => saganak_ipc::Reply::error("items"),
-            Message::Ping => saganak_ipc::Reply {
-                capabilities: capabilities::get(),
-                ..saganak_ipc::Reply::ok()
-            },
+            Message::Ping => ping_reply(&pipe_service),
             _ => saganak_ipc::Reply::ok(),
         };
         app::later(move |p| p.handle_message(message));
