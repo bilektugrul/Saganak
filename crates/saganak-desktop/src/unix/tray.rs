@@ -1,6 +1,7 @@
 //! Notifications; there is no tray icon on Linux and macOS yet, so closing the window quits the app.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[expect(dead_code, reason = "no tray icon sends events on Linux and macOS yet")]
 pub enum TrayEvent {
     Show,
     Quit,
