@@ -21,24 +21,12 @@ msgid "Open-source libraries"
 msgstr "Açık kaynak kitaplıklar"
 
 msgctxt "About"
-msgid "Repair Firefox connection"
-msgstr "Firefox bağlantısını onar"
-
-msgctxt "About"
 msgid "Report a problem"
 msgstr "Sorun bildir"
 
 msgctxt "About"
 msgid "Source code"
 msgstr "Kaynak kodu"
-
-msgctxt "About"
-msgid "The extension can reach the app"
-msgstr "Eklenti uygulamaya ulaşabiliyor"
-
-msgctxt "About"
-msgid "The extension cannot reach the app; click to repair"
-msgstr "Eklenti uygulamaya ulaşamıyor; onarmak için tıklayın"
 
 msgctxt "About"
 msgid "Version {}"
@@ -313,14 +301,6 @@ msgid "Dark"
 msgstr "Koyu"
 
 msgctxt "Appearance"
-msgid "E.g. 80 Mbit/s instead of 10 MB/s"
-msgstr "Örn. 10 MB/s yerine 80 Mbit/s"
-
-msgctxt "Appearance"
-msgid "Language"
-msgstr "Dil"
-
-msgctxt "Appearance"
 msgid "Light"
 msgstr "Açık"
 
@@ -335,10 +315,6 @@ msgstr "Segment haritası"
 msgctxt "Appearance"
 msgid "Show each connection's progress in the list"
 msgstr "Listede her bağlantının ilerlemesini göster"
-
-msgctxt "Appearance"
-msgid "Show speed in bit/s"
-msgstr "Hızı bit/s olarak göster"
 
 msgctxt "Appearance"
 msgid "System"
@@ -391,10 +367,6 @@ msgstr "Beklenen özet (MD5/SHA)"
 msgctxt "ChecksumDialog"
 msgid "Verify checksum"
 msgstr "Özeti doğrula"
-
-msgctxt "Colors"
-msgid "Accent color"
-msgstr "Vurgu rengi"
 
 msgctxt "DetailPane"
 msgid "Added"
@@ -581,62 +553,6 @@ msgid "Automatic retries"
 msgstr "Otomatik yeniden deneme"
 
 msgctxt "Downloads"
-msgid "Clipboard detection"
-msgstr "Pano algılama"
-
-msgctxt "Downloads"
-msgid "Default choice when deleting"
-msgstr "Silme onayında varsayılan seçim"
-
-msgctxt "Downloads"
-msgid "Default connections"
-msgstr "Varsayılan bağlantı sayısı"
-
-msgctxt "Downloads"
-msgid "Download record only"
-msgstr "Yalnızca indirme kaydı"
-
-msgctxt "Downloads"
-msgid "Fails at the start if there is not enough space"
-msgstr "Yer yoksa indirme başında hata verir"
-
-msgctxt "Downloads"
-msgid "Files are deleted; the record stays in the list so you can download it again."
-msgstr "Dosyalar silinir, kayıt listede kalır; istersen baştan indirebilirsin."
-
-msgctxt "Downloads"
-msgid "Files only"
-msgstr "Yalnızca dosyalar"
-
-msgctxt "Downloads"
-msgid "Make videos web-ready"
-msgstr "Videoları web'de oynatmaya hazırla"
-
-msgctxt "Downloads"
-msgid "Offer to download a link on the clipboard"
-msgstr "Panodaki bağlantıyı indirmeyi öner"
-
-msgctxt "Downloads"
-msgid "Opens in the tray when you sign in, so unfinished downloads resume"
-msgstr "Oturum açınca tepside açılır; yarım kalan indirmeler sürer"
-
-msgctxt "Downloads"
-msgid "Preallocate space"
-msgstr "Alanı önceden ayır"
-
-msgctxt "Downloads"
-msgid "Record and files"
-msgstr "Kayıt ve dosyalar"
-
-msgctxt "Downloads"
-msgid "Removed from the list and the files are deleted."
-msgstr "Hem listeden kaldırılır hem dosyalar silinir."
-
-msgctxt "Downloads"
-msgid "Removed from the list; the downloaded file stays on the device."
-msgstr "Liste temizlenir, indirilmiş dosya cihazda kalır."
-
-msgctxt "Downloads"
 msgid "Restart non-resumable downloads"
 msgstr "Devam desteklemeyenleri baştan başlat"
 
@@ -653,20 +569,8 @@ msgid "Start over automatically if the connection drops"
 msgstr "Bağlantı koparsa indirme kendiliğinden baştan başlar"
 
 msgctxt "Downloads"
-msgid "Start with Windows"
-msgstr "Windows ile başlat"
-
-msgctxt "Downloads"
-msgid "When merging a stream, moves the video's index to the start of the file so a browser or web server can start playing it before it fully loads. Not needed for playing on your computer or phone; it rewrites the whole file once more, so merging takes longer and briefly needs as much free space again as the video."
-msgstr "Akış birleştirilirken videonun içindekiler tablosu dosyanın başına taşınır; böylece tarayıcı ya da web sunucusu videoyu tamamı yüklenmeden oynatabilir. Bilgisayarda ya da telefonda izlemek için gerekmez; dosya bir kez daha baştan yazıldığı için birleştirme uzar ve kısa süreliğine video boyutu kadar ek boş alan gerekir."
-
-msgctxt "Downloads"
 msgid "When the app starts again"
 msgstr "Uygulama yeniden açıldığında"
-
-msgctxt "Downloads"
-msgid "Which option is preselected when you delete; you can still change it in the dialog."
-msgstr "Silmeye bastığında hangi seçeneğin işaretli geleceği; pencerede yine değiştirebilirsin."
 
 msgctxt "DownloadsPane"
 msgid "Active"
@@ -1218,70 +1122,6 @@ msgctxt "MergeCard"
 msgid "{}× real time"
 msgstr "gerçek zamanın {} katı"
 
-msgctxt "Network"
-msgid "Add user agent"
-msgstr "Kimlik ekle"
-
-msgctxt "Network"
-msgid "Allowed connections"
-msgstr "İzin verilen bağlantılar"
-
-msgctxt "Network"
-msgid "Automatic"
-msgstr "Otomatik"
-
-msgctxt "Network"
-msgid "Delete"
-msgstr "Sil"
-
-msgctxt "Network"
-msgid "Don't download on metered connections"
-msgstr "Sayaçlı bağlantıda indirme yapma"
-
-msgctxt "Network"
-msgid "Downloads wait on capped connections (mobile data, a phone hotspot, or a network set as metered in Windows)."
-msgstr "Kotalı bağlantılarda (mobil veri, telefondan paylaşılan internet ya da Windows'ta tarifeli olarak işaretlenen ağ) indirmeler bekler."
-
-msgctxt "Network"
-msgid "Downloads wait on unchecked connection types."
-msgstr "İşaretli olmayan bağlantı türünde indirmeler bekler."
-
-msgctxt "Network"
-msgid "Edit user agent"
-msgstr "Kimliği düzenle"
-
-msgctxt "Network"
-msgid "Empty or 0 = unlimited"
-msgstr "Boş ya da 0 = sınırsız"
-
-msgctxt "Network"
-msgid "The browser identity (User-Agent) sent to servers. The selected one is the default for new downloads; it can be changed per download in the add window."
-msgstr "Sunuculara gönderilen tarayıcı kimliği (User-Agent). Seçili olan yeni indirmelerin varsayılanıdır; ekleme penceresinde her indirme için değiştirilebilir."
-
-msgctxt "Network"
-msgid "Total speed limit (KB/s)"
-msgstr "Toplam hız sınırı (KB/s)"
-
-msgctxt "Network"
-msgid "Use HTTP/2"
-msgstr "HTTP/2 kullan"
-
-msgctxt "Network"
-msgid "User agents"
-msgstr "Tarayıcı kimlikleri"
-
-msgctxt "Network"
-msgid "When off, each connection opens its own TCP connection (usually faster)"
-msgstr "Kapalıyken her bağlantı ayrı TCP bağlantısı açar (genelde daha hızlı)"
-
-msgctxt "Network"
-msgid "Wi-Fi"
-msgstr "Wi-Fi"
-
-msgctxt "Network"
-msgid "Wired"
-msgstr "Kablolu"
-
 msgctxt "Notifications"
 msgid "Notification per download"
 msgstr "Her indirme için bildirim"
@@ -1535,10 +1375,6 @@ msgid "Close"
 msgstr "Kapat"
 
 msgctxt "SettingsPane"
-msgid "Colors"
-msgstr "Renkler"
-
-msgctxt "SettingsPane"
 msgid "Downloads"
 msgstr "İndirmeler"
 
@@ -1581,10 +1417,6 @@ msgstr "Sağanak bu kitaplıklar üzerine kuruludur; sayfasını açmak için bi
 msgctxt "SettingsPane"
 msgid "Settings"
 msgstr "Ayarlar"
-
-msgctxt "SettingsPane"
-msgid "Storage"
-msgstr "Depolama"
 
 msgctxt "SourceView"
 msgid "Available"
@@ -1749,38 +1581,6 @@ msgstr "Dün"
 msgctxt "StatsPane"
 msgid "downloaded ({})"
 msgstr "indirildi ({})"
-
-msgctxt "Storage"
-msgid "Category subfolders"
-msgstr "Kategori alt klasörleri"
-
-msgctxt "Storage"
-msgid "Change"
-msgstr "Değiştir"
-
-msgctxt "Storage"
-msgid "Default location"
-msgstr "Varsayılan konum"
-
-msgctxt "Storage"
-msgid "If a file with the same name exists"
-msgstr "Aynı adlı dosya varsa"
-
-msgctxt "Storage"
-msgid "Overwrite"
-msgstr "Üzerine yaz"
-
-msgctxt "Storage"
-msgid "Rename"
-msgstr "Yeniden adlandır"
-
-msgctxt "Storage"
-msgid "Sort into Video, Music, Documents… folders"
-msgstr "Video, Müzik, Belgeler… klasörlerine ayır"
-
-msgctxt "Storage"
-msgid "Use the default folder"
-msgstr "Varsayılan klasörü kullan"
 
 msgctxt "StreamCard"
 msgid "Audio tracks"
@@ -2090,10 +1890,6 @@ msgctxt "AddDialog"
 msgid "Refresh that download's link"
 msgstr "O indirmenin bağlantısını yenile"
 
-msgctxt "Advanced"
-msgid "Queue"
-msgstr "Kuyruk"
-
 msgctxt "AddDialog"
 msgid "Queue"
 msgstr "Kuyruk"
@@ -2174,30 +1970,6 @@ msgctxt "AddDialog"
 msgid "Put it in a folder named after the file"
 msgstr "Dosya adında bir klasöre koy"
 
-msgctxt "Storage"
-msgid "A folder for each download"
-msgstr "Her indirmeye ayrı klasör"
-
-msgctxt "Storage"
-msgid "Put each file in a folder named after it; can be changed per download"
-msgstr "Her dosyayı kendi adında bir klasöre koyar; indirme başına değiştirilebilir"
-
-msgctxt "Storage"
-msgid "Backup"
-msgstr "Yedek"
-
-msgctxt "Storage"
-msgid "Save the settings and the download list to a file, or bring them back from one. Downloads already in the list are skipped; unfinished ones come back paused and start over."
-msgstr "Ayarları ve indirme listesini bir dosyaya kaydedin ya da bir dosyadan geri getirin. Listede zaten olan indirmeler atlanır; bitmemiş olanlar duraklatılmış olarak gelir ve baştan başlar."
-
-msgctxt "Storage"
-msgid "Export backup…"
-msgstr "Yedeği dışa aktar…"
-
-msgctxt "Storage"
-msgid "Import backup…"
-msgstr "Yedeği içe aktar…"
-
 msgctxt "DownloadsPane"
 msgid "Sağanak {} is available"
 msgstr "Sağanak {} çıktı"
@@ -2217,70 +1989,6 @@ msgstr "Sonra"
 msgctxt "DownloadsPane"
 msgid "Update"
 msgstr "Güncelle"
-
-msgctxt "About"
-msgid "Check for updates at start"
-msgstr "Açılışta güncellemeleri denetle"
-
-msgctxt "About"
-msgid "Looks for a newer Sağanak on GitHub"
-msgstr "GitHub'da daha yeni bir Sağanak arar"
-
-msgctxt "About"
-msgid "Check now"
-msgstr "Şimdi denetle"
-
-msgctxt "Network"
-msgid "Proxy"
-msgstr "Vekil sunucu"
-
-msgctxt "Network"
-msgid "System"
-msgstr "Sistem"
-
-msgctxt "Network"
-msgid "None"
-msgstr "Yok"
-
-msgctxt "Network"
-msgid "Manual"
-msgstr "Elle"
-
-msgctxt "Network"
-msgid "PAC script"
-msgstr "PAC betiği"
-
-msgctxt "Network"
-msgid "PAC script address"
-msgstr "PAC betiği adresi"
-
-msgctxt "Network"
-msgid "The proxy is picked per address by this script"
-msgstr "Vekil sunucu her adres için bu betikle seçilir"
-
-msgctxt "Network"
-msgid "Name lookup (DNS)"
-msgstr "Ad çözümleme (DNS)"
-
-msgctxt "Network"
-msgid "DNS-over-HTTPS asks Cloudflare and Google over an encrypted connection, past a provider that blocks sites in its DNS."
-msgstr "DNS-over-HTTPS, Cloudflare ve Google'a şifreli bağlantıyla sorar; sağlayıcının DNS'te engellediği sitelere de ulaşır."
-
-msgctxt "Network"
-msgid "System, then DNS-over-HTTPS"
-msgstr "Önce sistem, sonra DNS-over-HTTPS"
-
-msgctxt "Network"
-msgid "DNS-over-HTTPS first"
-msgstr "Önce DNS-over-HTTPS"
-
-msgctxt "Network"
-msgid "System only"
-msgstr "Yalnızca sistem"
-
-msgctxt "Network"
-msgid "Connect through"
-msgstr "Bağlantı arayüzü"
 
 msgctxt "SettingsState"
 msgid "Any adapter (automatic)"
@@ -2525,10 +2233,6 @@ msgid "Interface size"
 msgstr "Arayüz boyutu"
 
 msgctxt "Appearance"
-msgid "Applied the next time Sağanak starts."
-msgstr "Sağanak bir sonraki açılışta uygulanır."
-
-msgctxt "Appearance"
 msgid "Mini window"
 msgstr "Küçük pencere"
 
@@ -2539,26 +2243,6 @@ msgstr "Toplam hızı ve süren indirmeleri gösteren, hep üstte duran küçük
 msgctxt "MiniWindow"
 msgid "Nothing downloading"
 msgstr "İndirme yok"
-
-msgctxt "Network"
-msgid "Remote control"
-msgstr "Uzaktan kontrol"
-
-msgctxt "Network"
-msgid "Control downloads from a phone or another computer on the same network: open the address in a browser and enter the code. Programs can use the same address as an API."
-msgstr "İndirmeleri aynı ağdaki bir telefondan ya da başka bir bilgisayardan yönetin: adresi bir tarayıcıda açıp kodu girin. Programlar aynı adresi API olarak kullanabilir."
-
-msgctxt "Network"
-msgid "Address"
-msgstr "Adres"
-
-msgctxt "Network"
-msgid "Pairing code"
-msgstr "Eşleştirme kodu"
-
-msgctxt "Network"
-msgid "New code"
-msgstr "Yeni kod"
 
 msgctxt "DiagnoseDialog"
 msgid "Connection check"
@@ -2682,21 +2366,9 @@ msgid_plural "{n} servers"
 msgstr[0] "{n} sunucu"
 msgstr[1] "{n} sunucu"
 
-msgctxt "Downloads"
-msgid "Join streams while downloading"
-msgstr "Akışları indirirken birleştir"
-
-msgctxt "Downloads"
-msgid "Adds a stream's parts to its file as they arrive, so the download finishes almost right after the last part instead of joining everything at the end; the parts also don't take up space twice. Turn it off to keep every part in its own file until the end."
-msgstr "Akışın parçalarını indikçe dosyasına ekler; böylece indirme, sonda her şeyi birleştirmek yerine son parçadan hemen sonra biter ve parçalar diskte iki kat yer kaplamaz. Kapatırsanız her parça sona kadar kendi dosyasında kalır."
-
 msgctxt "PartLine"
 msgid "Waiting for a part"
 msgstr "Parça bekliyor"
-
-msgctxt "PartLine"
-msgid "part {} / {}"
-msgstr "parça {} / {}"
 
 msgctxt "PartsCard"
 msgid "Tracks"
@@ -2738,34 +2410,458 @@ msgctxt "PartsCard"
 msgid "Tracks and Connections"
 msgstr "İzler ve Bağlantılar"
 
+msgctxt "General"
+msgid "Language"
+msgstr "Dil"
+
+msgctxt "General"
+msgid "System"
+msgstr "Sistem"
+
+msgctxt "General"
+msgid "Start with Windows"
+msgstr "Windows ile başlat"
+
+msgctxt "General"
+msgid "Start when you sign in"
+msgstr "Oturum açınca başlat"
+
+msgctxt "General"
+msgid "Opens in the tray when you sign in, so unfinished downloads resume"
+msgstr "Oturum açınca tepside açılır; yarım kalan indirmeler sürer"
+
+msgctxt "General"
+msgid "Clipboard detection"
+msgstr "Pano algılama"
+
+msgctxt "General"
+msgid "Offer to download a link on the clipboard"
+msgstr "Panodaki bağlantıyı indirmeyi öner"
+
+msgctxt "General"
+msgid "Check for updates at start"
+msgstr "Açılışta güncellemeleri denetle"
+
+msgctxt "General"
+msgid "Looks for a newer Sağanak on GitHub"
+msgstr "GitHub'da daha yeni bir Sağanak arar"
+
+msgctxt "General"
+msgid "Check now"
+msgstr "Şimdi denetle"
+
+msgctxt "General"
+msgid "Backup"
+msgstr "Yedek"
+
+msgctxt "General"
+msgid "Save the settings and the download list to a file, or bring them back from one. Downloads already in the list are skipped; unfinished ones come back paused and start over."
+msgstr "Ayarları ve indirme listesini bir dosyaya kaydedin ya da bir dosyadan geri getirin. Listede zaten olan indirmeler atlanır; bitmemiş olanlar duraklatılmış olarak gelir ve baştan başlar."
+
+msgctxt "General"
+msgid "Export backup…"
+msgstr "Yedeği dışa aktar…"
+
+msgctxt "General"
+msgid "Import backup…"
+msgstr "Yedeği içe aktar…"
+
+msgctxt "Appearance"
+msgid "Accent color"
+msgstr "Vurgu rengi"
+
+msgctxt "Appearance"
+msgid "Makes every window larger or smaller than the display's own scale"
+msgstr "Bütün pencereleri ekranın kendi ölçeğinden büyük ya da küçük gösterir"
+
+msgctxt "Appearance"
+msgid "How round the corners of cards, buttons and windows are"
+msgstr "Kartların, düğmelerin ve pencerelerin köşelerinin ne kadar yuvarlak olacağı"
+
+msgctxt "Regional"
+msgid "Show speed in bit/s"
+msgstr "Hızı bit/s olarak göster"
+
+msgctxt "Regional"
+msgid "E.g. 80 Mbit/s instead of 10 MB/s, as internet plans are sold; sizes stay in bytes"
+msgstr "Ör. 10 MB/s yerine 80 Mbit/s, internet paketlerinin satıldığı gibi; boyutlar bayt olarak kalır"
+
 msgctxt "Downloads"
+msgid "How many downloads of the main queue run at the same time; the rest wait their turn"
+msgstr "Ana kuyruktan aynı anda kaç indirme çalışacağı; diğerleri sırasını bekler"
+
+msgctxt "Downloads"
+msgid "A download that fails for a passing reason (the network, a busy server) starts again this many times"
+msgstr "Geçici bir nedenle (ağ, meşgul sunucu) başarısız olan indirme bu kadar kez yeniden başlar"
+
+msgctxt "Speed"
+msgid "Total speed limit (KB/s)"
+msgstr "Toplam hız sınırı (KB/s)"
+
+msgctxt "Speed"
+msgid "All downloads together stay under this speed. Empty or 0 = unlimited"
+msgstr "Bütün indirmeler birlikte bu hızın altında kalır. Boş ya da 0 = sınırsız"
+
+msgctxt "Speed"
+msgid "Don't download on metered connections"
+msgstr "Sayaçlı bağlantıda indirme yapma"
+
+msgctxt "Speed"
+msgid "Downloads wait on capped connections (mobile data, a phone hotspot, or a network set as metered in Windows)."
+msgstr "Kotalı bağlantılarda (mobil veri, telefondan paylaşılan internet ya da Windows'ta tarifeli olarak işaretlenen ağ) indirmeler bekler."
+
+msgctxt "Speed"
+msgid "Allowed connections"
+msgstr "İzin verilen bağlantılar"
+
+msgctxt "Speed"
+msgid "Downloads wait on unchecked connection types."
+msgstr "İşaretli olmayan bağlantı türünde indirmeler bekler."
+
+msgctxt "Speed"
+msgid "Wired"
+msgstr "Kablolu"
+
+msgctxt "Speed"
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+msgctxt "Files"
+msgid "Default location"
+msgstr "Varsayılan konum"
+
+msgctxt "Files"
+msgid "Change"
+msgstr "Değiştir"
+
+msgctxt "Files"
+msgid "Use the default folder"
+msgstr "Varsayılan klasörü kullan"
+
+msgctxt "Files"
+msgid "Category subfolders"
+msgstr "Kategori alt klasörleri"
+
+msgctxt "Files"
+msgid "Sort into Video, Music, Documents… folders"
+msgstr "Video, Müzik, Belgeler… klasörlerine ayır"
+
+msgctxt "Files"
+msgid "A folder for each download"
+msgstr "Her indirmeye ayrı klasör"
+
+msgctxt "Files"
+msgid "Put each file in a folder named after it; can be changed per download"
+msgstr "Her dosyayı kendi adında bir klasöre koyar; indirme başına değiştirilebilir"
+
+msgctxt "Files"
+msgid "If a file with the same name exists"
+msgstr "Aynı adlı dosya varsa"
+
+msgctxt "Files"
+msgid "Rename"
+msgstr "Yeniden adlandır"
+
+msgctxt "Files"
+msgid "Overwrite"
+msgstr "Üzerine yaz"
+
+msgctxt "Files"
+msgid "Preallocate space"
+msgstr "Alanı önceden ayır"
+
+msgctxt "Files"
+msgid "Takes the whole size on the disk when a download starts, so it fails at once if there isn't enough room"
+msgstr "İndirme başlarken bütün boyutu diskte ayırır; yer yetmiyorsa hemen hata verir"
+
+msgctxt "Deleting"
+msgid "Default choice when deleting"
+msgstr "Silme onayında varsayılan seçim"
+
+msgctxt "Deleting"
+msgid "Which option is preselected when you delete; you can still change it in the dialog."
+msgstr "Silmeye bastığında hangi seçeneğin işaretli geleceği; pencerede yine değiştirebilirsin."
+
+msgctxt "Deleting"
+msgid "Download record only"
+msgstr "Yalnızca indirme kaydı"
+
+msgctxt "Deleting"
+msgid "Removed from the list; the downloaded file stays on the device."
+msgstr "Liste temizlenir, indirilmiş dosya cihazda kalır."
+
+msgctxt "Deleting"
+msgid "Record and files"
+msgstr "Kayıt ve dosyalar"
+
+msgctxt "Deleting"
+msgid "Removed from the list and the files are deleted."
+msgstr "Hem listeden kaldırılır hem dosyalar silinir."
+
+msgctxt "Deleting"
+msgid "Files only"
+msgstr "Yalnızca dosyalar"
+
+msgctxt "Deleting"
+msgid "Files are deleted; the record stays in the list so you can download it again."
+msgstr "Dosyalar silinir, kayıt listede kalır; istersen baştan indirebilirsin."
+
+msgctxt "Deleting"
 msgid "Move deleted files to the Recycle Bin"
 msgstr "Silinen dosyaları Geri Dönüşüm Kutusu'na taşı"
 
-msgctxt "Downloads"
-msgid "Deleted downloads can then be restored from the Recycle Bin, but they keep taking up space until it is emptied. When off, files are deleted for good."
-msgstr "Silinen indirmeler Geri Dönüşüm Kutusu'ndan geri alınabilir, ama kutu boşaltılana kadar yer kaplamaya devam eder. Kapalıyken dosyalar kalıcı olarak silinir."
+msgctxt "Deleting"
+msgid "Deleted files can be restored from there, but take up space until it is emptied. When off, files are deleted for good."
+msgstr "Silinen dosyalar oradan geri alınabilir ama kutu boşaltılana kadar yer kaplar. Kapalıyken dosyalar kalıcı olarak silinir."
 
-msgctxt "Network"
+msgctxt "Streams"
+msgid "Join streams while downloading"
+msgstr "Akışları indirirken birleştir"
+
+msgctxt "Streams"
+msgid "Parts are added to the file as they arrive: the download ends right after the last part and needs no room for a second copy."
+msgstr "Parçalar geldikçe dosyaya eklenir: indirme son parçadan hemen sonra biter ve ikinci bir kopya için yer gerekmez."
+
+msgctxt "Streams"
+msgid "Make videos web-ready"
+msgstr "Videoları web'de oynatmaya hazırla"
+
+msgctxt "Streams"
+msgid "Lets a browser or web server play the video before it fully loads. Not needed on a computer or phone; joining takes longer."
+msgstr "Tarayıcı ya da web sunucusu videoyu tamamen yüklenmeden oynatabilir. Bilgisayarda ya da telefonda gerekmez; birleştirme daha uzun sürer."
+
+msgctxt "Connection"
+msgid "Default connections"
+msgstr "Varsayılan bağlantı sayısı"
+
+msgctxt "Connection"
+msgid "How many parts of a file are downloaded at once; a site rule can set its own"
+msgstr "Bir dosyanın aynı anda kaç parçasının indirileceği; site kuralı kendi değerini koyabilir"
+
+msgctxt "Connection"
+msgid "Use HTTP/2"
+msgstr "HTTP/2 kullan"
+
+msgctxt "Connection"
+msgid "When off, each connection opens its own TCP connection (usually faster)"
+msgstr "Kapalıyken her bağlantı ayrı TCP bağlantısı açar (genelde daha hızlı)"
+
+msgctxt "Connection"
+msgid "Connect through"
+msgstr "Bağlantı arayüzü"
+
+msgctxt "Connection"
+msgid "User agents"
+msgstr "Tarayıcı kimlikleri"
+
+msgctxt "Connection"
+msgid "The browser identity (User-Agent) sent to servers. The selected one is the default for new downloads; it can be changed per download in the add window."
+msgstr "Sunuculara gönderilen tarayıcı kimliği (User-Agent). Seçili olan yeni indirmelerin varsayılanıdır; ekleme penceresinde her indirme için değiştirilebilir."
+
+msgctxt "Connection"
+msgid "Automatic"
+msgstr "Otomatik"
+
+msgctxt "Connection"
+msgid "Edit user agent"
+msgstr "Kimliği düzenle"
+
+msgctxt "Connection"
+msgid "Delete"
+msgstr "Sil"
+
+msgctxt "Connection"
+msgid "Add user agent"
+msgstr "Kimlik ekle"
+
+msgctxt "Proxy"
+msgid "System"
+msgstr "Sistem"
+
+msgctxt "Proxy"
+msgid "Use the proxy set in the operating system"
+msgstr "İşletim sisteminde ayarlı proxy kullanılır"
+
+msgctxt "Proxy"
+msgid "None"
+msgstr "Yok"
+
+msgctxt "Proxy"
+msgid "Connect directly, even if the system has a proxy"
+msgstr "Sistemde proxy olsa bile doğrudan bağlanılır"
+
+msgctxt "Proxy"
+msgid "Manual"
+msgstr "Elle"
+
+msgctxt "Proxy"
+msgid "An HTTP, HTTPS or SOCKS5 proxy you enter"
+msgstr "Sizin gireceğiniz bir HTTP, HTTPS ya da SOCKS5 proxy"
+
+msgctxt "Proxy"
 msgid "Type"
 msgstr "Tür"
 
-msgctxt "Network"
+msgctxt "Proxy"
 msgid "Server address"
 msgstr "Sunucu adresi"
 
-msgctxt "Network"
+msgctxt "Proxy"
 msgid "Port"
 msgstr "Port"
 
-msgctxt "Network"
+msgctxt "Proxy"
 msgid "User name"
 msgstr "Kullanıcı adı"
 
-msgctxt "Network"
+msgctxt "Proxy"
 msgid "Leave empty if the proxy doesn't ask for one"
 msgstr "Proxy istemiyorsa boş bırakın"
 
-msgctxt "Network"
+msgctxt "Proxy"
 msgid "Password"
 msgstr "Parola"
+
+msgctxt "Proxy"
+msgid "PAC script"
+msgstr "PAC betiği"
+
+msgctxt "Proxy"
+msgid "A script that picks the proxy for each address"
+msgstr "Her adres için proxy'yi seçen bir betik"
+
+msgctxt "Proxy"
+msgid "PAC script address"
+msgstr "PAC betiği adresi"
+
+msgctxt "Proxy"
+msgid "The proxy is picked per address by this script"
+msgstr "Vekil sunucu her adres için bu betikle seçilir"
+
+msgctxt "Dns"
+msgid "DNS-over-HTTPS asks Cloudflare and Google over an encrypted connection, past a provider that blocks sites in its DNS."
+msgstr "DNS-over-HTTPS, Cloudflare ve Google'a şifreli bağlantıyla sorar; sağlayıcının DNS'te engellediği sitelere de ulaşır."
+
+msgctxt "Dns"
+msgid "System, then DNS-over-HTTPS"
+msgstr "Önce sistem, sonra DNS-over-HTTPS"
+
+msgctxt "Dns"
+msgid "The system's DNS first; DNS-over-HTTPS when it can't find a site"
+msgstr "Önce sistemin DNS'i; bir siteyi bulamazsa DNS-over-HTTPS"
+
+msgctxt "Dns"
+msgid "DNS-over-HTTPS first"
+msgstr "Önce DNS-over-HTTPS"
+
+msgctxt "Dns"
+msgid "Encrypted lookups first; the system's DNS when they fail"
+msgstr "Önce şifreli sorgular; başarısız olurlarsa sistemin DNS'i"
+
+msgctxt "Dns"
+msgid "System only"
+msgstr "Yalnızca sistem"
+
+msgctxt "Dns"
+msgid "Never use DNS-over-HTTPS"
+msgstr "DNS-over-HTTPS hiç kullanılmaz"
+
+msgctxt "Remote"
+msgid "Remote control"
+msgstr "Uzaktan kontrol"
+
+msgctxt "Remote"
+msgid "Control downloads from a phone or another computer on the same network: open the address in a browser and enter the code. Programs can use the same address as an API."
+msgstr "İndirmeleri aynı ağdaki bir telefondan ya da başka bir bilgisayardan yönetin: adresi bir tarayıcıda açıp kodu girin. Programlar aynı adresi API olarak kullanabilir."
+
+msgctxt "Remote"
+msgid "Address"
+msgstr "Adres"
+
+msgctxt "Remote"
+msgid "Pairing code"
+msgstr "Eşleştirme kodu"
+
+msgctxt "Remote"
+msgid "New code"
+msgstr "Yeni kod"
+
+msgctxt "Browser"
+msgid "The Sağanak extension sends downloads, videos and links from the browser to the app."
+msgstr "Sağanak eklentisi indirmeleri, videoları ve bağlantıları tarayıcıdan uygulamaya gönderir."
+
+msgctxt "Browser"
+msgid "Repair browser connection"
+msgstr "Tarayıcı bağlantısını onar"
+
+msgctxt "Browser"
+msgid "The extension can reach the app"
+msgstr "Eklenti uygulamaya ulaşabiliyor"
+
+msgctxt "Browser"
+msgid "The extension cannot reach the app; click to repair"
+msgstr "Eklenti uygulamaya ulaşamıyor; onarmak için tıklayın"
+
+msgctxt "Browser"
+msgid "Get the extension"
+msgstr "Eklentiyi edin"
+
+msgctxt "Browser"
+msgid "For Firefox, Chrome, Edge and Brave"
+msgstr "Firefox, Chrome, Edge ve Brave için"
+
+msgctxt "SettingsPane"
+msgid "General"
+msgstr "Genel"
+
+msgctxt "SettingsPane"
+msgid "Regional"
+msgstr "Bölgesel"
+
+msgctxt "SettingsPane"
+msgid "Speed and connections"
+msgstr "Hız ve bağlantı türleri"
+
+msgctxt "SettingsPane"
+msgid "Files and folders"
+msgstr "Dosyalar ve klasörler"
+
+msgctxt "SettingsPane"
+msgid "Deleting"
+msgstr "Silme"
+
+msgctxt "SettingsPane"
+msgid "Streams and video"
+msgstr "Akışlar ve video"
+
+msgctxt "SettingsPane"
+msgid "Connection"
+msgstr "Bağlantı"
+
+msgctxt "SettingsPane"
+msgid "Proxy"
+msgstr "Proxy"
+
+msgctxt "SettingsPane"
+msgid "DNS"
+msgstr "DNS"
+
+msgctxt "SettingsPane"
+msgid "Browser extension"
+msgstr "Tarayıcı eklentisi"
+
+msgctxt "SettingsPane"
+msgid "Remote control"
+msgstr "Uzaktan kontrol"
+
+msgctxt "SettingsPane"
+msgid "App"
+msgstr "Uygulama"
+
+msgctxt "SettingsPane"
+msgid "Downloading"
+msgstr "İndirme"
+
+msgctxt "SettingsPane"
+msgid "Browser and devices"
+msgstr "Tarayıcı ve cihazlar"

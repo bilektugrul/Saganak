@@ -62,56 +62,85 @@ fn clean(text: &str) -> String {
         .to_owned()
 }
 
+/// The settings categories, as `Cat` in settings.slint numbers them.
+mod cat {
+    pub const GENERAL: i32 = 0;
+    pub const APPEARANCE: i32 = 1;
+    pub const REGIONAL: i32 = 2;
+    pub const NOTIFICATIONS: i32 = 3;
+    pub const DOWNLOADS: i32 = 4;
+    pub const SPEED: i32 = 5;
+    pub const FILES: i32 = 6;
+    pub const DELETING: i32 = 7;
+    pub const STREAMS: i32 = 8;
+    pub const CONNECTION: i32 = 9;
+    pub const PROXY: i32 = 10;
+    pub const DNS: i32 = 11;
+    pub const REMOTE: i32 = 15;
+}
+
 /// The settings of one category back at their defaults.
 pub fn reset(category: i32, mut s: Settings) -> Settings {
     let d = Settings::default();
     match category {
-        0 => {
-            s.theme_mode = d.theme_mode;
+        cat::GENERAL => {
             s.language = d.language;
+            s.clipboard_detection = d.clipboard_detection;
+            s.check_updates = d.check_updates;
+        }
+        cat::APPEARANCE => {
+            s.theme_mode = d.theme_mode;
             s.density = d.density;
             s.list_columns = d.list_columns;
             s.ui_scale = d.ui_scale;
             s.mini_window = d.mini_window;
             s.corner_radius = d.corner_radius;
             s.show_segment_map = d.show_segment_map;
-            s.speed_in_bits = d.speed_in_bits;
             s.accent = d.accent;
             s.dynamic_color = d.dynamic_color;
         }
-        2 => {
+        cat::REGIONAL => s.speed_in_bits = d.speed_in_bits,
+        cat::NOTIFICATIONS => s.notify_per_download = d.notify_per_download,
+        cat::DOWNLOADS => {
             s.max_concurrent = d.max_concurrent;
-            s.default_connections = d.default_connections;
             s.auto_retries = d.auto_retries;
             s.restart_non_resumable = d.restart_non_resumable;
             s.auto_resume = d.auto_resume;
-            s.preallocate = d.preallocate;
-            s.web_ready_video = d.web_ready_video;
-            s.join_while_downloading = d.join_while_downloading;
-            s.clipboard_detection = d.clipboard_detection;
-            s.delete_mode = d.delete_mode;
-            s.recycle_deleted = d.recycle_deleted;
         }
-        3 => {
+        cat::SPEED => {
             s.global_speed_limit = d.global_speed_limit;
             s.network = d.network;
-            s.use_http2 = d.use_http2;
-            s.proxy_mode = d.proxy_mode;
-            s.proxy_url = d.proxy_url;
-            s.pac_url = d.pac_url;
-            s.dns_mode = d.dns_mode;
-            s.bind_address = d.bind_address;
-            s.user_agents = d.user_agents;
-            s.default_user_agent = d.default_user_agent;
         }
-        4 => {
+        cat::FILES => {
             s.storage_kind = d.storage_kind;
             s.storage_dir = d.storage_dir;
             s.category_subfolders = d.category_subfolders;
             s.own_folders = d.own_folders;
             s.conflict_policy = d.conflict_policy;
+            s.preallocate = d.preallocate;
         }
-        5 => s.notify_per_download = d.notify_per_download,
+        cat::DELETING => {
+            s.delete_mode = d.delete_mode;
+            s.recycle_deleted = d.recycle_deleted;
+        }
+        cat::STREAMS => {
+            s.web_ready_video = d.web_ready_video;
+            s.join_while_downloading = d.join_while_downloading;
+        }
+        cat::CONNECTION => {
+            s.default_connections = d.default_connections;
+            s.use_http2 = d.use_http2;
+            s.bind_address = d.bind_address;
+            s.user_agents = d.user_agents;
+            s.default_user_agent = d.default_user_agent;
+        }
+        cat::PROXY => {
+            s.proxy_mode = d.proxy_mode;
+            s.proxy_url = d.proxy_url;
+            s.pac_url = d.pac_url;
+        }
+        cat::DNS => s.dns_mode = d.dns_mode,
+        cat::REMOTE => s.remote_control = d.remote_control,
         _ => {}
     }
     s
@@ -329,6 +358,7 @@ pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location
     st.set_conflict(i32::from(s.conflict_policy == ConflictPolicy::Overwrite));
     st.set_notify_each(s.notify_per_download);
     st.set_version(env!("CARGO_PKG_VERSION").into());
+    st.set_platform(crate::platform::DesktopPlatform::NAME.into());
     if st.get_libraries().row_count() == 0 {
         st.set_libraries(ModelRc::new(VecModel::from(libraries())));
     }
@@ -339,7 +369,7 @@ fn apply_language(s: &Settings) {
     let language = crate::language(s);
     let _ = slint::select_bundled_translation(&language);
     let t = saganak_i18n::Texts::new(&language);
-    crate::os::tray::set_labels("Sağanak", &t.get("tray_show", &[]), &t.get("tray_quit", &[]));
+    crate::os::tray::set_labels("SaÄŸanak", &t.get("tray_show", &[]), &t.get("tray_quit", &[]));
 }
 
 #[derive(serde::Deserialize)]
@@ -429,7 +459,7 @@ impl Presenter {
         let Some(w) = self.window() else { return };
         let category = w.global::<SettingsState>().get_category();
         let after = self.service.update_settings(|s| *s = reset(category, s.clone()));
-        if category == 0 {
+        if category == cat::GENERAL {
             apply_language(&after);
         }
     }
@@ -634,9 +664,10 @@ mod tests {
             (s.theme_mode, s.language.as_deref(), s.delete_mode),
             (ThemeMode::Dark, Some("tr"), DeleteMode::Files)
         );
-        let back = reset(0, s.clone());
+        let back = reset(cat::APPEARANCE, reset(cat::GENERAL, s.clone()));
         assert_eq!((back.theme_mode, back.language), (ThemeMode::System, None));
         assert_eq!(back.delete_mode, DeleteMode::Files);
+        assert_eq!(reset(cat::DELETING, s).delete_mode, DeleteMode::Record);
         assert_eq!(clean("a\tb\r\nc "), "a b c");
     }
 }

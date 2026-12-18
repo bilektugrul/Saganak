@@ -878,22 +878,31 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
     ])));
     for (category, name) in [
         (0, "settings.png"),
-        (2, "settings-downloads.png"),
-        (3, "settings-network.png"),
-        (6, "settings-sites.png"),
-        (7, "settings-about.png"),
+        (1, "settings-appearance.png"),
+        (4, "settings-downloads.png"),
+        (5, "settings-speed.png"),
+        (6, "settings-files.png"),
+        (7, "settings-deleting.png"),
+        (8, "settings-streams.png"),
+        (9, "settings-connection.png"),
+        (10, "settings-proxy.png"),
+        (11, "settings-dns.png"),
+        (12, "settings-sites.png"),
+        (14, "settings-browser.png"),
+        (15, "settings-remote.png"),
+        (16, "settings-about.png"),
     ] {
         st.set_category(category);
         save(window, name, 1180, 760);
     }
-    st.set_category(8);
+    st.set_category(13);
     save(window, "settings-servers.png", 1180, 760);
     st.set_servers(ModelRc::default());
     save(window, "settings-servers-empty.png", 1180, 760);
     st.set_showing_libraries(true);
     save(window, "settings-libraries.png", 1180, 760);
     st.set_showing_libraries(false);
-    st.set_category(6);
+    st.set_category(12);
     st.set_rule_index(0);
     st.set_rule_site("pichive.online".into());
     st.set_rule_connections("4".into());

@@ -151,6 +151,7 @@ export global SettingsState {
     callback repair-firefox();
     callback show-libraries();
     in property <bool> check-updates;
+    in property <string> platform: "Windows";
     in property <string> update-status;
     callback update-check();
     callback rule-edit(int);
@@ -248,6 +249,7 @@ component Label inherits Text {
 
 component SliderRow inherits VerticalLayout {
     in property <string> title;
+    in property <string> description;
     in property <int> minimum;
     in property <int> maximum;
     in property <int> value;
@@ -258,6 +260,7 @@ component SliderRow inherits VerticalLayout {
         Label { horizontal-stretch: 1; text: root.title; }
         Text { text: slider.value + root.suffix; color: Theme.primary; font-size: Type.title-small; font-weight: Type.medium; }
     }
+    if root.description != "": Text { text: root.description; color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
     slider := Slider {
         minimum: root.minimum;
         maximum: root.maximum;
@@ -325,8 +328,8 @@ component CategoryItem inherits Rectangle {
     in property <image> icon;
     in property <bool> selected;
     callback clicked();
-    height: 44px;
-    border-radius: 22px;
+    height: 40px;
+    border-radius: 20px;
     background: root.selected ? Theme.secondary-container : transparent;
     StateLayer { border-radius: 22px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
@@ -348,6 +351,83 @@ component CategoryItem inherits Rectangle {
     }
 }
 
+/// Settings categories, in the order of the list.
+global Cat {
+    out property <int> general: 0;
+    out property <int> appearance: 1;
+    out property <int> regional: 2;
+    out property <int> notifications: 3;
+    out property <int> downloads: 4;
+    out property <int> speed: 5;
+    out property <int> files: 6;
+    out property <int> deleting: 7;
+    out property <int> streams: 8;
+    out property <int> connection: 9;
+    out property <int> proxy: 10;
+    out property <int> dns: 11;
+    out property <int> site-rules: 12;
+    out property <int> servers: 13;
+    out property <int> browser: 14;
+    out property <int> remote: 15;
+    out property <int> about: 16;
+}
+
+component SectionHeader inherits Text {
+    color: Theme.on-surface-variant;
+    font-size: Type.label-medium;
+    font-weight: Type.medium;
+}
+
+component General inherits VerticalLayout {
+    spacing: 14px;
+    Group {
+        title: @tr("Language");
+        Segmented {
+            options: [@tr("System"), "Türkçe", "English"];
+            selected: SettingsState.language;
+            picked(i) => { SettingsState.set-int("language", i); }
+        }
+    }
+    ToggleRow {
+        title: SettingsState.platform == "Windows" ? @tr("Start with Windows") : @tr("Start when you sign in");
+        description: @tr("Opens in the tray when you sign in, so unfinished downloads resume");
+        checked: SettingsState.autostart;
+        toggled(v) => { SettingsState.set-bool("autostart", v); }
+    }
+    ToggleRow {
+        title: @tr("Clipboard detection");
+        description: @tr("Offer to download a link on the clipboard");
+        checked: SettingsState.clipboard;
+        toggled(v) => { SettingsState.set-bool("clipboard", v); }
+    }
+    ToggleRow {
+        title: @tr("Check for updates at start");
+        description: SettingsState.update-status != "" ? SettingsState.update-status : @tr("Looks for a newer Sağanak on GitHub");
+        checked: SettingsState.check-updates;
+        toggled(v) => { SettingsState.set-bool("check-updates", v); }
+    }
+    HorizontalLayout {
+        alignment: start;
+        Button { text: @tr("Check now"); clicked => { SettingsState.update-check(); } }
+    }
+    Group {
+        title: @tr("Backup");
+        description: @tr("Save the settings and the download list to a file, or bring them back from one. Downloads already in the list are skipped; unfinished ones come back paused and start over.");
+        HorizontalLayout {
+            alignment: start;
+            spacing: 8px;
+            Button { text: @tr("Export backup…"); clicked => { SettingsState.backup-export(); } }
+            Button { text: @tr("Import backup…"); clicked => { SettingsState.backup-import(); } }
+        }
+        if SettingsState.backup-message != "": Text {
+            text: SettingsState.backup-message;
+            color: Theme.on-surface-variant;
+            font-size: Type.body-medium;
+            wrap: word-wrap;
+        }
+    }
+}
+
 component Appearance inherits VerticalLayout {
     spacing: 14px;
     Group {
@@ -359,11 +439,31 @@ component Appearance inherits VerticalLayout {
         }
     }
     Group {
-        title: @tr("Language");
+        title: @tr("Accent color");
+        HorizontalLayout {
+            spacing: 10px;
+            alignment: start;
+            height: 48px;
+            for c[i] in SettingsState.accents: Rectangle {
+                width: 40px;
+                height: 40px;
+                y: 4px;
+                border-radius: 20px;
+                background: c;
+                border-width: SettingsState.accent == i ? 3px : 0;
+                border-color: Theme.on-surface;
+                if SettingsState.accent == i: Icon { source: Icons.check; colorize: white; }
+                TouchArea { mouse-cursor: pointer; clicked => { SettingsState.set-int("accent", i); } }
+            }
+        }
+    }
+    Group {
+        title: @tr("Interface size");
+        description: @tr("Makes every window larger or smaller than the display's own scale");
         Segmented {
-            options: [@tr("System"), "Türkçe", "English"];
-            selected: SettingsState.language;
-            picked(i) => { SettingsState.set-int("language", i); }
+            options: ["80%", "90%", "100%", "110%", "125%", "150%"];
+            selected: SettingsState.ui-scale;
+            picked(i) => { SettingsState.set-int("ui-scale", i); }
         }
     }
     Group {
@@ -386,13 +486,11 @@ component Appearance inherits VerticalLayout {
             Rectangle { horizontal-stretch: 1; }
         }
     }
-    Group {
-        title: @tr("Interface size");
-        Segmented {
-            options: ["80%", "90%", "100%", "110%", "125%", "150%"];
-            selected: SettingsState.ui-scale;
-            picked(i) => { SettingsState.set-int("ui-scale", i); }
-        }
+    ToggleRow {
+        title: @tr("Segment map");
+        description: @tr("Show each connection's progress in the list");
+        checked: SettingsState.segment-map;
+        toggled(v) => { SettingsState.set-bool("segment-map", v); }
     }
     ToggleRow {
         title: @tr("Mini window");
@@ -402,46 +500,22 @@ component Appearance inherits VerticalLayout {
     }
     SliderRow {
         title: @tr("Corner radius");
+        description: @tr("How round the corners of cards, buttons and windows are");
         minimum: 0;
         maximum: 32;
         value: SettingsState.corner;
         suffix: " px";
         changed(v) => { SettingsState.set-int("corner", v); }
     }
-    ToggleRow {
-        title: @tr("Segment map");
-        description: @tr("Show each connection's progress in the list");
-        checked: SettingsState.segment-map;
-        toggled(v) => { SettingsState.set-bool("segment-map", v); }
-    }
-    ToggleRow {
-        title: @tr("Show speed in bit/s");
-        description: @tr("E.g. 80 Mbit/s instead of 10 MB/s");
-        checked: SettingsState.bits;
-        toggled(v) => { SettingsState.set-bool("bits", v); }
-    }
 }
 
-component Colors inherits VerticalLayout {
+component Regional inherits VerticalLayout {
     spacing: 14px;
-    Group {
-        title: @tr("Accent color");
-        HorizontalLayout {
-            spacing: 10px;
-            alignment: start;
-            height: 48px;
-            for c[i] in SettingsState.accents: Rectangle {
-                width: 40px;
-                height: 40px;
-                y: 4px;
-                border-radius: 20px;
-                background: c;
-                border-width: SettingsState.accent == i ? 3px : 0;
-                border-color: Theme.on-surface;
-                if SettingsState.accent == i: Icon { source: Icons.check; colorize: white; }
-                TouchArea { mouse-cursor: pointer; clicked => { SettingsState.set-int("accent", i); } }
-            }
-        }
+    ToggleRow {
+        title: @tr("Show speed in bit/s");
+        description: @tr("E.g. 80 Mbit/s instead of 10 MB/s, as internet plans are sold; sizes stay in bytes");
+        checked: SettingsState.bits;
+        toggled(v) => { SettingsState.set-bool("bits", v); }
     }
 }
 
@@ -449,46 +523,35 @@ component Downloads inherits VerticalLayout {
     spacing: 14px;
     SliderRow {
         title: @tr("Simultaneous downloads");
+        description: @tr("How many downloads of the main queue run at the same time; the rest wait their turn");
         minimum: 1;
         maximum: 10;
         value: SettingsState.max-concurrent;
         changed(v) => { SettingsState.set-int("max-concurrent", v); }
     }
-    VerticalLayout {
-        spacing: 4px;
-        Text { text: @tr("Queues"); color: Theme.on-surface; font-size: Type.title-small; }
-        Text {
-            text: @tr("Each queue runs its own downloads side by side with the main queue, as many at a time as you set. A stopped queue starts nothing.");
-            color: Theme.on-surface-variant;
-            font-size: Type.body-small;
-            wrap: word-wrap;
+    Group {
+        title: @tr("Queues");
+        description: @tr("Each queue runs its own downloads side by side with the main queue, as many at a time as you set. A stopped queue starts nothing.");
+        for q[i] in SettingsState.queues: HorizontalLayout {
+            spacing: 8px;
+            height: 48px;
+            Icon { y: (parent.height - self.height) / 2; source: Icons.list; colorize: q.running ? Theme.primary : Theme.on-surface-variant; }
+            Text { text: q.name; color: Theme.on-surface; font-size: Type.body-large; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+            Button { text: "−"; clicked => { SettingsState.queue-max(i, -1); } }
+            Text { text: @tr("{} at a time", q.max); color: Theme.on-surface-variant; font-size: Type.body-medium; vertical-alignment: center; }
+            Button { text: "+"; clicked => { SettingsState.queue-max(i, 1); } }
+            Switch { y: (parent.height - self.height) / 2; checked: q.running; toggled(v) => { SettingsState.queue-toggle(i, v); } }
+            IconButton { y: (parent.height - self.height) / 2; icon: Icons.delete-o; tooltip: @tr("Delete"); clicked => { SettingsState.queue-delete(i); } }
         }
-    }
-    for q[i] in SettingsState.queues: HorizontalLayout {
-        spacing: 8px;
-        height: 48px;
-        Icon { y: (parent.height - self.height) / 2; source: Icons.list; colorize: q.running ? Theme.primary : Theme.on-surface-variant; }
-        Text { text: q.name; color: Theme.on-surface; font-size: Type.body-large; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
-        Button { text: "−"; clicked => { SettingsState.queue-max(i, -1); } }
-        Text { text: @tr("{} at a time", q.max); color: Theme.on-surface-variant; font-size: Type.body-medium; vertical-alignment: center; }
-        Button { text: "+"; clicked => { SettingsState.queue-max(i, 1); } }
-        Switch { y: (parent.height - self.height) / 2; checked: q.running; toggled(v) => { SettingsState.queue-toggle(i, v); } }
-        IconButton { y: (parent.height - self.height) / 2; icon: Icons.delete-o; tooltip: @tr("Delete"); clicked => { SettingsState.queue-delete(i); } }
-    }
-    HorizontalLayout {
-        spacing: 8px;
-        TextField { label: @tr("New queue name"); text <=> SettingsState.new-queue; }
-        Button { y: (parent.height - self.height) / 2; has-icon: true; icon: Icons.add; text: @tr("Add queue"); clicked => { SettingsState.queue-add(); } }
-    }
-    SliderRow {
-        title: @tr("Default connections");
-        minimum: 1;
-        maximum: 32;
-        value: SettingsState.connections;
-        changed(v) => { SettingsState.set-int("connections", v); }
+        HorizontalLayout {
+            spacing: 8px;
+            TextField { label: @tr("New queue name"); text <=> SettingsState.new-queue; }
+            Button { y: (parent.height - self.height) / 2; has-icon: true; icon: Icons.add; text: @tr("Add queue"); clicked => { SettingsState.queue-add(); } }
+        }
     }
     SliderRow {
         title: @tr("Automatic retries");
+        description: @tr("A download that fails for a passing reason (the network, a busy server) starts again this many times");
         minimum: 0;
         maximum: 20;
         value: SettingsState.retries;
@@ -506,72 +569,14 @@ component Downloads inherits VerticalLayout {
         checked: SettingsState.auto-resume;
         toggled(v) => { SettingsState.set-bool("auto-resume", v); }
     }
-    ToggleRow {
-        title: @tr("Preallocate space");
-        description: @tr("Fails at the start if there is not enough space");
-        checked: SettingsState.preallocate;
-        toggled(v) => { SettingsState.set-bool("preallocate", v); }
-    }
-    ToggleRow {
-        title: @tr("Join streams while downloading");
-        description: @tr("Adds a stream's parts to its file as they arrive, so the download finishes almost right after the last part instead of joining everything at the end; the parts also don't take up space twice. Turn it off to keep every part in its own file until the end.");
-        checked: SettingsState.join-early;
-        toggled(v) => { SettingsState.set-bool("join-early", v); }
-    }
-    ToggleRow {
-        title: @tr("Make videos web-ready");
-        description: @tr("When merging a stream, moves the video's index to the start of the file so a browser or web server can start playing it before it fully loads. Not needed for playing on your computer or phone; it rewrites the whole file once more, so merging takes longer and briefly needs as much free space again as the video.");
-        checked: SettingsState.web-ready;
-        toggled(v) => { SettingsState.set-bool("web-ready", v); }
-    }
-    ToggleRow {
-        title: @tr("Start with Windows");
-        description: @tr("Opens in the tray when you sign in, so unfinished downloads resume");
-        checked: SettingsState.autostart;
-        toggled(v) => { SettingsState.set-bool("autostart", v); }
-    }
-    ToggleRow {
-        title: @tr("Clipboard detection");
-        description: @tr("Offer to download a link on the clipboard");
-        checked: SettingsState.clipboard;
-        toggled(v) => { SettingsState.set-bool("clipboard", v); }
-    }
-    Group {
-        title: @tr("Default choice when deleting");
-        description: @tr("Which option is preselected when you delete; you can still change it in the dialog.");
-        RadioRow {
-            title: @tr("Download record only");
-            description: @tr("Removed from the list; the downloaded file stays on the device.");
-            selected: SettingsState.delete-mode == 0;
-            picked => { SettingsState.set-int("delete-mode", 0); }
-        }
-        RadioRow {
-            title: @tr("Record and files");
-            description: @tr("Removed from the list and the files are deleted.");
-            selected: SettingsState.delete-mode == 1;
-            picked => { SettingsState.set-int("delete-mode", 1); }
-        }
-        RadioRow {
-            title: @tr("Files only");
-            description: @tr("Files are deleted; the record stays in the list so you can download it again.");
-            selected: SettingsState.delete-mode == 2;
-            picked => { SettingsState.set-int("delete-mode", 2); }
-        }
-    }
-    ToggleRow {
-        title: @tr("Move deleted files to the Recycle Bin");
-        description: @tr("Deleted downloads can then be restored from the Recycle Bin, but they keep taking up space until it is emptied. When off, files are deleted for good.");
-        checked: SettingsState.recycle;
-        toggled(v) => { SettingsState.set-bool("recycle", v); }
-    }
 }
 
-component Network inherits VerticalLayout {
+component Speed inherits VerticalLayout {
     spacing: 14px;
     TextField {
         label: @tr("Total speed limit (KB/s)");
         text: SettingsState.speed-limit;
-        supporting: @tr("Empty or 0 = unlimited");
+        supporting: @tr("All downloads together stay under this speed. Empty or 0 = unlimited");
         edited(t) => { SettingsState.set-text("speed-limit", t); }
     }
     ToggleRow {
@@ -586,131 +591,9 @@ component Network inherits VerticalLayout {
         CheckLine { text: @tr("Wired"); checked: SettingsState.wired; toggled(v) => { SettingsState.set-bool("wired", v); } }
         CheckLine { text: @tr("Wi-Fi"); checked: SettingsState.wifi; toggled(v) => { SettingsState.set-bool("wifi", v); } }
     }
-    Group {
-        title: @tr("Proxy");
-        Segmented {
-            options: [@tr("System"), @tr("None"), @tr("Manual"), @tr("PAC script")];
-            selected: SettingsState.proxy-mode;
-            picked(i) => { SettingsState.set-int("proxy-mode", i); }
-        }
-        if SettingsState.proxy-mode == 2: VerticalLayout {
-            spacing: 12px;
-            Dropdown {
-                label: @tr("Type");
-                options: ["HTTP", "HTTPS", "SOCKS5"];
-                current: SettingsState.proxy-kind;
-                picked(i) => { SettingsState.set-int("proxy-kind", i); }
-            }
-            HorizontalLayout {
-                spacing: 12px;
-                TextField {
-                    horizontal-stretch: 3;
-                    label: @tr("Server address");
-                    placeholder: "proxy.example.com";
-                    text: SettingsState.proxy-host;
-                    edited(t) => { SettingsState.set-text("proxy-host", t); }
-                }
-                TextField {
-                    horizontal-stretch: 1;
-                    label: @tr("Port");
-                    placeholder: SettingsState.proxy-kind == 2 ? "1080" : "8080";
-                    text: SettingsState.proxy-port;
-                    edited(t) => { SettingsState.set-text("proxy-port", t); }
-                }
-            }
-            HorizontalLayout {
-                spacing: 12px;
-                TextField {
-                    label: @tr("User name");
-                    text: SettingsState.proxy-user;
-                    supporting: @tr("Leave empty if the proxy doesn't ask for one");
-                    edited(t) => { SettingsState.set-text("proxy-user", t); }
-                }
-                TextField {
-                    label: @tr("Password");
-                    password: true;
-                    text: SettingsState.proxy-password;
-                    enabled: SettingsState.proxy-user != "";
-                    edited(t) => { SettingsState.set-text("proxy-password", t); }
-                }
-            }
-        }
-        if SettingsState.proxy-mode == 3: TextField {
-            label: @tr("PAC script address");
-            text: SettingsState.pac-url;
-            supporting: @tr("The proxy is picked per address by this script");
-            edited(t) => { SettingsState.set-text("pac-url", t); }
-        }
-    }
-    Group {
-        title: @tr("Name lookup (DNS)");
-        description: @tr("DNS-over-HTTPS asks Cloudflare and Google over an encrypted connection, past a provider that blocks sites in its DNS.");
-        Segmented {
-            options: [@tr("System, then DNS-over-HTTPS"), @tr("DNS-over-HTTPS first"), @tr("System only")];
-            selected: SettingsState.dns-mode;
-            picked(i) => { SettingsState.set-int("dns-mode", i); }
-        }
-    }
-    Dropdown {
-        label: @tr("Connect through");
-        options: SettingsState.adapters;
-        current: SettingsState.adapter;
-        picked(i) => { SettingsState.set-int("adapter", i); }
-    }
-    ToggleRow {
-        title: @tr("Use HTTP/2");
-        description: @tr("When off, each connection opens its own TCP connection (usually faster)");
-        checked: SettingsState.http2;
-        toggled(v) => { SettingsState.set-bool("http2", v); }
-    }
-    Group {
-        title: @tr("User agents");
-        description: @tr("The browser identity (User-Agent) sent to servers. The selected one is the default for new downloads; it can be changed per download in the add window.");
-        RadioRow {
-            title: @tr("Automatic");
-            description: SettingsState.auto-agent;
-            selected: SettingsState.default-agent < 0;
-            picked => { SettingsState.agent-select(-1); }
-        }
-        for a[i] in SettingsState.agents: RadioRow {
-            title: a.name;
-            description: a.value;
-            selected: SettingsState.default-agent == i;
-            picked => { SettingsState.agent-select(i); }
-            IconButton { y: (parent.height - self.height) / 2; icon: Icons.edit-o; tooltip: @tr("Edit user agent"); clicked => { SettingsState.agent-edit(i); } }
-            IconButton { y: (parent.height - self.height) / 2; icon: Icons.delete-o; tooltip: @tr("Delete"); clicked => { SettingsState.agent-delete(i); } }
-        }
-        HorizontalLayout {
-            alignment: start;
-            Button { has-icon: true; icon: Icons.add; text: @tr("Add user agent"); clicked => { SettingsState.agent-edit(-1); } }
-        }
-    }
-    ToggleRow {
-        title: @tr("Remote control");
-        description: @tr("Control downloads from a phone or another computer on the same network: open the address in a browser and enter the code. Programs can use the same address as an API.");
-        checked: SettingsState.remote-control;
-        toggled(v) => { SettingsState.set-bool("remote-control", v); }
-    }
-    if SettingsState.remote-control: Rectangle {
-        border-radius: Theme.radius-medium;
-        background: Theme.surface-container;
-        VerticalLayout {
-            padding: 14px;
-            spacing: 6px;
-            Text { text: @tr("Address"); color: Theme.on-surface-variant; font-size: Type.body-small; }
-            Text { text: SettingsState.remote-address; color: Theme.on-surface; font-size: Type.title-small; font-weight: Type.medium; }
-            Text { text: @tr("Pairing code"); color: Theme.on-surface-variant; font-size: Type.body-small; }
-            HorizontalLayout {
-                spacing: 12px;
-                Text { text: SettingsState.remote-code; color: Theme.on-surface; font-size: Type.title-medium; font-weight: Type.medium; letter-spacing: 2px; vertical-alignment: center; }
-                Button { kind: ButtonKind.text; text: @tr("New code"); clicked => { SettingsState.remote-new-code(); } }
-                Rectangle { horizontal-stretch: 1; }
-            }
-        }
-    }
 }
 
-component Storage inherits VerticalLayout {
+component Files inherits VerticalLayout {
     spacing: 14px;
     Group {
         title: @tr("Default location");
@@ -742,29 +625,246 @@ component Storage inherits VerticalLayout {
             picked(i) => { SettingsState.set-int("conflict", i); }
         }
     }
-    VerticalLayout {
-        spacing: 4px;
-        Text { text: @tr("Backup"); color: Theme.on-surface; font-size: Type.title-small; }
-        Text {
-            text: @tr("Save the settings and the download list to a file, or bring them back from one. Downloads already in the list are skipped; unfinished ones come back paused and start over.");
-            color: Theme.on-surface-variant;
-            font-size: Type.body-small;
-            wrap: word-wrap;
-        }
-    }
-    HorizontalLayout {
-        alignment: start;
-        spacing: 8px;
-        Button { text: @tr("Export backup…"); clicked => { SettingsState.backup-export(); } }
-        Button { text: @tr("Import backup…"); clicked => { SettingsState.backup-import(); } }
-    }
-    if SettingsState.backup-message != "": Text {
-        text: SettingsState.backup-message;
-        color: Theme.on-surface-variant;
-        font-size: Type.body-medium;
-        wrap: word-wrap;
+    ToggleRow {
+        title: @tr("Preallocate space");
+        description: @tr("Takes the whole size on the disk when a download starts, so it fails at once if there isn't enough room");
+        checked: SettingsState.preallocate;
+        toggled(v) => { SettingsState.set-bool("preallocate", v); }
     }
 }
+
+component Deleting inherits VerticalLayout {
+    spacing: 14px;
+    Group {
+        title: @tr("Default choice when deleting");
+        description: @tr("Which option is preselected when you delete; you can still change it in the dialog.");
+        RadioRow {
+            title: @tr("Download record only");
+            description: @tr("Removed from the list; the downloaded file stays on the device.");
+            selected: SettingsState.delete-mode == 0;
+            picked => { SettingsState.set-int("delete-mode", 0); }
+        }
+        RadioRow {
+            title: @tr("Record and files");
+            description: @tr("Removed from the list and the files are deleted.");
+            selected: SettingsState.delete-mode == 1;
+            picked => { SettingsState.set-int("delete-mode", 1); }
+        }
+        RadioRow {
+            title: @tr("Files only");
+            description: @tr("Files are deleted; the record stays in the list so you can download it again.");
+            selected: SettingsState.delete-mode == 2;
+            picked => { SettingsState.set-int("delete-mode", 2); }
+        }
+    }
+    ToggleRow {
+        title: @tr("Move deleted files to the Recycle Bin");
+        description: @tr("Deleted files can be restored from there, but take up space until it is emptied. When off, files are deleted for good.");
+        checked: SettingsState.recycle;
+        toggled(v) => { SettingsState.set-bool("recycle", v); }
+    }
+}
+
+component Streams inherits VerticalLayout {
+    spacing: 14px;
+    ToggleRow {
+        title: @tr("Join streams while downloading");
+        description: @tr("Parts are added to the file as they arrive: the download ends right after the last part and needs no room for a second copy.");
+        checked: SettingsState.join-early;
+        toggled(v) => { SettingsState.set-bool("join-early", v); }
+    }
+    ToggleRow {
+        title: @tr("Make videos web-ready");
+        description: @tr("Lets a browser or web server play the video before it fully loads. Not needed on a computer or phone; joining takes longer.");
+        checked: SettingsState.web-ready;
+        toggled(v) => { SettingsState.set-bool("web-ready", v); }
+    }
+}
+
+component Connection inherits VerticalLayout {
+    spacing: 14px;
+    SliderRow {
+        title: @tr("Default connections");
+        description: @tr("How many parts of a file are downloaded at once; a site rule can set its own");
+        minimum: 1;
+        maximum: 32;
+        value: SettingsState.connections;
+        changed(v) => { SettingsState.set-int("connections", v); }
+    }
+    ToggleRow {
+        title: @tr("Use HTTP/2");
+        description: @tr("When off, each connection opens its own TCP connection (usually faster)");
+        checked: SettingsState.http2;
+        toggled(v) => { SettingsState.set-bool("http2", v); }
+    }
+    Dropdown {
+        label: @tr("Connect through");
+        options: SettingsState.adapters;
+        current: SettingsState.adapter;
+        picked(i) => { SettingsState.set-int("adapter", i); }
+    }
+    Group {
+        title: @tr("User agents");
+        description: @tr("The browser identity (User-Agent) sent to servers. The selected one is the default for new downloads; it can be changed per download in the add window.");
+        RadioRow {
+            title: @tr("Automatic");
+            description: SettingsState.auto-agent;
+            selected: SettingsState.default-agent < 0;
+            picked => { SettingsState.agent-select(-1); }
+        }
+        for a[i] in SettingsState.agents: RadioRow {
+            title: a.name;
+            description: a.value;
+            selected: SettingsState.default-agent == i;
+            picked => { SettingsState.agent-select(i); }
+            IconButton { y: (parent.height - self.height) / 2; icon: Icons.edit-o; tooltip: @tr("Edit user agent"); clicked => { SettingsState.agent-edit(i); } }
+            IconButton { y: (parent.height - self.height) / 2; icon: Icons.delete-o; tooltip: @tr("Delete"); clicked => { SettingsState.agent-delete(i); } }
+        }
+        HorizontalLayout {
+            alignment: start;
+            Button { has-icon: true; icon: Icons.add; text: @tr("Add user agent"); clicked => { SettingsState.agent-edit(-1); } }
+        }
+    }
+}
+
+component Proxy inherits VerticalLayout {
+    spacing: 4px;
+    RadioRow {
+        title: @tr("System");
+        description: @tr("Use the proxy set in the operating system");
+        selected: SettingsState.proxy-mode == 0;
+        picked => { SettingsState.set-int("proxy-mode", 0); }
+    }
+    RadioRow {
+        title: @tr("None");
+        description: @tr("Connect directly, even if the system has a proxy");
+        selected: SettingsState.proxy-mode == 1;
+        picked => { SettingsState.set-int("proxy-mode", 1); }
+    }
+    RadioRow {
+        title: @tr("Manual");
+        description: @tr("An HTTP, HTTPS or SOCKS5 proxy you enter");
+        selected: SettingsState.proxy-mode == 2;
+        picked => { SettingsState.set-int("proxy-mode", 2); }
+    }
+    if SettingsState.proxy-mode == 2: VerticalLayout {
+        padding-left: 42px;
+        padding-top: 4px;
+        padding-bottom: 8px;
+        spacing: 12px;
+        Dropdown {
+            label: @tr("Type");
+            options: ["HTTP", "HTTPS", "SOCKS5"];
+            current: SettingsState.proxy-kind;
+            picked(i) => { SettingsState.set-int("proxy-kind", i); }
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            TextField {
+                horizontal-stretch: 3;
+                label: @tr("Server address");
+                placeholder: "proxy.example.com";
+                text: SettingsState.proxy-host;
+                edited(t) => { SettingsState.set-text("proxy-host", t); }
+            }
+            TextField {
+                horizontal-stretch: 1;
+                label: @tr("Port");
+                placeholder: SettingsState.proxy-kind == 2 ? "1080" : "8080";
+                text: SettingsState.proxy-port;
+                edited(t) => { SettingsState.set-text("proxy-port", t); }
+            }
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            TextField {
+                label: @tr("User name");
+                text: SettingsState.proxy-user;
+                supporting: @tr("Leave empty if the proxy doesn't ask for one");
+                edited(t) => { SettingsState.set-text("proxy-user", t); }
+            }
+            TextField {
+                label: @tr("Password");
+                password: true;
+                text: SettingsState.proxy-password;
+                enabled: SettingsState.proxy-user != "";
+                edited(t) => { SettingsState.set-text("proxy-password", t); }
+            }
+        }
+    }
+    RadioRow {
+        title: @tr("PAC script");
+        description: @tr("A script that picks the proxy for each address");
+        selected: SettingsState.proxy-mode == 3;
+        picked => { SettingsState.set-int("proxy-mode", 3); }
+    }
+    if SettingsState.proxy-mode == 3: VerticalLayout {
+        padding-left: 42px;
+        padding-top: 4px;
+        TextField {
+            label: @tr("PAC script address");
+            text: SettingsState.pac-url;
+            supporting: @tr("The proxy is picked per address by this script");
+            edited(t) => { SettingsState.set-text("pac-url", t); }
+        }
+    }
+}
+
+component Dns inherits VerticalLayout {
+    spacing: 4px;
+    Text {
+        text: @tr("DNS-over-HTTPS asks Cloudflare and Google over an encrypted connection, past a provider that blocks sites in its DNS.");
+        color: Theme.on-surface-variant;
+        font-size: Type.body-small;
+        wrap: word-wrap;
+    }
+    RadioRow {
+        title: @tr("System, then DNS-over-HTTPS");
+        description: @tr("The system's DNS first; DNS-over-HTTPS when it can't find a site");
+        selected: SettingsState.dns-mode == 0;
+        picked => { SettingsState.set-int("dns-mode", 0); }
+    }
+    RadioRow {
+        title: @tr("DNS-over-HTTPS first");
+        description: @tr("Encrypted lookups first; the system's DNS when they fail");
+        selected: SettingsState.dns-mode == 1;
+        picked => { SettingsState.set-int("dns-mode", 1); }
+    }
+    RadioRow {
+        title: @tr("System only");
+        description: @tr("Never use DNS-over-HTTPS");
+        selected: SettingsState.dns-mode == 2;
+        picked => { SettingsState.set-int("dns-mode", 2); }
+    }
+}
+
+component Remote inherits VerticalLayout {
+    spacing: 14px;
+    ToggleRow {
+        title: @tr("Remote control");
+        description: @tr("Control downloads from a phone or another computer on the same network: open the address in a browser and enter the code. Programs can use the same address as an API.");
+        checked: SettingsState.remote-control;
+        toggled(v) => { SettingsState.set-bool("remote-control", v); }
+    }
+    if SettingsState.remote-control: Rectangle {
+        border-radius: Theme.radius-medium;
+        background: Theme.surface-container;
+        VerticalLayout {
+            padding: 14px;
+            spacing: 6px;
+            Text { text: @tr("Address"); color: Theme.on-surface-variant; font-size: Type.body-small; }
+            Text { text: SettingsState.remote-address; color: Theme.on-surface; font-size: Type.title-small; font-weight: Type.medium; }
+            Text { text: @tr("Pairing code"); color: Theme.on-surface-variant; font-size: Type.body-small; }
+            HorizontalLayout {
+                spacing: 12px;
+                Text { text: SettingsState.remote-code; color: Theme.on-surface; font-size: Type.title-medium; font-weight: Type.medium; letter-spacing: 2px; vertical-alignment: center; }
+                Button { kind: ButtonKind.text; text: @tr("New code"); clicked => { SettingsState.remote-new-code(); } }
+                Rectangle { horizontal-stretch: 1; }
+            }
+        }
+    }
+}
+
 
 component ServerFact inherits VerticalLayout {
     in property <string> label;
@@ -956,6 +1056,29 @@ component LinkRow inherits Rectangle {
     }
 }
 
+component Browser inherits VerticalLayout {
+    spacing: 8px;
+    Text {
+        text: @tr("The Sağanak extension sends downloads, videos and links from the browser to the app.");
+        color: Theme.on-surface-variant;
+        font-size: Type.body-small;
+        wrap: word-wrap;
+    }
+    LinkRow {
+        icon: Icons.extension-o;
+        title: @tr("Repair browser connection");
+        description: SettingsState.firefox-linked ? @tr("The extension can reach the app") : @tr("The extension cannot reach the app; click to repair");
+        outward: false;
+        clicked => { SettingsState.repair-firefox(); }
+    }
+    LinkRow {
+        icon: Icons.extension-o;
+        title: @tr("Get the extension");
+        description: @tr("For Firefox, Chrome, Edge and Brave");
+        clicked => { SettingsState.open-url("https://github.com/bilektugrul/Saganak/releases?q=ext-v&expanded=true"); }
+    }
+}
+
 component About inherits VerticalLayout {
     spacing: 8px;
     HorizontalLayout {
@@ -968,16 +1091,6 @@ component About inherits VerticalLayout {
             Text { text: @tr("Version {}", SettingsState.version); color: Theme.on-surface-variant; font-size: Type.body-medium; }
         }
     }
-    ToggleRow {
-        title: @tr("Check for updates at start");
-        description: SettingsState.update-status != "" ? SettingsState.update-status : @tr("Looks for a newer Sağanak on GitHub");
-        checked: SettingsState.check-updates;
-        toggled(v) => { SettingsState.set-bool("check-updates", v); }
-    }
-    HorizontalLayout {
-        alignment: start;
-        Button { text: @tr("Check now"); clicked => { SettingsState.update-check(); } }
-    }
     LinkRow {
         icon: Icons.code-o;
         title: @tr("Source code");
@@ -989,13 +1102,6 @@ component About inherits VerticalLayout {
         title: @tr("Report a problem");
         description: @tr("Open an issue on GitHub");
         clicked => { SettingsState.open-url("https://github.com/bilektugrul/Saganak/issues"); }
-    }
-    LinkRow {
-        icon: Icons.extension-o;
-        title: @tr("Repair Firefox connection");
-        description: SettingsState.firefox-linked ? @tr("The extension can reach the app") : @tr("The extension cannot reach the app; click to repair");
-        outward: false;
-        clicked => { SettingsState.repair-firefox(); }
     }
     LinkRow {
         icon: Icons.gavel-o;
@@ -1025,31 +1131,85 @@ component About inherits VerticalLayout {
 export component SettingsPane inherits Rectangle {
     background: Theme.surface;
     pure function title(i: int) -> string {
-        if (i == 0) { return @tr("Appearance"); }
-        if (i == 1) { return @tr("Colors"); }
-        if (i == 2) { return @tr("Downloads"); }
-        if (i == 3) { return @tr("Network"); }
-        if (i == 4) { return @tr("Storage"); }
-        if (i == 5) { return @tr("Notifications"); }
-        if (i == 6) { return @tr("Site rules"); }
-        if (i == 8) { return @tr("Server limits"); }
+        if (i == Cat.general) { return @tr("General"); }
+        if (i == Cat.appearance) { return @tr("Appearance"); }
+        if (i == Cat.regional) { return @tr("Regional"); }
+        if (i == Cat.notifications) { return @tr("Notifications"); }
+        if (i == Cat.downloads) { return @tr("Downloads"); }
+        if (i == Cat.speed) { return @tr("Speed and connections"); }
+        if (i == Cat.files) { return @tr("Files and folders"); }
+        if (i == Cat.deleting) { return @tr("Deleting"); }
+        if (i == Cat.streams) { return @tr("Streams and video"); }
+        if (i == Cat.connection) { return @tr("Connection"); }
+        if (i == Cat.proxy) { return @tr("Proxy"); }
+        if (i == Cat.dns) { return @tr("DNS"); }
+        if (i == Cat.site-rules) { return @tr("Site rules"); }
+        if (i == Cat.servers) { return @tr("Server limits"); }
+        if (i == Cat.browser) { return @tr("Browser extension"); }
+        if (i == Cat.remote) { return @tr("Remote control"); }
         return @tr("About");
+    }
+    pure function icon(i: int) -> image {
+        if (i == Cat.general) { return Icons.tune-o; }
+        if (i == Cat.appearance) { return Icons.palette-o; }
+        if (i == Cat.regional) { return Icons.translate-o; }
+        if (i == Cat.notifications) { return Icons.notifications-o; }
+        if (i == Cat.downloads) { return Icons.download-o; }
+        if (i == Cat.speed) { return Icons.speed-o; }
+        if (i == Cat.files) { return Icons.folder-o; }
+        if (i == Cat.deleting) { return Icons.delete-o; }
+        if (i == Cat.streams) { return Icons.movie-o; }
+        if (i == Cat.connection) { return Icons.lan-o; }
+        if (i == Cat.proxy) { return Icons.vpn-lock-o; }
+        if (i == Cat.dns) { return Icons.dns-o; }
+        if (i == Cat.site-rules) { return Icons.public-o; }
+        if (i == Cat.servers) { return Icons.shield-o; }
+        if (i == Cat.browser) { return Icons.extension-o; }
+        if (i == Cat.remote) { return Icons.devices-o; }
+        return Icons.info-o;
+    }
+    // The categories whose settings "Reset to defaults" puts back; the others are lists or information.
+    pure function resettable(i: int) -> bool {
+        return i != Cat.site-rules && i != Cat.servers && i != Cat.browser && i != Cat.about;
     }
     HorizontalLayout {
         VerticalLayout {
             width: 260px;
-            padding: 12px;
-            spacing: 2px;
-            alignment: start;
-            HorizontalLayout { padding-left: 12px; height: 52px; Text { text: @tr("Settings"); color: Theme.on-surface; font-size: Type.title-large; vertical-alignment: center; } }
-            CategoryItem { text: root.title(0); icon: Icons.dark-mode-o; selected: SettingsState.category == 0; clicked => { SettingsState.category = 0; } }
-            CategoryItem { text: root.title(2); icon: Icons.download-o; selected: SettingsState.category == 2; clicked => { SettingsState.category = 2; } }
-            CategoryItem { text: root.title(3); icon: Icons.wifi-o; selected: SettingsState.category == 3; clicked => { SettingsState.category = 3; } }
-            CategoryItem { text: root.title(4); icon: Icons.folder-o; selected: SettingsState.category == 4; clicked => { SettingsState.category = 4; } }
-            CategoryItem { text: root.title(5); icon: Icons.notifications-o; selected: SettingsState.category == 5; clicked => { SettingsState.category = 5; } }
-            CategoryItem { text: root.title(6); icon: Icons.public-o; selected: SettingsState.category == 6; clicked => { SettingsState.category = 6; } }
-            CategoryItem { text: root.title(8); icon: Icons.dns-o; selected: SettingsState.category == 8; clicked => { SettingsState.category = 8; } }
-            CategoryItem { text: root.title(7); icon: Icons.info-o; selected: SettingsState.category == 7; clicked => { SettingsState.category = 7; } }
+            HorizontalLayout { padding-left: 24px; height: 64px; Text { text: @tr("Settings"); color: Theme.on-surface; font-size: Type.title-large; vertical-alignment: center; } }
+            categories := Flickable {
+                vertical-stretch: 1;
+                content-height: list.preferred-height;
+                list := VerticalLayout {
+                    x: 0;
+                    width: categories.width;
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    padding-bottom: 12px;
+                    spacing: 2px;
+                    for section in [
+                        { title: @tr("App"), from: Cat.general, to: Cat.notifications },
+                        { title: @tr("Downloading"), from: Cat.downloads, to: Cat.streams },
+                        { title: @tr("Network"), from: Cat.connection, to: Cat.servers },
+                        { title: @tr("Browser and devices"), from: Cat.browser, to: Cat.remote },
+                        { title: "", from: Cat.about, to: Cat.about },
+                    ]: VerticalLayout {
+                        spacing: 2px;
+                        padding-top: section.from == Cat.general ? 0 : 10px;
+                        if section.title != "": HorizontalLayout {
+                            padding-left: 16px;
+                            height: 28px;
+                            SectionHeader { text: section.title; vertical-alignment: center; }
+                        }
+                        if section.title == "": Rectangle { height: 1px; background: Theme.outline-variant.with-alpha(0.5); }
+                        for i in section.to - section.from + 1: CategoryItem {
+                            text: root.title(section.from + i);
+                            icon: root.icon(section.from + i);
+                            selected: SettingsState.category == section.from + i;
+                            clicked => { SettingsState.category = section.from + i; }
+                        }
+                    }
+                }
+            }
         }
         Rectangle { width: 1px; background: Theme.outline-variant.with-alpha(0.5); }
         VerticalLayout {
@@ -1069,16 +1229,24 @@ export component SettingsPane inherits Rectangle {
                     padding-right: 24px;
                     padding-bottom: 24px;
                     spacing: 14px;
-                    if SettingsState.category == 0: Appearance { }
-                    if SettingsState.category == 0: Colors { }
-                    if SettingsState.category == 2: Downloads { }
-                    if SettingsState.category == 3: Network { }
-                    if SettingsState.category == 4: Storage { }
-                    if SettingsState.category == 5: Notifications { }
-                    if SettingsState.category == 6: SiteRules { }
-                    if SettingsState.category == 8: ServerLimits { }
-                    if SettingsState.category == 7: About { }
-                    if SettingsState.category < 6: HorizontalLayout {
+                    if SettingsState.category == Cat.general: General { }
+                    if SettingsState.category == Cat.appearance: Appearance { }
+                    if SettingsState.category == Cat.regional: Regional { }
+                    if SettingsState.category == Cat.notifications: Notifications { }
+                    if SettingsState.category == Cat.downloads: Downloads { }
+                    if SettingsState.category == Cat.speed: Speed { }
+                    if SettingsState.category == Cat.files: Files { }
+                    if SettingsState.category == Cat.deleting: Deleting { }
+                    if SettingsState.category == Cat.streams: Streams { }
+                    if SettingsState.category == Cat.connection: Connection { }
+                    if SettingsState.category == Cat.proxy: Proxy { }
+                    if SettingsState.category == Cat.dns: Dns { }
+                    if SettingsState.category == Cat.site-rules: SiteRules { }
+                    if SettingsState.category == Cat.servers: ServerLimits { }
+                    if SettingsState.category == Cat.browser: Browser { }
+                    if SettingsState.category == Cat.remote: Remote { }
+                    if SettingsState.category == Cat.about: About { }
+                    if root.resettable(SettingsState.category): HorizontalLayout {
                         padding-top: 16px;
                         alignment: start;
                         Button {
