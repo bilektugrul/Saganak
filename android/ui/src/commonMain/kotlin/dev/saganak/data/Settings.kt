@@ -78,6 +78,14 @@ data class Settings(
     val proxyUrl: String = "",
     val pacUrl: String = "",
     val dnsMode: dev.saganak.core.DnsMode = dev.saganak.core.DnsMode.FALLBACK,
+    val dnsProvider: dev.saganak.core.DnsProvider = dev.saganak.core.DnsProvider.CLOUDFLARE,
+    val dnsProtocol: dev.saganak.core.DnsProtocol = dev.saganak.core.DnsProtocol.HTTPS,
+    val dnsServers: String = "",
+    val dnsTlsName: String = "",
+    val dnsDohUrl: String = "",
+    val dnsNextdnsId: String = "",
+    /** When the chosen resolver can't be reached while it is asked first, the system's is asked; off, lookups fail. */
+    val dnsFallback: Boolean = true,
     val bindAddress: String = "",
     /** Links are received from the browser extension on the computer over the local network. */
     val receiveLinks: Boolean = false,

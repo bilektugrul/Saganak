@@ -3,6 +3,7 @@ mod text_enum;
 
 pub mod agents;
 pub mod checksum;
+pub mod dns;
 pub mod download;
 pub mod files;
 pub mod format;

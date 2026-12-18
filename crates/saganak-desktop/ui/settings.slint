@@ -87,6 +87,13 @@ export global SettingsState {
     in property <string> proxy-password;
     in property <string> pac-url;
     in property <int> dns-mode;
+    in property <int> dns-provider;
+    in property <int> dns-protocol;
+    in property <string> dns-servers;
+    in property <string> dns-tls-name;
+    in property <string> dns-doh-url;
+    in property <string> dns-nextdns-id;
+    in property <bool> dns-fallback: true;
     in property <[string]> adapters;
     in property <int> adapter;
     out property <string> any-adapter: @tr("Any adapter (automatic)");
@@ -812,29 +819,87 @@ component Proxy inherits VerticalLayout {
 
 component Dns inherits VerticalLayout {
     spacing: 4px;
-    Text {
-        text: @tr("DNS-over-HTTPS asks Cloudflare and Google over an encrypted connection, past a provider that blocks sites in its DNS.");
-        color: Theme.on-surface-variant;
-        font-size: Type.body-small;
-        wrap: word-wrap;
-    }
+    SectionHeader { text: @tr("When to use it"); }
     RadioRow {
-        title: @tr("System, then DNS-over-HTTPS");
-        description: @tr("The system's DNS first; DNS-over-HTTPS when it can't find a site");
+        title: @tr("System, then the chosen server");
+        description: @tr("The system's DNS first; the server below when it can't find a site, as when a provider blocks it");
         selected: SettingsState.dns-mode == 0;
         picked => { SettingsState.set-int("dns-mode", 0); }
     }
     RadioRow {
-        title: @tr("DNS-over-HTTPS first");
-        description: @tr("Encrypted lookups first; the system's DNS when they fail");
+        title: @tr("The chosen server first");
+        description: @tr("Every lookup goes to the server below, so the provider can't see or change it");
         selected: SettingsState.dns-mode == 1;
         picked => { SettingsState.set-int("dns-mode", 1); }
     }
+    if SettingsState.dns-mode == 1: VerticalLayout {
+        padding-left: 42px;
+        ToggleRow {
+            title: @tr("Use the system's DNS when the server can't be reached");
+            description: @tr("Off, lookups fail instead, so nothing ever goes unencrypted");
+            checked: SettingsState.dns-fallback;
+            toggled(v) => { SettingsState.set-bool("dns-fallback", v); }
+        }
+    }
     RadioRow {
         title: @tr("System only");
-        description: @tr("Never use DNS-over-HTTPS");
+        description: @tr("Never ask another server");
         selected: SettingsState.dns-mode == 2;
         picked => { SettingsState.set-int("dns-mode", 2); }
+    }
+    if SettingsState.dns-mode != 2: VerticalLayout {
+        spacing: 12px;
+        SectionHeader { text: @tr("Server"); }
+        HorizontalLayout {
+            spacing: 12px;
+            Dropdown {
+                label: @tr("Provider");
+                options: ["Cloudflare (1.1.1.1)", "Google (8.8.8.8)", "Quad9 (9.9.9.9)", "AdGuard DNS", "NextDNS", @tr("Custom")];
+                current: SettingsState.dns-provider;
+                picked(i) => { SettingsState.set-int("dns-provider", i); }
+            }
+            Dropdown {
+                label: @tr("Protocol");
+                options: [@tr("DNS over HTTPS"), @tr("DNS over TLS"), @tr("Plain DNS (unencrypted)")];
+                current: SettingsState.dns-protocol;
+                picked(i) => { SettingsState.set-int("dns-protocol", i); }
+            }
+        }
+        Text {
+            text: SettingsState.dns-protocol == 0 ? @tr("Encrypted, and looks like ordinary web traffic; the hardest to block.")
+                : SettingsState.dns-protocol == 1 ? @tr("Encrypted on its own port (853); some networks block that port.")
+                : @tr("Not encrypted: the network can see and change the answers. Use it only to reach a server that has nothing else.");
+            color: Theme.on-surface-variant;
+            font-size: Type.body-small;
+            wrap: word-wrap;
+        }
+        if SettingsState.dns-provider == 4: TextField {
+            label: @tr("NextDNS configuration ID");
+            placeholder: "abc123";
+            text: SettingsState.dns-nextdns-id;
+            supporting: @tr("From the NextDNS setup page; empty uses its default, unfiltered profile");
+            edited(t) => { SettingsState.set-text("dns-nextdns-id", t); }
+        }
+        if SettingsState.dns-provider == 5 && SettingsState.dns-protocol == 0: TextField {
+            label: @tr("DNS-over-HTTPS address");
+            placeholder: "https://dns.example.com/dns-query";
+            text: SettingsState.dns-doh-url;
+            edited(t) => { SettingsState.set-text("dns-doh-url", t); }
+        }
+        if SettingsState.dns-provider == 5 && SettingsState.dns-protocol != 0: TextField {
+            label: @tr("Server addresses");
+            placeholder: SettingsState.dns-protocol == 1 ? "1.1.1.1 1.0.0.1" : "192.168.1.1";
+            text: SettingsState.dns-servers;
+            supporting: @tr("IP addresses separated by spaces; add :port for another port");
+            edited(t) => { SettingsState.set-text("dns-servers", t); }
+        }
+        if SettingsState.dns-provider == 5 && SettingsState.dns-protocol == 1: TextField {
+            label: @tr("Name on the certificate");
+            placeholder: "dns.example.com";
+            text: SettingsState.dns-tls-name;
+            supporting: @tr("The server's host name, used to check its certificate");
+            edited(t) => { SettingsState.set-text("dns-tls-name", t); }
+        }
     }
 }
 

@@ -160,7 +160,7 @@ async fn look_up(
         });
         return Ok(a);
     }
-    let doh = resolver.over_https(host).await.filter(|a| !a.is_empty());
+    let doh = resolver.from_upstream(host).await.filter(|a| !a.is_empty());
     steps.push(Step {
         kind: StepKind::Name,
         ok: false,

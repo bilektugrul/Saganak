@@ -112,6 +112,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.material3.RadioButton
 import dev.saganak.core.DeleteMode
+import org.jetbrains.compose.resources.StringResource
+import dev.saganak.core.DnsProtocol
+import dev.saganak.core.DnsProvider
 import dev.saganak.data.ConflictPolicy
 import dev.saganak.data.ListDensity
 import dev.saganak.data.Settings
@@ -177,7 +180,10 @@ enum class SettingsCategory(val section: SettingsSection) {
                 userAgents = d.userAgents, defaultUserAgent = d.defaultUserAgent,
             )
             PROXY -> settings.copy(proxyMode = d.proxyMode, proxyUrl = d.proxyUrl)
-            DNS -> settings.copy(dnsMode = d.dnsMode)
+            DNS -> settings.copy(
+                dnsMode = d.dnsMode, dnsProvider = d.dnsProvider, dnsProtocol = d.dnsProtocol, dnsServers = d.dnsServers,
+                dnsTlsName = d.dnsTlsName, dnsDohUrl = d.dnsDohUrl, dnsNextdnsId = d.dnsNextdnsId, dnsFallback = d.dnsFallback,
+            )
             REMOTE -> settings.copy(receiveLinks = d.receiveLinks)
             LOGS, SITE_RULES, SERVERS, PERMISSIONS, BROWSER, ABOUT -> null
         }
@@ -743,9 +749,11 @@ private fun ManualProxyFields(s: Settings, update: Update) {
     }
 }
 
+private val DNS_PROVIDER_NAMES = listOf("Cloudflare (1.1.1.1)", "Google (8.8.8.8)", "Quad9 (9.9.9.9)", "AdGuard DNS", "NextDNS")
+
 @Composable
 private fun DnsSection(s: Settings, update: Update) {
-    Text(stringResource(Res.string.settings_dns_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Label(stringResource(Res.string.dns_when))
     for (mode in DnsMode.entries) {
         val (title, desc) = when (mode) {
             DnsMode.FALLBACK -> Res.string.settings_dns_fallback to Res.string.settings_dns_fallback_desc
@@ -753,7 +761,78 @@ private fun DnsSection(s: Settings, update: Update) {
             DnsMode.SYSTEM -> Res.string.settings_dns_system to Res.string.settings_dns_system_desc
         }
         ChoiceRow(stringResource(title), stringResource(desc), s.dnsMode == mode) { update { it.copy(dnsMode = mode) } }
+        if (mode == DnsMode.DOH && s.dnsMode == DnsMode.DOH) {
+            Box(Modifier.padding(start = 48.dp)) {
+                ToggleRow(stringResource(Res.string.dns_fallback), s.dnsFallback, stringResource(Res.string.dns_fallback_desc)) { v ->
+                    update { it.copy(dnsFallback = v) }
+                }
+            }
+        }
     }
+    if (s.dnsMode == DnsMode.SYSTEM) return
+    Label(stringResource(Res.string.dns_server))
+    Text(stringResource(Res.string.dns_provider), style = MaterialTheme.typography.bodyLarge)
+    for (provider in DnsProvider.entries) {
+        val name = DNS_PROVIDER_NAMES.getOrNull(provider.ordinal) ?: stringResource(Res.string.dns_custom)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { update { it.copy(dnsProvider = provider) } }.padding(vertical = 2.dp),
+        ) {
+            RadioButton(selected = s.dnsProvider == provider, onClick = null, modifier = Modifier.padding(horizontal = 12.dp))
+            Text(name, style = MaterialTheme.typography.bodyLarge)
+        }
+    }
+    Text(stringResource(Res.string.dns_protocol), style = MaterialTheme.typography.bodyLarge)
+    Segmented(DnsProtocol.entries, s.dnsProtocol, {
+        stringResource(
+            when (it) {
+                DnsProtocol.HTTPS -> Res.string.dns_https
+                DnsProtocol.TLS -> Res.string.dns_tls
+                DnsProtocol.PLAIN -> Res.string.dns_plain
+            },
+        )
+    }) { p -> update { it.copy(dnsProtocol = p) } }
+    Text(
+        stringResource(
+            when (s.dnsProtocol) {
+                DnsProtocol.HTTPS -> Res.string.dns_https_desc
+                DnsProtocol.TLS -> Res.string.dns_tls_desc
+                DnsProtocol.PLAIN -> Res.string.dns_plain_desc
+            },
+        ),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (s.dnsProvider == DnsProvider.NEXTDNS) {
+        DnsField(s.dnsNextdnsId, Res.string.dns_nextdns_id, Res.string.dns_nextdns_id_hint, "abc123") { v -> update { it.copy(dnsNextdnsId = v.trim()) } }
+    }
+    if (s.dnsProvider == DnsProvider.CUSTOM) {
+        if (s.dnsProtocol == DnsProtocol.HTTPS) {
+            DnsField(s.dnsDohUrl, Res.string.dns_doh_url, null, "https://dns.example.com/dns-query") { v -> update { it.copy(dnsDohUrl = v.trim()) } }
+        } else {
+            DnsField(s.dnsServers, Res.string.dns_servers, Res.string.dns_servers_hint, "192.168.1.1") { v -> update { it.copy(dnsServers = v) } }
+        }
+        if (s.dnsProtocol == DnsProtocol.TLS) {
+            DnsField(s.dnsTlsName, Res.string.dns_tls_name, Res.string.dns_tls_name_hint, "dns.example.com") { v -> update { it.copy(dnsTlsName = v.trim()) } }
+        }
+    }
+}
+
+@Composable
+private fun DnsField(value: String, label: StringResource, hint: StringResource?, placeholder: String, onChange: (String) -> Unit) {
+    var text by remember { mutableStateOf(value) }
+    OutlinedTextField(
+        value = text,
+        onValueChange = { v ->
+            text = v
+            onChange(v)
+        },
+        label = { Text(stringResource(label)) },
+        placeholder = { Text(placeholder) },
+        supportingText = hint?.let { { Text(stringResource(it)) } },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable

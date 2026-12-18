@@ -59,6 +59,13 @@ object SettingsJson {
             proxyUrl = o.text("proxy_url") ?: d.proxyUrl,
             pacUrl = o.text("pac_url") ?: d.pacUrl,
             dnsMode = o.enum("dns_mode", d.dnsMode),
+            dnsProvider = o.enum("dns_provider", d.dnsProvider),
+            dnsProtocol = o.enum("dns_protocol", d.dnsProtocol),
+            dnsServers = o.text("dns_servers") ?: d.dnsServers,
+            dnsTlsName = o.text("dns_tls_name") ?: d.dnsTlsName,
+            dnsDohUrl = o.text("dns_doh_url") ?: d.dnsDohUrl,
+            dnsNextdnsId = o.text("dns_nextdns_id") ?: d.dnsNextdnsId,
+            dnsFallback = o.bool("dns_fallback", d.dnsFallback),
             bindAddress = o.text("bind_address") ?: d.bindAddress,
             receiveLinks = o.bool("receive_links", d.receiveLinks),
             autoResume = o.bool("auto_resume", d.autoResume),
@@ -147,6 +154,13 @@ object SettingsJson {
         o["proxy_url"] = JsonPrimitive(s.proxyUrl)
         o["pac_url"] = JsonPrimitive(s.pacUrl)
         o["dns_mode"] = JsonPrimitive(s.dnsMode.name)
+        o["dns_provider"] = JsonPrimitive(s.dnsProvider.name)
+        o["dns_protocol"] = JsonPrimitive(s.dnsProtocol.name)
+        o["dns_servers"] = JsonPrimitive(s.dnsServers)
+        o["dns_tls_name"] = JsonPrimitive(s.dnsTlsName)
+        o["dns_doh_url"] = JsonPrimitive(s.dnsDohUrl)
+        o["dns_nextdns_id"] = JsonPrimitive(s.dnsNextdnsId)
+        o["dns_fallback"] = JsonPrimitive(s.dnsFallback)
         o["bind_address"] = JsonPrimitive(s.bindAddress)
         o["receive_links"] = JsonPrimitive(s.receiveLinks)
         o["auto_resume"] = JsonPrimitive(s.autoResume)

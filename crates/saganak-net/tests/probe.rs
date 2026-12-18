@@ -1,8 +1,9 @@
-﻿#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used)]
 
 use saganak_domain::agents::{NEUTRAL_USER_AGENT, WINDOWS_USER_AGENT};
 use saganak_domain::download::ResumeSupport;
 use saganak_domain::request::RequestOptions;
+use saganak_domain::settings::{DnsProtocol, Settings};
 use saganak_net::{ClientConfig, DownloadError, HttpClient, Prober};
 use saganak_testkit::{Config, TestServer, sample_data};
 
@@ -200,12 +201,18 @@ async fn unknown_length() {
 
 #[tokio::test]
 #[ignore = "needs the internet"]
-async fn finds_hosts_over_https() {
-    let ips = saganak_net::FallbackResolver::new()
-        .over_https("example.com")
-        .await
-        .unwrap();
-    assert_ne!(ips, Vec::<std::net::IpAddr>::new());
+async fn finds_hosts_through_the_chosen_resolver() {
+    for protocol in [DnsProtocol::Https, DnsProtocol::Tls, DnsProtocol::Plain] {
+        let settings = Settings {
+            dns_protocol: protocol,
+            ..Settings::default()
+        };
+        let ips = saganak_net::FallbackResolver::with_config(saganak_net::DnsConfig::from_settings(&settings))
+            .from_upstream("example.com")
+            .await
+            .unwrap_or_else(|| panic!("{protocol:?}"));
+        assert_ne!(ips, Vec::<std::net::IpAddr>::new());
+    }
 }
 
 #[tokio::test]

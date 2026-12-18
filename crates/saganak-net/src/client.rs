@@ -10,9 +10,8 @@ use reqwest::header::{
 };
 use saganak_domain::agents::ANDROID_USER_AGENT;
 use saganak_domain::request::RequestOptions;
-use saganak_domain::settings::DnsMode;
 
-use crate::dns::FallbackResolver;
+use crate::dns::{DnsConfig, FallbackResolver};
 use crate::error::{DownloadError, NetCause};
 
 /// The proxy for an address, or `None` to connect directly.
@@ -50,7 +49,7 @@ pub struct ClientConfig {
     /// Sent when a request names no identity.
     pub default_user_agent: String,
     pub proxy: ProxyChoice,
-    pub dns: DnsMode,
+    pub dns: DnsConfig,
     pub local_address: Option<IpAddr>,
 }
 
@@ -62,7 +61,7 @@ impl Default for ClientConfig {
             read_timeout: Duration::from_secs(30),
             default_user_agent: ANDROID_USER_AGENT.to_owned(),
             proxy: ProxyChoice::System,
-            dns: DnsMode::Fallback,
+            dns: DnsConfig::default(),
             local_address: None,
         }
     }
@@ -127,7 +126,7 @@ enum RequestKind {
 
 impl HttpClient {
     pub fn new(config: &ClientConfig) -> Result<Self, DownloadError> {
-        let resolver = FallbackResolver::with_mode(config.dns);
+        let resolver = FallbackResolver::with_config(config.dns.clone());
         let mut builder = reqwest::Client::builder()
             .connect_timeout(config.connect_timeout)
             .read_timeout(config.read_timeout)

@@ -9,7 +9,7 @@ use saganak_domain::log::{LogCategory, LogLevel};
 use saganak_domain::network::NetworkState;
 use saganak_domain::queues::WhenDone;
 use saganak_domain::request::RequestOptions;
-use saganak_domain::settings::{DeleteMode, DnsMode, ProxyMode, Settings};
+use saganak_domain::settings::{DeleteMode, ProxyMode, Settings};
 use saganak_domain::site_rules;
 use saganak_engine::{Throttle, now_ms};
 use saganak_net::{ClientConfig, DownloadError, HttpClient, ProbeResult, Prober, ProxyChoice};
@@ -105,7 +105,7 @@ fn client_for(settings: &Settings, platform: &dyn Platform) -> Result<HttpClient
             .effective_user_agent(saganak_domain::agents::for_platform(platform.name()))
             .to_owned(),
         proxy: proxy_for(settings, platform),
-        dns: settings.dns_mode,
+        dns: saganak_net::DnsConfig::from_settings(settings),
         local_address: settings.bind_address.trim().parse().ok(),
         ..ClientConfig::default()
     })
@@ -141,13 +141,13 @@ fn proxy_for(settings: &Settings, platform: &dyn Platform) -> ProxyChoice {
 }
 
 /// The settings that shape the HTTP client.
-fn connection_settings(s: &Settings) -> (bool, ProxyMode, &str, &str, DnsMode, &str) {
+fn connection_settings(s: &Settings) -> (bool, ProxyMode, &str, &str, saganak_net::DnsConfig, &str) {
     (
         s.use_http2,
         s.proxy_mode,
         &s.proxy_url,
         &s.pac_url,
-        s.dns_mode,
+        saganak_net::DnsConfig::from_settings(s),
         &s.bind_address,
     )
 }
@@ -342,7 +342,7 @@ impl DownloadService {
     pub async fn diagnose(&self, url: &str, options: &RequestOptions) -> saganak_net::diagnose::Diagnosis {
         let settings = self.inner.settings();
         let proxy = matches!(settings.proxy_mode, ProxyMode::Manual | ProxyMode::Pac);
-        let resolver = saganak_net::FallbackResolver::with_mode(settings.dns_mode);
+        let resolver = saganak_net::FallbackResolver::with_config(saganak_net::DnsConfig::from_settings(&settings));
         let direct = saganak_net::sites::direct_link(url).map(|(u, _)| u);
         let url = direct.as_deref().unwrap_or(url);
         saganak_net::diagnose::diagnose(&self.inner.client(), &resolver, url, options, proxy).await

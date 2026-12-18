@@ -67,12 +67,33 @@ text_enum! {
 }
 
 text_enum! {
-    /// How host names are looked up: the system first with public DNS-over-HTTPS when it fails, DNS-over-HTTPS
+    /// How host names are looked up: the system first and the chosen resolver when it fails, the chosen resolver
     /// first, or only the system.
     pub enum DnsMode {
         Fallback = "FALLBACK",
         Doh = "DOH",
         System = "SYSTEM",
+    }
+}
+
+text_enum! {
+    /// The resolver asked besides the system's.
+    pub enum DnsProvider {
+        Cloudflare = "CLOUDFLARE",
+        Google = "GOOGLE",
+        Quad9 = "QUAD9",
+        AdGuard = "ADGUARD",
+        NextDns = "NEXTDNS",
+        Custom = "CUSTOM",
+    }
+}
+
+text_enum! {
+    /// How that resolver is asked: DNS over HTTPS, DNS over TLS, or plain (unencrypted) DNS.
+    pub enum DnsProtocol {
+        Https = "HTTPS",
+        Tls = "TLS",
+        Plain = "PLAIN",
     }
 }
 
@@ -150,6 +171,18 @@ pub struct Settings {
     pub proxy_url: String,
     pub pac_url: String,
     pub dns_mode: DnsMode,
+    pub dns_provider: DnsProvider,
+    pub dns_protocol: DnsProtocol,
+    /// A custom resolver's servers for plain DNS and DNS over TLS (`ip` or `ip:port`, separated by spaces).
+    pub dns_servers: String,
+    /// The name a custom DNS-over-TLS server's certificate shows.
+    pub dns_tls_name: String,
+    /// A custom DNS-over-HTTPS address (`https://…/dns-query`).
+    pub dns_doh_url: String,
+    /// The configuration ID for `NextDNS`; empty for its default profile.
+    pub dns_nextdns_id: String,
+    /// When the chosen resolver can't be reached while it is asked first, ask the system's; off, lookups fail.
+    pub dns_fallback: bool,
     /// A local address to connect from (a VPN adapter's, say); empty for any.
     pub bind_address: String,
     /// Take links from the browser extension on another computer over the local network.
@@ -213,6 +246,13 @@ impl Default for Settings {
             proxy_url: String::new(),
             pac_url: String::new(),
             dns_mode: DnsMode::Fallback,
+            dns_provider: DnsProvider::Cloudflare,
+            dns_protocol: DnsProtocol::Https,
+            dns_servers: String::new(),
+            dns_tls_name: String::new(),
+            dns_doh_url: String::new(),
+            dns_nextdns_id: String::new(),
+            dns_fallback: true,
             bind_address: String::new(),
             receive_links: false,
             remote_control: false,

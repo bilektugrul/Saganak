@@ -4,6 +4,7 @@ mod client;
 mod decode;
 pub mod diagnose;
 mod dns;
+mod dns_wire;
 mod error;
 mod ftp;
 pub mod headers;
@@ -13,6 +14,6 @@ pub mod zip;
 
 pub use client::{ClientConfig, HttpClient, ProxyChoice, ProxyLookup, RangeRequest, Request, Response};
 pub use decode::{Decoder, Encoding};
-pub use dns::FallbackResolver;
+pub use dns::{DnsConfig, FallbackResolver};
 pub use error::{DownloadError, NetCause};
 pub use probe::{ProbeResult, Prober};

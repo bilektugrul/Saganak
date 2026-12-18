@@ -29,6 +29,8 @@ aes = "0.8"
 cbc = { version = "0.1", features = ["alloc"] }
 saganak-engine = { path = "crates/saganak-engine" }
 saganak-media = { path = "crates/saganak-media" }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+webpki-roots = "1"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "http2", "socks", "system-proxy"] }
 bytes = "1"
 flate2 = "1"

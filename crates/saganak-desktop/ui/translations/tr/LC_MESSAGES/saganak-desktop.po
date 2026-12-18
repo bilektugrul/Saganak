@@ -2738,34 +2738,6 @@ msgctxt "Proxy"
 msgid "The proxy is picked per address by this script"
 msgstr "Vekil sunucu her adres için bu betikle seçilir"
 
-msgctxt "Dns"
-msgid "DNS-over-HTTPS asks Cloudflare and Google over an encrypted connection, past a provider that blocks sites in its DNS."
-msgstr "DNS-over-HTTPS, Cloudflare ve Google'a şifreli bağlantıyla sorar; sağlayıcının DNS'te engellediği sitelere de ulaşır."
-
-msgctxt "Dns"
-msgid "System, then DNS-over-HTTPS"
-msgstr "Önce sistem, sonra DNS-over-HTTPS"
-
-msgctxt "Dns"
-msgid "The system's DNS first; DNS-over-HTTPS when it can't find a site"
-msgstr "Önce sistemin DNS'i; bir siteyi bulamazsa DNS-over-HTTPS"
-
-msgctxt "Dns"
-msgid "DNS-over-HTTPS first"
-msgstr "Önce DNS-over-HTTPS"
-
-msgctxt "Dns"
-msgid "Encrypted lookups first; the system's DNS when they fail"
-msgstr "Önce şifreli sorgular; başarısız olurlarsa sistemin DNS'i"
-
-msgctxt "Dns"
-msgid "System only"
-msgstr "Yalnızca sistem"
-
-msgctxt "Dns"
-msgid "Never use DNS-over-HTTPS"
-msgstr "DNS-over-HTTPS hiç kullanılmaz"
-
 msgctxt "Remote"
 msgid "Remote control"
 msgstr "Uzaktan kontrol"
@@ -2865,3 +2837,107 @@ msgstr "İndirme"
 msgctxt "SettingsPane"
 msgid "Browser and devices"
 msgstr "Tarayıcı ve cihazlar"
+
+msgctxt "Dns"
+msgid "When to use it"
+msgstr "Ne zaman kullanılsın"
+
+msgctxt "Dns"
+msgid "System, then the chosen server"
+msgstr "Önce sistem, sonra seçilen sunucu"
+
+msgctxt "Dns"
+msgid "The system's DNS first; the server below when it can't find a site, as when a provider blocks it"
+msgstr "Önce sistemin DNS'i; bir siteyi bulamazsa (örneğin sağlayıcı engellediğinde) aşağıdaki sunucu"
+
+msgctxt "Dns"
+msgid "The chosen server first"
+msgstr "Önce seçilen sunucu"
+
+msgctxt "Dns"
+msgid "Every lookup goes to the server below, so the provider can't see or change it"
+msgstr "Her sorgu aşağıdaki sunucuya gider; sağlayıcı sorguları göremez ve değiştiremez"
+
+msgctxt "Dns"
+msgid "Use the system's DNS when the server can't be reached"
+msgstr "Sunucuya ulaşılamazsa sistemin DNS'ini kullan"
+
+msgctxt "Dns"
+msgid "Off, lookups fail instead, so nothing ever goes unencrypted"
+msgstr "Kapalıyken sorgu başarısız olur; böylece hiçbir sorgu şifresiz gitmez"
+
+msgctxt "Dns"
+msgid "Never ask another server"
+msgstr "Başka bir sunucuya hiç sorulmaz"
+
+msgctxt "Dns"
+msgid "Server"
+msgstr "Sunucu"
+
+msgctxt "Dns"
+msgid "Provider"
+msgstr "Sağlayıcı"
+
+msgctxt "Dns"
+msgid "Custom"
+msgstr "Özel"
+
+msgctxt "Dns"
+msgid "Protocol"
+msgstr "Protokol"
+
+msgctxt "Dns"
+msgid "DNS over HTTPS"
+msgstr "DNS over HTTPS"
+
+msgctxt "Dns"
+msgid "DNS over TLS"
+msgstr "DNS over TLS"
+
+msgctxt "Dns"
+msgid "Plain DNS (unencrypted)"
+msgstr "Düz DNS (şifresiz)"
+
+msgctxt "Dns"
+msgid "Encrypted, and looks like ordinary web traffic; the hardest to block."
+msgstr "Şifreli ve sıradan web trafiği gibi görünür; engellenmesi en zor olanı."
+
+msgctxt "Dns"
+msgid "Encrypted on its own port (853); some networks block that port."
+msgstr "Kendi portunda (853) şifreli; bazı ağlar bu portu engeller."
+
+msgctxt "Dns"
+msgid "Not encrypted: the network can see and change the answers. Use it only to reach a server that has nothing else."
+msgstr "Şifresiz: ağ yanıtları görebilir ve değiştirebilir. Yalnızca başka yolu olmayan bir sunucu için kullanın."
+
+msgctxt "Dns"
+msgid "NextDNS configuration ID"
+msgstr "NextDNS yapılandırma kimliği"
+
+msgctxt "Dns"
+msgid "From the NextDNS setup page; empty uses its default, unfiltered profile"
+msgstr "NextDNS kurulum sayfasından; boş bırakılırsa filtresiz varsayılan profil kullanılır"
+
+msgctxt "Dns"
+msgid "DNS-over-HTTPS address"
+msgstr "DNS-over-HTTPS adresi"
+
+msgctxt "Dns"
+msgid "Server addresses"
+msgstr "Sunucu adresleri"
+
+msgctxt "Dns"
+msgid "IP addresses separated by spaces; add :port for another port"
+msgstr "Boşlukla ayrılmış IP adresleri; başka port için :port ekleyin"
+
+msgctxt "Dns"
+msgid "Name on the certificate"
+msgstr "Sertifikadaki ad"
+
+msgctxt "Dns"
+msgid "The server's host name, used to check its certificate"
+msgstr "Sunucunun alan adı; sertifikasını doğrulamak için kullanılır"
+
+msgctxt "Dns"
+msgid "System only"
+msgstr "Yalnızca sistem"

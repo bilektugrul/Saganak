@@ -4,7 +4,8 @@ use saganak_domain::download::StorageKind;
 use saganak_domain::network::NetType;
 use saganak_domain::proxy::{ProxyKind, ProxyParts};
 use saganak_domain::settings::{
-    ConflictPolicy, DeleteMode, DnsMode, ListColumn, ListDensity, ProxyMode, Settings, ThemeMode, UserAgentPreset,
+    ConflictPolicy, DeleteMode, DnsMode, DnsProtocol, DnsProvider, ListColumn, ListDensity, ProxyMode, Settings,
+    ThemeMode, UserAgentPreset,
 };
 use slint::{Color, ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
@@ -25,6 +26,15 @@ const COLUMNS: [(&str, ListColumn); 5] = [
     ("col-site", ListColumn::Site),
 ];
 const DNS_MODES: [DnsMode; 3] = [DnsMode::Fallback, DnsMode::Doh, DnsMode::System];
+const DNS_PROVIDERS: [DnsProvider; 6] = [
+    DnsProvider::Cloudflare,
+    DnsProvider::Google,
+    DnsProvider::Quad9,
+    DnsProvider::AdGuard,
+    DnsProvider::NextDns,
+    DnsProvider::Custom,
+];
+const DNS_PROTOCOLS: [DnsProtocol; 3] = [DnsProtocol::Https, DnsProtocol::Tls, DnsProtocol::Plain];
 
 /// The addresses behind the "Connect through" choices; the first, empty, is "any adapter".
 fn adapter_addresses(saved: &str) -> Vec<(String, String)> {
@@ -139,7 +149,16 @@ pub fn reset(category: i32, mut s: Settings) -> Settings {
             s.proxy_url = d.proxy_url;
             s.pac_url = d.pac_url;
         }
-        cat::DNS => s.dns_mode = d.dns_mode,
+        cat::DNS => {
+            s.dns_mode = d.dns_mode;
+            s.dns_provider = d.dns_provider;
+            s.dns_protocol = d.dns_protocol;
+            s.dns_servers = d.dns_servers;
+            s.dns_tls_name = d.dns_tls_name;
+            s.dns_doh_url = d.dns_doh_url;
+            s.dns_nextdns_id = d.dns_nextdns_id;
+            s.dns_fallback = d.dns_fallback;
+        }
         cat::REMOTE => s.remote_control = d.remote_control,
         _ => {}
     }
@@ -175,6 +194,7 @@ fn set_bool(s: &mut Settings, key: &str, v: bool) {
         }
         "avoid-metered" => s.network.avoid_metered = v,
         "http2" => s.use_http2 = v,
+        "dns-fallback" => s.dns_fallback = v,
         "category-dirs" => s.category_subfolders = v,
         "own-dirs" => s.own_folders = v,
         "check-updates" => s.check_updates = v,
@@ -227,6 +247,8 @@ fn set_int(s: &mut Settings, key: &str, v: i32) {
             s.proxy_url = parts.address();
         }
         "dns-mode" => s.dns_mode = pick(&DNS_MODES, v).unwrap_or(DnsMode::Fallback),
+        "dns-provider" => s.dns_provider = pick(&DNS_PROVIDERS, v).unwrap_or(DnsProvider::Cloudflare),
+        "dns-protocol" => s.dns_protocol = pick(&DNS_PROTOCOLS, v).unwrap_or(DnsProtocol::Https),
         "adapter" => {
             s.bind_address = usize::try_from(v)
                 .ok()
@@ -260,6 +282,17 @@ fn fill_proxy(st: &SettingsState<'_>, address: &str) {
     st.set_proxy_port(proxy.port.as_str().into());
     st.set_proxy_user(proxy.user.as_str().into());
     st.set_proxy_password(proxy.password.as_str().into());
+}
+
+fn fill_dns(st: &SettingsState<'_>, s: &Settings) {
+    st.set_dns_mode(index_of(&DNS_MODES, &s.dns_mode));
+    st.set_dns_provider(index_of(&DNS_PROVIDERS, &s.dns_provider));
+    st.set_dns_protocol(index_of(&DNS_PROTOCOLS, &s.dns_protocol));
+    st.set_dns_servers(s.dns_servers.as_str().into());
+    st.set_dns_tls_name(s.dns_tls_name.as_str().into());
+    st.set_dns_doh_url(s.dns_doh_url.as_str().into());
+    st.set_dns_nextdns_id(s.dns_nextdns_id.as_str().into());
+    st.set_dns_fallback(s.dns_fallback);
 }
 
 pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location: &str) {
@@ -313,7 +346,7 @@ pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location
     st.set_proxy_mode(index_of(&PROXY_MODES, &s.proxy_mode));
     fill_proxy(st, &s.proxy_url);
     st.set_pac_url(s.pac_url.as_str().into());
-    st.set_dns_mode(index_of(&DNS_MODES, &s.dns_mode));
+    fill_dns(st, s);
     let adapters = adapter_addresses(&s.bind_address);
     st.set_adapter(
         adapters
@@ -452,6 +485,15 @@ impl Presenter {
         }
         if key == "pac-url" {
             self.service.update_settings(|s| v.trim().clone_into(&mut s.pac_url));
+        }
+        if let Some(field) = key.strip_prefix("dns-") {
+            self.service.update_settings(|s| match field {
+                "servers" => v.clone_into(&mut s.dns_servers),
+                "tls-name" => v.trim().clone_into(&mut s.dns_tls_name),
+                "doh-url" => v.trim().clone_into(&mut s.dns_doh_url),
+                "nextdns-id" => v.trim().clone_into(&mut s.dns_nextdns_id),
+                _ => {}
+            });
         }
     }
 
