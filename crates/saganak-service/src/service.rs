@@ -250,6 +250,7 @@ impl DownloadService {
             });
         }
         inner.watch_network();
+        inner.watch_ytdlp_updates();
         let service = Self { inner };
         service.reschedule();
         service.inner.pump();

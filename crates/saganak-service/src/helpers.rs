@@ -217,6 +217,18 @@ pub async fn install_ytdlp(
     helpers: &Path,
     progress: impl Fn(u64, u64),
 ) -> Result<PathBuf, HelperError> {
+    install_ytdlp_from(client, release, key, helpers, None, progress).await
+}
+
+/// Like [`install_ytdlp`], noting the channel the release came from.
+pub async fn install_ytdlp_from(
+    client: &HttpClient,
+    release: &HelperRelease,
+    key: &str,
+    helpers: &Path,
+    channel: Option<saganak_helpers::Channel>,
+    progress: impl Fn(u64, u64),
+) -> Result<PathBuf, HelperError> {
     let sums = fetch(client, &release.sums_url, None).await?;
     let signature = fetch(client, &release.signature_url, None).await?;
     verify::check_signature(&sums, &signature, key)?;
@@ -252,7 +264,7 @@ pub async fn install_ytdlp(
         let _ = std::fs::remove_file(&part);
         return Err(e.into());
     }
-    let program = install::install(helpers, Helper::YtDlp, &release.version, &part)?;
+    let program = install::install_from(helpers, Helper::YtDlp, channel, &release.version, &part)?;
     let _ = std::fs::remove_dir(&staging);
     Ok(program)
 }

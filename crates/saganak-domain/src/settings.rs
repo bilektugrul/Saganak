@@ -26,6 +26,33 @@ text_enum! {
 }
 
 text_enum! {
+    /// Which of yt-dlp's builds to keep: releases, nightly builds or a build for every change.
+    pub enum HelperChannel {
+        Stable = "STABLE",
+        Nightly = "NIGHTLY",
+        Master = "MASTER",
+    }
+}
+
+text_enum! {
+    /// How often to look for a newer helper program.
+    pub enum UpdateCheck {
+        EveryStart = "EVERY_START",
+        Daily = "DAILY",
+        Weekly = "WEEKLY",
+        Never = "NEVER",
+    }
+}
+
+text_enum! {
+    /// The file video and sound are put together in.
+    pub enum VideoContainer {
+        Mp4 = "MP4",
+        Mkv = "MKV",
+    }
+}
+
+text_enum! {
     pub enum ListDensity {
         Comfortable = "COMFORTABLE",
         Compact = "COMPACT",
@@ -238,6 +265,29 @@ pub struct Settings {
     pub video_compatible: bool,
     /// The sound language to pick when a video has several ("tr", "en"); empty for the original.
     pub video_audio_language: String,
+    pub ytdlp_channel: HelperChannel,
+    /// A yt-dlp version to stay on; no updates while it is set.
+    pub ytdlp_pinned: Option<String>,
+    pub ytdlp_check: UpdateCheck,
+    /// When a site can't be read because yt-dlp is too old, update it and try once more.
+    pub ytdlp_update_on_failure: bool,
+    /// Look for updates on metered connections too.
+    pub ytdlp_check_metered: bool,
+    pub ytdlp_notify_update: bool,
+    /// More yt-dlp options, one per line; the ones that write or run files are refused.
+    pub ytdlp_extra_args: String,
+    pub ytdlp_timeout_secs: u16,
+    /// How long a read page stays usable without reading it again.
+    pub ytdlp_cache_minutes: u16,
+    /// Write yt-dlp's own messages to the log.
+    pub ytdlp_verbose: bool,
+    /// Subtitle languages to tick by default ("tr, en").
+    pub video_subtitle_languages: String,
+    /// Offer subtitles a site made by speech recognition too.
+    pub video_auto_subtitles: bool,
+    /// Put subtitles next to the video as files instead of inside it.
+    pub video_subtitles_beside: bool,
+    pub video_container: VideoContainer,
 }
 
 impl Default for Settings {
@@ -308,6 +358,20 @@ impl Default for Settings {
             video_max_height: 0,
             video_compatible: false,
             video_audio_language: String::new(),
+            ytdlp_channel: HelperChannel::Stable,
+            ytdlp_pinned: None,
+            ytdlp_check: UpdateCheck::Daily,
+            ytdlp_update_on_failure: true,
+            ytdlp_check_metered: false,
+            ytdlp_notify_update: false,
+            ytdlp_extra_args: String::new(),
+            ytdlp_timeout_secs: 120,
+            ytdlp_cache_minutes: 10,
+            ytdlp_verbose: false,
+            video_subtitle_languages: String::new(),
+            video_auto_subtitles: false,
+            video_subtitles_beside: false,
+            video_container: VideoContainer::Mp4,
         }
     }
 }

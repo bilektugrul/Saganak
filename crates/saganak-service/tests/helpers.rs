@@ -120,7 +120,7 @@ async fn every_ytdlp_channel_is_signed_with_the_same_key() {
                     .send(client.get(&url, &saganak_domain::request::RequestOptions::default(), None))
                     .await
                     .unwrap();
-                r.bytes().await.unwrap().to_vec()
+                r.bytes().await.unwrap()
             }
         };
         let sums = get(release.sums_url.clone()).await;

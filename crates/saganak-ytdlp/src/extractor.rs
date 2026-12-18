@@ -14,6 +14,79 @@ use crate::model::{Page, parse};
 const CACHE_FOR: Duration = Duration::from_mins(10);
 const PROBE_TIMEOUT: Duration = Duration::from_secs(120);
 
+/// Options that would make yt-dlp write, run or read files of its own choosing, or update itself.
+const REFUSED: &[&str] = &[
+    "--exec",
+    "--exec-before-download",
+    "-o",
+    "--output",
+    "-P",
+    "--paths",
+    "--config-locations",
+    "--config-location",
+    "-a",
+    "--batch-file",
+    "--load-info-json",
+    "--plugin-dirs",
+    "-U",
+    "--update",
+    "--update-to",
+    "--cookies-from-browser",
+    "--print-to-file",
+    "--write-info-json",
+    "--download-archive",
+    "--alias",
+];
+
+/// Splits the user's extra options into words, refusing the ones in [`REFUSED`]; the refused lines are returned
+/// as errors with the option that caused them.
+pub fn extra_args(text: &str) -> Result<Vec<String>, Vec<String>> {
+    let mut words = Vec::new();
+    let mut refused = Vec::new();
+    for line in text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+    {
+        let line_words = split_words(line);
+        match line_words.iter().find(|w| {
+            let name = w.split('=').next().unwrap_or(w);
+            REFUSED.contains(&name) || (name.starts_with("-o") && name.len() > 2 && !name.starts_with("--"))
+        }) {
+            Some(bad) => refused.push(bad.split('=').next().unwrap_or(bad).to_owned()),
+            None => words.extend(line_words),
+        }
+    }
+    if refused.is_empty() { Ok(words) } else { Err(refused) }
+}
+
+fn split_words(line: &str) -> Vec<String> {
+    let mut words = Vec::new();
+    let mut word = String::new();
+    let mut quote = None;
+    let mut started = false;
+    for c in line.chars() {
+        match (quote, c) {
+            (Some(q), c) if c == q => quote = None,
+            (None, '"' | '\'') => {
+                quote = Some(c);
+                started = true;
+            }
+            (None, c) if c.is_whitespace() => {
+                if started || !word.is_empty() {
+                    words.push(std::mem::take(&mut word));
+                }
+                started = false;
+            }
+            (_, c) => word.push(c),
+        }
+    }
+    if started || !word.is_empty() {
+        words.push(word);
+    }
+    words
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ProbeOptions {
     /// List a playlist or channel's entries instead of the one video the address also names.
@@ -29,6 +102,8 @@ pub struct ProbeOptions {
     /// Let yt-dlp read the user's own config files.
     pub use_config: bool,
     pub extra_args: Vec<String>,
+    /// How long yt-dlp may take; two minutes when not set.
+    pub timeout: Option<Duration>,
 }
 
 /// The arguments for reading `url`.
@@ -81,6 +156,7 @@ pub fn probe_args(url: &str, options: &ProbeOptions) -> Vec<OsString> {
 /// Reads pages with one yt-dlp program, remembering answers for ten minutes.
 pub struct Extractor {
     program: PathBuf,
+    cache_for: Duration,
     cache: Mutex<HashMap<(String, bool), (Instant, Page)>>,
 }
 
@@ -88,17 +164,29 @@ impl Extractor {
     pub fn new(program: impl Into<PathBuf>) -> Self {
         Self {
             program: program.into(),
+            cache_for: CACHE_FOR,
             cache: Mutex::new(HashMap::new()),
         }
+    }
+
+    /// Remembers answers for `cache_for` instead of ten minutes; zero remembers nothing.
+    #[must_use]
+    pub fn caching_for(mut self, cache_for: Duration) -> Self {
+        self.cache_for = cache_for;
+        self
     }
 
     pub fn program(&self) -> &Path {
         &self.program
     }
 
+    pub fn cache_for(&self) -> Duration {
+        self.cache_for
+    }
+
     fn cached(&self, key: &(String, bool)) -> Option<Page> {
         let mut cache = self.cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        cache.retain(|_, (at, _)| at.elapsed() < CACHE_FOR);
+        cache.retain(|_, (at, _)| at.elapsed() < self.cache_for);
         cache.get(key).map(|(_, page)| page.clone())
     }
 
@@ -114,13 +202,17 @@ impl Extractor {
         if let Some(page) = self.cached(&key) {
             return Ok(page);
         }
-        let out = process::run(&self.program, probe_args(url, options), PROBE_TIMEOUT)
-            .await
-            .map_err(|e| match e {
-                RunError::Timeout(..) => ExtractError::Timeout,
-                RunError::Start(_, e) => ExtractError::Program(e.to_string()),
-                RunError::Io(e) => ExtractError::Other(e.to_string()),
-            })?;
+        let out = process::run(
+            &self.program,
+            probe_args(url, options),
+            options.timeout.unwrap_or(PROBE_TIMEOUT),
+        )
+        .await
+        .map_err(|e| match e {
+            RunError::Timeout(..) => ExtractError::Timeout,
+            RunError::Start(_, e) => ExtractError::Program(e.to_string()),
+            RunError::Io(e) => ExtractError::Other(e.to_string()),
+        })?;
         let stdout = String::from_utf8_lossy(&out.stdout);
         let page = match parse(stdout.trim()) {
             Ok(page) if out.success() || !stdout.trim().is_empty() => page,
@@ -131,6 +223,9 @@ impl Extractor {
             && v.formats.iter().all(|f| f.drm)
         {
             return Err(ExtractError::Drm);
+        }
+        if self.cache_for.is_zero() {
+            return Ok(page);
         }
         self.cache
             .lock()
@@ -143,6 +238,26 @@ impl Extractor {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn refuses_extra_options_that_touch_files() {
+        assert_eq!(
+            extra_args("--extractor-args \"youtube:player_client=web\"\n# note\n--geo-bypass"),
+            Ok(vec![
+                "--extractor-args".to_owned(),
+                "youtube:player_client=web".to_owned(),
+                "--geo-bypass".to_owned()
+            ])
+        );
+        assert_eq!(
+            extra_args("--exec rm\n-o x.mp4\n--output=y\n-otemplate\n--sleep-requests 1"),
+            Err(vec![
+                "--exec".into(),
+                "-o".into(),
+                "--output".into(),
+                "-otemplate".into()
+            ])
+        );
+    }
 
     #[test]
     fn builds_the_arguments() {

@@ -45,7 +45,7 @@ fn to_download_error(e: ExtractError) -> DownloadError {
 }
 
 impl Inner {
-    fn helpers_dir(&self) -> PathBuf {
+    pub(crate) fn helpers_dir(&self) -> PathBuf {
         self.platform
             .helpers_dir()
             .unwrap_or_else(|| self.platform.cache_dir().join("helpers"))
@@ -64,11 +64,12 @@ impl Inner {
         let found = self
             .find_helper(Helper::YtDlp)
             .ok_or_else(|| ExtractError::Program("yt-dlp is not installed".into()))?;
+        let cache_for = std::time::Duration::from_secs(u64::from(self.settings().ytdlp_cache_minutes) * 60);
         let mut slot = lock(&self.extractor);
         match slot.as_ref() {
-            Some(e) if e.program() == found.path => Ok(Arc::clone(e)),
+            Some(e) if e.program() == found.path && e.cache_for() == cache_for => Ok(Arc::clone(e)),
             _ => {
-                let e = Arc::new(Extractor::new(found.path));
+                let e = Arc::new(Extractor::new(found.path).caching_for(cache_for));
                 *slot = Some(Arc::clone(&e));
                 Ok(e)
             }
@@ -83,6 +84,10 @@ impl Inner {
             playlist_limit: playlist.then_some(1000),
             js_runtime: self.find_helper(Helper::Node).map(|n| n.path),
             use_config: settings.ytdlp_use_config,
+            extra_args: saganak_ytdlp::extra_args(&settings.ytdlp_extra_args).unwrap_or_default(),
+            timeout: Some(std::time::Duration::from_secs(u64::from(
+                settings.ytdlp_timeout_secs.clamp(30, 300),
+            ))),
             ..ProbeOptions::default()
         };
         let user_proxy = match settings.proxy_mode {
@@ -129,24 +134,13 @@ impl Inner {
     /// Whether Sağanak may update its own yt-dlp now: it is the one in use, updates are on and the connection
     /// isn't metered.
     fn may_update_ytdlp(&self) -> bool {
-        self.settings().ytdlp_auto_update
-            && self.network.borrow().unmetered
+        let settings = self.settings();
+        settings.ytdlp_update_on_failure
+            && settings.ytdlp_pinned.is_none()
+            && (self.network.borrow().unmetered || settings.ytdlp_check_metered)
             && self
                 .find_helper(Helper::YtDlp)
                 .is_some_and(|f| f.source == saganak_helpers::Source::Own)
-    }
-
-    /// Installs the newest yt-dlp when it differs from Sağanak's own copy; the new version, or `None` when it was
-    /// already the newest.
-    pub(crate) async fn update_ytdlp(&self) -> Result<Option<String>, crate::HelperError> {
-        let client = self.client();
-        let release = crate::helpers::latest_ytdlp(&client, crate::helpers::YTDLP_RELEASE_URL).await?;
-        let dir = self.helpers_dir();
-        if saganak_helpers::install::current_version(&dir, Helper::YtDlp).as_deref() == Some(release.version.as_str()) {
-            return Ok(None);
-        }
-        crate::helpers::install_ytdlp(&client, &release, saganak_helpers::YTDLP_KEY, &dir, |_, _| {}).await?;
-        Ok(Some(release.version))
     }
 
     /// The stream for a download made from a video page, read anew, and the request options its formats need.

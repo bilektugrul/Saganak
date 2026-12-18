@@ -20,6 +20,7 @@ mod service;
 mod stats;
 mod stream;
 mod update;
+mod ytdlp_updates;
 mod zip;
 
 pub use backup::BackupError;
@@ -37,3 +38,4 @@ pub use run::StreamTrackView;
 pub use service::{DownloadService, RefreshResult, ServiceConfig, StartError};
 pub use stats::StatsRecorder;
 pub use update::{Release, is_newer};
+pub use ytdlp_updates::{ChannelChange, HelperStatus, HelperVersion};
