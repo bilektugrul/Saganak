@@ -80,7 +80,11 @@ export global SettingsState {
     in property <bool> wifi;
     in property <bool> http2;
     in property <int> proxy-mode;
-    in property <string> proxy-url;
+    in property <int> proxy-kind;
+    in property <string> proxy-host;
+    in property <string> proxy-port;
+    in property <string> proxy-user;
+    in property <string> proxy-password;
     in property <string> pac-url;
     in property <int> dns-mode;
     in property <[string]> adapters;
@@ -589,11 +593,47 @@ component Network inherits VerticalLayout {
             selected: SettingsState.proxy-mode;
             picked(i) => { SettingsState.set-int("proxy-mode", i); }
         }
-        if SettingsState.proxy-mode == 2: TextField {
-            label: @tr("Proxy address");
-            text: SettingsState.proxy-url;
-            supporting: @tr("host:port, or http://, https://, socks5:// with user:password@ if it asks for one");
-            edited(t) => { SettingsState.set-text("proxy-url", t); }
+        if SettingsState.proxy-mode == 2: VerticalLayout {
+            spacing: 12px;
+            Dropdown {
+                label: @tr("Type");
+                options: ["HTTP", "HTTPS", "SOCKS5"];
+                current: SettingsState.proxy-kind;
+                picked(i) => { SettingsState.set-int("proxy-kind", i); }
+            }
+            HorizontalLayout {
+                spacing: 12px;
+                TextField {
+                    horizontal-stretch: 3;
+                    label: @tr("Server address");
+                    placeholder: "proxy.example.com";
+                    text: SettingsState.proxy-host;
+                    edited(t) => { SettingsState.set-text("proxy-host", t); }
+                }
+                TextField {
+                    horizontal-stretch: 1;
+                    label: @tr("Port");
+                    placeholder: SettingsState.proxy-kind == 2 ? "1080" : "8080";
+                    text: SettingsState.proxy-port;
+                    edited(t) => { SettingsState.set-text("proxy-port", t); }
+                }
+            }
+            HorizontalLayout {
+                spacing: 12px;
+                TextField {
+                    label: @tr("User name");
+                    text: SettingsState.proxy-user;
+                    supporting: @tr("Leave empty if the proxy doesn't ask for one");
+                    edited(t) => { SettingsState.set-text("proxy-user", t); }
+                }
+                TextField {
+                    label: @tr("Password");
+                    password: true;
+                    text: SettingsState.proxy-password;
+                    enabled: SettingsState.proxy-user != "";
+                    edited(t) => { SettingsState.set-text("proxy-password", t); }
+                }
+            }
         }
         if SettingsState.proxy-mode == 3: TextField {
             label: @tr("PAC script address");

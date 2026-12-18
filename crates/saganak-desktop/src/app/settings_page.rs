@@ -2,6 +2,7 @@
 
 use saganak_domain::download::StorageKind;
 use saganak_domain::network::NetType;
+use saganak_domain::proxy::{ProxyKind, ProxyParts};
 use saganak_domain::settings::{
     ConflictPolicy, DeleteMode, DnsMode, ListColumn, ListDensity, ProxyMode, Settings, ThemeMode, UserAgentPreset,
 };
@@ -187,6 +188,15 @@ fn set_int(s: &mut Settings, key: &str, v: i32) {
         "retries" => s.auto_retries = small(v),
         "delete-mode" => s.delete_mode = pick(&DELETE_MODES, v).unwrap_or(DeleteMode::Record),
         "proxy-mode" => s.proxy_mode = pick(&PROXY_MODES, v).unwrap_or(ProxyMode::System),
+        "proxy-kind" => {
+            let mut parts = ProxyParts::parse(&s.proxy_url);
+            parts.kind = usize::try_from(v)
+                .ok()
+                .and_then(|i| ProxyKind::ALL.get(i))
+                .copied()
+                .unwrap_or_default();
+            s.proxy_url = parts.address();
+        }
         "dns-mode" => s.dns_mode = pick(&DNS_MODES, v).unwrap_or(DnsMode::Fallback),
         "adapter" => {
             s.bind_address = usize::try_from(v)
@@ -212,6 +222,15 @@ fn fill_columns(st: &SettingsState<'_>, s: &Settings) {
     st.set_col_eta(s.list_columns.contains(&ListColumn::TimeLeft));
     st.set_col_added(s.list_columns.contains(&ListColumn::Added));
     st.set_col_site(s.list_columns.contains(&ListColumn::Site));
+}
+
+fn fill_proxy(st: &SettingsState<'_>, address: &str) {
+    let proxy = ProxyParts::parse(address);
+    st.set_proxy_kind(i32::try_from(ProxyKind::ALL.iter().position(|k| *k == proxy.kind).unwrap_or(0)).unwrap_or(0));
+    st.set_proxy_host(proxy.host.as_str().into());
+    st.set_proxy_port(proxy.port.as_str().into());
+    st.set_proxy_user(proxy.user.as_str().into());
+    st.set_proxy_password(proxy.password.as_str().into());
 }
 
 pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location: &str) {
@@ -263,7 +282,7 @@ pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location
     st.set_wifi(s.network.types.contains(&NetType::Wifi));
     st.set_http2(s.use_http2);
     st.set_proxy_mode(index_of(&PROXY_MODES, &s.proxy_mode));
-    st.set_proxy_url(s.proxy_url.as_str().into());
+    fill_proxy(st, &s.proxy_url);
     st.set_pac_url(s.pac_url.as_str().into());
     st.set_dns_mode(index_of(&DNS_MODES, &s.dns_mode));
     let adapters = adapter_addresses(&s.bind_address);
@@ -388,8 +407,18 @@ impl Presenter {
                 .unwrap_or(0);
             self.service.update_settings(|s| s.global_speed_limit = kb * 1024);
         }
-        if key == "proxy-url" {
-            self.service.update_settings(|s| v.trim().clone_into(&mut s.proxy_url));
+        if let Some(field) = key.strip_prefix("proxy-") {
+            self.service.update_settings(|s| {
+                let mut parts = ProxyParts::parse(&s.proxy_url);
+                match field {
+                    "host" => v.trim().clone_into(&mut parts.host),
+                    "port" => parts.port = v.chars().filter(char::is_ascii_digit).take(5).collect(),
+                    "user" => v.clone_into(&mut parts.user),
+                    "password" => v.clone_into(&mut parts.password),
+                    _ => return,
+                }
+                s.proxy_url = parts.address();
+            });
         }
         if key == "pac-url" {
             self.service.update_settings(|s| v.trim().clone_into(&mut s.pac_url));

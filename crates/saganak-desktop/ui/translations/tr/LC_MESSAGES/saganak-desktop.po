@@ -2251,14 +2251,6 @@ msgid "PAC script"
 msgstr "PAC betiği"
 
 msgctxt "Network"
-msgid "Proxy address"
-msgstr "Vekil sunucu adresi"
-
-msgctxt "Network"
-msgid "host:port, or http://, https://, socks5:// with user:password@ if it asks for one"
-msgstr "sunucu:port ya da http://, https://, socks5://; parola istiyorsa kullanıcı:parola@ ile"
-
-msgctxt "Network"
 msgid "PAC script address"
 msgstr "PAC betiği adresi"
 
@@ -2753,3 +2745,27 @@ msgstr "Silinen dosyaları Geri Dönüşüm Kutusu'na taşı"
 msgctxt "Downloads"
 msgid "Deleted downloads can then be restored from the Recycle Bin, but they keep taking up space until it is emptied. When off, files are deleted for good."
 msgstr "Silinen indirmeler Geri Dönüşüm Kutusu'ndan geri alınabilir, ama kutu boşaltılana kadar yer kaplamaya devam eder. Kapalıyken dosyalar kalıcı olarak silinir."
+
+msgctxt "Network"
+msgid "Type"
+msgstr "Tür"
+
+msgctxt "Network"
+msgid "Server address"
+msgstr "Sunucu adresi"
+
+msgctxt "Network"
+msgid "Port"
+msgstr "Port"
+
+msgctxt "Network"
+msgid "User name"
+msgstr "Kullanıcı adı"
+
+msgctxt "Network"
+msgid "Leave empty if the proxy doesn't ask for one"
+msgstr "Proxy istemiyorsa boş bırakın"
+
+msgctxt "Network"
+msgid "Password"
+msgstr "Parola"
