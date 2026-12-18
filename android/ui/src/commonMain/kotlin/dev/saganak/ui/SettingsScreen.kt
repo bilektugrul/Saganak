@@ -40,6 +40,20 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.Lan
+import androidx.compose.material.icons.outlined.VpnLock
+import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import dev.saganak.core.ffi.FfiProxyParts
+import dev.saganak.core.ffi.proxyAddress
+import dev.saganak.core.ffi.proxyParts
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Public
@@ -55,7 +69,6 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -111,43 +124,62 @@ import dev.saganak.ui.theme.Accents
 import dev.saganak.ui.theme.LocalSettings
 import kotlinx.coroutines.delay
 
-enum class SettingsCategory {
-    APPEARANCE,
-    DOWNLOADS,
-    NETWORK,
-    STORAGE,
-    NOTIFICATIONS,
-    SITE_RULES,
-    SERVERS,
-    PERMISSIONS,
-    LOGS,
-    ABOUT,
+/** The groups the settings list is divided into; categories of no group (About) come last, after a divider. */
+enum class SettingsSection { APP, DOWNLOADING, NETWORK, DEVICES, OTHER }
+
+enum class SettingsCategory(val section: SettingsSection) {
+    GENERAL(SettingsSection.APP),
+    APPEARANCE(SettingsSection.APP),
+    REGIONAL(SettingsSection.APP),
+    NOTIFICATIONS(SettingsSection.APP),
+    PERMISSIONS(SettingsSection.APP),
+    DOWNLOADS(SettingsSection.DOWNLOADING),
+    SPEED(SettingsSection.DOWNLOADING),
+    FILES(SettingsSection.DOWNLOADING),
+    DELETING(SettingsSection.DOWNLOADING),
+    STREAMS(SettingsSection.DOWNLOADING),
+    CONNECTION(SettingsSection.NETWORK),
+    PROXY(SettingsSection.NETWORK),
+    DNS(SettingsSection.NETWORK),
+    SITE_RULES(SettingsSection.NETWORK),
+    SERVERS(SettingsSection.NETWORK),
+    REMOTE(SettingsSection.DEVICES),
+    BROWSER(SettingsSection.DEVICES),
+    LOGS(SettingsSection.OTHER),
+    ABOUT(SettingsSection.OTHER),
     ;
 
     /** [settings] with this category's values reset to defaults; null if there's nothing to reset. */
     fun reset(settings: Settings): Settings? {
         val d = DEFAULTS
         return when (this) {
+            GENERAL -> settings.copy(clipboardDetection = d.clipboardDetection, checkUpdates = d.checkUpdates)
             APPEARANCE -> settings.copy(
                 themeMode = d.themeMode, density = d.density, cornerRadius = d.cornerRadius, uiScale = d.uiScale,
-                showSegmentMap = d.showSegmentMap, speedInBits = d.speedInBits,
-                dynamicColor = d.dynamicColor, accent = d.accent,
+                showSegmentMap = d.showSegmentMap, dynamicColor = d.dynamicColor, accent = d.accent,
             )
+            REGIONAL -> settings.copy(speedInBits = d.speedInBits)
+            NOTIFICATIONS -> settings.copy(notifyPerDownload = d.notifyPerDownload)
             DOWNLOADS -> settings.copy(
-                maxConcurrent = d.maxConcurrent, defaultConnections = d.defaultConnections, autoRetries = d.autoRetries,
-                restartNonResumable = d.restartNonResumable, autoResume = d.autoResume, preallocate = d.preallocate, webReadyVideo = d.webReadyVideo, joinWhileDownloading = d.joinWhileDownloading,
-                clipboardDetection = d.clipboardDetection, deleteMode = d.deleteMode,
+                maxConcurrent = d.maxConcurrent, autoRetries = d.autoRetries,
+                restartNonResumable = d.restartNonResumable, autoResume = d.autoResume,
             )
-            NETWORK -> settings.copy(
-                globalSpeedLimit = d.globalSpeedLimit, avoidMetered = d.avoidMetered, allowedNetworks = d.allowedNetworks, useHttp2 = d.useHttp2, proxyMode = d.proxyMode, proxyUrl = d.proxyUrl, dnsMode = d.dnsMode, receiveLinks = d.receiveLinks,
-                userAgents = d.userAgents, defaultUserAgent = d.defaultUserAgent,
-            )
-            STORAGE -> settings.copy(
+            SPEED -> settings.copy(globalSpeedLimit = d.globalSpeedLimit, avoidMetered = d.avoidMetered, allowedNetworks = d.allowedNetworks)
+            FILES -> settings.copy(
                 storageKind = d.storageKind, storageDir = d.storageDir, hideDefaultFolder = d.hideDefaultFolder,
                 categorySubfolders = d.categorySubfolders, ownFolders = d.ownFolders, conflictPolicy = d.conflictPolicy,
+                preallocate = d.preallocate,
             )
-            NOTIFICATIONS -> settings.copy(notifyPerDownload = d.notifyPerDownload)
-            LOGS, SITE_RULES, SERVERS, PERMISSIONS, ABOUT -> null
+            DELETING -> settings.copy(deleteMode = d.deleteMode)
+            STREAMS -> settings.copy(webReadyVideo = d.webReadyVideo, joinWhileDownloading = d.joinWhileDownloading)
+            CONNECTION -> settings.copy(
+                defaultConnections = d.defaultConnections, useHttp2 = d.useHttp2,
+                userAgents = d.userAgents, defaultUserAgent = d.defaultUserAgent,
+            )
+            PROXY -> settings.copy(proxyMode = d.proxyMode, proxyUrl = d.proxyUrl)
+            DNS -> settings.copy(dnsMode = d.dnsMode)
+            REMOTE -> settings.copy(receiveLinks = d.receiveLinks)
+            LOGS, SITE_RULES, SERVERS, PERMISSIONS, BROWSER, ABOUT -> null
         }
     }
 
@@ -156,49 +188,95 @@ enum class SettingsCategory {
     }
 }
 
+private fun SettingsSection.titleRes() = when (this) {
+    SettingsSection.APP -> Res.string.settings_section_app
+    SettingsSection.DOWNLOADING -> Res.string.settings_section_downloading
+    SettingsSection.NETWORK -> Res.string.settings_section_network
+    SettingsSection.DEVICES -> Res.string.settings_section_devices
+    SettingsSection.OTHER -> null
+}
+
 private fun SettingsCategory.titleRes() = when (this) {
-    SettingsCategory.LOGS -> Res.string.settings_logs
+    SettingsCategory.GENERAL -> Res.string.settings_general
     SettingsCategory.APPEARANCE -> Res.string.settings_appearance
-    SettingsCategory.DOWNLOADS -> Res.string.settings_downloads
-    SettingsCategory.NETWORK -> Res.string.settings_network
-    SettingsCategory.STORAGE -> Res.string.settings_storage
+    SettingsCategory.REGIONAL -> Res.string.settings_regional
     SettingsCategory.NOTIFICATIONS -> Res.string.settings_notifications
+    SettingsCategory.PERMISSIONS -> Res.string.settings_permissions
+    SettingsCategory.DOWNLOADS -> Res.string.settings_downloads
+    SettingsCategory.SPEED -> Res.string.settings_speed
+    SettingsCategory.FILES -> Res.string.settings_files
+    SettingsCategory.DELETING -> Res.string.settings_deleting
+    SettingsCategory.STREAMS -> Res.string.settings_streams
+    SettingsCategory.CONNECTION -> Res.string.settings_connection
+    SettingsCategory.PROXY -> Res.string.settings_proxy
+    SettingsCategory.DNS -> Res.string.settings_dns_title
     SettingsCategory.SITE_RULES -> Res.string.settings_site_rules
     SettingsCategory.SERVERS -> Res.string.settings_servers
-    SettingsCategory.PERMISSIONS -> Res.string.settings_permissions
+    SettingsCategory.REMOTE -> Res.string.settings_remote
+    SettingsCategory.BROWSER -> Res.string.settings_browser
+    SettingsCategory.LOGS -> Res.string.settings_logs
     SettingsCategory.ABOUT -> Res.string.settings_about
 }
 
 private fun SettingsCategory.summaryRes() = when (this) {
-    SettingsCategory.LOGS -> Res.string.settings_summary_logs
+    SettingsCategory.GENERAL -> Res.string.settings_summary_general
     SettingsCategory.APPEARANCE -> Res.string.settings_summary_appearance
-    SettingsCategory.DOWNLOADS -> Res.string.settings_summary_downloads
-    SettingsCategory.NETWORK -> Res.string.settings_summary_network
-    SettingsCategory.STORAGE -> Res.string.settings_summary_storage
+    SettingsCategory.REGIONAL -> Res.string.settings_summary_regional
     SettingsCategory.NOTIFICATIONS -> Res.string.settings_summary_notifications
+    SettingsCategory.PERMISSIONS -> Res.string.settings_summary_permissions
+    SettingsCategory.DOWNLOADS -> Res.string.settings_summary_downloads
+    SettingsCategory.SPEED -> Res.string.settings_summary_speed
+    SettingsCategory.FILES -> Res.string.settings_summary_files
+    SettingsCategory.DELETING -> Res.string.settings_summary_deleting
+    SettingsCategory.STREAMS -> Res.string.settings_summary_streams
+    SettingsCategory.CONNECTION -> Res.string.settings_summary_connection
+    SettingsCategory.PROXY -> Res.string.settings_summary_proxy
+    SettingsCategory.DNS -> Res.string.settings_summary_dns
     SettingsCategory.SITE_RULES -> Res.string.settings_summary_site_rules
     SettingsCategory.SERVERS -> Res.string.settings_summary_servers
-    SettingsCategory.PERMISSIONS -> Res.string.settings_summary_permissions
+    SettingsCategory.REMOTE -> Res.string.settings_summary_remote
+    SettingsCategory.BROWSER -> Res.string.settings_summary_browser
+    SettingsCategory.LOGS -> Res.string.settings_summary_logs
     SettingsCategory.ABOUT -> Res.string.settings_summary_about
 }
 
 private fun SettingsCategory.icon(): ImageVector = when (this) {
-    SettingsCategory.LOGS -> Icons.AutoMirrored.Outlined.ReceiptLong
-    SettingsCategory.APPEARANCE -> Icons.Outlined.DarkMode
-    SettingsCategory.DOWNLOADS -> Icons.Outlined.Download
-    SettingsCategory.NETWORK -> Icons.Outlined.Wifi
-    SettingsCategory.STORAGE -> Icons.Outlined.Folder
+    SettingsCategory.GENERAL -> Icons.Outlined.Tune
+    SettingsCategory.APPEARANCE -> Icons.Outlined.Palette
+    SettingsCategory.REGIONAL -> Icons.Outlined.Translate
     SettingsCategory.NOTIFICATIONS -> Icons.Outlined.Notifications
-    SettingsCategory.SITE_RULES -> Icons.Outlined.Public
-    SettingsCategory.SERVERS -> Icons.Outlined.Dns
     SettingsCategory.PERMISSIONS -> Icons.Outlined.Shield
+    SettingsCategory.DOWNLOADS -> Icons.Outlined.Download
+    SettingsCategory.SPEED -> Icons.Outlined.Speed
+    SettingsCategory.FILES -> Icons.Outlined.Folder
+    SettingsCategory.DELETING -> Icons.Outlined.Delete
+    SettingsCategory.STREAMS -> Icons.Outlined.Movie
+    SettingsCategory.CONNECTION -> Icons.Outlined.Lan
+    SettingsCategory.PROXY -> Icons.Outlined.VpnLock
+    SettingsCategory.DNS -> Icons.Outlined.Dns
+    SettingsCategory.SITE_RULES -> Icons.Outlined.Public
+    SettingsCategory.SERVERS -> Icons.Outlined.Security
+    SettingsCategory.REMOTE -> Icons.Outlined.Devices
+    SettingsCategory.BROWSER -> Icons.Outlined.Extension
+    SettingsCategory.LOGS -> Icons.AutoMirrored.Outlined.ReceiptLong
     SettingsCategory.ABOUT -> Icons.Outlined.Info
+}
+
+/** Whether [category] has anything to show on this device. */
+@Composable
+private fun shown(category: SettingsCategory): Boolean {
+    val platform = LocalPlatformUi.current
+    return when (category) {
+        SettingsCategory.PERMISSIONS -> platform.hasSystemPermissions
+        SettingsCategory.REMOTE -> platform.linkReceiverSupported
+        SettingsCategory.BROWSER -> remember { platform.browserLinkOk() } != null
+        else -> true
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsHomeScreen(onBack: () -> Unit, onCategory: (SettingsCategory) -> Unit) {
-    val platform = LocalPlatformUi.current
     Scaffold(
         topBar = {
             TopAppBar(
@@ -207,10 +285,28 @@ fun SettingsHomeScreen(onBack: () -> Unit, onCategory: (SettingsCategory) -> Uni
             )
         },
     ) { padding ->
+        val visible = SettingsCategory.entries.filter { shown(it) }
         LazyColumn(Modifier.fillMaxSize().padding(padding)) {
-            items(SettingsCategory.entries.filter { it != SettingsCategory.PERMISSIONS || platform.hasSystemPermissions }) { category ->
-                CategoryRow(category.icon(), stringResource(category.titleRes()), stringResource(category.summaryRes())) {
-                    onCategory(category)
+            for (section in SettingsSection.entries) {
+                val members = visible.filter { it.section == section }
+                if (members.isEmpty()) continue
+                item(key = section) {
+                    val title = section.titleRes()
+                    if (title != null) {
+                        Text(
+                            stringResource(title),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 4.dp),
+                        )
+                    } else {
+                        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                    }
+                }
+                items(members, key = { it }) { category ->
+                    CategoryRow(category.icon(), stringResource(category.titleRes()), stringResource(category.summaryRes())) {
+                        onCategory(category)
+                    }
                 }
             }
         }
@@ -257,18 +353,27 @@ fun SettingsCategoryScreen(vm: MainViewModel, category: SettingsCategory, onBack
         ) {
             when (category) {
                 SettingsCategory.LOGS -> Unit
+                SettingsCategory.GENERAL -> GeneralSection(vm, s)
                 SettingsCategory.APPEARANCE -> {
                     AppearanceSection(s, vm::updateSettings)
                     ColorsSection(s, vm::updateSettings)
                 }
-                SettingsCategory.DOWNLOADS -> DownloadsSection(s, vm::updateSettings)
-                SettingsCategory.NETWORK -> NetworkSection(s, vm::updateSettings)
-                SettingsCategory.SERVERS -> ServerLimitsSection(vm)
-                SettingsCategory.STORAGE -> StorageSection(vm, s)
+                SettingsCategory.REGIONAL -> RegionalSection(s, vm::updateSettings)
                 SettingsCategory.NOTIFICATIONS -> NotificationsSection(s, vm::updateSettings)
-                SettingsCategory.SITE_RULES -> SiteRulesSection(s, vm::updateSettings)
                 SettingsCategory.PERMISSIONS -> PermissionsSection()
-                SettingsCategory.ABOUT -> AboutSection(vm, s)
+                SettingsCategory.DOWNLOADS -> DownloadsSection(s, vm::updateSettings)
+                SettingsCategory.SPEED -> SpeedSection(s, vm::updateSettings)
+                SettingsCategory.FILES -> FilesSection(vm, s)
+                SettingsCategory.DELETING -> DeletingSection(s, vm::updateSettings)
+                SettingsCategory.STREAMS -> StreamsSection(s, vm::updateSettings)
+                SettingsCategory.CONNECTION -> ConnectionSection(s, vm::updateSettings)
+                SettingsCategory.PROXY -> ProxySection(s, vm::updateSettings)
+                SettingsCategory.DNS -> DnsSection(s, vm::updateSettings)
+                SettingsCategory.SITE_RULES -> SiteRulesSection(s, vm::updateSettings)
+                SettingsCategory.SERVERS -> ServerLimitsSection(vm)
+                SettingsCategory.REMOTE -> LinkReceiverRows(s, vm::updateSettings)
+                SettingsCategory.BROWSER -> BrowserSection()
+                SettingsCategory.ABOUT -> AboutSection()
             }
             if (category.reset(s) != null) {
                 OutlinedButton(onClick = { confirmReset = true }, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
@@ -287,7 +392,7 @@ fun SettingsCategoryScreen(vm: MainViewModel, category: SettingsCategory, onBack
                 TextButton(onClick = {
                     confirmReset = false
                     vm.updateSettings { category.reset(it) ?: it }
-                    if (category == SettingsCategory.APPEARANCE && platform.languageSelectable) platform.setLanguage("")
+                    if (category == SettingsCategory.GENERAL && platform.languageSelectable) platform.setLanguage("")
                 }) { Text(stringResource(Res.string.settings_reset_category)) }
             },
             dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(stringResource(Res.string.action_cancel)) } },
@@ -315,7 +420,6 @@ private fun AppearanceSection(s: Settings, update: Update) {
         },
         onSelect = { m -> update { it.copy(themeMode = m) } },
     )
-    if (LocalPlatformUi.current.languageSelectable) LanguagePicker()
     Label(stringResource(Res.string.settings_density))
     Segmented(
         options = ListDensity.entries,
@@ -330,10 +434,39 @@ private fun AppearanceSection(s: Settings, update: Update) {
         label = { "$it%" },
         onSelect = { v -> update { it.copy(uiScale = v) } },
     )
-    SliderRow(stringResource(Res.string.settings_corner), s.cornerRadius, 0..32, suffix = " dp") { v -> update { it.copy(cornerRadius = v) } }
     ToggleRow(stringResource(Res.string.settings_segment_map), s.showSegmentMap, stringResource(Res.string.settings_segment_map_desc)) { v ->
         update { it.copy(showSegmentMap = v) }
     }
+    SliderRow(stringResource(Res.string.settings_corner), s.cornerRadius, 0..32, suffix = " dp", description = stringResource(Res.string.settings_corner_desc)) { v ->
+        update { it.copy(cornerRadius = v) }
+    }
+}
+
+@Composable
+private fun GeneralSection(vm: MainViewModel, s: Settings) {
+    val platform = LocalPlatformUi.current
+    val scope = rememberCoroutineScope()
+    var updateStatus by remember { mutableStateOf<String?>(null) }
+    if (platform.languageSelectable) LanguagePicker()
+    ToggleRow(stringResource(Res.string.settings_clipboard), s.clipboardDetection, stringResource(Res.string.settings_clipboard_desc)) { v ->
+        vm.updateSettings { it.copy(clipboardDetection = v) }
+    }
+    ToggleRow(stringResource(Res.string.update_check_at_start), s.checkUpdates, updateStatus ?: stringResource(Res.string.update_check_desc)) { v ->
+        vm.updateSettings { it.copy(checkUpdates = v) }
+    }
+    TextButton(onClick = {
+        scope.launch {
+            updateStatus = vm.checkUpdate(platform.appVersion).fold(
+                onSuccess = { r -> if (r == null) getString(Res.string.update_none, platform.appVersion) else getString(Res.string.update_available, r.version) },
+                onFailure = { e -> getString(Res.string.update_failed, e.message ?: "") },
+            )
+        }
+    }) { Text(stringResource(Res.string.update_check_now)) }
+    BackupRows(vm)
+}
+
+@Composable
+private fun RegionalSection(s: Settings, update: Update) {
     ToggleRow(stringResource(Res.string.settings_bits), s.speedInBits, stringResource(Res.string.settings_bits_desc)) { v ->
         update { it.copy(speedInBits = v) }
     }
@@ -370,28 +503,33 @@ private fun ColorsSection(s: Settings, update: Update) {
 
 @Composable
 private fun DownloadsSection(s: Settings, update: Update) {
-    SliderRow(stringResource(Res.string.settings_max_concurrent), s.maxConcurrent, 1..10) { v -> update { it.copy(maxConcurrent = v) } }
+    SliderRow(stringResource(Res.string.settings_max_concurrent), s.maxConcurrent, 1..10, description = stringResource(Res.string.settings_max_concurrent_desc)) { v ->
+        update { it.copy(maxConcurrent = v) }
+    }
     QueuesBlock(s, update)
-    SliderRow(stringResource(Res.string.settings_default_connections), s.defaultConnections, 1..32) { v -> update { it.copy(defaultConnections = v) } }
-    SliderRow(stringResource(Res.string.settings_retries), s.autoRetries, 0..20) { v -> update { it.copy(autoRetries = v) } }
+    SliderRow(stringResource(Res.string.settings_retries), s.autoRetries, 0..20, description = stringResource(Res.string.settings_retries_desc)) { v ->
+        update { it.copy(autoRetries = v) }
+    }
     ToggleRow(stringResource(Res.string.settings_restart_nonresumable), s.restartNonResumable, stringResource(Res.string.settings_restart_nonresumable_desc)) { v ->
         update { it.copy(restartNonResumable = v) }
     }
     ToggleRow(stringResource(Res.string.settings_auto_resume), s.autoResume, stringResource(Res.string.settings_auto_resume_desc)) { v ->
         update { it.copy(autoResume = v) }
     }
-    ToggleRow(stringResource(Res.string.settings_preallocate), s.preallocate, stringResource(Res.string.settings_preallocate_desc)) { v ->
-        update { it.copy(preallocate = v) }
-    }
+}
+
+@Composable
+private fun StreamsSection(s: Settings, update: Update) {
     ToggleRow(stringResource(Res.string.settings_join_early), s.joinWhileDownloading, stringResource(Res.string.settings_join_early_desc)) { v ->
         update { it.copy(joinWhileDownloading = v) }
     }
     ToggleRow(stringResource(Res.string.settings_web_ready), s.webReadyVideo, stringResource(Res.string.settings_web_ready_desc)) { v ->
         update { it.copy(webReadyVideo = v) }
     }
-    ToggleRow(stringResource(Res.string.settings_clipboard), s.clipboardDetection, stringResource(Res.string.settings_clipboard_desc)) { v ->
-        update { it.copy(clipboardDetection = v) }
-    }
+}
+
+@Composable
+private fun DeletingSection(s: Settings, update: Update) {
     Column {
         Label(stringResource(Res.string.settings_delete_default))
         Text(
@@ -400,21 +538,21 @@ private fun DownloadsSection(s: Settings, update: Update) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         for (m in DeleteMode.entries) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
-                    .clickable { update { it.copy(deleteMode = m) } }.padding(vertical = 4.dp),
-            ) {
-                RadioButton(selected = s.deleteMode == m, onClick = null, modifier = Modifier.padding(horizontal = 12.dp))
-                Column {
-                    Text(stringResource(deleteModeTitle(m)), style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        stringResource(deleteModeDesc(m)),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            ChoiceRow(stringResource(deleteModeTitle(m)), stringResource(deleteModeDesc(m)), s.deleteMode == m) { update { it.copy(deleteMode = m) } }
+        }
+    }
+}
+
+@Composable
+private fun ChoiceRow(title: String, description: String, selected: Boolean, onSelect: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(onClick = onSelect).padding(vertical = 4.dp),
+    ) {
+        RadioButton(selected = selected, onClick = null, modifier = Modifier.padding(horizontal = 12.dp))
+        Column {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -514,7 +652,7 @@ private fun ServerFact(label: String, value: String, modifier: Modifier) {
 }
 
 @Composable
-private fun NetworkSection(s: Settings, update: Update) {
+private fun SpeedSection(s: Settings, update: Update) {
     var limit by remember(s.globalSpeedLimit == 0L) { mutableStateOf(if (s.globalSpeedLimit > 0) (s.globalSpeedLimit / 1024).toString() else "") }
     OutlinedTextField(
         value = limit,
@@ -523,7 +661,7 @@ private fun NetworkSection(s: Settings, update: Update) {
             update { it.copy(globalSpeedLimit = (limit.toLongOrNull() ?: 0) * 1024) }
         },
         label = { Text(stringResource(Res.string.settings_global_limit)) },
-        supportingText = { Text(stringResource(Res.string.add_speed_limit_hint)) },
+        supportingText = { Text(stringResource(Res.string.settings_global_limit_desc)) },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
@@ -536,51 +674,86 @@ private fun NetworkSection(s: Settings, update: Update) {
         Text(stringResource(Res.string.settings_networks_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         NetTypeChecks(s.allowedNetworks) { types -> update { it.copy(allowedNetworks = types) } }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Label(stringResource(Res.string.settings_proxy))
-        val modes = listOf(ProxyMode.SYSTEM, ProxyMode.DIRECT, ProxyMode.MANUAL)
-        Segmented(modes, if (s.proxyMode in modes) s.proxyMode else ProxyMode.SYSTEM, {
-            stringResource(
-                when (it) {
-                    ProxyMode.DIRECT -> Res.string.settings_proxy_none
-                    ProxyMode.MANUAL -> Res.string.settings_proxy_manual
-                    else -> Res.string.settings_proxy_system
-                },
-            )
-        }) { m -> update { it.copy(proxyMode = m) } }
-        if (s.proxyMode == ProxyMode.MANUAL) {
-            var proxy by remember { mutableStateOf(s.proxyUrl) }
-            OutlinedTextField(
-                value = proxy,
-                onValueChange = { v ->
-                    proxy = v
-                    update { it.copy(proxyUrl = v.trim()) }
-                },
-                label = { Text(stringResource(Res.string.settings_proxy_address)) },
-                supportingText = { Text(stringResource(Res.string.settings_proxy_address_hint)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Label(stringResource(Res.string.settings_dns))
-        Text(stringResource(Res.string.settings_dns_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Segmented(DnsMode.entries, s.dnsMode, {
-            stringResource(
-                when (it) {
-                    DnsMode.FALLBACK -> Res.string.settings_dns_fallback
-                    DnsMode.DOH -> Res.string.settings_dns_doh
-                    DnsMode.SYSTEM -> Res.string.settings_dns_system
-                },
-            )
-        }) { m -> update { it.copy(dnsMode = m) } }
+}
+
+@Composable
+private fun ConnectionSection(s: Settings, update: Update) {
+    SliderRow(stringResource(Res.string.settings_default_connections), s.defaultConnections, 1..32, description = stringResource(Res.string.settings_connections_desc)) { v ->
+        update { it.copy(defaultConnections = v) }
     }
     ToggleRow(stringResource(Res.string.settings_http2), s.useHttp2, stringResource(Res.string.settings_http2_desc)) { v ->
         update { it.copy(useHttp2 = v) }
     }
-    LinkReceiverRows(s, update)
     UserAgentRows(s, update)
+}
+
+@Composable
+private fun ProxySection(s: Settings, update: Update) {
+    val modes = listOf(
+        Triple(ProxyMode.SYSTEM, Res.string.settings_proxy_system, Res.string.settings_proxy_system_desc),
+        Triple(ProxyMode.DIRECT, Res.string.settings_proxy_none, Res.string.settings_proxy_none_desc),
+        Triple(ProxyMode.MANUAL, Res.string.settings_proxy_manual, Res.string.settings_proxy_manual_desc),
+    )
+    val current = if (modes.any { it.first == s.proxyMode }) s.proxyMode else ProxyMode.SYSTEM
+    for ((mode, title, desc) in modes) {
+        ChoiceRow(stringResource(title), stringResource(desc), current == mode) { update { it.copy(proxyMode = mode) } }
+        if (mode == ProxyMode.MANUAL && current == ProxyMode.MANUAL) ManualProxyFields(s, update)
+    }
+}
+
+private val PROXY_KINDS = listOf("http" to "HTTP", "https" to "HTTPS", "socks5" to "SOCKS5")
+
+@Composable
+private fun ManualProxyFields(s: Settings, update: Update) {
+    var parts by remember { mutableStateOf(proxyParts(s.proxyUrl)) }
+    fun change(next: FfiProxyParts) {
+        parts = next
+        update { it.copy(proxyUrl = proxyAddress(next)) }
+    }
+    Column(Modifier.padding(start = 48.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Label(stringResource(Res.string.settings_proxy_type))
+        Segmented(PROXY_KINDS.map { it.first }, parts.kind, { k -> PROXY_KINDS.first { it.first == k }.second }) { k -> change(parts.copy(kind = k)) }
+        OutlinedTextField(
+            parts.host, { change(parts.copy(host = it.trim())) },
+            label = { Text(stringResource(Res.string.settings_proxy_host)) },
+            placeholder = { Text("proxy.example.com") },
+            singleLine = true, modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            parts.port, { change(parts.copy(port = it.filter(Char::isDigit).take(5))) },
+            label = { Text(stringResource(Res.string.settings_proxy_port)) },
+            placeholder = { Text(if (parts.kind == "socks5") "1080" else "8080") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true, modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            parts.user, { change(parts.copy(user = it)) },
+            label = { Text(stringResource(Res.string.settings_proxy_user)) },
+            supportingText = { Text(stringResource(Res.string.settings_proxy_user_hint)) },
+            singleLine = true, modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            parts.password, { change(parts.copy(password = it)) },
+            label = { Text(stringResource(Res.string.settings_proxy_password)) },
+            enabled = parts.user.isNotEmpty(),
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            singleLine = true, modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun DnsSection(s: Settings, update: Update) {
+    Text(stringResource(Res.string.settings_dns_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    for (mode in DnsMode.entries) {
+        val (title, desc) = when (mode) {
+            DnsMode.FALLBACK -> Res.string.settings_dns_fallback to Res.string.settings_dns_fallback_desc
+            DnsMode.DOH -> Res.string.settings_dns_doh to Res.string.settings_dns_doh_desc
+            DnsMode.SYSTEM -> Res.string.settings_dns_system to Res.string.settings_dns_system_desc
+        }
+        ChoiceRow(stringResource(title), stringResource(desc), s.dnsMode == mode) { update { it.copy(dnsMode = mode) } }
+    }
 }
 
 @Composable
@@ -721,7 +894,7 @@ private fun LinkReceiverRows(s: Settings, update: Update) {
 }
 
 @Composable
-private fun StorageSection(vm: MainViewModel, s: Settings) {
+private fun FilesSection(vm: MainViewModel, s: Settings) {
     val platform = LocalPlatformUi.current
     var chooseLocation by remember { mutableStateOf(false) }
     NavRow(
@@ -737,6 +910,31 @@ private fun StorageSection(vm: MainViewModel, s: Settings) {
     ToggleRow(stringResource(Res.string.settings_own_dirs), s.ownFolders, stringResource(Res.string.settings_own_dirs_desc)) { v ->
         vm.updateSettings { it.copy(ownFolders = v) }
     }
+    Label(stringResource(Res.string.settings_conflict))
+    Segmented(
+        options = ConflictPolicy.entries,
+        selected = s.conflictPolicy,
+        label = { stringResource(if (it == ConflictPolicy.RENAME) Res.string.conflict_rename else Res.string.conflict_overwrite) },
+        onSelect = { p -> vm.updateSettings { it.copy(conflictPolicy = p) } },
+    )
+    ToggleRow(stringResource(Res.string.settings_preallocate), s.preallocate, stringResource(Res.string.settings_preallocate_desc)) { v ->
+        vm.updateSettings { it.copy(preallocate = v) }
+    }
+    if (chooseLocation) {
+        platform.LocationChooser(
+            hideDefault = s.hideDefaultFolder,
+            onChosen = { kind, ref ->
+                vm.updateSettings { it.copy(storageKind = kind, storageDir = if (kind == StorageKind.PATH || kind == StorageKind.SAF) ref else null) }
+                chooseLocation = false
+            },
+            onDismiss = { chooseLocation = false },
+        )
+    }
+}
+
+@Composable
+private fun BackupRows(vm: MainViewModel) {
+    val platform = LocalPlatformUi.current
     val scope = rememberCoroutineScope()
     val (saveBackup, openBackup) = platform.rememberBackupFiles(
         text = { vm.exportBackup() },
@@ -754,23 +952,6 @@ private fun StorageSection(vm: MainViewModel, s: Settings) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = saveBackup) { Text(stringResource(Res.string.backup_export)) }
         OutlinedButton(onClick = openBackup) { Text(stringResource(Res.string.backup_import)) }
-    }
-    Label(stringResource(Res.string.settings_conflict))
-    Segmented(
-        options = ConflictPolicy.entries,
-        selected = s.conflictPolicy,
-        label = { stringResource(if (it == ConflictPolicy.RENAME) Res.string.conflict_rename else Res.string.conflict_overwrite) },
-        onSelect = { p -> vm.updateSettings { it.copy(conflictPolicy = p) } },
-    )
-    if (chooseLocation) {
-        platform.LocationChooser(
-            hideDefault = s.hideDefaultFolder,
-            onChosen = { kind, ref ->
-                vm.updateSettings { it.copy(storageKind = kind, storageDir = if (kind == StorageKind.PATH || kind == StorageKind.SAF) ref else null) }
-                chooseLocation = false
-            },
-            onDismiss = { chooseLocation = false },
-        )
     }
 }
 
@@ -964,10 +1145,8 @@ private fun PermissionsSection() {
 }
 
 @Composable
-private fun AboutSection(vm: MainViewModel, s: Settings) {
+private fun AboutSection() {
     val platform = LocalPlatformUi.current
-    val scope = rememberCoroutineScope()
-    var updateStatus by remember { mutableStateOf<String?>(null) }
     val uri = LocalUriHandler.current
     var libraries by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -981,17 +1160,6 @@ private fun AboutSection(vm: MainViewModel, s: Settings) {
             )
         }
     }
-    ToggleRow(stringResource(Res.string.update_check_at_start), s.checkUpdates, updateStatus ?: stringResource(Res.string.update_check_desc)) { v ->
-        vm.updateSettings { it.copy(checkUpdates = v) }
-    }
-    TextButton(onClick = {
-        scope.launch {
-            updateStatus = vm.checkUpdate(platform.appVersion).fold(
-                onSuccess = { r -> if (r == null) getString(Res.string.update_none, platform.appVersion) else getString(Res.string.update_available, r.version) },
-                onFailure = { e -> getString(Res.string.update_failed, e.message ?: "") },
-            )
-        }
-    }) { Text(stringResource(Res.string.update_check_now)) }
     NavRow(stringResource(Res.string.about_source), stringResource(Res.string.about_source_desc)) { uri.openUri(REPOSITORY) }
     NavRow(stringResource(Res.string.about_issues), stringResource(Res.string.about_issues_desc)) { uri.openUri("$REPOSITORY/issues") }
     NavRow(stringResource(Res.string.about_license), stringResource(Res.string.about_license_desc)) {
@@ -999,6 +1167,11 @@ private fun AboutSection(vm: MainViewModel, s: Settings) {
     }
     NavRow(stringResource(Res.string.about_libraries), stringResource(Res.string.about_libraries_desc)) { libraries = true }
     if (libraries) LibrariesDialog(onOpen = uri::openUri, onDismiss = { libraries = false })
+}
+
+@Composable
+private fun BrowserSection() {
+    val platform = LocalPlatformUi.current
     var linkOk by remember { mutableStateOf(platform.browserLinkOk()) }
     linkOk?.let { ok ->
         val repaired = stringResource(Res.string.browser_link_repaired)
@@ -1104,12 +1277,15 @@ private fun <T> Segmented(options: List<T>, selected: T, label: @Composable (T) 
 }
 
 @Composable
-private fun SliderRow(title: String, value: Int, range: IntRange, suffix: String = "", onChange: (Int) -> Unit) {
+private fun SliderRow(title: String, value: Int, range: IntRange, suffix: String = "", description: String? = null, onChange: (Int) -> Unit) {
     var local by remember(value) { mutableFloatStateOf(value.toFloat()) }
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
             Text("${local.toInt()}$suffix", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        }
+        if (description != null) {
+            Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Slider(
             value = local,

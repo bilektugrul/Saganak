@@ -855,3 +855,41 @@ impl From<StreamTrackView> for FfiStreamTrack {
         }
     }
 }
+
+/// The manual proxy's fields; `kind` is `http`, `https` or `socks5`.
+#[derive(Clone, Debug, Default, uniffi::Record)]
+pub struct FfiProxyParts {
+    pub kind: String,
+    pub host: String,
+    pub port: String,
+    pub user: String,
+    pub password: String,
+}
+
+impl From<saganak_domain::proxy::ProxyParts> for FfiProxyParts {
+    fn from(p: saganak_domain::proxy::ProxyParts) -> Self {
+        Self {
+            kind: p.kind.scheme().to_owned(),
+            host: p.host,
+            port: p.port,
+            user: p.user,
+            password: p.password,
+        }
+    }
+}
+
+impl From<FfiProxyParts> for saganak_domain::proxy::ProxyParts {
+    fn from(p: FfiProxyParts) -> Self {
+        use saganak_domain::proxy::ProxyKind;
+        Self {
+            kind: ProxyKind::ALL
+                .into_iter()
+                .find(|k| k.scheme() == p.kind)
+                .unwrap_or_default(),
+            host: p.host,
+            port: p.port,
+            user: p.user,
+            password: p.password,
+        }
+    }
+}

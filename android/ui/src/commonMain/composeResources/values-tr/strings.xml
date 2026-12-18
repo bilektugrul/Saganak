@@ -201,15 +201,11 @@
     <!-- Ayarlar -->
     <string name="settings">Ayarlar</string>
     <string name="settings_colors">Renkler</string>
-    <string name="settings_network">Ağ</string>
     <string name="settings_notifications">Bildirimler</string>
     <string name="settings_permissions">İzinler ve arka plan</string>
     <string name="settings_about">Hakkında</string>
-    <string name="settings_summary_appearance">Tema, renkler, dil, liste yoğunluğu, köşeler</string>
-    <string name="settings_summary_colors">Dinamik renk ve vurgu rengi</string>
-    <string name="settings_summary_downloads">Eşzamanlı indirme, bağlantı sayısı, yeniden deneme</string>
-    <string name="settings_summary_network">Hız sınırı, yalnızca Wi-Fi, HTTP/2</string>
-    <string name="settings_summary_storage">Konum, gizli klasör, ad çakışması</string>
+    <string name="settings_summary_appearance">Tema, renkler, boyut, liste yoğunluğu</string>
+    <string name="settings_summary_downloads">Eşzamanlı indirmeler, kuyruklar, yeniden denemeler</string>
     <string name="settings_summary_notifications">İlerleme ve tamamlanma bildirimleri</string>
     <string name="settings_summary_permissions">Pil, dosya erişimi, tam zamanlı alarmlar</string>
     <string name="settings_summary_about">Sürüm</string>
@@ -320,7 +316,6 @@
     <string name="settings_ua_name">Ad</string>
     <string name="settings_ua_name_taken">Bu adda bir kimlik zaten var</string>
     <string name="settings_notify_each">Her indirme için bildirim</string>
-    <string name="settings_storage">Depolama</string>
     <string name="settings_location">Varsayılan konum</string>
     <string name="settings_hide_default">Sağanak klasörünü gizle</string>
     <string name="settings_hide_default_desc">Download/.Sağanak kullanılır; medya uygulamaları göstermez</string>
@@ -702,8 +697,6 @@
     <string name="settings_proxy_system">Sistem</string>
     <string name="settings_proxy_none">Yok</string>
     <string name="settings_proxy_manual">Elle</string>
-    <string name="settings_proxy_address">Vekil sunucu adresi</string>
-    <string name="settings_proxy_address_hint">sunucu:port ya da http://, https://, socks5://; parola istiyorsa kullanıcı:parola@ ile</string>
     <string name="settings_dns">Ad çözümleme (DNS)</string>
     <string name="settings_dns_desc">DNS-over-HTTPS, Cloudflare ve Google'a şifreli bağlantıyla sorar; sağlayıcının DNS'te engellediği sitelere de ulaşır.</string>
     <string name="settings_dns_fallback">Önce sistem, sonra DoH</string>
@@ -822,4 +815,46 @@
         <item quantity="other">%1$d parça indirdi</item>
     </plurals>
     <string name="parts_tracks_and_connections">İzler ve Bağlantılar</string>
+    <string name="settings_section_app">Uygulama</string>
+    <string name="settings_section_downloading">İndirme</string>
+    <string name="settings_section_network">Ağ</string>
+    <string name="settings_section_devices">Tarayıcı ve cihazlar</string>
+    <string name="settings_general">Genel</string>
+    <string name="settings_regional">Bölgesel</string>
+    <string name="settings_speed">Hız ve bağlantı türleri</string>
+    <string name="settings_files">Dosyalar ve klasörler</string>
+    <string name="settings_deleting">Silme</string>
+    <string name="settings_streams">Akışlar ve video</string>
+    <string name="settings_connection">Bağlantı</string>
+    <string name="settings_dns_title">DNS</string>
+    <string name="settings_remote">Uzaktan kontrol</string>
+    <string name="settings_browser">Tarayıcı eklentisi</string>
+    <string name="settings_summary_general">Dil, pano, güncellemeler, yedek</string>
+    <string name="settings_summary_regional">Hız birimleri</string>
+    <string name="settings_summary_speed">Hız sınırı, tarifeli ve izin verilen bağlantılar</string>
+    <string name="settings_summary_files">Konum, alt klasörler, ad çakışmaları</string>
+    <string name="settings_summary_deleting">Silmenin neleri kaldıracağı</string>
+    <string name="settings_summary_streams">Parçaları birleştirme, web'e hazır videolar</string>
+    <string name="settings_summary_connection">Dosya başına bağlantı, HTTP/2, tarayıcı kimlikleri</string>
+    <string name="settings_summary_proxy">Sistem, yok ya da kendi proxy'niz</string>
+    <string name="settings_summary_dns">Sistem DNS'i ya da DNS-over-HTTPS</string>
+    <string name="settings_summary_remote">Bilgisayardan bağlantı alma</string>
+    <string name="settings_summary_browser">Eklentinin uygulamayla bağlantısı</string>
+    <string name="settings_corner_desc">Kartların, düğmelerin ve sayfaların köşelerinin ne kadar yuvarlak olacağı</string>
+    <string name="settings_max_concurrent_desc">Ana kuyruktan aynı anda kaç indirme çalışacağı; diğerleri sırasını bekler</string>
+    <string name="settings_retries_desc">Geçici bir nedenle (ağ, meşgul sunucu) başarısız olan indirme bu kadar kez yeniden başlar</string>
+    <string name="settings_connections_desc">Bir dosyanın aynı anda kaç parçasının indirileceği; site kuralı kendi değerini koyabilir</string>
+    <string name="settings_global_limit_desc">Bütün indirmeler birlikte bu hızın altında kalır. Boş ya da 0 = sınırsız</string>
+    <string name="settings_proxy_system_desc">İşletim sisteminde ayarlı proxy kullanılır</string>
+    <string name="settings_proxy_none_desc">Sistemde proxy olsa bile doğrudan bağlanılır</string>
+    <string name="settings_proxy_manual_desc">Sizin gireceğiniz bir HTTP, HTTPS ya da SOCKS5 proxy</string>
+    <string name="settings_proxy_type">Tür</string>
+    <string name="settings_proxy_host">Sunucu adresi</string>
+    <string name="settings_proxy_port">Port</string>
+    <string name="settings_proxy_user">Kullanıcı adı</string>
+    <string name="settings_proxy_user_hint">Proxy istemiyorsa boş bırakın</string>
+    <string name="settings_proxy_password">Parola</string>
+    <string name="settings_dns_fallback_desc">Önce sistemin DNS'i; bir siteyi bulamazsa DNS-over-HTTPS</string>
+    <string name="settings_dns_doh_desc">Önce şifreli sorgular; başarısız olurlarsa sistemin DNS'i</string>
+    <string name="settings_dns_system_desc">DNS-over-HTTPS hiç kullanılmaz</string>
 </resources>

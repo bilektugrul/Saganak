@@ -95,6 +95,18 @@ pub struct Core {
     tasks: Mutex<Vec<tokio::task::JoinHandle<()>>>,
 }
 
+/// The fields of a manual proxy address, for the settings form.
+#[uniffi::export]
+pub fn proxy_parts(address: String) -> records::FfiProxyParts {
+    saganak_domain::proxy::ProxyParts::parse(&address).into()
+}
+
+/// The address the settings keep for [parts]; empty while there is no server.
+#[uniffi::export]
+pub fn proxy_address(parts: records::FfiProxyParts) -> String {
+    saganak_domain::proxy::ProxyParts::from(parts).address()
+}
+
 fn ids(list: &[i64]) -> Vec<DownloadId> {
     list.iter().copied().map(DownloadId).collect()
 }
