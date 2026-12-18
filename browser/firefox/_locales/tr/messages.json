@@ -317,7 +317,7 @@
     "message": "Öğelerin üstündeki düğme"
   },
   "optOverlayHelp": {
-    "message": "Eklenti penceresinden sekme başına açılan \"Sağanak ile indir\" düğmesinin yeri."
+    "message": "\"Sağanak ile indir\" düğmesinin yeri; eklenti penceresinden sekme başına kapatılabilir."
   },
   "optPosition": {
     "message": "Konum"

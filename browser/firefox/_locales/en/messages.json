@@ -317,7 +317,7 @@
     "message": "Button over items"
   },
   "optOverlayHelp": {
-    "message": "Where the \"Download with Sağanak\" button, turned on per tab from the extension popup, appears."
+    "message": "Where the \"Download with Sağanak\" button appears; it can be turned off per tab from the extension popup."
   },
   "optPosition": {
     "message": "Position"

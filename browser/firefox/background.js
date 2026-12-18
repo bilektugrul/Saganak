@@ -336,11 +336,11 @@ function onMessage(msg, sender) {
       bypassUntil = Date.now() + 5000;
       return undefined;
     case "overlay-get":
-      return overlayReady.then(() => overlayTabs.has(msg.tabId));
+      return overlayReady.then(() => overlayOn(msg.tabId));
     case "overlay-set":
       return overlayReady.then(() => setOverlay(msg.tabId, msg.on));
     case "overlay-state":
-      return overlayReady.then(() => !!sender.tab && overlayTabs.has(sender.tab.id));
+      return overlayReady.then(() => !!sender.tab && overlayOn(sender.tab.id));
     case "overlay-options":
       return sender.tab ? overlayOptions(sender.tab.id, msg) : Promise.resolve([]);
     case "overlay-open-page":
@@ -738,24 +738,28 @@ async function downloadWithFirefox(items, folder) {
 }
 
 // --- Download button over items ---
-// Turned on per tab and stays on every page opened in the tab until turned off or the tab closes.
+// On in every tab; turned off per tab, it stays off on every page opened in the tab until turned on or the tab closes.
 
-const overlayTabs = new Set();
-const overlayReady = browser.storage.session.get("overlayTabs")
-  .then((r) => { for (const id of r.overlayTabs || []) overlayTabs.add(id); })
+const overlayOffTabs = new Set();
+const overlayReady = browser.storage.session.get("overlayOffTabs")
+  .then((r) => { for (const id of r.overlayOffTabs || []) overlayOffTabs.add(id); })
   .catch(() => {});
 
 function saveOverlayTabs() {
-  browser.storage.session.set({ overlayTabs: [...overlayTabs] }).catch(() => {});
+  browser.storage.session.set({ overlayOffTabs: [...overlayOffTabs] }).catch(() => {});
 }
 
 browser.tabs.onRemoved.addListener((tabId) => overlayReady.then(() => {
-  if (overlayTabs.delete(tabId)) saveOverlayTabs();
+  if (overlayOffTabs.delete(tabId)) saveOverlayTabs();
 }));
 
+function overlayOn(tabId) {
+  return !overlayOffTabs.has(tabId);
+}
+
 function setOverlay(tabId, on) {
-  if (on) overlayTabs.add(tabId);
-  else overlayTabs.delete(tabId);
+  if (on) overlayOffTabs.delete(tabId);
+  else overlayOffTabs.add(tabId);
   saveOverlayTabs();
   // A message without a frame goes to all frames in the tab; embedded players get their button too.
   browser.tabs.sendMessage(tabId, { type: "overlay", on }).catch(() => {});
