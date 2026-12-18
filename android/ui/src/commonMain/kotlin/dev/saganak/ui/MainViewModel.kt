@@ -191,6 +191,8 @@ class MainViewModel(
 
     suspend fun diagnose(url: String, id: Long?) = controller.diagnose(url, id)
 
+    suspend fun testConnection() = controller.testConnection()
+
     /** The link collector's page while it is open. */
     val collecting = MutableStateFlow<String?>(null)
 

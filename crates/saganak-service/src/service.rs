@@ -27,6 +27,9 @@ use crate::repo::Repo;
 use crate::run::{Run, StopReason, StreamTrackView, StreamTracks};
 use crate::stats::StatsRecorder;
 
+/// A tiny page that answers 204, used to check the connection settings.
+const CONNECTION_TEST_URL: &str = "https://www.gstatic.com/generate_204";
+
 /// What the service needs to start.
 pub struct ServiceConfig {
     pub db: Arc<Database>,
@@ -118,13 +121,15 @@ fn proxy_for(settings: &Settings, platform: &dyn Platform) -> ProxyChoice {
             .map_or(ProxyChoice::System, ProxyChoice::Lookup),
         ProxyMode::Direct => ProxyChoice::Direct,
         ProxyMode::Manual => {
-            let url = settings.proxy_url.trim();
-            if url.is_empty() {
-                ProxyChoice::Direct
-            } else if url.contains("://") {
-                ProxyChoice::Fixed(url.to_owned())
-            } else {
-                ProxyChoice::Fixed(format!("http://{url}"))
+            let url = saganak_domain::proxy::ProxyParts::parse(&settings.proxy_url)
+                .connect_address(settings.proxy_remote_dns);
+            match (url.is_empty(), settings.proxy_http, settings.proxy_https) {
+                (true, ..) | (false, false, false) => ProxyChoice::Direct,
+                (false, true, true) => ProxyChoice::Fixed(url),
+                (false, http, _) => ProxyChoice::Lookup(Arc::new(move |address: &str| {
+                    let secure = address.starts_with("https:");
+                    (secure != http).then(|| url.clone())
+                })),
             }
         }
         ProxyMode::Pac => {
@@ -141,15 +146,25 @@ fn proxy_for(settings: &Settings, platform: &dyn Platform) -> ProxyChoice {
 }
 
 /// The settings that shape the HTTP client.
-fn connection_settings(s: &Settings) -> (bool, ProxyMode, &str, &str, saganak_net::DnsConfig, &str) {
-    (
-        s.use_http2,
-        s.proxy_mode,
-        &s.proxy_url,
-        &s.pac_url,
-        saganak_net::DnsConfig::from_settings(s),
-        &s.bind_address,
-    )
+#[derive(PartialEq)]
+struct ConnectionKey<'a> {
+    http2: bool,
+    proxy_mode: ProxyMode,
+    proxy: (&'a str, bool, bool, bool),
+    pac: &'a str,
+    dns: saganak_net::DnsConfig,
+    bind: &'a str,
+}
+
+fn connection_settings(s: &Settings) -> ConnectionKey<'_> {
+    ConnectionKey {
+        http2: s.use_http2,
+        proxy_mode: s.proxy_mode,
+        proxy: (&s.proxy_url, s.proxy_remote_dns, s.proxy_http, s.proxy_https),
+        pac: &s.pac_url,
+        dns: saganak_net::DnsConfig::from_settings(s),
+        bind: &s.bind_address,
+    }
 }
 
 fn merge_cookies(old: Option<&str>, new: &str) -> String {
@@ -346,6 +361,18 @@ impl DownloadService {
         let direct = saganak_net::sites::direct_link(url).map(|(u, _)| u);
         let url = direct.as_deref().unwrap_or(url);
         saganak_net::diagnose::diagnose(&self.inner.client(), &resolver, url, options, proxy).await
+    }
+
+    /// Whether the connection settings reach the internet: the time a small request took, or why it failed.
+    pub async fn test_connection(&self) -> Result<std::time::Duration, String> {
+        let client = self.inner.client();
+        let start = std::time::Instant::now();
+        let request = client.get(CONNECTION_TEST_URL, &RequestOptions::default(), None);
+        match tokio::time::timeout(std::time::Duration::from_secs(15), client.send(request)).await {
+            Ok(Ok(_)) => Ok(start.elapsed()),
+            Ok(Err(e)) => Err(e.to_string()),
+            Err(_) => Err("timed out".to_owned()),
+        }
     }
 
     /// The video and audio links in the page at `url`, streams first.

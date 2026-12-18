@@ -853,6 +853,8 @@ impl Presenter {
             &url
         ));
         bind!(se, on, on_repair_firefox, |p| p.repair_firefox());
+        bind!(se, on, on_test_connection, |p| p.test_connection());
+        bind!(se, on, on_proxy_from_system, |p| p.proxy_from_system());
         bind!(se, on, on_show_libraries, |p| {
             if let Some(w) = p.window() {
                 w.global::<crate::SettingsState>().set_showing_libraries(true);

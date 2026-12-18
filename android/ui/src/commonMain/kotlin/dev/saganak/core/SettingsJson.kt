@@ -57,6 +57,9 @@ object SettingsJson {
             useHttp2 = o.bool("use_http2", d.useHttp2),
             proxyMode = o.enum("proxy_mode", d.proxyMode),
             proxyUrl = o.text("proxy_url") ?: d.proxyUrl,
+            proxyRemoteDns = o.bool("proxy_remote_dns", d.proxyRemoteDns),
+            proxyHttp = o.bool("proxy_http", d.proxyHttp),
+            proxyHttps = o.bool("proxy_https", d.proxyHttps),
             pacUrl = o.text("pac_url") ?: d.pacUrl,
             dnsMode = o.enum("dns_mode", d.dnsMode),
             dnsProvider = o.enum("dns_provider", d.dnsProvider),
@@ -152,6 +155,9 @@ object SettingsJson {
         o["use_http2"] = JsonPrimitive(s.useHttp2)
         o["proxy_mode"] = JsonPrimitive(s.proxyMode.name)
         o["proxy_url"] = JsonPrimitive(s.proxyUrl)
+        o["proxy_remote_dns"] = JsonPrimitive(s.proxyRemoteDns)
+        o["proxy_http"] = JsonPrimitive(s.proxyHttp)
+        o["proxy_https"] = JsonPrimitive(s.proxyHttps)
         o["pac_url"] = JsonPrimitive(s.pacUrl)
         o["dns_mode"] = JsonPrimitive(s.dnsMode.name)
         o["dns_provider"] = JsonPrimitive(s.dnsProvider.name)

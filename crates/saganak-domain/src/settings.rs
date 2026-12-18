@@ -169,6 +169,11 @@ pub struct Settings {
     pub proxy_mode: ProxyMode,
     /// `http://`, `https://` or `socks5://`, with `user:password@` when the proxy asks for it.
     pub proxy_url: String,
+    /// A SOCKS proxy looks up site names itself, so the local network never sees them.
+    pub proxy_remote_dns: bool,
+    /// Which addresses go through the manual proxy; the others connect directly.
+    pub proxy_http: bool,
+    pub proxy_https: bool,
     pub pac_url: String,
     pub dns_mode: DnsMode,
     pub dns_provider: DnsProvider,
@@ -244,6 +249,9 @@ impl Default for Settings {
             use_http2: true,
             proxy_mode: ProxyMode::System,
             proxy_url: String::new(),
+            proxy_remote_dns: true,
+            proxy_http: true,
+            proxy_https: true,
             pac_url: String::new(),
             dns_mode: DnsMode::Fallback,
             dns_provider: DnsProvider::Cloudflare,

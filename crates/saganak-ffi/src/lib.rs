@@ -407,6 +407,15 @@ impl Core {
         self.service.diagnose(&url, &options).await.into()
     }
 
+    /// Milliseconds a small request took with the current connection settings; the error says why it failed.
+    pub async fn test_connection(&self) -> Result<u64, CoreError> {
+        self.service
+            .test_connection()
+            .await
+            .map(|took| u64::try_from(took.as_millis()).unwrap_or(u64::MAX))
+            .map_err(|reason| CoreError::Failed { reason })
+    }
+
     /// Every downloadable link in the page at `url`.
     pub async fn collect_links(&self, url: String) -> Result<Vec<FfiPageLink>, CoreError> {
         self.service

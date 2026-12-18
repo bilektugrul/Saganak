@@ -165,3 +165,6 @@ diag_bot_title = A bot check is in the way
 diag_bot = The site wants a person to pass a check in the browser. Open the check from the add window or the details.
 diag_slow_title = The server is very slow
 diag_slow = It took too long to answer. Try again later or use fewer connections.
+connection_test_ok = Connected in { $a1 } ms
+connection_test_failed = Couldn't connect: { $a1 }
+system_proxy_none = The system has no proxy set

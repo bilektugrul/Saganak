@@ -1,6 +1,6 @@
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, IconButton, Button, ButtonKind, Slider, TextField, StateLayer, Dropdown, Segmented, CheckRow } from "components.slint";
+import { Icon, IconButton, Button, ButtonKind, Slider, TextField, StateLayer, Dropdown, Segmented, CheckRow, Spinner } from "components.slint";
 import { ListView } from "std-widgets.slint";
 
 export struct LibraryItem {
@@ -86,6 +86,14 @@ export global SettingsState {
     in property <string> proxy-user;
     in property <string> proxy-password;
     in property <string> pac-url;
+    in property <bool> proxy-remote-dns: true;
+    in property <bool> proxy-http: true;
+    in property <bool> proxy-https: true;
+    in property <bool> connection-testing;
+    in property <bool> connection-test-ok;
+    in property <string> connection-test;
+    callback test-connection();
+    callback proxy-from-system();
     in property <int> dns-mode;
     in property <int> dns-provider;
     in property <int> dns-protocol;
@@ -734,6 +742,29 @@ component Connection inherits VerticalLayout {
     }
 }
 
+component ConnectionTest inherits HorizontalLayout {
+    padding-top: 12px;
+    spacing: 12px;
+    alignment: start;
+    Button {
+        kind: ButtonKind.tonal;
+        text: @tr("Test the connection");
+        enabled: !SettingsState.connection-testing;
+        clicked => { SettingsState.test-connection(); }
+    }
+    if SettingsState.connection-testing: VerticalLayout {
+        alignment: center;
+        Spinner { }
+    }
+    if !SettingsState.connection-testing && SettingsState.connection-test != "": Text {
+        vertical-alignment: center;
+        text: SettingsState.connection-test;
+        color: SettingsState.connection-test-ok ? Theme.primary : Theme.error;
+        font-size: Type.body-medium;
+        wrap: word-wrap;
+    }
+}
+
 component Proxy inherits VerticalLayout {
     spacing: 4px;
     RadioRow {
@@ -750,7 +781,7 @@ component Proxy inherits VerticalLayout {
     }
     RadioRow {
         title: @tr("Manual");
-        description: @tr("An HTTP, HTTPS or SOCKS5 proxy you enter");
+        description: @tr("An HTTP, HTTPS, SOCKS4 or SOCKS5 proxy you enter");
         selected: SettingsState.proxy-mode == 2;
         picked => { SettingsState.set-int("proxy-mode", 2); }
     }
@@ -761,7 +792,7 @@ component Proxy inherits VerticalLayout {
         spacing: 12px;
         Dropdown {
             label: @tr("Type");
-            options: ["HTTP", "HTTPS", "SOCKS5"];
+            options: ["HTTP", "HTTPS", "SOCKS4", "SOCKS5"];
             current: SettingsState.proxy-kind;
             picked(i) => { SettingsState.set-int("proxy-kind", i); }
         }
@@ -777,7 +808,7 @@ component Proxy inherits VerticalLayout {
             TextField {
                 horizontal-stretch: 1;
                 label: @tr("Port");
-                placeholder: SettingsState.proxy-kind == 2 ? "1080" : "8080";
+                placeholder: SettingsState.proxy-kind >= 2 ? "1080" : "8080";
                 text: SettingsState.proxy-port;
                 edited(t) => { SettingsState.set-text("proxy-port", t); }
             }
@@ -798,6 +829,39 @@ component Proxy inherits VerticalLayout {
                 edited(t) => { SettingsState.set-text("proxy-password", t); }
             }
         }
+        if SettingsState.proxy-kind >= 2: ToggleRow {
+            title: @tr("Look up site names through the proxy");
+            description: @tr("The proxy finds the sites' addresses itself, so the local network never sees which sites you visit");
+            checked: SettingsState.proxy-remote-dns;
+            toggled(v) => { SettingsState.set-bool("proxy-remote-dns", v); }
+        }
+        VerticalLayout {
+            Text {
+                text: @tr("Use the proxy for");
+                color: Theme.on-surface;
+                font-size: Type.body-large;
+            }
+            HorizontalLayout {
+                alignment: start;
+                CheckRow {
+                    text: @tr("HTTP addresses");
+                    checked: SettingsState.proxy-http;
+                    toggled(v) => { SettingsState.set-bool("proxy-http", v); }
+                }
+                CheckRow {
+                    text: @tr("HTTPS addresses");
+                    checked: SettingsState.proxy-https;
+                    toggled(v) => { SettingsState.set-bool("proxy-https", v); }
+                }
+            }
+        }
+        HorizontalLayout {
+            alignment: start;
+            Button {
+                text: @tr("Fill in from the system");
+                clicked => { SettingsState.proxy-from-system(); }
+            }
+        }
     }
     RadioRow {
         title: @tr("PAC script");
@@ -815,6 +879,7 @@ component Proxy inherits VerticalLayout {
             edited(t) => { SettingsState.set-text("pac-url", t); }
         }
     }
+    ConnectionTest { }
 }
 
 component Dns inherits VerticalLayout {
@@ -901,6 +966,7 @@ component Dns inherits VerticalLayout {
             edited(t) => { SettingsState.set-text("dns-tls-name", t); }
         }
     }
+    ConnectionTest { }
 }
 
 component Remote inherits VerticalLayout {

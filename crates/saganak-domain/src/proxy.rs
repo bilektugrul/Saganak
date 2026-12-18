@@ -30,16 +30,18 @@ pub enum ProxyKind {
     #[default]
     Http,
     Https,
+    Socks4,
     Socks5,
 }
 
 impl ProxyKind {
-    pub const ALL: [Self; 3] = [Self::Http, Self::Https, Self::Socks5];
+    pub const ALL: [Self; 4] = [Self::Http, Self::Https, Self::Socks4, Self::Socks5];
 
     pub fn scheme(self) -> &'static str {
         match self {
             Self::Http => "http",
             Self::Https => "https",
+            Self::Socks4 => "socks4",
             Self::Socks5 => "socks5",
         }
     }
@@ -64,6 +66,7 @@ impl ProxyParts {
         let (scheme, rest) = address.split_once("://").unwrap_or(("http", address));
         let kind = match scheme.to_ascii_lowercase().as_str() {
             "https" => ProxyKind::Https,
+            "socks4" | "socks4a" => ProxyKind::Socks4,
             "socks5" | "socks5h" => ProxyKind::Socks5,
             _ => ProxyKind::Http,
         };
@@ -90,11 +93,26 @@ impl ProxyParts {
 
     /// The address the settings keep; empty while there is no server.
     pub fn address(&self) -> String {
+        self.address_with(self.kind.scheme())
+    }
+
+    /// The address to connect through: with `remote_dns` a SOCKS proxy looks up site names itself (`socks5h`,
+    /// `socks4a`), so the local network never sees them.
+    pub fn connect_address(&self, remote_dns: bool) -> String {
+        let scheme = match (self.kind, remote_dns) {
+            (ProxyKind::Socks5, true) => "socks5h",
+            (ProxyKind::Socks4, true) => "socks4a",
+            (kind, _) => kind.scheme(),
+        };
+        self.address_with(scheme)
+    }
+
+    fn address_with(&self, scheme: &str) -> String {
         let host = self.host.trim();
         if host.is_empty() {
             return String::new();
         }
-        let mut out = format!("{}://", self.kind.scheme());
+        let mut out = format!("{scheme}://");
         if !self.user.is_empty() {
             out.push_str(&utf8_percent_encode(&self.user, USERINFO).to_string());
             if !self.password.is_empty() {
@@ -130,6 +148,12 @@ mod tests {
         assert_eq!(bare.address(), "http://proxy.local:3128");
 
         assert_eq!(ProxyParts::parse("https://[::1]:8443").port, "8443");
+        let socks4 = ProxyParts::parse("socks4a://10.0.0.3:1080");
+        assert_eq!(socks4.kind, ProxyKind::Socks4);
+        assert_eq!(socks4.address(), "socks4://10.0.0.3:1080");
+        assert_eq!(socks4.connect_address(true), "socks4a://10.0.0.3:1080");
+        assert_eq!(p.connect_address(true), "socks5h://me:p%40ss%3Aw@10.0.0.2:1080");
+        assert_eq!(bare.connect_address(true), "http://proxy.local:3128");
         assert_eq!(ProxyParts::parse("").address(), "");
         let no_port = ProxyParts {
             host: "p".into(),

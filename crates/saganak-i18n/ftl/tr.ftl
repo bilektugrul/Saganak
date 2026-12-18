@@ -162,3 +162,6 @@ diag_bot_title = Araya bir bot denetimi giriyor
 diag_bot = Site, tarayıcıda bir denetimi bir insanın geçmesini istiyor. Denetimi ekleme penceresinden ya da ayrıntılardan açın.
 diag_slow_title = Sunucu çok yavaş
 diag_slow = Yanıt vermesi çok uzun sürdü. Daha sonra yeniden deneyin ya da daha az bağlantı kullanın.
+connection_test_ok = { $a1 } ms içinde bağlanıldı
+connection_test_failed = Bağlanılamadı: { $a1 }
+system_proxy_none = Sistemde ayarlı bir proxy yok

@@ -50,6 +50,7 @@ import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import dev.saganak.core.ffi.FfiProxyParts
 import dev.saganak.core.ffi.proxyAddress
@@ -179,7 +180,9 @@ enum class SettingsCategory(val section: SettingsSection) {
                 defaultConnections = d.defaultConnections, useHttp2 = d.useHttp2,
                 userAgents = d.userAgents, defaultUserAgent = d.defaultUserAgent,
             )
-            PROXY -> settings.copy(proxyMode = d.proxyMode, proxyUrl = d.proxyUrl)
+            PROXY -> settings.copy(
+                proxyMode = d.proxyMode, proxyUrl = d.proxyUrl, proxyRemoteDns = d.proxyRemoteDns, proxyHttp = d.proxyHttp, proxyHttps = d.proxyHttps,
+            )
             DNS -> settings.copy(
                 dnsMode = d.dnsMode, dnsProvider = d.dnsProvider, dnsProtocol = d.dnsProtocol, dnsServers = d.dnsServers,
                 dnsTlsName = d.dnsTlsName, dnsDohUrl = d.dnsDohUrl, dnsNextdnsId = d.dnsNextdnsId, dnsFallback = d.dnsFallback,
@@ -373,8 +376,14 @@ fun SettingsCategoryScreen(vm: MainViewModel, category: SettingsCategory, onBack
                 SettingsCategory.DELETING -> DeletingSection(s, vm::updateSettings)
                 SettingsCategory.STREAMS -> StreamsSection(s, vm::updateSettings)
                 SettingsCategory.CONNECTION -> ConnectionSection(s, vm::updateSettings)
-                SettingsCategory.PROXY -> ProxySection(s, vm::updateSettings)
-                SettingsCategory.DNS -> DnsSection(s, vm::updateSettings)
+                SettingsCategory.PROXY -> {
+                    ProxySection(s, vm::updateSettings)
+                    ConnectionTestRow(vm)
+                }
+                SettingsCategory.DNS -> {
+                    DnsSection(s, vm::updateSettings)
+                    ConnectionTestRow(vm)
+                }
                 SettingsCategory.SITE_RULES -> SiteRulesSection(s, vm::updateSettings)
                 SettingsCategory.SERVERS -> ServerLimitsSection(vm)
                 SettingsCategory.REMOTE -> LinkReceiverRows(s, vm::updateSettings)
@@ -707,7 +716,7 @@ private fun ProxySection(s: Settings, update: Update) {
     }
 }
 
-private val PROXY_KINDS = listOf("http" to "HTTP", "https" to "HTTPS", "socks5" to "SOCKS5")
+private val PROXY_KINDS = listOf("http" to "HTTP", "https" to "HTTPS", "socks4" to "SOCKS4", "socks5" to "SOCKS5")
 
 @Composable
 private fun ManualProxyFields(s: Settings, update: Update) {
@@ -728,7 +737,7 @@ private fun ManualProxyFields(s: Settings, update: Update) {
         OutlinedTextField(
             parts.port, { change(parts.copy(port = it.filter(Char::isDigit).take(5))) },
             label = { Text(stringResource(Res.string.settings_proxy_port)) },
-            placeholder = { Text(if (parts.kind == "socks5") "1080" else "8080") },
+            placeholder = { Text(if (parts.kind.startsWith("socks")) "1080" else "8080") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true, modifier = Modifier.fillMaxWidth(),
         )
@@ -746,6 +755,42 @@ private fun ManualProxyFields(s: Settings, update: Update) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             singleLine = true, modifier = Modifier.fillMaxWidth(),
         )
+        if (parts.kind.startsWith("socks")) {
+            ToggleRow(stringResource(Res.string.proxy_remote_dns), s.proxyRemoteDns, stringResource(Res.string.proxy_remote_dns_desc)) { v ->
+                update { it.copy(proxyRemoteDns = v) }
+            }
+        }
+        Text(stringResource(Res.string.proxy_use_for), style = MaterialTheme.typography.bodyLarge)
+        ToggleRow(stringResource(Res.string.proxy_http_addresses), s.proxyHttp) { v -> update { it.copy(proxyHttp = v) } }
+        ToggleRow(stringResource(Res.string.proxy_https_addresses), s.proxyHttps) { v -> update { it.copy(proxyHttps = v) } }
+    }
+}
+
+@Composable
+private fun ConnectionTestRow(vm: MainViewModel) {
+    val scope = rememberCoroutineScope()
+    var testing by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<Result<Long>?>(null) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        FilledTonalButton(enabled = !testing, onClick = {
+            testing = true
+            result = null
+            scope.launch {
+                result = vm.testConnection()
+                testing = false
+            }
+        }) { Text(stringResource(Res.string.connection_test)) }
+        if (testing) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+        result?.let { r ->
+            Text(
+                r.fold(
+                    onSuccess = { stringResource(Res.string.connection_test_ok, it) },
+                    onFailure = { stringResource(Res.string.connection_test_failed, it.message.orEmpty()) },
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (r.isSuccess) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            )
+        }
     }
 }
 

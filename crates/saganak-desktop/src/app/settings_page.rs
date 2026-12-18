@@ -1,5 +1,7 @@
 //! The settings screen: shows the settings and writes each change through the service.
 
+use std::rc::Rc;
+
 use saganak_domain::download::StorageKind;
 use saganak_domain::network::NetType;
 use saganak_domain::proxy::{ProxyKind, ProxyParts};
@@ -9,7 +11,7 @@ use saganak_domain::settings::{
 };
 use slint::{Color, ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
-use super::Presenter;
+use super::{Presenter, later};
 use crate::theme::ACCENTS;
 use crate::{AgentItem, LibraryItem, SettingsState};
 
@@ -147,6 +149,9 @@ pub fn reset(category: i32, mut s: Settings) -> Settings {
         cat::PROXY => {
             s.proxy_mode = d.proxy_mode;
             s.proxy_url = d.proxy_url;
+            s.proxy_remote_dns = d.proxy_remote_dns;
+            s.proxy_http = d.proxy_http;
+            s.proxy_https = d.proxy_https;
             s.pac_url = d.pac_url;
         }
         cat::DNS => {
@@ -194,6 +199,9 @@ fn set_bool(s: &mut Settings, key: &str, v: bool) {
         }
         "avoid-metered" => s.network.avoid_metered = v,
         "http2" => s.use_http2 = v,
+        "proxy-remote-dns" => s.proxy_remote_dns = v,
+        "proxy-http" => s.proxy_http = v,
+        "proxy-https" => s.proxy_https = v,
         "dns-fallback" => s.dns_fallback = v,
         "category-dirs" => s.category_subfolders = v,
         "own-dirs" => s.own_folders = v,
@@ -275,13 +283,16 @@ fn fill_columns(st: &SettingsState<'_>, s: &Settings) {
     st.set_col_site(s.list_columns.contains(&ListColumn::Site));
 }
 
-fn fill_proxy(st: &SettingsState<'_>, address: &str) {
-    let proxy = ProxyParts::parse(address);
+fn fill_proxy(st: &SettingsState<'_>, s: &Settings) {
+    let proxy = ProxyParts::parse(&s.proxy_url);
     st.set_proxy_kind(i32::try_from(ProxyKind::ALL.iter().position(|k| *k == proxy.kind).unwrap_or(0)).unwrap_or(0));
     st.set_proxy_host(proxy.host.as_str().into());
     st.set_proxy_port(proxy.port.as_str().into());
     st.set_proxy_user(proxy.user.as_str().into());
     st.set_proxy_password(proxy.password.as_str().into());
+    st.set_proxy_remote_dns(s.proxy_remote_dns);
+    st.set_proxy_http(s.proxy_http);
+    st.set_proxy_https(s.proxy_https);
 }
 
 fn fill_dns(st: &SettingsState<'_>, s: &Settings) {
@@ -344,7 +355,7 @@ pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location
     st.set_wifi(s.network.types.contains(&NetType::Wifi));
     st.set_http2(s.use_http2);
     st.set_proxy_mode(index_of(&PROXY_MODES, &s.proxy_mode));
-    fill_proxy(st, &s.proxy_url);
+    fill_proxy(st, s);
     st.set_pac_url(s.pac_url.as_str().into());
     fill_dns(st, s);
     let adapters = adapter_addresses(&s.bind_address);
@@ -504,6 +515,45 @@ impl Presenter {
         if category == cat::GENERAL {
             apply_language(&after);
         }
+    }
+
+    pub(super) fn test_connection(self: &Rc<Self>) {
+        let Some(w) = self.window() else { return };
+        let st = w.global::<SettingsState>();
+        st.set_connection_testing(true);
+        st.set_connection_test(SharedString::new());
+        let service = self.service.clone();
+        self.rt.spawn(async move {
+            let result = service.test_connection().await;
+            later(move |p| {
+                let text = match &result {
+                    Ok(took) => p.texts.get("connection_test_ok", &[&took.as_millis()]),
+                    Err(e) => p.texts.get("connection_test_failed", &[e]),
+                };
+                if let Some(w) = p.window() {
+                    let st = w.global::<SettingsState>();
+                    st.set_connection_testing(false);
+                    st.set_connection_test_ok(result.is_ok());
+                    st.set_connection_test(text.into());
+                }
+            });
+        });
+    }
+
+    pub(super) fn proxy_from_system(&self) {
+        let found = crate::os::proxy::lookup(None).and_then(|lookup| lookup("https://www.gstatic.com/"));
+        let Some(address) = found else {
+            if let Some(w) = self.window() {
+                let st = w.global::<SettingsState>();
+                st.set_connection_test_ok(false);
+                st.set_connection_test(self.texts.get("system_proxy_none", &[]).into());
+            }
+            return;
+        };
+        self.service.update_settings(|s| {
+            s.proxy_mode = ProxyMode::Manual;
+            s.proxy_url = ProxyParts::parse(&address).address();
+        });
     }
 
     pub(super) fn repair_firefox(&self) {

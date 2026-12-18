@@ -895,6 +895,24 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
         st.set_category(category);
         save(window, name, 1180, 760);
     }
+    st.set_category(10);
+    st.set_proxy_mode(2);
+    st.set_proxy_kind(3);
+    st.set_proxy_host("10.0.0.2".into());
+    st.set_proxy_port("1080".into());
+    st.set_connection_test_ok(true);
+    st.set_connection_test("Connected in 182 ms".into());
+    save(window, "settings-proxy-manual.png", 1180, 900);
+    st.set_proxy_mode(0);
+    st.set_connection_test(slint::SharedString::new());
+    st.set_category(11);
+    st.set_dns_mode(1);
+    st.set_dns_provider(5);
+    st.set_dns_protocol(1);
+    save(window, "settings-dns-custom.png", 1180, 900);
+    st.set_dns_mode(0);
+    st.set_dns_provider(0);
+    st.set_dns_protocol(0);
     st.set_category(13);
     save(window, "settings-servers.png", 1180, 760);
     st.set_servers(ModelRc::default());

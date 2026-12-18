@@ -2695,8 +2695,8 @@ msgid "Manual"
 msgstr "Elle"
 
 msgctxt "Proxy"
-msgid "An HTTP, HTTPS or SOCKS5 proxy you enter"
-msgstr "Sizin gireceğiniz bir HTTP, HTTPS ya da SOCKS5 proxy"
+msgid "An HTTP, HTTPS, SOCKS4 or SOCKS5 proxy you enter"
+msgstr "Sizin gireceğiniz bir HTTP, HTTPS, SOCKS4 ya da SOCKS5 proxy"
 
 msgctxt "Proxy"
 msgid "Type"
@@ -2941,3 +2941,31 @@ msgstr "Sunucunun alan adı; sertifikasını doğrulamak için kullanılır"
 msgctxt "Dns"
 msgid "System only"
 msgstr "Yalnızca sistem"
+
+msgctxt "ConnectionTest"
+msgid "Test the connection"
+msgstr "Bağlantıyı dene"
+
+msgctxt "Proxy"
+msgid "Look up site names through the proxy"
+msgstr "Site adlarını proxy üzerinden çözümle"
+
+msgctxt "Proxy"
+msgid "The proxy finds the sites' addresses itself, so the local network never sees which sites you visit"
+msgstr "Sitelerin adreslerini proxy kendisi bulur; yerel ağ hangi siteleri ziyaret ettiğinizi görmez"
+
+msgctxt "Proxy"
+msgid "Use the proxy for"
+msgstr "Proxy'nin kullanılacağı adresler"
+
+msgctxt "Proxy"
+msgid "HTTP addresses"
+msgstr "HTTP adresleri"
+
+msgctxt "Proxy"
+msgid "HTTPS addresses"
+msgstr "HTTPS adresleri"
+
+msgctxt "Proxy"
+msgid "Fill in from the system"
+msgstr "Sistemden doldur"

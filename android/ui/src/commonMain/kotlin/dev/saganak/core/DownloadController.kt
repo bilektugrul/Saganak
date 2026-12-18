@@ -204,6 +204,8 @@ class DownloadController private constructor() : Listener, SettingsSource {
 
     suspend fun diagnose(url: String, id: Long?): FfiDiagnosis = core.diagnose(url, id)
 
+    suspend fun testConnection(): Result<Long> = runCatching { core.testConnection().toLong() }
+
     fun remoteAnswer(message: String): String = core.remoteAnswer(message)
 
     fun remotePage(): String = core.remotePage()

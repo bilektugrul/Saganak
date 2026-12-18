@@ -834,7 +834,7 @@
     <string name="settings_global_limit_desc">All downloads together stay under this speed. Empty or 0 = unlimited</string>
     <string name="settings_proxy_system_desc">Use the proxy set in the operating system</string>
     <string name="settings_proxy_none_desc">Connect directly, even if the system has a proxy</string>
-    <string name="settings_proxy_manual_desc">An HTTP, HTTPS or SOCKS5 proxy you enter</string>
+    <string name="settings_proxy_manual_desc">An HTTP, HTTPS, SOCKS4 or SOCKS5 proxy you enter</string>
     <string name="settings_proxy_type">Type</string>
     <string name="settings_proxy_host">Server address</string>
     <string name="settings_proxy_port">Port</string>
@@ -864,4 +864,12 @@
     <string name="dns_servers_hint">IP addresses separated by spaces; add :port for another port</string>
     <string name="dns_tls_name">Name on the certificate</string>
     <string name="dns_tls_name_hint">The server's host name, used to check its certificate</string>
+    <string name="proxy_remote_dns">Look up site names through the proxy</string>
+    <string name="proxy_remote_dns_desc">The proxy finds the sites' addresses itself, so the local network never sees which sites you visit</string>
+    <string name="proxy_use_for">Use the proxy for</string>
+    <string name="proxy_http_addresses">HTTP addresses</string>
+    <string name="proxy_https_addresses">HTTPS addresses</string>
+    <string name="connection_test">Test the connection</string>
+    <string name="connection_test_ok">Connected in %1$d ms</string>
+    <string name="connection_test_failed">Couldn't connect: %1$s</string>
 </resources>

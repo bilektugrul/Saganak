@@ -845,7 +845,7 @@
     <string name="settings_global_limit_desc">Bütün indirmeler birlikte bu hızın altında kalır. Boş ya da 0 = sınırsız</string>
     <string name="settings_proxy_system_desc">İşletim sisteminde ayarlı proxy kullanılır</string>
     <string name="settings_proxy_none_desc">Sistemde proxy olsa bile doğrudan bağlanılır</string>
-    <string name="settings_proxy_manual_desc">Sizin gireceğiniz bir HTTP, HTTPS ya da SOCKS5 proxy</string>
+    <string name="settings_proxy_manual_desc">Sizin gireceğiniz bir HTTP, HTTPS, SOCKS4 ya da SOCKS5 proxy</string>
     <string name="settings_proxy_type">Tür</string>
     <string name="settings_proxy_host">Sunucu adresi</string>
     <string name="settings_proxy_port">Port</string>
@@ -875,4 +875,12 @@
     <string name="dns_servers_hint">Boşlukla ayrılmış IP adresleri; başka port için :port ekleyin</string>
     <string name="dns_tls_name">Sertifikadaki ad</string>
     <string name="dns_tls_name_hint">Sunucunun alan adı; sertifikasını doğrulamak için kullanılır</string>
+    <string name="proxy_remote_dns">Site adlarını proxy üzerinden çözümle</string>
+    <string name="proxy_remote_dns_desc">Sitelerin adreslerini proxy kendisi bulur; yerel ağ hangi siteleri ziyaret ettiğinizi görmez</string>
+    <string name="proxy_use_for">Proxy'nin kullanılacağı adresler</string>
+    <string name="proxy_http_addresses">HTTP adresleri</string>
+    <string name="proxy_https_addresses">HTTPS adresleri</string>
+    <string name="connection_test">Bağlantıyı dene</string>
+    <string name="connection_test_ok">%1$d ms içinde bağlanıldı</string>
+    <string name="connection_test_failed">Bağlanılamadı: %1$s</string>
 </resources>

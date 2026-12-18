@@ -76,6 +76,10 @@ data class Settings(
     val useHttp2: Boolean = true,
     val proxyMode: dev.saganak.core.ProxyMode = dev.saganak.core.ProxyMode.SYSTEM,
     val proxyUrl: String = "",
+    /** A SOCKS proxy looks up site names itself, so the local network never sees them. */
+    val proxyRemoteDns: Boolean = true,
+    val proxyHttp: Boolean = true,
+    val proxyHttps: Boolean = true,
     val pacUrl: String = "",
     val dnsMode: dev.saganak.core.DnsMode = dev.saganak.core.DnsMode.FALLBACK,
     val dnsProvider: dev.saganak.core.DnsProvider = dev.saganak.core.DnsProvider.CLOUDFLARE,
