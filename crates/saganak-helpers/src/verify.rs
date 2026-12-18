@@ -3,7 +3,7 @@
 use std::io::Read;
 use std::path::Path;
 
-use pgp::composed::{Deserializable, DetachedSignature, SignedPublicKey};
+use pgp::composed::{CleartextSignedMessage, Deserializable, DetachedSignature, SignedPublicKey};
 use sha2::{Digest, Sha256};
 
 #[derive(Debug, thiserror::Error)]
@@ -78,6 +78,18 @@ pub fn check_signature(data: &[u8], signature: &[u8], key: &str) -> Result<(), V
     }
 }
 
+/// The text of a clear-signed message (`SHASUMS256.txt.asc`) when one of the armored `keys` signed it.
+pub fn check_clearsigned(message: &str, keys: &[&str]) -> Result<String, VerifyError> {
+    let (msg, _) = CleartextSignedMessage::from_string(message).map_err(|_| VerifyError::BadSignature)?;
+    for key in keys {
+        let (key, _) = SignedPublicKey::from_string(key).map_err(|e| VerifyError::Key(e.to_string()))?;
+        if msg.verify(&key.primary_key).is_ok() || key.public_subkeys.iter().any(|sub| msg.verify(&sub.key).is_ok()) {
+            return Ok(msg.signed_text());
+        }
+    }
+    Err(VerifyError::BadSignature)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -93,6 +105,25 @@ mod tests {
         changed[0] ^= 1;
         assert!(matches!(
             check_signature(&changed, SIG, KEY),
+            Err(VerifyError::BadSignature)
+        ));
+    }
+
+    #[test]
+    fn a_real_node_checksum_list_is_signed_by_a_releaser() {
+        let message = include_str!("../tests/data/SHASUMS256.txt.asc");
+        let text = check_clearsigned(message, crate::NODE_KEYS).unwrap();
+        assert_eq!(
+            listed_sha256(&text, "node-v26.15.1-win-x64.zip").as_deref(),
+            Some("d2547f11d5f9b9d227c73ae32ce7c47ea9acfdf1fe77421268909c5e0c37de1e")
+        );
+        let changed = message.replacen("d2547f11", "d2547f12", 1);
+        assert!(matches!(
+            check_clearsigned(&changed, crate::NODE_KEYS),
+            Err(VerifyError::BadSignature)
+        ));
+        assert!(matches!(
+            check_clearsigned(message, &[KEY]),
             Err(VerifyError::BadSignature)
         ));
     }

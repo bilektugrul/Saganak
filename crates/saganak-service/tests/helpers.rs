@@ -85,3 +85,19 @@ async fn installs_the_real_ytdlp() {
     let version = saganak_helpers::process::version(&program).await.unwrap();
     assert_eq!(version, release.version);
 }
+
+#[tokio::test]
+#[ignore = "downloads Node.js from nodejs.org"]
+async fn installs_the_real_node() {
+    let client = HttpClient::new(&ClientConfig::default()).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let release = saganak_service::helpers::latest_node(&client, saganak_service::helpers::NODE_DIST_URL)
+        .await
+        .unwrap();
+    let program =
+        saganak_service::helpers::install_node(&client, &release, saganak_helpers::NODE_KEYS, dir.path(), |_, _| {})
+            .await
+            .unwrap();
+    let version = saganak_helpers::process::version(&program).await.unwrap();
+    assert_eq!(version, format!("v{}", release.version));
+}

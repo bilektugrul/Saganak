@@ -646,6 +646,28 @@ impl DownloadService {
         .await
     }
 
+    /// The newest long-term-support Node.js for this computer.
+    pub async fn latest_node(&self) -> Result<crate::HelperRelease, crate::HelperError> {
+        crate::helpers::latest_node(&self.inner.client(), crate::helpers::NODE_DIST_URL).await
+    }
+
+    /// Downloads and checks Node.js's `release` into `helpers` and makes it the one in use; returns the program.
+    pub async fn install_node(
+        &self,
+        release: &crate::HelperRelease,
+        helpers: &std::path::Path,
+        progress: impl Fn(u64, u64),
+    ) -> Result<std::path::PathBuf, crate::HelperError> {
+        crate::helpers::install_node(
+            &self.inner.client(),
+            release,
+            saganak_helpers::NODE_KEYS,
+            helpers,
+            progress,
+        )
+        .await
+    }
+
     /// Saves the release's installer into `dir`, reporting bytes received; returns the file.
     pub async fn download_update(
         &self,

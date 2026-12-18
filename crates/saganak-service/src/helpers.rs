@@ -9,10 +9,11 @@ use saganak_net::{DownloadError, HttpClient};
 use serde::Deserialize;
 
 pub const YTDLP_RELEASE_URL: &str = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest";
+pub const NODE_DIST_URL: &str = "https://nodejs.org/dist";
 
 #[derive(Debug, thiserror::Error)]
 pub enum HelperError {
-    #[error("no yt-dlp build for this computer")]
+    #[error("no build of this helper for this computer")]
     Unsupported,
     #[error("the release has no {0}")]
     MissingAsset(String),
@@ -102,6 +103,112 @@ pub async fn latest_ytdlp(client: &HttpClient, api_url: &str) -> Result<HelperRe
     parse_ytdlp_release(&String::from_utf8_lossy(&json), asset)
 }
 
+#[derive(Deserialize)]
+struct NodeRelease {
+    version: String,
+    lts: serde_json::Value,
+}
+
+/// The newest long-term-support Node.js in the dist index, for `os` and `arch`.
+pub fn parse_node_release(index: &str, dist: &str, os: &str, arch: &str) -> Result<HelperRelease, HelperError> {
+    let releases: Vec<NodeRelease> = serde_json::from_str(index).map_err(|e| HelperError::Storage(e.to_string()))?;
+    let release = releases
+        .into_iter()
+        .find(|r| r.lts.is_string())
+        .ok_or_else(|| HelperError::MissingAsset("LTS".into()))?;
+    let (asset, _) = saganak_helpers::asset::node_asset(&release.version, os, arch).ok_or(HelperError::Unsupported)?;
+    Ok(HelperRelease {
+        asset_url: format!("{dist}/{}/{asset}", release.version),
+        sums_url: format!("{dist}/{}/SHASUMS256.txt.asc", release.version),
+        signature_url: String::new(),
+        version: release.version.trim_start_matches('v').to_owned(),
+        asset,
+        size: 0,
+    })
+}
+
+/// The newest LTS Node.js for this computer, read from the dist index at `dist`.
+pub async fn latest_node(client: &HttpClient, dist: &str) -> Result<HelperRelease, HelperError> {
+    let index = fetch(client, &format!("{dist}/index.json"), None).await?;
+    parse_node_release(
+        &String::from_utf8_lossy(&index),
+        dist,
+        std::env::consts::OS,
+        std::env::consts::ARCH,
+    )
+}
+
+async fn download_to(
+    client: &HttpClient,
+    url: &str,
+    size: u64,
+    part: &Path,
+    progress: impl Fn(u64, u64),
+) -> Result<(), HelperError> {
+    let mut response = client.send(client.get(url, &RequestOptions::default(), None)).await?;
+    if !response.status().is_success() {
+        let code = response.status().as_u16();
+        return Err(DownloadError::Http {
+            code,
+            message: format!("HTTP {code}"),
+        }
+        .into());
+    }
+    let total = response.content_length().unwrap_or(size);
+    let mut file = std::fs::File::create(part)?;
+    let mut done = 0;
+    while let Some(chunk) = response.chunk().await? {
+        std::io::Write::write_all(&mut file, &chunk)?;
+        done += chunk.len() as u64;
+        progress(done, total);
+    }
+    Ok(())
+}
+
+/// Downloads Node.js's `release` archive into `helpers`, checks it against the releasers' signed list, takes the
+/// program out and makes it the Node.js in use; returns the program.
+pub async fn install_node(
+    client: &HttpClient,
+    release: &HelperRelease,
+    keys: &[&str],
+    helpers: &Path,
+    progress: impl Fn(u64, u64),
+) -> Result<PathBuf, HelperError> {
+    let signed = fetch(client, &release.sums_url, None).await?;
+    let sums = verify::check_clearsigned(&String::from_utf8_lossy(&signed), keys)?;
+    if verify::listed_sha256(&sums, &release.asset).is_none() {
+        return Err(verify::VerifyError::NotListed(release.asset.clone()).into());
+    }
+    let staging = helpers.join("downloading");
+    std::fs::create_dir_all(&staging)?;
+    let archive = staging.join(&release.asset);
+    download_to(client, &release.asset_url, release.size, &archive, progress).await?;
+    let checked = verify::check_listed(&archive, &sums, &release.asset);
+    let program = staging.join(Helper::Node.program());
+    let unpacked = checked.map_err(HelperError::from).and_then(|()| {
+        let (_, inner) = saganak_helpers::asset::node_asset(
+            &format!("v{}", release.version),
+            std::env::consts::OS,
+            std::env::consts::ARCH,
+        )
+        .ok_or(HelperError::Unsupported)?;
+        if Path::new(&release.asset)
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("zip"))
+        {
+            saganak_helpers::unpack::zip_entry(&archive, &inner, &program)?;
+        } else {
+            saganak_helpers::unpack::targz_entry(&archive, &inner, &program)?;
+        }
+        Ok(())
+    });
+    let _ = std::fs::remove_file(&archive);
+    unpacked?;
+    let installed = install::install(helpers, Helper::Node, &release.version, &program)?;
+    let _ = std::fs::remove_dir(&staging);
+    Ok(installed)
+}
+
 /// Downloads `release` into `helpers`, checks it with `key` and makes it the yt-dlp in use; returns the program.
 pub async fn install_ytdlp(
     client: &HttpClient,
@@ -153,6 +260,16 @@ pub async fn install_ytdlp(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn picks_the_newest_lts_node() {
+        let index = r#"[{"version":"v27.0.0","lts":false},{"version":"v26.15.1","lts":"Lithium"},{"version":"v26.15.0","lts":"Lithium"}]"#;
+        let r = parse_node_release(index, "https://d", "windows", "x86_64").unwrap();
+        assert_eq!(r.version, "26.15.1");
+        assert_eq!(r.asset, "node-v26.15.1-win-x64.zip");
+        assert_eq!(r.asset_url, "https://d/v26.15.1/node-v26.15.1-win-x64.zip");
+        assert_eq!(r.sums_url, "https://d/v26.15.1/SHASUMS256.txt.asc");
+    }
 
     #[test]
     fn reads_the_release_files() {

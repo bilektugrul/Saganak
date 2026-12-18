@@ -5757,6 +5757,7 @@ dependencies = [
 name = "saganak-helpers"
 version = "0.5.1"
 dependencies = [
+ "flate2",
  "pgp",
  "serde",
  "serde_json",
