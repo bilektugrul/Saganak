@@ -101,3 +101,31 @@ async fn installs_the_real_node() {
     let version = saganak_helpers::process::version(&program).await.unwrap();
     assert_eq!(version, format!("v{}", release.version));
 }
+
+#[tokio::test]
+#[ignore = "reads yt-dlp's releases from GitHub"]
+async fn every_ytdlp_channel_is_signed_with_the_same_key() {
+    let client = HttpClient::new(&ClientConfig::default()).unwrap();
+    for repo in [
+        "yt-dlp/yt-dlp",
+        "yt-dlp/yt-dlp-nightly-builds",
+        "yt-dlp/yt-dlp-master-builds",
+    ] {
+        let api = format!("https://api.github.com/repos/{repo}/releases/latest");
+        let release = saganak_service::helpers::latest_ytdlp(&client, &api).await.unwrap();
+        let get = |url: String| {
+            let client = client.clone();
+            async move {
+                let r = client
+                    .send(client.get(&url, &saganak_domain::request::RequestOptions::default(), None))
+                    .await
+                    .unwrap();
+                r.bytes().await.unwrap().to_vec()
+            }
+        };
+        let sums = get(release.sums_url.clone()).await;
+        let sig = get(release.signature_url.clone()).await;
+        saganak_helpers::verify::check_signature(&sums, &sig, saganak_helpers::YTDLP_KEY)
+            .unwrap_or_else(|e| panic!("{repo} {}: {e}", release.version));
+    }
+}
