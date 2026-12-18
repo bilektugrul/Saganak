@@ -44,7 +44,6 @@ jobs:
         run: |
           rustup toolchain install
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
-      - uses: Swatinem/rust-cache@v2
       - name: Install build tools
         run: brew install cmake librsvg
       - name: Build

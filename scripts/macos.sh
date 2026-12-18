@@ -5,16 +5,21 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+out="target/macos"
+bins="target/macos-bins"
+rm -rf "$out" "$bins"
+# Each build's intermediate files are removed once its programs are kept: both together fill the runner's disk.
 for target in aarch64-apple-darwin x86_64-apple-darwin; do
     cargo build --release --target "$target" -p saganak-desktop -p saganak-nmhost
+    mkdir -p "$bins/$target"
+    cp "target/$target/release/saganak" "target/$target/release/saganak-nmhost" "$bins/$target/"
+    rm -rf "target/$target"
+    df -h .
 done
-out="target/macos"
 app="$out/Sağanak.app"
-rm -rf "$out"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 for bin in saganak saganak-nmhost; do
-    lipo -create -output "$app/Contents/MacOS/$bin" \
-        "target/aarch64-apple-darwin/release/$bin" "target/x86_64-apple-darwin/release/$bin"
+    lipo -create -output "$app/Contents/MacOS/$bin" "$bins/aarch64-apple-darwin/$bin" "$bins/x86_64-apple-darwin/$bin"
 done
 sed "s/@VERSION@/$version/g" crates/saganak-desktop/packaging/Info.plist > "$app/Contents/Info.plist"
 icons="$out/saganak.iconset"
