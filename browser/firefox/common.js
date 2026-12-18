@@ -1,5 +1,8 @@
 "use strict";
 
+/** The address the content script gives a video played from a worker (its srcObject is a MediaSourceHandle). */
+const WORKER_MEDIA = "worker-media:";
+
 const Kinds = ["video", "audio", "image", "stream", "document", "archive", "program", "other"];
 
 const KIND_EXTENSIONS = {

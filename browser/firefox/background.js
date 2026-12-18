@@ -213,7 +213,43 @@ browser.webRequest.onHeadersReceived.addListener(
   ["responseHeaders"],
 );
 
+/** Lists the file in the page data that a request played from a worker belongs to; false if it belongs to none. */
+function workerAlias(details) {
+  const t = tabState(details.tabId);
+  const alias = t.streams.aliases.get(aliasKey(details.url));
+  if (!alias) return false;
+  const name = `${(alias.title || t.title || "video").replace(/[\\/:*?"<>|]+/g, " ").trim()}.mp4`;
+  upsert(details.tabId, { url: alias.url, kind: "video", source: "network", via: "mse", name, width: alias.width, height: alias.height, referer: details.documentUrl || t.page || null });
+  const item = t.items.get(alias.url);
+  if (item) {
+    item.aliasId = alias.id || "";
+    item.aliasDuration = alias.duration || 0;
+    item.aliasHits = (item.aliasHits || 0) + 1;
+    item.aliasAt = Date.now();
+  }
+  return true;
+}
+
+/**
+ * The file a worker-played video on [page] shows: the one the page address names, else one as long as the video
+ * ([duration] seconds), else the one requested most lately.
+ */
+function workerItem(t, page, duration) {
+  let played = [...t.items.values()].filter((i) => i.aliasAt);
+  if (!played.length) return null;
+  const id = (String(page || "").match(/\/(?:reel|videos|video|watch\/?\?v=|video\.php\?v=)\/?(\d{6,})/) || [])[1];
+  const named = id && played.find((i) => i.aliasId === id);
+  if (named) return named;
+  if (duration > 0) {
+    const alike = played.filter((i) => i.aliasDuration > 0 && Math.abs(i.aliasDuration - duration) < 1.5);
+    if (alike.length) played = alike;
+  }
+  const playing = played.filter((i) => i.aliasHits >= 3);
+  return (playing.length ? playing : played).sort((a, b) => b.aliasAt - a.aliasAt)[0];
+}
+
 function onResponse(details) {
+  if (workerAlias(details)) return;
   const mime = header(details.responseHeaders, "content-type");
   const disposition = header(details.responseHeaders, "content-disposition");
   const length = parseInt(header(details.responseHeaders, "content-length") || "", 10);
@@ -335,6 +371,14 @@ function handleStreamEvent(tabId, ev, page) {
     }
     case "subtitles":
       if (page) tabState(tabId).subtitles.set(page, ev.list || []);
+      break;
+    case "alias":
+      for (const key of ev.keys || []) s.aliases.set(key, ev.alias);
+      // A feed keeps loading videos; the oldest addresses go first.
+      for (const key of s.aliases.keys()) {
+        if (s.aliases.size <= 3000) break;
+        s.aliases.delete(key);
+      }
       break;
     case "segment": {
       const src = source(s, ev.id);
@@ -722,7 +766,8 @@ function setOverlay(tabId, on) {
  * The real source of an item on the page; null if not found. [page]: address of the frame holding the item. If the
  * player's blob isn't linked to a stream yet (the video wasn't played or segments came another way), the stream that frame opened is used.
  */
-function overlayItem(t, url, kind, page) {
+function overlayItem(t, url, kind, page, duration) {
+  if (url === WORKER_MEDIA) return workerItem(t, page, duration);
   if (url.startsWith("blob:")) {
     // The player feeds the video in segments; the stream or file the blob is linked to is sent.
     for (const src of t.streams.sources.values()) {
@@ -731,6 +776,11 @@ function overlayItem(t, url, kind, page) {
     const blobItem = t.items.get(url);
     if (blobItem && blobItem.resolved && t.items.has(blobItem.resolved)) return t.items.get(blobItem.resolved);
     const streams = [...t.items.values()].filter((i) => i.kind === "stream");
+    // The segments were fetched in a worker (TikTok): the file from the page data the worker requested.
+    if (!streams.length) {
+      const fromWorker = workerItem(t, page, duration);
+      if (fromWorker) return fromWorker;
+    }
     const own = streams.filter((i) => i.referer === page);
     const pool = own.length ? own : streams.length === 1 ? streams : [];
     if (pool.length <= 1) return pool[0] || null;
@@ -749,7 +799,7 @@ const UNRESOLVED = i18n("errUnresolved");
 /** Sends the real source (the chosen quality, if any) of the item whose button was pressed to Sağanak. */
 async function overlayDownload(tabId, msg) {
   const t = tabState(tabId);
-  const item = overlayItem(t, msg.url, msg.kind, msg.page);
+  const item = overlayItem(t, msg.url, msg.kind, msg.page, msg.duration);
   if (!item) return { via: "none", error: UNRESOLVED };
   const target = variantTarget(Object.assign({ referer: msg.page }, item), msg.variant || null);
   if (target.kind === "stream") Object.assign(target, { audioChoice: msg.audio || null, subtitleChoice: msg.subtitles || null });
@@ -771,7 +821,7 @@ async function overlayOpenPage(tabId, msg) {
   const items = [];
   for (const m of msg.members || []) {
     if (m.kind === "image") continue;
-    const item = overlayItem(t, m.url, m.kind, msg.page);
+    const item = overlayItem(t, m.url, m.kind, msg.page, m.duration);
     if (item && !items.some((i) => i.url === item.url)) {
       items.push(Object.assign({ referer: msg.page, thumb: m.poster || null, duration: m.duration || 0 }, item));
     }
@@ -864,7 +914,7 @@ function containerOf(item, variant) {
 async function overlayOptions(tabId, msg) {
   const t = tabState(tabId);
   await Promise.all(msg.members.map((m) => {
-    const item = m.kind !== "image" && overlayItem(t, m.url, m.kind, msg.page);
+    const item = m.kind !== "image" && overlayItem(t, m.url, m.kind, msg.page, m.duration);
     return item && item.kind === "stream" && !item.variants ? fetchManifest(tabId, item.url) : null;
   }));
   const caps = await capabilities();
@@ -888,7 +938,7 @@ async function overlayOptions(tabId, msg) {
       return;
     }
     poster = poster || m.poster || null;
-    const item = overlayItem(t, m.url, m.kind, msg.page);
+    const item = overlayItem(t, m.url, m.kind, msg.page, m.duration);
     const length = (item && item.duration) || m.duration || 0;
     duration = duration || length;
     if (!item) {

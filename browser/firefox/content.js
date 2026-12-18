@@ -12,6 +12,7 @@
   const FILE_LINK = /\.(mp4|m4v|mkv|webm|mov|avi|wmv|flv|mpe?g|3gp|ts|ogv|mp3|m4a|aac|flac|wav|ogg|oga|opus|wma|jpe?g|png|gif|webp|avif|bmp|svg|tiff?|heic|jxl|m3u8|mpd|pdf|epub|docx?|xlsx?|pptx?|zip|rar|7z|tar|gz|tgz|bz2|xz|iso|exe|msi|apk|deb|rpm|dmg)(\?|$)/i;
 
   const seen = new Set();
+  const WORKER_MEDIA = "worker-media:";
   let pending = [];
   let flushTimer = 0;
   /** The page being read during a deep scan; addresses resolve against it and items are sent with its address. */
@@ -521,7 +522,9 @@
   function mediaUrl(el) {
     if (el.tagName === "IMG") return absolute(largestFromSrcset(el.getAttribute("srcset")) || el.currentSrc || el.src);
     const source = el.querySelector("source[src]");
-    return absolute(el.currentSrc || el.src || (source && source.src));
+    const url = absolute(el.currentSrc || el.src || (source && source.src));
+    // A player in a worker hands the video a MediaSourceHandle; the background knows which file it plays.
+    return url || (el.srcObject && !(el.srcObject instanceof MediaStream) ? WORKER_MEDIA : null);
   }
 
   function mediaKind(el) {

@@ -103,24 +103,84 @@
   };
 
   // --- Videos in the page data ---
-  // Instagram and Facebook give the player DASH segments; the "video_versions" in the same data is a single file with
-  // audio. Segment addresses are linked to that file.
+  // Instagram and Facebook give the player DASH segments; the same data has a single file with audio (Instagram's
+  // "video_versions", Facebook's "browser_native_hd_url"). Segment addresses are linked to that file.
+
+  const mediaKeys = ["video_versions", "browser_native_hd_url", "browser_native_sd_url", "playAddr"];
+  const hasMedia = (text) => mediaKeys.some((k) => text.indexOf(k) >= 0);
 
   function scanMediaJson(text) {
-    if (!text || text.indexOf("video_versions") < 0) return;
+    if (!text || !hasMedia(text)) return;
     const start = text.indexOf("{");
     const candidates = [text.slice(start)];
     if (text.indexOf("\n") > 0) candidates.push(...text.split("\n"));
     for (const chunk of candidates) {
-      if (chunk.indexOf("video_versions") < 0) continue;
+      if (!hasMedia(chunk)) continue;
       let data;
       try { data = JSON.parse(chunk.replace(/^for \(;;\);/, "")); } catch (e) { continue; }
       walkMedia(data, 0);
     }
   }
 
+  // Facebook plays from a worker (srcObject is a MediaSourceHandle), out of reach of the hooks below; the background
+  // matches the worker's requests against these addresses instead.
+  const reportedAliases = new Set();
+
+  function linkAlias(alias, reps, manifest) {
+    for (const m of (manifest || "").matchAll(/<BaseURL>([^<]+)<\/BaseURL>/g)) reps.push(m[1].replace(/&amp;/g, "&"));
+    const keys = [];
+    for (const rep of reps) {
+      try {
+        const key = new URL(rep).pathname;
+        aliases.set(key, alias);
+        keys.push(key);
+      } catch (e) { /* invalid address */ }
+    }
+    if (keys.length && !reportedAliases.has(alias.url)) {
+      reportedAliases.add(alias.url);
+      post({ kind: "alias", keys, alias });
+    }
+  }
+
+  /** A TikTok post: its best quality (bitrateInfo) or the player's file; every address it has points to that file. */
+  function tiktokAlias(post) {
+    const video = post.video;
+    const urls = [];
+    const add = (u) => { if (typeof u === "string" && u.startsWith("http")) urls.push(u); };
+    add(video.playAddr);
+    add(video.downloadAddr);
+    let best = null;
+    for (const rate of Array.isArray(video.bitrateInfo) ? video.bitrateInfo : []) {
+      const play = rate && rate.PlayAddr;
+      const list = play && Array.isArray(play.UrlList) ? play.UrlList : [];
+      list.forEach(add);
+      if (list.length && (!best || (rate.Bitrate || 0) > (best.rate.Bitrate || 0))) best = { rate, play, url: list[0] };
+    }
+    const url = best ? best.url : typeof video.playAddr === "string" ? video.playAddr : urls[0];
+    if (!url) return;
+    const user = post.author && typeof post.author === "object" ? post.author.uniqueId || "" : "";
+    const desc = typeof post.desc === "string" ? post.desc.split("\n")[0].trim().slice(0, 80) : "";
+    linkAlias({
+      url,
+      width: (best && best.play.Width) || video.width || 0,
+      height: (best && best.play.Height) || video.height || 0,
+      title: [user, desc].filter(Boolean).join(" - "),
+      id: String(post.id),
+      duration: video.duration || 0,
+    }, urls, "");
+  }
+
   function walkMedia(node, depth) {
     if (!node || typeof node !== "object" || depth > 80) return;
+    const native = typeof node.browser_native_hd_url === "string" && node.browser_native_hd_url
+      ? node.browser_native_hd_url
+      : typeof node.browser_native_sd_url === "string" ? node.browser_native_sd_url : "";
+    if (native) {
+      const manifest = typeof node.dash_manifest_xml_string === "string" ? node.dash_manifest_xml_string : "";
+      linkAlias({ url: native, width: 0, height: 0, title: "", id: node.id ? String(node.id) : "" }, [native], manifest);
+    }
+    const tiktok = node.video && typeof node.video === "object" && node.id && (node.video.playAddr || Array.isArray(node.video.bitrateInfo));
+    if (tiktok) tiktokAlias(node);
     if (Array.isArray(node.video_versions) && node.video_versions.length) {
       const best = node.video_versions
         .filter((v) => v && typeof v.url === "string")
@@ -128,14 +188,10 @@
       if (best) {
         const reps = node.video_versions.map((v) => v && v.url).filter(Boolean);
         const manifest = typeof node.video_dash_manifest === "string" ? node.video_dash_manifest : "";
-        for (const m of manifest.matchAll(/<BaseURL>([^<]+)<\/BaseURL>/g)) reps.push(m[1].replace(/&amp;/g, "&"));
         const caption = node.caption && typeof node.caption.text === "string" ? node.caption.text.split("\n")[0].trim().slice(0, 80) : "";
         const user = node.user && typeof node.user.username === "string" ? node.user.username : "";
         const title = [user, caption].filter(Boolean).join(" - ");
-        const alias = { url: best.url, width: best.width || node.original_width || 0, height: best.height || node.original_height || 0, title };
-        for (const rep of reps) {
-          try { aliases.set(new URL(rep).pathname, alias); } catch (e) { /* invalid address */ }
-        }
+        linkAlias({ url: best.url, width: best.width || node.original_width || 0, height: best.height || node.original_height || 0, title }, reps, manifest);
       }
     }
     for (const key in node) {
@@ -306,6 +362,8 @@
         if (xhr.responseType === "" || xhr.responseType === "text") {
           if (looksLikeManifest(url, type, xhr.responseText)) reportManifest(url, xhr.responseText);
           else if (worthSniffing(type, 0)) scanMediaJson(xhr.responseText);
+        } else if (xhr.responseType === "json" && xhr.response && typeof xhr.response === "object") {
+          walkMedia(xhr.response, 0);
         }
       } catch (e) { /* yok say */ }
     });
