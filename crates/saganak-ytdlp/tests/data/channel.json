@@ -1,0 +1,174 @@
+{
+ "id": "UCBR8-60-B28hp2BmDPdntcQ",
+ "channel": "YouTube",
+ "channel_id": "UCBR8-60-B28hp2BmDPdntcQ",
+ "title": "YouTube - Videos",
+ "availability": "public",
+ "channel_follower_count": null,
+ "uploader_id": "@YouTube",
+ "uploader_url": "https://www.youtube.com/@YouTube/x",
+ "channel_is_verified": true,
+ "modified_date": null,
+ "view_count": null,
+ "playlist_count": null,
+ "uploader": "YouTube",
+ "channel_url": "https://www.youtube.com/channel/x",
+ "_type": "playlist",
+ "entries": [
+  {
+   "title": "We asked Lilly Singh 42 personal questions. She hid 5",
+   "thumbnails": [
+    {
+     "url": "https://i.ytimg.com/vi/x",
+     "height": 202,
+     "width": 360
+    },
+    {
+     "url": "https://i.ytimg.com/vi/x",
+     "height": 404,
+     "width": 720
+    }
+   ],
+   "duration": 1116,
+   "view_count": null,
+   "timestamp": null,
+   "live_status": null,
+   "availability": null,
+   "channel_url": null,
+   "uploader_url": null,
+   "creators": null,
+   "ie_key": "Youtube",
+   "id": "89N5SRdfMGA",
+   "_type": "url",
+   "url": "https://www.youtube.com/watch/x",
+   "__x_forwarded_for_ip": null
+  },
+  {
+   "title": "Every creator in YouTube's GTAVI Livestream!",
+   "thumbnails": [
+    {
+     "url": "https://i.ytimg.com/vi/x",
+     "height": 202,
+     "width": 360
+    },
+    {
+     "url": "https://i.ytimg.com/vi/x",
+     "height": 404,
+     "width": 720
+    }
+   ],
+   "duration": 73,
+   "view_count": 1200000,
+   "timestamp": null,
+   "live_status": null,
+   "availability": null,
+   "channel_url": null,
+   "uploader_url": null,
+   "creators": null,
+   "ie_key": "Youtube",
+   "id": "YSLgx38227U",
+   "_type": "url",
+   "url": "https://www.youtube.com/watch/x",
+   "__x_forwarded_for_ip": null
+  },
+  {
+   "title": "GTAVI Livestream finale in Miami ft. @RDCworld1 @Cinnabrit @alhanfm | Launch Day: 24Hr Livestream",
+   "thumbnails": [
+    {
+     "url": "https://i.ytimg.com/vi/x",
+     "height": 202,
+     "width": 360
+    },
+    {
+     "url": "https://i.ytimg.com/vi/x",
+     "height": 404,
+     "width": 720
+    }
+   ],
+   "duration": 6327,
+   "view_count": 716000,
+   "timestamp": null,
+   "live_status": null,
+   "availability": null,
+   "channel_url": null,
+   "uploader_url": null,
+   "creators": null,
+   "ie_key": "Youtube",
+   "id": "YQqS8gQ_yzg",
+   "_type": "url",
+   "url": "https://www.youtube.com/watch/x",
+   "__x_forwarded_for_ip": null
+  },
+  {
+   "title": "5hours of GTAVI Launch Day chaos ft @FanumLive @VanossGaming @Rivers_gg @JuegaGerman @TheBurntPeanut",
+   "thumbnails": [
+    {
+     "url": "https://i.ytimg.com/vi/x",
+     "height": 202,
+     "width": 360
+    },
+    {
+     "url": "https://i.ytimg.com/vi/x",
+     "height": 404,
+     "width": 720
+    }
+   ],
+   "duration": 18334,
+   "view_count": 285000,
+   "timestamp": null,
+   "live_status": null,
+   "availability": null,
+   "channel_url": null,
+   "uploader_url": null,
+   "creators": null,
+   "ie_key": "Youtube",
+   "id": "aUGLlqxVCSY",
+   "_type": "url",
+   "url": "https://www.youtube.com/watch/x",
+   "__x_forwarded_for_ip": null
+  },
+  {
+   "title": "​@TGG_ and @Loserfruit's first LIVE GTAVI reactions in Leonida | Launch Day: 24Hr Livestream",
+   "thumbnails": [
+    {
+     "url": "https://i.ytimg.com/vi/x",
+     "height": 202,
+     "width": 360
+    },
+    {
+     "url": "https://i.ytimg.com/vi/x",
+     "height": 404,
+     "width": 720
+    }
+   ],
+   "duration": 7333,
+   "view_count": 48000,
+   "timestamp": null,
+   "live_status": null,
+   "availability": null,
+   "channel_url": null,
+   "uploader_url": null,
+   "creators": null,
+   "ie_key": "Youtube",
+   "id": "6bPOVmigllc",
+   "_type": "url",
+   "url": "https://www.youtube.com/watch/x",
+   "__x_forwarded_for_ip": null
+  }
+ ],
+ "extractor_key": "YoutubeTab",
+ "extractor": "youtube:tab",
+ "webpage_url": "https://www.youtube.com/@YouTube/x",
+ "original_url": "https://www.youtube.com/@YouTube/x",
+ "webpage_url_basename": "videos",
+ "webpage_url_domain": "youtube.com",
+ "release_year": null,
+ "requested_entries": [
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "__files_to_move": {}
+}

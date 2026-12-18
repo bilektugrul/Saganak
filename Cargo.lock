@@ -5901,6 +5901,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "saganak-ytdlp"
+version = "0.5.1"
+dependencies = [
+ "saganak-helpers",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
 name = "scoped-tls"
 version = "1.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

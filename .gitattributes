@@ -1,2 +1,3 @@
 crates/saganak-helpers/tests/data/** binary
 crates/saganak-helpers/keys/** -text
+crates/saganak-ytdlp/tests/data/** -text
