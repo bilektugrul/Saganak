@@ -236,6 +236,16 @@ impl Default for FallbackResolver {
 }
 
 impl FallbackResolver {
+    /// The host's addresses, looked up the way downloads look them up.
+    pub async fn lookup(&self, host: &str) -> Result<Vec<IpAddr>, Box<dyn std::error::Error + Send + Sync>> {
+        Ok(self
+            .addresses(host.to_owned())
+            .await?
+            .into_iter()
+            .map(|a| a.ip())
+            .collect())
+    }
+
     async fn addresses(&self, host: String) -> Result<Vec<SocketAddr>, Box<dyn std::error::Error + Send + Sync>> {
         let direct = host.parse::<IpAddr>().is_ok() || host == "localhost";
         let config = &self.inner.config;

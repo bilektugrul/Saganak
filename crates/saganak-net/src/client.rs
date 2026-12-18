@@ -125,6 +125,15 @@ enum RequestKind {
 }
 
 impl HttpClient {
+    /// The resolver the client looks hosts up with.
+    pub fn resolver(&self) -> FallbackResolver {
+        self.resolver.clone()
+    }
+
+    pub fn config(&self) -> &ClientConfig {
+        &self.config
+    }
+
     pub fn new(config: &ClientConfig) -> Result<Self, DownloadError> {
         let resolver = FallbackResolver::with_config(config.dns.clone());
         let mut builder = reqwest::Client::builder()
