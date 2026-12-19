@@ -3398,7 +3398,7 @@ msgstr "Eklenti sayfası"
 
 msgctxt "SettingsIndex"
 msgid "Offer the extension at start"
-msgstr "Açılışta eklenti önerisi"
+msgstr "Açılışta eklenti önerisini göster"
 
 msgctxt "SettingsIndex"
 msgid "Scan again"
@@ -4110,3 +4110,83 @@ msgstr "Ekleme penceresi bu kuyrukla açılır; tarayıcıdan ve telefondan gele
 msgctxt "SettingsIndex"
 msgid "New downloads go to"
 msgstr "Yeni indirmelerin kuyruğu"
+
+msgctxt "SettingsIndex"
+msgid "Start with Windows"
+msgstr "Windows ile başlat"
+
+msgctxt "SettingsIndex"
+msgid "Start when you sign in"
+msgstr "Oturum açınca başlat"
+
+msgctxt "SettingsIndex"
+msgid "Languages to tick by default"
+msgstr "Varsayılan olarak işaretlenecek diller"
+
+msgctxt "SettingsIndex"
+msgid "Offer automatic subtitles"
+msgstr "Otomatik altyazıları da göster"
+
+msgctxt "SettingsIndex"
+msgid "Save subtitles as separate files"
+msgstr "Altyazıları ayrı dosya olarak kaydet"
+
+msgctxt "SettingsIndex"
+msgid "Update automatically"
+msgstr "Otomatik güncelle"
+
+msgctxt "SettingsIndex"
+msgid "Look for updates"
+msgstr "Güncelleme ara"
+
+msgctxt "SettingsIndex"
+msgid "Update and retry when a site can't be read"
+msgstr "Bir site okunamadığında güncelleyip yeniden dene"
+
+msgctxt "SettingsIndex"
+msgid "Also on metered connections"
+msgstr "Sayaçlı bağlantılarda da"
+
+msgctxt "SettingsIndex"
+msgid "Notify after an update"
+msgstr "Güncellemeden sonra bildir"
+
+msgctxt "SettingsIndex"
+msgid "Use yt-dlp's own config files and plugins"
+msgstr "yt-dlp'nin kendi ayar dosyalarını ve eklentilerini kullan"
+
+msgctxt "SettingsIndex"
+msgid "Time limit for reading a page"
+msgstr "Bir sayfayı okuma süre sınırı"
+
+msgctxt "SettingsIndex"
+msgid "Remember a read page for"
+msgstr "Okunan sayfayı hatırlama süresi"
+
+msgctxt "SettingsIndex"
+msgid "Write yt-dlp's messages to the log"
+msgstr "yt-dlp'nin mesajlarını günlüğe yaz"
+
+msgctxt "SettingsIndex"
+msgid "Version to stay on"
+msgstr "Kalınacak sürüm"
+
+msgctxt "SettingsIndex"
+msgid "System"
+msgstr "Sistem"
+
+msgctxt "SettingsIndex"
+msgid "None"
+msgstr "Hiçbiri"
+
+msgctxt "SettingsIndex"
+msgid "When to use it"
+msgstr "Ne zaman kullanılsın"
+
+msgctxt "SettingsIndex"
+msgid "New code"
+msgstr "Yeni kod"
+
+msgctxt "SettingsIndex"
+msgid "Report a problem"
+msgstr "Sorun bildir"
