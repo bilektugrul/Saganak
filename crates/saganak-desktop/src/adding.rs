@@ -238,7 +238,7 @@ impl AddView {
         let mut queues: Vec<SharedString> = vec![self.main_queue_label()];
         queues.extend(settings.queues.iter().map(|q| SharedString::from(q.name.as_str())));
         a.set_queues(ModelRc::new(VecModel::from(queues)));
-        a.set_queue(0);
+        a.set_queue(i32::try_from(form.queue).unwrap_or(0));
         a.set_own_folder(settings.own_folders);
         a.set_custom_agent(form.custom_agent.into());
         for set in [
@@ -270,7 +270,7 @@ impl AddView {
         }
     }
 
-    fn main_queue_label(&self) -> SharedString {
+    pub fn main_queue_label(&self) -> SharedString {
         if self.turkish {
             "Ana kuyruk".into()
         } else {

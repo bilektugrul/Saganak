@@ -4098,3 +4098,15 @@ msgid "Its {n} unfinished download moves to the main queue."
 msgid_plural "Its {n} unfinished downloads move to the main queue."
 msgstr[0] "Bitmemiş {n} indirmesi ana kuyruğa geçer."
 msgstr[1] "Bitmemiş {n} indirmesi ana kuyruğa geçer."
+
+msgctxt "Queues"
+msgid "New downloads go to"
+msgstr "Yeni indirmelerin kuyruğu"
+
+msgctxt "Queues"
+msgid "The add window starts with this queue; downloads from the browser and the phone go straight into it."
+msgstr "Ekleme penceresi bu kuyrukla açılır; tarayıcıdan ve telefondan gelen indirmeler doğrudan ona girer."
+
+msgctxt "SettingsIndex"
+msgid "New downloads go to"
+msgstr "Yeni indirmelerin kuyruğu"

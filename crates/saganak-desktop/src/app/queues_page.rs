@@ -25,7 +25,11 @@ fn counts(name: &str, downloads: &[Download]) -> (i32, i32) {
     (active, waiting)
 }
 
-pub fn fill(st: &SettingsState<'_>, s: &Settings, downloads: &[Download]) {
+pub fn fill(st: &SettingsState<'_>, s: &Settings, downloads: &[Download], main: slint::SharedString) {
+    let mut options = vec![main];
+    options.extend(s.queues.iter().map(|q| slint::SharedString::from(q.name.as_str())));
+    st.set_queue_options(ModelRc::new(VecModel::from(options)));
+    st.set_default_queue(default_index(s));
     st.set_queues(ModelRc::new(VecModel::from(
         s.queues
             .iter()
@@ -41,6 +45,22 @@ pub fn fill(st: &SettingsState<'_>, s: &Settings, downloads: &[Download]) {
             })
             .collect::<Vec<_>>(),
     )));
+}
+
+/// 0 for the main queue, otherwise the default queue's place plus one.
+pub fn default_index(s: &Settings) -> i32 {
+    s.default_queue
+        .as_deref()
+        .and_then(|name| s.queues.iter().position(|q| q.name == name))
+        .map_or(0, |i| i32::try_from(i + 1).unwrap_or(0))
+}
+
+/// Points new downloads at the queue at `i` in the default queue choice.
+pub fn set_default(s: &mut Settings, i: i32) {
+    s.default_queue = usize::try_from(i - 1)
+        .ok()
+        .and_then(|i| s.queues.get(i))
+        .map(|q| q.name.clone());
 }
 
 fn problem_code(problem: Option<NameProblem>) -> i32 {

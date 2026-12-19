@@ -1067,6 +1067,9 @@ fn queue_downloads() -> Vec<Download> {
 
 fn render_queue_pages(st: &crate::SettingsState<'_>, window: &MinimalSoftwareWindow) {
     st.set_category(cat::QUEUES);
+    st.set_default_queue(2);
+    save(window, "settings-queues-default.png", 1180, 760);
+    st.set_default_queue(0);
     st.set_queue_index(1);
     st.set_queue_name("gece".into());
     st.set_queue_limit(3);
@@ -1095,7 +1098,7 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
         r"C:\Users\Ali\Downloads\Sağanak",
     );
     crate::app::site_rules_page::fill(&st, &s, ',');
-    crate::app::queues_page::fill(&st, &s, &queue_downloads());
+    crate::app::queues_page::fill(&st, &s, &queue_downloads(), "Ana kuyruk".into());
     app.set_section(3);
     let server = |host: &str, connections, pace: &str, banned: &str, bounded| crate::ServerItem {
         host: host.into(),

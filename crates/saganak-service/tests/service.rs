@@ -756,6 +756,7 @@ async fn renaming_a_queue_keeps_its_downloads_and_deleting_it_frees_them() {
             paused: true,
             ..Queue::new("Night")
         }];
+        s.default_queue = Some("Night".into());
     });
     let out = dir.path().join("out");
     let mut night = item(&server.url(), "night.bin", &out);
@@ -767,9 +768,11 @@ async fn renaming_a_queue_keeps_its_downloads_and_deleting_it_frees_them() {
     assert_eq!(d.queue.as_deref(), Some("Late"));
     assert_eq!(d.status, Status::Queued, "the renamed queue is still stopped");
     assert_eq!(app.service.settings().queues[0].name, "Late");
+    assert_eq!(app.service.settings().default_queue.as_deref(), Some("Late"));
     app.service.delete_queue("Late");
     wait_status(&app, id, Status::Completed).await;
     assert_eq!(app.service.settings().queues, Vec::new());
+    assert_eq!(app.service.settings().default_queue, None);
     assert_eq!(app.service.download(id).unwrap().queue, None);
 }
 

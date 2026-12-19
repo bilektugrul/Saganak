@@ -844,6 +844,9 @@ impl DownloadService {
             if let Some(q) = s.queues.iter_mut().find(|q| q.name == from) {
                 to.clone_into(&mut q.name);
             }
+            if s.default_queue.as_deref() == Some(from) {
+                s.default_queue = Some(to.to_owned());
+            }
         });
     }
 
@@ -851,7 +854,12 @@ impl DownloadService {
     pub fn delete_queue(&self, name: &str) {
         let _guard = lock(&self.inner.pump_lock);
         self.move_queue(name, None);
-        self.update_settings(|s| s.queues.retain(|q| q.name != name));
+        self.update_settings(|s| {
+            s.queues.retain(|q| q.name != name);
+            if s.default_queue.as_deref() == Some(name) {
+                s.default_queue = None;
+            }
+        });
     }
 
     fn move_queue(&self, from: &str, to: Option<&str>) {

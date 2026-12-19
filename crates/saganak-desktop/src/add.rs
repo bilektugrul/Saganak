@@ -175,7 +175,11 @@ impl Form {
             headers: String::new(),
             checksum: String::new(),
             mirrors: String::new(),
-            queue: 0,
+            queue: settings
+                .default_queue
+                .as_deref()
+                .and_then(|name| settings.queues.iter().position(|q| q.name == name))
+                .map_or(0, |i| i + 1),
             own_folder: settings.own_folders,
             choice: None,
             audio: None,
@@ -368,6 +372,22 @@ mod tests {
                 "https://y.com/b.zip"
             ]
         );
+    }
+
+    #[test]
+    fn the_default_queue_is_picked_and_its_downloads_go_there() {
+        use saganak_domain::queues::Queue;
+        let mut settings = Settings {
+            queues: vec![Queue::new("Day"), Queue::new("Night")],
+            default_queue: Some("Night".into()),
+            ..Settings::default()
+        };
+        let form = Form::new(&settings, "Platform/1", "https://x.com/a.zip");
+        assert_eq!(form.queue, 2);
+        let d = form.downloads(&settings, None, None, 0);
+        assert_eq!(d[0].queue.as_deref(), Some("Night"));
+        settings.default_queue = Some("Gone".into());
+        assert_eq!(Form::new(&settings, "Platform/1", "").queue, 0);
     }
 
     #[test]

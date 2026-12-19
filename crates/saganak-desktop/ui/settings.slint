@@ -140,6 +140,10 @@ export global SettingsState {
 
     in property <[RuleItem]> rules;
     in property <[QueueItem]> queues;
+    /// 0 for the main queue, otherwise the named queue at this place plus one.
+    in property <int> default-queue;
+    /// The main queue followed by the named ones, for the default queue choice.
+    in property <[string]> queue-options;
     in-out property <bool> editing-queue;
     in-out property <int> queue-index;
     in-out property <string> queue-name;
@@ -488,6 +492,7 @@ global SettingsIndex {
         { category: Cat.notifications, title: @tr("Notification per download"), keywords: "notification bildirim" },
         { category: Cat.downloads, title: @tr("Simultaneous downloads"), keywords: "simultaneous concurrent eşzamanlı aynı anda main queue ana kuyruk" },
         { category: Cat.queues, title: @tr("Main queue"), keywords: "main queue ana kuyruk at a time aynı anda" },
+        { category: Cat.queues, title: @tr("New downloads go to"), keywords: "default queue varsayılan kuyruk new downloads yeni indirmeler" },
         { category: Cat.queues, title: @tr("Add queue"), keywords: "queue queues kuyruk kuyruklar new yeni ekle add" },
         { category: Cat.downloads, title: @tr("Automatic retries"), keywords: "retry retries yeniden dene tekrar" },
         { category: Cat.downloads, title: @tr("Restart non-resumable downloads"), keywords: "restart resume devam yeniden başlat" },
@@ -715,6 +720,22 @@ component Queues inherits VerticalLayout {
         }
     }
     Rectangle { height: 1px; background: Theme.outline-variant.with-alpha(0.5); }
+    if SettingsState.queues.length > 0: VerticalLayout {
+        spacing: 4px;
+        padding-top: 8px;
+        Dropdown {
+            label: @tr("New downloads go to");
+            options: SettingsState.queue-options;
+            current: SettingsState.default-queue;
+            picked(i) => { SettingsState.set-int("default-queue", i); }
+        }
+        Text {
+            text: @tr("The add window starts with this queue; downloads from the browser and the phone go straight into it.");
+            color: Theme.on-surface-variant;
+            font-size: Type.body-small;
+            wrap: word-wrap;
+        }
+    }
     if SettingsState.queues.length == 0: Text {
         text: @tr("No queues yet. Add one to run some downloads apart from the rest, e.g. large files one at a time.");
         color: Theme.on-surface-variant;

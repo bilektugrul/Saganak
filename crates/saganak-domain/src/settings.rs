@@ -249,6 +249,8 @@ pub struct Settings {
     pub default_user_agent: Option<String>,
     pub site_rules: Vec<SiteRule>,
     pub queues: Vec<crate::queues::Queue>,
+    /// The queue new downloads go to; `None`, or a name no queue has, for the main queue.
+    pub default_queue: Option<String>,
     /// Look for a newer Sağanak on GitHub at start.
     pub check_updates: bool,
     /// Offer the browser extension at start while no browser has it.
@@ -352,6 +354,7 @@ impl Default for Settings {
             default_user_agent: None,
             site_rules: Vec::new(),
             queues: Vec::new(),
+            default_queue: None,
             check_updates: true,
             extension_offer_at_start: true,
             ytdlp_path: None,

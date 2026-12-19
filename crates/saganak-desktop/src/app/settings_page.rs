@@ -242,6 +242,7 @@ fn set_int(s: &mut Settings, key: &str, v: i32) {
     }
     let small = |v: i32| u8::try_from(v).unwrap_or(0);
     match key {
+        "default-queue" => super::queues_page::set_default(s, v),
         "theme" => s.theme_mode = pick(&THEMES, v).unwrap_or(ThemeMode::System),
         "language" => s.language = pick(&LANGUAGES, v).flatten().map(str::to_owned),
         "density" => {
@@ -508,7 +509,7 @@ impl Presenter {
         let st = w.global::<SettingsState>();
         fill(&st, &s, agent, &location);
         super::site_rules_page::fill(&st, &s, self.decimal());
-        super::queues_page::fill(&st, &s, &self.service.downloads());
+        super::queues_page::fill(&st, &s, &self.service.downloads(), self.adding.main_queue_label());
         super::ytdlp_page::fill(&st, &s);
         st.set_autostart(crate::os::autostart::enabled());
         st.set_firefox_linked(crate::os::firefox::registered(&saganak_ipc::data_dir()));
