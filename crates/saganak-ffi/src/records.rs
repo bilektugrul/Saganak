@@ -250,6 +250,8 @@ pub struct FfiDownload {
     pub created_at: i64,
     /// 0 while unfinished.
     pub finished_at: i64,
+    /// 0 unless it is in Deleted.
+    pub deleted_at: i64,
     pub active_ms: i64,
     pub mirrors: Vec<String>,
     pub queue: Option<String>,
@@ -402,6 +404,7 @@ impl From<&Download> for FfiDownload {
             scheduled_at: d.scheduled_at.unwrap_or(0),
             created_at: d.created_at,
             finished_at: d.finished_at.unwrap_or(0),
+            deleted_at: d.deleted_at.unwrap_or(0),
             active_ms: int(d.active_ms),
             mirrors: d.mirrors.clone(),
             queue: d.queue.clone(),

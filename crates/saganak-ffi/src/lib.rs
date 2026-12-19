@@ -83,6 +83,8 @@ pub trait Listener: Send + Sync {
     fn delete_failed(&self, paths: Vec<String>);
     /// Every download finished and the chosen finish action (a `WhenDone` name) is due.
     fn all_done(&self, action: String);
+    /// The Deleted list changed; read it with `deleted`.
+    fn deleted_changed(&self);
     /// Running downloads' progress, about twice a second.
     fn live(&self, stats: Vec<FfiLive>);
     fn log_changed(&self);
@@ -170,6 +172,11 @@ impl Core {
 
     pub fn downloads(&self) -> Vec<FfiDownload> {
         self.service.downloads().iter().map(Into::into).collect()
+    }
+
+    /// The downloads in Deleted, the most recently deleted first.
+    pub fn deleted(&self) -> Vec<FfiDownload> {
+        self.service.deleted().iter().map(Into::into).collect()
     }
 
     pub fn download(&self, id: i64) -> Option<FfiDownload> {
@@ -494,6 +501,22 @@ impl Core {
             .await;
     }
 
+    pub async fn restore(&self, ids_: Vec<i64>) {
+        self.service.restore(&ids(&ids_)).await;
+    }
+
+    pub async fn download_again(&self, ids_: Vec<i64>) {
+        self.service.download_again(&ids(&ids_)).await;
+    }
+
+    pub fn purge(&self, ids_: Vec<i64>) {
+        self.service.purge(&ids(&ids_));
+    }
+
+    pub fn empty_deleted(&self) -> u32 {
+        u32::try_from(self.service.empty_deleted()).unwrap_or(u32::MAX)
+    }
+
     pub async fn apply_verification(&self, id: i64, cookies: String, user_agent: String) {
         self.service
             .apply_verification(DownloadId(id), &cookies, &user_agent)
@@ -555,7 +578,8 @@ fn forward(
                 Ok(ServiceEvent::Removed(list)) => to.removed(list.iter().map(|i| i.0).collect()),
                 Ok(ServiceEvent::DeleteFailed(paths)) => to.delete_failed(paths),
                 Ok(ServiceEvent::AllDone(action)) => to.all_done(action.as_str().to_owned()),
-                Ok(ServiceEvent::DeletedChanged) | Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
+                Ok(ServiceEvent::DeletedChanged) => to.deleted_changed(),
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
             }
         }

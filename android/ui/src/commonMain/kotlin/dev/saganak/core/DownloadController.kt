@@ -145,6 +145,8 @@ class DownloadController private constructor() : Listener, SettingsSource {
         _allDone.tryEmit(action)
     }
 
+    override fun deletedChanged() {}
+
     override fun live(stats: List<FfiLive>) {
         _live.value = stats.associate { it.id to it.toLive() }
     }
