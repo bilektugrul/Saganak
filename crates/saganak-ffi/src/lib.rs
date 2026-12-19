@@ -6,6 +6,7 @@
 mod host;
 mod records;
 mod reports;
+mod video;
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -93,6 +94,7 @@ pub struct Core {
     service: DownloadService,
     network: watch::Sender<NetworkState>,
     tasks: Mutex<Vec<tokio::task::JoinHandle<()>>>,
+    turkish: bool,
 }
 
 /// The fields of a manual proxy address, for the settings form.
@@ -151,7 +153,7 @@ impl Core {
                 cache: PathBuf::from(&config.cache_dir),
             }),
             network: network_rx,
-            language: config.language,
+            language: config.language.clone(),
         })
         .map_err(failed)?;
         let tasks = forward(&rt, &service, &listener);
@@ -161,6 +163,7 @@ impl Core {
             service,
             network,
             tasks: Mutex::new(tasks),
+            turkish: config.language.starts_with("tr"),
         }))
     }
 

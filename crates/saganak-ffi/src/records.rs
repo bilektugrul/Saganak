@@ -255,6 +255,8 @@ pub struct FfiDownload {
     pub queue: Option<String>,
     pub output: FfiOutput,
     pub zip_pick: Vec<String>,
+    /// For a download made from a video page: the quality to fetch when it starts.
+    pub page: Option<crate::video::FfiPageSource>,
 }
 
 /// One step of a connection check.
@@ -405,6 +407,7 @@ impl From<&Download> for FfiDownload {
             queue: d.queue.clone(),
             output: (&d.output).into(),
             zip_pick: d.zip_pick.clone(),
+            page: d.page.clone().map(Into::into),
         }
     }
 }
@@ -473,6 +476,7 @@ impl From<FfiDownload> for Download {
         d.queue = f.queue;
         d.output = f.output.into();
         d.zip_pick = f.zip_pick;
+        d.page = f.page.map(Into::into);
         d
     }
 }
