@@ -391,15 +391,12 @@ component ListCard inherits Rectangle {
             border-radius: 8px;
             background: Theme.surface;
             clip: true;
-            Flickable {
-                content-height: picks.preferred-height;
-                picks := VerticalLayout {
-                    padding: 2px;
-                    for e[i] in AddState.list-entries: CheckRow {
-                        text: e.text;
-                        checked: e.checked;
-                        toggled(v) => { AddState.list-toggle(i, v); }
-                    }
+            ListView {
+                for e[i] in AddState.list-entries: CheckRow {
+                    height: 40px;
+                    text: e.text;
+                    checked: e.checked;
+                    toggled(v) => { AddState.list-toggle(i, v); }
                 }
             }
         }
