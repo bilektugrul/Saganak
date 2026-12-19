@@ -3,6 +3,8 @@
 mod add;
 mod adding;
 mod app;
+#[allow(dead_code)]
+mod browsers;
 mod calendar;
 mod capabilities;
 mod cli;
