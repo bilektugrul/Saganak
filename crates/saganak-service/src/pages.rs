@@ -48,7 +48,7 @@ fn needs_browser_tls(url: &str) -> bool {
 }
 
 /// Removes the cookie file yt-dlp read once the read is over.
-struct CookieFile(Option<PathBuf>);
+pub(crate) struct CookieFile(pub(crate) Option<PathBuf>);
 
 impl Drop for CookieFile {
     fn drop(&mut self) {
@@ -80,7 +80,7 @@ pub fn cookie_file_text(url: &str, cookies: &str) -> Option<String> {
     Some(text)
 }
 
-fn write_cookie_file(cache: &std::path::Path, url: &str, cookies: &str) -> Option<PathBuf> {
+pub(crate) fn write_cookie_file(cache: &std::path::Path, url: &str, cookies: &str) -> Option<PathBuf> {
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let text = cookie_file_text(url, cookies)?;
     let dir = cache.join("ytdlp");
@@ -119,7 +119,7 @@ impl Inner {
         locate::find(helper, chosen.as_deref().map(std::path::Path::new), &self.helpers_dir())
     }
 
-    fn extractor(&self) -> Result<Arc<Extractor>, ExtractError> {
+    pub(crate) fn extractor(&self) -> Result<Arc<Extractor>, ExtractError> {
         let found = self
             .find_helper(Helper::YtDlp)
             .ok_or_else(|| ExtractError::Program("yt-dlp is not installed".into()))?;
@@ -136,7 +136,7 @@ impl Inner {
     }
 
     /// The options for reading `url`, and the local proxy they point to while it lives.
-    async fn probe_options(&self, url: &str, playlist: bool) -> (ProbeOptions, Option<Tunnel>) {
+    pub(crate) async fn probe_options(&self, url: &str, playlist: bool) -> (ProbeOptions, Option<Tunnel>) {
         let settings = self.settings();
         let mut options = ProbeOptions {
             playlist,
@@ -223,7 +223,7 @@ impl Inner {
 
     /// Whether Sağanak may update its own yt-dlp now: it is the one in use, updates are on and the connection
     /// isn't metered.
-    fn may_update_ytdlp(&self) -> bool {
+    pub(crate) fn may_update_ytdlp(&self) -> bool {
         let settings = self.settings();
         settings.ytdlp_update_on_failure
             && settings.ytdlp_pinned.is_none()

@@ -14,7 +14,7 @@ use saganak_domain::request::RequestOptions;
 use saganak_domain::settings::{DeleteMode, Settings};
 use saganak_domain::site_rules::{RuleFolder, SiteRule};
 use saganak_engine::now_ms;
-use saganak_service::{DownloadService, NoNotifier, PathStorage, Platform, ServiceConfig, ServiceEvent};
+use saganak_service::{DownloadService, ListUpdate, NoNotifier, PathStorage, Platform, ServiceConfig, ServiceEvent};
 use saganak_store::Database;
 use saganak_stream::{SegmentStatus, StreamProgress};
 use saganak_testkit::{Config, FileServer, Reply, TestServer, sample_data};
@@ -1279,4 +1279,95 @@ async fn downloads_facebook_and_tiktok_pages() {
         let size = std::fs::metadata(&file).unwrap().len();
         assert!(size > 100_000, "{url}: {} is {size} bytes", file.display());
     }
+}
+
+/// A stand-in yt-dlp printing `text` and, with `wait`, then sitting quiet for 30 s.
+fn fake_ytdlp(dir: &Path, text: &str, wait: bool) -> String {
+    let out = dir.join("list.txt");
+    std::fs::write(&out, text).unwrap();
+    if cfg!(windows) {
+        let path = dir.join("yt-dlp.cmd");
+        let pause = if wait { "ping -n 30 127.0.0.1 >NUL\r\n" } else { "" };
+        std::fs::write(
+            &path,
+            format!("@echo off\r\ntype \"{}\"\r\n{pause}exit /b 0\r\n", out.display()),
+        )
+        .unwrap();
+        path.to_string_lossy().into_owned()
+    } else {
+        let path = dir.join("yt-dlp.sh");
+        let pause = if wait { "sleep 30\n" } else { "" };
+        std::fs::write(&path, format!("#!/bin/sh\ncat '{}'\n{pause}exit 0\n", out.display())).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        path.to_string_lossy().into_owned()
+    }
+}
+
+fn list_lines(range: std::ops::RangeInclusive<u64>) -> String {
+    use std::fmt::Write as _;
+    let mut text = String::new();
+    for n in range {
+        let _ = writeln!(
+            text,
+            "{{\"_type\":\"url\",\"id\":\"v{n}\",\"url\":\"https://y/v{n}\",\"title\":\"Video {n}\",\"playlist_index\":{n},\"playlist_title\":\"Uploads\"}}"
+        );
+    }
+    text
+}
+
+#[tokio::test]
+async fn reads_a_list_in_batches_and_tells_when_it_goes_on() {
+    let dir = tempfile::tempdir().unwrap();
+    let program = fake_ytdlp(dir.path(), &list_lines(1..=1001), false);
+    let app = start(dir.path(), ONLINE, |s| s.ytdlp_path = Some(program));
+    let mut read = app.service.read_list("https://y/list", 1, None);
+    let mut entries = Vec::new();
+    let mut batches = 0;
+    let mut title = String::new();
+    let more = loop {
+        match tokio::time::timeout(Duration::from_secs(30), read.next())
+            .await
+            .unwrap()
+        {
+            Some(ListUpdate::List { title: t, .. }) => title = t,
+            Some(ListUpdate::Entries(batch)) => {
+                assert!(batch.len() <= 50);
+                batches += 1;
+                entries.extend(batch);
+            }
+            Some(ListUpdate::Done { more }) => break more,
+            other => panic!("{other:?}"),
+        }
+    };
+    assert_eq!(title, "Uploads");
+    assert_eq!(entries.len(), 1000);
+    assert_eq!(entries.last().unwrap().number, Some(1000));
+    assert!(batches >= 20);
+    assert!(more, "the 1001st entry says the list goes on");
+}
+
+#[tokio::test]
+async fn cancelling_a_list_read_ends_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let program = fake_ytdlp(dir.path(), &list_lines(1..=3), true);
+    let app = start(dir.path(), ONLINE, |s| s.ytdlp_path = Some(program));
+    let mut read = app.service.read_list("https://y/list", 1, None);
+    assert!(matches!(
+        tokio::time::timeout(Duration::from_secs(30), read.next())
+            .await
+            .unwrap(),
+        Some(ListUpdate::List { .. })
+    ));
+    read.cancel();
+    let started = std::time::Instant::now();
+    while tokio::time::timeout(Duration::from_secs(5), read.next())
+        .await
+        .unwrap()
+        .is_some()
+    {}
+    assert!(started.elapsed() < Duration::from_secs(5));
 }
