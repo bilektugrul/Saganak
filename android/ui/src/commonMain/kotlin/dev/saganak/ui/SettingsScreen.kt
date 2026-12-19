@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -333,10 +335,10 @@ fun SettingsHomeScreen(onBack: () -> Unit, onCategory: (SettingsCategory) -> Uni
         },
     ) { padding ->
         val visible = SettingsCategory.entries.filter { shown(it) }
-        var query by remember { mutableStateOf("") }
+        var query by rememberSaveable { mutableStateOf("") }
         val titles = SETTINGS_INDEX.associateWith { stringResource(it.title) }
         val found = remember(query, titles) { searchSettings(query, SETTINGS_INDEX.filter { it.category in visible }) { titles[it].orEmpty() } }
-        LazyColumn(Modifier.fillMaxSize().padding(padding)) {
+        LazyColumn(Modifier.fillMaxSize().padding(padding), state = rememberLazyListState()) {
             item(key = "search") {
                 OutlinedTextField(
                     value = query,

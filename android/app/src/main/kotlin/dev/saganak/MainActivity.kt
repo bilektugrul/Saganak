@@ -12,6 +12,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,6 +65,14 @@ class MainActivity : ComponentActivity() {
             val settings by vm.settings.collectAsStateWithLifecycle()
             val addRequest by vm.addRequest.collectAsStateWithLifecycle()
             val stack = remember { mutableStateListOf<Screen>(Screen.Main) }
+            val saved = rememberSaveableStateHolder()
+            val kept = remember { mutableSetOf<String>() }
+            LaunchedEffect(Unit) {
+                snapshotFlow { stack.map { it.toString() }.toSet() }.collect { open ->
+                    (kept - open).forEach(saved::removeState)
+                    kept.retainAll(open)
+                }
+            }
             // Links from the computer are shown if no add screen is open.
             LaunchedEffect(Unit) {
                 lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -88,6 +97,8 @@ class MainActivity : ComponentActivity() {
             SaganakTheme(settings) {
                 BackHandler(stack.size > 1) { stack.removeAt(stack.lastIndex) }
                 AnimatedContent(stack.last(), transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "nav") { screen ->
+                    kept += screen.toString()
+                    saved.SaveableStateProvider(screen.toString()) {
                     when (screen) {
                         Screen.Main -> MainScreen(
                             vm = vm,
@@ -116,6 +127,7 @@ class MainActivity : ComponentActivity() {
                         Screen.Stats -> StatsScreen(vm) { stack.removeAt(stack.lastIndex) }
                         is Screen.Logs -> LogScreen(vm, screen.downloadId) { stack.removeAt(stack.lastIndex) }
                         is Screen.Verify -> VerifyScreen(vm, screen.id) { stack.removeAt(stack.lastIndex) }
+                    }
                     }
                 }
                 vm.collecting.collectAsState().value?.let { page ->
