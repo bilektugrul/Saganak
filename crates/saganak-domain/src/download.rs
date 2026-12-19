@@ -191,6 +191,8 @@ pub struct Download {
     pub zip_pick: Vec<String>,
     /// For a video page read with yt-dlp: the formats to fetch.
     pub page: Option<crate::request::PageSource>,
+    /// When its record was deleted while deleted downloads are kept; it then only shows in Deleted.
+    pub deleted_at: Option<i64>,
 }
 
 impl Download {
@@ -268,6 +270,7 @@ impl Download {
             output: crate::output::OutputSpec::default(),
             zip_pick: Vec::new(),
             page: None,
+            deleted_at: None,
         }
     }
 

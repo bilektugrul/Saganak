@@ -9,7 +9,7 @@ use saganak_domain::network::{NetType, NetworkRule};
 
 use crate::{Database, Result};
 
-const COLUMNS: [&str; 40] = [
+const COLUMNS: [&str; 41] = [
     "url",
     "final_url",
     "file_name",
@@ -50,6 +50,7 @@ const COLUMNS: [&str; 40] = [
     "output",
     "zip_pick",
     "page",
+    "deleted_at",
 ];
 
 pub struct Downloads<'a> {
@@ -203,6 +204,7 @@ fn fields(d: &Download) -> Result<Vec<Box<dyn ToSql>>> {
         Box::new(output),
         Box::new(zip_pick),
         Box::new(page),
+        Box::new(d.deleted_at),
     ])
 }
 
@@ -273,6 +275,7 @@ fn from_row(row: &Row<'_>) -> rusqlite::Result<Download> {
         output: parse_json(row, 38)?.unwrap_or_default(),
         zip_pick: parse_json(row, 39)?.unwrap_or_default(),
         page: parse_json(row, 40)?,
+        deleted_at: row.get(41)?,
     })
 }
 
@@ -371,7 +374,7 @@ mod tests {
         changed.failure = None;
         changed.network = NetworkChoice::Settings { avoid_metered: true };
         downloads.update(&changed).unwrap();
-        assert_eq!(downloads.all().unwrap(), [changed]);
+        assert_eq!(downloads.all().unwrap(), [changed.clone()]);
 
         downloads.save_progress(id, 700, Some("0:999:700"), 42).unwrap();
         let saved = downloads.get(id).unwrap().unwrap();
@@ -379,6 +382,10 @@ mod tests {
             (saved.downloaded_bytes, saved.progress_state.as_deref(), saved.active_ms),
             (700, Some("0:999:700"), 42)
         );
+
+        changed.deleted_at = Some(5);
+        downloads.update(&changed).unwrap();
+        assert_eq!(downloads.get(id).unwrap().unwrap().deleted_at, Some(5));
 
         downloads.delete(&[id]).unwrap();
         assert_eq!(downloads.all().unwrap(), Vec::<Download>::new());

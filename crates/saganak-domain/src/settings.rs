@@ -243,6 +243,10 @@ pub struct Settings {
     pub delete_mode: DeleteMode,
     /// Deleted files go to the Recycle Bin instead of being removed for good (Windows).
     pub recycle_deleted: bool,
+    /// Downloads whose record is deleted are kept in Deleted instead of being forgotten.
+    pub keep_deleted: bool,
+    /// Deleted records older than this many days are cleared; 0 keeps them until emptied.
+    pub deleted_keep_days: u16,
     pub sort_order: SortOrder,
     pub user_agents: Vec<UserAgentPreset>,
     /// The list name of the default identity; `None` for the platform's own.
@@ -349,6 +353,8 @@ impl Default for Settings {
             verbose_log: false,
             delete_mode: DeleteMode::Record,
             recycle_deleted: false,
+            keep_deleted: false,
+            deleted_keep_days: 30,
             sort_order: SortOrder::DateDesc,
             user_agents: default_user_agents(),
             default_user_agent: None,
