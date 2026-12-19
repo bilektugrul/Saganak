@@ -385,6 +385,14 @@ impl Core {
         self.service.set_queue(&ids, queue.as_deref());
     }
 
+    pub fn rename_queue(&self, from: String, to: String) {
+        self.service.rename_queue(&from, &to);
+    }
+
+    pub fn delete_queue(&self, name: String) {
+        self.service.delete_queue(&name);
+    }
+
     pub fn parse_mirrors(&self, url: String, text: String) -> Vec<String> {
         saganak_domain::download::Download::new(url, "", 0).parse_mirrors(&text)
     }
