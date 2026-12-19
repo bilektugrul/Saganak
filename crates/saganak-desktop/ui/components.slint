@@ -452,6 +452,8 @@ export component TextField inherits Rectangle {
 export component CheckRow inherits Rectangle {
     in property <string> text;
     in-out property <bool> checked;
+    /// Some but not all of what this box stands for is ticked: drawn as a dash.
+    in property <bool> partial;
     in property <bool> enabled: true;
     in property <color> content: Theme.on-surface;
     callback toggled(bool);
@@ -478,13 +480,18 @@ export component CheckRow inherits Rectangle {
                 width: 18px;
                 height: 18px;
                 border-radius: 2px;
-                border-width: root.checked ? 0 : 2px;
+                border-width: root.checked || root.partial ? 0 : 2px;
                 border-color: root.enabled ? root.content.with-alpha(0.7) : root.content.with-alpha(0.38);
-                background: root.checked ? (root.enabled ? Theme.primary : root.content.with-alpha(0.38)) : transparent;
+                background: root.checked || root.partial ? (root.enabled ? Theme.primary : root.content.with-alpha(0.38)) : transparent;
                 if root.checked: Icon {
                     size: 18px;
                     source: Icons.check;
                     colorize: Theme.on-primary;
+                }
+                if !root.checked && root.partial: Rectangle {
+                    width: 10px;
+                    height: 2px;
+                    background: Theme.on-primary;
                 }
             }
         }

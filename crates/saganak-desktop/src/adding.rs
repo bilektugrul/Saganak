@@ -108,9 +108,8 @@ struct State {
     video: Option<saganak_ytdlp::VideoInfo>,
     video_choices: Vec<video::Choice>,
     video_pick: usize,
-    /// A playlist or channel, and which of its videos are ticked.
-    playlist: Option<saganak_ytdlp::Playlist>,
-    list_checked: Vec<bool>,
+    /// A playlist or channel being read and picked from.
+    list: Option<playlist::ListMode>,
 }
 
 impl Default for State {
@@ -140,8 +139,7 @@ impl Default for State {
             video: None,
             video_choices: Vec::new(),
             video_pick: 0,
-            playlist: None,
-            list_checked: Vec::new(),
+            list: None,
         }
     }
 }
@@ -309,8 +307,7 @@ impl AddView {
         s.refresh_for = None;
         s.video = None;
         s.video_choices.clear();
-        s.playlist = None;
-        s.list_checked.clear();
+        s.list = None;
     }
 
     fn links(&self) -> Vec<String> {
@@ -343,7 +340,7 @@ impl AddView {
 
     /// Request options changed; a single link is checked again.
     pub fn options_edited(&self, decimal: char) {
-        if self.links().len() == 1 {
+        if self.links().len() == 1 && !self.showing_list() {
             self.generation.set(self.generation.get() + 1);
             self.schedule_probe(decimal);
         }
@@ -426,6 +423,11 @@ impl AddView {
         let url = url.clone();
         let has_ytdlp = service.ytdlp().is_some();
         let video_site = saganak_ytdlp::is_video_site(&url);
+        if video_site && has_ytdlp && saganak_ytdlp::is_list_url(&url) {
+            let cookies = Some(form.cookies.clone()).filter(|c| !c.trim().is_empty());
+            self.start_list(&w.global::<AddState>(), &url, cookies);
+            return;
+        }
         self.rt.spawn(async move {
             let found = if video_site && has_ytdlp {
                 video::found(service.probe_page(&url, saganak_ytdlp::is_list_url(&url)).await)
@@ -823,6 +825,9 @@ impl AddView {
         let form = self.form(&w);
         let settings = self.settings();
         let items = self.list_items(&w.global::<AddState>());
+        if self.showing_list() && items.is_empty() {
+            return;
+        }
         let downloads = if items.is_empty() {
             let s = self.state.borrow();
             form.downloads(&settings, s.probe.as_ref(), s.stream.as_ref(), now_ms())
@@ -842,6 +847,10 @@ impl AddView {
         if downloads.is_empty() {
             return;
         }
+        if self.showing_list() && self.list_needs_confirm(&w.global::<AddState>(), downloads.len()) {
+            return;
+        }
+        self.stop_list();
         self.service.enqueue(downloads);
         self.close();
     }
@@ -884,6 +893,7 @@ impl AddView {
     pub fn close(&self) {
         self.generation.set(self.generation.get() + 1);
         self.debounce.stop();
+        self.state.borrow_mut().list = None;
         if let Some(w) = self.window.upgrade() {
             w.set_adding(false);
             w.set_scheduling(false);

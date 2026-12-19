@@ -3225,12 +3225,6 @@ msgid "Playlist"
 msgstr "Oynatma listesi"
 
 msgctxt "ListCard"
-msgid "{n} chosen"
-msgid_plural "{n} chosen"
-msgstr[0] "{n} seçili"
-msgstr[1] "{n} seçili"
-
-msgctxt "ListCard"
 msgid "All"
 msgstr "Tümü"
 
@@ -3241,6 +3235,66 @@ msgstr "Hiçbiri"
 msgctxt "ListCard"
 msgid "Each video becomes its own download; its quality is chosen when it starts."
 msgstr "Her video ayrı bir indirme olur; kalitesi indirme başlarken seçilir."
+
+msgctxt "ListCard"
+msgid "Search in the list"
+msgstr "Listede ara"
+
+msgctxt "ListCard"
+msgid "This page"
+msgstr "Bu sayfa"
+
+msgctxt "ListCard"
+msgid "Hide unavailable"
+msgstr "Erişilemeyenleri gizle"
+
+msgctxt "ListCard"
+msgid "Pick by number"
+msgstr "Numarayla seç"
+
+msgctxt "ListCard"
+msgid "Pick"
+msgstr "Seç"
+
+msgctxt "ListCard"
+msgid "unavailable"
+msgstr "erişilemez"
+
+msgctxt "ListCard"
+msgid "Reading the list…"
+msgstr "Liste okunuyor…"
+
+msgctxt "ListCard"
+msgid "No videos"
+msgstr "Video yok"
+
+msgctxt "ListCard"
+msgid "Previous page"
+msgstr "Önceki sayfa"
+
+msgctxt "ListCard"
+msgid "Page {}"
+msgstr "Sayfa {}"
+
+msgctxt "ListCard"
+msgid "Next page"
+msgstr "Sonraki sayfa"
+
+msgctxt "ListCard"
+msgid "Load more"
+msgstr "Daha fazla yükle"
+
+msgctxt "ListCard"
+msgid "Wait for the rest"
+msgstr "Kalanını bekle"
+
+msgctxt "ListCard"
+msgid "Cancel"
+msgstr "Vazgeç"
+
+msgctxt "ListCard"
+msgid "Add now"
+msgstr "Şimdi ekle"
 
 msgctxt "AddDialog"
 msgid "File names"

@@ -3,7 +3,7 @@ import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Icon, Button, ButtonKind, Divider } from "components.slint";
 import { DownloadsPane, DownloadRow, Labels } from "downloads.slint";
-import { AddDialog, AddState, Pick, ScheduleDialog } from "add.slint";
+import { AddDialog, AddState, Pick, ListRow, ListNav, ScheduleDialog } from "add.slint";
 import { DetailPane, DetailState, PartRow, RefreshDialog, LimitsDialog, MirrorsDialog, ChecksumDialog } from "detail.slint";
 import { StreamPane, SourcesPane, StreamState, SegmentRow, TimelineRun, SourceCard } from "stream.slint";
 import { StatsPane, StatsState, ChartBar, RankRow, DayCell } from "stats.slint";
@@ -13,7 +13,7 @@ import { CollectorDialog, CollectorState, CollectedLink } from "collector.slint"
 export { MiniWindow } from "mini.slint";
 import { DiagnoseDialog, DiagnoseState, DiagnoseStep } from "diagnose.slint";
 
-export { DiagnoseState, DiagnoseStep, Theme, Icons, Labels, DownloadRow, AddState, Pick, DetailState, PartRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, SettingsState, AgentItem, LibraryItem, SearchEntry, CollectorState, CollectedLink }
+export { DiagnoseState, DiagnoseStep, Theme, Icons, Labels, DownloadRow, AddState, Pick, ListRow, ListNav, DetailState, PartRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, SettingsState, AgentItem, LibraryItem, SearchEntry, CollectorState, CollectedLink }
 
 component RailItem inherits Rectangle {
     in property <string> text;

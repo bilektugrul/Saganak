@@ -433,24 +433,84 @@ fn render_video(a: &AddState<'_>, window: &MinimalSoftwareWindow) {
     a.set_helper_busy(true);
     a.set_helper_progress("7,2 MB / 18,1 MB".into());
     save(window, "add-video-helper.png", 640, 760);
+    render_add_list(a, window);
+    a.set_helper_busy(false);
+    a.set_helper_progress(slint::SharedString::new());
+}
+
+fn render_add_list(a: &AddState<'_>, window: &MinimalSoftwareWindow) {
     a.set_text("https://www.youtube.com/@YouTube/videos".into());
     a.set_probe_state(7);
     a.set_list_title("YouTube - Videos".into());
     a.set_list_info("YouTube · 1000 video".into());
     let qualities: Vec<slint::SharedString> = ["En iyi".into(), "1080p".into(), "Yalnız ses".into()].into();
     a.set_list_qualities(ModelRc::new(VecModel::from(qualities)));
-    a.set_list_entries(picks(&[
-        ("1. We asked Lilly Singh 42 personal questions · 18 dk 36 sn", true),
-        ("2. Every creator in YouTube's GTAVI Livestream! · 1 dk 13 sn", true),
-        ("3. GTAVI Livestream finale in Miami · 1 sa 45 dk", false),
-        ("4. YouTube Recap 2026 · 2 dk 4 sn", true),
-    ]));
-    a.set_list_chosen(3);
+    let titles = [
+        "We asked Lilly Singh 42 personal questions",
+        "Every creator in YouTube's GTAVI Livestream!",
+        "GTAVI Livestream finale in Miami",
+        "YouTube Recap 2026",
+        "[Private video]",
+        "A very long title that goes on and on to show how the row cuts it off at the edge of the card",
+    ];
+    let rows = |first: usize| -> Vec<crate::ListRow> {
+        (first..first + 50)
+            .map(|n| crate::ListRow {
+                index: i32::try_from(n - 1).unwrap_or(0),
+                number: n.to_string().into(),
+                title: titles[n % titles.len()].into(),
+                duration: format!("{} dk {} sn", n % 20 + 1, n % 60).into(),
+                available: n % titles.len() != 4,
+                checked: n % titles.len() != 4 && n % 7 != 0,
+            })
+            .collect()
+    };
+    let nav = |pages: &[i32], current: i32| -> ModelRc<crate::ListNav> {
+        ModelRc::new(VecModel::from(
+            pages
+                .iter()
+                .map(|&p| crate::ListNav {
+                    page: p,
+                    current: p == current,
+                })
+                .collect::<Vec<_>>(),
+        ))
+    };
+    a.set_list_rows(ModelRc::new(VecModel::from(rows(1))));
+    a.set_list_nav(nav(&[0, 1, -1, 19], 0));
+    a.set_list_page(0);
+    a.set_list_page_label("1–50 / 1000+ video".into());
+    a.set_list_page_check(1);
+    a.set_list_chosen_text("857 seçili (20 sayfada)".into());
+    a.set_list_all_label("Yüklenenlerin tümü (1000)".into());
+    a.set_list_more(true);
+    a.set_list_more_text("Listenin ilk 1000 videosu gösteriliyor.".into());
     a.set_list_template("{number} - {title}".into());
-    a.set_list_preview("0001 - We asked Lilly Singh 42 personal questions".into());
+    a.set_list_preview("0001 - Every creator in YouTube's GTAVI Livestream!".into());
     save(window, "add-list.png", 640, 1000);
-    a.set_helper_busy(false);
-    a.set_helper_progress(slint::SharedString::new());
+    a.set_list_rows(ModelRc::new(VecModel::from(rows(101))));
+    a.set_list_nav(nav(&[0, -1, 1, 2, 3, -1, 19], 2));
+    a.set_list_page(2);
+    a.set_list_page_label("101–150 / 1000+ video".into());
+    a.set_list_range("1-20, 45, 60-".into());
+    a.set_list_range_error("“60-x” bir numara ya da aralık değil".into());
+    a.set_list_confirm("1000 ayrı indirme eklenecek. Devam edilsin mi?".into());
+    save(window, "add-list-page3.png", 640, 1100);
+    a.set_list_range("".into());
+    a.set_list_range_error("".into());
+    a.set_list_confirm("".into());
+    a.set_list_rows(ModelRc::new(VecModel::from(rows(1)[..20].to_vec())));
+    a.set_list_nav(nav(&[0], 0));
+    a.set_list_page(0);
+    a.set_list_page_label("1–20 / 20+ video".into());
+    a.set_list_more(false);
+    a.set_list_loading(true);
+    a.set_list_loading_text("Okunuyor: 20+ video".into());
+    a.set_list_all_label("Yüklenenlerin tümü (20)".into());
+    a.set_list_chosen_text("17 seçili".into());
+    save(window, "add-list-loading.png", 640, 1000);
+    save(window, "add-list-narrow.png", 460, 1000);
+    a.set_list_loading(false);
 }
 
 fn render_detail_log(app: &AppWindow, window: &MinimalSoftwareWindow) {

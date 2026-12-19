@@ -1,12 +1,28 @@
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
 import { ListView } from "std-widgets.slint";
-import { Icon, Button, ButtonKind, TextField, CheckRow, Slider, Dropdown, Spinner, Segmented } from "components.slint";
+import { Icon, IconButton, Button, ButtonKind, TextField, CheckRow, Slider, Dropdown, Spinner, Segmented, LinearProgress } from "components.slint";
 
 /// One audio track or subtitle the user can tick.
 export struct Pick {
     text: string,
     checked: bool,
+}
+
+/// A row of the list card's current page; `index` is the entry's place in the whole list.
+export struct ListRow {
+    index: int,
+    number: string,
+    title: string,
+    duration: string,
+    available: bool,
+    checked: bool,
+}
+
+/// A button of the list card's page bar; a `page` of -1 is a gap.
+export struct ListNav {
+    page: int,
+    current: bool,
 }
 
 // What the link check found: 0 nothing yet, 1 checking, 2 error, 3 a file, 4 a stream.
@@ -110,14 +126,38 @@ export global AddState {
     // A playlist or channel (probe-state 7).
     in property <string> list-title;
     in property <string> list-info;
-    in property <[Pick]> list-entries;
-    in property <int> list-chosen;
+    in property <[ListRow]> list-rows;
+    in property <[ListNav]> list-nav;
+    in property <int> list-page;
+    in property <string> list-page-label;
+    in property <int> list-page-check;
+    in property <string> list-chosen-text;
+    in property <string> list-all-label;
+    in property <bool> list-loading;
+    in property <string> list-loading-text;
+    in property <bool> list-more;
+    in property <string> list-more-text;
+    in property <string> list-error;
+    in-out property <string> list-filter;
+    in-out property <bool> list-hide-unavailable;
+    in-out property <string> list-range;
+    in property <string> list-range-error;
+    in property <string> list-confirm;
+    in property <bool> list-confirm-waits;
     in property <[string]> list-qualities;
     in-out property <int> list-quality;
     in-out property <string> list-template;
     in property <string> list-preview;
     callback list-toggle(int, bool);
     callback list-all(bool);
+    callback list-page-checked(bool);
+    callback list-go(int);
+    callback list-filter-edited();
+    callback list-hide-edited();
+    callback list-range-applied();
+    callback list-load-more();
+    callback list-confirm-yes();
+    callback list-confirm-no();
     callback list-template-edited();
     in property <[string]> formats;
     in-out property <int> format;
@@ -348,14 +388,28 @@ component VideoCard inherits Rectangle {
     }
 }
 
-/// A playlist or channel: its videos to tick, how to name them and which quality to take.
+/// A playlist or channel: its videos in pages of 50 to tick, how to name them and which quality to take.
 component ListCard inherits Rectangle {
     border-radius: Theme.radius-medium;
     background: Theme.primary-container;
     height: col.preferred-height;
+    forward-focus: keys;
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.modifiers.control && event.text == Key.PageDown) {
+                AddState.list-go(AddState.list-page + 1);
+                return accept;
+            }
+            if (event.modifiers.control && event.text == Key.PageUp) {
+                AddState.list-go(max(0, AddState.list-page - 1));
+                return accept;
+            }
+            reject
+        }
+    }
     col := VerticalLayout {
         padding: 16px;
-        spacing: 6px;
+        spacing: 8px;
         HorizontalLayout {
             spacing: 10px;
             Icon { source: Icons.list; colorize: Theme.on-primary-container; y: 2px; }
@@ -365,7 +419,7 @@ component ListCard inherits Rectangle {
                 color: Theme.on-primary-container;
                 font-size: Type.title-small;
                 font-weight: Type.medium;
-                wrap: word-wrap;
+                overflow: elide;
             }
         }
         Text {
@@ -373,30 +427,206 @@ component ListCard inherits Rectangle {
             color: Theme.on-primary-container;
             font-size: Type.body-medium;
         }
+        TextField {
+            label: @tr("Search in the list");
+            text <=> AddState.list-filter;
+            edited => { AddState.list-filter-edited(); }
+        }
+        HorizontalLayout {
+            spacing: 4px;
+            alignment: start;
+            CheckRow {
+                text: @tr("This page");
+                content: Theme.on-primary-container;
+                checked: AddState.list-page-check == 2;
+                partial: AddState.list-page-check == 1;
+                toggled(v) => { AddState.list-page-checked(AddState.list-page-check != 2); }
+            }
+            Button { text: AddState.list-all-label; clicked => { AddState.list-all(true); } }
+            Button { text: @tr("None"); clicked => { AddState.list-all(false); } }
+        }
+        CheckRow {
+            text: @tr("Hide unavailable");
+            content: Theme.on-primary-container;
+            checked <=> AddState.list-hide-unavailable;
+            toggled => { AddState.list-hide-edited(); }
+        }
         HorizontalLayout {
             spacing: 8px;
+            TextField {
+                horizontal-stretch: 1;
+                label: @tr("Pick by number");
+                placeholder: "1-20, 45, 60-";
+                text <=> AddState.list-range;
+                error: AddState.list-range-error != "";
+                supporting: AddState.list-range-error;
+                accepted => { AddState.list-range-applied(); }
+            }
+            Button {
+                y: 4px;
+                text: @tr("Pick");
+                clicked => { AddState.list-range-applied(); }
+            }
+        }
+        Rectangle {
+            height: min(12, max(6, AddState.list-rows.length)) * 40px + 4px;
+            border-radius: 8px;
+            background: Theme.surface;
+            clip: true;
+            ListView {
+                for r in AddState.list-rows: HorizontalLayout {
+                    height: 40px;
+                    padding-right: 12px;
+                    spacing: 8px;
+                    CheckRow {
+                        width: 40px;
+                        horizontal-stretch: 0;
+                        checked: r.checked;
+                        enabled: r.available;
+                        accessible-label: r.number + ". " + r.title + (r.duration != "" ? ", " + r.duration : "") + (r.available ? "" : ", " + @tr("unavailable"));
+                        toggled(v) => { AddState.list-toggle(r.index, v); }
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        min-width: 0;
+                        text: r.number + ". " + r.title;
+                        color: r.available ? Theme.on-surface : Theme.on-surface.with-alpha(0.38);
+                        font-size: Type.body-medium;
+                        horizontal-alignment: left;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        accessible-role: none;
+                        TouchArea {
+                            enabled: r.available;
+                            mouse-cursor: pointer;
+                            clicked => { AddState.list-toggle(r.index, !r.checked); }
+                        }
+                    }
+                    Text {
+                        text: r.duration;
+                        color: Theme.on-surface-variant;
+                        font-size: Type.body-small;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+            if AddState.list-rows.length == 0: Text {
+                text: AddState.list-loading ? @tr("Reading the list…") : @tr("No videos");
+                color: Theme.on-surface-variant;
+                font-size: Type.body-medium;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+        HorizontalLayout {
+            spacing: 2px;
+            IconButton {
+                icon: Icons.chevron-left;
+                tooltip: @tr("Previous page");
+                enabled: AddState.list-page > 0;
+                tint: Theme.on-primary-container;
+                clicked => { AddState.list-go(AddState.list-page - 1); }
+            }
+            for n in AddState.list-nav: Rectangle {
+                width: n.page < 0 ? 20px : 36px;
+                height: 48px;
+                accessible-role: button;
+                accessible-label: n.page < 0 ? "" : @tr("Page {}", n.page + 1);
+                accessible-checked: n.current;
+                if n.page < 0: Text {
+                    text: "…";
+                    color: Theme.on-primary-container;
+                    vertical-alignment: center;
+                }
+                if n.page >= 0: Rectangle {
+                    width: 32px;
+                    height: 32px;
+                    border-radius: 16px;
+                    background: n.current ? Theme.primary : (page-touch.has-hover ? Theme.on-primary-container.with-alpha(0.08) : transparent);
+                    Text {
+                        text: n.page + 1;
+                        color: n.current ? Theme.on-primary : Theme.on-primary-container;
+                        font-size: Type.label-large;
+                    }
+                    page-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { AddState.list-go(n.page); }
+                    }
+                }
+            }
+            IconButton {
+                icon: Icons.chevron-right;
+                tooltip: @tr("Next page");
+                enabled: AddState.list-page + 1 < AddState.list-nav.length && AddState.list-nav[AddState.list-nav.length - 1].page > AddState.list-page;
+                tint: Theme.on-primary-container;
+                clicked => { AddState.list-go(AddState.list-page + 1); }
+            }
             Text {
                 horizontal-stretch: 1;
-                text: @tr("{n} chosen" | "{n} chosen" % AddState.list-chosen);
+                text: AddState.list-page-label;
+                color: Theme.on-primary-container;
+                font-size: Type.body-small;
+                vertical-alignment: center;
+            }
+            Text {
+                text: AddState.list-chosen-text;
                 color: Theme.on-primary-container;
                 font-size: Type.label-large;
                 font-weight: Type.medium;
                 vertical-alignment: center;
             }
-            Button { text: @tr("All"); clicked => { AddState.list-all(true); } }
-            Button { text: @tr("None"); clicked => { AddState.list-all(false); } }
         }
-        Rectangle {
-            height: min(260px, AddState.list-entries.length * 40px + 4px);
+        if AddState.list-loading: VerticalLayout {
+            spacing: 4px;
+            LinearProgress { indeterminate: true; }
+            Text {
+                text: AddState.list-loading-text;
+                color: Theme.on-primary-container;
+                font-size: Type.body-small;
+            }
+        }
+        if !AddState.list-loading && AddState.list-more: HorizontalLayout {
+            spacing: 8px;
+            Text {
+                horizontal-stretch: 1;
+                text: AddState.list-more-text;
+                color: Theme.on-primary-container;
+                font-size: Type.body-small;
+                vertical-alignment: center;
+                wrap: word-wrap;
+            }
+            Button { text: @tr("Load more"); clicked => { AddState.list-load-more(); } }
+        }
+        if AddState.list-error != "": Text {
+            text: AddState.list-error;
+            color: Theme.error;
+            font-size: Type.body-small;
+            wrap: word-wrap;
+        }
+        if AddState.list-confirm != "": Rectangle {
             border-radius: 8px;
             background: Theme.surface;
-            clip: true;
-            ListView {
-                for e[i] in AddState.list-entries: CheckRow {
-                    height: 40px;
-                    text: e.text;
-                    checked: e.checked;
-                    toggled(v) => { AddState.list-toggle(i, v); }
+            height: confirm.preferred-height;
+            confirm := HorizontalLayout {
+                padding: 8px;
+                padding-left: 12px;
+                spacing: 8px;
+                Text {
+                    horizontal-stretch: 1;
+                    text: AddState.list-confirm;
+                    color: Theme.on-surface;
+                    font-size: Type.body-medium;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                }
+                Button {
+                    text: AddState.list-confirm-waits ? @tr("Wait for the rest") : @tr("Cancel");
+                    clicked => { AddState.list-confirm-no(); }
+                }
+                Button {
+                    kind: ButtonKind.filled;
+                    text: @tr("Add now");
+                    clicked => { AddState.list-confirm-yes(); }
                 }
             }
         }

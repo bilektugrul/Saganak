@@ -761,6 +761,16 @@ impl Presenter {
             .list_toggle(usize::try_from(i).unwrap_or(0), v));
         bind!(a, on, on_list_all, |p, v: bool| p.adding.list_all(v));
         bind!(a, on, on_list_template_edited, |p| p.adding.list_template_edited());
+        bind!(a, on, on_list_page_checked, |p, v: bool| p.adding.list_page_checked(v));
+        bind!(a, on, on_list_go, |p, i: i32| p
+            .adding
+            .list_go(usize::try_from(i).unwrap_or(0)));
+        bind!(a, on, on_list_filter_edited, |p| p.adding.list_filter_edited());
+        bind!(a, on, on_list_hide_edited, |p| p.adding.list_hide_edited());
+        bind!(a, on, on_list_range_applied, |p| p.adding.list_range_applied());
+        bind!(a, on, on_list_load_more, |p| p.adding.list_load_more());
+        bind!(a, on, on_list_confirm_yes, |p| p.adding.list_confirm(true));
+        bind!(a, on, on_list_confirm_no, |p| p.adding.list_confirm(false));
         bind!(a, on, on_diagnose, |p| {
             if let Some((url, options)) = p.adding.probe_target() {
                 p.open_diagnose(url, options);
