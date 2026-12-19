@@ -16,12 +16,33 @@ android {
         if (!providers.gradleProperty("saganak.release").isPresent) ndk { abiFilters += "arm64-v8a" }
     }
 
+    val keystore = System.getenv("SAGANAK_KEYSTORE")?.let(::file)?.takeIf { it.exists() }
+    signingConfigs {
+        if (keystore != null) {
+            create("ci") {
+                storeFile = keystore
+                storePassword = System.getenv("SAGANAK_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("SAGANAK_KEY_ALIAS")
+                keyPassword = System.getenv("SAGANAK_KEY_PASSWORD")
+            }
+        }
+    }
+
+    splits {
+        abi {
+            isEnable = providers.gradleProperty("saganak.release").isPresent
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = true
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (keystore != null) "ci" else "debug")
         }
     }
 

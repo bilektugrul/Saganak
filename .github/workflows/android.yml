@@ -1,0 +1,76 @@
+name: Android
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+env:
+  NDK_VERSION: 25.2.9519653
+
+jobs:
+  android:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the Rust toolchain
+        run: |
+          rustup toolchain install
+          cargo install cargo-ndk --locked
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build clang libclang-dev
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
+          ndk="$ANDROID_HOME/ndk/$NDK_VERSION"
+          sysroot="$ndk/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
+          {
+            echo "ANDROID_NDK_HOME=$ndk"
+            echo "BINDGEN_EXTRA_CLANG_ARGS_aarch64-linux-android=--sysroot=$sysroot -isystem $sysroot/usr/include/aarch64-linux-android"
+            echo "BINDGEN_EXTRA_CLANG_ARGS_armv7-linux-androideabi=--sysroot=$sysroot -isystem $sysroot/usr/include/arm-linux-androideabi"
+            echo "BINDGEN_EXTRA_CLANG_ARGS_x86_64-linux-android=--sysroot=$sysroot -isystem $sysroot/usr/include/x86_64-linux-android"
+          } >> "$GITHUB_ENV"
+      - name: Prepare the signing key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+        run: |
+          if [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            echo "SAGANAK_KEYSTORE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No ANDROID_KEYSTORE secret; the APKs are signed with a throwaway key and won't update an installed Sağanak."
+          fi
+      - name: Build
+        working-directory: android
+        env:
+          SAGANAK_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SAGANAK_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          SAGANAK_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew :app:assembleRelease -Psaganak.release --console=plain
+      - name: Name the APKs
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          out=android/app/build/outputs/apk/release
+          mkdir -p target/apk
+          cp "$out/app-universal-release.apk" "target/apk/Saganak-$version.apk"
+          cp "$out/app-arm64-v8a-release.apk" "target/apk/Saganak-$version-arm64.apk"
+          cp "$out/app-armeabi-v7a-release.apk" "target/apk/Saganak-$version-armv7.apk"
+          cp "$out/app-x86_64-release.apk" "target/apk/Saganak-$version-x86_64.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: target/apk/*.apk
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" target/apk/*.apk --clobber
