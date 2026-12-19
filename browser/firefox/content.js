@@ -736,7 +736,7 @@
     const res = await browser.runtime.sendMessage({
       type: "overlay-download", url: row.url, variant: row.variant || null, kind: mediaKind(el), page: location.href,
       title: document.title, audio: tracks.audio ? tracks.audio() : null, subtitles: tracks.subtitles ? tracks.subtitles() : null,
-      output: row.output || null, poster: info.poster || null, duration: info.duration || 0,
+      output: row.output || null, poster: info.poster || null, duration: info.duration || 0, ytdlp: row.ytdlp == null ? null : row.ytdlp,
     }).catch((err) => ({ via: "none", error: String(err) }));
     box.text.textContent = res.via === "saganak" ? i18n("sentToApp")
       : res.via === "firefox" ? i18n("fallbackFirefox")

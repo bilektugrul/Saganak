@@ -810,6 +810,7 @@ const UNRESOLVED = i18n("errUnresolved");
 
 /** Sends the real source (the chosen quality, if any) of the item whose button was pressed to Sağanak. */
 async function overlayDownload(tabId, msg) {
+  if (msg.ytdlp != null) return ytdlpDownload(msg.page, msg.ytdlp);
   const t = tabState(tabId);
   const item = overlayItem(t, msg.url, msg.kind, msg.page, msg.duration);
   if (!item) return { via: "none", error: UNRESOLVED };
@@ -1001,6 +1002,18 @@ async function overlayOptions(tabId, msg) {
       });
     }
   });
+  if (!android && !rows.some((r) => !r.unresolved && r.kind !== "image") && isVideoSite(msg.page)) {
+    const offer = await videoOffer(msg.page);
+    if (offer && offer.rows.length) {
+      return {
+        title: offer.title || t.title || msg.title || "", host: hostOf(msg.page), duration: offer.duration || duration, poster,
+        rows: offer.rows, tracks: null, formats: [...new Set(offer.rows.map((r) => r.container))], canPage: true, canClip: false,
+      };
+    }
+    if (offer && offer.error) {
+      for (const r of rows) if (r.unresolved) r.quality = offer.error;
+    }
+  }
   const videos = rows.filter((r) => r.kind === "video" && !r.unresolved);
   const best = videos.slice().sort((a, b) => (b.height || 0) - (a.height || 0) || (b.bandwidth || 0) - (a.bandwidth || 0))[0]
     || rows.find((r) => r.kind === "audio" && !r.unresolved) || rows.find((r) => !r.unresolved) || null;
@@ -1025,6 +1038,68 @@ async function overlayOptions(tabId, msg) {
     title: t.title || msg.title || "", host: hostOf(msg.page), duration, poster, rows, tracks, formats,
     canPage: !android, canClip: !android && !!source && source.kind === "video" && duration > 0,
   };
+}
+
+// --- Video sites read with yt-dlp in the app ---
+
+const VIDEO_SITES = [
+  "youtube.com", "youtu.be", "youtube-nocookie.com", "vimeo.com", "twitch.tv", "x.com", "twitter.com", "tiktok.com",
+  "facebook.com", "fb.watch", "instagram.com", "dailymotion.com", "dai.ly", "reddit.com", "soundcloud.com", "bilibili.com",
+  "rumble.com", "kick.com", "streamable.com", "bandcamp.com", "nicovideo.jp", "vk.com", "ok.ru", "bitchute.com", "odysee.com",
+  "mixcloud.com", "threads.net", "bsky.app", "pinterest.com", "9gag.com",
+];
+const OFFER_TTL = 5 * 60 * 1000;
+const offers = new Map();
+
+function isVideoSite(url) {
+  let host;
+  try {
+    host = new URL(url).hostname.toLowerCase();
+  } catch (e) {
+    return false;
+  }
+  return VIDEO_SITES.some((s) => host === s || host.endsWith(`.${s}`));
+}
+
+/** The qualities the app's yt-dlp finds on the page, as menu rows; `{ error }` when it can't read it. Kept a few minutes. */
+function videoOffer(page) {
+  const known = offers.get(page);
+  if (known && Date.now() - known.at < OFFER_TTL) return known.offer;
+  const offer = (async () => {
+    try {
+      const cookies = await cookieHeader(page, page);
+      const res = await browser.runtime.sendNativeMessage(NATIVE_HOST, { type: "videoFormats", url: page, cookies });
+      if (!res || !res.ok || !res.video) {
+        offers.delete(page);
+        const error = res && res.error;
+        return { rows: [], error: error === "ytdlp" ? i18n("ovNeedsYtdlp") : error || null };
+      }
+      const rows = res.video.qualities.map((q, i) => {
+        const parts = q.label.split(" · ");
+        return {
+          member: 0, kind: q.audioOnly ? "audio" : "video", url: page, ytdlp: i, best: i === 0,
+          quality: parts[0], detail: parts.slice(1).join(" · ") || null, container: (q.ext || "").toUpperCase() || null,
+          size: 0, estimated: true,
+        };
+      });
+      return { rows, title: res.video.title, duration: res.video.duration || 0 };
+    } catch (e) {
+      offers.delete(page);
+      return { rows: [], error: null };
+    }
+  })();
+  offers.set(page, { at: Date.now(), offer });
+  return offer;
+}
+
+async function ytdlpDownload(page, quality) {
+  try {
+    const cookies = await cookieHeader(page, page);
+    const res = await browser.runtime.sendNativeMessage(NATIVE_HOST, { type: "videoDownload", url: page, quality, cookies });
+    return res && res.ok ? { via: "saganak" } : { via: "none", error: (res && res.error) || i18n("downloadFailed") };
+  } catch (e) {
+    return { via: "none", error: String(e.message || e) };
+  }
 }
 
 // --- Context menu ---

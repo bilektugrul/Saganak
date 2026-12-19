@@ -575,5 +575,8 @@
   },
   "featuredOnPage": {
     "message": "Bu sayfadaki video"
+  },
+  "ovNeedsYtdlp": {
+    "message": "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
   }
 }
