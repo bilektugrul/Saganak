@@ -221,7 +221,8 @@ pub(super) fn found(page: Result<Page, ExtractError>) -> Found {
     match page {
         Ok(Page::Video(v)) if v.formats.iter().any(usable) => Found::Video(v),
         Ok(Page::Video(_)) => Found::VideoFailed(ExtractError::Drm),
-        Ok(Page::Playlist(_)) => Found::VideoFailed(ExtractError::Other("playlist".into())),
+        Ok(Page::Playlist(list)) if list.entries.is_empty() => Found::VideoFailed(ExtractError::Unavailable),
+        Ok(Page::Playlist(list)) => Found::Playlist(list),
         Err(e) => Found::VideoFailed(e),
     }
 }

@@ -19,6 +19,7 @@ use saganak_stream::{Stream, VideoOption};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 mod output;
+mod playlist;
 mod video;
 mod zip;
 
@@ -38,6 +39,8 @@ enum Found {
     VideoFailed(saganak_ytdlp::ExtractError),
     /// A video page, but yt-dlp isn't installed.
     NeedsYtdlp,
+    /// A playlist or channel read with yt-dlp.
+    Playlist(saganak_ytdlp::Playlist),
 }
 
 /// A download offered from outside the window: the browser extension or a dropped link.
@@ -105,6 +108,9 @@ struct State {
     video: Option<saganak_ytdlp::VideoInfo>,
     video_choices: Vec<video::Choice>,
     video_pick: usize,
+    /// A playlist or channel, and which of its videos are ticked.
+    playlist: Option<saganak_ytdlp::Playlist>,
+    list_checked: Vec<bool>,
 }
 
 impl Default for State {
@@ -134,6 +140,8 @@ impl Default for State {
             video: None,
             video_choices: Vec::new(),
             video_pick: 0,
+            playlist: None,
+            list_checked: Vec::new(),
         }
     }
 }
@@ -301,6 +309,8 @@ impl AddView {
         s.refresh_for = None;
         s.video = None;
         s.video_choices.clear();
+        s.playlist = None;
+        s.list_checked.clear();
     }
 
     fn links(&self) -> Vec<String> {
@@ -418,7 +428,7 @@ impl AddView {
         let video_site = saganak_ytdlp::is_video_site(&url);
         self.rt.spawn(async move {
             let found = if video_site && has_ytdlp {
-                video::found(service.probe_page(&url, false).await)
+                video::found(service.probe_page(&url, saganak_ytdlp::is_list_url(&url)).await)
             } else if video_site {
                 Found::NeedsYtdlp
             } else {
@@ -505,6 +515,10 @@ impl AddView {
                 a.set_probe_state(2);
             }
             Found::NeedsYtdlp => a.set_probe_state(6),
+            Found::Playlist(list) => {
+                self.show_playlist(&a, list);
+                a.set_probe_state(7);
+            }
             Found::Stream(p, stream) => {
                 self.take_identity(&a, &p);
                 self.show_stream(&a, &stream, decimal);
@@ -808,9 +822,22 @@ impl AddView {
         let Some(w) = self.window.upgrade() else { return };
         let form = self.form(&w);
         let settings = self.settings();
-        let downloads = {
+        let items = self.list_items(&w.global::<AddState>());
+        let downloads = if items.is_empty() {
             let s = self.state.borrow();
             form.downloads(&settings, s.probe.as_ref(), s.stream.as_ref(), now_ms())
+        } else {
+            items
+                .into_iter()
+                .flat_map(|(url, name, page)| {
+                    let mut one = form.clone();
+                    one.text = url;
+                    one.file_name = name;
+                    one.name_edited = true;
+                    one.page = Some(page);
+                    one.downloads(&settings, None, None, now_ms())
+                })
+                .collect()
         };
         if downloads.is_empty() {
             return;

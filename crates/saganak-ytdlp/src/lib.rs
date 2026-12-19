@@ -58,8 +58,41 @@ pub fn is_video_site(url: &str) -> bool {
         .any(|site| host == *site || host.ends_with(&format!(".{site}")))
 }
 
+/// Whether `url` names a list of videos (a playlist, channel or showcase) rather than one video; a video address
+/// that also names its playlist counts as the video.
+pub fn is_list_url(url: &str) -> bool {
+    if !is_video_site(url) {
+        return false;
+    }
+    let rest = url.split_once("://").map_or(url, |(_, r)| r);
+    let (path, query) = rest.split_once('?').unwrap_or((rest, ""));
+    let path = path.split_once('/').map_or("", |(_, p)| p).to_ascii_lowercase();
+    let has = |key: &str| query.split('&').any(|kv| kv.split('=').next() == Some(key));
+    if has("v") || path.starts_with("watch") || path.starts_with("shorts/") {
+        return false;
+    }
+    path.starts_with("playlist")
+        || path.starts_with('@')
+        || ["channel/", "c/", "user/", "showcase/", "album/"]
+            .iter()
+            .any(|p| path.starts_with(p))
+        || path.contains("/playlist")
+        || path.contains("/videos")
+        || has("list")
+}
+
 #[cfg(test)]
 mod site_tests {
+    #[test]
+    fn tells_lists_from_videos() {
+        assert!(super::is_list_url("https://www.youtube.com/playlist?list=PL1"));
+        assert!(super::is_list_url("https://www.youtube.com/@channel/videos"));
+        assert!(super::is_list_url("https://vimeo.com/showcase/123"));
+        assert!(!super::is_list_url("https://www.youtube.com/watch?v=x&list=PL1"));
+        assert!(!super::is_list_url("https://youtu.be/x"));
+        assert!(!super::is_list_url("https://example.com/playlist"));
+    }
+
     #[test]
     fn knows_video_sites_by_host() {
         assert!(super::is_video_site("https://www.youtube.com/watch?v=x"));

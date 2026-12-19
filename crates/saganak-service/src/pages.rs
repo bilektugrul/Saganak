@@ -143,6 +143,20 @@ impl Inner {
                 .is_some_and(|f| f.source == saganak_helpers::Source::Own)
     }
 
+    /// What to pick for a list entry whose formats weren't read when it was added: `source.height` caps the height,
+    /// a `vcodec` of "audio" asks for sound alone.
+    fn list_preference(&self, source: &PageSource) -> Preference {
+        let settings = self.settings();
+        let audio_only = source.vcodec.as_deref() == Some("audio");
+        Preference {
+            max_height: source.height.filter(|h| *h > 0),
+            compatible: settings.video_compatible,
+            audio_language: Some(settings.video_audio_language.trim().to_owned()).filter(|l| !l.is_empty()),
+            can_mux: self.platform.ffmpeg().is_some(),
+            audio_only,
+        }
+    }
+
     /// The stream for a download made from a video page, read anew, and the request options its formats need.
     pub(crate) async fn page_stream(&self, d: &Download) -> Result<(Stream, RequestOptions), DownloadError> {
         let source = d
@@ -158,13 +172,20 @@ impl Inner {
             code: 0,
             message: "the chosen format is no longer offered".into(),
         };
-        let video =
-            find_again(&info, &source.video, source.height, source.vcodec.as_deref()).ok_or_else(unavailable)?;
-        let audio = source
-            .audio
-            .iter()
-            .map(|id| find_again(&info, id, None, None).ok_or_else(unavailable))
-            .collect::<Result<Vec<_>, _>>()?;
+        let (video, audio) = if source.video.is_empty() {
+            let pref = self.list_preference(source);
+            let picked = saganak_ytdlp::choose::choose(&info, &pref).ok_or_else(unavailable)?;
+            (picked.main, picked.audio)
+        } else {
+            let video =
+                find_again(&info, &source.video, source.height, source.vcodec.as_deref()).ok_or_else(unavailable)?;
+            let audio = source
+                .audio
+                .iter()
+                .map(|id| find_again(&info, id, None, None).ok_or_else(unavailable))
+                .collect::<Result<Vec<_>, _>>()?;
+            (video, audio)
+        };
         let mut headers: BTreeMap<String, String> = BTreeMap::new();
         for f in std::iter::once(video).chain(audio.iter().copied()) {
             headers.extend(f.headers.clone());

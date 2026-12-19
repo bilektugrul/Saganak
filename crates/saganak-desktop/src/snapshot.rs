@@ -433,6 +433,22 @@ fn render_video(a: &AddState<'_>, window: &MinimalSoftwareWindow) {
     a.set_helper_busy(true);
     a.set_helper_progress("7,2 MB / 18,1 MB".into());
     save(window, "add-video-helper.png", 640, 760);
+    a.set_text("https://www.youtube.com/@YouTube/videos".into());
+    a.set_probe_state(7);
+    a.set_list_title("YouTube - Videos".into());
+    a.set_list_info("YouTube · 1000 video".into());
+    let qualities: Vec<slint::SharedString> = ["En iyi".into(), "1080p".into(), "Yalnız ses".into()].into();
+    a.set_list_qualities(ModelRc::new(VecModel::from(qualities)));
+    a.set_list_entries(picks(&[
+        ("1. We asked Lilly Singh 42 personal questions · 18 dk 36 sn", true),
+        ("2. Every creator in YouTube's GTAVI Livestream! · 1 dk 13 sn", true),
+        ("3. GTAVI Livestream finale in Miami · 1 sa 45 dk", false),
+        ("4. YouTube Recap 2026 · 2 dk 4 sn", true),
+    ]));
+    a.set_list_chosen(3);
+    a.set_list_template("{number} - {title}".into());
+    a.set_list_preview("0001 - We asked Lilly Singh 42 personal questions".into());
+    save(window, "add-list.png", 640, 1000);
     a.set_helper_busy(false);
     a.set_helper_progress(slint::SharedString::new());
 }

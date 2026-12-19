@@ -3219,3 +3219,37 @@ msgstr "Kuruluyor…"
 msgctxt "HelperCard"
 msgid "Install yt-dlp"
 msgstr "yt-dlp'yi kur"
+
+msgctxt "ListCard"
+msgid "Playlist"
+msgstr "Oynatma listesi"
+
+msgctxt "ListCard"
+msgid "{n} chosen"
+msgid_plural "{n} chosen"
+msgstr[0] "{n} seçili"
+msgstr[1] "{n} seçili"
+
+msgctxt "ListCard"
+msgid "All"
+msgstr "Tümü"
+
+msgctxt "ListCard"
+msgid "None"
+msgstr "Hiçbiri"
+
+msgctxt "ListCard"
+msgid "Each video becomes its own download; its quality is chosen when it starts."
+msgstr "Her video ayrı bir indirme olur; kalitesi indirme başlarken seçilir."
+
+msgctxt "AddDialog"
+msgid "File names"
+msgstr "Dosya adları"
+
+msgctxt "AddDialog"
+msgid "For example: {}"
+msgstr "Örnek: {}"
+
+msgctxt "AddDialog"
+msgid "{{number}}, {{title}}, {{channel}}, {{playlist}} and {{id}} are filled in"
+msgstr "{{number}}, {{title}}, {{channel}}, {{playlist}} ve {{id}} doldurulur"

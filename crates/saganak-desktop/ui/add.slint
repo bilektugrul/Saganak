@@ -107,6 +107,18 @@ export global AddState {
     in property <string> helper-progress;
     callback video-quality-picked();
     callback install-ytdlp();
+    // A playlist or channel (probe-state 7).
+    in property <string> list-title;
+    in property <string> list-info;
+    in property <[Pick]> list-entries;
+    in property <int> list-chosen;
+    in property <[string]> list-qualities;
+    in-out property <int> list-quality;
+    in-out property <string> list-template;
+    in property <string> list-preview;
+    callback list-toggle(int, bool);
+    callback list-all(bool);
+    callback list-template-edited();
     in property <[string]> formats;
     in-out property <int> format;
     in property <bool> format-audio;
@@ -332,6 +344,70 @@ component VideoCard inherits Rectangle {
             text: @tr("Embedding subtitles needs ffmpeg.");
             color: Theme.on-primary-container;
             font-size: Type.body-small;
+        }
+    }
+}
+
+/// A playlist or channel: its videos to tick, how to name them and which quality to take.
+component ListCard inherits Rectangle {
+    border-radius: Theme.radius-medium;
+    background: Theme.primary-container;
+    height: col.preferred-height;
+    col := VerticalLayout {
+        padding: 16px;
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 10px;
+            Icon { source: Icons.list; colorize: Theme.on-primary-container; y: 2px; }
+            Text {
+                horizontal-stretch: 1;
+                text: AddState.list-title != "" ? AddState.list-title : @tr("Playlist");
+                color: Theme.on-primary-container;
+                font-size: Type.title-small;
+                font-weight: Type.medium;
+                wrap: word-wrap;
+            }
+        }
+        Text {
+            text: AddState.list-info;
+            color: Theme.on-primary-container;
+            font-size: Type.body-medium;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Text {
+                horizontal-stretch: 1;
+                text: @tr("{n} chosen" | "{n} chosen" % AddState.list-chosen);
+                color: Theme.on-primary-container;
+                font-size: Type.label-large;
+                font-weight: Type.medium;
+                vertical-alignment: center;
+            }
+            Button { text: @tr("All"); clicked => { AddState.list-all(true); } }
+            Button { text: @tr("None"); clicked => { AddState.list-all(false); } }
+        }
+        Rectangle {
+            height: min(260px, AddState.list-entries.length * 40px + 4px);
+            border-radius: 8px;
+            background: Theme.surface;
+            clip: true;
+            Flickable {
+                content-height: picks.preferred-height;
+                picks := VerticalLayout {
+                    padding: 2px;
+                    for e[i] in AddState.list-entries: CheckRow {
+                        text: e.text;
+                        checked: e.checked;
+                        toggled(v) => { AddState.list-toggle(i, v); }
+                    }
+                }
+            }
+        }
+        Text {
+            text: @tr("Each video becomes its own download; its quality is chosen when it starts.");
+            color: Theme.on-primary-container;
+            font-size: Type.body-small;
+            wrap: word-wrap;
         }
     }
 }
@@ -735,7 +811,20 @@ export component AddDialog inherits Rectangle {
                     picked => { AddState.video-quality-picked(); }
                 }
                 if AddState.link-count == 1 && AddState.probe-state == 6: HelperCard { }
-                if AddState.link-count == 1: TextField {
+                if AddState.link-count == 1 && AddState.probe-state == 7: ListCard { }
+                if AddState.link-count == 1 && AddState.probe-state == 7: Dropdown {
+                    label: @tr("Quality");
+                    options: AddState.list-qualities;
+                    current <=> AddState.list-quality;
+                }
+                if AddState.link-count == 1 && AddState.probe-state == 7: TextField {
+                    label: @tr("File names");
+                    text <=> AddState.list-template;
+                    supporting: AddState.list-preview != "" ? @tr("For example: {}", AddState.list-preview)
+                        : @tr("{{number}}, {{title}}, {{channel}}, {{playlist}} and {{id}} are filled in");
+                    edited => { AddState.list-template-edited(); }
+                }
+                if AddState.link-count == 1 && AddState.probe-state != 7: TextField {
                     label: @tr("File name");
                     text <=> AddState.file-name;
                     edited => { AddState.name-edited(); }
