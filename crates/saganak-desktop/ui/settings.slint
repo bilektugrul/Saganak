@@ -1,6 +1,6 @@
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, IconButton, Button, ButtonKind, Slider, TextField, StateLayer, Dropdown, Segmented, CheckRow, Spinner, LinearProgress } from "components.slint";
+import { Icon, IconButton, Button, ButtonKind, Slider, TextField, SearchField, StateLayer, Dropdown, Segmented, CheckRow, Spinner, LinearProgress } from "components.slint";
 import { ListView } from "std-widgets.slint";
 import { BrowserRows, ExtensionState } from "extension_offer.slint";
 
@@ -507,7 +507,7 @@ global SettingsIndex {
         { category: Cat.browser, title: @tr("Extension page"), keywords: "extension install eklenti kur sayfa" },
         { category: Cat.browser, title: @tr("Offer the extension at start"), keywords: "extension offer start eklenti öneri açılış" },
         { category: Cat.browser, title: @tr("Scan again"), keywords: "browser scan tarayıcı tara yeniden" },
-        { category: Cat.remote, title: @tr("Remote control"), keywords: "remote api phone uzaktan telefon kontrol" },
+        { category: Cat.remote, title: @tr("Remote Control"), keywords: "remote api phone uzaktan telefon kontrol" },
         { category: Cat.about, title: @tr("Source code"), keywords: "about github version hakkında sürüm kaynak" },
         { category: Cat.about, title: @tr("Open-source libraries"), keywords: "license libraries lisans kütüphane" },
     ];
@@ -1483,7 +1483,7 @@ component Dns inherits VerticalLayout {
 component Remote inherits VerticalLayout {
     spacing: 14px;
     ToggleRow {
-        title: @tr("Remote control");
+        title: @tr("Remote Control");
         description: @tr("Control downloads from a phone or another computer on the same network: open the address in a browser and enter the code. Programs can use the same address as an API.");
         checked: SettingsState.remote-control;
         toggled(v) => { SettingsState.set-bool("remote-control", v); }
@@ -1817,19 +1817,19 @@ export component SettingsPane inherits Rectangle {
         if (i == Cat.regional) { return @tr("Regional"); }
         if (i == Cat.notifications) { return @tr("Notifications"); }
         if (i == Cat.downloads) { return @tr("Downloads"); }
-        if (i == Cat.speed) { return @tr("Speed and connections"); }
-        if (i == Cat.files) { return @tr("Files and folders"); }
+        if (i == Cat.speed) { return @tr("Speed and Connections"); }
+        if (i == Cat.files) { return @tr("Files and Folders"); }
         if (i == Cat.deleting) { return @tr("Deleting"); }
         if (i == Cat.streams) { return @tr("Streams"); }
-        if (i == Cat.video) { return @tr("Video preferences"); }
+        if (i == Cat.video) { return @tr("Video Preferences"); }
         if (i == Cat.ytdlp) { return "yt-dlp"; }
         if (i == Cat.connection) { return @tr("Connection"); }
         if (i == Cat.proxy) { return @tr("Proxy"); }
         if (i == Cat.dns) { return @tr("DNS"); }
-        if (i == Cat.site-rules) { return @tr("Site rules"); }
-        if (i == Cat.servers) { return @tr("Server limits"); }
-        if (i == Cat.browser) { return @tr("Browser extension"); }
-        if (i == Cat.remote) { return @tr("Remote control"); }
+        if (i == Cat.site-rules) { return @tr("Site Rules"); }
+        if (i == Cat.servers) { return @tr("Server Limits"); }
+        if (i == Cat.browser) { return @tr("Browser Extension"); }
+        if (i == Cat.remote) { return @tr("Remote Control"); }
         return @tr("About");
     }
     pure function icon(i: int) -> image {
@@ -1864,8 +1864,8 @@ export component SettingsPane inherits Rectangle {
             HorizontalLayout {
                 padding-left: 12px;
                 padding-right: 12px;
-                padding-bottom: 8px;
-                TextField {
+                padding-bottom: 12px;
+                SearchField {
                     placeholder: @tr("Search settings");
                     text: SettingsState.search-text;
                     edited(t) => {
@@ -1916,7 +1916,7 @@ export component SettingsPane inherits Rectangle {
                         { title: @tr("Downloading"), from: Cat.downloads, to: Cat.streams },
                         { title: @tr("Video"), from: Cat.video, to: Cat.ytdlp },
                         { title: @tr("Network"), from: Cat.connection, to: Cat.servers },
-                        { title: @tr("Browser and devices"), from: Cat.browser, to: Cat.remote },
+                        { title: @tr("Browser and Devices"), from: Cat.browser, to: Cat.remote },
                         { title: "", from: Cat.about, to: Cat.about },
                     ]: VerticalLayout {
                         spacing: 2px;

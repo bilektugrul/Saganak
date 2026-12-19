@@ -1729,7 +1729,7 @@ msgid "Changes nothing yet"
 msgstr "Henüz bir şeyi değiştirmiyor"
 
 msgctxt "SettingsIndex"
-msgid "Site rules"
+msgid "Site Rules"
 msgstr "Site Kuralları"
 
 msgctxt "SettingsIndex"
@@ -2293,7 +2293,7 @@ msgid "Downloading subtitles"
 msgstr "Altyazılar indiriliyor"
 
 msgctxt "SettingsIndex"
-msgid "Server limits"
+msgid "Server Limits"
 msgstr "Sunucu Sınırları"
 
 msgctxt "ServerCard"
@@ -2739,7 +2739,7 @@ msgid "The proxy is picked per address by this script"
 msgstr "Vekil sunucu her adres için bu betikle seçilir"
 
 msgctxt "Remote"
-msgid "Remote control"
+msgid "Remote Control"
 msgstr "Uzaktan kontrol"
 
 msgctxt "Remote"
@@ -2791,11 +2791,11 @@ msgid "Regional"
 msgstr "Bölgesel"
 
 msgctxt "SettingsIndex"
-msgid "Speed and connections"
+msgid "Speed and Connections"
 msgstr "Hız ve bağlantı türleri"
 
 msgctxt "SettingsIndex"
-msgid "Files and folders"
+msgid "Files and Folders"
 msgstr "Dosyalar ve klasörler"
 
 msgctxt "SettingsIndex"
@@ -2819,11 +2819,11 @@ msgid "DNS"
 msgstr "DNS"
 
 msgctxt "SettingsIndex"
-msgid "Browser extension"
+msgid "Browser Extension"
 msgstr "Tarayıcı eklentisi"
 
 msgctxt "SettingsIndex"
-msgid "Remote control"
+msgid "Remote Control"
 msgstr "Uzaktan kontrol"
 
 msgctxt "SettingsIndex"
@@ -2835,7 +2835,7 @@ msgid "Downloading"
 msgstr "İndirme"
 
 msgctxt "SettingsIndex"
-msgid "Browser and devices"
+msgid "Browser and Devices"
 msgstr "Tarayıcı ve cihazlar"
 
 msgctxt "Dns"
@@ -3155,7 +3155,7 @@ msgid "Get the extension"
 msgstr "Eklentiyi edin"
 
 msgctxt "SettingsIndex"
-msgid "Remote control"
+msgid "Remote Control"
 msgstr "Uzaktan kontrol"
 
 msgctxt "SettingsIndex"
@@ -3365,7 +3365,7 @@ msgid "Not now"
 msgstr "Şimdi değil"
 
 msgctxt "ExtensionOffer"
-msgid "You can add it later from Settings › Browser extension."
+msgid "You can add it later from Settings › Browser Extension."
 msgstr "Sonra Ayarlar › Tarayıcı eklentisi'nden ekleyebilirsiniz."
 
 msgctxt "ExtensionOffer"
@@ -3439,3 +3439,595 @@ msgstr "Açılışta eklenti önerisi"
 msgctxt "SettingsIndex"
 msgid "Scan again"
 msgstr "Yeniden tara"
+
+msgctxt "HelperStatusCard"
+msgid "Install yt-dlp"
+msgstr "yt-dlp'yi kur"
+
+msgctxt "HelperStatusCard"
+msgid "Update"
+msgstr "Güncelle"
+
+msgctxt "HelperStatusCard"
+msgid "Check now"
+msgstr "Şimdi denetle"
+
+msgctxt "Ytdlp"
+msgid "Not installed"
+msgstr "Kurulu değil"
+
+msgctxt "SettingsPane"
+msgid "General"
+msgstr "Genel"
+
+msgctxt "SettingsPane"
+msgid "Appearance"
+msgstr "Görünüm"
+
+msgctxt "SettingsPane"
+msgid "Regional"
+msgstr "Bölgesel"
+
+msgctxt "SettingsPane"
+msgid "Notifications"
+msgstr "Bildirimler"
+
+msgctxt "SettingsPane"
+msgid "Downloads"
+msgstr "İndirmeler"
+
+msgctxt "SettingsPane"
+msgid "Speed and Connections"
+msgstr "Hız ve Bağlantılar"
+
+msgctxt "SettingsPane"
+msgid "Files and Folders"
+msgstr "Dosyalar ve Klasörler"
+
+msgctxt "SettingsPane"
+msgid "Deleting"
+msgstr "Silme"
+
+msgctxt "SettingsPane"
+msgid "Connection"
+msgstr "Bağlantı"
+
+msgctxt "SettingsPane"
+msgid "Proxy"
+msgstr "Proxy"
+
+msgctxt "SettingsPane"
+msgid "DNS"
+msgstr "DNS"
+
+msgctxt "SettingsPane"
+msgid "Site Rules"
+msgstr "Site Kuralları"
+
+msgctxt "SettingsPane"
+msgid "Server Limits"
+msgstr "Sunucu Sınırları"
+
+msgctxt "SettingsPane"
+msgid "Browser Extension"
+msgstr "Tarayıcı Eklentisi"
+
+msgctxt "SettingsPane"
+msgid "Remote Control"
+msgstr "Uzaktan Kontrol"
+
+msgctxt "SettingsPane"
+msgid "About"
+msgstr "Hakkında"
+
+msgctxt "SettingsPane"
+msgid "Settings"
+msgstr "Ayarlar"
+
+msgctxt "SettingsPane"
+msgid "Search settings"
+msgstr "Ayarlarda ara"
+
+msgctxt "SettingsPane"
+msgid "No settings found"
+msgstr "Ayar bulunamadı"
+
+msgctxt "SettingsPane"
+msgid "App"
+msgstr "Uygulama"
+
+msgctxt "SettingsPane"
+msgid "Downloading"
+msgstr "İndirme"
+
+msgctxt "SettingsPane"
+msgid "Video"
+msgstr "Video"
+
+msgctxt "SettingsPane"
+msgid "Network"
+msgstr "Ağ"
+
+msgctxt "SettingsPane"
+msgid "Browser and Devices"
+msgstr "Tarayıcı ve Cihazlar"
+
+msgctxt "SettingsPane"
+msgid "Reset to defaults"
+msgstr "Varsayılanlara sıfırla"
+
+msgctxt "SettingsPane"
+msgid "Reset {} settings to their defaults?"
+msgstr "{} ayarları varsayılana dönsün mü?"
+
+msgctxt "SettingsPane"
+msgid "Cancel"
+msgstr "İptal"
+
+msgctxt "SettingsPane"
+msgid "Open-source libraries"
+msgstr "Açık kaynak kitaplıklar"
+
+msgctxt "SettingsPane"
+msgid "Sağanak is built on these libraries; click one to open its page."
+msgstr "Sağanak bu kitaplıklar üzerine kuruludur; sayfasını açmak için birine tıklayın."
+
+msgctxt "SettingsPane"
+msgid "Close"
+msgstr "Kapat"
+
+msgctxt "SettingsPane"
+msgid "Add user agent"
+msgstr "Kimlik ekle"
+
+msgctxt "SettingsPane"
+msgid "Edit user agent"
+msgstr "Kimliği düzenle"
+
+msgctxt "SettingsPane"
+msgid "Name"
+msgstr "Ad"
+
+msgctxt "SettingsPane"
+msgid "A user agent with this name already exists"
+msgstr "Bu adda bir kimlik zaten var"
+
+msgctxt "SettingsPane"
+msgid "OK"
+msgstr "Tamam"
+
+msgctxt "SettingsPane"
+msgid "Add site rule"
+msgstr "Site kuralı ekle"
+
+msgctxt "SettingsPane"
+msgid "Edit site rule"
+msgstr "Site kuralını düzenle"
+
+msgctxt "SettingsPane"
+msgid "Site"
+msgstr "Site"
+
+msgctxt "SettingsPane"
+msgid "This site already has a rule"
+msgstr "Bu sitenin zaten bir kuralı var"
+
+msgctxt "SettingsPane"
+msgid "Also covers its subdomains"
+msgstr "Alt alan adlarını da kapsar"
+
+msgctxt "SettingsPane"
+msgid "Connections"
+msgstr "Bağlantı sayısı"
+
+msgctxt "SettingsPane"
+msgid "Empty = default"
+msgstr "Boş = varsayılan"
+
+msgctxt "SettingsPane"
+msgid "Speed limit (KB/s)"
+msgstr "Hız sınırı (KB/s)"
+
+msgctxt "SettingsPane"
+msgid "Empty = unlimited"
+msgstr "Boş = sınırsız"
+
+msgctxt "SettingsPane"
+msgid "Sent when the download has none"
+msgstr "İndirmede yoksa gönderilir"
+
+msgctxt "SettingsPane"
+msgid "Folder"
+msgstr "Klasör"
+
+msgctxt "SettingsPane"
+msgid "The default location"
+msgstr "Varsayılan konum"
+
+msgctxt "SettingsPane"
+msgid "Change"
+msgstr "Değiştir"
+
+msgctxt "SettingsPane"
+msgid "Use the default folder"
+msgstr "Varsayılan klasörü kullan"
+
+msgctxt "SettingsPane"
+msgid "Connect like a browser"
+msgstr "Tarayıcı gibi bağlan"
+
+msgctxt "SettingsPane"
+msgid "Use a browser's TLS handshake from the start, for sites that turn other clients away."
+msgstr "Başka istemcileri geri çeviren siteler için baştan tarayıcının TLS el sıkışmasını kullan."
+
+msgctxt "SettingsIndex"
+msgid "Highest resolution"
+msgstr "En yüksek çözünürlük"
+
+msgctxt "SettingsIndex"
+msgid "Prefer the most compatible format"
+msgstr "En uyumlu biçimi tercih et"
+
+msgctxt "SettingsIndex"
+msgid "Sound language"
+msgstr "Ses dili"
+
+msgctxt "SettingsIndex"
+msgid "Subtitles"
+msgstr "Altyazılar"
+
+msgctxt "SettingsIndex"
+msgid "File type"
+msgstr "Dosya türü"
+
+msgctxt "SettingsIndex"
+msgid "Release channel"
+msgstr "Sürüm kanalı"
+
+msgctxt "SettingsIndex"
+msgid "Updates"
+msgstr "Güncellemeler"
+
+msgctxt "SettingsIndex"
+msgid "Which yt-dlp to use"
+msgstr "Hangi yt-dlp kullanılsın"
+
+msgctxt "SettingsIndex"
+msgid "JavaScript runtime (Node.js)"
+msgstr "JavaScript çalıştırıcısı (Node.js)"
+
+msgctxt "SettingsIndex"
+msgid "Extra options (one per line)"
+msgstr "Ek seçenekler (satır başına bir tane)"
+
+msgctxt "VideoPrefs"
+msgid "What to pick by default when a video page offers several qualities. Each download can still be changed in the add window."
+msgstr "Bir video sayfası birkaç kalite sunduğunda varsayılan olarak ne seçileceği. Her indirme ekleme penceresinde yine değiştirilebilir."
+
+msgctxt "VideoPrefs"
+msgid "Highest resolution"
+msgstr "En yüksek çözünürlük"
+
+msgctxt "VideoPrefs"
+msgid "Best available"
+msgstr "En iyisi"
+
+msgctxt "VideoPrefs"
+msgid "Prefer the most compatible format"
+msgstr "En uyumlu biçimi tercih et"
+
+msgctxt "VideoPrefs"
+msgid "H.264 video with AAC sound, for older TVs and players; files are usually a little larger"
+msgstr "Eski televizyon ve oynatıcılar için H.264 görüntü ve AAC ses; dosyalar genelde biraz daha büyük olur"
+
+msgctxt "VideoPrefs"
+msgid "Sound language"
+msgstr "Ses dili"
+
+msgctxt "VideoPrefs"
+msgid "For videos with several sound tracks, like a language code (tr, en, de); empty keeps the original"
+msgstr "Birden çok ses izi olan videolar için dil kodu (tr, en, de gibi); boş bırakılırsa orijinal ses kalır"
+
+msgctxt "VideoPrefs"
+msgid "Subtitles"
+msgstr "Altyazılar"
+
+msgctxt "VideoPrefs"
+msgid "Languages to tick by default"
+msgstr "Varsayılan olarak işaretlenecek diller"
+
+msgctxt "VideoPrefs"
+msgid "Offer automatic subtitles"
+msgstr "Otomatik altyazıları da göster"
+
+msgctxt "VideoPrefs"
+msgid "Subtitles the site made by speech recognition; often inaccurate"
+msgstr "Sitenin konuşma tanımayla ürettiği altyazılar; çoğu zaman hatalıdır"
+
+msgctxt "VideoPrefs"
+msgid "Save subtitles as separate files"
+msgstr "Altyazıları ayrı dosya olarak kaydet"
+
+msgctxt "VideoPrefs"
+msgid "Puts .srt files next to the video instead of inside it; some players only read those"
+msgstr ".srt dosyalarını videonun içine değil yanına koyar; bazı oynatıcılar yalnızca bunları okur"
+
+msgctxt "VideoPrefs"
+msgid "File type"
+msgstr "Dosya türü"
+
+msgctxt "VideoPrefs"
+msgid "Used when video and sound come separately and are put together. MP4 plays nearly everywhere; MKV keeps every track and subtitle exactly."
+msgstr "Görüntü ve ses ayrı gelip birleştirildiğinde kullanılır. MP4 neredeyse her yerde oynar; MKV her izi ve altyazıyı olduğu gibi korur."
+
+msgctxt "HelperStatusCard"
+msgid "yt-dlp isn't installed"
+msgstr "yt-dlp kurulu değil"
+
+msgctxt "HelperStatusCard"
+msgid "Pinned"
+msgstr "Sabitlendi"
+
+msgctxt "HelperStatusCard"
+msgid "Sağanak's own copy, signature checked"
+msgstr "Sağanak'ın kendi kopyası, imzası doğrulandı"
+
+msgctxt "HelperStatusCard"
+msgid "The program you chose: {}"
+msgstr "Seçtiğiniz program: {}"
+
+msgctxt "HelperStatusCard"
+msgid "Found on the system: {}"
+msgstr "Sistemde bulunan: {}"
+
+msgctxt "HelperStatusCard"
+msgid "It reads video pages (YouTube, Vimeo, X and over a thousand more). Sağanak downloads it from its official release and checks its signature."
+msgstr "Video sayfalarını okur (YouTube, Vimeo, X ve binden fazlası). Sağanak onu resmi sürümünden indirir ve imzasını doğrular."
+
+msgctxt "HelperStatusCard"
+msgid "A newer version is out: {}"
+msgstr "Daha yeni bir sürüm çıktı: {}"
+
+msgctxt "HelperStatusCard"
+msgid "Go back to {}"
+msgstr "{} sürümüne dön"
+
+msgctxt "HelperStatusCard"
+msgid "Open folder"
+msgstr "Klasörü aç"
+
+msgctxt "Ytdlp"
+msgid "Install the older version"
+msgstr "Eski sürümü kur"
+
+msgctxt "Ytdlp"
+msgid "Keep the current one"
+msgstr "Şimdikini koru"
+
+msgctxt "Ytdlp"
+msgid "Release channel"
+msgstr "Sürüm kanalı"
+
+msgctxt "Ytdlp"
+msgid "Which yt-dlp builds Sağanak installs. When a site stops working, a fix usually reaches the nightly build first."
+msgstr "Sağanak'ın hangi yt-dlp derlemelerini kuracağı. Bir site çalışmaz olduğunda düzeltme genelde önce gecelik derlemeye gelir."
+
+msgctxt "Ytdlp"
+msgid "Stable"
+msgstr "Kararlı"
+
+msgctxt "Ytdlp"
+msgid "Releases every few weeks; tested the most. Recommended."
+msgstr "Birkaç haftada bir çıkar; en çok denenen budur. Önerilir."
+
+msgctxt "Ytdlp"
+msgid "Nightly"
+msgstr "Gecelik"
+
+msgctxt "Ytdlp"
+msgid "A build every night there were changes; yt-dlp's own suggestion for most users."
+msgstr "Değişiklik olan her gece bir derleme; yt-dlp'nin çoğu kullanıcıya önerisi."
+
+msgctxt "Ytdlp"
+msgid "Master (latest build)"
+msgstr "Master (en son derleme)"
+
+msgctxt "Ytdlp"
+msgid "A build for every change, several a day; the newest fixes, tested the least."
+msgstr "Her değişiklik için bir derleme, günde birkaç tane; en yeni düzeltmeler, en az denenmiş."
+
+msgctxt "Ytdlp"
+msgid "Pick a version below"
+msgstr "Aşağıdan bir sürüm seçin"
+
+msgctxt "Ytdlp"
+msgid "Stay on a version…"
+msgstr "Bir sürümde kal…"
+
+msgctxt "Ytdlp"
+msgid "Version to stay on"
+msgstr "Kalınacak sürüm"
+
+msgctxt "Ytdlp"
+msgid "Staying on {}; it isn't updated until you let go of it."
+msgstr "{} sürümünde kalınıyor; bırakana kadar güncellenmez."
+
+msgctxt "Ytdlp"
+msgid "Let go"
+msgstr "Bırak"
+
+msgctxt "Ytdlp"
+msgid "Updates"
+msgstr "Güncellemeler"
+
+msgctxt "Ytdlp"
+msgid "Update automatically"
+msgstr "Otomatik güncelle"
+
+msgctxt "Ytdlp"
+msgid "Installs a newer yt-dlp from the chosen channel when one is found"
+msgstr "Seçili kanalda daha yeni bir yt-dlp bulunduğunda kurar"
+
+msgctxt "Ytdlp"
+msgid "Look for updates"
+msgstr "Güncelleme ara"
+
+msgctxt "Ytdlp"
+msgid "At every start"
+msgstr "Her açılışta"
+
+msgctxt "Ytdlp"
+msgid "Once a day"
+msgstr "Günde bir"
+
+msgctxt "Ytdlp"
+msgid "Once a week"
+msgstr "Haftada bir"
+
+msgctxt "Ytdlp"
+msgid "Never"
+msgstr "Hiçbir zaman"
+
+msgctxt "Ytdlp"
+msgid "Update and retry when a site can't be read"
+msgstr "Bir site okunamadığında güncelleyip yeniden dene"
+
+msgctxt "Ytdlp"
+msgid "Sites change often; an older yt-dlp is the usual reason a video page stops working"
+msgstr "Siteler sık değişir; bir video sayfasının çalışmamasının olağan nedeni eski bir yt-dlp'dir"
+
+msgctxt "Ytdlp"
+msgid "Also on metered connections"
+msgstr "Sayaçlı bağlantılarda da"
+
+msgctxt "Ytdlp"
+msgid "An update is about 18 MB"
+msgstr "Bir güncelleme yaklaşık 18 MB"
+
+msgctxt "Ytdlp"
+msgid "Notify after an update"
+msgstr "Güncellemeden sonra bildir"
+
+msgctxt "Ytdlp"
+msgid "Which yt-dlp to use"
+msgstr "Hangi yt-dlp kullanılsın"
+
+msgctxt "Ytdlp"
+msgid "Sağanak doesn't update a program you chose yourself, so a pip, winget or Scoop install stays as it is."
+msgstr "Sağanak sizin seçtiğiniz bir programı güncellemez; pip, winget ya da Scoop kurulumu olduğu gibi kalır."
+
+msgctxt "Ytdlp"
+msgid "Sağanak's own copy"
+msgstr "Sağanak'ın kendi kopyası"
+
+msgctxt "Ytdlp"
+msgid "Recommended; kept up to date and checked"
+msgstr "Önerilir; güncel tutulur ve doğrulanır"
+
+msgctxt "Ytdlp"
+msgid "A program I choose…"
+msgstr "Kendi seçtiğim bir program…"
+
+msgctxt "Ytdlp"
+msgid "The one on the system (PATH)"
+msgstr "Sistemdeki (PATH)"
+
+msgctxt "Ytdlp"
+msgid "JavaScript runtime (Node.js)"
+msgstr "JavaScript çalıştırıcısı (Node.js)"
+
+msgctxt "Ytdlp"
+msgid "Some sites, YouTube among them, need a script run to find the video. yt-dlp uses Node.js for that."
+msgstr "YouTube dahil bazı sitelerde videoyu bulmak için bir betik çalıştırmak gerekir. yt-dlp bunun için Node.js kullanır."
+
+msgctxt "Ytdlp"
+msgid "Not installed"
+msgstr "Kurulu değil"
+
+msgctxt "Ytdlp"
+msgid "Node.js {} · Sağanak's own copy"
+msgstr "Node.js {} · Sağanak'ın kendi kopyası"
+
+msgctxt "Ytdlp"
+msgid "Node.js {}"
+msgstr "Node.js {}"
+
+msgctxt "Ytdlp"
+msgid "Update Node.js"
+msgstr "Node.js'i güncelle"
+
+msgctxt "Ytdlp"
+msgid "Install Node.js (about 35 MB)"
+msgstr "Node.js'i kur (yaklaşık 35 MB)"
+
+msgctxt "Ytdlp"
+msgid "Choose…"
+msgstr "Seç…"
+
+msgctxt "Ytdlp"
+msgid "Remove"
+msgstr "Kaldır"
+
+msgctxt "Ytdlp"
+msgid "Advanced"
+msgstr "Gelişmiş"
+
+msgctxt "Ytdlp"
+msgid "Use yt-dlp's own config files and plugins"
+msgstr "yt-dlp'nin kendi ayar dosyalarını ve eklentilerini kullan"
+
+msgctxt "Ytdlp"
+msgid "Off by default so a stray config can't change what Sağanak reads"
+msgstr "Unutulmuş bir ayar dosyası Sağanak'ın okuduklarını değiştirmesin diye varsayılan olarak kapalı"
+
+msgctxt "Ytdlp"
+msgid "Extra options (one per line)"
+msgstr "Ek seçenekler (satır başına bir tane)"
+
+msgctxt "Ytdlp"
+msgid "Options that write, run or read files (--exec, -o, --config-locations…) aren't allowed"
+msgstr "Dosya yazan, çalıştıran ya da okuyan seçeneklere (--exec, -o, --config-locations…) izin verilmez"
+
+msgctxt "Ytdlp"
+msgid "Time limit for reading a page"
+msgstr "Bir sayfayı okuma süre sınırı"
+
+msgctxt "Ytdlp"
+msgid " s"
+msgstr " sn"
+
+msgctxt "Ytdlp"
+msgid "Remember a read page for"
+msgstr "Okunan sayfayı hatırlama süresi"
+
+msgctxt "Ytdlp"
+msgid "Adding the same video again soon doesn't read the page twice; 0 always reads it anew"
+msgstr "Aynı video kısa süre içinde yeniden eklenince sayfa ikinci kez okunmaz; 0 her seferinde yeniden okur"
+
+msgctxt "Ytdlp"
+msgid " min"
+msgstr " dk"
+
+msgctxt "Ytdlp"
+msgid "Write yt-dlp's messages to the log"
+msgstr "yt-dlp'nin mesajlarını günlüğe yaz"
+
+msgctxt "Ytdlp"
+msgid "For finding out why a site doesn't work"
+msgstr "Bir sitenin neden çalışmadığını bulmak için"
+
+msgctxt "Ytdlp"
+msgid "Sağanak's helper programs take {} on disk."
+msgstr "Sağanak'ın yardımcı programları diskte {} yer kaplıyor."
+
+msgctxt "Ytdlp"
+msgid "Remove yt-dlp"
+msgstr "yt-dlp'yi kaldır"
+
+msgctxt "SettingsPane"
+msgid "Streams"
+msgstr "Akışlar"
+
+msgctxt "SettingsPane"
+msgid "Video Preferences"
+msgstr "Video Tercihleri"
