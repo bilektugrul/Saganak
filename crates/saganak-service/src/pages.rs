@@ -33,6 +33,20 @@ pub fn page_source(selection: &Selection<'_>, subtitles: Vec<String>) -> PageSou
     }
 }
 
+/// Sites whose video servers refuse connections that don't look like a browser's (`TikTok`).
+fn needs_browser_tls(url: &str) -> bool {
+    let host = url
+        .split_once("://")
+        .map_or(url, |(_, r)| r)
+        .split(['/', '?', '#', ':'])
+        .next()
+        .unwrap_or_default();
+    let host = host.to_ascii_lowercase();
+    ["tiktok.com"]
+        .iter()
+        .any(|s| host == *s || host.ends_with(&format!(".{s}")))
+}
+
 /// Removes the cookie file yt-dlp read once the read is over.
 struct CookieFile(Option<PathBuf>);
 
@@ -67,10 +81,12 @@ pub fn cookie_file_text(url: &str, cookies: &str) -> Option<String> {
 }
 
 fn write_cookie_file(cache: &std::path::Path, url: &str, cookies: &str) -> Option<PathBuf> {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let text = cookie_file_text(url, cookies)?;
     let dir = cache.join("ytdlp");
     std::fs::create_dir_all(&dir).ok()?;
-    let file = dir.join(format!("cookies-{}.txt", now_ms()));
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let file = dir.join(format!("cookies-{}-{n}.txt", now_ms()));
     std::fs::write(&file, text).ok()?;
     Some(file)
 }
@@ -189,7 +205,7 @@ impl Inner {
             extractor.forget(url);
         }
         let (mut options, _tunnel) = self.probe_options(url, playlist).await;
-        let cookie_file = cookies.and_then(|c| write_cookie_file(&self.platform.cache_dir(), url, c));
+        let cookie_file = write_cookie_file(&self.platform.cache_dir(), url, cookies.unwrap_or_default());
         options.cookies.clone_from(&cookie_file);
         let _cleanup = CookieFile(cookie_file);
         match extractor.probe(url, &options).await {
@@ -268,10 +284,23 @@ impl Inner {
             headers.extend(f.headers.clone());
         }
         let mut request = d.options.clone();
+        let site_cookies: Vec<&str> = std::iter::once(video)
+            .chain(audio.iter().copied())
+            .filter_map(|f| f.cookies.as_deref())
+            .collect();
+        if let Some(first) = site_cookies.first() {
+            request.cookies = Some(match request.cookies.as_deref().filter(|c| !c.trim().is_empty()) {
+                Some(own) => format!("{own}; {first}"),
+                None => (*first).to_owned(),
+            });
+        }
         if let Some(ua) = headers.remove("User-Agent") {
             request.user_agent = Some(ua);
         }
         request.headers.extend(headers);
+        if needs_browser_tls(&d.url) {
+            request.browser_tls = true;
+        }
         let subtitles = subtitles_for(&info, &source.subtitles);
         let can_mux = self.platform.ffmpeg().is_some();
         let mut stream = saganak_ytdlp::stream::build(

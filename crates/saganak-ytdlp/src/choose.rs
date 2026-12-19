@@ -236,6 +236,7 @@ mod tests {
             hdr: false,
             drm: false,
             headers: std::collections::BTreeMap::new(),
+            cookies: None,
             fragments: Vec::new(),
         }
     }

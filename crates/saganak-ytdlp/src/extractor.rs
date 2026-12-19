@@ -214,10 +214,20 @@ impl Extractor {
             RunError::Io(e) => ExtractError::Other(e.to_string()),
         })?;
         let stdout = String::from_utf8_lossy(&out.stdout);
-        let page = match parse(stdout.trim()) {
+        let mut page = match parse(stdout.trim()) {
             Ok(page) if out.success() || !stdout.trim().is_empty() => page,
             _ => return Err(classify(&out.stderr_text())),
         };
+        if let (Page::Video(v), Some(jar)) = (&mut page, &options.cookies)
+            && let Ok(text) = std::fs::read_to_string(jar)
+        {
+            for f in &mut v.formats {
+                let address = f.url.as_deref().or(f.manifest_url.as_deref()).unwrap_or_default();
+                if let Some(cookies) = jar_cookies(&text, address) {
+                    f.cookies = Some(cookies);
+                }
+            }
+        }
         if let Page::Video(v) = &page
             && !v.formats.is_empty()
             && v.formats.iter().all(|f| f.drm)
@@ -235,9 +245,46 @@ impl Extractor {
     }
 }
 
+/// The cookies of yt-dlp's cookie file (Netscape format) that go with `url`, as a `Cookie` header. yt-dlp writes the
+/// file when it ends, so it holds the values a site changed while the page was read, which the JSON's own `cookies`
+/// field may not (`TikTok` replaces `tt_chain_token` after its challenge).
+pub fn jar_cookies(text: &str, url: &str) -> Option<String> {
+    let rest = url.split_once("://")?.1;
+    let host = rest.split(['/', '?', '#', ':']).next()?.to_ascii_lowercase();
+    let mut pairs: Vec<String> = Vec::new();
+    for line in text.lines() {
+        let line = line.strip_prefix("#HttpOnly_").unwrap_or(line);
+        if line.starts_with('#') {
+            continue;
+        }
+        let fields: Vec<&str> = line.split('\t').collect();
+        let [domain, _, _, _, _, name, value] = fields[..] else {
+            continue;
+        };
+        let domain = domain.trim_start_matches('.').to_ascii_lowercase();
+        if !domain.is_empty() && (host == domain || host.ends_with(&format!(".{domain}"))) {
+            pairs.retain(|p| p.split('=').next() != Some(name));
+            pairs.push(format!("{name}={value}"));
+        }
+    }
+    (!pairs.is_empty()).then(|| pairs.join("; "))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn takes_the_cookie_file_values_for_the_host() {
+        let jar = "# Netscape HTTP Cookie File\n.tiktok.com\tTRUE\t/\tTRUE\t0\tttwid\ta\n\
+                   #HttpOnly_.tiktok.com\tTRUE\t/\tTRUE\t0\ttt_chain_token\tnew\n\
+                   .example.com\tTRUE\t/\tFALSE\t0\tother\tx\n";
+        assert_eq!(
+            jar_cookies(jar, "https://v16-webapp-prime.tiktok.com/video/1").as_deref(),
+            Some("ttwid=a; tt_chain_token=new")
+        );
+        assert_eq!(jar_cookies(jar, "https://youtube.com/x"), None);
+    }
     #[test]
     fn refuses_extra_options_that_touch_files() {
         assert_eq!(

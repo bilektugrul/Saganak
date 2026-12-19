@@ -1250,3 +1250,33 @@ async fn a_list_entry_picks_its_quality_when_it_starts() {
         "{leftovers:?}"
     );
 }
+
+#[tokio::test]
+#[ignore = "needs yt-dlp (SAGANAK_YTDLP), ffmpeg on PATH and the internet"]
+async fn downloads_facebook_and_tiktok_pages() {
+    let program = std::env::var("SAGANAK_YTDLP").expect("SAGANAK_YTDLP");
+    let ffmpeg = saganak_helpers::locate::on_path("ffmpeg").expect("ffmpeg on PATH");
+    let dir = tempfile::tempdir().unwrap();
+    let app = start_with(dir.path(), ONLINE, Some(ffmpeg), |s| s.ytdlp_path = Some(program));
+    for (url, name) in [
+        ("https://www.facebook.com/reel/1505923941489821", "reel.mp4"),
+        (
+            "https://www.tiktok.com/@scout2015/video/6718335390845095173",
+            "tiktok.mp4",
+        ),
+    ] {
+        let mut d = item(url, name, &dir.path().join("out"));
+        d.page = Some(saganak_domain::request::PageSource {
+            video: String::new(),
+            audio: Vec::new(),
+            subtitles: Vec::new(),
+            height: None,
+            vcodec: None,
+        });
+        let id = app.service.enqueue(vec![d])[0].id;
+        let done = wait_status(&app, id, Status::Completed).await;
+        let file = PathBuf::from(done.file_ref.unwrap());
+        let size = std::fs::metadata(&file).unwrap().len();
+        assert!(size > 100_000, "{url}: {} is {size} bytes", file.display());
+    }
+}

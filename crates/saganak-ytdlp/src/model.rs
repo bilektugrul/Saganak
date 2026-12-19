@@ -77,6 +77,8 @@ pub struct Format {
     pub hdr: bool,
     pub drm: bool,
     pub headers: BTreeMap<String, String>,
+    /// Cookies the site set while yt-dlp read the page, as a `Cookie` header ("a=1; b=2"); `TikTok` needs them.
+    pub cookies: Option<String>,
     /// A DASH format's segments, when yt-dlp lists them.
     pub fragments: Vec<Fragment>,
 }
@@ -171,9 +173,24 @@ struct RawFormat {
     has_drm: Value,
     #[serde(default)]
     http_headers: BTreeMap<String, String>,
+    cookies: Option<String>,
     fragment_base_url: Option<String>,
     #[serde(default)]
     fragments: Vec<RawFragment>,
+}
+
+/// The name=value pairs of yt-dlp's per-format cookies ("a=1; Domain=.x.com; Path=/; b=2"), without the attributes.
+fn cookie_header(text: &str) -> Option<String> {
+    const ATTRIBUTES: [&str; 7] = ["domain", "path", "expires", "max-age", "secure", "httponly", "samesite"];
+    let pairs: Vec<&str> = text
+        .split(';')
+        .map(str::trim)
+        .filter(|p| {
+            let name = p.split('=').next().unwrap_or_default().trim().to_ascii_lowercase();
+            !p.is_empty() && p.contains('=') && !ATTRIBUTES.contains(&name.as_str())
+        })
+        .collect();
+    (!pairs.is_empty()).then(|| pairs.join("; "))
 }
 
 #[derive(Deserialize)]
@@ -251,6 +268,7 @@ impl From<RawFormat> for Format {
             hdr: raw.dynamic_range.as_deref().is_some_and(|r| r != "SDR"),
             drm: raw.has_drm.as_bool().unwrap_or(false) || raw.has_drm.as_str() == Some("maybe"),
             headers: raw.http_headers,
+            cookies: raw.cookies.as_deref().and_then(cookie_header),
             fragments,
         }
     }
@@ -390,6 +408,16 @@ pub fn parse(json: &str) -> Result<Page, serde_json::Error> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn keeps_cookie_pairs_without_attributes() {
+        let text = "ttwid=1%7Cx; Domain=.tiktok.com; Path=/; Expires=1797; HttpOnly; tt_chain_token=abc; Secure";
+        assert_eq!(
+            super::cookie_header(text).as_deref(),
+            Some("ttwid=1%7Cx; tt_chain_token=abc")
+        );
+        assert_eq!(super::cookie_header("Path=/"), None);
+    }
+
     use super::*;
 
     fn youtube() -> VideoInfo {
