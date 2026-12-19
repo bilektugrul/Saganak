@@ -178,6 +178,9 @@ export component AppWindow inherits Window {
     in property <int> selected-count;
     in property <int> category-filter: -1;
     in property <int> status-filter: 0;
+    in property <bool> show-deleted;
+    in property <bool> keep-deleted;
+    in property <int> deleted-count;
     in property <[int]> categories-present;
     in property <int> sort-order;
     in-out property <int> when-done;
@@ -205,6 +208,7 @@ export component AppWindow inherits Window {
     callback add(string);
     callback clipboard-download();
     callback clipboard-ignore();
+    callback empty-deleted();
     callback paste-shortcut();
 
     // The add window and its schedule picker.
@@ -284,6 +288,9 @@ export component AppWindow inherits Window {
                     selected-count: root.selected-count;
                     category-filter: root.category-filter;
                     status-filter: root.status-filter;
+                    show-deleted: root.show-deleted;
+                    keep-deleted: root.keep-deleted;
+                    deleted-count: root.deleted-count;
                     categories-present: root.categories-present;
                     sort-order: root.sort-order;
                     when-done: root.when-done;
@@ -321,6 +328,7 @@ export component AppWindow inherits Window {
                     add => { root.add(""); }
                     clipboard-download => { root.clipboard-download(); }
                     clipboard-ignore => { root.clipboard-ignore(); }
+                    empty-deleted => { root.empty-deleted(); }
                 }
                 Rectangle {
                     width: 1px;

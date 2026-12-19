@@ -178,6 +178,7 @@ fn renders_the_main_window() {
     );
     save(&window, "list-light.png", 1180, 760);
     render_compact(&app, &window);
+    render_deleted(&app, &window, en);
     render_details(&app, &window);
     render_stream(&app, &window);
     render_stats(&app, &window);
@@ -187,6 +188,45 @@ fn renders_the_main_window() {
     render_diagnose(&app, &window);
     render_extension_offer(&app, &window);
     render_add(&app, &window);
+}
+
+/// The Deleted filter with a finished record whose file was kept, one whose file went and an unfinished one.
+fn render_deleted(app: &AppWindow, window: &MinimalSoftwareWindow, units: DurationUnits<'_>) {
+    let (rows, present) = (app.get_rows(), app.get_categories_present());
+    let gone = |id, name, status, total, file: bool| {
+        let mut d = item(
+            id,
+            name,
+            status,
+            total,
+            if status == Status::Completed { total } else { 0 },
+        );
+        d.deleted_at = Some(1_797_600_000_000 - id * 3_600_000);
+        d.file_ref = file.then(|| format!("C:/Downloads/{name}"));
+        (d, None)
+    };
+    show(
+        app,
+        &[
+            gone(11, "ubuntu-26.04-desktop-amd64.iso", Status::Completed, 6 << 30, true),
+            gone(12, "Lecture 12 - Graph theory.mp4", Status::Completed, 840 << 20, false),
+            gone(13, "dataset-2026-q3.tar.zst", Status::Paused, 12 << 30, false),
+        ],
+        '.',
+        units,
+    );
+    app.set_show_deleted(true);
+    app.set_keep_deleted(true);
+    app.set_deleted_count(3);
+    app.set_status_filter(5);
+    save(window, "list-deleted.png", 1180, 760);
+    app.set_rows(ModelRc::new(VecModel::from(Vec::<crate::DownloadRow>::new())));
+    app.set_deleted_count(0);
+    save(window, "list-deleted-empty.png", 1180, 760);
+    app.set_rows(rows);
+    app.set_categories_present(present);
+    app.set_status_filter(0);
+    app.set_show_deleted(false);
 }
 
 /// The add window opened for a page, with qualities and the output section.

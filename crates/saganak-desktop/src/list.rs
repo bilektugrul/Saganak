@@ -18,6 +18,8 @@ pub enum StatusFilter {
     Completed,
     Paused,
     Failed,
+    /// The records kept after deleting; the list then shows those instead of the live downloads.
+    Deleted,
 }
 
 impl StatusFilter {
@@ -27,13 +29,14 @@ impl StatusFilter {
             2 => Self::Completed,
             3 => Self::Paused,
             4 => Self::Failed,
+            5 => Self::Deleted,
             _ => Self::All,
         }
     }
 
     fn matches(self, status: Status) -> bool {
         match self {
-            Self::All => true,
+            Self::All | Self::Deleted => true,
             Self::Active => status.is_running() || status.is_pending(),
             Self::Completed => status == Status::Completed,
             Self::Paused => status == Status::Paused,
@@ -94,6 +97,11 @@ pub fn sort_at(i: i32) -> SortOrder {
         .unwrap_or(SortOrder::DateDesc)
 }
 
+/// Whether the Deleted filter is offered: while deleted downloads are kept, while any are left, or while chosen.
+pub fn shows_deleted(keep: bool, count: usize, filter: StatusFilter) -> bool {
+    keep || count > 0 || filter == StatusFilter::Deleted
+}
+
 /// The categories that appear in the list, plus the chosen one, in the fixed order.
 pub fn categories_present(items: &[Download], chosen: Option<FileCategory>) -> Vec<FileCategory> {
     let present: BTreeSet<i32> = items.iter().map(|d| category_index(d.category())).collect();
@@ -116,9 +124,10 @@ pub fn visible(items: &[Download], filter: &ListFilter, sort: SortOrder) -> Vec<
         })
         .cloned()
         .collect();
+    let when = |d: &Download| d.deleted_at.unwrap_or(d.created_at);
     match sort {
-        SortOrder::DateDesc => shown.sort_by_key(|d| std::cmp::Reverse((d.created_at, d.id))),
-        SortOrder::DateAsc => shown.sort_by_key(|d| (d.created_at, d.id)),
+        SortOrder::DateDesc => shown.sort_by_key(|d| std::cmp::Reverse((when(d), d.id))),
+        SortOrder::DateAsc => shown.sort_by_key(|d| (when(d), d.id)),
         SortOrder::Name => shown.sort_by_cached_key(|d| d.file_name.to_lowercase()),
         SortOrder::Size => shown.sort_by_key(|d| std::cmp::Reverse(d.total_bytes.unwrap_or(0))),
         SortOrder::Progress => shown.sort_by(|a, b| b.fraction_done().total_cmp(&a.fraction_done())),
@@ -188,6 +197,10 @@ pub struct Row {
     pub recording: bool,
     pub added: String,
     pub site: String,
+    /// When it was deleted, for a record in Deleted; empty otherwise.
+    pub deleted: String,
+    pub file_kept: bool,
+    pub has_page: bool,
 }
 
 fn added_date(ms: i64) -> String {
@@ -230,7 +243,9 @@ pub fn row(d: &Download, live: Option<&LiveStats>, f: &Formats<'_>) -> Row {
         .filter(|t| *t > 0)
         .or(d.total_bytes)
         .unwrap_or(0);
-    let sizes = if d.status == Status::Completed {
+    let sizes = if d.deleted_at.is_some() {
+        d.total_bytes.map_or_else(String::new, |t| format::bytes(t, f.decimal))
+    } else if d.status == Status::Completed {
         format::bytes(d.total_bytes.unwrap_or(downloaded), f.decimal)
     } else if total > 0 {
         format!(
@@ -295,6 +310,9 @@ pub fn row(d: &Download, live: Option<&LiveStats>, f: &Formats<'_>) -> Row {
         recording: live.is_some_and(|l| l.recording_ms.is_some()) && d.status.is_running(),
         added: added_date(d.created_at),
         site: site_of(&d.url),
+        deleted: d.deleted_at.map_or_else(String::new, added_date),
+        file_kept: d.deleted_at.is_some() && d.file_ref.is_some(),
+        has_page: d.options.referer.is_some(),
     }
 }
 
@@ -376,6 +394,27 @@ mod tests {
                 FileCategory::Archive
             ]
         );
+    }
+
+    #[test]
+    fn deleted_records_sort_by_when_they_were_deleted() {
+        let mut first = item(1, "a.zip", Status::Completed, 10, 100);
+        first.deleted_at = Some(50);
+        first.file_ref = Some("a.zip".into());
+        let mut second = item(2, "b.zip", Status::Paused, 20, 100);
+        second.deleted_at = Some(40);
+        let deleted = ListFilter {
+            status: StatusFilter::Deleted,
+            ..ListFilter::default()
+        };
+        let shown = visible(&[first.clone(), second.clone()], &deleted, SortOrder::DateDesc);
+        assert_eq!(shown.iter().map(|d| d.id.0).collect::<Vec<_>>(), [1, 2]);
+        let gone = row(&first, None, &units());
+        assert!(gone.deleted.len() == 10 && gone.file_kept);
+        let live = row(&item(3, "c.zip", Status::Completed, 0, 1), None, &units());
+        assert_eq!((live.deleted.as_str(), live.file_kept), ("", false));
+        assert!(shows_deleted(false, 0, StatusFilter::Deleted) && shows_deleted(true, 0, StatusFilter::All));
+        assert!(!shows_deleted(false, 0, StatusFilter::All));
     }
 
     #[test]

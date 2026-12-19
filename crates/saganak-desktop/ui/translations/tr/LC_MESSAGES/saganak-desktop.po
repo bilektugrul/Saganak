@@ -4190,3 +4190,45 @@ msgstr "Yeni kod"
 msgctxt "SettingsIndex"
 msgid "Report a problem"
 msgstr "Sorun bildir"
+
+msgctxt "DownloadCard"
+msgid "Unfinished"
+msgstr "Bitmemiş"
+
+msgctxt "DownloadCard"
+msgid "file kept"
+msgstr "dosya duruyor"
+
+msgctxt "DownloadCard"
+msgid "Deleted {}"
+msgstr "{} tarihinde silindi"
+
+msgctxt "DownloadCard"
+msgid "Restore"
+msgstr "Geri yükle"
+
+msgctxt "DownloadsPane"
+msgid "Deleted"
+msgstr "Silinenler"
+
+msgctxt "DownloadsPane"
+msgid "Empty"
+msgstr "Boşalt"
+
+msgctxt "DownloadsPane"
+msgid "Nothing deleted"
+msgstr "Silinen bir şey yok"
+
+msgctxt "DownloadsPane"
+msgid "Downloads whose record you delete appear here until you restore them or delete them for good."
+msgstr "Kaydını sildiğiniz indirmeler, geri yükleyene ya da kalıcı olarak silene dek burada durur."
+
+msgctxt "DownloadsPane"
+msgid "Deleted downloads aren't kept. Turn it on in Settings › Deleting."
+msgstr "Silinen indirmeler tutulmuyor. Ayarlar › Silme'den açabilirsiniz."
+
+msgctxt "DownloadsPane"
+msgid "{n} deleted · only the records are kept"
+msgid_plural "{n} deleted · only the records are kept"
+msgstr[0] "{n} silindi · yalnızca kayıtlar tutulur"
+msgstr[1] "{n} silindi · yalnızca kayıtlar tutulur"

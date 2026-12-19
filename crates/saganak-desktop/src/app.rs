@@ -59,6 +59,8 @@ pub fn later(f: impl FnOnce(&Rc<Presenter>) + Send + 'static) {
 #[derive(Default)]
 struct ListState {
     items: Vec<Download>,
+    /// The records in Deleted, shown instead of `items` while that filter is on.
+    deleted: Vec<Download>,
     live: BTreeMap<DownloadId, LiveStats>,
     filter: ListFilter,
     selection: BTreeSet<DownloadId>,
@@ -129,8 +131,11 @@ pub fn ui_row(d: &Download, live: Option<&LiveStats>, selected: bool, missing: b
         recording: r.recording,
         added: r.added.into(),
         site: r.site.into(),
-        file_missing: missing && d.status == Status::Completed,
+        file_missing: missing && d.status == Status::Completed && d.deleted_at.is_none(),
         scheduled: scheduled.into(),
+        deleted: r.deleted.into(),
+        file_kept: r.file_kept,
+        has_page: r.has_page,
     }
 }
 
@@ -229,7 +234,11 @@ impl Presenter {
         p.connect(window);
         p.apply_settings();
         p.show_settings();
-        p.state.borrow_mut().items = p.service.downloads();
+        {
+            let mut s = p.state.borrow_mut();
+            s.items = p.service.downloads();
+            s.deleted = p.service.deleted();
+        }
         p.refresh();
         p.listen();
         p.check_missing();
@@ -266,7 +275,8 @@ impl Presenter {
                     e = events.recv() => match e {
                         Ok(ServiceEvent::Changed(d)) => later(move |p| p.changed(&d)),
                         Ok(ServiceEvent::Removed(ids)) => later(move |p| p.removed(&ids)),
-                        Ok(ServiceEvent::DeleteFailed(_) | ServiceEvent::DeletedChanged) => {}
+                        Ok(ServiceEvent::DeleteFailed(_)) => {}
+                        Ok(ServiceEvent::DeletedChanged) => later(Presenter::deleted_changed),
                         Ok(ServiceEvent::AllDone(action)) => later(move |p| p.all_done(action)),
                         Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => later(Presenter::reload),
                         Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
@@ -287,7 +297,31 @@ impl Presenter {
     }
 
     fn reload(self: &Rc<Self>) {
-        self.state.borrow_mut().items = self.service.downloads();
+        {
+            let mut s = self.state.borrow_mut();
+            s.items = self.service.downloads();
+            s.deleted = self.service.deleted();
+        }
+        self.queue_refresh();
+    }
+
+    fn deleted_changed(self: &Rc<Self>) {
+        let keep = self.settings.borrow().keep_deleted;
+        let leave = {
+            let mut s = self.state.borrow_mut();
+            s.deleted = self.service.deleted();
+            let ids: BTreeSet<DownloadId> = s.deleted.iter().map(|d| d.id).collect();
+            if s.filter.status == StatusFilter::Deleted {
+                s.selection.retain(|id| ids.contains(id));
+            }
+            s.filter.status == StatusFilter::Deleted && s.deleted.is_empty() && !keep
+        };
+        if leave {
+            self.state.borrow_mut().filter.status = StatusFilter::All;
+            if let Some(w) = self.window() {
+                w.set_status_filter(0);
+            }
+        }
         self.queue_refresh();
     }
 
@@ -352,10 +386,18 @@ impl Presenter {
     fn refresh(&self) {
         self.show_detail();
         let Some(w) = self.window() else { return };
-        let sort = self.settings.borrow().sort_order;
-        let (rows, present, shown, selected) = {
+        let (sort, keep) = {
+            let settings = self.settings.borrow();
+            (settings.sort_order, settings.keep_deleted)
+        };
+        let (rows, present, shown, selected, deleted) = {
             let s = self.state.borrow();
-            let visible = list::visible(&s.items, &s.filter, sort);
+            let source = if s.filter.status == StatusFilter::Deleted {
+                &s.deleted
+            } else {
+                &s.items
+            };
+            let visible = list::visible(source, &s.filter, sort);
             let rows: Vec<DownloadRow> = visible
                 .iter()
                 .map(|d| {
@@ -368,14 +410,17 @@ impl Presenter {
                 })
                 .collect();
             let shown: HashMap<DownloadId, usize> = visible.iter().enumerate().map(|(i, d)| (d.id, i)).collect();
-            let present: Vec<i32> = list::categories_present(&s.items, s.filter.category)
+            let present: Vec<i32> = list::categories_present(source, s.filter.category)
                 .into_iter()
                 .map(list::category_index)
                 .collect();
-            (rows, present, shown, s.selection.len())
+            w.set_show_deleted(list::shows_deleted(keep, s.deleted.len(), s.filter.status));
+            (rows, present, shown, s.selection.len(), s.deleted.len())
         };
         self.state.borrow_mut().shown = shown;
         self.rows.set_vec(rows);
+        w.set_keep_deleted(keep);
+        w.set_deleted_count(i32::try_from(deleted).unwrap_or(i32::MAX));
         w.set_categories_present(ModelRc::new(VecModel::from(present)));
         w.set_selected_count(i32::try_from(selected).unwrap_or(i32::MAX));
     }
@@ -465,6 +510,13 @@ impl Presenter {
 
     fn resume(&self, ids: &[DownloadId]) {
         self.service.resume(ids);
+    }
+
+    fn restore(&self, ids: Vec<DownloadId>) {
+        let service = self.service.clone();
+        self.rt.spawn(async move {
+            service.restore(&ids).await;
+        });
     }
 
     fn ask_restart(&self, ids: Vec<DownloadId>) {
@@ -559,6 +611,10 @@ impl Presenter {
     }
 
     fn primary_action(self: &Rc<Self>, id: DownloadId) {
+        if self.state.borrow().filter.status == StatusFilter::Deleted {
+            self.restore(vec![id]);
+            return;
+        }
         let Some(d) = self.download(id) else { return };
         if d.status == Status::Completed && self.is_missing(id) {
             self.locate(id);
@@ -595,6 +651,27 @@ impl Presenter {
             "delete" => self.ask_delete(vec![id]),
             _ => {}
         }
+    }
+
+    /// Going into Deleted or out of it clears the selection, since the two lists hold different downloads.
+    fn set_status(&self, index: i32) {
+        let status = StatusFilter::from_index(index);
+        let crossed = {
+            let mut state = self.state.borrow_mut();
+            let crossed = (state.filter.status == StatusFilter::Deleted) != (status == StatusFilter::Deleted);
+            if crossed {
+                state.selection.clear();
+            }
+            state.filter.status = status;
+            crossed
+        };
+        if let Some(w) = self.window() {
+            w.set_status_filter(index);
+            if crossed {
+                w.set_selected_id(-1);
+            }
+        }
+        self.refresh();
     }
 
     fn connect(self: &Rc<Self>, w: &AppWindow) {
@@ -646,13 +723,7 @@ impl Presenter {
             }
             p.refresh();
         });
-        bind!(w, &on, on_set_status, |p, s: i32| {
-            p.state.borrow_mut().filter.status = StatusFilter::from_index(s);
-            if let Some(w) = p.window() {
-                w.set_status_filter(s);
-            }
-            p.refresh();
-        });
+        bind!(w, &on, on_set_status, |p, s: i32| p.set_status(s));
         bind!(w, &on, on_set_sort, |p, s: i32| {
             p.service.update_settings(|x| x.sort_order = list::sort_at(s));
         });

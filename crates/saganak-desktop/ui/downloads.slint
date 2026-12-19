@@ -26,6 +26,10 @@ export struct DownloadRow {
     added: string,
     site: string,
     scheduled: string,
+    // When it was deleted, for a record in Deleted; empty for a live download.
+    deleted: string,
+    file-kept: bool,
+    has-page: bool,
 }
 
 /// Download states, in the order the presenter numbers them.
@@ -111,8 +115,12 @@ component DownloadCard inherits Rectangle {
     property <bool> finished: root.item.status == S.completed;
     property <bool> running: root.item.status >= 2 && root.item.status <= 6;
     property <bool> can-pause: root.item.status <= 6;
-    property <bool> badges: !root.compact && ((root.item.single && !root.finished) || (root.item.no-resume && !root.finished) || root.item.checksum-bad || root.item.file-missing || root.item.status == 1);
+    property <bool> gone: root.item.deleted != "";
+    property <string> gone-state: (root.finished ? Labels.status(S.completed) : @tr("Unfinished"))
+        + (root.item.file-kept ? " · " + @tr("file kept") : "");
+    property <bool> badges: !root.compact && !root.gone && ((root.item.single && !root.finished) || (root.item.no-resume && !root.finished) || root.item.checksum-bad || root.item.file-missing || root.item.status == 1);
     property <string> state-text: {
+        if (root.gone) { return root.gone-state; }
         if (root.item.recording) { return @tr("Recording {}", root.item.eta); }
         if (root.item.file-missing) { return @tr("File not found"); }
         if (root.item.status == S.failed) { return Labels.error(root.item.error-kind); }
@@ -129,6 +137,10 @@ component DownloadCard inherits Rectangle {
     property <bool> show-speed: root.compact && Theme.col-speed && root.width > 480px;
     property <bool> show-eta: root.compact && Theme.col-eta && root.width > 560px;
     property <string> subtitle: {
+        if (root.gone) {
+            return @tr("Deleted {}", root.item.deleted) + (root.item.sizes != "" ? " · " + root.item.sizes : "")
+                + " · " + root.gone-state;
+        }
         if (root.item.recording) {
             return @tr("Recording {}", root.item.eta) + " · " + root.item.sizes
                 + (root.item.speed != "" ? " · " + root.item.speed : "");
@@ -187,7 +199,7 @@ component DownloadCard inherits Rectangle {
                 horizontal-stretch: 1;
                 Text {
                     text: root.item.name;
-                    color: Theme.on-surface;
+                    color: root.gone ? Theme.on-surface-variant : Theme.on-surface;
                     font-size: root.compact ? Type.body-medium : Type.title-small;
                     font-weight: root.compact ? 400 : Type.medium;
                     wrap: root.compact ? no-wrap : word-wrap;
@@ -196,7 +208,7 @@ component DownloadCard inherits Rectangle {
                 }
                 Text {
                     text: root.compact ? root.state-text : root.subtitle;
-                    color: root.item.status == S.failed || root.item.file-missing ? Theme.error : Theme.on-surface-variant;
+                    color: !root.gone && (root.item.status == S.failed || root.item.file-missing) ? Theme.error : Theme.on-surface-variant;
                     font-size: Type.body-small;
                     overflow: elide;
                 }
@@ -210,16 +222,16 @@ component DownloadCard inherits Rectangle {
             IconButton {
                 y: (parent.height - self.height) / 2;
                 tint: Theme.on-surface-variant;
-                icon: root.item.file-missing ? Icons.search : root.finished ? Icons.folder-open-o : root.item.recording ? Icons.stop : root.can-pause ? Icons.pause : root.item.status == S.failed ? Icons.refresh : Icons.play-arrow;
-                tooltip: root.item.file-missing ? @tr("Find the file") : root.finished ? @tr("Show in folder") : root.item.recording ? @tr("Stop recording") : root.can-pause ? @tr("Pause") : @tr("Resume");
+                icon: root.gone ? Icons.restore-from-trash-o : root.item.file-missing ? Icons.search : root.finished ? Icons.folder-open-o : root.item.recording ? Icons.stop : root.can-pause ? Icons.pause : root.item.status == S.failed ? Icons.refresh : Icons.play-arrow;
+                tooltip: root.gone ? @tr("Restore") : root.item.file-missing ? @tr("Find the file") : root.finished ? @tr("Show in folder") : root.item.recording ? @tr("Stop recording") : root.can-pause ? @tr("Pause") : @tr("Resume");
                 clicked => { root.primary-action(); }
             }
         }
-        if !root.finished: Rectangle { height: root.compact ? 6px : 10px; }
-        if !root.finished && root.show-map && !root.compact && root.item.segments.length > 1: SegmentMap {
+        if !root.finished && !root.gone: Rectangle { height: root.compact ? 6px : 10px; }
+        if !root.finished && !root.gone && root.show-map && !root.compact && root.item.segments.length > 1: SegmentMap {
             segments: root.item.segments;
         }
-        if !root.finished && !(root.show-map && !root.compact && root.item.segments.length > 1): LinearProgress {
+        if !root.finished && !root.gone && !(root.show-map && !root.compact && root.item.segments.length > 1): LinearProgress {
             progress: root.item.progress;
             indeterminate: root.item.indeterminate;
         }
@@ -261,12 +273,53 @@ component DownloadCard inherits Rectangle {
     }
 }
 
+// A row of chips that scrolls sideways with the wheel when it is wider than the list.
+component ChipRow inherits Rectangle {
+    // Scrolls to the last chip when it gets chosen.
+    in property <bool> last-chosen;
+    property <length> overflow: max(0px, row.preferred-width - root.width);
+    property <length> offset: root.last-chosen ? root.overflow : 0;
+    height: 48px;
+    clip: true;
+    TouchArea {
+        scroll-event(e) => {
+            if (root.overflow <= 0) {
+                return reject;
+            }
+            root.offset = clamp(root.offset - e.delta-y - e.delta-x, 0px, root.overflow);
+            accept
+        }
+    }
+    row := HorizontalLayout {
+        x: -min(root.offset, root.overflow);
+        width: max(root.width, self.preferred-width);
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 8px;
+        alignment: start;
+        @children
+    }
+    if root.offset < root.overflow: Rectangle {
+        x: root.width - self.width;
+        width: 32px;
+        background: @linear-gradient(90deg, Theme.background.transparentize(1) 0%, Theme.background 100%);
+    }
+    if root.offset > 0: Rectangle {
+        x: 0;
+        width: 32px;
+        background: @linear-gradient(90deg, Theme.background 0%, Theme.background.transparentize(1) 100%);
+    }
+}
+
 export component DownloadsPane inherits Rectangle {
     in property <[DownloadRow]> rows;
     in property <bool> show-map;
     in property <int> selected-count;
     in property <int> category-filter: -1;
     in property <int> status-filter: 0;
+    in property <bool> show-deleted;
+    in property <bool> keep-deleted;
+    in property <int> deleted-count;
     in property <[int]> categories-present;
     in property <int> sort-order;
     in property <int> when-done;
@@ -293,6 +346,7 @@ export component DownloadsPane inherits Rectangle {
     callback add();
     callback clipboard-download();
     callback clipboard-ignore();
+    callback empty-deleted();
     background: Theme.background;
     property <int> menu-row: -1;
     property <length> menu-x;
@@ -473,12 +527,7 @@ export component DownloadsPane inherits Rectangle {
             }
         }
         // Category and status filters.
-        HorizontalLayout {
-            height: 48px;
-            padding-left: 12px;
-            padding-right: 12px;
-            spacing: 8px;
-            alignment: start;
+        ChipRow {
             FilterChip {
                 y: 8px;
                 text: Labels.category(-1);
@@ -494,17 +543,41 @@ export component DownloadsPane inherits Rectangle {
                 clicked => { root.set-category(root.category-filter == c ? -1 : c); }
             }
         }
-        HorizontalLayout {
-            height: 48px;
-            padding-left: 12px;
-            padding-right: 12px;
-            spacing: 8px;
-            alignment: start;
+        ChipRow {
+            last-chosen: root.status-filter == 5;
             FilterChip { y: 8px; text: @tr("All"); selected: root.status-filter == 0; clicked => { root.set-status(0); } }
             FilterChip { y: 8px; text: @tr("Active"); selected: root.status-filter == 1; clicked => { root.set-status(1); } }
             FilterChip { y: 8px; text: @tr("Completed"); selected: root.status-filter == 2; clicked => { root.set-status(2); } }
             FilterChip { y: 8px; text: @tr("Paused"); selected: root.status-filter == 3; clicked => { root.set-status(3); } }
             FilterChip { y: 8px; text: @tr("Failed"); selected: root.status-filter == 4; clicked => { root.set-status(4); } }
+            if root.show-deleted: FilterChip {
+                y: 8px;
+                text: @tr("Deleted");
+                icon: Icons.delete-o;
+                has-icon: true;
+                selected: root.status-filter == 5;
+                clicked => { root.set-status(5); }
+            }
+        }
+        if root.status-filter == 5 && root.deleted-count > 0: HorizontalLayout {
+            height: 48px;
+            padding-left: 20px;
+            padding-right: 12px;
+            spacing: 8px;
+            Text {
+                horizontal-stretch: 1;
+                text: @tr("{n} deleted · only the records are kept" | "{n} deleted · only the records are kept" % root.deleted-count);
+                color: Theme.on-surface-variant;
+                font-size: Type.body-small;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            Button {
+                y: (parent.height - self.height) / 2;
+                kind: ButtonKind.text;
+                text: @tr("Empty");
+                clicked => { root.empty-deleted(); }
+            }
         }
         if root.rows.length == 0: VerticalLayout {
             vertical-stretch: 1;
@@ -514,19 +587,21 @@ export component DownloadsPane inherits Rectangle {
             Icon {
                 x: (parent.width - self.width) / 2;
                 size: 72px;
-                source: Icons.cloud-download-o;
+                source: root.status-filter == 5 ? Icons.delete-o : Icons.cloud-download-o;
                 colorize: Theme.primary;
             }
             Rectangle { height: 12px; }
             Text {
-                text: @tr("No downloads yet");
+                text: root.status-filter == 5 ? @tr("Nothing deleted") : @tr("No downloads yet");
                 horizontal-alignment: center;
                 color: Theme.on-surface;
                 font-size: Type.title-medium;
                 font-weight: Type.medium;
             }
             Text {
-                text: @tr("Add a link, or choose “Open with Sağanak” in your browser.");
+                text: root.status-filter != 5 ? @tr("Add a link, or choose “Open with Sağanak” in your browser.")
+                    : root.keep-deleted ? @tr("Downloads whose record you delete appear here until you restore them or delete them for good.")
+                    : @tr("Deleted downloads aren't kept. Turn it on in Settings › Deleting.");
                 horizontal-alignment: center;
                 wrap: word-wrap;
                 color: Theme.on-surface-variant;
@@ -545,7 +620,7 @@ export component DownloadsPane inherits Rectangle {
                     item: row;
                     show-map: root.show-map;
                     clicked => {
-                        if (root.selected-count > 0) {
+                        if (root.selected-count > 0 || row.deleted != "") {
                             root.toggle-select(row.id);
                         } else {
                             root.open-detail(row.id);
@@ -567,7 +642,7 @@ export component DownloadsPane inherits Rectangle {
     }
     ExtendedFab {
         width: self.preferred-width;
-        visible: root.selected-count == 0;
+        visible: root.selected-count == 0 && root.status-filter != 5;
         x: parent.width - self.width - 16px;
         y: parent.height - self.height - 16px;
         text: @tr("Add");
