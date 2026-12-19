@@ -55,7 +55,7 @@ jobs:
           SAGANAK_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           SAGANAK_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           SAGANAK_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./gradlew :app:assembleRelease -Psaganak.release --console=plain
+        run: bash ./gradlew :app:assembleRelease -Psaganak.release --console=plain
       - name: Name the APKs
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
