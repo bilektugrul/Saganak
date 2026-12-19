@@ -1894,29 +1894,11 @@ msgctxt "AddDialog"
 msgid "Queue"
 msgstr "Kuyruk"
 
-msgctxt "Downloads"
-msgid "Queues"
-msgstr "Kuyruklar"
 
-msgctxt "Downloads"
-msgid "Each queue runs its own downloads side by side with the main queue, as many at a time as you set. A stopped queue starts nothing."
-msgstr "Her kuyruk kendi indirmelerini ana kuyrukla yan yana, ayarladığınız sayıda aynı anda çalıştırır. Durdurulan kuyruk hiçbir indirme başlatmaz."
 
-msgctxt "Downloads"
-msgid "{} at a time"
-msgstr "aynı anda {}"
 
-msgctxt "Downloads"
-msgid "Delete"
-msgstr "Sil"
 
-msgctxt "Downloads"
-msgid "New queue name"
-msgstr "Yeni kuyruk adı"
 
-msgctxt "Downloads"
-msgid "Add queue"
-msgstr "Kuyruk ekle"
 
 msgctxt "DownloadsPane"
 msgid "When all finish: do nothing"
@@ -3030,9 +3012,6 @@ msgctxt "SettingsIndex"
 msgid "Simultaneous downloads"
 msgstr "Aynı anda indirme"
 
-msgctxt "SettingsIndex"
-msgid "Queues"
-msgstr "Kuyruklar"
 
 msgctxt "SettingsIndex"
 msgid "Automatic retries"
@@ -4031,3 +4010,31 @@ msgstr "Akışlar"
 msgctxt "SettingsPane"
 msgid "Video Preferences"
 msgstr "Video Tercihleri"
+
+msgctxt "Queues"
+msgid "A queue is a line of downloads with its own limit. Queues run side by side with the main queue; a stopped queue starts none of its downloads."
+msgstr "Kuyruk, kendi sınırı olan bir indirme sırasıdır. Kuyruklar ana kuyrukla yan yana çalışır; durdurulan kuyruk indirmelerinden hiçbirini başlatmaz."
+
+msgctxt "Queues"
+msgid "{} at a time"
+msgstr "aynı anda {}"
+
+msgctxt "Queues"
+msgid "Delete"
+msgstr "Sil"
+
+msgctxt "Queues"
+msgid "New queue name"
+msgstr "Yeni kuyruk adı"
+
+msgctxt "Queues"
+msgid "Add queue"
+msgstr "Kuyruk ekle"
+
+msgctxt "SettingsPane"
+msgid "Queues"
+msgstr "Kuyruklar"
+
+msgctxt "SettingsIndex"
+msgid "Add queue"
+msgstr "Kuyruk ekle"

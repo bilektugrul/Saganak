@@ -81,23 +81,25 @@ pub(crate) mod cat {
     pub const REGIONAL: i32 = 2;
     pub const NOTIFICATIONS: i32 = 3;
     pub const DOWNLOADS: i32 = 4;
-    pub const SPEED: i32 = 5;
-    pub const FILES: i32 = 6;
-    pub const DELETING: i32 = 7;
-    pub const STREAMS: i32 = 8;
-    pub const VIDEO: i32 = 9;
-    pub const YTDLP: i32 = 10;
-    pub const CONNECTION: i32 = 11;
-    pub const PROXY: i32 = 12;
-    pub const DNS: i32 = 13;
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const SITE_RULES: i32 = 14;
+    pub const QUEUES: i32 = 5;
+    pub const SPEED: i32 = 6;
+    pub const FILES: i32 = 7;
+    pub const DELETING: i32 = 8;
+    pub const STREAMS: i32 = 9;
+    pub const VIDEO: i32 = 10;
+    pub const YTDLP: i32 = 11;
+    pub const CONNECTION: i32 = 12;
+    pub const PROXY: i32 = 13;
+    pub const DNS: i32 = 14;
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const SERVERS: i32 = 15;
-    pub const BROWSER: i32 = 16;
-    pub const REMOTE: i32 = 17;
+    pub const SITE_RULES: i32 = 15;
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ABOUT: i32 = 18;
+    pub const SERVERS: i32 = 16;
+    pub const BROWSER: i32 = 17;
+    pub const REMOTE: i32 = 18;
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub const ABOUT: i32 = 19;
 }
 
 /// The settings of one category back at their defaults.

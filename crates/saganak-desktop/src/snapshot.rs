@@ -1035,6 +1035,17 @@ fn sample_settings() -> saganak_domain::settings::Settings {
                 ..SiteRule::new("example.com")
             },
         ],
+        queues: vec![
+            saganak_domain::queues::Queue {
+                paused: true,
+                ..saganak_domain::queues::Queue::new("Gece")
+            },
+            saganak_domain::queues::Queue {
+                max_concurrent: 3,
+                ..saganak_domain::queues::Queue::new("Videolar")
+            },
+        ],
+        max_concurrent: 3,
         ..saganak_domain::settings::Settings::default()
     }
 }
@@ -1068,6 +1079,7 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
         (cat::GENERAL, "settings.png"),
         (cat::APPEARANCE, "settings-appearance.png"),
         (cat::DOWNLOADS, "settings-downloads.png"),
+        (cat::QUEUES, "settings-queues.png"),
         (cat::SPEED, "settings-speed.png"),
         (cat::FILES, "settings-files.png"),
         (cat::DELETING, "settings-deleting.png"),

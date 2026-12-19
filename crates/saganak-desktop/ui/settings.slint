@@ -431,20 +431,21 @@ global Cat {
     out property <int> regional: 2;
     out property <int> notifications: 3;
     out property <int> downloads: 4;
-    out property <int> speed: 5;
-    out property <int> files: 6;
-    out property <int> deleting: 7;
-    out property <int> streams: 8;
-    out property <int> video: 9;
-    out property <int> ytdlp: 10;
-    out property <int> connection: 11;
-    out property <int> proxy: 12;
-    out property <int> dns: 13;
-    out property <int> site-rules: 14;
-    out property <int> servers: 15;
-    out property <int> browser: 16;
-    out property <int> remote: 17;
-    out property <int> about: 18;
+    out property <int> queues: 5;
+    out property <int> speed: 6;
+    out property <int> files: 7;
+    out property <int> deleting: 8;
+    out property <int> streams: 9;
+    out property <int> video: 10;
+    out property <int> ytdlp: 11;
+    out property <int> connection: 12;
+    out property <int> proxy: 13;
+    out property <int> dns: 14;
+    out property <int> site-rules: 15;
+    out property <int> servers: 16;
+    out property <int> browser: 17;
+    out property <int> remote: 18;
+    out property <int> about: 19;
 }
 
 global SettingsIndex {
@@ -474,7 +475,7 @@ global SettingsIndex {
         { category: Cat.regional, title: @tr("Show speed in bit/s"), keywords: "bits bit mbps units birim hız" },
         { category: Cat.notifications, title: @tr("Notification per download"), keywords: "notification bildirim" },
         { category: Cat.downloads, title: @tr("Simultaneous downloads"), keywords: "simultaneous concurrent eşzamanlı aynı anda" },
-        { category: Cat.downloads, title: @tr("Queues"), keywords: "queue kuyruk" },
+        { category: Cat.queues, title: @tr("Add queue"), keywords: "queue queues kuyruk kuyruklar new yeni ekle add" },
         { category: Cat.downloads, title: @tr("Automatic retries"), keywords: "retry retries yeniden dene tekrar" },
         { category: Cat.downloads, title: @tr("Restart non-resumable downloads"), keywords: "restart resume devam yeniden başlat" },
         { category: Cat.downloads, title: @tr("Resume unfinished downloads"), keywords: "resume startup devam başlangıç" },
@@ -660,6 +661,32 @@ component Regional inherits VerticalLayout {
     }
 }
 
+component Queues inherits VerticalLayout {
+    spacing: 8px;
+    Text {
+        text: @tr("A queue is a line of downloads with its own limit. Queues run side by side with the main queue; a stopped queue starts none of its downloads.");
+        color: Theme.on-surface-variant;
+        font-size: Type.body-small;
+        wrap: word-wrap;
+    }
+    for q[i] in SettingsState.queues: HorizontalLayout {
+        spacing: 8px;
+        height: 48px;
+        Icon { y: (parent.height - self.height) / 2; source: Icons.list; colorize: q.running ? Theme.primary : Theme.on-surface-variant; }
+        Text { text: q.name; color: Theme.on-surface; font-size: Type.body-large; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+        Button { text: "−"; clicked => { SettingsState.queue-max(i, -1); } }
+        Text { text: @tr("{} at a time", q.max); color: Theme.on-surface-variant; font-size: Type.body-medium; vertical-alignment: center; }
+        Button { text: "+"; clicked => { SettingsState.queue-max(i, 1); } }
+        Switch { y: (parent.height - self.height) / 2; checked: q.running; toggled(v) => { SettingsState.queue-toggle(i, v); } }
+        IconButton { y: (parent.height - self.height) / 2; icon: Icons.delete-o; tooltip: @tr("Delete"); clicked => { SettingsState.queue-delete(i); } }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        TextField { label: @tr("New queue name"); text <=> SettingsState.new-queue; }
+        Button { y: (parent.height - self.height) / 2; has-icon: true; icon: Icons.add; text: @tr("Add queue"); clicked => { SettingsState.queue-add(); } }
+    }
+}
+
 component Downloads inherits VerticalLayout {
     spacing: 14px;
     SliderRow {
@@ -669,26 +696,6 @@ component Downloads inherits VerticalLayout {
         maximum: 10;
         value: SettingsState.max-concurrent;
         changed(v) => { SettingsState.set-int("max-concurrent", v); }
-    }
-    Group {
-        title: @tr("Queues");
-        description: @tr("Each queue runs its own downloads side by side with the main queue, as many at a time as you set. A stopped queue starts nothing.");
-        for q[i] in SettingsState.queues: HorizontalLayout {
-            spacing: 8px;
-            height: 48px;
-            Icon { y: (parent.height - self.height) / 2; source: Icons.list; colorize: q.running ? Theme.primary : Theme.on-surface-variant; }
-            Text { text: q.name; color: Theme.on-surface; font-size: Type.body-large; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
-            Button { text: "−"; clicked => { SettingsState.queue-max(i, -1); } }
-            Text { text: @tr("{} at a time", q.max); color: Theme.on-surface-variant; font-size: Type.body-medium; vertical-alignment: center; }
-            Button { text: "+"; clicked => { SettingsState.queue-max(i, 1); } }
-            Switch { y: (parent.height - self.height) / 2; checked: q.running; toggled(v) => { SettingsState.queue-toggle(i, v); } }
-            IconButton { y: (parent.height - self.height) / 2; icon: Icons.delete-o; tooltip: @tr("Delete"); clicked => { SettingsState.queue-delete(i); } }
-        }
-        HorizontalLayout {
-            spacing: 8px;
-            TextField { label: @tr("New queue name"); text <=> SettingsState.new-queue; }
-            Button { y: (parent.height - self.height) / 2; has-icon: true; icon: Icons.add; text: @tr("Add queue"); clicked => { SettingsState.queue-add(); } }
-        }
     }
     SliderRow {
         title: @tr("Automatic retries");
@@ -1817,6 +1824,7 @@ export component SettingsPane inherits Rectangle {
         if (i == Cat.regional) { return @tr("Regional"); }
         if (i == Cat.notifications) { return @tr("Notifications"); }
         if (i == Cat.downloads) { return @tr("Downloads"); }
+        if (i == Cat.queues) { return @tr("Queues"); }
         if (i == Cat.speed) { return @tr("Speed and Connections"); }
         if (i == Cat.files) { return @tr("Files and Folders"); }
         if (i == Cat.deleting) { return @tr("Deleting"); }
@@ -1838,6 +1846,7 @@ export component SettingsPane inherits Rectangle {
         if (i == Cat.regional) { return Icons.translate-o; }
         if (i == Cat.notifications) { return Icons.notifications-o; }
         if (i == Cat.downloads) { return Icons.download-o; }
+        if (i == Cat.queues) { return Icons.format-list-numbered; }
         if (i == Cat.speed) { return Icons.speed-o; }
         if (i == Cat.files) { return Icons.folder-o; }
         if (i == Cat.deleting) { return Icons.delete-o; }
@@ -1855,7 +1864,7 @@ export component SettingsPane inherits Rectangle {
     }
     // The categories whose settings "Reset to defaults" puts back; the others are lists or information.
     pure function resettable(i: int) -> bool {
-        return i != Cat.site-rules && i != Cat.servers && i != Cat.about;
+        return i != Cat.queues && i != Cat.site-rules && i != Cat.servers && i != Cat.about;
     }
     HorizontalLayout {
         VerticalLayout {
@@ -1963,6 +1972,7 @@ export component SettingsPane inherits Rectangle {
                     if SettingsState.category == Cat.regional: Regional { }
                     if SettingsState.category == Cat.notifications: Notifications { }
                     if SettingsState.category == Cat.downloads: Downloads { }
+                    if SettingsState.category == Cat.queues: Queues { }
                     if SettingsState.category == Cat.speed: Speed { }
                     if SettingsState.category == Cat.files: Files { }
                     if SettingsState.category == Cat.deleting: Deleting { }
