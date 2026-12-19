@@ -79,7 +79,7 @@ pub(crate) struct Inner {
     client: RwLock<HttpClient>,
     pub global_throttle: Arc<Throttle>,
     running: Mutex<HashMap<DownloadId, Arc<Run>>>,
-    pump_lock: tokio::sync::Mutex<()>,
+    pump_lock: Mutex<()>,
     pub live: watch::Sender<BTreeMap<DownloadId, LiveStats>>,
     active_ids: watch::Sender<BTreeSet<DownloadId>>,
     pub events: broadcast::Sender<ServiceEvent>,
@@ -231,7 +231,7 @@ impl DownloadService {
             db: config.db,
             client: RwLock::new(client),
             running: Mutex::default(),
-            pump_lock: tokio::sync::Mutex::new(()),
+            pump_lock: Mutex::new(()),
             live: watch::Sender::new(BTreeMap::new()),
             active_ids: watch::Sender::new(BTreeSet::new()),
             when_done: Mutex::new(WhenDone::Nothing),
@@ -834,10 +834,11 @@ impl DownloadService {
         self.inner.pump();
     }
 
-    /// Renames a queue and moves its downloads along; the downloads move first, so none starts in the main queue
+    /// Renames a queue and moves its downloads along, holding the pump back so none starts in the main queue
     /// meanwhile.
     pub fn rename_queue(&self, from: &str, to: &str) {
         let to = to.trim();
+        let _guard = lock(&self.inner.pump_lock);
         self.move_queue(from, Some(to));
         self.update_settings(|s| {
             if let Some(q) = s.queues.iter_mut().find(|q| q.name == from) {
@@ -848,6 +849,7 @@ impl DownloadService {
 
     /// Removes a queue; its downloads go to the main queue.
     pub fn delete_queue(&self, name: &str) {
+        let _guard = lock(&self.inner.pump_lock);
         self.move_queue(name, None);
         self.update_settings(|s| s.queues.retain(|q| q.name != name));
     }
@@ -1367,11 +1369,11 @@ impl Inner {
 
     pub fn pump(self: &Arc<Self>) {
         let inner = Arc::clone(self);
-        tokio::spawn(async move { inner.pump_now().await });
+        tokio::spawn(async move { inner.pump_now() });
     }
 
-    async fn pump_now(self: &Arc<Self>) {
-        let _guard = self.pump_lock.lock().await;
+    fn pump_now(self: &Arc<Self>) {
+        let _guard = lock(&self.pump_lock);
         if self.closing.load(Ordering::SeqCst) {
             return;
         }

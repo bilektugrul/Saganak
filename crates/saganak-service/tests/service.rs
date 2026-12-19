@@ -769,7 +769,7 @@ async fn renaming_a_queue_keeps_its_downloads_and_deleting_it_frees_them() {
     assert_eq!(app.service.settings().queues[0].name, "Late");
     app.service.delete_queue("Late");
     wait_status(&app, id, Status::Completed).await;
-    assert!(app.service.settings().queues.is_empty());
+    assert_eq!(app.service.settings().queues, Vec::new());
     assert_eq!(app.service.download(id).unwrap().queue, None);
 }
 
