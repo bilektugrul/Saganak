@@ -60,6 +60,22 @@ val SETTINGS_INDEX = listOf(
     SettingsEntry(SettingsCategory.BROWSER, Res.string.browser_link_repair, "extension firefox eklenti tarayıcı"),
     SettingsEntry(SettingsCategory.ABOUT, Res.string.about_source, "about github version hakkında sürüm kaynak"),
     SettingsEntry(SettingsCategory.ABOUT, Res.string.about_libraries, "license libraries lisans kütüphane"),
+    SettingsEntry(SettingsCategory.APPEARANCE, Res.string.settings_dynamic, "dynamic material you wallpaper dinamik duvar kağıdı renk"),
+    SettingsEntry(SettingsCategory.VIDEO, Res.string.settings_video_auto_subtitles, "subtitle auto generated altyazı otomatik"),
+    SettingsEntry(SettingsCategory.VIDEO, Res.string.settings_video_subtitles_beside, "subtitle srt separate altyazı ayrı dosya"),
+    SettingsEntry(SettingsCategory.YTDLP, Res.string.ytdlp_update_on_failure, "yt-dlp retry fail güncelle okunamıyor yeniden dene"),
+    SettingsEntry(SettingsCategory.YTDLP, Res.string.ytdlp_check_metered, "yt-dlp metered tarifeli mobil veri güncelleme"),
+    SettingsEntry(SettingsCategory.PROXY, Res.string.settings_proxy_system, "proxy system sistem vekil"),
+    SettingsEntry(SettingsCategory.PROXY, Res.string.settings_proxy_none, "proxy none direct yok doğrudan vekil"),
+    SettingsEntry(SettingsCategory.DNS, Res.string.dns_when, "dns mode when block system sistem engel ne zaman"),
+    SettingsEntry(SettingsCategory.REMOTE, Res.string.link_pairing, "pairing address code eşleştirme adres kod"),
+    SettingsEntry(SettingsCategory.REMOTE, Res.string.link_code_renew, "pairing new code yeni kod eşleştirme"),
+    SettingsEntry(SettingsCategory.NOTIFICATIONS, Res.string.perm_notifications, "notification permission izin bildirim"),
+    SettingsEntry(SettingsCategory.PERMISSIONS, Res.string.perm_battery, "battery pil optimizasyon arka plan izin"),
+    SettingsEntry(SettingsCategory.PERMISSIONS, Res.string.perm_all_files, "storage files depolama dosya erişim izin"),
+    SettingsEntry(SettingsCategory.PERMISSIONS, Res.string.perm_alarms, "alarm schedule zamanlama izin"),
+    SettingsEntry(SettingsCategory.ABOUT, Res.string.about_issues, "bug issue report hata sorun bildir"),
+    SettingsEntry(SettingsCategory.ABOUT, Res.string.about_license, "license cc by-nc-sa lisans"),
 )
 
 /** Lower case without accents, so "proxi", "PROXY" and "çöp" find what "Proxy" and "çop" say. */
