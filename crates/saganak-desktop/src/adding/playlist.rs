@@ -168,6 +168,7 @@ mod tests {
 
     fn list() -> Playlist {
         let entry = |id: &str, title: &str| PlaylistEntry {
+            number: None,
             id: id.into(),
             url: format!("https://www.youtube.com/watch?v={id}"),
             title: Some(title.into()),

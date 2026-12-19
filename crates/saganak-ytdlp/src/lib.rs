@@ -10,7 +10,7 @@ pub use error::{ExtractError, classify};
 pub use extractor::{Extractor, ProbeOptions, extra_args, probe_args};
 pub use model::{
     Chapter, Format, FormatKind, Fragment, LiveStatus, Page, Playlist, PlaylistEntry, Protocol, SubtitleFile,
-    SubtitleTrack, VideoInfo, parse,
+    SubtitleTrack, VideoInfo, parse, playlist_entry,
 };
 
 /// Sites whose pages are videos rather than files, tried with yt-dlp first.

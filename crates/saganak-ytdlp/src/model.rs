@@ -142,6 +142,8 @@ pub struct Playlist {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct PlaylistEntry {
+    /// The entry's place in the whole list (1 based), when yt-dlp says it.
+    pub number: Option<u64>,
     pub id: String,
     pub url: String,
     pub title: Option<String>,
@@ -367,25 +369,38 @@ fn video(v: &Value) -> VideoInfo {
     }
 }
 
+/// Titles flat lists give entries that can't be watched, which often come without an `availability`.
+const HIDDEN_TITLES: [&str; 4] = [
+    "[Private video]",
+    "[Deleted video]",
+    "[Unavailable video]",
+    "[Removed video]",
+];
+
+/// One entry of a flat list: an item of `-J`'s `entries`, or one line of `-j`.
+pub fn playlist_entry(e: &Value) -> Option<PlaylistEntry> {
+    let url = text(e, "url").or_else(|| text(e, "webpage_url"))?;
+    let availability = e.get("availability").and_then(Value::as_str);
+    let title = text(e, "title");
+    Some(PlaylistEntry {
+        number: e.get("playlist_index").and_then(Value::as_u64),
+        id: text(e, "id").unwrap_or_default(),
+        url,
+        duration: e.get("duration").and_then(Value::as_f64),
+        channel: text(e, "channel").or_else(|| text(e, "uploader")),
+        available: !matches!(
+            availability,
+            Some("private" | "premium_only" | "subscriber_only" | "needs_auth")
+        ) && !title.as_deref().is_some_and(|t| HIDDEN_TITLES.contains(&t)),
+        title,
+    })
+}
+
 fn playlist(v: &Value) -> Playlist {
     let entries = v.get("entries").and_then(Value::as_array).map_or_default(|list| {
         list.iter()
             .filter(|e| !e.is_null())
-            .filter_map(|e| {
-                let url = text(e, "url").or_else(|| text(e, "webpage_url"))?;
-                let availability = e.get("availability").and_then(Value::as_str);
-                Some(PlaylistEntry {
-                    id: text(e, "id").unwrap_or_default(),
-                    url,
-                    title: text(e, "title"),
-                    duration: e.get("duration").and_then(Value::as_f64),
-                    channel: text(e, "channel").or_else(|| text(e, "uploader")),
-                    available: !matches!(
-                        availability,
-                        Some("private" | "premium_only" | "subscriber_only" | "needs_auth")
-                    ) && text(e, "title").as_deref() != Some("[Private video]"),
-                })
-            })
+            .filter_map(playlist_entry)
             .collect()
     });
     Playlist {

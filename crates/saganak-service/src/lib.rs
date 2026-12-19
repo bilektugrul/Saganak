@@ -7,6 +7,7 @@ mod events;
 pub mod helpers;
 mod hosts;
 mod job;
+pub mod list_picker;
 mod live;
 mod logger;
 mod output;
