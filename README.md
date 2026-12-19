@@ -142,6 +142,8 @@ More in [browser/README.md](browser/README.md).
 - **Chrome, Edge and Brave:** [browser/chromium](browser/chromium/README.md), built from the Firefox extension.
 
 The Windows app registers itself as the native messaging host for every one of these browsers each time it starts.
+It finds the browsers installed on the computer and, while none has the extension, offers to add it at start;
+Settings → Browser extension shows each browser's state and installs, updates or repairs it.
 On Android, the extension in Firefox for Android sends links to the app on the same phone through its link
 receiver.
 

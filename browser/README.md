@@ -51,8 +51,15 @@ Where the host is registered:
 | macOS | `~/Library/Application Support/Mozilla/NativeMessagingHosts` | `~/Library/Application Support/<browser>/NativeMessagingHosts` |
 | Linux | `~/.mozilla/native-messaging-hosts` | `~/.config/<browser>/NativeMessagingHosts` |
 
-Opening the app once is enough. Settings → Browser extension in the app shows whether the extension is connected and can
-register the host again.
+Opening the app once is enough. Each message also carries the browser's name and the extension's version, and the
+host notes in `extension-seen.json` (in the app's data folder) which browsers the extension was last seen in.
+
+On start the app looks for the browsers installed on the computer (Firefox and its forks — Zen, LibreWolf, Waterfox,
+Floorp — and Chrome, Edge, Brave, Vivaldi, Opera, Chromium). While no browser has the extension, it offers to add it:
+for Firefox it downloads the signed `.xpi` of the newest `ext-v` release and opens it in that browser; for a Chromium
+browser it unpacks the extension into the data folder and shows the three steps for loading it unpacked. The offer
+can be turned off from the window itself or from Settings → Browser extension, which lists each browser with its
+state (connected, update available, not installed, needs repair) and the same buttons.
 
 On Android there is no native messaging: Firefox for Android sends to the link receiver of Sağanak on the same phone
 (see [Firefox](firefox/README.md#firefox-on-android)).
