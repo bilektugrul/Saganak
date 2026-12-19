@@ -8,10 +8,12 @@ import dev.saganak.core.ListHeights
 import dev.saganak.core.RefreshResult
 import dev.saganak.core.VideoPage
 import dev.saganak.core.VideoSubtitle
+import dev.saganak.core.ffi.FfiListPicker
+import dev.saganak.core.ffi.FfiListView
 import dev.saganak.core.ffi.isListUrl
 import dev.saganak.core.ffi.isVideoSite
 import dev.saganak.core.listChoice
-import dev.saganak.core.listFileName
+import dev.saganak.core.toPage
 import org.jetbrains.compose.resources.getString
 import dev.saganak.core.str
 import dev.saganak.resources.*
@@ -75,6 +77,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
@@ -186,7 +189,14 @@ class AddForm(private val settings: Settings, initial: AddRequest) {
     var video by mutableStateOf<VideoPage?>(null)
     var videoPick by mutableIntStateOf(0)
     var videoSubs by mutableStateOf(emptySet<String>())
-    var listChecked by mutableStateOf(emptySet<Int>())
+    /** A playlist or channel being read, and what its card shows. */
+    var list by mutableStateOf<FfiListPicker?>(null)
+    var listView by mutableStateOf<FfiListView?>(null)
+    var listFilter by mutableStateOf("")
+    var listRange by mutableStateOf("")
+    var listRangeError by mutableStateOf<String?>(null)
+    var listConfirm by mutableStateOf(false)
+    var listConfirmed by mutableStateOf(false)
     var listQuality by mutableIntStateOf(0)
     var listTemplate by mutableStateOf(DefaultListTemplate)
     var needsYtdlp by mutableStateOf(false)
@@ -199,13 +209,23 @@ class AddForm(private val settings: Settings, initial: AddRequest) {
     fun showVideo(page: VideoPage) {
         video = page
         videoPick = 0
-        listChecked = page.entries.indices.filter { page.entries[it].available }.toSet()
         val subs = visibleSubtitles()
         videoSubs = subtitleLanguages().mapNotNull { code ->
             subs.firstOrNull { s -> s.language.lowercase().let { it == code || it.substringBefore('-') == code } }?.language
         }.toSet()
         embedSubtitles = !settings.videoSubtitlesBeside
         if (!page.isList) pickQuality(0)
+    }
+
+    fun closeList() {
+        list?.cancel()
+        list = null
+        listView = null
+        listFilter = ""
+        listRange = ""
+        listRangeError = null
+        listConfirm = false
+        listConfirmed = false
     }
 
     fun pickQuality(index: Int) {
@@ -297,6 +317,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
         form.refreshFor = null
         form.video = null
         form.needsYtdlp = false
+        form.closeList()
         if (url == null) return@LaunchedEffect
         delay(500)
         form.probing = true
@@ -307,7 +328,8 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                     form.needsYtdlp = true
                     return@LaunchedEffect
                 }
-                form.showVideo(vm.videoPage(url, isListUrl(url)))
+                if (isListUrl(url)) form.list = vm.openList(url, form.cookies.ifBlank { null })
+                else form.showVideo(vm.videoPage(url, false))
                 return@LaunchedEffect
             }
             val result = vm.probe(url, form.options())
@@ -355,7 +377,36 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
         }
     }
 
+    LaunchedEffect(form.list) {
+        val picker = form.list ?: return@LaunchedEffect
+        var view = picker.view()
+        form.listView = view
+        while (true) {
+            view.video?.let {
+                form.closeList()
+                form.showVideo(it.toPage())
+                return@LaunchedEffect
+            }
+            view.failed?.let {
+                form.closeList()
+                form.probeError = it
+                return@LaunchedEffect
+            }
+            view = picker.changed(view.revision) ?: break
+            form.listView = view
+        }
+    }
+    DisposableEffect(Unit) { onDispose { form.closeList() } }
+
     fun submit() {
+        val listView = form.listView
+        if (single && form.list != null && listView != null && !form.listConfirmed &&
+            (listView.reading || listView.checked > 100u)
+        ) {
+            form.listConfirm = true
+            return
+        }
+        form.list?.stop()
         val options = form.options()
         val limit = (form.speedLimitKb.toLongOrNull() ?: 0L) * 1024
         val now = System.currentTimeMillis()
@@ -386,7 +437,9 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                 status = status,
             )
         val page = form.video
-        val items = if (single && page != null) videoItems(form, page, urls.single(), ::baseItem) else urls.map { url ->
+        val picker = form.list
+        val items = if (single && picker != null) listItems(form, picker, ::baseItem)
+        else if (single && page != null) videoItems(form, page, urls.single(), ::baseItem) else urls.map { url ->
             val base = baseItem(url)
             val p = form.probe
             val stream = form.stream
@@ -411,6 +464,32 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
     }
 
     val storageAccess = platform.rememberStorageAccess()
+
+    val confirmView = form.listView
+    if (form.listConfirm && confirmView != null) {
+        val count = confirmView.checked.toInt()
+        AlertDialog(
+            onDismissRequest = { form.listConfirm = false },
+            text = {
+                Text(
+                    if (confirmView.reading) stringResource(Res.string.add_list_confirm_reading, count)
+                    else stringResource(Res.string.add_list_confirm_many, count),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    form.listConfirm = false
+                    form.listConfirmed = true
+                    submit()
+                }) { Text(stringResource(Res.string.add_list_add_now)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { form.listConfirm = false }) {
+                    Text(stringResource(if (confirmView.reading) Res.string.add_list_wait else Res.string.action_cancel))
+                }
+            },
+        )
+    }
 
     val verifyUrl = urls.singleOrNull()
     if (verifying && verifyUrl != null) {
@@ -658,7 +737,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
             }
 
             val blocked = single && (
-                form.needsYtdlp || form.video?.let { it.isList && form.listChecked.isEmpty() } == true ||
+                form.needsYtdlp || form.list != null && (form.listView?.checked ?: 0u) == 0u ||
                     form.video == null && form.stream == null && form.probe?.resumeSupport == ResumeSupport.NOT_SUPPORTED && !form.acceptNoResume
                 )
             Row(Modifier.fillMaxWidth().padding(bottom = if (compact) 4.dp else 16.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
@@ -739,7 +818,7 @@ private fun ProbeCard(form: AddForm, onRetry: () -> Unit, onVerify: () -> Unit, 
             }
         }
         form.needsYtdlp -> HelperCard(form, onInstall)
-        form.video?.isList == true -> ListCard(form.video!!, form)
+        form.list != null -> ListCard(form)
         form.video != null -> VideoCard(form.video!!, form)
         form.stream != null -> StreamCard(form.stream!!, form)
         p != null -> {
@@ -774,19 +853,22 @@ private fun ProbeCard(form: AddForm, onRetry: () -> Unit, onVerify: () -> Unit, 
     }
 }
 
-/** The downloads a video page or list makes: one for the picked quality, or one per ticked entry. */
+/** The download a video page makes in the picked quality. */
 private fun videoItems(form: AddForm, page: VideoPage, url: String, base: (String) -> DownloadItem): List<DownloadItem> {
-    if (!page.isList) {
-        val q = page.qualities.getOrNull(form.videoPick) ?: return emptyList()
-        val name = FileNames.sanitize(form.fileName.ifBlank { "${page.title}.${q.extension}" })
-        return listOf(base(url).copy(fileName = name, userNamed = true, page = q.choice.copy(subtitles = form.videoSubs.toList())))
-    }
+    val q = page.qualities.getOrNull(form.videoPick) ?: return emptyList()
+    val name = FileNames.sanitize(form.fileName.ifBlank { "${page.title}.${q.extension}" })
+    return listOf(base(url).copy(fileName = name, userNamed = true, page = q.choice.copy(subtitles = form.videoSubs.toList())))
+}
+
+/** One download per picked entry of a list, named by the template. */
+private fun listItems(form: AddForm, picker: FfiListPicker, base: (String) -> DownloadItem): List<DownloadItem> {
     val ext = if (form.listQuality == ListHeights.size + 1) "m4a" else "mp4"
-    return page.entries.withIndex().filter { it.index in form.listChecked }.map { (i, entry) ->
-        base(entry.url).copy(
-            fileName = "${FileNames.sanitize(listFileName(form.listTemplate, page, i, entry)).ifBlank { "video" }}.$ext",
+    val choice = listChoice(form.listQuality, form.subtitleLanguages())
+    return picker.items(form.listTemplate).map { item ->
+        base(item.url).copy(
+            fileName = "${FileNames.sanitize(item.fileName).ifBlank { "video" }}.$ext",
             userNamed = true,
-            page = listChoice(form.listQuality, form.subtitleLanguages()),
+            page = choice,
         )
     }
 }

@@ -189,6 +189,8 @@ class MainViewModel(
 
     suspend fun videoPage(url: String, playlist: Boolean) = controller.videoPage(url, playlist)
 
+    fun openList(url: String, cookies: String?) = controller.openList(url, cookies)
+
     suspend fun ytdlpStatus() = controller.ytdlpStatus()
 
     suspend fun installYtdlp() = controller.installYtdlp()

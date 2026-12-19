@@ -1,5 +1,6 @@
 package dev.saganak.core
 
+import dev.saganak.core.ffi.FfiListPicker
 import dev.saganak.core.ffi.FfiRelease
 import dev.saganak.core.ffi.FfiServerRecord
 import dev.saganak.core.ffi.FfiDiagnosis
@@ -175,6 +176,9 @@ class DownloadController private constructor() : Listener, SettingsSource {
         } catch (e: CoreException) {
             throw e.toError()
         }
+
+    /** Starts reading the playlist or channel at [url]; [cookies] are used only when it needs them. */
+    fun openList(url: String, cookies: String?): FfiListPicker = core.openList(url, cookies)
 
     suspend fun ytdlpStatus(): HelperStatus = core.ytdlpStatus().toStatus()
 

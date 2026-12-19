@@ -4,6 +4,7 @@
 #![allow(clippy::needless_pass_by_value, clippy::struct_excessive_bools)]
 
 mod host;
+mod list;
 mod records;
 mod reports;
 mod video;

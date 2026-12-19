@@ -79,16 +79,4 @@ fun listChoice(quality: Int, subtitles: List<String>) = PageChoice(
     vcodec = if (quality == ListHeights.size + 1) "audio" else null,
 )
 
-/** The file name [template] gives entry [index] of a list of [count]: {number}, {title}, {playlist}, {channel}. */
-fun listFileName(template: String, page: VideoPage, index: Int, entry: ListEntry): String {
-    val width = page.entries.size.coerceAtLeast(1).toString().length
-    val pattern = template.ifBlank { DefaultListTemplate }
-    return pattern
-        .replace("{number}", (index + 1).toString().padStart(width, '0'))
-        .replace("{title}", entry.title)
-        .replace("{playlist}", page.title)
-        .replace("{channel}", page.channel.orEmpty())
-        .trim()
-}
-
 const val DefaultListTemplate = "{number} - {title}"

@@ -87,13 +87,13 @@ pub struct FfiVideoPage {
 }
 
 #[allow(clippy::cast_possible_truncation)]
-fn seconds(d: Option<f64>) -> i64 {
+pub(crate) fn seconds(d: Option<f64>) -> i64 {
     d.filter(|d| *d > 0.0).map_or(0, |d| d.round() as i64)
 }
 
-fn video_page(info: &VideoInfo, core: &Core) -> FfiVideoPage {
-    let decimal = if core.turkish { ',' } else { '.' };
-    let qualities = choices(info, &core.service.video_preference(false), core.turkish, decimal)
+pub(crate) fn video_page(info: &VideoInfo, service: &saganak_service::DownloadService, turkish: bool) -> FfiVideoPage {
+    let decimal = if turkish { ',' } else { '.' };
+    let qualities = choices(info, &service.video_preference(false), turkish, decimal)
         .into_iter()
         .map(|c| FfiVideoQuality {
             label: c.label,
@@ -193,7 +193,7 @@ impl Core {
                 reason: error_text(&e, self.turkish),
             })?;
         Ok(match page {
-            Page::Video(info) => video_page(&info, self),
+            Page::Video(info) => video_page(&info, &self.service, self.turkish),
             Page::Playlist(list) => list_page(&list),
         })
     }
