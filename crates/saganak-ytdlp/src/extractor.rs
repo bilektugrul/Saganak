@@ -9,10 +9,22 @@ use std::time::{Duration, Instant};
 use saganak_helpers::process::{self, RunError};
 
 use crate::error::{ExtractError, classify};
-use crate::model::{Page, parse};
+use crate::model::{Page, PlaylistEntry, VideoInfo, parse, playlist_entry};
 
 const CACHE_FOR: Duration = Duration::from_mins(10);
 const PROBE_TIMEOUT: Duration = Duration::from_secs(120);
+/// How long a list read may go without a new entry, and longer while yt-dlp skips to a later first entry.
+const LIST_IDLE: Duration = Duration::from_secs(60);
+const LIST_SKIP_IDLE: Duration = Duration::from_secs(300);
+/// List options that clash with reading a list in order, lazily.
+const LIST_CLASHES: &[&str] = &[
+    "-I",
+    "--playlist-items",
+    "--playlist-reverse",
+    "--playlist-random",
+    "--playlist-start",
+    "--playlist-end",
+];
 
 /// Options that would make yt-dlp write, run or read files of its own choosing, or update itself.
 const REFUSED: &[&str] = &[
@@ -153,6 +165,132 @@ pub fn probe_args(url: &str, options: &ProbeOptions) -> Vec<OsString> {
     args
 }
 
+/// The arguments for reading the entries `first..=last` (1 based) of the list at `url`, one JSON line each.
+pub fn list_args(url: &str, options: &ProbeOptions, first: u64, last: u64) -> Vec<OsString> {
+    let mut plain = options.clone();
+    plain.playlist = true;
+    plain.playlist_limit = None;
+    plain.extra_args = without_clashes(&options.extra_args);
+    let mut args = probe_args(url, &plain);
+    args[0] = "-j".into();
+    let at = args.iter().position(|a| a == "--").unwrap_or(args.len());
+    args.splice(at..at, ["-I".into(), format!("{first}:{last}").into()]);
+    args
+}
+
+fn without_clashes(extra: &[String]) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut skip_value = false;
+    for a in extra {
+        if std::mem::take(&mut skip_value) {
+            continue;
+        }
+        let name = a.split('=').next().unwrap_or(a);
+        if LIST_CLASHES.contains(&name) {
+            skip_value = !a.contains('=') && !matches!(name, "--playlist-reverse" | "--playlist-random");
+            continue;
+        }
+        out.push(a.clone());
+    }
+    out
+}
+
+/// What a list read gives, in order: the list's own details first, then its entries; or, when the address turns
+/// out to be a single video, that video alone.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ListEvent {
+    List {
+        title: String,
+        channel: Option<String>,
+        count: Option<u64>,
+    },
+    Entry(PlaylistEntry),
+    Video(Box<VideoInfo>),
+}
+
+/// A list being read by a running yt-dlp. Dropping it ends yt-dlp.
+pub struct ListStream {
+    lines: process::Lines,
+    started: bool,
+    pending: Option<PlaylistEntry>,
+    entries: u64,
+}
+
+impl ListStream {
+    /// The next event; `None` once the list ended.
+    pub async fn next(&mut self) -> Result<Option<ListEvent>, ExtractError> {
+        if let Some(entry) = self.pending.take() {
+            return Ok(Some(ListEvent::Entry(entry)));
+        }
+        loop {
+            let Some(line) = self.lines.next_line().await.map_err(run_error)? else {
+                return Ok(None);
+            };
+            let line = line.trim();
+            if !line.starts_with('{') {
+                continue;
+            }
+            let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else {
+                continue;
+            };
+            let is_entry = v.get("playlist_index").is_some() || v.get("_type").and_then(|t| t.as_str()) == Some("url");
+            if !is_entry {
+                if let Ok(Page::Video(video)) = parse(line) {
+                    return Ok(Some(ListEvent::Video(video)));
+                }
+                continue;
+            }
+            let Some(entry) = playlist_entry(&v) else { continue };
+            self.entries += 1;
+            if !std::mem::replace(&mut self.started, true) {
+                self.lines.set_idle(LIST_IDLE);
+                let text = |k: &str| {
+                    v.get(k)
+                        .and_then(|x| x.as_str())
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_owned)
+                };
+                self.pending = Some(entry);
+                return Ok(Some(ListEvent::List {
+                    title: text("playlist_title").or_else(|| text("playlist")).unwrap_or_default(),
+                    channel: text("playlist_channel").or_else(|| text("playlist_uploader")),
+                    count: v.get("playlist_count").and_then(serde_json::Value::as_u64),
+                }));
+            }
+            return Ok(Some(ListEvent::Entry(entry)));
+        }
+    }
+
+    /// How many entries came so far.
+    pub fn entries(&self) -> u64 {
+        self.entries
+    }
+
+    /// Waits for yt-dlp to end; an error when it failed before giving anything.
+    pub async fn finish(self) -> Result<(), ExtractError> {
+        let read_anything = self.started;
+        let out = self.lines.finish().await.map_err(run_error)?;
+        if out.success() || read_anything {
+            Ok(())
+        } else {
+            Err(classify(&out.stderr_text()))
+        }
+    }
+
+    /// The end of yt-dlp's error output so far.
+    pub fn stderr_tail(&self) -> String {
+        self.lines.stderr_tail()
+    }
+}
+
+fn run_error(e: RunError) -> ExtractError {
+    match e {
+        RunError::Timeout(..) => ExtractError::Timeout,
+        RunError::Start(_, e) => ExtractError::Program(e.to_string()),
+        RunError::Io(e) => ExtractError::Other(e.to_string()),
+    }
+}
+
 /// Reads pages with one yt-dlp program, remembering answers for ten minutes.
 pub struct Extractor {
     program: PathBuf,
@@ -208,11 +346,7 @@ impl Extractor {
             options.timeout.unwrap_or(PROBE_TIMEOUT),
         )
         .await
-        .map_err(|e| match e {
-            RunError::Timeout(..) => ExtractError::Timeout,
-            RunError::Start(_, e) => ExtractError::Program(e.to_string()),
-            RunError::Io(e) => ExtractError::Other(e.to_string()),
-        })?;
+        .map_err(run_error)?;
         let stdout = String::from_utf8_lossy(&out.stdout);
         let mut page = match parse(stdout.trim()) {
             Ok(page) if out.success() || !stdout.trim().is_empty() => page,
@@ -245,6 +379,37 @@ impl Extractor {
     }
 }
 
+impl Extractor {
+    /// Starts reading the entries `first..=last` of the list at `url`, entry by entry as yt-dlp finds them. Doesn't
+    /// use or fill the answer cache.
+    pub fn stream_list(
+        &self,
+        url: &str,
+        options: &ProbeOptions,
+        first: u64,
+        last: u64,
+    ) -> Result<ListStream, ExtractError> {
+        let idle = if first > 1 {
+            LIST_SKIP_IDLE
+        } else {
+            options.timeout.unwrap_or(LIST_IDLE)
+        };
+        let lines = process::spawn_lines(
+            &self.program,
+            list_args(url, options, first, last),
+            &[("PYTHONUNBUFFERED", "1")],
+            idle,
+        )
+        .map_err(run_error)?;
+        Ok(ListStream {
+            lines,
+            started: false,
+            pending: None,
+            entries: 0,
+        })
+    }
+}
+
 /// The cookies of yt-dlp's cookie file (Netscape format) that go with `url`, as a `Cookie` header. yt-dlp writes the
 /// file when it ends, so it holds the values a site changed while the page was read, which the JSON's own `cookies`
 /// field may not (`TikTok` replaces `tt_chain_token` after its challenge).
@@ -273,6 +438,141 @@ pub fn jar_cookies(text: &str, url: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn list_arguments_read_one_line_per_entry_in_order() {
+        let options = ProbeOptions {
+            playlist_limit: Some(5),
+            extra_args: vec![
+                "--playlist-reverse".into(),
+                "-I".into(),
+                "3:4".into(),
+                "--playlist-items=9".into(),
+                "--geo-bypass".into(),
+            ],
+            ..ProbeOptions::default()
+        };
+        let args: Vec<String> = list_args("https://x/list", &options, 51, 100)
+            .into_iter()
+            .map(|a| a.into_string().unwrap())
+            .collect();
+        assert_eq!(args[0], "-j");
+        assert!(args.contains(&"--flat-playlist".into()) && args.contains(&"--lazy-playlist".into()));
+        assert!(args.windows(2).any(|w| w == ["-I", "51:100"]));
+        assert!(
+            !args
+                .iter()
+                .any(|a| a.contains("reverse") || a == "3:4" || a.starts_with("--playlist-items"))
+        );
+        assert!(args.contains(&"--geo-bypass".into()));
+        assert_eq!(&args[args.len() - 2..], ["--", "https://x/list"]);
+    }
+
+    /// A stand-in yt-dlp printing `first`, waiting a second, printing `rest`, then exiting with `code` (and an
+    /// error line).
+    fn fake_list(dir: &Path, first: &str, rest: &str, code: i32) -> PathBuf {
+        let (a, b) = (dir.join("a.txt"), dir.join("b.txt"));
+        std::fs::write(&a, first).unwrap();
+        std::fs::write(&b, rest).unwrap();
+        let (path, script) = if cfg!(windows) {
+            (
+                dir.join("yt-dlp.cmd"),
+                format!(
+                    "@echo off\r\ntype \"{}\"\r\nping -n 2 127.0.0.1 >NUL\r\ntype \"{}\"\r\necho ERROR: broke 1>&2\r\nexit /b {code}\r\n",
+                    a.display(),
+                    b.display()
+                ),
+            )
+        } else {
+            (
+                dir.join("yt-dlp.sh"),
+                format!(
+                    "#!/bin/sh\ncat '{}'\nsleep 1\ncat '{}'\necho 'ERROR: broke' >&2\nexit {code}\n",
+                    a.display(),
+                    b.display()
+                ),
+            )
+        };
+        std::fs::write(&path, script).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        path
+    }
+
+    fn line(n: u64) -> String {
+        format!(
+            "{{\"_type\":\"url\",\"id\":\"v{n}\",\"url\":\"https://y/v{n}\",\"title\":\"Video {n}\",\"playlist_index\":{n},\"playlist_title\":\"Uploads\",\"playlist_channel\":\"Chan\",\"playlist_count\":null}}\n"
+        )
+    }
+
+    #[tokio::test]
+    async fn streams_list_entries_as_they_come() {
+        let dir = tempfile::tempdir().unwrap();
+        let first = format!("{}{}", line(1), line(2));
+        let program = fake_list(dir.path(), &first, &line(3), 0);
+        let extractor = Extractor::new(&program);
+        let mut stream = extractor
+            .stream_list("https://y/list", &ProbeOptions::default(), 1, 1000)
+            .unwrap();
+        let started = Instant::now();
+        assert_eq!(
+            stream.next().await.unwrap(),
+            Some(ListEvent::List {
+                title: "Uploads".into(),
+                channel: Some("Chan".into()),
+                count: None
+            })
+        );
+        let Some(ListEvent::Entry(e)) = stream.next().await.unwrap() else {
+            panic!("an entry")
+        };
+        assert_eq!((e.number, e.id.as_str()), (Some(1), "v1"));
+        assert!(
+            started.elapsed() < Duration::from_millis(900),
+            "the first entries waited for the rest"
+        );
+        assert!(matches!(stream.next().await.unwrap(), Some(ListEvent::Entry(_))));
+        assert!(matches!(stream.next().await.unwrap(), Some(ListEvent::Entry(e)) if e.number == Some(3)));
+        assert_eq!(stream.next().await.unwrap(), None);
+        assert_eq!(stream.entries(), 3);
+        stream.finish().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn an_empty_list_is_no_error_and_a_failure_is_classified() {
+        let dir = tempfile::tempdir().unwrap();
+        let ok = Extractor::new(fake_list(dir.path(), "", "", 0));
+        let mut stream = ok
+            .stream_list("https://y/list", &ProbeOptions::default(), 1, 10)
+            .unwrap();
+        assert_eq!(stream.next().await.unwrap(), None);
+        stream.finish().await.unwrap();
+
+        let dir = tempfile::tempdir().unwrap();
+        let bad = Extractor::new(fake_list(dir.path(), "", "", 1));
+        let mut stream = bad
+            .stream_list("https://y/list", &ProbeOptions::default(), 1, 10)
+            .unwrap();
+        assert_eq!(stream.next().await.unwrap(), None);
+        assert!(stream.finish().await.is_err());
+    }
+
+    #[tokio::test]
+    async fn a_single_video_comes_whole() {
+        let dir = tempfile::tempdir().unwrap();
+        let video = "{\"id\":\"abc\",\"title\":\"One\",\"formats\":[]}\n";
+        let extractor = Extractor::new(fake_list(dir.path(), video, "", 0));
+        let mut stream = extractor
+            .stream_list("https://y/watch", &ProbeOptions::default(), 1, 10)
+            .unwrap();
+        let Some(ListEvent::Video(v)) = stream.next().await.unwrap() else {
+            panic!("a video")
+        };
+        assert_eq!(v.title, "One");
+    }
 
     #[test]
     fn takes_the_cookie_file_values_for_the_host() {

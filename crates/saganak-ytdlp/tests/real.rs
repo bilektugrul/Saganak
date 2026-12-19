@@ -38,3 +38,35 @@ async fn reads_youtube_through_the_local_proxy_and_fetches_a_range() {
     let body = response.bytes().await.unwrap();
     assert_eq!(body.len() as u64, end - start + 1);
 }
+
+#[tokio::test]
+#[ignore = "needs yt-dlp and the internet"]
+async fn streams_a_channel_entry_by_entry() {
+    use saganak_ytdlp::ListEvent;
+    let program = std::env::var("SAGANAK_YTDLP").expect("SAGANAK_YTDLP");
+    let extractor = Extractor::new(program);
+    let started = std::time::Instant::now();
+    let mut stream = extractor
+        .stream_list(
+            "https://www.youtube.com/@YouTube/videos",
+            &ProbeOptions::default(),
+            1,
+            120,
+        )
+        .unwrap();
+    let Some(ListEvent::List { title, .. }) = stream.next().await.unwrap() else {
+        panic!("the list first")
+    };
+    let first = started.elapsed();
+    let mut entries = 0;
+    while let Some(event) = stream.next().await.unwrap() {
+        assert!(matches!(event, ListEvent::Entry(_)));
+        entries += 1;
+    }
+    stream.finish().await.unwrap();
+    eprintln!(
+        "{title}: first entry after {first:?}, {entries} entries after {:?}",
+        started.elapsed()
+    );
+    assert_eq!(entries, 120);
+}

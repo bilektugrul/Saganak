@@ -7,7 +7,7 @@ mod model;
 pub mod stream;
 
 pub use error::{ExtractError, classify};
-pub use extractor::{Extractor, ProbeOptions, extra_args, probe_args};
+pub use extractor::{Extractor, ListEvent, ListStream, ProbeOptions, extra_args, list_args, probe_args};
 pub use model::{
     Chapter, Format, FormatKind, Fragment, LiveStatus, Page, Playlist, PlaylistEntry, Protocol, SubtitleFile,
     SubtitleTrack, VideoInfo, parse, playlist_entry,
