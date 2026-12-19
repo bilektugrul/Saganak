@@ -627,6 +627,59 @@ impl DownloadService {
         Ok(crate::update::newest(&text, current, extension))
     }
 
+    /// The newest browser extension release, read from GitHub at most once a day; the last one read when offline.
+    pub async fn latest_extension(&self) -> Option<crate::ExtensionRelease> {
+        const KEY: &str = "extension.latest";
+        #[derive(serde::Serialize, serde::Deserialize)]
+        struct Cached {
+            at: i64,
+            release: Option<crate::ExtensionRelease>,
+        }
+        let now = jiff::Timestamp::now().as_second();
+        let cached: Option<Cached> = self
+            .inner
+            .db
+            .values()
+            .get(KEY)
+            .ok()
+            .flatten()
+            .and_then(|t| serde_json::from_str(&t).ok());
+        if let Some(c) = &cached
+            && now - c.at < 24 * 60 * 60
+        {
+            return c.release.clone();
+        }
+        let mut options = RequestOptions::default();
+        options
+            .headers
+            .insert("Accept".into(), "application/vnd.github+json".into());
+        let client = self.inner.client();
+        let fetched = async {
+            let response = client
+                .send(client.get(crate::update::RELEASES_URL, &options, None))
+                .await
+                .ok()?;
+            if !response.status().is_success() {
+                return None;
+            }
+            let text = String::from_utf8_lossy(&response.bytes().await.ok()?).into_owned();
+            Some(crate::update::newest_extension(&text))
+        }
+        .await;
+        match fetched {
+            Some(release) => {
+                if let Ok(text) = serde_json::to_string(&Cached {
+                    at: now,
+                    release: release.clone(),
+                }) {
+                    let _ = self.inner.db.values().set(KEY, &text);
+                }
+                release
+            }
+            None => cached.and_then(|c| c.release),
+        }
+    }
+
     /// The newest yt-dlp release for this computer.
     pub async fn latest_ytdlp(&self) -> Result<crate::HelperRelease, crate::HelperError> {
         crate::helpers::latest_ytdlp(&self.inner.client(), crate::helpers::YTDLP_RELEASE_URL).await

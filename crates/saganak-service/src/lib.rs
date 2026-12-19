@@ -41,5 +41,5 @@ pub use ports::{NoNotifier, Notifier, PathStorage, Platform, Prepared, Storage};
 pub use run::StreamTrackView;
 pub use service::{DownloadService, RefreshResult, ServiceConfig, StartError};
 pub use stats::StatsRecorder;
-pub use update::{Release, is_newer};
+pub use update::{ExtensionRelease, Release, is_newer};
 pub use ytdlp_updates::{ChannelChange, HelperStatus, HelperVersion};

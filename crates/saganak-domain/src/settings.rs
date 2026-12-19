@@ -251,6 +251,8 @@ pub struct Settings {
     pub queues: Vec<crate::queues::Queue>,
     /// Look for a newer Sağanak on GitHub at start.
     pub check_updates: bool,
+    /// Offer the browser extension at start while no browser has it.
+    pub extension_offer_at_start: bool,
     /// The yt-dlp to use instead of Sağanak's own copy.
     pub ytdlp_path: Option<String>,
     /// The Node.js yt-dlp runs site scripts with, instead of Sağanak's own copy.
@@ -351,6 +353,7 @@ impl Default for Settings {
             site_rules: Vec::new(),
             queues: Vec::new(),
             check_updates: true,
+            extension_offer_at_start: true,
             ytdlp_path: None,
             node_path: None,
             ytdlp_auto_update: true,

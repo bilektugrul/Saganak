@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 pub const RELEASES_URL: &str = "https://api.github.com/repos/bilektugrul/Saganak/releases?per_page=30";
 
@@ -70,6 +70,51 @@ pub fn newest(json: &str, current: &str, extension: &str) -> Option<Release> {
                 asset_name: asset.name,
                 asset_url: asset.browser_download_url,
                 size: asset.size,
+            })
+        })
+        .max_by_key(|r| parts(&r.version))
+}
+
+/// The newest browser extension release (`ext-v…` tags) and its files.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExtensionRelease {
+    pub version: String,
+    pub page: String,
+    /// The signed Firefox add-on.
+    pub xpi_url: Option<String>,
+    /// The Chromium build, to load unpacked.
+    pub chromium_url: Option<String>,
+}
+
+pub fn newest_extension(json: &str) -> Option<ExtensionRelease> {
+    let releases: Vec<GhRelease> = serde_json::from_str(json).ok()?;
+    releases
+        .into_iter()
+        .filter(|r| !r.draft && !r.prerelease)
+        .filter_map(|r| {
+            let version = r.tag_name.strip_prefix("ext-v")?.to_owned();
+            parts(&version)?;
+            let url = |ends: &str| {
+                r.assets
+                    .iter()
+                    .find(|a| a.name.to_lowercase().ends_with(ends))
+                    .map(|a| a.browser_download_url.clone())
+            };
+            Some(ExtensionRelease {
+                xpi_url: url(".xpi"),
+                chromium_url: r
+                    .assets
+                    .iter()
+                    .find(|a| {
+                        let n = a.name.to_lowercase();
+                        n.contains("chromium")
+                            && std::path::Path::new(&n)
+                                .extension()
+                                .is_some_and(|e| e.eq_ignore_ascii_case("zip"))
+                    })
+                    .map(|a| a.browser_download_url.clone()),
+                page: r.html_url,
+                version,
             })
         })
         .max_by_key(|r| parts(&r.version))
@@ -176,6 +221,24 @@ mod tests {
         )
         .unwrap();
         assert!(pick_for(only_split, ".apk", Some("x86_64")).is_none());
+    }
+
+    #[test]
+    fn picks_the_newest_extension_release() {
+        let json = r#"[
+            {"tag_name":"ext-v0.9.0","assets":[{"name":"saganak-0.9.0.xpi","browser_download_url":"x9"}]},
+            {"tag_name":"ext-v0.10.0","html_url":"https://p","assets":[
+                {"name":"saganak-0.10.0.xpi","browser_download_url":"x10"},
+                {"name":"saganak-chromium-0.10.0.zip","browser_download_url":"c10"}]},
+            {"tag_name":"v0.11.0","assets":[{"name":"Saganak-0.11.0.msi","browser_download_url":"m"}]}
+        ]"#;
+        let r = newest_extension(json).unwrap();
+        assert_eq!(r.version, "0.10.0");
+        assert_eq!(
+            (r.xpi_url.as_deref(), r.chromium_url.as_deref()),
+            (Some("x10"), Some("c10"))
+        );
+        assert_eq!(newest_extension("[]"), None);
     }
 
     #[test]
