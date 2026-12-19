@@ -89,12 +89,12 @@ impl AddView {
         self.check_clip(a);
     }
 
-    fn container(&self, a: &AddState<'_>) -> Option<Container> {
+    pub(super) fn container(&self, a: &AddState<'_>) -> Option<Container> {
         let index = usize::try_from(a.get_format()).ok()?.checked_sub(1)?;
         self.state.borrow().formats.get(index).copied()
     }
 
-    fn show_format(&self, a: &AddState<'_>) {
+    pub(super) fn show_format(&self, a: &AddState<'_>) {
         let container = self.container(a);
         a.set_format_audio(container.is_some_and(Container::is_audio));
         a.set_format_lossy(container.is_some_and(Container::lossy_audio) && container != Some(Container::M4a));
