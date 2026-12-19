@@ -25,6 +25,7 @@ pub mod details;
 mod diagnose;
 mod extension_offer;
 pub mod logs;
+pub mod queues_page;
 mod remote_server;
 pub mod settings_page;
 pub mod site_rules_page;

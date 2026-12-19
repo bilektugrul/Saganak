@@ -501,6 +501,7 @@ impl Presenter {
         let st = w.global::<SettingsState>();
         fill(&st, &s, agent, &location);
         super::site_rules_page::fill(&st, &s, self.decimal());
+        super::queues_page::fill(&st, &s);
         super::ytdlp_page::fill(&st, &s);
         st.set_autostart(crate::os::autostart::enabled());
         st.set_firefox_linked(crate::os::firefox::registered(&saganak_ipc::data_dir()));

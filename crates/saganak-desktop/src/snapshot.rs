@@ -1014,9 +1014,9 @@ fn set_offer_rows(app: &AppWindow) {
         ])));
 }
 
-fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
+fn sample_settings() -> saganak_domain::settings::Settings {
     use saganak_domain::site_rules::{RuleFolder, SiteRule};
-    let s = saganak_domain::settings::Settings {
+    saganak_domain::settings::Settings {
         site_rules: vec![
             SiteRule {
                 connections: Some(4),
@@ -1035,7 +1035,11 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
             },
         ],
         ..saganak_domain::settings::Settings::default()
-    };
+    }
+}
+
+fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    let s = sample_settings();
     let st = app.global::<crate::SettingsState>();
     crate::app::settings_page::fill(
         &st,
@@ -1044,6 +1048,7 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
         r"C:\Users\Ali\Downloads\Sağanak",
     );
     crate::app::site_rules_page::fill(&st, &s, ',');
+    crate::app::queues_page::fill(&st, &s);
     app.set_section(3);
     let server = |host: &str, connections, pace: &str, banned: &str, bounded| crate::ServerItem {
         host: host.into(),
