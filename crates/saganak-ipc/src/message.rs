@@ -32,6 +32,44 @@ pub enum Message {
         #[serde(default)]
         ids: Vec<i64>,
     },
+    /// The qualities a video page offers, read with yt-dlp; the reply carries them in `video`.
+    #[serde(rename = "videoFormats")]
+    VideoFormats {
+        url: String,
+        #[serde(default)]
+        cookies: Option<String>,
+    },
+    /// Download the page's quality `quality`, a place in the `videoFormats` reply's list.
+    #[serde(rename = "videoDownload")]
+    VideoDownload {
+        url: String,
+        quality: usize,
+        #[serde(default)]
+        cookies: Option<String>,
+    },
+}
+
+/// A video page as the extension's menu shows it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VideoOffer {
+    pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub channel: Option<String>,
+    /// Seconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration: Option<u64>,
+    pub qualities: Vec<VideoQuality>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VideoQuality {
+    /// "Recommended · 1080p60 · VP9 · Opus 160 kbps · 245 MB".
+    pub label: String,
+    pub ext: String,
+    #[serde(default)]
+    pub audio_only: bool,
 }
 
 /// One download as the command line and the remote control see it.
@@ -179,6 +217,8 @@ pub struct Reply {
     pub error: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub downloads: Option<Vec<DownloadInfo>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub video: Option<VideoOffer>,
 }
 
 /// Containers the app's ffmpeg can make (`"MP3"`, …), and whether it can cut exactly.

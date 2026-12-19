@@ -20,7 +20,7 @@ use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 mod output;
 mod playlist;
-mod video;
+pub mod video;
 mod zip;
 
 use output::strings;
@@ -856,6 +856,20 @@ impl AddView {
         let count = downloads.len();
         self.service.enqueue(downloads);
         count
+    }
+
+    /// Queues the video page at `url` in the quality `choice`, with the default settings; for the browser extension.
+    pub fn add_page(&self, url: &str, title: &str, choice: video::Choice, cookies: Option<String>) {
+        let settings = self.settings();
+        let mut form = Form::new(&settings, agents::for_platform("Windows"), url);
+        form.cookies = cookies.unwrap_or_default();
+        form.file_name = format!("{}.{}", saganak_domain::files::sanitize(title, "video"), choice.ext);
+        form.name_edited = true;
+        let mut source = choice.source;
+        source.subtitles = Vec::new();
+        form.page = Some(source);
+        let downloads = form.downloads(&settings, None, None, now_ms());
+        self.service.enqueue(downloads);
     }
 
     /// The stopped download to give the single link to, if the user chose that over adding a new one.

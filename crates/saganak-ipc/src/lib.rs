@@ -6,7 +6,9 @@ pub mod lan;
 pub mod message;
 pub mod pipe;
 
-pub use message::{AddMessage, AddRequest, Capabilities, DownloadInfo, Item, Message, PageMessage, Reply};
+pub use message::{
+    AddMessage, AddRequest, Capabilities, DownloadInfo, Item, Message, PageMessage, Reply, VideoOffer, VideoQuality,
+};
 
 use std::path::PathBuf;
 

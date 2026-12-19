@@ -22,6 +22,7 @@ mod snapshot;
 mod stats_view;
 mod stream_view;
 mod theme;
+mod video_answer;
 
 use std::sync::Arc;
 
@@ -137,8 +138,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
     let pipe_service = service.clone();
     let pipe_rt = rt.handle().clone();
+    let turkish = lang.starts_with("tr");
     rt.spawn(saganak_ipc::pipe::serve(server, pipe, move |message| {
         if let Some(reply) = saganak_service::remote::answer(&pipe_service, &message, &pipe_rt) {
+            return reply;
+        }
+        if let Some(reply) = video_answer::answer(&pipe_service, &pipe_rt, &message, turkish) {
             return reply;
         }
         let reply = match &message {

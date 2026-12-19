@@ -2,6 +2,7 @@
 //! stream each time the download starts (the format addresses expire).
 
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -30,6 +31,48 @@ pub fn page_source(selection: &Selection<'_>, subtitles: Vec<String>) -> PageSou
         height: selection.main.height,
         vcodec: selection.main.vcodec.clone(),
     }
+}
+
+/// Removes the cookie file yt-dlp read once the read is over.
+struct CookieFile(Option<PathBuf>);
+
+impl Drop for CookieFile {
+    fn drop(&mut self) {
+        if let Some(file) = &self.0 {
+            let _ = std::fs::remove_file(file);
+        }
+    }
+}
+
+/// The cookies of a `Cookie` header in the Netscape file yt-dlp reads, for `url`'s site.
+pub fn cookie_file_text(url: &str, cookies: &str) -> Option<String> {
+    let rest = url.split_once("://")?.1;
+    let host = rest.split(['/', '?', '#', ':']).next()?.to_ascii_lowercase();
+    let site = host.strip_prefix("www.").unwrap_or(&host);
+    if site.is_empty() {
+        return None;
+    }
+    let secure = if url.starts_with("https://") { "TRUE" } else { "FALSE" };
+    let mut text = String::from("# Netscape HTTP Cookie File\n");
+    for pair in cookies.split(';') {
+        let Some((name, value)) = pair.trim().split_once('=') else {
+            continue;
+        };
+        if name.is_empty() || name.contains(['\t', '\n']) || value.contains(['\t', '\n']) {
+            continue;
+        }
+        let _ = writeln!(text, ".{site}\tTRUE\t/\t{secure}\t0\t{name}\t{value}");
+    }
+    Some(text)
+}
+
+fn write_cookie_file(cache: &std::path::Path, url: &str, cookies: &str) -> Option<PathBuf> {
+    let text = cookie_file_text(url, cookies)?;
+    let dir = cache.join("ytdlp");
+    std::fs::create_dir_all(&dir).ok()?;
+    let file = dir.join(format!("cookies-{}.txt", now_ms()));
+    std::fs::write(&file, text).ok()?;
+    Some(file)
 }
 
 fn to_download_error(e: ExtractError) -> DownloadError {
@@ -112,12 +155,23 @@ impl Inner {
         }
     }
 
-    pub(crate) async fn probe_page(&self, url: &str, playlist: bool, fresh: bool) -> Result<Page, ExtractError> {
+    pub(crate) async fn probe_page(
+        &self,
+        url: &str,
+        playlist: bool,
+        fresh: bool,
+        cookies: Option<&str>,
+    ) -> Result<Page, ExtractError> {
         let extractor = self.extractor()?;
         if fresh {
             extractor.forget(url);
         }
-        let (options, _tunnel) = self.probe_options(url, playlist).await;
+        let (mut options, _tunnel) = self.probe_options(url, playlist).await;
+        let cookie_file = cookies
+            .filter(|c| !c.trim().is_empty())
+            .and_then(|c| write_cookie_file(&self.platform.cache_dir(), url, c));
+        options.cookies.clone_from(&cookie_file);
+        let _cleanup = CookieFile(cookie_file);
         match extractor.probe(url, &options).await {
             Err(ExtractError::Outdated(why)) if self.may_update_ytdlp() => {
                 if matches!(self.update_ytdlp().await, Ok(Some(_))) {
@@ -164,7 +218,10 @@ impl Inner {
             .as_ref()
             .ok_or_else(|| DownloadError::Unknown("not a video page".into()))?;
         let fresh = d.failure.is_some() || now_ms() - d.created_at > FRESH_MS;
-        let page = self.probe_page(&d.url, false, fresh).await.map_err(to_download_error)?;
+        let page = self
+            .probe_page(&d.url, false, fresh, d.options.cookies.as_deref())
+            .await
+            .map_err(to_download_error)?;
         let Page::Video(info) = page else {
             return Err(DownloadError::Unknown("the page is a list, not a video".into()));
         };
@@ -293,6 +350,26 @@ impl DownloadService {
 
     /// What `url` holds: one video with its formats, or (with `playlist`) a list of videos.
     pub async fn probe_page(&self, url: &str, playlist: bool) -> Result<Page, ExtractError> {
-        self.inner.probe_page(url, playlist, false).await
+        self.inner.probe_page(url, playlist, false, None).await
+    }
+
+    /// Like [`Self::probe_page`], sending the browser's `cookies` ("a=1; b=2") for sites that need a sign-in.
+    pub async fn probe_page_with_cookies(&self, url: &str, cookies: &str) -> Result<Page, ExtractError> {
+        self.inner.probe_page(url, false, false, Some(cookies)).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn writes_browser_cookies_for_ytdlp() {
+        let text = cookie_file_text("https://www.youtube.com/watch?v=x", "SID=abc; PREF=f6=8; bad").unwrap();
+        assert_eq!(
+            text,
+            "# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\tSID\tabc\n.youtube.com\tTRUE\t/\tTRUE\t0\tPREF\tf6=8\n"
+        );
+        assert!(cookie_file_text("nope", "a=b").is_none());
     }
 }
