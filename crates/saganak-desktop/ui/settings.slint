@@ -38,6 +38,8 @@ export struct QueueItem {
     name: string,
     max: int,
     running: bool,
+    active: int,
+    waiting: int,
 }
 
 export struct RuleItem {
@@ -138,11 +140,21 @@ export global SettingsState {
 
     in property <[RuleItem]> rules;
     in property <[QueueItem]> queues;
-    in-out property <string> new-queue;
-    callback queue-add();
-    callback queue-max(int, int);
+    in-out property <bool> editing-queue;
+    in-out property <int> queue-index;
+    in-out property <string> queue-name;
+    in-out property <int> queue-limit: 1;
+    /// 0 none, 1 taken, 2 the main queue's name, 3 too long.
+    in property <int> queue-name-problem;
+    in-out property <bool> deleting-queue;
+    in property <string> deleting-queue-name;
+    in property <int> deleting-queue-count;
+    callback queue-edit(int);
+    callback queue-name-edited();
+    callback queue-save();
     callback queue-toggle(int, bool);
     callback queue-delete(int);
+    callback queue-delete-confirmed();
     in-out property <bool> editing-rule;
     // -1 while adding a new one.
     in-out property <int> rule-index;
@@ -474,7 +486,8 @@ global SettingsIndex {
         { category: Cat.appearance, title: @tr("Corner radius"), keywords: "corner radius köşe yuvarlak" },
         { category: Cat.regional, title: @tr("Show speed in bit/s"), keywords: "bits bit mbps units birim hız" },
         { category: Cat.notifications, title: @tr("Notification per download"), keywords: "notification bildirim" },
-        { category: Cat.downloads, title: @tr("Simultaneous downloads"), keywords: "simultaneous concurrent eşzamanlı aynı anda" },
+        { category: Cat.downloads, title: @tr("Simultaneous downloads"), keywords: "simultaneous concurrent eşzamanlı aynı anda main queue ana kuyruk" },
+        { category: Cat.queues, title: @tr("Main queue"), keywords: "main queue ana kuyruk at a time aynı anda" },
         { category: Cat.queues, title: @tr("Add queue"), keywords: "queue queues kuyruk kuyruklar new yeni ekle add" },
         { category: Cat.downloads, title: @tr("Automatic retries"), keywords: "retry retries yeniden dene tekrar" },
         { category: Cat.downloads, title: @tr("Restart non-resumable downloads"), keywords: "restart resume devam yeniden başlat" },
@@ -663,27 +676,73 @@ component Regional inherits VerticalLayout {
 
 component Queues inherits VerticalLayout {
     spacing: 8px;
+    pure function join(all: string, text: string, on: bool) -> string {
+        return !on ? all : all == "" ? text : all + " · " + text;
+    }
+    pure function summary(q: QueueItem) -> string {
+        let a1 = root.join("", @tr("Stopped"), !q.running);
+        let a2 = root.join(a1, @tr("{} at a time", q.max), true);
+        let a3 = root.join(a2, @tr("{n} running" | "{n} running" % q.active), q.active > 0);
+        let all = root.join(a3, @tr("{n} waiting" | "{n} waiting" % q.waiting), q.waiting > 0);
+        return q.active == 0 && q.waiting == 0 ? all + " · " + @tr("Empty") : all;
+    }
     Text {
         text: @tr("A queue is a line of downloads with its own limit. Queues run side by side with the main queue; a stopped queue starts none of its downloads.");
         color: Theme.on-surface-variant;
         font-size: Type.body-small;
         wrap: word-wrap;
     }
-    for q[i] in SettingsState.queues: HorizontalLayout {
-        spacing: 8px;
-        height: 48px;
-        Icon { y: (parent.height - self.height) / 2; source: Icons.list; colorize: q.running ? Theme.primary : Theme.on-surface-variant; }
-        Text { text: q.name; color: Theme.on-surface; font-size: Type.body-large; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
-        Button { text: "−"; clicked => { SettingsState.queue-max(i, -1); } }
-        Text { text: @tr("{} at a time", q.max); color: Theme.on-surface-variant; font-size: Type.body-medium; vertical-alignment: center; }
-        Button { text: "+"; clicked => { SettingsState.queue-max(i, 1); } }
-        Switch { y: (parent.height - self.height) / 2; checked: q.running; toggled(v) => { SettingsState.queue-toggle(i, v); } }
-        IconButton { y: (parent.height - self.height) / 2; icon: Icons.delete-o; tooltip: @tr("Delete"); clicked => { SettingsState.queue-delete(i); } }
+    Rectangle {
+        height: max(56px, main.preferred-height);
+        main := HorizontalLayout {
+            padding: 8px;
+            spacing: 12px;
+            Icon { y: (parent.height - self.height) / 2; source: Icons.format-list-numbered; colorize: Theme.primary; }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Text { text: @tr("Main queue"); color: Theme.on-surface; font-size: Type.body-large; }
+                Text { text: @tr("{} at a time · set in Downloads", SettingsState.max-concurrent); color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
+            }
+            Button {
+                y: (parent.height - self.height) / 2;
+                text: @tr("Change");
+                clicked => {
+                    SettingsState.category = Cat.downloads;
+                    SettingsState.category-opened(Cat.downloads);
+                }
+            }
+        }
+    }
+    Rectangle { height: 1px; background: Theme.outline-variant.with-alpha(0.5); }
+    if SettingsState.queues.length == 0: Text {
+        text: @tr("No queues yet. Add one to run some downloads apart from the rest, e.g. large files one at a time.");
+        color: Theme.on-surface-variant;
+        font-size: Type.body-medium;
+        wrap: word-wrap;
+    }
+    for q[i] in SettingsState.queues: Rectangle {
+        height: max(56px, row.preferred-height);
+        StateLayer { border-radius: 8px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
+        touch := TouchArea { mouse-cursor: pointer; clicked => { SettingsState.queue-edit(i); } }
+        row := HorizontalLayout {
+            padding: 8px;
+            spacing: 12px;
+            Icon { y: (parent.height - self.height) / 2; source: Icons.list; colorize: q.running ? Theme.primary : Theme.on-surface-variant; }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Text { text: q.name; color: q.running ? Theme.on-surface : Theme.on-surface-variant; font-size: Type.body-large; overflow: elide; }
+                Text { text: root.summary(q); color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
+            }
+            Switch { y: (parent.height - self.height) / 2; checked: q.running; toggled(v) => { SettingsState.queue-toggle(i, v); } }
+            IconButton { y: (parent.height - self.height) / 2; icon: Icons.delete-o; tooltip: @tr("Delete"); clicked => { SettingsState.queue-delete(i); } }
+        }
     }
     HorizontalLayout {
-        spacing: 8px;
-        TextField { label: @tr("New queue name"); text <=> SettingsState.new-queue; }
-        Button { y: (parent.height - self.height) / 2; has-icon: true; icon: Icons.add; text: @tr("Add queue"); clicked => { SettingsState.queue-add(); } }
+        alignment: start;
+        padding-top: 4px;
+        Button { has-icon: true; icon: Icons.add; text: @tr("Add queue"); clicked => { SettingsState.queue-edit(-1); } }
     }
 }
 
@@ -691,7 +750,7 @@ component Downloads inherits VerticalLayout {
     spacing: 14px;
     SliderRow {
         title: @tr("Simultaneous downloads");
-        description: @tr("How many downloads of the main queue run at the same time; the rest wait their turn");
+        description: @tr("How many downloads of the main queue run at the same time; the rest wait their turn. Other queues have their own limit.");
         minimum: 1;
         maximum: 10;
         value: SettingsState.max-concurrent;
@@ -1998,6 +2057,79 @@ export component SettingsPane inherits Rectangle {
                             clicked => { SettingsState.confirm-reset = true; }
                         }
                     }
+                }
+            }
+        }
+    }
+
+    if SettingsState.editing-queue: Rectangle {
+        background: #00000052;
+        TouchArea { clicked => { SettingsState.editing-queue = false; } }
+        Rectangle {
+            width: min(parent.width - 48px, 440px);
+            height: min(parent.height - 48px, queue.preferred-height);
+            border-radius: 28px;
+            background: Theme.surface-container-high;
+            TouchArea { }
+            queue := VerticalLayout {
+                padding: 24px;
+                spacing: 16px;
+                Text { text: SettingsState.queue-index < 0 ? @tr("Add queue") : @tr("Edit queue"); color: Theme.on-surface; font-size: 24px; }
+                TextField {
+                    label: @tr("Name");
+                    text <=> SettingsState.queue-name;
+                    error: SettingsState.queue-name-problem != 0;
+                    supporting: SettingsState.queue-name-problem == 1 ? @tr("A queue with this name already exists")
+                        : SettingsState.queue-name-problem == 2 ? @tr("This name belongs to the main queue")
+                        : SettingsState.queue-name-problem == 3 ? @tr("Use at most 40 characters") : "";
+                    edited => { SettingsState.queue-name-edited(); }
+                    accepted => { if (SettingsState.queue-name != "" && SettingsState.queue-name-problem == 0) { SettingsState.queue-save(); } }
+                }
+                SliderRow {
+                    title: @tr("At the same time");
+                    minimum: 1;
+                    maximum: 10;
+                    value: SettingsState.queue-limit;
+                    changed(v) => { SettingsState.queue-limit = v; }
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    Button { text: @tr("Cancel"); clicked => { SettingsState.editing-queue = false; } }
+                    Button {
+                        text: @tr("OK");
+                        enabled: SettingsState.queue-name != "" && SettingsState.queue-name-problem == 0;
+                        clicked => { SettingsState.queue-save(); }
+                    }
+                }
+            }
+        }
+    }
+
+    if SettingsState.deleting-queue: Rectangle {
+        background: #00000052;
+        TouchArea { clicked => { SettingsState.deleting-queue = false; } }
+        Rectangle {
+            width: min(parent.width - 48px, 400px);
+            height: delete.preferred-height;
+            border-radius: 28px;
+            background: Theme.surface-container-high;
+            TouchArea { }
+            delete := VerticalLayout {
+                padding: 24px;
+                spacing: 16px;
+                Text { text: @tr("Delete the queue {}?", SettingsState.deleting-queue-name); wrap: word-wrap; color: Theme.on-surface; font-size: Type.title-medium; }
+                Text {
+                    text: @tr("Its {n} unfinished download moves to the main queue." | "Its {n} unfinished downloads move to the main queue." % SettingsState.deleting-queue-count);
+                    wrap: word-wrap;
+                    color: Theme.on-surface-variant;
+                    font-size: Type.body-medium;
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    Button { text: @tr("Cancel"); clicked => { SettingsState.deleting-queue = false; } }
+                    Button { text: @tr("Delete"); clicked => { SettingsState.deleting-queue = false; SettingsState.queue-delete-confirmed(); } }
                 }
             }
         }

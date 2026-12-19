@@ -819,6 +819,12 @@ impl Presenter {
     }
 
     fn connect_settings_tools(se: &crate::SettingsState<'_>, on: &On) {
+        bind!(se, on, on_queue_toggle, |p, i: i32, v: bool| p.queue_toggle(i, v));
+        bind!(se, on, on_queue_delete, |p, i: i32| p.queue_delete(i));
+        bind!(se, on, on_queue_edit, |p, i: i32| p.queue_edit(i));
+        bind!(se, on, on_queue_name_edited, |p| p.queue_name_edited());
+        bind!(se, on, on_queue_save, |p| p.queue_save());
+        bind!(se, on, on_queue_delete_confirmed, |p| p.queue_delete_confirmed());
         bind!(se, on, on_rescan_browsers, |p| p.rescan_browsers());
         bind!(se, on, on_category_opened, |p, c: i32| p.settings_category_opened(c));
         bind!(se, on, on_servers_refresh, |p| p.servers_refresh());
@@ -882,14 +888,10 @@ impl Presenter {
         bind!(se, on, on_rule_pick_folder, |p| p.rule_pick_folder());
         bind!(se, on, on_rule_clear_folder, |p| p.rule_clear_folder());
         bind!(se, on, on_rule_save, |p| p.rule_save());
-        bind!(se, on, on_queue_add, |p| p.queue_add());
         bind!(se, on, on_backup_export, |p| p.backup_export());
         bind!(se, on, on_update_check, |p| p.check_update(false));
         bind!(se, on, on_remote_new_code, |p| p.remote_new_code());
         bind!(se, on, on_backup_import, |p| p.backup_import());
-        bind!(se, on, on_queue_max, |p, i: i32, d: i32| p.queue_max(i, d));
-        bind!(se, on, on_queue_toggle, |p, i: i32, v: bool| p.queue_toggle(i, v));
-        bind!(se, on, on_queue_delete, |p, i: i32| p.queue_delete(i));
         bind!(se, on, on_open_url, |_p, url: SharedString| crate::platform::open_url(
             &url
         ));

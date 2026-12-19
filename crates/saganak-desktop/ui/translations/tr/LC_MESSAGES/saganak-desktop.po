@@ -2468,9 +2468,6 @@ msgctxt "Regional"
 msgid "E.g. 80 Mbit/s instead of 10 MB/s, as internet plans are sold; sizes stay in bytes"
 msgstr "Ör. 10 MB/s yerine 80 Mbit/s, internet paketlerinin satıldığı gibi; boyutlar bayt olarak kalır"
 
-msgctxt "Downloads"
-msgid "How many downloads of the main queue run at the same time; the rest wait their turn"
-msgstr "Ana kuyruktan aynı anda kaç indirme çalışacağı; diğerleri sırasını bekler"
 
 msgctxt "Downloads"
 msgid "A download that fails for a passing reason (the network, a busy server) starts again this many times"
@@ -3118,10 +3115,6 @@ msgid "Use the system's DNS when the server can't be reached"
 msgstr "Sunucuya ulaşılamazsa sistemin DNS'ini kullan"
 
 msgctxt "SettingsIndex"
-msgid "Add site rule"
-msgstr "Site kuralı ekle"
-
-msgctxt "SettingsIndex"
 msgid "Forget all"
 msgstr "Tümünü unut"
 
@@ -3134,16 +3127,8 @@ msgid "Get the extension"
 msgstr "Eklentiyi edin"
 
 msgctxt "SettingsIndex"
-msgid "Remote Control"
-msgstr "Uzaktan kontrol"
-
-msgctxt "SettingsIndex"
 msgid "Source code"
 msgstr "Kaynak kodu"
-
-msgctxt "SettingsIndex"
-msgid "Open-source libraries"
-msgstr "Açık kaynak kitaplıklar"
 
 msgctxt "SettingsIndex"
 msgid "Search settings"
@@ -3920,10 +3905,6 @@ msgid "Some sites, YouTube among them, need a script run to find the video. yt-d
 msgstr "YouTube dahil bazı sitelerde videoyu bulmak için bir betik çalıştırmak gerekir. yt-dlp bunun için Node.js kullanır."
 
 msgctxt "Ytdlp"
-msgid "Not installed"
-msgstr "Kurulu değil"
-
-msgctxt "Ytdlp"
 msgid "Node.js {} · Sağanak's own copy"
 msgstr "Node.js {} · Sağanak'ın kendi kopyası"
 
@@ -4023,9 +4004,6 @@ msgctxt "Queues"
 msgid "Delete"
 msgstr "Sil"
 
-msgctxt "Queues"
-msgid "New queue name"
-msgstr "Yeni kuyruk adı"
 
 msgctxt "Queues"
 msgid "Add queue"
@@ -4038,3 +4016,85 @@ msgstr "Kuyruklar"
 msgctxt "SettingsIndex"
 msgid "Add queue"
 msgstr "Kuyruk ekle"
+
+msgctxt "Queues"
+msgid "Stopped"
+msgstr "Durduruldu"
+
+msgctxt "Queues"
+msgid "Empty"
+msgstr "Boş"
+
+msgctxt "Queues"
+msgid "Main queue"
+msgstr "Ana kuyruk"
+
+msgctxt "Queues"
+msgid "{} at a time · set in Downloads"
+msgstr "aynı anda {} · İndirmeler'den ayarlanır"
+
+msgctxt "Queues"
+msgid "Change"
+msgstr "Değiştir"
+
+msgctxt "Queues"
+msgid "No queues yet. Add one to run some downloads apart from the rest, e.g. large files one at a time."
+msgstr "Henüz kuyruk yok. Bazı indirmeleri ötekilerden ayrı çalıştırmak için bir kuyruk ekleyin; ör. büyük dosyaları birer birer."
+
+msgctxt "SettingsPane"
+msgid "Add queue"
+msgstr "Kuyruk ekle"
+
+msgctxt "SettingsPane"
+msgid "Edit queue"
+msgstr "Kuyruğu düzenle"
+
+msgctxt "SettingsPane"
+msgid "A queue with this name already exists"
+msgstr "Bu adda bir kuyruk zaten var"
+
+msgctxt "SettingsPane"
+msgid "This name belongs to the main queue"
+msgstr "Bu ad ana kuyruğun"
+
+msgctxt "SettingsPane"
+msgid "Use at most 40 characters"
+msgstr "En fazla 40 karakter kullanın"
+
+msgctxt "SettingsPane"
+msgid "At the same time"
+msgstr "Aynı anda"
+
+msgctxt "SettingsPane"
+msgid "Delete the queue {}?"
+msgstr "{} kuyruğu silinsin mi?"
+
+msgctxt "SettingsPane"
+msgid "Delete"
+msgstr "Sil"
+
+msgctxt "SettingsIndex"
+msgid "Main queue"
+msgstr "Ana kuyruk"
+
+msgctxt "Downloads"
+msgid "How many downloads of the main queue run at the same time; the rest wait their turn. Other queues have their own limit."
+msgstr "Ana kuyruktan aynı anda kaç indirme çalışacağı; diğerleri sırasını bekler. Diğer kuyrukların kendi sınırı var."
+
+msgctxt "Queues"
+msgid "{n} running"
+msgid_plural "{n} running"
+msgstr[0] "{n} çalışıyor"
+msgstr[1] "{n} çalışıyor"
+
+msgctxt "Queues"
+msgid "{n} waiting"
+msgid_plural "{n} waiting"
+msgstr[0] "{n} bekliyor"
+msgstr[1] "{n} bekliyor"
+
+msgctxt "SettingsPane"
+msgid "Its {n} unfinished download moves to the main queue."
+msgid_plural "Its {n} unfinished downloads move to the main queue."
+msgstr[0] "Bitmemiş {n} indirmesi ana kuyruğa geçer."
+msgstr[1] "Bitmemiş {n} indirmesi ana kuyruğa geçer."

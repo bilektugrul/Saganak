@@ -1050,6 +1050,41 @@ fn sample_settings() -> saganak_domain::settings::Settings {
     }
 }
 
+fn queue_downloads() -> Vec<Download> {
+    let in_queue = |id, queue: &str, status| {
+        let mut d = item(id, "x.bin", status, 1, 0);
+        d.queue = Some(queue.into());
+        d
+    };
+    vec![
+        in_queue(1, "Gece", Status::Queued),
+        in_queue(2, "Gece", Status::Queued),
+        in_queue(3, "Gece", Status::Paused),
+        in_queue(4, "Videolar", Status::Downloading),
+        in_queue(5, "Videolar", Status::Queued),
+    ]
+}
+
+fn render_queue_pages(st: &crate::SettingsState<'_>, window: &MinimalSoftwareWindow) {
+    st.set_category(cat::QUEUES);
+    st.set_queue_index(1);
+    st.set_queue_name("gece".into());
+    st.set_queue_limit(3);
+    st.set_queue_name_problem(1);
+    st.set_editing_queue(true);
+    save(window, "settings-queue-edit.png", 1180, 760);
+    st.set_editing_queue(false);
+    st.set_deleting_queue_name("Gece".into());
+    st.set_deleting_queue_count(3);
+    st.set_deleting_queue(true);
+    save(window, "settings-queue-delete.png", 1180, 760);
+    st.set_deleting_queue(false);
+    let all = st.get_queues();
+    st.set_queues(ModelRc::new(VecModel::<crate::QueueItem>::default()));
+    save(window, "settings-queues-empty.png", 1180, 760);
+    st.set_queues(all);
+}
+
 fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let s = sample_settings();
     let st = app.global::<crate::SettingsState>();
@@ -1060,7 +1095,7 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
         r"C:\Users\Ali\Downloads\Sağanak",
     );
     crate::app::site_rules_page::fill(&st, &s, ',');
-    crate::app::queues_page::fill(&st, &s);
+    crate::app::queues_page::fill(&st, &s, &queue_downloads());
     app.set_section(3);
     let server = |host: &str, connections, pace: &str, banned: &str, bounded| crate::ServerItem {
         host: host.into(),
@@ -1122,6 +1157,7 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
     st.set_showing_libraries(true);
     save(window, "settings-libraries.png", 1180, 760);
     st.set_showing_libraries(false);
+    render_queue_pages(&st, window);
     st.set_category(cat::SITE_RULES);
     st.set_rule_index(0);
     st.set_rule_site("pichive.online".into());

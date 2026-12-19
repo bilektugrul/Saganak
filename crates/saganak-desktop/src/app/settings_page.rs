@@ -81,7 +81,6 @@ pub(crate) mod cat {
     pub const REGIONAL: i32 = 2;
     pub const NOTIFICATIONS: i32 = 3;
     pub const DOWNLOADS: i32 = 4;
-    #[cfg_attr(not(test), allow(dead_code))]
     pub const QUEUES: i32 = 5;
     pub const SPEED: i32 = 6;
     pub const FILES: i32 = 7;
@@ -509,7 +508,7 @@ impl Presenter {
         let st = w.global::<SettingsState>();
         fill(&st, &s, agent, &location);
         super::site_rules_page::fill(&st, &s, self.decimal());
-        super::queues_page::fill(&st, &s);
+        super::queues_page::fill(&st, &s, &self.service.downloads());
         super::ytdlp_page::fill(&st, &s);
         st.set_autostart(crate::os::autostart::enabled());
         st.set_firefox_linked(crate::os::firefox::registered(&saganak_ipc::data_dir()));
@@ -641,6 +640,9 @@ impl Presenter {
     }
 
     pub(super) fn settings_category_opened(&self, category: i32) {
+        if category == cat::QUEUES {
+            self.show_settings();
+        }
         if category == cat::BROWSER {
             self.show_settings();
             self.refresh_extension_rows();
