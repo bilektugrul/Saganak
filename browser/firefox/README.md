@@ -1,12 +1,17 @@
 # Sağanak for Firefox
 
-This folder is the extension's source; Firefox loads it as it is, and the Chromium build is made from it. What the
-extension does, how it talks to the app and what each file holds are in [the browser README](../README.md).
+This folder holds only what is Firefox's own: its manifest fields (`manifest.json`: the add-on id
+`saganak@dev.saganak`, the minimum Firefox version, the update address and the background scripts). The code is in
+`../shared`. What the extension does, how it talks to the app and what each file holds are in
+[the browser README](../README.md).
+
+Build it with `node browser/build.mjs firefox`; the result is in `browser/dist/firefox`.
 
 ## Loading temporarily
 
 1. Open `about:debugging#/runtime/this-firefox`.
-2. Choose this folder's `manifest.json` with "Load Temporary Add-on…".
+2. Choose `browser/dist/firefox/manifest.json` with "Load Temporary Add-on…" (build first; after a change, build
+   again and press "Reload").
 3. Open a page and press the Sağanak button in the toolbar; the badge shows how many items were found.
 
 The extension is removed when Firefox closes. You may need to turn on its "Access your data for all websites"
@@ -33,12 +38,13 @@ $env:WEB_EXT_API_KEY='<JWT issuer>'; $env:WEB_EXT_API_SECRET='<JWT secret>'
 node browser/release.mjs 0.3.1
 ```
 
-The script writes the version into `manifest.json`, has Mozilla sign the extension, puts it at
-`browser/dist/saganak-<version>.xpi` and adds it to `browser/updates.json`. Then:
+The script writes the version into `shared/manifest.json`, builds both browsers, has Mozilla sign the Firefox build,
+puts it at `browser/dist/saganak-<version>.xpi`, packs `browser/dist/saganak-chromium-<version>.zip` and adds the
+`.xpi` to `browser/updates.json`. AMO's upload id is kept in this folder (`.amo-upload-uuid`, not in git). Then:
 
-1. Create a GitHub release tagged `ext-v<version>` and attach the `.xpi` (and the Chromium `.zip`, see
-   [Chromium](../chromium/README.md)).
-2. Commit and push the `manifest.json` and `updates.json` changes.
+1. Create a GitHub release tagged `ext-v<version>` and attach the `.xpi` and the `.zip` (the script prints the `gh`
+   command).
+2. Commit and push the `shared/manifest.json` and `updates.json` changes.
 
 If signing stays in review and the command times out, download the `.xpi` from AMO, put it at
 `browser/dist/saganak-<version>.xpi` and run `node browser/release.mjs <version> --no-sign`.

@@ -33,7 +33,7 @@ folder named after the page title.
   the new cookies and identity back and cancels the browser's own copy of the download.
 - **Settings:** takeover rules, filter defaults, button position and deep scan limits (⚙ in the list, or the
   extension's options page).
-- **Languages:** English, and Turkish when the browser runs in Turkish (`firefox/_locales/`).
+- **Languages:** English, and Turkish when the browser runs in Turkish (`shared/_locales/`).
 
 ## How it talks to the app
 
@@ -59,14 +59,30 @@ On Android there is no native messaging: Firefox for Android sends to the link r
 
 ## This folder
 
-- `firefox/`: the extension's source, shared by every browser; Firefox loads it as it is.
-- `chromium/`: only the pieces Chromium needs on top of it (service worker, `browser` names, a small XML reader).
-- `build-chromium.mjs`: builds the Chromium extension from both into `dist/chromium`.
-- `release.mjs`: signs a Firefox version with Mozilla and adds it to `updates.json`.
-- `updates.json`: the update list Firefox reads every day.
+- `shared/`: the code, pages, texts, icons and tests every browser uses, and the manifest fields they share
+  (`shared/manifest.json`, which also holds the version).
+- `firefox/`: only what is Firefox's own: its manifest fields (add-on id, update address, background scripts).
+- `chromium/`: only what is Chromium's own: its manifest fields (the key that fixes the id, the service worker) and
+  the scripts it needs on top of the shared code.
+- `build.mjs`: builds one browser from `shared/` and its folder into `dist/<browser>`.
+- `release.mjs`: writes a new version, builds both browsers, has Mozilla sign the Firefox build, packs the Chromium
+  `.zip` and adds the `.xpi` to `updates.json`.
+- `updates.json`: the update list Firefox reads every day (its address is in the Firefox manifest; don't move it).
 - `dist/`: build output (not in git).
 
-## Source files (in `firefox/`)
+## Building
+
+```powershell
+node browser/build.mjs firefox          # browser/dist/firefox
+node browser/build.mjs chromium         # browser/dist/chromium
+node browser/build.mjs all --zip        # both, and a .zip of each
+```
+
+The manifest is `shared/manifest.json` with the browser's own `manifest.json` laid over it (top-level fields
+replace the shared ones). For Chromium the build also turns `menus` into `contextMenus` and loads `shim.js` before
+the shared scripts. Load the extension from `dist/<browser>`, and build again after changing a file.
+
+## Source files (in `shared/`)
 
 - `content.js`: the page scan (all frames, Shadow DOM, lazy loading, elements added later) and the buttons over items
 - `inject.js`: runs in the page's own context; watches `MediaSource`, `fetch` and `XMLHttpRequest` to find the real
@@ -84,10 +100,13 @@ On Android there is no native messaging: Firefox for Android sends to the link r
 
 ## Tests
 
-The pages in `firefox/test/` hold the cases the extension must handle. Serve the folder with
+The pages in `shared/test/` hold the cases the extension must handle. Serve `shared/` with
 `python -m http.server` and open them with the extension loaded:
 
 - `scan.html`: what the scanner should find; the result is in `window.__found`
 - `stream.html`: a fake HLS stream played with MediaSource and a DRM DASH manifest; read the result with
   `await window.__done`
 - `deep.html`: a deep scan; `window.__found` after `await window.__deep(1)` or `__deep(2)`
+- `group.test.js`: grouping and quality labels; run with `node browser/shared/test/group.test.js`
+- `mn.py`, `popshot.py`: headless Firefox over Marionette with the extension installed temporarily from
+  `dist/firefox`; `popshot.py` builds it first and screenshots the popup

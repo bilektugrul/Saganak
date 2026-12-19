@@ -13,3 +13,4 @@ browser/dist/
 browser/firefox/.amo-upload-uuid
 docs/
 /target/
+__pycache__/

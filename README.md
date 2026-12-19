@@ -197,7 +197,7 @@ Without `-Psaganak.release` the core is built with the quicker `android-quick` p
 ### Extensions
 
 ```sh
-node browser/build-chromium.mjs --zip   # browser/dist/chromium and a .zip
+node browser/build.mjs all --zip        # browser/dist/firefox, browser/dist/chromium and a .zip of each
 node browser/release.mjs <version>      # signs and releases the Firefox extension
 ```
 
@@ -226,7 +226,7 @@ node browser/release.mjs <version>      # signs and releases the Firefox extensi
 | `android/app/` | The Android app: activity, foreground service, notifications, storage, the in-app browser. |
 | `android/ui/` | The Android interface in Compose and the Kotlin side of the core. |
 | `android/model/` | Small Kotlin helpers the Android interface uses (formatting, file names, stream types). |
-| `browser/` | The Firefox extension, its Chromium build and the release scripts. |
+| `browser/` | The browser extension: shared code, Firefox and Chromium parts, build and release scripts. |
 | `android/ffmpeg/` | The script and workflow that build the remux-only ffmpeg for Android. |
 
 ## Design
@@ -257,7 +257,7 @@ English is the default; Turkish follows the system language.
 - Windows interface: `crates/saganak-desktop/ui/translations/<language>/LC_MESSAGES/saganak-desktop.po`
 - Log and notification texts: `crates/saganak-i18n/ftl/<language>.ftl`
 - Android interface: `android/ui/src/commonMain/composeResources/values-<language>/strings.xml`
-- Extensions: `browser/firefox/_locales/<language>/messages.json`
+- Extensions: `browser/shared/_locales/<language>/messages.json`
 
 ## License
 

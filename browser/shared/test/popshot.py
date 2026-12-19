@@ -1,9 +1,11 @@
 """Screenshots of the popup in headless Firefox: popshot.py <page url> <out.png> [width] [dark]."""
-import base64, os, sys, time
+import base64, os, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
 from mn import Marionette
 
-EXT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BROWSER = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+subprocess.run(["node", os.path.join(BROWSER, "build.mjs"), "firefox"], check=True)
+EXT = os.path.join(BROWSER, "dist", "firefox")
 url, out = sys.argv[1], sys.argv[2]
 width = int(sys.argv[3]) if len(sys.argv) > 3 else 460
 dark = len(sys.argv) > 4 and sys.argv[4] == "dark"

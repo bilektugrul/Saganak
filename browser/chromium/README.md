@@ -1,9 +1,10 @@
 # Sağanak for Chrome, Edge and Brave
 
 The same extension as the Firefox one, built for Chromium browsers (Chrome 116 or newer). What it does and how it
-talks to the app are in [the browser README](../README.md). This folder holds only what Chromium needs on top of the
-shared source in `../firefox`:
+talks to the app are in [the browser README](../README.md). This folder holds only what is Chromium's own; the code
+is in `../shared`:
 
+- `manifest.json`: the public `key` that fixes the extension id, the minimum Chrome version and the service worker.
 - `sw.js`: runs the background script as a Manifest V3 service worker.
 - `shim.js`: gives the shared code the `browser` and `browser.menus` names it uses, on top of `chrome`.
 - `xml-lite.js`: reads DASH manifests, since a service worker has no `DOMParser`.
@@ -11,14 +12,14 @@ shared source in `../firefox`:
 ## Building
 
 ```powershell
-node browser/build-chromium.mjs        # browser/dist/chromium
-node browser/build-chromium.mjs --zip  # and browser/dist/saganak-chromium-<version>.zip
+node browser/build.mjs chromium        # browser/dist/chromium
+node browser/build.mjs chromium --zip  # and browser/dist/saganak-chromium-<version>.zip
 ```
 
-The script copies `../firefox` (without its manifest, README and tests) and this folder into `dist/chromium`, and
-writes a Manifest V3 `manifest.json` from the Firefox one: the `key` below, `contextMenus` for `menus`, the service
-worker as the background, `shim.js` before the content scripts and pages, and no Firefox-only settings. The version
-is the Firefox manifest's, so both builds always carry the same number.
+The script copies `../shared` (without its manifest and tests) and this folder into `dist/chromium` and writes the
+manifest: `shared/manifest.json` with this folder's `manifest.json` over it, `contextMenus` for `menus`, and
+`shim.js` before the content scripts and pages. The version comes from `shared/manifest.json`, so both browsers always
+carry the same number. The `.zip` is made with Windows' own `tar` (bsdtar), which writes `/` in entry names.
 
 ## Loading
 

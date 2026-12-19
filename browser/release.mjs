@@ -1,17 +1,19 @@
-// Releases a new version of the extension: writes the version, has Mozilla sign it, names the .xpi file and adds it
-// to Firefox's automatic update list (updates.json). Usage: node browser/release.mjs 0.1.1
+// Releases a new version of the extension: writes the version, builds both browsers, has Mozilla sign the Firefox
+// build, names the .xpi file, packs the Chromium .zip and adds the .xpi to Firefox's automatic update list
+// (updates.json). Usage: node browser/release.mjs 0.1.1
 // If signing stays in review and the command times out: download the .xpi from AMO, put it at
 // dist/saganak-<version>.xpi and run the script again with --no-sign.
 import { execSync } from "node:child_process";
-import { readFileSync, writeFileSync, readdirSync, statSync, renameSync, mkdirSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, readdirSync, statSync, renameSync, mkdirSync, existsSync, copyFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { build } from "./build.mjs";
 
 const REPO = "bilektugrul/Saganak";
 const here = dirname(fileURLToPath(import.meta.url));
-const extDir = join(here, "firefox");
 const distDir = join(here, "dist");
-const manifestPath = join(extDir, "manifest.json");
+const manifestPath = join(here, "shared", "manifest.json");
+const uploadId = join(here, "firefox", ".amo-upload-uuid");
 const updatesPath = join(here, "updates.json");
 
 const version = process.argv[2];
@@ -26,7 +28,7 @@ if (sign && (!process.env.WEB_EXT_API_KEY || !process.env.WEB_EXT_API_SECRET)) {
 }
 
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-const id = manifest.browser_specific_settings.gecko.id;
+const id = JSON.parse(readFileSync(join(here, "firefox", "manifest.json"), "utf8")).browser_specific_settings.gecko.id;
 const updates = JSON.parse(readFileSync(updatesPath, "utf8"));
 const list = updates.addons[id].updates;
 if (list.some((u) => u.version === version)) {
@@ -38,13 +40,18 @@ manifest.version = version;
 writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
 
 mkdirSync(distDir, { recursive: true });
+const extDir = build("firefox");
+build("chromium", { zip: true });
+const zipName = `saganak-chromium-${version}.zip`;
 const name = `saganak-${version}.xpi`;
 if (sign) {
+  if (existsSync(uploadId)) copyFileSync(uploadId, join(extDir, ".amo-upload-uuid"));
   const started = Date.now();
-  execSync(`npx --yes web-ext sign --channel unlisted --ignore-files "test/**" README.md --artifacts-dir "${distDir}"`, {
-    cwd: extDir,
-    stdio: "inherit",
-  });
+  try {
+    execSync(`npx --yes web-ext sign --channel unlisted --artifacts-dir "${distDir}"`, { cwd: extDir, stdio: "inherit" });
+  } finally {
+    if (existsSync(join(extDir, ".amo-upload-uuid"))) copyFileSync(join(extDir, ".amo-upload-uuid"), uploadId);
+  }
   const signed = readdirSync(distDir)
     .filter((f) => f.endsWith(".xpi"))
     .map((f) => ({ f, t: statSync(join(distDir, f)).mtimeMs }))
@@ -68,9 +75,9 @@ console.log(`
 ${name} ready: ${join(distDir, name)}
 
 To publish:
-  1. Create a GitHub release tagged ${tag} and attach ${name}:
+  1. Create a GitHub release tagged ${tag} and attach ${name} and ${zipName}:
      https://github.com/${REPO}/releases/new?tag=${tag}
-     (with gh: gh release create ${tag} "${join(distDir, name)}" --title "Extension ${version}")
-  2. Commit and push the manifest.json and updates.json changes.
+     (with gh: gh release create ${tag} "${join(distDir, name)}" "${join(distDir, zipName)}" --title "Extension ${version}")
+  2. Commit and push the shared/manifest.json and updates.json changes.
 Firefox finds the update within a day; to try it right away use about:addons → gear → "Check for Updates".
 `);

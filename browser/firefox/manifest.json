@@ -1,9 +1,4 @@
 {
-  "manifest_version": 3,
-  "name": "Sağanak",
-  "version": "0.3.0",
-  "description": "__MSG_extDescription__",
-  "default_locale": "en",
   "browser_specific_settings": {
     "gecko": {
       "id": "saganak@dev.saganak",
@@ -19,28 +14,6 @@
       "strict_min_version": "128.0"
     }
   },
-  "icons": {
-    "48": "icons/icon-48.png",
-    "96": "icons/icon-96.png",
-    "128": "icons/icon-128.png"
-  },
-  "permissions": [
-    "webRequest",
-    "storage",
-    "tabs",
-    "downloads",
-    "clipboardWrite",
-    "scripting",
-    "nativeMessaging",
-    "cookies",
-    "menus"
-  ],
-  "host_permissions": [
-    "<all_urls>"
-  ],
-  "content_security_policy": {
-    "extension_pages": "script-src 'self'"
-  },
   "background": {
     "scripts": [
       "common.js",
@@ -48,41 +21,5 @@
       "manifest.js",
       "background.js"
     ]
-  },
-  "content_scripts": [
-    {
-      "matches": [
-        "<all_urls>"
-      ],
-      "js": [
-        "inject.js"
-      ],
-      "all_frames": true,
-      "run_at": "document_start",
-      "world": "MAIN"
-    },
-    {
-      "matches": [
-        "<all_urls>"
-      ],
-      "js": [
-        "content.js"
-      ],
-      "all_frames": true,
-      "run_at": "document_start"
-    }
-  ],
-  "action": {
-    "default_icon": {
-      "16": "icons/icon-16.png",
-      "32": "icons/icon-32.png",
-      "48": "icons/icon-48.png"
-    },
-    "default_title": "Sağanak",
-    "default_popup": "popup.html"
-  },
-  "options_ui": {
-    "page": "options.html",
-    "open_in_tab": true
   }
 }
