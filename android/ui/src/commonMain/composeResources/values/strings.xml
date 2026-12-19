@@ -195,7 +195,7 @@
     <string name="settings_permissions">Permissions &amp; Background</string>
     <string name="settings_about">About</string>
     <string name="settings_summary_appearance">Theme, colors, size, list density</string>
-    <string name="settings_summary_downloads">Simultaneous downloads, queues, retries</string>
+    <string name="settings_summary_downloads">Simultaneous downloads, retries, resuming</string>
     <string name="settings_summary_notifications">Progress and completion notifications</string>
     <string name="settings_summary_permissions">Battery, file access, exact alarms</string>
     <string name="settings_summary_about">Version</string>
@@ -661,9 +661,7 @@
     <string name="add_refresh_done">The link was refreshed; the download continues</string>
     <string name="add_refresh_differs">The new link serves a different file; refresh it from the download details to decide</string>
     <string name="when_done_quit">Quit when all finish</string>
-    <string name="queues_title">Queues</string>
-    <string name="queues_desc">Each queue runs its own downloads side by side with the main queue, as many at a time as you set. A stopped queue starts nothing.</string>
-    <string name="queue_new_name">New queue name</string>
+    <string name="queues_desc">A queue is a line of downloads with its own limit. Queues run side by side with the main queue; a stopped queue starts none of its downloads.</string>
     <string name="queue_add">Add queue</string>
     <string name="add_queue">Queue</string>
     <string name="add_queue_main">Main queue</string>
@@ -834,7 +832,7 @@
     <string name="settings_summary_remote">Receive links from a computer</string>
     <string name="settings_summary_browser">The extension's connection to the app</string>
     <string name="settings_corner_desc">How round the corners of cards, buttons and sheets are</string>
-    <string name="settings_max_concurrent_desc">How many downloads of the main queue run at the same time; the rest wait their turn</string>
+    <string name="settings_max_concurrent_desc">How many downloads of the main queue run at the same time; the rest wait their turn. Other queues have their own limit.</string>
     <string name="settings_retries_desc">A download that fails for a passing reason (the network, a busy server) starts again this many times</string>
     <string name="settings_connections_desc">How many parts of a file are downloaded at once; a site rule can set its own</string>
     <string name="settings_global_limit_desc">All downloads together stay under this speed. Empty or 0 = unlimited</string>
@@ -971,5 +969,30 @@
     <plurals name="add_list_chosen">
         <item quantity="one">%1$d chosen</item>
         <item quantity="other">%1$d chosen</item>
+    </plurals>
+    <string name="settings_queues">Queues</string>
+    <string name="settings_summary_queues">Named queues and how many each runs at a time</string>
+    <string name="queue_main_summary">%1$d at a time · set in Downloads</string>
+    <string name="queues_empty">No queues yet. Add one to run some downloads apart from the rest, e.g. large files one at a time.</string>
+    <string name="queue_stopped">Stopped</string>
+    <string name="queue_empty">Empty</string>
+    <string name="queue_edit">Edit queue</string>
+    <string name="queue_name">Name</string>
+    <string name="queue_limit">At the same time</string>
+    <string name="queue_name_taken">A queue with this name already exists</string>
+    <string name="queue_name_reserved">This name belongs to the main queue</string>
+    <string name="queue_name_long">Use at most 40 characters</string>
+    <string name="queue_delete_confirm">Delete the queue %1$s?</string>
+    <plurals name="queue_running">
+        <item quantity="one">%1$d running</item>
+        <item quantity="other">%1$d running</item>
+    </plurals>
+    <plurals name="queue_waiting">
+        <item quantity="one">%1$d waiting</item>
+        <item quantity="other">%1$d waiting</item>
+    </plurals>
+    <plurals name="queue_delete_moves">
+        <item quantity="one">Its %1$d unfinished download moves to the main queue.</item>
+        <item quantity="other">Its %1$d unfinished downloads move to the main queue.</item>
     </plurals>
 </resources>

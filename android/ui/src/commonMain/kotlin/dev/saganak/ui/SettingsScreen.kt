@@ -35,6 +35,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import dev.saganak.data.DownloadStatus
+import androidx.compose.runtime.collectAsState
+import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
@@ -62,6 +65,7 @@ import dev.saganak.core.ffi.proxyParts
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.FormatListNumbered
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -148,6 +152,7 @@ enum class SettingsCategory(val section: SettingsSection) {
     NOTIFICATIONS(SettingsSection.APP),
     PERMISSIONS(SettingsSection.APP),
     DOWNLOADS(SettingsSection.DOWNLOADING),
+    QUEUES(SettingsSection.DOWNLOADING),
     SPEED(SettingsSection.DOWNLOADING),
     FILES(SettingsSection.DOWNLOADING),
     DELETING(SettingsSection.DOWNLOADING),
@@ -209,7 +214,7 @@ enum class SettingsCategory(val section: SettingsSection) {
                 dnsTlsName = d.dnsTlsName, dnsDohUrl = d.dnsDohUrl, dnsNextdnsId = d.dnsNextdnsId, dnsFallback = d.dnsFallback,
             )
             REMOTE -> settings.copy(receiveLinks = d.receiveLinks)
-            LOGS, SITE_RULES, SERVERS, PERMISSIONS, BROWSER, ABOUT -> null
+            LOGS, QUEUES, SITE_RULES, SERVERS, PERMISSIONS, BROWSER, ABOUT -> null
         }
     }
 
@@ -234,6 +239,7 @@ private fun SettingsCategory.titleRes() = when (this) {
     SettingsCategory.NOTIFICATIONS -> Res.string.settings_notifications
     SettingsCategory.PERMISSIONS -> Res.string.settings_permissions
     SettingsCategory.DOWNLOADS -> Res.string.settings_downloads
+    SettingsCategory.QUEUES -> Res.string.settings_queues
     SettingsCategory.SPEED -> Res.string.settings_speed
     SettingsCategory.FILES -> Res.string.settings_files
     SettingsCategory.DELETING -> Res.string.settings_deleting
@@ -258,6 +264,7 @@ private fun SettingsCategory.summaryRes() = when (this) {
     SettingsCategory.NOTIFICATIONS -> Res.string.settings_summary_notifications
     SettingsCategory.PERMISSIONS -> Res.string.settings_summary_permissions
     SettingsCategory.DOWNLOADS -> Res.string.settings_summary_downloads
+    SettingsCategory.QUEUES -> Res.string.settings_summary_queues
     SettingsCategory.SPEED -> Res.string.settings_summary_speed
     SettingsCategory.FILES -> Res.string.settings_summary_files
     SettingsCategory.DELETING -> Res.string.settings_summary_deleting
@@ -282,6 +289,7 @@ private fun SettingsCategory.icon(): ImageVector = when (this) {
     SettingsCategory.NOTIFICATIONS -> Icons.Outlined.Notifications
     SettingsCategory.PERMISSIONS -> Icons.Outlined.Shield
     SettingsCategory.DOWNLOADS -> Icons.Outlined.Download
+    SettingsCategory.QUEUES -> Icons.Outlined.FormatListNumbered
     SettingsCategory.SPEED -> Icons.Outlined.Speed
     SettingsCategory.FILES -> Icons.Outlined.Folder
     SettingsCategory.DELETING -> Icons.Outlined.Delete
@@ -404,7 +412,7 @@ private fun CategoryRow(icon: ImageVector, title: String, summary: String, onCli
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsCategoryScreen(vm: MainViewModel, category: SettingsCategory, onBack: () -> Unit) {
+fun SettingsCategoryScreen(vm: MainViewModel, category: SettingsCategory, onOpen: (SettingsCategory) -> Unit = {}, onBack: () -> Unit) {
     val s = LocalSettings.current
     val platform = LocalPlatformUi.current
     var confirmReset by remember { mutableStateOf(false) }
@@ -433,6 +441,7 @@ fun SettingsCategoryScreen(vm: MainViewModel, category: SettingsCategory, onBack
                 SettingsCategory.NOTIFICATIONS -> NotificationsSection(s, vm::updateSettings)
                 SettingsCategory.PERMISSIONS -> PermissionsSection()
                 SettingsCategory.DOWNLOADS -> DownloadsSection(s, vm::updateSettings)
+                SettingsCategory.QUEUES -> QueuesSection(vm, s) { onOpen(SettingsCategory.DOWNLOADS) }
                 SettingsCategory.SPEED -> SpeedSection(s, vm::updateSettings)
                 SettingsCategory.FILES -> FilesSection(vm, s)
                 SettingsCategory.DELETING -> DeletingSection(s, vm::updateSettings)
@@ -585,7 +594,6 @@ private fun DownloadsSection(s: Settings, update: Update) {
     SliderRow(stringResource(Res.string.settings_max_concurrent), s.maxConcurrent, 1..10, description = stringResource(Res.string.settings_max_concurrent_desc)) { v ->
         update { it.copy(maxConcurrent = v) }
     }
-    QueuesBlock(s, update)
     SliderRow(stringResource(Res.string.settings_retries), s.autoRetries, 0..20, description = stringResource(Res.string.settings_retries_desc)) { v ->
         update { it.copy(autoRetries = v) }
     }
@@ -1284,32 +1292,137 @@ private fun NotificationsSection(s: Settings, update: Update) {
     LocalPlatformUi.current.notificationPermission(tick)?.let { PermissionRow(it) }
 }
 
+/** Why a queue name can't be used, as the core checks it: 0 none, 1 taken, 2 the main queue's name, 3 too long. */
+private fun queueNameProblem(name: String, queues: List<DownloadQueue>, except: Int?): Int {
+    val n = name.trim()
+    return when {
+        n.codePointCount(0, n.length) > 40 -> 3
+        n.lowercase() == "main queue" || n.lowercase() == "ana kuyruk" -> 2
+        n.isNotEmpty() && queues.withIndex().any { (i, q) -> i != except && q.name.lowercase() == n.lowercase() } -> 1
+        else -> 0
+    }
+}
+
 @Composable
-private fun QueuesBlock(s: Settings, update: Update) {
-    var name by remember { mutableStateOf("") }
-    Text(stringResource(Res.string.queues_title), style = MaterialTheme.typography.titleSmall)
+private fun QueuesSection(vm: MainViewModel, s: Settings, onOpenDownloads: () -> Unit) {
+    val all by vm.all.collectAsState()
+    /** Index of the queue being edited; -1 for a new one. */
+    var editing by remember { mutableStateOf<Int?>(null) }
+    var deleting by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    fun change(i: Int, f: (DownloadQueue) -> DownloadQueue) =
+        vm.updateSettings { st -> st.copy(queues = st.queues.mapIndexed { j, x -> if (j == i) f(x) else x }) }
     Text(stringResource(Res.string.queues_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        Icon(Icons.Outlined.FormatListNumbered, null, Modifier.padding(horizontal = 12.dp), tint = MaterialTheme.colorScheme.primary)
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(Res.string.add_queue_main), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                stringResource(Res.string.queue_main_summary, s.maxConcurrent),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        TextButton(onClick = onOpenDownloads) { Text(stringResource(Res.string.action_change)) }
+    }
+    HorizontalDivider()
+    if (s.queues.isEmpty()) {
+        Text(stringResource(Res.string.queues_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     s.queues.forEachIndexed { i, q ->
-        fun change(f: (DownloadQueue) -> DownloadQueue) = update { st -> st.copy(queues = st.queues.mapIndexed { j, x -> if (j == i) f(x) else x }) }
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Text(q.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            TextButton(onClick = { change { it.copy(maxConcurrent = (it.maxConcurrent - 1).coerceAtLeast(1)) } }) { Text("−") }
-            Text(stringResource(Res.string.queue_at_a_time, q.maxConcurrent), style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = { change { it.copy(maxConcurrent = (it.maxConcurrent + 1).coerceAtMost(10)) } }) { Text("+") }
-            Switch(!q.paused, { on -> change { it.copy(paused = !on) } })
-            IconButton(onClick = { update { st -> st.copy(queues = st.queues.filterIndexed { j, _ -> j != i }) } }) {
+        val mine = all.filter { it.queue == q.name }
+        val active = mine.count { it.status.isRunning }
+        val waiting = mine.count { it.status.isPending }
+        val parts = buildList {
+            if (q.paused) add(stringResource(Res.string.queue_stopped))
+            add(stringResource(Res.string.queue_at_a_time, q.maxConcurrent))
+            if (active > 0) add(pluralStringResource(Res.plurals.queue_running, active, active))
+            if (waiting > 0) add(pluralStringResource(Res.plurals.queue_waiting, waiting, waiting))
+            if (active == 0 && waiting == 0) add(stringResource(Res.string.queue_empty))
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { editing = i }.padding(vertical = 6.dp),
+        ) {
+            Icon(
+                Icons.AutoMirrored.Outlined.List, null, Modifier.padding(horizontal = 12.dp),
+                tint = if (q.paused) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+            )
+            Column(Modifier.weight(1f)) {
+                Text(q.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(!q.paused, { on -> change(i) { it.copy(paused = !on) } })
+            IconButton(onClick = {
+                val unfinished = mine.count { it.status != DownloadStatus.COMPLETED }
+                if (unfinished == 0) vm.deleteQueue(q.name) else deleting = q.name to unfinished
+            }) {
                 Icon(Icons.Outlined.Delete, stringResource(Res.string.action_delete))
             }
         }
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(name, { name = it }, label = { Text(stringResource(Res.string.queue_new_name)) }, singleLine = true, modifier = Modifier.weight(1f))
-        TextButton(onClick = {
-            val n = name.trim()
-            if (n.isNotEmpty() && s.queues.none { it.name == n }) update { it.copy(queues = it.queues + DownloadQueue(n)) }
-            name = ""
-        }) { Text(stringResource(Res.string.queue_add)) }
+    TextButton(onClick = { editing = -1 }) {
+        Icon(Icons.Default.Add, null, Modifier.padding(end = 8.dp))
+        Text(stringResource(Res.string.queue_add))
     }
+    editing?.let { i ->
+        val current = s.queues.getOrNull(i)
+        QueueDialog(current, s.queues, current?.let { i }, onDismiss = { editing = null }) { name, limit ->
+            editing = null
+            if (current == null) {
+                vm.updateSettings { it.copy(queues = it.queues + DownloadQueue(name, limit)) }
+            } else {
+                if (name != current.name) vm.renameQueue(current.name, name)
+                vm.updateSettings { st -> st.copy(queues = st.queues.map { if (it.name == current.name || it.name == name) it.copy(maxConcurrent = limit) else it }) }
+            }
+        }
+    }
+    deleting?.let { (name, count) ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text(stringResource(Res.string.queue_delete_confirm, name)) },
+            text = { Text(pluralStringResource(Res.plurals.queue_delete_moves, count, count)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    deleting = null
+                    vm.deleteQueue(name)
+                }) { Text(stringResource(Res.string.action_delete)) }
+            },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(Res.string.action_cancel)) } },
+        )
+    }
+}
+
+@Composable
+private fun QueueDialog(initial: DownloadQueue?, queues: List<DownloadQueue>, index: Int?, onDismiss: () -> Unit, onSave: (String, Int) -> Unit) {
+    var name by remember { mutableStateOf(initial?.name.orEmpty()) }
+    var limit by remember { mutableStateOf(initial?.maxConcurrent ?: 1) }
+    val problem = queueNameProblem(name, queues, index)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(if (initial == null) Res.string.queue_add else Res.string.queue_edit)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    name, { name = it }, label = { Text(stringResource(Res.string.queue_name)) }, singleLine = true,
+                    isError = problem != 0,
+                    supportingText = {
+                        when (problem) {
+                            1 -> Text(stringResource(Res.string.queue_name_taken))
+                            2 -> Text(stringResource(Res.string.queue_name_reserved))
+                            3 -> Text(stringResource(Res.string.queue_name_long))
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                SliderRow(stringResource(Res.string.queue_limit), limit, 1..10) { limit = it }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = name.isNotBlank() && problem == 0, onClick = { onSave(name.trim(), limit) }) {
+                Text(stringResource(Res.string.action_ok))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
+    )
 }
 
 @Composable

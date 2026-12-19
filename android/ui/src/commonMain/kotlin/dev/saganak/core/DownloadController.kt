@@ -303,6 +303,10 @@ class DownloadController private constructor() : Listener, SettingsSource {
     fun exportLogs(downloadId: Long, minLevel: String, search: String, header: List<String>, dir: String): String =
         core.exportLogs(FfiLogFilter(downloadId, minLevel, search, 100_000), header, dir)
 
+    suspend fun renameQueue(from: String, to: String) = withContext(Dispatchers.IO) { core.renameQueue(from, to) }
+
+    suspend fun deleteQueue(name: String) = withContext(Dispatchers.IO) { core.deleteQueue(name) }
+
     fun clearLogs(downloadId: Long) {
         scope.launch { core.clearLogs(downloadId) }
     }

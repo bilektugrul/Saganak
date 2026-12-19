@@ -109,7 +109,10 @@ class MainActivity : ComponentActivity() {
                             onBack = { stack.removeAt(stack.lastIndex) },
                             onCategory = { stack.add(if (it == SettingsCategory.LOGS) Screen.Logs(null) else Screen.SettingsPage(it)) },
                         )
-                        is Screen.SettingsPage -> SettingsCategoryScreen(vm, screen.category) { stack.removeAt(stack.lastIndex) }
+                        is Screen.SettingsPage -> SettingsCategoryScreen(
+                            vm, screen.category,
+                            onOpen = { stack.add(Screen.SettingsPage(it)) },
+                        ) { stack.removeAt(stack.lastIndex) }
                         Screen.Stats -> StatsScreen(vm) { stack.removeAt(stack.lastIndex) }
                         is Screen.Logs -> LogScreen(vm, screen.downloadId) { stack.removeAt(stack.lastIndex) }
                         is Screen.Verify -> VerifyScreen(vm, screen.id) { stack.removeAt(stack.lastIndex) }

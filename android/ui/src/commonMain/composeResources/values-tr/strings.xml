@@ -205,7 +205,7 @@
     <string name="settings_permissions">İzinler ve Arka Plan</string>
     <string name="settings_about">Hakkında</string>
     <string name="settings_summary_appearance">Tema, renkler, boyut, liste yoğunluğu</string>
-    <string name="settings_summary_downloads">Eşzamanlı indirmeler, kuyruklar, yeniden denemeler</string>
+    <string name="settings_summary_downloads">Eşzamanlı indirmeler, yeniden denemeler, sürdürme</string>
     <string name="settings_summary_notifications">İlerleme ve tamamlanma bildirimleri</string>
     <string name="settings_summary_permissions">Pil, dosya erişimi, tam zamanlı alarmlar</string>
     <string name="settings_summary_about">Sürüm</string>
@@ -672,9 +672,7 @@
     <string name="add_refresh_done">Bağlantı yenilendi; indirme devam ediyor</string>
     <string name="add_refresh_differs">Yeni bağlantı farklı bir dosya veriyor; karar vermek için indirme ayrıntılarından yenileyin</string>
     <string name="when_done_quit">Hepsi bitince çık</string>
-    <string name="queues_title">Kuyruklar</string>
-    <string name="queues_desc">Her kuyruk kendi indirmelerini ana kuyrukla yan yana, ayarladığınız sayıda aynı anda çalıştırır. Durdurulan kuyruk hiçbir indirme başlatmaz.</string>
-    <string name="queue_new_name">Yeni kuyruk adı</string>
+    <string name="queues_desc">Kuyruk, kendi sınırı olan bir indirme sırasıdır. Kuyruklar ana kuyrukla yan yana çalışır; durdurulan kuyruk indirmelerinden hiçbirini başlatmaz.</string>
     <string name="queue_add">Kuyruk ekle</string>
     <string name="add_queue">Kuyruk</string>
     <string name="add_queue_main">Ana kuyruk</string>
@@ -845,7 +843,7 @@
     <string name="settings_summary_remote">Bilgisayardan bağlantı alma</string>
     <string name="settings_summary_browser">Eklentinin uygulamayla bağlantısı</string>
     <string name="settings_corner_desc">Kartların, düğmelerin ve sayfaların köşelerinin ne kadar yuvarlak olacağı</string>
-    <string name="settings_max_concurrent_desc">Ana kuyruktan aynı anda kaç indirme çalışacağı; diğerleri sırasını bekler</string>
+    <string name="settings_max_concurrent_desc">Ana kuyruktan aynı anda kaç indirme çalışacağı; diğerleri sırasını bekler. Diğer kuyrukların kendi sınırı var.</string>
     <string name="settings_retries_desc">Geçici bir nedenle (ağ, meşgul sunucu) başarısız olan indirme bu kadar kez yeniden başlar</string>
     <string name="settings_connections_desc">Bir dosyanın aynı anda kaç parçasının indirileceği; site kuralı kendi değerini koyabilir</string>
     <string name="settings_global_limit_desc">Bütün indirmeler birlikte bu hızın altında kalır. Boş ya da 0 = sınırsız</string>
@@ -982,5 +980,30 @@
     <plurals name="add_list_chosen">
         <item quantity="one">%1$d seçili</item>
         <item quantity="other">%1$d seçili</item>
+    </plurals>
+    <string name="settings_queues">Kuyruklar</string>
+    <string name="settings_summary_queues">Adlı kuyruklar ve her birinin aynı anda kaçını çalıştırdığı</string>
+    <string name="queue_main_summary">aynı anda %1$d · İndirmeler'den ayarlanır</string>
+    <string name="queues_empty">Henüz kuyruk yok. Bazı indirmeleri ötekilerden ayrı çalıştırmak için bir kuyruk ekleyin; ör. büyük dosyaları birer birer.</string>
+    <string name="queue_stopped">Durduruldu</string>
+    <string name="queue_empty">Boş</string>
+    <string name="queue_edit">Kuyruğu düzenle</string>
+    <string name="queue_name">Ad</string>
+    <string name="queue_limit">Aynı anda</string>
+    <string name="queue_name_taken">Bu adda bir kuyruk zaten var</string>
+    <string name="queue_name_reserved">Bu ad ana kuyruğun</string>
+    <string name="queue_name_long">En fazla 40 karakter kullanın</string>
+    <string name="queue_delete_confirm">%1$s kuyruğu silinsin mi?</string>
+    <plurals name="queue_running">
+        <item quantity="one">%1$d çalışıyor</item>
+        <item quantity="other">%1$d çalışıyor</item>
+    </plurals>
+    <plurals name="queue_waiting">
+        <item quantity="one">%1$d bekliyor</item>
+        <item quantity="other">%1$d bekliyor</item>
+    </plurals>
+    <plurals name="queue_delete_moves">
+        <item quantity="one">Bitmemiş %1$d indirmesi ana kuyruğa geçer.</item>
+        <item quantity="other">Bitmemiş %1$d indirmesi ana kuyruğa geçer.</item>
     </plurals>
 </resources>

@@ -222,6 +222,14 @@ class MainViewModel(
         withContext(Dispatchers.IO) { controller.stats(period.name, day?.toString()).toReport(period, day) }
     fun clearStats() = controller.clearStats()
 
+    fun renameQueue(from: String, to: String) {
+        viewModelScope.launch { controller.renameQueue(from, to) }
+    }
+
+    fun deleteQueue(name: String) {
+        viewModelScope.launch { controller.deleteQueue(name) }
+    }
+
     fun setSpeedLimit(id: Long, bytesPerSecond: Long) = controller.setSpeedLimit(id, bytesPerSecond)
     fun setConnections(id: Long, n: Int) = controller.setConnections(id, n)
 }
