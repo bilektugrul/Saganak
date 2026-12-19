@@ -6,6 +6,7 @@ pub mod frames;
 pub mod lan;
 pub mod message;
 pub mod pipe;
+pub mod seen;
 
 pub use message::{
     AddMessage, AddRequest, Capabilities, DownloadInfo, Item, Message, PageMessage, Reply, VideoOffer, VideoQuality,
