@@ -4276,3 +4276,37 @@ msgid "All {n} record is deleted for good. Files are not touched."
 msgid_plural "All {n} records are deleted for good. Files are not touched."
 msgstr[0] "{n} kaydın tümü kalıcı olarak silinir. Dosyalara dokunulmaz."
 msgstr[1] "{n} kaydın tümü kalıcı olarak silinir. Dosyalara dokunulmaz."
+
+msgctxt "Deleting"
+msgid "Keep deleted downloads in Deleted"
+msgstr "Silinen indirmeleri Silinenler'de tut"
+
+msgctxt "Deleting"
+msgid "When you delete a download's record, it moves to Deleted in the download list, where you can restore it or delete it for good. Only the record is kept, not the files."
+msgstr "Bir indirmenin kaydını sildiğinizde indirme listesindeki Silinenler'e geçer; oradan geri yükleyebilir ya da kalıcı olarak silebilirsiniz. Dosyalar değil, yalnızca kayıt tutulur."
+
+msgctxt "Deleting"
+msgid "Clear Deleted after"
+msgstr "Silinenleri şu süreden sonra temizle"
+
+msgctxt "Deleting"
+msgid "Never"
+msgstr "Hiçbir zaman"
+
+msgctxt "Deleting"
+msgid "{n} day"
+msgid_plural "{n} days"
+msgstr[0] "{n} gün"
+msgstr[1] "{n} gün"
+
+msgctxt "Deleting"
+msgid "Records older than this are deleted for good."
+msgstr "Bundan eski kayıtlar kalıcı olarak silinir."
+
+msgctxt "SettingsIndex"
+msgid "Keep deleted downloads in Deleted"
+msgstr "Silinen indirmeleri Silinenler'de tut"
+
+msgctxt "SettingsIndex"
+msgid "Clear Deleted after"
+msgstr "Silinenleri şu süreden sonra temizle"

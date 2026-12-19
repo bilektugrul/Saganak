@@ -1106,6 +1106,7 @@ fn sample_settings() -> saganak_domain::settings::Settings {
             },
         ],
         max_concurrent: 3,
+        keep_deleted: true,
         ..saganak_domain::settings::Settings::default()
     }
 }

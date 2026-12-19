@@ -84,6 +84,8 @@ export global SettingsState {
     in property <bool> autostart;
     in property <int> delete-mode;
     in property <bool> recycle;
+    in property <bool> keep-deleted;
+    in property <int> deleted-days;
     in property <string> speed-limit;
     in property <bool> avoid-metered;
     in property <bool> wired;
@@ -507,6 +509,8 @@ global SettingsIndex {
         { category: Cat.files, title: @tr("Preallocate space"), keywords: "preallocate disk space yer ayır" },
         { category: Cat.deleting, title: @tr("Default choice when deleting"), keywords: "delete sil kaldır record kayıt" },
         { category: Cat.deleting, title: @tr("Move deleted files to the Recycle Bin"), keywords: "recycle bin trash çöp geri dönüşüm kutusu" },
+        { category: Cat.deleting, title: @tr("Keep deleted downloads in Deleted"), keywords: "deleted silinenler restore geri yükle undo geri al history geçmiş keep tut" },
+        { category: Cat.deleting, title: @tr("Clear Deleted after"), keywords: "clear temizle empty boşalt days gün auto otomatik deleted silinenler" },
         { category: Cat.streams, title: @tr("Join streams while downloading"), keywords: "join merge stream birleştir akış" },
         { category: Cat.streams, title: @tr("Make videos web-ready"), keywords: "web faststart mp4 video" },
         { category: Cat.connection, title: @tr("Default connections"), keywords: "connections threads segments bağlantı parça" },
@@ -902,6 +906,27 @@ component Deleting inherits VerticalLayout {
             description: @tr("Files are deleted; the record stays in the list so you can download it again.");
             selected: SettingsState.delete-mode == 2;
             picked => { SettingsState.set-int("delete-mode", 2); }
+        }
+    }
+    ToggleRow {
+        title: @tr("Keep deleted downloads in Deleted");
+        description: @tr("When you delete a download's record, it moves to Deleted in the download list, where you can restore it or delete it for good. Only the record is kept, not the files.");
+        checked: SettingsState.keep-deleted;
+        toggled(v) => { SettingsState.set-bool("keep-deleted", v); }
+    }
+    if SettingsState.keep-deleted: VerticalLayout {
+        spacing: 4px;
+        Dropdown {
+            label: @tr("Clear Deleted after");
+            options: [@tr("Never"), @tr("{n} day" | "{n} days" % 7), @tr("{n} day" | "{n} days" % 30), @tr("{n} day" | "{n} days" % 90)];
+            current: SettingsState.deleted-days;
+            picked(i) => { SettingsState.set-int("deleted-days", i); }
+        }
+        Text {
+            text: @tr("Records older than this are deleted for good.");
+            color: Theme.on-surface-variant;
+            font-size: Type.body-small;
+            wrap: word-wrap;
         }
     }
     ToggleRow {

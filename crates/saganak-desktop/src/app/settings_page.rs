@@ -20,6 +20,7 @@ const DELETE_MODES: [DeleteMode; 3] = [DeleteMode::Record, DeleteMode::RecordAnd
 const LANGUAGES: [Option<&str>; 3] = [None, Some("tr"), Some("en")];
 const PROXY_MODES: [ProxyMode; 4] = [ProxyMode::System, ProxyMode::Direct, ProxyMode::Manual, ProxyMode::Pac];
 const SCALES: [u16; 6] = [80, 90, 100, 110, 125, 150];
+const DELETED_DAYS: [u16; 4] = [0, 7, 30, 90];
 const COLUMNS: [(&str, ListColumn); 5] = [
     ("col-size", ListColumn::Size),
     ("col-speed", ListColumn::Speed),
@@ -144,6 +145,8 @@ pub fn reset(category: i32, mut s: Settings) -> Settings {
         cat::DELETING => {
             s.delete_mode = d.delete_mode;
             s.recycle_deleted = d.recycle_deleted;
+            s.keep_deleted = d.keep_deleted;
+            s.deleted_keep_days = d.deleted_keep_days;
         }
         cat::STREAMS => {
             s.web_ready_video = d.web_ready_video;
@@ -206,6 +209,7 @@ fn set_bool(s: &mut Settings, key: &str, v: bool) {
         "web-ready" => s.web_ready_video = v,
         "join-early" => s.join_while_downloading = v,
         "recycle" => s.recycle_deleted = v,
+        "keep-deleted" => s.keep_deleted = v,
         "clipboard" => s.clipboard_detection = v,
         "remote-control" => {
             s.remote_control = v;
@@ -265,6 +269,7 @@ fn set_int(s: &mut Settings, key: &str, v: i32) {
         "connections" => s.default_connections = u16::try_from(v).unwrap_or(8).max(1),
         "retries" => s.auto_retries = small(v),
         "delete-mode" => s.delete_mode = pick(&DELETE_MODES, v).unwrap_or(DeleteMode::Record),
+        "deleted-days" => s.deleted_keep_days = pick(&DELETED_DAYS, v).unwrap_or(30),
         "proxy-mode" => s.proxy_mode = pick(&PROXY_MODES, v).unwrap_or(ProxyMode::System),
         "proxy-kind" => {
             let mut parts = ProxyParts::parse(&s.proxy_url);
@@ -364,6 +369,13 @@ fn fill_dns(st: &SettingsState<'_>, s: &Settings) {
     st.set_dns_fallback(s.dns_fallback);
 }
 
+fn fill_deleting(st: &SettingsState<'_>, s: &Settings) {
+    st.set_delete_mode(index_of(&DELETE_MODES, &s.delete_mode));
+    st.set_recycle(s.recycle_deleted);
+    st.set_keep_deleted(s.keep_deleted);
+    st.set_deleted_days(index_of(&DELETED_DAYS, &s.deleted_keep_days));
+}
+
 pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location: &str) {
     st.set_theme_mode(index_of(&THEMES, &s.theme_mode));
     st.set_language(index_of(&LANGUAGES, &s.language.as_deref()));
@@ -398,8 +410,7 @@ pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location
     st.set_clipboard(s.clipboard_detection);
     st.set_remote_control(s.remote_control);
     st.set_remote_code(s.remote_code.clone().into());
-    st.set_delete_mode(index_of(&DELETE_MODES, &s.delete_mode));
-    st.set_recycle(s.recycle_deleted);
+    fill_deleting(st, s);
     st.set_speed_limit(
         if s.global_speed_limit > 0 {
             (s.global_speed_limit / 1024).to_string()
@@ -870,7 +881,10 @@ mod tests {
         set_int(&mut s, "theme", 2);
         set_int(&mut s, "language", 1);
         set_int(&mut s, "delete-mode", 2);
+        set_bool(&mut s, "keep-deleted", true);
+        set_int(&mut s, "deleted-days", 3);
         assert!(!s.network.types.contains(&NetType::Wifi));
+        assert_eq!((s.keep_deleted, s.deleted_keep_days), (true, 90));
         assert_eq!(
             (s.theme_mode, s.language.as_deref(), s.delete_mode),
             (ThemeMode::Dark, Some("tr"), DeleteMode::Files)
@@ -878,7 +892,11 @@ mod tests {
         let back = reset(cat::APPEARANCE, reset(cat::GENERAL, s.clone()));
         assert_eq!((back.theme_mode, back.language), (ThemeMode::System, None));
         assert_eq!(back.delete_mode, DeleteMode::Files);
-        assert_eq!(reset(cat::DELETING, s).delete_mode, DeleteMode::Record);
+        let deleting = reset(cat::DELETING, s);
+        assert_eq!(
+            (deleting.delete_mode, deleting.keep_deleted, deleting.deleted_keep_days),
+            (DeleteMode::Record, false, 30)
+        );
         assert_eq!(clean("a\tb\r\nc "), "a b c");
     }
 }
