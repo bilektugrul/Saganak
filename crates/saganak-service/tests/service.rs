@@ -1458,3 +1458,166 @@ async fn cancelling_a_list_read_ends_it() {
     {}
     assert!(started.elapsed() < Duration::from_secs(5));
 }
+
+fn keep(s: &mut Settings) {
+    s.keep_deleted = true;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn deleted_records_are_forgotten_unless_kept() {
+    let dir = tempfile::tempdir().unwrap();
+    let server = TestServer::start(sample_data(20_000), Config::default()).await;
+    let app = start(dir.path(), ONLINE, |_| {});
+    let out = dir.path().join("out");
+    let id = app.service.enqueue(vec![item(&server.url(), "a.bin", &out)])[0].id;
+    wait_status(&app, id, Status::Completed).await;
+    app.service.delete(&[id], DeleteMode::Record).await;
+    assert!(app.service.download(id).is_none());
+    assert_eq!(app.service.deleted(), Vec::new());
+
+    app.service.update_settings(keep);
+    let mut events = app.service.subscribe();
+    let id = app.service.enqueue(vec![item(&server.url(), "b.bin", &out)])[0].id;
+    let file = PathBuf::from(wait_status(&app, id, Status::Completed).await.file_ref.unwrap());
+    app.service.delete(&[id], DeleteMode::Record).await;
+    assert!(app.service.download(id).is_none());
+    assert!(file.exists(), "only the record goes");
+    let deleted = app.service.deleted();
+    assert_eq!(deleted.len(), 1);
+    assert!(deleted[0].deleted_at.is_some());
+    assert_eq!(deleted[0].file_ref.as_deref(), Some(file.to_string_lossy().as_ref()));
+    let (mut removed, mut changed) = (false, false);
+    while let Ok(e) = events.try_recv() {
+        removed |= matches!(&e, ServiceEvent::Removed(ids) if ids == &[id]);
+        changed |= matches!(e, ServiceEvent::DeletedChanged);
+    }
+    assert!(removed && changed);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn deleted_downloads_never_start_or_count() {
+    let dir = tempfile::tempdir().unwrap();
+    let server = TestServer::start(
+        sample_data(3_000_000),
+        Config {
+            chunk_delay: Duration::from_millis(5),
+            ..Config::default()
+        },
+    )
+    .await;
+    let app = start(dir.path(), ONLINE, keep);
+    let out = dir.path().join("out");
+    let mut slow = item(&server.url(), "slow.bin", &out);
+    slow.options.cookies = Some("session=1".into());
+    let id = app.service.enqueue(vec![slow])[0].id;
+    wait_live(&app, id, 1).await;
+    app.service.pause(&[id]);
+    wait_status(&app, id, Status::Paused).await;
+    app.service.delete(&[id], DeleteMode::RecordAndFiles).await;
+    let d = &app.service.deleted()[0];
+    assert_eq!(
+        (
+            d.status,
+            d.downloaded_bytes,
+            d.part_ref.as_deref(),
+            d.options.cookies.as_deref()
+        ),
+        (Status::Paused, 0, None, None)
+    );
+    app.service.resume(&[id]);
+    app.service.resume_all();
+    let other = app.service.enqueue(vec![item(&server.url(), "other.bin", &out)])[0].id;
+    wait_status(&app, other, Status::Completed).await;
+    assert!(!app.service.active_ids().borrow().contains(&id));
+    assert_eq!(app.service.deleted()[0].status, Status::Paused);
+    assert!(app.service.expired_match(&server.url()).is_none_or(|d| d.id != id));
+    assert!(!app.service.export_backup(false, true).contains("slow.bin"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn restoring_brings_records_back_fresh() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = sample_data(40_000);
+    let server = TestServer::start(data.clone(), Config::default()).await;
+    let app = start(dir.path(), ONLINE, keep);
+    let out = dir.path().join("out");
+    let ids: Vec<DownloadId> = app
+        .service
+        .enqueue(
+            (0..3)
+                .map(|i| item(&server.url(), &format!("r{i}.bin"), &out))
+                .collect(),
+        )
+        .iter()
+        .map(|d| d.id)
+        .collect();
+    for id in &ids {
+        wait_status(&app, *id, Status::Completed).await;
+    }
+    app.service.delete(&ids[..1], DeleteMode::Record).await;
+    app.service.delete(&ids[1..], DeleteMode::RecordAndFiles).await;
+    assert_eq!(app.service.restore(&ids[..2]).await.len(), 2);
+    assert_eq!(app.service.download(ids[0]).unwrap().status, Status::Completed);
+    let fresh = app.service.download(ids[1]).unwrap();
+    assert_eq!(
+        (fresh.status, fresh.downloaded_bytes, fresh.file_ref, fresh.deleted_at),
+        (Status::Paused, 0, None, None)
+    );
+    app.service.resume(&[ids[1]]);
+    let done = wait_status(&app, ids[1], Status::Completed).await;
+    assert_eq!(std::fs::read(done.file_ref.unwrap()).unwrap(), data);
+    app.service.download_again(&ids[2..]).await;
+    wait_status(&app, ids[2], Status::Completed).await;
+    assert_eq!(app.service.deleted(), Vec::new());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn deleted_records_can_be_purged_survive_a_restart_and_age_out() {
+    let dir = tempfile::tempdir().unwrap();
+    let server = TestServer::start(sample_data(10_000), Config::default()).await;
+    let out = dir.path().join("out");
+    let mut kept_file = PathBuf::new();
+    let ids: Vec<DownloadId> = {
+        let app = start(dir.path(), ONLINE, keep);
+        let ids: Vec<DownloadId> = app
+            .service
+            .enqueue(
+                (0..4)
+                    .map(|i| item(&server.url(), &format!("p{i}.bin"), &out))
+                    .collect(),
+            )
+            .iter()
+            .map(|d| d.id)
+            .collect();
+        for id in &ids {
+            kept_file = PathBuf::from(wait_status(&app, *id, Status::Completed).await.file_ref.unwrap());
+        }
+        app.service.delete(&ids, DeleteMode::Record).await;
+        app.service.purge(&ids[..1]);
+        assert_eq!(app.service.deleted().len(), 3);
+        app.service.shutdown().await;
+        ids
+    };
+    let db = Database::open(dir.path().join("saganak.db")).unwrap();
+    let mut old = db.downloads().get(ids[1]).unwrap().unwrap();
+    old.deleted_at = Some(1);
+    db.downloads().update(&old).unwrap();
+    drop(db);
+    {
+        let app = start(dir.path(), ONLINE, |s| s.deleted_keep_days = 0);
+        assert_eq!(
+            app.service.deleted().len(),
+            3,
+            "nothing ages out when kept until emptied"
+        );
+        assert_eq!(app.service.downloads(), Vec::new());
+        app.service.shutdown().await;
+    }
+    let app = start(dir.path(), ONLINE, |s| s.deleted_keep_days = 7);
+    let left: Vec<DownloadId> = app.service.deleted().iter().map(|d| d.id).collect();
+    assert_eq!(left.len(), 2);
+    assert!(!left.contains(&ids[1]));
+    assert_eq!(app.service.empty_deleted(), 2);
+    assert_eq!(app.service.deleted(), Vec::new());
+    assert!(kept_file.exists(), "files are not touched");
+}

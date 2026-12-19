@@ -555,7 +555,7 @@ fn forward(
                 Ok(ServiceEvent::Removed(list)) => to.removed(list.iter().map(|i| i.0).collect()),
                 Ok(ServiceEvent::DeleteFailed(paths)) => to.delete_failed(paths),
                 Ok(ServiceEvent::AllDone(action)) => to.all_done(action.as_str().to_owned()),
-                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
+                Ok(ServiceEvent::DeletedChanged) | Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
             }
         }

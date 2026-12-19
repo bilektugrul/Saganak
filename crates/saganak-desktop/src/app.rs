@@ -266,7 +266,7 @@ impl Presenter {
                     e = events.recv() => match e {
                         Ok(ServiceEvent::Changed(d)) => later(move |p| p.changed(&d)),
                         Ok(ServiceEvent::Removed(ids)) => later(move |p| p.removed(&ids)),
-                        Ok(ServiceEvent::DeleteFailed(_)) => {}
+                        Ok(ServiceEvent::DeleteFailed(_) | ServiceEvent::DeletedChanged) => {}
                         Ok(ServiceEvent::AllDone(action)) => later(move |p| p.all_done(action)),
                         Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => later(Presenter::reload),
                         Err(tokio::sync::broadcast::error::RecvError::Closed) => return,

@@ -249,6 +249,7 @@ impl DownloadService {
                 d.status = if resume { Status::Queued } else { Status::Paused }
             });
         }
+        inner.prune_deleted(now_ms());
         inner.watch_network();
         inner.watch_ytdlp_updates();
         let service = Self { inner };
@@ -261,6 +262,11 @@ impl DownloadService {
 
     pub fn downloads(&self) -> Vec<Download> {
         self.inner.repo.all()
+    }
+
+    /// The downloads in Deleted, the most recently deleted first.
+    pub fn deleted(&self) -> Vec<Download> {
+        self.inner.repo.deleted()
     }
 
     pub fn download(&self, id: DownloadId) -> Option<Download> {
@@ -967,15 +973,18 @@ impl DownloadService {
 
     pub async fn delete(&self, ids: &[DownloadId], mode: DeleteMode) {
         let inner = &self.inner;
+        let keep = inner.settings().keep_deleted;
         for &id in ids {
             inner.stop_and_wait(id).await;
             inner.cancel_schedule(id);
             inner.notifier.cancel(id);
             let Some(d) = inner.repo.get(id) else { continue };
-            let key = match mode {
-                DeleteMode::Record => "delete_mode_record",
-                DeleteMode::RecordAndFiles => "delete_mode_both",
-                DeleteMode::Files => "delete_mode_files",
+            let key = match (mode, keep) {
+                (DeleteMode::Record, false) => "delete_mode_record",
+                (DeleteMode::Record, true) => "delete_mode_record_kept",
+                (DeleteMode::RecordAndFiles, false) => "delete_mode_both",
+                (DeleteMode::RecordAndFiles, true) => "delete_mode_both_kept",
+                (DeleteMode::Files, _) => "delete_mode_files",
             };
             inner.log.say(
                 LogLevel::Info,
@@ -1013,9 +1022,75 @@ impl DownloadService {
             }
         }
         if mode != DeleteMode::Files {
-            inner.repo.delete(ids);
+            if keep {
+                let now = now_ms();
+                inner.repo.discard(ids, |d| discard(d, now, mode == DeleteMode::Record));
+            } else {
+                inner.repo.delete(ids);
+            }
+            inner.prune_deleted(now_ms());
         }
         inner.pump();
+    }
+
+    /// Brings deleted downloads back to the list: a finished one whose file is still there as it was, any other
+    /// reset and paused. Returns the ones brought back.
+    pub async fn restore(&self, ids: &[DownloadId]) -> Vec<DownloadId> {
+        let inner = &self.inner;
+        let mut back = Vec::new();
+        for d in inner.repo.deleted().into_iter().filter(|d| ids.contains(&d.id)) {
+            let kept = match (&d.file_ref, d.status) {
+                (Some(file), Status::Completed) => {
+                    let storage = Arc::clone(&inner.storage);
+                    let (target, file) = (d.storage.clone(), file.clone());
+                    tokio::task::spawn_blocking(move || storage.exists(&target, &file))
+                        .await
+                        .unwrap_or(false)
+                }
+                _ => false,
+            };
+            let Some(d) = inner.repo.restore(d.id, |d| {
+                if !kept {
+                    reset(d);
+                    d.status = Status::Paused;
+                }
+            }) else {
+                continue;
+            };
+            inner
+                .log
+                .say(LogLevel::Info, LogCategory::Queue, Some(&d), "log_restored", &[], None);
+            back.push(d.id);
+        }
+        back
+    }
+
+    /// Restores deleted downloads and downloads them again from the start.
+    pub async fn download_again(&self, ids: &[DownloadId]) {
+        let back = self.restore(ids).await;
+        self.restart(&back).await;
+    }
+
+    /// Deletes records in Deleted for good; their files aren't touched.
+    pub fn purge(&self, ids: &[DownloadId]) {
+        self.inner.repo.purge(ids);
+    }
+
+    /// Deletes every record in Deleted for good and returns how many there were.
+    pub fn empty_deleted(&self) -> usize {
+        let ids: Vec<DownloadId> = self.inner.repo.deleted().iter().map(|d| d.id).collect();
+        self.inner.repo.purge(&ids);
+        if !ids.is_empty() {
+            self.inner.log.say(
+                LogLevel::Info,
+                LogCategory::Queue,
+                None,
+                "log_deleted_emptied",
+                &[&ids.len()],
+                None,
+            );
+        }
+        ids.len()
     }
 
     pub fn set_speed_limit(&self, id: DownloadId, bytes_per_second: u64) {
@@ -1278,6 +1353,24 @@ impl DownloadService {
 }
 
 /// Forgets a download's progress and files so it can start again.
+/// What a record keeps in Deleted: what it was and where it came from, but no progress, schedule or credentials.
+fn discard(d: &mut Download, at: i64, files_kept: bool) {
+    d.deleted_at = Some(at);
+    if d.status != Status::Completed {
+        reset(d);
+        d.status = Status::Paused;
+    }
+    if !files_kept {
+        d.file_ref = None;
+    }
+    d.part_ref = None;
+    d.progress_state = None;
+    d.scheduled_at = None;
+    d.options.cookies = None;
+    d.options.basic_auth = None;
+    d.options.headers.clear();
+}
+
 fn reset(d: &mut Download) {
     d.downloaded_bytes = 0;
     d.progress_state = None;
@@ -1295,6 +1388,23 @@ fn reset(d: &mut Download) {
 impl Inner {
     pub fn settings(&self) -> Settings {
         self.settings.borrow().clone()
+    }
+
+    /// Clears deleted records older than the setting allows.
+    fn prune_deleted(&self, now: i64) {
+        let days = i64::from(self.settings().deleted_keep_days);
+        if days == 0 {
+            return;
+        }
+        let oldest = now - days * 86_400_000;
+        let old: Vec<DownloadId> = self
+            .repo
+            .deleted()
+            .iter()
+            .filter(|d| d.deleted_at.is_some_and(|at| at < oldest))
+            .map(|d| d.id)
+            .collect();
+        self.repo.purge(&old);
     }
 
     pub fn client(&self) -> HttpClient {

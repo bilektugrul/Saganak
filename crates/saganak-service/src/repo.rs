@@ -9,10 +9,12 @@ use tokio::sync::broadcast;
 use crate::events::ServiceEvent;
 use crate::logger::Logger;
 
-/// The downloads in memory, written through to the database; every change is announced.
+/// The downloads in memory, written through to the database; every change is announced. Deleted records are kept
+/// apart, so nothing that reads or changes the live list ever sees them.
 pub(crate) struct Repo {
     db: Arc<Database>,
     items: Mutex<BTreeMap<DownloadId, Download>>,
+    deleted: Mutex<BTreeMap<DownloadId, Download>>,
     events: broadcast::Sender<ServiceEvent>,
     log: Logger,
 }
@@ -23,10 +25,12 @@ impl Repo {
         events: broadcast::Sender<ServiceEvent>,
         log: Logger,
     ) -> saganak_store::Result<Self> {
-        let items = db.downloads().all()?.into_iter().map(|d| (d.id, d)).collect();
+        let (items, deleted): (Vec<_>, Vec<_>) =
+            db.downloads().all()?.into_iter().partition(|d| d.deleted_at.is_none());
         Ok(Self {
             db,
-            items: Mutex::new(items),
+            items: Mutex::new(items.into_iter().map(|d| (d.id, d)).collect()),
+            deleted: Mutex::new(deleted.into_iter().map(|d| (d.id, d)).collect()),
             events,
             log,
         })
@@ -34,6 +38,10 @@ impl Repo {
 
     fn items(&self) -> MutexGuard<'_, BTreeMap<DownloadId, Download>> {
         self.items.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn deleted_items(&self) -> MutexGuard<'_, BTreeMap<DownloadId, Download>> {
+        self.deleted.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn failed(&self, error: &saganak_store::Error) {
@@ -129,5 +137,59 @@ impl Repo {
             items.remove(id);
         }
         let _ = self.events.send(ServiceEvent::Removed(ids.to_vec()));
+    }
+
+    /// The deleted records, the most recently deleted first.
+    pub fn deleted(&self) -> Vec<Download> {
+        let mut all: Vec<Download> = self.deleted_items().values().cloned().collect();
+        all.sort_by_key(|d| (std::cmp::Reverse(d.deleted_at), std::cmp::Reverse(d.id)));
+        all
+    }
+
+    /// Moves downloads from the list to Deleted, changed by `change`.
+    pub fn discard(&self, ids: &[DownloadId], change: impl Fn(&mut Download)) {
+        let mut items = self.items();
+        let mut deleted = self.deleted_items();
+        for id in ids {
+            let Some(mut d) = items.remove(id) else { continue };
+            change(&mut d);
+            if let Err(e) = self.db.downloads().update(&d) {
+                self.failed(&e);
+            }
+            deleted.insert(*id, d);
+        }
+        let _ = self.events.send(ServiceEvent::Removed(ids.to_vec()));
+        let _ = self.events.send(ServiceEvent::DeletedChanged);
+    }
+
+    /// Brings a deleted record back to the list, changed by `change`.
+    pub fn restore(&self, id: DownloadId, change: impl FnOnce(&mut Download)) -> Option<Download> {
+        let mut items = self.items();
+        let mut d = self.deleted_items().remove(&id)?;
+        change(&mut d);
+        d.deleted_at = None;
+        if let Err(e) = self.db.downloads().update(&d) {
+            self.failed(&e);
+        }
+        items.insert(id, d.clone());
+        self.announce(&d);
+        let _ = self.events.send(ServiceEvent::DeletedChanged);
+        Some(d)
+    }
+
+    /// Deletes records in Deleted for good.
+    pub fn purge(&self, ids: &[DownloadId]) {
+        let mut deleted = self.deleted_items();
+        let ids: Vec<DownloadId> = ids.iter().copied().filter(|id| deleted.contains_key(id)).collect();
+        if ids.is_empty() {
+            return;
+        }
+        if let Err(e) = self.db.downloads().delete(&ids) {
+            self.failed(&e);
+        }
+        for id in &ids {
+            deleted.remove(id);
+        }
+        let _ = self.events.send(ServiceEvent::DeletedChanged);
     }
 }

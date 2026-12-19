@@ -192,3 +192,7 @@ ytdlp_channel_nightly = nightly
 ytdlp_channel_master = master
 node_installed = Node.js { $a1 } is installed
 node_failed = Couldn't install Node.js: { $a1 }
+delete_mode_record_kept = Record only, kept in Deleted
+delete_mode_both_kept = Record and files, record kept in Deleted
+log_restored = Restored from Deleted
+log_deleted_emptied = Emptied Deleted · { $a1 }

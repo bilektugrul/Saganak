@@ -189,3 +189,7 @@ ytdlp_channel_nightly = Nightly
 ytdlp_channel_master = Master
 node_installed = Node.js { $a1 } kuruldu
 node_failed = Node.js kurulamadı: { $a1 }
+delete_mode_record_kept = Yalnızca kayıt, Silinenlerde tutuluyor
+delete_mode_both_kept = Kayıt ve dosyalar, kayıt Silinenlerde tutuluyor
+log_restored = Silinenlerden geri yüklendi
+log_deleted_emptied = Silinenler boşaltıldı · { $a1 }

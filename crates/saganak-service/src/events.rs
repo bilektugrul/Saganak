@@ -11,6 +11,8 @@ pub enum ServiceEvent {
     Removed(Vec<DownloadId>),
     /// Files a delete left behind, usually for lack of storage access.
     DeleteFailed(Vec<String>),
+    /// The Deleted list changed; read it again with `deleted()`.
+    DeletedChanged,
     /// Every download finished; the platform carries out what the user asked for then.
     AllDone(saganak_domain::queues::WhenDone),
 }
