@@ -20,6 +20,7 @@ mod service;
 mod stats;
 mod stream;
 mod update;
+pub mod video_offer;
 mod ytdlp_updates;
 mod zip;
 
