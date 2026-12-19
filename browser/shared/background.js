@@ -571,6 +571,41 @@ function stripRange(url) {
 
 const NATIVE_HOST = "dev.saganak";
 
+// Every message tells the app which browser and extension version it comes from, so it can show where it's set up.
+let browserIdentity = null;
+
+async function identity() {
+  if (browserIdentity) return browserIdentity;
+  let name = null;
+  try {
+    if (browser.runtime.getBrowserInfo) name = (await browser.runtime.getBrowserInfo()).name;
+  } catch (e) {}
+  const brands = navigator.userAgentData && navigator.userAgentData.brands;
+  if (!name && brands) {
+    const brand = brands.map((b) => b.brand).find((b) => !/chromium|not.?a.?brand/i.test(b));
+    if (brand) name = brand;
+  }
+  if (!name) {
+    const ua = navigator.userAgent;
+    name = /Edg\//.test(ua) ? "Microsoft Edge" : /OPR\//.test(ua) ? "Opera" : /Vivaldi/.test(ua) ? "Vivaldi"
+      : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Google Chrome" : null;
+  }
+  browserIdentity = { browser: name, extension: browser.runtime.getManifest().version };
+  return browserIdentity;
+}
+
+async function nativeSend(message) {
+  return browser.runtime.sendNativeMessage(NATIVE_HOST, Object.assign({}, message, await identity()));
+}
+
+async function announce() {
+  if (await onAndroid) return;
+  nativeSend({ type: "ping" }).catch(() => {});
+}
+
+browser.runtime.onInstalled.addListener(() => { announce(); });
+browser.runtime.onStartup.addListener(() => { announce(); });
+
 function siteOf(url) {
   try {
     const host = new URL(url).hostname.split(".");
@@ -714,7 +749,7 @@ async function sendToApp(items, title) {
     return res.error === i18n("errWrongCode") ? res.error : i18n("errEnableReceiving");
   }
   try {
-    const res = await browser.runtime.sendNativeMessage(NATIVE_HOST, { type: "add", items, userAgent: navigator.userAgent, title: title || null });
+    const res = await nativeSend({ type: "add", items, userAgent: navigator.userAgent, title: title || null });
     return res && res.ok ? null : i18n("errAppRefused");
   } catch (e) {
     console.warn("Sağanak: could not reach the app", e);
@@ -848,7 +883,7 @@ async function overlayOpenPage(tabId, msg) {
     return { ok: !error, error };
   }
   try {
-    const res = await browser.runtime.sendNativeMessage(NATIVE_HOST, {
+    const res = await nativeSend({
       type: "openPage", page: msg.page, title: t.title || msg.title || null, userAgent: navigator.userAgent,
       items: payload, focus: msg.focus || null,
     });
@@ -862,7 +897,7 @@ async function overlayOpenPage(tabId, msg) {
 async function collectLinks(tab) {
   if (!tab || !/^(https?|ftp):/.test(tab.url || "")) return { ok: false, error: UNRESOLVED };
   try {
-    const res = await browser.runtime.sendNativeMessage(NATIVE_HOST, {
+    const res = await nativeSend({
       type: "openPage", page: tab.url, title: tab.title || null, userAgent: navigator.userAgent, items: [], focus: "links",
     });
     return { ok: !!(res && res.ok), error: res && res.ok ? null : i18n("errAppRefused") };
@@ -896,7 +931,7 @@ async function appStatus(fresh) {
     status = { state: res && res.ok ? "running" : "missing" };
   } else {
     try {
-      const res = await browser.runtime.sendNativeMessage(NATIVE_HOST, { type: "ping" });
+      const res = await nativeSend({ type: "ping" });
       if (res && res.capabilities) appCapabilities = { value: res.capabilities, at: Date.now() };
       status = { state: res && res.ok ? "running" : "closed", version: (res && res.version) || null, accent: (res && res.accent) || null };
     } catch (e) {
@@ -1068,7 +1103,7 @@ function videoOffer(page) {
   const offer = (async () => {
     try {
       const cookies = await cookieHeader(page, page);
-      const res = await browser.runtime.sendNativeMessage(NATIVE_HOST, { type: "videoFormats", url: page, cookies });
+      const res = await nativeSend({ type: "videoFormats", url: page, cookies });
       if (!res || !res.ok || !res.video) {
         offers.delete(page);
         const error = res && res.error;
@@ -1095,7 +1130,7 @@ function videoOffer(page) {
 async function ytdlpDownload(page, quality) {
   try {
     const cookies = await cookieHeader(page, page);
-    const res = await browser.runtime.sendNativeMessage(NATIVE_HOST, { type: "videoDownload", url: page, quality, cookies });
+    const res = await nativeSend({ type: "videoDownload", url: page, quality, cookies });
     return res && res.ok ? { via: "saganak" } : { via: "none", error: (res && res.error) || i18n("downloadFailed") };
   } catch (e) {
     return { via: "none", error: String(e.message || e) };
@@ -1204,7 +1239,7 @@ async function finishVerify(tabId, token, url) {
     finishedTokens.add(token);
     const cookies = await cookieHeader(url, url);
     try {
-      await browser.runtime.sendNativeMessage(NATIVE_HOST, { type: "verified", token, url, cookies, userAgent: navigator.userAgent });
+      await nativeSend({ type: "verified", token, url, cookies, userAgent: navigator.userAgent });
     } catch (e) {
       console.warn("Sağanak: could not pass the check to the app", e);
       return;
