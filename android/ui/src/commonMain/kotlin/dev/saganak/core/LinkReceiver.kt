@@ -111,6 +111,8 @@ class LinkReceiver(
     private val version: String,
     private val page: () -> String = { "" },
     private val onRemote: (String) -> String = { """{"ok":false,"error":"message"}""" },
+    /** A request with the code came from Firefox for Android, where the extension runs. */
+    private val onSeen: () -> Unit = {},
     private val onAdd: (AddRequest) -> Unit,
 ) {
     @Volatile private var server: ServerSocket? = null
@@ -165,6 +167,7 @@ class LinkReceiver(
                 return@use respond(out, 401, error("code"))
             }
             failures.set(0)
+            if (isFirefoxAndroid(headers["user-agent"].orEmpty())) onSeen()
             when {
                 method == "GET" && path == "/ping" -> respond(out, 200, buildJsonObject {
                     put("ok", true)
@@ -253,6 +256,9 @@ class LinkReceiver(
         private const val MAX_HEAD = 16 * 1024
         private val REASONS = mapOf(200 to "OK", 204 to "No Content", 400 to "Bad Request", 401 to "Unauthorized", 404 to "Not Found",
             411 to "Length Required", 413 to "Payload Too Large", 429 to "Too Many Requests")
+
+        /** Whether a request comes from Firefox for Android, the only Android browser the extension runs in. */
+        fun isFirefoxAndroid(userAgent: String): Boolean = "Android" in userAgent && "Firefox/" in userAgent
 
         /** Six-digit pairing code. */
         fun newCode(): String = (SecureRandom().nextInt(900_000) + 100_000).toString()

@@ -112,6 +112,8 @@ data class Settings(
     val categorySubfolders: Boolean = false,
     val ownFolders: Boolean = false,
     val checkUpdates: Boolean = true,
+    /** Stored for the desktop's start-up offer; the phone has no such window. */
+    val extensionOfferAtStart: Boolean = true,
     val conflictPolicy: ConflictPolicy = ConflictPolicy.RENAME,
     val clipboardDetection: Boolean = true,
     val notifyPerDownload: Boolean = true,

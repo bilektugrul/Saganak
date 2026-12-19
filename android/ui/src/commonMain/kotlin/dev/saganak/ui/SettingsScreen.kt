@@ -1492,6 +1492,20 @@ private fun AboutSection() {
 @Composable
 private fun BrowserSection() {
     val platform = LocalPlatformUi.current
+    if (platform.linkReceiverSupported) {
+        Text(stringResource(Res.string.browser_android_intro), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 8.dp))
+        listOf(Res.string.browser_android_step1, Res.string.browser_android_step2, Res.string.browser_android_step3).forEachIndexed { i, step ->
+            Text("${i + 1}. ${stringResource(step)}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 4.dp))
+        }
+        val seenAt = remember { platform.extensionSeenAt() }
+        Text(
+            if (seenAt > 0) stringResource(Res.string.browser_android_seen, java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(seenAt)))
+            else stringResource(Res.string.browser_android_not_seen),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(vertical = 8.dp),
+        )
+    }
     var linkOk by remember { mutableStateOf(platform.browserLinkOk()) }
     linkOk?.let { ok ->
         val repaired = stringResource(Res.string.browser_link_repaired)

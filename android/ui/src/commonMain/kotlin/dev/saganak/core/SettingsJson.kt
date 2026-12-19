@@ -82,6 +82,7 @@ object SettingsJson {
             categorySubfolders = o.bool("category_subfolders", d.categorySubfolders),
             ownFolders = o.bool("own_folders", d.ownFolders),
             checkUpdates = o.bool("check_updates", d.checkUpdates),
+            extensionOfferAtStart = o.bool("extension_offer_at_start", d.extensionOfferAtStart),
             conflictPolicy = o.enum("conflict_policy", d.conflictPolicy),
             clipboardDetection = o.bool("clipboard_detection", d.clipboardDetection),
             notifyPerDownload = o.bool("notify_per_download", d.notifyPerDownload),
@@ -190,6 +191,7 @@ object SettingsJson {
         o["category_subfolders"] = JsonPrimitive(s.categorySubfolders)
         o["own_folders"] = JsonPrimitive(s.ownFolders)
         o["check_updates"] = JsonPrimitive(s.checkUpdates)
+        o["extension_offer_at_start"] = JsonPrimitive(s.extensionOfferAtStart)
         o["conflict_policy"] = JsonPrimitive(s.conflictPolicy.name)
         o["clipboard_detection"] = JsonPrimitive(s.clipboardDetection)
         o["notify_per_download"] = JsonPrimitive(s.notifyPerDownload)

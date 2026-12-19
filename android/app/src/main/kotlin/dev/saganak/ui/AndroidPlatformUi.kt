@@ -89,6 +89,8 @@ class AndroidPlatformUi(
 
     override fun linkReceiverCode(): String = activity.app.prefs.linkCode()
 
+    override fun extensionSeenAt(): Long = activity.app.prefs.extensionSeenAt()
+
     override fun renewLinkReceiverCode(): String = activity.app.prefs.renewLinkCode()
 
     override fun currentLanguage(): String {

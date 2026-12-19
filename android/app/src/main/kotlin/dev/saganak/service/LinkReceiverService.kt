@@ -25,6 +25,7 @@ class LinkReceiverService : Service() {
             version = BuildConfig.VERSION_NAME,
             page = { app.controller.remotePage() },
             onRemote = { app.controller.remoteAnswer(it) },
+            onSeen = { app.prefs.noteExtensionSeen() },
         ) { app.deliverIncoming(it) }
     }
 

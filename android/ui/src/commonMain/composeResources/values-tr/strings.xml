@@ -240,6 +240,12 @@
     <string name="browser_link_broken">Eklenti uygulamaya ulaşamıyor; onarmak için dokunun</string>
     <string name="browser_link_repaired">Firefox bağlantısı yenilendi; Firefox'u yeniden başlatın</string>
     <string name="browser_link_failed">Firefox bağlantısı yazılamadı</string>
+    <string name="browser_android_intro">Sağanak eklentisi Android için Firefox'ta da çalışır ve bağlantıları bu uygulamaya gönderir:</string>
+    <string name="browser_android_step1">Tarayıcı ve cihazlar altında “Bilgisayardan bağlantı al”ı açın.</string>
+    <string name="browser_android_step2">Android için Firefox'a Sağanak eklentisini kurun.</string>
+    <string name="browser_android_step3">Eklentinin ayarlarına bu telefonun adresini ve eşleştirme kodunu girin.</string>
+    <string name="browser_android_seen">Firefox uygulamaya en son şu zaman ulaştı: %1$s</string>
+    <string name="browser_android_not_seen">Firefox henüz uygulamaya ulaşmadı</string>
     <string name="settings_stats">İstatistikler</string>
     <string name="period_today">Bugün</string>
     <string name="period_yesterday">Dün</string>

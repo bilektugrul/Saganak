@@ -81,6 +81,9 @@ interface PlatformUi {
 
     fun renewLinkReceiverCode(): String = ""
 
+    /** When the extension in Firefox for Android last reached the app, epoch milliseconds; 0 when never. */
+    fun extensionSeenAt(): Long = 0
+
     /** Whether the browser extension can reach the app; null if there's no extension on this platform. */
     fun browserLinkOk(): Boolean? = null
 

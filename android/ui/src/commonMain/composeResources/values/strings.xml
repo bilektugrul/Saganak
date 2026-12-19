@@ -230,6 +230,12 @@
     <string name="browser_link_broken">The extension cannot reach the app; click to repair</string>
     <string name="browser_link_repaired">Firefox connection renewed; restart Firefox</string>
     <string name="browser_link_failed">Could not write the Firefox connection</string>
+    <string name="browser_android_intro">The Sağanak extension also runs in Firefox for Android and sends links to this app:</string>
+    <string name="browser_android_step1">Turn on “Receive links from computer” under Browser and devices.</string>
+    <string name="browser_android_step2">Install the Sağanak extension in Firefox for Android.</string>
+    <string name="browser_android_step3">In the extension's settings, enter this phone's address and the pairing code.</string>
+    <string name="browser_android_seen">Firefox last reached the app: %1$s</string>
+    <string name="browser_android_not_seen">Firefox hasn't reached the app yet</string>
     <string name="settings_stats">Statistics</string>
     <string name="period_today">Today</string>
     <string name="period_yesterday">Yesterday</string>

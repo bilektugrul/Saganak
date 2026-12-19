@@ -34,6 +34,11 @@ class Prefs(private val sp: KeyValueStore, private val source: SettingsSource) {
     @Synchronized
     fun linkCode(): String = sp.getString("lan_code", null) ?: renewLinkCode()
 
+    /** When the extension in Firefox for Android last sent a request with the code; 0 when never. */
+    fun extensionSeenAt(): Long = sp.getLong("extension_seen_at", 0L)
+
+    fun noteExtensionSeen() = sp.edit { putLong("extension_seen_at", System.currentTimeMillis()) }
+
     @Synchronized
     fun renewLinkCode(): String = dev.saganak.core.LinkReceiver.newCode().also { code -> sp.edit { putString("lan_code", code) } }
 }
