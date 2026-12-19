@@ -75,7 +75,7 @@ fn clean(text: &str) -> String {
 }
 
 /// The settings categories, as `Cat` in settings.slint numbers them.
-mod cat {
+pub(crate) mod cat {
     pub const GENERAL: i32 = 0;
     pub const APPEARANCE: i32 = 1;
     pub const REGIONAL: i32 = 2;
@@ -90,8 +90,14 @@ mod cat {
     pub const CONNECTION: i32 = 11;
     pub const PROXY: i32 = 12;
     pub const DNS: i32 = 13;
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub const SITE_RULES: i32 = 14;
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub const SERVERS: i32 = 15;
     pub const BROWSER: i32 = 16;
     pub const REMOTE: i32 = 17;
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub const ABOUT: i32 = 18;
 }
 
 /// The settings of one category back at their defaults.

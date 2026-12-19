@@ -16,6 +16,7 @@ use slint::platform::{Platform, WindowAdapter};
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 use crate::app::details::fill;
+use crate::app::settings_page::cat;
 use crate::app::{apply_settings, ui_row};
 use crate::list::{self, Formats};
 use crate::{AddState, AppWindow, DetailState, Pick, StreamState};
@@ -1064,27 +1065,27 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
     ])));
     set_offer_rows(app);
     for (category, name) in [
-        (0, "settings.png"),
-        (1, "settings-appearance.png"),
-        (4, "settings-downloads.png"),
-        (5, "settings-speed.png"),
-        (6, "settings-files.png"),
-        (7, "settings-deleting.png"),
-        (8, "settings-streams.png"),
-        (9, "settings-video.png"),
-        (11, "settings-connection.png"),
-        (12, "settings-proxy.png"),
-        (13, "settings-dns.png"),
-        (14, "settings-sites.png"),
-        (16, "settings-browser.png"),
-        (17, "settings-remote.png"),
-        (18, "settings-about.png"),
+        (cat::GENERAL, "settings.png"),
+        (cat::APPEARANCE, "settings-appearance.png"),
+        (cat::DOWNLOADS, "settings-downloads.png"),
+        (cat::SPEED, "settings-speed.png"),
+        (cat::FILES, "settings-files.png"),
+        (cat::DELETING, "settings-deleting.png"),
+        (cat::STREAMS, "settings-streams.png"),
+        (cat::VIDEO, "settings-video.png"),
+        (cat::CONNECTION, "settings-connection.png"),
+        (cat::PROXY, "settings-proxy.png"),
+        (cat::DNS, "settings-dns.png"),
+        (cat::SITE_RULES, "settings-sites.png"),
+        (cat::BROWSER, "settings-browser.png"),
+        (cat::REMOTE, "settings-remote.png"),
+        (cat::ABOUT, "settings-about.png"),
     ] {
         st.set_category(category);
         save(window, name, 1180, 760);
     }
     render_ytdlp_settings(&st, window);
-    st.set_category(12);
+    st.set_category(cat::PROXY);
     st.set_proxy_mode(2);
     st.set_proxy_kind(3);
     st.set_proxy_host("10.0.0.2".into());
@@ -1094,7 +1095,7 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
     save(window, "settings-proxy-manual.png", 1180, 900);
     st.set_proxy_mode(0);
     st.set_connection_test(slint::SharedString::new());
-    st.set_category(13);
+    st.set_category(cat::DNS);
     st.set_dns_mode(1);
     st.set_dns_provider(5);
     st.set_dns_protocol(1);
@@ -1102,14 +1103,14 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
     st.set_dns_mode(0);
     st.set_dns_provider(0);
     st.set_dns_protocol(0);
-    st.set_category(15);
+    st.set_category(cat::SERVERS);
     save(window, "settings-servers.png", 1180, 760);
     st.set_servers(ModelRc::default());
     save(window, "settings-servers-empty.png", 1180, 760);
     st.set_showing_libraries(true);
     save(window, "settings-libraries.png", 1180, 760);
     st.set_showing_libraries(false);
-    st.set_category(14);
+    st.set_category(cat::SITE_RULES);
     st.set_rule_index(0);
     st.set_rule_site("pichive.online".into());
     st.set_rule_connections("4".into());
@@ -1118,12 +1119,12 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
     st.set_editing_rule(true);
     save(window, "settings-site-rule.png", 1180, 760);
     st.set_editing_rule(false);
-    st.set_category(0);
+    st.set_category(cat::GENERAL);
     app.set_section(0);
 }
 
 fn render_ytdlp_settings(st: &crate::SettingsState<'_>, window: &MinimalSoftwareWindow) {
-    st.set_category(10);
+    st.set_category(cat::YTDLP);
     st.set_ytdlp_source(3);
     save(window, "settings-ytdlp-missing.png", 1180, 760);
     st.set_ytdlp_source(0);
