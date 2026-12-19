@@ -41,6 +41,7 @@ embed-resource.workspace = true
 
 [dev-dependencies]
 png.workspace = true
+tempfile.workspace = true
 
 [lints]
 workspace = true

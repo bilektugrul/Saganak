@@ -10,6 +10,8 @@ mod capabilities;
 mod cli;
 mod clipboard;
 mod detail;
+#[allow(dead_code)]
+mod extension_install;
 mod list;
 mod notifier;
 #[cfg(windows)]

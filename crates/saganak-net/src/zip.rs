@@ -273,6 +273,65 @@ impl Unpacker {
     }
 }
 
+/// The safe relative path for an entry name, or `None` for one that would leave the folder (`..`, a root, a drive).
+pub fn safe_path(name: &str) -> Option<std::path::PathBuf> {
+    let mut out = std::path::PathBuf::new();
+    for part in name.replace('\\', "/").split('/') {
+        match part {
+            "" | "." => {}
+            ".." => return None,
+            p if p.contains(':') => return None,
+            p => out.push(p),
+        }
+    }
+    (!out.as_os_str().is_empty()).then_some(out)
+}
+
+/// Unpacks a whole ZIP file held in memory into `dir`; refuses entries that would leave it. Returns the files written.
+pub fn unpack_to(bytes: &[u8], dir: &std::path::Path) -> Result<usize, DownloadError> {
+    if bytes.len() < 22 {
+        return Err(bad("too short"));
+    }
+    let at = (0..=bytes.len() - 22)
+        .rev()
+        .find(|&i| u32_at(bytes, i) == Some(EOCD))
+        .ok_or_else(|| bad("no end record"))?;
+    let count = u64::from(u16_at(bytes, at + 10).unwrap_or(0));
+    let cd_size = usize::try_from(u32_at(bytes, at + 12).unwrap_or(0)).unwrap_or(usize::MAX);
+    let cd_offset = usize::try_from(u32_at(bytes, at + 16).unwrap_or(0)).unwrap_or(usize::MAX);
+    let directory = bytes
+        .get(cd_offset..cd_offset.saturating_add(cd_size))
+        .ok_or_else(|| bad("list"))?;
+    let entries = parse_directory(directory, count)?;
+    let store = |e: std::io::Error| DownloadError::Storage(e.to_string());
+    let mut written = 0;
+    for entry in &entries {
+        let path = dir.join(safe_path(&entry.name).ok_or_else(|| bad("an entry points outside the folder"))?);
+        if entry.is_dir() {
+            std::fs::create_dir_all(&path).map_err(store)?;
+            continue;
+        }
+        let o = usize::try_from(entry.offset).unwrap_or(usize::MAX);
+        if u32_at(bytes, o) != Some(LOCAL) {
+            return Err(bad("entry header"));
+        }
+        let start =
+            o + 30 + usize::from(u16_at(bytes, o + 26).unwrap_or(0)) + usize::from(u16_at(bytes, o + 28).unwrap_or(0));
+        let data = bytes
+            .get(start..start.saturating_add(usize::try_from(entry.compressed).unwrap_or(usize::MAX)))
+            .ok_or_else(|| bad("entry data"))?;
+        let mut unpacker = Unpacker::new(entry)?;
+        let mut out = unpacker.push(data)?;
+        out.extend(unpacker.finish()?);
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(store)?;
+        }
+        std::fs::write(&path, out).map_err(store)?;
+        written += 1;
+    }
+    Ok(written)
+}
+
 #[allow(clippy::needless_pass_by_value)]
 fn corrupt(e: std::io::Error) -> DownloadError {
     DownloadError::network(format!("Could not unpack: {e}"), NetCause::Closed)
@@ -280,7 +339,80 @@ fn corrupt(e: std::io::Error) -> DownloadError {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_directory, zip64_sizes};
+    use super::{parse_directory, safe_path, unpack_to, zip64_sizes};
+
+    /// A ZIP file with each entry stored uncompressed.
+    fn zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
+        let (mut out, mut central) = (Vec::new(), Vec::new());
+        for (name, data) in entries {
+            let crc = crc32fast::hash(data);
+            let offset = u32::try_from(out.len()).unwrap();
+            let n = u16::try_from(name.len()).unwrap();
+            let len = u32::try_from(data.len()).unwrap();
+            out.extend(0x0403_4b50u32.to_le_bytes());
+            out.extend([20, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+            out.extend(crc.to_le_bytes());
+            out.extend(len.to_le_bytes());
+            out.extend(len.to_le_bytes());
+            out.extend(n.to_le_bytes());
+            out.extend(0u16.to_le_bytes());
+            out.extend(name.as_bytes());
+            out.extend(*data);
+            central.extend(0x0201_4b50u32.to_le_bytes());
+            central.extend([20, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+            central.extend(crc.to_le_bytes());
+            central.extend(len.to_le_bytes());
+            central.extend(len.to_le_bytes());
+            central.extend(n.to_le_bytes());
+            central.extend([0; 12]);
+            central.extend(offset.to_le_bytes());
+            central.extend(name.as_bytes());
+        }
+        let cd_offset = u32::try_from(out.len()).unwrap();
+        let count = u16::try_from(entries.len()).unwrap();
+        let cd_size = u32::try_from(central.len()).unwrap();
+        out.extend(central);
+        out.extend(0x0605_4b50u32.to_le_bytes());
+        out.extend([0; 4]);
+        out.extend(count.to_le_bytes());
+        out.extend(count.to_le_bytes());
+        out.extend(cd_size.to_le_bytes());
+        out.extend(cd_offset.to_le_bytes());
+        out.extend([0; 2]);
+        out
+    }
+
+    #[test]
+    fn unpacks_a_whole_archive_with_either_slash() {
+        let dir = tempfile::tempdir().unwrap();
+        let bytes = zip(&[
+            ("manifest.json", b"{}"),
+            ("icons\\a.png", b"png"),
+            ("_locales/tr/m.json", b"tr"),
+        ]);
+        assert_eq!(unpack_to(&bytes, dir.path()).unwrap(), 3);
+        assert_eq!(std::fs::read(dir.path().join("icons").join("a.png")).unwrap(), b"png");
+        assert_eq!(std::fs::read(dir.path().join("_locales/tr/m.json")).unwrap(), b"tr");
+    }
+
+    #[test]
+    fn refuses_entries_that_leave_the_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(unpack_to(&zip(&[("../evil.txt", b"x")]), dir.path()).is_err());
+        assert!(!dir.path().parent().unwrap().join("evil.txt").exists());
+        assert_eq!(safe_path("C:/Windows/x"), None);
+        assert_eq!(safe_path("/abs/x"), Some(std::path::PathBuf::from("abs").join("x")));
+        assert_eq!(safe_path("a/./b"), Some(std::path::PathBuf::from("a").join("b")));
+    }
+
+    #[test]
+    fn a_damaged_entry_fails() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut bytes = zip(&[("a.txt", b"hello")]);
+        let at = bytes.windows(5).position(|w| w == b"hello").unwrap();
+        bytes[at] = b'j';
+        assert!(unpack_to(&bytes, dir.path()).is_err());
+    }
 
     #[test]
     fn reads_64_bit_sizes_from_the_extra_field() {

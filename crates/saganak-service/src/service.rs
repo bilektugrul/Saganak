@@ -724,6 +724,30 @@ impl DownloadService {
         .await
     }
 
+    /// Saves the file at `url` to `path`, through a `.part` file beside it.
+    pub async fn fetch_file(&self, url: &str, path: &std::path::Path) -> Result<(), DownloadError> {
+        let client = self.inner.client();
+        let mut response = client.send(client.get(url, &RequestOptions::default(), None)).await?;
+        if !response.status().is_success() {
+            let code = response.status().as_u16();
+            return Err(DownloadError::Http {
+                code,
+                message: format!("HTTP {code}"),
+            });
+        }
+        let store = |e: std::io::Error| DownloadError::Storage(e.to_string());
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(store)?;
+        }
+        let part = path.with_extension("part");
+        let mut file = std::fs::File::create(&part).map_err(store)?;
+        while let Some(chunk) = response.chunk().await? {
+            std::io::Write::write_all(&mut file, &chunk).map_err(store)?;
+        }
+        drop(file);
+        std::fs::rename(&part, path).map_err(store)
+    }
+
     /// Saves the release's installer into `dir`, reporting bytes received; returns the file.
     pub async fn download_update(
         &self,
