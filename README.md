@@ -128,6 +128,8 @@ downloads, put a "Download with Sağanak" button over media with a menu of quali
 scan linked pages, and send a pasted link with the browser's cookies for it. If the app is closed it is started;
 if it isn't installed, the browser downloads the files itself.
 
+More in [browser/README.md](browser/README.md).
+
 - **Firefox:** [browser/firefox](browser/firefox/README.md). Signed by Mozilla and updated from this repository's
   releases.
 - **Chrome, Edge and Brave:** [browser/chromium](browser/chromium/README.md), built from the Firefox extension.
