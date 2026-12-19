@@ -4,7 +4,6 @@
 #![allow(unsafe_code)]
 
 pub mod autostart;
-#[allow(dead_code)]
 pub mod browsers;
 pub mod console;
 pub mod dpi;

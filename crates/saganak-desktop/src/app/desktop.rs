@@ -68,6 +68,7 @@ impl Presenter {
         let Some(w) = self.window() else { return };
         let _ = w.show();
         VISIBLE.set(true);
+        self.extension_window_shown();
         if crate::os::dpi::note_window(w.window().scale_factor()) && self.settings.borrow().ui_scale != 100 {
             self.apply_ui_scale();
         }

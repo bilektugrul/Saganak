@@ -2,7 +2,6 @@
 //! trash, the browser helper and power actions. There is no tray icon or taskbar progress yet.
 
 pub mod autostart;
-#[allow(dead_code)]
 pub mod browsers;
 pub mod console;
 pub mod dpi;

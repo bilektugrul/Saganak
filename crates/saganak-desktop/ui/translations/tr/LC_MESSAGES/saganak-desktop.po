@@ -3307,3 +3307,91 @@ msgstr "Örnek: {}"
 msgctxt "AddDialog"
 msgid "{{number}}, {{title}}, {{channel}}, {{playlist}} and {{id}} are filled in"
 msgstr "{{number}}, {{title}}, {{channel}}, {{playlist}} ve {{id}} doldurulur"
+
+msgctxt "BrowserRows"
+msgid "Connected"
+msgstr "Bağlı"
+
+msgctxt "BrowserRows"
+msgid "Update available"
+msgstr "Güncelleme var"
+
+msgctxt "BrowserRows"
+msgid "Not installed"
+msgstr "Kurulu değil"
+
+msgctxt "BrowserRows"
+msgid "Needs repair"
+msgstr "Onarım gerekiyor"
+
+msgctxt "BrowserRows"
+msgid "Update"
+msgstr "Güncelle"
+
+msgctxt "BrowserRows"
+msgid "Install"
+msgstr "Kur"
+
+msgctxt "BrowserRows"
+msgid "Repair"
+msgstr "Onar"
+
+msgctxt "BrowserRows"
+msgid "Download by hand"
+msgstr "Elle indir"
+
+msgctxt "CopyLine"
+msgid "Copy"
+msgstr "Kopyala"
+
+msgctxt "ExtensionOffer"
+msgid "Add Sağanak to your browser"
+msgstr "Sağanak'ı tarayıcınıza ekleyin"
+
+msgctxt "ExtensionOffer"
+msgid "The extension sends downloads, videos and links from the browser to Sağanak with one click."
+msgstr "Eklenti indirmeleri, videoları ve bağlantıları tek tıkla tarayıcıdan Sağanak'a gönderir."
+
+msgctxt "ExtensionOffer"
+msgid "Connected to {}"
+msgstr "{} bağlandı"
+
+msgctxt "ExtensionOffer"
+msgid "Don't ask at start"
+msgstr "Açılışta sorma"
+
+msgctxt "ExtensionOffer"
+msgid "Not now"
+msgstr "Şimdi değil"
+
+msgctxt "ExtensionOffer"
+msgid "You can add it later from Settings › Browser extension."
+msgstr "Sonra Ayarlar › Tarayıcı eklentisi'nden ekleyebilirsiniz."
+
+msgctxt "ExtensionOffer"
+msgid "Add it to {}"
+msgstr "{} tarayıcısına ekleyin"
+
+msgctxt "ExtensionOffer"
+msgid "Open the extensions page:"
+msgstr "Eklentiler sayfasını açın:"
+
+msgctxt "ExtensionOffer"
+msgid "Turn on Developer mode in its corner."
+msgstr "Köşedeki Geliştirici modunu açın."
+
+msgctxt "ExtensionOffer"
+msgid "Choose “Load unpacked” and pick this folder:"
+msgstr "“Paketlenmemiş öğe yükle”yi seçip bu klasörü gösterin:"
+
+msgctxt "ExtensionOffer"
+msgid "Open the folder"
+msgstr "Klasörü aç"
+
+msgctxt "ExtensionOffer"
+msgid "Back"
+msgstr "Geri"
+
+msgctxt "ExtensionOffer"
+msgid "Done"
+msgstr "Bitti"

@@ -184,6 +184,7 @@ fn renders_the_main_window() {
     render_settings(&app, &window);
     render_collector(&app, &window);
     render_diagnose(&app, &window);
+    render_extension_offer(&app, &window);
     render_add(&app, &window);
 }
 
@@ -247,6 +248,47 @@ fn render_diagnose(app: &AppWindow, window: &MinimalSoftwareWindow) {
     d.set_advice("Oturum açmanızı, sayfayı Referer olarak, çerezlerini ya da bir tarayıcı isteyebilir.".into());
     save(window, "diagnose.png", 900, 760);
     d.set_open(false);
+}
+
+fn render_extension_offer(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    let e = app.global::<crate::ExtensionState>();
+    let row = |name: &str, gecko, state, detail: &str, busy, error: &str, manual| crate::OfferRow {
+        name: name.into(),
+        initial: name[..1].into(),
+        gecko,
+        state,
+        detail: detail.into(),
+        busy,
+        error: error.into(),
+        manual,
+    };
+    e.set_rows(ModelRc::new(VecModel::from(vec![
+        row("Chrome", false, 2, "", false, "", false),
+        row("Edge", false, 2, "", true, "", false),
+        row(
+            "Brave",
+            false,
+            3,
+            "Tarayıcı Sağanak'ın yardımcısına ulaşamıyor",
+            false,
+            "",
+            false,
+        ),
+        row("Vivaldi", false, 2, "", false, "Eklenti alınamadı: HTTP 500", true),
+        row("Firefox", true, 1, "0.3.0 → 0.3.1", false, "", false),
+        row("Zen", true, 0, "Sürüm 0.3.1", false, "", false),
+    ])));
+    e.set_connected("Zen".into());
+    e.set_page(0);
+    e.set_open(true);
+    save(window, "offer.png", 900, 900);
+    e.set_steps_browser("Chrome".into());
+    e.set_steps_address("chrome://extensions".into());
+    e.set_steps_folder(r"C:\Users\Ali\AppData\Roaming\Saganak\extension\chromium".into());
+    e.set_page(1);
+    save(window, "offer-chromium.png", 900, 760);
+    e.set_open(false);
+    e.set_connected("".into());
 }
 
 fn render_page(a: &AddState<'_>, window: &MinimalSoftwareWindow) {

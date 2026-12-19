@@ -23,6 +23,7 @@ pub mod collector;
 pub mod desktop;
 pub mod details;
 mod diagnose;
+mod extension_offer;
 pub mod logs;
 mod remote_server;
 pub mod settings_page;
@@ -237,6 +238,7 @@ impl Presenter {
         if p.settings.borrow().check_updates {
             p.check_update(true);
         }
+        p.start_extension_watch();
         p
     }
 
@@ -742,6 +744,14 @@ impl Presenter {
         bind!(w, on, on_schedule_cleared, |p| p.adding.schedule_cleared());
         Self::connect_add(&w.global::<AddState>(), on);
         bind!(w.global::<crate::DiagnoseState>(), on, on_again, |p| p.run_diagnose());
+        let ext = w.global::<crate::ExtensionState>();
+        bind!(ext, on, on_act, |p, i: i32| p.extension_act(i));
+        bind!(ext, on, on_manual, |_p, _i: i32| Presenter::extension_manual());
+        bind!(ext, on, on_not_now, |p| p.extension_not_now());
+        bind!(ext, on, on_copy, |_p, t: slint::SharedString| {
+            crate::clipboard::set_text(&t);
+        });
+        bind!(ext, on, on_open_folder, |_p| Presenter::extension_open_folder());
         Self::connect_detail(w, &w.global::<DetailState>(), on);
         Self::connect_settings_tools(&w.global::<crate::SettingsState>(), on);
     }

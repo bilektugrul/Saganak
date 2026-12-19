@@ -115,6 +115,11 @@ backup_saved = Backup saved to { $a1 }
 backup_restored = Backup restored · { $a1 } downloads added
 update_found = Sağanak { $a1 } is available
 update_none = You have the newest version ({ $a1 })
+ext_version = Version { $a1 }
+ext_update = { $a1 } → { $a2 }
+ext_stale = Not seen for over two months
+ext_repair = The browser can't reach Sağanak's helper
+ext_failed = Couldn't get the extension: { $a1 }
 update_failed = Could not check for updates: { $a1 }
 
 log_converting = Making the { $a1 } file with ffmpeg

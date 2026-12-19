@@ -115,6 +115,11 @@ backup_saved = Yedek { $a1 } konumuna kaydedildi
 backup_restored = Yedek geri yüklendi · { $a1 } indirme eklendi
 update_found = Sağanak { $a1 } çıktı
 update_none = En yeni sürüm sizde ({ $a1 })
+ext_version = Sürüm { $a1 }
+ext_update = { $a1 } → { $a2 }
+ext_stale = İki aydan uzun süredir görülmedi
+ext_repair = Tarayıcı Sağanak'ın yardımcısına ulaşamıyor
+ext_failed = Eklenti alınamadı: { $a1 }
 update_failed = Güncellemeler denetlenemedi: { $a1 }
 
 log_converting = ffmpeg ile { $a1 } dosyası hazırlanıyor
