@@ -1198,3 +1198,55 @@ async fn downloads_a_youtube_video_from_its_page() {
         }
     }
 }
+
+#[tokio::test]
+#[ignore = "needs yt-dlp (SAGANAK_YTDLP), ffmpeg on PATH and the internet"]
+async fn a_list_entry_picks_its_quality_when_it_starts() {
+    let program = std::env::var("SAGANAK_YTDLP").expect("SAGANAK_YTDLP");
+    let ffmpeg = saganak_helpers::locate::on_path("ffmpeg").expect("ffmpeg on PATH");
+    let dir = tempfile::tempdir().unwrap();
+    let app = start_with(dir.path(), ONLINE, Some(ffmpeg), |s| s.ytdlp_path = Some(program));
+    let url = "https://www.youtube.com/watch?v=jNQXAC9IVRw";
+    let mut d = item(url, "Me at the zoo.mp4", &dir.path().join("out"));
+    d.page = Some(saganak_domain::request::PageSource {
+        video: String::new(),
+        audio: Vec::new(),
+        subtitles: Vec::new(),
+        height: Some(240),
+        vcodec: None,
+    });
+    d.options.cookies = Some("PREF=hl=en".into());
+    let id = app.service.enqueue(vec![d])[0].id;
+    let done = wait_status(&app, id, Status::Completed).await;
+    let file = PathBuf::from(done.file_ref.unwrap());
+    let ffprobe = saganak_helpers::locate::on_path("ffprobe").expect("ffprobe on PATH");
+    let out = std::process::Command::new(ffprobe)
+        .args([
+            "-v",
+            "error",
+            "-show_entries",
+            "stream=codec_type,height",
+            "-of",
+            "csv=p=0",
+        ])
+        .arg(&file)
+        .output()
+        .unwrap();
+    let streams = String::from_utf8_lossy(&out.stdout);
+    let height: u32 = streams
+        .lines()
+        .find_map(|l| l.strip_prefix("video,"))
+        .and_then(|h| h.trim().parse().ok())
+        .unwrap_or_else(|| panic!("no video track: {streams}"));
+    assert!(height <= 240, "capped at 240p: {streams}");
+    assert!(
+        streams.lines().any(|l| l.starts_with("audio")),
+        "sound is put in: {streams}"
+    );
+    let leftovers: Vec<_> = std::fs::read_dir(dir.path().join("cache").join("ytdlp"))
+        .map_or_default(|r| r.flatten().map(|e| e.file_name()).collect());
+    assert!(
+        leftovers.iter().all(|n| !n.to_string_lossy().starts_with("cookies-")),
+        "{leftovers:?}"
+    );
+}

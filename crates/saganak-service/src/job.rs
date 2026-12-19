@@ -343,7 +343,7 @@ impl Inner {
             return Ok(());
         };
         self.begin_attempt(run, &d).await;
-        if !d.probed {
+        if !d.probed && d.page.is_none() {
             d = self.probe_download(d).await?;
         }
         if !d.zip_pick.is_empty() {

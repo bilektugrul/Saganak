@@ -155,7 +155,29 @@ impl Inner {
         }
     }
 
+    /// Reads the page; the browser's `cookies` are sent only when it can't be read without them, since some sites
+    /// (`YouTube`) offer fewer formats to a signed-in reader.
     pub(crate) async fn probe_page(
+        &self,
+        url: &str,
+        playlist: bool,
+        fresh: bool,
+        cookies: Option<&str>,
+    ) -> Result<Page, ExtractError> {
+        let plain = self.read_page(url, playlist, fresh, None).await;
+        let cookies = cookies.filter(|c| !c.trim().is_empty());
+        match (plain, cookies) {
+            (Err(e), Some(c)) if !matches!(e, ExtractError::Timeout | ExtractError::Network(_)) => {
+                self.read_page(url, playlist, true, Some(c)).await
+            }
+            (Ok(Page::Video(info)), Some(c)) if !info.formats.iter().any(saganak_ytdlp::choose::usable) => {
+                self.read_page(url, playlist, true, Some(c)).await
+            }
+            (plain, _) => plain,
+        }
+    }
+
+    async fn read_page(
         &self,
         url: &str,
         playlist: bool,
@@ -167,9 +189,7 @@ impl Inner {
             extractor.forget(url);
         }
         let (mut options, _tunnel) = self.probe_options(url, playlist).await;
-        let cookie_file = cookies
-            .filter(|c| !c.trim().is_empty())
-            .and_then(|c| write_cookie_file(&self.platform.cache_dir(), url, c));
+        let cookie_file = cookies.and_then(|c| write_cookie_file(&self.platform.cache_dir(), url, c));
         options.cookies.clone_from(&cookie_file);
         let _cleanup = CookieFile(cookie_file);
         match extractor.probe(url, &options).await {
