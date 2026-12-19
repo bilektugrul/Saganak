@@ -1350,71 +1350,71 @@ msgctxt "ScheduleDialog"
 msgid "Time (HH:MM)"
 msgstr "Saat (SS:DD)"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "A user agent with this name already exists"
 msgstr "Bu adda bir kimlik zaten var"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "About"
 msgstr "Hakkında"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Add user agent"
 msgstr "Kimlik ekle"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Appearance"
 msgstr "Görünüm"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Cancel"
 msgstr "İptal"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Close"
 msgstr "Kapat"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Downloads"
 msgstr "İndirmeler"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Edit user agent"
 msgstr "Kimliği düzenle"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Name"
 msgstr "Ad"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Network"
 msgstr "Ağ"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Notifications"
 msgstr "Bildirimler"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "OK"
 msgstr "Tamam"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Open-source libraries"
 msgstr "Açık kaynak kitaplıklar"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Reset to defaults"
 msgstr "Varsayılanlara sıfırla"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Reset {} settings to their defaults?"
 msgstr "{} ayarları varsayılana dönsün mü?"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Sağanak is built on these libraries; click one to open its page."
 msgstr "Sağanak bu kitaplıklar üzerine kuruludur; sayfasını açmak için birine tıklayın."
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Settings"
 msgstr "Ayarlar"
 
@@ -1728,71 +1728,71 @@ msgctxt "SiteRules"
 msgid "Changes nothing yet"
 msgstr "Henüz bir şeyi değiştirmiyor"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Site rules"
 msgstr "Site Kuralları"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Add site rule"
 msgstr "Site kuralı ekle"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Edit site rule"
 msgstr "Site kuralını düzenle"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Site"
 msgstr "Site"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "This site already has a rule"
 msgstr "Bu sitenin zaten bir kuralı var"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Also covers its subdomains"
 msgstr "Alt alan adlarını da kapsar"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Connections"
 msgstr "Bağlantı sayısı"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Empty = default"
 msgstr "Boş = varsayılan"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Speed limit (KB/s)"
 msgstr "Hız sınırı (KB/sn)"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Empty = unlimited"
 msgstr "Boş = sınırsız"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Sent when the download has none"
 msgstr "İndirmede yoksa gönderilir"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Folder"
 msgstr "Klasör"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "The default location"
 msgstr "Varsayılan konum"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Change"
 msgstr "Değiştir"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Use the default folder"
 msgstr "Varsayılan klasörü kullan"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Connect like a browser"
 msgstr "Tarayıcı gibi bağlan"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Use a browser's TLS handshake from the start, for sites that turn other clients away."
 msgstr "Başka istemcileri geri çeviren siteler için baştan tarayıcının TLS el sıkışmasını kullan."
 
@@ -2292,7 +2292,7 @@ msgctxt "MergeCard"
 msgid "Downloading subtitles"
 msgstr "Altyazılar indiriliyor"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Server limits"
 msgstr "Sunucu Sınırları"
 
@@ -2782,59 +2782,59 @@ msgctxt "Browser"
 msgid "For Firefox, Chrome, Edge and Brave"
 msgstr "Firefox, Chrome, Edge ve Brave için"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "General"
 msgstr "Genel"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Regional"
 msgstr "Bölgesel"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Speed and connections"
 msgstr "Hız ve bağlantı türleri"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Files and folders"
 msgstr "Dosyalar ve klasörler"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Deleting"
 msgstr "Silme"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Streams and video"
 msgstr "Akışlar ve video"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Connection"
 msgstr "Bağlantı"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Proxy"
 msgstr "Proxy"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "DNS"
 msgstr "DNS"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Browser extension"
 msgstr "Tarayıcı eklentisi"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Remote control"
 msgstr "Uzaktan kontrol"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "App"
 msgstr "Uygulama"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Downloading"
 msgstr "İndirme"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Browser and devices"
 msgstr "Tarayıcı ve cihazlar"
 
@@ -3166,11 +3166,11 @@ msgctxt "SettingsIndex"
 msgid "Open-source libraries"
 msgstr "Açık kaynak kitaplıklar"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "Search settings"
 msgstr "Ayarlarda ara"
 
-msgctxt "SettingsPane"
+msgctxt "SettingsIndex"
 msgid "No settings found"
 msgstr "Ayar bulunamadı"
 
@@ -3395,3 +3395,47 @@ msgstr "Geri"
 msgctxt "ExtensionOffer"
 msgid "Done"
 msgstr "Bitti"
+
+msgctxt "Browser"
+msgid "No browser Sağanak knows was found."
+msgstr "Sağanak'ın tanıdığı bir tarayıcı bulunamadı."
+
+msgctxt "Browser"
+msgid "Scan again"
+msgstr "Yeniden tara"
+
+msgctxt "Browser"
+msgid "Offer the extension at start"
+msgstr "Açılışta eklenti önerisini göster"
+
+msgctxt "Browser"
+msgid "While no browser has it, Sağanak suggests adding it when it opens"
+msgstr "Hiçbir tarayıcıda yokken Sağanak açılışta eklemeyi önerir"
+
+msgctxt "Browser"
+msgid "Every browser can start Sağanak's helper"
+msgstr "Her tarayıcı Sağanak'ın yardımcısını başlatabilir"
+
+msgctxt "Browser"
+msgid "A browser can't start Sağanak's helper; click to repair"
+msgstr "Bir tarayıcı Sağanak'ın yardımcısını başlatamıyor; onarmak için tıklayın"
+
+msgctxt "Browser"
+msgid "Extension page"
+msgstr "Eklenti sayfası"
+
+msgctxt "Browser"
+msgid "Every release of the extension, for installing by hand"
+msgstr "Eklentinin tüm sürümleri, elle kurmak için"
+
+msgctxt "SettingsIndex"
+msgid "Extension page"
+msgstr "Eklenti sayfası"
+
+msgctxt "SettingsIndex"
+msgid "Offer the extension at start"
+msgstr "Açılışta eklenti önerisi"
+
+msgctxt "SettingsIndex"
+msgid "Scan again"
+msgstr "Yeniden tara"

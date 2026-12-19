@@ -818,6 +818,8 @@ impl Presenter {
     }
 
     fn connect_settings_tools(se: &crate::SettingsState<'_>, on: &On) {
+        bind!(se, on, on_rescan_browsers, |p| p.rescan_browsers());
+        bind!(se, on, on_category_opened, |p, c: i32| p.settings_category_opened(c));
         bind!(se, on, on_servers_refresh, |p| p.servers_refresh());
         bind!(se, on, on_server_forget, |p, host: SharedString| p
             .server_forget(Some(host.as_str())));

@@ -997,6 +997,23 @@ fn render_logs(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_section(0);
 }
 
+fn set_offer_rows(app: &AppWindow) {
+    let offer_row = |name: &str, gecko, state, detail: &str| crate::OfferRow {
+        name: name.into(),
+        initial: name[..1].into(),
+        gecko,
+        state,
+        detail: detail.into(),
+        ..crate::OfferRow::default()
+    };
+    app.global::<crate::ExtensionState>()
+        .set_rows(ModelRc::new(VecModel::from(vec![
+            offer_row("Edge", false, 2, ""),
+            offer_row("Chrome", false, 0, "Sürüm 0.3.1"),
+            offer_row("Firefox", true, 0, "Sürüm 0.3.1 · İki aydan uzun süredir görülmedi"),
+        ])));
+}
+
 fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
     use saganak_domain::site_rules::{RuleFolder, SiteRule};
     let s = saganak_domain::settings::Settings {
@@ -1040,6 +1057,7 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
         server("gew2tjg5up.com", 13, "", "16:40", false),
         server("files.example.org", 4, "", "", true),
     ])));
+    set_offer_rows(app);
     for (category, name) in [
         (0, "settings.png"),
         (1, "settings-appearance.png"),

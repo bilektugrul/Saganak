@@ -90,6 +90,7 @@ mod cat {
     pub const CONNECTION: i32 = 11;
     pub const PROXY: i32 = 12;
     pub const DNS: i32 = 13;
+    pub const BROWSER: i32 = 16;
     pub const REMOTE: i32 = 17;
 }
 
@@ -168,6 +169,7 @@ pub fn reset(category: i32, mut s: Settings) -> Settings {
         }
         cat::VIDEO => super::ytdlp_page::reset_video(&mut s, &d),
         cat::YTDLP => super::ytdlp_page::reset_ytdlp(&mut s, &d),
+        cat::BROWSER => s.extension_offer_at_start = d.extension_offer_at_start,
         cat::REMOTE => s.remote_control = d.remote_control,
         _ => {}
     }
@@ -213,6 +215,7 @@ fn set_bool(s: &mut Settings, key: &str, v: bool) {
         "category-dirs" => s.category_subfolders = v,
         "own-dirs" => s.own_folders = v,
         "check-updates" => s.check_updates = v,
+        "extension-offer" => s.extension_offer_at_start = v,
         "notify-each" => s.notify_per_download = v,
         "wired" | "wifi" => {
             let kind = if key == "wired" { NetType::Wired } else { NetType::Wifi };
@@ -446,6 +449,7 @@ pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location
     st.set_category_dirs(s.category_subfolders);
     st.set_own_dirs(s.own_folders);
     st.set_check_updates(s.check_updates);
+    st.set_extension_offer(s.extension_offer_at_start);
     st.set_conflict(i32::from(s.conflict_policy == ConflictPolicy::Overwrite));
     st.set_notify_each(s.notify_per_download);
     st.set_version(env!("CARGO_PKG_VERSION").into());
@@ -624,6 +628,14 @@ impl Presenter {
     pub(super) fn repair_firefox(&self) {
         let _ = crate::os::firefox::register(&saganak_ipc::data_dir());
         self.show_settings();
+        self.refresh_extension_rows();
+    }
+
+    pub(super) fn settings_category_opened(&self, category: i32) {
+        if category == cat::BROWSER {
+            self.show_settings();
+            self.refresh_extension_rows();
+        }
     }
 
     pub(super) fn settings_change_location(&self) {

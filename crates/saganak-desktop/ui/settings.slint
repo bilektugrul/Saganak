@@ -2,6 +2,7 @@ import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Icon, IconButton, Button, ButtonKind, Slider, TextField, StateLayer, Dropdown, Segmented, CheckRow, Spinner, LinearProgress } from "components.slint";
 import { ListView } from "std-widgets.slint";
+import { BrowserRows, ExtensionState } from "extension_offer.slint";
 
 export struct LibraryItem {
     name: string,
@@ -174,6 +175,9 @@ export global SettingsState {
     callback agent-save();
     callback open-url(string);
     callback repair-firefox();
+    callback rescan-browsers();
+    callback category-opened(int);
+    in property <bool> extension-offer;
     callback show-libraries();
     in property <bool> check-updates;
     in property <string> platform: "Windows";
@@ -500,7 +504,9 @@ global SettingsIndex {
         { category: Cat.site-rules, title: @tr("Add site rule"), keywords: "site rule kural referer cookie çerez" },
         { category: Cat.servers, title: @tr("Forget all"), keywords: "server limit ban 429 503 sunucu sınır yasak" },
         { category: Cat.browser, title: @tr("Repair browser connection"), keywords: "extension firefox chrome eklenti tarayıcı native" },
-        { category: Cat.browser, title: @tr("Get the extension"), keywords: "extension install eklenti kur" },
+        { category: Cat.browser, title: @tr("Extension page"), keywords: "extension install eklenti kur sayfa" },
+        { category: Cat.browser, title: @tr("Offer the extension at start"), keywords: "extension offer start eklenti öneri açılış" },
+        { category: Cat.browser, title: @tr("Scan again"), keywords: "browser scan tarayıcı tara yeniden" },
         { category: Cat.remote, title: @tr("Remote control"), keywords: "remote api phone uzaktan telefon kontrol" },
         { category: Cat.about, title: @tr("Source code"), keywords: "about github version hakkında sürüm kaynak" },
         { category: Cat.about, title: @tr("Open-source libraries"), keywords: "license libraries lisans kütüphane" },
@@ -1700,17 +1706,34 @@ component Browser inherits VerticalLayout {
         font-size: Type.body-small;
         wrap: word-wrap;
     }
+    if ExtensionState.rows.length == 0: Text {
+        text: @tr("No browser Sağanak knows was found.");
+        color: Theme.on-surface-variant;
+        font-size: Type.body-medium;
+    }
+    BrowserRows { }
+    HorizontalLayout {
+        alignment: start;
+        spacing: 8px;
+        Button { text: @tr("Scan again"); clicked => { SettingsState.rescan-browsers(); } }
+    }
+    ToggleRow {
+        title: @tr("Offer the extension at start");
+        description: @tr("While no browser has it, Sağanak suggests adding it when it opens");
+        checked: SettingsState.extension-offer;
+        toggled(v) => { SettingsState.set-bool("extension-offer", v); }
+    }
     LinkRow {
         icon: Icons.extension-o;
         title: @tr("Repair browser connection");
-        description: SettingsState.firefox-linked ? @tr("The extension can reach the app") : @tr("The extension cannot reach the app; click to repair");
+        description: SettingsState.firefox-linked ? @tr("Every browser can start Sağanak's helper") : @tr("A browser can't start Sağanak's helper; click to repair");
         outward: false;
         clicked => { SettingsState.repair-firefox(); }
     }
     LinkRow {
         icon: Icons.extension-o;
-        title: @tr("Get the extension");
-        description: @tr("For Firefox, Chrome, Edge and Brave");
+        title: @tr("Extension page");
+        description: @tr("Every release of the extension, for installing by hand");
         clicked => { SettingsState.open-url("https://github.com/bilektugrul/Saganak/releases?q=ext-v&expanded=true"); }
     }
 }
@@ -1832,7 +1855,7 @@ export component SettingsPane inherits Rectangle {
     }
     // The categories whose settings "Reset to defaults" puts back; the others are lists or information.
     pure function resettable(i: int) -> bool {
-        return i != Cat.site-rules && i != Cat.servers && i != Cat.browser && i != Cat.about;
+        return i != Cat.site-rules && i != Cat.servers && i != Cat.about;
     }
     HorizontalLayout {
         VerticalLayout {
@@ -1867,6 +1890,7 @@ export component SettingsPane inherits Rectangle {
                         clicked => {
                             SettingsState.category = r.category;
                             SettingsState.search-text = "";
+                            SettingsState.category-opened(r.category);
                         }
                     }
                     if SettingsState.search-results.length == 0: Text {
@@ -1907,7 +1931,10 @@ export component SettingsPane inherits Rectangle {
                             text: root.title(section.from + i);
                             icon: root.icon(section.from + i);
                             selected: SettingsState.category == section.from + i;
-                            clicked => { SettingsState.category = section.from + i; }
+                            clicked => {
+                                SettingsState.category = section.from + i;
+                                SettingsState.category-opened(section.from + i);
+                            }
                         }
                     }
                 }
