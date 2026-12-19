@@ -834,6 +834,32 @@ impl DownloadService {
         self.inner.pump();
     }
 
+    /// Renames a queue and moves its downloads along; the downloads move first, so none starts in the main queue
+    /// meanwhile.
+    pub fn rename_queue(&self, from: &str, to: &str) {
+        let to = to.trim();
+        self.move_queue(from, Some(to));
+        self.update_settings(|s| {
+            if let Some(q) = s.queues.iter_mut().find(|q| q.name == from) {
+                to.clone_into(&mut q.name);
+            }
+        });
+    }
+
+    /// Removes a queue; its downloads go to the main queue.
+    pub fn delete_queue(&self, name: &str) {
+        self.move_queue(name, None);
+        self.update_settings(|s| s.queues.retain(|q| q.name != name));
+    }
+
+    fn move_queue(&self, from: &str, to: Option<&str>) {
+        for d in self.inner.repo.all() {
+            if d.queue.as_deref() == Some(from) {
+                self.inner.repo.update(d.id, |d| d.queue = to.map(str::to_owned));
+            }
+        }
+    }
+
     /// An unfinished download that `url` is likely a fresh link for: one stopped by an expired link first, then any
     /// paused or failed one for the same file.
     pub fn expired_match(&self, url: &str) -> Option<Download> {

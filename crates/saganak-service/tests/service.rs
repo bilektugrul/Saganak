@@ -747,6 +747,33 @@ async fn named_queues_run_on_their_own_and_the_end_action_fires_once() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn renaming_a_queue_keeps_its_downloads_and_deleting_it_frees_them() {
+    use saganak_domain::queues::Queue;
+    let dir = tempfile::tempdir().unwrap();
+    let server = TestServer::start(sample_data(20_000), Config::default()).await;
+    let app = start(dir.path(), ONLINE, |s| {
+        s.queues = vec![Queue {
+            paused: true,
+            ..Queue::new("Night")
+        }];
+    });
+    let out = dir.path().join("out");
+    let mut night = item(&server.url(), "night.bin", &out);
+    night.queue = Some("Night".into());
+    let id = app.service.enqueue(vec![night])[0].id;
+    app.service.rename_queue("Night", " Late ");
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    let d = app.service.download(id).unwrap();
+    assert_eq!(d.queue.as_deref(), Some("Late"));
+    assert_eq!(d.status, Status::Queued, "the renamed queue is still stopped");
+    assert_eq!(app.service.settings().queues[0].name, "Late");
+    app.service.delete_queue("Late");
+    wait_status(&app, id, Status::Completed).await;
+    assert!(app.service.settings().queues.is_empty());
+    assert_eq!(app.service.download(id).unwrap().queue, None);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_download_can_get_a_folder_named_after_it() {
     let dir = tempfile::tempdir().unwrap();
     let data = sample_data(10_000);
