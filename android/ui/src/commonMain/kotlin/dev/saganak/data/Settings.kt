@@ -125,6 +125,8 @@ data class Settings(
     val defaultUserAgent: String? = null,
     val siteRules: List<SiteRule> = emptyList(),
     val queues: List<DownloadQueue> = emptyList(),
+    /** The queue new downloads go to; null, or a name no queue has, for the main queue. */
+    val defaultQueue: String? = null,
     /** Video pages: the tallest quality to pick by default (0: no limit), H.264/AAC first, the preferred sound. */
     val videoMaxHeight: Int = 0,
     val videoCompatible: Boolean = false,

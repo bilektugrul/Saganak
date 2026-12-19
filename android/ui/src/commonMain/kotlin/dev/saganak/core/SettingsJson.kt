@@ -123,6 +123,7 @@ object SettingsJson {
                 val q = e as? JsonObject ?: return@mapNotNull null
                 DownloadQueue(q.text("name") ?: return@mapNotNull null, q["max_concurrent"]?.jsonPrimitive?.intOrNull ?: 1, q.bool("paused", false))
             } ?: emptyList(),
+            defaultQueue = o.text("default_queue"),
         )
     }
 
@@ -211,6 +212,7 @@ object SettingsJson {
         o["ytdlp_update_on_failure"] = JsonPrimitive(s.ytdlpUpdateOnFailure)
         o["ytdlp_check_metered"] = JsonPrimitive(s.ytdlpCheckMetered)
         o["site_rules"] = JsonArray(s.siteRules.map(::ruleJson))
+        o["default_queue"] = text(s.defaultQueue)
         o["queues"] = JsonArray(s.queues.map { JsonObject(mapOf("name" to JsonPrimitive(it.name), "max_concurrent" to JsonPrimitive(it.maxConcurrent), "paused" to JsonPrimitive(it.paused))) })
         return JsonObject(o).toString()
     }

@@ -170,7 +170,7 @@ class AddForm(private val settings: Settings, initial: AddRequest) {
     var checksumType by mutableStateOf<ChecksumType?>(null)
     var checksum by mutableStateOf("")
     var mirrors by mutableStateOf("")
-    var queue by mutableStateOf<String?>(null)
+    var queue by mutableStateOf(settings.defaultQueue?.takeIf { name -> settings.queues.any { it.name == name } })
     var ownFolder by mutableStateOf(settings.ownFolders)
     /** Output: a container the phone can make (null keeps the source's), a part, subtitles, chapters. */
     var container by mutableStateOf(initial.output?.container)

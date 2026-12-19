@@ -222,12 +222,20 @@ class MainViewModel(
         withContext(Dispatchers.IO) { controller.stats(period.name, day?.toString()).toReport(period, day) }
     fun clearStats() = controller.clearStats()
 
-    fun renameQueue(from: String, to: String) {
-        viewModelScope.launch { controller.renameQueue(from, to) }
+    /** Renames the queue [from] to [to] with its downloads, then sets its limit. */
+    fun renameQueue(from: String, to: String, limit: Int) {
+        viewModelScope.launch {
+            controller.renameQueue(from, to)
+            prefs.reload()
+            prefs.update { st -> st.copy(queues = st.queues.map { if (it.name == to) it.copy(maxConcurrent = limit) else it }) }
+        }
     }
 
     fun deleteQueue(name: String) {
-        viewModelScope.launch { controller.deleteQueue(name) }
+        viewModelScope.launch {
+            controller.deleteQueue(name)
+            prefs.reload()
+        }
     }
 
     fun setSpeedLimit(id: Long, bytesPerSecond: Long) = controller.setSpeedLimit(id, bytesPerSecond)

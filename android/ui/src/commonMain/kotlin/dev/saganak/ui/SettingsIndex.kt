@@ -22,6 +22,7 @@ val SETTINGS_INDEX = listOf(
     SettingsEntry(SettingsCategory.DOWNLOADS, Res.string.settings_max_concurrent, "simultaneous concurrent eşzamanlı aynı anda"),
     SettingsEntry(SettingsCategory.QUEUES, Res.string.queue_add, "queue queues kuyruk kuyruklar new yeni ekle add"),
     SettingsEntry(SettingsCategory.QUEUES, Res.string.add_queue_main, "main queue ana kuyruk at a time aynı anda"),
+    SettingsEntry(SettingsCategory.QUEUES, Res.string.queue_default, "default queue varsayılan kuyruk new downloads yeni indirmeler"),
     SettingsEntry(SettingsCategory.DOWNLOADS, Res.string.settings_retries, "retry retries yeniden dene tekrar"),
     SettingsEntry(SettingsCategory.DOWNLOADS, Res.string.settings_restart_nonresumable, "restart resume devam yeniden başlat"),
     SettingsEntry(SettingsCategory.DOWNLOADS, Res.string.settings_auto_resume, "resume startup devam başlangıç"),

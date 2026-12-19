@@ -1006,4 +1006,6 @@
         <item quantity="one">Bitmemiş %1$d indirmesi ana kuyruğa geçer.</item>
         <item quantity="other">Bitmemiş %1$d indirmesi ana kuyruğa geçer.</item>
     </plurals>
+    <string name="queue_default">Yeni indirmelerin kuyruğu</string>
+    <string name="queue_default_desc">Ekleme penceresi bu kuyrukla açılır; tarayıcıdan ve telefondan gelen indirmeler doğrudan ona girer.</string>
 </resources>

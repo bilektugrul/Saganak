@@ -25,6 +25,12 @@ class Prefs(private val sp: KeyValueStore, private val source: SettingsSource) {
         _settings.value = source.save(new)
     }
 
+    /** Picks up changes the core made to the settings by itself, such as a renamed queue. */
+    @Synchronized
+    fun reload() {
+        _settings.value = source.load()
+    }
+
     /** So the same link isn't suggested again from clipboard detection. */
     var lastClipboardUrl: String?
         get() = sp.getString("last_clip", null)

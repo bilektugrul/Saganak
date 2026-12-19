@@ -119,6 +119,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.RadioButton
 import dev.saganak.core.DeleteMode
 import org.jetbrains.compose.resources.StringResource
@@ -1324,6 +1326,7 @@ private fun QueuesSection(vm: MainViewModel, s: Settings, onOpenDownloads: () ->
         TextButton(onClick = onOpenDownloads) { Text(stringResource(Res.string.action_change)) }
     }
     HorizontalDivider()
+    if (s.queues.isNotEmpty()) DefaultQueueRow(s, vm::updateSettings)
     if (s.queues.isEmpty()) {
         Text(stringResource(Res.string.queues_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -1370,8 +1373,11 @@ private fun QueuesSection(vm: MainViewModel, s: Settings, onOpenDownloads: () ->
             if (current == null) {
                 vm.updateSettings { it.copy(queues = it.queues + DownloadQueue(name, limit)) }
             } else {
-                if (name != current.name) vm.renameQueue(current.name, name)
-                vm.updateSettings { st -> st.copy(queues = st.queues.map { if (it.name == current.name || it.name == name) it.copy(maxConcurrent = limit) else it }) }
+                if (name != current.name) {
+                    vm.renameQueue(current.name, name, limit)
+                } else {
+                    vm.updateSettings { st -> st.copy(queues = st.queues.map { if (it.name == name) it.copy(maxConcurrent = limit) else it }) }
+                }
             }
         }
     }
@@ -1389,6 +1395,29 @@ private fun QueuesSection(vm: MainViewModel, s: Settings, onOpenDownloads: () ->
             dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(Res.string.action_cancel)) } },
         )
     }
+}
+
+@Composable
+private fun DefaultQueueRow(s: Settings, update: Update) {
+    var open by remember { mutableStateOf(false) }
+    val current = s.defaultQueue?.takeIf { name -> s.queues.any { it.name == name } }
+    val main = stringResource(Res.string.add_queue_main)
+    Box {
+        NavRow(stringResource(Res.string.queue_default), current ?: main) { open = true }
+        DropdownMenu(open, { open = false }) {
+            (listOf<String?>(null) + s.queues.map { it.name }).forEach { name ->
+                DropdownMenuItem(
+                    text = { Text(name ?: main) },
+                    leadingIcon = { RadioButton(selected = name == current, onClick = null) },
+                    onClick = {
+                        open = false
+                        update { it.copy(defaultQueue = name) }
+                    },
+                )
+            }
+        }
+    }
+    Text(stringResource(Res.string.queue_default_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable

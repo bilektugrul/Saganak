@@ -995,4 +995,6 @@
         <item quantity="one">Its %1$d unfinished download moves to the main queue.</item>
         <item quantity="other">Its %1$d unfinished downloads move to the main queue.</item>
     </plurals>
+    <string name="queue_default">New downloads go to</string>
+    <string name="queue_default_desc">The add window starts with this queue; downloads from the browser and the phone go straight into it.</string>
 </resources>
