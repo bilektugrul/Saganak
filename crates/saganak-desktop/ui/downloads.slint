@@ -354,6 +354,9 @@ export component DownloadsPane inherits Rectangle {
     property <bool> menu-finished;
     property <bool> menu-missing;
     property <bool> menu-can-pause;
+    property <bool> menu-gone;
+    property <bool> menu-file-kept;
+    property <bool> menu-has-page;
     public function focus-search() {
         root.searching = true;
         search.focus();
@@ -381,7 +384,12 @@ export component DownloadsPane inherits Rectangle {
                     font-size: Type.title-large;
                     vertical-alignment: center;
                 }
-                if root.selected-count > 0: HorizontalLayout {
+                if root.selected-count > 0 && root.status-filter == 5: HorizontalLayout {
+                    IconButton { y: 8px; icon: Icons.select-all; tooltip: @tr("Select all"); clicked => { root.select-all(); } }
+                    IconButton { y: 8px; icon: Icons.restore-from-trash-o; tooltip: @tr("Restore"); clicked => { root.selection-action("restore"); } }
+                    IconButton { y: 8px; icon: Icons.delete-forever-o; tooltip: @tr("Delete for good"); clicked => { root.selection-action("purge"); } }
+                }
+                if root.selected-count > 0 && root.status-filter != 5: HorizontalLayout {
                     IconButton { y: 8px; icon: Icons.select-all; tooltip: @tr("Select all"); clicked => { root.select-all(); } }
                     IconButton { y: 8px; icon: Icons.play-arrow; tooltip: @tr("Resume"); clicked => { root.selection-action("resume"); } }
                     IconButton { y: 8px; icon: Icons.pause; tooltip: @tr("Pause"); clicked => { root.selection-action("pause"); } }
@@ -632,6 +640,9 @@ export component DownloadsPane inherits Rectangle {
                         root.menu-finished = row.status == S.completed;
                         root.menu-missing = row.file-missing;
                         root.menu-can-pause = row.status <= 6;
+                        root.menu-gone = row.deleted != "";
+                        root.menu-file-kept = row.file-kept;
+                        root.menu-has-page = row.has-page;
                         root.menu-x = self.absolute-position.x - root.absolute-position.x + x;
                         root.menu-y = self.absolute-position.y - root.absolute-position.y + y;
                         row-menu.show();
@@ -652,7 +663,17 @@ export component DownloadsPane inherits Rectangle {
     row-menu := ContextMenu {
         x: min(root.menu-x, root.width - self.width);
         y: root.menu-y;
-        entries: root.menu-missing ? [
+        entries: root.menu-gone ? [
+            { id: "restore", text: @tr("Restore"), icon: Icons.restore-from-trash-o },
+            { id: "again", text: @tr("Download again"), icon: Icons.refresh },
+            { id: "copy", text: @tr("Copy link"), icon: Icons.link-o },
+            { id: root.menu-has-page ? "source" : "", text: root.menu-has-page ? @tr("Open source page") : "", icon: Icons.open-in-new },
+            { id: root.menu-file-kept ? "folder" : "", text: root.menu-file-kept ? @tr("Show in folder") : "", icon: Icons.folder-open-o },
+            { separator: true },
+            { id: "select", text: @tr("Select"), icon: Icons.check-box-o },
+            { separator: true },
+            { id: "purge", text: @tr("Delete for good"), icon: Icons.delete-forever-o },
+        ] : root.menu-missing ? [
             { id: "locate", text: @tr("Find the file"), icon: Icons.search },
             { id: "restart", text: @tr("Download again"), icon: Icons.refresh },
             { id: "copy", text: @tr("Copy link"), icon: Icons.link-o },

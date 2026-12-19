@@ -228,7 +228,12 @@ export component AppWindow inherits Window {
     in-out property <bool> pause-confirm;
     in property <int> pause-confirm-count;
     in property <string> pause-confirm-lost;
+    in property <bool> delete-keeps;
+    in-out property <int> purge-count;
+    in-out property <int> empty-count;
     callback delete-confirmed(int);
+    callback purge-confirmed();
+    callback empty-confirmed();
     callback restart-confirmed();
     callback pause-confirmed();
     callback dialog-dismissed();
@@ -491,6 +496,51 @@ export component AppWindow inherits Window {
                     Text { text: choice.description; color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
                 }
             }
+        }
+        if root.delete-keeps && root.delete-mode != 2: Text {
+            text: @tr("Deleted records stay in Deleted, where you can restore them.");
+            wrap: word-wrap;
+            color: Theme.on-surface-variant;
+            font-size: Type.body-small;
+        }
+    }
+
+    if root.purge-count > 0: Dialog {
+        icon: Icons.delete-forever-o;
+        title: @tr("Delete for good?" | "Delete {n} records for good?" % root.purge-count);
+        confirm-text: @tr("Delete for good");
+        confirm => {
+            root.purge-confirmed();
+            root.purge-count = 0;
+        }
+        dismiss => {
+            root.purge-count = 0;
+            root.dialog-dismissed();
+        }
+        Text {
+            text: @tr("They can't be restored. Files are not touched.");
+            wrap: word-wrap;
+            color: Theme.on-surface-variant;
+            font-size: Type.body-medium;
+        }
+    }
+
+    if root.empty-count > 0: Dialog {
+        icon: Icons.delete-forever-o;
+        title: @tr("Empty Deleted?");
+        confirm-text: @tr("Empty");
+        confirm => {
+            root.empty-confirmed();
+            root.empty-count = 0;
+        }
+        dismiss => {
+            root.empty-count = 0;
+        }
+        Text {
+            text: @tr("All {n} record is deleted for good. Files are not touched." | "All {n} records are deleted for good. Files are not touched." % root.empty-count);
+            wrap: word-wrap;
+            color: Theme.on-surface-variant;
+            font-size: Type.body-medium;
         }
     }
 

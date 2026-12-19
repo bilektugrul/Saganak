@@ -312,13 +312,14 @@ export component ContextMenu inherits PopupWindow {
         VerticalLayout {
             padding-top: 8px;
             padding-bottom: 8px;
+            // An entry without text is left out, so a menu can drop entries that don't apply.
             for e in root.entries: Rectangle {
-                height: e.separator ? 17px : 48px;
+                height: e.separator ? 17px : e.text == "" ? 0 : 48px;
                 if e.separator: Divider {
                     y: 8px;
                     background: Theme.outline-variant;
                 }
-                if !e.separator: Rectangle {
+                if !e.separator && e.text != "": Rectangle {
                     StateLayer {
                         hovered: item-touch.has-hover;
                         pressed: item-touch.pressed;

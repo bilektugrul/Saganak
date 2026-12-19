@@ -4232,3 +4232,47 @@ msgid "{n} deleted · only the records are kept"
 msgid_plural "{n} deleted · only the records are kept"
 msgstr[0] "{n} silindi · yalnızca kayıtlar tutulur"
 msgstr[1] "{n} silindi · yalnızca kayıtlar tutulur"
+
+msgctxt "DownloadsPane"
+msgid "Restore"
+msgstr "Geri yükle"
+
+msgctxt "DownloadsPane"
+msgid "Delete for good"
+msgstr "Kalıcı olarak sil"
+
+msgctxt "DownloadsPane"
+msgid "Open source page"
+msgstr "Kaynak sayfayı aç"
+
+msgctxt "AppWindow"
+msgid "Deleted records stay in Deleted, where you can restore them."
+msgstr "Silinen kayıtlar Silinenler'de kalır; oradan geri yükleyebilirsiniz."
+
+msgctxt "AppWindow"
+msgid "Delete for good?"
+msgid_plural "Delete {n} records for good?"
+msgstr[0] "Kalıcı olarak silinsin mi?"
+msgstr[1] "{n} kayıt kalıcı olarak silinsin mi?"
+
+msgctxt "AppWindow"
+msgid "Delete for good"
+msgstr "Kalıcı olarak sil"
+
+msgctxt "AppWindow"
+msgid "They can't be restored. Files are not touched."
+msgstr "Geri yüklenemezler. Dosyalara dokunulmaz."
+
+msgctxt "AppWindow"
+msgid "Empty Deleted?"
+msgstr "Silinenler boşaltılsın mı?"
+
+msgctxt "AppWindow"
+msgid "Empty"
+msgstr "Boşalt"
+
+msgctxt "AppWindow"
+msgid "All {n} record is deleted for good. Files are not touched."
+msgid_plural "All {n} records are deleted for good. Files are not touched."
+msgstr[0] "{n} kaydın tümü kalıcı olarak silinir. Dosyalara dokunulmaz."
+msgstr[1] "{n} kaydın tümü kalıcı olarak silinir. Dosyalara dokunulmaz."

@@ -545,6 +545,7 @@ impl Presenter {
             DeleteMode::RecordAndFiles => 1,
             DeleteMode::Files => 2,
         };
+        w.set_delete_keeps(self.settings.borrow().keep_deleted);
         w.invoke_open_delete(i32::try_from(ids.len()).unwrap_or(i32::MAX), mode);
         self.state.borrow_mut().pending = ids;
     }
@@ -630,6 +631,10 @@ impl Presenter {
     }
 
     fn row_menu(self: &Rc<Self>, id: DownloadId, action: &str) {
+        if self.state.borrow().filter.status == StatusFilter::Deleted {
+            self.deleted_menu(id, action);
+            return;
+        }
         let Some(d) = self.download(id) else { return };
         match action {
             "open" => {
@@ -650,6 +655,47 @@ impl Presenter {
             "select" => self.toggle(id),
             "delete" => self.ask_delete(vec![id]),
             _ => {}
+        }
+    }
+
+    fn deleted_menu(&self, id: DownloadId, action: &str) {
+        let Some(d) = self.state.borrow().deleted.iter().find(|d| d.id == id).cloned() else {
+            return;
+        };
+        match action {
+            "restore" => self.restore(vec![id]),
+            "again" => {
+                let service = self.service.clone();
+                self.rt.spawn(async move { service.download_again(&[id]).await });
+            }
+            "copy" => crate::clipboard::set_text(&d.url),
+            "source" => {
+                if let Some(page) = &d.options.referer {
+                    crate::platform::open_url(page);
+                }
+            }
+            "folder" => {
+                if let Some(path) = Self::file_path(&d) {
+                    show_in_folder(&path);
+                }
+            }
+            "select" => self.toggle(id),
+            "purge" => self.ask_purge(vec![id]),
+            _ => {}
+        }
+    }
+
+    fn ask_purge(&self, ids: Vec<DownloadId>) {
+        let Some(w) = self.window() else { return };
+        w.set_purge_count(i32::try_from(ids.len()).unwrap_or(i32::MAX));
+        self.state.borrow_mut().pending = ids;
+    }
+
+    fn ask_empty(&self) {
+        let Some(w) = self.window() else { return };
+        let count = self.state.borrow().deleted.len();
+        if count > 0 {
+            w.set_empty_count(i32::try_from(count).unwrap_or(i32::MAX));
         }
     }
 
@@ -713,6 +759,11 @@ impl Presenter {
                 }
                 "restart" => p.ask_restart(ids),
                 "delete" => p.ask_delete(ids),
+                "restore" => {
+                    p.restore(ids);
+                    p.clear_selection();
+                }
+                "purge" => p.ask_purge(ids),
                 _ => {}
             }
         });
@@ -785,6 +836,16 @@ impl Presenter {
             let service = p.service.clone();
             p.rt.spawn(async move { service.restart(&ids).await });
         });
+        bind!(w, on, on_purge_confirmed, |p| {
+            let ids = p.take_pending();
+            p.clear_selection();
+            p.service.purge(&ids);
+        });
+        bind!(w, on, on_empty_confirmed, |p| {
+            p.clear_selection();
+            p.service.empty_deleted();
+        });
+        bind!(w, on, on_empty_deleted, |p| p.ask_empty());
         bind!(w, on, on_pause_confirmed, |p| {
             let ids = p.take_pending();
             p.service.pause(&ids);

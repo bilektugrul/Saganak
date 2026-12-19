@@ -178,7 +178,6 @@ fn renders_the_main_window() {
     );
     save(&window, "list-light.png", 1180, 760);
     render_compact(&app, &window);
-    render_deleted(&app, &window, en);
     render_details(&app, &window);
     render_stream(&app, &window);
     render_stats(&app, &window);
@@ -220,6 +219,17 @@ fn render_deleted(app: &AppWindow, window: &MinimalSoftwareWindow, units: Durati
     app.set_deleted_count(3);
     app.set_status_filter(5);
     save(window, "list-deleted.png", 1180, 760);
+    app.set_purge_count(2);
+    save(window, "deleted-purge.png", 1180, 760);
+    app.set_purge_count(0);
+    app.set_empty_count(3);
+    save(window, "deleted-empty.png", 1180, 760);
+    app.set_empty_count(0);
+    app.set_delete_keeps(true);
+    app.invoke_open_delete(1, 0);
+    save(window, "delete-keeps.png", 1180, 760);
+    app.set_delete_count(0);
+    app.set_delete_keeps(false);
     app.set_rows(ModelRc::new(VecModel::from(Vec::<crate::DownloadRow>::new())));
     app.set_deleted_count(0);
     save(window, "list-deleted-empty.png", 1180, 760);
@@ -244,6 +254,16 @@ fn render_compact(app: &AppWindow, window: &MinimalSoftwareWindow) {
     apply_settings(app, &compact(true));
     save(window, "list-compact.png", 1180, 760);
     apply_settings(app, &compact(false));
+    render_deleted(
+        app,
+        window,
+        DurationUnits {
+            day: "d",
+            hour: "h",
+            minute: "m",
+            second: "s",
+        },
+    );
 }
 
 fn render_collector(app: &AppWindow, window: &MinimalSoftwareWindow) {
