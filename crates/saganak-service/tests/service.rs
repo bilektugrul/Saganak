@@ -747,6 +747,63 @@ async fn named_queues_run_on_their_own_and_the_end_action_fires_once() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn the_main_and_a_named_queue_run_side_by_side_each_within_its_limit() {
+    use saganak_domain::queues::Queue;
+    let dir = tempfile::tempdir().unwrap();
+    let server = TestServer::start(
+        sample_data(300_000),
+        Config {
+            chunk_delay: Duration::from_millis(2),
+            ..Config::default()
+        },
+    )
+    .await;
+    let app = start(dir.path(), ONLINE, |s| {
+        s.max_concurrent = 2;
+        s.queues = vec![Queue {
+            max_concurrent: 2,
+            ..Queue::new("Night")
+        }];
+    });
+    let out = dir.path().join("out");
+    let mut all: Vec<_> = (0..4)
+        .map(|i| item(&server.url(), &format!("m{i}.bin"), &out))
+        .collect();
+    all.extend((0..4).map(|i| {
+        let mut d = item(&server.url(), &format!("n{i}.bin"), &out);
+        d.queue = Some("Night".into());
+        d
+    }));
+    let ids: Vec<DownloadId> = app.service.enqueue(all).iter().map(|d| d.id).collect();
+    let night = |id: &DownloadId| app.service.download(*id).unwrap().queue.is_some();
+    let (mut peak_main, mut peak_night) = (0, 0);
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(30);
+    loop {
+        let running: Vec<DownloadId> = app.service.active_ids().borrow().iter().copied().collect();
+        let running: Vec<DownloadId> = running
+            .into_iter()
+            .filter(|id| app.service.download(*id).is_some_and(|d| d.status.is_running()))
+            .collect();
+        let n = running.iter().filter(|id| night(id)).count();
+        peak_night = peak_night.max(n);
+        peak_main = peak_main.max(running.len() - n);
+        if ids
+            .iter()
+            .all(|id| app.service.download(*id).unwrap().status == Status::Completed)
+        {
+            break;
+        }
+        assert!(tokio::time::Instant::now() < deadline, "the downloads finish");
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    assert_eq!(
+        (peak_main, peak_night),
+        (2, 2),
+        "both queues run two at a time, side by side"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn renaming_a_queue_keeps_its_downloads_and_deleting_it_frees_them() {
     use saganak_domain::queues::Queue;
     let dir = tempfile::tempdir().unwrap();
