@@ -4,6 +4,7 @@ import dev.saganak.core.ffi.FfiDownload
 import dev.saganak.core.ffi.FfiLive
 import dev.saganak.core.ffi.FfiMerge
 import dev.saganak.core.ffi.FfiOutput
+import dev.saganak.core.ffi.FfiPageSource
 import dev.saganak.core.ffi.FfiProbe
 import dev.saganak.core.ffi.FfiRequestOptions
 import dev.saganak.core.ffi.FfiSegment
@@ -16,6 +17,7 @@ import dev.saganak.core.ffi.FfiThread
 import dev.saganak.core.ffi.FfiTrack
 import dev.saganak.data.DownloadItem
 import dev.saganak.data.DownloadStatus
+import dev.saganak.data.PageChoice
 import dev.saganak.data.ErrorKind
 import dev.saganak.data.NetType
 import dev.saganak.data.OutputSpec
@@ -84,6 +86,7 @@ fun FfiDownload.toItem() = DownloadItem(
     queue = queue,
     output = output.toSpec(),
     zipPick = zipPick,
+    page = page?.let { PageChoice(it.video, it.audio, it.subtitles, it.height?.toInt(), it.vcodec) },
 )
 
 fun FfiOutput.toSpec() = OutputSpec(
@@ -149,6 +152,7 @@ fun DownloadItem.toFfi() = FfiDownload(
     queue = queue,
     output = output.toFfi(),
     zipPick = zipPick,
+    page = page?.let { FfiPageSource(it.video, it.audio, it.subtitles, it.height?.toUInt(), it.vcodec) },
 )
 
 private fun FfiSegment.toSegment() = SegmentState(start, end, position)

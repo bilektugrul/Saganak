@@ -93,6 +93,16 @@ object SettingsJson {
                 UserAgentPreset(a.text("name") ?: return@mapNotNull null, a.text("value") ?: "")
             } ?: DefaultUserAgents,
             defaultUserAgent = o.text("default_user_agent"),
+            videoMaxHeight = o.int("video_max_height", d.videoMaxHeight),
+            videoCompatible = o.bool("video_compatible", d.videoCompatible),
+            videoAudioLanguage = o.text("video_audio_language") ?: d.videoAudioLanguage,
+            videoSubtitleLanguages = o.text("video_subtitle_languages") ?: d.videoSubtitleLanguages,
+            videoAutoSubtitles = o.bool("video_auto_subtitles", d.videoAutoSubtitles),
+            videoSubtitlesBeside = o.bool("video_subtitles_beside", d.videoSubtitlesBeside),
+            ytdlpChannel = o.enum("ytdlp_channel", d.ytdlpChannel),
+            ytdlpCheck = o.enum("ytdlp_check", d.ytdlpCheck),
+            ytdlpUpdateOnFailure = o.bool("ytdlp_update_on_failure", d.ytdlpUpdateOnFailure),
+            ytdlpCheckMetered = o.bool("ytdlp_check_metered", d.ytdlpCheckMetered),
             siteRules = (o["site_rules"] as? JsonArray)?.mapNotNull { e ->
                 val r = e as? JsonObject ?: return@mapNotNull null
                 val folder = r["folder"] as? JsonObject
@@ -188,6 +198,16 @@ object SettingsJson {
         o["sort_order"] = JsonPrimitive(s.sortOrder.name)
         o["user_agents"] = JsonArray(s.userAgents.map { JsonObject(mapOf("name" to JsonPrimitive(it.name), "value" to JsonPrimitive(it.value))) })
         o["default_user_agent"] = text(s.defaultUserAgent)
+        o["video_max_height"] = JsonPrimitive(s.videoMaxHeight)
+        o["video_compatible"] = JsonPrimitive(s.videoCompatible)
+        o["video_audio_language"] = JsonPrimitive(s.videoAudioLanguage)
+        o["video_subtitle_languages"] = JsonPrimitive(s.videoSubtitleLanguages)
+        o["video_auto_subtitles"] = JsonPrimitive(s.videoAutoSubtitles)
+        o["video_subtitles_beside"] = JsonPrimitive(s.videoSubtitlesBeside)
+        o["ytdlp_channel"] = JsonPrimitive(s.ytdlpChannel.name)
+        o["ytdlp_check"] = JsonPrimitive(s.ytdlpCheck.name)
+        o["ytdlp_update_on_failure"] = JsonPrimitive(s.ytdlpUpdateOnFailure)
+        o["ytdlp_check_metered"] = JsonPrimitive(s.ytdlpCheckMetered)
         o["site_rules"] = JsonArray(s.siteRules.map(::ruleJson))
         o["queues"] = JsonArray(s.queues.map { JsonObject(mapOf("name" to JsonPrimitive(it.name), "max_concurrent" to JsonPrimitive(it.maxConcurrent), "paused" to JsonPrimitive(it.paused))) })
         return JsonObject(o).toString()

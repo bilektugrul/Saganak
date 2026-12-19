@@ -168,6 +168,33 @@ class DownloadController private constructor() : Listener, SettingsSource {
         is CoreException.Failed -> DownloadError.Network(reason)
     }
 
+    /** Reads a video page, or with [playlist] a playlist or channel, with yt-dlp. */
+    suspend fun videoPage(url: String, playlist: Boolean): VideoPage =
+        try {
+            core.videoPage(url, playlist).toPage()
+        } catch (e: CoreException) {
+            throw e.toError()
+        }
+
+    suspend fun ytdlpStatus(): HelperStatus = core.ytdlpStatus().toStatus()
+
+    /** Installs or updates Sağanak's own yt-dlp; the version installed. */
+    suspend fun installYtdlp(): String? =
+        try {
+            core.installYtdlp()
+        } catch (e: CoreException) {
+            throw e.toError()
+        }
+
+    suspend fun checkYtdlp(): String? =
+        try {
+            core.checkYtdlp()
+        } catch (e: CoreException) {
+            throw e.toError()
+        }
+
+    fun uninstallYtdlp() = runCatching { core.uninstallYtdlp() }.isSuccess
+
     suspend fun probe(url: String, item: DownloadItem): ProbeResult =
         try {
             core.probe(url, item.options.toFfi()).toProbe(url)

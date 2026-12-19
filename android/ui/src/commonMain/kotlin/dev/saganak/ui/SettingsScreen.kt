@@ -46,6 +46,8 @@ import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.Lan
 import androidx.compose.material.icons.outlined.VpnLock
 import androidx.compose.material.icons.outlined.Security
@@ -118,7 +120,10 @@ import dev.saganak.core.DeleteMode
 import org.jetbrains.compose.resources.StringResource
 import dev.saganak.core.DnsProtocol
 import dev.saganak.core.DnsProvider
+import dev.saganak.core.HelperStatus
 import dev.saganak.data.ConflictPolicy
+import dev.saganak.data.UpdateCheck
+import dev.saganak.data.YtdlpChannel
 import dev.saganak.data.ListDensity
 import dev.saganak.data.Settings
 import dev.saganak.data.SiteRule
@@ -129,9 +134,12 @@ import dev.saganak.engine.Http
 import dev.saganak.ui.theme.Accents
 import dev.saganak.ui.theme.LocalSettings
 import kotlinx.coroutines.delay
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.Button
 
 /** The groups the settings list is divided into; categories of no group (About) come last, after a divider. */
-enum class SettingsSection { APP, DOWNLOADING, NETWORK, DEVICES, OTHER }
+enum class SettingsSection { APP, DOWNLOADING, VIDEO, NETWORK, DEVICES, OTHER }
 
 enum class SettingsCategory(val section: SettingsSection) {
     GENERAL(SettingsSection.APP),
@@ -143,7 +151,9 @@ enum class SettingsCategory(val section: SettingsSection) {
     SPEED(SettingsSection.DOWNLOADING),
     FILES(SettingsSection.DOWNLOADING),
     DELETING(SettingsSection.DOWNLOADING),
-    STREAMS(SettingsSection.DOWNLOADING),
+    STREAMS(SettingsSection.VIDEO),
+    VIDEO(SettingsSection.VIDEO),
+    YTDLP(SettingsSection.VIDEO),
     CONNECTION(SettingsSection.NETWORK),
     PROXY(SettingsSection.NETWORK),
     DNS(SettingsSection.NETWORK),
@@ -178,6 +188,15 @@ enum class SettingsCategory(val section: SettingsSection) {
             )
             DELETING -> settings.copy(deleteMode = d.deleteMode)
             STREAMS -> settings.copy(webReadyVideo = d.webReadyVideo, joinWhileDownloading = d.joinWhileDownloading)
+            VIDEO -> settings.copy(
+                videoMaxHeight = d.videoMaxHeight, videoCompatible = d.videoCompatible, videoAudioLanguage = d.videoAudioLanguage,
+                videoSubtitleLanguages = d.videoSubtitleLanguages, videoAutoSubtitles = d.videoAutoSubtitles,
+                videoSubtitlesBeside = d.videoSubtitlesBeside,
+            )
+            YTDLP -> settings.copy(
+                ytdlpChannel = d.ytdlpChannel, ytdlpCheck = d.ytdlpCheck, ytdlpUpdateOnFailure = d.ytdlpUpdateOnFailure,
+                ytdlpCheckMetered = d.ytdlpCheckMetered,
+            )
             CONNECTION -> settings.copy(
                 defaultConnections = d.defaultConnections, useHttp2 = d.useHttp2,
                 userAgents = d.userAgents, defaultUserAgent = d.defaultUserAgent,
@@ -202,6 +221,7 @@ enum class SettingsCategory(val section: SettingsSection) {
 private fun SettingsSection.titleRes() = when (this) {
     SettingsSection.APP -> Res.string.settings_section_app
     SettingsSection.DOWNLOADING -> Res.string.settings_section_downloading
+    SettingsSection.VIDEO -> Res.string.settings_section_video
     SettingsSection.NETWORK -> Res.string.settings_section_network
     SettingsSection.DEVICES -> Res.string.settings_section_devices
     SettingsSection.OTHER -> null
@@ -218,6 +238,8 @@ private fun SettingsCategory.titleRes() = when (this) {
     SettingsCategory.FILES -> Res.string.settings_files
     SettingsCategory.DELETING -> Res.string.settings_deleting
     SettingsCategory.STREAMS -> Res.string.settings_streams
+    SettingsCategory.VIDEO -> Res.string.settings_video
+    SettingsCategory.YTDLP -> Res.string.settings_ytdlp
     SettingsCategory.CONNECTION -> Res.string.settings_connection
     SettingsCategory.PROXY -> Res.string.settings_proxy
     SettingsCategory.DNS -> Res.string.settings_dns_title
@@ -240,6 +262,8 @@ private fun SettingsCategory.summaryRes() = when (this) {
     SettingsCategory.FILES -> Res.string.settings_summary_files
     SettingsCategory.DELETING -> Res.string.settings_summary_deleting
     SettingsCategory.STREAMS -> Res.string.settings_summary_streams
+    SettingsCategory.VIDEO -> Res.string.settings_summary_video
+    SettingsCategory.YTDLP -> Res.string.settings_summary_ytdlp
     SettingsCategory.CONNECTION -> Res.string.settings_summary_connection
     SettingsCategory.PROXY -> Res.string.settings_summary_proxy
     SettingsCategory.DNS -> Res.string.settings_summary_dns
@@ -261,7 +285,9 @@ private fun SettingsCategory.icon(): ImageVector = when (this) {
     SettingsCategory.SPEED -> Icons.Outlined.Speed
     SettingsCategory.FILES -> Icons.Outlined.Folder
     SettingsCategory.DELETING -> Icons.Outlined.Delete
-    SettingsCategory.STREAMS -> Icons.Outlined.Movie
+    SettingsCategory.STREAMS -> Icons.Outlined.Layers
+    SettingsCategory.VIDEO -> Icons.Outlined.Movie
+    SettingsCategory.YTDLP -> Icons.Outlined.CloudDownload
     SettingsCategory.CONNECTION -> Icons.Outlined.Lan
     SettingsCategory.PROXY -> Icons.Outlined.VpnLock
     SettingsCategory.DNS -> Icons.Outlined.Dns
@@ -411,6 +437,8 @@ fun SettingsCategoryScreen(vm: MainViewModel, category: SettingsCategory, onBack
                 SettingsCategory.FILES -> FilesSection(vm, s)
                 SettingsCategory.DELETING -> DeletingSection(s, vm::updateSettings)
                 SettingsCategory.STREAMS -> StreamsSection(s, vm::updateSettings)
+                SettingsCategory.VIDEO -> VideoPrefsSection(s, vm::updateSettings)
+                SettingsCategory.YTDLP -> YtdlpSection(vm, s)
                 SettingsCategory.CONNECTION -> ConnectionSection(s, vm::updateSettings)
                 SettingsCategory.PROXY -> {
                     ProxySection(s, vm::updateSettings)
@@ -577,6 +605,138 @@ private fun StreamsSection(s: Settings, update: Update) {
     ToggleRow(stringResource(Res.string.settings_web_ready), s.webReadyVideo, stringResource(Res.string.settings_web_ready_desc)) { v ->
         update { it.copy(webReadyVideo = v) }
     }
+}
+
+private val VideoHeights = listOf(0, 2160, 1440, 1080, 720, 480)
+
+@Composable
+private fun VideoPrefsSection(s: Settings, update: Update) {
+    Column {
+        Label(stringResource(Res.string.settings_video_height))
+        for (h in VideoHeights) {
+            val title = if (h == 0) stringResource(Res.string.settings_video_height_any) else "${h}p"
+            ChoiceRow(title, "", s.videoMaxHeight == h) { update { it.copy(videoMaxHeight = h) } }
+        }
+    }
+    ToggleRow(stringResource(Res.string.settings_video_compatible), s.videoCompatible, stringResource(Res.string.settings_video_compatible_desc)) { v ->
+        update { it.copy(videoCompatible = v) }
+    }
+    OutlinedTextField(
+        s.videoAudioLanguage, { v -> update { it.copy(videoAudioLanguage = v) } },
+        label = { Text(stringResource(Res.string.settings_video_audio_language)) },
+        supportingText = { Text(stringResource(Res.string.settings_video_language_hint)) },
+        singleLine = true, modifier = Modifier.fillMaxWidth(),
+    )
+    OutlinedTextField(
+        s.videoSubtitleLanguages, { v -> update { it.copy(videoSubtitleLanguages = v) } },
+        label = { Text(stringResource(Res.string.settings_video_subtitle_languages)) },
+        supportingText = { Text(stringResource(Res.string.settings_video_languages_hint)) },
+        singleLine = true, modifier = Modifier.fillMaxWidth(),
+    )
+    ToggleRow(stringResource(Res.string.settings_video_auto_subtitles), s.videoAutoSubtitles, stringResource(Res.string.settings_video_auto_subtitles_desc)) { v ->
+        update { it.copy(videoAutoSubtitles = v) }
+    }
+    ToggleRow(stringResource(Res.string.settings_video_subtitles_beside), s.videoSubtitlesBeside, stringResource(Res.string.settings_video_subtitles_beside_desc)) { v ->
+        update { it.copy(videoSubtitlesBeside = v) }
+    }
+}
+
+@Composable
+private fun YtdlpSection(vm: MainViewModel, s: Settings) {
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf<HelperStatus?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var reload by remember { mutableIntStateOf(0) }
+    LaunchedEffect(reload) { status = vm.ytdlpStatus() }
+    fun run(work: suspend () -> String?) {
+        scope.launch {
+            busy = true
+            message = try {
+                work()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                e.message ?: e.javaClass.simpleName
+            } finally {
+                busy = false
+            }
+            reload++
+        }
+    }
+    val st = status
+    val colors = MaterialTheme.colorScheme
+    Card(colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerHigh)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                when {
+                    st == null -> stringResource(Res.string.ytdlp_reading)
+                    !st.installed -> stringResource(Res.string.ytdlp_missing)
+                    else -> stringResource(Res.string.ytdlp_version, st.version ?: "?")
+                },
+                style = MaterialTheme.typography.titleSmall,
+            )
+            if (st?.updateAvailable == true) Text(stringResource(Res.string.ytdlp_update_available, st.latest.orEmpty()), style = MaterialTheme.typography.bodyMedium)
+            if (st != null && st.checkedAt > 0) {
+                Text(stringResource(Res.string.ytdlp_checked, java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(st.checkedAt))), style = MaterialTheme.typography.bodySmall)
+            }
+            Text(stringResource(Res.string.ytdlp_android_note), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.error) }
+            if (busy) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Text(stringResource(Res.string.ytdlp_installing), style = MaterialTheme.typography.bodyMedium)
+                }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val installText = if (st?.installed == true) Res.string.ytdlp_update else Res.string.ytdlp_install
+                    Button(onClick = { run { vm.installYtdlp(); null } }) { Text(stringResource(installText)) }
+                    OutlinedButton(onClick = { run { vm.checkYtdlp(); null } }, enabled = st?.own == true) { Text(stringResource(Res.string.ytdlp_check_now)) }
+                    if (st?.own == true) TextButton(onClick = { vm.uninstallYtdlp(); reload++ }) { Text(stringResource(Res.string.ytdlp_remove)) }
+                }
+            }
+        }
+    }
+    Column {
+        Label(stringResource(Res.string.ytdlp_channel))
+        for (c in YtdlpChannel.entries) {
+            ChoiceRow(stringResource(channelTitle(c)), stringResource(channelDesc(c)), s.ytdlpChannel == c) {
+                vm.updateSettings { it.copy(ytdlpChannel = c) }
+            }
+        }
+    }
+    Column {
+        Label(stringResource(Res.string.ytdlp_check))
+        for (c in UpdateCheck.entries) {
+            ChoiceRow(stringResource(checkTitle(c)), "", s.ytdlpCheck == c) { vm.updateSettings { it.copy(ytdlpCheck = c) } }
+        }
+    }
+    ToggleRow(stringResource(Res.string.ytdlp_update_on_failure), s.ytdlpUpdateOnFailure, stringResource(Res.string.ytdlp_update_on_failure_desc)) { v ->
+        vm.updateSettings { it.copy(ytdlpUpdateOnFailure = v) }
+    }
+    ToggleRow(stringResource(Res.string.ytdlp_check_metered), s.ytdlpCheckMetered) { v ->
+        vm.updateSettings { it.copy(ytdlpCheckMetered = v) }
+    }
+}
+
+private fun channelTitle(c: YtdlpChannel) = when (c) {
+    YtdlpChannel.STABLE -> Res.string.ytdlp_channel_stable
+    YtdlpChannel.NIGHTLY -> Res.string.ytdlp_channel_nightly
+    YtdlpChannel.MASTER -> Res.string.ytdlp_channel_master
+}
+
+private fun channelDesc(c: YtdlpChannel) = when (c) {
+    YtdlpChannel.STABLE -> Res.string.ytdlp_channel_stable_desc
+    YtdlpChannel.NIGHTLY -> Res.string.ytdlp_channel_nightly_desc
+    YtdlpChannel.MASTER -> Res.string.ytdlp_channel_master_desc
+}
+
+private fun checkTitle(c: UpdateCheck) = when (c) {
+    UpdateCheck.EVERY_START -> Res.string.ytdlp_check_start
+    UpdateCheck.DAILY -> Res.string.ytdlp_check_daily
+    UpdateCheck.WEEKLY -> Res.string.ytdlp_check_weekly
+    UpdateCheck.NEVER -> Res.string.ytdlp_check_never
 }
 
 @Composable

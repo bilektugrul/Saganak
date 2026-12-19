@@ -187,6 +187,16 @@ class MainViewModel(
 
     suspend fun listZip(url: String, options: RequestOptions): List<ZipItem> = controller.listZip(url, options)
 
+    suspend fun videoPage(url: String, playlist: Boolean) = controller.videoPage(url, playlist)
+
+    suspend fun ytdlpStatus() = controller.ytdlpStatus()
+
+    suspend fun installYtdlp() = controller.installYtdlp()
+
+    suspend fun checkYtdlp() = controller.checkYtdlp()
+
+    fun uninstallYtdlp() = controller.uninstallYtdlp()
+
     suspend fun collectLinks(url: String): List<PageLink> = controller.collectLinks(url)
 
     suspend fun diagnose(url: String, id: Long?) = controller.diagnose(url, id)

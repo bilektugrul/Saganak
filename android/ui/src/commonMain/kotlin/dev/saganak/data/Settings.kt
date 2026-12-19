@@ -56,6 +56,12 @@ val DefaultUserAgents: List<UserAgentPreset> = listOf(
     UserAgentPreset("curl", "curl/8.17.0"),
 )
 
+/** Which of yt-dlp's builds to keep. */
+enum class YtdlpChannel { STABLE, NIGHTLY, MASTER }
+
+/** How often to look for a newer helper program. */
+enum class UpdateCheck { EVERY_START, DAILY, WEEKLY, NEVER }
+
 data class Settings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
@@ -117,6 +123,18 @@ data class Settings(
     val defaultUserAgent: String? = null,
     val siteRules: List<SiteRule> = emptyList(),
     val queues: List<DownloadQueue> = emptyList(),
+    /** Video pages: the tallest quality to pick by default (0: no limit), H.264/AAC first, the preferred sound. */
+    val videoMaxHeight: Int = 0,
+    val videoCompatible: Boolean = false,
+    val videoAudioLanguage: String = "",
+    /** Subtitle languages ticked by default ("tr, en"), automatic subtitles shown, subtitles as separate files. */
+    val videoSubtitleLanguages: String = "",
+    val videoAutoSubtitles: Boolean = false,
+    val videoSubtitlesBeside: Boolean = false,
+    val ytdlpChannel: YtdlpChannel = YtdlpChannel.STABLE,
+    val ytdlpCheck: UpdateCheck = UpdateCheck.DAILY,
+    val ytdlpUpdateOnFailure: Boolean = true,
+    val ytdlpCheckMetered: Boolean = false,
 ) {
     val networkRule: NetworkRule get() = NetworkRule(avoidMetered, allowedNetworks)
 

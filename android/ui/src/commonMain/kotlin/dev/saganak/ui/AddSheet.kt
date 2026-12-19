@@ -3,7 +3,15 @@ package dev.saganak.ui
 import androidx.compose.material3.FilterChip
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
+import dev.saganak.core.DefaultListTemplate
+import dev.saganak.core.ListHeights
 import dev.saganak.core.RefreshResult
+import dev.saganak.core.VideoPage
+import dev.saganak.core.VideoSubtitle
+import dev.saganak.core.ffi.isListUrl
+import dev.saganak.core.ffi.isVideoSite
+import dev.saganak.core.listChoice
+import dev.saganak.core.listFileName
 import org.jetbrains.compose.resources.getString
 import dev.saganak.core.str
 import dev.saganak.resources.*
@@ -72,6 +80,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -117,7 +126,7 @@ import java.util.Calendar
 import java.util.Date
 
 @Stable
-class AddForm(settings: Settings, initial: AddRequest) {
+class AddForm(private val settings: Settings, initial: AddRequest) {
     var text by mutableStateOf(initial.text)
     var fileName by mutableStateOf(initial.fileName.orEmpty())
     var nameEdited by mutableStateOf(initial.fileName != null)
@@ -173,6 +182,40 @@ class AddForm(settings: Settings, initial: AddRequest) {
     var zipOn by mutableStateOf(emptySet<String>())
     var zipListing by mutableStateOf(false)
     var zipError by mutableStateOf<String?>(null)
+    /** A video page or list read with yt-dlp: the quality picked, the subtitle languages, the ticked entries. */
+    var video by mutableStateOf<VideoPage?>(null)
+    var videoPick by mutableIntStateOf(0)
+    var videoSubs by mutableStateOf(emptySet<String>())
+    var listChecked by mutableStateOf(emptySet<Int>())
+    var listQuality by mutableIntStateOf(0)
+    var listTemplate by mutableStateOf(DefaultListTemplate)
+    var needsYtdlp by mutableStateOf(false)
+    var installingYtdlp by mutableStateOf(false)
+    var ytdlpError by mutableStateOf<String?>(null)
+
+    fun visibleSubtitles(): List<VideoSubtitle> =
+        video?.subtitles.orEmpty().filter { !it.automatic || settings.videoAutoSubtitles }
+
+    fun showVideo(page: VideoPage) {
+        video = page
+        videoPick = 0
+        listChecked = page.entries.indices.filter { page.entries[it].available }.toSet()
+        val subs = visibleSubtitles()
+        videoSubs = subtitleLanguages().mapNotNull { code ->
+            subs.firstOrNull { s -> s.language.lowercase().let { it == code || it.substringBefore('-') == code } }?.language
+        }.toSet()
+        embedSubtitles = !settings.videoSubtitlesBeside
+        if (!page.isList) pickQuality(0)
+    }
+
+    fun pickQuality(index: Int) {
+        val page = video ?: return
+        videoPick = index
+        val q = page.qualities.getOrNull(index) ?: return
+        if (!nameEdited) fileName = "${FileNames.sanitize(page.title).ifBlank { "video" }}.${q.extension}"
+    }
+
+    fun subtitleLanguages() = settings.videoSubtitleLanguages.split(',', ' ', ';').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
 
     /** The entries to fetch on their own; empty when the whole archive is downloaded. */
     fun zipPick(): List<String> {
@@ -252,11 +295,21 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
         form.challenge = false
         form.acceptNoResume = false
         form.refreshFor = null
+        form.video = null
+        form.needsYtdlp = false
         if (url == null) return@LaunchedEffect
         delay(500)
         form.probing = true
         form.refreshFor = vm.expiredMatch(url)
         try {
+            if (isVideoSite(url)) {
+                if (!vm.ytdlpStatus().installed) {
+                    form.needsYtdlp = true
+                    return@LaunchedEffect
+                }
+                form.showVideo(vm.videoPage(url, isListUrl(url)))
+                return@LaunchedEffect
+            }
             val result = vm.probe(url, form.options())
             if (result.droppedReferer) form.referer = ""
             result.addedReferer?.let { form.referer = it }
@@ -312,8 +365,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
             else -> DownloadStatus.QUEUED
         }
         val dirRef = platform.resolveDirRef(form.kind, form.dirRef, settings.hideDefaultFolder)
-        val items = urls.map { url ->
-            val base = DownloadItem(
+        fun baseItem(url: String) = DownloadItem(
                 url = url,
                 fileName = FileNames.fromUrl(url)?.let { FileNames.sanitize(it) } ?: "download",
                 connections = form.connections.toInt(),
@@ -333,6 +385,9 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                 scheduledAt = if (status == DownloadStatus.SCHEDULED) form.scheduleAt else 0,
                 status = status,
             )
+        val page = form.video
+        val items = if (single && page != null) videoItems(form, page, urls.single(), ::baseItem) else urls.map { url ->
+            val base = baseItem(url)
             val p = form.probe
             val stream = form.stream
             if (single && p != null) base.copy(
@@ -431,7 +486,22 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                 }
             }
 
-            if (single) ProbeCard(form, onRetry = { probeKey++ }, onVerify = { verifying = true })
+            if (single) ProbeCard(form, onRetry = { probeKey++ }, onVerify = { verifying = true }, onInstall = {
+                scope.launch {
+                    form.installingYtdlp = true
+                    form.ytdlpError = null
+                    try {
+                        vm.installYtdlp()
+                        probeKey++
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        form.ytdlpError = e.message ?: e.javaClass.simpleName
+                    } finally {
+                        form.installingYtdlp = false
+                    }
+                }
+            })
 
             if (single) {
                 OutlinedTextField(
@@ -587,7 +657,10 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                 AdvancedOptions(form, single)
             }
 
-            val blocked = single && form.stream == null && form.probe?.resumeSupport == ResumeSupport.NOT_SUPPORTED && !form.acceptNoResume
+            val blocked = single && (
+                form.needsYtdlp || form.video?.let { it.isList && form.listChecked.isEmpty() } == true ||
+                    form.video == null && form.stream == null && form.probe?.resumeSupport == ResumeSupport.NOT_SUPPORTED && !form.acceptNoResume
+                )
             Row(Modifier.fillMaxWidth().padding(bottom = if (compact) 4.dp else 16.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 if (compact) {
                     // Desktop: scheduling and advanced options left of the button row, as in Windows dialogs.
@@ -649,7 +722,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
 }
 
 @Composable
-private fun ProbeCard(form: AddForm, onRetry: () -> Unit, onVerify: () -> Unit) {
+private fun ProbeCard(form: AddForm, onRetry: () -> Unit, onVerify: () -> Unit, onInstall: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val p = form.probe
     when {
@@ -665,6 +738,9 @@ private fun ProbeCard(form: AddForm, onRetry: () -> Unit, onVerify: () -> Unit) 
                 else TextButton(onClick = onRetry) { Text(stringResource(Res.string.action_retry)) }
             }
         }
+        form.needsYtdlp -> HelperCard(form, onInstall)
+        form.video?.isList == true -> ListCard(form.video!!, form)
+        form.video != null -> VideoCard(form.video!!, form)
         form.stream != null -> StreamCard(form.stream!!, form)
         p != null -> {
             val (container, content, icon, title, desc) = when (p.resumeSupport) {
@@ -695,6 +771,23 @@ private fun ProbeCard(form: AddForm, onRetry: () -> Unit, onVerify: () -> Unit) 
                 }
             }
         }
+    }
+}
+
+/** The downloads a video page or list makes: one for the picked quality, or one per ticked entry. */
+private fun videoItems(form: AddForm, page: VideoPage, url: String, base: (String) -> DownloadItem): List<DownloadItem> {
+    if (!page.isList) {
+        val q = page.qualities.getOrNull(form.videoPick) ?: return emptyList()
+        val name = FileNames.sanitize(form.fileName.ifBlank { "${page.title}.${q.extension}" })
+        return listOf(base(url).copy(fileName = name, userNamed = true, page = q.choice.copy(subtitles = form.videoSubs.toList())))
+    }
+    val ext = if (form.listQuality == ListHeights.size + 1) "m4a" else "mp4"
+    return page.entries.withIndex().filter { it.index in form.listChecked }.map { (i, entry) ->
+        base(entry.url).copy(
+            fileName = "${FileNames.sanitize(listFileName(form.listTemplate, page, i, entry)).ifBlank { "video" }}.$ext",
+            userNamed = true,
+            page = listChoice(form.listQuality, form.subtitleLanguages()),
+        )
     }
 }
 

@@ -82,6 +82,8 @@ data class DownloadItem(
     val output: OutputSpec = OutputSpec(),
     /** For a ZIP: the entries to fetch and unpack instead of the whole archive. */
     val zipPick: List<String> = emptyList(),
+    /** For a video page read with yt-dlp: the quality to fetch when the download starts. */
+    val page: PageChoice? = null,
 ) {
     val category: FileCategory get() = FileNames.categoryOf(fileName, mimeType)
     val segmentStates: List<SegmentState> get() = SegmentState.decodeAll(segments)
@@ -90,3 +92,15 @@ data class DownloadItem(
         if (checksumExpected.isNullOrBlank() || checksumActual == null) null
         else checksumExpected.trim().equals(checksumActual, ignoreCase = true)
 }
+
+/**
+ * A quality of a video page: its formats by id, or for a list entry (empty [video]) a height cap picked when it
+ * starts, with [vcodec] "audio" for sound alone.
+ */
+data class PageChoice(
+    val video: String,
+    val audio: List<String> = emptyList(),
+    val subtitles: List<String> = emptyList(),
+    val height: Int? = null,
+    val vcodec: String? = null,
+)
