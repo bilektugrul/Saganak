@@ -6,8 +6,12 @@ use std::path::Path;
 use std::process::Stdio;
 use std::time::Duration;
 
-use tokio::io::AsyncReadExt;
-use tokio::process::Command;
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex};
+
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
+use tokio::process::{Child, ChildStdout, Command};
+use tokio::task::JoinHandle;
 
 #[derive(Debug, thiserror::Error)]
 pub enum RunError {
@@ -86,6 +90,119 @@ where
     match tokio::time::timeout(timeout, work).await {
         Ok(result) => Ok(result?),
         Err(_) => Err(RunError::Timeout(name, timeout.as_secs())),
+    }
+}
+
+/// How much of a running program's error output [`Lines`] keeps (its end).
+const STDERR_TAIL: usize = 16 * 1024;
+
+/// A running program read line by line: the standard output as it comes, the end of the error output on the side.
+/// Dropping it ends the program and, on Windows, everything it started.
+pub struct Lines {
+    name: String,
+    child: Child,
+    #[cfg(windows)]
+    _job: Option<job::Job>,
+    out: tokio::io::Lines<BufReader<ChildStdout>>,
+    stderr: Arc<Mutex<VecDeque<u8>>>,
+    err_task: JoinHandle<()>,
+    idle: Duration,
+}
+
+/// Starts `program` with `args` and the extra environment `env`, to be read line by line; a line that doesn't come
+/// within `idle` ends the read with [`RunError::Timeout`].
+pub fn spawn_lines<I, S>(program: &Path, args: I, env: &[(&str, &str)], idle: Duration) -> Result<Lines, RunError>
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<OsStr>,
+{
+    let name = program
+        .file_name()
+        .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+    let mut command = Command::new(program);
+    command
+        .args(args)
+        .envs(env.iter().copied())
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    #[cfg(windows)]
+    command.creation_flags(0x0800_0000);
+    let mut child = command.spawn().map_err(|e| RunError::Start(name.clone(), e))?;
+    #[cfg(windows)]
+    let job = child.raw_handle().and_then(job::Job::holding);
+    let out = child
+        .stdout
+        .take()
+        .ok_or_else(|| RunError::Io(std::io::Error::other("no standard output")))?;
+    let stderr = Arc::new(Mutex::new(VecDeque::new()));
+    let tail = stderr.clone();
+    let mut err = child.stderr.take();
+    let err_task = tokio::spawn(async move {
+        let Some(err) = err.as_mut() else { return };
+        let mut buf = [0u8; 4096];
+        while let Ok(n) = err.read(&mut buf).await {
+            if n == 0 {
+                break;
+            }
+            let mut t = tail.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            t.extend(&buf[..n]);
+            let extra = t.len().saturating_sub(STDERR_TAIL);
+            t.drain(..extra);
+        }
+    });
+    Ok(Lines {
+        name,
+        child,
+        #[cfg(windows)]
+        _job: job,
+        out: BufReader::new(out).lines(),
+        stderr,
+        err_task,
+        idle,
+    })
+}
+
+impl Lines {
+    /// The next line of standard output; `None` once the program closed it.
+    pub async fn next_line(&mut self) -> Result<Option<String>, RunError> {
+        match tokio::time::timeout(self.idle, self.out.next_line()).await {
+            Ok(line) => Ok(line?),
+            Err(_) => Err(RunError::Timeout(self.name.clone(), self.idle.as_secs())),
+        }
+    }
+
+    /// Changes how long a line may take from now on.
+    pub fn set_idle(&mut self, idle: Duration) {
+        self.idle = idle;
+    }
+
+    /// The end of what the program wrote to its error output so far.
+    pub fn stderr_tail(&self) -> String {
+        let t = self.stderr.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        String::from_utf8_lossy(&t.iter().copied().collect::<Vec<u8>>()).into_owned()
+    }
+
+    /// Waits for the program to end (at most `idle`) and gives its exit code and the end of its error output.
+    pub async fn finish(mut self) -> Result<Output, RunError> {
+        let status = match tokio::time::timeout(self.idle, self.child.wait()).await {
+            Ok(status) => status?,
+            Err(_) => return Err(RunError::Timeout(self.name.clone(), self.idle.as_secs())),
+        };
+        let _ = tokio::time::timeout(Duration::from_secs(2), &mut self.err_task).await;
+        Ok(Output {
+            code: status.code(),
+            stdout: Vec::new(),
+            stderr: self.stderr_tail().into_bytes(),
+        })
+    }
+}
+
+impl Drop for Lines {
+    fn drop(&mut self) {
+        self.err_task.abort();
+        let _ = self.child.start_kill();
     }
 }
 
@@ -179,6 +296,61 @@ mod tests {
         let res = run(&which(shell), args, Duration::from_millis(500)).await;
         assert!(matches!(res, Err(RunError::Timeout(..))));
         assert!(started.elapsed() < Duration::from_secs(5));
+    }
+
+    #[tokio::test]
+    async fn reads_lines_as_they_come_and_keeps_the_error_tail() {
+        let (shell, args): (&str, Vec<&str>) = if cfg!(windows) {
+            (
+                "cmd",
+                vec![
+                    "/C",
+                    "echo one & echo oops 1>&2 & ping -n 2 127.0.0.1 >NUL & echo two & exit 4",
+                ],
+            )
+        } else {
+            ("sh", vec!["-c", "echo one; echo oops >&2; sleep 1; echo two; exit 4"])
+        };
+        let mut lines = spawn_lines(&which(shell), args, &[("X", "1")], Duration::from_secs(10)).unwrap();
+        let started = std::time::Instant::now();
+        assert_eq!(lines.next_line().await.unwrap().unwrap().trim(), "one");
+        assert!(
+            started.elapsed() < Duration::from_millis(900),
+            "the first line waited for the rest"
+        );
+        assert_eq!(lines.next_line().await.unwrap().unwrap().trim(), "two");
+        assert_eq!(lines.next_line().await.unwrap(), None);
+        let out = lines.finish().await.unwrap();
+        assert_eq!(out.code, Some(4));
+        assert!(out.stderr_text().contains("oops"));
+    }
+
+    #[tokio::test]
+    async fn keeps_only_the_end_of_a_long_error_output() {
+        let (shell, args): (&str, Vec<&str>) = if cfg!(windows) {
+            (
+                "cmd",
+                vec!["/V:ON", "/C", "for /L %i in (1,1,3000) do @echo line %i 1>&2"],
+            )
+        } else {
+            ("sh", vec!["-c", "for i in $(seq 1 3000); do echo line $i >&2; done"])
+        };
+        let mut lines = spawn_lines(&which(shell), args, &[], Duration::from_secs(30)).unwrap();
+        assert_eq!(lines.next_line().await.unwrap(), None);
+        let out = lines.finish().await.unwrap();
+        let text = out.stderr_text();
+        assert!(text.len() <= STDERR_TAIL && text.contains("line 3000") && !text.contains("line 1\r"));
+    }
+
+    #[tokio::test]
+    async fn a_quiet_program_runs_out_of_idle_time() {
+        let (shell, args): (&str, Vec<&str>) = if cfg!(windows) {
+            ("cmd", vec!["/C", "ping -n 30 127.0.0.1 >NUL"])
+        } else {
+            ("sh", vec!["-c", "sleep 30"])
+        };
+        let mut lines = spawn_lines(&which(shell), args, &[], Duration::from_millis(500)).unwrap();
+        assert!(matches!(lines.next_line().await, Err(RunError::Timeout(..))));
     }
 
     fn which(name: &str) -> std::path::PathBuf {
