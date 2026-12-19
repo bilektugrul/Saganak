@@ -53,6 +53,7 @@ pub fn seen_before_upgrade(data: &Path) -> bool {
 /// Notes `seen`, replacing the entry for the same browser. Nothing is written when the name and version are the same
 /// and it was already noted today.
 pub fn record(data: &Path, seen: &Seen) -> std::io::Result<()> {
+    static WRITES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let _guard = lock(data);
     let mut all = read(data);
     match all.iter_mut().find(|s| s.key == seen.key) {
@@ -62,7 +63,8 @@ pub fn record(data: &Path, seen: &Seen) -> std::io::Result<()> {
         Some(old) => *old = seen.clone(),
         None => all.push(seen.clone()),
     }
-    let tmp = data.join(format!("extension-seen.{}.tmp", std::process::id()));
+    let n = WRITES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let tmp = data.join(format!("extension-seen.{}.{n}.tmp", std::process::id()));
     std::fs::write(&tmp, serde_json::to_vec_pretty(&all).map_err(std::io::Error::other)?)?;
     let mut tries = 0;
     loop {
@@ -94,7 +96,13 @@ fn lock(data: &Path) -> Option<Lock> {
     for _ in 0..100 {
         match std::fs::OpenOptions::new().write(true).create_new(true).open(&file) {
             Ok(_) => return Some(Lock(file)),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+            // Windows answers "access denied" while the last holder's lock file is still being deleted.
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::AlreadyExists | std::io::ErrorKind::PermissionDenied
+                ) =>
+            {
                 // A lock left by a helper that died is ignored after a few seconds.
                 let stale = std::fs::metadata(&file)
                     .and_then(|m| m.modified())
