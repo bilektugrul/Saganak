@@ -71,6 +71,13 @@ app keeps a native Jetpack Compose interface and calls the same core through Uni
   reached or "Stop recording" is pressed; what was recorded is kept.
 - **Download from a page.** A page address finds the videos on it; the browser extension opens the same window with
   what it found on the page.
+- **Video sites (yt-dlp).** YouTube and the other sites yt-dlp knows are read with it: a list of qualities with sizes,
+  subtitles, chapters and SponsorBlock. yt-dlp is downloaded and kept up to date by the app, from the release channel
+  picked in the settings (stable, nightly or master), and can be pinned to a version.
+- **Playlists and channels.** A list is read entry by entry and shown in pages of 50 as soon as the first videos
+  arrive: search, a "this page" box, picking by number ("1-20, 45, 60-"), hiding unavailable videos and adding them
+  while the rest is still being read. The first 1,000 videos are read at once, "Load more" reads the next ones; each
+  picked video becomes its own download, named by a template such as `{number} - {title}`.
 
 ### Organising
 
@@ -213,6 +220,8 @@ node browser/release.mjs <version>      # signs and releases the Firefox extensi
 | `crates/saganak-net` | HTTP and FTP: the client (plain and browser-like), proxies, DNS with DNS-over-HTTPS, error kinds, the link probe, site handlers, ZIP listing and the connection check. |
 | `crates/saganak-engine` | One file over many connections: segments, work stealing, sources, sparse files, throttling. |
 | `crates/saganak-stream` | HLS and DASH: playlists, track choice and downloading segments. |
+| `crates/saganak-ytdlp` | yt-dlp: finding and updating it, reading video pages and playlists (the latter line by line), formats, subtitles and chapters. |
+| `crates/saganak-helpers` | Running helper programs (yt-dlp, ffmpeg) with time limits, a job that ends them with the app, and their output line by line. |
 | `crates/saganak-media` | Merging tracks with ffmpeg, and moving an MP4's index to the front. |
 | `crates/saganak-store` | Everything kept between runs, in one SQLite file with migrations. |
 | `crates/saganak-service` | The download service: queues, retries, network rules, scheduling, streams, the log, statistics, backups and updates. The apps drive it and listen to its events. |
