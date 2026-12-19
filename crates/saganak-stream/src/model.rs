@@ -136,6 +136,8 @@ pub struct Stream {
     /// Where each track (video first, then audio) starts on the original timeline once cut to a part; empty when
     /// it wasn't.
     pub offsets: Vec<f64>,
+    /// The video's named parts, written into the file.
+    pub chapters: Vec<saganak_domain::output::Chapter>,
 }
 
 impl Stream {

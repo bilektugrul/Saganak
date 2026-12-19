@@ -176,7 +176,7 @@ impl Inner {
         request.headers.extend(headers);
         let subtitles = subtitles_for(&info, &source.subtitles);
         let can_mux = self.platform.ffmpeg().is_some();
-        let stream = saganak_ytdlp::stream::build(
+        let mut stream = saganak_ytdlp::stream::build(
             &self.client(),
             video,
             &audio,
@@ -186,6 +186,9 @@ impl Inner {
             can_mux,
         )
         .await?;
+        if can_mux {
+            stream.chapters = saganak_ytdlp::stream::chapters(&info);
+        }
         Ok((stream, request))
     }
 }

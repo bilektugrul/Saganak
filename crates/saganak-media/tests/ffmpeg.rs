@@ -31,6 +31,7 @@ fn probe(ffmpeg: &Path, file: &Path) -> serde_json::Value {
             "-v",
             "error",
             "-show_streams",
+            "-show_chapters",
             "-show_format",
             "-of",
             "json",
@@ -151,14 +152,26 @@ async fn dubs_and_subtitles_are_merged_with_names_and_languages() {
         },
     ];
     let mut reports = 0;
-    mux(&ffmpeg, &video, &audio, &output, &subtitles, |_| reports += 1)
-        .await
-        .unwrap();
+    let chapter = |start_ms, title: &str| saganak_domain::output::Chapter {
+        start_ms,
+        end_ms: start_ms + 1000,
+        title: title.into(),
+    };
+    let chapters = [chapter(0, "Giriş"), chapter(1000, "Son")];
+    mux(&ffmpeg, &video, &audio, &output, &subtitles, &chapters, |_| {
+        reports += 1;
+    })
+    .await
+    .unwrap();
     assert!(reports > 0, "progress was reported");
     let info = probe(&ffmpeg, &output);
     let streams = info["streams"].as_array().unwrap();
     let kinds: Vec<&str> = streams.iter().map(|s| s["codec_type"].as_str().unwrap()).collect();
-    assert_eq!(kinds, ["video", "audio", "audio", "subtitle", "subtitle"]);
+    assert_eq!(
+        kinds,
+        ["video", "audio", "audio", "subtitle", "subtitle", "data"],
+        "data holds the chapters"
+    );
     let tag = |i: usize, key: &str| streams[i]["tags"][key].as_str().map(str::to_owned);
     assert_eq!(tag(1, "handler_name").as_deref(), Some("Original Audio"));
     assert_eq!(tag(2, "language").as_deref(), Some("tur"));
@@ -166,6 +179,14 @@ async fn dubs_and_subtitles_are_merged_with_names_and_languages() {
     assert_eq!(streams[3]["codec_name"].as_str(), Some("mov_text"));
     assert_eq!(streams[1]["disposition"]["default"].as_i64(), Some(1));
     assert_eq!(streams[2]["disposition"]["default"].as_i64(), Some(0));
+    let titles: Vec<&str> = info["chapters"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["tags"]["title"].as_str().unwrap())
+        .collect();
+    assert_eq!(titles, ["Giriş", "Son"]);
+    assert!(!output.with_extension("chapters.txt").exists());
 }
 
 #[tokio::test]
@@ -173,7 +194,7 @@ async fn a_failed_merge_reports_ffmpegs_error() {
     let Some(ffmpeg) = ffmpeg() else { return };
     let dir = tempfile::tempdir().unwrap();
     let missing = dir.path().join("missing.ts");
-    let error = mux(&ffmpeg, &missing, &[], &dir.path().join("o.mp4"), &[], |_| {})
+    let error = mux(&ffmpeg, &missing, &[], &dir.path().join("o.mp4"), &[], &[], |_| {})
         .await
         .unwrap_err();
     let text = error.to_string();

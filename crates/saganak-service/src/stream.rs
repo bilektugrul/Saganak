@@ -445,13 +445,9 @@ impl Inner {
             let job = output_job(stream, &files[0], &audio, &subtitles, &muxed);
             beside = self.convert_output(d, job, tracker).await?;
         } else {
-            let progress = Arc::clone(tracker);
-            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-            saganak_media::mux(&ffmpeg, &files[0], &audio, &muxed, &subtitles, move |p| {
-                progress.muxed((p.seconds * 1000.0) as u64, p.bytes, p.speed);
-            })
-            .await
-            .map_err(|e| DownloadError::Unknown(e.to_string()))?;
+            let chapters = (d.output.chapters != saganak_domain::output::ChapterMode::Drop).then_some(&stream.chapters);
+            let inputs = (&files[0], &audio[..], &subtitles[..]);
+            mux_tracks(&ffmpeg, inputs, &muxed, chapters.map_or(&[][..], |c| c), tracker).await?;
         }
         if web_ready {
             let (from, to, t) = (muxed.clone(), output.clone(), Arc::clone(tracker));
@@ -573,6 +569,23 @@ impl Inner {
 }
 
 /// The tracks of a downloaded stream, each with where it starts, for the output step.
+/// Puts the video, its sound tracks, subtitles and chapters into one file with ffmpeg.
+async fn mux_tracks(
+    ffmpeg: &Path,
+    (video, audio, subtitles): (&PathBuf, &[Input], &[Input]),
+    output: &Path,
+    chapters: &[saganak_domain::output::Chapter],
+    tracker: &Arc<MergeTracker>,
+) -> Result<(), DownloadError> {
+    let progress = Arc::clone(tracker);
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    saganak_media::mux(ffmpeg, video, audio, output, subtitles, chapters, move |p| {
+        progress.muxed((p.seconds * 1000.0) as u64, p.bytes, p.speed);
+    })
+    .await
+    .map_err(|e| DownloadError::Unknown(e.to_string()))
+}
+
 fn output_job(stream: &Stream, video: &Path, audio: &[Input], subtitles: &[Input], output: &Path) -> OutputJob {
     let start = |i: usize| stream.offsets.get(i).copied().unwrap_or(0.0);
     OutputJob {

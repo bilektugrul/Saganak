@@ -123,7 +123,7 @@ async fn download_and_merge(ffmpeg: &Path, stream: &Stream, dir: &Path) -> PathB
         });
     }
     let output = dir.join("film.mp4");
-    mux(ffmpeg, &files[0], &audio, &output, &subtitles, |_| {})
+    mux(ffmpeg, &files[0], &audio, &output, &subtitles, &[], |_| {})
         .await
         .unwrap();
     output

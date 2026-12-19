@@ -55,6 +55,14 @@ impl Container {
     }
 }
 
+/// A named part of a video, in milliseconds from its start.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Chapter {
+    pub start_ms: u64,
+    pub end_ms: u64,
+    pub title: String,
+}
+
 text_enum! {
     pub enum ChapterMode {
         Keep = "KEEP",

@@ -17,6 +17,20 @@ fn unusable(format: &Format, why: &str) -> DownloadError {
     }
 }
 
+/// The video's chapters in milliseconds, without empty or backwards ones.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+pub fn chapters(info: &crate::VideoInfo) -> Vec<saganak_domain::output::Chapter> {
+    info.chapters
+        .iter()
+        .filter(|c| c.end > c.start && c.start >= 0.0)
+        .map(|c| saganak_domain::output::Chapter {
+            start_ms: (c.start * 1000.0).round() as u64,
+            end_ms: (c.end * 1000.0).round() as u64,
+            title: c.title.clone(),
+        })
+        .collect()
+}
+
 /// A plain file split into byte ranges, each given its share of `duration` so a part can be cut out.
 pub fn ranged_media(url: &str, ext: &str, size: Option<u64>, duration: Option<f64>) -> Media {
     let segments = match size.filter(|&s| s > 0) {
@@ -145,6 +159,7 @@ pub async fn build(
         video_options: Vec::new(),
         can_mux,
         offsets: Vec::new(),
+        chapters: Vec::new(),
     })
 }
 

@@ -6,6 +6,8 @@ use std::process::Stdio;
 use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
 use tokio::process::Command;
 
+use saganak_domain::output::Chapter;
+
 use crate::language::iso639_2;
 
 /// A track to merge in, with the name and language players show for it.
@@ -91,6 +93,42 @@ pub fn find(explicit: Option<&Path>) -> Option<PathBuf> {
 /// The arguments (after the program) that merge `video` with `audio` and `subtitles` into an MP4 without
 /// re-encoding; subtitles become MP4 text. The first audio track is the default one.
 pub fn arguments(video: &Path, audio: &[Input], output: &Path, subtitles: &[Input]) -> Vec<OsString> {
+    arguments_with_chapters(video, audio, output, subtitles, None)
+}
+
+/// ffmpeg's metadata file naming `chapters`.
+pub fn chapters_file(chapters: &[Chapter]) -> String {
+    let escape = |t: &str| {
+        t.chars().fold(String::new(), |mut out, c| {
+            if matches!(c, '=' | ';' | '#' | '\\' | '\n') {
+                out.push('\\');
+            }
+            out.push(c);
+            out
+        })
+    };
+    chapters.iter().fold(String::from(";FFMETADATA1\n"), |mut out, c| {
+        let _ = std::fmt::Write::write_fmt(
+            &mut out,
+            format_args!(
+                "[CHAPTER]\nTIMEBASE=1/1000\nSTART={}\nEND={}\ntitle={}\n",
+                c.start_ms,
+                c.end_ms.max(c.start_ms + 1),
+                escape(&c.title)
+            ),
+        );
+        out
+    })
+}
+
+/// Like [`arguments`], taking chapters from the ffmpeg metadata file `chapters`.
+pub fn arguments_with_chapters(
+    video: &Path,
+    audio: &[Input],
+    output: &Path,
+    subtitles: &[Input],
+    chapters: Option<&Path>,
+) -> Vec<OsString> {
     let mut args: Vec<OsString> = ["-hide_banner", "-loglevel", "error", "-y", "-i"]
         .map(OsString::from)
         .into();
@@ -99,7 +137,14 @@ pub fn arguments(video: &Path, audio: &[Input], output: &Path, subtitles: &[Inpu
         args.push("-i".into());
         args.push(input.file.clone().into());
     }
+    if let Some(file) = chapters {
+        args.push("-i".into());
+        args.push(file.into());
+    }
     let mut push = |items: &[&str]| args.extend(items.iter().map(OsString::from));
+    if chapters.is_some() {
+        push(&["-map_chapters", &(1 + audio.len() + subtitles.len()).to_string()]);
+    }
     push(&["-map", "0:v"]);
     if audio.is_empty() {
         push(&["-map", "0:a?"]);
@@ -147,9 +192,22 @@ pub async fn mux(
     audio: &[Input],
     output: &Path,
     subtitles: &[Input],
+    chapters: &[Chapter],
     on_progress: impl FnMut(Progress) + Send,
 ) -> Result<(), MuxError> {
-    run(ffmpeg, arguments(video, audio, output, subtitles), on_progress).await
+    if chapters.is_empty() {
+        return run(ffmpeg, arguments(video, audio, output, subtitles), on_progress).await;
+    }
+    let file = output.with_extension("chapters.txt");
+    std::fs::write(&file, chapters_file(chapters)).map_err(MuxError::Start)?;
+    let result = run(
+        ffmpeg,
+        arguments_with_chapters(video, audio, output, subtitles, Some(&file)),
+        on_progress,
+    )
+    .await;
+    let _ = std::fs::remove_file(&file);
+    result
 }
 
 /// Runs ffmpeg with `args` (which ask for `-progress pipe:1`), passing its reports on.
@@ -215,6 +273,33 @@ mod tests {
             .map(|a| a.to_string_lossy().into_owned())
             .collect::<Vec<_>>()
             .join(" ")
+    }
+
+    #[test]
+    fn writes_chapters_into_a_metadata_file() {
+        let file = chapters_file(&[
+            Chapter {
+                start_ms: 0,
+                end_ms: 61_000,
+                title: "Giriş; a=b #1".into(),
+            },
+            Chapter {
+                start_ms: 61_000,
+                end_ms: 61_000,
+                title: "End".into(),
+            },
+        ]);
+        assert!(file.starts_with(";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=61000\n"));
+        assert!(file.contains("title=Giriş\\; a\\=b \\#1\n"));
+        assert!(file.contains("START=61000\nEND=61001\n"));
+        let args = text(&arguments_with_chapters(
+            Path::new("v.mp4"),
+            &[],
+            Path::new("o.mp4"),
+            &[],
+            Some(Path::new("c.txt")),
+        ));
+        assert!(args.contains("-i c.txt -map_chapters 1 -map 0:v"), "{args}");
     }
 
     #[test]
