@@ -1,8 +1,10 @@
-//! Introduces the native messaging host to Firefox, Chrome, Edge, Brave and Chromium: a manifest in each browser's
+//! Introduces the native messaging host to the browsers in `saganak_ipc::browsers`: a manifest in each browser's
 //! folder for them. The helper is copied into the data folder, since an AppImage's own files move on every start.
 
 use std::io;
 use std::path::{Path, PathBuf};
+
+use saganak_ipc::browsers::{BROWSERS, Browser, Family};
 
 const HOST: &str = "saganak-nmhost";
 
@@ -10,36 +12,31 @@ fn home() -> PathBuf {
     std::env::var_os("HOME").map_or_else(PathBuf::new, PathBuf::from)
 }
 
-#[cfg(target_os = "macos")]
+/// The folders each browser looks in for the host: Mozilla's one for the Firefox family, then each Chromium
+/// browser's own. A browser not always written to is skipped when its folder isn't there.
 fn folders() -> (Vec<PathBuf>, Vec<PathBuf>) {
-    let support = home().join("Library/Application Support");
-    let firefox = vec![support.join("Mozilla/NativeMessagingHosts")];
-    let chromium = [
-        "Google/Chrome",
-        "Microsoft Edge",
-        "BraveSoftware/Brave-Browser",
-        "Chromium",
-    ]
-    .iter()
-    .map(|b| support.join(b).join("NativeMessagingHosts"))
-    .collect();
-    (firefox, chromium)
-}
-
-#[cfg(not(target_os = "macos"))]
-fn folders() -> (Vec<PathBuf>, Vec<PathBuf>) {
-    let config = std::env::var_os("XDG_CONFIG_HOME").map_or_else(|| home().join(".config"), PathBuf::from);
-    let firefox = vec![home().join(".mozilla/native-messaging-hosts")];
-    let chromium = [
-        "google-chrome",
-        "microsoft-edge",
-        "BraveSoftware/Brave-Browser",
-        "chromium",
-    ]
-    .iter()
-    .map(|b| config.join(b).join("NativeMessagingHosts"))
-    .collect();
-    (firefox, chromium)
+    #[cfg(target_os = "macos")]
+    let (firefox, root, place) = {
+        let support = home().join("Library/Application Support");
+        (support.join("Mozilla/NativeMessagingHosts"), support, |b: &Browser| {
+            b.mac_support
+        })
+    };
+    #[cfg(not(target_os = "macos"))]
+    let (firefox, root, place) = {
+        let config = std::env::var_os("XDG_CONFIG_HOME").map_or_else(|| home().join(".config"), PathBuf::from);
+        (home().join(".mozilla/native-messaging-hosts"), config, |b: &Browser| {
+            b.linux_config
+        })
+    };
+    let chromium = BROWSERS
+        .iter()
+        .filter(|b| b.family == Family::Chromium)
+        .filter_map(|b| place(b).map(|p| (b, root.join(p))))
+        .filter(|(b, dir)| b.always || dir.is_dir())
+        .map(|(_, dir)| dir.join("NativeMessagingHosts"))
+        .collect();
+    (vec![firefox], chromium)
 }
 
 fn manifest(host: &Path, chromium: bool) -> String {

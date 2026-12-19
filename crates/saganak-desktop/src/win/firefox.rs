@@ -1,5 +1,6 @@
-//! Introduces the native messaging host to Firefox, Chrome, Edge, Brave and Chromium: a manifest in the data folder,
-//! named in each browser's place in the user's registry.
+//! Introduces the native messaging host to the browsers in `saganak_ipc::browsers`: a manifest in the data folder,
+//! named in each browser's place in the user's registry. The Firefox family shares Mozilla's place; Vivaldi and Opera
+//! read Chrome's.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -16,13 +17,6 @@ use super::wide;
 fn key_path() -> String {
     format!(r"Software\Mozilla\NativeMessagingHosts\{}", saganak_ipc::HOST_NAME)
 }
-
-const CHROMIUM_BROWSERS: [&str; 4] = [
-    r"Software\Google\Chrome",
-    r"Software\Microsoft\Edge",
-    r"Software\BraveSoftware\Brave-Browser",
-    r"Software\Chromium",
-];
 
 fn chromium_key_path(browser: &str) -> String {
     format!(r"{browser}\NativeMessagingHosts\{}", saganak_ipc::HOST_NAME)
@@ -86,8 +80,7 @@ pub fn registered(data: &Path) -> bool {
     };
     let chromium = data.join("native-host-chromium.json");
     names(&key_path(), &data.join("native-host.json"), &manifest(&host))
-        && CHROMIUM_BROWSERS
-            .iter()
+        && saganak_ipc::browsers::chromium_registry()
             .all(|b| names(&chromium_key_path(b), &chromium, &chromium_manifest(&host)))
 }
 
@@ -105,7 +98,7 @@ pub fn register(data: &Path) -> io::Result<()> {
     std::fs::write(&file, manifest(&host))?;
     let chromium = data.join("native-host-chromium.json");
     std::fs::write(&chromium, chromium_manifest(&host))?;
-    for browser in CHROMIUM_BROWSERS {
+    for browser in saganak_ipc::browsers::chromium_registry() {
         set_default(&chromium_key_path(browser), &chromium)?;
     }
     set_default(&key_path(), &file)

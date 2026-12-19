@@ -1,6 +1,7 @@
 //! How other programs reach the app: the browser extension through the native messaging host, later copies of the
 //! app through a named pipe or Unix socket, and the extension on another computer through the local network.
 
+pub mod browsers;
 pub mod frames;
 pub mod lan;
 pub mod message;
