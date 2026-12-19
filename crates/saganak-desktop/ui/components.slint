@@ -354,6 +354,65 @@ export component Card inherits Rectangle {
 }
 
 /// An outlined text field with a floating label, as in Material 3.
+/// A compact rounded search box: the hint stays visible while it is empty, and a button clears it.
+export component SearchField inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder;
+    callback edited(string);
+    height: 40px;
+    border-radius: 20px;
+    background: Theme.surface-container-high;
+    border-width: input.has-focus ? 2px : 0;
+    border-color: Theme.primary;
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 4px;
+        spacing: 8px;
+        Icon { size: 20px; y: (parent.height - self.height) / 2; source: Icons.search; colorize: Theme.on-surface-variant; }
+        Rectangle {
+            horizontal-stretch: 1;
+            input := TextInput {
+                width: 100%;
+                height: self.preferred-height;
+                y: (parent.height - self.height) / 2;
+                text <=> root.text;
+                accessible-label: root.placeholder;
+                color: Theme.on-surface;
+                font-size: Type.body-medium;
+                single-line: true;
+                edited => { root.edited(self.text); }
+            }
+            if root.text == "": Text {
+                width: 100%;
+                height: 100%;
+                text: root.placeholder;
+                color: Theme.on-surface-variant;
+                font-size: Type.body-medium;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+        if root.text != "": Rectangle {
+            width: 32px;
+            touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.text = "";
+                    root.edited("");
+                    input.focus();
+                }
+            }
+            Rectangle {
+                width: 28px;
+                height: 28px;
+                border-radius: 14px;
+                background: touch.has-hover ? Theme.on-surface.with-alpha(0.08) : transparent;
+                Icon { size: 18px; source: Icons.close; colorize: Theme.on-surface-variant; }
+            }
+        }
+    }
+}
+
 export component TextField inherits Rectangle {
     in property <string> label;
     in-out property <string> text;
