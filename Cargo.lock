@@ -5787,6 +5787,7 @@ dependencies = [
  "saganak-domain",
  "serde",
  "serde_json",
+ "tempfile",
  "tokio",
  "url",
  "windows-sys 0.60.2",
@@ -5833,6 +5834,7 @@ dependencies = [
  "saganak-ipc",
  "serde_json",
  "tokio",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
