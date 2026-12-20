@@ -219,6 +219,8 @@ export component AppWindow inherits Window {
     callback list-step(int, int, bool, bool);
     callback row-activated(int);
     callback row-right-clicked(int);
+    callback list-key(string);
+    callback window-key(string);
     public function ensure-row-visible(row: int) { pane.ensure-row-visible(row); }
     callback primary-action(int);
     callback row-menu(int, string);
@@ -296,6 +298,19 @@ export component AppWindow inherits Window {
                 }
                 return accept;
             }
+            if (e.modifiers.control) {
+                let k = e.text.to-lowercase();
+                if (k == "1" || k == "2" || k == "3" || k == "4") { root.section = k.to-float() - 1; return accept; }
+                if (e.text == Key.Tab) { root.section = mod(root.section + (e.modifiers.shift ? 3 : 1), 4); return accept; }
+                if (k == ",") { root.section = 3; return accept; }
+                if (k == "=" || k == "+") { root.window-key("zoom-in"); return accept; }
+                if (k == "-") { root.window-key("zoom-out"); return accept; }
+                if (k == "0") { root.window-key("zoom-reset"); return accept; }
+                if (k == "w") { root.window-key("hide"); return accept; }
+                if (k == "q") { root.window-key("quit"); return accept; }
+                if (e.modifiers.shift && k == "p") { root.window-key("pause-all"); return accept; }
+                if (e.modifiers.shift && k == "r") { root.window-key("resume-all"); return accept; }
+            }
             if (root.section != 0) { return reject; }
             if (e.text == Key.UpArrow || e.text == Key.DownArrow) {
                 pane.focus-list();
@@ -305,7 +320,7 @@ export component AppWindow inherits Window {
             if (e.text == Key.Escape && pane.searching && root.selected-count == 0) { pane.close-search(); return accept; }
             if (e.modifiers.control && (e.text == "v" || e.text == "V")) { root.paste-shortcut(); return accept; }
             if (e.modifiers.control && (e.text == "a" || e.text == "A")) { root.select-all(); return accept; }
-            if (e.text == Key.Delete && root.selected-count > 0) { root.selection-action("delete"); return accept; }
+            if (e.text == Key.Delete && root.selected-count > 0) { root.list-key(e.modifiers.shift ? "delete-files" : "delete"); return accept; }
             if (e.text == Key.Escape && root.selected-count > 0) { root.clear-selection(); return accept; }
             reject
         }
@@ -368,6 +383,7 @@ export component AppWindow inherits Window {
                     list-step(kind, page, shift, ctrl) => { root.list-step(kind, page, shift, ctrl); }
                     row-activated(id) => { root.row-activated(id); }
                     row-right-clicked(id) => { root.row-right-clicked(id); }
+                    list-key(action) => { root.list-key(action); }
                     paste => { root.paste-shortcut(); }
                     primary-action(id) => { root.primary-action(id); }
                     row-menu(id, action) => {

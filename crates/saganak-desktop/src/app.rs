@@ -30,6 +30,7 @@ pub mod queues_page;
 mod remote_server;
 pub mod settings_page;
 pub mod settings_search;
+mod shortcuts;
 pub mod site_rules_page;
 pub mod stats;
 pub mod streams;
@@ -581,8 +582,13 @@ impl Presenter {
     }
 
     fn ask_delete(&self, ids: Vec<DownloadId>) {
+        self.ask_delete_as(ids, None);
+    }
+
+    /// Asks before deleting, with `mode` chosen in the dialog, or the usual one from the settings.
+    fn ask_delete_as(&self, ids: Vec<DownloadId>, mode: Option<DeleteMode>) {
         let Some(w) = self.window() else { return };
-        let mode = match self.settings.borrow().delete_mode {
+        let mode = match mode.unwrap_or(self.settings.borrow().delete_mode) {
             DeleteMode::Record => 0,
             DeleteMode::RecordAndFiles => 1,
             DeleteMode::Files => 2,
@@ -644,6 +650,23 @@ impl Presenter {
                 s.pick(order, id, Pick::Only);
             }
         });
+    }
+
+    fn copy_links(&self, ids: &[DownloadId]) {
+        let s = self.state.borrow();
+        let source = if s.filter.status == StatusFilter::Deleted {
+            &s.deleted
+        } else {
+            &s.items
+        };
+        let links: Vec<&str> = ids
+            .iter()
+            .filter_map(|id| source.iter().find(|d| d.id == *id))
+            .map(|d| d.url.as_str())
+            .collect();
+        if !links.is_empty() {
+            crate::clipboard::set_text(&links.join("\n"));
+        }
     }
 
     fn toggle(&self, id: DownloadId) {
@@ -830,6 +853,8 @@ impl Presenter {
         bind!(w, on, on_row_activated, |p, id: i32| p.row_activated(id_of(id)));
         bind!(w, on, on_row_right_clicked, |p, id: i32| p.row_right_clicked(id_of(id)));
         bind!(w, on, on_snack_clicked, |p| p.undo_delete());
+        bind!(w, on, on_list_key, |p, action: SharedString| p.list_key(&action));
+        bind!(w, on, on_window_key, |p, action: SharedString| p.window_key(&action));
         bind!(w, on, on_clear_selection, |p| p.clear_selection());
     }
 
@@ -858,20 +883,7 @@ impl Presenter {
             match action.as_str() {
                 "resume" => p.resume(&ids),
                 "pause" => p.pause(&ids),
-                "copy" => {
-                    let s = p.state.borrow();
-                    let source = if s.filter.status == StatusFilter::Deleted {
-                        &s.deleted
-                    } else {
-                        &s.items
-                    };
-                    let links: Vec<&str> = ids
-                        .iter()
-                        .filter_map(|id| source.iter().find(|d| d.id == *id))
-                        .map(|d| d.url.as_str())
-                        .collect();
-                    crate::clipboard::set_text(&links.join("\n"));
-                }
+                "copy" => p.copy_links(&ids),
                 "restart" => p.ask_restart(ids),
                 "delete" => p.ask_delete(ids),
                 "restore" => {

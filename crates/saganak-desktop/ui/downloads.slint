@@ -357,6 +357,7 @@ export component DownloadsPane inherits Rectangle {
     callback select-all();
     /// A list key: 0 up, 1 down, 2 page up, 3 page down, 4 home, 5 end, 6 toggle the focused one.
     callback list-step(int, int, bool, bool);
+    callback list-key(string);
     callback clear-selection();
     callback selection-action(string);
     callback set-category(int);
@@ -644,6 +645,18 @@ export component DownloadsPane inherits Rectangle {
                 if (e.text == Key.Home) { root.list-step(4, page, e.modifiers.shift, e.modifiers.control); return accept; }
                 if (e.text == Key.End) { root.list-step(5, page, e.modifiers.shift, e.modifiers.control); return accept; }
                 if (e.text == " " && e.modifiers.control) { root.list-step(6, page, false, true); return accept; }
+                if (e.text == " ") { root.list-key("toggle"); return accept; }
+                if (e.text == Key.Return) { root.list-key(e.modifiers.alt ? "details" : "activate"); return accept; }
+                if (e.text == Key.Delete) { root.list-key(e.modifiers.shift ? "delete-files" : "delete"); return accept; }
+                if (e.modifiers.control && !e.modifiers.shift) {
+                    let k = e.text.to-lowercase();
+                    if (k == "c") { root.list-key("copy"); return accept; }
+                    if (k == "z") { root.list-key("undo"); return accept; }
+                    if (k == "p") { root.list-key("pause"); return accept; }
+                    if (k == "r") { root.list-key("resume"); return accept; }
+                    if (k == "o") { root.list-key("open"); return accept; }
+                }
+                if (e.modifiers.control && e.modifiers.shift && e.text.to-lowercase() == "o") { root.list-key("folder"); return accept; }
                 reject
             }
             TouchArea {

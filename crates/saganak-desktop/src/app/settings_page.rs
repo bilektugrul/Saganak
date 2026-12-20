@@ -19,7 +19,7 @@ const THEMES: [ThemeMode; 4] = [ThemeMode::System, ThemeMode::Light, ThemeMode::
 const DELETE_MODES: [DeleteMode; 3] = [DeleteMode::Record, DeleteMode::RecordAndFiles, DeleteMode::Files];
 const LANGUAGES: [Option<&str>; 3] = [None, Some("tr"), Some("en")];
 const PROXY_MODES: [ProxyMode; 4] = [ProxyMode::System, ProxyMode::Direct, ProxyMode::Manual, ProxyMode::Pac];
-const SCALES: [u16; 6] = [80, 90, 100, 110, 125, 150];
+use super::shortcuts::SCALES;
 const DELETED_DAYS: [u16; 4] = [0, 7, 30, 90];
 const COLUMNS: [(&str, ListColumn); 5] = [
     ("col-size", ListColumn::Size),

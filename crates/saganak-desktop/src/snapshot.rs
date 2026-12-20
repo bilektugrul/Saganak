@@ -447,6 +447,10 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.on_add(move |_| log.borrow_mut().push("add"));
     let log = Rc::clone(&calls);
     app.on_selection_action(move |a| log.borrow_mut().push(if a == "delete" { "delete" } else { "other" }));
+    let log = Rc::clone(&calls);
+    app.on_list_key(move |a| log.borrow_mut().push(if a == "delete" { "delete" } else { "other" }));
+    let log = Rc::clone(&calls);
+    app.on_window_key(move |a| log.borrow_mut().push(if a == "zoom-in" { "zoom-in" } else { "window" }));
     app.set_adding(false);
     app.set_selected_count(1);
     app.set_section(3);
@@ -469,6 +473,16 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     chord(window, &[Key::Control], "a");
     assert!(calls.borrow().is_empty(), "dialog: {:?}", calls.borrow());
     app.set_delete_count(0);
+    settle(window, 50);
+    app.invoke_restore_focus();
+    chord(window, &[Key::Control], "2");
+    assert_eq!(app.get_section(), 1, "Ctrl+2 opens Statistics");
+    chord(window, &[Key::Control], ",");
+    assert_eq!(app.get_section(), 3);
+    chord(window, &[Key::Control], "=");
+    assert_eq!(*calls.borrow(), ["zoom-in"]);
+    calls.borrow_mut().clear();
+    app.set_section(0);
     settle(window, 50);
     check_list_input(app, window);
     settle(window, 50);
