@@ -138,11 +138,12 @@
     <td width="50%"><img src=".github/screenshots/statistics.png" alt="Statistics"><br><sub><b>Statistics</b> by day, site and category.</sub></td>
   </tr>
   <tr>
+    <td width="50%" align="center"><img src=".github/screenshots/video.png" alt="A YouTube video in the add window" width="360"><br><sub><b>Video pages.</b> Quality with sizes, subtitles and chapters, read with yt-dlp.</sub></td>
     <td width="50%" align="center"><img src=".github/screenshots/playlist.png" alt="A channel opened in the add window" width="360"><br><sub><b>Playlists and channels</b> in pages, picked by number or all at once.</sub></td>
-    <td width="50%"><sub>The screenshots are rendered by the desktop app's snapshot tests from test data. Apart from the
-    download list they show the Turkish interface.</sub></td>
   </tr>
 </table>
+
+<sub>The screenshots are drawn by the desktop app's snapshot tests from test data.</sub>
 
 ## Download
 
@@ -167,7 +168,7 @@ downloads, put a "Download with Sağanak" button over media with a menu of quali
 scan linked pages, and send a pasted link with the browser's cookies for it. If the app is closed it is started; if
 it isn't installed, the browser downloads the files itself.
 
-- **Firefox:** install the signed `saganak-<version>.xpi` from an `ext-v` release. It updates itself from this
+- **Firefox 128 or newer:** install the signed `saganak-<version>.xpi` from an `ext-v` release. It updates itself from this
   repository. See [browser/firefox](browser/firefox/README.md).
 - **Chrome, Edge, Brave (Chrome 116 or newer):** unpack `saganak-chromium-<version>.zip`, open
   `chrome://extensions`, turn on developer mode and choose "Load unpacked". It isn't in the Chrome Web Store yet, so
@@ -268,8 +269,9 @@ node browser/release.mjs <version>      # new version, Mozilla signing, the Chro
 `cargo test --workspace` runs everything against real local servers from `saganak-testkit`: segmented and resumed
 downloads, servers that drop connections or limit requests, sources serving different files, HLS and DASH streams,
 proxies, the store's migrations and the service end to end. `cargo test -p saganak-desktop` renders the desktop
-screens without a window to `target/snapshots/`. Tests that need the internet are marked `#[ignore]` and run with
-`--include-ignored`.
+screens without a window to `target/snapshots/`; with `SAGANAK_SNAPSHOT_LANG=en` they are drawn in English to
+`target/snapshots-en/`, where the screenshots above come from. Tests that need the internet are marked `#[ignore]`
+and run with `--include-ignored`.
 
 `python scripts/third_party.py` regenerates the list of libraries and licenses shown under About.
 
