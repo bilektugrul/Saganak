@@ -258,11 +258,23 @@ impl Presenter {
             ..LogFilter::default()
         };
         let header = vec![format!("Sağanak {} · {}", env!("CARGO_PKG_VERSION"), os_name())];
+        let name = format!("saganak-log-{}.txt", jiff::Zoned::now().strftime("%Y%m%d-%H%M%S"));
+        let Some(target) = rfd::FileDialog::new()
+            .set_file_name(&name)
+            .add_filter("Text", &["txt"])
+            .save_file()
+        else {
+            return;
+        };
         let dir = crate::platform::data_dir().join("exports");
         let service = self.service.clone();
         self.rt.spawn_blocking(move || {
-            if let Ok(path) = service.logger().export(&filter, &header, &dir) {
-                crate::platform::show_in_folder(&path);
+            let Ok(made) = service.logger().export(&filter, &header, &dir) else { return };
+            if std::fs::copy(&made, &target).is_ok() {
+                let _ = std::fs::remove_file(&made);
+                crate::platform::show_in_folder(&target);
+            } else {
+                crate::platform::show_in_folder(&made);
             }
         });
     }

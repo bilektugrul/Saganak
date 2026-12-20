@@ -3931,3 +3931,7 @@ msgstr "Silinenler"
 msgctxt "FilterSidebar"
 msgid "Categories"
 msgstr "Kategoriler"
+
+msgctxt "LogPane"
+msgid "Export…"
+msgstr "Dışa aktar…"

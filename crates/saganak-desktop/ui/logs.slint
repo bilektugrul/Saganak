@@ -176,7 +176,7 @@ export component LogPane inherits Rectangle {
                     if (!LogState.searching) { LogState.search-edited(""); }
                 }
             }
-            IconButton { y: (64px - self.height) / 2; icon: Icons.share; tooltip: @tr("Share"); clicked => { LogState.export(); } }
+            IconButton { y: (64px - self.height) / 2; icon: Icons.share; tooltip: @tr("Export…"); clicked => { LogState.export(); } }
             more := IconButton { y: (64px - self.height) / 2; icon: Icons.more-vert; tooltip: @tr("More"); clicked => { log-menu.show(); } }
         }
         if LogState.searching: HorizontalLayout {
