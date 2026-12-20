@@ -269,7 +269,9 @@ impl Presenter {
         let dir = crate::platform::data_dir().join("exports");
         let service = self.service.clone();
         self.rt.spawn_blocking(move || {
-            let Ok(made) = service.logger().export(&filter, &header, &dir) else { return };
+            let Ok(made) = service.logger().export(&filter, &header, &dir) else {
+                return;
+            };
             if std::fs::copy(&made, &target).is_ok() {
                 let _ = std::fs::remove_file(&made);
                 crate::platform::show_in_folder(&target);

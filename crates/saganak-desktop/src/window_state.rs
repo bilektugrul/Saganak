@@ -109,6 +109,10 @@ const LAYOUT_KEY: &str = "desktop.layout";
 pub struct Layout {
     pub list_width: f32,
     pub details_open: bool,
+    /// The section, status filter and category filter shown when the app was closed.
+    pub section: i32,
+    pub status_filter: i32,
+    pub category_filter: i32,
 }
 
 impl Default for Layout {
@@ -116,6 +120,9 @@ impl Default for Layout {
         Self {
             list_width: 0.0,
             details_open: true,
+            section: 0,
+            status_filter: 0,
+            category_filter: -1,
         }
     }
 }
@@ -131,12 +138,22 @@ pub fn install_layout(window: &crate::AppWindow, db: std::sync::Arc<saganak_stor
         .unwrap_or_default();
     window.set_list_width(layout.list_width.max(0.0));
     window.set_details_open(layout.details_open);
+    window.set_section(layout.section.clamp(0, 3));
+    if layout.status_filter != 0 {
+        window.invoke_set_status(layout.status_filter);
+    }
+    if layout.category_filter >= 0 {
+        window.invoke_set_category(layout.category_filter);
+    }
     let weak = window.as_weak();
     window.on_layout_changed(move || {
         let Some(w) = weak.upgrade() else { return };
         let layout = Layout {
             list_width: w.get_list_width(),
             details_open: w.get_details_open(),
+            section: w.get_section(),
+            status_filter: w.get_status_filter(),
+            category_filter: w.get_category_filter(),
         };
         if let Ok(text) = serde_json::to_string(&layout) {
             let _ = db.values().set(LAYOUT_KEY, &text);

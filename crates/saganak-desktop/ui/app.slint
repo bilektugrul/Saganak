@@ -211,6 +211,9 @@ export component AppWindow inherits Window {
     callback snack-clicked();
     in property <int> category-filter: -1;
     in property <int> status-filter: 0;
+    changed status-filter => { root.layout-changed(); }
+    changed category-filter => { root.layout-changed(); }
+    changed section => { root.layout-changed(); }
     in property <bool> show-deleted;
     in property <bool> keep-deleted;
     in property <int> deleted-count;
