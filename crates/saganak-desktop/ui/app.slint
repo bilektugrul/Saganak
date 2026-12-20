@@ -1,7 +1,7 @@
 import { Palette } from "std-widgets.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, Button, ButtonKind, Divider } from "components.slint";
+import { Icon, Button, ButtonKind, Divider, DialogFrame } from "components.slint";
 import { DownloadsPane, DownloadRow, Labels } from "downloads.slint";
 import { AddDialog, AddState, Pick, ListRow, ListNav, ScheduleDialog } from "add.slint";
 import { DetailPane, DetailState, PartRow, RefreshDialog, LimitsDialog, MirrorsDialog, ChecksumDialog } from "detail.slint";
@@ -64,19 +64,16 @@ export struct DeleteChoice {
 }
 
 /// A modal dialog drawn over a scrim.
-component Dialog inherits Rectangle {
-    width: 100%;
-    height: 100%;
+component Dialog inherits DialogFrame {
+    can-accept: true;
+    cancel => { root.dismiss(); }
+    accept => { root.confirm(); }
     in property <image> icon;
     in property <string> title;
     in property <string> confirm-text;
     in property <string> dismiss-text: @tr("Cancel");
     callback confirm();
     callback dismiss();
-    background: #00000052;
-    TouchArea {
-        clicked => { root.dismiss(); }
-    }
     Rectangle {
         width: min(560px, max(280px, root.width - 96px));
         height: body.preferred-height;
@@ -105,7 +102,7 @@ component Dialog inherits Rectangle {
                 alignment: end;
                 spacing: 8px;
                 Button { text: root.dismiss-text; clicked => { root.dismiss(); } }
-                Button { text: root.confirm-text; clicked => { root.confirm(); } }
+                Button { kind: ButtonKind.filled; text: root.confirm-text; clicked => { root.confirm(); } }
             }
         }
     }
@@ -139,8 +136,17 @@ export component AppWindow inherits Window {
         root.section-changed();
         root.restore-focus();
     }
+    // The closed dialog had the focus and is removed after this runs, so the focus comes back a frame later.
     changed modal-open => {
         if (!root.modal-open) {
+            focus-later.running = true;
+        }
+    }
+    focus-later := Timer {
+        interval: 1ms;
+        running: false;
+        triggered => {
+            self.running = false;
             root.restore-focus();
         }
     }
@@ -267,7 +273,6 @@ export component AppWindow inherits Window {
     forward-focus: keys;
     keys := FocusScope {
         key-pressed(e) => {
-            if (e.text == Key.Escape && root.adding) { AddState.cancel(); return accept; }
             if (root.modal-open) { return reject; }
             if (e.modifiers.control && (e.text == "n" || e.text == "N")) { root.add(""); return accept; }
             if (e.modifiers.control && (e.text == "f" || e.text == "F" || e.text == "e" || e.text == "E")) {
@@ -440,9 +445,8 @@ export component AppWindow inherits Window {
         apply => { root.mirrors-apply(); }
         dismissed => { root.editing-mirrors = false; }
     }
-    if root.ending > 0: Rectangle {
-        background: #00000052;
-        TouchArea { }
+    if root.ending > 0: DialogFrame {
+        cancel => { root.ending-cancel(); }
         Rectangle {
             width: 420px;
             height: ending-col.preferred-height;

@@ -1,7 +1,7 @@
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
 import { ListView } from "std-widgets.slint";
-import { Icon, IconButton, Button, ButtonKind, TextField, CheckRow, Slider, Dropdown, Spinner, Segmented, LinearProgress } from "components.slint";
+import { Icon, DialogFrame, IconButton, Button, ButtonKind, TextField, CheckRow, Slider, Dropdown, Spinner, Segmented, LinearProgress } from "components.slint";
 
 /// One audio track or subtitle the user can tick.
 export struct Pick {
@@ -905,13 +905,15 @@ component Advanced inherits VerticalLayout {
 }
 
 /// The add form as a centred window over a scrim.
-export component AddDialog inherits Rectangle {
+export component AddDialog inherits DialogFrame {
+    cancel => { AddState.cancel(); }
+    can-accept: AddState.link-count > 0 && !root.blocked;
+    ctrl-accept: true;
+    accept => { AddState.submit(); }
     width: 100%;
     height: 100%;
     property <bool> blocked: AddState.link-count == 1 && ((AddState.probe-state == 3 && AddState.resume == 1 && !AddState.accept-no-resume) || AddState.probe-state == 6
         || (AddState.video-link && AddState.probe-state <= 1));
-    background: #00000052;
-    TouchArea { }
     panel := Rectangle {
         width: min(600px, root.width * 0.92);
         height: min(body.preferred-height + footer.preferred-height + 56px, root.height - 48px, 760px);
@@ -1152,7 +1154,8 @@ export component AddDialog inherits Rectangle {
 }
 
 /// Picks a start time: date and time fields.
-export component ScheduleDialog inherits Rectangle {
+export component ScheduleDialog inherits DialogFrame {
+    cancel => { root.dismissed(); }
     width: 100%;
     height: 100%;
     in-out property <string> date;
@@ -1161,8 +1164,6 @@ export component ScheduleDialog inherits Rectangle {
     callback picked();
     callback cleared();
     callback dismissed();
-    background: #00000052;
-    TouchArea { clicked => { root.dismissed(); } }
     Rectangle {
         width: 360px;
         height: inner.preferred-height;

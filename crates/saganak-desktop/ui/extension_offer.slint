@@ -1,6 +1,6 @@
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, Button, ButtonKind, CheckRow, Spinner } from "components.slint";
+import { Icon, DialogFrame, Button, ButtonKind, CheckRow, Spinner } from "components.slint";
 
 /// One browser in the extension offer and on the settings page; `state` 0 connected, 1 outdated, 2 missing,
 /// 3 needs repair.
@@ -129,11 +129,10 @@ component Step inherits HorizontalLayout {
 }
 
 /// Offered at start while no browser has the extension, and from the settings page.
-export component ExtensionOffer inherits Rectangle {
+export component ExtensionOffer inherits DialogFrame {
+    cancel => { ExtensionState.not-now(); }
     width: 100%;
     height: 100%;
-    background: #00000052;
-    TouchArea { }
     Rectangle {
         width: min(parent.width - 48px, 560px);
         height: min(parent.height - 48px, inner.preferred-height);

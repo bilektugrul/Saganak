@@ -1,7 +1,7 @@
 import { ListView } from "std-widgets.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, Button, ButtonKind, FilterChip, TextField, CheckRow, Spinner } from "components.slint";
+import { Icon, DialogFrame, Button, ButtonKind, FilterChip, TextField, CheckRow, Spinner } from "components.slint";
 
 export struct CollectedLink {
     name: string,
@@ -37,11 +37,10 @@ component CategoryChip inherits FilterChip {
     clicked => { CollectorState.pick-category(index); }
 }
 
-export component CollectorDialog inherits Rectangle {
+export component CollectorDialog inherits DialogFrame {
+    cancel => { CollectorState.open = false; }
     width: 100%;
     height: 100%;
-    background: #00000052;
-    TouchArea { clicked => { CollectorState.open = false; } }
     Rectangle {
         width: min(parent.width - 48px, 720px);
         height: min(parent.height - 48px, inner.preferred-height);

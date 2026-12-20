@@ -1,6 +1,6 @@
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, IconButton, Button, ButtonKind, SegmentMap, SegmentBar, LinearProgress, Divider, TextField, Slider } from "components.slint";
+import { Icon, DialogFrame, IconButton, Button, ButtonKind, SegmentMap, SegmentBar, LinearProgress, Divider, TextField, Slider } from "components.slint";
 import { Labels } from "downloads.slint";
 import { LogRow, LogEntryItem } from "logs.slint";
 
@@ -771,7 +771,8 @@ export component DetailPane inherits Rectangle {
 }
 
 /// Paste a new link to the same file.
-export component RefreshDialog inherits Rectangle {
+export component RefreshDialog inherits DialogFrame {
+    cancel => { root.dismissed(); }
     in-out property <string> url;
     in property <bool> busy;
     in property <string> message;
@@ -781,8 +782,6 @@ export component RefreshDialog inherits Rectangle {
     callback dismissed();
     width: 100%;
     height: 100%;
-    background: #00000052;
-    TouchArea { clicked => { root.dismissed(); } }
     Rectangle {
         width: min(520px, root.width - 96px);
         height: inner.preferred-height;
@@ -827,15 +826,14 @@ export component RefreshDialog inherits Rectangle {
 }
 
 /// Speed limit and connection count for one download.
-export component LimitsDialog inherits Rectangle {
+export component LimitsDialog inherits DialogFrame {
+    cancel => { root.dismissed(); }
     in-out property <string> limit;
     in-out property <int> connections;
     callback apply();
     callback dismissed();
     width: 100%;
     height: 100%;
-    background: #00000052;
-    TouchArea { clicked => { root.dismissed(); } }
     Rectangle {
         width: 420px;
         height: inner.preferred-height;
@@ -862,14 +860,13 @@ export component LimitsDialog inherits Rectangle {
     }
 }
 
-export component MirrorsDialog inherits Rectangle {
+export component MirrorsDialog inherits DialogFrame {
+    cancel => { root.dismissed(); }
     in-out property <string> text;
     callback apply();
     callback dismissed();
     width: 100%;
     height: 100%;
-    background: #00000052;
-    TouchArea { clicked => { root.dismissed(); } }
     Rectangle {
         width: min(parent.width - 48px, 560px);
         height: inner.preferred-height;
@@ -906,7 +903,8 @@ export component MirrorsDialog inherits Rectangle {
 }
 
 /// Computes the finished file's checksum and compares it.
-export component ChecksumDialog inherits Rectangle {
+export component ChecksumDialog inherits DialogFrame {
+    cancel => { root.dismissed(); }
     in property <[string]> kinds;
     in-out property <int> kind;
     in-out property <string> expected;
@@ -919,8 +917,6 @@ export component ChecksumDialog inherits Rectangle {
     callback dismissed();
     width: 100%;
     height: 100%;
-    background: #00000052;
-    TouchArea { clicked => { root.dismissed(); } }
     Rectangle {
         width: 480px;
         height: inner.preferred-height;

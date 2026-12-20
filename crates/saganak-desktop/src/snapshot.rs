@@ -242,6 +242,46 @@ fn renders_the_main_window() {
     render_extension_offer(&app, &window);
     render_add(&app, &window);
     check_root_keys(&app, &window);
+    check_dialog_keys(&app, &window);
+}
+
+/// Escape cancels a dialog and Enter confirms it; the add form downloads only with Ctrl+Enter.
+fn check_dialog_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    use slint::platform::Key;
+    let confirmed = Rc::new(std::cell::Cell::new(0));
+    let count = Rc::clone(&confirmed);
+    app.on_delete_confirmed(move |_| count.set(count.get() + 1));
+    app.set_delete_count(1);
+    settle(window, 50);
+    press(window, Key::Escape);
+    assert_eq!(app.get_delete_count(), 0);
+    assert_eq!(confirmed.get(), 0);
+    app.set_delete_count(1);
+    settle(window, 50);
+    press(window, Key::Return);
+    assert_eq!(app.get_delete_count(), 0);
+    assert_eq!(confirmed.get(), 1);
+
+    let add = app.global::<AddState>();
+    let submitted = Rc::new(std::cell::Cell::new(0));
+    let cancelled = Rc::new(std::cell::Cell::new(0));
+    let s = Rc::clone(&submitted);
+    add.on_submit(move || s.set(s.get() + 1));
+    let c = Rc::clone(&cancelled);
+    add.on_cancel(move || c.set(c.get() + 1));
+    add.set_link_count(1);
+    add.set_probe_state(0);
+    add.set_video_link(false);
+    app.set_adding(true);
+    settle(window, 100);
+    press(window, Key::Return);
+    assert_eq!(submitted.get(), 0, "plain Enter in the links field");
+    chord(window, &[Key::Control], &slint::SharedString::from(Key::Return));
+    assert_eq!(submitted.get(), 1);
+    press(window, Key::Escape);
+    assert_eq!(cancelled.get(), 1);
+    app.set_adding(false);
+    settle(window, 50);
 }
 
 fn press(window: &MinimalSoftwareWindow, key: slint::platform::Key) {
@@ -299,11 +339,12 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_delete_count(0);
     settle(window, 50);
     calls.borrow_mut().clear();
+    app.set_selected_count(0);
     app.invoke_focus_search();
     settle(window, 50);
     press(window, Key::Escape);
-    press(window, Key::Delete);
-    assert_eq!(*calls.borrow(), ["delete"], "after closing the search");
+    chord(window, &[Key::Control], "a");
+    assert_eq!(*calls.borrow(), ["select-all"], "after closing the search");
     calls.borrow_mut().clear();
     app.set_selected_count(0);
     app.invoke_focus_search();

@@ -49,6 +49,35 @@ export component IconButton inherits Rectangle {
 
 export enum ButtonKind { text, tonal, filled, outlined, danger }
 
+/// A modal dialog's scrim and keys: Escape cancels and Enter accepts, a click outside does nothing, so what was typed
+/// isn't lost.
+export component DialogFrame inherits FocusScope {
+    width: 100%;
+    height: 100%;
+    in property <bool> can-accept;
+    /// Accept only with Ctrl+Enter, for dialogs whose fields take Enter themselves.
+    in property <bool> ctrl-accept;
+    callback cancel();
+    callback accept();
+    init => { self.focus(); }
+    key-pressed(e) => {
+        if (e.text == Key.Escape) {
+            root.cancel();
+            return EventResult.accept;
+        }
+        if (e.text == Key.Return && root.can-accept && (e.modifiers.control || !root.ctrl-accept)) {
+            root.accept();
+            return EventResult.accept;
+        }
+        EventResult.reject
+    }
+    Rectangle {
+        background: #00000052;
+        TouchArea { }
+    }
+    @children
+}
+
 export component Button inherits Rectangle {
     in property <string> text;
     in property <image> icon;
