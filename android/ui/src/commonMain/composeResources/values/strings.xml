@@ -824,7 +824,7 @@
     <string name="settings_summary_regional">Speed units</string>
     <string name="settings_summary_speed">Speed limit, metered and allowed connections</string>
     <string name="settings_summary_files">Location, subfolders, name conflicts</string>
-    <string name="settings_summary_deleting">What deleting removes</string>
+    <string name="settings_summary_deleting">Default choice and the Deleted list</string>
     <string name="settings_summary_streams">Joining parts, web-ready videos</string>
     <string name="settings_summary_connection">Connections per file, HTTP/2, user agents</string>
     <string name="settings_summary_proxy">System, none or your own proxy</string>
@@ -997,4 +997,40 @@
     </plurals>
     <string name="queue_default">New downloads go to</string>
     <string name="queue_default_desc">The add window starts with this queue; downloads from the browser and the phone go straight into it.</string>
+    <string name="filter_deleted">Deleted</string>
+    <string name="action_restore">Restore</string>
+    <string name="action_delete_forever">Delete for good</string>
+    <string name="action_open_source_page">Open source page</string>
+    <string name="action_empty">Empty</string>
+    <string name="action_empty_deleted">Empty Deleted</string>
+    <string name="deleted_on">Deleted %1$s</string>
+    <string name="deleted_unfinished">Unfinished</string>
+    <string name="deleted_file_kept">file kept</string>
+    <string name="deleted_empty_title">Nothing deleted</string>
+    <string name="deleted_empty_desc">Downloads whose record you delete appear here until you restore them or delete them for good.</string>
+    <string name="deleted_empty_off">Deleted downloads aren't kept. Turn it on in Settings › Deleting.</string>
+    <string name="delete_keeps_note">Deleted records stay in Deleted, where you can restore them.</string>
+    <string name="purge_desc">They can't be restored. Files are not touched.</string>
+    <string name="empty_deleted_title">Empty Deleted?</string>
+    <string name="settings_keep_deleted">Keep deleted downloads in Deleted</string>
+    <string name="settings_keep_deleted_desc">When you delete a download's record, it moves to Deleted in the download list, where you can restore it or delete it for good. Only the record is kept, not the files.</string>
+    <string name="settings_deleted_days">Clear Deleted after</string>
+    <string name="deleted_days_never">Never</string>
+    <string name="settings_deleted_days_desc">Records older than this are deleted for good.</string>
+    <plurals name="deleted_header">
+        <item quantity="one">%1$d deleted · only the records are kept</item>
+        <item quantity="other">%1$d deleted · only the records are kept</item>
+    </plurals>
+    <plurals name="purge_title">
+        <item quantity="one">Delete for good?</item>
+        <item quantity="other">Delete %1$d records for good?</item>
+    </plurals>
+    <plurals name="empty_deleted_desc">
+        <item quantity="one">All %1$d record is deleted for good. Files are not touched.</item>
+        <item quantity="other">All %1$d records are deleted for good. Files are not touched.</item>
+    </plurals>
+    <plurals name="deleted_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
 </resources>

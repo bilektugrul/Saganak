@@ -50,6 +50,10 @@ class DownloadController private constructor() : Listener, SettingsSource {
     private val _items = MutableStateFlow<List<DownloadItem>>(emptyList())
     val items: StateFlow<List<DownloadItem>> = _items.asStateFlow()
 
+    private val _deleted = MutableStateFlow<List<DownloadItem>>(emptyList())
+    /** The downloads in Deleted, the most recently deleted first. */
+    val deleted: StateFlow<List<DownloadItem>> = _deleted.asStateFlow()
+
     private val _live = MutableStateFlow<Map<Long, LiveStats>>(emptyMap())
     val live: StateFlow<Map<Long, LiveStats>> = _live.asStateFlow()
 
@@ -145,7 +149,9 @@ class DownloadController private constructor() : Listener, SettingsSource {
         _allDone.tryEmit(action)
     }
 
-    override fun deletedChanged() {}
+    override fun deletedChanged() {
+        scope.launch { _deleted.value = core.deleted().map { it.toItem() } }
+    }
 
     override fun live(stats: List<FfiLive>) {
         _live.value = stats.associate { it.id to it.toLive() }
@@ -266,6 +272,25 @@ class DownloadController private constructor() : Listener, SettingsSource {
         scope.launch { core.delete(list, mode.name) }
     }
 
+    fun restore(ids: Collection<Long>) {
+        val list = ids.toList()
+        scope.launch { core.restore(list) }
+    }
+
+    fun downloadAgain(ids: Collection<Long>) {
+        val list = ids.toList()
+        scope.launch { core.downloadAgain(list) }
+    }
+
+    fun purge(ids: Collection<Long>) {
+        val list = ids.toList()
+        scope.launch { core.purge(list) }
+    }
+
+    fun emptyDeleted() {
+        scope.launch { core.emptyDeleted() }
+    }
+
     fun setSpeedLimit(id: Long, bytesPerSecond: Long) = core.setSpeedLimit(id, bytesPerSecond)
     fun setConnections(id: Long, connections: Int) = core.setConnections(id, connections)
 
@@ -327,6 +352,7 @@ class DownloadController private constructor() : Listener, SettingsSource {
                 val known = controller._items.value.associateBy { it.id }
                 controller.publish(controller.core.downloads().map { known[it.id] ?: it.toItem() })
             }
+            controller._deleted.value = controller.core.deleted().map { it.toItem() }
             return controller
         }
     }

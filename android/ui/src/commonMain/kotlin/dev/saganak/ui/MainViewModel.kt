@@ -55,7 +55,7 @@ data class AddRequest(
     val durationMs: Long? = null,
 )
 
-enum class StatusFilter { ALL, ACTIVE, COMPLETED, PAUSED, FAILED }
+enum class StatusFilter { ALL, ACTIVE, COMPLETED, PAUSED, FAILED, DELETED }
 
 data class ListFilter(
     val query: String = "",
@@ -72,6 +72,7 @@ class MainViewModel(
     val settings: StateFlow<Settings> = prefs.settings
     val live: StateFlow<Map<Long, LiveStats>> = controller.live
     val all: StateFlow<List<DownloadItem>> = controller.items
+    val deleted: StateFlow<List<DownloadItem>> = controller.deleted
 
     val filter = MutableStateFlow(ListFilter())
     val selection = MutableStateFlow<Set<Long>>(emptySet())
@@ -83,7 +84,7 @@ class MainViewModel(
 
     init {
         viewModelScope.launch {
-            all.collect { items ->
+            combine(all, deleted, filter) { items, gone, f -> if (f.status == StatusFilter.DELETED) gone else items }.collect { items ->
                 val ids = items.mapTo(HashSet()) { it.id }
                 selection.update { current -> if (current.all { it in ids }) current else current.filterTo(HashSet()) { it in ids } }
             }
@@ -93,13 +94,14 @@ class MainViewModel(
     /** Text from sharing/clipboard/browser to open in the add sheet. */
     val addRequest = MutableStateFlow<AddRequest?>(null)
 
-    val visible: StateFlow<List<DownloadItem>> = combine(all, filter, settings) { items, f, s ->
+    val visible: StateFlow<List<DownloadItem>> = combine(all, deleted, filter, settings) { live, gone, f, s ->
         val q = f.query.trim()
+        val items = if (f.status == StatusFilter.DELETED) gone else live
         items.asSequence()
             .filter { f.category == null || it.category == f.category }
             .filter {
                 when (f.status) {
-                    StatusFilter.ALL -> true
+                    StatusFilter.ALL, StatusFilter.DELETED -> true
                     StatusFilter.ACTIVE -> it.status.isRunning || it.status.isPending
                     StatusFilter.COMPLETED -> it.status == DownloadStatus.COMPLETED
                     StatusFilter.PAUSED -> it.status == DownloadStatus.PAUSED
@@ -109,8 +111,8 @@ class MainViewModel(
             .filter { q.isEmpty() || it.fileName.contains(q, ignoreCase = true) || it.url.contains(q, ignoreCase = true) }
             .let { seq ->
                 when (s.sortOrder) {
-                    SortOrder.DATE_DESC -> seq.sortedByDescending { it.createdAt }
-                    SortOrder.DATE_ASC -> seq.sortedBy { it.createdAt }
+                    SortOrder.DATE_DESC -> seq.sortedByDescending { it.deletedAt ?: it.createdAt }
+                    SortOrder.DATE_ASC -> seq.sortedBy { it.deletedAt ?: it.createdAt }
                     SortOrder.NAME -> seq.sortedBy { it.fileName.lowercase() }
                     SortOrder.SIZE -> seq.sortedByDescending { it.totalBytes }
                     SortOrder.PROGRESS -> seq.sortedByDescending { it.progress }
@@ -163,6 +165,10 @@ class MainViewModel(
     fun retryStreamSegments(id: Long, track: Int, indices: Set<Int>) { controller.start(); controller.retryStreamSegments(id, track, indices) }
     fun mergeStream(id: Long) { controller.start(); controller.mergeStream(id) }
     fun delete(ids: Collection<Long>, mode: DeleteMode) = controller.delete(ids, mode)
+    fun restore(ids: Collection<Long>) = controller.restore(ids)
+    fun downloadAgain(ids: Collection<Long>) = controller.downloadAgain(ids)
+    fun purge(ids: Collection<Long>) = controller.purge(ids)
+    fun emptyDeleted() = controller.emptyDeleted()
 
     val deleteFailures get() = controller.deleteFailures
     val allDone get() = controller.allDone

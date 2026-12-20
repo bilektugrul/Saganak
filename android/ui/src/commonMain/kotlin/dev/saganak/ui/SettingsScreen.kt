@@ -17,6 +17,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -195,7 +196,7 @@ enum class SettingsCategory(val section: SettingsSection) {
                 categorySubfolders = d.categorySubfolders, ownFolders = d.ownFolders, conflictPolicy = d.conflictPolicy,
                 preallocate = d.preallocate,
             )
-            DELETING -> settings.copy(deleteMode = d.deleteMode)
+            DELETING -> settings.copy(deleteMode = d.deleteMode, keepDeleted = d.keepDeleted, deletedKeepDays = d.deletedKeepDays)
             STREAMS -> settings.copy(webReadyVideo = d.webReadyVideo, joinWhileDownloading = d.joinWhileDownloading)
             VIDEO -> settings.copy(
                 videoMaxHeight = d.videoMaxHeight, videoCompatible = d.videoCompatible, videoAudioLanguage = d.videoAudioLanguage,
@@ -762,6 +763,32 @@ private fun DeletingSection(s: Settings, update: Update) {
         )
         for (m in DeleteMode.entries) {
             ChoiceRow(stringResource(deleteModeTitle(m)), stringResource(deleteModeDesc(m)), s.deleteMode == m) { update { it.copy(deleteMode = m) } }
+        }
+        Spacer(Modifier.size(8.dp))
+        ToggleRow(stringResource(Res.string.settings_keep_deleted), s.keepDeleted, stringResource(Res.string.settings_keep_deleted_desc)) { v ->
+            update { it.copy(keepDeleted = v) }
+        }
+        if (s.keepDeleted) {
+            Label(stringResource(Res.string.settings_deleted_days))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (days in listOf(0, 7, 30, 90)) {
+                    FilterChip(
+                        selected = s.deletedKeepDays == days,
+                        onClick = { update { it.copy(deletedKeepDays = days) } },
+                        label = {
+                            Text(
+                                if (days == 0) stringResource(Res.string.deleted_days_never)
+                                else pluralStringResource(Res.plurals.deleted_days, days, days)
+                            )
+                        },
+                    )
+                }
+            }
+            Text(
+                stringResource(Res.string.settings_deleted_days_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

@@ -835,7 +835,7 @@
     <string name="settings_summary_regional">Hız birimleri</string>
     <string name="settings_summary_speed">Hız sınırı, tarifeli ve izin verilen bağlantılar</string>
     <string name="settings_summary_files">Konum, alt klasörler, ad çakışmaları</string>
-    <string name="settings_summary_deleting">Silmenin neleri kaldıracağı</string>
+    <string name="settings_summary_deleting">Varsayılan seçenek ve Silinenler listesi</string>
     <string name="settings_summary_streams">Parçaları birleştirme, web'e hazır videolar</string>
     <string name="settings_summary_connection">Dosya başına bağlantı, HTTP/2, tarayıcı kimlikleri</string>
     <string name="settings_summary_proxy">Sistem, yok ya da kendi proxy'niz</string>
@@ -1008,4 +1008,40 @@
     </plurals>
     <string name="queue_default">Yeni indirmelerin kuyruğu</string>
     <string name="queue_default_desc">Ekleme penceresi bu kuyrukla açılır; tarayıcıdan ve telefondan gelen indirmeler doğrudan ona girer.</string>
+    <string name="filter_deleted">Silinenler</string>
+    <string name="action_restore">Geri yükle</string>
+    <string name="action_delete_forever">Kalıcı olarak sil</string>
+    <string name="action_open_source_page">Kaynak sayfayı aç</string>
+    <string name="action_empty">Boşalt</string>
+    <string name="action_empty_deleted">Silinenleri boşalt</string>
+    <string name="deleted_on">%1$s tarihinde silindi</string>
+    <string name="deleted_unfinished">Bitmemiş</string>
+    <string name="deleted_file_kept">dosya duruyor</string>
+    <string name="deleted_empty_title">Silinen bir şey yok</string>
+    <string name="deleted_empty_desc">Kaydını sildiğiniz indirmeler, geri yükleyene ya da kalıcı olarak silene dek burada durur.</string>
+    <string name="deleted_empty_off">Silinen indirmeler tutulmuyor. Ayarlar › Silme'den açabilirsiniz.</string>
+    <string name="delete_keeps_note">Silinen kayıtlar Silinenler'de kalır; oradan geri yükleyebilirsiniz.</string>
+    <string name="purge_desc">Geri yüklenemezler. Dosyalara dokunulmaz.</string>
+    <string name="empty_deleted_title">Silinenler boşaltılsın mı?</string>
+    <string name="settings_keep_deleted">Silinen indirmeleri Silinenler'de tut</string>
+    <string name="settings_keep_deleted_desc">Bir indirmenin kaydını sildiğinizde indirme listesindeki Silinenler'e geçer; oradan geri yükleyebilir ya da kalıcı olarak silebilirsiniz. Dosyalar değil, yalnızca kayıt tutulur.</string>
+    <string name="settings_deleted_days">Silinenleri şu süreden sonra temizle</string>
+    <string name="deleted_days_never">Hiçbir zaman</string>
+    <string name="settings_deleted_days_desc">Bundan eski kayıtlar kalıcı olarak silinir.</string>
+    <plurals name="deleted_header">
+        <item quantity="one">%1$d silindi · yalnızca kayıtlar tutulur</item>
+        <item quantity="other">%1$d silindi · yalnızca kayıtlar tutulur</item>
+    </plurals>
+    <plurals name="purge_title">
+        <item quantity="one">Kalıcı olarak silinsin mi?</item>
+        <item quantity="other">%1$d kayıt kalıcı olarak silinsin mi?</item>
+    </plurals>
+    <plurals name="empty_deleted_desc">
+        <item quantity="one">%1$d kaydın tümü kalıcı olarak silinir. Dosyalara dokunulmaz.</item>
+        <item quantity="other">%1$d kaydın tümü kalıcı olarak silinir. Dosyalara dokunulmaz.</item>
+    </plurals>
+    <plurals name="deleted_days">
+        <item quantity="one">%1$d gün</item>
+        <item quantity="other">%1$d gün</item>
+    </plurals>
 </resources>

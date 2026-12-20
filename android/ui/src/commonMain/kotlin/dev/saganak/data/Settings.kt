@@ -119,6 +119,9 @@ data class Settings(
     val notifyPerDownload: Boolean = true,
     val verboseLog: Boolean = false,
     val deleteMode: DeleteMode = DeleteMode.RECORD,
+    val keepDeleted: Boolean = false,
+    /** Deleted records older than this many days are cleared; 0 keeps them until emptied. */
+    val deletedKeepDays: Int = 30,
     val sortOrder: SortOrder = SortOrder.DATE_DESC,
     val userAgents: List<UserAgentPreset> = DefaultUserAgents,
     /** The list name of the default identity; null means the platform's own identity. */

@@ -73,6 +73,8 @@ data class DownloadItem(
     val scheduledAt: Long = 0,
     val createdAt: Long = System.currentTimeMillis(),
     val finishedAt: Long = 0,
+    /** When its record was deleted, for a download in Deleted; null for a live one. */
+    val deletedAt: Long? = null,
     /** Total time spent connected; pauses not included. */
     val activeMs: Long = 0,
     /** Other addresses of the same file, used once they prove to serve the same bytes. */

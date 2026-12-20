@@ -88,6 +88,8 @@ object SettingsJson {
             notifyPerDownload = o.bool("notify_per_download", d.notifyPerDownload),
             verboseLog = o.bool("verbose_log", d.verboseLog),
             deleteMode = o.enum("delete_mode", d.deleteMode),
+            keepDeleted = o.bool("keep_deleted", d.keepDeleted),
+            deletedKeepDays = o.int("deleted_keep_days", d.deletedKeepDays),
             sortOrder = o.enum("sort_order", d.sortOrder),
             userAgents = (o["user_agents"] as? JsonArray)?.mapNotNull { e ->
                 val a = e as? JsonObject ?: return@mapNotNull null
@@ -198,6 +200,8 @@ object SettingsJson {
         o["notify_per_download"] = JsonPrimitive(s.notifyPerDownload)
         o["verbose_log"] = JsonPrimitive(s.verboseLog)
         o["delete_mode"] = JsonPrimitive(s.deleteMode.name)
+        o["keep_deleted"] = JsonPrimitive(s.keepDeleted)
+        o["deleted_keep_days"] = JsonPrimitive(s.deletedKeepDays)
         o["sort_order"] = JsonPrimitive(s.sortOrder.name)
         o["user_agents"] = JsonArray(s.userAgents.map { JsonObject(mapOf("name" to JsonPrimitive(it.name), "value" to JsonPrimitive(it.value))) })
         o["default_user_agent"] = text(s.defaultUserAgent)

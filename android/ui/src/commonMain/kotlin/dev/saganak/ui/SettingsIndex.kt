@@ -36,6 +36,8 @@ val SETTINGS_INDEX = listOf(
     SettingsEntry(SettingsCategory.FILES, Res.string.settings_conflict, "conflict overwrite rename çakışma üzerine yaz ad"),
     SettingsEntry(SettingsCategory.FILES, Res.string.settings_preallocate, "preallocate disk space yer ayır"),
     SettingsEntry(SettingsCategory.DELETING, Res.string.settings_delete_default, "delete sil kaldır record kayıt trash çöp"),
+    SettingsEntry(SettingsCategory.DELETING, Res.string.settings_keep_deleted, "deleted silinenler restore geri yükle undo geri al history geçmiş keep tut"),
+    SettingsEntry(SettingsCategory.DELETING, Res.string.settings_deleted_days, "clear temizle empty boşalt days gün auto otomatik deleted silinenler"),
     SettingsEntry(SettingsCategory.STREAMS, Res.string.settings_join_early, "join merge stream birleştir akış"),
     SettingsEntry(SettingsCategory.STREAMS, Res.string.settings_web_ready, "web faststart mp4 video"),
     SettingsEntry(SettingsCategory.VIDEO, Res.string.settings_video_height, "resolution quality çözünürlük kalite 1080p"),

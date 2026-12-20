@@ -54,6 +54,9 @@ import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.LinearScale
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.SyncDisabled
+import androidx.compose.material.icons.outlined.Delete as DeleteOutlined
+import androidx.compose.material.icons.outlined.DeleteForever
+import androidx.compose.material.icons.outlined.RestoreFromTrash
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.runtime.mutableIntStateOf
@@ -94,6 +97,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -134,6 +138,7 @@ fun MainScreen(
 ) {
     val items by vm.visible.collectAsStateWithLifecycle()
     val all by vm.all.collectAsStateWithLifecycle()
+    val deleted by vm.deleted.collectAsStateWithLifecycle()
     val live by vm.live.collectAsStateWithLifecycle()
     val filter by vm.filter.collectAsStateWithLifecycle()
     val selection by vm.selection.collectAsStateWithLifecycle()
@@ -146,12 +151,16 @@ fun MainScreen(
     val pickFile = platform.rememberFilePicker { ref, saf -> locating?.let { vm.relocate(it, ref, saf) }; locating = null }
     val locate = { id: Long -> locating = id; pickFile() }
     val selecting = selection.isNotEmpty()
+    val inDeleted = filter.status == StatusFilter.DELETED
+    val uri = LocalUriHandler.current
 
     var searching by rememberSaveable { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf<Set<Long>?>(null) }
     var confirmRestart by remember { mutableStateOf<Set<Long>?>(null) }
+    var confirmPurge by remember { mutableStateOf<Set<Long>?>(null) }
+    var confirmEmpty by remember { mutableStateOf(false) }
     var clipUrl by remember { mutableStateOf<String?>(null) }
 
     var permissionsFor by remember { mutableStateOf<PermissionsReason?>(null) }
@@ -184,6 +193,10 @@ fun MainScreen(
         }
     }
 
+    LaunchedEffect(inDeleted, deleted.isEmpty(), settings.keepDeleted) {
+        if (inDeleted && deleted.isEmpty() && !settings.keepDeleted) vm.filter.value = filter.copy(status = StatusFilter.ALL)
+    }
+
     val windowInfo = LocalWindowInfo.current
     LaunchedEffect(settings.clipboardDetection) {
         if (!settings.clipboardDetection) return@LaunchedEffect
@@ -205,10 +218,41 @@ fun MainScreen(
                     navigationIcon = { IconButton(onClick = vm::clearSelection) { Icon(Icons.Default.Close, stringResource(Res.string.action_close)) } },
                     actions = {
                         IconButton(onClick = vm::selectAll) { Icon(Icons.Default.SelectAll, stringResource(Res.string.action_select_all)) }
-                        IconButton(onClick = { vm.resume(selection); vm.clearSelection() }) { Icon(Icons.Default.PlayArrow, stringResource(Res.string.action_resume)) }
-                        IconButton(onClick = { vm.pause(selection); vm.clearSelection() }) { Icon(Icons.Default.Pause, stringResource(Res.string.action_pause)) }
-                        IconButton(onClick = { confirmRestart = selection }) { Icon(Icons.Default.Refresh, stringResource(Res.string.action_restart)) }
-                        IconButton(onClick = { confirmDelete = selection }) { Icon(Icons.Default.Delete, stringResource(Res.string.action_delete)) }
+                        if (inDeleted) {
+                            IconButton(onClick = { vm.restore(selection); vm.clearSelection() }) { Icon(Icons.Outlined.RestoreFromTrash, stringResource(Res.string.action_restore)) }
+                            IconButton(onClick = { confirmPurge = selection }) { Icon(Icons.Outlined.DeleteForever, stringResource(Res.string.action_delete_forever)) }
+                            var more by remember { mutableStateOf(false) }
+                            Box {
+                                IconButton(onClick = { more = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.action_more)) }
+                                DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(Res.string.action_download_again)) },
+                                        leadingIcon = { Icon(Icons.Default.Refresh, null) },
+                                        onClick = { vm.downloadAgain(selection); vm.clearSelection(); more = false },
+                                    )
+                                    val one = deleted.singleOrNull { it.id in selection }.takeIf { selection.size == 1 }
+                                    if (one != null) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(Res.string.action_copy_link)) },
+                                            leadingIcon = { Icon(Icons.Outlined.Link, null) },
+                                            onClick = { platform.copy(one.url); more = false },
+                                        )
+                                        one.options.referer?.let { page ->
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(Res.string.action_open_source_page)) },
+                                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) },
+                                                onClick = { uri.openUri(page); more = false },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            IconButton(onClick = { vm.resume(selection); vm.clearSelection() }) { Icon(Icons.Default.PlayArrow, stringResource(Res.string.action_resume)) }
+                            IconButton(onClick = { vm.pause(selection); vm.clearSelection() }) { Icon(Icons.Default.Pause, stringResource(Res.string.action_pause)) }
+                            IconButton(onClick = { confirmRestart = selection }) { Icon(Icons.Default.Refresh, stringResource(Res.string.action_restart)) }
+                            IconButton(onClick = { confirmDelete = selection }) { Icon(Icons.Default.Delete, stringResource(Res.string.action_delete)) }
+                        }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
                 )
@@ -253,6 +297,11 @@ fun MainScreen(
                         Box {
                             IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.action_more)) }
                             DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                                if (inDeleted && deleted.isNotEmpty()) DropdownMenuItem(
+                                    text = { Text(stringResource(Res.string.action_empty_deleted)) },
+                                    leadingIcon = { Icon(Icons.Outlined.DeleteForever, null) },
+                                    onClick = { confirmEmpty = true; menu = false },
+                                )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(Res.string.action_resume_all)) },
                                     leadingIcon = { Icon(Icons.Default.PlayArrow, null) },
@@ -300,7 +349,7 @@ fun MainScreen(
             }
         },
         floatingActionButton = {
-            if (!selecting) ExtendedFloatingActionButton(
+            if (!selecting && !inDeleted) ExtendedFloatingActionButton(
                 onClick = { onAdd(null) },
                 icon = { Icon(Icons.Default.Add, null) },
                 text = { Text(stringResource(Res.string.action_add)) },
@@ -337,12 +386,24 @@ fun MainScreen(
             }
             FilterRows(
                 filter = filter,
-                counts = all,
+                counts = if (inDeleted) deleted else all,
+                showDeleted = settings.keepDeleted || deleted.isNotEmpty() || inDeleted,
                 onCategory = { vm.filter.value = filter.copy(category = it) },
-                onStatus = { vm.filter.value = filter.copy(status = it) },
+                onStatus = {
+                    if ((it == StatusFilter.DELETED) != inDeleted) vm.clearSelection()
+                    vm.filter.value = filter.copy(status = it)
+                },
             )
+            if (inDeleted && deleted.isNotEmpty()) {
+                Text(
+                    pluralStringResource(Res.plurals.deleted_header, deleted.size, deleted.size),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                )
+            }
             if (items.isEmpty()) {
-                EmptyState(Modifier.weight(1f).fillMaxWidth())
+                EmptyState(Modifier.weight(1f).fillMaxWidth(), deleted = inDeleted, keepDeleted = settings.keepDeleted)
             } else {
                 val gap = if (settings.density == ListDensity.COMPACT) 6.dp else 10.dp
                 LazyColumn(
@@ -351,7 +412,23 @@ fun MainScreen(
                     modifier = Modifier.weight(1f),
                 ) {
                     items(items, key = { it.id }) { item ->
-                        DownloadRow(
+                        if (inDeleted) DownloadRow(
+                            item = item,
+                            live = null,
+                            selected = item.id in selection,
+                            onClick = { vm.toggleSelection(item.id) },
+                            onLongClick = { vm.toggleSelection(item.id) },
+                            menu = { close ->
+                                DeletedRowMenu(
+                                    vm = vm,
+                                    item = item,
+                                    onPurge = { confirmPurge = setOf(item.id) },
+                                    close = close,
+                                )
+                            },
+                            onPrimaryAction = { vm.restore(listOf(item.id)) },
+                            modifier = Modifier.animateItem(),
+                        ) else DownloadRow(
                             item = item,
                             live = live[item.id],
                             selected = item.id in selection,
@@ -396,6 +473,30 @@ fun MainScreen(
                 confirmDelete = null
             },
             onDismiss = { confirmDelete = null },
+        )
+    }
+    confirmPurge?.let { ids ->
+        AlertDialog(
+            onDismissRequest = { confirmPurge = null },
+            icon = { Icon(Icons.Outlined.DeleteForever, null) },
+            title = { Text(pluralStringResource(Res.plurals.purge_title, ids.size, ids.size)) },
+            text = { Text(stringResource(Res.string.purge_desc)) },
+            confirmButton = {
+                TextButton(onClick = { vm.purge(ids); vm.clearSelection(); confirmPurge = null }) { Text(stringResource(Res.string.action_delete_forever)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmPurge = null }) { Text(stringResource(Res.string.action_cancel)) } },
+        )
+    }
+    if (confirmEmpty) {
+        AlertDialog(
+            onDismissRequest = { confirmEmpty = false },
+            icon = { Icon(Icons.Outlined.DeleteForever, null) },
+            title = { Text(stringResource(Res.string.empty_deleted_title)) },
+            text = { Text(pluralStringResource(Res.plurals.empty_deleted_desc, deleted.size, deleted.size)) },
+            confirmButton = {
+                TextButton(onClick = { vm.emptyDeleted(); vm.clearSelection(); confirmEmpty = false }) { Text(stringResource(Res.string.action_empty)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmEmpty = false }) { Text(stringResource(Res.string.action_cancel)) } },
         )
     }
     confirmRestart?.let { ids ->
@@ -469,6 +570,7 @@ private fun ClipboardBanner(url: String, onDownload: () -> Unit, onDismiss: () -
 private fun FilterRows(
     filter: ListFilter,
     counts: List<DownloadItem>,
+    showDeleted: Boolean,
     onCategory: (FileCategory?) -> Unit,
     onStatus: (StatusFilter) -> Unit,
 ) {
@@ -494,10 +596,13 @@ private fun FilterRows(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.padding(bottom = 4.dp),
     ) {
-        items(StatusFilter.entries) { s ->
+        items(StatusFilter.entries.filter { it != StatusFilter.DELETED || showDeleted }) { s ->
             FilterChip(
                 selected = filter.status == s,
                 onClick = { onStatus(s) },
+                leadingIcon = if (s == StatusFilter.DELETED) {
+                    { Icon(Icons.Outlined.DeleteOutlined, null, Modifier.size(18.dp)) }
+                } else null,
                 label = {
                     Text(
                         stringResource(
@@ -507,6 +612,7 @@ private fun FilterRows(
                                 StatusFilter.COMPLETED -> Res.string.filter_completed
                                 StatusFilter.PAUSED -> Res.string.filter_paused
                                 StatusFilter.FAILED -> Res.string.filter_failed
+                                StatusFilter.DELETED -> Res.string.filter_deleted
                             }
                         )
                     )
@@ -517,14 +623,21 @@ private fun FilterRows(
 }
 
 @Composable
-private fun EmptyState(modifier: Modifier) {
+private fun EmptyState(modifier: Modifier, deleted: Boolean, keepDeleted: Boolean) {
     Column(modifier.padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Icon(Icons.Outlined.CloudDownload, null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.primary)
+        Icon(if (deleted) Icons.Outlined.DeleteOutlined else Icons.Outlined.CloudDownload, null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.height(16.dp))
-        Text(stringResource(Res.string.empty_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(if (deleted) Res.string.deleted_empty_title else Res.string.empty_title), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(4.dp))
         Text(
-            stringResource(Res.string.empty_text),
+            stringResource(
+                when {
+                    !deleted -> Res.string.empty_text
+                    keepDeleted -> Res.string.deleted_empty_desc
+                    else -> Res.string.deleted_empty_off
+                }
+            ),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -549,6 +662,7 @@ fun DownloadRow(
     val colors = MaterialTheme.colorScheme
     val downloaded = downloadedOf(item, live)
     val total = totalOf(item, live)
+    val gone = item.deletedAt != null
     // On desktop a right click opens a context menu next to the pointer, as in Windows; on the phone a long press selects.
     val contextMenu = menu != null && LocalPlatformUi.current.desktop
     var menuAt by remember { mutableStateOf<Offset?>(null) }
@@ -579,15 +693,20 @@ fun DownloadRow(
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text(
                         item.fileName.ifBlank { item.url },
+                        color = if (gone) colors.onSurfaceVariant else Color.Unspecified,
                         style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleSmall,
                         maxLines = if (compact) 1 else 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        if (missing) Format.bytes(item.totalBytes) + " · " + stringResource(Res.string.file_missing) else subtitle(item, live, downloaded, total),
+                        when {
+                            gone -> deletedSubtitle(item)
+                            missing -> Format.bytes(item.totalBytes) + " · " + stringResource(Res.string.file_missing)
+                            else -> subtitle(item, live, downloaded, total)
+                        },
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (item.status == DownloadStatus.FAILED || missing) colors.error else colors.onSurfaceVariant,
+                        color = if (!gone && (item.status == DownloadStatus.FAILED || missing)) colors.error else colors.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -595,6 +714,7 @@ fun DownloadRow(
                 IconButton(onClick = onPrimaryAction) {
                     Icon(
                         when {
+                            gone -> Icons.Outlined.RestoreFromTrash
                             missing -> Icons.Default.Search
                             item.status == DownloadStatus.COMPLETED -> Icons.Outlined.FolderOpen
                             live?.recording == true -> Icons.Default.Stop
@@ -606,7 +726,7 @@ fun DownloadRow(
                     )
                 }
             }
-            if (item.status != DownloadStatus.COMPLETED) {
+            if (item.status != DownloadStatus.COMPLETED && !gone) {
                 Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
                 val segments = live?.segments ?: item.segmentStates
                 if (settings.showSegmentMap && !compact && segments.size > 1 && total > 0) {
@@ -624,7 +744,7 @@ fun DownloadRow(
             val single = item.singleReason() != null && item.status != DownloadStatus.COMPLETED
             val badges = single || item.resumeSupport == ResumeSupport.NOT_SUPPORTED && item.status != DownloadStatus.COMPLETED ||
                 item.errorKind == ErrorKind.CHECKSUM_MISMATCH || item.status == DownloadStatus.SCHEDULED || missing
-            if (badges && !compact) {
+            if (badges && !compact && !gone) {
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (single) {
@@ -691,6 +811,36 @@ private fun ColumnScope.RowMenu(
 }
 
 @Composable
+private fun ColumnScope.DeletedRowMenu(vm: MainViewModel, item: DownloadItem, onPurge: () -> Unit, close: () -> Unit) {
+    val platform = LocalPlatformUi.current
+    val uri = LocalUriHandler.current
+    @Composable
+    fun entry(text: StringResource, icon: ImageVector, action: () -> Unit) = DropdownMenuItem(
+        text = { Text(stringResource(text)) },
+        leadingIcon = { Icon(icon, null) },
+        onClick = { close(); action() },
+    )
+    entry(Res.string.action_restore, Icons.Outlined.RestoreFromTrash) { vm.restore(listOf(item.id)) }
+    entry(Res.string.action_download_again, Icons.Default.Refresh) { vm.downloadAgain(listOf(item.id)) }
+    entry(Res.string.action_copy_link, Icons.Outlined.Link) { platform.copy(item.url) }
+    item.options.referer?.let { page -> entry(Res.string.action_open_source_page, Icons.AutoMirrored.Filled.OpenInNew) { uri.openUri(page) } }
+    HorizontalDivider()
+    entry(Res.string.action_select, Icons.Outlined.CheckBox) { vm.toggleSelection(item.id) }
+    HorizontalDivider()
+    entry(Res.string.action_delete_forever, Icons.Outlined.DeleteForever, onPurge)
+}
+
+@Composable
+private fun deletedSubtitle(item: DownloadItem): String = buildString {
+    append(stringResource(Res.string.deleted_on, DateFormat.getDateInstance(DateFormat.SHORT).format(Date(item.deletedAt ?: 0))))
+    if (item.totalBytes > 0) append(" · ").append(Format.bytes(item.totalBytes))
+    append(" · ").append(
+        if (item.status == DownloadStatus.COMPLETED) statusLabel(item.status) else stringResource(Res.string.deleted_unfinished)
+    )
+    if (item.fileRef != null) append(" · ").append(stringResource(Res.string.deleted_file_kept))
+}
+
+@Composable
 private fun subtitle(item: DownloadItem, live: LiveStats?, downloaded: Long, total: Long): String {
     val size = if (total > 0) "${Format.bytes(downloaded)} / ${Format.bytes(total)}" else Format.bytes(downloaded)
     return when (item.status) {
@@ -714,6 +864,7 @@ private fun subtitle(item: DownloadItem, live: LiveStats?, downloaded: Long, tot
 @Composable
 fun DeleteDialog(count: Int, onConfirm: (DeleteMode) -> Unit, onDismiss: () -> Unit) {
     val default = LocalSettings.current.deleteMode
+    val keeps = LocalSettings.current.keepDeleted
     var mode by remember { mutableStateOf(default) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -734,6 +885,10 @@ fun DeleteDialog(count: Int, onConfirm: (DeleteMode) -> Unit, onDismiss: () -> U
                             Text(stringResource(deleteModeDesc(m)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
+                }
+                if (keeps && mode != DeleteMode.FILES) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(stringResource(Res.string.delete_keeps_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         },
