@@ -1,4 +1,4 @@
-import { ListView } from "std-widgets.slint";
+import { ListView, ScrollView } from "std-widgets.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Icon, IconButton, Button, ButtonKind, FilterChip, Spinner, DialogFrame } from "components.slint";
@@ -443,12 +443,12 @@ export component SourcesPane inherits Rectangle {
             loading: StreamState.state == 0;
             text: StreamState.state == 3 ? @tr("Download not found.") : @tr("Mirror details appear once the stream's segments start downloading.");
         }
-        if StreamState.state == 1 && StreamState.sources.length > 0: Flickable {
+        if StreamState.state == 1 && StreamState.sources.length > 0: sources-scroll := ScrollView {
             vertical-stretch: 1;
-            content-width: self.width;
+            content-width: self.visible-width;
             content-height: body.preferred-height;
             body := VerticalLayout {
-                width: parent.width;
+                width: sources-scroll.visible-width;
                 padding-left: 16px;
                 padding-right: 16px;
                 padding-top: 8px;

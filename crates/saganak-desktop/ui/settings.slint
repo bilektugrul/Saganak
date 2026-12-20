@@ -1,7 +1,7 @@
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Icon, IconButton, Button, ButtonKind, Slider, TextField, SearchField, StateLayer, Dropdown, Segmented, CheckRow, Spinner, LinearProgress, DialogFrame } from "components.slint";
-import { ListView } from "std-widgets.slint";
+import { ListView, ScrollView } from "std-widgets.slint";
 import { BrowserRows, ExtensionState } from "extension_offer.slint";
 
 export struct LibraryItem {
@@ -2163,7 +2163,7 @@ export component SettingsPane inherits Rectangle {
     background: Theme.surface;
     property <int> shown: SettingsState.category;
     changed shown => {
-        flick.scroll-to({ x: 0px, y: 0px }, ScrollBehavior.instant);
+        flick.content-y = 0px;
     }
     property <int> focus-asked: SettingsState.search-focus;
     changed focus-asked => {
@@ -2177,7 +2177,7 @@ export component SettingsPane inherits Rectangle {
     }
     property <int> found: SettingsJump.found;
     changed found => {
-        flick.scroll-to({ x: 0px, y: max(0px, SettingsJump.found-y - flick.absolute-position.y - flick.content-y - 16px) }, ScrollBehavior.smooth);
+        flick.content-y = -max(0px, min(flick.content-height - flick.visible-height, SettingsJump.found-y - flick.absolute-position.y - flick.content-y - 16px));
     }
     Timer {
         interval: 32ms;
@@ -2280,17 +2280,18 @@ export component SettingsPane inherits Rectangle {
                     }
                 }
             }
-            if SettingsState.search-text != "": Flickable {
+            if SettingsState.search-text != "": results-scroll := ScrollView {
                 vertical-stretch: 1;
+                content-width: self.visible-width;
                 // Rows are about 62 px; keeps the result ↑ and ↓ are on near the middle.
                 property <int> current: SettingsState.search-current;
                 changed current => {
-                    self.scroll-to({ x: 0px, y: max(0px, 28px + self.current * 62px - self.height / 2) }, ScrollBehavior.instant);
+                    self.content-y = -max(0px, min(self.content-height - self.visible-height, 28px + self.current * 62px - self.visible-height / 2));
                 }
                 content-height: results.preferred-height;
                 results := VerticalLayout {
                     x: 0;
-                    width: parent.width;
+                    width: results-scroll.visible-width;
                     padding-left: 12px;
                     padding-right: 12px;
                     spacing: 2px;
@@ -2334,12 +2335,13 @@ export component SettingsPane inherits Rectangle {
                     }
                 }
             }
-            if SettingsState.search-text == "": categories := Flickable {
+            if SettingsState.search-text == "": categories := ScrollView {
                 vertical-stretch: 1;
+                content-width: self.visible-width;
                 content-height: list.preferred-height;
                 list := VerticalLayout {
                     x: 0;
-                    width: categories.width;
+                    width: categories.visible-width;
                     padding-left: 12px;
                     padding-right: 12px;
                     padding-bottom: 12px;
@@ -2381,12 +2383,13 @@ export component SettingsPane inherits Rectangle {
                 padding-left: 24px;
                 Text { text: root.title(SettingsState.category); color: Theme.on-surface; font-size: Type.title-large; vertical-alignment: center; }
             }
-            flick := Flickable {
+            flick := ScrollView {
                 vertical-stretch: 1;
+                content-width: self.visible-width;
                 content-height: body.preferred-height;
                 body := VerticalLayout {
                     x: 0;
-                    width: min(flick.width, 760px);
+                    width: min(flick.visible-width, 760px);
                     padding-top: 6px;
                     padding-left: 24px;
                     padding-right: 24px;

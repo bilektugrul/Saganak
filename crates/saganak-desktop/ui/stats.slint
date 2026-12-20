@@ -1,3 +1,4 @@
+import { ScrollView } from "std-widgets.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Icon, IconButton, Button, FilterChip, Spinner, DialogFrame } from "components.slint";
@@ -288,11 +289,12 @@ export component StatsPane inherits Rectangle {
             padding-left: 24px;
             Text { text: @tr("Statistics"); color: Theme.on-surface; font-size: Type.title-large; vertical-alignment: center; }
         }
-        Flickable {
+        stats-scroll := ScrollView {
             vertical-stretch: 1;
+            content-width: self.visible-width;
             content-height: body.preferred-height;
             body := VerticalLayout {
-                width: parent.width;
+                width: stats-scroll.visible-width;
                 padding-left: 24px;
                 padding-right: 24px;
                 padding-top: 4px;

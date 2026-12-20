@@ -1,3 +1,4 @@
+import { ScrollView } from "std-widgets.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Icon, DialogFrame, IconButton, Button, ButtonKind, SegmentMap, SegmentBar, LinearProgress, Divider, TextField, Slider } from "components.slint";
@@ -645,12 +646,12 @@ export component DetailPane inherits Rectangle {
             horizontal-alignment: center;
             vertical-stretch: 1;
         }
-        if DetailState.found: Flickable {
+        if DetailState.found: detail-scroll := ScrollView {
             vertical-stretch: 1;
-            content-width: self.width;
+            content-width: self.visible-width;
             content-height: body.preferred-height;
             body := VerticalLayout {
-                width: parent.width;
+                width: detail-scroll.visible-width;
                 padding: 16px;
                 padding-top: 4px;
                 spacing: 16px;

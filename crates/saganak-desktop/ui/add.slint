@@ -1,6 +1,6 @@
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
-import { ListView } from "std-widgets.slint";
+import { ListView, ScrollView } from "std-widgets.slint";
 import { Icon, DialogFrame, IconButton, Button, ButtonKind, TextField, CheckRow, Slider, Dropdown, Spinner, Segmented, LinearProgress } from "components.slint";
 
 /// One audio track or subtitle the user can tick.
@@ -924,13 +924,13 @@ export component AddDialog inherits DialogFrame {
         drop-shadow-blur: 12px;
         drop-shadow-color: #00000050;
         TouchArea { }
-        Flickable {
+        form-scroll := ScrollView {
             y: 16px;
             height: parent.height - footer.preferred-height - 56px;
-            content-width: self.width;
+            content-width: self.visible-width;
             content-height: body.preferred-height;
             body := VerticalLayout {
-                width: parent.width;
+                width: form-scroll.visible-width;
                 padding-left: 20px;
                 padding-right: 20px;
                 spacing: 8px;
