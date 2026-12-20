@@ -107,6 +107,76 @@ component Column inherits Text {
     overflow: elide;
 }
 
+/// One filter in the left column: icon, name, highlighted when chosen.
+component FilterItem inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> selected;
+    callback clicked();
+    height: Metrics.button-h;
+    border-radius: self.height / 2;
+    background: root.selected ? Theme.secondary-container : touch.has-hover ? Theme.on-surface.with-alpha(0.06) : transparent;
+    accessible-role: button;
+    accessible-label: root.text;
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 12px;
+        spacing: 12px;
+        Icon {
+            size: 18px;
+            y: (parent.height - self.height) / 2;
+            source: root.icon;
+            colorize: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
+        }
+        Text {
+            text: root.text;
+            color: root.selected ? Theme.on-secondary-container : Theme.on-surface;
+            font-size: Type.label-large;
+            font-weight: root.selected ? Type.medium : 400;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+/// Status and category filters as a column, for a wide list.
+component FilterSidebar inherits Rectangle {
+    in property <int> status-filter;
+    in property <int> category-filter;
+    in property <[int]> categories-present;
+    in property <bool> show-deleted;
+    callback set-status(int);
+    callback set-category(int);
+    width: 200px;
+    VerticalLayout {
+        padding-left: 12px;
+        padding-right: 4px;
+        padding-top: 8px;
+        spacing: 2px;
+        alignment: start;
+        HorizontalLayout { padding-left: 16px; Text { text: @tr("Status"); color: Theme.on-surface-variant; font-size: Type.label-medium; height: 28px; vertical-alignment: center; } }
+        FilterItem { text: @tr("All"); icon: Icons.download-o; selected: root.status-filter == 0; clicked => { root.set-status(0); } }
+        FilterItem { text: @tr("Active"); icon: Icons.play-arrow; selected: root.status-filter == 1; clicked => { root.set-status(1); } }
+        FilterItem { text: @tr("Completed"); icon: Icons.check; selected: root.status-filter == 2; clicked => { root.set-status(2); } }
+        FilterItem { text: @tr("Paused"); icon: Icons.pause; selected: root.status-filter == 3; clicked => { root.set-status(3); } }
+        FilterItem { text: @tr("Failed"); icon: Icons.refresh; selected: root.status-filter == 4; clicked => { root.set-status(4); } }
+        if root.show-deleted: FilterItem { text: @tr("Deleted"); icon: Icons.delete-o; selected: root.status-filter == 5; clicked => { root.set-status(5); } }
+        Rectangle { height: 12px; }
+        HorizontalLayout { padding-left: 16px; Text { text: @tr("Categories"); color: Theme.on-surface-variant; font-size: Type.label-medium; height: 28px; vertical-alignment: center; } }
+        FilterItem { text: Labels.category(-1); icon: Icons.select-all; selected: root.category-filter == -1; clicked => { root.set-category(-1); } }
+        for c in root.categories-present: FilterItem {
+            text: Labels.category(c);
+            icon: Labels.category-icon(c);
+            selected: root.category-filter == c;
+            clicked => { root.set-category(root.category-filter == c ? -1 : c); }
+        }
+    }
+}
+
 /// One column title of the compact list: a click sorts by it, the arrow shows the direction.
 component HeaderCell inherits Rectangle {
     in property <string> text;
@@ -374,6 +444,9 @@ export component DownloadsPane inherits Rectangle {
     in property <int> sort-order;
     in property <bool> sort-reversed;
     in property <string> status-line;
+    /// A wide list shows the filters in a column on the left instead of rows of chips.
+    property <bool> wide: root.width >= 900px;
+    property <length> list-w: root.width - (root.wide ? 200px : 0);
     callback sort-header(int);
     callback column-toggled(string, bool);
     in property <int> when-done;
@@ -586,214 +659,227 @@ export component DownloadsPane inherits Rectangle {
                 }
             }
         }
-        // Category and status filters.
-        ChipRow {
-            FilterChip {
-                y: 8px;
-                text: Labels.category(-1);
-                selected: root.category-filter == -1;
-                clicked => { root.set-category(-1); }
-            }
-            for c in root.categories-present: FilterChip {
-                y: 8px;
-                text: Labels.category(c);
-                icon: Labels.category-icon(c);
-                has-icon: true;
-                selected: root.category-filter == c;
-                clicked => { root.set-category(root.category-filter == c ? -1 : c); }
-            }
-        }
-        ChipRow {
-            last-chosen: root.status-filter == 5;
-            FilterChip { y: 8px; text: @tr("All"); selected: root.status-filter == 0; clicked => { root.set-status(0); } }
-            FilterChip { y: 8px; text: @tr("Active"); selected: root.status-filter == 1; clicked => { root.set-status(1); } }
-            FilterChip { y: 8px; text: @tr("Completed"); selected: root.status-filter == 2; clicked => { root.set-status(2); } }
-            FilterChip { y: 8px; text: @tr("Paused"); selected: root.status-filter == 3; clicked => { root.set-status(3); } }
-            FilterChip { y: 8px; text: @tr("Failed"); selected: root.status-filter == 4; clicked => { root.set-status(4); } }
-            if root.show-deleted: FilterChip {
-                y: 8px;
-                text: @tr("Deleted");
-                icon: Icons.delete-o;
-                has-icon: true;
-                selected: root.status-filter == 5;
-                clicked => { root.set-status(5); }
-            }
-        }
-        if root.status-filter == 5 && root.deleted-count > 0: HorizontalLayout {
-            height: 48px;
-            padding-left: 20px;
-            padding-right: 12px;
-            spacing: 8px;
-            Text {
-                horizontal-stretch: 1;
-                text: @tr("{n} deleted · only the records are kept" | "{n} deleted · only the records are kept" % root.deleted-count);
-                color: Theme.on-surface-variant;
-                font-size: Type.body-small;
-                vertical-alignment: center;
-                overflow: elide;
-            }
-            Button {
-                y: (parent.height - self.height) / 2;
-                kind: ButtonKind.text;
-                text: @tr("Empty");
-                clicked => { root.empty-deleted(); }
-            }
-        }
-        if root.rows.length == 0: VerticalLayout {
+        HorizontalLayout {
             vertical-stretch: 1;
-            alignment: center;
-            padding: 32px;
-            spacing: 4px;
-            Icon {
-                x: (parent.width - self.width) / 2;
-                size: 72px;
-                source: root.status-filter == 5 ? Icons.delete-o : Icons.cloud-download-o;
-                colorize: Theme.primary;
+            if root.wide: FilterSidebar {
+                status-filter: root.status-filter;
+                category-filter: root.category-filter;
+                categories-present: root.categories-present;
+                show-deleted: root.show-deleted;
+                set-status(i) => { root.set-status(i); }
+                set-category(c) => { root.set-category(c); }
             }
-            Rectangle { height: 12px; }
-            Text {
-                text: root.status-filter == 5 ? @tr("Nothing deleted") : @tr("No downloads yet");
-                horizontal-alignment: center;
-                color: Theme.on-surface;
-                font-size: Type.title-medium;
-                font-weight: Type.medium;
-            }
-            Text {
-                text: root.status-filter != 5 ? @tr("Add a link, or choose “Open with Sağanak” in your browser.")
-                    : root.keep-deleted ? @tr("Downloads whose record you delete appear here until you restore them or delete them for good.")
-                    : @tr("Deleted downloads aren't kept. Turn it on in Settings › Deleting.");
-                horizontal-alignment: center;
-                wrap: word-wrap;
-                color: Theme.on-surface-variant;
-                font-size: Type.body-medium;
-            }
-        }
-        if Theme.compact && root.rows.length > 0: Rectangle {
-            height: 28px;
-            HorizontalLayout {
-                padding-left: 12px + 14px + 34px + 12px;
-                padding-right: 12px + 14px + Metrics.icon-button + 12px;
-                spacing: 12px;
-                HeaderCell {
-                    horizontal-stretch: 1;
-                    align: left;
-                    text: @tr("Name");
-                    sorted: root.sort-order == 2;
-                    up: !root.sort-reversed;
-                    clicked => { root.sort-header(0); }
-                }
-                if Theme.col-size && root.width - 24px > 380px: HeaderCell {
-                    width: 120px;
-                    text: @tr("Size");
-                    sorted: root.sort-order == 3;
-                    up: root.sort-reversed;
-                    clicked => { root.sort-header(1); }
-                }
-                if Theme.col-speed && root.width - 24px > 480px: HeaderCell { width: 80px; text: @tr("Speed"); sortable: false; }
-                if Theme.col-eta && root.width - 24px > 560px: HeaderCell { width: 70px; text: @tr("Left"); sortable: false; }
-                if Theme.col-added && root.width - 24px > 680px: HeaderCell {
-                    width: 90px;
-                    text: @tr("Added");
-                    sorted: root.sort-order <= 1;
-                    up: root.sort-order == 1;
-                    clicked => { root.sort-header(2); }
-                }
-                if Theme.col-site && root.width - 24px > 820px: HeaderCell { width: 130px; text: @tr("Site"); sortable: false; }
-            }
-            TouchArea {
-                pointer-event(e) => {
-                    if e.kind == PointerEventKind.down && e.button == PointerEventButton.right {
-                        root.menu-x = self.absolute-position.x - root.absolute-position.x + self.mouse-x;
-                        root.menu-y = self.absolute-position.y - root.absolute-position.y + self.mouse-y;
-                        column-menu.show();
+            VerticalLayout {
+                // Category and status filters.
+                if !root.wide: ChipRow {
+                    FilterChip {
+                        y: 8px;
+                        text: Labels.category(-1);
+                        selected: root.category-filter == -1;
+                        clicked => { root.set-category(-1); }
+                    }
+                    for c in root.categories-present: FilterChip {
+                        y: 8px;
+                        text: Labels.category(c);
+                        icon: Labels.category-icon(c);
+                        has-icon: true;
+                        selected: root.category-filter == c;
+                        clicked => { root.set-category(root.category-filter == c ? -1 : c); }
                     }
                 }
-            }
-            Rectangle {
-                y: parent.height - 1px;
-                height: 1px;
-                background: Theme.outline-variant.with-alpha(0.5);
-            }
-        }
-        list-keys := FocusScope {
-            vertical-stretch: 1;
-            visible: root.rows.length > 0;
-            focus-on-click: false;
-            key-pressed(e) => {
-                // A card is about 80 px tall; a page is what fits.
-                let page = max(1, floor(list.visible-height / 80px));
-                if (e.text == Key.UpArrow) { root.list-step(0, page, e.modifiers.shift, e.modifiers.control); return accept; }
-                if (e.text == Key.DownArrow) { root.list-step(1, page, e.modifiers.shift, e.modifiers.control); return accept; }
-                if (e.text == Key.PageUp) { root.list-step(2, page, e.modifiers.shift, e.modifiers.control); return accept; }
-                if (e.text == Key.PageDown) { root.list-step(3, page, e.modifiers.shift, e.modifiers.control); return accept; }
-                if (e.text == Key.Home) { root.list-step(4, page, e.modifiers.shift, e.modifiers.control); return accept; }
-                if (e.text == Key.End) { root.list-step(5, page, e.modifiers.shift, e.modifiers.control); return accept; }
-                if (e.text == " " && e.modifiers.control) { root.list-step(6, page, false, true); return accept; }
-                if (e.text == " ") { root.list-key("toggle"); return accept; }
-                if (e.text == Key.Return) { root.list-key(e.modifiers.alt ? "details" : "activate"); return accept; }
-                if (e.text == Key.Delete) { root.list-key(e.modifiers.shift ? "delete-files" : "delete"); return accept; }
-                if (e.modifiers.control && !e.modifiers.shift) {
-                    let k = e.text.to-lowercase();
-                    if (k == "c") { root.list-key("copy"); return accept; }
-                    if (k == "z") { root.list-key("undo"); return accept; }
-                    if (k == "p") { root.list-key("pause"); return accept; }
-                    if (k == "r") { root.list-key("resume"); return accept; }
-                    if (k == "o") { root.list-key("open"); return accept; }
-                }
-                if (e.modifiers.control && e.modifiers.shift && e.text.to-lowercase() == "o") { root.list-key("folder"); return accept; }
-                reject
-            }
-            TouchArea {
-                clicked => {
-                    list-keys.focus();
-                    root.clear-selection();
-                }
-                pointer-event(e) => {
-                    if (e.button == PointerEventButton.right && e.kind == PointerEventKind.down) {
-                        list-keys.focus();
-                        root.menu-x = self.absolute-position.x - root.absolute-position.x + self.mouse-x;
-                        root.menu-y = self.absolute-position.y - root.absolute-position.y + self.mouse-y;
-                        empty-menu.show();
+                if !root.wide: ChipRow {
+                    last-chosen: root.status-filter == 5;
+                    FilterChip { y: 8px; text: @tr("All"); selected: root.status-filter == 0; clicked => { root.set-status(0); } }
+                    FilterChip { y: 8px; text: @tr("Active"); selected: root.status-filter == 1; clicked => { root.set-status(1); } }
+                    FilterChip { y: 8px; text: @tr("Completed"); selected: root.status-filter == 2; clicked => { root.set-status(2); } }
+                    FilterChip { y: 8px; text: @tr("Paused"); selected: root.status-filter == 3; clicked => { root.set-status(3); } }
+                    FilterChip { y: 8px; text: @tr("Failed"); selected: root.status-filter == 4; clicked => { root.set-status(4); } }
+                    if root.show-deleted: FilterChip {
+                        y: 8px;
+                        text: @tr("Deleted");
+                        icon: Icons.delete-o;
+                        has-icon: true;
+                        selected: root.status-filter == 5;
+                        clicked => { root.set-status(5); }
                     }
                 }
-            }
-            list := ListView {
-                width: parent.width;
-                height: parent.height;
-                vertical-stretch: 1;
-                for row[i] in root.rows: Rectangle {
-                        height: card.preferred-height + (Theme.compact ? 6px : 10px) + (i == 0 ? 8px : 0);
-                    card := DownloadCard {
-                        x: 12px;
-                        y: i == 0 ? 8px : 0;
-                        width: parent.width - 24px;
-                        height: self.preferred-height;
-                        item: row;
-                        show-map: root.show-map;
-                    show-focus: row.focused && list-keys.has-focus;
-                        clicked(ctrl, shift) => {
-                            list-keys.focus();
-                            root.row-clicked(row.id, ctrl, shift);
-                            if (!ctrl && !shift && row.deleted == "") {
-                                root.open-detail(row.id);
+                if root.status-filter == 5 && root.deleted-count > 0: HorizontalLayout {
+                    height: 48px;
+                    padding-left: 20px;
+                    padding-right: 12px;
+                    spacing: 8px;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: @tr("{n} deleted · only the records are kept" | "{n} deleted · only the records are kept" % root.deleted-count);
+                        color: Theme.on-surface-variant;
+                        font-size: Type.body-small;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    Button {
+                        y: (parent.height - self.height) / 2;
+                        kind: ButtonKind.text;
+                        text: @tr("Empty");
+                        clicked => { root.empty-deleted(); }
+                    }
+                }
+                if root.rows.length == 0: VerticalLayout {
+                    vertical-stretch: 1;
+                    alignment: center;
+                    padding: 32px;
+                    spacing: 4px;
+                    Icon {
+                        x: (parent.width - self.width) / 2;
+                        size: 72px;
+                        source: root.status-filter == 5 ? Icons.delete-o : Icons.cloud-download-o;
+                        colorize: Theme.primary;
+                    }
+                    Rectangle { height: 12px; }
+                    Text {
+                        text: root.status-filter == 5 ? @tr("Nothing deleted") : @tr("No downloads yet");
+                        horizontal-alignment: center;
+                        color: Theme.on-surface;
+                        font-size: Type.title-medium;
+                        font-weight: Type.medium;
+                    }
+                    Text {
+                        text: root.status-filter != 5 ? @tr("Add a link, or choose “Open with Sağanak” in your browser.")
+                            : root.keep-deleted ? @tr("Downloads whose record you delete appear here until you restore them or delete them for good.")
+                            : @tr("Deleted downloads aren't kept. Turn it on in Settings › Deleting.");
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                        color: Theme.on-surface-variant;
+                        font-size: Type.body-medium;
+                    }
+                }
+                if Theme.compact && root.rows.length > 0: Rectangle {
+                    height: 28px;
+                    HorizontalLayout {
+                        padding-left: 12px + 14px + 34px + 12px;
+                        padding-right: 12px + 14px + Metrics.icon-button + 12px;
+                        spacing: 12px;
+                        HeaderCell {
+                            horizontal-stretch: 1;
+                            align: left;
+                            text: @tr("Name");
+                            sorted: root.sort-order == 2;
+                            up: !root.sort-reversed;
+                            clicked => { root.sort-header(0); }
+                        }
+                        if Theme.col-size && root.list-w - 24px > 380px: HeaderCell {
+                            width: 120px;
+                            text: @tr("Size");
+                            sorted: root.sort-order == 3;
+                            up: root.sort-reversed;
+                            clicked => { root.sort-header(1); }
+                        }
+                        if Theme.col-speed && root.list-w - 24px > 480px: HeaderCell { width: 80px; text: @tr("Speed"); sortable: false; }
+                        if Theme.col-eta && root.list-w - 24px > 560px: HeaderCell { width: 70px; text: @tr("Left"); sortable: false; }
+                        if Theme.col-added && root.list-w - 24px > 680px: HeaderCell {
+                            width: 90px;
+                            text: @tr("Added");
+                            sorted: root.sort-order <= 1;
+                            up: root.sort-order == 1;
+                            clicked => { root.sort-header(2); }
+                        }
+                        if Theme.col-site && root.list-w - 24px > 820px: HeaderCell { width: 130px; text: @tr("Site"); sortable: false; }
+                    }
+                    TouchArea {
+                        pointer-event(e) => {
+                            if e.kind == PointerEventKind.down && e.button == PointerEventButton.right {
+                                root.menu-x = self.absolute-position.x - root.absolute-position.x + self.mouse-x;
+                                root.menu-y = self.absolute-position.y - root.absolute-position.y + self.mouse-y;
+                                column-menu.show();
                             }
                         }
-                        primary-action => { root.primary-action(row.id); }
-                        activated => { root.row-activated(row.id); }
-                        context-menu(x, y) => {
+                    }
+                    Rectangle {
+                        y: parent.height - 1px;
+                        height: 1px;
+                        background: Theme.outline-variant.with-alpha(0.5);
+                    }
+                }
+                list-keys := FocusScope {
+                    vertical-stretch: 1;
+                    visible: root.rows.length > 0;
+                    focus-on-click: false;
+                    key-pressed(e) => {
+                        // A card is about 80 px tall; a page is what fits.
+                        let page = max(1, floor(list.visible-height / 80px));
+                        if (e.text == Key.UpArrow) { root.list-step(0, page, e.modifiers.shift, e.modifiers.control); return accept; }
+                        if (e.text == Key.DownArrow) { root.list-step(1, page, e.modifiers.shift, e.modifiers.control); return accept; }
+                        if (e.text == Key.PageUp) { root.list-step(2, page, e.modifiers.shift, e.modifiers.control); return accept; }
+                        if (e.text == Key.PageDown) { root.list-step(3, page, e.modifiers.shift, e.modifiers.control); return accept; }
+                        if (e.text == Key.Home) { root.list-step(4, page, e.modifiers.shift, e.modifiers.control); return accept; }
+                        if (e.text == Key.End) { root.list-step(5, page, e.modifiers.shift, e.modifiers.control); return accept; }
+                        if (e.text == " " && e.modifiers.control) { root.list-step(6, page, false, true); return accept; }
+                        if (e.text == " ") { root.list-key("toggle"); return accept; }
+                        if (e.text == Key.Return) { root.list-key(e.modifiers.alt ? "details" : "activate"); return accept; }
+                        if (e.text == Key.Delete) { root.list-key(e.modifiers.shift ? "delete-files" : "delete"); return accept; }
+                        if (e.modifiers.control && !e.modifiers.shift) {
+                            let k = e.text.to-lowercase();
+                            if (k == "c") { root.list-key("copy"); return accept; }
+                            if (k == "z") { root.list-key("undo"); return accept; }
+                            if (k == "p") { root.list-key("pause"); return accept; }
+                            if (k == "r") { root.list-key("resume"); return accept; }
+                            if (k == "o") { root.list-key("open"); return accept; }
+                        }
+                        if (e.modifiers.control && e.modifiers.shift && e.text.to-lowercase() == "o") { root.list-key("folder"); return accept; }
+                        reject
+                    }
+                    TouchArea {
+                        clicked => {
                             list-keys.focus();
-                            root.row-right-clicked(row.id);
-                            root.menu-multi = root.selected-count > 1;
-                            root.menu-row = row.id;
-                            root.menu-finished = row.status == S.completed;
-                            root.menu-missing = row.file-missing;
-                            root.menu-can-pause = row.status <= 6;
-                            root.menu-gone = row.deleted != "";
-                            root.menu-file-kept = row.file-kept;
-                            root.menu-has-page = row.has-page;
-                            root.menu-x = self.absolute-position.x - root.absolute-position.x + x;
-                            root.menu-y = self.absolute-position.y - root.absolute-position.y + y;
-                            row-menu.show();
+                            root.clear-selection();
+                        }
+                        pointer-event(e) => {
+                            if (e.button == PointerEventButton.right && e.kind == PointerEventKind.down) {
+                                list-keys.focus();
+                                root.menu-x = self.absolute-position.x - root.absolute-position.x + self.mouse-x;
+                                root.menu-y = self.absolute-position.y - root.absolute-position.y + self.mouse-y;
+                                empty-menu.show();
+                            }
+                        }
+                    }
+                    list := ListView {
+                        width: parent.width;
+                        height: parent.height;
+                        vertical-stretch: 1;
+                        for row[i] in root.rows: Rectangle {
+                                height: card.preferred-height + (Theme.compact ? 6px : 10px) + (i == 0 ? 8px : 0);
+                            card := DownloadCard {
+                                x: 12px;
+                                y: i == 0 ? 8px : 0;
+                                width: parent.width - 24px;
+                                height: self.preferred-height;
+                                item: row;
+                                show-map: root.show-map;
+                            show-focus: row.focused && list-keys.has-focus;
+                                clicked(ctrl, shift) => {
+                                    list-keys.focus();
+                                    root.row-clicked(row.id, ctrl, shift);
+                                    if (!ctrl && !shift && row.deleted == "") {
+                                        root.open-detail(row.id);
+                                    }
+                                }
+                                primary-action => { root.primary-action(row.id); }
+                                activated => { root.row-activated(row.id); }
+                                context-menu(x, y) => {
+                                    list-keys.focus();
+                                    root.row-right-clicked(row.id);
+                                    root.menu-multi = root.selected-count > 1;
+                                    root.menu-row = row.id;
+                                    root.menu-finished = row.status == S.completed;
+                                    root.menu-missing = row.file-missing;
+                                    root.menu-can-pause = row.status <= 6;
+                                    root.menu-gone = row.deleted != "";
+                                    root.menu-file-kept = row.file-kept;
+                                    root.menu-has-page = row.has-page;
+                                    root.menu-x = self.absolute-position.x - root.absolute-position.x + x;
+                                    root.menu-y = self.absolute-position.y - root.absolute-position.y + y;
+                                    row-menu.show();
+                                }
+                            }
                         }
                     }
                 }

@@ -358,6 +358,9 @@ fn check_layouts(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_status_line("12 indirme · 3 etkin · 16,0 MB/s".into());
     save(window, "list-table.png", 1500, 760);
     app.set_status_line("".into());
+    app.set_list_width(1000.0);
+    save(window, "list-sidebar.png", 1500, 760);
+    app.set_list_width(0.0);
     app.set_sort_order(0);
     app.set_sort_reversed(false);
     app.global::<crate::Theme>().set_compact(false);

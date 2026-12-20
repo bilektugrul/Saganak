@@ -3899,3 +3899,35 @@ msgstr "Eklenme"
 msgctxt "DownloadsPane"
 msgid "Site"
 msgstr "Site"
+
+msgctxt "FilterSidebar"
+msgid "Status"
+msgstr "Durum"
+
+msgctxt "FilterSidebar"
+msgid "All"
+msgstr "Tümü"
+
+msgctxt "FilterSidebar"
+msgid "Active"
+msgstr "Etkin"
+
+msgctxt "FilterSidebar"
+msgid "Completed"
+msgstr "Biten"
+
+msgctxt "FilterSidebar"
+msgid "Paused"
+msgstr "Duraklatılan"
+
+msgctxt "FilterSidebar"
+msgid "Failed"
+msgstr "Hatalı"
+
+msgctxt "FilterSidebar"
+msgid "Deleted"
+msgstr "Silinenler"
+
+msgctxt "FilterSidebar"
+msgid "Categories"
+msgstr "Kategoriler"
