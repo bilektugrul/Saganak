@@ -65,6 +65,8 @@ struct ListState {
     live: BTreeMap<DownloadId, LiveStats>,
     filter: ListFilter,
     selection: BTreeSet<DownloadId>,
+    /// Where a Shift+click range starts: the last download clicked.
+    anchor: Option<DownloadId>,
     /// Row index of each shown download.
     shown: HashMap<DownloadId, usize>,
     /// Downloads a dialog is asking about.
@@ -568,6 +570,22 @@ impl Presenter {
         self.refresh();
     }
 
+    fn row_clicked(&self, id: DownloadId, ctrl: bool, shift: bool) {
+        {
+            let mut guard = self.state.borrow_mut();
+            let s = &mut *guard;
+            if !ctrl && !shift {
+                s.anchor = Some(id);
+                return;
+            }
+            let mut order: Vec<(usize, DownloadId)> = s.shown.iter().map(|(&d, &i)| (i, d)).collect();
+            order.sort_unstable();
+            let order: Vec<DownloadId> = order.into_iter().map(|(_, d)| d).collect();
+            s.anchor = Some(list::pick(&mut s.selection, s.anchor, &order, id, ctrl, shift));
+        }
+        self.refresh();
+    }
+
     fn toggle(&self, id: DownloadId) {
         {
             let mut s = self.state.borrow_mut();
@@ -734,6 +752,8 @@ impl Presenter {
         };
         let on: On = Rc::new(on);
         bind!(w, &on, on_toggle_select, |p, id: i32| p.toggle(id_of(id)));
+        bind!(w, &on, on_row_clicked, |p, id: i32, ctrl: bool, shift: bool| p
+            .row_clicked(id_of(id), ctrl, shift));
         let c = w.global::<crate::CollectorState>();
         bind!(c, &on, on_search, |p| p.collect_links());
         bind!(c, &on, on_toggle, |p, i: i32, v: bool| p

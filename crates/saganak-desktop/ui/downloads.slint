@@ -108,7 +108,7 @@ component Column inherits Text {
 component DownloadCard inherits Rectangle {
     in property <DownloadRow> item;
     in property <bool> show-map;
-    callback clicked();
+    callback clicked(/* ctrl */ bool, /* shift */ bool);
     callback primary-action();
     callback context-menu(length, length);
     property <bool> compact: Theme.compact;
@@ -159,10 +159,16 @@ component DownloadCard inherits Rectangle {
     }
     border-radius: Theme.radius-large;
     background: root.item.selected ? Theme.secondary-container : Theme.surface-container-low;
+    property <bool> ctrl-down;
+    property <bool> shift-down;
     touch := TouchArea {
         mouse-cursor: pointer;
-        clicked => { root.clicked(); }
+        clicked => { root.clicked(root.ctrl-down, root.shift-down); }
         pointer-event(e) => {
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                root.ctrl-down = e.modifiers.control;
+                root.shift-down = e.modifiers.shift;
+            }
             if (e.button == PointerEventButton.right && e.kind == PointerEventKind.down) {
                 root.context-menu(self.mouse-x, self.mouse-y);
             }
@@ -186,6 +192,10 @@ component DownloadCard inherits Rectangle {
                 y: (parent.height - self.height) / 2;
                 border-radius: self.width / 2;
                 background: root.item.selected ? Theme.primary : Theme.primary-container;
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.clicked(true, false); }
+                }
                 Icon {
                     size: root.compact ? 18px : 22px;
                     source: root.item.selected ? Icons.check : Labels.category-icon(root.item.category);
@@ -333,6 +343,7 @@ export component DownloadsPane inherits Rectangle {
     in-out property <string> query;
     callback open-detail(int);
     callback toggle-select(int);
+    callback row-clicked(int, /* ctrl */ bool, /* shift */ bool);
     callback primary-action(int);
     callback row-menu(int, string);
     callback select-all();
@@ -632,10 +643,13 @@ export component DownloadsPane inherits Rectangle {
                     height: self.preferred-height;
                     item: row;
                     show-map: root.show-map;
-                    clicked => {
-                        if (root.selected-count > 0 || row.deleted != "") {
-                            root.toggle-select(row.id);
+                    clicked(ctrl, shift) => {
+                        if (ctrl || shift) {
+                            root.row-clicked(row.id, ctrl, shift);
+                        } else if (root.selected-count > 0 || row.deleted != "") {
+                            root.row-clicked(row.id, true, false);
                         } else {
+                            root.row-clicked(row.id, false, false);
                             root.open-detail(row.id);
                         }
                     }

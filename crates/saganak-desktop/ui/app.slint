@@ -211,6 +211,7 @@ export component AppWindow inherits Window {
     callback update-install();
     callback update-later();
     callback toggle-select(int);
+    callback row-clicked(int, bool, bool);
     callback primary-action(int);
     callback row-menu(int, string);
     callback select-all();
@@ -350,6 +351,7 @@ export component AppWindow inherits Window {
                     update-later => { root.update-later(); }
                     open-detail(id) => { root.selected-id = id; }
                     toggle-select(id) => { root.toggle-select(id); }
+                    row-clicked(id, ctrl, shift) => { root.row-clicked(id, ctrl, shift); }
                     primary-action(id) => { root.primary-action(id); }
                     row-menu(id, action) => {
                         if (action == "details") {
