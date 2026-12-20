@@ -516,23 +516,57 @@ export component TextField inherits Rectangle {
             mouse-cursor: MouseCursor.text;
             clicked => { input.focus(); }
         }
-        input := TextInput {
-            x: 16px;
-            y: root.multiline ? 16px : (parent.height - self.height) / 2;
-            width: parent.width - 32px - (root.has-trailing ? 40px : 0);
-            height: root.multiline ? max(root.min-lines-height, self.preferred-height) : self.preferred-height;
-            text <=> root.text;
-            accessible-label: root.label;
+        ContextMenuArea {
             enabled: root.enabled;
-            single-line: !root.multiline;
-            wrap: root.multiline ? char-wrap : no-wrap;
-            input-type: root.password ? InputType.password : InputType.text;
-            color: root.enabled ? Theme.on-surface : Theme.on-surface.with-alpha(0.38);
-            selection-background-color: Theme.primary.with-alpha(0.3);
-            selection-foreground-color: Theme.on-surface;
-            font-size: Type.body-large;
-            edited => { root.edited(self.text); }
-            accepted => { root.accepted(); }
+            Menu {
+                MenuItem {
+                    title: @tr("Undo");
+                    activated => { input.undo(); }
+                }
+                MenuItem {
+                    title: @tr("Redo");
+                    activated => { input.redo(); }
+                }
+                MenuSeparator { }
+                MenuItem {
+                    title: @tr("Cut");
+                    enabled: input.has-selection && !root.password;
+                    activated => { input.cut(); }
+                }
+                MenuItem {
+                    title: @tr("Copy");
+                    enabled: input.has-selection && !root.password;
+                    activated => { input.copy(); }
+                }
+                MenuItem {
+                    title: @tr("Paste");
+                    activated => { input.paste(); }
+                }
+                MenuSeparator { }
+                MenuItem {
+                    title: @tr("Select all");
+                    enabled: root.text != "";
+                    activated => { input.select-all(); }
+                }
+            }
+            input := TextInput {
+                x: 16px;
+                y: root.multiline ? 16px : (parent.height - self.height) / 2;
+                width: parent.width - 32px - (root.has-trailing ? 40px : 0);
+                height: root.multiline ? max(root.min-lines-height, self.preferred-height) : self.preferred-height;
+                text <=> root.text;
+                accessible-label: root.label;
+                enabled: root.enabled;
+                single-line: !root.multiline;
+                wrap: root.multiline ? char-wrap : no-wrap;
+                input-type: root.password ? InputType.password : InputType.text;
+                color: root.enabled ? Theme.on-surface : Theme.on-surface.with-alpha(0.38);
+                selection-background-color: Theme.primary.with-alpha(0.3);
+                selection-foreground-color: Theme.on-surface;
+                font-size: Type.body-large;
+                edited => { root.edited(self.text); }
+                accepted => { root.accepted(); }
+            }
         }
         if root.placeholder != "" && root.text == "" && root.has-focus: Text {
             x: input.x;

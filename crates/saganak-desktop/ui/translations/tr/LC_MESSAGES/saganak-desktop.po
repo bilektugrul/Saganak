@@ -3791,3 +3791,27 @@ msgstr "“{}” ile eşleşen ayar yok"
 msgctxt "SettingsPane"
 msgid "Try fewer letters, or the word in English or Turkish"
 msgstr "Daha az harf deneyin ya da kelimeyi İngilizce veya Türkçe yazın"
+
+msgctxt "TextField"
+msgid "Undo"
+msgstr "Geri al"
+
+msgctxt "TextField"
+msgid "Redo"
+msgstr "Yinele"
+
+msgctxt "TextField"
+msgid "Cut"
+msgstr "Kes"
+
+msgctxt "TextField"
+msgid "Copy"
+msgstr "Kopyala"
+
+msgctxt "TextField"
+msgid "Paste"
+msgstr "Yapıştır"
+
+msgctxt "TextField"
+msgid "Select all"
+msgstr "Tümünü seç"
