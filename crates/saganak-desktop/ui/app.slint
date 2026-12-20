@@ -137,6 +137,7 @@ export component AppWindow inherits Window {
     changed section => {
         root.section-changed();
         root.restore-focus();
+        root.layout-changed();
     }
     // The closed dialog had the focus and is removed after this runs, so the focus comes back a frame later.
     changed modal-open => {
@@ -213,7 +214,6 @@ export component AppWindow inherits Window {
     in property <int> status-filter: 0;
     changed status-filter => { root.layout-changed(); }
     changed category-filter => { root.layout-changed(); }
-    changed section => { root.layout-changed(); }
     in property <bool> show-deleted;
     in property <bool> keep-deleted;
     in property <int> deleted-count;
