@@ -1,6 +1,10 @@
 //! Links and link lists dropped onto a window from other apps: text, a browser's link, `.url` and `.txt` files.
 
-#![allow(clippy::ref_as_ptr, clippy::inline_always, reason = "in the code `#[implement]` writes")]
+#![allow(
+    clippy::ref_as_ptr,
+    clippy::inline_always,
+    reason = "in the code `#[implement]` writes"
+)]
 
 use std::path::Path;
 use std::rc::Rc;

@@ -1,7 +1,7 @@
 import { Palette } from "std-widgets.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, Button, ButtonKind, Divider, DialogFrame, Snackbar } from "components.slint";
+import { Icon, Button, ButtonKind, Divider, DialogFrame, Snackbar, MenuEntry } from "components.slint";
 import { DownloadsPane, DownloadRow, Labels } from "downloads.slint";
 import { AddDialog, AddState, Pick, ListRow, ListNav, ScheduleDialog } from "add.slint";
 import { DetailPane, DetailState, PartRow, SelectionSummary, SelectionSummaryPane, RefreshDialog, LimitsDialog, MirrorsDialog, ChecksumDialog } from "detail.slint";
@@ -211,6 +211,12 @@ export component AppWindow inherits Window {
     in property <bool> snack-shown;
     callback snack-clicked();
     in property <int> category-filter: -1;
+    in property <[string]> queue-names;
+    in property <int> queue-filter: -1;
+    in property <[MenuEntry]> queue-entries;
+    in property <data-transfer> drag-data;
+    callback set-queue-filter(int);
+    callback move-to-queue(int);
     in property <int> status-filter: 0;
     changed status-filter => { root.layout-changed(); }
     changed category-filter => { root.layout-changed(); }
@@ -416,6 +422,12 @@ export component AppWindow inherits Window {
                     keep-deleted: root.keep-deleted;
                     deleted-count: root.deleted-count;
                     categories-present: root.categories-present;
+                    queue-names: root.queue-names;
+                    queue-filter: root.queue-filter;
+                    queue-entries: root.queue-entries;
+                    drag-data: root.drag-data;
+                    set-queue-filter(q) => { root.set-queue-filter(q); }
+                    move-to-queue(q) => { root.move-to-queue(q); }
                     sort-order: root.sort-order;
                     sort-reversed: root.sort-reversed;
                     status-line: root.status-line;

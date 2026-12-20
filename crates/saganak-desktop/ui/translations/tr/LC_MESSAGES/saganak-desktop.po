@@ -4129,3 +4129,15 @@ msgstr "Kopyala"
 msgctxt "AppWindow"
 msgid "Drop links to download them"
 msgstr "İndirmek için bağlantıları bırakın"
+
+msgctxt "FilterSidebar"
+msgid "Queues"
+msgstr "Kuyruklar"
+
+msgctxt "FilterSidebar"
+msgid "Main queue"
+msgstr "Ana kuyruk"
+
+msgctxt "DownloadsPane"
+msgid "Move to queue"
+msgstr "Kuyruğa taşı"

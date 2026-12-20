@@ -112,10 +112,16 @@ component FilterItem inherits Rectangle {
     in property <string> text;
     in property <image> icon;
     in property <bool> selected;
+    /// Downloads dragged from the list can be dropped here.
+    in property <bool> drop-target;
     callback clicked();
+    callback dropped();
     height: Metrics.button-h;
     border-radius: self.height / 2;
-    background: root.selected ? Theme.secondary-container : touch.has-hover ? Theme.on-surface.with-alpha(0.06) : transparent;
+    border-width: drop.has-drag ? 2px : 0;
+    border-color: Theme.primary;
+    background: drop.has-drag ? Theme.primary-container
+        : root.selected ? Theme.secondary-container : touch.has-hover ? Theme.on-surface.with-alpha(0.06) : transparent;
     accessible-role: button;
     accessible-label: root.text;
     HorizontalLayout {
@@ -141,16 +147,28 @@ component FilterItem inherits Rectangle {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
+    drop := DropArea {
+        enabled: root.drop-target;
+        can-drop(e) => { return DragAction.move; }
+        dropped(e) => {
+            root.dropped();
+            return DragAction.move;
+        }
+    }
 }
 
-/// Status and category filters as a column, for a wide list.
+/// Status, category and queue filters as a column, for a wide list.
 component FilterSidebar inherits Rectangle {
     in property <int> status-filter;
     in property <int> category-filter;
     in property <[int]> categories-present;
     in property <bool> show-deleted;
+    in property <[string]> queue-names;
+    in property <int> queue-filter: -1;
     callback set-status(int);
     callback set-category(int);
+    callback set-queue(int);
+    callback drop-on-queue(int);
     width: 200px;
     VerticalLayout {
         padding-left: 12px;
@@ -173,6 +191,24 @@ component FilterSidebar inherits Rectangle {
             icon: Labels.category-icon(c);
             selected: root.category-filter == c;
             clicked => { root.set-category(root.category-filter == c ? -1 : c); }
+        }
+        if root.queue-names.length > 0: Rectangle { height: 12px; }
+        if root.queue-names.length > 0: HorizontalLayout { padding-left: 16px; Text { text: @tr("Queues"); color: Theme.on-surface-variant; font-size: Type.label-medium; height: 28px; vertical-alignment: center; } }
+        if root.queue-names.length > 0: FilterItem {
+            text: @tr("Main queue");
+            icon: Icons.list;
+            selected: root.queue-filter == 0;
+            drop-target: true;
+            clicked => { root.set-queue(root.queue-filter == 0 ? -1 : 0); }
+            dropped => { root.drop-on-queue(0); }
+        }
+        for name[i] in root.queue-names: FilterItem {
+            text: name;
+            icon: Icons.list;
+            selected: root.queue-filter == i + 1;
+            drop-target: true;
+            clicked => { root.set-queue(root.queue-filter == i + 1 ? -1 : i + 1); }
+            dropped => { root.drop-on-queue(i + 1); }
         }
     }
 }
@@ -441,6 +477,11 @@ export component DownloadsPane inherits Rectangle {
     in property <bool> keep-deleted;
     in property <int> deleted-count;
     in property <[int]> categories-present;
+    in property <[string]> queue-names;
+    in property <int> queue-filter: -1;
+    in property <[MenuEntry]> queue-entries;
+    /// Marks a drag of the chosen downloads; set once by the presenter.
+    in property <data-transfer> drag-data;
     in property <int> sort-order;
     in property <bool> sort-reversed;
     in property <string> status-line;
@@ -471,6 +512,8 @@ export component DownloadsPane inherits Rectangle {
     callback clear-selection();
     callback selection-action(string);
     callback set-category(int);
+    callback set-queue-filter(int);
+    callback move-to-queue(int);
     callback set-status(int);
     callback set-sort(int);
     callback query-edited(string);
@@ -666,8 +709,12 @@ export component DownloadsPane inherits Rectangle {
                 category-filter: root.category-filter;
                 categories-present: root.categories-present;
                 show-deleted: root.show-deleted;
+                queue-names: root.queue-names;
+                queue-filter: root.queue-filter;
                 set-status(i) => { root.set-status(i); }
                 set-category(c) => { root.set-category(c); }
+                set-queue(q) => { root.set-queue-filter(q); }
+                drop-on-queue(q) => { root.move-to-queue(q); }
             }
             VerticalLayout {
                 // Category and status filters.
@@ -847,10 +894,16 @@ export component DownloadsPane inherits Rectangle {
                         vertical-stretch: 1;
                         for row[i] in root.rows: Rectangle {
                                 height: card.preferred-height + (Theme.compact ? 6px : 10px) + (i == 0 ? 8px : 0);
-                            card := DownloadCard {
+                            DragArea {
                                 x: 12px;
                                 y: i == 0 ? 8px : 0;
                                 width: parent.width - 24px;
+                                height: card.preferred-height;
+                                enabled: row.deleted == "" && root.queue-names.length > 0 && root.wide;
+                                allow-move: true;
+                                data: root.drag-data;
+                            card := DownloadCard {
+                                width: parent.width;
                                 height: self.preferred-height;
                                 item: row;
                                 show-map: root.show-map;
@@ -879,6 +932,7 @@ export component DownloadsPane inherits Rectangle {
                                     root.menu-y = self.absolute-position.y - root.absolute-position.y + y;
                                     row-menu.show();
                                 }
+                            }
                             }
                         }
                     }
@@ -916,6 +970,7 @@ export component DownloadsPane inherits Rectangle {
             { id: "pause", text: @tr("Pause"), icon: Icons.pause },
             { id: "restart", text: @tr("Restart"), icon: Icons.refresh },
             { id: "copy", text: @tr("Copy links"), icon: Icons.link-o },
+            { id: root.queue-names.length > 0 ? "queue" : "", text: root.queue-names.length > 0 ? @tr("Move to queue") : "", icon: Icons.list },
             { separator: true },
             { id: "delete", text: @tr("Delete"), icon: Icons.delete },
         ] : root.menu-gone ? [
@@ -951,12 +1006,27 @@ export component DownloadsPane inherits Rectangle {
             { id: root.menu-can-pause ? "pause" : "resume", text: root.menu-can-pause ? @tr("Pause") : @tr("Resume"), icon: root.menu-can-pause ? Icons.pause : Icons.play-arrow },
             { id: "restart", text: @tr("Restart"), icon: Icons.refresh },
             { id: "copy", text: @tr("Copy link"), icon: Icons.link-o },
+            { id: root.queue-names.length > 0 ? "queue" : "", text: root.queue-names.length > 0 ? @tr("Move to queue") : "", icon: Icons.list },
             { separator: true },
             { id: "details", text: @tr("Details"), icon: Icons.info-o },
             { id: "select", text: @tr("Select"), icon: Icons.check-box-o },
             { separator: true },
             { id: "delete", text: @tr("Delete"), icon: Icons.delete },
         ];
+        pick(id) => {
+            if (id == "queue") {
+                queue-menu.show();
+            } else if (root.menu-multi) {
+                root.selection-action(id);
+            } else {
+                root.row-menu(root.menu-row, id);
+            }
+        }
+    }
+    queue-menu := ContextMenu {
+        x: min(root.menu-x, root.width - self.width);
+        y: root.menu-y;
+        entries: root.queue-entries;
         pick(id) => {
             if (root.menu-multi) {
                 root.selection-action(id);

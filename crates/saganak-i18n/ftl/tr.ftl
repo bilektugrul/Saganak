@@ -199,3 +199,4 @@ snack_undo = Geri al
 
 status_downloads = { $a1 } indirme
 status_active = { $a1 } etkin
+queue_main = Ana kuyruk

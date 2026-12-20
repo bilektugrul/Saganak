@@ -50,6 +50,33 @@ pub struct ListFilter {
     pub query: String,
     pub category: Option<FileCategory>,
     pub status: StatusFilter,
+    /// Only one queue's downloads.
+    pub queue: Option<Queue>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Queue {
+    Main,
+    Named(String),
+}
+
+impl Queue {
+    /// The name downloads store, `None` for the main queue.
+    pub fn name(&self) -> Option<&str> {
+        match self {
+            Self::Main => None,
+            Self::Named(n) => Some(n),
+        }
+    }
+}
+
+/// The queue at a filter index: 0 the main queue, then the named queues in order; anything else is none.
+pub fn queue_at(index: i32, names: &[String]) -> Option<Queue> {
+    match index {
+        ..0 => None,
+        0 => Some(Queue::Main),
+        i => names.get(usize::try_from(i - 1).ok()?).map(|n| Queue::Named(n.clone())),
+    }
 }
 
 pub const CATEGORIES: [FileCategory; 7] = [
@@ -138,6 +165,7 @@ pub fn visible<'a>(items: &'a [Download], filter: &ListFilter, sort: SortOrder, 
         .iter()
         .filter(|d| filter.category.is_none_or(|c| d.category() == c))
         .filter(|d| filter.status.matches(d.status))
+        .filter(|d| filter.queue.as_ref().is_none_or(|q| d.queue.as_deref() == q.name()))
         .filter(|d| {
             query.is_empty() || d.file_name.to_lowercase().contains(&query) || d.url.to_lowercase().contains(&query)
         })
@@ -354,6 +382,32 @@ mod tests {
         d.status = status;
         d.total_bytes = Some(total);
         d
+    }
+
+    #[test]
+    fn filters_by_queue() {
+        let names = vec!["night".to_owned()];
+        assert_eq!(queue_at(-1, &names), None);
+        assert_eq!(queue_at(0, &names), Some(Queue::Main));
+        assert_eq!(queue_at(1, &names), Some(Queue::Named("night".to_owned())));
+        assert_eq!(queue_at(2, &names), None);
+        let main = item(1, "a", Status::Queued, 1, 1);
+        let mut night = item(2, "b", Status::Queued, 2, 1);
+        night.queue = Some("night".to_owned());
+        let items = [main, night];
+        let shown = |q| {
+            let filter = ListFilter {
+                queue: q,
+                ..ListFilter::default()
+            };
+            visible(&items, &filter, SortOrder::DateAsc, false)
+                .iter()
+                .map(|d| d.id.0)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(shown(None), vec![1, 2]);
+        assert_eq!(shown(Some(Queue::Main)), vec![1]);
+        assert_eq!(shown(Some(Queue::Named("night".to_owned()))), vec![2]);
     }
 
     fn units() -> Formats<'static> {

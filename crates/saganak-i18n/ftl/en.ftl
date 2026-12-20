@@ -208,3 +208,4 @@ status_downloads = { $a1 ->
    *[other] { $a1 } downloads
 }
 status_active = { $a1 } active
+queue_main = Main queue

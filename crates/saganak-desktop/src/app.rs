@@ -26,6 +26,7 @@ pub mod details;
 mod diagnose;
 mod extension_offer;
 pub mod logs;
+mod queue_filter;
 pub mod queues_page;
 mod remote_server;
 mod schedule;
@@ -240,6 +241,7 @@ impl Presenter {
     ) -> Rc<Self> {
         let rows = Rc::new(VecModel::default());
         window.set_rows(ModelRc::from(Rc::clone(&rows)));
+        window.set_drag_data(slint::DataTransfer::from(SharedString::from("saganak-downloads")));
         let settings = service.settings();
         let (service_for_add, rt_for_add) = (service.clone(), rt.clone());
         let p = Rc::new(Self {
@@ -601,6 +603,7 @@ impl Presenter {
     fn apply_settings(&self) {
         if let Some(w) = self.window() {
             apply_settings(&w, &self.settings.borrow());
+            self.paint_queues(&w);
         }
         self.apply_mini();
         self.paint_mini();
@@ -873,7 +876,11 @@ impl Presenter {
             "copy" => crate::clipboard::set_text(&d.url),
             "select" => self.toggle(id),
             "delete" => self.ask_delete(vec![id]),
-            _ => {}
+            other => {
+                if let Some(q) = other.strip_prefix("queue:").and_then(|q| q.parse().ok()) {
+                    self.move_to_queue(&[id], q);
+                }
+            }
         }
     }
 
@@ -994,9 +1001,15 @@ impl Presenter {
                     p.clear_selection();
                 }
                 "purge" => p.ask_purge(ids),
-                _ => {}
+                other => {
+                    if let Some(q) = other.strip_prefix("queue:").and_then(|q| q.parse().ok()) {
+                        p.move_to_queue(&ids, q);
+                    }
+                }
             }
         });
+        bind!(w, &on, on_move_to_queue, |p, q: i32| p.move_to_queue(&p.selection(), q));
+        bind!(w, &on, on_set_queue_filter, |p, q: i32| p.set_queue_filter(q));
         bind!(w, &on, on_set_category, |p, c: i32| {
             p.state.borrow_mut().filter.category = list::category_at(c);
             if let Some(w) = p.window() {

@@ -390,7 +390,12 @@ fn check_layouts(app: &AppWindow, window: &MinimalSoftwareWindow) {
     save(window, "list-table.png", 1500, 760);
     app.set_status_line("".into());
     app.set_list_width(1000.0);
+    app.set_queue_names(ModelRc::new(VecModel::from(vec![SharedString::from("Gece")])));
+    app.set_queue_filter(1);
     save(window, "list-sidebar.png", 1500, 760);
+    check_queue_drag(app, window);
+    app.set_queue_filter(-1);
+    app.set_queue_names(ModelRc::default());
     app.set_list_width(0.0);
     app.set_sort_order(0);
     app.set_sort_reversed(false);
@@ -402,6 +407,39 @@ fn check_layouts(app: &AppWindow, window: &MinimalSoftwareWindow) {
     save(window, "layout-narrow-details.png", 900, 760);
     app.set_detail_stacked(false);
     window.set_size(slint::PhysicalSize::new(1180, 760));
+}
+
+/// Dragging a row onto a queue in the sidebar moves it there.
+fn check_queue_drag(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    use slint::platform::{PointerEventButton, WindowEvent};
+    let moved = Rc::new(std::cell::Cell::new(-2));
+    let seen = Rc::clone(&moved);
+    app.on_move_to_queue(move |q| seen.set(q));
+    app.set_drag_data(slint::DataTransfer::from(SharedString::from("saganak-downloads")));
+    let at = |x: f32, y: f32| {
+        window.dispatch_event(WindowEvent::PointerMoved {
+            position: slint::LogicalPosition::new(x, y),
+        });
+        settle(window, 20);
+    };
+    at(600.0, 175.0);
+    window.dispatch_event(WindowEvent::PointerPressed {
+        position: slint::LogicalPosition::new(600.0, 175.0),
+        button: PointerEventButton::Left,
+    });
+    for x in [580.0, 500.0, 400.0, 300.0, 200.0] {
+        at(x, 175.0);
+    }
+    for y in [250.0, 350.0, 450.0, 520.0] {
+        at(190.0, y);
+    }
+    at(190.0, 527.0);
+    window.dispatch_event(WindowEvent::PointerReleased {
+        position: slint::LogicalPosition::new(190.0, 527.0),
+        button: PointerEventButton::Left,
+    });
+    settle(window, 100);
+    assert_eq!(moved.get(), 1, "the row dropped on the named queue");
 }
 
 fn right_click(window: &MinimalSoftwareWindow, x: f32, y: f32) {
