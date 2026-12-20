@@ -289,10 +289,7 @@ impl Inner {
             .filter_map(|f| f.cookies.as_deref())
             .collect();
         if let Some(first) = site_cookies.first() {
-            request.cookies = Some(match request.cookies.as_deref().filter(|c| !c.trim().is_empty()) {
-                Some(own) => format!("{own}; {first}"),
-                None => (*first).to_owned(),
-            });
+            request.cookies = Some(merge_cookies(request.cookies.as_deref().unwrap_or_default(), first));
         }
         if let Some(ua) = headers.remove("User-Agent") {
             request.user_agent = Some(ua);
@@ -408,8 +405,33 @@ impl DownloadService {
     }
 }
 
+/// The browser's cookies with yt-dlp's: a cookie yt-dlp ended with replaces the browser's of the same name, since the
+/// file addresses it read are tied to its values.
+fn merge_cookies(browser: &str, ytdlp: &str) -> String {
+    let name = |pair: &str| pair.split_once('=').map_or(pair, |(n, _)| n).trim().to_owned();
+    let theirs: Vec<&str> = ytdlp.split(';').map(str::trim).filter(|p| !p.is_empty()).collect();
+    let taken: std::collections::HashSet<String> = theirs.iter().map(|p| name(p)).collect();
+    let mut seen = std::collections::HashSet::new();
+    browser
+        .split(';')
+        .map(str::trim)
+        .filter(|p| !p.is_empty() && !taken.contains(&name(p)) && seen.insert(name(p)))
+        .chain(theirs)
+        .collect::<Vec<_>>()
+        .join("; ")
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn ytdlps_cookies_replace_the_browsers_of_the_same_name() {
+        assert_eq!(
+            super::merge_cookies("ttwid=old; theme=dark; ttwid=older", "ttwid=new; tt_chain_token=t"),
+            "theme=dark; ttwid=new; tt_chain_token=t"
+        );
+        assert_eq!(super::merge_cookies("", "a=1"), "a=1");
+    }
+
     use super::*;
 
     #[test]

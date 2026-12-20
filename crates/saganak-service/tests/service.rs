@@ -1379,6 +1379,8 @@ async fn downloads_facebook_and_tiktok_pages() {
         ),
     ] {
         let mut d = item(url, name, &dir.path().join("out"));
+        // The browser's own TikTok cookies, which the file addresses yt-dlp reads don't go with.
+        d.options.cookies = Some("ttwid=1%7Cstale; tt_chain_token=stale; tt_csrf_token=stale".into());
         d.page = Some(saganak_domain::request::PageSource {
             video: String::new(),
             audio: Vec::new(),
