@@ -1,6 +1,7 @@
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
 import { ListView, ScrollView } from "std-widgets.slint";
+import { MonthGrid, DayCell } from "stats.slint";
 import { Icon, DialogFrame, IconButton, Button, ButtonKind, TextField, CheckRow, Slider, Dropdown, Spinner, Segmented, LinearProgress } from "components.slint";
 
 /// One audio track or subtitle the user can tick.
@@ -1179,9 +1180,14 @@ export component ScheduleDialog inherits DialogFrame {
     in-out property <string> date;
     in-out property <string> time;
     in property <bool> invalid;
+    in property <string> month-title;
+    in property <[string]> weekdays;
+    in property <[DayCell]> cells;
     callback picked();
     callback cleared();
     callback dismissed();
+    callback month-shift(int);
+    callback day-picked(int);
     Rectangle {
         width: 360px;
         height: inner.preferred-height;
@@ -1194,6 +1200,13 @@ export component ScheduleDialog inherits DialogFrame {
             padding: 24px;
             spacing: 16px;
             Text { text: @tr("Schedule"); color: Theme.on-surface; font-size: 24px; }
+            MonthGrid {
+                title: root.month-title;
+                weekdays: root.weekdays;
+                cells: root.cells;
+                shift(by) => { root.month-shift(by); }
+                picked(i) => { root.day-picked(i); }
+            }
             HorizontalLayout {
                 spacing: 8px;
                 TextField { label: @tr("Date (DD.MM.YYYY)"); text <=> root.date; error: root.invalid; }

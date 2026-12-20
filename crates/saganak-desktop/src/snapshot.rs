@@ -13,13 +13,13 @@ use saganak_service::LiveStats;
 use slint::Rgb8Pixel;
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
 use slint::platform::{Platform, WindowAdapter};
-use slint::{ComponentHandle, Model, ModelRc, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::app::details::fill;
 use crate::app::settings_page::cat;
 use crate::app::{apply_settings, ui_row};
 use crate::list::{self, Formats};
-use crate::{AddState, AppWindow, DetailState, Pick, SelectionSummary, StreamState};
+use crate::{AddState, AppWindow, DayCell, DetailState, Pick, SelectionSummary, StreamState};
 
 struct Headless(Rc<MinimalSoftwareWindow>);
 
@@ -241,6 +241,7 @@ fn renders_the_main_window() {
     render_diagnose(&app, &window);
     render_extension_offer(&app, &window);
     render_add(&app, &window);
+    render_schedule(&app, &window);
     check_root_keys(&app, &window);
     check_dialog_keys(&app, &window);
     check_tooltip(&app, &window);
@@ -344,6 +345,33 @@ fn check_list_input(app: &AppWindow, window: &MinimalSoftwareWindow) {
 }
 
 /// The splitter, a hidden detail pane and the narrow window where the details take the list's place.
+fn render_schedule(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    let today = jiff::civil::date(2027, 1, 13);
+    let cells: Vec<DayCell> = crate::calendar::grid_within(today.first_of_month(), Some(today), None)
+        .iter()
+        .map(|c| DayCell {
+            day: i32::from(c.day),
+            in_month: c.in_month,
+            enabled: c.enabled,
+            selected: c.date == jiff::civil::date(2027, 1, 20),
+            today: c.date == today,
+        })
+        .collect();
+    app.set_section(0);
+    app.set_schedule_date("20.01.2027".into());
+    app.set_schedule_time("23:00".into());
+    app.set_schedule_month_title("Ocak 2027".into());
+    app.set_schedule_weekdays(ModelRc::new(VecModel::from(
+        ["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz"]
+            .map(SharedString::from)
+            .to_vec(),
+    )));
+    app.set_schedule_cells(ModelRc::new(VecModel::from(cells)));
+    app.set_scheduling(true);
+    save(window, "schedule.png", 1180, 760);
+    app.set_scheduling(false);
+}
+
 fn check_layouts(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_list_width(380.0);
     save(window, "layout-split.png", 1180, 760);

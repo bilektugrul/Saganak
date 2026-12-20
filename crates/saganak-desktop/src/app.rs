@@ -28,6 +28,7 @@ mod extension_offer;
 pub mod logs;
 pub mod queues_page;
 mod remote_server;
+mod schedule;
 pub mod settings_page;
 pub mod settings_search;
 mod shortcuts;
@@ -1116,6 +1117,8 @@ impl Presenter {
         bind!(w, on, on_clipboard_ignore, |p| p.clipboard_ignore());
         bind!(w, on, on_schedule_picked, |p| p.adding.schedule_picked());
         bind!(w, on, on_schedule_cleared, |p| p.adding.schedule_cleared());
+        bind!(w, on, on_schedule_month_shift, |p, by: i32| p.schedule_month_shift(by));
+        bind!(w, on, on_schedule_day_picked, |p, i: i32| p.schedule_day_picked(i));
         Self::connect_add(&w.global::<AddState>(), on);
         bind!(w.global::<crate::DiagnoseState>(), on, on_again, |p| p.run_diagnose());
         let ext = w.global::<crate::ExtensionState>();
@@ -1164,7 +1167,7 @@ impl Presenter {
             p.adding.verify();
         });
         bind!(a, on, on_change_location, |p| p.adding.change_location());
-        bind!(a, on, on_pick_schedule, |p| p.adding.open_schedule());
+        bind!(a, on, on_pick_schedule, |p| p.schedule_open());
         bind!(a, on, on_toggle_audio, |p, i: i32, on: bool| p.adding.toggle_audio(
             usize::try_from(i).unwrap_or(0),
             on,

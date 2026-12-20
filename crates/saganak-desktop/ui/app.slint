@@ -263,8 +263,13 @@ export component AppWindow inherits Window {
     in-out property <string> schedule-date;
     in-out property <string> schedule-time;
     in property <bool> schedule-invalid;
+    in property <string> schedule-month-title;
+    in property <[string]> schedule-weekdays;
+    in property <[DayCell]> schedule-cells;
     callback schedule-picked();
     callback schedule-cleared();
+    callback schedule-month-shift(int);
+    callback schedule-day-picked(int);
 
     // Dialogs: the downloads they act on are kept by the presenter.
     in-out property <int> delete-count;
@@ -608,6 +613,11 @@ export component AppWindow inherits Window {
         date <=> root.schedule-date;
         time <=> root.schedule-time;
         invalid: root.schedule-invalid;
+        month-title: root.schedule-month-title;
+        weekdays: root.schedule-weekdays;
+        cells: root.schedule-cells;
+        month-shift(by) => { root.schedule-month-shift(by); }
+        day-picked(i) => { root.schedule-day-picked(i); }
         picked => { root.schedule-picked(); }
         cleared => { root.schedule-cleared(); }
         dismissed => { root.scheduling = false; }

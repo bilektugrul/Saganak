@@ -111,6 +111,11 @@ pub struct Cell {
 
 /// Six weeks from the Monday on or before the first of `month`; days after `latest` are disabled.
 pub fn grid(month: Date, latest: Option<Date>) -> Vec<Cell> {
+    grid_within(month, None, latest)
+}
+
+/// Like [`grid`], with the days before `earliest` disabled too.
+pub fn grid_within(month: Date, earliest: Option<Date>, latest: Option<Date>) -> Vec<Cell> {
     let first = month.first_of_month();
     let back = i64::from(first.weekday().to_monday_zero_offset());
     let start = first.checked_sub(back.days()).unwrap_or(first);
@@ -120,7 +125,7 @@ pub fn grid(month: Date, latest: Option<Date>) -> Vec<Cell> {
             day: date.day(),
             date,
             in_month: date.month() == first.month(),
-            enabled: latest.is_none_or(|l| date <= l),
+            enabled: latest.is_none_or(|l| date <= l) && earliest.is_none_or(|e| date >= e),
         })
         .collect()
 }

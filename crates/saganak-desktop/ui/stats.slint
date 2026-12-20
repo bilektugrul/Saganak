@@ -208,6 +208,63 @@ component Chart inherits VerticalLayout {
     }
 }
 
+/// A month of days to pick from, with arrows for the months around it.
+export component MonthGrid inherits VerticalLayout {
+    in property <string> title;
+    in property <[string]> weekdays;
+    in property <[DayCell]> cells;
+    callback shift(int);
+    callback picked(int);
+    spacing: 8px;
+    HorizontalLayout {
+        IconButton { icon: Icons.chevron-left; tooltip: @tr("Previous month"); clicked => { root.shift(-1); } }
+        Text {
+            horizontal-stretch: 1;
+            text: root.title;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            color: Theme.on-surface;
+            font-size: Type.title-medium;
+        }
+        IconButton { icon: Icons.chevron-right; tooltip: @tr("Next month"); clicked => { root.shift(1); } }
+    }
+    HorizontalLayout {
+        for w in root.weekdays: Text {
+            horizontal-stretch: 1;
+            text: w;
+            horizontal-alignment: center;
+            color: Theme.on-surface-variant;
+            font-size: Type.label-medium;
+        }
+    }
+    grid := Rectangle {
+        height: 6 * 44px;
+        property <length> cell: self.width / 7;
+        for c[i] in root.cells: Rectangle {
+            x: Math.mod(i, 7) * grid.cell + (grid.cell - 40px) / 2;
+            y: Math.floor(i / 7) * 44px + 2px;
+            width: 40px;
+            height: 40px;
+            border-radius: 20px;
+            border-width: c.today && !c.selected ? 1px : 0;
+            border-color: Theme.primary;
+            background: c.selected ? Theme.primary : touch.has-hover && c.enabled ? Theme.on-surface.with-alpha(0.08) : transparent;
+            Text {
+                text: c.day;
+                color: c.selected ? Theme.on-primary
+                    : !c.enabled ? Theme.on-surface.with-alpha(0.3)
+                    : c.in-month ? Theme.on-surface : Theme.on-surface-variant.with-alpha(0.6);
+                font-size: Type.body-medium;
+            }
+            touch := TouchArea {
+                enabled: c.enabled;
+                mouse-cursor: pointer;
+                clicked => { root.picked(i); }
+            }
+        }
+    }
+}
+
 /// Picks a day for the statistics, the future greyed out.
 export component CalendarDialog inherits DialogFrame {
     cancel => { StatsState.picking = false; }
@@ -221,52 +278,12 @@ export component CalendarDialog inherits DialogFrame {
             padding: 20px;
             spacing: 8px;
             Text { text: @tr("Pick a day"); color: Theme.on-surface-variant; font-size: Type.label-large; }
-            HorizontalLayout {
-                IconButton { icon: Icons.chevron-left; tooltip: @tr("Previous month"); clicked => { StatsState.month-shift(-1); } }
-                Text {
-                    horizontal-stretch: 1;
-                    text: StatsState.month-title;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                    color: Theme.on-surface;
-                    font-size: Type.title-medium;
-                }
-                IconButton { icon: Icons.chevron-right; tooltip: @tr("Next month"); clicked => { StatsState.month-shift(1); } }
-            }
-            HorizontalLayout {
-                for w in StatsState.weekdays: Text {
-                    horizontal-stretch: 1;
-                    text: w;
-                    horizontal-alignment: center;
-                    color: Theme.on-surface-variant;
-                    font-size: Type.label-medium;
-                }
-            }
-            grid := Rectangle {
-                height: 6 * 44px;
-                property <length> cell: self.width / 7;
-                for c[i] in StatsState.cells: Rectangle {
-                    x: Math.mod(i, 7) * grid.cell + (grid.cell - 40px) / 2;
-                    y: Math.floor(i / 7) * 44px + 2px;
-                    width: 40px;
-                    height: 40px;
-                    border-radius: 20px;
-                    border-width: c.today && !c.selected ? 1px : 0;
-                    border-color: Theme.primary;
-                    background: c.selected ? Theme.primary : touch.has-hover && c.enabled ? Theme.on-surface.with-alpha(0.08) : transparent;
-                    Text {
-                        text: c.day;
-                        color: c.selected ? Theme.on-primary
-                            : !c.enabled ? Theme.on-surface.with-alpha(0.3)
-                            : c.in-month ? Theme.on-surface : Theme.on-surface-variant.with-alpha(0.6);
-                        font-size: Type.body-medium;
-                    }
-                    touch := TouchArea {
-                        enabled: c.enabled;
-                        mouse-cursor: pointer;
-                        clicked => { StatsState.day-picked(i); }
-                    }
-                }
+            MonthGrid {
+                title: StatsState.month-title;
+                weekdays: StatsState.weekdays;
+                cells: StatsState.cells;
+                shift(by) => { StatsState.month-shift(by); }
+                picked(i) => { StatsState.day-picked(i); }
             }
             HorizontalLayout {
                 alignment: end;
