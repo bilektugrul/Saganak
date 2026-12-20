@@ -14,7 +14,12 @@ export component TrayIcon inherits SystemTrayIcon {
     in property <[TrayEntry]> done;
     in property <[TrayEntry]> view-group;
     in property <[TrayEntry]> quit-group;
+    // The built-in tooltip and click aren't part of the generated Rust API, so they are passed through these.
+    in property <string> tip;
+    callback icon-clicked();
     callback command(int);
+    tooltip: root.tip;
+    clicked => { root.icon-clicked(); }
     icon: @image-url("../assets/saganak.svg");
     title: "Sağanak";
     Menu {

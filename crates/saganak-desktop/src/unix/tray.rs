@@ -74,10 +74,10 @@ fn paint(icon: &TrayIcon, items: &[Item]) {
 
 pub fn install(tooltip: &str, build: impl Fn() -> Vec<Item> + 'static, handler: impl Fn(TrayEvent) + 'static) -> bool {
     let Ok(icon) = TrayIcon::new() else { return false };
-    icon.set_tooltip(tooltip.into());
+    icon.set_tip(tooltip.into());
     let handler = Rc::new(handler);
     let on_click = Rc::clone(&handler);
-    icon.on_clicked(move || on_click(TrayEvent::Show));
+    icon.on_icon_clicked(move || on_click(TrayEvent::Show));
     icon.on_command(move |id| {
         if let Ok(id) = u16::try_from(id) {
             handler(TrayEvent::Command(id));
@@ -102,8 +102,8 @@ pub fn installed() -> bool {
 pub fn set_tooltip(text: &str) {
     TRAY.with_borrow_mut(|t| {
         let Some(t) = t else { return };
-        if t.icon.get_tooltip() != text {
-            t.icon.set_tooltip(text.into());
+        if t.icon.get_tip() != text {
+            t.icon.set_tip(text.into());
         }
         let items = (t.build)();
         if items != t.shown {
