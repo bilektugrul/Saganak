@@ -214,6 +214,7 @@ export component AppWindow inherits Window {
     callback row-clicked(int, bool, bool);
     callback list-step(int, int, bool, bool);
     callback row-activated(int);
+    callback row-right-clicked(int);
     public function ensure-row-visible(row: int) { pane.ensure-row-visible(row); }
     callback primary-action(int);
     callback row-menu(int, string);
@@ -362,6 +363,8 @@ export component AppWindow inherits Window {
                     row-clicked(id, ctrl, shift) => { root.row-clicked(id, ctrl, shift); }
                     list-step(kind, page, shift, ctrl) => { root.list-step(kind, page, shift, ctrl); }
                     row-activated(id) => { root.row-activated(id); }
+                    row-right-clicked(id) => { root.row-right-clicked(id); }
+                    paste => { root.paste-shortcut(); }
                     primary-action(id) => { root.primary-action(id); }
                     row-menu(id, action) => {
                         if (action == "details") {

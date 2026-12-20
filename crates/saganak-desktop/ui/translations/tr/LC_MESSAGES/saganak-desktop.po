@@ -3817,3 +3817,15 @@ msgstr "Ad ya da bağlantıda ara"
 msgctxt "DownloadsPane"
 msgid "Clear selection"
 msgstr "Seçimi temizle"
+
+msgctxt "DownloadsPane"
+msgid "Copy links"
+msgstr "Bağlantıları kopyala"
+
+msgctxt "DownloadsPane"
+msgid "New download…"
+msgstr "Yeni indirme…"
+
+msgctxt "DownloadsPane"
+msgid "Paste link"
+msgstr "Bağlantıyı yapıştır"

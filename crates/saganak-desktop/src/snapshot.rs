@@ -246,6 +246,21 @@ fn renders_the_main_window() {
     check_tooltip(&app, &window);
 }
 
+fn right_click(window: &MinimalSoftwareWindow, x: f32, y: f32) {
+    use slint::platform::{PointerEventButton, WindowEvent};
+    let position = slint::LogicalPosition::new(x, y);
+    window.dispatch_event(WindowEvent::PointerMoved { position });
+    window.dispatch_event(WindowEvent::PointerPressed {
+        position,
+        button: PointerEventButton::Right,
+    });
+    window.dispatch_event(WindowEvent::PointerReleased {
+        position,
+        button: PointerEventButton::Right,
+    });
+    settle(window, 100);
+}
+
 /// A left click; the second of two quick clicks at the same place counts as a double click.
 fn click(window: &MinimalSoftwareWindow, x: f32, y: f32, nth: u32) {
     use slint::platform::{PointerEventButton, WindowEvent};
@@ -419,6 +434,18 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
             "clear"
         ]
     );
+    let right = Rc::new(std::cell::Cell::new(0));
+    let log = Rc::clone(&right);
+    app.on_row_right_clicked(move |_| log.set(log.get() + 1));
+    app.set_selected_count(2);
+    right_click(window, 300.0, 250.0);
+    assert_eq!(right.get(), 1);
+    save(window, "menu-row-multi.png", 1180, 760);
+    press(window, Key::Escape);
+    app.set_selected_count(0);
+    right_click(window, 300.0, 600.0);
+    save(window, "menu-empty.png", 1180, 760);
+    press(window, Key::Escape);
     let rows = app.get_rows();
     if let Some(mut first) = rows.row_data(0) {
         first.focused = true;

@@ -378,6 +378,10 @@ export component DownloadsPane inherits Rectangle {
     property <bool> menu-gone;
     property <bool> menu-file-kept;
     property <bool> menu-has-page;
+    // The menu acts on all chosen downloads, not one row.
+    property <bool> menu-multi;
+    callback row-right-clicked(int);
+    callback paste();
     callback search-closed();
     public function focus-search() {
         search.focus-input();
@@ -647,6 +651,14 @@ export component DownloadsPane inherits Rectangle {
                     list-keys.focus();
                     root.clear-selection();
                 }
+                pointer-event(e) => {
+                    if (e.button == PointerEventButton.right && e.kind == PointerEventKind.down) {
+                        list-keys.focus();
+                        root.menu-x = self.absolute-position.x - root.absolute-position.x + self.mouse-x;
+                        root.menu-y = self.absolute-position.y - root.absolute-position.y + self.mouse-y;
+                        empty-menu.show();
+                    }
+                }
             }
             list := ListView {
                 width: parent.width;
@@ -672,6 +684,9 @@ export component DownloadsPane inherits Rectangle {
                         primary-action => { root.primary-action(row.id); }
                         activated => { root.row-activated(row.id); }
                         context-menu(x, y) => {
+                            list-keys.focus();
+                            root.row-right-clicked(row.id);
+                            root.menu-multi = root.selected-count > 1;
                             root.menu-row = row.id;
                             root.menu-finished = row.status == S.completed;
                             root.menu-missing = row.file-missing;
@@ -691,7 +706,19 @@ export component DownloadsPane inherits Rectangle {
     row-menu := ContextMenu {
         x: min(root.menu-x, root.width - self.width);
         y: root.menu-y;
-        entries: root.menu-gone ? [
+        entries: root.menu-multi && root.menu-gone ? [
+            { id: "restore", text: @tr("Restore"), icon: Icons.restore-from-trash-o },
+            { id: "copy", text: @tr("Copy links"), icon: Icons.link-o },
+            { separator: true },
+            { id: "purge", text: @tr("Delete for good"), icon: Icons.delete-forever-o },
+        ] : root.menu-multi ? [
+            { id: "resume", text: @tr("Resume"), icon: Icons.play-arrow },
+            { id: "pause", text: @tr("Pause"), icon: Icons.pause },
+            { id: "restart", text: @tr("Restart"), icon: Icons.refresh },
+            { id: "copy", text: @tr("Copy links"), icon: Icons.link-o },
+            { separator: true },
+            { id: "delete", text: @tr("Delete"), icon: Icons.delete },
+        ] : root.menu-gone ? [
             { id: "restore", text: @tr("Restore"), icon: Icons.restore-from-trash-o },
             { id: "again", text: @tr("Download again"), icon: Icons.refresh },
             { id: "copy", text: @tr("Copy link"), icon: Icons.link-o },
@@ -730,7 +757,33 @@ export component DownloadsPane inherits Rectangle {
             { separator: true },
             { id: "delete", text: @tr("Delete"), icon: Icons.delete },
         ];
-        pick(id) => { root.row-menu(root.menu-row, id); }
+        pick(id) => {
+            if (root.menu-multi) {
+                root.selection-action(id);
+            } else {
+                root.row-menu(root.menu-row, id);
+            }
+        }
+    }
+    empty-menu := ContextMenu {
+        x: min(root.menu-x, root.width - self.width);
+        y: min(root.menu-y, root.height - 260px);
+        width: 260px;
+        entries: root.status-filter == 5 ? [
+            { id: "select-all", text: @tr("Select all"), icon: Icons.select-all },
+        ] : [
+            { id: "add", text: @tr("New download…"), icon: Icons.add },
+            { id: "paste", text: @tr("Paste link"), icon: Icons.content-paste },
+            { id: "select-all", text: @tr("Select all"), icon: Icons.select-all },
+            { separator: true },
+            { id: "clear-completed", text: @tr("Remove completed from list"), icon: Icons.delete },
+        ];
+        pick(id) => {
+            if (id == "add") { root.add(); }
+            if (id == "paste") { root.paste(); }
+            if (id == "select-all") { root.select-all(); }
+            if (id == "clear-completed") { root.more-action(id); }
+        }
     }
     sort-menu := ContextMenu {
         x: parent.width - self.width - 48px;

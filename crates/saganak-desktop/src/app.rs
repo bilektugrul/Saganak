@@ -631,6 +631,17 @@ impl Presenter {
         }
     }
 
+    /// A right click keeps a selection it lands in, and otherwise chooses only that row.
+    fn row_right_clicked(&self, id: DownloadId) {
+        self.select(|s, order| {
+            if s.selected.contains(&id) {
+                s.focus = Some(id);
+            } else {
+                s.pick(order, id, Pick::Only);
+            }
+        });
+    }
+
     fn toggle(&self, id: DownloadId) {
         self.select(|s, order| s.pick(order, id, Pick::Toggle));
     }
@@ -813,6 +824,7 @@ impl Presenter {
             .row_clicked(id_of(id), ctrl, shift));
         bind!(w, on, on_select_all, |p| p.select(Selection::all));
         bind!(w, on, on_row_activated, |p, id: i32| p.row_activated(id_of(id)));
+        bind!(w, on, on_row_right_clicked, |p, id: i32| p.row_right_clicked(id_of(id)));
         bind!(w, on, on_clear_selection, |p| p.clear_selection());
     }
 
@@ -839,13 +851,21 @@ impl Presenter {
         bind!(w, &on, on_selection_action, |p, action: SharedString| {
             let ids = p.selection();
             match action.as_str() {
-                "resume" => {
-                    p.resume(&ids);
-                    p.clear_selection();
-                }
-                "pause" => {
-                    p.pause(&ids);
-                    p.clear_selection();
+                "resume" => p.resume(&ids),
+                "pause" => p.pause(&ids),
+                "copy" => {
+                    let s = p.state.borrow();
+                    let source = if s.filter.status == StatusFilter::Deleted {
+                        &s.deleted
+                    } else {
+                        &s.items
+                    };
+                    let links: Vec<&str> = ids
+                        .iter()
+                        .filter_map(|id| source.iter().find(|d| d.id == *id))
+                        .map(|d| d.url.as_str())
+                        .collect();
+                    crate::clipboard::set_text(&links.join("\n"));
                 }
                 "restart" => p.ask_restart(ids),
                 "delete" => p.ask_delete(ids),
