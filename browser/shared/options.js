@@ -73,7 +73,6 @@ async function save() {
     const res = await browser.runtime.sendMessage({ type: "phone-ping", settings: read() });
     $("phoneResult").textContent = res.ok ? i18n("optConnected", res.name, res.version) : i18n("optNotConnected", res.error);
   };
-  $("resetPositions").onclick = () => browser.storage.local.remove("overlayOffsets");
   browser.storage.onChanged.addListener((changes, area) => {
     if (area === "local" && changes.settings) {
       blocked = ((changes.settings.newValue || {}).overlayBlocked || []).slice();

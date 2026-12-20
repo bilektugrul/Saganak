@@ -1037,7 +1037,8 @@ async function overlayOptions(tabId, msg) {
       });
     }
   });
-  if (!android && !rows.some((r) => !r.unresolved && r.kind !== "image") && isVideoSite(msg.page)) {
+  const playing = msg.members.some((m) => m.kind !== "image");
+  if (!android && playing && !rows.some((r) => !r.unresolved && r.kind !== "image") && isVideoSite(msg.page)) {
     const offer = await videoOffer(msg.page);
     if (offer && offer.rows.length) {
       return {

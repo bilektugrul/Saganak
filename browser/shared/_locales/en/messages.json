@@ -448,9 +448,6 @@
   "optRemove": {
     "message": "Remove"
   },
-  "optResetPositions": {
-    "message": "Put moved buttons back"
-  },
   "ovBlockSite": {
     "message": "Don't show again on $HOST$",
     "placeholders": {

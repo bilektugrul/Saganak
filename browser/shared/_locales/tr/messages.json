@@ -448,9 +448,6 @@
   "optRemove": {
     "message": "Kaldır"
   },
-  "optResetPositions": {
-    "message": "Taşınan düğmeleri yerine koy"
-  },
   "ovBlockSite": {
     "message": "$HOST$ sitesinde bir daha gösterme",
     "placeholders": {

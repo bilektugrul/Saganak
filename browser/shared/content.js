@@ -485,7 +485,7 @@
   };
 
   const overlay = {
-    on: false, outer: true, badge: true, hideFullscreen: false, blocked: [], offsets: {},
+    on: false, outer: true, badge: true, hideFullscreen: false, blocked: [],
     host: null, root: null, boxes: new Map(), hidden: new WeakSet(), timer: 0, frame: 0, open: null,
   };
   const SITE = location.hostname.replace(/^www\./, "");
@@ -503,17 +503,12 @@
     return overlay.blocked.some((h) => SITE === h || SITE.endsWith("." + h));
   }
 
-  browser.storage.local.get(["settings", "overlayOffsets"]).then((r) => {
-    overlay.offsets = r.overlayOffsets || {};
+  browser.storage.local.get("settings").then((r) => {
     readOverlaySettings(r.settings);
   }, () => {});
   browser.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
     if (changes.settings) readOverlaySettings(changes.settings.newValue);
-    if (changes.overlayOffsets) {
-      overlay.offsets = changes.overlayOffsets.newValue || {};
-      scheduleOverlay();
-    }
   });
 
   function saveSettingsPatch(patch) {
@@ -976,15 +971,14 @@
   function startDrag(box, e) {
     e.preventDefault();
     const start = { x: e.clientX, y: e.clientY };
-    const base = Object.assign({ x: 0, y: 0 }, overlay.offsets[SITE]);
+    const base = Object.assign({ x: 0, y: 0 }, box.offset);
     const move = (ev) => {
-      overlay.offsets[SITE] = { x: base.x + ev.clientX - start.x, y: base.y + ev.clientY - start.y };
+      box.offset = { x: base.x + ev.clientX - start.x, y: base.y + ev.clientY - start.y };
       scheduleOverlay();
     };
     const up = () => {
       removeEventListener("pointermove", move, true);
       removeEventListener("pointerup", up, true);
-      browser.storage.local.set({ overlayOffsets: overlay.offsets }).catch(() => {});
     };
     addEventListener("pointermove", move, true);
     addEventListener("pointerup", up, true);
@@ -1052,7 +1046,6 @@
     if (overlay.host.parentNode !== parent) parent.append(overlay.host);
     const suppressed = siteBlocked() || (overlay.hideFullscreen && document.fullscreenElement);
     const shown = new Set();
-    const offset = Object.assign({ x: 0, y: 0 }, overlay.offsets[SITE]);
     for (const group of suppressed ? [] : overlayGroups()) {
       const { el, rect } = group[0];
       if (group.some((g) => overlay.hidden.has(g.el))) continue;
@@ -1071,6 +1064,7 @@
       }
       box.members = members;
       labelBox(box);
+      const offset = Object.assign({ x: 0, y: 0 }, box.offset);
       // Outside, the button sits just above the item's top edge; if there's no room above it goes inside.
       const height = 34;
       const outside = overlay.outer && rect.top - height - 6 >= 0;
