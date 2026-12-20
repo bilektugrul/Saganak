@@ -3829,3 +3829,49 @@ msgstr "Yeni indirme…"
 msgctxt "DownloadsPane"
 msgid "Paste link"
 msgstr "Bağlantıyı yapıştır"
+
+msgctxt "SelectionSummaryPane"
+msgid "{n} download selected"
+msgid_plural "{n} downloads selected"
+msgstr[0] "{n} indirme seçili"
+msgstr[1] "{n} indirme seçili"
+
+msgctxt "SelectionSummaryPane"
+msgid "Active"
+msgstr "Etkin"
+
+msgctxt "SelectionSummaryPane"
+msgid "Paused"
+msgstr "Duraklatılan"
+
+msgctxt "SelectionSummaryPane"
+msgid "Finished"
+msgstr "Biten"
+
+msgctxt "SelectionSummaryPane"
+msgid "Failed"
+msgstr "Hatalı"
+
+msgctxt "SelectionSummaryPane"
+msgid "Resume"
+msgstr "Devam et"
+
+msgctxt "SelectionSummaryPane"
+msgid "Pause"
+msgstr "Duraklat"
+
+msgctxt "SelectionSummaryPane"
+msgid "Restore"
+msgstr "Geri yükle"
+
+msgctxt "SelectionSummaryPane"
+msgid "Copy links"
+msgstr "Bağlantıları kopyala"
+
+msgctxt "SelectionSummaryPane"
+msgid "Delete for good"
+msgstr "Kalıcı olarak sil"
+
+msgctxt "SelectionSummaryPane"
+msgid "Delete"
+msgstr "Sil"

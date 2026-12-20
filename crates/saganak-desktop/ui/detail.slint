@@ -5,6 +5,81 @@ import { Icon, DialogFrame, IconButton, Button, ButtonKind, SegmentMap, SegmentB
 import { Labels } from "downloads.slint";
 import { LogRow, LogEntryItem } from "logs.slint";
 
+export struct SelectionSummary {
+    count: int,
+    size: string,
+    progress: float,
+    active: int,
+    paused: int,
+    done: int,
+    failed: int,
+    deleted: bool,
+}
+
+/// Shown instead of one download's details while several are chosen.
+export component SelectionSummaryPane inherits Rectangle {
+    in property <SelectionSummary> summary;
+    callback action(string);
+    background: Theme.surface;
+    VerticalLayout {
+        padding: 24px;
+        spacing: 16px;
+        alignment: start;
+        Text {
+            text: @tr("{n} download selected" | "{n} downloads selected" % root.summary.count);
+            color: Theme.on-surface;
+            font-size: Type.title-large;
+        }
+        Rectangle {
+            border-radius: 16px;
+            background: Theme.surface-container-low;
+            VerticalLayout {
+                padding: 16px;
+                spacing: 12px;
+                HorizontalLayout {
+                    Text {
+                        text: Math.round(root.summary.progress * 100) + "%";
+                        color: Theme.primary;
+                        font-size: 32px;
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.summary.size;
+                        horizontal-alignment: right;
+                        vertical-alignment: center;
+                        color: Theme.on-surface-variant;
+                        font-size: Type.body-medium;
+                    }
+                }
+                LinearProgress { progress: root.summary.progress; }
+                HorizontalLayout {
+                    spacing: 12px;
+                    for c in [
+                        { label: @tr("Active"), n: root.summary.active },
+                        { label: @tr("Paused"), n: root.summary.paused },
+                        { label: @tr("Finished"), n: root.summary.done },
+                        { label: @tr("Failed"), n: root.summary.failed },
+                    ]: VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 2px;
+                        Text { text: c.label; color: Theme.on-surface-variant; font-size: Type.label-medium; }
+                        Text { text: c.n; color: Theme.on-surface; font-size: Type.title-medium; }
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            if !root.summary.deleted: Button { text: @tr("Resume"); has-icon: true; icon: Icons.play-arrow; kind: ButtonKind.tonal; clicked => { root.action("resume"); } }
+            if !root.summary.deleted: Button { text: @tr("Pause"); has-icon: true; icon: Icons.pause; kind: ButtonKind.tonal; clicked => { root.action("pause"); } }
+            if root.summary.deleted: Button { text: @tr("Restore"); has-icon: true; icon: Icons.restore-from-trash-o; kind: ButtonKind.tonal; clicked => { root.action("restore"); } }
+            Button { text: @tr("Copy links"); has-icon: true; icon: Icons.link; kind: ButtonKind.tonal; clicked => { root.action("copy"); } }
+            Button { text: root.summary.deleted ? @tr("Delete for good") : @tr("Delete"); has-icon: true; icon: Icons.delete; kind: ButtonKind.tonal; clicked => { root.action(root.summary.deleted ? "purge" : "delete"); } }
+        }
+    }
+}
+
 export struct PartRow {
     index: int,
     fraction: float,

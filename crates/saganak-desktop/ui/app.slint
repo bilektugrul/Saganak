@@ -4,7 +4,7 @@ import { Icons } from "icons.slint";
 import { Icon, Button, ButtonKind, Divider, DialogFrame, Snackbar } from "components.slint";
 import { DownloadsPane, DownloadRow, Labels } from "downloads.slint";
 import { AddDialog, AddState, Pick, ListRow, ListNav, ScheduleDialog } from "add.slint";
-import { DetailPane, DetailState, PartRow, RefreshDialog, LimitsDialog, MirrorsDialog, ChecksumDialog } from "detail.slint";
+import { DetailPane, DetailState, PartRow, SelectionSummary, SelectionSummaryPane, RefreshDialog, LimitsDialog, MirrorsDialog, ChecksumDialog } from "detail.slint";
 import { StreamPane, SourcesPane, StreamState, SegmentRow, TimelineRun, SourceCard } from "stream.slint";
 import { StatsPane, StatsState, ChartBar, RankRow, DayCell } from "stats.slint";
 import { LogPane, LogState, LogRow } from "logs.slint";
@@ -192,6 +192,7 @@ export component AppWindow inherits Window {
     in property <[DownloadRow]> rows;
     in property <bool> show-map: true;
     in property <int> selected-count;
+    in property <SelectionSummary> summary;
     in property <string> snack-text;
     in property <string> snack-action;
     in property <bool> snack-shown;
@@ -419,22 +420,29 @@ export component AppWindow inherits Window {
                     width: 1px;
                     background: Theme.outline-variant.with-alpha(0.5);
                 }
-                if root.selected-id >= 0 && root.detail-page == 0: DetailPane {
+                if root.summary.count > 1: SelectionSummaryPane {
+                    horizontal-stretch: 1;
+                    max-width: 100000px;
+                    max-height: 100000px;
+                    summary: root.summary;
+                    action(a) => { root.selection-action(a); }
+                }
+                if root.summary.count <= 1 && root.selected-id >= 0 && root.detail-page == 0: DetailPane {
                     horizontal-stretch: 1;
                     max-width: 100000px;
                     max-height: 100000px;
                 }
-                if root.selected-id >= 0 && root.detail-page == 1: StreamPane {
+                if root.summary.count <= 1 && root.selected-id >= 0 && root.detail-page == 1: StreamPane {
                     horizontal-stretch: 1;
                     max-width: 100000px;
                     max-height: 100000px;
                 }
-                if root.selected-id >= 0 && root.detail-page == 2: SourcesPane {
+                if root.summary.count <= 1 && root.selected-id >= 0 && root.detail-page == 2: SourcesPane {
                     horizontal-stretch: 1;
                     max-width: 100000px;
                     max-height: 100000px;
                 }
-                if root.selected-id < 0: Rectangle {
+                if root.summary.count <= 1 && root.selected-id < 0: Rectangle {
                     horizontal-stretch: 1;
                     max-width: 100000px;
                     max-height: 100000px;

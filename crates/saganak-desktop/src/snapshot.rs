@@ -19,7 +19,7 @@ use crate::app::details::fill;
 use crate::app::settings_page::cat;
 use crate::app::{apply_settings, ui_row};
 use crate::list::{self, Formats};
-use crate::{AddState, AppWindow, DetailState, Pick, StreamState};
+use crate::{AddState, AppWindow, DetailState, Pick, SelectionSummary, StreamState};
 
 struct Headless(Rc<MinimalSoftwareWindow>);
 
@@ -317,6 +317,18 @@ fn check_list_input(app: &AppWindow, window: &MinimalSoftwareWindow) {
         press(window, slint::platform::Key::Tab);
     }
     save(window, "focus-ring.png", 1180, 760);
+    app.set_summary(SelectionSummary {
+        count: 3,
+        size: "1,2 GB / 3,4 GB".into(),
+        progress: 0.35,
+        active: 1,
+        paused: 1,
+        done: 1,
+        failed: 0,
+        deleted: false,
+    });
+    save(window, "detail-multi.png", 1180, 760);
+    app.set_summary(SelectionSummary::default());
     click(window, 862.0, 720.0, 1);
     assert!(undone.get(), "the snackbar's Undo");
     app.set_snack_shown(false);

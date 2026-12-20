@@ -18,7 +18,7 @@ use crate::list::{self, Formats, ListFilter, StatusFilter};
 use crate::platform::{open_file, show_in_folder};
 use crate::selection::{self, Move, Pick, Selection};
 use crate::theme::{self, Rgb};
-use crate::{AddState, AppWindow, DetailState, DownloadRow, SegmentBar, Theme};
+use crate::{AddState, AppWindow, DetailState, DownloadRow, SegmentBar, SelectionSummary, Theme};
 
 pub mod collector;
 pub mod desktop;
@@ -429,6 +429,50 @@ impl Presenter {
         if let Some(id) = single {
             w.set_selected_id(ui_id(id));
         }
+        self.paint_summary();
+    }
+
+    fn paint_summary(&self) {
+        let Some(w) = self.window() else { return };
+        let summary = {
+            let s = self.state.borrow();
+            let deleted = s.filter.status == StatusFilter::Deleted;
+            let source = if deleted { &s.deleted } else { &s.items };
+            let chosen: Vec<&Download> = source.iter().filter(|d| s.selection.selected.contains(&d.id)).collect();
+            if chosen.len() < 2 {
+                SelectionSummary::default()
+            } else {
+                let count = |f: fn(Status) -> bool| {
+                    i32::try_from(chosen.iter().filter(|d| f(d.status)).count()).unwrap_or(i32::MAX)
+                };
+                let done: u64 = chosen
+                    .iter()
+                    .map(|d| s.live.get(&d.id).map_or(d.downloaded_bytes, |l| l.downloaded))
+                    .sum();
+                let total: u64 = chosen.iter().filter_map(|d| d.total_bytes).sum();
+                #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+                let progress = if total > 0 {
+                    (done as f64 / total as f64).min(1.0) as f32
+                } else {
+                    0.0
+                };
+                SelectionSummary {
+                    count: i32::try_from(chosen.len()).unwrap_or(i32::MAX),
+                    size: if total > 0 {
+                        format!("{} / {}", self.bytes(done), self.bytes(total)).into()
+                    } else {
+                        self.bytes(done).into()
+                    },
+                    progress,
+                    active: count(Status::can_pause),
+                    paused: count(|st| st == Status::Paused),
+                    done: count(|st| st == Status::Completed),
+                    failed: count(|st| matches!(st, Status::Failed | Status::Review)),
+                    deleted,
+                }
+            }
+        };
+        w.set_summary(summary);
     }
 
     /// Rebuilds the shown list from the downloads, the filter and the order.
@@ -467,6 +511,7 @@ impl Presenter {
         w.set_deleted_count(i32::try_from(deleted).unwrap_or(i32::MAX));
         w.set_categories_present(ModelRc::new(VecModel::from(present)));
         w.set_selected_count(i32::try_from(selected).unwrap_or(i32::MAX));
+        self.paint_summary();
     }
 
     /// Updates only the rows of running downloads.
