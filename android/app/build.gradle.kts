@@ -11,8 +11,8 @@ android {
         applicationId = "dev.saganak"
         minSdk = 26
         targetSdk = 36
-        versionCode = 13
-        versionName = "0.5.1"
+        versionCode = 14
+        versionName = "0.6.0"
         if (!providers.gradleProperty("saganak.release").isPresent) ndk { abiFilters += "arm64-v8a" }
     }
 
