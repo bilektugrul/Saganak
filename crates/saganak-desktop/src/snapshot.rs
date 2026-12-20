@@ -246,6 +246,74 @@ fn renders_the_main_window() {
     check_tooltip(&app, &window);
 }
 
+/// Arrow keys, clicks, a double click and right clicks in the download list.
+fn check_list_input(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    use slint::platform::Key;
+    let steps = Rc::new(std::cell::RefCell::new(Vec::<(i32, bool, bool)>::new()));
+    let log = Rc::clone(&steps);
+    app.on_list_step(move |kind, _, shift, ctrl| log.borrow_mut().push((kind, shift, ctrl)));
+    app.invoke_restore_focus();
+    press(window, Key::DownArrow);
+    press(window, Key::DownArrow);
+    chord(window, &[Key::Shift], &slint::SharedString::from(Key::DownArrow));
+    press(window, Key::End);
+    chord(window, &[Key::Control], " ");
+    assert_eq!(
+        *steps.borrow(),
+        [
+            (1, false, false),
+            (1, false, false),
+            (1, true, false),
+            (5, false, false),
+            (6, false, true)
+        ]
+    );
+    let clicks = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let log = Rc::clone(&clicks);
+    app.on_clear_selection(move || log.borrow_mut().push("clear".into()));
+    let log = Rc::clone(&clicks);
+    app.on_row_clicked(move |_, ctrl, shift| log.borrow_mut().push(format!("click {ctrl} {shift}")));
+    let log = Rc::clone(&clicks);
+    app.on_row_activated(move |_| log.borrow_mut().push("open".into()));
+    app.set_selected_count(0);
+    settle(window, 50);
+    click(window, 300.0, 250.0, 1);
+    click(window, 300.0, 250.0, 2);
+    click(window, 300.0, 250.0, 2);
+    settle(window, 600);
+    click(window, 300.0, 600.0, 1);
+    assert_eq!(
+        *clicks.borrow(),
+        [
+            "click false false",
+            "click false false",
+            "click false false",
+            "open",
+            "clear"
+        ]
+    );
+    let right = Rc::new(std::cell::Cell::new(0));
+    let log = Rc::clone(&right);
+    app.on_row_right_clicked(move |_| log.set(log.get() + 1));
+    app.set_selected_count(2);
+    right_click(window, 300.0, 250.0);
+    assert_eq!(right.get(), 1);
+    save(window, "menu-row-multi.png", 1180, 760);
+    press(window, Key::Escape);
+    app.set_selected_count(0);
+    right_click(window, 300.0, 600.0);
+    save(window, "menu-empty.png", 1180, 760);
+    press(window, Key::Escape);
+    let rows = app.get_rows();
+    if let Some(mut first) = rows.row_data(0) {
+        first.focused = true;
+        rows.set_row_data(0, first.clone());
+        save(window, "list-focus.png", 1180, 760);
+        first.focused = false;
+        rows.set_row_data(0, first);
+    }
+}
+
 fn right_click(window: &MinimalSoftwareWindow, x: f32, y: f32) {
     use slint::platform::{PointerEventButton, WindowEvent};
     let position = slint::LogicalPosition::new(x, y);
@@ -391,69 +459,7 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     assert!(calls.borrow().is_empty(), "dialog: {:?}", calls.borrow());
     app.set_delete_count(0);
     settle(window, 50);
-    let steps = Rc::new(std::cell::RefCell::new(Vec::<(i32, bool, bool)>::new()));
-    let log = Rc::clone(&steps);
-    app.on_list_step(move |kind, _, shift, ctrl| log.borrow_mut().push((kind, shift, ctrl)));
-    app.invoke_restore_focus();
-    press(window, Key::DownArrow);
-    press(window, Key::DownArrow);
-    chord(window, &[Key::Shift], &slint::SharedString::from(Key::DownArrow));
-    press(window, Key::End);
-    chord(window, &[Key::Control], " ");
-    assert_eq!(
-        *steps.borrow(),
-        [
-            (1, false, false),
-            (1, false, false),
-            (1, true, false),
-            (5, false, false),
-            (6, false, true)
-        ]
-    );
-    let clicks = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
-    let log = Rc::clone(&clicks);
-    app.on_clear_selection(move || log.borrow_mut().push("clear".into()));
-    let log = Rc::clone(&clicks);
-    app.on_row_clicked(move |_, ctrl, shift| log.borrow_mut().push(format!("click {ctrl} {shift}")));
-    let log = Rc::clone(&clicks);
-    app.on_row_activated(move |_| log.borrow_mut().push("open".into()));
-    app.set_selected_count(0);
-    settle(window, 50);
-    click(window, 300.0, 250.0, 1);
-    click(window, 300.0, 250.0, 2);
-    click(window, 300.0, 250.0, 2);
-    settle(window, 600);
-    click(window, 300.0, 600.0, 1);
-    assert_eq!(
-        *clicks.borrow(),
-        [
-            "click false false",
-            "click false false",
-            "click false false",
-            "open",
-            "clear"
-        ]
-    );
-    let right = Rc::new(std::cell::Cell::new(0));
-    let log = Rc::clone(&right);
-    app.on_row_right_clicked(move |_| log.set(log.get() + 1));
-    app.set_selected_count(2);
-    right_click(window, 300.0, 250.0);
-    assert_eq!(right.get(), 1);
-    save(window, "menu-row-multi.png", 1180, 760);
-    press(window, Key::Escape);
-    app.set_selected_count(0);
-    right_click(window, 300.0, 600.0);
-    save(window, "menu-empty.png", 1180, 760);
-    press(window, Key::Escape);
-    let rows = app.get_rows();
-    if let Some(mut first) = rows.row_data(0) {
-        first.focused = true;
-        rows.set_row_data(0, first.clone());
-        save(window, "list-focus.png", 1180, 760);
-        first.focused = false;
-        rows.set_row_data(0, first);
-    }
+    check_list_input(app, window);
     settle(window, 50);
     calls.borrow_mut().clear();
     app.set_selected_count(0);
