@@ -699,6 +699,8 @@ component MissingCard inherits Rectangle {
 /// The selected download's progress, parts, actions and facts.
 export component DetailPane inherits Rectangle {
     background: Theme.surface;
+    /// The secondary actions show only their icons in a narrow pane.
+    property <bool> slim: root.width < 720px;
     VerticalLayout {
         HorizontalLayout {
             height: 64px;
@@ -777,23 +779,24 @@ export component DetailPane inherits Rectangle {
                         if DetailState.completed && !DetailState.file-missing: ActionButton { kind: ButtonKind.filled; icon: Icons.folder-open-o; text: @tr("Open"); action: "open"; }
                         if !DetailState.completed && DetailState.can-pause: ActionButton { kind: ButtonKind.filled; icon: DetailState.recording ? Icons.stop : Icons.pause; text: DetailState.recording ? @tr("Stop recording") : @tr("Pause"); action: "pause"; }
                         if !DetailState.completed && !DetailState.can-pause: ActionButton { kind: ButtonKind.filled; icon: Icons.play-arrow; text: @tr("Resume"); action: "resume"; }
-                        if !DetailState.file-missing: ActionButton { icon: Icons.refresh; text: @tr("Restart"); action: "restart"; }
-                        if !DetailState.completed: ActionButton { icon: Icons.link; text: @tr("Refresh link"); action: "refresh"; }
-                        if !DetailState.completed && (DetailState.status == 9 || DetailState.error-kind >= 0): ActionButton { icon: Icons.wifi-o; text: @tr("Check connection"); action: "diagnose"; }
-                        if DetailState.completed && !DetailState.file-missing: ActionButton { icon: Icons.verified-user-o; text: @tr("Verify checksum"); action: "checksum"; }
+                        if !DetailState.file-missing: ActionButton { slim: root.slim; icon: Icons.refresh; text: @tr("Restart"); action: "restart"; }
+                        if !DetailState.completed: ActionButton { slim: root.slim; icon: Icons.link; text: @tr("Refresh link"); action: "refresh"; }
+                        if !DetailState.completed && (DetailState.status == 9 || DetailState.error-kind >= 0): ActionButton { slim: root.slim; icon: Icons.wifi-o; text: @tr("Check connection"); action: "diagnose"; }
+                        if DetailState.completed && !DetailState.file-missing: ActionButton { slim: root.slim; icon: Icons.verified-user-o; text: @tr("Verify checksum"); action: "checksum"; }
                     }
                     if DetailState.is-stream || !DetailState.completed: HorizontalLayout {
                         spacing: 8px;
                         alignment: start;
                         if DetailState.is-stream: ActionButton {
+                            slim: root.slim && !DetailState.review;
                             kind: DetailState.review ? ButtonKind.filled : ButtonKind.tonal;
                             icon: Icons.list;
                             text: @tr("Stream manager");
                             action: "stream";
                         }
-                        if DetailState.is-stream: ActionButton { icon: Icons.dns-o; text: @tr("Mirror details"); action: "sources"; }
-                        if !DetailState.completed: ActionButton { icon: Icons.speed-o; text: @tr("Speed & connections"); action: "limits"; }
-                        if !DetailState.completed && !DetailState.is-stream: ActionButton { icon: Icons.dns-o; text: @tr("Sources"); action: "mirrors"; }
+                        if DetailState.is-stream: ActionButton { slim: root.slim; icon: Icons.dns-o; text: @tr("Mirror details"); action: "sources"; }
+                        if !DetailState.completed: ActionButton { slim: root.slim; icon: Icons.speed-o; text: @tr("Speed & connections"); action: "limits"; }
+                        if !DetailState.completed && !DetailState.is-stream: ActionButton { slim: root.slim; icon: Icons.dns-o; text: @tr("Sources"); action: "mirrors"; }
                     }
                 }
                 if DetailState.has-parts: PartsCard { }

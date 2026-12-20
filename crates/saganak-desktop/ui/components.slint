@@ -141,6 +141,8 @@ export component Button inherits Rectangle {
     in property <bool> has-trailing: false;
     in property <ButtonKind> kind: ButtonKind.text;
     in property <bool> enabled: true;
+    /// Only the icon, with the text as a tooltip; for a narrow row of actions.
+    in property <bool> slim;
     callback clicked();
     property <color> content: !root.enabled ? Theme.on-surface.with-alpha(0.38)
         : root.kind == ButtonKind.filled ? Theme.on-primary
@@ -165,8 +167,8 @@ export component Button inherits Rectangle {
         tint: root.content;
     }
     HorizontalLayout {
-        padding-left: root.kind == ButtonKind.text ? 12px : (root.has-icon ? 16px : 24px);
-        padding-right: root.kind == ButtonKind.text ? 12px : 24px;
+        padding-left: root.slim && root.has-icon ? 15px : root.kind == ButtonKind.text ? 12px : (root.has-icon ? 16px : 24px);
+        padding-right: root.slim && root.has-icon ? 15px : root.kind == ButtonKind.text ? 12px : 24px;
         spacing: 8px;
         alignment: center;
         if root.has-icon: Icon {
@@ -175,7 +177,7 @@ export component Button inherits Rectangle {
             source: root.icon;
             colorize: root.content;
         }
-        Text {
+        if !(root.slim && root.has-icon): Text {
             text: root.text;
             color: root.content;
             font-size: Type.label-large;
@@ -198,6 +200,9 @@ export component Button inherits Rectangle {
         enabled: root.enabled;
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
+    }
+    if root.slim && root.has-icon: Tooltip {
+        text: @markdown("\{root.text}");
     }
 }
 
