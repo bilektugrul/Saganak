@@ -1037,8 +1037,9 @@ async function overlayOptions(tabId, msg) {
       });
     }
   });
+  // On a video site yt-dlp offers every quality, so it's asked even when the playing file was found.
   const playing = msg.members.some((m) => m.kind !== "image");
-  if (!android && playing && !rows.some((r) => !r.unresolved && r.kind !== "image") && isVideoSite(msg.page)) {
+  if (!android && playing && isVideoSite(msg.page)) {
     const offer = await videoOffer(msg.page);
     if (offer && offer.rows.length) {
       return {
