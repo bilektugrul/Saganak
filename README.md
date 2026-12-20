@@ -1,28 +1,35 @@
-# Sağanak
+<p align="center">
+  <img src="crates/saganak-desktop/assets/saganak.svg" alt="Sağanak logo" width="112">
+</p>
 
-A multi-connection download manager for Windows and Android, with browser extensions for Firefox, Chrome, Edge
-and Brave. It splits files into segments and downloads them over many connections at once, picks up where it left
-off after anything short of a deleted file, downloads HLS and DASH streams, and tells you plainly what went wrong
-when something does.
+<h1 align="center">Sağanak</h1>
 
-The core is written in Rust and shared by both apps: the Windows app draws its interface with Slint, the Android
-app keeps a native Jetpack Compose interface and calls the same core through UniFFI.
+<h3 align="center">A multi-connection download manager for Windows, Linux, macOS and Android</h3>
 
-[Download the latest release](https://github.com/bilektugrul/Saganak/releases/latest)
+<p align="center">
+  <a href="https://github.com/bilektugrul/Saganak/releases"><img src="https://img.shields.io/github/v/release/bilektugrul/Saganak?filter=v*&label=app&color=2F5BFF" alt="Latest app release"></a>
+  <a href="https://github.com/bilektugrul/Saganak/releases"><img src="https://img.shields.io/github/v/release/bilektugrul/Saganak?filter=ext-v*&label=extension&color=00A3D9" alt="Latest extension release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-lightgrey" alt="License: CC BY-NC-SA 4.0"></a>
+  <img src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Android-555" alt="Platforms: Windows, Linux, macOS, Android">
+</p>
 
-## Contents
+<p align="center">
+  Segmented downloads that resume after anything · HLS and DASH streams · video sites and playlists through yt-dlp<br>
+  One Rust core · Slint on the desktop · Jetpack Compose on Android · extensions for Firefox, Chrome, Edge and Brave
+</p>
 
-- [Features](#features)
-- [Browser extensions](#browser-extensions)
-- [Requirements](#requirements)
-- [Installing](#installing)
-- [Where things are kept](#where-things-are-kept)
-- [Building](#building)
-- [Layout](#layout)
-- [Design](#design)
-- [Testing](#testing)
-- [Translations](#translations)
-- [License](#license)
+<p align="center">
+  <img src=".github/screenshots/main.png" alt="The download list" width="880">
+</p>
+
+| [Features](#features) | [Screenshots](#screenshots) | [Download](#download) | [Browser extension](#browser-extension) | [Video sites](#video-sites-yt-dlp) |
+| --- | --- | --- | --- | --- |
+| [**Where things are kept**](#where-things-are-kept) | [**Building**](#building-from-source) | [**Architecture**](#architecture) | [**Translations**](#translations) | [**License**](#license) |
+
+> [!NOTE]
+> This README describes the code on `master`. Video sites and playlists, the Deleted list, the queue and settings
+> pages, settings search, the DNS and proxy pages, browser detection and the Linux and macOS builds are new since
+> v0.5.0 and come with the next release, 0.6.0.
 
 ## Features
 
@@ -31,248 +38,300 @@ app keeps a native Jetpack Compose interface and calls the same core through Uni
 - **Many connections per file.** The file is split into segments. A connection that finishes takes over an
   unowned segment, then the part of a neighbour that hasn't started yet, and only then splits the largest remaining
   segment in two, so the last bytes arrive as fast as the first.
-- **Resume after anything.** Pausing, a dropped network, closing the app or restarting the computer or phone
-  doesn't restart a download. `ETag`, `Last-Modified` and the size tell whether the file on the server changed;
-  if it did, the download starts over instead of mixing two files.
+- **Resume after anything.** Pausing, a dropped network, closing the app or restarting the device doesn't restart a
+  download. `ETag`, `Last-Modified` and the size tell whether the file on the server changed; if it did, the
+  download starts over instead of mixing two files.
 - **Respecting servers.** The number of connections a server accepts is learned per host, `429` and `503` answers
   wait as long as `Retry-After` asks, and servers that refuse range requests fall back to a single stream. Each
   download's segment table shows what every connection is doing and why a segment is waiting.
-- **Sources.** A file can have other addresses (mirrors). Segments are taken from all of them once each is
+- **Sources (mirrors).** A file can have other addresses. Segments are taken from all of them once each is
   confirmed to serve the same bytes, and a source that starts refusing is set aside.
-- **Expired links.** When a link stops working, a fresh link to the same file (pasted or sent from the browser) is
-  recognised and the download continues from where it stopped.
-- **Connecting like a browser.** When a server turns the client away (a bot check, `403`, a closed connection),
-  the request is repeated with the TLS and HTTP/2 handshake of Chrome, Edge or Firefox, matching the browser
-  identity in use.
-- **Referrers.** A link that only works with its own site as the referrer is retried that way by itself.
-- **Bot checks.** Links that need a Cloudflare check open in the browser (an in-app browser on Android); once the
-  check passes, its cookies come back and the download continues.
+- **Expired links.** A fresh link to the same file (pasted or sent from the browser) is recognised and the download
+  continues from where it stopped.
+- **Connecting like a browser.** When a server turns the client away (a bot check, `403`, a closed connection), the
+  request is repeated with the TLS and HTTP/2 handshake of Chrome, Edge or Firefox, matching the browser identity in
+  use. Links that need a Cloudflare check open in the browser; once it passes, its cookies come back and the download
+  continues.
 - **Share links.** Share and preview links of Google Drive, Dropbox, GitHub, GitLab, Pixeldrain and OneDrive are
   turned into the file's own address.
-- **FTP and compression.** `ftp://` links download over several connections and resume like HTTP ones; files a
-  server sends compressed (gzip, deflate, Brotli, Zstd) are unpacked as they arrive.
-- **Inside a ZIP.** A ZIP on a server that serves ranges can be opened before downloading: its file list is read
-  from the end of the archive, and only the picked files are fetched, unpacked and checked.
+- **FTP and compression.** `ftp://` links download over several connections and resume like HTTP ones; files sent
+  compressed (gzip, deflate, Brotli, Zstd) are unpacked as they arrive.
+- **Inside a ZIP.** A ZIP on a server that serves ranges can be opened before downloading; only the picked files are
+  fetched, unpacked and checked.
 - **Connection check.** When a server can't be reached, the name lookup, the connection and the request are tried
-  one by one, and the step that fails says what to do (DNS-over-HTTPS, the proxy, the clock, an expired link …).
+  one by one, and the step that fails says what to do.
 
 ### Streams
 
 - **HLS and DASH** without DRM: a choice of quality, audio tracks and subtitles, with sizes estimated before
   downloading.
-- **Merging.** Separate video, audio and subtitle tracks are joined into one MP4 with ffmpeg; the Android app ships
-  its own remux-only ffmpeg build. An option moves the MP4 index to the front so the file plays over the web
-  before it has fully loaded.
-- **Stream manager.** Every segment's state and the server it came from, retrying failed segments or merging with
-  what arrived; a sources view shows each server's share, refusals and learned limits.
-- **Output.** Another container (MP4, MKV) or audio only (MP3, M4A, Opus, FLAC), only a part of the video (a quick
-  or an exact cut), subtitles embedded, chapters and the cover picture.
-- **Live broadcasts.** A live HLS stream is recorded from a few segments behind live until it ends, a time limit is
-  reached or "Stop recording" is pressed; what was recorded is kept.
-- **Download from a page.** A page address finds the videos on it; the browser extension opens the same window with
-  what it found on the page.
-- **Video sites (yt-dlp).** YouTube and the other sites yt-dlp knows are read with it: a list of qualities with sizes,
-  subtitles, chapters and SponsorBlock. yt-dlp is downloaded and kept up to date by the app, from the release channel
-  picked in the settings (stable, nightly or master), and can be pinned to a version.
-- **Playlists and channels.** A list is read entry by entry and shown in pages of 50 as soon as the first videos
-  arrive: search, a "this page" box, picking by number ("1-20, 45, 60-"), hiding unavailable videos and adding them
-  while the rest is still being read. The first 1,000 videos are read at once, "Load more" reads the next ones; each
-  picked video becomes its own download, named by a template such as `{number} - {title}`.
+- **Merging with ffmpeg.** Separate video, audio and subtitle tracks are joined into one file, with chapters; an
+  option moves the MP4 index to the front so the file plays over the web before it has fully loaded.
+- **Output.** MP4, MKV or WebM, or sound only (MP3, M4A, Opus, FLAC); only a part of the video (a quick or an exact
+  cut), subtitles embedded, chapters and the cover picture.
+- **Stream manager.** Every segment's state and the server it came from; retry the failed segments or merge with
+  what arrived. A sources view shows each server's share, refusals and learned limits.
+- **Live broadcasts.** A live HLS stream is recorded until it ends, a time limit is reached or you stop it.
+- **Download from a page.** A page address finds the videos on it.
 
 ### Organising
 
-- **Queues.** A main queue plus named queues, each with its own limit of downloads at a time and a pause switch.
-- **When everything finishes** the Windows app can quit, sleep, hibernate or shut the computer down, after a
-  30-second countdown that can be cancelled.
-- **Scheduling, retries and limits.** Start at a set time, retry automatically, limit speed per download or overall.
+- **Queues.** A main queue plus named queues, each with its own limit of downloads at a time and a pause switch, on
+  a settings page of their own. New downloads go to the queue you choose.
+- **Scheduling, retries and speed limits.** Start a download at a set time, retry automatically, limit the speed per
+  download or overall. When everything finishes, the desktop app can quit, sleep or shut the computer down after a
+  countdown.
 - **Site rules.** Per site, subdomains included: connections, speed limit, browser identity, referrer, folder and
   browser-like connections.
-- **Folders.** Category subfolders (video, music, documents …), an optional folder per download named after the
-  file, any folder on the computer, or on Android the system folder picker or a hidden vault.
-- **Moved files.** A finished download whose file was moved or deleted says so on its card and in its details, and
-  offers to locate the file or download it again.
+- **Folders.** Category subfolders, an optional folder per download, any folder you pick, or on Android the system
+  folder picker or a hidden vault.
 - **Checksums.** MD5, SHA-1, SHA-256 and SHA-512, given when adding or checked afterwards.
+- **Deleted list.** Deleted downloads can be kept in a Deleted filter to restore, download again or delete for good
+  (only the record is kept, not the file), and cleared automatically after 7, 30 or 90 days. Off by default.
 
 ### Network
 
+- **Proxies.** The system's settings, none, or a manual HTTP, HTTPS, SOCKS4 or SOCKS5 proxy, with a password,
+  remote DNS through the proxy, a proxy per protocol and a connection test; PAC scripts too.
+- **DNS.** DNS over HTTPS, DNS over TLS or plain DNS, with Cloudflare, Google, Quad9 and AdGuard listed, or your own
+  servers.
 - **Connection rules.** Wait on metered connections, or allow only wired, Wi-Fi or mobile connections.
-- **Proxy.** The system's settings (on Windows including automatic detection and PAC scripts), none, a manual
-  HTTP, HTTPS or SOCKS5 proxy with a password, or a PAC script.
-- **DNS.** The system first with DNS-over-HTTPS (Cloudflare, Google) when it can't find a host, DNS-over-HTTPS
-  first, or the system only.
-- **Adapter.** On Windows, downloads can be bound to one network adapter, a VPN's for example.
 - **HTTP/2** on or off, and a list of browser identities (User-Agent) to choose from.
 
 ### The apps
 
-- **Windows.** Tray icon, notifications, progress on the taskbar button, one running copy, starting with Windows,
-  deleting to the Recycle Bin, a banner for copied links, right-click menus and drag and drop.
-- **Android.** A foreground service keeps downloads going in the background; notifications with actions, sharing
-  links from any app, and the storage permissions it needs, asked for when needed.
 - **Adding.** Clipboard detection, batches and patterns like `img[001-120].jpg`, custom headers, cookies, Basic
   authentication and a browser identity per download.
-- **Link collector.** Lists every file a page links to by type (video, music, documents, archives, programs,
-  pictures), with a filter; the picked ones open in the add window together.
-- **Remote control.** A page served on the local network lists the downloads, pauses, resumes and removes them and
-  takes new links, from a phone or another computer, behind a pairing code. Programs can use the same address as an
-  HTTP API (`GET /downloads`, `POST /control`, `POST /add`).
-- **Command line (Windows).** `saganak list`, `saganak pause <ids | all>`, `resume`, `retry`, `remove` and
+- **Link collector.** Lists every file a page links to by type, with a filter; the picked ones open in the add
+  window together.
+- **Remote control.** A page served on the local network lists, pauses, resumes and removes downloads and takes new
+  links, behind a pairing code. Programs can use the same address as an HTTP API (`GET /downloads`,
+  `POST /control`, `POST /add`).
+- **Command line (desktop).** `saganak list`, `saganak pause <ids | all>`, `resume`, `retry`, `remove` and
   `saganak add <links>` talk to the running app.
 - **Statistics.** Amount and speed for today, yesterday, the last 7 and 30 days, 12 months, all time or any picked
   day, by site and by category, with records.
-- **Log.** Each download's events, filterable and shareable; failed requests are logged with the headers sent.
+- **Logs.** Each download's events, filterable and shareable; failed requests are logged with the headers sent.
+- **Settings search.** Searches titles, descriptions and keywords in English or Turkish, forgives a typo, and
+  scrolls to the setting it finds. `Ctrl+F` on the desktop.
 - **Backup.** Settings and the download list export to one file and import on another install.
-- **Updates.** New releases are found on GitHub and installed from the app (the MSI on Windows, the APK on Android).
-- **Look.** Material 3, System / Light / Dark / AMOLED themes, accent colours, two list densities with chosen
-  columns, an interface size, a preview of finished pictures, a small always-on-top window with the total speed
-  (Windows), English and Turkish.
+- **Updates.** New releases are found on GitHub and installed from the app: the MSI on Windows, the AppImage
+  replaces itself on Linux, the disk image opens on macOS, and Android picks the APK that matches the device.
+- **Look.** Material 3, System / Light / Dark / AMOLED themes, accent colours, two list densities, an interface
+  size, English and Turkish.
+- **Windows.** Tray icon, notifications, progress on the taskbar button, starting with Windows, binding downloads to
+  one network adapter, a small always-on-top speed window.
+- **Linux and macOS.** Notifications, starting at sign-in, deleting to the trash and power actions. There is no tray
+  icon or taskbar progress yet.
+- **Android.** A foreground service keeps downloads going in the background; notifications with actions, sharing
+  links from any app, an in-app browser for bot checks and a remux-only ffmpeg built in.
 
-## Browser extensions
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src=".github/screenshots/details.png" alt="Download details with segments"><br><sub><b>Details.</b> Every connection and segment of a running download.</sub></td>
+    <td width="50%"><img src=".github/screenshots/stream-manager.png" alt="Stream manager"><br><sub><b>Stream manager.</b> Segment states, retrying failed ones or merging what arrived.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src=".github/screenshots/settings-search.png" alt="Settings search on the yt-dlp page"><br><sub><b>Settings search</b> and the yt-dlp page with its release channels.</sub></td>
+    <td width="50%"><img src=".github/screenshots/statistics.png" alt="Statistics"><br><sub><b>Statistics</b> by day, site and category.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src=".github/screenshots/playlist.png" alt="A channel opened in the add window" width="360"><br><sub><b>Playlists and channels</b> in pages, picked by number or all at once.</sub></td>
+    <td width="50%"><sub>The screenshots are rendered by the desktop app's snapshot tests from test data. Apart from the
+    download list they show the Turkish interface.</sub></td>
+  </tr>
+</table>
+
+## Download
+
+All builds are attached to the [releases](https://github.com/bilektugrul/Saganak/releases) as `v<version>`; the
+extension has its own `ext-v<version>` releases. Once installed, later versions are offered in the app.
+
+| Platform | File | Notes |
+| --- | --- | --- |
+| Windows 10 or later (x64) | `Saganak-<version>.msi` | |
+| Linux (x86_64) | `Saganak-<version>-x86_64.AppImage` or `Saganak-<version>-linux-x86_64.tar.gz` | Built on Ubuntu 22.04. The AppImage needs FUSE. From 0.6.0. |
+| macOS (Apple silicon and Intel) | `Saganak-<version>.dmg` | One universal app, signed ad hoc only: allow it in System Settings › Privacy & Security the first time. From 0.6.0. |
+| Android 8.0 or later | `Saganak-<version>-arm64.apk`, `-armv7.apk`, `-x86_64.apk`, or the universal `Saganak-<version>.apk` | Android asks once to allow installs from this source. |
+
+On the desktop, merging streams and converting to other formats need **ffmpeg** on `PATH` (or at
+`SAGANAK_FFMPEG`). Sağanak installs yt-dlp and Node.js itself when a video site needs them.
+
+## Browser extension
 
 The extension finds the videos, audio, images, streams and files on a page, lists and filters them, and sends the
 picked ones to Sağanak with the page address, cookies and browser identity. It can take over the browser's own
 downloads, put a "Download with Sağanak" button over media with a menu of qualities, audio tracks and subtitles,
-scan linked pages, and send a pasted link with the browser's cookies for it. If the app is closed it is started;
-if it isn't installed, the browser downloads the files itself.
+scan linked pages, and send a pasted link with the browser's cookies for it. If the app is closed it is started; if
+it isn't installed, the browser downloads the files itself.
 
-More in [browser/README.md](browser/README.md).
+- **Firefox:** install the signed `saganak-<version>.xpi` from an `ext-v` release. It updates itself from this
+  repository. See [browser/firefox](browser/firefox/README.md).
+- **Chrome, Edge, Brave (Chrome 116 or newer):** unpack `saganak-chromium-<version>.zip`, open
+  `chrome://extensions`, turn on developer mode and choose "Load unpacked". It isn't in the Chrome Web Store yet, so
+  newer builds are installed the same way. See [browser/chromium](browser/chromium/README.md).
 
-- **Firefox:** [browser/firefox](browser/firefox/README.md). Signed by Mozilla and updated from this repository's
-  releases.
-- **Chrome, Edge and Brave:** [browser/chromium](browser/chromium/README.md), built from the Firefox extension.
+The desktop app registers itself as the native messaging host for every supported browser each time it starts. It
+finds the browsers on the computer (Firefox and its forks, Chrome, Edge, Brave, Vivaldi, Opera, Chromium) and, while
+none has the extension, offers to add it; Settings › Browser extension shows each browser's state and installs,
+updates or repairs it.
 
-The Windows app registers itself as the native messaging host for every one of these browsers each time it starts.
-It finds the browsers installed on the computer and, while none has the extension, offers to add it at start;
-Settings → Browser extension shows each browser's state and installs, updates or repairs it.
-On Android, the extension in Firefox for Android sends links to the app on the same phone through its link
-receiver.
+On Android, the extension in Firefox for Android sends links to the app's link receiver on the same phone (Settings
+› Remote control). More in [browser/README.md](browser/README.md).
 
-## Requirements
+## Video sites (yt-dlp)
 
-- Windows 10 or later (x64).
-- Android 8.0 (API 26) or later (arm64-v8a, armeabi-v7a, x86_64).
+Links to YouTube, TikTok, Facebook, Instagram, Vimeo, Twitch, X, Reddit, Bilibili and about 100 other site
+addresses are read with [yt-dlp](https://github.com/yt-dlp/yt-dlp), and any other site yt-dlp supports can be
+pasted too.
 
-## Installing
-
-- **Windows:** run `Saganak-<version>.msi` from the [releases](https://github.com/bilektugrul/Saganak/releases).
-  Later versions are offered in the app.
-- **Android:** install `Saganak-<version>.apk` from the releases; Android asks once to allow installs from this
-  source.
-- **Extensions:** see [Browser extensions](#browser-extensions).
+- **Its own yt-dlp.** Sağanak downloads yt-dlp and Node.js, checks them against their signed checksum lists and
+  keeps them up to date. Pick the release channel (stable, nightly or master), stay on a version, or use your own
+  yt-dlp. When a site stops working, yt-dlp is updated and the page is read again.
+- **Qualities with sizes,** sound language, subtitles and chapters. The file itself is downloaded by
+  Sağanak's own engine over many connections.
+- **Sound only.** A video page can be saved as MP3, M4A, Opus or FLAC.
+- **Playlists and channels** open in the add window in pages of 50 as entries arrive: search, a "this page" box,
+  picking by number (`1-20, 45, 60-`), hiding unavailable videos, and "Load more" after the first 1,000. Each picked
+  video becomes its own download, named by a template such as `{number} - {title}`.
+- **From the browser,** the extension's download button lists the qualities yt-dlp finds.
 
 ## Where things are kept
 
-| | Windows | Android |
-|---|---|---|
-| Settings, downloads, log, statistics | `%APPDATA%\Saganak\saganak.db` (SQLite) | the app's private storage |
-| Downloads | `Downloads\Sağanak`, or the folder chosen in settings | `Download/Sağanak`, a picked folder or the vault |
-| Native messaging host manifests | `%APPDATA%\Saganak\native-host*.json` | — |
+| | Data (settings, downloads, log, statistics in one SQLite file) | Downloads |
+| --- | --- | --- |
+| Windows | `%APPDATA%\Saganak\saganak.db` | `Downloads\Sağanak`, or the folder chosen in settings |
+| Linux | `$XDG_DATA_HOME/saganak` (`~/.local/share/saganak`) | `Downloads/Sağanak`, or the folder chosen |
+| macOS | `~/Library/Application Support/Saganak` | `Downloads/Sağanak`, or the folder chosen |
+| Android | the app's private storage | `Download/Sağanak`, a picked folder or the vault |
 
-`SAGANAK_DATA` points the Windows app at another data folder, so a test copy keeps its own downloads and
-settings. Settings and statistics from Sağanak 0.4.0 are kept.
+`SAGANAK_DATA` points the desktop app at another data folder, so a test copy keeps its own downloads and settings.
 
-## Building
+## Building from source
 
-### Rust core and the Windows app
+<details>
+<summary><b>Desktop app (Windows, Linux, macOS)</b></summary>
 
 Needs the Rust toolchain pinned in `rust-toolchain.toml` (MSVC on Windows). Browser-like connections build
-BoringSSL, which needs CMake and `libclang`; set `LIBCLANG_PATH` if it isn't found.
+BoringSSL, which needs CMake and `libclang`; set `LIBCLANG_PATH` if it isn't found. On Linux, the packages the
+[Linux workflow](.github/workflows/linux.yml) installs are the full list.
 
 ```sh
-cargo build -p saganak-desktop --profile quick   # fast optimised build: target/quick/saganak.exe
-cargo build -p saganak-desktop --release         # release build with full LTO: target/release/saganak.exe
+cargo build -p saganak-desktop --profile quick   # fast optimised build in target/quick
+cargo build -p saganak-desktop --release         # release build with full LTO
 cargo run -p saganak-desktop                     # debug build
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all
 ```
 
-`saganak-nmhost.exe` must sit next to `saganak.exe` for the browser extensions to reach the app. ffmpeg is looked
-for at `SAGANAK_FFMPEG`, then on `PATH`.
+`saganak-nmhost` must sit next to `saganak` for the browser extension to reach the app.
 
-### Android app
+Packages: `scripts/msi.ps1` (Windows, needs WiX Toolset 3), `scripts/appimage.sh` (Linux) and `scripts/macos.sh`
+(macOS). Releases are built by the workflows in [.github/workflows](.github/workflows).
+
+</details>
+
+<details>
+<summary><b>Android app</b></summary>
 
 Needs JDK 17 or later, the Android SDK (`sdk.dir` in `android/local.properties`), the NDK and `cargo-ndk`. Gradle
-builds the Rust core for the three ABIs and generates the Kotlin bindings itself. Run it from `android/`:
+builds the Rust core and generates the Kotlin bindings itself. Run it from `android/`:
 
 ```sh
 cd android
-./gradlew :app:assembleDebug
-./gradlew :app:assembleRelease -Psaganak.release   # fully optimised core, for releases
+./gradlew :app:assembleDebug                       # arm64-v8a only, quick core profile
+./gradlew :app:assembleRelease -Psaganak.release   # all ABIs, fully optimised core
 ```
 
-Without `-Psaganak.release` the core is built with the quicker `android-quick` profile.
+The remux-only ffmpeg for Android is built by the script and workflow in `android/ffmpeg/`.
 
-### Extensions
+</details>
+
+<details>
+<summary><b>Browser extension</b></summary>
+
+Needs Node.js.
 
 ```sh
 node browser/build.mjs all --zip        # browser/dist/firefox, browser/dist/chromium and a .zip of each
-node browser/release.mjs <version>      # signs and releases the Firefox extension
+node browser/release.mjs <version>      # new version, Mozilla signing, the Chromium .zip and the update list
 ```
 
-### Third-party list
+</details>
 
-`python scripts/third_party.py` regenerates the list of libraries and licenses shown under About.
-
-## Layout
-
-| Path | What's there |
-|---|---|
-| `crates/saganak-domain` | Plain data and rules: downloads, settings, site rules, queues, file names, statistics. No I/O. |
-| `crates/saganak-net` | HTTP and FTP: the client (plain and browser-like), proxies, DNS with DNS-over-HTTPS, error kinds, the link probe, site handlers, ZIP listing and the connection check. |
-| `crates/saganak-engine` | One file over many connections: segments, work stealing, sources, sparse files, throttling. |
-| `crates/saganak-stream` | HLS and DASH: playlists, track choice and downloading segments. |
-| `crates/saganak-ytdlp` | yt-dlp: finding and updating it, reading video pages and playlists (the latter line by line), formats, subtitles and chapters. |
-| `crates/saganak-helpers` | Running helper programs (yt-dlp, ffmpeg) with time limits, a job that ends them with the app, and their output line by line. |
-| `crates/saganak-media` | Merging tracks with ffmpeg, and moving an MP4's index to the front. |
-| `crates/saganak-store` | Everything kept between runs, in one SQLite file with migrations. |
-| `crates/saganak-service` | The download service: queues, retries, network rules, scheduling, streams, the log, statistics, backups and updates. The apps drive it and listen to its events. |
-| `crates/saganak-i18n` | Texts shown to people, from Fluent files built into the program. |
-| `crates/saganak-ipc` | How other programs reach the app: extension messages, a named pipe for later copies and the command line, the local network server with the remote control page. |
-| `crates/saganak-nmhost` | The small native messaging host browsers start; it passes messages to the app. |
-| `crates/saganak-desktop` | The Windows app: Slint interface (`ui/`), presenters, tray, notifications and the rest of the Windows integration. |
-| `crates/saganak-ffi` | The service for Android, exposed to Kotlin through UniFFI. |
-| `crates/saganak-testkit` | A local HTTP server with ranges and injectable faults, for tests. |
-| `android/` | The Android Gradle project. |
-| `android/app/` | The Android app: activity, foreground service, notifications, storage, the in-app browser. |
-| `android/ui/` | The Android interface in Compose and the Kotlin side of the core. |
-| `android/model/` | Small Kotlin helpers the Android interface uses (formatting, file names, stream types). |
-| `browser/` | The browser extension: shared code, Firefox and Chromium parts, build and release scripts. |
-| `android/ffmpeg/` | The script and workflow that build the remux-only ffmpeg for Android. |
-
-## Design
-
-- **Plain data and pure functions in the middle.** `saganak-domain` holds data types and the rules about them; it
-  doesn't touch the network or the disk.
-- **Tasks that own their state.** The service runs each download as a task that keeps its own state and reports
-  through events; the interfaces send commands and draw what they're told.
-- **Ports at the edges.** Storage, notifications and platform features (ffmpeg, background work, proxy lookup)
-  are small traits the Windows and Android apps implement.
-- **One core, two native interfaces.** Every feature is written once in Rust and drawn by each app in its own
-  toolkit.
-- **Errors say what happened.** Network failures carry the status code, the server's message and a plain
-  explanation, and the same text goes to the log.
-
-## Testing
+<details>
+<summary><b>Tests</b></summary>
 
 `cargo test --workspace` runs everything against real local servers from `saganak-testkit`: segmented and resumed
 downloads, servers that drop connections or limit requests, sources serving different files, HLS and DASH streams,
-proxies, the store's migrations and the service end to end. The Windows app's screens are rendered without a
-window to `target/snapshots/` for checking. Tests that need the internet are marked `#[ignore]` and run with
+proxies, the store's migrations and the service end to end. `cargo test -p saganak-desktop` renders the desktop
+screens without a window to `target/snapshots/`. Tests that need the internet are marked `#[ignore]` and run with
 `--include-ignored`.
+
+`python scripts/third_party.py` regenerates the list of libraries and licenses shown under About.
+
+</details>
+
+## Architecture
+
+Every feature is written once in Rust and drawn by each app in its own toolkit. The service runs each download as a
+task that owns its state and reports through events; the interfaces send commands and draw what they're told.
+Storage, notifications and platform features are small traits each app implements.
+
+```
+ desktop (Slint)     Android (Compose ← UniFFI ← saganak-ffi)     browser extension → saganak-nmhost
+        └──────────────────────────┬──────────────────────────────────────────┘          (saganak-ipc)
+                             saganak-service
+        ┌────────────┬─────────────┼─────────────┬──────────────┬──────────────┐
+     engine        stream        ytdlp         media          store          i18n
+        └─────── net ──┘           helpers     (ffmpeg)      (SQLite)
+                   └──────────────── domain (plain data and rules) ──────────────┘
+```
+
+| Path | What's there |
+| --- | --- |
+| `crates/saganak-domain` | Plain data and rules: downloads, settings, site rules, queues, proxies, DNS, file names, statistics. No I/O. |
+| `crates/saganak-net` | HTTP and FTP: the client (plain and browser-like), proxies, DNS, error kinds, the link probe, site handlers, ZIP listing and the connection check. |
+| `crates/saganak-engine` | One file over many connections: segments, work stealing, sources, sparse files, throttling. |
+| `crates/saganak-stream` | HLS and DASH: playlists, track choice and downloading segments. |
+| `crates/saganak-ytdlp` | Reading video pages and playlists with yt-dlp: formats, subtitles and chapters. |
+| `crates/saganak-helpers` | Finding, checking and installing the helper programs videos need (yt-dlp, Node.js), and running them. |
+| `crates/saganak-media` | Merging and converting tracks with ffmpeg, and moving an MP4's index to the front. |
+| `crates/saganak-store` | Everything kept between runs, in one SQLite file with migrations. |
+| `crates/saganak-service` | The download service: queues, retries, network rules, scheduling, streams, the log, statistics, backups and updates. |
+| `crates/saganak-i18n` | Texts shown in logs and notifications, from Fluent files built into the program. |
+| `crates/saganak-ipc` | How other programs reach the app: native messaging, a named pipe or Unix socket for later copies and the command line, and the local network server with the remote control page. |
+| `crates/saganak-nmhost` | The small native messaging host browsers start; it passes messages to the app. |
+| `crates/saganak-desktop` | The desktop app: Slint interface (`ui/`), presenters, and the Windows (`src/win`) and Linux/macOS (`src/unix`) integration. |
+| `crates/saganak-ffi` | The service for Android, exposed to Kotlin through UniFFI. |
+| `crates/saganak-testkit` | A local HTTP server with ranges and injectable faults, for tests. |
+| `android/app` | The Android app: activity, foreground service, notifications, storage, the in-app browser. |
+| `android/ui` | The Android interface in Compose and the Kotlin side of the core. |
+| `android/model` | Small Kotlin helpers the interface uses. |
+| `android/ffmpeg` | The build of the remux-only ffmpeg for Android. |
+| `browser/` | The browser extension: shared code, Firefox and Chromium parts, build and release scripts. |
 
 ## Translations
 
-English is the default; Turkish follows the system language.
+English is the default; Turkish follows the system language and can be picked in the settings.
 
-- Windows interface: `crates/saganak-desktop/ui/translations/<language>/LC_MESSAGES/saganak-desktop.po`
+- Desktop interface: `crates/saganak-desktop/ui/translations/<language>/LC_MESSAGES/saganak-desktop.po`
 - Log and notification texts: `crates/saganak-i18n/ftl/<language>.ftl`
 - Android interface: `android/ui/src/commonMain/composeResources/values-<language>/strings.xml`
-- Extensions: `browser/shared/_locales/<language>/messages.json`
+- Extension: `browser/shared/_locales/<language>/messages.json`
+
+## Contributing
+
+Bug reports and pull requests are welcome in the [issues](https://github.com/bilektugrul/Saganak/issues). Before
+sending a change, run `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings` and
+`cargo test --workspace`. Code, comments and commit messages are in English.
 
 ## License
 
-Sağanak is licensed under [CC BY-NC-SA 4.0](LICENSE): free to use, modify and share for non-commercial
-purposes, with attribution. Modified versions must be shared under the same license; selling Sağanak or
-distributing it in a paid or closed product is not allowed. The libraries it uses keep their own licenses; the
-list is in the app under About.
+Sağanak is licensed under [CC BY-NC-SA 4.0](LICENSE): free to use, modify and share for non-commercial purposes,
+with attribution. Modified versions must be shared under the same license; selling Sağanak or distributing it in a
+paid or closed product is not allowed. The libraries it uses keep their own licenses; the list is in the app under
+About.
