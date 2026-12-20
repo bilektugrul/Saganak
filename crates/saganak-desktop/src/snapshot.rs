@@ -297,8 +297,23 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     chord(window, &[Key::Control], "a");
     assert!(calls.borrow().is_empty(), "dialog: {:?}", calls.borrow());
     app.set_delete_count(0);
-    app.set_selected_count(0);
     settle(window, 50);
+    calls.borrow_mut().clear();
+    app.invoke_focus_search();
+    settle(window, 50);
+    press(window, Key::Escape);
+    press(window, Key::Delete);
+    assert_eq!(*calls.borrow(), ["delete"], "after closing the search");
+    calls.borrow_mut().clear();
+    app.set_selected_count(0);
+    app.invoke_focus_search();
+    settle(window, 50);
+    app.set_delete_count(1);
+    settle(window, 50);
+    app.set_delete_count(0);
+    settle(window, 50);
+    chord(window, &[Key::Control], "a");
+    assert_eq!(*calls.borrow(), ["select-all"], "after a dialog");
 }
 
 /// The Deleted filter with a finished record whose file was kept, one whose file went and an unfinished one.

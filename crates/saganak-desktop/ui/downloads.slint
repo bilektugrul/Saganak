@@ -357,9 +357,16 @@ export component DownloadsPane inherits Rectangle {
     property <bool> menu-gone;
     property <bool> menu-file-kept;
     property <bool> menu-has-page;
+    callback search-closed();
     public function focus-search() {
         root.searching = true;
         search.focus();
+    }
+    public function close-search() {
+        root.searching = false;
+        root.query = "";
+        root.query-edited("");
+        root.search-closed();
     }
     VerticalLayout {
         // Top bar: selection, search or the title.
@@ -400,11 +407,7 @@ export component DownloadsPane inherits Rectangle {
                     y: (parent.height - self.height) / 2;
                     icon: Icons.close;
                     tooltip: @tr("Close");
-                    clicked => {
-                        root.searching = false;
-                        root.query = "";
-                        root.query-edited("");
-                    }
+                    clicked => { root.close-search(); }
                 }
                 Rectangle {
                     visible: root.selected-count == 0;

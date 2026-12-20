@@ -135,7 +135,15 @@ export component AppWindow inherits Window {
     // 0 downloads, 1 statistics, 2 logs, 3 settings.
     in-out property <int> section: 0;
     callback section-changed();
-    changed section => { root.section-changed(); }
+    changed section => {
+        root.section-changed();
+        root.restore-focus();
+    }
+    changed modal-open => {
+        if (!root.modal-open) {
+            root.restore-focus();
+        }
+    }
     in-out property <int> selected-id: -1;
     // 0 details, 1 stream manager, 2 mirror details.
     in-out property <int> detail-page: 0;
@@ -242,6 +250,10 @@ export component AppWindow inherits Window {
         keys.focus();
     }
 
+    public function focus-search() {
+        pane.focus-search();
+    }
+
     public function open-delete(count: int, mode: int) {
         root.delete-mode = mode;
         root.delete-count = count;
@@ -269,6 +281,7 @@ export component AppWindow inherits Window {
                 return accept;
             }
             if (root.section != 0) { return reject; }
+            if (e.text == Key.Escape && pane.searching && root.selected-count == 0) { pane.close-search(); return accept; }
             if (e.modifiers.control && (e.text == "v" || e.text == "V")) { root.paste-shortcut(); return accept; }
             if (e.modifiers.control && (e.text == "a" || e.text == "A")) { root.select-all(); return accept; }
             if (e.text == Key.Delete && root.selected-count > 0) { root.selection-action("delete"); return accept; }
@@ -355,6 +368,7 @@ export component AppWindow inherits Window {
                         }
                     }
                     add => { root.add(""); }
+                    search-closed => { root.restore-focus(); }
                     clipboard-download => { root.clipboard-download(); }
                     clipboard-ignore => { root.clipboard-ignore(); }
                     empty-deleted => { root.empty-deleted(); }
