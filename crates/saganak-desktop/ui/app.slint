@@ -217,6 +217,7 @@ export component AppWindow inherits Window {
     in property <[int]> categories-present;
     in property <int> sort-order;
     in property <bool> sort-reversed;
+    in property <string> status-line;
     callback sort-header(int);
     in-out property <int> when-done;
     // The finish action waiting to run (index into the when-done list), or 0; seconds left before it runs.
@@ -395,6 +396,7 @@ export component AppWindow inherits Window {
                     categories-present: root.categories-present;
                     sort-order: root.sort-order;
                     sort-reversed: root.sort-reversed;
+                    status-line: root.status-line;
                     sort-header(c) => { root.sort-header(c); }
                     column-toggled(key, on) => { SettingsState.set-bool(key, on); }
                     when-done: root.when-done;

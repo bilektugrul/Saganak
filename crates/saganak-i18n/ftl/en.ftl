@@ -202,3 +202,9 @@ snack_deleted = { $a1 ->
    *[other] Deleted { $a1 } downloads
 }
 snack_undo = Undo
+
+status_downloads = { $a1 ->
+    [1] 1 download
+   *[other] { $a1 } downloads
+}
+status_active = { $a1 } active

@@ -196,3 +196,6 @@ log_deleted_emptied = Silinenler boşaltıldı · { $a1 }
 
 snack_deleted = { $a1 } indirme silindi
 snack_undo = Geri al
+
+status_downloads = { $a1 } indirme
+status_active = { $a1 } etkin

@@ -541,6 +541,27 @@ impl Presenter {
         w.set_categories_present(ModelRc::new(VecModel::from(present)));
         w.set_selected_count(i32::try_from(selected).unwrap_or(i32::MAX));
         self.paint_summary();
+        self.paint_status_line();
+    }
+
+    /// The bar under the list: how many downloads, how many run, and the speed of all of them.
+    fn paint_status_line(&self) {
+        let Some(w) = self.window() else { return };
+        let text = {
+            let s = self.state.borrow();
+            let active = s.items.iter().filter(|d| d.status.can_pause()).count();
+            let speed: u64 = s.live.values().map(|l| l.speed).sum();
+            let mut parts = vec![self.texts.get("status_downloads", &[&s.items.len()])];
+            if active > 0 {
+                parts.push(self.texts.get("status_active", &[&active]));
+            }
+            if speed > 0 {
+                let (decimal, bits, _) = self.formats();
+                parts.push(format::speed(speed, bits, decimal));
+            }
+            parts.join(" · ")
+        };
+        w.set_status_line(text.into());
     }
 
     /// Updates only the rows of running downloads.
@@ -566,6 +587,7 @@ impl Presenter {
         }
         self.show_detail();
         self.update_taskbar();
+        self.paint_status_line();
     }
 
     fn settings_changed(&self, s: Settings) {

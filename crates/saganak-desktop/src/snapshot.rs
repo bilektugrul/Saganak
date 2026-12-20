@@ -355,7 +355,9 @@ fn check_layouts(app: &AppWindow, window: &MinimalSoftwareWindow) {
     save(window, "layout-compact.png", 1180, 760);
     app.set_sort_order(2);
     app.set_sort_reversed(true);
+    app.set_status_line("12 indirme · 3 etkin · 16,0 MB/s".into());
     save(window, "list-table.png", 1500, 760);
+    app.set_status_line("".into());
     app.set_sort_order(0);
     app.set_sort_reversed(false);
     app.global::<crate::Theme>().set_compact(false);

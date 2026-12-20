@@ -373,6 +373,7 @@ export component DownloadsPane inherits Rectangle {
     in property <[int]> categories-present;
     in property <int> sort-order;
     in property <bool> sort-reversed;
+    in property <string> status-line;
     callback sort-header(int);
     callback column-toggled(string, bool);
     in property <int> when-done;
@@ -796,6 +797,23 @@ export component DownloadsPane inherits Rectangle {
                         }
                     }
                 }
+            }
+        }
+        if root.status-line != "": Rectangle {
+            height: 28px;
+            Rectangle {
+                y: 0;
+                height: 1px;
+                background: Theme.outline-variant.with-alpha(0.5);
+            }
+            Text {
+                x: 16px;
+                width: parent.width - 32px;
+                text: root.status-line;
+                color: Theme.on-surface-variant;
+                font-size: Type.label-medium;
+                vertical-alignment: center;
+                overflow: elide;
             }
         }
     }
