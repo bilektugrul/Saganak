@@ -294,6 +294,10 @@ export component AppWindow inherits Window {
                 width: parent.width;
                 height: parent.height;
             HorizontalLayout {
+                x: 0;
+                y: 0;
+                width: parent.width;
+                height: parent.height;
                 pane := DownloadsPane {
                     width: max(460px, min(root.width - 88px - 640px, (root.width - 88px) * 0.6));
                     rows: root.rows;
