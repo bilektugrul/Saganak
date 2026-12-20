@@ -432,12 +432,24 @@ impl AddView {
             return;
         }
         self.rt.spawn(async move {
-            let found = if video_site && has_ytdlp {
-                video::found(service.probe_page(&url, saganak_ytdlp::is_list_url(&url)).await)
-            } else if video_site {
+            let page = if video_site && has_ytdlp {
+                Some(video::found(
+                    service.probe_page(&url, saganak_ytdlp::is_list_url(&url)).await,
+                ))
+            } else {
+                None
+            };
+            // A file on a video site, like an image or a download link, is checked like any other link.
+            let found = if let Some(found @ (Found::Video(_) | Found::Playlist(_))) = page {
+                found
+            } else if video_site && !has_ytdlp {
                 Found::NeedsYtdlp
             } else {
                 match service.probe(&url, &options).await {
+                    // A video site's page that yt-dlp couldn't read: its error, not the page as a file.
+                    Ok(p) if p.mime_type.as_deref().is_some_and(|m| m.starts_with("text/html")) && page.is_some() => {
+                        page.unwrap_or(Found::File(p))
+                    }
                     Ok(p) if has_ytdlp && p.mime_type.as_deref().is_some_and(|m| m.starts_with("text/html")) => {
                         match video::found(service.probe_page(&url, false).await) {
                             found @ Found::Video(_) => found,

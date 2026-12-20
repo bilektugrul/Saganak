@@ -323,16 +323,28 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
         form.probing = true
         form.refreshFor = vm.expiredMatch(url)
         try {
+            var pageError: Exception? = null
             if (isVideoSite(url)) {
                 if (!vm.ytdlpStatus().installed) {
                     form.needsYtdlp = true
                     return@LaunchedEffect
                 }
-                if (isListUrl(url)) form.list = vm.openList(url, form.cookies.ifBlank { null })
-                else form.showVideo(vm.videoPage(url, false))
-                return@LaunchedEffect
+                if (isListUrl(url)) {
+                    form.list = vm.openList(url, form.cookies.ifBlank { null })
+                    return@LaunchedEffect
+                }
+                try {
+                    form.showVideo(vm.videoPage(url, false))
+                    return@LaunchedEffect
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    pageError = e
+                }
             }
             val result = vm.probe(url, form.options())
+            // A video site's page that yt-dlp couldn't read: its error, not the page as a file.
+            if (pageError != null && result.mimeType?.startsWith("text/html") == true) throw pageError
             if (result.droppedReferer) form.referer = ""
             result.addedReferer?.let { form.referer = it }
             val stream = if (Hls.looksLikeHls(result.finalUrl, result.mimeType) || Dash.looksLikeDash(result.finalUrl, result.mimeType)) {
@@ -738,7 +750,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
 
             val blocked = single && (
                 form.needsYtdlp || form.list != null && (form.listView?.checked ?: 0u) == 0u ||
-                    form.video == null && form.list == null && urls.singleOrNull()?.let(::isVideoSite) == true ||
+                    form.video == null && form.list == null && form.probe == null && urls.singleOrNull()?.let(::isVideoSite) == true ||
                     form.video == null && form.stream == null && form.probe?.resumeSupport == ResumeSupport.NOT_SUPPORTED && !form.acceptNoResume
                 )
             Row(Modifier.fillMaxWidth().padding(bottom = if (compact) 4.dp else 16.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
