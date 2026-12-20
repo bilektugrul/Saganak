@@ -411,7 +411,13 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     click(window, 300.0, 600.0, 1);
     assert_eq!(
         *clicks.borrow(),
-        ["click false false", "click false false", "open", "clear"]
+        [
+            "click false false",
+            "click false false",
+            "click false false",
+            "open",
+            "clear"
+        ]
     );
     let rows = app.get_rows();
     if let Some(mut first) = rows.row_data(0) {
