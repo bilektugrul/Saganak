@@ -71,6 +71,12 @@ impl Ui {
             if let Some(c) = cond.captures(&self.lines[k]) {
                 out.push(c[1].to_owned());
             }
+            let shown = format!("{}visible: ", " ".repeat(self.indent(k) + 4));
+            out.extend(
+                self.lines[k + 1..self.end(k).max(k + 1)]
+                    .iter()
+                    .filter_map(|l| l.strip_prefix(&shown).map(|v| v.trim_end_matches(';').to_owned())),
+            );
             if self.lines[k].trim_start().starts_with("for ") {
                 out.push("for".to_owned());
             }

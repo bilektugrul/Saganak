@@ -23,9 +23,27 @@ use crate::{AddState, AppWindow, DetailState, Pick, StreamState};
 
 struct Headless(Rc<MinimalSoftwareWindow>);
 
+thread_local! {
+    static CLOCK: std::cell::Cell<std::time::Duration> = const { std::cell::Cell::new(std::time::Duration::ZERO) };
+}
+
 impl Platform for Headless {
     fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, slint::PlatformError> {
         Ok(Rc::clone(&self.0) as Rc<dyn WindowAdapter>)
+    }
+
+    fn duration_since_start(&self) -> std::time::Duration {
+        CLOCK.get()
+    }
+}
+
+/// Lets `ms` of time pass in steps of a frame, so timers and animations run the same on every run.
+fn settle(window: &MinimalSoftwareWindow, ms: u64) {
+    for _ in 0..ms.div_ceil(16) {
+        CLOCK.set(CLOCK.get() + std::time::Duration::from_millis(16));
+        slint::platform::update_timers_and_animations();
+        window.request_redraw();
+        window.draw_if_needed(|_| {});
     }
 }
 
@@ -37,6 +55,7 @@ fn save(window: &MinimalSoftwareWindow, name: &str, width: u32, height: u32) {
     window.set_size(slint::PhysicalSize::new(width, height));
     let w = width as usize;
     let mut pixels = vec![Rgb8Pixel::default(); w * height as usize];
+    settle(window, 400);
     for _ in 0..3 {
         slint::platform::update_timers_and_animations();
         window.request_redraw();
@@ -1231,13 +1250,14 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
     st.set_editing_rule(true);
     save(window, "settings-site-rule.png", 1180, 760);
     st.set_editing_rule(false);
-    render_settings_search(&st, window);
+    render_settings_search(app, window);
     st.set_category(cat::GENERAL);
     app.set_section(0);
 }
 
 /// A search whose first result was opened: the query and the results stay, the opened one selected.
-fn render_settings_search(st: &crate::SettingsState<'_>, window: &MinimalSoftwareWindow) {
+fn render_settings_search(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    let st = app.global::<crate::SettingsState>();
     let entry = |category: i32, title: &str| crate::SearchEntry {
         category,
         title: title.into(),
@@ -1251,6 +1271,20 @@ fn render_settings_search(st: &crate::SettingsState<'_>, window: &MinimalSoftwar
     st.set_search_opened(format!("{}/Hangi yt-dlp kullanılsın", cat::YTDLP).into());
     st.set_category(cat::YTDLP);
     save(window, "settings-search.png", 1180, 760);
+    let jump = app.global::<crate::SettingsJump>();
+    jump.invoke_open(cat::YTDLP, "ytdlp-also-metered-connections".into(), "".into());
+    settle(window, 600);
+    save(window, "settings-search-open.png", 1180, 760);
+    settle(window, 3000);
+    jump.invoke_open(
+        cat::YTDLP,
+        "ytdlp-time-limit-reading-page".into(),
+        "ytdlp-advanced".into(),
+    );
+    settle(window, 600);
+    save(window, "settings-search-advanced.png", 1180, 760);
+    settle(window, 3000);
+    st.set_ytdlp_advanced(false);
     st.set_search_text("".into());
     st.set_search_results(ModelRc::new(VecModel::from(Vec::<crate::SearchEntry>::new())));
     st.set_search_opened("".into());

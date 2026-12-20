@@ -304,6 +304,16 @@ export global SettingsJump {
     in-out property <string> anchor;
     in-out property <length> found-y;
     in-out property <int> found;
+    // Set a frame after the page opens: a row a newly shown page or section creates only notices a change.
+    in-out property <string> pending;
+    public function open(category: int, anchor: string, reveal: string) {
+        if (reveal == "ytdlp-advanced") {
+            SettingsState.ytdlp-advanced = true;
+        }
+        SettingsState.category = category;
+        SettingsState.category-opened(category);
+        self.pending = anchor;
+    }
 }
 
 // The light behind a setting a search result opened; it measures where the row is once the page is laid out.
@@ -313,10 +323,9 @@ component Glow inherits Rectangle {
     border-radius: 12px;
     background: Theme.primary.with-alpha(root.lit ? 0.14 : 0);
     animate background { duration: 300ms; easing: ease-in-out; }
-    Timer {
-        interval: 48ms;
-        running: root.anchor != "" && SettingsJump.anchor == root.anchor;
-        triggered => {
+    property <bool> wanted: root.anchor != "" && SettingsJump.anchor == root.anchor;
+    changed wanted => {
+        if (root.wanted) {
             SettingsJump.found-y = root.absolute-position.y;
             SettingsJump.found += 1;
             SettingsJump.anchor = "";
@@ -1401,76 +1410,84 @@ component Ytdlp inherits VerticalLayout {
             }
         }
     }
-    Rectangle {
-        height: 40px;
-        StateLayer { border-radius: 8px; hovered: adv.has-hover; pressed: adv.pressed; tint: Theme.on-surface; }
-        adv := TouchArea { mouse-cursor: pointer; clicked => { SettingsState.ytdlp-advanced = !SettingsState.ytdlp-advanced; } }
-        HorizontalLayout {
-            padding-left: 8px;
-            spacing: 8px;
-            Text { text: @tr("Advanced"); color: Theme.on-surface; font-size: Type.title-small; font-weight: Type.medium; vertical-alignment: center; }
-            Icon { y: (parent.height - self.height) / 2; source: SettingsState.ytdlp-advanced ? Icons.expand-less : Icons.expand-more; colorize: Theme.on-surface-variant; }
-        }
-    }
-    if SettingsState.ytdlp-advanced: VerticalLayout {
-        spacing: 14px;
-        ToggleRow {
-            anchor: "ytdlp-use-yt-dlps-config";
-            title: @tr("Use yt-dlp's own config files and plugins");
-            description: @tr("Off by default so a stray config can't change what Sağanak reads");
-            checked: SettingsState.ytdlp-use-config;
-            toggled(v) => { SettingsState.set-bool("ytdlp-use-config", v); }
-        }
-        Anchored {
-            anchor: "ytdlp-extra-options-one-per";
-            TextField {
-                label: @tr("Extra options (one per line)");
-                text: SettingsState.ytdlp-extra-args;
-                placeholder: "--extractor-args youtube:player_client=web";
-                supporting: SettingsState.ytdlp-extra-error != "" ? SettingsState.ytdlp-extra-error
-                    : @tr("Options that write, run or read files (--exec, -o, --config-locations…) aren't allowed");
-                multiline: true;
-                min-lines-height: 64px;
-                edited(t) => { SettingsState.set-text("ytdlp-extra-args", t); }
+    VerticalLayout {
+        Rectangle {
+            height: 40px;
+            StateLayer { border-radius: 8px; hovered: adv.has-hover; pressed: adv.pressed; tint: Theme.on-surface; }
+            adv := TouchArea { mouse-cursor: pointer; clicked => { SettingsState.ytdlp-advanced = !SettingsState.ytdlp-advanced; } }
+            HorizontalLayout {
+                padding-left: 8px;
+                spacing: 8px;
+                Text { text: @tr("Advanced"); color: Theme.on-surface; font-size: Type.title-small; font-weight: Type.medium; vertical-alignment: center; }
+                Icon { y: (parent.height - self.height) / 2; source: SettingsState.ytdlp-advanced ? Icons.expand-less : Icons.expand-more; colorize: Theme.on-surface-variant; }
             }
         }
-        SliderRow {
-            anchor: "ytdlp-time-limit-reading-page";
-            title: @tr("Time limit for reading a page");
-            minimum: 30;
-            maximum: 300;
-            value: SettingsState.ytdlp-timeout;
-            suffix: @tr(" s");
-            changed(v) => { SettingsState.set-int("ytdlp-timeout", v); }
-        }
-        SliderRow {
-            anchor: "ytdlp-remember-read-page";
-            title: @tr("Remember a read page for");
-            description: @tr("Adding the same video again soon doesn't read the page twice; 0 always reads it anew");
-            minimum: 0;
-            maximum: 60;
-            value: SettingsState.ytdlp-cache;
-            suffix: @tr(" min");
-            changed(v) => { SettingsState.set-int("ytdlp-cache", v); }
-        }
-        ToggleRow {
-            anchor: "ytdlp-write-yt-dlps-messages";
-            title: @tr("Write yt-dlp's messages to the log");
-            description: @tr("For finding out why a site doesn't work");
-            checked: SettingsState.ytdlp-verbose;
-            toggled(v) => { SettingsState.set-bool("ytdlp-verbose", v); }
-        }
-        HorizontalLayout {
-            spacing: 12px;
-            Text {
-                horizontal-stretch: 1;
-                text: @tr("Sağanak's helper programs take {} on disk.", SettingsState.ytdlp-disk);
-                color: Theme.on-surface-variant;
-                font-size: Type.body-medium;
-                vertical-alignment: center;
-                wrap: word-wrap;
+        // Kept in the tree while hidden, so a search can light up the settings in it.
+        advanced := Rectangle {
+            visible: SettingsState.ytdlp-advanced;
+            height: SettingsState.ytdlp-advanced ? advanced-rows.preferred-height : 0px;
+            advanced-rows := VerticalLayout {
+                padding-top: 14px;
+                spacing: 14px;
+                ToggleRow {
+                    anchor: "ytdlp-use-yt-dlps-config";
+                    title: @tr("Use yt-dlp's own config files and plugins");
+                    description: @tr("Off by default so a stray config can't change what Sağanak reads");
+                    checked: SettingsState.ytdlp-use-config;
+                    toggled(v) => { SettingsState.set-bool("ytdlp-use-config", v); }
+                }
+                Anchored {
+                    anchor: "ytdlp-extra-options-one-per";
+                    TextField {
+                        label: @tr("Extra options (one per line)");
+                        text: SettingsState.ytdlp-extra-args;
+                        placeholder: "--extractor-args youtube:player_client=web";
+                        supporting: SettingsState.ytdlp-extra-error != "" ? SettingsState.ytdlp-extra-error
+                            : @tr("Options that write, run or read files (--exec, -o, --config-locations…) aren't allowed");
+                        multiline: true;
+                        min-lines-height: 64px;
+                        edited(t) => { SettingsState.set-text("ytdlp-extra-args", t); }
+                    }
+                }
+                SliderRow {
+                    anchor: "ytdlp-time-limit-reading-page";
+                    title: @tr("Time limit for reading a page");
+                    minimum: 30;
+                    maximum: 300;
+                    value: SettingsState.ytdlp-timeout;
+                    suffix: @tr(" s");
+                    changed(v) => { SettingsState.set-int("ytdlp-timeout", v); }
+                }
+                SliderRow {
+                    anchor: "ytdlp-remember-read-page";
+                    title: @tr("Remember a read page for");
+                    description: @tr("Adding the same video again soon doesn't read the page twice; 0 always reads it anew");
+                    minimum: 0;
+                    maximum: 60;
+                    value: SettingsState.ytdlp-cache;
+                    suffix: @tr(" min");
+                    changed(v) => { SettingsState.set-int("ytdlp-cache", v); }
+                }
+                ToggleRow {
+                    anchor: "ytdlp-write-yt-dlps-messages";
+                    title: @tr("Write yt-dlp's messages to the log");
+                    description: @tr("For finding out why a site doesn't work");
+                    checked: SettingsState.ytdlp-verbose;
+                    toggled(v) => { SettingsState.set-bool("ytdlp-verbose", v); }
+                }
+                HorizontalLayout {
+                    spacing: 12px;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: @tr("Sağanak's helper programs take {} on disk.", SettingsState.ytdlp-disk);
+                        color: Theme.on-surface-variant;
+                        font-size: Type.body-medium;
+                        vertical-alignment: center;
+                        wrap: word-wrap;
+                    }
+                    if SettingsState.ytdlp-source == 0: Button { text: @tr("Remove yt-dlp"); clicked => { SettingsState.ytdlp-action("uninstall"); } }
+                }
             }
-            if SettingsState.ytdlp-source == 0: Button { text: @tr("Remove yt-dlp"); clicked => { SettingsState.ytdlp-action("uninstall"); } }
         }
     }
 }
@@ -2119,6 +2136,24 @@ export component SettingsPane inherits Rectangle {
     changed shown => {
         flick.scroll-to({ x: 0px, y: 0px }, ScrollBehavior.instant);
     }
+    property <int> found: SettingsJump.found;
+    changed found => {
+        flick.scroll-to({ x: 0px, y: max(0px, SettingsJump.found-y - flick.absolute-position.y - flick.content-y - 16px) }, ScrollBehavior.smooth);
+    }
+    Timer {
+        interval: 32ms;
+        running: SettingsJump.pending != "";
+        triggered => {
+            SettingsJump.anchor = SettingsJump.pending;
+            SettingsJump.pending = "";
+        }
+    }
+    // A setting that isn't on the page (its section is hidden) must not light up later when it appears.
+    Timer {
+        interval: 1s;
+        running: SettingsJump.anchor != "";
+        triggered => { SettingsJump.anchor = ""; }
+    }
     pure function title(i: int) -> string {
         if (i == Cat.general) { return @tr("General"); }
         if (i == Cat.appearance) { return @tr("Appearance"); }
@@ -2201,8 +2236,7 @@ export component SettingsPane inherits Rectangle {
                         selected: SettingsState.search-opened == r.category + "/" + r.title;
                         clicked => {
                             SettingsState.search-opened = r.category + "/" + r.title;
-                            SettingsState.category = r.category;
-                            SettingsState.category-opened(r.category);
+                            SettingsJump.open(r.category, r.anchor, r.reveal);
                         }
                     }
                     if SettingsState.search-results.length == 0: Text {
