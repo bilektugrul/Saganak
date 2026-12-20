@@ -26,6 +26,7 @@ mod stats_view;
 mod stream_view;
 mod theme;
 mod tray_menu;
+mod type_ahead;
 mod video_answer;
 mod window_state;
 

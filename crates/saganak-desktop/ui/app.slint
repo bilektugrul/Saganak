@@ -245,6 +245,7 @@ export component AppWindow inherits Window {
     callback toggle-select(int);
     callback row-clicked(int, bool, bool);
     callback list-step(int, int, bool, bool);
+    callback list-type(string) -> bool;
     callback row-activated(int);
     callback row-right-clicked(int);
     callback list-key(string);
@@ -450,6 +451,7 @@ export component AppWindow inherits Window {
                     toggle-select(id) => { root.toggle-select(id); }
                     row-clicked(id, ctrl, shift) => { root.row-clicked(id, ctrl, shift); }
                     list-step(kind, page, shift, ctrl) => { root.list-step(kind, page, shift, ctrl); }
+                    list-type(text) => { return root.list-type(text); }
                     row-activated(id) => { root.row-activated(id); }
                     row-right-clicked(id) => { root.row-right-clicked(id); }
                     list-key(action) => { root.list-key(action); }

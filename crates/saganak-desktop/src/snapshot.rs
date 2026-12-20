@@ -248,6 +248,21 @@ fn renders_the_main_window() {
 }
 
 /// Arrow keys, clicks, a double click and right clicks in the download list.
+/// Plain letters typed in the list go to the name search; shortcuts don't.
+fn check_list_typing(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    use slint::platform::Key;
+    let typed = Rc::new(std::cell::RefCell::new(String::new()));
+    let log = Rc::clone(&typed);
+    app.on_list_type(move |t| {
+        log.borrow_mut().push_str(&t);
+        true
+    });
+    chord(window, &[], "b");
+    chord(window, &[], "r");
+    chord(window, &[Key::Control], "x");
+    assert_eq!(*typed.borrow(), "br");
+}
+
 fn check_list_input(app: &AppWindow, window: &MinimalSoftwareWindow) {
     use slint::platform::Key;
     let steps = Rc::new(std::cell::RefCell::new(Vec::<(i32, bool, bool)>::new()));
@@ -259,6 +274,7 @@ fn check_list_input(app: &AppWindow, window: &MinimalSoftwareWindow) {
     chord(window, &[Key::Shift], &slint::SharedString::from(Key::DownArrow));
     press(window, Key::End);
     chord(window, &[Key::Control], " ");
+    check_list_typing(app, window);
     assert_eq!(
         *steps.borrow(),
         [

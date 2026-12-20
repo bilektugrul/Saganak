@@ -82,6 +82,7 @@ struct ListState {
     /// Finished downloads whose file is gone from where it was saved.
     missing: BTreeSet<DownloadId>,
     undo: undo::Undo,
+    type_ahead: crate::type_ahead::TypeAhead,
 }
 
 pub struct Presenter {
@@ -747,6 +748,36 @@ impl Presenter {
         }
     }
 
+    /// Moves to the next shown download whose name starts with what was typed in the last moment.
+    fn list_type(&self, text: &str) -> bool {
+        let Some(c) = crate::type_ahead::searchable(text) else {
+            return false;
+        };
+        let target = {
+            let mut guard = self.state.borrow_mut();
+            let s = &mut *guard;
+            let typed = s.type_ahead.push(c, std::time::Instant::now()).to_owned();
+            let source = if s.filter.status == StatusFilter::Deleted {
+                &s.deleted
+            } else {
+                &s.items
+            };
+            let names: Vec<&str> = s
+                .order
+                .iter()
+                .map(|id| source.iter().find(|d| d.id == *id).map_or("", |d| d.file_name.as_str()))
+                .collect();
+            let current = s.selection.focus.and_then(|id| s.shown.get(&id).copied());
+            crate::type_ahead::find(names.iter().copied(), current, &typed).map(|row| (row, s.order[row]))
+        };
+        let Some((row, id)) = target else { return true };
+        self.select(|s, order| s.pick(order, id, Pick::Only));
+        if let Some(w) = self.window() {
+            w.invoke_ensure_row_visible(i32::try_from(row).unwrap_or(0));
+        }
+        true
+    }
+
     /// A right click keeps a selection it lands in, and otherwise chooses only that row.
     fn row_right_clicked(&self, id: DownloadId) {
         self.select(|s, order| {
@@ -968,6 +999,12 @@ impl Presenter {
         bind!(w, on, on_row_right_clicked, |p, id: i32| p.row_right_clicked(id_of(id)));
         bind!(w, on, on_snack_clicked, |p| p.undo_delete());
         bind!(w, on, on_list_key, |p, action: SharedString| p.list_key(&action));
+        let typing = Rc::clone(on);
+        w.on_list_type(move |text| {
+            let moved = std::cell::Cell::new(false);
+            typing(&|p| moved.set(p.list_type(&text)));
+            moved.get()
+        });
         bind!(w, on, on_window_key, |p, action: SharedString| p.window_key(&action));
         bind!(w, on, on_clear_selection, |p| p.clear_selection());
     }

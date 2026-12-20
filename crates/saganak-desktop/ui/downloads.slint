@@ -509,6 +509,8 @@ export component DownloadsPane inherits Rectangle {
     /// A list key: 0 up, 1 down, 2 page up, 3 page down, 4 home, 5 end, 6 toggle the focused one.
     callback list-step(int, int, bool, bool);
     callback list-key(string);
+    /// A typed character; true when it moved to a download whose name starts with what was typed.
+    callback list-type(string) -> bool;
     callback clear-selection();
     callback selection-action(string);
     callback set-category(int);
@@ -872,6 +874,7 @@ export component DownloadsPane inherits Rectangle {
                             if (k == "o") { root.list-key("open"); return accept; }
                         }
                         if (e.modifiers.control && e.modifiers.shift && e.text.to-lowercase() == "o") { root.list-key("folder"); return accept; }
+                        if (!e.modifiers.control && !e.modifiers.alt && !e.modifiers.meta && root.list-type(e.text)) { return accept; }
                         reject
                     }
                     TouchArea {
