@@ -113,16 +113,15 @@ pub fn categories_present(items: &[Download], chosen: Option<FileCategory>) -> V
 }
 
 /// The downloads to show, filtered and in the chosen order.
-pub fn visible(items: &[Download], filter: &ListFilter, sort: SortOrder) -> Vec<Download> {
+pub fn visible<'a>(items: &'a [Download], filter: &ListFilter, sort: SortOrder) -> Vec<&'a Download> {
     let query = filter.query.trim().to_lowercase();
-    let mut shown: Vec<Download> = items
+    let mut shown: Vec<&Download> = items
         .iter()
         .filter(|d| filter.category.is_none_or(|c| d.category() == c))
         .filter(|d| filter.status.matches(d.status))
         .filter(|d| {
             query.is_empty() || d.file_name.to_lowercase().contains(&query) || d.url.to_lowercase().contains(&query)
         })
-        .cloned()
         .collect();
     let when = |d: &Download| d.deleted_at.unwrap_or(d.created_at);
     match sort {
@@ -349,6 +348,20 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "a timing check: cargo test -p saganak-desktop -- --ignored list_bench"]
+    fn list_bench() {
+        let items: Vec<Download> = (0..10_000)
+            .map(|i| item(i, &format!("file {i}.zip"), Status::Completed, i * 7 % 1000, 100))
+            .collect();
+        let start = std::time::Instant::now();
+        let shown = visible(&items, &ListFilter::default(), SortOrder::Name);
+        let f = units();
+        let rows: Vec<Row> = shown.iter().map(|d| row(d, None, &f)).collect();
+        println!("10 000 rows in {:?}", start.elapsed());
+        assert_eq!(rows.len(), 10_000);
+    }
+
+    #[test]
     fn filters_and_sorts() {
         let items = vec![
             item(1, "film.mp4", Status::Completed, 10, 300),
@@ -356,7 +369,7 @@ mod tests {
             item(3, "notes.pdf", Status::Paused, 30, 200),
             item(4, "broken.zip", Status::Failed, 40, 400),
         ];
-        let ids = |v: Vec<Download>| v.iter().map(|d| d.id.0).collect::<Vec<_>>();
+        let ids = |v: Vec<&Download>| v.iter().map(|d| d.id.0).collect::<Vec<_>>();
         assert_eq!(
             ids(visible(&items, &ListFilter::default(), SortOrder::DateDesc)),
             [4, 3, 2, 1]
@@ -407,7 +420,8 @@ mod tests {
             status: StatusFilter::Deleted,
             ..ListFilter::default()
         };
-        let shown = visible(&[first.clone(), second.clone()], &deleted, SortOrder::DateDesc);
+        let both = [first.clone(), second.clone()];
+        let shown = visible(&both, &deleted, SortOrder::DateDesc);
         assert_eq!(shown.iter().map(|d| d.id.0).collect::<Vec<_>>(), [1, 2]);
         let gone = row(&first, None, &units());
         assert!(gone.deleted.len() == 10 && gone.file_kept);

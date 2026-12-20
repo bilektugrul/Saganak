@@ -91,6 +91,18 @@ pub struct Presenter {
     adding: AddView,
 }
 
+fn list_row_with(d: &Download, s: &ListState, live: Option<&LiveStats>, f: &Formats<'_>) -> DownloadRow {
+    let mut row = ui_row(
+        d,
+        live,
+        s.selection.selected.contains(&d.id),
+        s.missing.contains(&d.id),
+        f,
+    );
+    row.focused = s.selection.focus == Some(d.id);
+    row
+}
+
 fn color(c: Rgb) -> slint::Color {
     slint::Color::from_rgb_u8(c.0, c.1, c.2)
 }
@@ -376,9 +388,10 @@ impl Presenter {
         (decimal, self.settings.borrow().speed_in_bits, units)
     }
 
-    fn to_ui(&self, d: &Download, live: Option<&LiveStats>, selected: bool, missing: bool) -> DownloadRow {
+    /// Calls `f` with the number and time formats, worked out once for a whole batch of rows.
+    fn with_formats<T>(&self, f: impl FnOnce(&Formats<'_>) -> T) -> T {
         let (decimal, bits, u) = self.formats();
-        let f = Formats {
+        f(&Formats {
             decimal,
             bits,
             units: DurationUnits {
@@ -387,14 +400,11 @@ impl Presenter {
                 minute: &u[2],
                 second: &u[3],
             },
-        };
-        ui_row(d, live, selected, missing, &f)
+        })
     }
 
     fn list_row(&self, d: &Download, s: &ListState, live: Option<&LiveStats>) -> DownloadRow {
-        let mut row = self.to_ui(d, live, s.selection.selected.contains(&d.id), s.missing.contains(&d.id));
-        row.focused = s.selection.focus == Some(d.id);
-        row
+        self.with_formats(|f| list_row_with(d, s, live, f))
     }
 
     /// Changes the selection and redraws only the rows whose look changed.
@@ -495,7 +505,12 @@ impl Presenter {
             visible.retain(|d| !s.undo.hidden.contains(&d.id));
             let order: Vec<DownloadId> = visible.iter().map(|d| d.id).collect();
             s.selection.prune(&s.order, &order);
-            let rows: Vec<DownloadRow> = visible.iter().map(|d| self.list_row(d, s, s.live.get(&d.id))).collect();
+            let rows: Vec<DownloadRow> = self.with_formats(|f| {
+                visible
+                    .iter()
+                    .map(|d| list_row_with(d, s, s.live.get(&d.id), f))
+                    .collect()
+            });
             let shown: HashMap<DownloadId, usize> = order.iter().enumerate().map(|(i, &id)| (id, i)).collect();
             s.order = order;
             let present: Vec<i32> = list::categories_present(source, s.filter.category)
@@ -505,8 +520,21 @@ impl Presenter {
             w.set_show_deleted(list::shows_deleted(keep, s.deleted.len(), s.filter.status));
             (rows, present, shown, s.selection.selected.len(), s.deleted.len())
         };
-        self.state.borrow_mut().shown = shown;
-        self.rows.set_vec(rows);
+        let same_order = {
+            let mut s = self.state.borrow_mut();
+            let same = rows.len() == self.rows.row_count() && s.shown == shown;
+            s.shown = shown;
+            same
+        };
+        if same_order {
+            for (i, row) in rows.into_iter().enumerate() {
+                if self.rows.row_data(i).as_ref() != Some(&row) {
+                    self.rows.set_row_data(i, row);
+                }
+            }
+        } else {
+            self.rows.set_vec(rows);
+        }
         w.set_keep_deleted(keep);
         w.set_deleted_count(i32::try_from(deleted).unwrap_or(i32::MAX));
         w.set_categories_present(ModelRc::new(VecModel::from(present)));
@@ -522,11 +550,13 @@ impl Presenter {
             let old: Vec<DownloadId> = s.live.keys().copied().collect();
             s.live = map;
             let touched: BTreeSet<DownloadId> = old.into_iter().chain(s.live.keys().copied()).collect();
-            for id in touched {
-                if let (Some(&index), Some(d)) = (s.shown.get(&id), s.items.iter().find(|d| d.id == id)) {
-                    updates.push((index, self.list_row(d, &s, s.live.get(&id))));
+            self.with_formats(|f| {
+                for id in touched {
+                    if let (Some(&index), Some(d)) = (s.shown.get(&id), s.items.iter().find(|d| d.id == id)) {
+                        updates.push((index, list_row_with(d, &s, s.live.get(&id), f)));
+                    }
                 }
-            }
+            });
         }
         for (index, row) in updates {
             if index < self.rows.row_count() {
