@@ -45,6 +45,9 @@ export component IconButton inherits Rectangle {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
+    if root.tooltip != "": Tooltip {
+        text: @markdown("\{root.tooltip}");
+    }
 }
 
 export enum ButtonKind { text, tonal, filled, outlined, danger }

@@ -243,6 +243,25 @@ fn renders_the_main_window() {
     render_add(&app, &window);
     check_root_keys(&app, &window);
     check_dialog_keys(&app, &window);
+    check_tooltip(&app, &window);
+}
+
+fn hover(window: &MinimalSoftwareWindow, x: f32, y: f32) {
+    window.dispatch_event(slint::platform::WindowEvent::PointerMoved {
+        position: slint::LogicalPosition::new(x, y),
+    });
+    settle(window, 1200);
+}
+
+/// Resting the mouse on an icon button names what it does.
+fn check_tooltip(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    app.set_section(0);
+    app.set_selected_id(-1);
+    window.set_size(slint::PhysicalSize::new(1180, 760));
+    settle(window, 100);
+    hover(window, 471.0, 32.0);
+    save(window, "tooltip-icon.png", 1180, 760);
+    hover(window, 1000.0, 600.0);
 }
 
 /// Escape cancels a dialog and Enter confirms it; the add form downloads only with Ctrl+Enter.
