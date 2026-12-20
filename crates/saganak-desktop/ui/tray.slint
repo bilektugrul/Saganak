@@ -1,0 +1,61 @@
+export struct TrayEntry {
+    id: int,
+    text: string,
+    checked: bool,
+}
+
+/// The tray icon on Linux and macOS; Windows draws its own. The menu's groups come in the order the app lists them.
+export component TrayIcon inherits SystemTrayIcon {
+    in property <[TrayEntry]> open-group;
+    in property <[TrayEntry]> run-group;
+    in property <string> limit-title;
+    in property <[TrayEntry]> limits;
+    in property <string> done-title;
+    in property <[TrayEntry]> done;
+    in property <[TrayEntry]> view-group;
+    in property <[TrayEntry]> quit-group;
+    callback command(int);
+    icon: @image-url("../assets/saganak.svg");
+    title: "Sağanak";
+    Menu {
+        for e in root.open-group: MenuItem {
+            title: e.text;
+            activated => { root.command(e.id); }
+        }
+        MenuSeparator { }
+        for e in root.run-group: MenuItem {
+            title: e.text;
+            activated => { root.command(e.id); }
+        }
+        Menu {
+            title: root.limit-title;
+            for e in root.limits: MenuItem {
+                title: e.text;
+                checkable: true;
+                checked: e.checked;
+                activated => { root.command(e.id); }
+            }
+        }
+        Menu {
+            title: root.done-title;
+            for e in root.done: MenuItem {
+                title: e.text;
+                checkable: true;
+                checked: e.checked;
+                activated => { root.command(e.id); }
+            }
+        }
+        MenuSeparator { }
+        for e in root.view-group: MenuItem {
+            title: e.text;
+            checkable: true;
+            checked: e.checked;
+            activated => { root.command(e.id); }
+        }
+        MenuSeparator { }
+        for e in root.quit-group: MenuItem {
+            title: e.text;
+            activated => { root.command(e.id); }
+        }
+    }
+}
