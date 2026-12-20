@@ -138,6 +138,34 @@ fn amoled(s: Scheme) -> Scheme {
 }
 
 #[allow(clippy::too_many_lines)]
+fn luminance(c: Rgb) -> f64 {
+    let channel = |v: u8| {
+        let v = f64::from(v) / 255.0;
+        if v <= 0.040_45 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * channel(c.0) + 0.7152 * channel(c.1) + 0.0722 * channel(c.2)
+}
+
+/// The WCAG contrast ratio between two colours.
+fn contrast(a: Rgb, b: Rgb) -> f64 {
+    let (x, y) = (luminance(a), luminance(b));
+    (x.max(y) + 0.05) / (x.min(y) + 0.05)
+}
+
+/// Darkens a tone from `lightness` until text in `text` reads on it at WCAG AA; bright hues such as teal and yellow
+/// need a darker tone than their HSL lightness suggests.
+fn readable_under(text: Rgb, lightness: f32, tone: impl Fn(f32) -> Rgb) -> Rgb {
+    let mut l = lightness;
+    while l > 0.05 && contrast(text, tone(l)) < 4.6 {
+        l -= 0.01;
+    }
+    tone(l)
+}
+
 pub fn seed_scheme(seed: Rgb, dark: bool) -> Scheme {
     let (h, s, _) = seed.hsl();
     let t = |l: f32, sat: f32, hue: f32| Rgb::from_hsl(hue, sat.clamp(0.0, 1.0), l);
@@ -148,7 +176,7 @@ pub fn seed_scheme(seed: Rgb, dark: bool) -> Scheme {
             dark,
             primary: t(0.78, s, h),
             on_primary: t(0.18, s, h),
-            primary_container: t(0.28, s, h),
+            primary_container: readable_under(t(0.90, s, h), 0.28, |l| t(l, s, h)),
             on_primary_container: t(0.90, s, h),
             secondary: t(0.78, ss, sec),
             on_secondary: t(0.18, ss, sec),
@@ -182,15 +210,15 @@ pub fn seed_scheme(seed: Rgb, dark: bool) -> Scheme {
     } else {
         Scheme {
             dark,
-            primary: t(0.42, s, h),
+            primary: readable_under(Rgb::WHITE, 0.42, |l| t(l, s, h)),
             on_primary: Rgb::WHITE,
             primary_container: t(0.90, s, h),
             on_primary_container: t(0.12, s, h),
-            secondary: t(0.40, ss, sec),
+            secondary: readable_under(Rgb::WHITE, 0.40, |l| t(l, ss, sec)),
             on_secondary: Rgb::WHITE,
             secondary_container: t(0.90, ss, sec),
             on_secondary_container: t(0.12, ss, sec),
-            tertiary: t(0.40, ts, ter),
+            tertiary: readable_under(Rgb::WHITE, 0.40, |l| t(l, ts, ter)),
             on_tertiary: Rgb::WHITE,
             tertiary_container: t(0.90, ts, ter),
             on_tertiary_container: t(0.12, ts, ter),
@@ -233,6 +261,48 @@ mod tests {
                 "{c:?} → {back:?}"
             );
         }
+    }
+
+    #[test]
+    fn text_meets_wcag_aa_in_every_theme_and_accent() {
+        let modes = [ThemeMode::Light, ThemeMode::Dark, ThemeMode::Amoled];
+        let mut low = Vec::new();
+        for mode in modes {
+            for accent in 0..u32::try_from(ACCENTS.len()).unwrap_or(0) {
+                let s = scheme(mode, accent, false);
+                let pairs = [
+                    ("on_surface", s.on_surface, s.surface),
+                    ("on_surface/container", s.on_surface, s.surface_container),
+                    ("on_surface/highest", s.on_surface, s.surface_container_highest),
+                    ("on_surface_variant", s.on_surface_variant, s.surface),
+                    (
+                        "on_surface_variant/container",
+                        s.on_surface_variant,
+                        s.surface_container,
+                    ),
+                    ("on_background", s.on_background, s.background),
+                    ("on_primary", s.on_primary, s.primary),
+                    ("on_primary_container", s.on_primary_container, s.primary_container),
+                    (
+                        "on_secondary_container",
+                        s.on_secondary_container,
+                        s.secondary_container,
+                    ),
+                    ("on_tertiary_container", s.on_tertiary_container, s.tertiary_container),
+                    ("on_error_container", s.on_error_container, s.error_container),
+                    ("inverse_on_surface", s.inverse_on_surface, s.inverse_surface),
+                ];
+                for (name, fg, bg) in pairs {
+                    let ratio = contrast(fg, bg);
+                    if ratio < 4.5 {
+                        low.push(format!(
+                            "{mode:?} accent {accent}: {name} is {ratio:.2}:1 ({fg:?} on {bg:?})"
+                        ));
+                    }
+                }
+            }
+        }
+        assert!(low.is_empty(), "{}", low.join("\n"));
     }
 
     #[test]

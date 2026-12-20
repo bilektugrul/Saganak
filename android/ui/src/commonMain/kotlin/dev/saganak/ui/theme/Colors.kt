@@ -5,6 +5,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import dev.saganak.data.Settings
 import dev.saganak.data.ThemeMode
 import kotlin.math.abs
@@ -40,6 +41,19 @@ fun ColorScheme.toAmoled() = copy(
     surfaceVariant = Color(0xFF1C1C1C),
 )
 
+private fun contrast(a: Color, b: Color): Float {
+    val x = a.luminance()
+    val y = b.luminance()
+    return (maxOf(x, y) + 0.05f) / (minOf(x, y) + 0.05f)
+}
+
+/** Darkens a tone until [text] reads on it at WCAG AA; bright hues like teal and yellow need it. */
+private fun readableUnder(text: Color, lightness: Float, tone: (Float) -> Color): Color {
+    var l = lightness
+    while (l > 0.05f && contrast(text, tone(l)) < 4.6f) l -= 0.01f
+    return tone(l)
+}
+
 /** Builds a Material 3 color scheme from a single accent color (HSL tones). */
 fun seedScheme(seed: Color, dark: Boolean): ColorScheme {
     val (h, s, _) = seed.toHsl()
@@ -49,11 +63,11 @@ fun seedScheme(seed: Color, dark: Boolean): ColorScheme {
     val ns = s * 0.10f
     val nvs = s * 0.18f
     return if (!dark) lightColorScheme(
-        primary = t(0.42f), onPrimary = Color.White,
+        primary = readableUnder(Color.White, 0.42f) { t(it) }, onPrimary = Color.White,
         primaryContainer = t(0.90f), onPrimaryContainer = t(0.12f),
-        secondary = t(0.40f, s * 0.45f, sec), onSecondary = Color.White,
+        secondary = readableUnder(Color.White, 0.40f) { t(it, s * 0.45f, sec) }, onSecondary = Color.White,
         secondaryContainer = t(0.90f, s * 0.45f, sec), onSecondaryContainer = t(0.12f, s * 0.45f, sec),
-        tertiary = t(0.40f, s * 0.6f, ter), onTertiary = Color.White,
+        tertiary = readableUnder(Color.White, 0.40f) { t(it, s * 0.6f, ter) }, onTertiary = Color.White,
         tertiaryContainer = t(0.90f, s * 0.6f, ter), onTertiaryContainer = t(0.12f, s * 0.6f, ter),
         background = t(0.985f, ns), onBackground = t(0.10f, ns),
         surface = t(0.985f, ns), onSurface = t(0.10f, ns),
@@ -67,7 +81,7 @@ fun seedScheme(seed: Color, dark: Boolean): ColorScheme {
         inverseSurface = t(0.20f, ns), inverseOnSurface = t(0.95f, ns), inversePrimary = t(0.80f),
     ) else darkColorScheme(
         primary = t(0.78f), onPrimary = t(0.18f),
-        primaryContainer = t(0.28f), onPrimaryContainer = t(0.90f),
+        primaryContainer = readableUnder(t(0.90f), 0.28f) { t(it) }, onPrimaryContainer = t(0.90f),
         secondary = t(0.78f, s * 0.45f, sec), onSecondary = t(0.18f, s * 0.45f, sec),
         secondaryContainer = t(0.28f, s * 0.45f, sec), onSecondaryContainer = t(0.90f, s * 0.45f, sec),
         tertiary = t(0.78f, s * 0.6f, ter), onTertiary = t(0.18f, s * 0.6f, ter),
