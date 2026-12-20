@@ -38,7 +38,7 @@ component RailItem inherits Rectangle {
             background: root.selected ? Theme.secondary-container
                 : touch.pressed ? Theme.on-surface.with-alpha(0.12)
                 : touch.has-hover ? Theme.on-surface.with-alpha(0.08) : transparent;
-            animate background { duration: 150ms; }
+            animate background { duration: Theme.reduce-motion ? 0ms : 150ms; }
             Icon {
                 source: root.icon;
                 colorize: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant;

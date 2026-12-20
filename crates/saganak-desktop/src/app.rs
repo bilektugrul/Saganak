@@ -170,6 +170,7 @@ pub fn apply_settings(w: &AppWindow, s: &Settings) {
     let scheme = theme::scheme(s.theme_mode, s.accent, w.get_system_dark());
     let t = w.global::<Theme>();
     paint_theme(&t, &scheme, s);
+    t.set_reduce_motion(crate::os::motion::reduced());
     {
         use saganak_domain::settings::ListColumn;
         let has = |c: ListColumn| s.list_columns.contains(&c);

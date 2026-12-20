@@ -1,6 +1,8 @@
 /// The colour roles and shapes of the theme; set from Rust when the settings change.
 export global Theme {
     in-out property <bool> dark;
+    /// The system asks for less motion: animations take no time.
+    in-out property <bool> reduce-motion;
     in-out property <color> primary: #2f5bd6;
     in-out property <color> on-primary: #ffffff;
     in-out property <color> primary-container: #d8e2ff;

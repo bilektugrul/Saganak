@@ -305,7 +305,7 @@ component Switch inherits Rectangle {
         x: root.checked ? root.width - self.size - 4px : 8px;
         y: (root.height - self.size) / 2;
         background: root.checked ? Theme.on-primary : Theme.outline;
-        animate x, width, height { duration: 150ms; easing: ease-out; }
+        animate x, width, height { duration: Theme.reduce-motion ? 0ms : 150ms; easing: ease-out; }
         if root.checked: Icon {
             size: 16px;
             source: Icons.check;
@@ -342,7 +342,7 @@ component Glow inherits Rectangle {
     property <bool> lit;
     border-radius: 12px;
     background: Theme.primary.with-alpha(root.lit ? 0.14 : 0);
-    animate background { duration: 300ms; easing: ease-in-out; }
+    animate background { duration: Theme.reduce-motion ? 0ms : 300ms; easing: ease-in-out; }
     property <bool> wanted: root.anchor != "" && SettingsJump.anchor == root.anchor;
     changed wanted => {
         if (root.wanted) {

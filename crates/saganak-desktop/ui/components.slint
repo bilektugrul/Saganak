@@ -15,7 +15,7 @@ export component StateLayer inherits Rectangle {
     in property <bool> pressed;
     in property <color> tint: Theme.on-surface;
     background: root.pressed ? root.tint.with-alpha(0.12) : root.hovered ? root.tint.with-alpha(0.08) : transparent;
-    animate background { duration: 120ms; }
+    animate background { duration: Theme.reduce-motion ? 0ms : 120ms; }
 }
 
 /// Makes a control reachable with Tab and pressed with Space or Enter. The ring shows only when Tab brought the
@@ -705,7 +705,7 @@ export component TextField inherits Rectangle {
                     : root.has-focus || root.error ? root.accent : Theme.on-surface-variant;
                 font-size: root.floated ? Type.body-small : Type.body-large;
             }
-            animate y { duration: 120ms; }
+            animate y { duration: Theme.reduce-motion ? 0ms : 120ms; }
         }
     }
     if root.supporting != "": Text {

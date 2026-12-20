@@ -535,7 +535,7 @@ component MergeCard inherits Section {
                 width: parent.width * DetailState.merge-fraction;
                 border-radius: 4px;
                 background: Theme.primary;
-                animate width { duration: 250ms; }
+                animate width { duration: Theme.reduce-motion ? 0ms : 250ms; }
             }
         }
         HorizontalLayout {

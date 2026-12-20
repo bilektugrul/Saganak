@@ -9,6 +9,7 @@ pub mod console;
 pub mod dpi;
 pub mod drop;
 pub mod firefox;
+pub mod motion;
 pub mod network;
 pub mod power;
 pub mod proxy;
