@@ -253,9 +253,14 @@ impl Presenter {
     /// Matches the title bars to the app's light or dark look.
     pub(super) fn paint_title_bars(&self) {
         let system_dark = self.window().is_some_and(|w| w.get_system_dark());
-        let dark = crate::theme::is_dark(self.settings.borrow().theme_mode, system_dark);
+        let (dark, caption) = {
+            let s = self.settings.borrow();
+            let scheme = crate::theme::scheme(s.theme_mode, s.accent, system_dark);
+            let c = scheme.surface;
+            (scheme.dark, u32::from(c.2) << 16 | u32::from(c.1) << 8 | u32::from(c.0))
+        };
         if let Some(hwnd) = self.window().and_then(|w| crate::os::hwnd(w.window())) {
-            crate::os::set_dark_title_bar(hwnd, dark);
+            crate::os::set_dark_title_bar(hwnd, dark, Some(caption));
         }
     }
 
