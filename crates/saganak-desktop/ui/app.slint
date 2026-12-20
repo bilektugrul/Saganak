@@ -195,6 +195,7 @@ export component AppWindow inherits Window {
 
     // The list.
     in property <[DownloadRow]> rows;
+    in property <int> focused-row: -1;
     in property <bool> show-map: true;
     in property <int> selected-count;
     in property <SelectionSummary> summary;
@@ -419,6 +420,7 @@ export component AppWindow inherits Window {
                         : root.list-width > 0 ? clamp(root.list-width, 360px, max(360px, root.width - 88px - 360px))
                         : max(460px, min(root.width - 88px - 640px, (root.width - 88px) * 0.6));
                     rows: root.rows;
+                    focused-row: root.focused-row;
                     show-map: root.show-map;
                     selected-count: root.selected-count;
                     category-filter: root.category-filter;

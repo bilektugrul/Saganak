@@ -418,7 +418,7 @@ impl Presenter {
     /// Changes the selection and redraws only the rows whose look changed.
     fn select(&self, change: impl FnOnce(&mut Selection, &[DownloadId])) {
         let Some(w) = self.window() else { return };
-        let (rows, count, single) = {
+        let (rows, count, single, focused) = {
             let mut guard = self.state.borrow_mut();
             let s = &mut *guard;
             let before = s.selection.clone();
@@ -436,13 +436,15 @@ impl Presenter {
                     Some((index, self.list_row(d, s, s.live.get(&id))))
                 })
                 .collect();
-            (rows, s.selection.selected.len(), s.selection.single())
+            let focused = s.selection.focus.and_then(|id| s.shown.get(&id).copied());
+            (rows, s.selection.selected.len(), s.selection.single(), focused)
         };
         for (index, row) in rows {
             if index < self.rows.row_count() {
                 self.rows.set_row_data(index, row);
             }
         }
+        w.set_focused_row(focused.and_then(|r| i32::try_from(r).ok()).unwrap_or(-1));
         w.set_selected_count(i32::try_from(count).unwrap_or(i32::MAX));
         if let Some(id) = single {
             w.set_selected_id(ui_id(id));

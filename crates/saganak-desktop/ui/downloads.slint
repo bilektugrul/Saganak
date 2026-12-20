@@ -112,6 +112,10 @@ component FilterItem inherits Rectangle {
     in property <string> text;
     in property <image> icon;
     in property <bool> selected;
+    accessible-role: tab;
+    accessible-label: root.text;
+    accessible-item-selected: root.selected;
+    accessible-action-default => { root.clicked(); }
     /// Downloads dragged from the list can be dropped here.
     in property <bool> drop-target;
     callback clicked();
@@ -122,8 +126,6 @@ component FilterItem inherits Rectangle {
     border-color: Theme.primary;
     background: drop.has-drag ? Theme.primary-container
         : root.selected ? Theme.secondary-container : touch.has-hover ? Theme.on-surface.with-alpha(0.06) : transparent;
-    accessible-role: button;
-    accessible-label: root.text;
     HorizontalLayout {
         padding-left: 16px;
         padding-right: 12px;
@@ -248,6 +250,9 @@ component HeaderCell inherits Rectangle {
 component DownloadCard inherits Rectangle {
     in property <DownloadRow> item;
     in property <bool> show-map;
+    /// Its place in the list and the list's length, for screen readers.
+    in property <int> index;
+    in property <int> count;
     callback clicked(/* ctrl */ bool, /* shift */ bool);
     callback activated();
     in property <bool> show-focus;
@@ -260,6 +265,18 @@ component DownloadCard inherits Rectangle {
     property <bool> gone: root.item.deleted != "";
     property <string> gone-state: (root.finished ? Labels.status(S.completed) : @tr("Unfinished"))
         + (root.item.file-kept ? " · " + @tr("file kept") : "");
+    accessible-role: list-item;
+    accessible-label: root.item.name;
+    accessible-description: root.gone ? root.gone-state
+        : Labels.status(root.item.status)
+            + (root.item.indeterminate || root.finished ? "" : " · " + round(root.item.progress * 100) + "%")
+            + (root.item.speed != "" ? " · " + root.item.speed : "")
+            + (root.item.eta != "" ? " · " + root.item.eta : "");
+    accessible-item-selectable: true;
+    accessible-item-selected: root.item.selected;
+    accessible-item-index: root.index;
+    accessible-item-count: root.count;
+    accessible-action-default => { root.activated(); }
     property <bool> badges: !root.compact && !root.gone && ((root.item.single && !root.finished) || (root.item.no-resume && !root.finished) || root.item.checksum-bad || root.item.file-missing || root.item.status == 1);
     property <string> state-text: {
         if (root.gone) { return root.gone-state; }
@@ -469,6 +486,8 @@ component ChipRow inherits Rectangle {
 
 export component DownloadsPane inherits Rectangle {
     in property <[DownloadRow]> rows;
+    /// The row with the keyboard focus, or -1; screen readers follow it.
+    in property <int> focused-row: -1;
     in property <bool> show-map;
     in property <int> selected-count;
     in property <int> category-filter: -1;
@@ -850,6 +869,9 @@ export component DownloadsPane inherits Rectangle {
                 }
                 list-keys := FocusScope {
                     vertical-stretch: 1;
+                    accessible-role: AccessibleRole.list;
+                    accessible-label: @tr("Downloads");
+                    accessible-delegate-focus: root.focused-row;
                     visible: root.rows.length > 0;
                     focus-on-click: false;
                     key-pressed(e) => {
@@ -909,6 +931,8 @@ export component DownloadsPane inherits Rectangle {
                                 width: parent.width;
                                 height: self.preferred-height;
                                 item: row;
+                                index: i;
+                                count: root.rows.length;
                                 show-map: root.show-map;
                             show-focus: row.focused && list-keys.has-focus;
                                 clicked(ctrl, shift) => {

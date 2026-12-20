@@ -367,6 +367,12 @@ component ToggleRow inherits Rectangle {
     in property <bool> enabled: true;
     callback toggled(bool);
     height: max(56px, row.preferred-height);
+    accessible-role: switch;
+    accessible-label: root.title;
+    accessible-description: root.description;
+    accessible-checked: root.checked;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if (root.enabled) { root.toggled(!root.checked); } }
     Glow { anchor: root.anchor; x: -8px; y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
     StateLayer { border-radius: 8px; hovered: touch.has-hover && root.enabled; pressed: touch.pressed; tint: Theme.on-surface; }
     touch := TouchArea {

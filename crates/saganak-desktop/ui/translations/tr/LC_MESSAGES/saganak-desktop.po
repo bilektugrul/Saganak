@@ -4172,3 +4172,7 @@ msgstr "İndirirken bilgisayarı uyanık tut"
 msgctxt "General"
 msgid "The computer doesn't go to sleep on its own while downloads are running; the screen can still turn off"
 msgstr "İndirmeler sürerken bilgisayar kendiliğinden uykuya geçmez; ekran yine kapanabilir"
+
+msgctxt "DownloadsPane"
+msgid "Downloads"
+msgstr "İndirmeler"
