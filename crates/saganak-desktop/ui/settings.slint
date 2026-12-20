@@ -32,6 +32,17 @@ export struct SearchEntry {
     keywords: string,
 }
 
+export struct SearchHit {
+    category: int,
+    anchor: string,
+    reveal: string,
+    before: string,
+    hit: string,
+    after: string,
+    snippet: string,
+    page: bool,
+}
+
 export struct AgentItem {
     name: string,
     value: string,
@@ -184,10 +195,11 @@ export global SettingsState {
     callback set-int(string, int);
     callback set-text(string, string);
     in-out property <string> search-text;
-    in property <[SearchEntry]> search-results;
+    in property <[SearchHit]> search-results;
+    in property <bool> search-fuzzy;
     // The result last opened, as "category/title", shown selected while the results stay.
     in-out property <string> search-opened;
-    callback search(string, [SearchEntry]);
+    callback search(string, [SearchEntry], [string]);
     callback change-location();
     callback default-location();
     callback reset();
@@ -2176,6 +2188,7 @@ export component SettingsPane inherits Rectangle {
         if (i == Cat.remote) { return @tr("Remote Control"); }
         return @tr("About");
     }
+    property <[string]> pages: [root.title(0), root.title(1), root.title(2), root.title(3), root.title(4), root.title(5), root.title(6), root.title(7), root.title(8), root.title(9), root.title(10), root.title(11), root.title(12), root.title(13), root.title(14), root.title(15), root.title(16), root.title(17), root.title(18), root.title(19)];
     pure function icon(i: int) -> image {
         if (i == Cat.general) { return Icons.tune-o; }
         if (i == Cat.appearance) { return Icons.palette-o; }
@@ -2215,7 +2228,7 @@ export component SettingsPane inherits Rectangle {
                     text <=> SettingsState.search-text;
                     navigable: true;
                     edited(t) => {
-                        SettingsState.search(t, SettingsIndex.entries);
+                        SettingsState.search(t, SettingsIndex.entries, root.pages);
                     }
                     released => { root.leave-search(); }
                 }
@@ -2230,12 +2243,12 @@ export component SettingsPane inherits Rectangle {
                     padding-right: 12px;
                     spacing: 2px;
                     for r in SettingsState.search-results: SearchResultItem {
-                        text: r.title;
+                        text: r.before + r.hit + r.after;
                         place: root.title(r.category);
                         icon: root.icon(r.category);
-                        selected: SettingsState.search-opened == r.category + "/" + r.title;
+                        selected: SettingsState.search-opened == r.category + "/" + r.anchor + "/" + r.before + r.hit + r.after;
                         clicked => {
-                            SettingsState.search-opened = r.category + "/" + r.title;
+                            SettingsState.search-opened = r.category + "/" + r.anchor + "/" + r.before + r.hit + r.after;
                             SettingsJump.open(r.category, r.anchor, r.reveal);
                         }
                     }

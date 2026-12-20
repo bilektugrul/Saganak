@@ -322,42 +322,6 @@ fn fill_proxy(st: &SettingsState<'_>, s: &Settings) {
 }
 
 /// Lower case without accents, so "proxi", "PROXY" and "çöp" find what "Proxy" and "çop" say.
-fn fold(text: &str) -> String {
-    text.chars()
-        .flat_map(char::to_lowercase)
-        .map(|c| match c {
-            'ç' => 'c',
-            'ğ' => 'g',
-            'ı' | 'î' => 'i',
-            'ö' => 'o',
-            'ş' => 's',
-            'ü' | 'û' => 'u',
-            'â' => 'a',
-            c => c,
-        })
-        .collect()
-}
-
-/// The entries every typed word appears in, those with a word in the title first.
-fn search(text: &str, entries: impl Iterator<Item = SearchEntry>) -> Vec<SearchEntry> {
-    let words: Vec<String> = fold(text).split_whitespace().map(str::to_owned).collect();
-    if words.is_empty() {
-        return Vec::new();
-    }
-    let mut hits: Vec<(bool, SearchEntry)> = entries
-        .filter_map(|e| {
-            let title = fold(&e.title);
-            let all = format!("{title} {}", fold(&e.keywords));
-            words
-                .iter()
-                .all(|w| all.contains(w.as_str()))
-                .then(|| (words.iter().any(|w| title.contains(w.as_str())), e))
-        })
-        .collect();
-    hits.sort_by_key(|(in_title, _)| !in_title);
-    hits.into_iter().map(|(_, e)| e).take(30).collect()
-}
-
 fn fill_dns(st: &SettingsState<'_>, s: &Settings) {
     st.set_dns_mode(index_of(&DNS_MODES, &s.dns_mode));
     st.set_dns_provider(index_of(&DNS_PROVIDERS, &s.dns_provider));
@@ -599,11 +563,15 @@ impl Presenter {
         }
     }
 
-    pub(super) fn settings_search(&self, text: &str, entries: &ModelRc<SearchEntry>) {
+    pub(super) fn settings_search(&self, text: &str, entries: &ModelRc<SearchEntry>, pages: &ModelRc<SharedString>) {
         let Some(w) = self.window() else { return };
-        let found = search(text, entries.iter());
-        w.global::<SettingsState>()
-            .set_search_results(ModelRc::new(VecModel::from(found)));
+        let entries: Vec<SearchEntry> = entries.iter().collect();
+        let pages: Vec<SharedString> = pages.iter().collect();
+        let (found, fuzzy) = super::settings_search::search(text, &entries, &pages);
+        let st = w.global::<SettingsState>();
+        st.set_search_results(ModelRc::new(VecModel::from(found)));
+        st.set_search_fuzzy(fuzzy);
+        st.set_search_opened("".into());
     }
 
     pub(super) fn test_connection(self: &Rc<Self>) {
@@ -843,37 +811,6 @@ impl Presenter {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn search_finds_settings_by_title_and_words() {
-        let entry = |category, title: &str, keywords: &str| SearchEntry {
-            category,
-            title: title.into(),
-            keywords: keywords.into(),
-            ..SearchEntry::default()
-        };
-        let all = || {
-            vec![
-                entry(cat::PROXY, "Manual", "proxy socks vekil"),
-                entry(cat::DNS, "Provider", "dns cloudflare sağlayıcı"),
-                entry(cat::DELETING, "Geri Dönüşüm Kutusuna taşı", "recycle bin trash çöp"),
-                entry(cat::CONNECTION, "Proxy-free connections", "connections"),
-            ]
-            .into_iter()
-        };
-        let titles = |q: &str| {
-            search(q, all())
-                .into_iter()
-                .map(|e| e.title.to_string())
-                .collect::<Vec<_>>()
-        };
-        assert_eq!(titles("proxy"), ["Proxy-free connections", "Manual"]);
-        assert_eq!(titles("DNS"), ["Provider"]);
-        assert_eq!(titles("cop"), ["Geri Dönüşüm Kutusuna taşı"]);
-        assert_eq!(titles("geri donusum"), ["Geri Dönüşüm Kutusuna taşı"]);
-        assert_eq!(titles("  "), Vec::<String>::new());
-        assert_eq!(titles("socks cloudflare"), Vec::<String>::new());
-    }
 
     #[test]
     fn keys_change_the_right_settings() {

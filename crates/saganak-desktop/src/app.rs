@@ -28,6 +28,7 @@ pub mod logs;
 pub mod queues_page;
 mod remote_server;
 pub mod settings_page;
+pub mod settings_search;
 pub mod site_rules_page;
 pub mod stats;
 pub mod streams;
@@ -967,7 +968,8 @@ impl Presenter {
             se,
             on,
             on_search,
-            |p, text: SharedString, entries: ModelRc<crate::SearchEntry>| p.settings_search(&text, &entries)
+            |p, text: SharedString, entries: ModelRc<crate::SearchEntry>, pages: ModelRc<SharedString>| p
+                .settings_search(&text, &entries, &pages)
         );
         bind!(se, on, on_test_connection, |p| p.test_connection());
         bind!(se, on, on_proxy_from_system, |p| p.proxy_from_system());

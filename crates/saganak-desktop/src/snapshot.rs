@@ -13,7 +13,7 @@ use saganak_service::LiveStats;
 use slint::Rgb8Pixel;
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
 use slint::platform::{Platform, WindowAdapter};
-use slint::{ComponentHandle, ModelRc, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
 use crate::app::details::fill;
 use crate::app::settings_page::cat;
@@ -1258,17 +1258,17 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
 /// A search whose first result was opened: the query and the results stay, the opened one selected.
 fn render_settings_search(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let st = app.global::<crate::SettingsState>();
-    let entry = |category: i32, title: &str| crate::SearchEntry {
-        category,
-        title: title.into(),
-        ..crate::SearchEntry::default()
-    };
+    let entries: Vec<crate::SearchEntry> = app.global::<crate::SettingsIndex>().get_entries().iter().collect();
+    let (found, _) = crate::app::settings_search::search("hangi", &entries, &[]);
     st.set_search_text("hangi".into());
-    st.set_search_results(ModelRc::new(VecModel::from(vec![
-        entry(cat::YTDLP, "Hangi yt-dlp kullanılsın"),
-        entry(cat::YTDLP, "Sürüm kanalı"),
-    ])));
-    st.set_search_opened(format!("{}/Hangi yt-dlp kullanılsın", cat::YTDLP).into());
+    st.set_search_opened(
+        format!(
+            "{}/{}/{}{}{}",
+            found[0].category, found[0].anchor, found[0].before, found[0].hit, found[0].after
+        )
+        .into(),
+    );
+    st.set_search_results(ModelRc::new(VecModel::from(found)));
     st.set_category(cat::YTDLP);
     save(window, "settings-search.png", 1180, 760);
     let jump = app.global::<crate::SettingsJump>();
@@ -1286,7 +1286,7 @@ fn render_settings_search(app: &AppWindow, window: &MinimalSoftwareWindow) {
     settle(window, 3000);
     st.set_ytdlp_advanced(false);
     st.set_search_text("".into());
-    st.set_search_results(ModelRc::new(VecModel::from(Vec::<crate::SearchEntry>::new())));
+    st.set_search_results(ModelRc::new(VecModel::from(Vec::<crate::SearchHit>::new())));
     st.set_search_opened("".into());
 }
 
