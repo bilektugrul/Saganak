@@ -1,7 +1,7 @@
 import { Palette } from "std-widgets.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, Button, ButtonKind, Divider, DialogFrame } from "components.slint";
+import { Icon, Button, ButtonKind, Divider, DialogFrame, Snackbar } from "components.slint";
 import { DownloadsPane, DownloadRow, Labels } from "downloads.slint";
 import { AddDialog, AddState, Pick, ListRow, ListNav, ScheduleDialog } from "add.slint";
 import { DetailPane, DetailState, PartRow, RefreshDialog, LimitsDialog, MirrorsDialog, ChecksumDialog } from "detail.slint";
@@ -192,6 +192,10 @@ export component AppWindow inherits Window {
     in property <[DownloadRow]> rows;
     in property <bool> show-map: true;
     in property <int> selected-count;
+    in property <string> snack-text;
+    in property <string> snack-action;
+    in property <bool> snack-shown;
+    callback snack-clicked();
     in property <int> category-filter: -1;
     in property <int> status-filter: 0;
     in property <bool> show-deleted;
@@ -644,5 +648,13 @@ export component AppWindow inherits Window {
             color: Theme.on-surface-variant;
             font-size: Type.body-medium;
         }
+    }
+    if root.snack-shown: Snackbar {
+        x: 88px + (parent.width - 88px - self.width) / 2;
+        y: parent.height - self.height - 16px;
+        width: min(560px, parent.width - 88px - 32px);
+        text: root.snack-text;
+        action: root.snack-action;
+        action-clicked => { root.snack-clicked(); }
     }
 }

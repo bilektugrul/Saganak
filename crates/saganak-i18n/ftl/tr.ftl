@@ -193,3 +193,6 @@ delete_mode_record_kept = Yalnızca kayıt, Silinenlerde tutuluyor
 delete_mode_both_kept = Kayıt ve dosyalar, kayıt Silinenlerde tutuluyor
 log_restored = Silinenlerden geri yüklendi
 log_deleted_emptied = Silinenler boşaltıldı · { $a1 }
+
+snack_deleted = { $a1 } indirme silindi
+snack_undo = Geri al

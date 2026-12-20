@@ -381,6 +381,51 @@ export component ContextMenu inherits PopupWindow {
     }
 }
 
+/// A short message at the bottom of the window, with one optional action such as Undo.
+export component Snackbar inherits Rectangle {
+    in property <string> text;
+    in property <string> action;
+    callback action-clicked();
+    height: 48px;
+    border-radius: 4px;
+    background: Theme.inverse-surface;
+    drop-shadow-blur: 8px;
+    drop-shadow-color: #00000040;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 8px;
+        spacing: 8px;
+        Text {
+            horizontal-stretch: 1;
+            text: root.text;
+            color: Theme.inverse-on-surface;
+            font-size: Type.body-medium;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if root.action != "": Rectangle {
+            width: label.preferred-width + 24px;
+            y: 6px;
+            height: 36px;
+            border-radius: 18px;
+            background: touch.has-hover ? Theme.inverse-primary.with-alpha(0.12) : transparent;
+            label := Text {
+                text: root.action;
+                color: Theme.inverse-primary;
+                font-size: Type.label-large;
+                font-weight: Type.medium;
+                vertical-alignment: center;
+            }
+            touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.action-clicked(); }
+            }
+        }
+    }
+}
+
 export component Card inherits Rectangle {
     border-radius: Theme.radius-large;
     background: Theme.surface-container-low;

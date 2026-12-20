@@ -33,6 +33,7 @@ pub mod settings_search;
 pub mod site_rules_page;
 pub mod stats;
 pub mod streams;
+mod undo;
 pub mod update;
 pub mod ytdlp_page;
 
@@ -75,6 +76,7 @@ struct ListState {
     refresh_queued: bool,
     /// Finished downloads whose file is gone from where it was saved.
     missing: BTreeSet<DownloadId>,
+    undo: undo::Undo,
 }
 
 pub struct Presenter {
@@ -345,6 +347,7 @@ impl Presenter {
         {
             let mut s = self.state.borrow_mut();
             s.items.retain(|d| !ids.contains(&d.id));
+            s.undo.forget(ids);
             for id in ids {
                 s.selection.selected.remove(id);
             }
@@ -443,7 +446,8 @@ impl Presenter {
             } else {
                 &s.items
             };
-            let visible = list::visible(source, &s.filter, sort);
+            let mut visible = list::visible(source, &s.filter, sort);
+            visible.retain(|d| !s.undo.hidden.contains(&d.id));
             let order: Vec<DownloadId> = visible.iter().map(|d| d.id).collect();
             s.selection.prune(&s.order, &order);
             let rows: Vec<DownloadRow> = visible.iter().map(|d| self.list_row(d, s, s.live.get(&d.id))).collect();
@@ -825,6 +829,7 @@ impl Presenter {
         bind!(w, on, on_select_all, |p| p.select(Selection::all));
         bind!(w, on, on_row_activated, |p, id: i32| p.row_activated(id_of(id)));
         bind!(w, on, on_row_right_clicked, |p, id: i32| p.row_right_clicked(id_of(id)));
+        bind!(w, on, on_snack_clicked, |p| p.undo_delete());
         bind!(w, on, on_clear_selection, |p| p.clear_selection());
     }
 
@@ -917,8 +922,7 @@ impl Presenter {
                         .filter(|d| d.status == Status::Completed)
                         .map(|d| d.id)
                         .collect();
-                    let service = p.service.clone();
-                    p.rt.spawn(async move { service.delete(&ids, DeleteMode::Record).await });
+                    p.delete_later(ids);
                 }
                 _ => {}
             }
@@ -937,8 +941,12 @@ impl Presenter {
                 _ => DeleteMode::Record,
             };
             p.clear_selection();
-            let service = p.service.clone();
-            p.rt.spawn(async move { service.delete(&ids, mode).await });
+            if mode == DeleteMode::Record {
+                p.delete_later(ids);
+            } else {
+                let service = p.service.clone();
+                p.rt.spawn(async move { service.delete(&ids, mode).await });
+            }
         });
         bind!(w, on, on_system_theme_changed, |p| p.apply_settings());
         bind!(w, on, on_restart_confirmed, |p| {

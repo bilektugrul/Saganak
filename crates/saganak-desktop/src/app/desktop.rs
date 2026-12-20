@@ -356,6 +356,9 @@ impl Presenter {
 
     /// Runs the waiting finish action now, or drops it.
     pub(super) fn end_action(&self, run: bool) {
+        if run {
+            self.finish_deletes();
+        }
         let action = ENDING.with(|(timer, state)| {
             timer.stop();
             state.take().map(|(a, _)| a)

@@ -304,6 +304,17 @@ fn check_list_input(app: &AppWindow, window: &MinimalSoftwareWindow) {
     right_click(window, 300.0, 600.0);
     save(window, "menu-empty.png", 1180, 760);
     press(window, Key::Escape);
+    let undone = Rc::new(std::cell::Cell::new(false));
+    let log = Rc::clone(&undone);
+    app.on_snack_clicked(move || log.set(true));
+    let texts = saganak_i18n::Texts::new(forced_language().as_deref().unwrap_or("tr"));
+    app.set_snack_text(texts.get("snack_deleted", &[&3]).into());
+    app.set_snack_action(texts.get("snack_undo", &[]).into());
+    app.set_snack_shown(true);
+    save(window, "snackbar.png", 1180, 760);
+    click(window, 862.0, 720.0, 1);
+    assert!(undone.get(), "the snackbar's Undo");
+    app.set_snack_shown(false);
     let rows = app.get_rows();
     if let Some(mut first) = rows.row_data(0) {
         first.focused = true;

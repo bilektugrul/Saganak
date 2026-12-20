@@ -196,3 +196,9 @@ delete_mode_record_kept = Record only, kept in Deleted
 delete_mode_both_kept = Record and files, record kept in Deleted
 log_restored = Restored from Deleted
 log_deleted_emptied = Emptied Deleted · { $a1 }
+
+snack_deleted = { $a1 ->
+    [1] Deleted 1 download
+   *[other] Deleted { $a1 } downloads
+}
+snack_undo = Undo
