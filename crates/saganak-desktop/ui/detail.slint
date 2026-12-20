@@ -283,23 +283,27 @@ component InfoRow inherits VerticalLayout {
     HorizontalLayout {
         alignment: start;
         Text { text: root.label; color: Theme.on-surface-variant; font-size: Type.label-medium; font-weight: Type.medium; }
-        if root.copyable: Text { text: " · " + @tr("right click to copy"); color: Theme.on-surface-variant.with-alpha(0.7); font-size: Type.label-small; }
     }
-    Rectangle {
+    ContextMenuArea {
         height: value-text.preferred-height;
-        value-text := Text {
+        enabled: root.copyable;
+        Menu {
+            MenuItem {
+                title: @tr("Copy");
+                activated => { root.copy(); }
+            }
+        }
+        // Read-only text the mouse can select and Ctrl+C copies.
+        value-text := TextInput {
             width: parent.width;
             text: root.value;
+            read-only: true;
+            single-line: false;
             wrap: char-wrap;
             color: Theme.on-surface;
+            selection-background-color: Theme.primary.with-alpha(0.35);
             font-size: root.mono ? Type.body-small : Type.body-medium;
             font-family: root.mono ? Type.mono : "";
-        }
-        TouchArea {
-            enabled: root.copyable;
-            pointer-event(e) => {
-                if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) { root.copy(); }
-            }
         }
     }
     Divider { background: Theme.outline-variant.with-alpha(0.4); }

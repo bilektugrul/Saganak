@@ -4121,3 +4121,7 @@ msgstr "Eksiklerle birleştir"
 msgctxt "StreamDialogs"
 msgid "{} failed segments ({}) will be skipped. They cannot be added after merging."
 msgstr "İnemeyen {} parça ({}) atlanacak. Birleştirmeden sonra bu parçalar eklenemez."
+
+msgctxt "InfoRow"
+msgid "Copy"
+msgstr "Kopyala"
