@@ -392,7 +392,8 @@ impl Presenter {
             (settings.sort_order, settings.keep_deleted)
         };
         let (rows, present, shown, selected, deleted) = {
-            let s = self.state.borrow();
+            let mut guard = self.state.borrow_mut();
+            let s = &mut *guard;
             let source = if s.filter.status == StatusFilter::Deleted {
                 &s.deleted
             } else {
@@ -411,6 +412,7 @@ impl Presenter {
                 })
                 .collect();
             let shown: HashMap<DownloadId, usize> = visible.iter().enumerate().map(|(i, d)| (d.id, i)).collect();
+            list::keep_shown(&mut s.selection, &shown);
             let present: Vec<i32> = list::categories_present(source, s.filter.category)
                 .into_iter()
                 .map(list::category_index)

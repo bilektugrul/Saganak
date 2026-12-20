@@ -323,8 +323,25 @@ pub fn loses_progress_on_pause(d: &Download, live: Option<&LiveStats>) -> bool {
         && live.map_or(d.downloaded_bytes, |l| l.downloaded) > 0
 }
 
+/// Drops the chosen downloads a filter, a search or another program has taken off the list, so actions only reach
+/// what is shown; says whether any went.
+pub fn keep_shown(selection: &mut BTreeSet<DownloadId>, shown: &std::collections::HashMap<DownloadId, usize>) -> bool {
+    let before = selection.len();
+    selection.retain(|id| shown.contains_key(id));
+    selection.len() != before
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_selection_keeps_only_shown_downloads() {
+        use saganak_domain::download::DownloadId;
+        let mut selection: std::collections::BTreeSet<DownloadId> = [1, 2, 3].map(DownloadId).into();
+        let shown: std::collections::HashMap<DownloadId, usize> = [(DownloadId(2), 0)].into();
+        assert!(super::keep_shown(&mut selection, &shown));
+        assert_eq!(selection.into_iter().collect::<Vec<_>>(), vec![DownloadId(2)]);
+    }
+
     use super::*;
 
     fn item(id: i64, name: &str, status: Status, created: i64, total: u64) -> Download {
