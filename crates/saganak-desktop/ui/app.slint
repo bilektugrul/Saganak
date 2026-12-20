@@ -238,27 +238,39 @@ export component AppWindow inherits Window {
     callback pause-confirmed();
     callback dialog-dismissed();
 
+    public function restore-focus() {
+        keys.focus();
+    }
+
     public function open-delete(count: int, mode: int) {
         root.delete-mode = mode;
         root.delete-count = count;
     }
 
+    out property <bool> modal-open: root.adding || root.refreshing || root.editing-mirrors || root.ending > 0
+        || root.limiting || root.checking || root.scheduling || root.delete-count > 0 || root.purge-count > 0
+        || root.empty-count > 0 || root.restart-count > 0 || root.pause-confirm || CollectorState.open
+        || DiagnoseState.open || ExtensionState.open;
+
     forward-focus: keys;
     keys := FocusScope {
         key-pressed(e) => {
-            if (e.modifiers.control && (e.text == "n" || e.text == "N")) { root.add(""); return accept; }
             if (e.text == Key.Escape && root.adding) { AddState.cancel(); return accept; }
-            if (e.modifiers.control && (e.text == "v" || e.text == "V")) { root.paste-shortcut(); return accept; }
-            if (e.modifiers.control && (e.text == "a" || e.text == "A")) { root.select-all(); return accept; }
-            if (e.modifiers.control && (e.text == "f" || e.text == "F")) {
+            if (root.modal-open) { return reject; }
+            if (e.modifiers.control && (e.text == "n" || e.text == "N")) { root.add(""); return accept; }
+            if (e.modifiers.control && (e.text == "f" || e.text == "F" || e.text == "e" || e.text == "E")) {
                 if (root.section == 3) {
                     SettingsState.search-focus += 1;
-                } else {
-                    root.section = 0;
+                } else if (root.section == 2) {
+                    LogState.searching = true;
+                } else if (root.section == 0) {
                     pane.focus-search();
                 }
                 return accept;
             }
+            if (root.section != 0) { return reject; }
+            if (e.modifiers.control && (e.text == "v" || e.text == "V")) { root.paste-shortcut(); return accept; }
+            if (e.modifiers.control && (e.text == "a" || e.text == "A")) { root.select-all(); return accept; }
             if (e.text == Key.Delete && root.selected-count > 0) { root.selection-action("delete"); return accept; }
             if (e.text == Key.Escape && root.selected-count > 0) { root.clear-selection(); return accept; }
             reject

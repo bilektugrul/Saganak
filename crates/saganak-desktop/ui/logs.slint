@@ -183,7 +183,11 @@ export component LogPane inherits Rectangle {
             padding-left: 16px;
             padding-right: 16px;
             padding-bottom: 4px;
-            TextField { label: @tr("Search log"); edited(t) => { LogState.search-edited(t); } }
+            TextField {
+                label: @tr("Search log");
+                init => { self.focus-input(); }
+                edited(t) => { LogState.search-edited(t); }
+            }
         }
         HorizontalLayout {
             padding-left: 16px;

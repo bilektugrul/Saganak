@@ -241,6 +241,64 @@ fn renders_the_main_window() {
     render_diagnose(&app, &window);
     render_extension_offer(&app, &window);
     render_add(&app, &window);
+    check_root_keys(&app, &window);
+}
+
+fn press(window: &MinimalSoftwareWindow, key: slint::platform::Key) {
+    let text: slint::SharedString = key.into();
+    window.dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.clone() });
+    window.dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
+    settle(window, 50);
+}
+
+/// Holds `mods` down while `text` is pressed, as a shortcut like Ctrl+A.
+fn chord(window: &MinimalSoftwareWindow, mods: &[slint::platform::Key], text: &str) {
+    use slint::platform::WindowEvent;
+    for m in mods {
+        window.dispatch_event(WindowEvent::KeyPressed { text: (*m).into() });
+    }
+    window.dispatch_event(WindowEvent::KeyPressed { text: text.into() });
+    window.dispatch_event(WindowEvent::KeyReleased { text: text.into() });
+    for m in mods.iter().rev() {
+        window.dispatch_event(WindowEvent::KeyReleased { text: (*m).into() });
+    }
+    settle(window, 50);
+}
+
+/// The window's shortcuts reach only the section they act on, and none while a dialog is open.
+fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    use slint::platform::Key;
+    let calls = Rc::new(std::cell::RefCell::new(Vec::<&str>::new()));
+    let log = Rc::clone(&calls);
+    app.on_select_all(move || log.borrow_mut().push("select-all"));
+    let log = Rc::clone(&calls);
+    app.on_add(move |_| log.borrow_mut().push("add"));
+    let log = Rc::clone(&calls);
+    app.on_selection_action(move |a| log.borrow_mut().push(if a == "delete" { "delete" } else { "other" }));
+    app.set_adding(false);
+    app.set_selected_count(1);
+    app.set_section(3);
+    settle(window, 50);
+    app.invoke_restore_focus();
+    chord(window, &[Key::Control], "a");
+    press(window, Key::Delete);
+    assert!(calls.borrow().is_empty(), "settings: {:?}", calls.borrow());
+    app.set_section(0);
+    settle(window, 50);
+    app.invoke_restore_focus();
+    chord(window, &[Key::Control], "a");
+    press(window, Key::Delete);
+    assert_eq!(*calls.borrow(), ["select-all", "delete"]);
+    calls.borrow_mut().clear();
+    app.set_delete_count(1);
+    settle(window, 50);
+    app.invoke_restore_focus();
+    chord(window, &[Key::Control], "n");
+    chord(window, &[Key::Control], "a");
+    assert!(calls.borrow().is_empty(), "dialog: {:?}", calls.borrow());
+    app.set_delete_count(0);
+    app.set_selected_count(0);
+    settle(window, 50);
 }
 
 /// The Deleted filter with a finished record whose file was kept, one whose file went and an unfinished one.
@@ -1390,7 +1448,7 @@ fn check_search_keys(
     entries: &[crate::SearchEntry],
     pages: &[slint::SharedString],
 ) {
-    use slint::platform::{Key, WindowEvent};
+    use slint::platform::Key;
     let st = app.global::<crate::SettingsState>();
     let (found, _) = crate::app::settings_search::search("dns", entries, pages);
     let second = found[1].clone();
@@ -1399,12 +1457,7 @@ fn check_search_keys(
     st.set_search_results(ModelRc::new(VecModel::from(found)));
     st.set_search_focus(st.get_search_focus() + 1);
     settle(window, 50);
-    let press = |key: Key| {
-        let text: slint::SharedString = key.into();
-        window.dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
-        window.dispatch_event(WindowEvent::KeyReleased { text });
-        settle(window, 50);
-    };
+    let press = |key: Key| press(window, key);
     press(Key::DownArrow);
     press(Key::DownArrow);
     assert_eq!(st.get_search_current(), 1);
