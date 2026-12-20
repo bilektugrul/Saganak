@@ -404,9 +404,9 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.on_row_activated(move |_| log.borrow_mut().push("open".into()));
     app.set_selected_count(0);
     settle(window, 50);
-    click(window, 300.0, 200.0, 1);
-    click(window, 300.0, 200.0, 2);
-    click(window, 300.0, 200.0, 2);
+    click(window, 300.0, 250.0, 1);
+    click(window, 300.0, 250.0, 2);
+    click(window, 300.0, 250.0, 2);
     settle(window, 600);
     click(window, 300.0, 600.0, 1);
     assert_eq!(

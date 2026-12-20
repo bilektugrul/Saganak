@@ -601,10 +601,6 @@ msgid "By size"
 msgstr "Boyuta göre"
 
 msgctxt "DownloadsPane"
-msgid "Close"
-msgstr "Kapat"
-
-msgctxt "DownloadsPane"
 msgid "Completed"
 msgstr "Biten"
 
@@ -683,14 +679,6 @@ msgstr "Tümünü sürdür"
 msgctxt "DownloadsPane"
 msgid "Sağanak"
 msgstr "Sağanak"
-
-msgctxt "DownloadsPane"
-msgid "Search"
-msgstr "Ara"
-
-msgctxt "DownloadsPane"
-msgid "Search downloads"
-msgstr "İndirmelerde ara"
 
 msgctxt "DownloadsPane"
 msgid "Select"
@@ -3821,3 +3809,11 @@ msgid "{n} more waiting"
 msgid_plural "{n} more waiting"
 msgstr[0] "{n} istek daha bekliyor"
 msgstr[1] "{n} istek daha bekliyor"
+
+msgctxt "DownloadsPane"
+msgid "Search names and links"
+msgstr "Ad ya da bağlantıda ara"
+
+msgctxt "DownloadsPane"
+msgid "Clear selection"
+msgstr "Seçimi temizle"

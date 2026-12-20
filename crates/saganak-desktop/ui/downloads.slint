@@ -1,7 +1,7 @@
 import { ListView, LineEdit } from "std-widgets.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, IconButton, ExtendedFab, FilterChip, Pill, LinearProgress, SegmentMap, SegmentBar, ContextMenu, MenuEntry, Card, Button, ButtonKind } from "components.slint";
+import { Icon, IconButton, SearchField, FilterChip, Pill, LinearProgress, SegmentMap, SegmentBar, ContextMenu, MenuEntry, Card, Button, ButtonKind } from "components.slint";
 
 export struct DownloadRow {
     id: int,
@@ -380,8 +380,7 @@ export component DownloadsPane inherits Rectangle {
     property <bool> menu-has-page;
     callback search-closed();
     public function focus-search() {
-        root.searching = true;
-        search.focus();
+        search.focus-input();
     }
     public function focus-list() {
         list-keys.focus();
@@ -394,105 +393,85 @@ export component DownloadsPane inherits Rectangle {
         root.searching = false;
         root.query = "";
         root.query-edited("");
-        root.search-closed();
+        if (root.rows.length > 0) {
+            list-keys.focus();
+        } else {
+            root.search-closed();
+        }
     }
     VerticalLayout {
-        // Top bar: selection, search or the title.
-        Rectangle {
+        // The title or how many are chosen, the search, sorting and more.
+        HorizontalLayout {
             height: 64px;
-            background: root.selected-count > 0 ? Theme.secondary-container : Theme.background;
-            HorizontalLayout {
-                padding-left: 4px;
-                padding-right: 4px;
-                spacing: 0;
-                if root.selected-count > 0: IconButton {
-                    y: (parent.height - self.height) / 2;
-                    icon: Icons.close;
-                    tooltip: @tr("Close");
-                    tint: Theme.on-surface;
-                    clicked => { root.clear-selection(); }
-                }
-                if root.selected-count > 0: Text {
-                    horizontal-stretch: 1;
-                    text: @tr("{} selected", root.selected-count);
-                    color: Theme.on-surface;
-                    font-size: Type.title-large;
-                    vertical-alignment: center;
-                }
-                if root.selected-count > 0 && root.status-filter == 5: HorizontalLayout {
-                    IconButton { y: 8px; icon: Icons.select-all; tooltip: @tr("Select all"); clicked => { root.select-all(); } }
-                    IconButton { y: 8px; icon: Icons.restore-from-trash-o; tooltip: @tr("Restore"); clicked => { root.selection-action("restore"); } }
-                    IconButton { y: 8px; icon: Icons.delete-forever-o; tooltip: @tr("Delete for good"); clicked => { root.selection-action("purge"); } }
-                }
-                if root.selected-count > 0 && root.status-filter != 5: HorizontalLayout {
-                    IconButton { y: 8px; icon: Icons.select-all; tooltip: @tr("Select all"); clicked => { root.select-all(); } }
-                    IconButton { y: 8px; icon: Icons.play-arrow; tooltip: @tr("Resume"); clicked => { root.selection-action("resume"); } }
-                    IconButton { y: 8px; icon: Icons.pause; tooltip: @tr("Pause"); clicked => { root.selection-action("pause"); } }
-                    IconButton { y: 8px; icon: Icons.refresh; tooltip: @tr("Restart"); clicked => { root.selection-action("restart"); } }
-                    IconButton { y: 8px; icon: Icons.delete; tooltip: @tr("Delete"); clicked => { root.selection-action("delete"); } }
-                }
-                if root.selected-count == 0 && root.searching: IconButton {
-                    y: (parent.height - self.height) / 2;
-                    icon: Icons.close;
-                    tooltip: @tr("Close");
-                    clicked => { root.close-search(); }
-                }
-                Rectangle {
-                    visible: root.selected-count == 0;
-                    horizontal-stretch: root.selected-count == 0 ? 1 : 0;
-                    max-width: root.selected-count == 0 ? 10000px : 0px;
-                    title := Text {
-                        x: 12px;
-                        visible: !root.searching;
-                        text: @tr("Sağanak");
-                        color: Theme.on-surface;
-                        font-size: Type.title-large;
-                        font-weight: Type.semibold;
-                        vertical-alignment: center;
-                        height: parent.height;
+            padding-left: 16px;
+            padding-right: 4px;
+            spacing: 8px;
+            Text {
+                min-width: 96px;
+                text: root.selected-count > 0 ? @tr("{} selected", root.selected-count) : @tr("Sağanak");
+                color: Theme.on-surface;
+                font-size: Type.title-large;
+                font-weight: root.selected-count > 0 ? Type.medium : Type.semibold;
+                vertical-alignment: center;
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                search := SearchField {
+                    text <=> root.query;
+                    placeholder: @tr("Search names and links");
+                    navigable: true;
+                    edited(t) => {
+                        root.searching = t != "";
+                        root.query-edited(t);
                     }
-                    search := TextInput {
-                        x: 4px;
-                        width: parent.width - 8px;
-                        visible: root.searching;
-                        enabled: root.searching && root.selected-count == 0;
-                        height: parent.height;
-                        text <=> root.query;
-                        color: Theme.on-surface;
-                        font-size: Type.body-large;
-                        vertical-alignment: center;
-                        single-line: true;
-                        edited => { root.query-edited(self.text); }
+                    released => { root.close-search(); }
+                    moved(d) => {
+                        root.focus-list();
+                        root.list-step(d > 0 ? 4 : 5, 1, false, false);
                     }
-                    Text {
-                        x: 4px;
-                        visible: root.searching && root.query == "";
-                        text: @tr("Search downloads");
-                        color: Theme.on-surface-variant;
-                        font-size: Type.body-large;
-                        vertical-alignment: center;
-                        height: parent.height;
-                    }
-                }
-                if root.selected-count == 0 && !root.searching: IconButton {
-                    y: (parent.height - self.height) / 2;
-                    icon: Icons.search;
-                    tooltip: @tr("Search");
-                    clicked => { root.focus-search(); }
-                }
-                if root.selected-count == 0: sort-button := IconButton {
-                    y: (parent.height - self.height) / 2;
-                    icon: Icons.sort;
-                    tooltip: @tr("Sort");
-                    clicked => { sort-menu.show(); }
-                }
-                if root.selected-count == 0: IconButton {
-                    y: (parent.height - self.height) / 2;
-                    icon: Icons.more-vert;
-                    tooltip: @tr("More");
-                    clicked => { more-menu.show(); }
+                    chosen => { root.focus-list(); }
                 }
             }
+            sort-button := IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.sort;
+                tooltip: @tr("Sort");
+                clicked => { sort-menu.show(); }
+            }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.more-vert;
+                tooltip: @tr("More");
+                clicked => { more-menu.show(); }
+            }
+        }
+        // Actions for the chosen downloads; always in place so nothing shifts when the choice changes.
+        HorizontalLayout {
+            height: 48px;
+            padding-left: 12px;
+            padding-right: 4px;
+            spacing: 0;
+            if root.status-filter != 5: VerticalLayout {
+                alignment: center;
+                padding-right: 8px;
+                Button {
+                    text: @tr("Add");
+                    icon: Icons.add;
+                    has-icon: true;
+                    kind: ButtonKind.tonal;
+                    clicked => { root.add(); }
+                }
+            }
+            if root.status-filter != 5: IconButton { icon: Icons.play-arrow; tooltip: @tr("Resume"); enabled: root.selected-count > 0; clicked => { root.selection-action("resume"); } }
+            if root.status-filter != 5: IconButton { icon: Icons.pause; tooltip: @tr("Pause"); enabled: root.selected-count > 0; clicked => { root.selection-action("pause"); } }
+            if root.status-filter != 5: IconButton { icon: Icons.refresh; tooltip: @tr("Restart"); enabled: root.selected-count > 0; clicked => { root.selection-action("restart"); } }
+            if root.status-filter != 5: IconButton { icon: Icons.delete; tooltip: @tr("Delete"); enabled: root.selected-count > 0; clicked => { root.selection-action("delete"); } }
+            if root.status-filter == 5: IconButton { icon: Icons.restore-from-trash-o; tooltip: @tr("Restore"); enabled: root.selected-count > 0; clicked => { root.selection-action("restore"); } }
+            if root.status-filter == 5: IconButton { icon: Icons.delete-forever-o; tooltip: @tr("Delete for good"); enabled: root.selected-count > 0; clicked => { root.selection-action("purge"); } }
+            Rectangle { horizontal-stretch: 1; }
+            IconButton { icon: Icons.select-all; tooltip: @tr("Select all"); enabled: root.rows.length > 0; clicked => { root.select-all(); } }
+            if root.selected-count > 0: IconButton { icon: Icons.close; tooltip: @tr("Clear selection"); clicked => { root.clear-selection(); } }
         }
         if root.update-version != "": Rectangle {
             height: 72px;
@@ -674,9 +653,7 @@ export component DownloadsPane inherits Rectangle {
                 height: parent.height;
                 vertical-stretch: 1;
                 for row[i] in root.rows: Rectangle {
-                    // The last row leaves room for the add button so it never covers a card's buttons.
-                    height: card.preferred-height + (Theme.compact ? 6px : 10px) + (i == 0 ? 8px : 0)
-                        + (i == root.rows.length - 1 ? 72px : 0);
+                        height: card.preferred-height + (Theme.compact ? 6px : 10px) + (i == 0 ? 8px : 0);
                     card := DownloadCard {
                         x: 12px;
                         y: i == 0 ? 8px : 0;
@@ -687,12 +664,8 @@ export component DownloadsPane inherits Rectangle {
                     show-focus: row.focused && list-keys.has-focus;
                         clicked(ctrl, shift) => {
                             list-keys.focus();
-                            if (ctrl || shift) {
-                                root.row-clicked(row.id, ctrl, shift);
-                            } else if (root.selected-count > 0 || row.deleted != "") {
-                                root.row-clicked(row.id, true, false);
-                            } else {
-                                root.row-clicked(row.id, false, false);
+                            root.row-clicked(row.id, ctrl, shift);
+                            if (!ctrl && !shift && row.deleted == "") {
                                 root.open-detail(row.id);
                             }
                         }
@@ -714,15 +687,6 @@ export component DownloadsPane inherits Rectangle {
                 }
             }
         }
-    }
-    ExtendedFab {
-        width: self.preferred-width;
-        visible: root.selected-count == 0 && root.status-filter != 5;
-        x: parent.width - self.width - 16px;
-        y: parent.height - self.height - 16px;
-        text: @tr("Add");
-        icon: Icons.add;
-        clicked => { root.add(); }
     }
     row-menu := ContextMenu {
         x: min(root.menu-x, root.width - self.width);

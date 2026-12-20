@@ -602,14 +602,7 @@ impl Presenter {
     }
 
     fn row_clicked(&self, id: DownloadId, ctrl: bool, shift: bool) {
-        if ctrl || shift {
-            self.select(|s, order| s.pick(order, id, Pick::of(ctrl, shift)));
-        } else {
-            self.select(|s, _| {
-                s.anchor = Some(id);
-                s.focus = Some(id);
-            });
-        }
+        self.select(|s, order| s.pick(order, id, Pick::of(ctrl, shift)));
     }
 
     fn list_step(&self, kind: i32, page: i32, shift: bool, ctrl: bool) {
