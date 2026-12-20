@@ -622,7 +622,9 @@ export component DownloadsPane inherits Rectangle {
         if root.rows.length > 0: ListView {
             vertical-stretch: 1;
             for row[i] in root.rows: Rectangle {
-                height: card.preferred-height + (Theme.compact ? 6px : 10px) + (i == 0 ? 8px : 0);
+                // The last row leaves room for the add button so it never covers a card's buttons.
+                height: card.preferred-height + (Theme.compact ? 6px : 10px) + (i == 0 ? 8px : 0)
+                    + (i == root.rows.length - 1 ? 72px : 0);
                 card := DownloadCard {
                     x: 12px;
                     y: i == 0 ? 8px : 0;
