@@ -914,8 +914,11 @@ impl Presenter {
         Self::connect_list(w, &on);
         let c = w.global::<crate::CollectorState>();
         bind!(c, &on, on_search, |p| p.collect_links());
-        bind!(c, &on, on_toggle, |p, i: i32, v: bool| p
-            .collector_toggle(usize::try_from(i).unwrap_or(0), v));
+        bind!(c, &on, on_toggle, |p, i: i32, v: bool, shift: bool| p.collector_toggle(
+            usize::try_from(i).unwrap_or(0),
+            v,
+            shift
+        ));
         bind!(c, &on, on_all, |p, v: bool| p.collector_all(v));
         bind!(c, &on, on_pick_category, |p, i: i32| p.collector_category(i));
         bind!(c, &on, on_filter_edited, |p, t: SharedString| p.collector_filter(&t));
@@ -1075,9 +1078,9 @@ impl Presenter {
         bind!(a, on, on_retry, |p| p.adding.options_edited(p.decimal()));
         bind!(a, on, on_video_quality_picked, |p| p.adding.video_quality_picked());
         bind!(a, on, on_install_ytdlp, |p| p.adding.install_ytdlp(p.decimal()));
-        bind!(a, on, on_list_toggle, |p, i: i32, v: bool| p
+        bind!(a, on, on_list_toggle, |p, i: i32, v: bool, shift: bool| p
             .adding
-            .list_toggle(usize::try_from(i).unwrap_or(0), v));
+            .list_toggle(usize::try_from(i).unwrap_or(0), v, shift));
         bind!(a, on, on_list_all, |p, v: bool| p.adding.list_all(v));
         bind!(a, on, on_list_template_edited, |p| p.adding.list_template_edited());
         bind!(a, on, on_list_page_checked, |p, v: bool| p.adding.list_page_checked(v));

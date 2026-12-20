@@ -723,6 +723,8 @@ export component CheckRow inherits Rectangle {
     in property <bool> enabled: true;
     in property <color> content: Theme.on-surface;
     callback toggled(bool);
+    /// Shift was held for the last click, to tick a range.
+    out property <bool> shift;
     height: 40px;
     min-width: row.preferred-width;
     preferred-width: row.preferred-width;
@@ -771,6 +773,11 @@ export component CheckRow inherits Rectangle {
     touch := TouchArea {
         enabled: root.enabled;
         mouse-cursor: pointer;
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down {
+                root.shift = e.modifiers.shift;
+            }
+        }
         clicked => {
             root.checked = !root.checked;
             root.toggled(root.checked);

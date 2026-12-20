@@ -152,7 +152,7 @@ export global AddState {
     in-out property <int> list-quality;
     in-out property <string> list-template;
     in property <string> list-preview;
-    callback list-toggle(int, bool);
+    callback list-toggle(int, bool, bool);
     callback list-all(bool);
     callback list-page-checked(bool);
     callback list-go(int);
@@ -487,7 +487,7 @@ component ListCard inherits Rectangle {
                             checked: r.checked;
                             enabled: r.available;
                             accessible-label: r.number + ". " + r.title + (r.duration != "" ? ", " + r.duration : "") + (r.available ? "" : ", " + @tr("unavailable"));
-                            toggled(v) => { AddState.list-toggle(r.index, v); }
+                            toggled(v) => { AddState.list-toggle(r.index, v, self.shift); }
                         }
                         Text {
                             horizontal-stretch: 1;
@@ -502,7 +502,13 @@ component ListCard inherits Rectangle {
                             TouchArea {
                                 enabled: r.available;
                                 mouse-cursor: pointer;
-                                clicked => { AddState.list-toggle(r.index, !r.checked); }
+                                property <bool> shift;
+                                pointer-event(e) => {
+                                    if e.kind == PointerEventKind.down {
+                                        self.shift = e.modifiers.shift;
+                                    }
+                                }
+                                clicked => { AddState.list-toggle(r.index, !r.checked, self.shift); }
                             }
                         }
                         Text {

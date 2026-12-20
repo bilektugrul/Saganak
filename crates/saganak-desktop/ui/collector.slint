@@ -22,7 +22,7 @@ export global CollectorState {
     in property <int> picked;
     in-out property <string> filter;
     callback search();
-    callback toggle(int, bool);
+    callback toggle(int, bool, bool);
     callback all(bool);
     callback pick-category(int);
     callback filter-edited(string);
@@ -119,7 +119,7 @@ export component CollectorDialog inherits DialogFrame {
                             text: "";
                             width: 48px;
                             checked: link.checked;
-                            toggled(on) => { CollectorState.toggle(i, on); }
+                            toggled(on) => { CollectorState.toggle(i, on, self.shift); }
                         }
                         VerticalLayout {
                             alignment: center;

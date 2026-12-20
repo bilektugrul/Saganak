@@ -239,6 +239,22 @@ impl ListPicker {
         self.changed();
     }
 
+    /// Sets every entry shown between `from` and `to` (both included) to `on`, like Shift+click in a file list.
+    pub fn toggle_range(&mut self, from: usize, to: usize, on: bool) {
+        let shown = self.visible();
+        let (Some(a), Some(b)) = (
+            shown.iter().position(|&i| i == from),
+            shown.iter().position(|&i| i == to),
+        ) else {
+            self.toggle(to, on);
+            return;
+        };
+        for &i in &shown[a.min(b)..=a.max(b)] {
+            self.set_mark(i, on);
+        }
+        self.changed();
+    }
+
     pub fn page_check(&self) -> PageCheck {
         let rows: Vec<usize> = self
             .page_indexes()
@@ -426,6 +442,16 @@ mod tests {
         p.append((61..=70).map(|i| entry(i, "x")));
         assert_eq!(p.summary().0, 69);
         assert!(!p.is_checked(3));
+    }
+
+    #[test]
+    fn a_shift_range_sets_every_shown_entry_between() {
+        let mut p = picker(10);
+        p.set_all(false);
+        p.toggle_range(6, 2, true);
+        assert_eq!(p.checked(), vec![2, 3, 4, 5, 6]);
+        p.toggle_range(3, 4, false);
+        assert_eq!(p.checked(), vec![2, 5, 6]);
     }
 
     #[test]

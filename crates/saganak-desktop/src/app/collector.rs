@@ -28,6 +28,8 @@ struct Found {
     filter: String,
     /// Indices into `links` of the rows shown now.
     shown: Vec<usize>,
+    /// The row ticked last, where a Shift range starts.
+    anchor: Option<usize>,
 }
 
 thread_local! {
@@ -144,11 +146,15 @@ impl Presenter {
         });
     }
 
-    pub(super) fn collector_toggle(&self, row: usize, on: bool) {
+    pub(super) fn collector_toggle(&self, row: usize, on: bool, shift: bool) {
         FOUND.with_borrow_mut(|f| {
-            if let Some(i) = f.shown.get(row).copied() {
-                f.on[i] = on;
+            let from = f.anchor.filter(|_| shift).unwrap_or(row);
+            for r in from.min(row)..=from.max(row) {
+                if let Some(i) = f.shown.get(r).copied() {
+                    f.on[i] = on;
+                }
             }
+            f.anchor = Some(row);
         });
         self.show_collected();
     }

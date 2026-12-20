@@ -38,6 +38,8 @@ pub(super) struct ListMode {
     /// The person said yes to adding while reading, or to adding many.
     confirmed: bool,
     asking: bool,
+    /// The entry ticked last, where a Shift range starts.
+    anchor: Option<usize>,
 }
 
 impl ListMode {
@@ -65,6 +67,7 @@ impl AddView {
             error: None,
             confirmed: false,
             asking: false,
+            anchor: None,
         });
         a.set_list_title("".into());
         a.set_list_filter("".into());
@@ -87,6 +90,7 @@ impl AddView {
             error: None,
             confirmed: false,
             asking: false,
+            anchor: None,
         });
         a.set_list_title(list.title.as_str().into());
         self.refresh_list(a);
@@ -326,8 +330,14 @@ impl AddView {
         self.refresh_list(&w.global::<AddState>());
     }
 
-    pub fn list_toggle(&self, index: usize, on: bool) {
-        self.with_list(|l| l.picker.toggle(index, on));
+    pub fn list_toggle(&self, index: usize, on: bool, shift: bool) {
+        self.with_list(|l| {
+            match l.anchor.filter(|_| shift) {
+                Some(from) => l.picker.toggle_range(from, index, on),
+                None => l.picker.toggle(index, on),
+            }
+            l.anchor = Some(index);
+        });
     }
 
     pub fn list_all(&self, on: bool) {
