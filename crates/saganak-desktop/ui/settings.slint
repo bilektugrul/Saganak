@@ -296,13 +296,46 @@ component Switch inherits Rectangle {
     }
 }
 
+// Where a search result goes: the row whose anchor matches is found, scrolled to and lit up for a moment.
+export global SettingsJump {
+    in-out property <string> anchor;
+    in-out property <length> found-y;
+    in-out property <int> found;
+}
+
+// The light behind a setting a search result opened; it measures where the row is once the page is laid out.
+component Glow inherits Rectangle {
+    in property <string> anchor;
+    property <bool> lit;
+    border-radius: 12px;
+    background: Theme.primary.with-alpha(root.lit ? 0.14 : 0);
+    animate background { duration: 300ms; easing: ease-in-out; }
+    Timer {
+        interval: 48ms;
+        running: root.anchor != "" && SettingsJump.anchor == root.anchor;
+        triggered => {
+            SettingsJump.found-y = root.absolute-position.y;
+            SettingsJump.found += 1;
+            SettingsJump.anchor = "";
+            root.lit = true;
+        }
+    }
+    Timer {
+        interval: 1800ms;
+        running: root.lit;
+        triggered => { root.lit = false; }
+    }
+}
+
 component ToggleRow inherits Rectangle {
+    in property <string> anchor;
     in property <string> title;
     in property <string> description;
     in property <bool> checked;
     in property <bool> enabled: true;
     callback toggled(bool);
     height: max(56px, row.preferred-height);
+    Glow { anchor: root.anchor; x: -8px; y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
     StateLayer { border-radius: 8px; hovered: touch.has-hover && root.enabled; pressed: touch.pressed; tint: Theme.on-surface; }
     touch := TouchArea {
         enabled: root.enabled;
@@ -340,7 +373,8 @@ component Label inherits Text {
     font-size: Type.body-large;
 }
 
-component SliderRow inherits VerticalLayout {
+component SliderRow inherits Rectangle {
+    in property <string> anchor;
     in property <string> title;
     in property <string> description;
     in property <int> minimum;
@@ -349,25 +383,31 @@ component SliderRow inherits VerticalLayout {
     in property <string> suffix;
     callback changed(int);
     property <int> local: root.value;
-    HorizontalLayout {
-        Label { horizontal-stretch: 1; text: root.title; }
-        Text { text: slider.value + root.suffix; color: Theme.primary; font-size: Type.title-small; font-weight: Type.medium; }
-    }
-    if root.description != "": Text { text: root.description; color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
-    slider := Slider {
-        minimum: root.minimum;
-        maximum: root.maximum;
-        value: root.value;
-        changed(v) => { root.changed(v); }
+    height: lay.preferred-height;
+    Glow { anchor: root.anchor; x: -8px; y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
+    lay := VerticalLayout {
+        HorizontalLayout {
+            Label { horizontal-stretch: 1; text: root.title; }
+            Text { text: slider.value + root.suffix; color: Theme.primary; font-size: Type.title-small; font-weight: Type.medium; }
+        }
+        if root.description != "": Text { text: root.description; color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
+        slider := Slider {
+            minimum: root.minimum;
+            maximum: root.maximum;
+            value: root.value;
+            changed(v) => { root.changed(v); }
+        }
     }
 }
 
 component RadioRow inherits Rectangle {
+    in property <string> anchor;
     in property <string> title;
     in property <string> description;
     in property <bool> selected;
     callback picked();
     height: max(48px, row.preferred-height);
+    Glow { anchor: root.anchor; x: -8px; y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
     StateLayer { border-radius: 8px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.picked(); } }
     row := HorizontalLayout {
@@ -407,14 +447,20 @@ component CheckLine inherits Rectangle {
     }
 }
 
-component Group inherits VerticalLayout {
+component Group inherits Rectangle {
+    in property <string> anchor;
     in property <string> title;
     in property <string> description;
-    spacing: 4px;
-    Label { text: root.title; }
-    if root.description != "": Text { text: root.description; color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
-    @children
+    height: lay.preferred-height;
+    Glow { anchor: root.anchor; x: -8px; y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
+    lay := VerticalLayout {
+        spacing: 4px;
+        Label { text: root.title; }
+        if root.description != "": Text { text: root.description; color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
+        @children
+    }
 }
+
 
 component CategoryItem inherits Rectangle {
     in property <string> text;
@@ -1809,12 +1855,14 @@ component Notifications inherits VerticalLayout {
 }
 
 component LinkRow inherits Rectangle {
+    in property <string> anchor;
     in property <image> icon;
     in property <string> title;
     in property <string> description;
     in property <bool> outward: true;
     callback clicked();
     height: max(56px, row.preferred-height);
+    Glow { anchor: root.anchor; x: -8px; y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
     StateLayer { border-radius: 8px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
     row := HorizontalLayout {
@@ -2099,6 +2147,7 @@ export component SettingsPane inherits Rectangle {
                 body := VerticalLayout {
                     x: 0;
                     width: min(flick.width, 760px);
+                    padding-top: 6px;
                     padding-left: 24px;
                     padding-right: 24px;
                     padding-bottom: 24px;
