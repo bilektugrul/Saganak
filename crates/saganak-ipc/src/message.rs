@@ -268,22 +268,34 @@ fn host(url: &str) -> Option<String> {
     url::Url::parse(url).ok()?.host_str().map(str::to_owned)
 }
 
-/// The link to download for an item. `YouTube`'s media servers answer in its own streaming format rather than with a
-/// file, so a link to them is swapped for the video page it was played on.
+/// Media servers of video sites, each with the hosts of the pages they play on. Their links are swapped for the
+/// video page: `YouTube`'s answer in its own streaming format rather than with a file, and `TikTok`'s only with the
+/// page's cookies, while yt-dlp reads the page.
+const MEDIA_SERVERS: [(&[&str], &[&str]); 2] = [
+    (&["googlevideo.com"], &["youtube.com", "youtu.be"]),
+    (
+        &["tiktokcdn.com", "tiktokcdn-us.com", "tiktokv.com", "tiktok.com"],
+        &["www.tiktok.com", "m.tiktok.com"],
+    ),
+];
+
+fn on(host: &str, sites: &[&str]) -> bool {
+    sites
+        .iter()
+        .any(|site| host == *site || host.ends_with(&format!(".{site}")))
+}
+
+/// The link to download for an item: a video site's media link is swapped for the page it was played on.
 fn link_of(item: &Item) -> &str {
     let url = item.url.trim();
-    let media = host(url).is_some_and(|h| h == "googlevideo.com" || h.ends_with(".googlevideo.com"));
-    let page = item.referer.as_deref().map(str::trim).filter(|r| {
-        host(r).is_some_and(|h| {
-            ["youtube.com", "youtu.be"]
-                .iter()
-                .any(|site| h == *site || h.ends_with(&format!(".{site}")))
-        })
-    });
-    match page {
-        Some(page) if media => page,
-        _ => url,
-    }
+    let (Some(url_host), Some(page)) = (host(url), item.referer.as_deref().map(str::trim)) else {
+        return url;
+    };
+    let Some(page_host) = host(page) else { return url };
+    let swapped = MEDIA_SERVERS
+        .iter()
+        .any(|(media, pages)| on(&url_host, media) && !pages.contains(&url_host.as_str()) && on(&page_host, pages));
+    if swapped { page } else { url }
 }
 
 fn nonblank(s: Option<&String>) -> Option<String> {
@@ -398,6 +410,14 @@ mod tests {
         assert_eq!(
             r.text,
             "https://www.youtube.com/watch?v=UVjmGVUzqaY\nhttps://cdn.example.com/a.googlevideo.com.mp4"
+        );
+        let tiktok = r#"{"type":"add","items":[{"url":"https://v16-webapp-prime.tiktok.com/video/tos/a/b/?mime_type=video_mp4","referer":"https://www.tiktok.com/@/video/7719184647418154258"}]}"#;
+        let Ok(Message::Add(add)) = serde_json::from_str::<Message>(tiktok) else {
+            panic!("not an add message")
+        };
+        assert_eq!(
+            add.request().unwrap_or_default().text,
+            "https://www.tiktok.com/@/video/7719184647418154258"
         );
         let lone = r#"{"type":"add","items":[{"url":"https://r1.googlevideo.com/videoplayback?a=1"}]}"#;
         let Ok(Message::Add(add)) = serde_json::from_str::<Message>(lone) else {

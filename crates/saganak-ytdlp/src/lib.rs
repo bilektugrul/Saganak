@@ -53,6 +53,10 @@ pub fn is_video_site(url: &str) -> bool {
     let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
     let host = host.rsplit_once('@').map_or(host, |(_, h)| h);
     let host = host.split(':').next().unwrap_or_default().to_ascii_lowercase();
+    // TikTok serves its video files from its own subdomains too; only these are pages.
+    if let Some(sub) = host.strip_suffix(".tiktok.com") {
+        return ["www", "m", "vm", "vt"].contains(&sub);
+    }
     VIDEO_SITES
         .iter()
         .any(|site| host == *site || host.ends_with(&format!(".{site}")))
@@ -100,5 +104,10 @@ mod site_tests {
         assert!(super::is_video_site("https://youtu.be/x"));
         assert!(!super::is_video_site("https://notyoutube.com/x"));
         assert!(!super::is_video_site("https://example.com/youtube.com/x"));
+        assert!(super::is_video_site("https://www.tiktok.com/@/video/1"));
+        assert!(super::is_video_site("https://vm.tiktok.com/ZM1/"));
+        assert!(!super::is_video_site(
+            "https://v16-webapp-prime.tiktok.com/video/tos/a.mp4"
+        ));
     }
 }
