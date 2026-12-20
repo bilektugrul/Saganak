@@ -1,0 +1,272 @@
+//! Links and link lists dropped onto a window from other apps: text, a browser's link, `.url` and `.txt` files.
+
+#![allow(clippy::ref_as_ptr, clippy::inline_always, reason = "in the code `#[implement]` writes")]
+
+use std::path::Path;
+use std::rc::Rc;
+
+use windows::Win32::Foundation::{HGLOBAL, HWND, POINTL};
+use windows::Win32::System::Com::{DVASPECT_CONTENT, FORMATETC, IDataObject, TYMED_HGLOBAL};
+use windows::Win32::System::DataExchange::RegisterClipboardFormatW;
+use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
+use windows::Win32::System::Ole::{
+    CF_HDROP, CF_UNICODETEXT, DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_NONE, IDropTarget, IDropTarget_Impl,
+    OleInitialize, RegisterDragDrop, ReleaseStgMedium, RevokeDragDrop,
+};
+use windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
+use windows::Win32::UI::Shell::{DragQueryFileW, HDROP};
+use windows::core::{Ref, implement, w};
+
+/// Files larger than this are not read for links.
+const MAX_LIST: u64 = 1024 * 1024;
+
+/// What a drop hands back: whether something droppable hovers, and the dropped text.
+pub struct Handlers {
+    pub hover: Box<dyn Fn(bool)>,
+    pub dropped: Box<dyn Fn(String)>,
+}
+
+/// The address in an Internet Shortcut (`.url`) file.
+pub fn url_file_link(content: &str) -> Option<String> {
+    content
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("URL="))
+        .map(str::trim)
+        .find(|u| !u.is_empty())
+        .map(str::to_owned)
+}
+
+/// The text the dropped files give: the address of each `.url` file and the contents of each `.txt` file.
+pub fn files_text(paths: &[std::path::PathBuf]) -> String {
+    let mut out = Vec::new();
+    for path in paths {
+        let ext = path.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase);
+        if !matches!(ext.as_deref(), Some("url" | "txt")) || too_big(path) {
+            continue;
+        }
+        let Ok(bytes) = std::fs::read(path) else { continue };
+        let text = String::from_utf8_lossy(&bytes);
+        match ext.as_deref() {
+            Some("url") => out.extend(url_file_link(&text)),
+            _ => out.push(text.into_owned()),
+        }
+    }
+    out.join("\n")
+}
+
+fn too_big(path: &Path) -> bool {
+    std::fs::metadata(path).map_or(true, |m| m.len() > MAX_LIST)
+}
+
+/// Whether the files could carry links: only `.url` and `.txt` files are looked at.
+fn droppable_files(paths: &[std::path::PathBuf]) -> bool {
+    paths.iter().any(|p| {
+        p.extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("url") || e.eq_ignore_ascii_case("txt"))
+    })
+}
+
+#[implement(IDropTarget)]
+struct Target {
+    handlers: Rc<Handlers>,
+    link_format: u16,
+}
+
+fn format(cf: u16) -> FORMATETC {
+    FORMATETC {
+        cfFormat: cf,
+        ptd: std::ptr::null_mut(),
+        dwAspect: DVASPECT_CONTENT.0,
+        lindex: -1,
+        tymed: u32::try_from(TYMED_HGLOBAL.0).unwrap_or(1),
+    }
+}
+
+/// Copies UTF-16 text out of a global memory block, up to its first NUL.
+fn global_text(memory: HGLOBAL) -> Option<String> {
+    // SAFETY: the block belongs to the medium, which is released only after this returns; it is locked while
+    // read and only as many units as it holds are read.
+    unsafe {
+        let size = GlobalSize(memory) / 2;
+        let ptr = GlobalLock(memory).cast::<u16>();
+        if ptr.is_null() {
+            return None;
+        }
+        let units = std::slice::from_raw_parts(ptr, size);
+        let end = units.iter().position(|&u| u == 0).unwrap_or(units.len());
+        let text = String::from_utf16_lossy(&units[..end]);
+        let _ = GlobalUnlock(memory);
+        Some(text)
+    }
+}
+
+fn global_files(memory: HGLOBAL) -> Vec<std::path::PathBuf> {
+    // SAFETY: as in `global_text`; DragQueryFileW reads the locked DROPFILES block, each name into a buffer of the
+    // length it reports.
+    unsafe {
+        let ptr = GlobalLock(memory);
+        if ptr.is_null() {
+            return Vec::new();
+        }
+        let drop = HDROP(ptr);
+        let count = DragQueryFileW(drop, u32::MAX, None);
+        let mut paths = Vec::new();
+        for i in 0..count {
+            let len = DragQueryFileW(drop, i, None) as usize;
+            let mut buf = vec![0u16; len + 1];
+            let got = DragQueryFileW(drop, i, Some(&mut buf)) as usize;
+            paths.push(std::path::PathBuf::from(String::from_utf16_lossy(&buf[..got.min(len)])));
+        }
+        let _ = GlobalUnlock(memory);
+        paths
+    }
+}
+
+fn read(data: &IDataObject, cf: u16) -> Option<Read> {
+    let wanted = format(cf);
+    // SAFETY: GetData fills a medium we own and release right after reading it.
+    unsafe {
+        let mut medium = data.GetData(&raw const wanted).ok()?;
+        let memory = medium.u.hGlobal;
+        let read = if cf == CF_HDROP.0 {
+            Read::Files(global_files(memory))
+        } else {
+            Read::Text(global_text(memory)?)
+        };
+        ReleaseStgMedium(&raw mut medium);
+        Some(read)
+    }
+}
+
+impl Target {
+    /// The links' text, or the files that may hold links.
+    fn content(&self, data: &IDataObject) -> Option<Read> {
+        [self.link_format, CF_UNICODETEXT.0, CF_HDROP.0]
+            .into_iter()
+            .filter_map(|cf| read(data, cf))
+            .find(|r| match r {
+                Read::Text(t) => !crate::add::links(t).is_empty(),
+                Read::Files(f) => droppable_files(f),
+            })
+    }
+}
+
+enum Read {
+    Text(String),
+    Files(Vec<std::path::PathBuf>),
+}
+
+fn set_effect(effect: *mut DROPEFFECT, value: DROPEFFECT) {
+    if !effect.is_null() {
+        // SAFETY: OLE passes a valid pointer for the effect, checked for null above.
+        unsafe { *effect = value };
+    }
+}
+
+impl IDropTarget_Impl for Target_Impl {
+    fn DragEnter(
+        &self,
+        data: Ref<IDataObject>,
+        _keys: MODIFIERKEYS_FLAGS,
+        _pt: &POINTL,
+        effect: *mut DROPEFFECT,
+    ) -> windows::core::Result<()> {
+        let ok = data.as_ref().and_then(|d| self.content(d)).is_some();
+        set_effect(effect, if ok { DROPEFFECT_COPY } else { DROPEFFECT_NONE });
+        (self.handlers.hover)(ok);
+        Ok(())
+    }
+
+    fn DragOver(&self, _keys: MODIFIERKEYS_FLAGS, _pt: &POINTL, effect: *mut DROPEFFECT) -> windows::core::Result<()> {
+        // SAFETY: OLE passes a valid pointer; the effect chosen on entering is kept.
+        let current = if effect.is_null() {
+            DROPEFFECT_NONE
+        } else {
+            unsafe { *effect }
+        };
+        set_effect(
+            effect,
+            if current == DROPEFFECT_NONE {
+                DROPEFFECT_NONE
+            } else {
+                DROPEFFECT_COPY
+            },
+        );
+        Ok(())
+    }
+
+    fn DragLeave(&self) -> windows::core::Result<()> {
+        (self.handlers.hover)(false);
+        Ok(())
+    }
+
+    fn Drop(
+        &self,
+        data: Ref<IDataObject>,
+        _keys: MODIFIERKEYS_FLAGS,
+        _pt: &POINTL,
+        effect: *mut DROPEFFECT,
+    ) -> windows::core::Result<()> {
+        (self.handlers.hover)(false);
+        let text = match data.as_ref().and_then(|d| self.content(d)) {
+            Some(Read::Text(t)) => t,
+            Some(Read::Files(f)) => files_text(&f),
+            None => String::new(),
+        };
+        if crate::add::links(&text).is_empty() {
+            set_effect(effect, DROPEFFECT_NONE);
+        } else {
+            set_effect(effect, DROPEFFECT_COPY);
+            (self.handlers.dropped)(text);
+        }
+        Ok(())
+    }
+}
+
+/// Makes the window take dropped links in place of winit's own file drop.
+pub fn install(hwnd: isize, handlers: Handlers) {
+    let target: IDropTarget = Target {
+        handlers: Rc::new(handlers),
+        // SAFETY: a static NUL-terminated name.
+        link_format: u16::try_from(unsafe { RegisterClipboardFormatW(w!("UniformResourceLocatorW")) }).unwrap_or(0),
+    }
+    .into();
+    let hwnd = HWND(hwnd as *mut _);
+    // SAFETY: the handle is our own live window; OLE keeps its own reference to the target.
+    unsafe {
+        let _ = OleInitialize(None);
+        let _ = RevokeDragDrop(hwnd);
+        let _ = RegisterDragDrop(hwnd, &target);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_the_address_of_an_internet_shortcut() {
+        let file = "[InternetShortcut]\r\nIDList=\r\nURL=https://example.com/a.zip\r\n";
+        assert_eq!(url_file_link(file).as_deref(), Some("https://example.com/a.zip"));
+        assert_eq!(url_file_link("[InternetShortcut]\n"), None);
+    }
+
+    #[test]
+    fn takes_links_from_url_and_text_files_only() {
+        let dir = std::env::temp_dir().join(format!("saganak-drop-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let url = dir.join("a.url");
+        let txt = dir.join("list.txt");
+        let bin = dir.join("x.bin");
+        std::fs::write(&url, "[InternetShortcut]\nURL=https://a.test/1\n").unwrap();
+        std::fs::write(&txt, "https://b.test/2\nhttps://b.test/3\n").unwrap();
+        std::fs::write(&bin, "https://c.test/4").unwrap();
+        let paths = vec![url, txt, bin.clone()];
+        assert!(droppable_files(&paths));
+        assert!(!droppable_files(&[bin]));
+        let links = crate::add::links(&files_text(&paths));
+        assert_eq!(links, vec!["https://a.test/1", "https://b.test/2", "https://b.test/3"]);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}

@@ -7,6 +7,7 @@ pub mod autostart;
 pub mod browsers;
 pub mod console;
 pub mod dpi;
+pub mod drop;
 pub mod firefox;
 pub mod network;
 pub mod power;

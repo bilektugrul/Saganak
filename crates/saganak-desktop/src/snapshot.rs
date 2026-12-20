@@ -370,6 +370,9 @@ fn render_schedule(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_scheduling(true);
     save(window, "schedule.png", 1180, 760);
     app.set_scheduling(false);
+    app.set_drop_hover(true);
+    save(window, "drop-overlay.png", 1180, 760);
+    app.set_drop_hover(false);
 }
 
 fn check_layouts(app: &AppWindow, window: &MinimalSoftwareWindow) {

@@ -23,6 +23,7 @@ struct Desktop {
     /// The link last offered or dismissed, so it isn't offered again.
     offered: Option<String>,
     clipboard_timer: Option<slint::Timer>,
+    drop_target: bool,
 }
 
 thread_local! {
@@ -74,11 +75,18 @@ impl Presenter {
         }
         if let Some(hwnd) = crate::os::hwnd(w.window()) {
             crate::os::raise(hwnd);
-            DESKTOP.with_borrow_mut(|d| {
+            let first = DESKTOP.with_borrow_mut(|d| {
                 if d.taskbar.is_none() {
                     d.taskbar = Taskbar::new(hwnd);
                 }
+                !std::mem::replace(&mut d.drop_target, true)
             });
+            #[cfg(windows)]
+            if first {
+                install_drop(&w, hwnd);
+            }
+            #[cfg(not(windows))]
+            let _ = first;
         }
         self.paint_title_bars();
         self.update_taskbar();
@@ -375,4 +383,29 @@ impl Presenter {
             _ => {}
         }
     }
+}
+
+/// Opens the add form with links dropped from other apps, and shows a cover while they hover.
+#[cfg(windows)]
+fn install_drop(w: &crate::AppWindow, hwnd: isize) {
+    let hover = w.as_weak();
+    let dropped = w.as_weak();
+    crate::os::drop::install(
+        hwnd,
+        crate::os::drop::Handlers {
+            hover: Box::new(move |on| {
+                if let Some(w) = hover.upgrade() {
+                    w.set_drop_hover(on);
+                }
+            }),
+            dropped: Box::new(move |text| {
+                let weak = dropped.clone();
+                slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+                    if let Some(w) = weak.upgrade() {
+                        w.invoke_add(text.into());
+                    }
+                });
+            }),
+        },
+    );
 }

@@ -4125,3 +4125,7 @@ msgstr "İnemeyen {} parça ({}) atlanacak. Birleştirmeden sonra bu parçalar e
 msgctxt "InfoRow"
 msgid "Copy"
 msgstr "Kopyala"
+
+msgctxt "AppWindow"
+msgid "Drop links to download them"
+msgstr "İndirmek için bağlantıları bırakın"
