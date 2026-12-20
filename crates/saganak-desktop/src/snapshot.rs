@@ -312,6 +312,11 @@ fn check_list_input(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_snack_action(texts.get("snack_undo", &[]).into());
     app.set_snack_shown(true);
     save(window, "snackbar.png", 1180, 760);
+    app.invoke_restore_focus();
+    for _ in 0..3 {
+        press(window, slint::platform::Key::Tab);
+    }
+    save(window, "focus-ring.png", 1180, 760);
     click(window, 862.0, 720.0, 1);
     assert!(undone.get(), "the snackbar's Undo");
     app.set_snack_shown(false);

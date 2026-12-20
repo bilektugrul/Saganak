@@ -237,6 +237,7 @@ component DownloadCard inherits Rectangle {
             if root.compact && Theme.col-added && root.width > 680px: Column { width: 90px; text: root.item.added; }
             if root.compact && Theme.col-site && root.width > 820px: Column { width: 130px; text: root.item.site; }
             IconButton {
+                tab-stop: false;
                 y: (parent.height - self.height) / 2;
                 tint: Theme.on-surface-variant;
                 icon: root.gone ? Icons.restore-from-trash-o : root.item.file-missing ? Icons.search : root.finished ? Icons.folder-open-o : root.item.recording ? Icons.stop : root.can-pause ? Icons.pause : root.item.status == S.failed ? Icons.refresh : Icons.play-arrow;

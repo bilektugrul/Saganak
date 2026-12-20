@@ -18,16 +18,52 @@ export component StateLayer inherits Rectangle {
     animate background { duration: 120ms; }
 }
 
+/// Makes a control reachable with Tab and pressed with Space or Enter. The ring shows only when Tab brought the
+/// focus, so a mouse click doesn't leave one behind.
+export component KeyFocus inherits FocusScope {
+    in property <length> radius;
+    in property <bool> tab-stop: true;
+    callback pressed();
+    width: 100%;
+    height: 100%;
+    focus-on-click: false;
+    focus-on-tab-navigation: root.tab-stop;
+    property <bool> ring;
+    focus-gained(reason) => { self.ring = reason == FocusReason.tab-navigation; }
+    focus-lost => { self.ring = false; }
+    key-pressed(e) => {
+        if (e.text == " " || e.text == Key.Return) {
+            root.pressed();
+            return EventResult.accept;
+        }
+        EventResult.reject
+    }
+    if root.ring && root.has-focus: Rectangle {
+        border-width: 2px;
+        border-color: Theme.primary;
+        border-radius: root.radius;
+    }
+}
+
 export component IconButton inherits Rectangle {
     in property <image> icon;
     in property <color> tint: Theme.on-surface-variant;
     in property <string> tooltip;
     in property <bool> enabled: true;
+    /// False for buttons inside a list row, so the list stays one Tab stop.
+    in property <bool> tab-stop: true;
     callback clicked();
     width: 48px;
     height: 48px;
     accessible-role: button;
     accessible-label: root.tooltip;
+    accessible-action-default => { root.clicked(); }
+    KeyFocus {
+        enabled: root.enabled;
+        tab-stop: root.tab-stop;
+        radius: 24px;
+        pressed => { root.clicked(); }
+    }
     StateLayer {
         width: 40px;
         height: 40px;
@@ -64,6 +100,11 @@ export component DialogFrame inherits FocusScope {
     callback accept();
     init => { self.focus(); }
     key-pressed(e) => {
+        // Shift+Tab from the frame itself would leave the dialog; go round to its end instead.
+        if (e.text == Key.Backtab && self.has-focus) {
+            end.focus();
+            return EventResult.accept;
+        }
         if (e.text == Key.Escape) {
             root.cancel();
             return EventResult.accept;
@@ -79,6 +120,17 @@ export component DialogFrame inherits FocusScope {
         TouchArea { }
     }
     @children
+    // Tab past the last field lands here and goes back to the frame, so the focus never reaches the window behind.
+    end := FocusScope {
+        width: 0;
+        height: 0;
+        focus-on-click: false;
+        focus-gained(reason) => {
+            if (reason == FocusReason.tab-navigation) {
+                root.focus();
+            }
+        }
+    }
 }
 
 export component Button inherits Rectangle {
@@ -136,6 +188,11 @@ export component Button inherits Rectangle {
             source: root.trailing-icon;
             colorize: root.content;
         }
+    }
+    KeyFocus {
+        enabled: root.enabled;
+        radius: root.border-radius;
+        pressed => { root.clicked(); }
     }
     touch := TouchArea {
         enabled: root.enabled;
@@ -222,6 +279,10 @@ export component FilterChip inherits Rectangle {
             font-weight: Type.medium;
             vertical-alignment: center;
         }
+    }
+    KeyFocus {
+        radius: root.border-radius;
+        pressed => { root.clicked(); }
     }
     touch := TouchArea {
         mouse-cursor: pointer;
