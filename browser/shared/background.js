@@ -1084,6 +1084,15 @@ const VIDEO_SITES = [
   "facebook.com", "fb.watch", "instagram.com", "dailymotion.com", "dai.ly", "reddit.com", "soundcloud.com", "bilibili.com",
   "rumble.com", "kick.com", "streamable.com", "bandcamp.com", "nicovideo.jp", "vk.com", "ok.ru", "bitchute.com", "odysee.com",
   "mixcloud.com", "threads.net", "bsky.app", "pinterest.com", "9gag.com",
+  "douyin.com", "xiaohongshu.com", "xhslink.com", "kuaishou.com", "likee.video", "snapchat.com", "tumblr.com",
+  "weibo.com", "weibo.cn", "linkedin.com", "imgur.com", "flickr.com", "coub.com", "truthsocial.com", "gettr.com",
+  "parler.com", "substack.com", "patreon.com", "loom.com", "sooplive.co.kr", "afreecatv.com", "bigo.tv", "17.live",
+  "weverse.io", "floatplane.com", "dropout.tv", "rokfin.com", "curiositystream.com", "puhutv.com", "trtcocuk.net.tr",
+  "trtworld.com", "bbc.co.uk", "bbc.com", "itv.com", "ardmediathek.de", "zdf.de", "arte.tv", "france.tv", "nrk.no",
+  "areena.yle.fi", "dr.dk", "tv2.dk", "tver.jp", "abema.tv", "nhk.or.jp", "cnn.com", "nbcnews.com", "abcnews.go.com",
+  "espn.com", "ted.com", "imdb.com", "9now.com.au", "iq.com", "iqiyi.com", "youku.com", "wetv.vip", "viu.com",
+  "tv.naver.com", "tv.kakao.com", "hotstar.com", "sonyliv.com", "mxplayer.in", "wistia.com", "archive.org",
+  "dropbox.com", "disk.yandex.ru", "disk.yandex.com", "rutube.ru", "dzen.ru", "vkvideo.ru", "live.vkplay.ru",
 ];
 const OFFER_TTL = 5 * 60 * 1000;
 const offers = new Map();
