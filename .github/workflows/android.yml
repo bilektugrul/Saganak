@@ -13,6 +13,7 @@ env:
 
 jobs:
   android:
+    if: github.event_name != 'release' || !startsWith(github.event.release.tag_name, 'ext-')
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
