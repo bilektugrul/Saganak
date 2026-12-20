@@ -41,6 +41,10 @@
         {
           "version": "0.4.0",
           "update_link": "https://github.com/bilektugrul/Saganak/releases/download/ext-v0.4.0/saganak-0.4.0.xpi"
+        },
+        {
+          "version": "0.4.1",
+          "update_link": "https://github.com/bilektugrul/Saganak/releases/download/ext-v0.4.1/saganak-0.4.1.xpi"
         }
       ]
     }
