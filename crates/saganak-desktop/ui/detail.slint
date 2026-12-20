@@ -704,7 +704,7 @@ export component DetailPane inherits Rectangle {
             height: 64px;
             padding-left: 4px;
             padding-right: 8px;
-            IconButton { y: 8px; icon: Icons.arrow-back; tooltip: @tr("Back"); clicked => { DetailState.close(); } }
+            IconButton { y: (64px - self.height) / 2; icon: Icons.arrow-back; tooltip: @tr("Back"); clicked => { DetailState.close(); } }
             Text {
                 horizontal-stretch: 1;
                 text: @tr("Details");
@@ -712,8 +712,8 @@ export component DetailPane inherits Rectangle {
                 font-size: Type.title-large;
                 vertical-alignment: center;
             }
-            if DetailState.found: IconButton { y: 8px; icon: Icons.content-copy-o; tooltip: @tr("Copy link"); clicked => { DetailState.act("copy"); } }
-            if DetailState.found: IconButton { y: 8px; icon: Icons.delete; tooltip: @tr("Delete"); clicked => { DetailState.act("delete"); } }
+            if DetailState.found: IconButton { y: (64px - self.height) / 2; icon: Icons.content-copy-o; tooltip: @tr("Copy link"); clicked => { DetailState.act("copy"); } }
+            if DetailState.found: IconButton { y: (64px - self.height) / 2; icon: Icons.delete; tooltip: @tr("Delete"); clicked => { DetailState.act("delete"); } }
         }
         if !DetailState.found: Text {
             text: @tr("Download not found.");

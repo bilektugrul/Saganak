@@ -1,4 +1,4 @@
-import { Theme, Type } from "theme.slint";
+import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
 
 export component Icon inherits Image {
@@ -53,21 +53,21 @@ export component IconButton inherits Rectangle {
     /// False for buttons inside a list row, so the list stays one Tab stop.
     in property <bool> tab-stop: true;
     callback clicked();
-    width: 48px;
-    height: 48px;
+    width: Metrics.icon-button;
+    height: Metrics.icon-button;
     accessible-role: button;
     accessible-label: root.tooltip;
     accessible-action-default => { root.clicked(); }
     KeyFocus {
         enabled: root.enabled;
         tab-stop: root.tab-stop;
-        radius: 24px;
+        radius: Metrics.icon-button / 2;
         pressed => { root.clicked(); }
     }
     StateLayer {
-        width: 40px;
-        height: 40px;
-        border-radius: 20px;
+        width: Metrics.icon-state;
+        height: Metrics.icon-state;
+        border-radius: Metrics.icon-state / 2;
         hovered: touch.has-hover && root.enabled;
         pressed: touch.pressed && root.enabled;
         tint: root.tint;
@@ -147,9 +147,9 @@ export component Button inherits Rectangle {
         : root.kind == ButtonKind.danger ? Theme.on-error
         : root.kind == ButtonKind.tonal ? Theme.on-secondary-container
         : Theme.primary;
-    height: 40px;
+    height: Metrics.button-h;
     min-width: 48px;
-    border-radius: 20px;
+    border-radius: Metrics.button-h / 2;
     background: root.kind == ButtonKind.filled ? (root.enabled ? Theme.primary : Theme.on-surface.with-alpha(0.12))
         : root.kind == ButtonKind.tonal ? (root.enabled ? Theme.secondary-container : Theme.on-surface.with-alpha(0.12))
         : root.kind == ButtonKind.danger ? (root.enabled ? Theme.error : Theme.on-surface.with-alpha(0.12))
@@ -407,7 +407,7 @@ export component ContextMenu inherits PopupWindow {
             padding-bottom: 8px;
             // An entry without text is left out, so a menu can drop entries that don't apply.
             for e in root.entries: Rectangle {
-                height: e.separator ? 17px : e.text == "" ? 0 : 48px;
+                height: e.separator ? 17px : e.text == "" ? 0 : Metrics.menu-item;
                 if e.separator: Divider {
                     y: 8px;
                     background: Theme.outline-variant;
@@ -611,8 +611,8 @@ export component TextField inherits Rectangle {
     box := Rectangle {
         y: 0;
         height: root.height - (root.supporting != "" ? 20px : 0);
-        min-height: max(56px, input.preferred-height + 32px);
-        preferred-height: max(56px, input.preferred-height + 32px);
+        min-height: max(Metrics.field-h, input.preferred-height + Metrics.field-pad);
+        preferred-height: max(Metrics.field-h, input.preferred-height + Metrics.field-pad);
         border-radius: 4px;
         border-width: root.has-focus ? 2px : 1px;
         border-color: !root.enabled ? Theme.on-surface.with-alpha(0.12)
@@ -725,7 +725,7 @@ export component CheckRow inherits Rectangle {
     callback toggled(bool);
     /// Shift was held for the last click, to tick a range.
     out property <bool> shift;
-    height: 40px;
+    height: Metrics.check-h;
     min-width: row.preferred-width;
     preferred-width: row.preferred-width;
     accessible-role: checkbox;

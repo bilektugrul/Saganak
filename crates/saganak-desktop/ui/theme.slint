@@ -64,3 +64,14 @@ export global Type {
     out property <int> medium: 500;
     out property <int> semibold: 600;
 }
+
+/// Control sizes, smaller with the Compact density.
+export global Metrics {
+    out property <length> icon-button: Theme.compact ? 36px : 48px;
+    out property <length> icon-state: Theme.compact ? 32px : 40px;
+    out property <length> button-h: Theme.compact ? 32px : 40px;
+    out property <length> field-h: Theme.compact ? 40px : 56px;
+    out property <length> field-pad: Theme.compact ? 20px : 32px;
+    out property <length> menu-item: Theme.compact ? 32px : 48px;
+    out property <length> check-h: Theme.compact ? 32px : 40px;
+}

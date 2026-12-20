@@ -351,6 +351,9 @@ fn check_layouts(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_details_open(false);
     save(window, "layout-no-details.png", 1180, 760);
     app.set_details_open(true);
+    app.global::<crate::Theme>().set_compact(true);
+    save(window, "layout-compact.png", 1180, 760);
+    app.global::<crate::Theme>().set_compact(false);
     window.set_size(slint::PhysicalSize::new(900, 760));
     app.set_detail_stacked(false);
     save(window, "layout-narrow.png", 900, 760);
