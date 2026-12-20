@@ -363,6 +363,13 @@ export component SearchField inherits Rectangle {
     in property <bool> navigable;
     callback edited(string);
     callback released();
+    // ↑ and ↓ while `navigable`, and Enter.
+    callback moved(int);
+    callback chosen();
+    public function focus-input() {
+        input.focus();
+        input.select-all();
+    }
     height: 40px;
     border-radius: 20px;
     background: Theme.surface-container-high;
@@ -372,7 +379,14 @@ export component SearchField inherits Rectangle {
         focus-on-click: false;
         focus-on-tab-navigation: false;
         capture-key-pressed(e) => {
-            if (!root.navigable || e.text != Key.Escape) {
+            if (!root.navigable) {
+                return reject;
+            }
+            if (e.text == Key.DownArrow || e.text == Key.UpArrow) {
+                root.moved(e.text == Key.DownArrow ? 1 : -1);
+                return accept;
+            }
+            if (e.text != Key.Escape) {
                 return reject;
             }
             if (root.text != "") {
@@ -400,6 +414,7 @@ export component SearchField inherits Rectangle {
                     font-size: Type.body-medium;
                     single-line: true;
                     edited => { root.edited(self.text); }
+                    accepted => { root.chosen(); }
                 }
                 if root.text == "": Text {
                     width: 100%;

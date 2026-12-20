@@ -251,8 +251,12 @@ export component AppWindow inherits Window {
             if (e.modifiers.control && (e.text == "v" || e.text == "V")) { root.paste-shortcut(); return accept; }
             if (e.modifiers.control && (e.text == "a" || e.text == "A")) { root.select-all(); return accept; }
             if (e.modifiers.control && (e.text == "f" || e.text == "F")) {
-                root.section = 0;
-                pane.focus-search();
+                if (root.section == 3) {
+                    SettingsState.search-focus += 1;
+                } else {
+                    root.section = 0;
+                    pane.focus-search();
+                }
                 return accept;
             }
             if (e.text == Key.Delete && root.selected-count > 0) { root.selection-action("delete"); return accept; }

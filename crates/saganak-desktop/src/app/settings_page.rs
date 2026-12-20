@@ -572,6 +572,7 @@ impl Presenter {
         st.set_search_results(ModelRc::new(VecModel::from(found)));
         st.set_search_fuzzy(fuzzy);
         st.set_search_opened("".into());
+        st.set_search_current(-1);
     }
 
     pub(super) fn test_connection(self: &Rc<Self>) {

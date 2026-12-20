@@ -1299,6 +1299,7 @@ fn render_settings_search(app: &AppWindow, window: &MinimalSoftwareWindow) {
         st.set_search_results(ModelRc::new(VecModel::from(found)));
         save(window, name, 1180, 760);
     }
+    check_search_keys(app, window, &entries, &pages);
     st.set_search_fuzzy(false);
     st.set_search_text("".into());
     st.set_search_results(ModelRc::new(VecModel::from(Vec::<crate::SearchHit>::new())));
@@ -1338,4 +1339,37 @@ fn render_ytdlp_settings(st: &crate::SettingsState<'_>, window: &MinimalSoftware
     st.set_ytdlp_downgrade(slint::SharedString::new());
     st.set_ytdlp_pinned(slint::SharedString::new());
     st.set_ytdlp_advanced(false);
+}
+
+/// ↓ moves through the results and Enter opens the one it's on; Escape clears the box.
+fn check_search_keys(
+    app: &AppWindow,
+    window: &MinimalSoftwareWindow,
+    entries: &[crate::SearchEntry],
+    pages: &[slint::SharedString],
+) {
+    use slint::platform::{Key, WindowEvent};
+    let st = app.global::<crate::SettingsState>();
+    let (found, _) = crate::app::settings_search::search("dns", entries, pages);
+    let second = found[1].clone();
+    st.set_search_text("dns".into());
+    st.set_search_current(-1);
+    st.set_search_results(ModelRc::new(VecModel::from(found)));
+    st.set_search_focus(st.get_search_focus() + 1);
+    settle(window, 50);
+    let press = |key: Key| {
+        let text: slint::SharedString = key.into();
+        window.dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+        window.dispatch_event(WindowEvent::KeyReleased { text });
+        settle(window, 50);
+    };
+    press(Key::DownArrow);
+    press(Key::DownArrow);
+    assert_eq!(st.get_search_current(), 1);
+    press(Key::Return);
+    settle(window, 200);
+    assert_eq!(st.get_category(), second.category);
+    assert_eq!(st.get_search_text(), "dns");
+    press(Key::Escape);
+    assert_eq!(st.get_search_text(), "");
 }

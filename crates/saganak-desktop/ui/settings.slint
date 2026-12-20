@@ -199,6 +199,10 @@ export global SettingsState {
     in property <bool> search-fuzzy;
     // The result last opened, as "category/title", shown selected while the results stay.
     in-out property <string> search-opened;
+    // The result ↑ and ↓ are on, -1 for none.
+    in-out property <int> search-current: -1;
+    // Raised to move the keyboard to the search box.
+    in-out property <int> search-focus;
     callback search(string, [SearchEntry], [string]);
     callback change-location();
     callback default-location();
@@ -2161,6 +2165,16 @@ export component SettingsPane inherits Rectangle {
     changed shown => {
         flick.scroll-to({ x: 0px, y: 0px }, ScrollBehavior.instant);
     }
+    property <int> focus-asked: SettingsState.search-focus;
+    changed focus-asked => {
+        search-box.focus-input();
+    }
+    function open-result(i: int) {
+        let r = SettingsState.search-results[i];
+        SettingsState.search-current = i;
+        SettingsState.search-opened = r.category + "/" + r.anchor + "/" + r.before + r.hit + r.after;
+        SettingsJump.open(r.category, r.anchor, r.reveal);
+    }
     property <int> found: SettingsJump.found;
     changed found => {
         flick.scroll-to({ x: 0px, y: max(0px, SettingsJump.found-y - flick.absolute-position.y - flick.content-y - 16px) }, ScrollBehavior.smooth);
@@ -2247,7 +2261,7 @@ export component SettingsPane inherits Rectangle {
                 padding-left: 12px;
                 padding-right: 12px;
                 padding-bottom: 12px;
-                SearchField {
+                search-box := SearchField {
                     placeholder: @tr("Search settings");
                     text <=> SettingsState.search-text;
                     navigable: true;
@@ -2255,10 +2269,24 @@ export component SettingsPane inherits Rectangle {
                         SettingsState.search(t, SettingsIndex.entries, root.pages);
                     }
                     released => { root.leave-search(); }
+                    moved(d) => {
+                        let last = SettingsState.search-results.length - 1;
+                        SettingsState.search-current = max(0, min(last, SettingsState.search-current + d));
+                    }
+                    chosen => {
+                        if (SettingsState.search-results.length > 0) {
+                            root.open-result(max(0, SettingsState.search-current));
+                        }
+                    }
                 }
             }
             if SettingsState.search-text != "": Flickable {
                 vertical-stretch: 1;
+                // Rows are about 62 px; keeps the result ↑ and ↓ are on near the middle.
+                property <int> current: SettingsState.search-current;
+                changed current => {
+                    self.scroll-to({ x: 0px, y: max(0px, 28px + self.current * 62px - self.height / 2) }, ScrollBehavior.instant);
+                }
                 content-height: results.preferred-height;
                 results := VerticalLayout {
                     x: 0;
@@ -2276,18 +2304,15 @@ export component SettingsPane inherits Rectangle {
                             vertical-alignment: center;
                         }
                     }
-                    for r in SettingsState.search-results: SearchResultItem {
+                    for r[i] in SettingsState.search-results: SearchResultItem {
                         before: r.before;
                         hit: r.hit;
                         after: r.after;
                         place: r.page ? @tr("Settings page") : root.place(r.category);
                         snippet: r.snippet;
                         icon: root.icon(r.category);
-                        selected: SettingsState.search-opened == r.category + "/" + r.anchor + "/" + r.before + r.hit + r.after;
-                        clicked => {
-                            SettingsState.search-opened = r.category + "/" + r.anchor + "/" + r.before + r.hit + r.after;
-                            SettingsJump.open(r.category, r.anchor, r.reveal);
-                        }
+                        selected: SettingsState.search-current == i || SettingsState.search-opened == r.category + "/" + r.anchor + "/" + r.before + r.hit + r.after;
+                        clicked => { root.open-result(i); }
                     }
                     if SettingsState.search-results.length == 0: VerticalLayout {
                         padding: 16px;
