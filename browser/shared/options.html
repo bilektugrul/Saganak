@@ -45,6 +45,20 @@
       <option value="inner" data-i18n="optInner"></option>
     </select>
   </label>
+  <label><span data-i18n="optSize"></span>
+    <select id="overlaySize">
+      <option value="small" data-i18n="optSizeSmall"></option>
+      <option value="normal" data-i18n="optSizeNormal"></option>
+      <option value="large" data-i18n="optSizeLarge"></option>
+      <option value="custom" data-i18n="optSizeCustom"></option>
+    </select>
+  </label>
+  <div id="customSize" class="custom-size">
+    <label><span data-i18n="optScale"></span>
+      <input id="overlayScale" type="range" min="60" max="160" step="5"> <output id="scaleValue"></output>
+    </label>
+    <label class="row"><input id="overlayLabel" type="checkbox"> <span data-i18n="optLabel"></span></label>
+  </div>
   <label class="row"><input id="overlayBadge" type="checkbox"> <span data-i18n="optBadge"></span></label>
   <label class="row"><input id="overlayHideFullscreen" type="checkbox"> <span data-i18n="optHideFullscreen"></span></label>
   <div class="field">

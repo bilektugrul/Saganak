@@ -355,7 +355,8 @@
     :host { all: initial; }
     .box {
       position: fixed;
-      transform: translateX(-100%);
+      transform: translateX(-100%) scale(var(--scale, 1));
+      transform-origin: top right;
       pointer-events: auto;
       font: 500 13px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       color: #eef1f8;
@@ -485,7 +486,7 @@
   };
 
   const overlay = {
-    on: false, outer: true, badge: true, hideFullscreen: false, blocked: [],
+    on: false, outer: true, badge: true, hideFullscreen: false, blocked: [], scale: 1, label: true,
     host: null, root: null, boxes: new Map(), hidden: new WeakSet(), timer: 0, frame: 0, open: null,
   };
   const SITE = location.hostname.replace(/^www\./, "");
@@ -494,9 +495,26 @@
     const s = settings || {};
     overlay.outer = s.overlayPosition !== "inner";
     overlay.badge = s.overlayBadge !== false;
+    const size = OVERLAY_SIZES[s.overlaySize];
+    overlay.scale = size ? size.scale : Math.min(160, Math.max(60, Number(s.overlayScale) || 100)) / 100;
+    overlay.label = size ? size.label : s.overlayLabel !== false;
+    if (overlay.root) for (const box of overlay.boxes.values()) sizeBox(box);
     overlay.hideFullscreen = !!s.overlayHideFullscreen;
     overlay.blocked = Array.isArray(s.overlayBlocked) ? s.overlayBlocked : [];
     scheduleOverlay();
+  }
+
+  /** The button sizes the settings offer; any other value means the custom size. */
+  const OVERLAY_SIZES = {
+    small: { scale: 0.85, label: false },
+    normal: { scale: 1, label: true },
+    large: { scale: 1.2, label: true },
+  };
+
+  function sizeBox(box) {
+    box.el.style.setProperty("--scale", String(overlay.scale));
+    box.text.hidden = !overlay.label;
+    box.main.title = overlay.label ? "" : box.text.textContent;
   }
 
   function siteBlocked() {
@@ -707,6 +725,7 @@
   function labelBox(box) {
     if (box.busy) return;
     box.text.textContent = mainLabel(box);
+    if (!overlay.label) box.main.title = box.text.textContent;
     const best = bestRow(box.options);
     box.badge.hidden = !overlay.badge || (box.options && !best);
     box.badge.classList.toggle("loading", !box.options);
@@ -944,7 +963,7 @@
     const above = bar.top - 14;
     const up = below < 320 && above > below;
     box.el.classList.toggle("up", up);
-    box.menu.style.maxHeight = `${Math.max(160, Math.min(560, up ? above : below))}px`;
+    box.menu.style.maxHeight = `${Math.max(160, Math.min(560, up ? above : below)) / overlay.scale}px`;
   }
 
   async function openMenu(box) {
@@ -1075,6 +1094,7 @@
       let box = overlay.boxes.get(el);
       if (!box) {
         box = overlayBox();
+        sizeBox(box);
         overlay.boxes.set(el, box);
         overlay.root.append(box.el);
       }
@@ -1088,7 +1108,7 @@
       labelBox(box);
       const offset = Object.assign({ x: 0, y: 0 }, box.offset);
       // Outside, the button sits just above the item's top edge; if there's no room above it goes inside.
-      const height = 34;
+      const height = 34 * overlay.scale;
       const outside = overlay.outer && rect.top - height - 6 >= 0;
       const top = (outside ? rect.top - height - 6 : Math.max(rect.top, 0) + 8) + offset.y;
       const left = Math.min(rect.right, innerWidth) - (outside ? 0 : 8) + offset.x;

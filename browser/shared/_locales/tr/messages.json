@@ -436,6 +436,27 @@
   "optHideFullscreen": {
     "message": "Tam ekranda düğmeyi gizle"
   },
+  "optSize": {
+    "message": "Düğme boyutu"
+  },
+  "optSizeSmall": {
+    "message": "Küçük (yalnızca simge)"
+  },
+  "optSizeNormal": {
+    "message": "Normal"
+  },
+  "optSizeLarge": {
+    "message": "Büyük"
+  },
+  "optSizeCustom": {
+    "message": "Özel"
+  },
+  "optScale": {
+    "message": "Boyut"
+  },
+  "optLabel": {
+    "message": "Düğmede yazıyı göster"
+  },
   "optBadge": {
     "message": "Düğmede kaliteyi göster"
   },

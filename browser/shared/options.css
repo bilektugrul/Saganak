@@ -41,3 +41,7 @@ input[type="number"], input[type="text"], select { width: 220px; }
 .chips li.muted { border: 0; padding: 0; }
 .chips button { border: 0; background: transparent; font: inherit; cursor: pointer; padding: 0 6px; border-radius: 999px; color: inherit; }
 .chips button:hover { background: var(--outline); }
+
+.custom-size { margin-left: 16px; }
+.custom-size[hidden] { display: none; }
+input[type="range"] { width: 180px; vertical-align: middle; }

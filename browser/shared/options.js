@@ -39,6 +39,12 @@ function show(settings) {
     if (el.type === "checkbox") el.checked = settings[key];
     else el.value = String(settings[key]);
   }
+  showSize();
+}
+
+function showSize() {
+  $("customSize").hidden = $("overlaySize").value !== "custom";
+  $("scaleValue").textContent = `${$("overlayScale").value}%`;
 }
 
 function read() {
@@ -68,6 +74,8 @@ async function save() {
   }
   show(await loadSettings());
   for (const key of FIELDS) $(key).addEventListener("change", save);
+  $("overlaySize").addEventListener("change", showSize);
+  $("overlayScale").addEventListener("input", showSize);
   $("phoneTest").onclick = async () => {
     $("phoneResult").textContent = i18n("optTesting");
     const res = await browser.runtime.sendMessage({ type: "phone-ping", settings: read() });

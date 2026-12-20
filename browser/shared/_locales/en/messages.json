@@ -436,6 +436,27 @@
   "optHideFullscreen": {
     "message": "Hide the button in full screen"
   },
+  "optSize": {
+    "message": "Button size"
+  },
+  "optSizeSmall": {
+    "message": "Small (icon only)"
+  },
+  "optSizeNormal": {
+    "message": "Normal"
+  },
+  "optSizeLarge": {
+    "message": "Large"
+  },
+  "optSizeCustom": {
+    "message": "Custom"
+  },
+  "optScale": {
+    "message": "Size"
+  },
+  "optLabel": {
+    "message": "Show the text on the button"
+  },
   "optBadge": {
     "message": "Show the quality on the button"
   },
