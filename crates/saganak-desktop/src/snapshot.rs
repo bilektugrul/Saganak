@@ -276,6 +276,7 @@ fn check_list_input(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let log = Rc::clone(&clicks);
     app.on_row_activated(move |_| log.borrow_mut().push("open".into()));
     app.set_selected_count(0);
+    window.set_size(slint::PhysicalSize::new(1180, 760));
     settle(window, 50);
     click(window, 300.0, 250.0, 1);
     click(window, 300.0, 250.0, 2);
@@ -332,12 +333,6 @@ fn check_list_input(app: &AppWindow, window: &MinimalSoftwareWindow) {
     click(window, 862.0, 720.0, 1);
     assert!(undone.get(), "the snackbar's Undo");
     app.set_snack_shown(false);
-    app.set_list_width(380.0);
-    save(window, "layout-split.png", 1180, 760);
-    app.set_list_width(0.0);
-    app.set_details_open(false);
-    save(window, "layout-no-details.png", 1180, 760);
-    app.set_details_open(true);
     let rows = app.get_rows();
     if let Some(mut first) = rows.row_data(0) {
         first.focused = true;
@@ -346,6 +341,23 @@ fn check_list_input(app: &AppWindow, window: &MinimalSoftwareWindow) {
         first.focused = false;
         rows.set_row_data(0, first);
     }
+}
+
+/// The splitter, a hidden detail pane and the narrow window where the details take the list's place.
+fn check_layouts(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    app.set_list_width(380.0);
+    save(window, "layout-split.png", 1180, 760);
+    app.set_list_width(0.0);
+    app.set_details_open(false);
+    save(window, "layout-no-details.png", 1180, 760);
+    app.set_details_open(true);
+    window.set_size(slint::PhysicalSize::new(900, 760));
+    app.set_detail_stacked(false);
+    save(window, "layout-narrow.png", 900, 760);
+    app.set_detail_stacked(true);
+    save(window, "layout-narrow-details.png", 900, 760);
+    app.set_detail_stacked(false);
+    window.set_size(slint::PhysicalSize::new(1180, 760));
 }
 
 fn right_click(window: &MinimalSoftwareWindow, x: f32, y: f32) {
@@ -508,6 +520,7 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_section(0);
     settle(window, 50);
     check_list_input(app, window);
+    check_layouts(app, window);
     settle(window, 50);
     calls.borrow_mut().clear();
     app.set_selected_count(0);

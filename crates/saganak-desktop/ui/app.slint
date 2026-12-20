@@ -159,6 +159,9 @@ export component AppWindow inherits Window {
     callback detail-page-changed();
     changed detail-page => { root.detail-page-changed(); }
     changed selected-id => {
+        if (root.selected-id < 0) {
+            root.detail-stacked = false;
+        }
         root.detail-page = 0;
         DetailState.parts-open = false;
         root.selected-changed();
@@ -196,6 +199,11 @@ export component AppWindow inherits Window {
     /// The list's width set with the splitter; 0 lets it follow the window.
     in-out property <length> list-width: 0;
     in-out property <bool> details-open: true;
+    /// In a narrow window the details take the list's place once a download is opened, until Back.
+    in-out property <bool> detail-stacked;
+    property <bool> narrow: root.width < 1000px;
+    property <bool> stacked: root.narrow && root.detail-stacked && (root.selected-id >= 0 || root.summary.count > 1);
+    property <bool> show-details: root.narrow ? root.stacked : root.details-open;
     callback layout-changed();
     in property <string> snack-text;
     in property <string> snack-action;
@@ -370,7 +378,8 @@ export component AppWindow inherits Window {
                 width: parent.width;
                 height: parent.height;
                 pane := DownloadsPane {
-                    width: !root.details-open ? root.width - 88px
+                    visible: !root.stacked;
+                    width: root.stacked ? 0 : root.narrow || !root.details-open ? root.width - 88px
                         : root.list-width > 0 ? clamp(root.list-width, 360px, max(360px, root.width - 88px - 360px))
                         : max(460px, min(root.width - 88px - 640px, (root.width - 88px) * 0.6));
                     rows: root.rows;
@@ -389,7 +398,10 @@ export component AppWindow inherits Window {
                     update-progress: root.update-progress;
                     update-install => { root.update-install(); }
                     update-later => { root.update-later(); }
-                    open-detail(id) => { root.selected-id = id; }
+                    open-detail(id) => {
+                        root.selected-id = id;
+                        root.detail-stacked = true;
+                    }
                     toggle-select(id) => { root.toggle-select(id); }
                     row-clicked(id, ctrl, shift) => { root.row-clicked(id, ctrl, shift); }
                     list-step(kind, page, shift, ctrl) => { root.list-step(kind, page, shift, ctrl); }
@@ -401,6 +413,7 @@ export component AppWindow inherits Window {
                     row-menu(id, action) => {
                         if (action == "details") {
                             root.selected-id = id;
+                            root.detail-stacked = true;
                         } else {
                             root.row-menu(id, action);
                         }
@@ -427,7 +440,7 @@ export component AppWindow inherits Window {
                     clipboard-ignore => { root.clipboard-ignore(); }
                     empty-deleted => { root.empty-deleted(); }
                 }
-                if root.details-open: Rectangle {
+                if root.show-details && !root.narrow: Rectangle {
                     width: 1px;
                     background: splitter.has-hover || splitter.pressed ? Theme.primary : Theme.outline-variant.with-alpha(0.5);
                     splitter := TouchArea {
@@ -455,29 +468,29 @@ export component AppWindow inherits Window {
                         }
                     }
                 }
-                if root.details-open && root.summary.count > 1: SelectionSummaryPane {
+                if root.show-details && root.summary.count > 1: SelectionSummaryPane {
                     horizontal-stretch: 1;
                     max-width: 100000px;
                     max-height: 100000px;
                     summary: root.summary;
                     action(a) => { root.selection-action(a); }
                 }
-                if root.details-open && root.summary.count <= 1 && root.selected-id >= 0 && root.detail-page == 0: DetailPane {
+                if root.show-details && root.summary.count <= 1 && root.selected-id >= 0 && root.detail-page == 0: DetailPane {
                     horizontal-stretch: 1;
                     max-width: 100000px;
                     max-height: 100000px;
                 }
-                if root.details-open && root.summary.count <= 1 && root.selected-id >= 0 && root.detail-page == 1: StreamPane {
+                if root.show-details && root.summary.count <= 1 && root.selected-id >= 0 && root.detail-page == 1: StreamPane {
                     horizontal-stretch: 1;
                     max-width: 100000px;
                     max-height: 100000px;
                 }
-                if root.details-open && root.summary.count <= 1 && root.selected-id >= 0 && root.detail-page == 2: SourcesPane {
+                if root.show-details && root.summary.count <= 1 && root.selected-id >= 0 && root.detail-page == 2: SourcesPane {
                     horizontal-stretch: 1;
                     max-width: 100000px;
                     max-height: 100000px;
                 }
-                if root.details-open && root.summary.count <= 1 && root.selected-id < 0: Rectangle {
+                if root.show-details && root.summary.count <= 1 && root.selected-id < 0: Rectangle {
                     horizontal-stretch: 1;
                     max-width: 100000px;
                     max-height: 100000px;
