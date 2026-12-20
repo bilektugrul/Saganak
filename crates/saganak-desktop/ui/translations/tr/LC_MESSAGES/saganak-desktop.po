@@ -4141,3 +4141,26 @@ msgstr "Ana kuyruk"
 msgctxt "DownloadsPane"
 msgid "Move to queue"
 msgstr "Kuyruğa taşı"
+
+msgctxt "AppWindow"
+msgid "Quit Sağanak?"
+msgstr "Sağanak'tan çıkılsın mı?"
+
+msgctxt "AppWindow"
+msgid "Quit anyway"
+msgstr "Yine de çık"
+
+msgctxt "AppWindow"
+msgid "{n} running download can't resume and will start over next time."
+msgid_plural "{n} running downloads can't resume and will start over next time."
+msgstr[0] "Çalışan {n} indirme kaldığı yerden devam edemez; bir dahaki sefere baştan başlar."
+msgstr[1] "Çalışan {n} indirme kaldığı yerden devam edemez; bir dahaki sefere baştan başlar."
+
+
+msgctxt "General"
+msgid "Close button hides to the tray"
+msgstr "Kapat düğmesi tepsiye küçültür"
+
+msgctxt "General"
+msgid "Sağanak keeps downloading in the tray when its window is closed; turn off to quit instead"
+msgstr "Pencere kapatılınca Sağanak tepside indirmeye devam eder; kapatırsanız çıkar"

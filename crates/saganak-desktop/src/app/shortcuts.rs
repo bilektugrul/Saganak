@@ -110,10 +110,7 @@ impl Presenter {
                 self.service.update_settings(|s| s.ui_scale = zoom(s.ui_scale, step));
             }
             "hide" => later(|p| p.hide_window()),
-            "quit" => {
-                crate::os::tray::remove();
-                let _ = slint::quit_event_loop();
-            }
+            "quit" => self.quit_requested(),
             _ => {}
         }
     }

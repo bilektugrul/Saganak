@@ -110,6 +110,7 @@ pub fn reset(category: i32, mut s: Settings) -> Settings {
             s.language = d.language;
             s.clipboard_detection = d.clipboard_detection;
             s.check_updates = d.check_updates;
+            s.close_to_tray = d.close_to_tray;
         }
         cat::APPEARANCE => {
             s.theme_mode = d.theme_mode;
@@ -211,6 +212,7 @@ fn set_bool(s: &mut Settings, key: &str, v: bool) {
         "recycle" => s.recycle_deleted = v,
         "keep-deleted" => s.keep_deleted = v,
         "clipboard" => s.clipboard_detection = v,
+        "close-to-tray" => s.close_to_tray = v,
         "remote-control" => {
             s.remote_control = v;
             if v && s.remote_code.is_empty() {
@@ -435,8 +437,14 @@ pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location
     st.set_extension_offer(s.extension_offer_at_start);
     st.set_conflict(i32::from(s.conflict_policy == ConflictPolicy::Overwrite));
     st.set_notify_each(s.notify_per_download);
+    fill_app(st, s);
+}
+
+/// The window, tray and About values.
+fn fill_app(st: &SettingsState<'_>, s: &Settings) {
     st.set_version(env!("CARGO_PKG_VERSION").into());
     st.set_platform(crate::platform::DesktopPlatform::NAME.into());
+    st.set_close_to_tray(s.close_to_tray);
     if st.get_libraries().row_count() == 0 {
         st.set_libraries(ModelRc::new(VecModel::from(libraries())));
     }
@@ -446,8 +454,6 @@ pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location
 fn apply_language(s: &Settings) {
     let language = crate::language(s);
     let _ = slint::select_bundled_translation(&language);
-    let t = saganak_i18n::Texts::new(&language);
-    crate::os::tray::set_labels("SaÄŸanak", &t.get("tray_show", &[]), &t.get("tray_quit", &[]));
 }
 
 #[derive(serde::Deserialize)]

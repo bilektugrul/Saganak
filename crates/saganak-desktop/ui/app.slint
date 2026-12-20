@@ -285,6 +285,9 @@ export component AppWindow inherits Window {
     in-out property <int> restart-count;
     in property <string> restart-lost;
     in-out property <bool> pause-confirm;
+    /// Running downloads that would start over if the app quit now; asks before quitting.
+    in-out property <int> quit-confirm;
+    callback quit-confirmed();
     in property <int> pause-confirm-count;
     in property <string> pause-confirm-lost;
     in property <bool> delete-keeps;
@@ -322,7 +325,7 @@ export component AppWindow inherits Window {
     out property <bool> modal-open: root.adding || root.refreshing || root.editing-mirrors || root.ending > 0
         || root.limiting || root.checking || root.scheduling || root.delete-count > 0 || root.purge-count > 0
         || root.empty-count > 0 || root.restart-count > 0 || root.pause-confirm || CollectorState.open
-        || DiagnoseState.open || ExtensionState.open || root.section-modal;
+        || DiagnoseState.open || ExtensionState.open || root.section-modal || root.quit-confirm > 0;
     property <bool> section-modal: SettingsState.editing-queue || SettingsState.deleting-queue || SettingsState.confirm-reset
         || SettingsState.showing-libraries || SettingsState.editing-agent || SettingsState.editing-rule
         || StatsState.picking || StatsState.confirm-clear || LogState.confirm-clear || StreamState.confirm-merge;
@@ -766,6 +769,23 @@ export component AppWindow inherits Window {
             text: root.pause-confirm-count == 1
                 ? @tr("This server does not support resuming. If you stop, the {} downloaded so far is lost and the download starts over later.", root.pause-confirm-lost)
                 : @tr("The servers of these {} downloads do not support resuming. If you stop, the {} downloaded so far is lost and the downloads start over later.", root.pause-confirm-count, root.pause-confirm-lost);
+            wrap: word-wrap;
+            color: Theme.on-surface-variant;
+            font-size: Type.body-medium;
+        }
+    }
+    if root.quit-confirm > 0: Dialog {
+        icon: Icons.sync-disabled-o;
+        title: @tr("Quit Sağanak?");
+        confirm-text: @tr("Quit anyway");
+        dismiss-text: @tr("Keep downloading");
+        confirm => {
+            root.quit-confirm = 0;
+            root.quit-confirmed();
+        }
+        dismiss => { root.quit-confirm = 0; }
+        Text {
+            text: @tr("{n} running download can't resume and will start over next time." | "{n} running downloads can't resume and will start over next time." % root.quit-confirm);
             wrap: word-wrap;
             color: Theme.on-surface-variant;
             font-size: Type.body-medium;

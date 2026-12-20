@@ -182,6 +182,8 @@ pub struct Settings {
     pub ui_scale: u16,
     /// Show the small always-on-top window with the total speed.
     pub mini_window: bool,
+    /// The window's close button hides it to the tray instead of quitting (desktop).
+    pub close_to_tray: bool,
     pub corner_radius: u8,
     pub show_segment_map: bool,
     pub speed_in_bits: bool,
@@ -311,6 +313,7 @@ impl Default for Settings {
             list_columns: vec![ListColumn::Size, ListColumn::Speed, ListColumn::TimeLeft],
             ui_scale: 100,
             mini_window: false,
+            close_to_tray: true,
             corner_radius: 20,
             show_segment_map: true,
             speed_in_bits: false,

@@ -13,6 +13,7 @@ use crate::adding::Request;
 use crate::os::clipboard_seq;
 use crate::os::taskbar::{Progress, Taskbar};
 use crate::os::tray::{self, TrayEvent};
+use crate::tray_menu::Command;
 use saganak_ipc::Message;
 
 #[derive(Default)]
@@ -35,14 +36,19 @@ thread_local! {
 const ENDING_SECONDS: i32 = 30;
 
 /// Adds the tray icon and starts the clipboard watch.
-pub fn install(p: &std::rc::Rc<Presenter>) {
-    let t = &p.texts;
-    tray::install("Sağanak", &t.get("tray_show", &[]), &t.get("tray_quit", &[]), |event| {
+pub fn install(_p: &std::rc::Rc<Presenter>) {
+    let build = || {
+        let mut items = Vec::new();
+        super::with_presenter(|p| items = p.tray_items());
+        items
+    };
+    tray::install("Sağanak", build, |event| {
         super::later(move |p| match event {
             TrayEvent::Show => p.show_window(),
-            TrayEvent::Quit => {
-                tray::remove();
-                let _ = slint::quit_event_loop();
+            TrayEvent::Command(id) => {
+                if let Some(cmd) = Command::from_id(id) {
+                    p.tray_command(cmd);
+                }
             }
         });
     });
@@ -99,6 +105,7 @@ impl Presenter {
             let _ = w.hide();
         }
         VISIBLE.set(false);
+        self.tray_hint_once();
     }
 
     pub fn handle_message(&self, message: Message) {

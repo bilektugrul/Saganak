@@ -11,24 +11,25 @@ use windows_sys::Win32::UI::Shell::{
     NOTIFYICONDATAW, Shell_NotifyIconW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, GetCursorPos, GetSystemMetrics,
-    IMAGE_ICON, LoadImageW, MF_SEPARATOR, MF_STRING, PostMessageW, RegisterClassW, RegisterWindowMessageW, SM_CXICON,
-    SM_CXSMICON, SetForegroundWindow, TPM_RIGHTBUTTON, TrackPopupMenu, WM_APP, WM_COMMAND, WM_LBUTTONUP, WM_NULL,
-    WM_RBUTTONUP, WM_USER, WNDCLASSW, WS_OVERLAPPED,
+    AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, GetCursorPos, GetSystemMetrics, HMENU,
+    IMAGE_ICON, LoadImageW, MF_CHECKED, MF_POPUP, MF_SEPARATOR, MF_STRING, PostMessageW, RegisterClassW,
+    RegisterWindowMessageW, SM_CXICON, SM_CXSMICON, SetForegroundWindow, TPM_RIGHTBUTTON, TrackPopupMenu, WM_APP,
+    WM_COMMAND, WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WM_USER, WNDCLASSW, WS_OVERLAPPED,
 };
 
 use super::{fill, wide};
+use crate::tray_menu::Item;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TrayEvent {
+    /// A click on the icon or on a notification.
     Show,
-    Quit,
+    /// A menu entry, by its id.
+    Command(u16),
 }
 
 const WM_TRAY: u32 = WM_APP + 1;
 const NIN_BALLOONUSERCLICK: u32 = WM_USER + 5;
-const ID_SHOW: usize = 1;
-const ID_QUIT: usize = 2;
 const ICON_ID: u32 = 1;
 
 static WINDOW: AtomicIsize = AtomicIsize::new(0);
@@ -38,8 +39,7 @@ static TASKBAR_CREATED: AtomicU32 = AtomicU32::new(0);
 
 struct Menu {
     tooltip: String,
-    show: String,
-    quit: String,
+    build: Box<dyn Fn() -> Vec<Item>>,
     handler: Box<dyn Fn(TrayEvent)>,
 }
 
@@ -86,15 +86,35 @@ fn emit(event: TrayEvent) {
     });
 }
 
+/// Fills a Win32 menu; destroying the top menu destroys the submenus too.
+fn append(menu: HMENU, items: &[Item]) {
+    for item in items {
+        unsafe {
+            match item {
+                Item::Action { id, text, checked } => {
+                    let flags = if *checked { MF_STRING | MF_CHECKED } else { MF_STRING };
+                    AppendMenuW(menu, flags, usize::from(*id), wide(text).as_ptr());
+                }
+                Item::Sub { text, items } => {
+                    let sub = CreatePopupMenu();
+                    append(sub, items);
+                    AppendMenuW(menu, MF_STRING | MF_POPUP, sub as usize, wide(text).as_ptr());
+                }
+                Item::Separator => {
+                    AppendMenuW(menu, MF_SEPARATOR, 0, null_mut());
+                }
+            }
+        }
+    }
+}
+
 fn show_menu(hwnd: HWND) {
-    let Some((show, quit)) = MENU.with_borrow(|m| m.as_ref().map(|m| (wide(&m.show), wide(&m.quit)))) else {
+    let Some(items) = MENU.with_borrow(|m| m.as_ref().map(|m| (m.build)())) else {
         return;
     };
     unsafe {
         let menu = CreatePopupMenu();
-        AppendMenuW(menu, MF_STRING, ID_SHOW, show.as_ptr());
-        AppendMenuW(menu, MF_SEPARATOR, 0, null_mut());
-        AppendMenuW(menu, MF_STRING, ID_QUIT, quit.as_ptr());
+        append(menu, &items);
         let mut at = POINT { x: 0, y: 0 };
         GetCursorPos(&raw mut at);
         // The menu closes when clicking elsewhere only if its owner is in front.
@@ -117,10 +137,8 @@ unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpar
             0
         }
         WM_COMMAND => {
-            match wparam & 0xFFFF {
-                ID_SHOW => emit(TrayEvent::Show),
-                ID_QUIT => emit(TrayEvent::Quit),
-                _ => {}
+            if let Ok(id) = u16::try_from(wparam & 0xFFFF) {
+                emit(TrayEvent::Command(id));
             }
             0
         }
@@ -134,12 +152,11 @@ unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpar
 }
 
 /// Adds the icon; menu clicks and clicks on notifications reach `handler` on this (the interface) thread.
-pub fn install(tooltip: &str, show: &str, quit: &str, handler: impl Fn(TrayEvent) + 'static) -> bool {
+pub fn install(tooltip: &str, build: impl Fn() -> Vec<Item> + 'static, handler: impl Fn(TrayEvent) + 'static) -> bool {
     MENU.with_borrow_mut(|m| {
         *m = Some(Menu {
             tooltip: tooltip.to_owned(),
-            show: show.to_owned(),
-            quit: quit.to_owned(),
+            build: Box::new(build),
             handler: Box::new(handler),
         });
     });
@@ -180,15 +197,23 @@ pub fn install(tooltip: &str, show: &str, quit: &str, handler: impl Fn(TrayEvent
     true
 }
 
-/// New menu texts after the language changed.
-pub fn set_labels(tooltip: &str, show: &str, quit: &str) {
-    MENU.with_borrow_mut(|m| {
-        if let Some(m) = m {
-            tooltip.clone_into(&mut m.tooltip);
-            show.clone_into(&mut m.show);
-            quit.clone_into(&mut m.quit);
+/// The text shown when the mouse rests on the icon; only a change reaches the system.
+pub fn set_tooltip(text: &str) {
+    let changed = MENU.with_borrow_mut(|m| match m {
+        Some(m) if m.tooltip != text => {
+            text.clone_into(&mut m.tooltip);
+            true
         }
+        _ => false,
     });
+    let hwnd = WINDOW.load(Ordering::Relaxed);
+    if !changed || hwnd == 0 {
+        return;
+    }
+    let mut nid = data(hwnd as HWND);
+    nid.uFlags = NIF_TIP;
+    fill(&mut nid.szTip, text);
+    unsafe { Shell_NotifyIconW(NIM_MODIFY, &raw const nid) };
 }
 
 /// Shows a notification from the tray icon; can be called from any thread.

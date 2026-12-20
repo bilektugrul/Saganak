@@ -33,6 +33,8 @@ mod schedule;
 pub mod settings_page;
 pub mod settings_search;
 mod shortcuts;
+mod tray_actions;
+pub use tray_actions::close_to_tray;
 pub mod site_rules_page;
 pub mod stats;
 pub mod streams;
@@ -564,6 +566,7 @@ impl Presenter {
             }
             parts.join(" · ")
         };
+        tray_actions::paint_tray_tooltip(&text);
         w.set_status_line(text.into());
     }
 
@@ -947,6 +950,9 @@ impl Presenter {
     }
 
     fn connect_list(w: &AppWindow, on: &On) {
+        bind!(w, on, on_quit_confirmed, |_p| tray_actions::quit_now());
+        bind!(w, on, on_move_to_queue, |p, q: i32| p.move_to_queue(&p.selection(), q));
+        bind!(w, on, on_set_queue_filter, |p, q: i32| p.set_queue_filter(q));
         bind!(w, on, on_toggle_select, |p, id: i32| p.toggle(id_of(id)));
         bind!(w, on, on_list_step, |p,
                                     kind: i32,
@@ -1008,8 +1014,6 @@ impl Presenter {
                 }
             }
         });
-        bind!(w, &on, on_move_to_queue, |p, q: i32| p.move_to_queue(&p.selection(), q));
-        bind!(w, &on, on_set_queue_filter, |p, q: i32| p.set_queue_filter(q));
         bind!(w, &on, on_set_category, |p, c: i32| {
             p.state.borrow_mut().filter.category = list::category_at(c);
             if let Some(w) = p.window() {

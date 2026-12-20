@@ -1,0 +1,138 @@
+//! The tray menu's entries and what they do, the live tooltip and quitting.
+
+use saganak_domain::download::ResumeSupport;
+use saganak_domain::format;
+use saganak_domain::queues::WhenDone;
+
+use super::Presenter;
+use crate::os::tray;
+use crate::tray_menu::{self, Command, Item, LIMITS_KB, Labels, State};
+
+impl Presenter {
+    fn tray_labels(&self) -> Labels {
+        let t = saganak_i18n::Texts::new(&crate::language(&self.settings.borrow()));
+        let (decimal, bits, _) = self.formats();
+        Labels {
+            show: t.get("tray_show", &[]),
+            add_from_clipboard: t.get("tray_add_from_clipboard", &[]),
+            resume_all: t.get("tray_resume_all", &[]),
+            pause_all: t.get("tray_pause_all", &[]),
+            limit: t.get("tray_limit", &[]),
+            limits: LIMITS_KB
+                .iter()
+                .map(|kb| {
+                    if *kb == 0 {
+                        t.get("tray_no_limit", &[])
+                    } else {
+                        format::speed(kb * 1024, bits, decimal)
+                    }
+                })
+                .collect(),
+            when_done: t.get("tray_when_done", &[]),
+            when_done_actions: ["nothing", "quit", "sleep", "hibernate", "shut_down"]
+                .iter()
+                .map(|k| t.get(&format!("tray_done_{k}"), &[]))
+                .collect(),
+            mini: t.get("tray_mini", &[]),
+            quit: t.get("tray_quit", &[]),
+        }
+    }
+
+    pub(super) fn tray_items(&self) -> Vec<Item> {
+        let state = {
+            let s = self.settings.borrow();
+            State {
+                limit_kb: s.global_speed_limit / 1024,
+                when_done: self.service.when_done(),
+                mini: s.mini_window,
+            }
+        };
+        tray_menu::items(&self.tray_labels(), &state)
+    }
+
+    pub(super) fn tray_command(&self, cmd: Command) {
+        match cmd {
+            Command::Show => self.show_window(),
+            Command::AddFromClipboard => {
+                self.show_window();
+                if let Some(w) = self.window() {
+                    w.invoke_paste_shortcut();
+                }
+            }
+            Command::ResumeAll => self.service.resume_all(),
+            Command::PauseAll => self.service.pause_all(false),
+            Command::Limit(kb) => {
+                self.service.update_settings(|s| s.global_speed_limit = kb * 1024);
+            }
+            Command::WhenDone(action) => {
+                self.service.set_when_done(action);
+                if let Some(w) = self.window() {
+                    let i = WhenDone::ALL.iter().position(|a| *a == action).unwrap_or(0);
+                    w.set_when_done(i32::try_from(i).unwrap_or(0));
+                }
+            }
+            Command::Mini => {
+                self.service.update_settings(|s| s.mini_window = !s.mini_window);
+            }
+            Command::Quit => self.quit_requested(),
+        }
+    }
+
+    /// Running downloads that would start over if the app quit now.
+    fn unresumable_running(&self) -> usize {
+        self.state
+            .borrow()
+            .items
+            .iter()
+            .filter(|d| d.status.can_pause() && d.resume_support == ResumeSupport::NotSupported)
+            .count()
+    }
+
+    /// Quits, first asking when running downloads can't resume.
+    pub(super) fn quit_requested(&self) {
+        let count = self.unresumable_running();
+        if count == 0 {
+            quit_now();
+            return;
+        }
+        self.show_window();
+        if let Some(w) = self.window() {
+            w.set_quit_confirm(i32::try_from(count).unwrap_or(i32::MAX));
+        }
+    }
+
+    /// The close button with "close to tray" off: quits, asking first like the tray's Quit.
+    pub fn quit_from_close(&self) {
+        self.quit_requested();
+    }
+
+    /// The first time the window goes to the tray, says once that Sağanak keeps running there.
+    pub(super) fn tray_hint_once(&self) {
+        if !tray::installed() {
+            return;
+        }
+        let marker = crate::platform::data_dir().join("tray-hint-shown");
+        if marker.exists() {
+            return;
+        }
+        let _ = std::fs::write(&marker, b"");
+        tray::notify("Sağanak", &self.texts.get("tray_hint", &[]));
+    }
+}
+
+pub fn quit_now() {
+    tray::remove();
+    let _ = slint::quit_event_loop();
+}
+
+/// Whether the close button hides the window to the tray.
+pub fn close_to_tray() -> bool {
+    let mut on = true;
+    super::with_presenter(|p| on = p.settings.borrow().close_to_tray);
+    on
+}
+
+/// The tray icon's tooltip, the same summary as the status bar.
+pub fn paint_tray_tooltip(summary: &str) {
+    tray::set_tooltip(&format!("Sağanak\n{summary}"));
+}

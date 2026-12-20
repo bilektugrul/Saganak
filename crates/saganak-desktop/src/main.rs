@@ -25,6 +25,7 @@ mod snapshot;
 mod stats_view;
 mod stream_view;
 mod theme;
+mod tray_menu;
 mod video_answer;
 mod window_state;
 
@@ -179,6 +180,9 @@ fn hide_on_close(window: &AppWindow, placement: window_state::Placement) {
         }
         if !os::tray::installed() {
             let _ = slint::quit_event_loop();
+        } else if !app::close_to_tray() {
+            app::later(|p| p.quit_from_close());
+            return slint::CloseRequestResponse::KeepWindowShown;
         }
         app::later(|p| p.hide_window());
         slint::CloseRequestResponse::HideWindow

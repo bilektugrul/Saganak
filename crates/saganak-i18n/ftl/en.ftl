@@ -209,3 +209,16 @@ status_downloads = { $a1 ->
 }
 status_active = { $a1 } active
 queue_main = Main queue
+tray_add_from_clipboard = Add from clipboard
+tray_resume_all = Resume all
+tray_pause_all = Pause all
+tray_limit = Speed limit
+tray_no_limit = No limit
+tray_when_done = When all finish
+tray_done_nothing = Do nothing
+tray_done_quit = Quit Sağanak
+tray_done_sleep = Sleep
+tray_done_hibernate = Hibernate
+tray_done_shut_down = Shut down
+tray_mini = Mini window
+tray_hint = Sağanak keeps downloading in the tray. Right-click the icon for more.

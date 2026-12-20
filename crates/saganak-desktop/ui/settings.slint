@@ -83,6 +83,7 @@ export global SettingsState {
     in property <bool> col-added;
     in property <bool> col-site;
     in property <bool> mini-window;
+    in property <bool> close-to-tray;
     in property <int> corner;
     in property <bool> segment-map;
     in property <bool> bits;
@@ -560,6 +561,7 @@ export global SettingsIndex {
     out property <[SearchEntry]> entries: [
         { category: Cat.general, anchor: "general-language", reveal: "", title: @tr("General" => "Language"), description: "", keywords: "language dil türkçe english" },
         { category: Cat.general, anchor: "general-start-windows", reveal: "", title: SettingsState.platform == "Windows" ? @tr("General" => "Start with Windows") : @tr("General" => "Start when you sign in"), description: @tr("General" => "Opens in the tray when you sign in, so unfinished downloads resume"), keywords: "autostart startup boot login tray windows sign in başlat açılış oturum otomatik tepsi" },
+        { category: Cat.general, anchor: "general-close-to-tray", reveal: "", title: @tr("General" => "Close button hides to the tray"), description: @tr("General" => "Sağanak keeps downloading in the tray when its window is closed; turn off to quit instead"), keywords: "close kapat tray tepsi quit çık minimize küçült" },
         { category: Cat.general, anchor: "general-clipboard-detection", reveal: "", title: @tr("General" => "Clipboard detection"), description: @tr("General" => "Offer to download a link on the clipboard"), keywords: "clipboard pano copy kopyala link" },
         { category: Cat.general, anchor: "general-check-updates-at-start", reveal: "", title: @tr("General" => "Check for updates at start"), description: @tr("General" => "Looks for a newer Sağanak on GitHub"), keywords: "update güncelleme version sürüm" },
         { category: Cat.general, anchor: "general-backup", reveal: "", title: @tr("General" => "Backup"), description: @tr("General" => "Save the settings and the download list to a file, or bring them back from one. Downloads already in the list are skipped; unfinished ones come back paused and start over."), keywords: "backup yedek export import dışa aktar içe aktar" },
@@ -671,6 +673,13 @@ component General inherits VerticalLayout {
         description: @tr("Opens in the tray when you sign in, so unfinished downloads resume");
         checked: SettingsState.autostart;
         toggled(v) => { SettingsState.set-bool("autostart", v); }
+    }
+    ToggleRow {
+        anchor: "general-close-to-tray";
+        title: @tr("Close button hides to the tray");
+        description: @tr("Sağanak keeps downloading in the tray when its window is closed; turn off to quit instead");
+        checked: SettingsState.close-to-tray;
+        toggled(v) => { SettingsState.set-bool("close-to-tray", v); }
     }
     ToggleRow {
         anchor: "general-clipboard-detection";

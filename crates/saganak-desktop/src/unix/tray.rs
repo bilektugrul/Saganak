@@ -1,13 +1,19 @@
 //! Notifications; there is no tray icon on Linux and macOS yet, so closing the window quits the app.
 
+use crate::tray_menu::Item;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[expect(dead_code, reason = "no tray icon sends events on Linux and macOS yet")]
 pub enum TrayEvent {
     Show,
-    Quit,
+    Command(u16),
 }
 
-pub fn install(_tooltip: &str, _show: &str, _quit: &str, _handler: impl Fn(TrayEvent) + 'static) -> bool {
+pub fn install(
+    _tooltip: &str,
+    _build: impl Fn() -> Vec<Item> + 'static,
+    _handler: impl Fn(TrayEvent) + 'static,
+) -> bool {
     false
 }
 
@@ -16,7 +22,7 @@ pub fn installed() -> bool {
     false
 }
 
-pub fn set_labels(_tooltip: &str, _show: &str, _quit: &str) {}
+pub fn set_tooltip(_text: &str) {}
 
 /// Shows a system notification; can be called from any thread.
 #[cfg(target_os = "macos")]
