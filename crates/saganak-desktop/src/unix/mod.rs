@@ -21,6 +21,8 @@ pub fn hwnd(_window: &slint::Window) -> Option<isize> {
 
 pub fn raise(_hwnd: isize) {}
 
+pub fn set_dark_title_bar(_hwnd: isize, _dark: bool) {}
+
 pub fn on_a_screen(_x: i32, _y: i32) -> bool {
     true
 }

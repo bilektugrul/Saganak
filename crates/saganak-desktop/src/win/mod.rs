@@ -45,6 +45,21 @@ pub fn hwnd(window: &slint::Window) -> Option<isize> {
     }
 }
 
+/// Draws the window's title bar dark or light.
+pub fn set_dark_title_bar(hwnd: isize, dark: bool) {
+    use windows_sys::Win32::Graphics::Dwm::{DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute};
+    let value: i32 = i32::from(dark);
+    // SAFETY: the pointer is to a live i32 whose size is passed with it.
+    unsafe {
+        DwmSetWindowAttribute(
+            hwnd as windows_sys::Win32::Foundation::HWND,
+            DWMWA_USE_IMMERSIVE_DARK_MODE as u32,
+            std::ptr::from_ref(&value).cast(),
+            4,
+        );
+    }
+}
+
 /// Whether a point (physical pixels) is on one of the screens now attached.
 pub fn on_a_screen(x: i32, y: i32) -> bool {
     use windows_sys::Win32::Foundation::POINT;

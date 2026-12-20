@@ -129,6 +129,8 @@ export component AppWindow inherits Window {
     default-font-size: 14px;
 
     out property <bool> system-dark: Palette.color-scheme == ColorScheme.dark;
+    callback system-theme-changed();
+    changed system-dark => { root.system-theme-changed(); }
     // 0 downloads, 1 statistics, 2 logs, 3 settings.
     in-out property <int> section: 0;
     callback section-changed();

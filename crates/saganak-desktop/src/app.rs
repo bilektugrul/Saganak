@@ -466,6 +466,8 @@ impl Presenter {
             apply_settings(&w, &self.settings.borrow());
         }
         self.apply_mini();
+        self.paint_mini();
+        self.paint_title_bars();
         self.apply_ui_scale();
         self.apply_remote();
     }
@@ -833,6 +835,7 @@ impl Presenter {
             let service = p.service.clone();
             p.rt.spawn(async move { service.delete(&ids, mode).await });
         });
+        bind!(w, on, on_system_theme_changed, |p| p.apply_settings());
         bind!(w, on, on_restart_confirmed, |p| {
             let ids = p.take_pending();
             p.clear_selection();
