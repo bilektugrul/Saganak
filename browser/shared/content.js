@@ -594,7 +594,7 @@
     const playing = groups.find((g) => !g[0].el.paused && g[0].el.currentTime > 0);
     const group = playing || groups.find((g) => g[0].rect.width >= 240 && g[0].rect.height >= 135);
     if (!group) return null;
-    return { members: group.map((x) => memberInfo(x.el)), page: location.href, title: document.title, playing: !!playing };
+    return { members: group.map((x) => memberInfo(x.el)), page: pageOf(group.map((x) => x.el)), title: document.title, playing: !!playing };
   }
 
   /** Downloadable sizes of an image: srcset candidates (largest first) and the copy on screen. */
@@ -619,6 +619,28 @@
       else list.push({ url: current, score: el.naturalWidth || 0, desc: el.naturalWidth ? `${el.naturalWidth}×${el.naturalHeight}` : null });
     }
     return list.sort((a, b) => b.score - a.score).map(({ url, desc }) => ({ url, desc }));
+  }
+
+  /**
+   * The address of the video an item plays, when it differs from the page's: a feed shows many videos under one
+   * address, and yt-dlp needs the video's own.
+   */
+  function itemPage(el) {
+    if (!/(^|\.)tiktok\.com$/.test(SITE)) return null;
+    for (let n = el, i = 0; n && i < 12; n = n.parentElement, i++) {
+      const id = /^xgwrapper-\d+-(\d+)$/.exec(n.id || "");
+      if (id) return `https://www.tiktok.com/@/video/${id[1]}`;
+    }
+    return null;
+  }
+
+  /** The page yt-dlp reads for a button: its video's own address, else the page's. */
+  function pageOf(members) {
+    for (const el of members) {
+      const page = el.tagName !== "IMG" && itemPage(el);
+      if (page) return page;
+    }
+    return location.href;
   }
 
   function memberInfo(el) {
@@ -697,7 +719,7 @@
     if (box.loading && box.optionsKey === key) return box.loading;
     box.optionsKey = key;
     const members = box.members.slice();
-    box.loading = browser.runtime.sendMessage({ type: "overlay-options", members: members.map(memberInfo), page: location.href })
+    box.loading = browser.runtime.sendMessage({ type: "overlay-options", members: members.map(memberInfo), page: pageOf(members) })
       .catch(() => null)
       .then((options) => {
         box.loading = null;
@@ -729,7 +751,7 @@
     const info = memberInfo(el);
     const tracks = picks && picks.member === row.member ? picks : {};
     const res = await browser.runtime.sendMessage({
-      type: "overlay-download", url: row.url, variant: row.variant || null, kind: mediaKind(el), page: location.href,
+      type: "overlay-download", url: row.url, variant: row.variant || null, kind: mediaKind(el), page: pageOf(box.optionMembers || box.members),
       title: document.title, audio: tracks.audio ? tracks.audio() : null, subtitles: tracks.subtitles ? tracks.subtitles() : null,
       output: row.output || null, poster: info.poster || null, duration: info.duration || 0, ytdlp: row.ytdlp == null ? null : row.ytdlp,
     }).catch((err) => ({ via: "none", error: String(err) }));
@@ -742,7 +764,7 @@
   async function openPage(box, focus) {
     closeMenu();
     const res = await browser.runtime.sendMessage({
-      type: "overlay-open-page", members: box.members.map(memberInfo), page: location.href, title: document.title, focus,
+      type: "overlay-open-page", members: box.members.map(memberInfo), page: pageOf(box.members), title: document.title, focus,
     }).catch((err) => ({ ok: false, error: String(err) }));
     if (!res || !res.ok) {
       box.main.disabled = true;
