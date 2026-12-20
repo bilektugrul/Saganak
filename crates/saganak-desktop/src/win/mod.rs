@@ -45,6 +45,14 @@ pub fn hwnd(window: &slint::Window) -> Option<isize> {
     }
 }
 
+/// Whether a point (physical pixels) is on one of the screens now attached.
+pub fn on_a_screen(x: i32, y: i32) -> bool {
+    use windows_sys::Win32::Foundation::POINT;
+    use windows_sys::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONULL, MonitorFromPoint};
+    // SAFETY: a plain call with a point passed by value.
+    !unsafe { MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONULL) }.is_null()
+}
+
 /// Brings the window in front of others, restoring it when minimized.
 pub fn raise(hwnd: isize) {
     let h = hwnd as windows_sys::Win32::Foundation::HWND;

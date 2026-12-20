@@ -21,6 +21,10 @@ pub fn hwnd(_window: &slint::Window) -> Option<isize> {
 
 pub fn raise(_hwnd: isize) {}
 
+pub fn on_a_screen(_x: i32, _y: i32) -> bool {
+    true
+}
+
 /// Changes whenever the clipboard's text changes.
 pub fn clipboard_seq() -> u32 {
     let text = crate::clipboard::text().unwrap_or_default();

@@ -25,6 +25,7 @@ mod stats_view;
 mod stream_view;
 mod theme;
 mod video_answer;
+mod window_state;
 
 use std::sync::Arc;
 
@@ -128,13 +129,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let window = AppWindow::new()?;
     let default_dir = platform::default_download_dir(settings.hide_default_folder);
     let presenter = app::Presenter::install(&window, service.clone(), rt.handle().clone(), &lang, default_dir);
-    window.window().on_close_requested(|| {
-        if !os::tray::installed() {
-            let _ = slint::quit_event_loop();
-        }
-        app::later(|p| p.hide_window());
-        slint::CloseRequestResponse::HideWindow
-    });
+    let placement = window_state::Placement::install(window.window(), Arc::clone(&db));
+    hide_on_close(&window, placement.clone());
     rt.spawn(async {
         capabilities::detect().await;
     });
@@ -158,14 +154,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }));
     if !background {
         presenter.show_window();
+        placement.maximize(window.window());
     }
     if matches!(launch, Message::Add(_)) {
         presenter.handle_message(launch);
     }
     slint::run_event_loop_until_quit()?;
+    placement.remember(window.window());
     os::tray::remove();
     rt.block_on(service.shutdown());
     Ok(())
+}
+
+/// Closing the window hides it to the tray (or quits without one), keeping its place for the next run.
+fn hide_on_close(window: &AppWindow, placement: window_state::Placement) {
+    let weak = window.as_weak();
+    window.window().on_close_requested(move || {
+        if let Some(w) = weak.upgrade() {
+            placement.remember(w.window());
+        }
+        if !os::tray::installed() {
+            let _ = slint::quit_event_loop();
+        }
+        app::later(|p| p.hide_window());
+        slint::CloseRequestResponse::HideWindow
+    });
 }
 
 /// Sets the interface size before any window or thread exists; Slint reads it when it creates the window.

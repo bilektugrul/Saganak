@@ -1,0 +1,130 @@
+//! The main window's size, place and maximized state, kept in the database between runs. Only this machine's;
+//! it isn't part of the settings or a backup.
+
+use serde::{Deserialize, Serialize};
+
+const KEY: &str = "desktop.window";
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct WindowState {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+    pub maximized: bool,
+}
+
+impl WindowState {
+    fn usable(&self) -> bool {
+        self.width >= 400 && self.height >= 300
+    }
+}
+
+pub fn load(db: &saganak_store::Database) -> Option<WindowState> {
+    let text = db.values().get(KEY).ok()??;
+    serde_json::from_str::<WindowState>(&text)
+        .ok()
+        .filter(WindowState::usable)
+}
+
+/// Puts the window where it was, before it's first shown; a place on no screen any more is left to the system.
+pub fn restore(window: &slint::Window, state: WindowState) {
+    window.set_size(slint::PhysicalSize::new(state.width, state.height));
+    let (cx, cy) = (
+        state.x.saturating_add(i32::try_from(state.width / 2).unwrap_or(0)),
+        state.y.saturating_add(i32::try_from(state.height / 2).unwrap_or(0)),
+    );
+    if crate::os::on_a_screen(cx, cy) {
+        window.set_position(slint::PhysicalPosition::new(state.x, state.y));
+    }
+}
+
+/// Reads the window's place now; while maximized, the size and place it goes back to stay the last ones seen.
+pub fn read(window: &slint::Window, last: Option<WindowState>) -> WindowState {
+    let maximized = window.is_maximized();
+    if maximized && let Some(last) = last {
+        return WindowState { maximized, ..last };
+    }
+    let size = window.size();
+    let place = window.position();
+    WindowState {
+        x: place.x,
+        y: place.y,
+        width: size.width,
+        height: size.height,
+        maximized,
+    }
+}
+
+/// Keeps the window's place for the next run: put back now, saved by `remember` when it's closed or the app quits.
+#[derive(Clone)]
+pub struct Placement {
+    db: std::sync::Arc<saganak_store::Database>,
+    last: std::rc::Rc<std::cell::Cell<Option<WindowState>>>,
+}
+
+impl Placement {
+    pub fn install(window: &slint::Window, db: std::sync::Arc<saganak_store::Database>) -> Self {
+        let last = load(&db);
+        if let Some(state) = last {
+            restore(window, state);
+        }
+        Self {
+            db,
+            last: std::rc::Rc::new(std::cell::Cell::new(last)),
+        }
+    }
+
+    /// Maximizes the window again if it was; only works once it's shown.
+    pub fn maximize(&self, window: &slint::Window) {
+        if self.last.get().is_some_and(|s| s.maximized) {
+            window.set_maximized(true);
+        }
+    }
+
+    pub fn remember(&self, window: &slint::Window) {
+        if window.is_visible() {
+            let state = read(window, self.last.get());
+            self.last.set(Some(state));
+            save(&self.db, state);
+        }
+    }
+}
+
+pub fn save(db: &saganak_store::Database, state: WindowState) {
+    if state.usable()
+        && let Ok(text) = serde_json::to_string(&state)
+    {
+        let _ = db.values().set(KEY, &text);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::WindowState;
+
+    #[test]
+    fn reads_back_what_it_wrote_and_fills_missing_fields() {
+        let state = WindowState {
+            x: -1200,
+            y: 40,
+            width: 1400,
+            height: 900,
+            maximized: true,
+        };
+        let text = serde_json::to_string(&state).unwrap();
+        assert_eq!(serde_json::from_str::<WindowState>(&text).unwrap(), state);
+        let old: WindowState = serde_json::from_str(r#"{"width":1000,"height":700}"#).unwrap();
+        assert_eq!((old.x, old.maximized), (0, false));
+        assert!(old.usable());
+        assert!(
+            !WindowState {
+                width: 10,
+                height: 10,
+                ..old
+            }
+            .usable()
+        );
+    }
+}
