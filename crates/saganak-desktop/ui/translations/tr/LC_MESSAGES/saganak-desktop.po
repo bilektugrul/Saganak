@@ -3096,10 +3096,6 @@ msgid "Search settings"
 msgstr "Ayarlarda ara"
 
 msgctxt "SettingsPane"
-msgid "No settings found"
-msgstr "Ayar bulunamadı"
-
-msgctxt "SettingsPane"
 msgid "App"
 msgstr "Uygulama"
 
@@ -3773,3 +3769,25 @@ msgstr[1] "{n} gün"
 msgctxt "Deleting"
 msgid "Records older than this are deleted for good."
 msgstr "Bundan eski kayıtlar kalıcı olarak silinir."
+
+msgctxt "SettingsPane"
+msgid "Did you mean"
+msgstr "Bunu mu demek istediniz?"
+
+msgctxt "SettingsPane"
+msgid "{n} result"
+msgid_plural "{n} results"
+msgstr[0] "{n} sonuç"
+msgstr[1] "{n} sonuç"
+
+msgctxt "SettingsPane"
+msgid "Settings page"
+msgstr "Ayar sayfası"
+
+msgctxt "SettingsPane"
+msgid "No settings match “{}”"
+msgstr "“{}” ile eşleşen ayar yok"
+
+msgctxt "SettingsPane"
+msgid "Try fewer letters, or the word in English or Turkish"
+msgstr "Daha az harf deneyin ya da kelimeyi İngilizce veya Türkçe yazın"

@@ -2117,25 +2117,38 @@ component About inherits VerticalLayout {
 
 /// Settings by category: the categories on the left, the chosen one on the right.
 component SearchResultItem inherits Rectangle {
-    in property <string> text;
+    in property <string> before;
+    in property <string> hit;
+    in property <string> after;
     in property <string> place;
+    in property <string> snippet;
     in property <image> icon;
     in property <bool> selected;
     callback clicked();
-    height: 52px;
-    border-radius: 26px;
+    property <color> ink: root.selected ? Theme.on-secondary-container : Theme.on-surface;
+    property <color> soft: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
+    height: max(52px, row.preferred-height);
+    border-radius: root.snippet == "" ? 26px : 16px;
     background: root.selected ? Theme.secondary-container : transparent;
-    StateLayer { border-radius: 26px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
+    StateLayer { border-radius: root.border-radius; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
-    HorizontalLayout {
+    row := HorizontalLayout {
+        padding-top: 8px;
+        padding-bottom: 8px;
         padding-left: 16px;
         padding-right: 12px;
         spacing: 12px;
-        Icon { y: (parent.height - self.height) / 2; source: root.icon; colorize: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant; }
+        Icon { y: (parent.height - self.height) / 2; source: root.icon; colorize: root.soft; }
         VerticalLayout {
             alignment: center;
-            Text { text: root.text; color: root.selected ? Theme.on-secondary-container : Theme.on-surface; font-size: Type.label-large; font-weight: Type.medium; overflow: elide; }
-            Text { text: root.place; color: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant; font-size: Type.body-small; overflow: elide; }
+            HorizontalLayout {
+                if root.hit == "": Text { horizontal-stretch: 1; text: root.before; color: root.ink; font-size: Type.label-large; font-weight: Type.medium; overflow: elide; }
+                if root.hit != "": Text { text: root.before; color: root.ink; font-size: Type.label-large; font-weight: 400; overflow: elide; }
+                if root.hit != "": Text { text: root.hit; color: root.ink; font-size: Type.label-large; font-weight: 700; }
+                if root.hit != "": Text { horizontal-stretch: 1; text: root.after; color: root.ink; font-size: Type.label-large; font-weight: 400; overflow: elide; }
+            }
+            Text { text: root.place; color: root.soft; font-size: Type.body-small; overflow: elide; }
+            if root.snippet != "": Text { text: root.snippet; color: root.soft; font-size: Type.body-small; overflow: elide; }
         }
     }
 }
@@ -2189,6 +2202,17 @@ export component SettingsPane inherits Rectangle {
         return @tr("About");
     }
     property <[string]> pages: [root.title(0), root.title(1), root.title(2), root.title(3), root.title(4), root.title(5), root.title(6), root.title(7), root.title(8), root.title(9), root.title(10), root.title(11), root.title(12), root.title(13), root.title(14), root.title(15), root.title(16), root.title(17), root.title(18), root.title(19)];
+    pure function section(i: int) -> string {
+        if (i <= Cat.notifications) { return @tr("App"); }
+        if (i <= Cat.streams) { return @tr("Downloading"); }
+        if (i <= Cat.ytdlp) { return @tr("Video"); }
+        if (i <= Cat.servers) { return @tr("Network"); }
+        if (i <= Cat.remote) { return @tr("Browser and Devices"); }
+        return "";
+    }
+    pure function place(i: int) -> string {
+        return root.section(i) == "" ? root.title(i) : root.section(i) + " › " + root.title(i);
+    }
     pure function icon(i: int) -> image {
         if (i == Cat.general) { return Icons.tune-o; }
         if (i == Cat.appearance) { return Icons.palette-o; }
@@ -2242,9 +2266,22 @@ export component SettingsPane inherits Rectangle {
                     padding-left: 12px;
                     padding-right: 12px;
                     spacing: 2px;
+                    if SettingsState.search-results.length > 0: HorizontalLayout {
+                        padding-left: 16px;
+                        height: 28px;
+                        Text {
+                            text: SettingsState.search-fuzzy ? @tr("Did you mean") : @tr("{n} result" | "{n} results" % SettingsState.search-results.length);
+                            color: Theme.on-surface-variant;
+                            font-size: Type.label-medium;
+                            vertical-alignment: center;
+                        }
+                    }
                     for r in SettingsState.search-results: SearchResultItem {
-                        text: r.before + r.hit + r.after;
-                        place: root.title(r.category);
+                        before: r.before;
+                        hit: r.hit;
+                        after: r.after;
+                        place: r.page ? @tr("Settings page") : root.place(r.category);
+                        snippet: r.snippet;
                         icon: root.icon(r.category);
                         selected: SettingsState.search-opened == r.category + "/" + r.anchor + "/" + r.before + r.hit + r.after;
                         clicked => {
@@ -2252,11 +2289,23 @@ export component SettingsPane inherits Rectangle {
                             SettingsJump.open(r.category, r.anchor, r.reveal);
                         }
                     }
-                    if SettingsState.search-results.length == 0: Text {
-                        text: @tr("No settings found");
-                        color: Theme.on-surface-variant;
-                        font-size: Type.body-medium;
-                        horizontal-alignment: center;
+                    if SettingsState.search-results.length == 0: VerticalLayout {
+                        padding: 16px;
+                        spacing: 4px;
+                        Text {
+                            text: @tr("No settings match “{}”", SettingsState.search-text);
+                            color: Theme.on-surface;
+                            font-size: Type.body-medium;
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                        }
+                        Text {
+                            text: @tr("Try fewer letters, or the word in English or Turkish");
+                            color: Theme.on-surface-variant;
+                            font-size: Type.body-small;
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                        }
                     }
                 }
             }

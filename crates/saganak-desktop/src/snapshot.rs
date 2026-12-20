@@ -1285,6 +1285,21 @@ fn render_settings_search(app: &AppWindow, window: &MinimalSoftwareWindow) {
     save(window, "settings-search-advanced.png", 1180, 760);
     settle(window, 3000);
     st.set_ytdlp_advanced(false);
+    let mut pages = vec![slint::SharedString::new(); 20];
+    pages[usize::try_from(cat::DNS).unwrap()] = "DNS".into();
+    for (query, name) in [
+        ("dns", "settings-search-page.png"),
+        ("proxi", "settings-search-typo.png"),
+        ("xqzt", "settings-search-none.png"),
+    ] {
+        let (found, fuzzy) = crate::app::settings_search::search(query, &entries, &pages);
+        st.set_search_text(query.into());
+        st.set_search_fuzzy(fuzzy);
+        st.set_search_opened("".into());
+        st.set_search_results(ModelRc::new(VecModel::from(found)));
+        save(window, name, 1180, 760);
+    }
+    st.set_search_fuzzy(false);
     st.set_search_text("".into());
     st.set_search_results(ModelRc::new(VecModel::from(Vec::<crate::SearchHit>::new())));
     st.set_search_opened("".into());
