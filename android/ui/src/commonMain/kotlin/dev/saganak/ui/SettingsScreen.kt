@@ -1,5 +1,22 @@
 package dev.saganak.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalDensity
 import dev.saganak.core.DnsMode
 import dev.saganak.core.ProxyMode
 import org.jetbrains.compose.resources.getString
@@ -326,7 +343,7 @@ private fun shown(category: SettingsCategory): Boolean {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsHomeScreen(onBack: () -> Unit, onCategory: (SettingsCategory) -> Unit) {
+fun SettingsHomeScreen(onBack: () -> Unit, onCategory: (SettingsCategory) -> Unit, onResult: (SettingsCategory, String) -> Unit = { c, _ -> onCategory(c) }) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -338,7 +355,11 @@ fun SettingsHomeScreen(onBack: () -> Unit, onCategory: (SettingsCategory) -> Uni
         val visible = SettingsCategory.entries.filter { shown(it) }
         var query by rememberSaveable { mutableStateOf("") }
         val titles = SETTINGS_INDEX.associateWith { stringResource(it.title) }
-        val found = remember(query, titles) { searchSettings(query, SETTINGS_INDEX.filter { it.category in visible }) { titles[it].orEmpty() } }
+        val descriptions = SETTINGS_INDEX.associateWith { e -> e.description?.let { stringResource(it) }.orEmpty() }
+        val pages = visible.associateWith { stringResource(it.titleRes()) }
+        val found = remember(query, titles) {
+            searchSettings(query, SETTINGS_INDEX.filter { it.category in visible }, { titles[it].orEmpty() }, { descriptions[it].orEmpty() }, pages)
+        }
         LazyColumn(Modifier.fillMaxSize().padding(padding), state = rememberLazyListState()) {
             item(key = "search") {
                 OutlinedTextField(
@@ -350,23 +371,41 @@ fun SettingsHomeScreen(onBack: () -> Unit, onCategory: (SettingsCategory) -> Uni
                         if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, stringResource(Res.string.action_clear)) }
                     },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = {
+                        found.hits.firstOrNull()?.let { h -> if (h.entry == null) onCategory(h.category) else onResult(h.category, h.title) }
+                    }),
                     shape = MaterialTheme.shapes.extraLarge,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
             if (query.isNotBlank()) {
-                if (found.isEmpty()) {
+                if (found.hits.isEmpty()) {
                     item(key = "none") {
+                        Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(stringResource(Res.string.settings_search_none, query.trim()), textAlign = TextAlign.Center)
+                            Text(
+                                stringResource(Res.string.settings_search_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                } else {
+                    item(key = "count") {
                         Text(
-                            stringResource(Res.string.settings_search_none),
+                            if (found.fuzzy) stringResource(Res.string.settings_search_close)
+                            else pluralStringResource(Res.plurals.settings_search_count, found.hits.size, found.hits.size),
+                            style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(24.dp),
+                            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp),
                         )
                     }
                 }
-                items(found, key = { "${it.category}-${it.title.key}" }) { e ->
-                    CategoryRow(e.category.icon(), titles[e].orEmpty(), stringResource(e.category.titleRes())) {
-                        onCategory(e.category)
+                items(found.hits, key = { "${it.category}-${it.entry?.title?.key}" }) { h ->
+                    SearchResultRow(h) {
+                        if (h.entry == null) onCategory(h.category) else onResult(h.category, h.title)
                     }
                 }
                 return@LazyColumn
@@ -398,6 +437,72 @@ fun SettingsHomeScreen(onBack: () -> Unit, onCategory: (SettingsCategory) -> Uni
 }
 
 @Composable
+private fun SearchResultRow(hit: SettingsHit, onClick: () -> Unit) {
+    val primary = MaterialTheme.colorScheme.primary
+    val title = remember(hit) {
+        buildAnnotatedString {
+            append(hit.title)
+            hit.titleRange?.let { addStyle(SpanStyle(fontWeight = FontWeight.Bold, color = primary), it.first, it.last + 1) }
+        }
+    }
+    val page = stringResource(hit.category.titleRes())
+    val section = hit.category.section.titleRes()?.let { stringResource(it) }
+    val place = when {
+        hit.entry == null -> stringResource(Res.string.settings_search_page)
+        section == null -> page
+        else -> "$section › $page"
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(onClick = onClick).padding(horizontal = 24.dp, vertical = 10.dp),
+    ) {
+        Icon(hit.category.icon(), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Column(Modifier.padding(start = 24.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(place, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (hit.snippet.isNotEmpty()) {
+                Text(
+                    hit.snippet,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/** The setting a search result opened: its rows find themselves by title, and the page scrolls there and lights it. */
+class SettingsJump(val target: String?) {
+    var lit by mutableStateOf<String?>(null)
+    var foundY by mutableStateOf<Float?>(null)
+}
+
+val LocalSettingsJump = staticCompositionLocalOf<SettingsJump?> { null }
+
+/** Marks a settings row by its [title], so a search result for it can scroll to it and light it up. */
+@Composable
+fun Modifier.settingAnchor(title: String): Modifier {
+    val jump = LocalSettingsJump.current ?: return this
+    val primary = MaterialTheme.colorScheme.primary
+    val color by animateColorAsState(primary.copy(alpha = if (jump.lit == title) 0.14f else 0f), tween(300))
+    return this
+        .then(
+            if (jump.target == title && jump.foundY == null) Modifier.onGloballyPositioned { jump.foundY = it.positionInRoot().y }
+            else Modifier,
+        )
+        .drawBehind {
+            drawRoundRect(
+                color,
+                Offset(-8.dp.toPx(), -6.dp.toPx()),
+                Size(size.width + 16.dp.toPx(), size.height + 12.dp.toPx()),
+                CornerRadius(12.dp.toPx()),
+            )
+        }
+}
+
+@Composable
 private fun CategoryRow(icon: ImageVector, title: String, summary: String, onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -417,8 +522,28 @@ private fun CategoryRow(icon: ImageVector, title: String, summary: String, onCli
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsCategoryScreen(vm: MainViewModel, category: SettingsCategory, onOpen: (SettingsCategory) -> Unit = {}, onBack: () -> Unit) {
+fun SettingsCategoryScreen(
+    vm: MainViewModel,
+    category: SettingsCategory,
+    anchor: String? = null,
+    onOpen: (SettingsCategory) -> Unit = {},
+    onBack: () -> Unit,
+) {
     val s = LocalSettings.current
+    val jump = remember(anchor) { SettingsJump(anchor) }
+    val scroll = rememberScrollState()
+    var top by remember { mutableFloatStateOf(0f) }
+    var jumped by rememberSaveable(anchor) { mutableStateOf(false) }
+    val gap = with(LocalDensity.current) { 16.dp.toPx() }
+    LaunchedEffect(jump.foundY) {
+        val y = jump.foundY ?: return@LaunchedEffect
+        if (jumped) return@LaunchedEffect
+        jumped = true
+        scroll.animateScrollTo((y - top + scroll.value - gap).toInt().coerceAtLeast(0))
+        jump.lit = anchor
+        delay(1800)
+        jump.lit = null
+    }
     val platform = LocalPlatformUi.current
     var confirmReset by remember { mutableStateOf(false) }
     val title = stringResource(category.titleRes())
@@ -431,8 +556,11 @@ fun SettingsCategoryScreen(vm: MainViewModel, category: SettingsCategory, onOpen
             )
         },
     ) { padding ->
+        CompositionLocalProvider(LocalSettingsJump provides jump) {
         Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp),
+            Modifier.padding(padding).fillMaxSize()
+                .onGloballyPositioned { top = it.positionInRoot().y }
+                .verticalScroll(scroll).padding(horizontal = 24.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             when (category) {
@@ -474,6 +602,7 @@ fun SettingsCategoryScreen(vm: MainViewModel, category: SettingsCategory, onOpen
                     Text(stringResource(Res.string.settings_reset_category))
                 }
             }
+        }
         }
     }
 
@@ -638,13 +767,13 @@ private fun VideoPrefsSection(s: Settings, update: Update) {
         s.videoAudioLanguage, { v -> update { it.copy(videoAudioLanguage = v) } },
         label = { Text(stringResource(Res.string.settings_video_audio_language)) },
         supportingText = { Text(stringResource(Res.string.settings_video_language_hint)) },
-        singleLine = true, modifier = Modifier.fillMaxWidth(),
+        singleLine = true, modifier = Modifier.fillMaxWidth().settingAnchor(stringResource(Res.string.settings_video_audio_language)),
     )
     OutlinedTextField(
         s.videoSubtitleLanguages, { v -> update { it.copy(videoSubtitleLanguages = v) } },
         label = { Text(stringResource(Res.string.settings_video_subtitle_languages)) },
         supportingText = { Text(stringResource(Res.string.settings_video_languages_hint)) },
-        singleLine = true, modifier = Modifier.fillMaxWidth(),
+        singleLine = true, modifier = Modifier.fillMaxWidth().settingAnchor(stringResource(Res.string.settings_video_subtitle_languages)),
     )
     ToggleRow(stringResource(Res.string.settings_video_auto_subtitles), s.videoAutoSubtitles, stringResource(Res.string.settings_video_auto_subtitles_desc)) { v ->
         update { it.copy(videoAutoSubtitles = v) }
@@ -797,7 +926,7 @@ private fun DeletingSection(s: Settings, update: Update) {
 private fun ChoiceRow(title: String, description: String, selected: Boolean, onSelect: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(onClick = onSelect).padding(vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().settingAnchor(title).clip(MaterialTheme.shapes.small).clickable(onClick = onSelect).padding(vertical = 4.dp),
     ) {
         RadioButton(selected = selected, onClick = null, modifier = Modifier.padding(horizontal = 12.dp))
         Column {
@@ -822,7 +951,7 @@ private fun ServerLimitsSection(vm: MainViewModel) {
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(pluralStringResource(Res.plurals.settings_servers_count, servers.size, servers.size), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
-        FilledTonalButton(onClick = {
+        FilledTonalButton(modifier = Modifier.settingAnchor(stringResource(Res.string.settings_servers_forget_all)), onClick = {
             vm.forgetServer(null)
             servers = vm.serverRecords()
         }) { Text(stringResource(Res.string.settings_servers_forget_all)) }
@@ -914,13 +1043,13 @@ private fun SpeedSection(s: Settings, update: Update) {
         supportingText = { Text(stringResource(Res.string.settings_global_limit_desc)) },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().settingAnchor(stringResource(Res.string.settings_global_limit)),
     )
     ToggleRow(stringResource(Res.string.settings_avoid_metered), s.avoidMetered, stringResource(Res.string.settings_avoid_metered_desc)) { v ->
         update { it.copy(avoidMetered = v) }
     }
     Column {
-        Text(stringResource(Res.string.settings_networks), style = MaterialTheme.typography.bodyLarge)
+        Text(stringResource(Res.string.settings_networks), Modifier.settingAnchor(stringResource(Res.string.settings_networks)), style = MaterialTheme.typography.bodyLarge)
         Text(stringResource(Res.string.settings_networks_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         NetTypeChecks(s.allowedNetworks) { types -> update { it.copy(allowedNetworks = types) } }
     }
@@ -995,7 +1124,7 @@ private fun ManualProxyFields(s: Settings, update: Update) {
                 update { it.copy(proxyRemoteDns = v) }
             }
         }
-        Text(stringResource(Res.string.proxy_use_for), style = MaterialTheme.typography.bodyLarge)
+        Text(stringResource(Res.string.proxy_use_for), Modifier.settingAnchor(stringResource(Res.string.proxy_use_for)), style = MaterialTheme.typography.bodyLarge)
         ToggleRow(stringResource(Res.string.proxy_http_addresses), s.proxyHttp) { v -> update { it.copy(proxyHttp = v) } }
         ToggleRow(stringResource(Res.string.proxy_https_addresses), s.proxyHttps) { v -> update { it.copy(proxyHttps = v) } }
     }
@@ -1051,7 +1180,7 @@ private fun DnsSection(s: Settings, update: Update) {
     }
     if (s.dnsMode == DnsMode.SYSTEM) return
     Label(stringResource(Res.string.dns_server))
-    Text(stringResource(Res.string.dns_provider), style = MaterialTheme.typography.bodyLarge)
+    Text(stringResource(Res.string.dns_provider), Modifier.settingAnchor(stringResource(Res.string.dns_provider)), style = MaterialTheme.typography.bodyLarge)
     for (provider in DnsProvider.entries) {
         val name = DNS_PROVIDER_NAMES.getOrNull(provider.ordinal) ?: stringResource(Res.string.dns_custom)
         Row(
@@ -1062,7 +1191,7 @@ private fun DnsSection(s: Settings, update: Update) {
             Text(name, style = MaterialTheme.typography.bodyLarge)
         }
     }
-    Text(stringResource(Res.string.dns_protocol), style = MaterialTheme.typography.bodyLarge)
+    Text(stringResource(Res.string.dns_protocol), Modifier.settingAnchor(stringResource(Res.string.dns_protocol)), style = MaterialTheme.typography.bodyLarge)
     Segmented(DnsProtocol.entries, s.dnsProtocol, {
         stringResource(
             when (it) {
@@ -1346,7 +1475,7 @@ private fun QueuesSection(vm: MainViewModel, s: Settings, onOpenDownloads: () ->
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         Icon(Icons.Outlined.FormatListNumbered, null, Modifier.padding(horizontal = 12.dp), tint = MaterialTheme.colorScheme.primary)
         Column(Modifier.weight(1f)) {
-            Text(stringResource(Res.string.add_queue_main), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(Res.string.add_queue_main), Modifier.settingAnchor(stringResource(Res.string.add_queue_main)), style = MaterialTheme.typography.bodyLarge)
             Text(
                 stringResource(Res.string.queue_main_summary, s.maxConcurrent),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1391,7 +1520,7 @@ private fun QueuesSection(vm: MainViewModel, s: Settings, onOpenDownloads: () ->
             }
         }
     }
-    TextButton(onClick = { editing = -1 }) {
+    TextButton(onClick = { editing = -1 }, modifier = Modifier.settingAnchor(stringResource(Res.string.queue_add))) {
         Icon(Icons.Default.Add, null, Modifier.padding(end = 8.dp))
         Text(stringResource(Res.string.queue_add))
     }
@@ -1514,7 +1643,7 @@ private fun SiteRulesSection(s: Settings, update: Update) {
             }
         }
     }
-    TextButton(onClick = { editing = -1 }) {
+    TextButton(onClick = { editing = -1 }, modifier = Modifier.settingAnchor(stringResource(Res.string.site_rule_add))) {
         Icon(Icons.Default.Add, null, Modifier.padding(end = 8.dp))
         Text(stringResource(Res.string.site_rule_add))
     }
@@ -1763,7 +1892,7 @@ private fun LanguagePicker() {
 
 @Composable
 private fun Label(text: String) {
-    Text(text, style = MaterialTheme.typography.bodyLarge)
+    Text(text, Modifier.fillMaxWidth().settingAnchor(text), style = MaterialTheme.typography.bodyLarge)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1784,7 +1913,7 @@ private fun <T> Segmented(options: List<T>, selected: T, label: @Composable (T) 
 @Composable
 private fun SliderRow(title: String, value: Int, range: IntRange, suffix: String = "", description: String? = null, onChange: (Int) -> Unit) {
     var local by remember(value) { mutableFloatStateOf(value.toFloat()) }
-    Column {
+    Column(Modifier.settingAnchor(title)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
             Text("${local.toInt()}$suffix", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
@@ -1805,7 +1934,7 @@ private fun SliderRow(title: String, value: Int, range: IntRange, suffix: String
 @Composable
 private fun NavRow(title: String, subtitle: String, enabled: Boolean = true, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(enabled = enabled, onClick = onClick).padding(vertical = 6.dp),
+        Modifier.fillMaxWidth().settingAnchor(title).clip(MaterialTheme.shapes.small).clickable(enabled = enabled, onClick = onClick).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {

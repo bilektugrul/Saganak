@@ -877,7 +877,7 @@
     <string name="connection_test_ok">Connected in %1$d ms</string>
     <string name="connection_test_failed">Couldn't connect: %1$s</string>
     <string name="settings_search">Search settings</string>
-    <string name="settings_search_none">No settings found</string>
+    <string name="settings_search_none">No settings match “%1$s”</string>
     <string name="add_video_live">Live</string>
     <string name="add_video_quality">Quality</string>
     <string name="add_video_automatic">automatic</string>
@@ -1032,5 +1032,12 @@
     <plurals name="deleted_days">
         <item quantity="one">%1$d day</item>
         <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="settings_search_close">Did you mean</string>
+    <string name="settings_search_hint">Try fewer letters, or the word in English or Turkish</string>
+    <string name="settings_search_page">Settings page</string>
+    <plurals name="settings_search_count">
+        <item quantity="one">%1$d result</item>
+        <item quantity="other">%1$d results</item>
     </plurals>
 </resources>

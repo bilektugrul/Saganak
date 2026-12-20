@@ -3,8 +3,16 @@ package dev.saganak.ui
 import org.jetbrains.compose.resources.StringResource
 import dev.saganak.resources.*
 
-/** A setting the settings search can find: its page, its title as the page shows it, and words people may type. */
-data class SettingsEntry(val category: SettingsCategory, val title: StringResource, val keywords: String)
+/**
+ * A setting the settings search can find: its page, its title as the page shows it (which is also how the page finds
+ * the row to scroll to), words people may type and, optionally, the description the page shows under it.
+ */
+data class SettingsEntry(
+    val category: SettingsCategory,
+    val title: StringResource,
+    val keywords: String,
+    val description: StringResource? = null,
+)
 
 val SETTINGS_INDEX = listOf(
     SettingsEntry(SettingsCategory.GENERAL, Res.string.settings_language, "language dil türkçe english"),
@@ -80,31 +88,141 @@ val SETTINGS_INDEX = listOf(
     SettingsEntry(SettingsCategory.ABOUT, Res.string.about_license, "license cc by-nc-sa lisans"),
 )
 
-/** Lower case without accents, so "proxi", "PROXY" and "çöp" find what "Proxy" and "çop" say. */
-fun foldForSearch(text: String): String = buildString {
-    for (c in text.lowercase()) {
-        append(
-            when (c) {
-                'ç' -> 'c'
-                'ğ' -> 'g'
-                'ı', 'î' -> 'i'
-                'ö' -> 'o'
-                'ş' -> 's'
-                'ü', 'û' -> 'u'
-                'â' -> 'a'
-                else -> c
-            },
-        )
+/** One search result: a setting, or a whole page when [entry] is null; [titleRange] is the matched part of the title. */
+data class SettingsHit(val entry: SettingsEntry?, val category: SettingsCategory, val title: String, val titleRange: IntRange?, val snippet: String)
+
+/** The results, and whether a typo had to be forgiven to find them. */
+data class SettingsSearch(val hits: List<SettingsHit>, val fuzzy: Boolean)
+
+private const val MAX_RESULTS = 30
+private const val MAX_PAGES = 2
+private const val SNIPPET_LEAD = 24
+private const val TYPO_TIER = 8
+
+/** Text lowered and stripped of accents and joining marks, with the index of the original character of each folded one. */
+private class Folded(text: String) {
+    val chars = StringBuilder()
+    val from = ArrayList<Int>()
+
+    init {
+        text.forEachIndexed { i, c ->
+            if (c in "-/.'’()\u0307") return@forEachIndexed
+            val base = when (c) {
+                'İ', 'I', 'ı', 'î', 'í' -> 'i'
+                'ç', 'Ç' -> 'c'
+                'ğ', 'Ğ' -> 'g'
+                'ö', 'Ö', 'ó', 'ò' -> 'o'
+                'ş', 'Ş' -> 's'
+                'ü', 'Ü', 'û', 'ú' -> 'u'
+                'â', 'á', 'à', 'ä' -> 'a'
+                'é', 'è', 'ê', 'ë' -> 'e'
+                else -> null
+            }
+            if (base != null) {
+                chars.append(base); from.add(i)
+            } else {
+                for (l in c.lowercase()) if (l != '\u0307') { chars.append(l); from.add(i) }
+            }
+        }
     }
+
+    val text get() = chars.toString()
+    val words get() = text.split(' ').filter { it.isNotEmpty() }
 }
 
-/** The entries every typed word appears in, those with a word in the title first; [titles] gives each title's text. */
-fun searchSettings(query: String, entries: List<SettingsEntry>, titles: (SettingsEntry) -> String): List<SettingsEntry> {
+fun foldForSearch(text: String): String = Folded(text).text
+
+/** Optimal string alignment distance: swapping two neighbouring letters counts as one edit. */
+private fun distance(a: String, b: String): Int {
+    val d = Array(a.length + 1) { IntArray(b.length + 1) }
+    for (i in 0..a.length) d[i][0] = i
+    for (j in 0..b.length) d[0][j] = j
+    for (i in 1..a.length) for (j in 1..b.length) {
+        val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+        var best = minOf(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost)
+        if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) best = minOf(best, d[i - 2][j - 2] + 1)
+        d[i][j] = best
+    }
+    return d[a.length][b.length]
+}
+
+private class Candidate(val entry: SettingsEntry, val title: String, val description: String, page: String) {
+    val foldedTitle = Folded(title)
+    val keywords = Folded(entry.keywords)
+    val foldedDescription = Folded(description)
+    val page = Folded(page).text
+}
+
+/** The best tier [word] reaches in [c], smaller being better, or null if it isn't there. */
+private fun tier(c: Candidate, word: String, forgiving: Boolean): Int? {
+    val t = c.foldedTitle.text
+    val k = c.keywords.text
+    val d = c.foldedDescription.text
+    val strict = when {
+        t.startsWith(word) -> 0
+        c.foldedTitle.words.any { it.startsWith(word) } -> 1
+        word in t -> 2
+        c.keywords.words.any { it.startsWith(word) } -> 3
+        word in k -> 4
+        c.foldedDescription.words.any { it.startsWith(word) } -> 5
+        word in d -> 6
+        word in c.page -> 7
+        else -> null
+    }
+    if (strict != null || !forgiving || word.length < 4) return strict
+    fun near(w: String) = distance(word, w) <= 1 ||
+        (word.length - 1..word.length + 1).any { n -> n < w.length && distance(word, w.take(n)) <= 1 }
+    return if (c.foldedTitle.words.any(::near) || c.keywords.words.any(::near)) TYPO_TIER else null
+}
+
+private fun marked(c: Candidate, words: List<String>): IntRange? {
+    val t = c.foldedTitle.text
+    for (w in words) {
+        val at = t.indexOf(w)
+        if (at >= 0) return c.foldedTitle.from[at]..c.foldedTitle.from[at + w.length - 1]
+    }
+    return null
+}
+
+private fun snippet(c: Candidate, words: List<String>): String {
+    val d = c.foldedDescription.text
+    val at = words.map { d.indexOf(it) }.firstOrNull { it >= 0 }?.let { c.foldedDescription.from[it] } ?: return c.description
+    if (at <= SNIPPET_LEAD) return c.description
+    var begin = at - SNIPPET_LEAD
+    while (begin < at && !c.description[begin - 1].isWhitespace()) begin++
+    return "…" + c.description.substring(begin)
+}
+
+/**
+ * The settings and pages every typed word leads to, best first: words found at the start of a title rank above those
+ * in its middle, then in the keywords, the description and the page name. [titles] and [descriptions] give each
+ * entry's texts and [pages] each page's name.
+ */
+fun searchSettings(
+    query: String,
+    entries: List<SettingsEntry>,
+    titles: (SettingsEntry) -> String,
+    descriptions: (SettingsEntry) -> String,
+    pages: Map<SettingsCategory, String>,
+): SettingsSearch {
     val words = foldForSearch(query).split(' ').filter { it.isNotBlank() }
-    if (words.isEmpty()) return emptyList()
-    return entries.mapNotNull { e ->
-        val title = foldForSearch(titles(e))
-        val all = "$title ${foldForSearch(e.keywords)}"
-        if (words.all { it in all }) (words.any { it in title }) to e else null
-    }.sortedBy { !it.first }.map { it.second }.take(30)
+    if (words.isEmpty()) return SettingsSearch(emptyList(), false)
+    val pageHits = pages.entries
+        .filter { (_, name) -> words.all { w -> Folded(name).words.any { it.startsWith(w) } } }
+        .take(MAX_PAGES)
+        .map { (category, name) -> SettingsHit(null, category, name, null, "") }
+    val candidates = entries.map { Candidate(it, titles(it), descriptions(it), pages[it.category].orEmpty()) }
+    for (forgiving in listOf(false, true)) {
+        val ranked = candidates.mapIndexedNotNull { i, c ->
+            val tiers = words.map { tier(c, it, forgiving) ?: return@mapIndexedNotNull null }
+            Triple(tiers.sum(), c.foldedTitle.text.length, i)
+        }
+        if (ranked.isEmpty() && pageHits.isEmpty()) continue
+        val hits = ranked.sortedWith(compareBy({ it.first }, { it.second }, { it.third })).take(MAX_RESULTS).map { (_, _, i) ->
+            val c = candidates[i]
+            SettingsHit(c.entry, c.entry.category, c.title, marked(c, words), snippet(c, words))
+        }
+        return SettingsSearch(pageHits + hits, forgiving)
+    }
+    return SettingsSearch(emptyList(), false)
 }

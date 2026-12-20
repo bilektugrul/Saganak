@@ -888,7 +888,7 @@
     <string name="connection_test_ok">%1$d ms içinde bağlanıldı</string>
     <string name="connection_test_failed">Bağlanılamadı: %1$s</string>
     <string name="settings_search">Ayarlarda ara</string>
-    <string name="settings_search_none">Ayar bulunamadı</string>
+    <string name="settings_search_none">“%1$s” ile eşleşen ayar yok</string>
     <string name="add_video_live">Canlı</string>
     <string name="add_video_quality">Kalite</string>
     <string name="add_video_automatic">otomatik</string>
@@ -1043,5 +1043,12 @@
     <plurals name="deleted_days">
         <item quantity="one">%1$d gün</item>
         <item quantity="other">%1$d gün</item>
+    </plurals>
+    <string name="settings_search_close">Bunu mu demek istediniz?</string>
+    <string name="settings_search_hint">Daha az harf deneyin ya da kelimeyi İngilizce veya Türkçe yazın</string>
+    <string name="settings_search_page">Ayar sayfası</string>
+    <plurals name="settings_search_count">
+        <item quantity="one">%1$d sonuç</item>
+        <item quantity="other">%1$d sonuç</item>
     </plurals>
 </resources>

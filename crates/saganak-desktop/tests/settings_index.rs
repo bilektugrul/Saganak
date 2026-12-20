@@ -9,6 +9,18 @@ use regex::Regex;
 const ROWS: [&str; 4] = ["ToggleRow", "SliderRow", "Group", "LinkRow"];
 const LABELLED: [&str; 2] = ["TextField", "Dropdown"];
 const EXPANDERS: [(&str, &str); 1] = [("SettingsState.ytdlp-advanced", "ytdlp-advanced")];
+/// Android index titles whose rows get their titles at run time: the proxy modes and the permissions go through
+/// `ChoiceRow` and `NavRow` in a loop, and yt-dlp's entry is its page.
+const ANDROID_RUNTIME_ROWS: [&str; 8] = [
+    "settings_proxy_system",
+    "settings_proxy_none",
+    "settings_proxy_manual",
+    "perm_notifications",
+    "perm_battery",
+    "perm_all_files",
+    "perm_alarms",
+    "settings_ytdlp",
+];
 /// Settings deliberately left out of the index, as (page, title).
 const UNINDEXED: [(&str, &str); 0] = [];
 
@@ -359,4 +371,38 @@ fn po_entries(po: &str) -> HashSet<(String, String)> {
         }
     }
     out
+}
+
+#[test]
+fn every_android_index_entry_has_a_row_to_scroll_to() {
+    let ui = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../android/ui/src/commonMain/kotlin/dev/saganak/ui/"
+    );
+    let (Ok(index), Ok(screen)) = (
+        std::fs::read_to_string(format!("{ui}SettingsIndex.kt")),
+        std::fs::read_to_string(format!("{ui}SettingsScreen.kt")),
+    ) else {
+        eprintln!("no Android sources, skipped");
+        return;
+    };
+    let entry = Regex::new(r"SettingsEntry\(SettingsCategory\.\w+, Res\.string\.(\w+),").unwrap();
+    let row = Regex::new(
+        r"\b(?:ToggleRow|SliderRow|Label|NavRow|ChoiceRow)\(\s*stringResource\(Res\.string\.(\w+)[,)]|settingAnchor\(stringResource\(Res\.string\.(\w+)\)\)",
+    )
+    .unwrap();
+    let mut rows: HashSet<&str> = row
+        .captures_iter(&screen)
+        .filter_map(|c| c.get(1).or_else(|| c.get(2)).map(|m| m.as_str()))
+        .collect();
+    rows.extend(ANDROID_RUNTIME_ROWS);
+    let missing: Vec<&str> = entry
+        .captures_iter(&index)
+        .map(|c| c.get(1).unwrap().as_str())
+        .filter(|t| !rows.contains(t))
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "these Android index titles aren't the title of a settings row: {missing:?}"
+    );
 }

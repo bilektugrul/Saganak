@@ -119,9 +119,10 @@ class MainActivity : ComponentActivity() {
                         Screen.Settings -> SettingsHomeScreen(
                             onBack = { stack.removeAt(stack.lastIndex) },
                             onCategory = { stack.add(if (it == SettingsCategory.LOGS) Screen.Logs(null) else Screen.SettingsPage(it)) },
+                            onResult = { category, anchor -> stack.add(Screen.SettingsPage(category, anchor)) },
                         )
                         is Screen.SettingsPage -> SettingsCategoryScreen(
-                            vm, screen.category,
+                            vm, screen.category, screen.anchor,
                             onOpen = { stack.add(Screen.SettingsPage(it)) },
                         ) { stack.removeAt(stack.lastIndex) }
                         Screen.Stats -> StatsScreen(vm) { stack.removeAt(stack.lastIndex) }
@@ -184,7 +185,7 @@ class MainActivity : ComponentActivity() {
         data class Detail(val id: Long) : Screen
         data object Settings : Screen
         data object Stats : Screen
-        data class SettingsPage(val category: SettingsCategory) : Screen
+        data class SettingsPage(val category: SettingsCategory, val anchor: String? = null) : Screen
         data class Logs(val downloadId: Long?) : Screen
         data class Verify(val id: Long) : Screen
         data class Stream(val id: Long) : Screen
