@@ -1,6 +1,6 @@
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, IconButton, Button, FilterChip, Spinner } from "components.slint";
+import { Icon, IconButton, Button, FilterChip, Spinner, DialogFrame } from "components.slint";
 import { Labels } from "downloads.slint";
 
 export struct ChartBar {
@@ -204,9 +204,8 @@ component Chart inherits VerticalLayout {
 }
 
 /// Picks a day for the statistics, the future greyed out.
-export component CalendarDialog inherits Rectangle {
-    background: #00000052;
-    TouchArea { clicked => { StatsState.picking = false; } }
+export component CalendarDialog inherits DialogFrame {
+    cancel => { StatsState.picking = false; }
     Rectangle {
         width: 360px;
         height: inner.preferred-height;
@@ -395,9 +394,8 @@ export component StatsPane inherits Rectangle {
 
     if StatsState.picking: CalendarDialog { }
 
-    if StatsState.confirm-clear: Rectangle {
-        background: #00000052;
-        TouchArea { clicked => { StatsState.confirm-clear = false; } }
+    if StatsState.confirm-clear: DialogFrame {
+        cancel => { StatsState.confirm-clear = false; }
         Rectangle {
             width: 400px;
             height: inner.preferred-height;

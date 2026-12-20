@@ -1,6 +1,6 @@
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, IconButton, Button, ButtonKind, Slider, TextField, SearchField, StateLayer, Dropdown, Segmented, CheckRow, Spinner, LinearProgress } from "components.slint";
+import { Icon, IconButton, Button, ButtonKind, Slider, TextField, SearchField, StateLayer, Dropdown, Segmented, CheckRow, Spinner, LinearProgress, DialogFrame } from "components.slint";
 import { ListView } from "std-widgets.slint";
 import { BrowserRows, ExtensionState } from "extension_offer.slint";
 
@@ -2428,9 +2428,8 @@ export component SettingsPane inherits Rectangle {
         }
     }
 
-    if SettingsState.editing-queue: Rectangle {
-        background: #00000052;
-        TouchArea { clicked => { SettingsState.editing-queue = false; } }
+    if SettingsState.editing-queue: DialogFrame {
+        cancel => { SettingsState.editing-queue = false; }
         Rectangle {
             width: min(parent.width - 48px, 440px);
             height: min(parent.height - 48px, queue.preferred-height);
@@ -2472,9 +2471,8 @@ export component SettingsPane inherits Rectangle {
         }
     }
 
-    if SettingsState.deleting-queue: Rectangle {
-        background: #00000052;
-        TouchArea { clicked => { SettingsState.deleting-queue = false; } }
+    if SettingsState.deleting-queue: DialogFrame {
+        cancel => { SettingsState.deleting-queue = false; }
         Rectangle {
             width: min(parent.width - 48px, 400px);
             height: delete.preferred-height;
@@ -2501,9 +2499,8 @@ export component SettingsPane inherits Rectangle {
         }
     }
 
-    if SettingsState.confirm-reset: Rectangle {
-        background: #00000052;
-        TouchArea { clicked => { SettingsState.confirm-reset = false; } }
+    if SettingsState.confirm-reset: DialogFrame {
+        cancel => { SettingsState.confirm-reset = false; }
         Rectangle {
             width: 400px;
             height: reset.preferred-height;
@@ -2524,9 +2521,8 @@ export component SettingsPane inherits Rectangle {
         }
     }
 
-    if SettingsState.showing-libraries: Rectangle {
-        background: #00000052;
-        TouchArea { clicked => { SettingsState.showing-libraries = false; } }
+    if SettingsState.showing-libraries: DialogFrame {
+        cancel => { SettingsState.showing-libraries = false; }
         Rectangle {
             width: min(parent.width - 48px, 640px);
             height: min(parent.height - 48px, 640px);
@@ -2570,9 +2566,8 @@ export component SettingsPane inherits Rectangle {
         }
     }
 
-    if SettingsState.editing-agent: Rectangle {
-        background: #00000052;
-        TouchArea { clicked => { SettingsState.editing-agent = false; } }
+    if SettingsState.editing-agent: DialogFrame {
+        cancel => { SettingsState.editing-agent = false; }
         Rectangle {
             width: 480px;
             height: agent.preferred-height;
@@ -2605,9 +2600,8 @@ export component SettingsPane inherits Rectangle {
         }
     }
 
-    if SettingsState.editing-rule: Rectangle {
-        background: #00000052;
-        TouchArea { clicked => { SettingsState.editing-rule = false; } }
+    if SettingsState.editing-rule: DialogFrame {
+        cancel => { SettingsState.editing-rule = false; }
         Rectangle {
             width: min(parent.width - 48px, 520px);
             height: min(parent.height - 48px, rule.preferred-height);

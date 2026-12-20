@@ -1,7 +1,7 @@
 import { ListView } from "std-widgets.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, IconButton, Button, FilterChip, TextField, ContextMenu } from "components.slint";
+import { Icon, IconButton, Button, FilterChip, TextField, ContextMenu, DialogFrame } from "components.slint";
 
 export struct LogRow {
     header: bool,
@@ -247,9 +247,8 @@ export component LogPane inherits Rectangle {
         }
     }
 
-    if LogState.confirm-clear: Rectangle {
-        background: #00000052;
-        TouchArea { clicked => { LogState.confirm-clear = false; } }
+    if LogState.confirm-clear: DialogFrame {
+        cancel => { LogState.confirm-clear = false; }
         Rectangle {
             width: 400px;
             height: inner.preferred-height;

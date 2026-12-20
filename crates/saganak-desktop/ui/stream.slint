@@ -1,7 +1,7 @@
 import { ListView } from "std-widgets.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, IconButton, Button, ButtonKind, FilterChip, Spinner } from "components.slint";
+import { Icon, IconButton, Button, ButtonKind, FilterChip, Spinner, DialogFrame } from "components.slint";
 
 export struct SegmentRow {
     index: int,
@@ -348,9 +348,8 @@ export component StreamPane inherits Rectangle {
         }
     }
 
-    if StreamState.confirm-merge: Rectangle {
-        background: #00000052;
-        TouchArea { clicked => { StreamState.confirm-merge = false; } }
+    if StreamState.confirm-merge: DialogFrame {
+        cancel => { StreamState.confirm-merge = false; }
         Rectangle {
             width: min(460px, root.width - 64px);
             height: inner.preferred-height;
