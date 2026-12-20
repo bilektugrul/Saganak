@@ -161,6 +161,26 @@ pub fn install_layout(window: &crate::AppWindow, db: std::sync::Arc<saganak_stor
     });
 }
 
+/// Sends the mouse's back button to the window, which Slint's own pointer events don't reach past a button.
+pub fn install_mouse_back(window: &crate::AppWindow) {
+    use slint::winit_030::winit::event::{ElementState, MouseButton, WindowEvent};
+    use slint::winit_030::{EventResult, WinitWindowAccessor};
+    let weak = window.as_weak();
+    window.window().on_winit_window_event(move |_, event| {
+        if let WindowEvent::MouseInput {
+            state: ElementState::Pressed,
+            button: MouseButton::Back,
+            ..
+        } = event
+            && let Some(w) = weak.upgrade()
+        {
+            w.invoke_go_back();
+            return EventResult::PreventDefault;
+        }
+        EventResult::Propagate
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Layout, WindowState};

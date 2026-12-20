@@ -133,6 +133,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let placement = window_state::Placement::install(window.window(), Arc::clone(&db));
     hide_on_close(&window, placement.clone());
     window_state::install_layout(&window, Arc::clone(&db));
+    window_state::install_mouse_back(&window);
     rt.spawn(async {
         capabilities::detect().await;
     });

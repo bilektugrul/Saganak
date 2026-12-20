@@ -55,7 +55,7 @@ saganak-ipc = { path = "crates/saganak-ipc" }
 saganak-helpers = { path = "crates/saganak-helpers" }
 saganak-ytdlp = { path = "crates/saganak-ytdlp" }
 uniffi = { version = "0.33", features = ["tokio"] }
-slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "raw-window-handle-06", "backend-winit", "renderer-skia", "renderer-software", "software-renderer-systemfonts", "accessibility"] }
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "raw-window-handle-06", "backend-winit", "unstable-winit-030", "renderer-skia", "renderer-software", "software-renderer-systemfonts", "accessibility"] }
 slint-build = "1.19"
 arboard = { version = "3", default-features = false }
 sys-locale = "0.3"

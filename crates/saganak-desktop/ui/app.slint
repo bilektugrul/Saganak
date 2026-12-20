@@ -293,6 +293,15 @@ export component AppWindow inherits Window {
         keys.focus();
     }
 
+    /// The mouse's back button: leaves a detail sub-page, then the details stacked over the list.
+    public function go-back() {
+        if (root.detail-page > 0) {
+            root.detail-page = 0;
+        } else if (root.stacked) {
+            root.detail-stacked = false;
+        }
+    }
+
     public function focus-search() {
         pane.focus-search();
     }
