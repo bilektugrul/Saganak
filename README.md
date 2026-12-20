@@ -27,9 +27,8 @@
 | [**Where things are kept**](#where-things-are-kept) | [**Building**](#building-from-source) | [**Architecture**](#architecture) | [**Translations**](#translations) | [**License**](#license) |
 
 > [!NOTE]
-> This README describes the code on `master`. Video sites and playlists, the Deleted list, the queue and settings
-> pages, settings search, the DNS and proxy pages, browser detection and the Linux and macOS builds are new since
-> v0.5.0 and come with the next release, 0.6.0.
+> This README describes the code on `master`; the latest release is
+> [0.6.0](https://github.com/bilektugrul/Saganak/releases/tag/v0.6.0).
 
 ## Features
 
@@ -98,6 +97,25 @@
 - **Connection rules.** Wait on metered connections, or allow only wired, Wi-Fi or mobile connections.
 - **HTTP/2** on or off, and a list of browser identities (User-Agent) to choose from.
 
+### On the desktop
+
+- **Selection like a file manager.** Ctrl+click, Shift+click ranges, arrow keys, Home/End, Page Up/Down and Ctrl+A;
+  a double click opens a download and a click on empty space clears the selection. Typing the start of a name jumps
+  to it.
+- **Keyboard.** Shortcuts for pausing, resuming, opening, showing in the folder, copying the link and deleting, with
+  `Ctrl+Z` to undo a delete. Tab reaches the buttons, and Escape and Enter work in every dialog.
+- **Layout.** A toolbar, a sidebar with status, category and queue filters, a status bar with the total speed, and
+  the list and details side by side with a splitter (`Alt+Shift+P` hides the details). Narrow windows show the
+  details over the list. A compact list has a sortable header and a column menu.
+- **Mouse.** Right-click menus on downloads, empty space and text fields, downloads dragged onto a queue, the mouse
+  back button, a calendar for scheduling, and links or `.url`/`.txt` files dropped from other apps (Windows).
+- **Several at once.** The details pane sums up several selected downloads; detail values can be selected and
+  copied.
+- **Remembers itself.** Window size and place, the last section and filter, and the list's sort.
+- **Accessibility.** Screen readers announce each download's name, status, progress and speed, the filters and the
+  settings switches; animations turn off when the system asks for less motion, and every theme's text passes the
+  WCAG AA contrast check.
+
 ### The apps
 
 - **Adding.** Clipboard detection, batches and patterns like `img[001-120].jpg`, custom headers, cookies, Basic
@@ -119,10 +137,14 @@
   replaces itself on Linux, the disk image opens on macOS, and Android picks the APK that matches the device.
 - **Look.** Material 3, System / Light / Dark / AMOLED themes, accent colours, two list densities, an interface
   size, English and Turkish.
-- **Windows.** Tray icon, notifications, progress on the taskbar button, starting with Windows, binding downloads to
-  one network adapter, a small always-on-top speed window.
-- **Linux and macOS.** Notifications, starting at sign-in, deleting to the trash and power actions. There is no tray
-  icon or taskbar progress yet.
+- **Tray.** The tray menu pauses and resumes everything, sets a speed limit, chooses what happens when all
+  downloads finish and turns the mini window on; hovering shows the live speed. The close button hides Sağanak to the
+  tray or quits (your choice), and quitting asks first when running downloads can't resume. Clicking a notification
+  opens its download. The computer stays awake while downloads run (can be turned off).
+- **Windows.** Progress on the taskbar button, starting with Windows, binding downloads to one network adapter, a
+  small always-on-top speed window and a title bar in the app's colour.
+- **Linux and macOS.** The tray icon, notifications, starting at sign-in, deleting to the trash and power actions.
+  There is no taskbar progress yet.
 - **Android.** A foreground service keeps downloads going in the background; notifications with actions, sharing
   links from any app, an in-app browser for bot checks and a remux-only ffmpeg built in.
 
