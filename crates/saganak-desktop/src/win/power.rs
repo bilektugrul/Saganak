@@ -19,3 +19,15 @@ pub fn carry_out(action: WhenDone) {
         WhenDone::Nothing | WhenDone::Quit => {}
     }
 }
+
+/// Keeps the computer from sleeping on its own, or lets it again; called from the interface thread, which holds the
+/// request.
+pub fn stay_awake(on: bool) {
+    use windows_sys::Win32::System::Power::{ES_CONTINUOUS, ES_SYSTEM_REQUIRED, SetThreadExecutionState};
+    let flags = if on {
+        ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+    } else {
+        ES_CONTINUOUS
+    };
+    unsafe { SetThreadExecutionState(flags) };
+}

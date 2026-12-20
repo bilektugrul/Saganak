@@ -42,3 +42,40 @@ pub fn carry_out(action: WhenDone) {
         let _ = c.spawn();
     }
 }
+
+thread_local! {
+    static AWAKE: std::cell::RefCell<Option<std::process::Child>> = const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(target_os = "macos")]
+fn awake_command() -> Command {
+    let mut c = Command::new("caffeinate");
+    c.args(["-i", "-w", &std::process::id().to_string()]);
+    c
+}
+
+#[cfg(not(target_os = "macos"))]
+fn awake_command() -> Command {
+    let mut c = Command::new("systemd-inhibit");
+    c.args([
+        "--what=sleep",
+        "--who=Sağanak",
+        "--why=Downloading",
+        "--mode=block",
+        "sleep",
+        "infinity",
+    ]);
+    c
+}
+
+/// Keeps the computer from sleeping on its own, or lets it again, through a helper process that holds the request.
+pub fn stay_awake(on: bool) {
+    AWAKE.with_borrow_mut(|child| {
+        if on && child.is_none() {
+            *child = awake_command().stdin(std::process::Stdio::null()).spawn().ok();
+        } else if !on && let Some(mut c) = child.take() {
+            let _ = c.kill();
+            let _ = c.wait();
+        }
+    });
+}

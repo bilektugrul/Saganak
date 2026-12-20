@@ -31,6 +31,7 @@ thread_local! {
     static DESKTOP: RefCell<Desktop> = RefCell::default();
     static VISIBLE: Cell<bool> = const { Cell::new(false) };
     static ENDING: (slint::Timer, Cell<Option<(WhenDone, i32)>>) = (slint::Timer::default(), Cell::new(None));
+    static AWAKE: Cell<bool> = const { Cell::new(false) };
 }
 
 const ENDING_SECONDS: i32 = 30;
@@ -168,7 +169,13 @@ impl Presenter {
                 }
                 found.then_some((done, total))
             };
-            if let Some((done, total)) = sum(&[Status::Connecting, Status::Downloading, Status::Merging]) {
+            let running = sum(&[Status::Connecting, Status::Downloading, Status::Merging]);
+            let wanted = self.settings.borrow().prevent_sleep && running.is_some();
+            if let Some(on) = awake_change(AWAKE.get(), wanted) {
+                AWAKE.set(on);
+                crate::os::power::stay_awake(on);
+            }
+            if let Some((done, total)) = running {
                 Progress::Running { done, total }
             } else if let Some((done, total)) = sum(&[Status::WaitingNetwork]) {
                 Progress::Paused { done, total }
@@ -415,4 +422,23 @@ fn install_drop(w: &crate::AppWindow, hwnd: isize) {
             }),
         },
     );
+}
+
+/// Whether the request to stay awake has to be turned on (`Some(true)`) or off (`Some(false)`); `None` when it already
+/// matches.
+fn awake_change(held: bool, wanted: bool) -> Option<bool> {
+    (held != wanted).then_some(wanted)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn asks_to_stay_awake_only_when_that_changes() {
+        assert_eq!(awake_change(false, true), Some(true));
+        assert_eq!(awake_change(true, true), None);
+        assert_eq!(awake_change(true, false), Some(false));
+        assert_eq!(awake_change(false, false), None);
+    }
 }

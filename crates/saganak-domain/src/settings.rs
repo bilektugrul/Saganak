@@ -184,6 +184,8 @@ pub struct Settings {
     pub mini_window: bool,
     /// The window's close button hides it to the tray instead of quitting (desktop).
     pub close_to_tray: bool,
+    /// Keep the computer from sleeping while downloads run (desktop).
+    pub prevent_sleep: bool,
     pub corner_radius: u8,
     pub show_segment_map: bool,
     pub speed_in_bits: bool,
@@ -314,6 +316,7 @@ impl Default for Settings {
             ui_scale: 100,
             mini_window: false,
             close_to_tray: true,
+            prevent_sleep: true,
             corner_radius: 20,
             show_segment_map: true,
             speed_in_bits: false,

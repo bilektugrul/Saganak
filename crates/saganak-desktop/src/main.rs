@@ -166,6 +166,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     slint::run_event_loop_until_quit()?;
     placement.remember(window.window());
     presenter.finish_deletes_before_exit();
+    os::power::stay_awake(false);
     os::tray::remove();
     rt.block_on(service.shutdown());
     Ok(())

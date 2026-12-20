@@ -111,6 +111,7 @@ pub fn reset(category: i32, mut s: Settings) -> Settings {
             s.clipboard_detection = d.clipboard_detection;
             s.check_updates = d.check_updates;
             s.close_to_tray = d.close_to_tray;
+            s.prevent_sleep = d.prevent_sleep;
         }
         cat::APPEARANCE => {
             s.theme_mode = d.theme_mode;
@@ -213,6 +214,7 @@ fn set_bool(s: &mut Settings, key: &str, v: bool) {
         "keep-deleted" => s.keep_deleted = v,
         "clipboard" => s.clipboard_detection = v,
         "close-to-tray" => s.close_to_tray = v,
+        "prevent-sleep" => s.prevent_sleep = v,
         "remote-control" => {
             s.remote_control = v;
             if v && s.remote_code.is_empty() {
@@ -445,6 +447,7 @@ fn fill_app(st: &SettingsState<'_>, s: &Settings) {
     st.set_version(env!("CARGO_PKG_VERSION").into());
     st.set_platform(crate::platform::DesktopPlatform::NAME.into());
     st.set_close_to_tray(s.close_to_tray);
+    st.set_prevent_sleep(s.prevent_sleep);
     if st.get_libraries().row_count() == 0 {
         st.set_libraries(ModelRc::new(VecModel::from(libraries())));
     }
