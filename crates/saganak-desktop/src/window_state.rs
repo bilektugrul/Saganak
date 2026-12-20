@@ -2,6 +2,7 @@
 //! it isn't part of the settings or a backup.
 
 use serde::{Deserialize, Serialize};
+use slint::ComponentHandle;
 
 const KEY: &str = "desktop.window";
 
@@ -100,9 +101,59 @@ pub fn save(db: &saganak_store::Database, state: WindowState) {
     }
 }
 
+const LAYOUT_KEY: &str = "desktop.layout";
+
+/// How the main window is split: the list's width (0 follows the window) and whether the detail pane shows.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Layout {
+    pub list_width: f32,
+    pub details_open: bool,
+}
+
+impl Default for Layout {
+    fn default() -> Self {
+        Self {
+            list_width: 0.0,
+            details_open: true,
+        }
+    }
+}
+
+/// Puts back the split and keeps it whenever the splitter or Alt+Shift+P changes it.
+pub fn install_layout(window: &crate::AppWindow, db: std::sync::Arc<saganak_store::Database>) {
+    let layout = db
+        .values()
+        .get(LAYOUT_KEY)
+        .ok()
+        .flatten()
+        .and_then(|t| serde_json::from_str::<Layout>(&t).ok())
+        .unwrap_or_default();
+    window.set_list_width(layout.list_width.max(0.0));
+    window.set_details_open(layout.details_open);
+    let weak = window.as_weak();
+    window.on_layout_changed(move || {
+        let Some(w) = weak.upgrade() else { return };
+        let layout = Layout {
+            list_width: w.get_list_width(),
+            details_open: w.get_details_open(),
+        };
+        if let Ok(text) = serde_json::to_string(&layout) {
+            let _ = db.values().set(LAYOUT_KEY, &text);
+        }
+    });
+}
+
 #[cfg(test)]
 mod tests {
-    use super::WindowState;
+    use super::{Layout, WindowState};
+
+    #[test]
+    fn an_old_or_empty_layout_shows_the_details() {
+        let l: Layout = serde_json::from_str("{}").unwrap();
+        assert_eq!(l, Layout::default());
+        assert!(l.details_open);
+    }
 
     #[test]
     fn reads_back_what_it_wrote_and_fills_missing_fields() {

@@ -132,6 +132,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let presenter = app::Presenter::install(&window, service.clone(), rt.handle().clone(), &lang, default_dir);
     let placement = window_state::Placement::install(window.window(), Arc::clone(&db));
     hide_on_close(&window, placement.clone());
+    window_state::install_layout(&window, Arc::clone(&db));
     rt.spawn(async {
         capabilities::detect().await;
     });

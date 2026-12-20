@@ -332,6 +332,12 @@ fn check_list_input(app: &AppWindow, window: &MinimalSoftwareWindow) {
     click(window, 862.0, 720.0, 1);
     assert!(undone.get(), "the snackbar's Undo");
     app.set_snack_shown(false);
+    app.set_list_width(380.0);
+    save(window, "layout-split.png", 1180, 760);
+    app.set_list_width(0.0);
+    app.set_details_open(false);
+    save(window, "layout-no-details.png", 1180, 760);
+    app.set_details_open(true);
     let rows = app.get_rows();
     if let Some(mut first) = rows.row_data(0) {
         first.focused = true;

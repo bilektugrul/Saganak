@@ -193,6 +193,10 @@ export component AppWindow inherits Window {
     in property <bool> show-map: true;
     in property <int> selected-count;
     in property <SelectionSummary> summary;
+    /// The list's width set with the splitter; 0 lets it follow the window.
+    in-out property <length> list-width: 0;
+    in-out property <bool> details-open: true;
+    callback layout-changed();
     in property <string> snack-text;
     in property <string> snack-action;
     in property <bool> snack-shown;
@@ -299,6 +303,11 @@ export component AppWindow inherits Window {
                 }
                 return accept;
             }
+            if (e.modifiers.alt && e.modifiers.shift && e.text.to-lowercase() == "p") {
+                root.details-open = !root.details-open;
+                root.layout-changed();
+                return accept;
+            }
             if (e.modifiers.control) {
                 let k = e.text.to-lowercase();
                 if (k == "1" || k == "2" || k == "3" || k == "4") { root.section = k.to-float() - 1; return accept; }
@@ -361,7 +370,9 @@ export component AppWindow inherits Window {
                 width: parent.width;
                 height: parent.height;
                 pane := DownloadsPane {
-                    width: max(460px, min(root.width - 88px - 640px, (root.width - 88px) * 0.6));
+                    width: !root.details-open ? root.width - 88px
+                        : root.list-width > 0 ? clamp(root.list-width, 360px, max(360px, root.width - 88px - 360px))
+                        : max(460px, min(root.width - 88px - 640px, (root.width - 88px) * 0.6));
                     rows: root.rows;
                     show-map: root.show-map;
                     selected-count: root.selected-count;
@@ -416,33 +427,57 @@ export component AppWindow inherits Window {
                     clipboard-ignore => { root.clipboard-ignore(); }
                     empty-deleted => { root.empty-deleted(); }
                 }
-                Rectangle {
+                if root.details-open: Rectangle {
                     width: 1px;
-                    background: Theme.outline-variant.with-alpha(0.5);
+                    background: splitter.has-hover || splitter.pressed ? Theme.primary : Theme.outline-variant.with-alpha(0.5);
+                    splitter := TouchArea {
+                        x: -3px;
+                        width: 7px;
+                        mouse-cursor: col-resize;
+                        property <length> start;
+                        property <length> grab;
+                        pointer-event(e) => {
+                            if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
+                                self.start = pane.width;
+                                self.grab = self.mouse-x;
+                            }
+                            if e.kind == PointerEventKind.up && e.button == PointerEventButton.left {
+                                root.layout-changed();
+                            }
+                        }
+                        moved => {
+                            root.list-width = clamp(self.start + self.mouse-x - self.grab, 360px, max(360px, root.width - 88px - 360px));
+                            self.start = root.list-width;
+                        }
+                        double-clicked => {
+                            root.list-width = 0;
+                            root.layout-changed();
+                        }
+                    }
                 }
-                if root.summary.count > 1: SelectionSummaryPane {
+                if root.details-open && root.summary.count > 1: SelectionSummaryPane {
                     horizontal-stretch: 1;
                     max-width: 100000px;
                     max-height: 100000px;
                     summary: root.summary;
                     action(a) => { root.selection-action(a); }
                 }
-                if root.summary.count <= 1 && root.selected-id >= 0 && root.detail-page == 0: DetailPane {
+                if root.details-open && root.summary.count <= 1 && root.selected-id >= 0 && root.detail-page == 0: DetailPane {
                     horizontal-stretch: 1;
                     max-width: 100000px;
                     max-height: 100000px;
                 }
-                if root.summary.count <= 1 && root.selected-id >= 0 && root.detail-page == 1: StreamPane {
+                if root.details-open && root.summary.count <= 1 && root.selected-id >= 0 && root.detail-page == 1: StreamPane {
                     horizontal-stretch: 1;
                     max-width: 100000px;
                     max-height: 100000px;
                 }
-                if root.summary.count <= 1 && root.selected-id >= 0 && root.detail-page == 2: SourcesPane {
+                if root.details-open && root.summary.count <= 1 && root.selected-id >= 0 && root.detail-page == 2: SourcesPane {
                     horizontal-stretch: 1;
                     max-width: 100000px;
                     max-height: 100000px;
                 }
-                if root.summary.count <= 1 && root.selected-id < 0: Rectangle {
+                if root.details-open && root.summary.count <= 1 && root.selected-id < 0: Rectangle {
                     horizontal-stretch: 1;
                     max-width: 100000px;
                     max-height: 100000px;
