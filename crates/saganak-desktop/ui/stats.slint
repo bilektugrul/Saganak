@@ -163,9 +163,13 @@ component ValueRow inherits HorizontalLayout {
 
 component Chart inherits VerticalLayout {
     spacing: 6px;
+    /// The bar under the mouse, or -1; its details show until one is clicked.
+    property <int> hovered: touch.has-hover && StatsState.bars.length > 0
+        ? Math.clamp(Math.floor(touch.mouse-x / area.slot), 0, StatsState.bars.length - 1) : -1;
+    property <int> shown: StatsState.selected-bar >= 0 ? StatsState.selected-bar : root.hovered;
     Text {
-        text: StatsState.selected-bar >= 0 && StatsState.selected-bar < StatsState.bars.length
-            ? StatsState.bars[StatsState.selected-bar].detail
+        text: root.shown >= 0 && root.shown < StatsState.bars.length
+            ? StatsState.bars[root.shown].detail
             : @tr("Peak: {} · click a bar for details", StatsState.chart-peak);
         color: Theme.on-surface-variant;
         font-size: Type.body-small;
@@ -180,10 +184,10 @@ component Chart inherits VerticalLayout {
             y: parent.height - self.height;
             border-top-left-radius: min(4px, self.width / 2);
             border-top-right-radius: min(4px, self.width / 2);
-            background: Theme.primary.with-alpha(StatsState.selected-bar < 0 || StatsState.selected-bar == i ? 1.0 : 0.35);
+            background: Theme.primary.with-alpha(root.shown < 0 || root.shown == i ? 1.0 : 0.35);
         }
         Rectangle { y: parent.height - 1px; height: 1px; background: Theme.outline-variant; }
-        TouchArea {
+        touch := TouchArea {
             mouse-cursor: pointer;
             clicked => {
                 if (StatsState.bars.length > 0) {
