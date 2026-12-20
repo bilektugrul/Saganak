@@ -8,13 +8,13 @@ import { DetailPane, DetailState, PartRow, RefreshDialog, LimitsDialog, MirrorsD
 import { StreamPane, SourcesPane, StreamState, SegmentRow, TimelineRun, SourceCard } from "stream.slint";
 import { StatsPane, StatsState, ChartBar, RankRow, DayCell } from "stats.slint";
 import { LogPane, LogState, LogRow } from "logs.slint";
-import { SettingsPane, SettingsState, AgentItem, LibraryItem, SearchEntry } from "settings.slint";
+import { SettingsPane, SettingsState, AgentItem, LibraryItem, SearchEntry, SettingsIndex, SettingsJump } from "settings.slint";
 import { CollectorDialog, CollectorState, CollectedLink } from "collector.slint";
 export { MiniWindow } from "mini.slint";
 import { DiagnoseDialog, DiagnoseState, DiagnoseStep } from "diagnose.slint";
 import { ExtensionOffer, ExtensionState, OfferRow } from "extension_offer.slint";
 
-export { DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, Theme, Icons, Labels, DownloadRow, AddState, Pick, ListRow, ListNav, DetailState, PartRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, SettingsState, AgentItem, LibraryItem, SearchEntry, CollectorState, CollectedLink }
+export { DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, Theme, Icons, Labels, DownloadRow, AddState, Pick, ListRow, ListNav, DetailState, PartRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, SettingsState, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState, CollectedLink }
 
 component RailItem inherits Rectangle {
     in property <string> text;

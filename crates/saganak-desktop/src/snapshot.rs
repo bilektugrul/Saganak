@@ -1241,7 +1241,7 @@ fn render_settings_search(st: &crate::SettingsState<'_>, window: &MinimalSoftwar
     let entry = |category: i32, title: &str| crate::SearchEntry {
         category,
         title: title.into(),
-        keywords: "".into(),
+        ..crate::SearchEntry::default()
     };
     st.set_search_text("hangi".into());
     st.set_search_results(ModelRc::new(VecModel::from(vec![

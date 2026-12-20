@@ -1,0 +1,356 @@
+#![allow(clippy::unwrap_used)]
+
+//! Checks the settings search index against the settings pages, by reading `ui/settings.slint` as text.
+
+use std::collections::{HashMap, HashSet};
+
+use regex::Regex;
+
+const ROWS: [&str; 4] = ["ToggleRow", "SliderRow", "Group", "LinkRow"];
+const LABELLED: [&str; 2] = ["TextField", "Dropdown"];
+const EXPANDERS: [(&str, &str); 1] = [("SettingsState.ytdlp-advanced", "ytdlp-advanced")];
+/// Settings deliberately left out of the index, as (page, title).
+const UNINDEXED: [(&str, &str); 0] = [];
+
+struct Entry {
+    line: usize,
+    category: String,
+    anchor: String,
+    reveal: String,
+    titles: Vec<(String, String)>,
+    description: Option<(String, String)>,
+}
+
+struct Ui {
+    lines: Vec<String>,
+}
+
+impl Ui {
+    fn load() -> Self {
+        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/ui/settings.slint")).unwrap();
+        Self {
+            lines: text.lines().map(str::to_owned).collect(),
+        }
+    }
+
+    fn indent(&self, i: usize) -> usize {
+        let l = &self.lines[i];
+        l.len() - l.trim_start().len()
+    }
+
+    /// The last line of the element that opens on line `i`.
+    fn end(&self, i: usize) -> usize {
+        if self.lines[i].trim_end().ends_with('}') {
+            return i;
+        }
+        let d = self.indent(i);
+        let mut j = i + 1;
+        while j < self.lines.len() && (self.lines[j].trim().is_empty() || self.indent(j) > d) {
+            j += 1;
+        }
+        j
+    }
+
+    /// The line that opens the element containing line `i`.
+    fn parent(&self, i: usize) -> Option<usize> {
+        let d = self.indent(i);
+        (0..i)
+            .rev()
+            .find(|&k| !self.lines[k].trim().is_empty() && self.indent(k) < d)
+    }
+
+    /// The `if` conditions above line `i` up to its component, the line's own one included.
+    fn conditions(&self, i: usize) -> Vec<String> {
+        let cond = Regex::new(r"^\s+if (.*?): ").unwrap();
+        let mut out = Vec::new();
+        let mut at = Some(i);
+        while let Some(k) = at {
+            if self.lines[k].starts_with("component ") || self.lines[k].starts_with("export component ") {
+                break;
+            }
+            if let Some(c) = cond.captures(&self.lines[k]) {
+                out.push(c[1].to_owned());
+            }
+            if self.lines[k].trim_start().starts_with("for ") {
+                out.push("for".to_owned());
+            }
+            at = self.parent(k);
+        }
+        out
+    }
+
+    /// The page component each line belongs to, for the components the settings body shows.
+    fn pages(&self) -> (HashMap<String, String>, Vec<Option<String>>) {
+        let shown = Regex::new(r"if SettingsState\.category == Cat\.([\w-]+): (\w+) \{ \}").unwrap();
+        let head = Regex::new(r"^(?:export )?component (\w+)").unwrap();
+        let cats: HashMap<String, String> = self
+            .lines
+            .iter()
+            .filter_map(|l| shown.captures(l).map(|c| (c[2].to_owned(), c[1].to_owned())))
+            .collect();
+        let mut current = None;
+        let owner = self
+            .lines
+            .iter()
+            .map(|l| {
+                if let Some(c) = head.captures(l) {
+                    current = cats.contains_key(&c[1]).then(|| c[1].to_owned());
+                }
+                current.clone()
+            })
+            .collect();
+        (cats, owner)
+    }
+
+    fn entries(&self) -> Vec<Entry> {
+        let row = Regex::new(
+            r#"^\s+\{ category: Cat\.([\w-]+), anchor: "(.*?)", reveal: "(.*?)", title: (.*?), description: (.*?), keywords: "(.*?)" \},$"#,
+        )
+        .unwrap();
+        let start = self
+            .lines
+            .iter()
+            .position(|l| l.starts_with("export global SettingsIndex"))
+            .unwrap();
+        let mut out = Vec::new();
+        for (i, line) in self.lines.iter().enumerate().skip(start) {
+            if line == "}" {
+                break;
+            }
+            let Some(c) = row.captures(line) else {
+                assert!(
+                    !line.trim_start().starts_with('{'),
+                    "settings.slint:{} can't read this index entry",
+                    i + 1
+                );
+                continue;
+            };
+            out.push(Entry {
+                line: i + 1,
+                category: c[1].to_owned(),
+                anchor: c[2].to_owned(),
+                reveal: c[3].to_owned(),
+                titles: translated(&c[4]),
+                description: translated(&c[5]).into_iter().next(),
+            });
+        }
+        out
+    }
+}
+
+/// The `@tr("Context" => "text")` pairs in an expression.
+fn translated(expr: &str) -> Vec<(String, String)> {
+    let tr = Regex::new(r#"@tr\("(\w+)" => "((?:[^"\\]|\\.)*)"\)"#).unwrap();
+    tr.captures_iter(expr)
+        .map(|c| (c[1].to_owned(), c[2].to_owned()))
+        .collect()
+}
+
+/// The texts of `@tr("…")` on a line.
+fn texts(line: &str) -> Vec<String> {
+    let tr = Regex::new(r#"@tr\("((?:[^"\\]|\\.)*)"[,)]"#).unwrap();
+    tr.captures_iter(line).map(|c| c[1].to_owned()).collect()
+}
+
+/// The anchors on the pages: anchor → (page, line of the anchored element).
+fn anchors(ui: &Ui, owner: &[Option<String>]) -> HashMap<String, (String, usize)> {
+    let anchor = Regex::new(r#"^\s+anchor: "(.+)";$"#).unwrap();
+    let mut out = HashMap::new();
+    for (i, l) in ui.lines.iter().enumerate() {
+        let (Some(page), Some(c)) = (&owner[i], anchor.captures(l)) else {
+            continue;
+        };
+        let element = ui.parent(i).unwrap();
+        let before = out.insert(c[1].to_owned(), (page.clone(), element));
+        assert!(
+            before.is_none(),
+            "settings.slint:{} anchor \"{}\" is used twice",
+            i + 1,
+            &c[1]
+        );
+    }
+    out
+}
+
+/// The texts an element shows as its own name: its title, label or text lines (any depth for `Anchored`).
+fn own_texts(ui: &Ui, element: usize) -> (HashSet<String>, Option<String>) {
+    let whole = ui.lines[element].contains("Anchored {");
+    let d = ui.indent(element);
+    let mut names = HashSet::new();
+    let mut description = None;
+    for k in element..=ui.end(element) {
+        let line = ui.lines[k].trim_start();
+        let direct = ui.indent(k) == d + 4;
+        if (direct || whole)
+            && ["title:", "label:", "text:"]
+                .iter()
+                .any(|p| line.starts_with(p) || line.contains(&format!(" {p} ")))
+        {
+            names.extend(texts(line));
+        }
+        if direct && line.starts_with("description:") {
+            description = texts(line).into_iter().next();
+        }
+    }
+    (names, description)
+}
+
+/// Whether `text` is the title, label or text of something shown only under a condition on `page`.
+fn conditional_on_page(ui: &Ui, owner: &[Option<String>], page: &str, text: &str) -> bool {
+    ui.lines.iter().enumerate().any(|(i, l)| {
+        owner[i].as_deref() == Some(page) && texts(l).iter().any(|t| t == text) && !ui.conditions(i).is_empty()
+    })
+}
+
+#[test]
+fn every_index_entry_leads_to_its_setting() {
+    let ui = Ui::load();
+    let (cats, owner) = ui.pages();
+    let anchors = anchors(&ui, &owner);
+    let mut seen = HashSet::new();
+    for e in ui.entries() {
+        let at = format!("settings.slint:{}", e.line);
+        let page = cats.iter().find(|(_, c)| **c == e.category).map(|(p, _)| p.clone());
+        let page = page.unwrap_or_else(|| panic!("{at} Cat.{} has no page", e.category));
+        assert!(!e.titles.is_empty(), "{at} the title isn't a @tr(\"Page\" => \"…\")");
+        for (context, _) in e.titles.iter().chain(&e.description) {
+            assert_eq!(*context, page, "{at} the text's context should be the page {page}");
+        }
+        let title = &e.titles[0].1;
+        assert!(
+            seen.insert((e.anchor.clone(), title.clone())),
+            "{at} \"{title}\" is in the index twice"
+        );
+        if e.anchor.is_empty() {
+            assert!(
+                conditional_on_page(&ui, &owner, &page, title),
+                "{at} \"{title}\" has no anchor and isn't on {page}"
+            );
+            continue;
+        }
+        let (on, element) = anchors
+            .get(&e.anchor)
+            .unwrap_or_else(|| panic!("{at} anchor \"{}\" is on no page", e.anchor));
+        assert_eq!(*on, page, "{at} anchor \"{}\" is on {on}, not {page}", e.anchor);
+        let (names, description) = own_texts(&ui, *element);
+        if e.titles.iter().all(|(_, t)| names.contains(t)) {
+            if let Some((_, d)) = &e.description {
+                assert_eq!(
+                    Some(d),
+                    description.as_ref(),
+                    "{at} the description differs from the page"
+                );
+            }
+        } else {
+            assert!(
+                e.description.is_none() && conditional_on_page(&ui, &owner, &page, title),
+                "{at} \"{title}\" is neither the name of the row with anchor \"{}\" nor shown under a condition on {page}",
+                e.anchor
+            );
+        }
+        let expanders: Vec<&str> = ui
+            .conditions(*element)
+            .iter()
+            .filter_map(|c| EXPANDERS.iter().find(|(x, _)| x == c).map(|(_, name)| *name))
+            .collect();
+        assert_eq!(
+            e.reveal,
+            expanders.first().copied().unwrap_or(""),
+            "{at} reveal should name the section the row is in"
+        );
+    }
+    let indexed: HashSet<&str> = seen.iter().map(|(a, _)| a.as_str()).collect();
+    for (anchor, (_, element)) in &anchors {
+        assert!(
+            indexed.contains(anchor.as_str()),
+            "settings.slint:{} anchor \"{anchor}\" isn't in the index",
+            element + 1
+        );
+    }
+}
+
+#[test]
+fn every_setting_on_the_pages_has_an_anchor() {
+    let ui = Ui::load();
+    let (_, owner) = ui.pages();
+    let element = Regex::new(r"^\s+(?:if .*?: )?(?:\w+ := )?(\w+) \{").unwrap();
+    for (i, l) in ui.lines.iter().enumerate() {
+        let (Some(page), Some(c)) = (&owner[i], element.captures(l)) else {
+            continue;
+        };
+        let kind = &c[1];
+        let labelled = LABELLED.contains(&kind)
+            && (i..=ui.end(i))
+                .any(|k| ui.indent(k) == ui.indent(i) + 4 && ui.lines[k].trim_start().starts_with("label:"));
+        if !ROWS.contains(&kind) && !labelled {
+            continue;
+        }
+        let conditions = ui.conditions(i);
+        let anchored = (i..=ui.end(i))
+            .any(|k| ui.indent(k) == ui.indent(i) + 4 && ui.lines[k].trim_start().starts_with("anchor:"))
+            || ui.parent(i).is_some_and(|p| ui.lines[p].contains("Anchored {"));
+        if conditions.iter().any(|c| !EXPANDERS.iter().any(|(x, _)| x == c)) {
+            assert!(
+                !anchored,
+                "settings.slint:{} {kind} is shown only under a condition, so a search can't reach it; anchor the item above it",
+                i + 1
+            );
+            continue;
+        }
+        let (names, _) = own_texts(&ui, i);
+        let skipped = UNINDEXED.iter().any(|(p, t)| p == page && names.contains(*t));
+        assert!(
+            anchored || skipped,
+            "settings.slint:{} {kind} {:?} ({page}) has no anchor",
+            i + 1,
+            names
+        );
+    }
+}
+
+#[test]
+fn every_index_text_is_translated() {
+    let ui = Ui::load();
+    let po = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/ui/translations/tr/LC_MESSAGES/saganak-desktop.po"
+    ))
+    .unwrap();
+    let translated = po_entries(&po);
+    for e in ui.entries() {
+        for (context, text) in e.titles.iter().chain(&e.description) {
+            assert!(
+                translated.contains(&(context.clone(), text.clone())),
+                "settings.slint:{} \"{text}\" ({context}) has no Turkish translation",
+                e.line
+            );
+        }
+    }
+}
+
+/// The (context, text) pairs that have a non-empty translation.
+fn po_entries(po: &str) -> HashSet<(String, String)> {
+    let mut out = HashSet::new();
+    for block in po.replace("\r\n", "\n").split("\n\n") {
+        let (mut context, mut id, mut text, mut field) = (String::new(), String::new(), String::new(), "");
+        for line in block.lines() {
+            let (name, rest) = match line.split_once(' ') {
+                Some((n, r)) if n.starts_with("msg") => (n, r),
+                _ if line.starts_with('"') => (field, line),
+                _ => continue,
+            };
+            field = name;
+            let value = rest.trim().trim_matches('"');
+            match name {
+                "msgctxt" => context.push_str(value),
+                "msgid" => id.push_str(value),
+                "msgstr" | "msgstr[0]" => text.push_str(value),
+                _ => {}
+            }
+        }
+        if !id.is_empty() && !text.is_empty() {
+            out.insert((context, id));
+        }
+    }
+    out
+}

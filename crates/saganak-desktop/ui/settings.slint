@@ -25,7 +25,10 @@ export struct ServerItem {
 // Everything the settings search can find: the setting's title as the page shows it, and words people may type.
 export struct SearchEntry {
     category: int,
+    anchor: string,
+    reveal: string,
     title: string,
+    description: string,
     keywords: string,
 }
 
@@ -462,6 +465,18 @@ component Group inherits Rectangle {
 }
 
 
+// A setting a search can lead to that has no row of its own, such as a button, a field or a list.
+component Anchored inherits Rectangle {
+    in property <string> anchor;
+    height: lay.preferred-height;
+    min-width: lay.min-width;
+    preferred-width: lay.preferred-width;
+    Glow { anchor: root.anchor; x: -8px; y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
+    lay := VerticalLayout {
+        @children
+    }
+}
+
 component CategoryItem inherits Rectangle {
     in property <string> text;
     in property <image> icon;
@@ -514,92 +529,95 @@ global Cat {
     out property <int> about: 19;
 }
 
-global SettingsIndex {
+export global SettingsIndex {
     out property <[SearchEntry]> entries: [
-        { category: Cat.general, title: @tr("Language"), keywords: "language dil türkçe english" },
-        { category: Cat.video, title: @tr("Highest resolution"), keywords: "resolution quality çözünürlük kalite 1080p 4k video" },
-        { category: Cat.video, title: @tr("Prefer the most compatible format"), keywords: "compatible h264 aac uyumlu biçim codec" },
-        { category: Cat.video, title: @tr("Sound language"), keywords: "audio sound language ses dil dublaj" },
-        { category: Cat.video, title: @tr("Subtitles"), keywords: "subtitle caption altyazı srt otomatik" },
-        { category: Cat.video, title: @tr("File type"), keywords: "container mp4 mkv kapsayıcı dosya türü" },
-        { category: Cat.ytdlp, title: @tr("Release channel"), keywords: "yt-dlp channel nightly master stable kanal sürüm beta" },
-        { category: Cat.ytdlp, title: @tr("Updates"), keywords: "yt-dlp update version güncelleme sürüm denetle" },
-        { category: Cat.ytdlp, title: @tr("Which yt-dlp to use"), keywords: "yt-dlp path pip winget scoop program kopya" },
-        { category: Cat.ytdlp, title: @tr("JavaScript runtime (Node.js)"), keywords: "node nodejs javascript youtube betik" },
-        { category: Cat.ytdlp, title: @tr("Extra options (one per line)"), keywords: "yt-dlp options arguments seçenek argüman gelişmiş config" },
-        { category: Cat.general, title: @tr("Clipboard detection"), keywords: "clipboard pano copy kopyala link" },
-        { category: Cat.general, title: @tr("Check for updates at start"), keywords: "update güncelleme version sürüm" },
-        { category: Cat.general, title: @tr("Backup"), keywords: "backup yedek export import dışa aktar içe aktar" },
-        { category: Cat.appearance, title: @tr("Theme"), keywords: "theme tema dark light koyu açık amoled" },
-        { category: Cat.appearance, title: @tr("Accent color"), keywords: "accent color renk vurgu" },
-        { category: Cat.appearance, title: @tr("Interface size"), keywords: "scale size zoom boyut ölçek büyüt" },
-        { category: Cat.appearance, title: @tr("List density"), keywords: "density compact yoğunluk sıkı liste" },
-        { category: Cat.appearance, title: @tr("Columns in the compact list"), keywords: "columns sütun liste" },
-        { category: Cat.appearance, title: @tr("Segment map"), keywords: "segment map parça harita" },
-        { category: Cat.appearance, title: @tr("Mini window"), keywords: "mini window küçük pencere" },
-        { category: Cat.appearance, title: @tr("Corner radius"), keywords: "corner radius köşe yuvarlak" },
-        { category: Cat.regional, title: @tr("Show speed in bit/s"), keywords: "bits bit mbps units birim hız" },
-        { category: Cat.notifications, title: @tr("Notification per download"), keywords: "notification bildirim" },
-        { category: Cat.downloads, title: @tr("Simultaneous downloads"), keywords: "simultaneous concurrent eşzamanlı aynı anda main queue ana kuyruk" },
-        { category: Cat.queues, title: @tr("Main queue"), keywords: "main queue ana kuyruk at a time aynı anda" },
-        { category: Cat.queues, title: @tr("New downloads go to"), keywords: "default queue varsayılan kuyruk new downloads yeni indirmeler" },
-        { category: Cat.queues, title: @tr("Add queue"), keywords: "queue queues kuyruk kuyruklar new yeni ekle add" },
-        { category: Cat.downloads, title: @tr("Automatic retries"), keywords: "retry retries yeniden dene tekrar" },
-        { category: Cat.downloads, title: @tr("Restart non-resumable downloads"), keywords: "restart resume devam yeniden başlat" },
-        { category: Cat.downloads, title: @tr("Resume unfinished downloads"), keywords: "resume startup devam başlangıç" },
-        { category: Cat.speed, title: @tr("Total speed limit (KB/s)"), keywords: "speed limit hız sınır throttle" },
-        { category: Cat.speed, title: @tr("Don't download on metered connections"), keywords: "metered mobile data tarifeli mobil veri" },
-        { category: Cat.speed, title: @tr("Allowed connections"), keywords: "wifi wired ethernet kablolu bağlantı türü network ağ" },
-        { category: Cat.files, title: @tr("Default location"), keywords: "folder location klasör konum dizin directory" },
-        { category: Cat.files, title: @tr("Category subfolders"), keywords: "category subfolder kategori alt klasör" },
-        { category: Cat.files, title: @tr("A folder for each download"), keywords: "folder own klasör ayrı" },
-        { category: Cat.files, title: @tr("If a file with the same name exists"), keywords: "conflict overwrite rename çakışma üzerine yaz ad" },
-        { category: Cat.files, title: @tr("Preallocate space"), keywords: "preallocate disk space yer ayır" },
-        { category: Cat.deleting, title: @tr("Default choice when deleting"), keywords: "delete sil kaldır record kayıt" },
-        { category: Cat.deleting, title: @tr("Move deleted files to the Recycle Bin"), keywords: "recycle bin trash çöp geri dönüşüm kutusu" },
-        { category: Cat.deleting, title: @tr("Keep deleted downloads in Deleted"), keywords: "deleted silinenler restore geri yükle undo geri al history geçmiş keep tut" },
-        { category: Cat.deleting, title: @tr("Clear Deleted after"), keywords: "clear temizle empty boşalt days gün auto otomatik deleted silinenler" },
-        { category: Cat.streams, title: @tr("Join streams while downloading"), keywords: "join merge stream birleştir akış" },
-        { category: Cat.streams, title: @tr("Make videos web-ready"), keywords: "web faststart mp4 video" },
-        { category: Cat.connection, title: @tr("Default connections"), keywords: "connections threads segments bağlantı parça" },
-        { category: Cat.connection, title: @tr("Use HTTP/2"), keywords: "http2 http/2 protocol protokol" },
-        { category: Cat.connection, title: @tr("Connect through"), keywords: "adapter interface vpn bind bağdaştırıcı arayüz" },
-        { category: Cat.connection, title: @tr("User agents"), keywords: "user agent kimlik tarayıcı browser identity" },
-        { category: Cat.proxy, title: @tr("Manual"), keywords: "proxy socks socks5 socks4 http vekil manual elle" },
-        { category: Cat.proxy, title: @tr("Look up site names through the proxy"), keywords: "remote dns socks5h uzak çözümle" },
-        { category: Cat.proxy, title: @tr("Use the proxy for"), keywords: "proxy http https protocol protokol" },
-        { category: Cat.proxy, title: @tr("PAC script"), keywords: "pac script betik wpad" },
-        { category: Cat.dns, title: @tr("Provider"), keywords: "dns cloudflare google quad9 adguard nextdns sağlayıcı resolver çözümleyici" },
-        { category: Cat.dns, title: @tr("Protocol"), keywords: "dns doh dot tls https encrypted şifreli" },
-        { category: Cat.dns, title: @tr("Use the system's DNS when the server can't be reached"), keywords: "dns fallback system sistem yedek" },
-        { category: Cat.site-rules, title: @tr("Add site rule"), keywords: "site rule kural referer cookie çerez" },
-        { category: Cat.servers, title: @tr("Forget all"), keywords: "server limit ban 429 503 sunucu sınır yasak" },
-        { category: Cat.browser, title: @tr("Repair browser connection"), keywords: "extension firefox chrome eklenti tarayıcı native" },
-        { category: Cat.browser, title: @tr("Extension page"), keywords: "extension install eklenti kur sayfa" },
-        { category: Cat.browser, title: @tr("Offer the extension at start"), keywords: "extension offer start eklenti öneri açılış" },
-        { category: Cat.browser, title: @tr("Scan again"), keywords: "browser scan tarayıcı tara yeniden" },
-        { category: Cat.remote, title: @tr("Remote Control"), keywords: "remote api phone uzaktan telefon kontrol" },
-        { category: Cat.about, title: @tr("Source code"), keywords: "about github version hakkında sürüm kaynak" },
-        { category: Cat.about, title: @tr("Open-source libraries"), keywords: "license libraries lisans kütüphane" },
-        { category: Cat.general, title: SettingsState.platform == "Windows" ? @tr("Start with Windows") : @tr("Start when you sign in"), keywords: "autostart startup boot login tray windows sign in başlat açılış oturum otomatik tepsi" },
-        { category: Cat.video, title: @tr("Languages to tick by default"), keywords: "subtitle language altyazı dil varsayılan" },
-        { category: Cat.video, title: @tr("Offer automatic subtitles"), keywords: "subtitle auto generated altyazı otomatik konuşma tanıma" },
-        { category: Cat.video, title: @tr("Save subtitles as separate files"), keywords: "subtitle srt separate beside altyazı ayrı dosya" },
-        { category: Cat.ytdlp, title: @tr("Update automatically"), keywords: "yt-dlp auto update otomatik güncelle" },
-        { category: Cat.ytdlp, title: @tr("Look for updates"), keywords: "yt-dlp check daily weekly denetle günlük haftalık güncelleme" },
-        { category: Cat.ytdlp, title: @tr("Update and retry when a site can't be read"), keywords: "yt-dlp retry fail yeniden dene okunamıyor güncelle" },
-        { category: Cat.ytdlp, title: @tr("Also on metered connections"), keywords: "yt-dlp metered tarifeli mobil veri güncelleme" },
-        { category: Cat.ytdlp, title: @tr("Notify after an update"), keywords: "yt-dlp notification bildirim güncelleme" },
-        { category: Cat.ytdlp, title: @tr("Use yt-dlp's own config files and plugins"), keywords: "yt-dlp config plugin yapılandırma eklenti" },
-        { category: Cat.ytdlp, title: @tr("Time limit for reading a page"), keywords: "yt-dlp timeout süre sınırı zaman aşımı" },
-        { category: Cat.ytdlp, title: @tr("Remember a read page for"), keywords: "yt-dlp cache önbellek hatırla" },
-        { category: Cat.ytdlp, title: @tr("Write yt-dlp's messages to the log"), keywords: "yt-dlp verbose log günlük kayıt debug" },
-        { category: Cat.ytdlp, title: @tr("Version to stay on"), keywords: "yt-dlp pin version sabitle sürüm eski downgrade" },
-        { category: Cat.proxy, title: @tr("System"), keywords: "proxy system sistem vekil işletim" },
-        { category: Cat.proxy, title: @tr("None"), keywords: "proxy none direct yok doğrudan vekil" },
-        { category: Cat.dns, title: @tr("When to use it"), keywords: "dns mode when block system sistem engel ne zaman" },
-        { category: Cat.remote, title: @tr("New code"), keywords: "pairing code new eşleştirme kod yeni" },
-        { category: Cat.about, title: @tr("Report a problem"), keywords: "bug issue report hata sorun bildir" },
+        { category: Cat.general, anchor: "general-language", reveal: "", title: @tr("General" => "Language"), description: "", keywords: "language dil türkçe english" },
+        { category: Cat.general, anchor: "general-start-windows", reveal: "", title: SettingsState.platform == "Windows" ? @tr("General" => "Start with Windows") : @tr("General" => "Start when you sign in"), description: @tr("General" => "Opens in the tray when you sign in, so unfinished downloads resume"), keywords: "autostart startup boot login tray windows sign in başlat açılış oturum otomatik tepsi" },
+        { category: Cat.general, anchor: "general-clipboard-detection", reveal: "", title: @tr("General" => "Clipboard detection"), description: @tr("General" => "Offer to download a link on the clipboard"), keywords: "clipboard pano copy kopyala link" },
+        { category: Cat.general, anchor: "general-check-updates-at-start", reveal: "", title: @tr("General" => "Check for updates at start"), description: @tr("General" => "Looks for a newer Sağanak on GitHub"), keywords: "update güncelleme version sürüm" },
+        { category: Cat.general, anchor: "general-backup", reveal: "", title: @tr("General" => "Backup"), description: @tr("General" => "Save the settings and the download list to a file, or bring them back from one. Downloads already in the list are skipped; unfinished ones come back paused and start over."), keywords: "backup yedek export import dışa aktar içe aktar" },
+        { category: Cat.appearance, anchor: "appearance-theme", reveal: "", title: @tr("Appearance" => "Theme"), description: "", keywords: "theme tema dark light koyu açık amoled" },
+        { category: Cat.appearance, anchor: "appearance-accent-color", reveal: "", title: @tr("Appearance" => "Accent color"), description: "", keywords: "accent color renk vurgu" },
+        { category: Cat.appearance, anchor: "appearance-interface-size", reveal: "", title: @tr("Appearance" => "Interface size"), description: @tr("Appearance" => "Makes every window larger or smaller than the display's own scale"), keywords: "scale size zoom boyut ölçek büyüt" },
+        { category: Cat.appearance, anchor: "appearance-list-density", reveal: "", title: @tr("Appearance" => "List density"), description: "", keywords: "density compact yoğunluk sıkı liste" },
+        { category: Cat.appearance, anchor: "appearance-columns-compact-list", reveal: "", title: @tr("Appearance" => "Columns in the compact list"), description: "", keywords: "columns sütun liste" },
+        { category: Cat.appearance, anchor: "appearance-segment-map", reveal: "", title: @tr("Appearance" => "Segment map"), description: @tr("Appearance" => "Show each connection's progress in the list"), keywords: "segment map parça harita" },
+        { category: Cat.appearance, anchor: "appearance-mini-window", reveal: "", title: @tr("Appearance" => "Mini window"), description: @tr("Appearance" => "A small always-on-top window with the total speed and running downloads"), keywords: "mini window küçük pencere" },
+        { category: Cat.appearance, anchor: "appearance-corner-radius", reveal: "", title: @tr("Appearance" => "Corner radius"), description: @tr("Appearance" => "How round the corners of cards, buttons and windows are"), keywords: "corner radius köşe yuvarlak" },
+        { category: Cat.regional, anchor: "regional-show-speed-bit-s", reveal: "", title: @tr("Regional" => "Show speed in bit/s"), description: @tr("Regional" => "E.g. 80 Mbit/s instead of 10 MB/s, as internet plans are sold; sizes stay in bytes"), keywords: "bits bit mbps units birim hız" },
+        { category: Cat.notifications, anchor: "notifications-notification-per-download", reveal: "", title: @tr("Notifications" => "Notification per download"), description: @tr("Notifications" => "Show a notification when each download finishes or fails"), keywords: "notification bildirim" },
+        { category: Cat.downloads, anchor: "downloads-simultaneous-downloads", reveal: "", title: @tr("Downloads" => "Simultaneous downloads"), description: @tr("Downloads" => "How many downloads of the main queue run at the same time; the rest wait their turn. Other queues have their own limit."), keywords: "simultaneous concurrent eşzamanlı aynı anda main queue ana kuyruk" },
+        { category: Cat.downloads, anchor: "downloads-automatic-retries", reveal: "", title: @tr("Downloads" => "Automatic retries"), description: @tr("Downloads" => "A download that fails for a passing reason (the network, a busy server) starts again this many times"), keywords: "retry retries yeniden dene tekrar" },
+        { category: Cat.downloads, anchor: "downloads-restart-non-resumable-downloads", reveal: "", title: @tr("Downloads" => "Restart non-resumable downloads"), description: @tr("Downloads" => "Start over automatically if the connection drops"), keywords: "restart resume devam yeniden başlat" },
+        { category: Cat.downloads, anchor: "downloads-resume-unfinished-downloads", reveal: "", title: @tr("Downloads" => "Resume unfinished downloads"), description: @tr("Downloads" => "When the app starts again"), keywords: "resume startup devam başlangıç" },
+        { category: Cat.queues, anchor: "queues-main-queue", reveal: "", title: @tr("Queues" => "Main queue"), description: "", keywords: "main queue ana kuyruk at a time aynı anda" },
+        { category: Cat.queues, anchor: "queues-add-queue", reveal: "", title: @tr("Queues" => "Add queue"), description: "", keywords: "queue queues kuyruk kuyruklar new yeni ekle add" },
+        { category: Cat.queues, anchor: "queues-main-queue", reveal: "", title: @tr("Queues" => "New downloads go to"), description: "", keywords: "default queue varsayılan kuyruk new downloads yeni indirmeler" },
+        { category: Cat.speed, anchor: "speed-total-speed-limit-kb", reveal: "", title: @tr("Speed" => "Total speed limit (KB/s)"), description: "", keywords: "speed limit hız sınır throttle" },
+        { category: Cat.speed, anchor: "speed-dont-download-metered-connections", reveal: "", title: @tr("Speed" => "Don't download on metered connections"), description: @tr("Speed" => "Downloads wait on capped connections (mobile data, a phone hotspot, or a network set as metered in Windows)."), keywords: "metered mobile data tarifeli mobil veri" },
+        { category: Cat.speed, anchor: "speed-allowed-connections", reveal: "", title: @tr("Speed" => "Allowed connections"), description: @tr("Speed" => "Downloads wait on unchecked connection types."), keywords: "wifi wired ethernet kablolu bağlantı türü network ağ" },
+        { category: Cat.files, anchor: "files-default-location", reveal: "", title: @tr("Files" => "Default location"), description: "", keywords: "folder location klasör konum dizin directory" },
+        { category: Cat.files, anchor: "files-category-subfolders", reveal: "", title: @tr("Files" => "Category subfolders"), description: @tr("Files" => "Sort into Video, Music, Documents… folders"), keywords: "category subfolder kategori alt klasör" },
+        { category: Cat.files, anchor: "files-folder-each-download", reveal: "", title: @tr("Files" => "A folder for each download"), description: @tr("Files" => "Put each file in a folder named after it; can be changed per download"), keywords: "folder own klasör ayrı" },
+        { category: Cat.files, anchor: "files-if-file-same-name", reveal: "", title: @tr("Files" => "If a file with the same name exists"), description: "", keywords: "conflict overwrite rename çakışma üzerine yaz ad" },
+        { category: Cat.files, anchor: "files-preallocate-space", reveal: "", title: @tr("Files" => "Preallocate space"), description: @tr("Files" => "Takes the whole size on the disk when a download starts, so it fails at once if there isn't enough room"), keywords: "preallocate disk space yer ayır" },
+        { category: Cat.deleting, anchor: "deleting-default-choice-deleting", reveal: "", title: @tr("Deleting" => "Default choice when deleting"), description: @tr("Deleting" => "Which option is preselected when you delete; you can still change it in the dialog."), keywords: "delete sil kaldır record kayıt" },
+        { category: Cat.deleting, anchor: "deleting-keep-deleted-downloads-deleted", reveal: "", title: @tr("Deleting" => "Keep deleted downloads in Deleted"), description: @tr("Deleting" => "When you delete a download's record, it moves to Deleted in the download list, where you can restore it or delete it for good. Only the record is kept, not the files."), keywords: "deleted silinenler restore geri yükle undo geri al history geçmiş keep tut" },
+        { category: Cat.deleting, anchor: "deleting-move-deleted-files-recycle", reveal: "", title: @tr("Deleting" => "Move deleted files to the Recycle Bin"), description: @tr("Deleting" => "Deleted files can be restored from there, but take up space until it is emptied. When off, files are deleted for good."), keywords: "recycle bin trash çöp geri dönüşüm kutusu" },
+        { category: Cat.deleting, anchor: "deleting-keep-deleted-downloads-deleted", reveal: "", title: @tr("Deleting" => "Clear Deleted after"), description: "", keywords: "clear temizle empty boşalt days gün auto otomatik deleted silinenler" },
+        { category: Cat.streams, anchor: "streams-join-streams-while-downloading", reveal: "", title: @tr("Streams" => "Join streams while downloading"), description: @tr("Streams" => "Parts are added to the file as they arrive: the download ends right after the last part and needs no room for a second copy."), keywords: "join merge stream birleştir akış" },
+        { category: Cat.streams, anchor: "streams-make-videos-web-ready", reveal: "", title: @tr("Streams" => "Make videos web-ready"), description: @tr("Streams" => "Lets a browser or web server play the video before it fully loads. Not needed on a computer or phone; joining takes longer."), keywords: "web faststart mp4 video" },
+        { category: Cat.video, anchor: "video-highest-resolution", reveal: "", title: @tr("VideoPrefs" => "Highest resolution"), description: "", keywords: "resolution quality çözünürlük kalite 1080p 4k video" },
+        { category: Cat.video, anchor: "video-prefer-most-compatible-format", reveal: "", title: @tr("VideoPrefs" => "Prefer the most compatible format"), description: @tr("VideoPrefs" => "H.264 video with AAC sound, for older TVs and players; files are usually a little larger"), keywords: "compatible h264 aac uyumlu biçim codec" },
+        { category: Cat.video, anchor: "video-sound-language", reveal: "", title: @tr("VideoPrefs" => "Sound language"), description: "", keywords: "audio sound language ses dil dublaj" },
+        { category: Cat.video, anchor: "video-subtitles", reveal: "", title: @tr("VideoPrefs" => "Subtitles"), description: "", keywords: "subtitle caption altyazı srt otomatik" },
+        { category: Cat.video, anchor: "video-languages-tick-by-default", reveal: "", title: @tr("VideoPrefs" => "Languages to tick by default"), description: "", keywords: "subtitle language altyazı dil varsayılan" },
+        { category: Cat.video, anchor: "video-offer-automatic-subtitles", reveal: "", title: @tr("VideoPrefs" => "Offer automatic subtitles"), description: @tr("VideoPrefs" => "Subtitles the site made by speech recognition; often inaccurate"), keywords: "subtitle auto generated altyazı otomatik konuşma tanıma" },
+        { category: Cat.video, anchor: "video-save-subtitles-as-separate", reveal: "", title: @tr("VideoPrefs" => "Save subtitles as separate files"), description: @tr("VideoPrefs" => "Puts .srt files next to the video instead of inside it; some players only read those"), keywords: "subtitle srt separate beside altyazı ayrı dosya" },
+        { category: Cat.video, anchor: "video-file-type", reveal: "", title: @tr("VideoPrefs" => "File type"), description: @tr("VideoPrefs" => "Used when video and sound come separately and are put together. MP4 plays nearly everywhere; MKV keeps every track and subtitle exactly."), keywords: "container mp4 mkv kapsayıcı dosya türü" },
+        { category: Cat.ytdlp, anchor: "ytdlp-release-channel", reveal: "", title: @tr("Ytdlp" => "Release channel"), description: @tr("Ytdlp" => "Which yt-dlp builds Sağanak installs. When a site stops working, a fix usually reaches the nightly build first."), keywords: "yt-dlp channel nightly master stable kanal sürüm beta" },
+        { category: Cat.ytdlp, anchor: "ytdlp-updates", reveal: "", title: @tr("Ytdlp" => "Updates"), description: "", keywords: "yt-dlp update version güncelleme sürüm denetle" },
+        { category: Cat.ytdlp, anchor: "ytdlp-update-automatically", reveal: "", title: @tr("Ytdlp" => "Update automatically"), description: @tr("Ytdlp" => "Installs a newer yt-dlp from the chosen channel when one is found"), keywords: "yt-dlp auto update otomatik güncelle" },
+        { category: Cat.ytdlp, anchor: "ytdlp-look-updates", reveal: "", title: @tr("Ytdlp" => "Look for updates"), description: "", keywords: "yt-dlp check daily weekly denetle günlük haftalık güncelleme" },
+        { category: Cat.ytdlp, anchor: "ytdlp-update-retry-site-cant", reveal: "", title: @tr("Ytdlp" => "Update and retry when a site can't be read"), description: @tr("Ytdlp" => "Sites change often; an older yt-dlp is the usual reason a video page stops working"), keywords: "yt-dlp retry fail yeniden dene okunamıyor güncelle" },
+        { category: Cat.ytdlp, anchor: "ytdlp-also-metered-connections", reveal: "", title: @tr("Ytdlp" => "Also on metered connections"), description: @tr("Ytdlp" => "An update is about 18 MB"), keywords: "yt-dlp metered tarifeli mobil veri güncelleme" },
+        { category: Cat.ytdlp, anchor: "ytdlp-notify-after-update", reveal: "", title: @tr("Ytdlp" => "Notify after an update"), description: "", keywords: "yt-dlp notification bildirim güncelleme" },
+        { category: Cat.ytdlp, anchor: "ytdlp-which-yt-dlp-use", reveal: "", title: @tr("Ytdlp" => "Which yt-dlp to use"), description: @tr("Ytdlp" => "Sağanak doesn't update a program you chose yourself, so a pip, winget or Scoop install stays as it is."), keywords: "yt-dlp path pip winget scoop program kopya" },
+        { category: Cat.ytdlp, anchor: "ytdlp-javascript-runtime-node-js", reveal: "", title: @tr("Ytdlp" => "JavaScript runtime (Node.js)"), description: @tr("Ytdlp" => "Some sites, YouTube among them, need a script run to find the video. yt-dlp uses Node.js for that."), keywords: "node nodejs javascript youtube betik" },
+        { category: Cat.ytdlp, anchor: "ytdlp-use-yt-dlps-config", reveal: "ytdlp-advanced", title: @tr("Ytdlp" => "Use yt-dlp's own config files and plugins"), description: @tr("Ytdlp" => "Off by default so a stray config can't change what Sağanak reads"), keywords: "yt-dlp config plugin yapılandırma eklenti" },
+        { category: Cat.ytdlp, anchor: "ytdlp-extra-options-one-per", reveal: "ytdlp-advanced", title: @tr("Ytdlp" => "Extra options (one per line)"), description: "", keywords: "yt-dlp options arguments seçenek argüman gelişmiş config" },
+        { category: Cat.ytdlp, anchor: "ytdlp-time-limit-reading-page", reveal: "ytdlp-advanced", title: @tr("Ytdlp" => "Time limit for reading a page"), description: "", keywords: "yt-dlp timeout süre sınırı zaman aşımı" },
+        { category: Cat.ytdlp, anchor: "ytdlp-remember-read-page", reveal: "ytdlp-advanced", title: @tr("Ytdlp" => "Remember a read page for"), description: @tr("Ytdlp" => "Adding the same video again soon doesn't read the page twice; 0 always reads it anew"), keywords: "yt-dlp cache önbellek hatırla" },
+        { category: Cat.ytdlp, anchor: "ytdlp-write-yt-dlps-messages", reveal: "ytdlp-advanced", title: @tr("Ytdlp" => "Write yt-dlp's messages to the log"), description: @tr("Ytdlp" => "For finding out why a site doesn't work"), keywords: "yt-dlp verbose log günlük kayıt debug" },
+        { category: Cat.ytdlp, anchor: "ytdlp-release-channel", reveal: "", title: @tr("Ytdlp" => "Version to stay on"), description: "", keywords: "yt-dlp pin version sabitle sürüm eski downgrade" },
+        { category: Cat.connection, anchor: "connection-default-connections", reveal: "", title: @tr("Connection" => "Default connections"), description: @tr("Connection" => "How many parts of a file are downloaded at once; a site rule can set its own"), keywords: "connections threads segments bağlantı parça" },
+        { category: Cat.connection, anchor: "connection-use-http-2", reveal: "", title: @tr("Connection" => "Use HTTP/2"), description: @tr("Connection" => "When off, each connection opens its own TCP connection (usually faster)"), keywords: "http2 http/2 protocol protokol" },
+        { category: Cat.connection, anchor: "connection-connect-through", reveal: "", title: @tr("Connection" => "Connect through"), description: "", keywords: "adapter interface vpn bind bağdaştırıcı arayüz" },
+        { category: Cat.connection, anchor: "connection-user-agents", reveal: "", title: @tr("Connection" => "User agents"), description: @tr("Connection" => "The browser identity (User-Agent) sent to servers. The selected one is the default for new downloads; it can be changed per download in the add window."), keywords: "user agent kimlik tarayıcı browser identity" },
+        { category: Cat.proxy, anchor: "proxy-system", reveal: "", title: @tr("Proxy" => "System"), description: @tr("Proxy" => "Use the proxy set in the operating system"), keywords: "proxy system sistem vekil işletim" },
+        { category: Cat.proxy, anchor: "proxy-none", reveal: "", title: @tr("Proxy" => "None"), description: @tr("Proxy" => "Connect directly, even if the system has a proxy"), keywords: "proxy none direct yok doğrudan vekil" },
+        { category: Cat.proxy, anchor: "proxy-manual", reveal: "", title: @tr("Proxy" => "Manual"), description: @tr("Proxy" => "An HTTP, HTTPS, SOCKS4 or SOCKS5 proxy you enter"), keywords: "proxy socks socks5 socks4 http vekil manual elle" },
+        { category: Cat.proxy, anchor: "proxy-pac-script", reveal: "", title: @tr("Proxy" => "PAC script"), description: @tr("Proxy" => "A script that picks the proxy for each address"), keywords: "pac script betik wpad" },
+        { category: Cat.proxy, anchor: "proxy-manual", reveal: "", title: @tr("Proxy" => "Look up site names through the proxy"), description: "", keywords: "remote dns socks5h uzak çözümle" },
+        { category: Cat.proxy, anchor: "proxy-manual", reveal: "", title: @tr("Proxy" => "Use the proxy for"), description: "", keywords: "proxy http https protocol protokol" },
+        { category: Cat.dns, anchor: "dns-system-then-chosen-server", reveal: "", title: @tr("Dns" => "System, then the chosen server"), description: @tr("Dns" => "The system's DNS first; the server below when it can't find a site, as when a provider blocks it"), keywords: "dns mode system sistem fallback engel block önce sonra" },
+        { category: Cat.dns, anchor: "dns-chosen-server-first", reveal: "", title: @tr("Dns" => "The chosen server first"), description: @tr("Dns" => "Every lookup goes to the server below, so the provider can't see or change it"), keywords: "dns mode chosen server first seçilen sunucu önce encrypted şifreli" },
+        { category: Cat.dns, anchor: "dns-system-only", reveal: "", title: @tr("Dns" => "System only"), description: @tr("Dns" => "Never ask another server"), keywords: "dns mode system only yalnızca sistem kapalı off" },
+        { category: Cat.dns, anchor: "dns-when-use-it", reveal: "", title: @tr("Dns" => "When to use it"), description: "", keywords: "dns mode when block system sistem engel ne zaman" },
+        { category: Cat.dns, anchor: "dns-chosen-server-first", reveal: "", title: @tr("Dns" => "Use the system's DNS when the server can't be reached"), description: "", keywords: "dns fallback system sistem yedek" },
+        { category: Cat.dns, anchor: "dns-when-use-it", reveal: "", title: @tr("Dns" => "Provider"), description: "", keywords: "dns cloudflare google quad9 adguard nextdns sağlayıcı resolver çözümleyici" },
+        { category: Cat.dns, anchor: "dns-when-use-it", reveal: "", title: @tr("Dns" => "Protocol"), description: "", keywords: "dns doh dot tls https encrypted şifreli" },
+        { category: Cat.site-rules, anchor: "sites-add-site-rule", reveal: "", title: @tr("SiteRules" => "Add site rule"), description: "", keywords: "site rule kural referer cookie çerez" },
+        { category: Cat.servers, anchor: "", reveal: "", title: @tr("ServerLimits" => "Forget all"), description: "", keywords: "server limit ban 429 503 sunucu sınır yasak" },
+        { category: Cat.browser, anchor: "browser-offer-extension-at-start", reveal: "", title: @tr("Browser" => "Offer the extension at start"), description: @tr("Browser" => "While no browser has it, Sağanak suggests adding it when it opens"), keywords: "extension offer start eklenti öneri açılış" },
+        { category: Cat.browser, anchor: "browser-repair-browser-connection", reveal: "", title: @tr("Browser" => "Repair browser connection"), description: @tr("Browser" => "Every browser can start Sağanak's helper"), keywords: "extension firefox chrome eklenti tarayıcı native" },
+        { category: Cat.browser, anchor: "browser-extension-page", reveal: "", title: @tr("Browser" => "Extension page"), description: @tr("Browser" => "Every release of the extension, for installing by hand"), keywords: "extension install eklenti kur sayfa" },
+        { category: Cat.browser, anchor: "browser-scan-again", reveal: "", title: @tr("Browser" => "Scan again"), description: "", keywords: "browser scan tarayıcı tara yeniden" },
+        { category: Cat.remote, anchor: "remote-remote-control", reveal: "", title: @tr("Remote" => "Remote Control"), description: @tr("Remote" => "Control downloads from a phone or another computer on the same network: open the address in a browser and enter the code. Programs can use the same address as an API."), keywords: "remote api phone uzaktan telefon kontrol" },
+        { category: Cat.remote, anchor: "remote-remote-control", reveal: "", title: @tr("Remote" => "New code"), description: "", keywords: "pairing code new eşleştirme kod yeni" },
+        { category: Cat.about, anchor: "about-source-code", reveal: "", title: @tr("About" => "Source code"), description: "", keywords: "about github version hakkında sürüm kaynak" },
+        { category: Cat.about, anchor: "about-report-problem", reveal: "", title: @tr("About" => "Report a problem"), description: @tr("About" => "Open an issue on GitHub"), keywords: "bug issue report hata sorun bildir" },
+        { category: Cat.about, anchor: "about-open-source-libraries", reveal: "", title: @tr("About" => "Open-source libraries"), description: "", keywords: "license libraries lisans kütüphane" },
     ];
 }
 
@@ -612,6 +630,7 @@ component SectionHeader inherits Text {
 component General inherits VerticalLayout {
     spacing: 14px;
     Group {
+        anchor: "general-language";
         title: @tr("Language");
         Segmented {
             options: [@tr("System"), "Türkçe", "English"];
@@ -620,18 +639,21 @@ component General inherits VerticalLayout {
         }
     }
     ToggleRow {
+        anchor: "general-start-windows";
         title: SettingsState.platform == "Windows" ? @tr("Start with Windows") : @tr("Start when you sign in");
         description: @tr("Opens in the tray when you sign in, so unfinished downloads resume");
         checked: SettingsState.autostart;
         toggled(v) => { SettingsState.set-bool("autostart", v); }
     }
     ToggleRow {
+        anchor: "general-clipboard-detection";
         title: @tr("Clipboard detection");
         description: @tr("Offer to download a link on the clipboard");
         checked: SettingsState.clipboard;
         toggled(v) => { SettingsState.set-bool("clipboard", v); }
     }
     ToggleRow {
+        anchor: "general-check-updates-at-start";
         title: @tr("Check for updates at start");
         description: SettingsState.update-status != "" ? SettingsState.update-status : @tr("Looks for a newer Sağanak on GitHub");
         checked: SettingsState.check-updates;
@@ -642,6 +664,7 @@ component General inherits VerticalLayout {
         Button { text: @tr("Check now"); clicked => { SettingsState.update-check(); } }
     }
     Group {
+        anchor: "general-backup";
         title: @tr("Backup");
         description: @tr("Save the settings and the download list to a file, or bring them back from one. Downloads already in the list are skipped; unfinished ones come back paused and start over.");
         HorizontalLayout {
@@ -662,6 +685,7 @@ component General inherits VerticalLayout {
 component Appearance inherits VerticalLayout {
     spacing: 14px;
     Group {
+        anchor: "appearance-theme";
         title: @tr("Theme");
         Segmented {
             options: [@tr("System"), @tr("Light"), @tr("Dark"), @tr("AMOLED")];
@@ -670,6 +694,7 @@ component Appearance inherits VerticalLayout {
         }
     }
     Group {
+        anchor: "appearance-accent-color";
         title: @tr("Accent color");
         HorizontalLayout {
             spacing: 10px;
@@ -689,6 +714,7 @@ component Appearance inherits VerticalLayout {
         }
     }
     Group {
+        anchor: "appearance-interface-size";
         title: @tr("Interface size");
         description: @tr("Makes every window larger or smaller than the display's own scale");
         Segmented {
@@ -698,6 +724,7 @@ component Appearance inherits VerticalLayout {
         }
     }
     Group {
+        anchor: "appearance-list-density";
         title: @tr("List density");
         Segmented {
             options: [@tr("Comfortable"), @tr("Compact")];
@@ -706,6 +733,7 @@ component Appearance inherits VerticalLayout {
         }
     }
     Group {
+        anchor: "appearance-columns-compact-list";
         title: @tr("Columns in the compact list");
         HorizontalLayout {
             spacing: 4px;
@@ -718,18 +746,21 @@ component Appearance inherits VerticalLayout {
         }
     }
     ToggleRow {
+        anchor: "appearance-segment-map";
         title: @tr("Segment map");
         description: @tr("Show each connection's progress in the list");
         checked: SettingsState.segment-map;
         toggled(v) => { SettingsState.set-bool("segment-map", v); }
     }
     ToggleRow {
+        anchor: "appearance-mini-window";
         title: @tr("Mini window");
         description: @tr("A small always-on-top window with the total speed and running downloads");
         checked: SettingsState.mini-window;
         toggled(v) => { SettingsState.set-bool("mini-window", v); }
     }
     SliderRow {
+        anchor: "appearance-corner-radius";
         title: @tr("Corner radius");
         description: @tr("How round the corners of cards, buttons and windows are");
         minimum: 0;
@@ -743,6 +774,7 @@ component Appearance inherits VerticalLayout {
 component Regional inherits VerticalLayout {
     spacing: 14px;
     ToggleRow {
+        anchor: "regional-show-speed-bit-s";
         title: @tr("Show speed in bit/s");
         description: @tr("E.g. 80 Mbit/s instead of 10 MB/s, as internet plans are sold; sizes stay in bytes");
         checked: SettingsState.bits;
@@ -768,24 +800,27 @@ component Queues inherits VerticalLayout {
         font-size: Type.body-small;
         wrap: word-wrap;
     }
-    Rectangle {
-        height: max(56px, main.preferred-height);
-        main := HorizontalLayout {
-            padding: 8px;
-            spacing: 12px;
-            Icon { y: (parent.height - self.height) / 2; source: Icons.format-list-numbered; colorize: Theme.primary; }
-            VerticalLayout {
-                horizontal-stretch: 1;
-                alignment: center;
-                Text { text: @tr("Main queue"); color: Theme.on-surface; font-size: Type.body-large; }
-                Text { text: @tr("{} at a time · set in Downloads", SettingsState.max-concurrent); color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
-            }
-            Button {
-                y: (parent.height - self.height) / 2;
-                text: @tr("Change");
-                clicked => {
-                    SettingsState.category = Cat.downloads;
-                    SettingsState.category-opened(Cat.downloads);
+    Anchored {
+        anchor: "queues-main-queue";
+        Rectangle {
+            height: max(56px, main.preferred-height);
+            main := HorizontalLayout {
+                padding: 8px;
+                spacing: 12px;
+                Icon { y: (parent.height - self.height) / 2; source: Icons.format-list-numbered; colorize: Theme.primary; }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    Text { text: @tr("Main queue"); color: Theme.on-surface; font-size: Type.body-large; }
+                    Text { text: @tr("{} at a time · set in Downloads", SettingsState.max-concurrent); color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
+                }
+                Button {
+                    y: (parent.height - self.height) / 2;
+                    text: @tr("Change");
+                    clicked => {
+                        SettingsState.category = Cat.downloads;
+                        SettingsState.category-opened(Cat.downloads);
+                    }
                 }
             }
         }
@@ -831,16 +866,20 @@ component Queues inherits VerticalLayout {
             IconButton { y: (parent.height - self.height) / 2; icon: Icons.delete-o; tooltip: @tr("Delete"); clicked => { SettingsState.queue-delete(i); } }
         }
     }
-    HorizontalLayout {
-        alignment: start;
-        padding-top: 4px;
-        Button { has-icon: true; icon: Icons.add; text: @tr("Add queue"); clicked => { SettingsState.queue-edit(-1); } }
+    Anchored {
+        anchor: "queues-add-queue";
+        HorizontalLayout {
+            alignment: start;
+            padding-top: 4px;
+            Button { has-icon: true; icon: Icons.add; text: @tr("Add queue"); clicked => { SettingsState.queue-edit(-1); } }
+        }
     }
 }
 
 component Downloads inherits VerticalLayout {
     spacing: 14px;
     SliderRow {
+        anchor: "downloads-simultaneous-downloads";
         title: @tr("Simultaneous downloads");
         description: @tr("How many downloads of the main queue run at the same time; the rest wait their turn. Other queues have their own limit.");
         minimum: 1;
@@ -849,6 +888,7 @@ component Downloads inherits VerticalLayout {
         changed(v) => { SettingsState.set-int("max-concurrent", v); }
     }
     SliderRow {
+        anchor: "downloads-automatic-retries";
         title: @tr("Automatic retries");
         description: @tr("A download that fails for a passing reason (the network, a busy server) starts again this many times");
         minimum: 0;
@@ -857,12 +897,14 @@ component Downloads inherits VerticalLayout {
         changed(v) => { SettingsState.set-int("retries", v); }
     }
     ToggleRow {
+        anchor: "downloads-restart-non-resumable-downloads";
         title: @tr("Restart non-resumable downloads");
         description: @tr("Start over automatically if the connection drops");
         checked: SettingsState.restart-nonresumable;
         toggled(v) => { SettingsState.set-bool("restart-nonresumable", v); }
     }
     ToggleRow {
+        anchor: "downloads-resume-unfinished-downloads";
         title: @tr("Resume unfinished downloads");
         description: @tr("When the app starts again");
         checked: SettingsState.auto-resume;
@@ -872,19 +914,24 @@ component Downloads inherits VerticalLayout {
 
 component Speed inherits VerticalLayout {
     spacing: 14px;
-    TextField {
-        label: @tr("Total speed limit (KB/s)");
-        text: SettingsState.speed-limit;
-        supporting: @tr("All downloads together stay under this speed. Empty or 0 = unlimited");
-        edited(t) => { SettingsState.set-text("speed-limit", t); }
+    Anchored {
+        anchor: "speed-total-speed-limit-kb";
+        TextField {
+            label: @tr("Total speed limit (KB/s)");
+            text: SettingsState.speed-limit;
+            supporting: @tr("All downloads together stay under this speed. Empty or 0 = unlimited");
+            edited(t) => { SettingsState.set-text("speed-limit", t); }
+        }
     }
     ToggleRow {
+        anchor: "speed-dont-download-metered-connections";
         title: @tr("Don't download on metered connections");
         description: @tr("Downloads wait on capped connections (mobile data, a phone hotspot, or a network set as metered in Windows).");
         checked: SettingsState.avoid-metered;
         toggled(v) => { SettingsState.set-bool("avoid-metered", v); }
     }
     Group {
+        anchor: "speed-allowed-connections";
         title: @tr("Allowed connections");
         description: @tr("Downloads wait on unchecked connection types.");
         CheckLine { text: @tr("Wired"); checked: SettingsState.wired; toggled(v) => { SettingsState.set-bool("wired", v); } }
@@ -895,6 +942,7 @@ component Speed inherits VerticalLayout {
 component Files inherits VerticalLayout {
     spacing: 14px;
     Group {
+        anchor: "files-default-location";
         title: @tr("Default location");
         Text { text: SettingsState.location; color: Theme.on-surface-variant; font-size: Type.body-medium; wrap: word-wrap; }
         HorizontalLayout {
@@ -905,18 +953,21 @@ component Files inherits VerticalLayout {
         }
     }
     ToggleRow {
+        anchor: "files-category-subfolders";
         title: @tr("Category subfolders");
         description: @tr("Sort into Video, Music, Documents… folders");
         checked: SettingsState.category-dirs;
         toggled(v) => { SettingsState.set-bool("category-dirs", v); }
     }
     ToggleRow {
+        anchor: "files-folder-each-download";
         title: @tr("A folder for each download");
         description: @tr("Put each file in a folder named after it; can be changed per download");
         checked: SettingsState.own-dirs;
         toggled(v) => { SettingsState.set-bool("own-dirs", v); }
     }
     Group {
+        anchor: "files-if-file-same-name";
         title: @tr("If a file with the same name exists");
         Segmented {
             options: [@tr("Rename"), @tr("Overwrite")];
@@ -925,6 +976,7 @@ component Files inherits VerticalLayout {
         }
     }
     ToggleRow {
+        anchor: "files-preallocate-space";
         title: @tr("Preallocate space");
         description: @tr("Takes the whole size on the disk when a download starts, so it fails at once if there isn't enough room");
         checked: SettingsState.preallocate;
@@ -935,6 +987,7 @@ component Files inherits VerticalLayout {
 component Deleting inherits VerticalLayout {
     spacing: 14px;
     Group {
+        anchor: "deleting-default-choice-deleting";
         title: @tr("Default choice when deleting");
         description: @tr("Which option is preselected when you delete; you can still change it in the dialog.");
         RadioRow {
@@ -957,6 +1010,7 @@ component Deleting inherits VerticalLayout {
         }
     }
     ToggleRow {
+        anchor: "deleting-keep-deleted-downloads-deleted";
         title: @tr("Keep deleted downloads in Deleted");
         description: @tr("When you delete a download's record, it moves to Deleted in the download list, where you can restore it or delete it for good. Only the record is kept, not the files.");
         checked: SettingsState.keep-deleted;
@@ -978,6 +1032,7 @@ component Deleting inherits VerticalLayout {
         }
     }
     ToggleRow {
+        anchor: "deleting-move-deleted-files-recycle";
         title: @tr("Move deleted files to the Recycle Bin");
         description: @tr("Deleted files can be restored from there, but take up space until it is emptied. When off, files are deleted for good.");
         checked: SettingsState.recycle;
@@ -988,12 +1043,14 @@ component Deleting inherits VerticalLayout {
 component Streams inherits VerticalLayout {
     spacing: 14px;
     ToggleRow {
+        anchor: "streams-join-streams-while-downloading";
         title: @tr("Join streams while downloading");
         description: @tr("Parts are added to the file as they arrive: the download ends right after the last part and needs no room for a second copy.");
         checked: SettingsState.join-early;
         toggled(v) => { SettingsState.set-bool("join-early", v); }
     }
     ToggleRow {
+        anchor: "streams-make-videos-web-ready";
         title: @tr("Make videos web-ready");
         description: @tr("Lets a browser or web server play the video before it fully loads. Not needed on a computer or phone; joining takes longer.");
         checked: SettingsState.web-ready;
@@ -1009,40 +1066,53 @@ component VideoPrefs inherits VerticalLayout {
         font-size: Type.body-medium;
         wrap: word-wrap;
     }
-    Dropdown {
-        label: @tr("Highest resolution");
-        options: [@tr("Best available"), "2160p (4K)", "1440p", "1080p", "720p", "480p", "360p"];
-        current: SettingsState.video-height;
-        picked(i) => { SettingsState.set-int("video-height", i); }
+    Anchored {
+        anchor: "video-highest-resolution";
+        Dropdown {
+            label: @tr("Highest resolution");
+            options: [@tr("Best available"), "2160p (4K)", "1440p", "1080p", "720p", "480p", "360p"];
+            current: SettingsState.video-height;
+            picked(i) => { SettingsState.set-int("video-height", i); }
+        }
     }
     ToggleRow {
+        anchor: "video-prefer-most-compatible-format";
         title: @tr("Prefer the most compatible format");
         description: @tr("H.264 video with AAC sound, for older TVs and players; files are usually a little larger");
         checked: SettingsState.video-compatible;
         toggled(v) => { SettingsState.set-bool("video-compatible", v); }
     }
-    TextField {
-        label: @tr("Sound language");
-        text: SettingsState.video-language;
-        placeholder: "tr";
-        supporting: @tr("For videos with several sound tracks, like a language code (tr, en, de); empty keeps the original");
-        edited(t) => { SettingsState.set-text("video-language", t); }
+    Anchored {
+        anchor: "video-sound-language";
+        TextField {
+            label: @tr("Sound language");
+            text: SettingsState.video-language;
+            placeholder: "tr";
+            supporting: @tr("For videos with several sound tracks, like a language code (tr, en, de); empty keeps the original");
+            edited(t) => { SettingsState.set-text("video-language", t); }
+        }
     }
     Group {
+        anchor: "video-subtitles";
         title: @tr("Subtitles");
-        TextField {
-            label: @tr("Languages to tick by default");
-            text: SettingsState.video-subtitle-languages;
-            placeholder: "tr, en";
-            edited(t) => { SettingsState.set-text("video-subtitle-languages", t); }
+        Anchored {
+            anchor: "video-languages-tick-by-default";
+            TextField {
+                label: @tr("Languages to tick by default");
+                text: SettingsState.video-subtitle-languages;
+                placeholder: "tr, en";
+                edited(t) => { SettingsState.set-text("video-subtitle-languages", t); }
+            }
         }
         ToggleRow {
+            anchor: "video-offer-automatic-subtitles";
             title: @tr("Offer automatic subtitles");
             description: @tr("Subtitles the site made by speech recognition; often inaccurate");
             checked: SettingsState.video-auto-subtitles;
             toggled(v) => { SettingsState.set-bool("video-auto-subtitles", v); }
         }
         ToggleRow {
+            anchor: "video-save-subtitles-as-separate";
             title: @tr("Save subtitles as separate files");
             description: @tr("Puts .srt files next to the video instead of inside it; some players only read those");
             checked: SettingsState.video-subtitles-beside;
@@ -1050,6 +1120,7 @@ component VideoPrefs inherits VerticalLayout {
         }
     }
     Group {
+        anchor: "video-file-type";
         title: @tr("File type");
         description: @tr("Used when video and sound come separately and are put together. MP4 plays nearly everywhere; MKV keeps every track and subtitle exactly.");
         Segmented {
@@ -1186,6 +1257,7 @@ component Ytdlp inherits VerticalLayout {
         }
     }
     Group {
+        anchor: "ytdlp-release-channel";
         title: @tr("Release channel");
         description: @tr("Which yt-dlp builds Sağanak installs. When a site stops working, a fix usually reaches the nightly build first.");
         RadioRow {
@@ -1234,38 +1306,47 @@ component Ytdlp inherits VerticalLayout {
         }
     }
     Group {
+        anchor: "ytdlp-updates";
         title: @tr("Updates");
         ToggleRow {
+            anchor: "ytdlp-update-automatically";
             title: @tr("Update automatically");
             description: @tr("Installs a newer yt-dlp from the chosen channel when one is found");
             checked: SettingsState.ytdlp-auto-update;
             toggled(v) => { SettingsState.set-bool("ytdlp-auto-update", v); }
         }
-        Dropdown {
-            label: @tr("Look for updates");
-            options: [@tr("At every start"), @tr("Once a day"), @tr("Once a week"), @tr("Never")];
-            current: SettingsState.ytdlp-check;
-            picked(i) => { SettingsState.set-int("ytdlp-check", i); }
+        Anchored {
+            anchor: "ytdlp-look-updates";
+            Dropdown {
+                label: @tr("Look for updates");
+                options: [@tr("At every start"), @tr("Once a day"), @tr("Once a week"), @tr("Never")];
+                current: SettingsState.ytdlp-check;
+                picked(i) => { SettingsState.set-int("ytdlp-check", i); }
+            }
         }
         ToggleRow {
+            anchor: "ytdlp-update-retry-site-cant";
             title: @tr("Update and retry when a site can't be read");
             description: @tr("Sites change often; an older yt-dlp is the usual reason a video page stops working");
             checked: SettingsState.ytdlp-update-on-failure;
             toggled(v) => { SettingsState.set-bool("ytdlp-update-on-failure", v); }
         }
         ToggleRow {
+            anchor: "ytdlp-also-metered-connections";
             title: @tr("Also on metered connections");
             description: @tr("An update is about 18 MB");
             checked: SettingsState.ytdlp-check-metered;
             toggled(v) => { SettingsState.set-bool("ytdlp-check-metered", v); }
         }
         ToggleRow {
+            anchor: "ytdlp-notify-after-update";
             title: @tr("Notify after an update");
             checked: SettingsState.ytdlp-notify;
             toggled(v) => { SettingsState.set-bool("ytdlp-notify", v); }
         }
     }
     Group {
+        anchor: "ytdlp-which-yt-dlp-use";
         title: @tr("Which yt-dlp to use");
         description: @tr("Sağanak doesn't update a program you chose yourself, so a pip, winget or Scoop install stays as it is.");
         RadioRow {
@@ -1288,6 +1369,7 @@ component Ytdlp inherits VerticalLayout {
         }
     }
     Group {
+        anchor: "ytdlp-javascript-runtime-node-js";
         title: @tr("JavaScript runtime (Node.js)");
         description: @tr("Some sites, YouTube among them, need a script run to find the video. yt-dlp uses Node.js for that.");
         Text {
@@ -1333,22 +1415,27 @@ component Ytdlp inherits VerticalLayout {
     if SettingsState.ytdlp-advanced: VerticalLayout {
         spacing: 14px;
         ToggleRow {
+            anchor: "ytdlp-use-yt-dlps-config";
             title: @tr("Use yt-dlp's own config files and plugins");
             description: @tr("Off by default so a stray config can't change what Sağanak reads");
             checked: SettingsState.ytdlp-use-config;
             toggled(v) => { SettingsState.set-bool("ytdlp-use-config", v); }
         }
-        TextField {
-            label: @tr("Extra options (one per line)");
-            text: SettingsState.ytdlp-extra-args;
-            placeholder: "--extractor-args youtube:player_client=web";
-            supporting: SettingsState.ytdlp-extra-error != "" ? SettingsState.ytdlp-extra-error
-                : @tr("Options that write, run or read files (--exec, -o, --config-locations…) aren't allowed");
-            multiline: true;
-            min-lines-height: 64px;
-            edited(t) => { SettingsState.set-text("ytdlp-extra-args", t); }
+        Anchored {
+            anchor: "ytdlp-extra-options-one-per";
+            TextField {
+                label: @tr("Extra options (one per line)");
+                text: SettingsState.ytdlp-extra-args;
+                placeholder: "--extractor-args youtube:player_client=web";
+                supporting: SettingsState.ytdlp-extra-error != "" ? SettingsState.ytdlp-extra-error
+                    : @tr("Options that write, run or read files (--exec, -o, --config-locations…) aren't allowed");
+                multiline: true;
+                min-lines-height: 64px;
+                edited(t) => { SettingsState.set-text("ytdlp-extra-args", t); }
+            }
         }
         SliderRow {
+            anchor: "ytdlp-time-limit-reading-page";
             title: @tr("Time limit for reading a page");
             minimum: 30;
             maximum: 300;
@@ -1357,6 +1444,7 @@ component Ytdlp inherits VerticalLayout {
             changed(v) => { SettingsState.set-int("ytdlp-timeout", v); }
         }
         SliderRow {
+            anchor: "ytdlp-remember-read-page";
             title: @tr("Remember a read page for");
             description: @tr("Adding the same video again soon doesn't read the page twice; 0 always reads it anew");
             minimum: 0;
@@ -1366,6 +1454,7 @@ component Ytdlp inherits VerticalLayout {
             changed(v) => { SettingsState.set-int("ytdlp-cache", v); }
         }
         ToggleRow {
+            anchor: "ytdlp-write-yt-dlps-messages";
             title: @tr("Write yt-dlp's messages to the log");
             description: @tr("For finding out why a site doesn't work");
             checked: SettingsState.ytdlp-verbose;
@@ -1389,6 +1478,7 @@ component Ytdlp inherits VerticalLayout {
 component Connection inherits VerticalLayout {
     spacing: 14px;
     SliderRow {
+        anchor: "connection-default-connections";
         title: @tr("Default connections");
         description: @tr("How many parts of a file are downloaded at once; a site rule can set its own");
         minimum: 1;
@@ -1397,18 +1487,23 @@ component Connection inherits VerticalLayout {
         changed(v) => { SettingsState.set-int("connections", v); }
     }
     ToggleRow {
+        anchor: "connection-use-http-2";
         title: @tr("Use HTTP/2");
         description: @tr("When off, each connection opens its own TCP connection (usually faster)");
         checked: SettingsState.http2;
         toggled(v) => { SettingsState.set-bool("http2", v); }
     }
-    Dropdown {
-        label: @tr("Connect through");
-        options: SettingsState.adapters;
-        current: SettingsState.adapter;
-        picked(i) => { SettingsState.set-int("adapter", i); }
+    Anchored {
+        anchor: "connection-connect-through";
+        Dropdown {
+            label: @tr("Connect through");
+            options: SettingsState.adapters;
+            current: SettingsState.adapter;
+            picked(i) => { SettingsState.set-int("adapter", i); }
+        }
     }
     Group {
+        anchor: "connection-user-agents";
         title: @tr("User agents");
         description: @tr("The browser identity (User-Agent) sent to servers. The selected one is the default for new downloads; it can be changed per download in the add window.");
         RadioRow {
@@ -1458,18 +1553,21 @@ component ConnectionTest inherits HorizontalLayout {
 component Proxy inherits VerticalLayout {
     spacing: 4px;
     RadioRow {
+        anchor: "proxy-system";
         title: @tr("System");
         description: @tr("Use the proxy set in the operating system");
         selected: SettingsState.proxy-mode == 0;
         picked => { SettingsState.set-int("proxy-mode", 0); }
     }
     RadioRow {
+        anchor: "proxy-none";
         title: @tr("None");
         description: @tr("Connect directly, even if the system has a proxy");
         selected: SettingsState.proxy-mode == 1;
         picked => { SettingsState.set-int("proxy-mode", 1); }
     }
     RadioRow {
+        anchor: "proxy-manual";
         title: @tr("Manual");
         description: @tr("An HTTP, HTTPS, SOCKS4 or SOCKS5 proxy you enter");
         selected: SettingsState.proxy-mode == 2;
@@ -1554,6 +1652,7 @@ component Proxy inherits VerticalLayout {
         }
     }
     RadioRow {
+        anchor: "proxy-pac-script";
         title: @tr("PAC script");
         description: @tr("A script that picks the proxy for each address");
         selected: SettingsState.proxy-mode == 3;
@@ -1574,14 +1673,19 @@ component Proxy inherits VerticalLayout {
 
 component Dns inherits VerticalLayout {
     spacing: 4px;
-    SectionHeader { text: @tr("When to use it"); }
+    Anchored {
+        anchor: "dns-when-use-it";
+        SectionHeader { text: @tr("When to use it"); }
+    }
     RadioRow {
+        anchor: "dns-system-then-chosen-server";
         title: @tr("System, then the chosen server");
         description: @tr("The system's DNS first; the server below when it can't find a site, as when a provider blocks it");
         selected: SettingsState.dns-mode == 0;
         picked => { SettingsState.set-int("dns-mode", 0); }
     }
     RadioRow {
+        anchor: "dns-chosen-server-first";
         title: @tr("The chosen server first");
         description: @tr("Every lookup goes to the server below, so the provider can't see or change it");
         selected: SettingsState.dns-mode == 1;
@@ -1597,6 +1701,7 @@ component Dns inherits VerticalLayout {
         }
     }
     RadioRow {
+        anchor: "dns-system-only";
         title: @tr("System only");
         description: @tr("Never ask another server");
         selected: SettingsState.dns-mode == 2;
@@ -1662,6 +1767,7 @@ component Dns inherits VerticalLayout {
 component Remote inherits VerticalLayout {
     spacing: 14px;
     ToggleRow {
+        anchor: "remote-remote-control";
         title: @tr("Remote Control");
         description: @tr("Control downloads from a phone or another computer on the same network: open the address in a browser and enter the code. Programs can use the same address as an API.");
         checked: SettingsState.remote-control;
@@ -1838,15 +1944,19 @@ component SiteRules inherits VerticalLayout {
             IconButton { y: (parent.height - self.height) / 2; icon: Icons.delete-o; tooltip: @tr("Delete"); clicked => { SettingsState.rule-delete(i); } }
         }
     }
-    HorizontalLayout {
-        alignment: start;
-        Button { has-icon: true; icon: Icons.add; text: @tr("Add site rule"); clicked => { SettingsState.rule-edit(-1); } }
+    Anchored {
+        anchor: "sites-add-site-rule";
+        HorizontalLayout {
+            alignment: start;
+            Button { has-icon: true; icon: Icons.add; text: @tr("Add site rule"); clicked => { SettingsState.rule-edit(-1); } }
+        }
     }
 }
 
 component Notifications inherits VerticalLayout {
     spacing: 14px;
     ToggleRow {
+        anchor: "notifications-notification-per-download";
         title: @tr("Notification per download");
         description: @tr("Show a notification when each download finishes or fails");
         checked: SettingsState.notify-each;
@@ -1893,18 +2003,23 @@ component Browser inherits VerticalLayout {
         font-size: Type.body-medium;
     }
     BrowserRows { }
-    HorizontalLayout {
-        alignment: start;
-        spacing: 8px;
-        Button { text: @tr("Scan again"); clicked => { SettingsState.rescan-browsers(); } }
+    Anchored {
+        anchor: "browser-scan-again";
+        HorizontalLayout {
+            alignment: start;
+            spacing: 8px;
+            Button { text: @tr("Scan again"); clicked => { SettingsState.rescan-browsers(); } }
+        }
     }
     ToggleRow {
+        anchor: "browser-offer-extension-at-start";
         title: @tr("Offer the extension at start");
         description: @tr("While no browser has it, Sağanak suggests adding it when it opens");
         checked: SettingsState.extension-offer;
         toggled(v) => { SettingsState.set-bool("extension-offer", v); }
     }
     LinkRow {
+        anchor: "browser-repair-browser-connection";
         icon: Icons.extension-o;
         title: @tr("Repair browser connection");
         description: SettingsState.firefox-linked ? @tr("Every browser can start Sağanak's helper") : @tr("A browser can't start Sağanak's helper; click to repair");
@@ -1912,6 +2027,7 @@ component Browser inherits VerticalLayout {
         clicked => { SettingsState.repair-firefox(); }
     }
     LinkRow {
+        anchor: "browser-extension-page";
         icon: Icons.extension-o;
         title: @tr("Extension page");
         description: @tr("Every release of the extension, for installing by hand");
@@ -1932,18 +2048,21 @@ component About inherits VerticalLayout {
         }
     }
     LinkRow {
+        anchor: "about-source-code";
         icon: Icons.code-o;
         title: @tr("Source code");
         description: "github.com/bilektugrul/Saganak";
         clicked => { SettingsState.open-url("https://github.com/bilektugrul/Saganak"); }
     }
     LinkRow {
+        anchor: "about-report-problem";
         icon: Icons.bug-report-o;
         title: @tr("Report a problem");
         description: @tr("Open an issue on GitHub");
         clicked => { SettingsState.open-url("https://github.com/bilektugrul/Saganak/issues"); }
     }
     LinkRow {
+        anchor: "about-open-source-libraries";
         icon: Icons.gavel-o;
         title: @tr("Open-source libraries");
         description: @tr("{} libraries and their licenses", SettingsState.libraries.length);

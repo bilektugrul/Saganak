@@ -850,6 +850,7 @@ mod tests {
             category,
             title: title.into(),
             keywords: keywords.into(),
+            ..SearchEntry::default()
         };
         let all = || {
             vec![
