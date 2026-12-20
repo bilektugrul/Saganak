@@ -47,8 +47,48 @@ fn settle(window: &MinimalSoftwareWindow, ms: u64) {
     }
 }
 
+/// The language the screens are drawn in: Turkish where a test picks it, unless `SAGANAK_SNAPSHOT_LANG` asks for
+/// another one, as for the README's screenshots.
+fn forced_language() -> Option<String> {
+    std::env::var("SAGANAK_SNAPSHOT_LANG").ok().filter(|l| !l.is_empty())
+}
+
+fn language(code: &str) {
+    slint::select_bundled_translation(forced_language().as_deref().unwrap_or(code)).unwrap();
+}
+
+fn tr_units() -> DurationUnits<'static> {
+    if forced_language().is_some() {
+        DurationUnits {
+            day: "d",
+            hour: "h",
+            minute: "m",
+            second: "s",
+        }
+    } else {
+        DurationUnits {
+            day: "g",
+            hour: "sa",
+            minute: "dk",
+            second: "sn",
+        }
+    }
+}
+
+fn pick(turkish: &'static str, english: &'static str) -> &'static str {
+    if forced_language().is_some() { english } else { turkish }
+}
+
+fn comma() -> char {
+    if forced_language().is_some() { '.' } else { ',' }
+}
+
 fn out_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/snapshots")
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target");
+    match forced_language() {
+        Some(lang) => dir.join(format!("snapshots-{lang}")),
+        None => dir.join("snapshots"),
+    }
 }
 
 fn save(window: &MinimalSoftwareWindow, name: &str, width: u32, height: u32) {
@@ -109,7 +149,7 @@ fn renders_the_main_window() {
     let app = AppWindow::new().unwrap();
     app.show().unwrap();
 
-    slint::select_bundled_translation("tr").unwrap();
+    language("tr");
     apply_settings(
         &app,
         &Settings {
@@ -117,12 +157,7 @@ fn renders_the_main_window() {
             ..Settings::default()
         },
     );
-    let tr = DurationUnits {
-        day: "g",
-        hour: "sa",
-        minute: "dk",
-        second: "sn",
-    };
+    let tr = tr_units();
     show(
         &app,
         &[(item(1, "file.bin", Status::Completed, 8 << 20, 8 << 20), None)],
@@ -364,7 +399,7 @@ fn render_extension_offer(app: &AppWindow, window: &MinimalSoftwareWindow) {
     save(window, "offer.png", 900, 900);
     e.set_steps_browser("Chrome".into());
     e.set_steps_address("chrome://extensions".into());
-    e.set_steps_folder(r"C:\Users\Ali\AppData\Roaming\Saganak\extension\chromium".into());
+    e.set_steps_folder(r"C:\Users\User\AppData\Roaming\Saganak\extension\chromium".into());
     e.set_page(1);
     save(window, "offer-chromium.png", 900, 760);
     e.set_open(false);
@@ -399,7 +434,7 @@ fn render_page(a: &AddState<'_>, window: &MinimalSoftwareWindow) {
     a.set_clip_on(true);
     a.set_clip_start("1:30".into());
     a.set_clip_end("3:10".into());
-    a.set_clip_note("Bölümün uzunluğu: 1:40".into());
+    a.set_clip_note(pick("Bölümün uzunluğu: 1:40", "Length of the part: 1:40").into());
     a.set_can_precise(true);
     save(window, "add-page.png", 640, 1500);
     a.set_probe_state(0);
@@ -418,7 +453,7 @@ fn render_page(a: &AddState<'_>, window: &MinimalSoftwareWindow) {
 }
 
 fn render_add(app: &AppWindow, window: &MinimalSoftwareWindow) {
-    slint::select_bundled_translation("tr").unwrap();
+    language("tr");
     apply_settings(
         app,
         &Settings {
@@ -433,7 +468,7 @@ fn render_add(app: &AppWindow, window: &MinimalSoftwareWindow) {
     a.set_stream_size("1,91 MB".into());
     a.set_stream_resolution("640×360".into());
     a.set_stream_bitrate("800 Kbit/s".into());
-    a.set_stream_duration("20 sn".into());
+    a.set_stream_duration(pick("20 sn", "20 s").into());
     a.set_stream_segments(5);
     a.set_stream_format("MP4".into());
     a.set_can_mux(true);
@@ -452,7 +487,7 @@ fn render_add(app: &AppWindow, window: &MinimalSoftwareWindow) {
     a.set_subtitles(picks(&[("Turkish", true), ("English", false)]));
     a.set_file_name("master.mp4".into());
     a.set_connections(8);
-    a.set_location(r"C:\Users\Ali\Downloads\Sağanak".into());
+    a.set_location(r"C:\Users\User\Downloads\Sağanak".into());
     let agents: Vec<slint::SharedString> = ["Windows (Chrome)".into(), "Özel".into()].into();
     a.set_agents(ModelRc::new(VecModel::from(agents)));
     app.set_adding(true);
@@ -530,16 +565,24 @@ fn render_video(a: &AddState<'_>, window: &MinimalSoftwareWindow) {
     a.set_probe_state(5);
     a.set_video_title("Me at the zoo".into());
     a.set_video_channel("jawed".into());
-    a.set_video_site("Youtube".into());
-    a.set_video_duration("19 sn".into());
+    a.set_video_site("YouTube".into());
+    a.set_video_duration(pick("19 sn", "19 s").into());
     a.set_video_chapters(3);
     a.set_video_separate(true);
     a.set_can_mux(true);
     let qualities: Vec<slint::SharedString> = [
-        "Önerilen · 1080p60 · VP9 · Opus 160 kbps · 245 MB".into(),
+        pick(
+            "Önerilen · 1080p60 · VP9 · Opus 160 kbps · 245 MB",
+            "Recommended · 1080p60 · VP9 · Opus 160 kbps · 245 MB",
+        )
+        .into(),
         "En uyumlu · 1080p60 · H.264 · AAC 130 kbps · 260 MB".into(),
         "720p60 · VP9 · Opus 160 kbps · 140 MB".into(),
-        "Yalnız ses · Opus 160 kbps · 12,1 MB".into(),
+        pick(
+            "Yalnız ses · Opus 160 kbps · 12,1 MB",
+            "Sound only · Opus 160 kbps · 12.1 MB",
+        )
+        .into(),
     ]
     .into();
     a.set_video_qualities(ModelRc::new(VecModel::from(qualities)));
@@ -547,7 +590,7 @@ fn render_video(a: &AddState<'_>, window: &MinimalSoftwareWindow) {
     a.set_subtitles(picks(&[
         ("English", true),
         ("Deutsch", false),
-        ("Türkçe (otomatik)", false),
+        (pick("Türkçe (otomatik)", "Turkish (automatic)"), false),
     ]));
     a.set_file_name("Me at the zoo.mp4".into());
     save(window, "add-video.png", 640, 900);
@@ -564,7 +607,7 @@ fn render_add_list(a: &AddState<'_>, window: &MinimalSoftwareWindow) {
     a.set_text("https://www.youtube.com/@YouTube/videos".into());
     a.set_probe_state(7);
     a.set_list_title("YouTube - Videos".into());
-    a.set_list_info("YouTube · 1000 video".into());
+    a.set_list_info(pick("YouTube · 1000 video", "YouTube · 1,000 videos").into());
     let qualities: Vec<slint::SharedString> = ["En iyi".into(), "1080p".into(), "Yalnız ses".into()].into();
     a.set_list_qualities(ModelRc::new(VecModel::from(qualities)));
     let titles = [
@@ -581,7 +624,7 @@ fn render_add_list(a: &AddState<'_>, window: &MinimalSoftwareWindow) {
                 index: i32::try_from(n - 1).unwrap_or(0),
                 number: n.to_string().into(),
                 title: titles[n % titles.len()].into(),
-                duration: format!("{} dk {} sn", n % 20 + 1, n % 60).into(),
+                duration: format!("{} {} {} {}", n % 20 + 1, pick("dk", "m"), n % 60, pick("sn", "s")).into(),
                 available: n % titles.len() != 4,
                 checked: n % titles.len() != 4 && n % 7 != 0,
             })
@@ -603,10 +646,16 @@ fn render_add_list(a: &AddState<'_>, window: &MinimalSoftwareWindow) {
     a.set_list_page(0);
     a.set_list_page_label("1–50 / 1000+ video".into());
     a.set_list_page_check(1);
-    a.set_list_chosen_text("857 seçili (20 sayfada)".into());
-    a.set_list_all_label("Yüklenenlerin tümü (1000)".into());
+    a.set_list_chosen_text(pick("857 seçili (20 sayfada)", "857 chosen (on 20 pages)").into());
+    a.set_list_all_label(pick("Yüklenenlerin tümü (1000)", "All loaded (1000)").into());
     a.set_list_more(true);
-    a.set_list_more_text("Listenin ilk 1000 videosu gösteriliyor.".into());
+    a.set_list_more_text(
+        pick(
+            "Listenin ilk 1000 videosu gösteriliyor.",
+            "The first 1,000 videos of the list are shown.",
+        )
+        .into(),
+    );
     a.set_list_template("{number} - {title}".into());
     a.set_list_preview("0001 - Every creator in YouTube's GTAVI Livestream!".into());
     save(window, "add-list.png", 640, 1000);
@@ -628,8 +677,8 @@ fn render_add_list(a: &AddState<'_>, window: &MinimalSoftwareWindow) {
     a.set_list_more(false);
     a.set_list_loading(true);
     a.set_list_loading_text("Okunuyor: 20+ video".into());
-    a.set_list_all_label("Yüklenenlerin tümü (20)".into());
-    a.set_list_chosen_text("17 seçili".into());
+    a.set_list_all_label(pick("Yüklenenlerin tümü (20)", "All loaded (20)").into());
+    a.set_list_chosen_text(pick("17 seçili", "17 chosen").into());
     save(window, "add-list-loading.png", 640, 1000);
     save(window, "add-list-narrow.png", 460, 1000);
     a.set_list_loading(false);
@@ -660,7 +709,7 @@ fn render_stream_connections(app: &AppWindow, window: &MinimalSoftwareWindow, f:
     use saganak_service::{ConnectionStats, ThreadState, ThreadStats};
     let mut d = item(
         3,
-        "Bones 1.Sezon 1.Bölüm (1080p).mp4",
+        pick("Bones 1.Sezon 1.Bölüm (1080p).mp4", "Bones S01E01 (1080p).mp4"),
         Status::Downloading,
         1_400 << 20,
         870 << 20,
@@ -742,20 +791,20 @@ fn render_stream_connections(app: &AppWindow, window: &MinimalSoftwareWindow, f:
         track_parts,
         ..LiveStats::default()
     };
-    show(app, &[(d.clone(), Some(live.clone()))], ',', f.units);
+    show(app, &[(d.clone(), Some(live.clone()))], comma(), f.units);
     app.set_selected_id(3);
     fill(
         &app.global::<DetailState>(),
         &d,
         Some(&live),
         f,
-        r"C:\Users\Ali\Downloads\Sağanak",
+        r"C:\Users\User\Downloads\Sağanak",
     );
     save(window, "details-stream-connections.png", 1180, 1500);
 }
 
 fn render_details(app: &AppWindow, window: &MinimalSoftwareWindow) {
-    slint::select_bundled_translation("tr").unwrap();
+    language("tr");
     apply_settings(
         app,
         &Settings {
@@ -763,14 +812,9 @@ fn render_details(app: &AppWindow, window: &MinimalSoftwareWindow) {
             ..Settings::default()
         },
     );
-    let tr = DurationUnits {
-        day: "g",
-        hour: "sa",
-        minute: "dk",
-        second: "sn",
-    };
+    let tr = tr_units();
     let f = Formats {
-        decimal: ',',
+        decimal: comma(),
         bits: false,
         units: tr,
     };
@@ -779,14 +823,14 @@ fn render_details(app: &AppWindow, window: &MinimalSoftwareWindow) {
     done.mime_type = Some("application/octet-stream".into());
     done.etag = Some("\"v1\"".into());
     done.finished_at = Some(done.created_at);
-    show(app, &[(done.clone(), None)], ',', tr);
+    show(app, &[(done.clone(), None)], comma(), tr);
     app.set_selected_id(1);
     fill(
         &app.global::<DetailState>(),
         &done,
         None,
         &f,
-        r"C:\Users\Ali\Downloads\Sağanak",
+        r"C:\Users\User\Downloads\Sağanak",
     );
     save(window, "details.png", 1180, 760);
     app.set_update_version("0.5.1".into());
@@ -835,14 +879,14 @@ fn render_details(app: &AppWindow, window: &MinimalSoftwareWindow) {
         threads,
         ..LiveStats::default()
     };
-    show(app, &[(running.clone(), Some(live.clone()))], ',', tr);
+    show(app, &[(running.clone(), Some(live.clone()))], comma(), tr);
     app.set_selected_id(2);
     fill(
         &app.global::<DetailState>(),
         &running,
         Some(&live),
         &f,
-        r"C:\Users\Ali\Downloads\Sağanak",
+        r"C:\Users\User\Downloads\Sağanak",
     );
     save(window, "details-running.png", 1180, 1000);
     render_stream_connections(app, window, &f);
@@ -857,13 +901,14 @@ fn render_details(app: &AppWindow, window: &MinimalSoftwareWindow) {
 #[allow(clippy::cast_precision_loss)]
 fn render_stream(app: &AppWindow, window: &MinimalSoftwareWindow) {
     use saganak_stream::{SegmentStatus, StreamSegmentInfo, StreamSourceInfo};
-    let tr = DurationUnits {
-        day: "g",
-        hour: "sa",
-        minute: "dk",
-        second: "sn",
-    };
-    let mut d = item(3, "Bones 4.Sezon 14.Bölüm (1080p).mp4", Status::Review, 0, 0);
+    let tr = tr_units();
+    let mut d = item(
+        3,
+        pick("Bones 4.Sezon 14.Bölüm (1080p).mp4", "Bones S04E14 (1080p).mp4"),
+        Status::Review,
+        0,
+        0,
+    );
     d.mime_type = Some(saganak_stream::hls::MIME.into());
     let segment = |index: usize, status, source: &str| StreamSegmentInfo {
         index,
@@ -912,7 +957,7 @@ fn render_stream(app: &AppWindow, window: &MinimalSoftwareWindow) {
             sources: vec![],
         },
     ];
-    show(app, &[(d.clone(), None)], ',', tr);
+    show(app, &[(d.clone(), None)], comma(), tr);
     app.set_selected_id(3);
     let _ = app.get_detail_page();
     slint::platform::update_timers_and_animations();
@@ -920,7 +965,7 @@ fn render_stream(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let s = app.global::<StreamState>();
     s.set_track(0);
     s.set_filter(0);
-    crate::app::streams::fill(&s, &d, Some(&tracks), false, ',');
+    crate::app::streams::fill(&s, &d, Some(&tracks), false, comma());
     save(window, "stream.png", 1180, 900);
     app.set_detail_page(2);
     save(window, "sources.png", 1180, 760);
@@ -930,18 +975,13 @@ fn render_stream(app: &AppWindow, window: &MinimalSoftwareWindow) {
 
 fn render_stats(app: &AppWindow, window: &MinimalSoftwareWindow) {
     use saganak_domain::stats::{BucketUnit, CategoryStat, DomainStat, FileRow, StatsBucket, StatsPeriod, StatsReport};
-    let tr = DurationUnits {
-        day: "g",
-        hour: "sa",
-        minute: "dk",
-        second: "sn",
-    };
+    let tr = tr_units();
     let f = Formats {
-        decimal: ',',
+        decimal: comma(),
         bits: false,
         units: tr,
     };
-    let names = crate::calendar::Names::new(&saganak_i18n::Texts::new("tr"));
+    let names = crate::calendar::Names::new(&saganak_i18n::Texts::new(forced_language().as_deref().unwrap_or("tr")));
     let day = 86_400_000;
     let start = jiff::civil::date(2026, 12, 10)
         .to_zoned(jiff::tz::TimeZone::system())
@@ -1019,7 +1059,7 @@ fn render_stats(app: &AppWindow, window: &MinimalSoftwareWindow) {
 
 fn render_logs(app: &AppWindow, window: &MinimalSoftwareWindow) {
     use saganak_domain::log::{LogCategory, LogEntry, LogLevel};
-    let names = crate::calendar::Names::new(&saganak_i18n::Texts::new("tr"));
+    let names = crate::calendar::Names::new(&saganak_i18n::Texts::new(forced_language().as_deref().unwrap_or("tr")));
     let now = jiff::Timestamp::now().as_millisecond();
     let entry = |id, ago: i64, level, category, message: &str, detail: Option<&str>| LogEntry {
         id,
@@ -1175,9 +1215,9 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
         &st,
         &s,
         saganak_domain::agents::WINDOWS_USER_AGENT,
-        r"C:\Users\Ali\Downloads\Sağanak",
+        r"C:\Users\User\Downloads\Sağanak",
     );
-    crate::app::site_rules_page::fill(&st, &s, ',');
+    crate::app::site_rules_page::fill(&st, &s, comma());
     crate::app::queues_page::fill(&st, &s, &queue_downloads(), "Ana kuyruk".into());
     app.set_section(3);
     let server = |host: &str, connections, pace: &str, banned: &str, bounded| crate::ServerItem {
@@ -1188,7 +1228,7 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
         bounded,
     };
     st.set_servers(ModelRc::new(VecModel::from(vec![
-        server("fq6ay6al70.com", 19, "1 sn", "", false),
+        server("fq6ay6al70.com", 19, pick("1 sn", "1 s"), "", false),
         server("gew2tjg5up.com", 13, "", "16:40", false),
         server("files.example.org", 4, "", "", true),
     ])));
@@ -1259,8 +1299,9 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
 fn render_settings_search(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let st = app.global::<crate::SettingsState>();
     let entries: Vec<crate::SearchEntry> = app.global::<crate::SettingsIndex>().get_entries().iter().collect();
-    let (found, _) = crate::app::settings_search::search("hangi", &entries, &[]);
-    st.set_search_text("hangi".into());
+    let query = if forced_language().is_some() { "which" } else { "hangi" };
+    let (found, _) = crate::app::settings_search::search(query, &entries, &[]);
+    st.set_search_text(query.into());
     st.set_search_opened(
         format!(
             "{}/{}/{}{}{}",
@@ -1312,7 +1353,7 @@ fn render_ytdlp_settings(st: &crate::SettingsState<'_>, window: &MinimalSoftware
     save(window, "settings-ytdlp-missing.png", 1180, 760);
     st.set_ytdlp_source(0);
     st.set_ytdlp_version("2026.12.12".into());
-    st.set_ytdlp_checked("Güncellemeler 2 sa önce denetlendi".into());
+    st.set_ytdlp_checked(pick("Güncellemeler 2 sa önce denetlendi", "Checked for updates 2 h ago").into());
     st.set_ytdlp_latest("2026.12.17.232812".into());
     st.set_ytdlp_previous("2026.12.06".into());
     st.set_ytdlp_channel(1);
