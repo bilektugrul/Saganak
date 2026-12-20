@@ -295,7 +295,7 @@ export component AppWindow inherits Window {
                 height: parent.height;
             HorizontalLayout {
                 pane := DownloadsPane {
-                    width: 460px;
+                    width: max(460px, min(root.width - 88px - 640px, (root.width - 88px) * 0.6));
                     rows: root.rows;
                     show-map: root.show-map;
                     selected-count: root.selected-count;

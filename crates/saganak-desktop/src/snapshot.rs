@@ -307,6 +307,7 @@ fn render_compact(app: &AppWindow, window: &MinimalSoftwareWindow) {
     };
     apply_settings(app, &compact(true));
     save(window, "list-compact.png", 1180, 760);
+    save(window, "list-wide.png", 1920, 900);
     apply_settings(app, &compact(false));
     render_deleted(
         app,
