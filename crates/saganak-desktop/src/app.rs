@@ -699,6 +699,25 @@ impl Presenter {
         }
     }
 
+    /// A double click: opens a finished file, finds a moved one, brings back a deleted record, or shows the
+    /// details of anything else.
+    fn row_activated(self: &Rc<Self>, id: DownloadId) {
+        if self.state.borrow().filter.status == StatusFilter::Deleted {
+            self.restore(vec![id]);
+            return;
+        }
+        let Some(d) = self.download(id) else { return };
+        if d.status == Status::Completed && self.is_missing(id) {
+            self.locate(id);
+        } else if d.status == Status::Completed
+            && let Some(path) = Self::file_path(&d)
+        {
+            open_file(&path);
+        } else if let Some(w) = self.window() {
+            w.set_selected_id(ui_id(id));
+        }
+    }
+
     fn row_menu(self: &Rc<Self>, id: DownloadId, action: &str) {
         if self.state.borrow().filter.status == StatusFilter::Deleted {
             self.deleted_menu(id, action);
@@ -800,6 +819,7 @@ impl Presenter {
         bind!(w, on, on_row_clicked, |p, id: i32, ctrl: bool, shift: bool| p
             .row_clicked(id_of(id), ctrl, shift));
         bind!(w, on, on_select_all, |p| p.select(Selection::all));
+        bind!(w, on, on_row_activated, |p, id: i32| p.row_activated(id_of(id)));
         bind!(w, on, on_clear_selection, |p| p.clear_selection());
     }
 

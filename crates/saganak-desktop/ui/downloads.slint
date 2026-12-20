@@ -111,6 +111,7 @@ component DownloadCard inherits Rectangle {
     in property <DownloadRow> item;
     in property <bool> show-map;
     callback clicked(/* ctrl */ bool, /* shift */ bool);
+    callback activated();
     in property <bool> show-focus;
     callback primary-action();
     callback context-menu(length, length);
@@ -169,6 +170,7 @@ component DownloadCard inherits Rectangle {
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.clicked(root.ctrl-down, root.shift-down); }
+        double-clicked => { root.activated(); }
         pointer-event(e) => {
             if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
                 root.ctrl-down = e.modifiers.control;
@@ -349,6 +351,7 @@ export component DownloadsPane inherits Rectangle {
     callback open-detail(int);
     callback toggle-select(int);
     callback row-clicked(int, /* ctrl */ bool, /* shift */ bool);
+    callback row-activated(int);
     callback primary-action(int);
     callback row-menu(int, string);
     callback select-all();
@@ -660,6 +663,12 @@ export component DownloadsPane inherits Rectangle {
                 if (e.text == " " && e.modifiers.control) { root.list-step(6, page, false, true); return accept; }
                 reject
             }
+            TouchArea {
+                clicked => {
+                    list-keys.focus();
+                    root.clear-selection();
+                }
+            }
             list := ListView {
                 width: parent.width;
                 height: parent.height;
@@ -688,6 +697,7 @@ export component DownloadsPane inherits Rectangle {
                             }
                         }
                         primary-action => { root.primary-action(row.id); }
+                        activated => { root.row-activated(row.id); }
                         context-menu(x, y) => {
                             root.menu-row = row.id;
                             root.menu-finished = row.status == S.completed;

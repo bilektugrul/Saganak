@@ -246,6 +246,22 @@ fn renders_the_main_window() {
     check_tooltip(&app, &window);
 }
 
+/// A left click; the second of two quick clicks at the same place counts as a double click.
+fn click(window: &MinimalSoftwareWindow, x: f32, y: f32, nth: u32) {
+    use slint::platform::{PointerEventButton, WindowEvent};
+    let position = slint::LogicalPosition::new(x, y);
+    window.dispatch_event(WindowEvent::PointerMoved { position });
+    window.dispatch_event(WindowEvent::PointerPressed {
+        position,
+        button: PointerEventButton::Left,
+    });
+    window.dispatch_event(WindowEvent::PointerReleased {
+        position,
+        button: PointerEventButton::Left,
+    });
+    settle(window, if nth == 1 { 600 } else { 10 });
+}
+
 fn hover(window: &MinimalSoftwareWindow, x: f32, y: f32) {
     window.dispatch_event(slint::platform::WindowEvent::PointerMoved {
         position: slint::LogicalPosition::new(x, y),
@@ -378,6 +394,24 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
             (5, false, false),
             (6, false, true)
         ]
+    );
+    let clicks = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let log = Rc::clone(&clicks);
+    app.on_clear_selection(move || log.borrow_mut().push("clear".into()));
+    let log = Rc::clone(&clicks);
+    app.on_row_clicked(move |_, ctrl, shift| log.borrow_mut().push(format!("click {ctrl} {shift}")));
+    let log = Rc::clone(&clicks);
+    app.on_row_activated(move |_| log.borrow_mut().push("open".into()));
+    app.set_selected_count(0);
+    settle(window, 50);
+    click(window, 300.0, 200.0, 1);
+    click(window, 300.0, 200.0, 2);
+    click(window, 300.0, 200.0, 2);
+    settle(window, 600);
+    click(window, 300.0, 600.0, 1);
+    assert_eq!(
+        *clicks.borrow(),
+        ["click false false", "click false false", "open", "clear"]
     );
     let rows = app.get_rows();
     if let Some(mut first) = rows.row_data(0) {
