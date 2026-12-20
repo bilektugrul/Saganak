@@ -182,6 +182,8 @@ export global SettingsState {
     callback set-text(string, string);
     in-out property <string> search-text;
     in property <[SearchEntry]> search-results;
+    // The result last opened, as "category/title", shown selected while the results stay.
+    in-out property <string> search-opened;
     callback search(string, [SearchEntry]);
     callback change-location();
     callback default-location();
@@ -1922,26 +1924,34 @@ component SearchResultItem inherits Rectangle {
     in property <string> text;
     in property <string> place;
     in property <image> icon;
+    in property <bool> selected;
     callback clicked();
     height: 52px;
     border-radius: 26px;
+    background: root.selected ? Theme.secondary-container : transparent;
     StateLayer { border-radius: 26px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
     HorizontalLayout {
         padding-left: 16px;
         padding-right: 12px;
         spacing: 12px;
-        Icon { y: (parent.height - self.height) / 2; source: root.icon; colorize: Theme.on-surface-variant; }
+        Icon { y: (parent.height - self.height) / 2; source: root.icon; colorize: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant; }
         VerticalLayout {
             alignment: center;
-            Text { text: root.text; color: Theme.on-surface; font-size: Type.label-large; font-weight: Type.medium; overflow: elide; }
-            Text { text: root.place; color: Theme.on-surface-variant; font-size: Type.body-small; overflow: elide; }
+            Text { text: root.text; color: root.selected ? Theme.on-secondary-container : Theme.on-surface; font-size: Type.label-large; font-weight: Type.medium; overflow: elide; }
+            Text { text: root.place; color: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant; font-size: Type.body-small; overflow: elide; }
         }
     }
 }
 
 export component SettingsPane inherits Rectangle {
+    // Escape on an empty search box: the window takes the keys back.
+    callback leave-search();
     background: Theme.surface;
+    property <int> shown: SettingsState.category;
+    changed shown => {
+        flick.scroll-to({ x: 0px, y: 0px }, ScrollBehavior.instant);
+    }
     pure function title(i: int) -> string {
         if (i == Cat.general) { return @tr("General"); }
         if (i == Cat.appearance) { return @tr("Appearance"); }
@@ -2000,11 +2010,12 @@ export component SettingsPane inherits Rectangle {
                 padding-bottom: 12px;
                 SearchField {
                     placeholder: @tr("Search settings");
-                    text: SettingsState.search-text;
+                    text <=> SettingsState.search-text;
+                    navigable: true;
                     edited(t) => {
-                        SettingsState.search-text = t;
                         SettingsState.search(t, SettingsIndex.entries);
                     }
+                    released => { root.leave-search(); }
                 }
             }
             if SettingsState.search-text != "": Flickable {
@@ -2020,9 +2031,10 @@ export component SettingsPane inherits Rectangle {
                         text: r.title;
                         place: root.title(r.category);
                         icon: root.icon(r.category);
+                        selected: SettingsState.search-opened == r.category + "/" + r.title;
                         clicked => {
+                            SettingsState.search-opened = r.category + "/" + r.title;
                             SettingsState.category = r.category;
-                            SettingsState.search-text = "";
                             SettingsState.category-opened(r.category);
                         }
                     }

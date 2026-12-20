@@ -280,7 +280,11 @@ export component AppWindow inherits Window {
                 background: Theme.surface;
             if root.section == 1: StatsPane { width: parent.width; height: parent.height; }
             if root.section == 2: LogPane { width: parent.width; height: parent.height; }
-            if root.section == 3: SettingsPane { width: parent.width; height: parent.height; }
+            if root.section == 3: SettingsPane {
+                width: parent.width;
+                height: parent.height;
+                leave-search => { keys.focus(); }
+            }
             Rectangle {
                 visible: root.section == 0;
                 width: parent.width;

@@ -1231,8 +1231,29 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
     st.set_editing_rule(true);
     save(window, "settings-site-rule.png", 1180, 760);
     st.set_editing_rule(false);
+    render_settings_search(&st, window);
     st.set_category(cat::GENERAL);
     app.set_section(0);
+}
+
+/// A search whose first result was opened: the query and the results stay, the opened one selected.
+fn render_settings_search(st: &crate::SettingsState<'_>, window: &MinimalSoftwareWindow) {
+    let entry = |category: i32, title: &str| crate::SearchEntry {
+        category,
+        title: title.into(),
+        keywords: "".into(),
+    };
+    st.set_search_text("hangi".into());
+    st.set_search_results(ModelRc::new(VecModel::from(vec![
+        entry(cat::YTDLP, "Hangi yt-dlp kullanılsın"),
+        entry(cat::YTDLP, "Sürüm kanalı"),
+    ])));
+    st.set_search_opened(format!("{}/Hangi yt-dlp kullanılsın", cat::YTDLP).into());
+    st.set_category(cat::YTDLP);
+    save(window, "settings-search.png", 1180, 760);
+    st.set_search_text("".into());
+    st.set_search_results(ModelRc::new(VecModel::from(Vec::<crate::SearchEntry>::new())));
+    st.set_search_opened("".into());
 }
 
 fn render_ytdlp_settings(st: &crate::SettingsState<'_>, window: &MinimalSoftwareWindow) {

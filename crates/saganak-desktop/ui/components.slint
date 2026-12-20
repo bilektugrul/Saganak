@@ -359,56 +359,75 @@ export component Card inherits Rectangle {
 export component SearchField inherits Rectangle {
     in-out property <string> text;
     in property <string> placeholder;
+    // Escape clears the text, and on an empty box gives the focus back through `released`.
+    in property <bool> navigable;
     callback edited(string);
+    callback released();
     height: 40px;
     border-radius: 20px;
     background: Theme.surface-container-high;
     border-width: input.has-focus ? 2px : 0;
     border-color: Theme.primary;
-    HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 4px;
-        spacing: 8px;
-        Icon { size: 20px; y: (parent.height - self.height) / 2; source: Icons.search; colorize: Theme.on-surface-variant; }
-        Rectangle {
-            horizontal-stretch: 1;
-            input := TextInput {
-                width: 100%;
-                height: self.preferred-height;
-                y: (parent.height - self.height) / 2;
-                text <=> root.text;
-                accessible-label: root.placeholder;
-                color: Theme.on-surface;
-                font-size: Type.body-medium;
-                single-line: true;
-                edited => { root.edited(self.text); }
+    FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        capture-key-pressed(e) => {
+            if (!root.navigable || e.text != Key.Escape) {
+                return reject;
             }
-            if root.text == "": Text {
-                width: 100%;
-                height: 100%;
-                text: root.placeholder;
-                color: Theme.on-surface-variant;
-                font-size: Type.body-medium;
-                vertical-alignment: center;
-                overflow: elide;
+            if (root.text != "") {
+                root.text = "";
+                root.edited("");
+            } else {
+                root.released();
             }
+            accept
         }
-        if root.text != "": Rectangle {
-            width: 32px;
-            touch := TouchArea {
-                mouse-cursor: pointer;
-                clicked => {
-                    root.text = "";
-                    root.edited("");
-                    input.focus();
+        HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 4px;
+            spacing: 8px;
+            Icon { size: 20px; y: (parent.height - self.height) / 2; source: Icons.search; colorize: Theme.on-surface-variant; }
+            Rectangle {
+                horizontal-stretch: 1;
+                input := TextInput {
+                    width: 100%;
+                    height: self.preferred-height;
+                    y: (parent.height - self.height) / 2;
+                    text <=> root.text;
+                    accessible-label: root.placeholder;
+                    color: Theme.on-surface;
+                    font-size: Type.body-medium;
+                    single-line: true;
+                    edited => { root.edited(self.text); }
+                }
+                if root.text == "": Text {
+                    width: 100%;
+                    height: 100%;
+                    text: root.placeholder;
+                    color: Theme.on-surface-variant;
+                    font-size: Type.body-medium;
+                    vertical-alignment: center;
+                    overflow: elide;
                 }
             }
-            Rectangle {
-                width: 28px;
-                height: 28px;
-                border-radius: 14px;
-                background: touch.has-hover ? Theme.on-surface.with-alpha(0.08) : transparent;
-                Icon { size: 18px; source: Icons.close; colorize: Theme.on-surface-variant; }
+            if root.text != "": Rectangle {
+                width: 32px;
+                touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.text = "";
+                        root.edited("");
+                        input.focus();
+                    }
+                }
+                Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    border-radius: 14px;
+                    background: touch.has-hover ? Theme.on-surface.with-alpha(0.08) : transparent;
+                    Icon { size: 18px; source: Icons.close; colorize: Theme.on-surface-variant; }
+                }
             }
         }
     }
