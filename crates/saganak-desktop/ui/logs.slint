@@ -107,7 +107,7 @@ export component LogEntryItem inherits Rectangle {
             HorizontalLayout {
                 spacing: 8px;
                 alignment: start;
-                Text { text: root.item.time; color: Theme.on-surface-variant; font-size: Type.label-small; font-family: "Consolas"; vertical-alignment: center; }
+                Text { text: root.item.time; color: Theme.on-surface-variant; font-size: Type.label-small; font-family: Type.mono; vertical-alignment: center; }
                 Rectangle {
                     width: cat.preferred-width + 12px;
                     height: 18px;
@@ -142,7 +142,7 @@ export component LogEntryItem inherits Rectangle {
                     wrap: word-wrap;
                     color: Theme.on-surface-variant;
                     font-size: Type.body-small;
-                    font-family: "Consolas";
+                    font-family: Type.mono;
                     single-line: false;
                 }
             }

@@ -257,7 +257,7 @@ impl Presenter {
             search: PAGE.with_borrow(|p| p.search.clone()),
             ..LogFilter::default()
         };
-        let header = vec![format!("Sağanak {} · Windows", env!("CARGO_PKG_VERSION"))];
+        let header = vec![format!("Sağanak {} · {}", env!("CARGO_PKG_VERSION"), os_name())];
         let dir = crate::platform::data_dir().join("exports");
         let service = self.service.clone();
         self.rt.spawn_blocking(move || {
@@ -288,4 +288,13 @@ pub fn watch(presenter: &Rc<Presenter>) {
             tokio::time::sleep(Duration::from_millis(500)).await;
         }
     });
+}
+
+fn os_name() -> &'static str {
+    match std::env::consts::OS {
+        "windows" => "Windows",
+        "macos" => "macOS",
+        "linux" => "Linux",
+        other => other,
+    }
 }

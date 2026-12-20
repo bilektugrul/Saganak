@@ -50,6 +50,8 @@ export global Theme {
 
 /// The Material 3 type scale.
 export global Type {
+    out property <string> mono: Platform.os == OperatingSystemType.macos ? "Menlo"
+        : Platform.os == OperatingSystemType.windows ? "Consolas" : "DejaVu Sans Mono";
     out property <length> title-large: 22px;
     out property <length> title-medium: 16px;
     out property <length> title-small: 14px;

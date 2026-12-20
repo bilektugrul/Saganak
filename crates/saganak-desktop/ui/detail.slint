@@ -218,7 +218,7 @@ component InfoRow inherits VerticalLayout {
             wrap: char-wrap;
             color: Theme.on-surface;
             font-size: root.mono ? Type.body-small : Type.body-medium;
-            font-family: root.mono ? "Consolas" : "";
+            font-family: root.mono ? Type.mono : "";
         }
         TouchArea {
             enabled: root.copyable;
@@ -376,7 +376,7 @@ component PartsCard inherits Section {
                         wrap: char-wrap;
                         color: Theme.on-surface;
                         font-size: Type.body-small;
-                        font-family: "Consolas";
+                        font-family: Type.mono;
                     }
                 }
             }
@@ -564,7 +564,7 @@ component ErrorCard inherits Rectangle {
             wrap: char-wrap;
             color: root.content;
             font-size: Type.body-small;
-            font-family: "Consolas";
+            font-family: Type.mono;
         }
         if DetailState.error-kind == 1: HorizontalLayout {
             alignment: start;
@@ -951,7 +951,7 @@ export component ChecksumDialog inherits DialogFrame {
                 }
             }
             TextField { label: @tr("Expected checksum (MD5/SHA)"); text <=> root.expected; edited => { root.expected-edited(); } }
-            if root.actual != "": Text { text: root.actual; wrap: word-wrap; color: Theme.on-surface; font-size: Type.body-small; font-family: "Consolas"; }
+            if root.actual != "": Text { text: root.actual; wrap: word-wrap; color: Theme.on-surface; font-size: Type.body-small; font-family: Type.mono; }
             if root.verdict >= 0: Text {
                 text: root.verdict == 1 ? @tr("Checksum matches ✓") : @tr("Checksum mismatch ✗");
                 color: root.verdict == 1 ? Theme.primary : Theme.error;

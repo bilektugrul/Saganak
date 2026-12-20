@@ -157,7 +157,7 @@ component Line inherits Rectangle {
                 min-width: 52px;
                 text: "#" + (root.item.index + 1);
                 color: Theme.on-surface-variant;
-                font-family: "Consolas";
+                font-family: Type.mono;
                 font-size: Type.label-large;
                 vertical-alignment: center;
             }
@@ -399,7 +399,7 @@ component SourceView inherits Rectangle {
                 text: root.s.host;
                 color: Theme.on-surface;
                 font-size: Type.title-medium;
-                font-family: "Consolas";
+                font-family: Type.mono;
                 overflow: elide;
             }
         }
