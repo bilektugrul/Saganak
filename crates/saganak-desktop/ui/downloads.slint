@@ -1,5 +1,5 @@
 import { ListView, LineEdit } from "std-widgets.slint";
-import { Theme, Type } from "theme.slint";
+import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Icon, IconButton, SearchField, FilterChip, Pill, LinearProgress, SegmentMap, SegmentBar, ContextMenu, MenuEntry, Card, Button, ButtonKind } from "components.slint";
 
@@ -105,6 +105,38 @@ component Column inherits Text {
     horizontal-alignment: right;
     vertical-alignment: center;
     overflow: elide;
+}
+
+/// One column title of the compact list: a click sorts by it, the arrow shows the direction.
+component HeaderCell inherits Rectangle {
+    in property <string> text;
+    in property <bool> sorted;
+    in property <bool> up;
+    in property <bool> sortable: true;
+    in property <TextHorizontalAlignment> align: right;
+    callback clicked();
+    HorizontalLayout {
+        alignment: root.align == TextHorizontalAlignment.left ? start : end;
+        spacing: 2px;
+        Text {
+            text: root.text;
+            color: root.sorted ? Theme.on-surface : Theme.on-surface-variant;
+            font-size: Type.label-medium;
+            font-weight: root.sorted ? Type.medium : 400;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if root.sorted: Icon {
+            size: 14px;
+            y: (parent.height - self.height) / 2;
+            source: root.up ? Icons.expand-less : Icons.expand-more;
+            colorize: Theme.on-surface;
+        }
+    }
+    if root.sortable: TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
 }
 
 component DownloadCard inherits Rectangle {
@@ -340,6 +372,9 @@ export component DownloadsPane inherits Rectangle {
     in property <int> deleted-count;
     in property <[int]> categories-present;
     in property <int> sort-order;
+    in property <bool> sort-reversed;
+    callback sort-header(int);
+    callback column-toggled(string, bool);
     in property <int> when-done;
     in property <string> clipboard-url;
     // A newer version to offer, and how far its installer has come (negative before it starts).
@@ -632,6 +667,53 @@ export component DownloadsPane inherits Rectangle {
                 font-size: Type.body-medium;
             }
         }
+        if Theme.compact && root.rows.length > 0: Rectangle {
+            height: 28px;
+            HorizontalLayout {
+                padding-left: 12px + 14px + 34px + 12px;
+                padding-right: 12px + 14px + Metrics.icon-button + 12px;
+                spacing: 12px;
+                HeaderCell {
+                    horizontal-stretch: 1;
+                    align: left;
+                    text: @tr("Name");
+                    sorted: root.sort-order == 2;
+                    up: !root.sort-reversed;
+                    clicked => { root.sort-header(0); }
+                }
+                if Theme.col-size && root.width - 24px > 380px: HeaderCell {
+                    width: 120px;
+                    text: @tr("Size");
+                    sorted: root.sort-order == 3;
+                    up: root.sort-reversed;
+                    clicked => { root.sort-header(1); }
+                }
+                if Theme.col-speed && root.width - 24px > 480px: HeaderCell { width: 80px; text: @tr("Speed"); sortable: false; }
+                if Theme.col-eta && root.width - 24px > 560px: HeaderCell { width: 70px; text: @tr("Left"); sortable: false; }
+                if Theme.col-added && root.width - 24px > 680px: HeaderCell {
+                    width: 90px;
+                    text: @tr("Added");
+                    sorted: root.sort-order <= 1;
+                    up: root.sort-order == 1;
+                    clicked => { root.sort-header(2); }
+                }
+                if Theme.col-site && root.width - 24px > 820px: HeaderCell { width: 130px; text: @tr("Site"); sortable: false; }
+            }
+            TouchArea {
+                pointer-event(e) => {
+                    if e.kind == PointerEventKind.down && e.button == PointerEventButton.right {
+                        root.menu-x = self.absolute-position.x - root.absolute-position.x + self.mouse-x;
+                        root.menu-y = self.absolute-position.y - root.absolute-position.y + self.mouse-y;
+                        column-menu.show();
+                    }
+                }
+            }
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: Theme.outline-variant.with-alpha(0.5);
+            }
+        }
         list-keys := FocusScope {
             vertical-stretch: 1;
             visible: root.rows.length > 0;
@@ -777,6 +859,22 @@ export component DownloadsPane inherits Rectangle {
             } else {
                 root.row-menu(root.menu-row, id);
             }
+        }
+    }
+    column-menu := ContextMenu {
+        x: min(root.menu-x, root.width - self.width);
+        y: root.menu-y;
+        entries: [
+            { id: "col-size", text: @tr("Size"), icon: Theme.col-size ? Icons.check-box : Icons.check-box-outline-blank },
+            { id: "col-speed", text: @tr("Speed"), icon: Theme.col-speed ? Icons.check-box : Icons.check-box-outline-blank },
+            { id: "col-eta", text: @tr("Left"), icon: Theme.col-eta ? Icons.check-box : Icons.check-box-outline-blank },
+            { id: "col-added", text: @tr("Added"), icon: Theme.col-added ? Icons.check-box : Icons.check-box-outline-blank },
+            { id: "col-site", text: @tr("Site"), icon: Theme.col-site ? Icons.check-box : Icons.check-box-outline-blank },
+        ];
+        pick(id) => {
+            root.column-toggled(id,
+                id == "col-size" ? !Theme.col-size : id == "col-speed" ? !Theme.col-speed : id == "col-eta" ? !Theme.col-eta
+                : id == "col-added" ? !Theme.col-added : !Theme.col-site);
         }
     }
     empty-menu := ContextMenu {

@@ -113,7 +113,26 @@ pub fn categories_present(items: &[Download], chosen: Option<FileCategory>) -> V
 }
 
 /// The downloads to show, filtered and in the chosen order.
-pub fn visible<'a>(items: &'a [Download], filter: &ListFilter, sort: SortOrder) -> Vec<&'a Download> {
+/// The order after a click on a column header: the same column turns its order around, Added flips between newest
+/// and oldest first, another column starts in its usual direction.
+pub fn header_sort(now: SortOrder, reversed: bool, column: i32) -> (SortOrder, bool) {
+    match column {
+        2 => (
+            if now == SortOrder::DateDesc {
+                SortOrder::DateAsc
+            } else {
+                SortOrder::DateDesc
+            },
+            false,
+        ),
+        c => {
+            let order = if c == 1 { SortOrder::Size } else { SortOrder::Name };
+            (order, now == order && !reversed)
+        }
+    }
+}
+
+pub fn visible<'a>(items: &'a [Download], filter: &ListFilter, sort: SortOrder, reversed: bool) -> Vec<&'a Download> {
     let query = filter.query.trim().to_lowercase();
     let mut shown: Vec<&Download> = items
         .iter()
@@ -130,6 +149,9 @@ pub fn visible<'a>(items: &'a [Download], filter: &ListFilter, sort: SortOrder) 
         SortOrder::Name => shown.sort_by_cached_key(|d| d.file_name.to_lowercase()),
         SortOrder::Size => shown.sort_by_key(|d| std::cmp::Reverse(d.total_bytes.unwrap_or(0))),
         SortOrder::Progress => shown.sort_by(|a, b| b.fraction_done().total_cmp(&a.fraction_done())),
+    }
+    if reversed && !matches!(sort, SortOrder::DateDesc | SortOrder::DateAsc) {
+        shown.reverse();
     }
     shown
 }
@@ -354,11 +376,32 @@ mod tests {
             .map(|i| item(i, &format!("file {i}.zip"), Status::Completed, i * 7 % 1000, 100))
             .collect();
         let start = std::time::Instant::now();
-        let shown = visible(&items, &ListFilter::default(), SortOrder::Name);
+        let shown = visible(&items, &ListFilter::default(), SortOrder::Name, false);
         let f = units();
         let rows: Vec<Row> = shown.iter().map(|d| row(d, None, &f)).collect();
         println!("10 000 rows in {:?}", start.elapsed());
         assert_eq!(rows.len(), 10_000);
+    }
+
+    #[test]
+    fn column_headers_sort_and_turn_the_order_around() {
+        assert_eq!(header_sort(SortOrder::DateDesc, false, 0), (SortOrder::Name, false));
+        assert_eq!(header_sort(SortOrder::Name, false, 0), (SortOrder::Name, true));
+        assert_eq!(header_sort(SortOrder::Name, true, 0), (SortOrder::Name, false));
+        assert_eq!(header_sort(SortOrder::Name, true, 1), (SortOrder::Size, false));
+        assert_eq!(header_sort(SortOrder::DateDesc, false, 2), (SortOrder::DateAsc, false));
+        assert_eq!(header_sort(SortOrder::DateAsc, false, 2), (SortOrder::DateDesc, false));
+        let items = vec![
+            item(1, "b.mp4", Status::Completed, 10, 300),
+            item(2, "a.mp3", Status::Completed, 20, 100),
+        ];
+        let names = |r| {
+            visible(&items, &ListFilter::default(), SortOrder::Name, r)
+                .iter()
+                .map(|d| d.id.0)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!((names(false), names(true)), (vec![2, 1], vec![1, 2]));
     }
 
     #[test]
@@ -371,32 +414,32 @@ mod tests {
         ];
         let ids = |v: Vec<&Download>| v.iter().map(|d| d.id.0).collect::<Vec<_>>();
         assert_eq!(
-            ids(visible(&items, &ListFilter::default(), SortOrder::DateDesc)),
+            ids(visible(&items, &ListFilter::default(), SortOrder::DateDesc, false)),
             [4, 3, 2, 1]
         );
         assert_eq!(
-            ids(visible(&items, &ListFilter::default(), SortOrder::Name)),
+            ids(visible(&items, &ListFilter::default(), SortOrder::Name, false)),
             [4, 1, 3, 2]
         );
         assert_eq!(
-            ids(visible(&items, &ListFilter::default(), SortOrder::Size)),
+            ids(visible(&items, &ListFilter::default(), SortOrder::Size, false)),
             [4, 1, 3, 2]
         );
         let active = ListFilter {
             status: StatusFilter::Active,
             ..ListFilter::default()
         };
-        assert_eq!(ids(visible(&items, &active, SortOrder::DateAsc)), [2]);
+        assert_eq!(ids(visible(&items, &active, SortOrder::DateAsc, false)), [2]);
         let video = ListFilter {
             category: Some(FileCategory::Video),
             ..ListFilter::default()
         };
-        assert_eq!(ids(visible(&items, &video, SortOrder::DateAsc)), [1]);
+        assert_eq!(ids(visible(&items, &video, SortOrder::DateAsc, false)), [1]);
         let search = ListFilter {
             query: " SONG ".into(),
             ..ListFilter::default()
         };
-        assert_eq!(ids(visible(&items, &search, SortOrder::DateAsc)), [2]);
+        assert_eq!(ids(visible(&items, &search, SortOrder::DateAsc, false)), [2]);
         let present = categories_present(&items, None);
         assert_eq!(
             present,
@@ -421,7 +464,7 @@ mod tests {
             ..ListFilter::default()
         };
         let both = [first.clone(), second.clone()];
-        let shown = visible(&both, &deleted, SortOrder::DateDesc);
+        let shown = visible(&both, &deleted, SortOrder::DateDesc, false);
         assert_eq!(shown.iter().map(|d| d.id.0).collect::<Vec<_>>(), [1, 2]);
         let gone = row(&first, None, &units());
         assert!(gone.deleted.len() == 10 && gone.file_kept);

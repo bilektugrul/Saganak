@@ -177,6 +177,7 @@ pub fn apply_settings(w: &AppWindow, s: &Settings) {
     }
     w.set_show_map(s.show_segment_map);
     w.set_sort_order(list::sort_index(s.sort_order));
+    w.set_sort_reversed(s.sort_reversed);
 }
 
 /// The colour scheme and shapes, on any window's copy of the theme.
@@ -491,7 +492,7 @@ impl Presenter {
         let Some(w) = self.window() else { return };
         let (sort, keep) = {
             let settings = self.settings.borrow();
-            (settings.sort_order, settings.keep_deleted)
+            ((settings.sort_order, settings.sort_reversed), settings.keep_deleted)
         };
         let (rows, present, shown, selected, deleted) = {
             let mut guard = self.state.borrow_mut();
@@ -501,7 +502,7 @@ impl Presenter {
             } else {
                 &s.items
             };
-            let mut visible = list::visible(source, &s.filter, sort);
+            let mut visible = list::visible(source, &s.filter, sort.0, sort.1);
             visible.retain(|d| !s.undo.hidden.contains(&d.id));
             let order: Vec<DownloadId> = visible.iter().map(|d| d.id).collect();
             s.selection.prune(&s.order, &order);
@@ -981,8 +982,16 @@ impl Presenter {
             p.refresh();
         });
         bind!(w, &on, on_set_status, |p, s: i32| p.set_status(s));
+        bind!(w, &on, on_sort_header, |p, column: i32| {
+            p.service.update_settings(|x| {
+                (x.sort_order, x.sort_reversed) = list::header_sort(x.sort_order, x.sort_reversed, column);
+            });
+        });
         bind!(w, &on, on_set_sort, |p, s: i32| {
-            p.service.update_settings(|x| x.sort_order = list::sort_at(s));
+            p.service.update_settings(|x| {
+                x.sort_order = list::sort_at(s);
+                x.sort_reversed = false;
+            });
         });
         bind!(w, &on, on_query_edited, |p, q: SharedString| {
             p.state.borrow_mut().filter.query = q.to_string();

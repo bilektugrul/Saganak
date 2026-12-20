@@ -216,6 +216,8 @@ export component AppWindow inherits Window {
     in property <int> deleted-count;
     in property <[int]> categories-present;
     in property <int> sort-order;
+    in property <bool> sort-reversed;
+    callback sort-header(int);
     in-out property <int> when-done;
     // The finish action waiting to run (index into the when-done list), or 0; seconds left before it runs.
     in property <int> ending;
@@ -392,6 +394,9 @@ export component AppWindow inherits Window {
                     deleted-count: root.deleted-count;
                     categories-present: root.categories-present;
                     sort-order: root.sort-order;
+                    sort-reversed: root.sort-reversed;
+                    sort-header(c) => { root.sort-header(c); }
+                    column-toggled(key, on) => { SettingsState.set-bool(key, on); }
                     when-done: root.when-done;
                     clipboard-url: root.clipboard-url;
                     update-version: root.update-version;

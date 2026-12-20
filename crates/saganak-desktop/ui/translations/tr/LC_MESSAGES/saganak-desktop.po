@@ -3875,3 +3875,27 @@ msgstr "Kalıcı olarak sil"
 msgctxt "SelectionSummaryPane"
 msgid "Delete"
 msgstr "Sil"
+
+msgctxt "DownloadsPane"
+msgid "Name"
+msgstr "Ad"
+
+msgctxt "DownloadsPane"
+msgid "Size"
+msgstr "Boyut"
+
+msgctxt "DownloadsPane"
+msgid "Speed"
+msgstr "Hız"
+
+msgctxt "DownloadsPane"
+msgid "Left"
+msgstr "Kalan"
+
+msgctxt "DownloadsPane"
+msgid "Added"
+msgstr "Eklenme"
+
+msgctxt "DownloadsPane"
+msgid "Site"
+msgstr "Site"
