@@ -1288,6 +1288,32 @@ async fn downloads_a_youtube_video_from_its_page() {
 
 #[tokio::test]
 #[ignore = "needs yt-dlp (SAGANAK_YTDLP), ffmpeg on PATH and the internet"]
+async fn downloads_a_youtube_page_as_sound() {
+    let program = std::env::var("SAGANAK_YTDLP").expect("SAGANAK_YTDLP");
+    let ffmpeg = saganak_helpers::locate::on_path("ffmpeg").expect("ffmpeg on PATH");
+    let dir = tempfile::tempdir().unwrap();
+    let app = start_with(dir.path(), ONLINE, Some(ffmpeg), |s| s.ytdlp_path = Some(program));
+    let url = "https://www.youtube.com/watch?v=jNQXAC9IVRw";
+    let saganak_ytdlp::Page::Video(info) = app.service.probe_page(url, false).await.unwrap() else {
+        panic!("a video")
+    };
+    for (audio_only, container) in [(true, Container::Mp3), (false, Container::M4a), (true, Container::Flac)] {
+        let selection = saganak_ytdlp::choose::choose(&info, &app.service.video_preference(audio_only)).unwrap();
+        let name = format!("{}.{}", info.title, container.extension());
+        let mut d = item(url, &name, &dir.path().join("out"));
+        d.page = Some(saganak_service::page_source(&selection, Vec::new()));
+        d.output.container = Some(container);
+        let id = app.service.enqueue(vec![d])[0].id;
+        let done = wait_status(&app, id, Status::Completed).await;
+        let file = PathBuf::from(done.file_ref.unwrap());
+        let size = std::fs::metadata(&file).unwrap().len();
+        assert!(size > 20_000, "{} is {size} bytes", file.display());
+        assert_eq!(file.extension().and_then(|e| e.to_str()), Some(container.extension()));
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs yt-dlp (SAGANAK_YTDLP), ffmpeg on PATH and the internet"]
 async fn a_list_entry_picks_its_quality_when_it_starts() {
     let program = std::env::var("SAGANAK_YTDLP").expect("SAGANAK_YTDLP");
     let ffmpeg = saganak_helpers::locate::on_path("ffmpeg").expect("ffmpeg on PATH");

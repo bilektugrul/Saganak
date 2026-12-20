@@ -320,8 +320,11 @@ impl AddView {
     pub fn text_edited(&self, decimal: char) {
         let Some(w) = self.window.upgrade() else { return };
         let links = self.links();
-        w.global::<AddState>()
-            .set_link_count(i32::try_from(links.len()).unwrap_or(i32::MAX));
+        let a = w.global::<AddState>();
+        a.set_link_count(i32::try_from(links.len()).unwrap_or(i32::MAX));
+        a.set_video_link(
+            matches!(links.as_slice(), [url] if saganak_ytdlp::is_video_site(url)) && self.service.ytdlp().is_some(),
+        );
         self.generation.set(self.generation.get() + 1);
         self.clear_probe(&w);
         if links.len() == 1 {
@@ -826,6 +829,9 @@ impl AddView {
         let settings = self.settings();
         let items = self.list_items(&w.global::<AddState>());
         if self.showing_list() && items.is_empty() {
+            return;
+        }
+        if items.is_empty() && w.global::<AddState>().get_video_link() && self.page_choice().is_none() {
             return;
         }
         let downloads = if items.is_empty() {

@@ -738,6 +738,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
 
             val blocked = single && (
                 form.needsYtdlp || form.list != null && (form.listView?.checked ?: 0u) == 0u ||
+                    form.video == null && form.list == null && urls.singleOrNull()?.let(::isVideoSite) == true ||
                     form.video == null && form.stream == null && form.probe?.resumeSupport == ResumeSupport.NOT_SUPPORTED && !form.acceptNoResume
                 )
             Row(Modifier.fillMaxWidth().padding(bottom = if (compact) 4.dp else 16.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {

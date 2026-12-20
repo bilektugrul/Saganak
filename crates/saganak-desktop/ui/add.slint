@@ -32,6 +32,8 @@ export global AddState {
     in property <int> link-count;
     in property <string> source;
     in property <int> probe-state;
+    // A single link to a video site, which is only added once yt-dlp has read it.
+    in property <bool> video-link;
     // 0 the message as is, 1 bot check, 2 expired link, 3 another error status.
     in property <int> probe-error-kind;
     in property <string> probe-error;
@@ -906,7 +908,8 @@ component Advanced inherits VerticalLayout {
 export component AddDialog inherits Rectangle {
     width: 100%;
     height: 100%;
-    property <bool> blocked: AddState.link-count == 1 && ((AddState.probe-state == 3 && AddState.resume == 1 && !AddState.accept-no-resume) || AddState.probe-state == 6);
+    property <bool> blocked: AddState.link-count == 1 && ((AddState.probe-state == 3 && AddState.resume == 1 && !AddState.accept-no-resume) || AddState.probe-state == 6
+        || (AddState.video-link && AddState.probe-state != 5 && AddState.probe-state != 7));
     background: #00000052;
     TouchArea { }
     panel := Rectangle {
