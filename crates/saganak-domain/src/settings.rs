@@ -248,6 +248,8 @@ pub struct Settings {
     /// Deleted records older than this many days are cleared; 0 keeps them until emptied.
     pub deleted_keep_days: u16,
     pub sort_order: SortOrder,
+    /// Turns the name, size or progress order around; set from the list's column headers.
+    pub sort_reversed: bool,
     pub user_agents: Vec<UserAgentPreset>,
     /// The list name of the default identity; `None` for the platform's own.
     pub default_user_agent: Option<String>,
@@ -356,6 +358,7 @@ impl Default for Settings {
             keep_deleted: false,
             deleted_keep_days: 30,
             sort_order: SortOrder::DateDesc,
+            sort_reversed: false,
             user_agents: default_user_agents(),
             default_user_agent: None,
             site_rules: Vec::new(),

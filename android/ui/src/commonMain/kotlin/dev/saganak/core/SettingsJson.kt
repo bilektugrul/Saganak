@@ -91,6 +91,7 @@ object SettingsJson {
             keepDeleted = o.bool("keep_deleted", d.keepDeleted),
             deletedKeepDays = o.int("deleted_keep_days", d.deletedKeepDays),
             sortOrder = o.enum("sort_order", d.sortOrder),
+            sortReversed = o.bool("sort_reversed", d.sortReversed),
             userAgents = (o["user_agents"] as? JsonArray)?.mapNotNull { e ->
                 val a = e as? JsonObject ?: return@mapNotNull null
                 UserAgentPreset(a.text("name") ?: return@mapNotNull null, a.text("value") ?: "")
@@ -203,6 +204,7 @@ object SettingsJson {
         o["keep_deleted"] = JsonPrimitive(s.keepDeleted)
         o["deleted_keep_days"] = JsonPrimitive(s.deletedKeepDays)
         o["sort_order"] = JsonPrimitive(s.sortOrder.name)
+        o["sort_reversed"] = JsonPrimitive(s.sortReversed)
         o["user_agents"] = JsonArray(s.userAgents.map { JsonObject(mapOf("name" to JsonPrimitive(it.name), "value" to JsonPrimitive(it.value))) })
         o["default_user_agent"] = text(s.defaultUserAgent)
         o["video_max_height"] = JsonPrimitive(s.videoMaxHeight)

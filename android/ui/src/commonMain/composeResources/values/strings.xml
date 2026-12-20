@@ -1040,4 +1040,5 @@
         <item quantity="one">%1$d result</item>
         <item quantity="other">%1$d results</item>
     </plurals>
+    <string name="sort_reversed">Reverse order</string>
 </resources>

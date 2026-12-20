@@ -119,6 +119,10 @@ class MainViewModel(
                 }
             }
             .toList()
+            .let { list ->
+                val dated = s.sortOrder == SortOrder.DATE_DESC || s.sortOrder == SortOrder.DATE_ASC
+                if (s.sortReversed && !dated) list.asReversed() else list
+            }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     fun updateSettings(transform: (Settings) -> Settings) = prefs.update(transform)

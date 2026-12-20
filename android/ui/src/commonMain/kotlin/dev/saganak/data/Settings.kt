@@ -123,6 +123,8 @@ data class Settings(
     /** Deleted records older than this many days are cleared; 0 keeps them until emptied. */
     val deletedKeepDays: Int = 30,
     val sortOrder: SortOrder = SortOrder.DATE_DESC,
+    /** Turns the name, size or progress order around. */
+    val sortReversed: Boolean = false,
     val userAgents: List<UserAgentPreset> = DefaultUserAgents,
     /** The list name of the default identity; null means the platform's own identity. */
     val defaultUserAgent: String? = null,

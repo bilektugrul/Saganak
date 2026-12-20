@@ -289,7 +289,15 @@ fun MainScreen(
                                     DropdownMenuItem(
                                         text = { Text(sortLabel(order)) },
                                         leadingIcon = { RadioButton(selected = settings.sortOrder == order, onClick = null) },
-                                        onClick = { vm.updateSettings { it.copy(sortOrder = order) }; sortMenu = false },
+                                        onClick = { vm.updateSettings { it.copy(sortOrder = order, sortReversed = false) }; sortMenu = false },
+                                    )
+                                }
+                                if (settings.sortOrder != SortOrder.DATE_DESC && settings.sortOrder != SortOrder.DATE_ASC) {
+                                    HorizontalDivider()
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(Res.string.sort_reversed)) },
+                                        leadingIcon = { Checkbox(checked = settings.sortReversed, onCheckedChange = null) },
+                                        onClick = { vm.updateSettings { it.copy(sortReversed = !it.sortReversed) }; sortMenu = false },
                                     )
                                 }
                             }

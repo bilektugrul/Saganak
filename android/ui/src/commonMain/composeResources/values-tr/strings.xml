@@ -1051,4 +1051,5 @@
         <item quantity="one">%1$d sonuç</item>
         <item quantity="other">%1$d sonuç</item>
     </plurals>
+    <string name="sort_reversed">Ters sırala</string>
 </resources>
