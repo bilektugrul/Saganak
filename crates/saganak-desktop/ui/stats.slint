@@ -397,7 +397,12 @@ export component StatsPane inherits Rectangle {
             }
         }
     }
+}
 
+/// The dialogs of this section, drawn over the whole window.
+export component StatsDialogs inherits Rectangle {
+    width: 100%;
+    height: 100%;
     if StatsState.picking: CalendarDialog { }
 
     if StatsState.confirm-clear: DialogFrame {

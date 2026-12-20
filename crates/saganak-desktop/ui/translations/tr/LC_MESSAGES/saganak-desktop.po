@@ -3935,3 +3935,189 @@ msgstr "Kategoriler"
 msgctxt "LogPane"
 msgid "Export…"
 msgstr "Dışa aktar…"
+
+msgctxt "SettingsDialogs"
+msgid "Reset to defaults"
+msgstr "Varsayılanlara sıfırla"
+
+msgctxt "SettingsDialogs"
+msgid "Reset {} settings to their defaults?"
+msgstr "{} ayarları varsayılana dönsün mü?"
+
+msgctxt "SettingsDialogs"
+msgid "Cancel"
+msgstr "İptal"
+
+msgctxt "SettingsDialogs"
+msgid "Open-source libraries"
+msgstr "Açık kaynak kitaplıklar"
+
+msgctxt "SettingsDialogs"
+msgid "Sağanak is built on these libraries; click one to open its page."
+msgstr "Sağanak bu kitaplıklar üzerine kuruludur; sayfasını açmak için birine tıklayın."
+
+msgctxt "SettingsDialogs"
+msgid "Close"
+msgstr "Kapat"
+
+msgctxt "SettingsDialogs"
+msgid "Add user agent"
+msgstr "Kimlik ekle"
+
+msgctxt "SettingsDialogs"
+msgid "Edit user agent"
+msgstr "Kimliği düzenle"
+
+msgctxt "SettingsDialogs"
+msgid "Name"
+msgstr "Ad"
+
+msgctxt "SettingsDialogs"
+msgid "A user agent with this name already exists"
+msgstr "Bu adda bir kimlik zaten var"
+
+msgctxt "SettingsDialogs"
+msgid "OK"
+msgstr "Tamam"
+
+msgctxt "SettingsDialogs"
+msgid "Add site rule"
+msgstr "Site kuralı ekle"
+
+msgctxt "SettingsDialogs"
+msgid "Edit site rule"
+msgstr "Site kuralını düzenle"
+
+msgctxt "SettingsDialogs"
+msgid "Site"
+msgstr "Site"
+
+msgctxt "SettingsDialogs"
+msgid "This site already has a rule"
+msgstr "Bu sitenin zaten bir kuralı var"
+
+msgctxt "SettingsDialogs"
+msgid "Also covers its subdomains"
+msgstr "Alt alan adlarını da kapsar"
+
+msgctxt "SettingsDialogs"
+msgid "Connections"
+msgstr "Bağlantı sayısı"
+
+msgctxt "SettingsDialogs"
+msgid "Empty = default"
+msgstr "Boş = varsayılan"
+
+msgctxt "SettingsDialogs"
+msgid "Speed limit (KB/s)"
+msgstr "Hız sınırı (KB/s)"
+
+msgctxt "SettingsDialogs"
+msgid "Empty = unlimited"
+msgstr "Boş = sınırsız"
+
+msgctxt "SettingsDialogs"
+msgid "Sent when the download has none"
+msgstr "İndirmede yoksa gönderilir"
+
+msgctxt "SettingsDialogs"
+msgid "Folder"
+msgstr "Klasör"
+
+msgctxt "SettingsDialogs"
+msgid "The default location"
+msgstr "Varsayılan konum"
+
+msgctxt "SettingsDialogs"
+msgid "Change"
+msgstr "Değiştir"
+
+msgctxt "SettingsDialogs"
+msgid "Use the default folder"
+msgstr "Varsayılan klasörü kullan"
+
+msgctxt "SettingsDialogs"
+msgid "Connect like a browser"
+msgstr "Tarayıcı gibi bağlan"
+
+msgctxt "SettingsDialogs"
+msgid "Use a browser's TLS handshake from the start, for sites that turn other clients away."
+msgstr "Başka istemcileri geri çeviren siteler için baştan tarayıcının TLS el sıkışmasını kullan."
+
+msgctxt "SettingsDialogs"
+msgid "Add queue"
+msgstr "Kuyruk ekle"
+
+msgctxt "SettingsDialogs"
+msgid "Edit queue"
+msgstr "Kuyruğu düzenle"
+
+msgctxt "SettingsDialogs"
+msgid "A queue with this name already exists"
+msgstr "Bu adda bir kuyruk zaten var"
+
+msgctxt "SettingsDialogs"
+msgid "This name belongs to the main queue"
+msgstr "Bu ad ana kuyruğun"
+
+msgctxt "SettingsDialogs"
+msgid "Use at most 40 characters"
+msgstr "En fazla 40 karakter kullanın"
+
+msgctxt "SettingsDialogs"
+msgid "At the same time"
+msgstr "Aynı anda"
+
+msgctxt "SettingsDialogs"
+msgid "Delete the queue {}?"
+msgstr "{} kuyruğu silinsin mi?"
+
+msgctxt "SettingsDialogs"
+msgid "Delete"
+msgstr "Sil"
+
+msgctxt "SettingsDialogs"
+msgid "Its {n} unfinished download moves to the main queue."
+msgid_plural "Its {n} unfinished downloads move to the main queue."
+msgstr[0] "Bitmemiş {n} indirmesi ana kuyruğa geçer."
+msgstr[1] "Bitmemiş {n} indirmesi ana kuyruğa geçer."
+
+msgctxt "StatsDialogs"
+msgid "Cancel"
+msgstr "İptal"
+
+msgctxt "StatsDialogs"
+msgid "Delete all statistics? Your downloads are not affected."
+msgstr "Tüm istatistikler silinsin mi? İndirmeleriniz etkilenmez."
+
+msgctxt "StatsDialogs"
+msgid "Reset statistics"
+msgstr "İstatistikleri sıfırla"
+
+msgctxt "LogDialogs"
+msgid "Cancel"
+msgstr "İptal"
+
+msgctxt "LogDialogs"
+msgid "Clear log"
+msgstr "Günlüğü temizle"
+
+msgctxt "LogDialogs"
+msgid "These entries will be deleted permanently."
+msgstr "Bu kayıtlar kalıcı olarak silinecek."
+
+msgctxt "StreamDialogs"
+msgid "Cancel"
+msgstr "İptal"
+
+msgctxt "StreamDialogs"
+msgid "Merge with missing segments?"
+msgstr "Eksik parçalarla birleştirilsin mi?"
+
+msgctxt "StreamDialogs"
+msgid "Merge without them"
+msgstr "Eksiklerle birleştir"
+
+msgctxt "StreamDialogs"
+msgid "{} failed segments ({}) will be skipped. They cannot be added after merging."
+msgstr "İnemeyen {} parça ({}) atlanacak. Birleştirmeden sonra bu parçalar eklenemez."

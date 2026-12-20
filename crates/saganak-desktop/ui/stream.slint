@@ -347,33 +347,6 @@ export component StreamPane inherits Rectangle {
             }
         }
     }
-
-    if StreamState.confirm-merge: DialogFrame {
-        cancel => { StreamState.confirm-merge = false; }
-        Rectangle {
-            width: min(460px, root.width - 64px);
-            height: inner.preferred-height;
-            border-radius: 28px;
-            background: Theme.surface-container-high;
-            TouchArea { }
-            inner := VerticalLayout {
-                padding: 24px;
-                spacing: 16px;
-                Text { text: @tr("Merge with missing segments?"); color: Theme.on-surface; font-size: 24px; wrap: word-wrap; }
-                Text {
-                    text: @tr("{} failed segments ({}) will be skipped. They cannot be added after merging.", StreamState.failed, StreamState.failed-duration);
-                    wrap: word-wrap;
-                    color: Theme.on-surface-variant;
-                }
-                HorizontalLayout {
-                    alignment: end;
-                    spacing: 8px;
-                    Button { text: @tr("Cancel"); clicked => { StreamState.confirm-merge = false; } }
-                    Button { text: @tr("Merge without them"); clicked => { StreamState.confirm-merge = false; StreamState.merge(); } }
-                }
-            }
-        }
-    }
 }
 
 component SourceView inherits Rectangle {
@@ -458,6 +431,38 @@ export component SourcesPane inherits Rectangle {
                     text: @tr("The {} servers the segments come from. Counts cover this session; segments downloaded earlier aren't attributed to a server.", StreamState.sources.length);
                 }
                 for s in StreamState.sources: SourceView { s: s; }
+            }
+        }
+    }
+}
+
+/// The dialogs of this section, drawn over the whole window.
+export component StreamDialogs inherits Rectangle {
+    width: 100%;
+    height: 100%;
+    if StreamState.confirm-merge: DialogFrame {
+        cancel => { StreamState.confirm-merge = false; }
+        Rectangle {
+            width: min(460px, root.width - 64px);
+            height: inner.preferred-height;
+            border-radius: 28px;
+            background: Theme.surface-container-high;
+            TouchArea { }
+            inner := VerticalLayout {
+                padding: 24px;
+                spacing: 16px;
+                Text { text: @tr("Merge with missing segments?"); color: Theme.on-surface; font-size: 24px; wrap: word-wrap; }
+                Text {
+                    text: @tr("{} failed segments ({}) will be skipped. They cannot be added after merging.", StreamState.failed, StreamState.failed-duration);
+                    wrap: word-wrap;
+                    color: Theme.on-surface-variant;
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    Button { text: @tr("Cancel"); clicked => { StreamState.confirm-merge = false; } }
+                    Button { text: @tr("Merge without them"); clicked => { StreamState.confirm-merge = false; StreamState.merge(); } }
+                }
             }
         }
     }

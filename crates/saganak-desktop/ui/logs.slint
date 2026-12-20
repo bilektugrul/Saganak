@@ -246,7 +246,12 @@ export component LogPane inherits Rectangle {
             if (id == "verbose") { LogState.verbose-toggled(); } else if (id == "clear") { LogState.confirm-clear = true; }
         }
     }
+}
 
+/// The dialogs of this section, drawn over the whole window.
+export component LogDialogs inherits Rectangle {
+    width: 100%;
+    height: 100%;
     if LogState.confirm-clear: DialogFrame {
         cancel => { LogState.confirm-clear = false; }
         Rectangle {

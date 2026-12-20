@@ -5,10 +5,10 @@ import { Icon, Button, ButtonKind, Divider, DialogFrame, Snackbar } from "compon
 import { DownloadsPane, DownloadRow, Labels } from "downloads.slint";
 import { AddDialog, AddState, Pick, ListRow, ListNav, ScheduleDialog } from "add.slint";
 import { DetailPane, DetailState, PartRow, SelectionSummary, SelectionSummaryPane, RefreshDialog, LimitsDialog, MirrorsDialog, ChecksumDialog } from "detail.slint";
-import { StreamPane, SourcesPane, StreamState, SegmentRow, TimelineRun, SourceCard } from "stream.slint";
-import { StatsPane, StatsState, ChartBar, RankRow, DayCell } from "stats.slint";
-import { LogPane, LogState, LogRow } from "logs.slint";
-import { SettingsPane, SettingsState, AgentItem, LibraryItem, SearchEntry, SettingsIndex, SettingsJump } from "settings.slint";
+import { StreamPane, SourcesPane, StreamDialogs, StreamState, SegmentRow, TimelineRun, SourceCard } from "stream.slint";
+import { StatsPane, StatsDialogs, StatsState, ChartBar, RankRow, DayCell } from "stats.slint";
+import { LogPane, LogDialogs, LogState, LogRow } from "logs.slint";
+import { SettingsPane, SettingsDialogs, SettingsState, AgentItem, LibraryItem, SearchEntry, SettingsIndex, SettingsJump } from "settings.slint";
 import { CollectorDialog, CollectorState, CollectedLink } from "collector.slint";
 export { MiniWindow } from "mini.slint";
 import { DiagnoseDialog, DiagnoseState, DiagnoseStep } from "diagnose.slint";
@@ -300,7 +300,10 @@ export component AppWindow inherits Window {
     out property <bool> modal-open: root.adding || root.refreshing || root.editing-mirrors || root.ending > 0
         || root.limiting || root.checking || root.scheduling || root.delete-count > 0 || root.purge-count > 0
         || root.empty-count > 0 || root.restart-count > 0 || root.pause-confirm || CollectorState.open
-        || DiagnoseState.open || ExtensionState.open;
+        || DiagnoseState.open || ExtensionState.open || root.section-modal;
+    property <bool> section-modal: SettingsState.editing-queue || SettingsState.deleting-queue || SettingsState.confirm-reset
+        || SettingsState.showing-libraries || SettingsState.editing-agent || SettingsState.editing-rule
+        || StatsState.picking || StatsState.confirm-clear || LogState.confirm-clear || StreamState.confirm-merge;
 
     forward-focus: keys;
     keys := FocusScope {
@@ -527,6 +530,10 @@ export component AppWindow inherits Window {
         }
     }
 
+    if root.section == 1: StatsDialogs { }
+    if root.section == 2: LogDialogs { }
+    if root.section == 3: SettingsDialogs { }
+    if root.section == 0: StreamDialogs { }
     if CollectorState.open: CollectorDialog { }
     if DiagnoseState.open: DiagnoseDialog { }
     if ExtensionState.open: ExtensionOffer { }
