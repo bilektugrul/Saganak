@@ -299,6 +299,9 @@ fn check_dialog_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     assert_eq!(submitted.get(), 1);
     press(window, Key::Escape);
     assert_eq!(cancelled.get(), 1);
+    add.set_waiting(2);
+    save(window, "add-waiting.png", 1180, 760);
+    add.set_waiting(0);
     app.set_adding(false);
     settle(window, 50);
 }

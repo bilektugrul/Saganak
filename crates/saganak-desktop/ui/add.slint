@@ -30,6 +30,8 @@ export global AddState {
     in-out property <string> text;
     in-out property <string> file-name;
     in property <int> link-count;
+    /// Requests from the browser that came while this form was open; they open after it.
+    in property <int> waiting;
     in property <string> source;
     in property <int> probe-state;
     // A single link to a video site, which is only added once yt-dlp has read it.
@@ -934,11 +936,21 @@ export component AddDialog inherits DialogFrame {
                 padding-left: 20px;
                 padding-right: 20px;
                 spacing: 8px;
-                Text {
-                    text: AddState.page != "" ? @tr("Download from a page") : @tr("New download");
-                    color: Theme.on-surface;
-                    font-size: Type.title-medium;
-                    font-weight: Type.medium;
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        text: AddState.page != "" ? @tr("Download from a page") : @tr("New download");
+                        color: Theme.on-surface;
+                        font-size: Type.title-medium;
+                        font-weight: Type.medium;
+                        horizontal-stretch: 1;
+                    }
+                    if AddState.waiting > 0: Text {
+                        text: @tr("{n} more waiting" | "{n} more waiting" % AddState.waiting);
+                        color: Theme.on-surface-variant;
+                        font-size: Type.body-small;
+                        vertical-alignment: center;
+                    }
                 }
                 if AddState.page != "": TextField {
                     label: @tr("Page address");

@@ -154,6 +154,8 @@ pub struct AddView {
     /// Each check gets a number; a result for an older one is dropped.
     generation: Cell<u64>,
     debounce: slint::Timer,
+    /// Requests that came while the form was open, opened one by one after it closes.
+    waiting: RefCell<std::collections::VecDeque<(Request, char)>>,
 }
 
 fn now_ms() -> i64 {
@@ -188,6 +190,7 @@ impl AddView {
             state: RefCell::default(),
             generation: Cell::new(0),
             debounce: slint::Timer::default(),
+            waiting: RefCell::default(),
         }
     }
 
@@ -201,6 +204,13 @@ impl AddView {
 
     pub fn open(&self, request: Request, decimal: char) {
         let Some(w) = self.window.upgrade() else { return };
+        if w.get_adding() {
+            let mut waiting = self.waiting.borrow_mut();
+            waiting.push_back((request, decimal));
+            w.global::<AddState>()
+                .set_waiting(i32::try_from(waiting.len()).unwrap_or(i32::MAX));
+            return;
+        }
         let settings = self.settings();
         let form = Form::new(&settings, agents::for_platform("Windows"), &request.text);
         *self.state.borrow_mut() = State {
@@ -915,6 +925,12 @@ impl AddView {
         if let Some(w) = self.window.upgrade() {
             w.set_adding(false);
             w.set_scheduling(false);
+            let next = self.waiting.borrow_mut().pop_front();
+            w.global::<AddState>()
+                .set_waiting(i32::try_from(self.waiting.borrow().len()).unwrap_or(i32::MAX));
+            if let Some((request, decimal)) = next {
+                crate::app::later(move |p| p.adding().open(request, decimal));
+            }
         }
     }
 }
