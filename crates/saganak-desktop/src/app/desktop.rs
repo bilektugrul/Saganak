@@ -46,6 +46,7 @@ pub fn install(_p: &std::rc::Rc<Presenter>) {
     tray::install("Sağanak", build, |event| {
         super::later(move |p| match event {
             TrayEvent::Show => p.show_window(),
+            TrayEvent::Notification => p.open_notified(),
             TrayEvent::Command(id) => {
                 if let Some(cmd) = Command::from_id(id) {
                     p.tray_command(cmd);

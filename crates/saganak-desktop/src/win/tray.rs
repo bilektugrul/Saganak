@@ -22,8 +22,10 @@ use crate::tray_menu::Item;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TrayEvent {
-    /// A click on the icon or on a notification.
+    /// A click on the icon.
     Show,
+    /// A click on a notification.
+    Notification,
     /// A menu entry, by its id.
     Command(u16),
 }
@@ -130,7 +132,8 @@ unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpar
         WM_TRAY => {
             #[allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
             match (lparam as u32) & 0xFFFF {
-                WM_LBUTTONUP | NIN_BALLOONUSERCLICK => emit(TrayEvent::Show),
+                WM_LBUTTONUP => emit(TrayEvent::Show),
+                NIN_BALLOONUSERCLICK => emit(TrayEvent::Notification),
                 WM_RBUTTONUP => show_menu(hwnd),
                 _ => {}
             }

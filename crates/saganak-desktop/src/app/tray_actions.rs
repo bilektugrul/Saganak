@@ -101,6 +101,20 @@ impl Presenter {
         }
     }
 
+    /// A click on a notification: shows the window with the download it was about chosen and in view.
+    pub(super) fn open_notified(&self) {
+        self.show_window();
+        let Some(id) = crate::notifier::last_notified() else {
+            return;
+        };
+        let row = self.state.borrow().shown.get(&id).copied();
+        let Some(row) = row else { return };
+        self.select(|s, order| s.pick(order, id, super::Pick::Only));
+        if let Some(w) = self.window() {
+            w.invoke_ensure_row_visible(i32::try_from(row).unwrap_or(0));
+        }
+    }
+
     /// The close button with "close to tray" off: quits, asking first like the tray's Quit.
     pub fn quit_from_close(&self) {
         self.quit_requested();

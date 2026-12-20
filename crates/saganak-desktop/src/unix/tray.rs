@@ -11,6 +11,8 @@ use crate::{TrayEntry, TrayIcon};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TrayEvent {
     Show,
+    #[expect(dead_code, reason = "notify-send and osascript report no clicks")]
+    Notification,
     Command(u16),
 }
 
