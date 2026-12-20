@@ -268,6 +268,24 @@ fn host(url: &str) -> Option<String> {
     url::Url::parse(url).ok()?.host_str().map(str::to_owned)
 }
 
+/// The link to download for an item. `YouTube`'s media servers answer in its own streaming format rather than with a
+/// file, so a link to them is swapped for the video page it was played on.
+fn link_of(item: &Item) -> &str {
+    let url = item.url.trim();
+    let media = host(url).is_some_and(|h| h == "googlevideo.com" || h.ends_with(".googlevideo.com"));
+    let page = item.referer.as_deref().map(str::trim).filter(|r| {
+        host(r).is_some_and(|h| {
+            ["youtube.com", "youtu.be"]
+                .iter()
+                .any(|site| h == *site || h.ends_with(&format!(".{site}")))
+        })
+    });
+    match page {
+        Some(page) if media => page,
+        _ => url,
+    }
+}
+
 fn nonblank(s: Option<&String>) -> Option<String> {
     s.map(|s| s.trim()).filter(|s| !s.is_empty()).map(str::to_owned)
 }
@@ -300,7 +318,15 @@ impl AddMessage {
         let single = (items.len() == 1).then(|| items[0]);
         let stream = single.and_then(|i| i.stream.as_ref());
         Some(AddRequest {
-            text: items.iter().map(|i| i.url.trim()).collect::<Vec<_>>().join("\n"),
+            text: {
+                let mut urls: Vec<&str> = Vec::new();
+                for url in items.iter().map(|i| link_of(i)) {
+                    if !urls.contains(&url) {
+                        urls.push(url);
+                    }
+                }
+                urls.join("\n")
+            },
             options: RequestOptions {
                 user_agent: nonblank(self.user_agent.as_ref()),
                 referer: (referers.len() == 1)
@@ -358,6 +384,30 @@ impl PageMessage {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn swaps_a_youtube_media_link_for_its_video_page() {
+        let json = r#"{"type":"add","items":[
+            {"url":"https://rr5---sn-u0g3uxax3-5qcl.googlevideo.com/videoplayback?expire=1&itag=251","referer":"https://www.youtube.com/watch?v=UVjmGVUzqaY"},
+            {"url":"https://rr5---sn-u0g3uxax3-5qcl.googlevideo.com/videoplayback?expire=1&itag=137","referer":"https://www.youtube.com/watch?v=UVjmGVUzqaY"},
+            {"url":"https://cdn.example.com/a.googlevideo.com.mp4","referer":"https://www.youtube.com/watch?v=x"}]}"#;
+        let Ok(Message::Add(add)) = serde_json::from_str::<Message>(json) else {
+            panic!("not an add message")
+        };
+        let r = add.request().unwrap_or_default();
+        assert_eq!(
+            r.text,
+            "https://www.youtube.com/watch?v=UVjmGVUzqaY\nhttps://cdn.example.com/a.googlevideo.com.mp4"
+        );
+        let lone = r#"{"type":"add","items":[{"url":"https://r1.googlevideo.com/videoplayback?a=1"}]}"#;
+        let Ok(Message::Add(add)) = serde_json::from_str::<Message>(lone) else {
+            panic!("not an add message")
+        };
+        assert_eq!(
+            add.request().unwrap_or_default().text,
+            "https://r1.googlevideo.com/videoplayback?a=1"
+        );
+    }
 
     #[test]
     fn reads_the_extensions_add_message() {
