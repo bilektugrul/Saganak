@@ -360,6 +360,34 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     assert!(calls.borrow().is_empty(), "dialog: {:?}", calls.borrow());
     app.set_delete_count(0);
     settle(window, 50);
+    let steps = Rc::new(std::cell::RefCell::new(Vec::<(i32, bool, bool)>::new()));
+    let log = Rc::clone(&steps);
+    app.on_list_step(move |kind, _, shift, ctrl| log.borrow_mut().push((kind, shift, ctrl)));
+    app.invoke_restore_focus();
+    press(window, Key::DownArrow);
+    press(window, Key::DownArrow);
+    chord(window, &[Key::Shift], &slint::SharedString::from(Key::DownArrow));
+    press(window, Key::End);
+    chord(window, &[Key::Control], " ");
+    assert_eq!(
+        *steps.borrow(),
+        [
+            (1, false, false),
+            (1, false, false),
+            (1, true, false),
+            (5, false, false),
+            (6, false, true)
+        ]
+    );
+    let rows = app.get_rows();
+    if let Some(mut first) = rows.row_data(0) {
+        first.focused = true;
+        rows.set_row_data(0, first.clone());
+        save(window, "list-focus.png", 1180, 760);
+        first.focused = false;
+        rows.set_row_data(0, first);
+    }
+    settle(window, 50);
     calls.borrow_mut().clear();
     app.set_selected_count(0);
     app.invoke_focus_search();

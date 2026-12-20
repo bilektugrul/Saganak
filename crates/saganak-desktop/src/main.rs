@@ -19,6 +19,7 @@ mod os;
 #[path = "unix/mod.rs"]
 mod os;
 mod platform;
+mod selection;
 #[cfg(test)]
 mod snapshot;
 mod stats_view;

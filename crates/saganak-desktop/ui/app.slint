@@ -212,6 +212,8 @@ export component AppWindow inherits Window {
     callback update-later();
     callback toggle-select(int);
     callback row-clicked(int, bool, bool);
+    callback list-step(int, int, bool, bool);
+    public function ensure-row-visible(row: int) { pane.ensure-row-visible(row); }
     callback primary-action(int);
     callback row-menu(int, string);
     callback select-all();
@@ -289,6 +291,11 @@ export component AppWindow inherits Window {
                 return accept;
             }
             if (root.section != 0) { return reject; }
+            if (e.text == Key.UpArrow || e.text == Key.DownArrow) {
+                pane.focus-list();
+                root.list-step(e.text == Key.UpArrow ? 0 : 1, 1, e.modifiers.shift, e.modifiers.control);
+                return accept;
+            }
             if (e.text == Key.Escape && pane.searching && root.selected-count == 0) { pane.close-search(); return accept; }
             if (e.modifiers.control && (e.text == "v" || e.text == "V")) { root.paste-shortcut(); return accept; }
             if (e.modifiers.control && (e.text == "a" || e.text == "A")) { root.select-all(); return accept; }
@@ -352,6 +359,7 @@ export component AppWindow inherits Window {
                     open-detail(id) => { root.selected-id = id; }
                     toggle-select(id) => { root.toggle-select(id); }
                     row-clicked(id, ctrl, shift) => { root.row-clicked(id, ctrl, shift); }
+                    list-step(kind, page, shift, ctrl) => { root.list-step(kind, page, shift, ctrl); }
                     primary-action(id) => { root.primary-action(id); }
                     row-menu(id, action) => {
                         if (action == "details") {

@@ -16,6 +16,7 @@ use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use crate::adding::{AddView, Request};
 use crate::list::{self, Formats, ListFilter, StatusFilter};
 use crate::platform::{open_file, show_in_folder};
+use crate::selection::{self, Move, Pick, Selection};
 use crate::theme::{self, Rgb};
 use crate::{AddState, AppWindow, DetailState, DownloadRow, SegmentBar, Theme};
 
@@ -64,9 +65,9 @@ struct ListState {
     deleted: Vec<Download>,
     live: BTreeMap<DownloadId, LiveStats>,
     filter: ListFilter,
-    selection: BTreeSet<DownloadId>,
-    /// Where a Shift+click range starts: the last download clicked.
-    anchor: Option<DownloadId>,
+    selection: Selection,
+    /// The shown downloads in order.
+    order: Vec<DownloadId>,
     /// Row index of each shown download.
     shown: HashMap<DownloadId, usize>,
     /// Downloads a dialog is asking about.
@@ -120,6 +121,7 @@ pub fn ui_row(d: &Download, live: Option<&LiveStats>, selected: bool, missing: b
         connections: r.connections,
         category: r.category,
         selected,
+        focused: false,
         progress: r.progress,
         indeterminate: r.indeterminate,
         segments: ModelRc::new(VecModel::from(
@@ -315,7 +317,7 @@ impl Presenter {
             s.deleted = self.service.deleted();
             let ids: BTreeSet<DownloadId> = s.deleted.iter().map(|d| d.id).collect();
             if s.filter.status == StatusFilter::Deleted {
-                s.selection.retain(|id| ids.contains(id));
+                s.selection.selected.retain(|id| ids.contains(id));
             }
             s.filter.status == StatusFilter::Deleted && s.deleted.is_empty() && !keep
         };
@@ -344,7 +346,7 @@ impl Presenter {
             let mut s = self.state.borrow_mut();
             s.items.retain(|d| !ids.contains(&d.id));
             for id in ids {
-                s.selection.remove(id);
+                s.selection.selected.remove(id);
             }
         }
         self.queue_refresh();
@@ -385,6 +387,46 @@ impl Presenter {
         ui_row(d, live, selected, missing, &f)
     }
 
+    fn list_row(&self, d: &Download, s: &ListState, live: Option<&LiveStats>) -> DownloadRow {
+        let mut row = self.to_ui(d, live, s.selection.selected.contains(&d.id), s.missing.contains(&d.id));
+        row.focused = s.selection.focus == Some(d.id);
+        row
+    }
+
+    /// Changes the selection and redraws only the rows whose look changed.
+    fn select(&self, change: impl FnOnce(&mut Selection, &[DownloadId])) {
+        let Some(w) = self.window() else { return };
+        let (rows, count, single) = {
+            let mut guard = self.state.borrow_mut();
+            let s = &mut *guard;
+            let before = s.selection.clone();
+            change(&mut s.selection, &s.order);
+            let rows: Vec<(usize, DownloadRow)> = selection::changed(&before, &s.selection)
+                .into_iter()
+                .filter_map(|id| {
+                    let index = *s.shown.get(&id)?;
+                    let source = if s.filter.status == StatusFilter::Deleted {
+                        &s.deleted
+                    } else {
+                        &s.items
+                    };
+                    let d = source.iter().find(|d| d.id == id)?;
+                    Some((index, self.list_row(d, s, s.live.get(&id))))
+                })
+                .collect();
+            (rows, s.selection.selected.len(), s.selection.single())
+        };
+        for (index, row) in rows {
+            if index < self.rows.row_count() {
+                self.rows.set_row_data(index, row);
+            }
+        }
+        w.set_selected_count(i32::try_from(count).unwrap_or(i32::MAX));
+        if let Some(id) = single {
+            w.set_selected_id(ui_id(id));
+        }
+    }
+
     /// Rebuilds the shown list from the downloads, the filter and the order.
     fn refresh(&self) {
         self.show_detail();
@@ -402,25 +444,17 @@ impl Presenter {
                 &s.items
             };
             let visible = list::visible(source, &s.filter, sort);
-            let rows: Vec<DownloadRow> = visible
-                .iter()
-                .map(|d| {
-                    self.to_ui(
-                        d,
-                        s.live.get(&d.id),
-                        s.selection.contains(&d.id),
-                        s.missing.contains(&d.id),
-                    )
-                })
-                .collect();
-            let shown: HashMap<DownloadId, usize> = visible.iter().enumerate().map(|(i, d)| (d.id, i)).collect();
-            list::keep_shown(&mut s.selection, &shown);
+            let order: Vec<DownloadId> = visible.iter().map(|d| d.id).collect();
+            s.selection.prune(&s.order, &order);
+            let rows: Vec<DownloadRow> = visible.iter().map(|d| self.list_row(d, s, s.live.get(&d.id))).collect();
+            let shown: HashMap<DownloadId, usize> = order.iter().enumerate().map(|(i, &id)| (id, i)).collect();
+            s.order = order;
             let present: Vec<i32> = list::categories_present(source, s.filter.category)
                 .into_iter()
                 .map(list::category_index)
                 .collect();
             w.set_show_deleted(list::shows_deleted(keep, s.deleted.len(), s.filter.status));
-            (rows, present, shown, s.selection.len(), s.deleted.len())
+            (rows, present, shown, s.selection.selected.len(), s.deleted.len())
         };
         self.state.borrow_mut().shown = shown;
         self.rows.set_vec(rows);
@@ -440,10 +474,7 @@ impl Presenter {
             let touched: BTreeSet<DownloadId> = old.into_iter().chain(s.live.keys().copied()).collect();
             for id in touched {
                 if let (Some(&index), Some(d)) = (s.shown.get(&id), s.items.iter().find(|d| d.id == id)) {
-                    updates.push((
-                        index,
-                        self.to_ui(d, s.live.get(&id), s.selection.contains(&id), s.missing.contains(&id)),
-                    ));
+                    updates.push((index, self.list_row(d, &s, s.live.get(&id))));
                 }
             }
         }
@@ -562,38 +593,53 @@ impl Presenter {
     }
 
     fn selection(&self) -> Vec<DownloadId> {
-        self.state.borrow().selection.iter().copied().collect()
+        let s = self.state.borrow();
+        s.selection.targets(&s.order)
     }
 
     fn clear_selection(&self) {
-        self.state.borrow_mut().selection.clear();
-        self.refresh();
+        self.select(|s, _| s.clear());
     }
 
     fn row_clicked(&self, id: DownloadId, ctrl: bool, shift: bool) {
-        {
-            let mut guard = self.state.borrow_mut();
-            let s = &mut *guard;
-            if !ctrl && !shift {
+        if ctrl || shift {
+            self.select(|s, order| s.pick(order, id, Pick::of(ctrl, shift)));
+        } else {
+            self.select(|s, _| {
                 s.anchor = Some(id);
+                s.focus = Some(id);
+            });
+        }
+    }
+
+    fn list_step(&self, kind: i32, page: i32, shift: bool, ctrl: bool) {
+        let page = usize::try_from(page).unwrap_or(1);
+        let to = match kind {
+            0 => Move::Up,
+            1 => Move::Down,
+            2 => Move::PageUp(page),
+            3 => Move::PageDown(page),
+            4 => Move::Home,
+            5 => Move::End,
+            _ => {
+                self.select(|s, _| s.toggle_focus());
                 return;
             }
-            let mut order: Vec<(usize, DownloadId)> = s.shown.iter().map(|(&d, &i)| (i, d)).collect();
-            order.sort_unstable();
-            let order: Vec<DownloadId> = order.into_iter().map(|(_, d)| d).collect();
-            s.anchor = Some(list::pick(&mut s.selection, s.anchor, &order, id, ctrl, shift));
+        };
+        self.select(|s, order| {
+            s.step(order, to, shift, ctrl);
+        });
+        let row = {
+            let s = self.state.borrow();
+            s.selection.focus.and_then(|id| s.shown.get(&id).copied())
+        };
+        if let (Some(w), Some(row)) = (self.window(), row) {
+            w.invoke_ensure_row_visible(i32::try_from(row).unwrap_or(0));
         }
-        self.refresh();
     }
 
     fn toggle(&self, id: DownloadId) {
-        {
-            let mut s = self.state.borrow_mut();
-            if !s.selection.remove(&id) {
-                s.selection.insert(id);
-            }
-        }
-        self.refresh();
+        self.select(|s, order| s.pick(order, id, Pick::Toggle));
     }
 
     /// Looks again for finished files that were moved or deleted outside the app.
@@ -729,7 +775,7 @@ impl Presenter {
             let mut state = self.state.borrow_mut();
             let crossed = (state.filter.status == StatusFilter::Deleted) != (status == StatusFilter::Deleted);
             if crossed {
-                state.selection.clear();
+                state.selection = Selection::default();
             }
             state.filter.status = status;
             crossed
@@ -743,6 +789,20 @@ impl Presenter {
         self.refresh();
     }
 
+    fn connect_list(w: &AppWindow, on: &On) {
+        bind!(w, on, on_toggle_select, |p, id: i32| p.toggle(id_of(id)));
+        bind!(w, on, on_list_step, |p,
+                                    kind: i32,
+                                    page: i32,
+                                    shift: bool,
+                                    ctrl: bool| p
+            .list_step(kind, page, shift, ctrl));
+        bind!(w, on, on_row_clicked, |p, id: i32, ctrl: bool, shift: bool| p
+            .row_clicked(id_of(id), ctrl, shift));
+        bind!(w, on, on_select_all, |p| p.select(Selection::all));
+        bind!(w, on, on_clear_selection, |p| p.clear_selection());
+    }
+
     fn connect(self: &Rc<Self>, w: &AppWindow) {
         let weak = Rc::downgrade(self);
         let on = move |f: &dyn Fn(&Rc<Presenter>)| {
@@ -751,9 +811,7 @@ impl Presenter {
             }
         };
         let on: On = Rc::new(on);
-        bind!(w, &on, on_toggle_select, |p, id: i32| p.toggle(id_of(id)));
-        bind!(w, &on, on_row_clicked, |p, id: i32, ctrl: bool, shift: bool| p
-            .row_clicked(id_of(id), ctrl, shift));
+        Self::connect_list(w, &on);
         let c = w.global::<crate::CollectorState>();
         bind!(c, &on, on_search, |p| p.collect_links());
         bind!(c, &on, on_toggle, |p, i: i32, v: bool| p
@@ -765,12 +823,6 @@ impl Presenter {
         bind!(w, &on, on_primary_action, |p, id: i32| p.primary_action(id_of(id)));
         bind!(w, &on, on_row_menu, |p, id: i32, action: SharedString| p
             .row_menu(id_of(id), &action));
-        bind!(w, &on, on_select_all, |p| {
-            let ids: Vec<DownloadId> = p.state.borrow().shown.keys().copied().collect();
-            p.state.borrow_mut().selection.extend(ids);
-            p.refresh();
-        });
-        bind!(w, &on, on_clear_selection, |p| p.clear_selection());
         bind!(w, &on, on_selection_action, |p, action: SharedString| {
             let ids = p.selection();
             match action.as_str() {

@@ -14,6 +14,8 @@ export struct DownloadRow {
     connections: int,
     category: int,
     selected: bool,
+    // Has the keyboard focus in the list.
+    focused: bool,
     progress: float,
     indeterminate: bool,
     segments: [SegmentBar],
@@ -109,6 +111,7 @@ component DownloadCard inherits Rectangle {
     in property <DownloadRow> item;
     in property <bool> show-map;
     callback clicked(/* ctrl */ bool, /* shift */ bool);
+    in property <bool> show-focus;
     callback primary-action();
     callback context-menu(length, length);
     property <bool> compact: Theme.compact;
@@ -159,6 +162,8 @@ component DownloadCard inherits Rectangle {
     }
     border-radius: Theme.radius-large;
     background: root.item.selected ? Theme.secondary-container : Theme.surface-container-low;
+    border-width: root.show-focus ? 2px : 0;
+    border-color: Theme.primary;
     property <bool> ctrl-down;
     property <bool> shift-down;
     touch := TouchArea {
@@ -347,6 +352,8 @@ export component DownloadsPane inherits Rectangle {
     callback primary-action(int);
     callback row-menu(int, string);
     callback select-all();
+    /// A list key: 0 up, 1 down, 2 page up, 3 page down, 4 home, 5 end, 6 toggle the focused one.
+    callback list-step(int, int, bool, bool);
     callback clear-selection();
     callback selection-action(string);
     callback set-category(int);
@@ -373,6 +380,13 @@ export component DownloadsPane inherits Rectangle {
         root.searching = true;
         search.focus();
     }
+    public function focus-list() {
+        list-keys.focus();
+    }
+    public function ensure-row-visible(row: int) {
+        list.ensure-row-visible(row, ScrollBehavior.instant);
+    }
+    out property <bool> list-has-focus: list-keys.has-focus;
     public function close-search() {
         root.searching = false;
         root.query = "";
@@ -630,41 +644,62 @@ export component DownloadsPane inherits Rectangle {
                 font-size: Type.body-medium;
             }
         }
-        if root.rows.length > 0: ListView {
+        list-keys := FocusScope {
             vertical-stretch: 1;
-            for row[i] in root.rows: Rectangle {
-                // The last row leaves room for the add button so it never covers a card's buttons.
-                height: card.preferred-height + (Theme.compact ? 6px : 10px) + (i == 0 ? 8px : 0)
-                    + (i == root.rows.length - 1 ? 72px : 0);
-                card := DownloadCard {
-                    x: 12px;
-                    y: i == 0 ? 8px : 0;
-                    width: parent.width - 24px;
-                    height: self.preferred-height;
-                    item: row;
-                    show-map: root.show-map;
-                    clicked(ctrl, shift) => {
-                        if (ctrl || shift) {
-                            root.row-clicked(row.id, ctrl, shift);
-                        } else if (root.selected-count > 0 || row.deleted != "") {
-                            root.row-clicked(row.id, true, false);
-                        } else {
-                            root.row-clicked(row.id, false, false);
-                            root.open-detail(row.id);
+            visible: root.rows.length > 0;
+            focus-on-click: false;
+            key-pressed(e) => {
+                // A card is about 80 px tall; a page is what fits.
+                let page = max(1, floor(list.visible-height / 80px));
+                if (e.text == Key.UpArrow) { root.list-step(0, page, e.modifiers.shift, e.modifiers.control); return accept; }
+                if (e.text == Key.DownArrow) { root.list-step(1, page, e.modifiers.shift, e.modifiers.control); return accept; }
+                if (e.text == Key.PageUp) { root.list-step(2, page, e.modifiers.shift, e.modifiers.control); return accept; }
+                if (e.text == Key.PageDown) { root.list-step(3, page, e.modifiers.shift, e.modifiers.control); return accept; }
+                if (e.text == Key.Home) { root.list-step(4, page, e.modifiers.shift, e.modifiers.control); return accept; }
+                if (e.text == Key.End) { root.list-step(5, page, e.modifiers.shift, e.modifiers.control); return accept; }
+                if (e.text == " " && e.modifiers.control) { root.list-step(6, page, false, true); return accept; }
+                reject
+            }
+            list := ListView {
+                width: parent.width;
+                height: parent.height;
+                vertical-stretch: 1;
+                for row[i] in root.rows: Rectangle {
+                    // The last row leaves room for the add button so it never covers a card's buttons.
+                    height: card.preferred-height + (Theme.compact ? 6px : 10px) + (i == 0 ? 8px : 0)
+                        + (i == root.rows.length - 1 ? 72px : 0);
+                    card := DownloadCard {
+                        x: 12px;
+                        y: i == 0 ? 8px : 0;
+                        width: parent.width - 24px;
+                        height: self.preferred-height;
+                        item: row;
+                        show-map: root.show-map;
+                    show-focus: row.focused && list-keys.has-focus;
+                        clicked(ctrl, shift) => {
+                            list-keys.focus();
+                            if (ctrl || shift) {
+                                root.row-clicked(row.id, ctrl, shift);
+                            } else if (root.selected-count > 0 || row.deleted != "") {
+                                root.row-clicked(row.id, true, false);
+                            } else {
+                                root.row-clicked(row.id, false, false);
+                                root.open-detail(row.id);
+                            }
                         }
-                    }
-                    primary-action => { root.primary-action(row.id); }
-                    context-menu(x, y) => {
-                        root.menu-row = row.id;
-                        root.menu-finished = row.status == S.completed;
-                        root.menu-missing = row.file-missing;
-                        root.menu-can-pause = row.status <= 6;
-                        root.menu-gone = row.deleted != "";
-                        root.menu-file-kept = row.file-kept;
-                        root.menu-has-page = row.has-page;
-                        root.menu-x = self.absolute-position.x - root.absolute-position.x + x;
-                        root.menu-y = self.absolute-position.y - root.absolute-position.y + y;
-                        row-menu.show();
+                        primary-action => { root.primary-action(row.id); }
+                        context-menu(x, y) => {
+                            root.menu-row = row.id;
+                            root.menu-finished = row.status == S.completed;
+                            root.menu-missing = row.file-missing;
+                            root.menu-can-pause = row.status <= 6;
+                            root.menu-gone = row.deleted != "";
+                            root.menu-file-kept = row.file-kept;
+                            root.menu-has-page = row.has-page;
+                            root.menu-x = self.absolute-position.x - root.absolute-position.x + x;
+                            root.menu-y = self.absolute-position.y - root.absolute-position.y + y;
+                            row-menu.show();
+                        }
                     }
                 }
             }
