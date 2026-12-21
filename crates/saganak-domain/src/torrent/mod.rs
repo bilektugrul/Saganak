@@ -4,6 +4,7 @@ mod files;
 mod hash;
 pub mod magnet;
 mod meta;
+pub mod names;
 mod path;
 
 use serde::{Deserialize, Serialize};
