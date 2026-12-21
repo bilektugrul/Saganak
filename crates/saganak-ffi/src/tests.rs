@@ -37,6 +37,36 @@ impl Host for Quiet {
     fn saf_delete(&self, _uri: String) -> Result<(), HostError> {
         Ok(())
     }
+    fn saf_create_path(&self, _tree: String, path: String) -> Result<crate::host::FfiCreated, HostError> {
+        let name = path.rsplit('/').next().unwrap_or_default();
+        Ok(crate::host::FfiCreated {
+            uri: format!("content://{path}"),
+            name: if name.contains(':') {
+                name.replace(':', "_")
+            } else {
+                name.to_owned()
+            },
+        })
+    }
+    fn saf_list_tree(
+        &self,
+        _tree: String,
+        _sub_dir: Option<String>,
+    ) -> Result<Vec<crate::host::FfiTreeEntry>, HostError> {
+        Ok(vec![crate::host::FfiTreeEntry {
+            path: "Pack/a.bin".into(),
+            uri: "content://a".into(),
+        }])
+    }
+    fn saf_delete_dir_if_empty(&self, _tree: String, _path: String) -> Result<(), HostError> {
+        Ok(())
+    }
+    fn saf_probe_seekable(&self, _tree: String) -> bool {
+        true
+    }
+    fn saf_free_space(&self, _tree: String) -> Option<u64> {
+        Some(1)
+    }
 }
 
 impl Listener for Quiet {
@@ -131,4 +161,24 @@ fn add_errors_keep_their_kind_and_figures() {
     let crate::torrent_records::FfiTorrentAddError::Failed { kind, count, free, .. } =
         TorrentAddError::NoSpace { needed: 9, free: 4 }.into();
     assert_eq!((kind.as_str(), count, free), ("NO_SPACE", 9, 4));
+}
+
+#[cfg(feature = "torrent")]
+#[test]
+fn a_document_folder_refuses_names_it_changes() {
+    use saganak_domain::torrent::RelPath;
+    use saganak_torrent::storage::{FileBackend, OpenMode};
+
+    let backend = crate::saf_backend::SafBackend::new(Arc::new(Quiet::default()), "tree".into());
+    assert!(
+        backend.exists(&RelPath::from_parts(&["Pack", "a.bin"])),
+        "listed once from the folder"
+    );
+    assert!(!backend.exists(&RelPath::from_parts(&["Pack", "b.bin"])));
+    let err = backend
+        .open(&RelPath::from_parts(&["Pack", "c:d.bin"]), OpenMode::Create)
+        .expect_err("a changed name is refused");
+    assert_eq!(err.kind(), std::io::ErrorKind::InvalidInput);
+    assert!(!backend.exists(&RelPath::from_parts(&["Pack", "c:d.bin"])));
+    assert_eq!(backend.free_space(), Some(1));
 }

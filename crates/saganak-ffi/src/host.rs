@@ -54,6 +54,26 @@ pub trait Host: Send + Sync {
     /// Renames the file and returns its new address.
     fn saf_rename(&self, uri: String, name: String) -> Result<String, HostError>;
     fn saf_delete(&self, uri: String) -> Result<(), HostError>;
+    /// Creates a file at a path under the folder, making its sub-folders; returns its address and the name it got.
+    fn saf_create_path(&self, tree: String, path: String) -> Result<FfiCreated, HostError>;
+    /// Every file under the folder (or one of its sub-folders), with its path relative to the folder.
+    fn saf_list_tree(&self, tree: String, sub_dir: Option<String>) -> Result<Vec<FfiTreeEntry>, HostError>;
+    fn saf_delete_dir_if_empty(&self, tree: String, path: String) -> Result<(), HostError>;
+    /// Whether files in the folder can be written at any position, as torrents need.
+    fn saf_probe_seekable(&self, tree: String) -> bool;
+    fn saf_free_space(&self, tree: String) -> Option<u64>;
+}
+
+#[derive(uniffi::Record, Clone, Debug, PartialEq, Eq)]
+pub struct FfiCreated {
+    pub uri: String,
+    pub name: String,
+}
+
+#[derive(uniffi::Record, Clone, Debug, PartialEq, Eq)]
+pub struct FfiTreeEntry {
+    pub path: String,
+    pub uri: String,
 }
 
 pub(crate) struct AndroidNotifier(pub Arc<dyn Host>);
@@ -138,7 +158,7 @@ fn as_path(target: &StorageTarget) -> StorageTarget {
 }
 
 #[allow(unsafe_code)]
-fn file_of(fd: i32) -> std::fs::File {
+pub(crate) fn file_of(fd: i32) -> std::fs::File {
     #[cfg(unix)]
     {
         use std::os::fd::FromRawFd;
@@ -172,6 +192,32 @@ impl AndroidStorage {
 }
 
 impl Storage for AndroidStorage {
+    fn local_dir(&self, target: &StorageTarget) -> Option<PathBuf> {
+        if target.kind == StorageKind::Saf {
+            None
+        } else {
+            self.files.local_dir(&as_path(target))
+        }
+    }
+
+    #[cfg(feature = "torrent")]
+    fn torrent_backend(&self, target: &StorageTarget) -> io::Result<Arc<dyn saganak_torrent::storage::FileBackend>> {
+        if target.kind != StorageKind::Saf {
+            return self.files.torrent_backend(&as_path(target));
+        }
+        let tree = Self::saf_tree(target)?;
+        if !self.host.saf_probe_seekable(tree.clone()) {
+            return Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "this folder can't hold torrent files",
+            ));
+        }
+        Ok(Arc::new(crate::saf_backend::SafBackend::new(
+            Arc::clone(&self.host),
+            tree,
+        )))
+    }
+
     fn prepare(&self, target: &StorageTarget, desired: &str, policy: ConflictPolicy) -> io::Result<Prepared> {
         if target.kind != StorageKind::Saf {
             return self.files.prepare(&as_path(target), desired, policy);

@@ -40,6 +40,19 @@ pub trait Storage: Send + Sync {
         None
     }
 
+    /// Where a torrent's files are read and written: a local folder, or a document folder on Android.
+    /// # Errors
+    /// The target can't hold torrent files.
+    #[cfg(feature = "torrent")]
+    fn torrent_backend(&self, target: &StorageTarget) -> io::Result<Arc<dyn saganak_torrent::storage::FileBackend>> {
+        self.local_dir(target)
+            .map(|dir| {
+                Arc::new(saganak_torrent::storage::PathBackend::new(dir))
+                    as Arc<dyn saganak_torrent::storage::FileBackend>
+            })
+            .ok_or_else(|| io::Error::new(io::ErrorKind::Unsupported, "torrents need a folder on this device"))
+    }
+
     fn local_path(&self, file_ref: &str) -> Option<PathBuf> {
         let path = PathBuf::from(file_ref);
         path.is_absolute().then_some(path)

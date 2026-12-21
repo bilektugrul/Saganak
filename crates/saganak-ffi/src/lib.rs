@@ -8,6 +8,8 @@ mod list;
 mod records;
 mod reports;
 #[cfg(feature = "torrent")]
+mod saf_backend;
+#[cfg(feature = "torrent")]
 mod torrent;
 mod torrent_records;
 mod video;

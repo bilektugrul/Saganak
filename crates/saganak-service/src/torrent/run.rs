@@ -16,7 +16,7 @@ use saganak_torrent::meta::{ReadLimits, Rewrite, rewrite};
 use saganak_torrent::relay::Relay;
 use saganak_torrent::snapshot::{EngineTorrentState, TorrentSnapshot};
 use saganak_torrent::status::HashKey;
-use saganak_torrent::storage::{Parts, PathBackend, TorrentPlacement};
+use saganak_torrent::storage::{FileBackend, Parts, TorrentPlacement};
 use saganak_torrent::{EngineHandle, Lease, LeaseKind};
 
 use super::checks::foreign_files;
@@ -70,9 +70,8 @@ fn full_path(dir: &Path, path: &RelPath) -> PathBuf {
     path.parts().fold(dir.to_owned(), |p, part| p.join(part))
 }
 
-fn on_disk(dir: &Path, path: &RelPath) -> bool {
-    let full = full_path(dir, path);
-    full.exists() || full.with_file_name(format!("{}.part", path.file_name())).exists()
+fn on_disk(backend: &dyn FileBackend, path: &RelPath) -> bool {
+    backend.exists(path) || backend.exists(&saganak_torrent::storage::part_name(path))
 }
 
 fn wanted_files(meta: &TorrentMeta, priorities: &[FilePriority]) -> BTreeSet<u32> {
@@ -204,12 +203,20 @@ impl Inner {
             self.wait_torrent(&d, WaitReason::NoFilesSelected);
             return Ok(());
         }
-        let dir = self
+        let backend = self
             .storage
-            .local_dir(&d.storage)
-            .ok_or_else(|| DownloadError::Storage("torrents need a folder on this device".into()))?;
+            .torrent_backend(&d.storage)
+            .map_err(|e| DownloadError::Storage(e.to_string()))?;
         let receipts = self.db.torrents().receipts(d.id).unwrap_or_default();
-        if !foreign_files(&paths, &wanted, &receipts, &|p| on_disk(&dir, p), spec.use_existing).is_empty() {
+        if !foreign_files(
+            &paths,
+            &wanted,
+            &receipts,
+            &|p| on_disk(&*backend, p),
+            spec.use_existing,
+        )
+        .is_empty()
+        {
             self.wait_torrent(&d, WaitReason::ForeignFiles);
             return Ok(());
         }
@@ -240,7 +247,7 @@ impl Inner {
             key,
             bytes: Arc::new(relayed),
             placement: TorrentPlacement {
-                backend: Arc::new(PathBackend::new(&dir)),
+                backend,
                 paths,
                 wanted: Arc::new(RwLock::new(wanted.clone())),
                 files: Arc::clone(&files),
