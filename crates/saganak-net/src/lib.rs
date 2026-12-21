@@ -16,6 +16,6 @@ pub mod zip;
 
 pub use client::{ClientConfig, HttpClient, ProxyChoice, ProxyLookup, RangeRequest, Request, Response};
 pub use decode::{Decoder, Encoding};
-pub use dns::{DnsConfig, FallbackResolver};
+pub use dns::{DnsConfig, FallbackResolver, FilteredResolver};
 pub use error::{DownloadError, NetCause};
 pub use probe::{ProbeResult, Prober};

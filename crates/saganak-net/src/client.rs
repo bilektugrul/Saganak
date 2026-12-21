@@ -51,6 +51,9 @@ pub struct ClientConfig {
     pub proxy: ProxyChoice,
     pub dns: DnsConfig,
     pub local_address: Option<IpAddr>,
+    pub redirects: bool,
+    /// Addresses a host name resolves to are dropped at connect time unless this keeps them.
+    pub resolve_filter: Option<fn(IpAddr) -> bool>,
 }
 
 impl Default for ClientConfig {
@@ -63,6 +66,8 @@ impl Default for ClientConfig {
             proxy: ProxyChoice::System,
             dns: DnsConfig::default(),
             local_address: None,
+            redirects: true,
+            resolve_filter: None,
         }
     }
 }
@@ -142,8 +147,14 @@ impl HttpClient {
             .pool_idle_timeout(Duration::from_secs(90))
             .pool_max_idle_per_host(64)
             .tcp_nodelay(true)
-            .local_address(config.local_address)
-            .dns_resolver(Arc::new(resolver.clone()));
+            .local_address(config.local_address);
+        builder = match config.resolve_filter {
+            Some(keep) => builder.dns_resolver(Arc::new(crate::dns::FilteredResolver::new(resolver.clone(), keep))),
+            None => builder.dns_resolver(Arc::new(resolver.clone())),
+        };
+        if !config.redirects {
+            builder = builder.redirect(reqwest::redirect::Policy::none());
+        }
         if !config.http2 {
             builder = builder.http1_only();
         }

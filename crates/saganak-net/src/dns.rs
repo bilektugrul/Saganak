@@ -287,6 +287,40 @@ impl wreq::dns::Resolve for FallbackResolver {
     }
 }
 
+/// Resolves through another resolver and keeps only the addresses `keep` accepts, so a check and the connection
+/// use the same answer.
+#[derive(Clone)]
+pub struct FilteredResolver {
+    inner: FallbackResolver,
+    keep: fn(IpAddr) -> bool,
+}
+
+impl FilteredResolver {
+    pub fn new(inner: FallbackResolver, keep: fn(IpAddr) -> bool) -> Self {
+        Self { inner, keep }
+    }
+}
+
+impl Resolve for FilteredResolver {
+    fn resolve(&self, name: Name) -> Resolving {
+        let this = self.clone();
+        let host = name.as_str().to_owned();
+        Box::pin(async move {
+            let kept: Vec<SocketAddr> = this
+                .inner
+                .addresses(host)
+                .await?
+                .into_iter()
+                .filter(|a| (this.keep)(a.ip()))
+                .collect();
+            if kept.is_empty() {
+                return Err("no allowed address".into());
+            }
+            Ok(Box::new(kept.into_iter()) as Addrs)
+        })
+    }
+}
+
 impl Resolve for FallbackResolver {
     fn resolve(&self, name: Name) -> Resolving {
         let this = self.clone();
