@@ -1,0 +1,266 @@
+//! Owns the torrent engine for the service and keeps the app's view of every torrent in it.
+
+use std::collections::{BTreeMap, HashMap};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
+use std::time::{Duration, Instant};
+
+use saganak_domain::download::DownloadId;
+use saganak_domain::torrent::{SeedCounters, TorrentFiles};
+use saganak_torrent::EngineHandle;
+use saganak_torrent::config::{NetFacts, config_from};
+use saganak_torrent::snapshot::Snapshots;
+use saganak_torrent::status::{EngineStatus, HashKey};
+use saganak_torrent::storage::{HandleBudget, StorageRegistry};
+use tokio::sync::watch;
+
+use super::coalesce::{self, Dirty};
+use super::live::{TorrentLive, from_snapshot};
+use super::{machine, traffic};
+use crate::service::{Inner, lock};
+
+/// How often a running torrent's progress is written to the list.
+const SAVE_EVERY: Duration = Duration::from_secs(5);
+const COUNTERS_EVERY: Duration = Duration::from_secs(60);
+
+pub type LiveMap = BTreeMap<DownloadId, Arc<TorrentLive>>;
+
+#[derive(Default, Clone, Copy)]
+struct Counters {
+    /// What earlier engine sessions added up to.
+    base: SeedCounters,
+    latest: SeedCounters,
+}
+
+pub(crate) struct TorrentHub {
+    engine: OnceLock<EngineHandle>,
+    pub registry: Arc<StorageRegistry>,
+    files: Mutex<HashMap<DownloadId, Arc<Mutex<TorrentFiles>>>>,
+    counters: Mutex<HashMap<DownloadId, Counters>>,
+    keys: Mutex<HashMap<HashKey, DownloadId>>,
+    saved: Mutex<HashMap<DownloadId, Instant>>,
+    traffic: Mutex<HashMap<HashKey, u64>>,
+    pub live: watch::Sender<LiveMap>,
+    pub dirty: Dirty,
+}
+
+impl TorrentHub {
+    pub fn new() -> Self {
+        Self {
+            engine: OnceLock::new(),
+            registry: StorageRegistry::new(HandleBudget::for_this_system()),
+            files: Mutex::default(),
+            counters: Mutex::default(),
+            keys: Mutex::default(),
+            saved: Mutex::default(),
+            traffic: Mutex::default(),
+            live: watch::Sender::new(BTreeMap::new()),
+            dirty: Dirty::default(),
+        }
+    }
+
+    /// A torrent the engine now serves for this download.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn bind(&self, id: DownloadId, key: HashKey, files: Arc<Mutex<TorrentFiles>>, counters: SeedCounters) {
+        lock(&self.keys).insert(key, id);
+        lock(&self.files).insert(id, files);
+        lock(&self.counters).insert(
+            id,
+            Counters {
+                base: counters,
+                latest: counters,
+            },
+        );
+    }
+
+    /// The torrent left the engine; what it shared is added to its totals.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn unbind(&self, id: DownloadId) -> Option<SeedCounters> {
+        lock(&self.keys).retain(|_, v| *v != id);
+        lock(&self.files).remove(&id);
+        lock(&self.saved).remove(&id);
+        self.live.send_if_modified(|m| m.remove(&id).is_some());
+        lock(&self.counters).remove(&id).map(|c| c.latest)
+    }
+
+    pub fn id_of(&self, key: &HashKey) -> Option<DownloadId> {
+        lock(&self.keys).get(key).copied()
+    }
+
+    /// Builds new live figures and replaces only those that changed, so unchanged torrents keep their `Arc`.
+    pub fn apply(&self, snaps: &Snapshots) -> Vec<(DownloadId, u64, bool)> {
+        let keys = lock(&self.keys).clone();
+        let mut counters = lock(&self.counters);
+        let mut built = Vec::with_capacity(snaps.len());
+        let mut progress = Vec::new();
+        for (key, snap) in snaps {
+            let Some(&id) = keys.get(key) else { continue };
+            let entry = counters.entry(id).or_default();
+            entry.latest = SeedCounters {
+                uploaded: entry.base.uploaded + snap.uploaded_session,
+                ..entry.base
+            };
+            built.push((id, from_snapshot(snap, &entry.base)));
+            progress.push((id, snap.have, snap.finished));
+        }
+        drop(counters);
+        self.live.send_if_modified(|map| {
+            let mut changed = false;
+            for (id, live) in built {
+                if map.get(&id).is_none_or(|old| **old != live) {
+                    map.insert(id, Arc::new(live));
+                    changed = true;
+                }
+            }
+            let before = map.len();
+            map.retain(|id, _| keys.values().any(|v| v == id));
+            changed || map.len() != before
+        });
+        progress
+    }
+
+    pub fn counters_to_save(&self) -> Vec<(DownloadId, SeedCounters)> {
+        lock(&self.counters).iter().map(|(id, c)| (*id, c.latest)).collect()
+    }
+}
+
+impl Inner {
+    /// The engine, started on first use; its session starts only while a lease is held.
+    pub(crate) fn torrent_engine(self: &Arc<Self>) -> &EngineHandle {
+        self.torrent.engine.get_or_init(|| {
+            let settings = self.settings();
+            let facts = NetFacts {
+                port: machine::port(&self.db, machine::PORT),
+                dht_port: machine::port(&self.db, machine::DHT_PORT),
+                bind_device: None,
+                android: self.platform.name() == "Android",
+                test: false,
+                firewall_answered: machine::flag(&self.db, machine::FIREWALL_ASKED),
+            };
+            let config = config_from(&settings, &facts, &self.platform.data_dir());
+            let engine = EngineHandle::spawn(config, Arc::clone(&self.torrent.registry));
+            watch_snapshots(Arc::downgrade(self), engine.snapshots());
+            announce_changes(Arc::downgrade(self));
+            save_counters(Arc::downgrade(self));
+            engine
+        })
+    }
+
+    fn on_snapshots(&self, snaps: &Snapshots) {
+        for (key, delta, speed) in traffic::deltas(&mut lock(&self.torrent.traffic), snaps) {
+            if self.torrent.id_of(&key).is_some() {
+                self.stats.add_bytes(traffic::DOMAIN_URL, delta, speed);
+            }
+        }
+        let now = Instant::now();
+        for (id, have, finished) in self.torrent.apply(snaps) {
+            let due = {
+                let mut saved = lock(&self.torrent.saved);
+                let last = saved.get(&id).copied();
+                let due = finished || last.is_none_or(|at| now.duration_since(at) >= SAVE_EVERY);
+                if due {
+                    saved.insert(id, now);
+                }
+                due
+            };
+            if due && self.repo.update_quiet(id, |d| d.downloaded_bytes = have) == Some(true) {
+                self.torrent.dirty.mark(id);
+            }
+        }
+    }
+
+    pub(crate) fn flush_torrent_counters(&self) {
+        let rows = self.torrent.counters_to_save();
+        if !rows.is_empty() {
+            let _ = self.db.torrents().put_counters(&rows);
+        }
+    }
+}
+
+fn watch_snapshots(inner: Weak<Inner>, mut rx: watch::Receiver<Arc<Snapshots>>) {
+    tokio::spawn(async move {
+        while rx.changed().await.is_ok() {
+            let snaps = Arc::clone(&rx.borrow_and_update());
+            let Some(inner) = inner.upgrade() else { break };
+            inner.on_snapshots(&snaps);
+        }
+    });
+}
+
+fn announce_changes(inner: Weak<Inner>) {
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(coalesce::EVERY).await;
+            let Some(inner) = inner.upgrade() else { break };
+            let ids = inner.torrent.dirty.take();
+            if !ids.is_empty() {
+                inner.repo.announce_ids(ids);
+            }
+        }
+    });
+}
+
+fn save_counters(inner: Weak<Inner>) {
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(COUNTERS_EVERY).await;
+            let Some(inner) = inner.upgrade() else { break };
+            inner.flush_torrent_counters();
+        }
+    });
+}
+
+impl crate::DownloadService {
+    pub fn torrent_live(&self) -> watch::Receiver<LiveMap> {
+        self.inner.torrent.live.subscribe()
+    }
+
+    pub fn torrent_engine(&self) -> watch::Receiver<EngineStatus> {
+        self.inner.torrent_engine().status()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use saganak_torrent::snapshot::{EngineTorrentState, PeerCounts, TorrentSnapshot};
+
+    use super::*;
+
+    fn snap(have: u64) -> TorrentSnapshot {
+        TorrentSnapshot {
+            state: EngineTorrentState::Live,
+            have,
+            total: 1000,
+            selected: 1000,
+            down_bps: 10,
+            up_bps: 0,
+            uploaded_session: 0,
+            downloaded_session: have,
+            peers: PeerCounts::default(),
+            finished: false,
+            checked: 0,
+            pieces_done: 0,
+            buckets: None,
+            file_progress: None,
+        }
+    }
+
+    #[test]
+    fn unchanged_torrents_keep_their_figures() {
+        let hub = TorrentHub::new();
+        let (a, b) = (DownloadId(1), DownloadId(2));
+        hub.bind(a, [1; 20], Arc::default(), SeedCounters::default());
+        hub.bind(b, [2; 20], Arc::default(), SeedCounters::default());
+        let mut snaps = Snapshots::new();
+        snaps.insert([1; 20], snap(10));
+        snaps.insert([2; 20], snap(20));
+        hub.apply(&snaps);
+        let first = hub.live.borrow().clone();
+        snaps.insert([2; 20], TorrentSnapshot { down_bps: 99, ..snap(30) });
+        hub.apply(&snaps);
+        let second = hub.live.borrow().clone();
+        assert!(Arc::ptr_eq(&first[&a], &second[&a]));
+        assert!(!Arc::ptr_eq(&first[&b], &second[&b]));
+        hub.unbind(a);
+        assert!(!hub.live.borrow().contains_key(&a));
+    }
+}

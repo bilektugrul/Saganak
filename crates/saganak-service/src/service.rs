@@ -89,6 +89,8 @@ pub(crate) struct Inner {
     closing: AtomicBool,
     when_done: Mutex<WhenDone>,
     pub(crate) extractor: Mutex<Option<Arc<saganak_ytdlp::Extractor>>>,
+    #[cfg(feature = "torrent")]
+    pub(crate) torrent: crate::torrent::TorrentHub,
 }
 
 /// Queue, concurrency, retries, waiting for the network and scheduling. Each running download is its own task; the
@@ -241,6 +243,8 @@ impl DownloadService {
             timers: Mutex::default(),
             closing: AtomicBool::new(false),
             extractor: Mutex::default(),
+            #[cfg(feature = "torrent")]
+            torrent: crate::torrent::TorrentHub::new(),
             log,
         });
         let resume = inner.settings().auto_resume;

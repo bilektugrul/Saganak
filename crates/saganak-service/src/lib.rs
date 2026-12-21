@@ -24,6 +24,8 @@ mod run;
 mod service;
 mod stats;
 mod stream;
+#[cfg(feature = "torrent")]
+pub mod torrent;
 mod update;
 pub mod video_offer;
 mod ytdlp_updates;

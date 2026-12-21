@@ -122,6 +122,28 @@ impl Repo {
         Some(current.clone())
     }
 
+    /// Like [`Self::update`] but announces nothing; the caller announces later with [`Self::announce_ids`].
+    pub fn update_quiet(&self, id: DownloadId, change: impl FnOnce(&mut Download)) -> Option<bool> {
+        let mut items = self.items();
+        let current = items.get_mut(&id)?;
+        let before = current.clone();
+        change(current);
+        let changed = *current != before;
+        if changed && let Err(e) = self.db.downloads().update(current) {
+            self.failed(&e);
+        }
+        Some(changed)
+    }
+
+    pub fn announce_ids(&self, ids: impl IntoIterator<Item = DownloadId>) {
+        let items = self.items();
+        for id in ids {
+            if let Some(d) = items.get(&id) {
+                self.announce(d);
+            }
+        }
+    }
+
     /// Saves progress that is safely on disk.
     pub fn save_progress(
         &self,

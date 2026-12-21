@@ -187,6 +187,11 @@ pub trait Platform: Send + Sync {
     /// Where working files go when downloads aren't plain files.
     fn cache_dir(&self) -> PathBuf;
 
+    /// Where Sağanak keeps state that must survive, such as torrent resume data.
+    fn data_dir(&self) -> PathBuf {
+        self.cache_dir()
+    }
+
     /// Where Sağanak keeps its own helper programs (yt-dlp, Node.js); under the cache folder when `None`.
     fn helpers_dir(&self) -> Option<PathBuf> {
         None
