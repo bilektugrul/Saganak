@@ -130,7 +130,9 @@ async fn an_unselected_file_is_absent_and_no_part_file_is_left() {
     let left = files_under(&out);
     assert!(!left.iter().any(|f| f == "b.bin"), "skipped file was written: {left:?}");
     assert!(
-        !left.iter().any(|f| f.ends_with(".part")),
+        !left
+            .iter()
+            .any(|f| Path::new(f).extension().is_some_and(|e| e.eq_ignore_ascii_case("part"))),
         "a .part file stayed: {left:?}"
     );
     swarm.stop().await;
@@ -150,7 +152,7 @@ async fn damaged_and_unsafe_torrents_are_refused() {
         .add_torrent(add(TorrentSource::File(unsafe_name.torrent.clone()), &out))
         .await;
     assert!(matches!(refused, Err(TorrentAddError::UnsafeName(_))), "{refused:?}");
-    assert!(service.downloads().is_empty());
+    assert_eq!(service.downloads().len(), 0);
     assert!(!out.exists() || files_under(&out).is_empty());
 }
 
