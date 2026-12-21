@@ -4,8 +4,12 @@ import android.content.Context
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.provider.DocumentsContract
+import android.system.Os
+import android.system.OsConstants
 import androidx.documentfile.provider.DocumentFile
+import dev.saganak.core.ffi.FfiCreated
 import dev.saganak.core.ffi.FfiDownload
+import dev.saganak.core.ffi.FfiTreeEntry
 import dev.saganak.core.ffi.Host
 import dev.saganak.core.ffi.HostException
 import dev.saganak.service.DownloadService
@@ -76,4 +80,75 @@ class AndroidHost(
     override fun safDelete(uri: String) {
         runCatching { DocumentsContract.deleteDocument(context.contentResolver, Uri.parse(uri)) }
     }
+
+    private fun walk(tree: String, path: String, make: Boolean): DocumentFile {
+        var dir = folder(tree, null)
+        for (part in path.split('/').filter { it.isNotEmpty() }) {
+            dir = dir.findFile(part)?.takeIf { it.isDirectory }
+                ?: (if (make) dir.createDirectory(part) else null)
+                ?: fail("No folder: $part")
+        }
+        return dir
+    }
+
+    override fun safCreatePath(tree: String, path: String): FfiCreated {
+        val parent = path.substringBeforeLast('/', "")
+        val name = path.substringAfterLast('/')
+        val file = walk(tree, parent, make = true).createFile("application/octet-stream", name)
+            ?: fail("Could not create file: $name")
+        return FfiCreated(uri = file.uri.toString(), name = file.name ?: name)
+    }
+
+    override fun safListTree(tree: String, subDir: String?): List<FfiTreeEntry> {
+        val resolver = context.contentResolver
+        val treeUri = Uri.parse(tree)
+        val start = if (subDir.isNullOrBlank()) folder(tree, null) else walk(tree, subDir, make = false)
+        val out = ArrayList<FfiTreeEntry>()
+        val pending = ArrayDeque(listOf(DocumentsContract.getDocumentId(start.uri) to (subDir?.trim('/') ?: "")))
+        val columns = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+        )
+        while (pending.isNotEmpty()) {
+            val (docId, prefix) = pending.removeFirst()
+            val children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId)
+            resolver.query(children, columns, null, null, null)?.use { c ->
+                while (c.moveToNext()) {
+                    val id = c.getString(0)
+                    val name = c.getString(1) ?: continue
+                    val path = if (prefix.isEmpty()) name else "$prefix/$name"
+                    if (c.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) {
+                        pending.addLast(id to path)
+                    } else {
+                        out += FfiTreeEntry(path = path, uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, id).toString())
+                    }
+                }
+            }
+        }
+        return out
+    }
+
+    override fun safDeleteDirIfEmpty(tree: String, path: String) {
+        val dir = runCatching { walk(tree, path, make = false) }.getOrNull() ?: return
+        if (dir.listFiles().isEmpty()) dir.delete()
+    }
+
+    override fun safProbeSeekable(tree: String): Boolean = runCatching {
+        val probe = folder(tree, null).createFile("application/octet-stream", ".saganak-probe") ?: return false
+        try {
+            context.contentResolver.openFileDescriptor(probe.uri, "rw")?.use { pfd ->
+                Os.lseek(pfd.fileDescriptor, 4096, OsConstants.SEEK_SET) == 4096L
+            } ?: false
+        } finally {
+            probe.delete()
+        }
+    }.getOrDefault(false)
+
+    override fun safFreeSpace(tree: String): ULong? = runCatching {
+        val docUri = DocumentsContract.buildDocumentUriUsingTree(Uri.parse(tree), DocumentsContract.getTreeDocumentId(Uri.parse(tree)))
+        context.contentResolver.openFileDescriptor(docUri, "r")?.use { pfd ->
+            Os.fstatvfs(pfd.fileDescriptor).let { (it.f_bavail * it.f_frsize).toULong() }
+        }
+    }.getOrNull()
 }
