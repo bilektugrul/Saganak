@@ -5,10 +5,12 @@ use std::net::SocketAddr;
 use std::num::NonZeroU32;
 use std::sync::Arc;
 
-use tokio::sync::oneshot;
+use saganak_domain::torrent::magnet::Magnet;
+use tokio::sync::{oneshot, watch};
 
 use crate::TorrentError;
 use crate::config::EngineConfig;
+use crate::lookup::LookupProgress;
 use crate::snapshot::Detail;
 use crate::status::HashKey;
 use crate::storage::TorrentPlacement;
@@ -53,5 +55,15 @@ pub enum Command {
     Watch {
         key: HashKey,
         detail: Detail,
+    },
+    /// Fetches a magnet's `.torrent` bytes; dropping the reply's receiver or `CancelLookup` stops it.
+    Lookup {
+        request: u64,
+        magnet: Box<Magnet>,
+        progress: watch::Sender<LookupProgress>,
+        reply: Reply<Arc<Vec<u8>>>,
+    },
+    CancelLookup {
+        request: u64,
     },
 }

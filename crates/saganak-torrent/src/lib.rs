@@ -14,6 +14,7 @@ pub mod config;
 mod engine;
 mod error;
 mod lease;
+pub mod lookup;
 pub mod meta;
 mod options;
 mod pauses;

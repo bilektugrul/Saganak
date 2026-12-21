@@ -109,3 +109,60 @@ async fn add_pause_leave_and_come_back_without_a_check() {
     assert!(!bitv.exists(), "removing forgets the resume data");
     swarm.stop().await;
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_magnet_brings_its_metadata_and_can_be_cancelled() {
+    use saganak_torrent::lookup::LookupProgress;
+    let swarm = Swarm::new(&[("a.bin", 60_000)], 1).await;
+    let data = tempfile::tempdir().expect("ok");
+    let facts = NetFacts {
+        test: true,
+        ..NetFacts::default()
+    };
+    let engine = EngineHandle::spawn(
+        config_from(&Settings::default(), &facts, data.path()),
+        StorageRegistry::new(HandleBudget::new(8)),
+    );
+    let _lease = engine.lease(LeaseKind::Lookup(1));
+    let mut magnet = saganak_domain::torrent::magnet::parse(&swarm.magnet()).expect("a magnet");
+    magnet.trackers.clear();
+    magnet.peers = vec![swarm.seeders[0].addr];
+
+    let (progress, _seen) = tokio::sync::watch::channel(LookupProgress::default());
+    let bytes = engine
+        .call(|r| Command::Lookup {
+            request: 1,
+            magnet: Box::new(magnet.clone()),
+            progress,
+            reply: r,
+        })
+        .await
+        .expect("metadata");
+    let meta = saganak_torrent::meta::read(&bytes, &saganak_torrent::meta::ReadLimits::default()).expect("valid");
+    assert_eq!(meta.hash.v1, Some(swarm.content.info_hash));
+
+    let mut nobody = magnet;
+    nobody.peers.clear();
+    let (progress, _seen) = tokio::sync::watch::channel(LookupProgress::default());
+    let pending = {
+        let engine = engine.clone();
+        tokio::spawn(async move {
+            engine
+                .call(|r| Command::Lookup {
+                    request: 2,
+                    magnet: Box::new(nobody),
+                    progress,
+                    reply: r,
+                })
+                .await
+        })
+    };
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    engine.send(Command::CancelLookup { request: 2 }).await;
+    let cancelled = tokio::time::timeout(Duration::from_secs(5), pending)
+        .await
+        .expect("ended")
+        .expect("joined");
+    assert!(cancelled.is_err());
+    swarm.stop().await;
+}

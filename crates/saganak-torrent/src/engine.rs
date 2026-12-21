@@ -51,6 +51,7 @@ impl EngineHandle {
             snapshots: snapshots_tx,
             tick: 0,
             budget: PausedBudget::default(),
+            lookups: HashMap::new(),
             session: None,
             rx,
             pauses: Arc::clone(&pauses),
@@ -99,6 +100,11 @@ impl EngineHandle {
         answer.await.map_err(|_| TorrentError::Cancelled)?
     }
 
+    /// For commands without an answer.
+    pub async fn send(&self, command: Command) {
+        let _ = self.tx.send(command).await;
+    }
+
     /// Never waits and is never lost, so it is safe from `Drop`.
     pub fn pause_now(&self, key: HashKey) {
         self.pauses.push(key);
@@ -134,6 +140,7 @@ struct Actor {
     snapshots: watch::Sender<Arc<Snapshots>>,
     tick: u64,
     budget: PausedBudget,
+    lookups: HashMap<u64, tokio::task::AbortHandle>,
 }
 
 /// What the actor remembers of a torrent in the session.
@@ -228,6 +235,17 @@ impl Actor {
             Command::SetFiles { key, wanted, reply } => {
                 let _ = reply.send(self.set_files(key, wanted).await);
             }
+            Command::Lookup {
+                request,
+                magnet,
+                progress,
+                reply,
+            } => self.lookup(request, *magnet, progress, reply).await,
+            Command::CancelLookup { request } => {
+                if let Some(task) = self.lookups.remove(&request) {
+                    task.abort();
+                }
+            }
             Command::Watch { key, detail } => {
                 if let Some(known) = self.torrents.get_mut(&key) {
                     known.detail = detail;
@@ -312,6 +330,85 @@ impl Actor {
             },
         );
         Ok(())
+    }
+
+    async fn lookup(
+        &mut self,
+        request: u64,
+        magnet: saganak_domain::torrent::magnet::Magnet,
+        progress: watch::Sender<crate::lookup::LookupProgress>,
+        mut reply: crate::command::Reply<Arc<Vec<u8>>>,
+    ) {
+        if self.session.is_none() && self.status.borrow().start_error.is_none() {
+            self.start().await;
+        }
+        let Some(session) = self.session.clone() else {
+            let _ = reply.send(Err(TorrentError::Engine("the engine didn't start".into())));
+            return;
+        };
+        self.lookups.retain(|_, task| !task.is_finished());
+        let dht_on = self.config.dht;
+        let url = saganak_domain::torrent::magnet::build(&magnet.hash, magnet.name.as_deref(), &magnet.trackers);
+        let trackers = u32::try_from(magnet.trackers.len()).unwrap_or(u32::MAX);
+        let options = AddTorrentOptions {
+            list_only: true,
+            output_folder: Some(
+                self.config
+                    .data_dir
+                    .join("torrent")
+                    .join("unused")
+                    .to_string_lossy()
+                    .into_owned(),
+            ),
+            initial_peers: (!magnet.peers.is_empty()).then_some(magnet.peers),
+            ..AddTorrentOptions::default()
+        };
+        let task = tokio::spawn(async move {
+            let started = Instant::now();
+            let ticker = {
+                let session = Arc::clone(&session);
+                let progress = progress.clone();
+                async move {
+                    loop {
+                        let elapsed = started.elapsed();
+                        let nodes = session.get_dht().map_or(0, |d| d.stats().routing_table_size);
+                        progress.send_replace(crate::lookup::LookupProgress {
+                            elapsed_ms: u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX),
+                            trackers,
+                            dht_on,
+                            dht_nodes: u32::try_from(nodes).unwrap_or(u32::MAX),
+                            peers_seen: 0,
+                            phase: if dht_on && elapsed >= crate::lookup::DHT_AFTER {
+                                crate::lookup::LookupPhase::WithDht
+                            } else {
+                                crate::lookup::LookupPhase::TrackersFirst
+                            },
+                        });
+                        tokio::time::sleep(Duration::from_secs(1)).await;
+                    }
+                }
+            };
+            let fetch = tokio::time::timeout(
+                crate::lookup::GIVE_UP_AFTER,
+                session.add_torrent(AddTorrent::from_url(url), Some(options)),
+            );
+            let result = tokio::select! {
+                () = ticker => unreachable!(),
+                () = reply.closed() => return,
+                got = fetch => got,
+            };
+            let answer = match result {
+                Err(_) => Err(TorrentError::Engine("no peer sent the metadata in time".into())),
+                Ok(Err(e)) => Err(e.into()),
+                Ok(Ok(AddTorrentResponse::ListOnly(listed))) => {
+                    let bytes = listed.torrent_bytes.to_vec();
+                    crate::meta::read(&bytes, &crate::meta::ReadLimits::default()).map(|_| Arc::new(bytes))
+                }
+                Ok(Ok(_)) => Err(TorrentError::Engine("the torrent is already in the engine".into())),
+            };
+            let _ = reply.send(answer);
+        });
+        self.lookups.insert(request, task.abort_handle());
     }
 
     async fn pause(&mut self, key: HashKey) -> Result<(), TorrentError> {

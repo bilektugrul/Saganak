@@ -1,0 +1,116 @@
+//! Fetching a magnet's metadata from peers, with progress and a hint when it takes long.
+
+use std::time::Duration;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum LookupPhase {
+    #[default]
+    TrackersFirst,
+    WithDht,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct LookupProgress {
+    pub elapsed_ms: u64,
+    pub trackers: u32,
+    pub dht_on: bool,
+    pub dht_nodes: u32,
+    pub peers_seen: u32,
+    pub phase: LookupPhase,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct HintFacts {
+    pub dht: bool,
+    pub proxy: bool,
+    pub adapter_down: Option<String>,
+    pub incoming_seen: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LookupHint {
+    NoTrackersNoDht,
+    ProxyNoDht,
+    AdapterDown(String),
+    NoIncoming,
+    Blocked,
+}
+
+pub const HINT_AFTER: Duration = Duration::from_secs(30);
+pub const DHT_AFTER: Duration = Duration::from_secs(10);
+pub const GIVE_UP_AFTER: Duration = Duration::from_secs(600);
+
+/// Why a lookup may be slow, once it has run for `after`.
+pub fn lookup_hint(p: &LookupProgress, facts: &HintFacts, after: Duration) -> Option<LookupHint> {
+    if u128::from(p.elapsed_ms) < after.as_millis() {
+        return None;
+    }
+    if let Some(name) = &facts.adapter_down {
+        return Some(LookupHint::AdapterDown(name.clone()));
+    }
+    if p.trackers == 0 && !facts.dht {
+        return Some(if facts.proxy {
+            LookupHint::ProxyNoDht
+        } else {
+            LookupHint::NoTrackersNoDht
+        });
+    }
+    if p.peers_seen == 0 && p.dht_on && p.dht_nodes == 0 {
+        return Some(LookupHint::Blocked);
+    }
+    (!facts.incoming_seen).then_some(LookupHint::NoIncoming)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hints_by_what_is_missing() {
+        let late = LookupProgress {
+            elapsed_ms: 31_000,
+            ..LookupProgress::default()
+        };
+        let facts = HintFacts::default();
+        assert_eq!(lookup_hint(&LookupProgress::default(), &facts, HINT_AFTER), None);
+        assert_eq!(
+            lookup_hint(&late, &facts, HINT_AFTER),
+            Some(LookupHint::NoTrackersNoDht)
+        );
+        let proxied = HintFacts {
+            proxy: true,
+            ..facts.clone()
+        };
+        assert_eq!(lookup_hint(&late, &proxied, HINT_AFTER), Some(LookupHint::ProxyNoDht));
+        let down = HintFacts {
+            adapter_down: Some("VPN".into()),
+            ..facts.clone()
+        };
+        assert_eq!(
+            lookup_hint(&late, &down, HINT_AFTER),
+            Some(LookupHint::AdapterDown("VPN".into()))
+        );
+        let dht_dead = LookupProgress {
+            dht_on: true,
+            trackers: 1,
+            ..late
+        };
+        let with_dht = HintFacts {
+            dht: true,
+            ..facts.clone()
+        };
+        assert_eq!(lookup_hint(&dht_dead, &with_dht, HINT_AFTER), Some(LookupHint::Blocked));
+        let ok = LookupProgress {
+            dht_on: true,
+            dht_nodes: 40,
+            trackers: 1,
+            ..late
+        };
+        assert_eq!(lookup_hint(&ok, &with_dht, HINT_AFTER), Some(LookupHint::NoIncoming));
+        let open = HintFacts {
+            incoming_seen: true,
+            ..with_dht
+        };
+        assert_eq!(lookup_hint(&ok, &open, HINT_AFTER), None);
+    }
+}
