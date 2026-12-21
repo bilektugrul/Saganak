@@ -312,7 +312,8 @@ fn write(inner: &Inner, recent: &mut HashMap<String, Seen>, batch: Vec<LogEntry>
     fresh.len()
 }
 
-static URL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"(?i)https?://[^\s"'<>]+"#).expect("valid pattern"));
+static URL: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"(?i)(?:https?://|magnet:\?)[^\s"'<>]+"#).expect("valid pattern"));
 
 fn is_token(part: &str) -> bool {
     part.chars().count() >= 24 && part.chars().all(|c| c.is_ascii_alphanumeric() || "_-=%".contains(c))
@@ -321,6 +322,9 @@ fn is_token(part: &str) -> bool {
 /// Drops the query and fragment, shortens long tokens in the path and very long paths; signed links' secrets don't
 /// enter the log.
 pub fn mask_url(url: &str) -> String {
+    if url.get(..7).is_some_and(|s| s.eq_ignore_ascii_case("magnet:")) {
+        return saganak_domain::torrent::magnet::redact(url);
+    }
     let cut = url.find(['?', '#']);
     let base = cut.map_or(url, |i| &url[..i]);
     let mut masked = String::with_capacity(base.len());
@@ -367,5 +371,13 @@ mod tests {
         assert_eq!(mask_url("https://a.example/file.bin"), "https://a.example/file.bin");
         let long = format!("https://a.example/{}", "dir.x/".repeat(30));
         assert!(mask_url(&long).chars().count() <= 97);
+    }
+
+    #[test]
+    fn magnets_lose_their_trackers() {
+        let text = "added magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=x&tr=http%3A%2F%2Ft.example%2Fannounce%3Fpasskey%3Dsecret now";
+        let masked = mask(text);
+        assert!(!masked.contains("passkey") && !masked.contains("announce"), "{masked}");
+        assert!(masked.contains("dn=x") && masked.ends_with(" now"));
     }
 }

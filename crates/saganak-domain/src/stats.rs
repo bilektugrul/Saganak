@@ -128,6 +128,9 @@ pub struct StatsReport {
 
 /// The host without `www.`, lower-cased; `?` when there is none.
 pub fn domain_of(url: &str) -> String {
+    if url.get(..7).is_some_and(|s| s.eq_ignore_ascii_case("magnet:")) {
+        return "bittorrent".to_owned();
+    }
     url::Url::parse(url)
         .ok()
         .and_then(|u| u.host_str().map(str::to_lowercase))
