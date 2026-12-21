@@ -5,6 +5,15 @@ use crate::{Database, Error, Result};
 
 const SETTINGS: &str = "settings";
 
+/// Torrent engine state that belongs to this machine; never part of a backup.
+pub mod keys {
+    pub const TORRENT_PORT: &str = "torrent.port";
+    pub const TORRENT_DHT_PORT: &str = "torrent.dht_port";
+    pub const TORRENT_LAST_LAYOUT: &str = "torrent.last_layout";
+    pub const TORRENT_CLEAN_EXIT: &str = "torrent.clean_exit";
+    pub const TORRENT_FIREWALL_ASKED: &str = "torrent.firewall_asked";
+}
+
 /// Small named values: the settings, learned server limits, the last clipboard link.
 pub struct Values<'a> {
     db: &'a Database,
@@ -70,6 +79,34 @@ mod tests {
     use saganak_domain::settings::{ThemeMode, UserAgentPreset};
 
     use super::*;
+
+    #[test]
+    fn settings_from_before_torrents_load_with_torrent_defaults() {
+        let db = Database::open_in_memory().unwrap();
+        let values = db.values();
+        values.set(SETTINGS, r#"{"accent":2,"max_concurrent":4}"#).unwrap();
+        let settings = values.settings().unwrap();
+        assert_eq!(settings.max_concurrent, 4);
+        assert!(settings.torrent_enabled && settings.torrent_dht && settings.torrent_incoming);
+        assert_eq!(settings.torrent_excluded_names, ["*.lnk", "*.scr", "*.url"]);
+        assert_eq!(settings.torrent_max_downloads, 3);
+        values
+            .set(
+                SETTINGS,
+                r#"{"torrent_protocol":"QUIC","torrent_content_layout":"FLAT","torrent_merge_trackers":"X"}"#,
+            )
+            .unwrap();
+        let settings = values.settings().unwrap();
+        assert_eq!(settings.torrent_protocol, saganak_domain::torrent::PeerProtocol::Tcp);
+        assert_eq!(
+            settings.torrent_content_layout,
+            saganak_domain::torrent::ContentLayout::Subfolder
+        );
+        assert_eq!(
+            settings.torrent_merge_trackers,
+            saganak_domain::torrent::MergeTrackers::Ask
+        );
+    }
 
     #[test]
     fn settings_with_values_from_a_newer_version_still_load() {

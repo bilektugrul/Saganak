@@ -7,6 +7,9 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK, AMOLED }
 enum class ListDensity { COMFORTABLE, COMPACT }
 enum class ConflictPolicy { RENAME, OVERWRITE }
 enum class SortOrder { DATE_DESC, DATE_ASC, NAME, SIZE, PROGRESS }
+enum class ContentLayout { ORIGINAL, SUBFOLDER, NO_SUBFOLDER }
+enum class MergeTrackers { ASK, ALWAYS, NEVER }
+enum class PeerProtocol { TCP, TCP_AND_UTP, UTP }
 
 data class UserAgentPreset(val name: String, val value: String)
 
@@ -144,6 +147,31 @@ data class Settings(
     val ytdlpCheck: UpdateCheck = UpdateCheck.DAILY,
     val ytdlpUpdateOnFailure: Boolean = true,
     val ytdlpCheckMetered: Boolean = false,
+    /** Torrents: accepted at all, started at once, how files are laid out, where they go, `.part` endings. */
+    val torrentEnabled: Boolean = true,
+    val torrentStartNow: Boolean = true,
+    val torrentContentLayout: ContentLayout = ContentLayout.SUBFOLDER,
+    val torrentDir: String? = null,
+    val torrentPartExtension: Boolean = true,
+    val torrentPreallocate: Boolean = false,
+    val torrentExcludedNames: List<String> = listOf("*.lnk", "*.scr", "*.url"),
+    val torrentDht: Boolean = true,
+    val torrentLsd: Boolean = false,
+    val torrentLanPeers: Boolean = false,
+    /** Torrents may connect without the VPN or proxy the other downloads use. */
+    val torrentAllowDirect: Boolean = false,
+    val torrentQueue: String? = null,
+    val torrentMaxDownloads: Int = 3,
+    val torrentMergeTrackers: MergeTrackers = MergeTrackers.ASK,
+    val torrentStopEngineIdle: Boolean = true,
+    val torrentIpv4Only: Boolean = false,
+    val torrentMaxChecking: Int = 1,
+    val torrentProtocol: PeerProtocol = PeerProtocol.TCP,
+    val torrentIncoming: Boolean = true,
+    /** 0 picks a port at random once and keeps it. */
+    val torrentPort: Int = 0,
+    val torrentUpnp: Boolean = true,
+    val torrentMaxPeersPerTorrent: Int = 100,
 ) {
     val networkRule: NetworkRule get() = NetworkRule(avoidMetered, allowedNetworks)
 

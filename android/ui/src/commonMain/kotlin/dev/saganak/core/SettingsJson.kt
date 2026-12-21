@@ -127,6 +127,29 @@ object SettingsJson {
                 DownloadQueue(q.text("name") ?: return@mapNotNull null, q["max_concurrent"]?.jsonPrimitive?.intOrNull ?: 1, q.bool("paused", false))
             } ?: emptyList(),
             defaultQueue = o.text("default_queue"),
+            torrentEnabled = o.bool("torrent_enabled", d.torrentEnabled),
+            torrentStartNow = o.bool("torrent_start_now", d.torrentStartNow),
+            torrentContentLayout = o.enum("torrent_content_layout", d.torrentContentLayout),
+            torrentDir = o.text("torrent_dir"),
+            torrentPartExtension = o.bool("torrent_part_extension", d.torrentPartExtension),
+            torrentPreallocate = o.bool("torrent_preallocate", d.torrentPreallocate),
+            torrentExcludedNames = (o["torrent_excluded_names"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+                ?: d.torrentExcludedNames,
+            torrentDht = o.bool("torrent_dht", d.torrentDht),
+            torrentLsd = o.bool("torrent_lsd", d.torrentLsd),
+            torrentLanPeers = o.bool("torrent_lan_peers", d.torrentLanPeers),
+            torrentAllowDirect = o.bool("torrent_allow_direct", d.torrentAllowDirect),
+            torrentQueue = o.text("torrent_queue"),
+            torrentMaxDownloads = o.int("torrent_max_downloads", d.torrentMaxDownloads),
+            torrentMergeTrackers = o.enum("torrent_merge_trackers", d.torrentMergeTrackers),
+            torrentStopEngineIdle = o.bool("torrent_stop_engine_idle", d.torrentStopEngineIdle),
+            torrentIpv4Only = o.bool("torrent_ipv4_only", d.torrentIpv4Only),
+            torrentMaxChecking = o.int("torrent_max_checking", d.torrentMaxChecking),
+            torrentProtocol = o.enum("torrent_protocol", d.torrentProtocol),
+            torrentIncoming = o.bool("torrent_incoming", d.torrentIncoming),
+            torrentPort = o.int("torrent_port", d.torrentPort),
+            torrentUpnp = o.bool("torrent_upnp", d.torrentUpnp),
+            torrentMaxPeersPerTorrent = o.int("torrent_max_peers_per_torrent", d.torrentMaxPeersPerTorrent),
         )
     }
 
@@ -219,6 +242,28 @@ object SettingsJson {
         o["ytdlp_check_metered"] = JsonPrimitive(s.ytdlpCheckMetered)
         o["site_rules"] = JsonArray(s.siteRules.map(::ruleJson))
         o["default_queue"] = text(s.defaultQueue)
+        o["torrent_enabled"] = JsonPrimitive(s.torrentEnabled)
+        o["torrent_start_now"] = JsonPrimitive(s.torrentStartNow)
+        o["torrent_content_layout"] = JsonPrimitive(s.torrentContentLayout.name)
+        o["torrent_dir"] = text(s.torrentDir)
+        o["torrent_part_extension"] = JsonPrimitive(s.torrentPartExtension)
+        o["torrent_preallocate"] = JsonPrimitive(s.torrentPreallocate)
+        o["torrent_excluded_names"] = JsonArray(s.torrentExcludedNames.map(::JsonPrimitive))
+        o["torrent_dht"] = JsonPrimitive(s.torrentDht)
+        o["torrent_lsd"] = JsonPrimitive(s.torrentLsd)
+        o["torrent_lan_peers"] = JsonPrimitive(s.torrentLanPeers)
+        o["torrent_allow_direct"] = JsonPrimitive(s.torrentAllowDirect)
+        o["torrent_queue"] = text(s.torrentQueue)
+        o["torrent_max_downloads"] = JsonPrimitive(s.torrentMaxDownloads)
+        o["torrent_merge_trackers"] = JsonPrimitive(s.torrentMergeTrackers.name)
+        o["torrent_stop_engine_idle"] = JsonPrimitive(s.torrentStopEngineIdle)
+        o["torrent_ipv4_only"] = JsonPrimitive(s.torrentIpv4Only)
+        o["torrent_max_checking"] = JsonPrimitive(s.torrentMaxChecking)
+        o["torrent_protocol"] = JsonPrimitive(s.torrentProtocol.name)
+        o["torrent_incoming"] = JsonPrimitive(s.torrentIncoming)
+        o["torrent_port"] = JsonPrimitive(s.torrentPort)
+        o["torrent_upnp"] = JsonPrimitive(s.torrentUpnp)
+        o["torrent_max_peers_per_torrent"] = JsonPrimitive(s.torrentMaxPeersPerTorrent)
         o["queues"] = JsonArray(s.queues.map { JsonObject(mapOf("name" to JsonPrimitive(it.name), "max_concurrent" to JsonPrimitive(it.maxConcurrent), "paused" to JsonPrimitive(it.paused))) })
         return JsonObject(o).toString()
     }

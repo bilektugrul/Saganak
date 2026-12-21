@@ -4,6 +4,7 @@ use crate::agents::{ANDROID_USER_AGENT, WINDOWS_USER_AGENT};
 use crate::download::StorageKind;
 use crate::network::NetworkRule;
 use crate::site_rules::SiteRule;
+use crate::torrent::{ContentLayout, MergeTrackers, PeerProtocol};
 
 text_enum! {
     #[derive(Default)]
@@ -365,9 +366,47 @@ pub struct Settings {
     pub video_subtitles_beside: bool,
     #[serde(deserialize_with = "crate::lenient::or_default")]
     pub video_container: VideoContainer,
+    /// Accept torrents and magnet links at all.
+    pub torrent_enabled: bool,
+    /// Start a torrent as soon as it is added instead of leaving it paused.
+    pub torrent_start_now: bool,
+    #[serde(deserialize_with = "crate::lenient::or_default")]
+    pub torrent_content_layout: ContentLayout,
+    /// Where torrents go; `None` for the downloads folder.
+    pub torrent_dir: Option<String>,
+    /// Unfinished files carry a `.part` ending.
+    pub torrent_part_extension: bool,
+    pub torrent_preallocate: bool,
+    /// Names left out when a torrent is added (`*` and `?` allowed).
+    pub torrent_excluded_names: Vec<String>,
+    pub torrent_dht: bool,
+    /// Find peers on the local network.
+    pub torrent_lsd: bool,
+    /// Allow peers with local and private addresses.
+    pub torrent_lan_peers: bool,
+    /// Let torrents connect without the VPN or proxy the rest of the downloads use.
+    pub torrent_allow_direct: bool,
+    /// The queue torrents go to; `None` for the main one.
+    pub torrent_queue: Option<String>,
+    pub torrent_max_downloads: u8,
+    #[serde(deserialize_with = "crate::lenient::or_default")]
+    pub torrent_merge_trackers: MergeTrackers,
+    /// Stop the torrent engine when no torrent runs.
+    pub torrent_stop_engine_idle: bool,
+    pub torrent_ipv4_only: bool,
+    pub torrent_max_checking: u8,
+    #[serde(deserialize_with = "crate::lenient::or_default")]
+    pub torrent_protocol: PeerProtocol,
+    /// Accept connections from other peers.
+    pub torrent_incoming: bool,
+    /// The listening port; 0 picks one at random once and keeps it.
+    pub torrent_port: u16,
+    pub torrent_upnp: bool,
+    pub torrent_max_peers_per_torrent: u16,
 }
 
 impl Default for Settings {
+    #[allow(clippy::too_many_lines)]
     fn default() -> Self {
         Self {
             theme_mode: ThemeMode::System,
@@ -456,6 +495,28 @@ impl Default for Settings {
             video_auto_subtitles: false,
             video_subtitles_beside: false,
             video_container: VideoContainer::Mp4,
+            torrent_enabled: true,
+            torrent_start_now: true,
+            torrent_content_layout: ContentLayout::Subfolder,
+            torrent_dir: None,
+            torrent_part_extension: true,
+            torrent_preallocate: false,
+            torrent_excluded_names: vec!["*.lnk".into(), "*.scr".into(), "*.url".into()],
+            torrent_dht: true,
+            torrent_lsd: false,
+            torrent_lan_peers: false,
+            torrent_allow_direct: false,
+            torrent_queue: None,
+            torrent_max_downloads: 3,
+            torrent_merge_trackers: MergeTrackers::Ask,
+            torrent_stop_engine_idle: true,
+            torrent_ipv4_only: false,
+            torrent_max_checking: 1,
+            torrent_protocol: PeerProtocol::Tcp,
+            torrent_incoming: true,
+            torrent_port: 0,
+            torrent_upnp: true,
+            torrent_max_peers_per_torrent: 100,
         }
     }
 }

@@ -15,7 +15,7 @@ use rusqlite::Connection;
 pub use downloads::Downloads;
 pub use logs::Logs;
 pub use stats::Stats;
-pub use values::Values;
+pub use values::{Values, keys};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
