@@ -151,6 +151,7 @@ struct Known {
     detail: Detail,
     pieces_done: u64,
     buckets: Option<Arc<[u8]>>,
+    sizes: Arc<[u64]>,
 }
 
 fn id(key: HashKey) -> TorrentIdOrHash {
@@ -315,9 +316,11 @@ impl Actor {
                 return Err(e.into());
             }
         };
-        let total = handle
-            .with_metadata(|m| m.file_infos.iter().map(|f| f.len).sum())
-            .unwrap_or(0);
+        let sizes: Arc<[u64]> = handle
+            .with_metadata(|m| m.file_infos.iter().map(|f| f.len).collect::<Vec<_>>())
+            .unwrap_or_default()
+            .into();
+        let total = sizes.iter().sum();
         self.torrents.insert(
             spec.key,
             Known {
@@ -327,6 +330,7 @@ impl Actor {
                 detail: Detail::List,
                 pieces_done: u64::MAX,
                 buckets: None,
+                sizes,
             },
         );
         Ok(())
@@ -501,11 +505,17 @@ impl Actor {
                 && !active
                 && !tick.is_multiple_of(10)
                 && let Some(p) = previous
+                && !matches!(p.state, EngineTorrentState::Live | EngineTorrentState::Initializing)
             {
                 next.insert(*key, p.clone());
                 continue;
             }
             let mut snap = take_snapshot(&handle, known.total);
+            let moved = previous.is_none_or(|p| p.have != snap.have || p.state != snap.state);
+            if moved && snap.state != EngineTorrentState::Initializing {
+                let progress = handle.stats().file_progress;
+                self.registry.reconcile(key, &progress, &known.sizes);
+            }
             if known.detail == Detail::Files && (now || tick.is_multiple_of(2)) {
                 snap.file_progress = Some(handle.stats().file_progress.into());
             } else if known.detail == Detail::Files {
@@ -527,12 +537,13 @@ impl Actor {
 
     async fn apply_pauses(&mut self) {
         let keys = self.pauses.take();
-        let Some(session) = &self.session else { return };
-        for key in keys {
-            if let Some(handle) = session.get(TorrentIdOrHash::Hash(librqbit::dht::Id20::new(key))) {
-                let _ = session.pause(&handle).await;
-            }
+        if keys.is_empty() || self.session.is_none() {
+            return;
         }
+        for key in keys {
+            let _ = self.pause(key).await;
+        }
+        self.snapshot(true);
     }
 
     async fn reconfigure(&mut self, config: EngineConfig) -> Reconfigured {
