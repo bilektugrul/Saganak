@@ -19,6 +19,7 @@ librqbit.workspace = true
 librqbit-core.workspace = true
 librqbit-sha1-wrapper.workspace = true
 saganak-domain.workspace = true
+saganak-net.workspace = true
 sha1.workspace = true
 sha2.workspace = true
 

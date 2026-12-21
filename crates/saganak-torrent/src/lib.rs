@@ -6,6 +6,7 @@ use librqbit as _;
 use librqbit_sha1_wrapper as _;
 
 mod bencode;
+pub mod blocklist;
 mod error;
 pub mod meta;
 

@@ -7017,6 +7017,7 @@ dependencies = [
  "librqbit-core",
  "librqbit-sha1-wrapper",
  "saganak-domain",
+ "saganak-net",
  "saganak-testkit",
  "serde",
  "serde_json",
