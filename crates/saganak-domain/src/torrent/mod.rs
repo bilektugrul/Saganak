@@ -7,6 +7,7 @@ pub mod magnet;
 mod meta;
 pub mod names;
 mod path;
+pub mod trackers;
 
 use serde::{Deserialize, Serialize};
 
