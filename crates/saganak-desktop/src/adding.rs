@@ -23,7 +23,7 @@ mod file_tree;
 mod output;
 mod playlist;
 #[cfg(feature = "torrent")]
-mod torrent;
+pub mod torrent;
 pub mod video;
 mod zip;
 

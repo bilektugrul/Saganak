@@ -561,6 +561,7 @@ export component DownloadsPane inherits Rectangle {
     callback query-edited(string);
     callback more-action(string);
     callback add();
+    callback open-torrent();
     callback clipboard-download();
     callback clipboard-ignore();
     callback empty-deleted();
@@ -663,6 +664,7 @@ export component DownloadsPane inherits Rectangle {
                     clicked => { root.add(); }
                 }
             }
+            if root.status-filter != 5: IconButton { y: (parent.height - self.height) / 2; icon: Icons.magnet-o; tooltip: @tr("Open torrent file… (Ctrl+O)"); clicked => { root.open-torrent(); } }
             if root.status-filter != 5: IconButton { y: (parent.height - self.height) / 2; icon: Icons.play-arrow; tooltip: @tr("Resume"); enabled: root.selected-count > 0; clicked => { root.selection-action("resume"); } }
             if root.status-filter != 5: IconButton { y: (parent.height - self.height) / 2; icon: Icons.pause; tooltip: @tr("Pause"); enabled: root.selected-count > 0; clicked => { root.selection-action("pause"); } }
             if root.status-filter != 5: IconButton { y: (parent.height - self.height) / 2; icon: Icons.refresh; tooltip: @tr("Restart"); enabled: root.selected-count > 0; clicked => { root.selection-action("restart"); } }

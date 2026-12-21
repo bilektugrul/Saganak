@@ -110,6 +110,8 @@ impl Presenter {
                 self.service.update_settings(|s| s.ui_scale = zoom(s.ui_scale, step));
             }
             "hide" => later(|p| p.hide_window()),
+            #[cfg(feature = "torrent")]
+            "open-torrent" => self.open_torrent_files(),
             "quit" => self.quit_requested(),
             _ => {}
         }

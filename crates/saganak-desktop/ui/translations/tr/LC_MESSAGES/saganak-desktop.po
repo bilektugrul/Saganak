@@ -4492,3 +4492,7 @@ msgstr "Durdur"
 msgctxt "TorrentAddBody"
 msgid "Use them"
 msgstr "Onları kullan"
+
+msgctxt "DownloadsPane"
+msgid "Open torrent file… (Ctrl+O)"
+msgstr "Torrent dosyası aç… (Ctrl+O)"

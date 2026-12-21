@@ -367,6 +367,7 @@ export component AppWindow inherits Window {
                 if (k == "-") { root.window-key("zoom-out"); return accept; }
                 if (k == "0") { root.window-key("zoom-reset"); return accept; }
                 if (k == "w") { root.window-key("hide"); return accept; }
+                if (k == "o") { root.window-key("open-torrent"); return accept; }
                 if (k == "q") { root.window-key("quit"); return accept; }
                 if (e.modifiers.shift && k == "p") { root.window-key("pause-all"); return accept; }
                 if (e.modifiers.shift && k == "r") { root.window-key("resume-all"); return accept; }
@@ -490,6 +491,7 @@ export component AppWindow inherits Window {
                         }
                     }
                     add => { root.add(""); }
+                    open-torrent => { root.window-key("open-torrent"); }
                     search-closed => { root.restore-focus(); }
                     clipboard-download => { root.clipboard-download(); }
                     clipboard-ignore => { root.clipboard-ignore(); }

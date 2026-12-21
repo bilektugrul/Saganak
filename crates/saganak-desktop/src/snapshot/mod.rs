@@ -496,6 +496,8 @@ fn check_list_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.on_set_category(move |c| log.borrow_mut().push(format!("category {c}")));
     let log = Rc::clone(&calls);
     app.on_list_key(move |k| log.borrow_mut().push(k.into()));
+    let log = Rc::clone(&calls);
+    app.on_window_key(move |k| log.borrow_mut().push(k.into()));
     let steps = Rc::new(std::cell::RefCell::new(Vec::new()));
     follow_list_focus(app, &steps);
     app.on_list_type(|_| false);
@@ -507,7 +509,9 @@ fn check_list_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
     press(window, Key::Space);
     press(window, Key::Tab);
     press(window, Key::Space);
-    let mut expected = vec!["add".to_owned(), "select-all".to_owned()];
+    press(window, Key::Tab);
+    press(window, Key::Space);
+    let mut expected = vec!["add".to_owned(), "open-torrent".to_owned(), "select-all".to_owned()];
     for s in 0..5 {
         press(window, Key::Tab);
         press(window, Key::Space);
@@ -937,7 +941,13 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let log = Rc::clone(&calls);
     app.on_list_key(move |a| log.borrow_mut().push(if a == "delete" { "delete" } else { "other" }));
     let log = Rc::clone(&calls);
-    app.on_window_key(move |a| log.borrow_mut().push(if a == "zoom-in" { "zoom-in" } else { "window" }));
+    app.on_window_key(move |a| {
+        log.borrow_mut().push(match a.as_str() {
+            "zoom-in" => "zoom-in",
+            "open-torrent" => "open-torrent",
+            _ => "window",
+        });
+    });
     app.set_adding(false);
     app.set_selected_count(1);
     app.set_section(3);
@@ -967,7 +977,8 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     chord(window, &[Key::Control], ",");
     assert_eq!(app.get_section(), 3);
     chord(window, &[Key::Control], "=");
-    assert_eq!(*calls.borrow(), ["zoom-in"]);
+    chord(window, &[Key::Control], "o");
+    assert_eq!(*calls.borrow(), ["zoom-in", "open-torrent"]);
     calls.borrow_mut().clear();
     app.set_section(0);
     settle(window, 50);
