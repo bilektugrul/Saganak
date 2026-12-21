@@ -1,7 +1,7 @@
 import { ListView } from "std-widgets.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, IconButton, Button, FilterChip, TextField, ContextMenu, DialogFrame } from "components.slint";
+import { Icon, IconButton, Button, FilterChip, SearchField, ContextMenu, DialogFrame } from "components.slint";
 
 export struct LogRow {
     header: bool,
@@ -182,11 +182,16 @@ export component LogPane inherits Rectangle {
         if LogState.searching: HorizontalLayout {
             padding-left: 16px;
             padding-right: 16px;
-            padding-bottom: 4px;
-            TextField {
-                label: @tr("Search log");
+            padding-bottom: 8px;
+            SearchField {
+                placeholder: @tr("Search log");
+                navigable: true;
                 init => { self.focus-input(); }
                 edited(t) => { LogState.search-edited(t); }
+                released => {
+                    LogState.searching = false;
+                    LogState.search-edited("");
+                }
             }
         }
         HorizontalLayout {

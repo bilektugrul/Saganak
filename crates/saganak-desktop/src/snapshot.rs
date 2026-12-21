@@ -91,18 +91,10 @@ fn out_dir() -> PathBuf {
     }
 }
 
-fn save(window: &MinimalSoftwareWindow, name: &str, width: u32, height: u32) {
+fn save(window: &MinimalSoftwareWindow, name: &str, width: u32, height: u32) -> Vec<Rgb8Pixel> {
     window.set_size(slint::PhysicalSize::new(width, height));
-    let w = width as usize;
-    let mut pixels = vec![Rgb8Pixel::default(); w * height as usize];
     settle(window, 400);
-    for _ in 0..3 {
-        slint::platform::update_timers_and_animations();
-        window.request_redraw();
-        window.draw_if_needed(|r| {
-            r.render(&mut pixels, w);
-        });
-    }
+    let pixels = render(window, width, height);
     std::fs::create_dir_all(out_dir()).unwrap();
     let file = std::fs::File::create(out_dir().join(name)).unwrap();
     let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), width, height);
@@ -110,6 +102,32 @@ fn save(window: &MinimalSoftwareWindow, name: &str, width: u32, height: u32) {
     let mut writer = encoder.write_header().unwrap();
     let bytes: Vec<u8> = pixels.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
     writer.write_image_data(&bytes).unwrap();
+    pixels
+}
+
+/// Draws the window as it is now, without letting time pass.
+fn render(window: &MinimalSoftwareWindow, width: u32, height: u32) -> Vec<Rgb8Pixel> {
+    let w = width as usize;
+    let mut pixels = vec![Rgb8Pixel::default(); w * height as usize];
+    for _ in 0..3 {
+        slint::platform::update_timers_and_animations();
+        window.request_redraw();
+        window.draw_if_needed(|r| {
+            r.render(&mut pixels, w);
+        });
+    }
+    pixels
+}
+
+/// The longest unbroken run of `color` down the column at `x`.
+fn column_run(pixels: &[Rgb8Pixel], width: u32, x: u32, color: slint::Color) -> usize {
+    let same = |p: &Rgb8Pixel| p.r == color.red() && p.g == color.green() && p.b == color.blue();
+    let (mut best, mut run) = (0, 0);
+    for p in pixels.iter().skip(x as usize).step_by(width as usize) {
+        run = if same(p) { run + 1 } else { 0 };
+        best = best.max(run);
+    }
+    best
 }
 
 fn item(id: i64, name: &str, status: Status, total: u64, downloaded: u64) -> Download {
@@ -1632,6 +1650,15 @@ fn render_logs(app: &AppWindow, window: &MinimalSoftwareWindow) {
         &entries, &expanded, &names,
     ))));
     save(window, "logs.png", 1180, 700);
+    s.set_searching(true);
+    let pixels = save(window, "logs-search.png", 1180, 700);
+    let field = app.global::<crate::Theme>().get_surface_container_high();
+    let height = column_run(&pixels, 1180, 1180 - 60, field);
+    assert!(
+        (36..=42).contains(&height),
+        "the search field is one line high, not {height} px"
+    );
+    s.set_searching(false);
     app.set_section(0);
 }
 
