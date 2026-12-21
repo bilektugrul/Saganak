@@ -410,6 +410,18 @@ impl AddView {
                 )
                 .into(),
         );
+        st.set_info_size(format::bytes(meta.total, decimal).into());
+        st.set_info_files(count.to_string().into());
+        st.set_info_hash(hash.as_str().into());
+        st.set_info_private(meta.private);
+        st.set_info_comment(meta.comment.clone().unwrap_or_default().into());
+        let names = crate::calendar::Names::new(&texts);
+        st.set_info_date(
+            meta.creation_date
+                .and_then(|s| crate::calendar::local(s.saturating_mul(1000)))
+                .map_or_else(String::new, |z| names.medium(z.date()))
+                .into(),
+        );
         let long = preview
             .warnings
             .iter()
@@ -495,6 +507,7 @@ impl AddView {
             ],
         );
         st.set_selection(line.into());
+        st.set_info_free(free.map_or_else(String::new, |f| format::bytes(f, decimal)).into());
         st.set_no_room(no_room);
         st.set_nothing_selected(summary.selected_files == 0);
         let spec = Self::spec(&st);

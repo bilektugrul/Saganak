@@ -174,6 +174,12 @@ fn render_add(app: &AppWindow, window: &MinimalSoftwareWindow) {
     t.set_phase(2);
     t.set_name("Open Movie Pack".into());
     t.set_facts("18.4 GB · 7 files · c12fe1c06bba".into());
+    t.set_info_size("18.4 GB".into());
+    t.set_info_free("212 GB".into());
+    t.set_info_files("7".into());
+    t.set_info_hash("c12fe1c06bba254a9dc9f519b335aa7c1367a88a".into());
+    t.set_info_date("16 Ara 2026".into());
+    t.set_info_comment("Blender open movies in 4K".into());
     t.set_rows(ModelRc::new(VecModel::from(vec![
         row(0, 0, "Extras", "1.2 GB", true, 2, -1),
         row(1, 1, "Behind the scenes.mkv", "900 MB", false, 1, 1),

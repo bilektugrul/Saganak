@@ -2,7 +2,7 @@ import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
 import { ListView, ScrollView } from "std-widgets.slint";
 import { MonthGrid, DayCell } from "stats.slint";
-import { TorrentAddBody, TorrentAddState } from "torrent_add.slint";
+import { TorrentStatus, TorrentOptions, TorrentFilesPane, TorrentAddState } from "torrent_add.slint";
 import { Icon, DialogFrame, IconButton, Button, ButtonKind, TextField, CheckRow, Slider, Dropdown, Spinner, Segmented, LinearProgress } from "components.slint";
 
 /// One audio track or subtitle the user can tick.
@@ -939,6 +939,7 @@ export component AddDialog inherits DialogFrame {
         drop-shadow-color: #00000050;
         TouchArea { }
         form-scroll := ScrollView {
+            visible: !AddState.torrent-mode;
             y: 16px;
             height: parent.height - footer.preferred-height - 56px;
             content-width: self.visible-width;
@@ -996,7 +997,6 @@ export component AddDialog inherits DialogFrame {
                     edited => { AddState.text-edited(); }
                     trailing-clicked => { AddState.paste(); }
                 }
-                if AddState.torrent-mode: TorrentAddBody { }
                 if !AddState.torrent-mode && AddState.link-count == 1 && AddState.refresh-name != "": Rectangle {
                     border-radius: Theme.radius-large;
                     background: Theme.tertiary-container;
@@ -1141,6 +1141,65 @@ export component AddDialog inherits DialogFrame {
                 if AddState.advanced && !AddState.torrent-mode: Advanced { }
             }
         }
+        if AddState.torrent-mode: VerticalLayout {
+            y: 16px;
+            height: parent.height - footer.preferred-height - 48px;
+            padding-left: 20px;
+            padding-right: 20px;
+            spacing: 10px;
+            Text { text: @tr("Add torrent"); color: Theme.on-surface; font-size: Type.title-medium; font-weight: Type.medium; }
+            TextField {
+                vertical-stretch: 0;
+                label: @tr("Link(s)");
+                text <=> AddState.text;
+                has-trailing: true;
+                trailing-icon: Icons.content-paste;
+                trailing-tooltip: @tr("Paste");
+                edited => { AddState.text-edited(); }
+                trailing-clicked => { AddState.paste(); }
+            }
+            TorrentStatus { vertical-stretch: 0; }
+            HorizontalLayout {
+                vertical-stretch: 1;
+                spacing: 16px;
+                side := ScrollView {
+                    width: TorrentAddState.phase == 2 ? min(360px, parent.width * 0.42) : parent.width;
+                    content-width: self.visible-width;
+                    content-height: side-col.preferred-height;
+                    side-col := VerticalLayout {
+                        width: side.visible-width;
+                        spacing: 10px;
+                        HorizontalLayout {
+                            spacing: 10px;
+                            Icon { size: 20px; y: (parent.height - self.height) / 2; source: Icons.folder-o; colorize: Theme.on-surface; }
+                            Text {
+                                horizontal-stretch: 1;
+                                text: AddState.location;
+                                color: Theme.on-surface;
+                                font-size: Type.body-medium;
+                                overflow: elide;
+                                vertical-alignment: center;
+                            }
+                            Button { text: @tr("Change"); clicked => { AddState.change-location(); } }
+                        }
+                        if TorrentAddState.recent.length > 0: Dropdown {
+                            label: @tr("Recent folders");
+                            options: TorrentAddState.recent;
+                            current: -1;
+                            picked(i) => { TorrentAddState.pick-recent(i); }
+                        }
+                        if TorrentAddState.phase == 2: TorrentOptions { }
+                        if AddState.queues.length > 1: Dropdown {
+                            label: @tr("Queue");
+                            options: AddState.queues;
+                            current <=> AddState.queue;
+                        }
+                        CheckRow { text: @tr("Add to queue, don't start now"); checked <=> AddState.start-paused; }
+                    }
+                }
+                if TorrentAddState.phase == 2: TorrentFilesPane { horizontal-stretch: 1; }
+            }
+        }
         footer := HorizontalLayout {
             x: 20px;
             width: parent.width - 40px;
@@ -1153,7 +1212,7 @@ export component AddDialog inherits DialogFrame {
                 icon: Icons.schedule-o;
                 clicked => { AddState.pick-schedule(); }
             }
-            Button {
+            if !AddState.torrent-mode: Button {
                 text: @tr("Advanced options");
                 has-trailing: true;
                 trailing-icon: AddState.advanced ? Icons.expand-less : Icons.expand-more;

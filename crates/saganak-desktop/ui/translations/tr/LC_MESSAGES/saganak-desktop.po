@@ -4417,82 +4417,6 @@ msgctxt "FileLine"
 msgid "Normal"
 msgstr "Normal"
 
-msgctxt "TorrentAddBody"
-msgid "Add without waiting"
-msgstr "Beklemeden ekle"
-
-msgctxt "TorrentAddBody"
-msgid "All"
-msgstr "Tümü"
-
-msgctxt "TorrentAddBody"
-msgid "As in the torrent"
-msgstr "Torrentteki gibi"
-
-msgctxt "TorrentAddBody"
-msgid "Create it"
-msgstr "Oluştur"
-
-msgctxt "TorrentAddBody"
-msgid "Files go to {}"
-msgstr "Dosyalar şuraya gider: {}"
-
-msgctxt "TorrentAddBody"
-msgid "In a folder"
-msgstr "Bir klasörde"
-
-msgctxt "TorrentAddBody"
-msgid "Invert"
-msgstr "Tersine çevir"
-
-msgctxt "TorrentAddBody"
-msgid "Looking up the file list"
-msgstr "Dosya listesi aranıyor"
-
-msgctxt "TorrentAddBody"
-msgid "Looking up the file list shares this magnet's hash with the network"
-msgstr "Dosya listesini aramak bu magnet'in özetini ağla paylaşır"
-
-msgctxt "TorrentAddBody"
-msgid "Name"
-msgstr "Ad"
-
-msgctxt "TorrentAddBody"
-msgid "None"
-msgstr "Hiçbiri"
-
-msgctxt "TorrentAddBody"
-msgid "Not in a folder"
-msgstr "Klasörsüz"
-
-msgctxt "TorrentAddBody"
-msgid "Reading the torrent…"
-msgstr "Torrent okunuyor…"
-
-msgctxt "TorrentAddBody"
-msgid "Recent folders"
-msgstr "Son klasörler"
-
-msgctxt "TorrentAddBody"
-msgid "Restore"
-msgstr "Geri getir"
-
-msgctxt "TorrentAddBody"
-msgid "Search files"
-msgstr "Dosyalarda ara"
-
-msgctxt "TorrentAddBody"
-msgid "Show"
-msgstr "Göster"
-
-msgctxt "TorrentAddBody"
-msgid "Stop"
-msgstr "Durdur"
-
-msgctxt "TorrentAddBody"
-msgid "Use them"
-msgstr "Onları kullan"
-
 msgctxt "DownloadsPane"
 msgid "Open torrent file… (Ctrl+O)"
 msgstr "Torrent dosyası aç… (Ctrl+O)"
@@ -4600,3 +4524,124 @@ msgstr "Paylaşım oranı"
 msgctxt "DetailPane"
 msgid "Magnet link"
 msgstr "Magnet bağlantısı"
+
+msgctxt "TorrentStatus"
+msgid "Add without waiting"
+msgstr "Beklemeden ekle"
+
+msgctxt "TorrentStatus"
+msgid "Create it"
+msgstr "Oluştur"
+
+msgctxt "TorrentStatus"
+msgid "Looking up the file list"
+msgstr "Dosya listesi aranıyor"
+
+msgctxt "TorrentStatus"
+msgid "Looking up the file list shares this magnet's hash with the network"
+msgstr "Dosya listesini aramak bu magnet'in özetini ağla paylaşır"
+
+msgctxt "TorrentStatus"
+msgid "Reading the torrent…"
+msgstr "Torrent okunuyor…"
+
+msgctxt "TorrentStatus"
+msgid "Restore"
+msgstr "Geri getir"
+
+msgctxt "TorrentStatus"
+msgid "Show"
+msgstr "Göster"
+
+msgctxt "TorrentStatus"
+msgid "Stop"
+msgstr "Durdur"
+
+msgctxt "TorrentStatus"
+msgid "Use them"
+msgstr "Onları kullan"
+
+msgctxt "TorrentFilesPane"
+msgid "All"
+msgstr "Tümü"
+
+msgctxt "TorrentFilesPane"
+msgid "Invert"
+msgstr "Tersine çevir"
+
+msgctxt "TorrentFilesPane"
+msgid "None"
+msgstr "Hiçbiri"
+
+msgctxt "TorrentFilesPane"
+msgid "Search files"
+msgstr "Dosyalarda ara"
+
+msgctxt "TorrentOptions"
+msgid "As in the torrent"
+msgstr "Torrentteki gibi"
+
+msgctxt "TorrentOptions"
+msgid "Files go to {}"
+msgstr "Dosyalar şuraya gider: {}"
+
+msgctxt "TorrentOptions"
+msgid "In a folder"
+msgstr "Bir klasörde"
+
+msgctxt "TorrentOptions"
+msgid "Name"
+msgstr "Ad"
+
+msgctxt "TorrentOptions"
+msgid "Not in a folder"
+msgstr "Klasörsüz"
+
+msgctxt "TorrentOptions"
+msgid "Content layout"
+msgstr "İçerik düzeni"
+
+msgctxt "TorrentOptions"
+msgid "Torrent information"
+msgstr "Torrent bilgileri"
+
+msgctxt "TorrentOptions"
+msgid "Size"
+msgstr "Boyut"
+
+msgctxt "TorrentOptions"
+msgid "{} ({} free on disk)"
+msgstr "{} (diskte {} boş)"
+
+msgctxt "TorrentOptions"
+msgid "Files"
+msgstr "Dosyalar"
+
+msgctxt "TorrentOptions"
+msgid "Info hash"
+msgstr "Bilgi özeti"
+
+msgctxt "TorrentOptions"
+msgid "Private"
+msgstr "Özel"
+
+msgctxt "TorrentOptions"
+msgid "Yes: only its trackers find peers"
+msgstr "Evet: eşleri yalnızca kendi izleyicileri bulur"
+
+msgctxt "TorrentOptions"
+msgid "Created"
+msgstr "Oluşturulma"
+
+msgctxt "TorrentOptions"
+msgid "Comment"
+msgstr "Açıklama"
+
+msgctxt "AddDialog"
+msgid "Add torrent"
+msgstr "Torrent ekle"
+
+msgctxt "AddDialog"
+msgid "Recent folders"
+msgstr "Son klasörler"
+
