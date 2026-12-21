@@ -422,7 +422,7 @@ export component AppWindow inherits Window {
                     visible: !root.stacked;
                     width: root.stacked ? 0 : root.narrow || !root.details-open ? root.width - 88px
                         : root.list-width > 0 ? clamp(root.list-width, 360px, max(360px, root.width - 88px - 360px))
-                        : max(460px, min(root.width - 88px - 640px, (root.width - 88px) * 0.6));
+                        : max(460px, (root.width - 88px - 1px) / 2);
                     rows: root.rows;
                     focused-row: root.focused-row;
                     tab-back: root.tab-back;

@@ -659,6 +659,28 @@ fn render_schedule(app: &AppWindow, window: &MinimalSoftwareWindow) {
 }
 
 fn check_layouts(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    let pixels = save(window, "layout-wide.png", 1920, 1080);
+    let theme = app.global::<crate::Theme>();
+    let (line, under) = (theme.get_outline_variant(), theme.get_surface());
+    let mix = |a: u8, b: u8| (u16::from(a) + u16::from(b)).div_ceil(2);
+    let divider = [
+        mix(line.red(), under.red()),
+        mix(line.green(), under.green()),
+        mix(line.blue(), under.blue()),
+    ];
+    let near = |p: &Rgb8Pixel| {
+        [p.r, p.g, p.b]
+            .iter()
+            .zip(divider)
+            .all(|(c, d)| u16::from(*c).abs_diff(d) <= 2)
+    };
+    let x = (88..1920)
+        .find(|&x| pixels.iter().skip(x).step_by(1920).filter(|p| near(p)).count() > 900)
+        .unwrap();
+    assert!(
+        (1002..=1005).contains(&x),
+        "the list and the details share a wide window equally; the divider is at {x}"
+    );
     app.set_list_width(380.0);
     save(window, "layout-split.png", 1180, 760);
     app.set_list_width(0.0);
