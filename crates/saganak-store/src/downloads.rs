@@ -292,6 +292,8 @@ fn read_row(row: &Row<'_>) -> rusqlite::Result<(Download, bool)> {
         zip_pick: parse_json(row, 39)?.unwrap_or_default(),
         page: parse_json(row, 40)?,
         deleted_at: row.get(41)?,
+        torrent: None,
+        queue_pos: None,
     };
     Ok((download, unknown_status))
 }

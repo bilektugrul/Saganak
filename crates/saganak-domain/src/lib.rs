@@ -19,5 +19,6 @@ pub mod segments;
 pub mod settings;
 pub mod site_rules;
 pub mod stats;
+pub mod torrent;
 
 pub use text_enum::UnknownName;

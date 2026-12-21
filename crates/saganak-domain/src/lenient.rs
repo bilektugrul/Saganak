@@ -32,6 +32,41 @@ where
     Ok(name.parse().unwrap_or_default())
 }
 
+/// Reads a list of text enums where positions matter (one value per file), so an unknown name becomes
+/// `T::default()` instead of being dropped.
+///
+/// # Errors
+/// When the value isn't a list of strings.
+pub fn list_or_default<'de, D, T>(d: D) -> Result<Vec<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: FromStr + Default,
+{
+    let names = Vec::<Cow<'de, str>>::deserialize(d)?;
+    Ok(names.iter().map(|n| n.parse().unwrap_or_default()).collect())
+}
+
+/// Reads any value, falling back to `T::default()` when it doesn't fit (an enum variant this version doesn't know).
+///
+/// # Errors
+/// Only when the input itself is broken.
+pub fn value_or_default<'de, D, T>(d: D) -> Result<T, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de> + Default,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Or<T> {
+        Known(T),
+        Unknown(serde::de::IgnoredAny),
+    }
+    Ok(match Or::<T>::deserialize(d)? {
+        Or::Known(value) => value,
+        Or::Unknown(_) => T::default(),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use serde::Deserialize;

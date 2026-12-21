@@ -218,6 +218,10 @@ pub struct Download {
     pub page: Option<crate::request::PageSource>,
     /// When its record was deleted while deleted downloads are kept; it then only shows in Deleted.
     pub deleted_at: Option<i64>,
+    /// What is kept about a torrent download; `None` for every other kind.
+    pub torrent: Option<crate::torrent::TorrentSpec>,
+    /// The place in its queue when the user reordered it; `None` keeps the order it was added in.
+    pub queue_pos: Option<i64>,
 }
 
 impl Download {
@@ -296,6 +300,8 @@ impl Download {
             zip_pick: Vec::new(),
             page: None,
             deleted_at: None,
+            torrent: None,
+            queue_pos: None,
         }
     }
 
