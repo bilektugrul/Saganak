@@ -49,10 +49,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y $LINUX_DEPS
+      - name: Point bindgen at LLVM
+        if: runner.os == 'Windows'
+        shell: bash
+        run: echo 'LIBCLANG_PATH=C:\Program Files\LLVM\bin' >> "$GITHUB_ENV"
       - name: Test
         shell: bash
-        env:
-          LIBCLANG_PATH: ${{ runner.os == 'Windows' && 'C:\Program Files\LLVM\bin' || '' }}
         run: cargo test --workspace
 
   android-check:
@@ -106,10 +108,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y $LINUX_DEPS
+      - name: Point bindgen at LLVM
+        if: runner.os == 'Windows'
+        shell: bash
+        run: echo 'LIBCLANG_PATH=C:\Program Files\LLVM\bin' >> "$GITHUB_ENV"
       - name: Build with and without torrents
         shell: bash
-        env:
-          LIBCLANG_PATH: ${{ runner.os == 'Windows' && 'C:\Program Files\LLVM\bin' || '' }}
         run: |
           exe=saganak
           [ "$RUNNER_OS" = Windows ] && exe=saganak.exe
