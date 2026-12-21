@@ -1,5 +1,7 @@
 #![allow(dead_code)]
 
+pub mod storage;
+
 use std::net::SocketAddr;
 use std::path::Path;
 use std::sync::Arc;
@@ -64,10 +66,18 @@ pub async fn add(session: &Arc<Session>, torrent: &[u8], opts: AddTorrentOptions
     }
 }
 
+/// Options that accept files already on disk, which librqbit refuses unless `overwrite` is set.
+pub fn reuse() -> AddTorrentOptions {
+    AddTorrentOptions {
+        overwrite: true,
+        ..AddTorrentOptions::default()
+    }
+}
+
 pub fn from_peer(peer: SocketAddr) -> AddTorrentOptions {
     AddTorrentOptions {
         initial_peers: Some(vec![peer]),
-        ..AddTorrentOptions::default()
+        ..reuse()
     }
 }
 
