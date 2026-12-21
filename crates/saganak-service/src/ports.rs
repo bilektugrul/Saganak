@@ -34,6 +34,12 @@ pub trait Storage: Send + Sync {
     fn delete(&self, target: &StorageTarget, file_ref: &str) -> io::Result<()>;
 
     /// The reference as a local file, when it is one; streams keep their working files next to it.
+    /// The folder on a local disk the target points at, when it is one.
+    fn local_dir(&self, target: &StorageTarget) -> Option<PathBuf> {
+        let _ = target;
+        None
+    }
+
     fn local_path(&self, file_ref: &str) -> Option<PathBuf> {
         let path = PathBuf::from(file_ref);
         path.is_absolute().then_some(path)
@@ -101,6 +107,10 @@ fn unique_in(dir: &Path, desired: &str, also_part: bool) -> String {
 }
 
 impl Storage for PathStorage {
+    fn local_dir(&self, target: &StorageTarget) -> Option<PathBuf> {
+        Some(self.dir(target))
+    }
+
     fn prepare(&self, target: &StorageTarget, desired: &str, policy: ConflictPolicy) -> io::Result<Prepared> {
         let dir = self.dir(target);
         fs::create_dir_all(&dir)?;

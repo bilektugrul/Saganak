@@ -41,6 +41,8 @@ pub(crate) struct TorrentHub {
     traffic: Mutex<HashMap<HashKey, u64>>,
     pub live: watch::Sender<LiveMap>,
     pub dirty: Dirty,
+    pub blobs: Mutex<HashMap<String, Arc<Vec<u8>>>>,
+    pub lookups: Mutex<HashMap<u64, tokio::task::AbortHandle>>,
 }
 
 impl TorrentHub {
@@ -55,6 +57,8 @@ impl TorrentHub {
             traffic: Mutex::default(),
             live: watch::Sender::new(BTreeMap::new()),
             dirty: Dirty::default(),
+            blobs: Mutex::default(),
+            lookups: Mutex::default(),
         }
     }
 
@@ -255,7 +259,13 @@ mod tests {
         snaps.insert([2; 20], snap(20));
         hub.apply(&snaps);
         let first = hub.live.borrow().clone();
-        snaps.insert([2; 20], TorrentSnapshot { down_bps: 99, ..snap(30) });
+        snaps.insert(
+            [2; 20],
+            TorrentSnapshot {
+                down_bps: 99,
+                ..snap(30)
+            },
+        );
         hub.apply(&snaps);
         let second = hub.live.borrow().clone();
         assert!(Arc::ptr_eq(&first[&a], &second[&a]));

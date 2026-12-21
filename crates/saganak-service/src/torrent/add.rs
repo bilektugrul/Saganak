@@ -1,0 +1,308 @@
+//! Taking a torrent into the list: read it, check names, duplicates, the folder and free space, then save it.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use saganak_domain::download::{Download, Status, StorageKind, StorageTarget};
+use saganak_domain::log::{LogCategory, LogLevel};
+
+use saganak_domain::torrent::magnet;
+use saganak_domain::torrent::names::{self, NameProblem, NameRules, NameWarning};
+use saganak_domain::torrent::{
+    ContentLayout, FilePriority, StopCondition, TorrentFiles, TorrentMeta, TorrentOrigin, TorrentSpec, layout,
+};
+use saganak_engine::now_ms;
+use saganak_torrent::TorrentError;
+use saganak_torrent::meta::ReadLimits;
+
+pub use super::checks::Existing;
+use super::checks::{claimed, duplicate, existing_files, space_needed, writable};
+use super::source::TorrentSource;
+use crate::service::Inner;
+
+/// Longest full path the target system takes without trouble.
+const LONG_PATH: usize = 260;
+
+#[derive(Debug, Clone, thiserror::Error)]
+pub enum TorrentAddError {
+    #[error("torrents are turned off")]
+    Disabled,
+    #[error("the torrent file is too large")]
+    TooLarge,
+    #[error("damaged torrent: {0}")]
+    Damaged(String),
+    #[error("BitTorrent v2-only torrents aren't supported yet")]
+    V2Only,
+    #[error("unsafe file name: {}", .0.path)]
+    UnsafeName(NameProblem),
+    #[error("this torrent is already in the list")]
+    Duplicate(Existing),
+    #[error("another torrent uses {0}")]
+    DestinationClaimed(String),
+    #[error("the folder doesn't exist: {0}")]
+    FolderMissing(String),
+    #[error("the folder can't be written: {0}")]
+    NotWritable(String),
+    #[error("not enough free space")]
+    NoSpace { needed: u64, free: u64 },
+    #[error("{total} files already exist")]
+    ExistingFiles { found: Vec<String>, total: usize },
+    #[error("{0}")]
+    Fetch(String),
+    #[error("{0}")]
+    Lookup(String),
+}
+
+impl From<TorrentError> for TorrentAddError {
+    fn from(e: TorrentError) -> Self {
+        match e {
+            TorrentError::V2Only => Self::V2Only,
+            other => Self::Damaged(other.to_string()),
+        }
+    }
+}
+
+pub struct TorrentPreview {
+    pub meta: Arc<TorrentMeta>,
+    pub magnet: String,
+    pub existing: Option<Existing>,
+    pub warnings: Vec<NameWarning>,
+}
+
+#[allow(clippy::struct_excessive_bools)]
+pub struct AddTorrent {
+    pub source: TorrentSource,
+    /// One per file; empty selects every file.
+    pub priorities: Vec<FilePriority>,
+    pub renamed: BTreeMap<u32, String>,
+    pub root_name: Option<String>,
+    pub layout: ContentLayout,
+    pub storage: StorageTarget,
+    pub queue: Option<String>,
+    pub start: bool,
+    pub top_of_queue: bool,
+    pub use_existing: bool,
+    pub create_folder: bool,
+    pub scheduled_at: Option<i64>,
+    pub origin: TorrentOrigin,
+    pub stop_after: StopCondition,
+}
+
+impl Inner {
+    pub(crate) fn preview_torrent(&self, bytes: &[u8]) -> Result<TorrentPreview, TorrentAddError> {
+        let meta = saganak_torrent::meta::read(bytes, &ReadLimits::default())?;
+        let warnings = names::check(&meta.files, &NameRules::for_this_system()).map_err(TorrentAddError::UnsafeName)?;
+        let existing = duplicate(&self.repo.all(), &self.repo.deleted(), &meta.hash);
+        Ok(TorrentPreview {
+            magnet: magnet::bare(&meta.hash, Some(&meta.name)),
+            meta: Arc::new(meta),
+            existing,
+            warnings,
+        })
+    }
+
+    fn torrent_dir(&self, target: &StorageTarget) -> (StorageTarget, Option<PathBuf>) {
+        let mut target = target.clone();
+        if target.kind == StorageKind::Default
+            && let Some(dir) = self.settings().torrent_dir.filter(|d| !d.trim().is_empty())
+        {
+            target.kind = StorageKind::Path;
+            target.dir_ref = Some(dir);
+        }
+        let dir = self.storage.local_dir(&target);
+        (target, dir)
+    }
+
+    fn running_torrents_left(&self) -> u64 {
+        self.repo
+            .all()
+            .iter()
+            .filter(|d| d.torrent.is_some() && d.status.is_running())
+            .map(|d| d.total_bytes.unwrap_or(0).saturating_sub(d.downloaded_bytes))
+            .sum()
+    }
+
+    fn check_folder(
+        &self,
+        dir: &std::path::Path,
+        add: &AddTorrent,
+        paths: &[Option<saganak_domain::torrent::RelPath>],
+        wanted: &dyn Fn(usize) -> bool,
+        meta: &TorrentMeta,
+    ) -> Result<(), TorrentAddError> {
+        let shown = dir.to_string_lossy().into_owned();
+        if !dir.is_dir() {
+            if !add.create_folder {
+                return Err(TorrentAddError::FolderMissing(shown));
+            }
+            std::fs::create_dir_all(dir).map_err(|_| TorrentAddError::NotWritable(shown.clone()))?;
+        }
+        if let Some(path) = claimed(&self.repo.all(), &shown, paths) {
+            return Err(TorrentAddError::DestinationClaimed(path));
+        }
+        if !writable(dir) {
+            return Err(TorrentAddError::NotWritable(shown));
+        }
+        let selected: u64 = meta
+            .files
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| wanted(*i))
+            .map(|(_, f)| f.size)
+            .sum();
+        let needed = space_needed(selected, self.running_torrents_left());
+        if let Ok(free) = saganak_engine::available_space(dir)
+            && free < needed
+        {
+            return Err(TorrentAddError::NoSpace { needed, free });
+        }
+        if !add.use_existing {
+            let (found, total) = existing_files(dir, paths, wanted);
+            if total > 0 {
+                return Err(TorrentAddError::ExistingFiles { found, total });
+            }
+        }
+        Ok(())
+    }
+
+    fn log_added(&self, saved: &Download, meta: &TorrentMeta, selected: u64, warnings: &[NameWarning]) {
+        for warning in warnings {
+            self.log.say(
+                LogLevel::Warn,
+                LogCategory::Torrent,
+                Some(saved),
+                "log_torrent_bad_name",
+                &[&format!("{warning:?}")],
+                None,
+            );
+        }
+        let count = meta.files.iter().filter(|f| !f.padding).count();
+        self.log.say(
+            LogLevel::Info,
+            LogCategory::Torrent,
+            Some(saved),
+            "log_torrent_added",
+            &[&count, &self.log.bytes(selected)],
+            Some(&magnet::redact(&saved.url)),
+        );
+    }
+
+    pub(crate) async fn add_torrent(self: &Arc<Self>, add: AddTorrent) -> Result<Download, TorrentAddError> {
+        let settings = self.settings();
+        if !settings.torrent_enabled {
+            return Err(TorrentAddError::Disabled);
+        }
+        let bytes = self.torrent_bytes(&add.source).await?;
+        let preview = self.preview_torrent(&bytes)?;
+        if let Some(existing) = preview.existing {
+            return Err(TorrentAddError::Duplicate(existing));
+        }
+        let meta = &preview.meta;
+        let priorities = if add.priorities.len() == meta.files.len() {
+            add.priorities.clone()
+        } else {
+            saganak_domain::torrent::filter::initial_priorities(meta, &settings.torrent_excluded_names)
+        };
+        let spec = TorrentSpec {
+            hash: Some(meta.hash),
+            name: meta.name.clone(),
+            private: meta.private,
+            piece_length: meta.piece_length,
+            pieces: meta.pieces,
+            files: u32::try_from(meta.files.len()).unwrap_or(u32::MAX),
+            root_name: add.root_name.clone(),
+            layout: add.layout,
+            stop_after: add.stop_after,
+            origin: add.origin,
+            comment: meta.comment.clone(),
+            use_existing: add.use_existing,
+            ..TorrentSpec::default()
+        };
+        let paths = layout::paths(meta, &spec, &add.renamed);
+        let wanted = |i: usize| priorities.get(i).is_none_or(|p| *p != FilePriority::Skip);
+        let (storage, dir) = self.torrent_dir(&add.storage);
+        if let Some(dir) = &dir {
+            self.check_folder(dir, &add, &paths, &wanted, meta)?;
+        }
+        let mut warnings = preview.warnings.clone();
+        if let Some(dir) = &dir {
+            warnings.extend(names::long_paths(&dir.to_string_lossy(), &paths, LONG_PATH));
+        }
+        let start = add.start && add.origin != TorrentOrigin::Remote;
+        let selected: u64 = meta
+            .files
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| wanted(*i))
+            .map(|(_, f)| f.size)
+            .sum();
+        let now = now_ms();
+        let root = layout::content_root(meta, &spec).map_or_else(|| meta.name.clone(), |r| r.as_str().to_owned());
+        let mut download = Download::new(magnet::bare(&meta.hash, Some(&meta.name)), root, now);
+        download.mime_type = Some("application/x-bittorrent".into());
+        download.total_bytes = Some(selected);
+        download.storage = storage;
+        download.queue = add.queue.clone().or_else(|| settings.torrent_queue.clone());
+        download.scheduled_at = add.scheduled_at;
+        download.status = match (add.scheduled_at, start) {
+            (Some(_), _) => Status::Scheduled,
+            (None, true) => Status::Queued,
+            (None, false) => Status::Paused,
+        };
+        if add.top_of_queue {
+            let first = self.repo.all().iter().filter_map(|d| d.queue_pos).min().unwrap_or(0);
+            download.queue_pos = Some(first - 1);
+        }
+        download.torrent = Some(spec);
+        let saved = self
+            .repo
+            .insert(vec![download])
+            .pop()
+            .ok_or_else(|| TorrentAddError::Fetch("not saved".into()))?;
+        let hash = meta.hash;
+        let v2 = hash.v2.map(|_| hash.key());
+        let _ = self.db.torrents().put_blob(&hash.key(), v2.as_deref(), &bytes, now);
+        let files = TorrentFiles {
+            priorities,
+            renamed: add.renamed.clone(),
+            done: Vec::new(),
+        };
+        let _ = self.db.torrents().put_files(saved.id, &files);
+        self.log_added(&saved, meta, selected, &warnings);
+        self.pump();
+        Ok(saved)
+    }
+}
+
+impl crate::DownloadService {
+    pub fn torrent_lookup(&self, magnet: &str) -> Result<super::source::LookupHandle, TorrentAddError> {
+        self.inner.torrent_lookup(magnet)
+    }
+
+    pub async fn cancel_torrent_lookup(&self, request: u64) {
+        self.inner.cancel_torrent_lookup(request).await;
+    }
+
+    /// # Errors
+    /// The link failed or didn't give a torrent file.
+    pub async fn fetch_torrent(
+        &self,
+        url: &str,
+        options: &saganak_domain::request::RequestOptions,
+    ) -> Result<Vec<u8>, TorrentAddError> {
+        self.inner.fetch_torrent(url, options).await
+    }
+
+    /// # Errors
+    /// The torrent is damaged or has an unsafe name.
+    pub fn preview_torrent(&self, bytes: &[u8]) -> Result<TorrentPreview, TorrentAddError> {
+        self.inner.preview_torrent(bytes)
+    }
+
+    /// # Errors
+    /// One of the checks failed; nothing was saved.
+    pub async fn add_torrent(&self, add: AddTorrent) -> Result<Download, TorrentAddError> {
+        self.inner.add_torrent(add).await
+    }
+}
