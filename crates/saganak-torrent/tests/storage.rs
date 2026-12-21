@@ -9,7 +9,9 @@ use librqbit::storage::StorageFactoryExt as _;
 use librqbit::{AddTorrent, SessionPersistenceConfig};
 use saganak_domain::torrent::{RelPath, TorrentFiles};
 use saganak_testkit::swarm::Swarm;
-use saganak_torrent::storage::{HandleBudget, PathBackend, SaganakStorageFactory, StorageRegistry, TorrentPlacement};
+use saganak_torrent::storage::{
+    HandleBudget, Parts, PathBackend, SaganakStorageFactory, StorageRegistry, TorrentPlacement,
+};
 
 fn placement(root: &std::path::Path, parts: &std::path::Path, names: &[&str], part_ext: bool) -> TorrentPlacement {
     TorrentPlacement {
@@ -19,7 +21,7 @@ fn placement(root: &std::path::Path, parts: &std::path::Path, names: &[&str], pa
             (0..u32::try_from(names.len()).expect("ok")).collect::<BTreeSet<_>>(),
         )),
         files: Arc::new(Mutex::new(TorrentFiles::default())),
-        parts_dir: parts.to_owned(),
+        parts: Parts::new(parts),
         part_ext,
         preallocate: false,
     }
@@ -124,6 +126,64 @@ async fn new_files_are_sparse_on_windows() {
     done(&h, 20).await;
     let meta = std::fs::metadata(root.path().join("Pack").join("a.bin")).expect("ok");
     assert_ne!(meta.file_attributes() & SPARSE, 0);
+    s.stop().await;
+    swarm.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn unselected_files_stay_out_of_the_folder_until_selected() {
+    let swarm = Swarm::new(&[("a.bin", 20_000), ("b.bin", 20_000)], 1).await;
+    let out = tempfile::tempdir().expect("ok");
+    let state = tempfile::tempdir().expect("ok");
+    let root = tempfile::tempdir().expect("ok");
+    let registry = StorageRegistry::new(HandleBudget::new(8));
+    let parts_dir = root.path().join(".parts");
+    let mut p = placement(root.path(), &parts_dir, &["a.bin", "b.bin"], false);
+    let wanted = Arc::clone(&p.wanted);
+    wanted.write().expect("ok").remove(&0);
+    let backend = Arc::clone(&p.backend);
+    p.parts = Parts::new(&parts_dir);
+    registry.register(swarm.content.info_hash, p);
+    let s = ours(out.path(), state.path(), &registry).await;
+    let h = add(
+        &s,
+        &swarm.content.torrent,
+        librqbit::AddTorrentOptions {
+            only_files: Some(vec![1]),
+            ..from_peer(swarm.seeders[0].addr)
+        },
+    )
+    .await;
+    done(&h, 20).await;
+    assert!(
+        !root.path().join("Pack/a.bin").exists(),
+        "the unselected file is not made"
+    );
+    assert_eq!(
+        std::fs::read(root.path().join("Pack/b.bin")).expect("ok"),
+        swarm.content.bytes_of(1)
+    );
+    assert!(
+        parts_dir.join("0").exists(),
+        "the shared piece went to the parts folder"
+    );
+
+    s.pause(&h).await.expect("ok");
+    let parts = Parts::new(&parts_dir);
+    parts
+        .adopt(0, backend.as_ref(), &RelPath::from_parts(&["Pack", "a.bin"]))
+        .expect("ok");
+    wanted.write().expect("ok").insert(0);
+    s.update_only_files(&h, &[0, 1].into_iter().collect())
+        .await
+        .expect("ok");
+    s.unpause(&h).await.expect("ok");
+    done(&h, 20).await;
+    assert_eq!(
+        std::fs::read(root.path().join("Pack/a.bin")).expect("ok"),
+        swarm.content.bytes_of(0)
+    );
+    assert!(!parts_dir.join("0").exists());
     s.stop().await;
     swarm.stop().await;
 }

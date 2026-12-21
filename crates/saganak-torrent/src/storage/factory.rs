@@ -84,80 +84,61 @@ pub struct SaganakStorage {
     alive: Arc<AtomicBool>,
 }
 
-enum Target {
-    Placed(RelPath, bool),
-    Parts(std::path::PathBuf),
-}
-
 impl SaganakStorage {
-    fn target(&self, file_id: usize) -> Target {
-        let index = u32::try_from(file_id).unwrap_or(u32::MAX);
-        let wanted = self
-            .placement
-            .wanted
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .contains(&index);
-        let path = self.placement.paths.get(file_id).and_then(Option::as_ref);
-        match path {
-            Some(path) if wanted => {
-                let done = self
-                    .placement
-                    .files
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .done
-                    .get(file_id)
-                    .copied()
-                    .unwrap_or_default();
-                let finished = done == FileDone::Done;
-                let path = if self.placement.part_ext && !finished {
-                    RelPath::from_parts(&[format!("{}.part", path.as_str())])
-                } else {
-                    path.clone()
-                };
-                Target::Placed(path, finished)
-            }
-            _ => Target::Parts(self.placement.parts_dir.join(format!("{file_id}.part"))),
+    fn index(file_id: usize) -> u32 {
+        u32::try_from(file_id).unwrap_or(u32::MAX)
+    }
+
+    fn wanted(&self, file_id: usize) -> bool {
+        self.placement.paths.get(file_id).is_some_and(Option::is_some)
+            && self
+                .placement
+                .wanted
+                .read()
+                .unwrap_or_else(PoisonError::into_inner)
+                .contains(&Self::index(file_id))
+    }
+
+    fn check_alive(&self) -> io::Result<()> {
+        if self.alive.load(Ordering::Acquire) {
+            Ok(())
+        } else {
+            Err(io::Error::other("storage was taken"))
         }
     }
 
+    /// The selected file's handle: read-only once it is finished.
     fn handle(&self, file_id: usize, write: bool) -> io::Result<Arc<std::fs::File>> {
-        if !self.alive.load(Ordering::Acquire) {
-            return Err(io::Error::other("storage was taken"));
+        let Some(path) = self.placement.paths.get(file_id).and_then(Option::as_ref) else {
+            return Err(io::Error::other("no such file"));
+        };
+        let done = self
+            .placement
+            .files
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .done
+            .get(file_id)
+            .copied()
+            .unwrap_or_default();
+        let finished = done == FileDone::Done;
+        if finished && write {
+            return Err(io::Error::other("the file is finished"));
         }
-        match self.target(file_id) {
-            Target::Placed(path, finished) => {
-                if finished && write {
-                    return Err(io::Error::other("the file is finished"));
-                }
-                let mode = if finished { OpenMode::Read } else { OpenMode::Create };
-                self.registry.handles.get((self.key, file_id, !finished), || {
-                    let created = !self.placement.backend.exists(&path);
-                    let file = self.placement.backend.open(&path, mode)?;
-                    if created && !self.placement.preallocate {
-                        saganak_engine::mark_sparse(&file);
-                    }
-                    Ok(file)
-                })
+        let path = if self.placement.part_ext && !finished {
+            RelPath::from_parts(&[format!("{}.part", path.as_str())])
+        } else {
+            path.clone()
+        };
+        let mode = if finished { OpenMode::Read } else { OpenMode::Create };
+        self.registry.handles.get((self.key, file_id, !finished), || {
+            let created = !self.placement.backend.exists(&path);
+            let file = self.placement.backend.open(&path, mode)?;
+            if created && !self.placement.preallocate {
+                saganak_engine::mark_sparse(&file);
             }
-            Target::Parts(path) => self.registry.handles.get((self.key, file_id, true), || {
-                if let Some(parent) = path.parent() {
-                    std::fs::create_dir_all(parent)?;
-                }
-                let created = !path.exists();
-                let file = std::fs::OpenOptions::new()
-                    .read(true)
-                    .write(true)
-                    .create(true)
-                    .truncate(false)
-                    .open(&path)?;
-                if created {
-                    saganak_engine::mark_sparse(&file);
-                }
-                Ok(file)
-            }),
-        }
+            Ok(file)
+        })
     }
 }
 
@@ -167,21 +148,28 @@ impl TorrentStorage for SaganakStorage {
     }
 
     fn pread_exact(&self, file_id: usize, offset: u64, buf: &mut [u8]) -> anyhow::Result<()> {
-        let file = self.handle(file_id, false)?;
-        saganak_engine::read_exact_at(&file, buf, offset)?;
+        self.check_alive()?;
+        if self.wanted(file_id) {
+            saganak_engine::read_exact_at(&*self.handle(file_id, false)?, buf, offset)?;
+        } else {
+            self.placement.parts.read(Self::index(file_id), offset, buf);
+        }
         Ok(())
     }
 
     fn pwrite_all(&self, file_id: usize, offset: u64, buf: &[u8]) -> anyhow::Result<()> {
-        let file = self.handle(file_id, true)?;
-        saganak_engine::write_all_at(&file, buf, offset)?;
+        self.check_alive()?;
+        if self.wanted(file_id) {
+            saganak_engine::write_all_at(&*self.handle(file_id, true)?, buf, offset)?;
+        } else {
+            self.placement.parts.write(Self::index(file_id), offset, buf)?;
+        }
         Ok(())
     }
 
     fn pwrite_all_vectored(&self, file_id: usize, offset: u64, bufs: [IoSlice<'_>; 2]) -> anyhow::Result<usize> {
-        let file = self.handle(file_id, true)?;
-        saganak_engine::write_all_at(&file, &bufs[0], offset)?;
-        saganak_engine::write_all_at(&file, &bufs[1], offset + bufs[0].len() as u64)?;
+        self.pwrite_all(file_id, offset, &bufs[0])?;
+        self.pwrite_all(file_id, offset + bufs[0].len() as u64, &bufs[1])?;
         Ok(bufs[0].len() + bufs[1].len())
     }
 
@@ -195,16 +183,10 @@ impl TorrentStorage for SaganakStorage {
     }
 
     fn ensure_file_length(&self, file_id: usize, length: u64) -> anyhow::Result<()> {
-        let index = u32::try_from(file_id).unwrap_or(u32::MAX);
-        if !self
-            .placement
-            .wanted
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .contains(&index)
-        {
+        if !self.wanted(file_id) {
             return Ok(());
         }
+        self.check_alive()?;
         let file = self.handle(file_id, true)?;
         if file.metadata()?.len() < length {
             file.set_len(length)?;
