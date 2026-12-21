@@ -243,3 +243,4 @@ log_torrent_no_space = The disk is full; the torrent waits for free space
 log_torrent_name_taken = A file with this name already exists: { $a1 }
 log_unknown_status = Unknown status "{ $a1 }" read as Paused
 log_torrent_unclean_exit = Sağanak didn't close properly. Torrents that were running may have unsaved pieces
+log_torrent_disk_gone = The download folder is gone; the torrent waits for it to come back

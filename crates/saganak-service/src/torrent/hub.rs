@@ -156,11 +156,12 @@ impl Inner {
             watch_snapshots(Arc::downgrade(self), engine.snapshots());
             announce_changes(Arc::downgrade(self));
             save_counters(Arc::downgrade(self));
+            super::disk::watch_disks(Arc::downgrade(self));
             engine
         })
     }
 
-    fn on_snapshots(&self, snaps: &Snapshots) {
+    fn on_snapshots(self: &Arc<Self>, snaps: &Snapshots) {
         for (key, delta, speed) in traffic::deltas(&mut lock(&self.torrent.traffic), snaps) {
             if self.torrent.id_of(&key).is_some() {
                 self.stats.add_bytes(traffic::DOMAIN_URL, delta, speed);
@@ -186,7 +187,7 @@ impl Inner {
     }
 
     /// What the storage noticed since the last look: files we made, finished files and disk trouble.
-    fn take_storage_notes(&self) {
+    fn take_storage_notes(self: &Arc<Self>) {
         use saganak_domain::log::{LogCategory, LogLevel};
         use saganak_torrent::storage::StorageNote;
         let mut receipts: HashMap<DownloadId, Vec<saganak_domain::torrent::FileReceipt>> = HashMap::new();
@@ -197,16 +198,8 @@ impl Inner {
             match note {
                 StorageNote::Created(r) => receipts.entry(id).or_default().push(r),
                 StorageNote::Done(_) => finished.push(id),
-                StorageNote::NoSpace => {
-                    self.log.say(
-                        LogLevel::Warn,
-                        LogCategory::Storage,
-                        d.as_ref(),
-                        "log_torrent_no_space",
-                        &[],
-                        None,
-                    );
-                }
+                StorageNote::NoSpace => self.hold_torrent(id, saganak_domain::torrent::WaitReason::DiskAlmostFull),
+                StorageNote::Gone => self.hold_torrent(id, saganak_domain::torrent::WaitReason::DiskGone),
                 StorageNote::NameTaken(i) => {
                     self.log.say(
                         LogLevel::Warn,
@@ -227,7 +220,7 @@ impl Inner {
                         Some(&error),
                     );
                 }
-                StorageNote::NamePending(_) | StorageNote::Gone => {}
+                StorageNote::NamePending(_) => {}
             }
         }
         for (id, list) in receipts {

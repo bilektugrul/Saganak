@@ -3,6 +3,7 @@
 mod add;
 mod checks;
 mod coalesce;
+mod disk;
 mod hub;
 mod lifecycle;
 mod live;
