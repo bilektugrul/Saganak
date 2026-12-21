@@ -149,7 +149,7 @@ async fn downloads_pauses_and_resumes_after_a_restart() {
     let server = TestServer::start(
         data.clone(),
         Config {
-            chunk_delay: Duration::from_millis(3),
+            chunk_delay: Duration::from_millis(100),
             ..Config::default()
         },
     )
@@ -1528,7 +1528,7 @@ async fn deleted_downloads_never_start_or_count() {
     let server = TestServer::start(
         sample_data(3_000_000),
         Config {
-            chunk_delay: Duration::from_millis(5),
+            chunk_delay: Duration::from_millis(100),
             ..Config::default()
         },
     )

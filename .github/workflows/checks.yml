@@ -55,7 +55,7 @@ jobs:
         run: echo 'LIBCLANG_PATH=C:\Program Files\LLVM\bin' >> "$GITHUB_ENV"
       - name: Test
         shell: bash
-        run: cargo test --workspace
+        run: cargo test --workspace --no-fail-fast
 
   android-check:
     runs-on: ubuntu-22.04
