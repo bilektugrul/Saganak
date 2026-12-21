@@ -136,6 +136,8 @@
     <string name="error_system_timeout">The system ended the background time limit</string>
     <string name="error_background">The system did not allow starting in the background</string>
     <string name="error_unknown">Unexpected error</string>
+    <string name="error_missing_files">The torrent\'s files are no longer where they were saved</string>
+    <string name="error_torrent">Torrent error</string>
 
     <string name="detail_title">Details</string>
     <string name="detail_missing">Download not found.</string>
@@ -497,6 +499,7 @@
     <string name="log_cat_network">Network</string>
     <string name="log_cat_storage">Storage</string>
     <string name="log_cat_system">System</string>
+    <string name="log_cat_torrent">Torrent</string>
     <string name="log_multi">multi-connection supported</string>
     <string name="log_single_range">single connection: no Range support</string>
     <string name="log_single_size">single connection: size unknown</string>
@@ -562,6 +565,10 @@
     <string name="log_stream_review">%1$d segments failed; merging waits for your approval in Stream Manager</string>
     <string name="log_stream_skipped">%1$d failed segments (%2$s) were skipped while merging</string>
     <string name="status_review">Needs review</string>
+    <string name="status_metadata">Getting file list</string>
+    <string name="status_checking">Checking</string>
+    <string name="status_seeding">Sharing</string>
+    <string name="status_moving">Moving</string>
     <string name="notif_review">%1$d segments failed. Review them and approve merging.</string>
     <string name="stream_title">Stream manager</string>
     <string name="stream_video">Video</string>

@@ -390,6 +390,7 @@ private fun categoryLabel(c: LogCategory) = when (c) {
     LogCategory.NETWORK -> Res.string.log_cat_network
     LogCategory.STORAGE -> Res.string.log_cat_storage
     LogCategory.SYSTEM -> Res.string.log_cat_system
+    LogCategory.TORRENT -> Res.string.log_cat_torrent
 }
 
 private fun dayStart(time: Long): Long = java.util.Calendar.getInstance().apply {

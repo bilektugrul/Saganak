@@ -3,7 +3,7 @@ package dev.saganak.data
 
 enum class LogLevel { DEBUG, INFO, WARN, ERROR }
 
-enum class LogCategory { QUEUE, PROBE, CONNECTION, HTTP, NETWORK, STORAGE, SYSTEM }
+enum class LogCategory { QUEUE, PROBE, CONNECTION, HTTP, NETWORK, STORAGE, SYSTEM, TORRENT }
 
 data class LogEntry(
     val id: Long,

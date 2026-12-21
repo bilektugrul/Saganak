@@ -18,6 +18,7 @@ text_enum! {
         Network = "NETWORK",
         Storage = "STORAGE",
         System = "SYSTEM",
+        Torrent = "TORRENT",
     }
 }
 

@@ -486,7 +486,7 @@ impl Presenter {
                     progress,
                     active: count(Status::can_pause),
                     paused: count(|st| st == Status::Paused),
-                    done: count(|st| st == Status::Completed),
+                    done: count(|st| matches!(st, Status::Completed | Status::Seeding)),
                     failed: count(|st| matches!(st, Status::Failed | Status::Review)),
                     deleted,
                 }

@@ -869,6 +869,22 @@ msgid "Needs review"
 msgstr "Kontrol bekliyor"
 
 msgctxt "Labels"
+msgid "Getting file list"
+msgstr "Dosya listesi alınıyor"
+
+msgctxt "Labels"
+msgid "Checking"
+msgstr "Denetleniyor"
+
+msgctxt "Labels"
+msgid "Sharing"
+msgstr "Paylaşılıyor"
+
+msgctxt "Labels"
+msgid "Moving"
+msgstr "Taşınıyor"
+
+msgctxt "Labels"
 msgid "Network error; retry limit reached"
 msgstr "Ağ hatası; yeniden deneme sınırı aşıldı"
 
@@ -919,6 +935,14 @@ msgstr "Sistem arka plan süresini doldurdu"
 msgctxt "Labels"
 msgid "Unexpected error"
 msgstr "Beklenmeyen hata"
+
+msgctxt "Labels"
+msgid "The torrent's files are no longer where they were saved"
+msgstr "Torrentin dosyaları kaydedildikleri yerde değil"
+
+msgctxt "Labels"
+msgid "Torrent error"
+msgstr "Torrent hatası"
 
 msgctxt "Labels"
 msgid "Verifying"

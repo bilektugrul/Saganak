@@ -12,17 +12,21 @@ enum class DownloadStatus {
     QUEUED, SCHEDULED, CONNECTING, DOWNLOADING, WAITING_NETWORK, VERIFYING, MERGING, PAUSED, COMPLETED, FAILED,
 
     /** The stream has segments that couldn't be downloaded; the user should check and approve merging. */
-    REVIEW;
+    REVIEW,
+    METADATA, CHECKING, SEEDING, MOVING;
 
-    val isRunning: Boolean get() = this == CONNECTING || this == DOWNLOADING || this == WAITING_NETWORK || this == VERIFYING || this == MERGING
+    val isRunning: Boolean
+        get() = this == CONNECTING || this == DOWNLOADING || this == WAITING_NETWORK || this == VERIFYING ||
+            this == MERGING || this == METADATA || this == CHECKING || this == MOVING
     val isPending: Boolean get() = this == QUEUED || this == SCHEDULED
+    val isSeeding: Boolean get() = this == SEEDING
     val canResume: Boolean get() = this == PAUSED || this == FAILED || this == REVIEW
-    val canPause: Boolean get() = isRunning || isPending
+    val canPause: Boolean get() = isRunning || isPending || isSeeding
 }
 
 enum class ErrorKind {
     NETWORK, LINK_EXPIRED, HTTP, FILE_CHANGED, RESUME_UNSUPPORTED, STORAGE, CHECKSUM_MISMATCH,
-    SYSTEM_TIMEOUT, BACKGROUND_RESTRICTED, CHALLENGE, UNKNOWN,
+    SYSTEM_TIMEOUT, BACKGROUND_RESTRICTED, CHALLENGE, MISSING_FILES, TORRENT, UNKNOWN,
 }
 
 enum class StorageKind { DEFAULT, PATH, SAF, VAULT }

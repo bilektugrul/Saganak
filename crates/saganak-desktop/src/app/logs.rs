@@ -50,6 +50,7 @@ const fn category_code(c: LogCategory) -> i32 {
         LogCategory::Network => 4,
         LogCategory::Storage => 5,
         LogCategory::System => 6,
+        LogCategory::Torrent => 7,
     }
 }
 

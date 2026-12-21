@@ -102,8 +102,8 @@ class MainViewModel(
             .filter {
                 when (f.status) {
                     StatusFilter.ALL, StatusFilter.DELETED -> true
-                    StatusFilter.ACTIVE -> it.status.isRunning || it.status.isPending
-                    StatusFilter.COMPLETED -> it.status == DownloadStatus.COMPLETED
+                    StatusFilter.ACTIVE -> it.status.isRunning || it.status.isPending || it.status.isSeeding
+                    StatusFilter.COMPLETED -> it.status == DownloadStatus.COMPLETED || it.status == DownloadStatus.SEEDING
                     StatusFilter.PAUSED -> it.status == DownloadStatus.PAUSED
                     StatusFilter.FAILED -> it.status == DownloadStatus.FAILED
                 }

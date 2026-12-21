@@ -143,6 +143,8 @@
     <string name="error_system_timeout">Sistem arka plan süresini doldurdu</string>
     <string name="error_background">Sistem arka planda başlatmaya izin vermedi</string>
     <string name="error_unknown">Beklenmeyen hata</string>
+    <string name="error_missing_files">Torrentin dosyaları kaydedildikleri yerde değil</string>
+    <string name="error_torrent">Torrent hatası</string>
 
     <!-- Detay -->
     <string name="detail_title">Ayrıntılar</string>
@@ -508,6 +510,7 @@
     <string name="log_cat_network">Ağ</string>
     <string name="log_cat_storage">Depolama</string>
     <string name="log_cat_system">Sistem</string>
+    <string name="log_cat_torrent">Torrent</string>
     <string name="log_multi">çok bağlantı destekleniyor</string>
     <string name="log_single_range">tek bağlantı: sunucu Range desteklemiyor</string>
     <string name="log_single_size">tek bağlantı: boyut bilinmiyor</string>
@@ -573,6 +576,10 @@
     <string name="log_stream_review">%1$d parça inemedi; birleştirme için Akış Yönetimi'nde onayınız bekleniyor</string>
     <string name="log_stream_skipped">İnemeyen %1$d parça (%2$s) atlanarak birleştirildi</string>
     <string name="status_review">Kontrol bekliyor</string>
+    <string name="status_metadata">Dosya listesi alınıyor</string>
+    <string name="status_checking">Denetleniyor</string>
+    <string name="status_seeding">Paylaşılıyor</string>
+    <string name="status_moving">Taşınıyor</string>
     <string name="notif_review">%1$d parça inemedi. Kontrol edip birleştirmeyi onaylayın.</string>
     <string name="stream_title">Akış Yönetimi</string>
     <string name="stream_video">Görüntü</string>

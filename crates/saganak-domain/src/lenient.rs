@@ -48,7 +48,7 @@ mod tests {
 
     #[test]
     fn unknown_names_are_skipped_or_defaulted() {
-        let p: Probe = serde_json::from_str(r#"{"columns":["SIZE","UPLOAD"],"theme":"NEON"}"#).expect("it reads");
+        let p: Probe = serde_json::from_str(r#"{"columns":["SIZE","GLOW"],"theme":"NEON"}"#).expect("it reads");
         assert_eq!(p.columns, vec![ListColumn::Size]);
         assert_eq!(p.theme, ThemeMode::System);
     }

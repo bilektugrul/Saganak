@@ -37,8 +37,8 @@ impl StatusFilter {
     fn matches(self, status: Status) -> bool {
         match self {
             Self::All | Self::Deleted => true,
-            Self::Active => status.is_running() || status.is_pending(),
-            Self::Completed => status == Status::Completed,
+            Self::Active => status.is_running() || status.is_pending() || status.is_seeding(),
+            Self::Completed => matches!(status, Status::Completed | Status::Seeding),
             Self::Paused => status == Status::Paused,
             Self::Failed => status == Status::Failed,
         }
@@ -197,6 +197,10 @@ pub const fn status_index(s: Status) -> i32 {
         Status::Completed => 8,
         Status::Failed => 9,
         Status::Review => 10,
+        Status::Metadata => 11,
+        Status::Checking => 12,
+        Status::Seeding => 13,
+        Status::Moving => 14,
     }
 }
 
@@ -213,6 +217,8 @@ pub const fn error_index(kind: ErrorKind) -> i32 {
         ErrorKind::SystemTimeout => 8,
         ErrorKind::BackgroundRestricted => 9,
         ErrorKind::Unknown => 10,
+        ErrorKind::MissingFiles => 11,
+        ErrorKind::Torrent => 12,
     }
 }
 
@@ -382,6 +388,30 @@ mod tests {
         d.status = status;
         d.total_bytes = Some(total);
         d
+    }
+
+    #[test]
+    fn sharing_torrents_are_active_and_completed() {
+        let table = [
+            (Status::Seeding, [true, true, true, false, false]),
+            (Status::Metadata, [true, true, false, false, false]),
+            (Status::Checking, [true, true, false, false, false]),
+            (Status::Moving, [true, true, false, false, false]),
+            (Status::Completed, [true, false, true, false, false]),
+            (Status::Paused, [true, false, false, true, false]),
+        ];
+        let filters = [
+            StatusFilter::All,
+            StatusFilter::Active,
+            StatusFilter::Completed,
+            StatusFilter::Paused,
+            StatusFilter::Failed,
+        ];
+        for (status, expected) in table {
+            for (filter, want) in filters.iter().zip(expected) {
+                assert_eq!(filter.matches(status), want, "{status:?} in {filter:?}");
+            }
+        }
     }
 
     #[test]

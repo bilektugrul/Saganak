@@ -29,6 +29,14 @@ text_enum! {
         Failed = "FAILED",
         /// A stream has segments that could not be downloaded; the user checks them and approves merging.
         Review = "REVIEW",
+        /// A magnet link is being turned into a torrent's file list.
+        Metadata = "METADATA",
+        /// A torrent's files on disk are being checked against its hashes.
+        Checking = "CHECKING",
+        /// A finished torrent is shared with others.
+        Seeding = "SEEDING",
+        /// A torrent's files are being moved to another folder.
+        Moving = "MOVING",
     }
 }
 
@@ -36,8 +44,19 @@ impl Status {
     pub const fn is_running(self) -> bool {
         matches!(
             self,
-            Self::Connecting | Self::Downloading | Self::WaitingNetwork | Self::Verifying | Self::Merging
+            Self::Connecting
+                | Self::Downloading
+                | Self::WaitingNetwork
+                | Self::Verifying
+                | Self::Merging
+                | Self::Metadata
+                | Self::Checking
+                | Self::Moving
         )
+    }
+
+    pub const fn is_seeding(self) -> bool {
+        matches!(self, Self::Seeding)
     }
 
     pub const fn is_pending(self) -> bool {
@@ -49,7 +68,7 @@ impl Status {
     }
 
     pub const fn can_pause(self) -> bool {
-        self.is_running() || self.is_pending()
+        self.is_running() || self.is_pending() || self.is_seeding()
     }
 }
 
@@ -65,6 +84,10 @@ text_enum! {
         SystemTimeout = "SYSTEM_TIMEOUT",
         BackgroundRestricted = "BACKGROUND_RESTRICTED",
         Challenge = "CHALLENGE",
+        /// A torrent's files are no longer where they were saved.
+        MissingFiles = "MISSING_FILES",
+        /// The torrent itself is damaged or the torrent engine failed.
+        Torrent = "TORRENT",
         Unknown = "UNKNOWN",
     }
 }
@@ -300,6 +323,23 @@ mod tests {
     use std::collections::BTreeSet;
 
     use super::*;
+
+    #[test]
+    fn torrent_status_groups() {
+        assert!(Status::Metadata.is_running());
+        assert!(Status::Checking.is_running());
+        assert!(Status::Moving.is_running());
+        assert!(!Status::Seeding.is_running());
+        assert!(Status::Seeding.can_pause());
+        assert!(Status::Seeding.is_seeding());
+        assert!(!Status::Seeding.can_resume());
+        for s in Status::ALL {
+            assert_eq!(s.as_str().parse::<Status>().ok(), Some(*s));
+        }
+        for k in ErrorKind::ALL {
+            assert_eq!(k.as_str().parse::<ErrorKind>().ok(), Some(*k));
+        }
+    }
 
     #[test]
     fn recognises_fresh_links_for_the_same_file() {

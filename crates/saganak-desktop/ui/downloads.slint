@@ -47,7 +47,20 @@ export global Labels {
         if (s == 7) { return @tr("Paused"); }
         if (s == 8) { return @tr("Completed"); }
         if (s == 9) { return @tr("Failed"); }
+        if (s == 11) { return @tr("Getting file list"); }
+        if (s == 12) { return @tr("Checking"); }
+        if (s == 13) { return @tr("Sharing"); }
+        if (s == 14) { return @tr("Moving"); }
         return @tr("Needs review");
+    }
+
+    // Connecting, downloading, waiting, verifying, merging, getting a file list, checking or moving.
+    pure public function is-running(s: int) -> bool {
+        return (s >= 2 && s <= 6) || s == 11 || s == 12 || s == 14;
+    }
+
+    pure public function can-pause(s: int) -> bool {
+        return s <= 6 || (s >= 11 && s <= 14);
     }
 
     pure public function error(e: int) -> string {
@@ -61,6 +74,8 @@ export global Labels {
         if (e == 7) { return @tr("Checksum mismatch; the file may be corrupt"); }
         if (e == 8) { return @tr("The system ended the background time limit"); }
         if (e == 9) { return @tr("The system did not allow starting in the background"); }
+        if (e == 11) { return @tr("The torrent's files are no longer where they were saved"); }
+        if (e == 12) { return @tr("Torrent error"); }
         return @tr("Unexpected error");
     }
 
@@ -260,8 +275,8 @@ component DownloadCard inherits Rectangle {
     callback context-menu(length, length);
     property <bool> compact: Theme.compact;
     property <bool> finished: root.item.status == S.completed;
-    property <bool> running: root.item.status >= 2 && root.item.status <= 6;
-    property <bool> can-pause: root.item.status <= 6;
+    property <bool> running: Labels.is-running(root.item.status);
+    property <bool> can-pause: Labels.can-pause(root.item.status);
     property <bool> gone: root.item.deleted != "";
     property <string> gone-state: (root.finished ? Labels.status(S.completed) : @tr("Unfinished"))
         + (root.item.file-kept ? " · " + @tr("file kept") : "");

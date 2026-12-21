@@ -49,6 +49,8 @@ const fn error_key(kind: ErrorKind) -> &'static str {
         ErrorKind::ChecksumMismatch => "error_checksum",
         ErrorKind::SystemTimeout => "error_system_timeout",
         ErrorKind::BackgroundRestricted => "error_background",
+        ErrorKind::MissingFiles => "error_missing_files",
+        ErrorKind::Torrent => "error_torrent",
         ErrorKind::Unknown => "error_unknown",
     }
 }
@@ -59,6 +61,7 @@ const fn category_of(kind: ErrorKind) -> LogCategory {
         ErrorKind::Http | ErrorKind::LinkExpired | ErrorKind::Challenge => LogCategory::Http,
         ErrorKind::Storage | ErrorKind::ChecksumMismatch => LogCategory::Storage,
         ErrorKind::SystemTimeout | ErrorKind::BackgroundRestricted => LogCategory::System,
+        ErrorKind::MissingFiles | ErrorKind::Torrent => LogCategory::Torrent,
         ErrorKind::FileChanged | ErrorKind::ResumeUnsupported | ErrorKind::Unknown => LogCategory::Connection,
     }
 }
@@ -255,6 +258,8 @@ impl Inner {
                     DownloadError::FileChanged(_) => ErrorKind::FileChanged,
                     DownloadError::ResumeUnsupported(_) => ErrorKind::ResumeUnsupported,
                     DownloadError::Storage(_) => ErrorKind::Storage,
+                    DownloadError::Torrent(_) => ErrorKind::Torrent,
+                    DownloadError::MissingFiles(_) => ErrorKind::MissingFiles,
                     DownloadError::Network { .. } | DownloadError::Unknown(_) => ErrorKind::Unknown,
                 };
                 self.fail(Some(run), &d, kind, Some(&error.to_string()));

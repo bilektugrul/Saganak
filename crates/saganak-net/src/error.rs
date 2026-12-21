@@ -41,6 +41,12 @@ pub enum DownloadError {
     /// Writing to disk failed (no space, no permission, …).
     #[error("{0}")]
     Storage(String),
+    /// The torrent is damaged or the torrent engine failed.
+    #[error("{0}")]
+    Torrent(String),
+    /// A torrent's files are no longer where they were saved.
+    #[error("{0}")]
+    MissingFiles(String),
     #[error("{0}")]
     Unknown(String),
 }
@@ -87,6 +93,8 @@ impl DownloadError {
             Self::FileChanged(_) => ErrorKind::FileChanged,
             Self::ResumeUnsupported(_) => ErrorKind::ResumeUnsupported,
             Self::Storage(_) => ErrorKind::Storage,
+            Self::Torrent(_) => ErrorKind::Torrent,
+            Self::MissingFiles(_) => ErrorKind::MissingFiles,
             Self::Unknown(_) => ErrorKind::Unknown,
         }
     }

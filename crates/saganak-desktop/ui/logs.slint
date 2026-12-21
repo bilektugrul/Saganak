@@ -66,6 +66,7 @@ export component LogEntryItem inherits Rectangle {
         if (c == 3) { return "HTTP"; }
         if (c == 4) { return @tr("Network"); }
         if (c == 5) { return @tr("Storage"); }
+        if (c == 7) { return "Torrent"; }
         return @tr("System");
     }
     height: root.item.header ? 40px : body.preferred-height + 1px;

@@ -26,5 +26,7 @@ fun errorText(kind: ErrorKind?): StringResource = when (kind) {
     ErrorKind.CHECKSUM_MISMATCH -> Res.string.error_checksum
     ErrorKind.SYSTEM_TIMEOUT -> Res.string.error_system_timeout
     ErrorKind.BACKGROUND_RESTRICTED -> Res.string.error_background
+    ErrorKind.MISSING_FILES -> Res.string.error_missing_files
+    ErrorKind.TORRENT -> Res.string.error_torrent
     ErrorKind.UNKNOWN, null -> Res.string.error_unknown
 }
