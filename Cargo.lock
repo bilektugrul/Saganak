@@ -6993,6 +6993,13 @@ dependencies = [
 name = "saganak-testkit"
 version = "0.6.0"
 dependencies = [
+ "anyhow",
+ "aws-lc-sys",
+ "librqbit",
+ "librqbit-core",
+ "librqbit-sha1-wrapper",
+ "sha1",
+ "tempfile",
  "tokio",
 ]
 

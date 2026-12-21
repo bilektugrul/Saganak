@@ -1,0 +1,61 @@
+//! A local torrent swarm for tests: a tracker, seeders and content with known bytes. Nothing leaves 127.0.0.1.
+
+#[cfg(windows)]
+use aws_lc_sys as _;
+use librqbit_core as _;
+use librqbit_sha1_wrapper as _;
+
+mod bencode;
+mod content;
+mod seeder;
+mod tracker;
+
+pub use content::{Content, NAME, file_bytes, hex, make_content};
+pub use seeder::{Seeder, SeederOptions, local_session};
+pub use tracker::{Announce, Tracker};
+
+/// The piece size test torrents use unless a test picks another.
+pub const PIECE: u32 = 16 * 1024;
+
+pub struct Swarm {
+    pub tracker: Tracker,
+    pub seeders: Vec<Seeder>,
+    pub content: Content,
+}
+
+impl Swarm {
+    /// Content with these files, a tracker that knows the seeders, and `seeders` sessions seeding it.
+    pub async fn new(files: &[(&str, u64)], seeders: usize) -> Self {
+        Self::with(files, seeders, SeederOptions::default()).await
+    }
+
+    pub async fn with(files: &[(&str, u64)], seeders: usize, opts: SeederOptions) -> Self {
+        let tracker = Tracker::start().await;
+        let content = make_content(files, PIECE, &[tracker.url()]);
+        let mut started = Vec::with_capacity(seeders);
+        for _ in 0..seeders {
+            let seeder = Seeder::start(&content, opts).await;
+            tracker.add_peer(content.info_hash, seeder.addr);
+            started.push(seeder);
+        }
+        Self {
+            tracker,
+            seeders: started,
+            content,
+        }
+    }
+
+    pub fn magnet(&self) -> String {
+        format!(
+            "magnet:?xt=urn:btih:{}&tr={}",
+            hex(&self.content.info_hash),
+            self.tracker.url()
+        )
+    }
+
+    pub async fn stop(self) {
+        for s in self.seeders {
+            s.stop().await;
+        }
+    }
+}

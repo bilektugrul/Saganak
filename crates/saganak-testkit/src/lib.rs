@@ -13,6 +13,7 @@ use tokio::task::JoinHandle;
 
 mod files;
 mod ftp;
+pub mod swarm;
 
 pub use files::{FileServer, Reply};
 pub use ftp::FtpServer;

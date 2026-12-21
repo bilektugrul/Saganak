@@ -1,6 +1,6 @@
 [package]
 name = "saganak-testkit"
-description = "A local HTTP server with injectable faults, for tests."
+description = "Local HTTP, FTP and BitTorrent servers with injectable faults, for tests."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,3 +12,12 @@ workspace = true
 
 [dependencies]
 tokio.workspace = true
+librqbit.workspace = true
+anyhow.workspace = true
+sha1.workspace = true
+tempfile.workspace = true
+librqbit-core.workspace = true
+librqbit-sha1-wrapper.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+aws-lc-sys.workspace = true
