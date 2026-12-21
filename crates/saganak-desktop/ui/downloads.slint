@@ -1,7 +1,7 @@
 import { ListView, LineEdit } from "std-widgets.slint";
 import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, IconButton, SearchField, FilterChip, Pill, LinearProgress, SegmentMap, SegmentBar, ContextMenu, MenuEntry, Card, Button, ButtonKind } from "components.slint";
+import { Icon, IconButton, KeyFocus, SearchField, FilterChip, Pill, LinearProgress, SegmentMap, SegmentBar, ContextMenu, MenuEntry, Card, Button, ButtonKind } from "components.slint";
 
 export struct DownloadRow {
     id: int,
@@ -159,6 +159,10 @@ component FilterItem inherits Rectangle {
             vertical-alignment: center;
             overflow: elide;
         }
+    }
+    KeyFocus {
+        radius: root.border-radius;
+        pressed => { root.clicked(); }
     }
     touch := TouchArea {
         mouse-cursor: pointer;
@@ -533,6 +537,8 @@ export component DownloadsPane inherits Rectangle {
     callback update-later();
     in-out property <bool> searching;
     in-out property <string> query;
+    /// The last Tab went backwards, so the list starts from its last row when it gets the focus.
+    in property <bool> tab-back;
     callback open-detail(int);
     callback toggle-select(int);
     callback row-clicked(int, /* ctrl */ bool, /* shift */ bool);
@@ -700,44 +706,6 @@ export component DownloadsPane inherits Rectangle {
                 }
             }
         }
-        if root.clipboard-url != "": Rectangle {
-            height: 72px;
-            Rectangle {
-                x: 12px;
-                y: 4px;
-                width: parent.width - 24px;
-                height: parent.height - 8px;
-                border-radius: Theme.radius-medium;
-                background: Theme.tertiary-container;
-                HorizontalLayout {
-                    padding-left: 16px;
-                    padding-right: 8px;
-                    spacing: 12px;
-                    Icon {
-                        y: (parent.height - self.height) / 2;
-                        source: Icons.content-paste;
-                        colorize: Theme.on-tertiary-container;
-                    }
-                    VerticalLayout {
-                        alignment: center;
-                        Text {
-                            text: @tr("There is a link on the clipboard");
-                            color: Theme.on-tertiary-container;
-                            font-size: Type.label-large;
-                            font-weight: Type.medium;
-                        }
-                        Text {
-                            text: root.clipboard-url;
-                            color: Theme.on-tertiary-container;
-                            font-size: Type.body-small;
-                            overflow: elide;
-                        }
-                    }
-                    Button { y: 12px; text: @tr("Ignore"); clicked => { root.clipboard-ignore(); } }
-                    Button { y: 12px; text: @tr("Download"); clicked => { root.clipboard-download(); } }
-                }
-            }
-        }
         HorizontalLayout {
             vertical-stretch: 1;
             if root.wide: FilterSidebar {
@@ -806,35 +774,6 @@ export component DownloadsPane inherits Rectangle {
                         clicked => { root.empty-deleted(); }
                     }
                 }
-                if root.rows.length == 0: VerticalLayout {
-                    vertical-stretch: 1;
-                    alignment: center;
-                    padding: 32px;
-                    spacing: 4px;
-                    Icon {
-                        x: (parent.width - self.width) / 2;
-                        size: 72px;
-                        source: root.status-filter == 5 ? Icons.delete-o : Icons.cloud-download-o;
-                        colorize: Theme.primary;
-                    }
-                    Rectangle { height: 12px; }
-                    Text {
-                        text: root.status-filter == 5 ? @tr("Nothing deleted") : @tr("No downloads yet");
-                        horizontal-alignment: center;
-                        color: Theme.on-surface;
-                        font-size: Type.title-medium;
-                        font-weight: Type.medium;
-                    }
-                    Text {
-                        text: root.status-filter != 5 ? @tr("Add a link, or choose “Open with Sağanak” in your browser.")
-                            : root.keep-deleted ? @tr("Downloads whose record you delete appear here until you restore them or delete them for good.")
-                            : @tr("Deleted downloads aren't kept. Turn it on in Settings › Deleting.");
-                        horizontal-alignment: center;
-                        wrap: word-wrap;
-                        color: Theme.on-surface-variant;
-                        font-size: Type.body-medium;
-                    }
-                }
                 if Theme.compact && root.rows.length > 0: Rectangle {
                     height: 28px;
                     HorizontalLayout {
@@ -882,6 +821,87 @@ export component DownloadsPane inherits Rectangle {
                         background: Theme.outline-variant.with-alpha(0.5);
                     }
                 }
+                // Shaped like a download card, above the first one.
+                if root.clipboard-url != "": HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    padding-top: 8px;
+                    padding-bottom: Theme.compact ? 0 : 2px;
+                    Rectangle {
+                        height: clip-row.preferred-height;
+                        border-radius: Theme.radius-large;
+                        background: Theme.tertiary-container;
+                        clip-row := HorizontalLayout {
+                            padding-left: 14px;
+                            padding-right: 14px;
+                            padding-top: Theme.compact ? 8px : 14px;
+                            padding-bottom: Theme.compact ? 8px : 14px;
+                            spacing: 12px;
+                            Rectangle {
+                                width: Theme.compact ? 34px : 42px;
+                                height: self.width;
+                                y: (parent.height - self.height) / 2;
+                                border-radius: self.width / 2;
+                                background: Theme.on-tertiary-container.with-alpha(0.12);
+                                Icon {
+                                    size: Theme.compact ? 18px : 22px;
+                                    source: Icons.content-paste;
+                                    colorize: Theme.on-tertiary-container;
+                                }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 2px;
+                                min-width: 120px;
+                                horizontal-stretch: 1;
+                                Text {
+                                    text: @tr("There is a link on the clipboard");
+                                    color: Theme.on-tertiary-container;
+                                    font-size: Theme.compact ? Type.body-medium : Type.title-small;
+                                    font-weight: Theme.compact ? 400 : Type.medium;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    text: root.clipboard-url;
+                                    color: Theme.on-tertiary-container;
+                                    font-size: Type.body-small;
+                                    overflow: elide;
+                                }
+                            }
+                            Button { y: (parent.height - self.height) / 2; text: @tr("Ignore"); clicked => { root.clipboard-ignore(); } }
+                            Button { y: (parent.height - self.height) / 2; text: @tr("Download"); clicked => { root.clipboard-download(); } }
+                        }
+                    }
+                }
+                if root.rows.length == 0: VerticalLayout {
+                    vertical-stretch: 1;
+                    alignment: center;
+                    padding: 32px;
+                    spacing: 4px;
+                    Icon {
+                        x: (parent.width - self.width) / 2;
+                        size: 72px;
+                        source: root.status-filter == 5 ? Icons.delete-o : Icons.cloud-download-o;
+                        colorize: Theme.primary;
+                    }
+                    Rectangle { height: 12px; }
+                    Text {
+                        text: root.status-filter == 5 ? @tr("Nothing deleted") : @tr("No downloads yet");
+                        horizontal-alignment: center;
+                        color: Theme.on-surface;
+                        font-size: Type.title-medium;
+                        font-weight: Type.medium;
+                    }
+                    Text {
+                        text: root.status-filter != 5 ? @tr("Add a link, or choose “Open with Sağanak” in your browser.")
+                            : root.keep-deleted ? @tr("Downloads whose record you delete appear here until you restore them or delete them for good.")
+                            : @tr("Deleted downloads aren't kept. Turn it on in Settings › Deleting.");
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                        color: Theme.on-surface-variant;
+                        font-size: Type.body-medium;
+                    }
+                }
                 list-keys := FocusScope {
                     vertical-stretch: 1;
                     accessible-role: AccessibleRole.list;
@@ -889,9 +909,23 @@ export component DownloadsPane inherits Rectangle {
                     accessible-delegate-focus: root.focused-row;
                     visible: root.rows.length > 0;
                     focus-on-click: false;
+                    focus-gained(reason) => {
+                        if (reason == FocusReason.tab-navigation) {
+                            root.list-step(root.tab-back ? 5 : 4, 1, false, true);
+                        }
+                    }
                     key-pressed(e) => {
                         // A card is about 80 px tall; a page is what fits.
                         let page = max(1, floor(list.visible-height / 80px));
+                        // Tab goes through the rows before it leaves the list.
+                        if (e.text == Key.Tab && !e.modifiers.control && !e.modifiers.shift && root.focused-row < root.rows.length - 1) {
+                            root.list-step(1, 1, false, true);
+                            return accept;
+                        }
+                        if ((e.text == Key.Backtab || (e.text == Key.Tab && e.modifiers.shift)) && !e.modifiers.control && root.focused-row > 0) {
+                            root.list-step(0, 1, false, true);
+                            return accept;
+                        }
                         if (e.text == Key.UpArrow) { root.list-step(0, page, e.modifiers.shift, e.modifiers.control); return accept; }
                         if (e.text == Key.DownArrow) { root.list-step(1, page, e.modifiers.shift, e.modifiers.control); return accept; }
                         if (e.text == Key.PageUp) { root.list-step(2, page, e.modifiers.shift, e.modifiers.control); return accept; }

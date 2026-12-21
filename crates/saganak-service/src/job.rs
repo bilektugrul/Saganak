@@ -1034,7 +1034,10 @@ impl Inner {
 
     /// Refreshes the running download's live figures; also adds its traffic to the statistics.
     pub fn publish_live(&self, run: &Run) {
-        let Some(active) = run.active() else { return };
+        let Some(active) = run.active() else {
+            self.publish_merge(run);
+            return;
+        };
         let downloaded = active.downloaded();
         let total = active.total();
         let infos = active.infos();
@@ -1131,6 +1134,15 @@ impl Inner {
         };
         self.live.send_modify(|map| {
             map.insert(run.id, live);
+        });
+    }
+
+    /// After the transfer, while the parts are muxed, converted or saved, only the merge's figures change.
+    fn publish_merge(&self, run: &Run) {
+        let Some(merge) = run.lock().merge.clone() else { return };
+        let snapshot = merge.snapshot();
+        self.live.send_modify(|map| {
+            map.entry(run.id).or_default().merge = Some(snapshot);
         });
     }
 

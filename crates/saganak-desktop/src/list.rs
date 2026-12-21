@@ -298,7 +298,17 @@ pub fn row(d: &Download, live: Option<&LiveStats>, f: &Formats<'_>) -> Row {
         .filter(|t| *t > 0)
         .or(d.total_bytes)
         .unwrap_or(0);
-    let sizes = if d.deleted_at.is_some() {
+    let merge = live
+        .and_then(|l| l.merge.as_ref())
+        .filter(|_| d.status == Status::Merging)
+        .map(|m| crate::detail::merge(m, f));
+    let sizes = if let Some(m) = &merge {
+        if m.amount.is_empty() {
+            m.percent.clone()
+        } else {
+            format!("{} · {}", m.percent, m.amount)
+        }
+    } else if d.deleted_at.is_some() {
         d.total_bytes.map_or_else(String::new, |t| format::bytes(t, f.decimal))
     } else if d.status == Status::Completed {
         format::bytes(d.total_bytes.unwrap_or(downloaded), f.decimal)
@@ -340,9 +350,15 @@ pub fn row(d: &Download, live: Option<&LiveStats>, f: &Formats<'_>) -> Row {
         ),
         connections: live.map_or(0, |l| i32::try_from(l.connections).unwrap_or(i32::MAX)),
         category: category_index(d.category()),
-        progress: if total > 0 { fraction(downloaded, total) } else { 0.0 },
-        indeterminate: total == 0 && d.status.is_running(),
-        segments: if total > 0 && states.len() > 1 {
+        progress: match &merge {
+            Some(m) => m.fraction,
+            None if total > 0 => fraction(downloaded, total),
+            None => 0.0,
+        },
+        indeterminate: merge
+            .as_ref()
+            .map_or(total == 0 && d.status.is_running(), |m| m.amount.is_empty()),
+        segments: if merge.is_none() && total > 0 && states.len() > 1 {
             states
                 .iter()
                 .map(|s| {
@@ -592,6 +608,29 @@ mod tests {
         assert_eq!(r.segments.len(), 2);
         assert!(r.segments[0].2 && (r.segments[1].0 - 0.5).abs() < 1e-6);
         assert!(!r.single);
+
+        let mut merging = d.clone();
+        merging.status = Status::Merging;
+        let joining = LiveStats {
+            merge: Some(saganak_service::MergeProgress {
+                stage: saganak_service::MergeStage::Joining,
+                stages: vec![saganak_service::MergeStage::Joining],
+                done: 250,
+                total: 1000,
+                speed: 0,
+                eta: None,
+                elapsed_ms: 0,
+                output_bytes: 0,
+                factor: 0.0,
+                audio_tracks: 0,
+                subtitles: 0,
+            }),
+            ..live
+        };
+        let r = row(&merging, Some(&joining), &units());
+        assert_eq!(r.sizes, "25% · 250 B / 1000 B");
+        assert!((r.progress - 0.25).abs() < 1e-6 && !r.indeterminate);
+        assert!(r.segments.is_empty(), "the bar shows the joining, not the parts");
 
         let mut paused = item(8, "x.bin", Status::Paused, 0, 0);
         paused.probed = true;

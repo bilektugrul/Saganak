@@ -1,6 +1,6 @@
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, IconButton, Button, ButtonKind, Slider, TextField, SearchField, StateLayer, Dropdown, Segmented, CheckRow, Spinner, LinearProgress, DialogFrame } from "components.slint";
+import { Icon, IconButton, KeyFocus, Button, ButtonKind, Slider, TextField, SearchField, StateLayer, Dropdown, Segmented, CheckRow, Spinner, LinearProgress, DialogFrame } from "components.slint";
 import { ListView, ScrollView } from "std-widgets.slint";
 import { BrowserRows, ExtensionState } from "extension_offer.slint";
 
@@ -289,6 +289,7 @@ export global SettingsState {
 component Switch inherits Rectangle {
     in property <bool> checked;
     in property <bool> enabled: true;
+    in property <bool> tab-stop: true;
     callback toggled(bool);
     width: 52px;
     height: 32px;
@@ -311,6 +312,12 @@ component Switch inherits Rectangle {
             source: Icons.check;
             colorize: Theme.primary;
         }
+    }
+    KeyFocus {
+        enabled: root.enabled;
+        tab-stop: root.tab-stop;
+        radius: root.border-radius;
+        pressed => { root.toggled(!root.checked); }
     }
     TouchArea {
         enabled: root.enabled;
@@ -375,6 +382,11 @@ component ToggleRow inherits Rectangle {
     accessible-action-default => { if (root.enabled) { root.toggled(!root.checked); } }
     Glow { anchor: root.anchor; x: -8px; y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
     StateLayer { border-radius: 8px; hovered: touch.has-hover && root.enabled; pressed: touch.pressed; tint: Theme.on-surface; }
+    KeyFocus {
+        enabled: root.enabled;
+        radius: 8px;
+        pressed => { root.toggled(!root.checked); }
+    }
     touch := TouchArea {
         enabled: root.enabled;
         mouse-cursor: pointer;
@@ -401,6 +413,7 @@ component ToggleRow inherits Rectangle {
             y: (parent.height - self.height) / 2;
             checked: root.checked;
             enabled: root.enabled;
+            tab-stop: false;
             toggled(v) => { root.toggled(v); }
         }
     }
@@ -447,6 +460,7 @@ component RadioRow inherits Rectangle {
     height: max(48px, row.preferred-height);
     Glow { anchor: root.anchor; x: -8px; y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
     StateLayer { border-radius: 8px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
+    KeyFocus { radius: 8px; pressed => { root.picked(); } }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.picked(); } }
     row := HorizontalLayout {
         padding: 6px;
@@ -472,6 +486,7 @@ component CheckLine inherits Rectangle {
     callback toggled(bool);
     height: 40px;
     StateLayer { border-radius: 8px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
+    KeyFocus { radius: 8px; pressed => { root.toggled(!root.checked); } }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.toggled(!root.checked); } }
     HorizontalLayout {
         padding-left: 6px;
@@ -521,6 +536,7 @@ component CategoryItem inherits Rectangle {
     border-radius: 20px;
     background: root.selected ? Theme.secondary-container : transparent;
     StateLayer { border-radius: 22px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
+    KeyFocus { radius: root.border-radius; pressed => { root.clicked(); } }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
     HorizontalLayout {
         padding-left: 16px;
@@ -760,6 +776,7 @@ component Appearance inherits VerticalLayout {
                 border-width: SettingsState.accent == i ? 3px : 0;
                 border-color: Theme.on-surface;
                 if SettingsState.accent == i: Icon { source: Icons.check; colorize: white; }
+                KeyFocus { radius: 20px; pressed => { SettingsState.set-int("accent", i); } }
                 TouchArea { mouse-cursor: pointer; clicked => { SettingsState.set-int("accent", i); } }
             }
         }
@@ -902,6 +919,7 @@ component Queues inherits VerticalLayout {
     for q[i] in SettingsState.queues: Rectangle {
         height: max(56px, row.preferred-height);
         StateLayer { border-radius: 8px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
+        KeyFocus { radius: 8px; pressed => { SettingsState.queue-edit(i); } }
         touch := TouchArea { mouse-cursor: pointer; clicked => { SettingsState.queue-edit(i); } }
         row := HorizontalLayout {
             padding: 8px;
@@ -1456,6 +1474,7 @@ component Ytdlp inherits VerticalLayout {
         Rectangle {
             height: 40px;
             StateLayer { border-radius: 8px; hovered: adv.has-hover; pressed: adv.pressed; tint: Theme.on-surface; }
+            KeyFocus { radius: 8px; pressed => { SettingsState.ytdlp-advanced = !SettingsState.ytdlp-advanced; } }
             adv := TouchArea { mouse-cursor: pointer; clicked => { SettingsState.ytdlp-advanced = !SettingsState.ytdlp-advanced; } }
             HorizontalLayout {
                 padding-left: 8px;
@@ -1988,6 +2007,7 @@ component SiteRules inherits VerticalLayout {
     for r[i] in SettingsState.rules: Rectangle {
         height: max(56px, row.preferred-height);
         StateLayer { border-radius: 8px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
+        KeyFocus { radius: 8px; pressed => { SettingsState.rule-edit(i); } }
         touch := TouchArea { mouse-cursor: pointer; clicked => { SettingsState.rule-edit(i); } }
         row := HorizontalLayout {
             padding: 8px;
@@ -2033,6 +2053,7 @@ component LinkRow inherits Rectangle {
     height: max(56px, row.preferred-height);
     Glow { anchor: root.anchor; x: -8px; y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
     StateLayer { border-radius: 8px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
+    KeyFocus { radius: 8px; pressed => { root.clicked(); } }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
     row := HorizontalLayout {
         padding: 8px;
@@ -2140,6 +2161,7 @@ component About inherits VerticalLayout {
             text: @tr("Made with Slint");
             color: Theme.primary;
             font-size: Type.body-small;
+            KeyFocus { radius: 4px; pressed => { SettingsState.open-url("https://slint.dev"); } }
             TouchArea { mouse-cursor: pointer; clicked => { SettingsState.open-url("https://slint.dev"); } }
         }
     }
@@ -2282,128 +2304,30 @@ export component SettingsPane inherits Rectangle {
     pure function resettable(i: int) -> bool {
         return i != Cat.queues && i != Cat.site-rules && i != Cat.servers && i != Cat.about;
     }
-    HorizontalLayout {
-        VerticalLayout {
-            width: 260px;
-            HorizontalLayout { padding-left: 24px; height: 64px; Text { text: @tr("Settings"); color: Theme.on-surface; font-size: Type.title-large; vertical-alignment: center; } }
-            HorizontalLayout {
-                padding-left: 12px;
-                padding-right: 12px;
-                padding-bottom: 12px;
-                search-box := SearchField {
-                    placeholder: @tr("Search settings");
-                    text <=> SettingsState.search-text;
-                    navigable: true;
-                    edited(t) => {
-                        SettingsState.search(t, SettingsIndex.entries, root.pages);
-                    }
-                    released => { root.leave-search(); }
-                    moved(d) => {
-                        let last = SettingsState.search-results.length - 1;
-                        SettingsState.search-current = max(0, min(last, SettingsState.search-current + d));
-                    }
-                    chosen => {
-                        if (SettingsState.search-results.length > 0) {
-                            root.open-result(max(0, SettingsState.search-current));
-                        }
-                    }
-                }
-            }
-            if SettingsState.search-text != "": results-scroll := ScrollView {
-                vertical-stretch: 1;
-                content-width: self.visible-width;
-                // Rows are about 62 px; keeps the result ↑ and ↓ are on near the middle.
-                property <int> current: SettingsState.search-current;
-                changed current => {
-                    self.content-y = -max(0px, min(self.content-height - self.visible-height, 28px + self.current * 62px - self.visible-height / 2));
-                }
-                content-height: results.preferred-height;
-                results := VerticalLayout {
-                    x: 0;
-                    width: results-scroll.visible-width;
-                    padding-left: 12px;
-                    padding-right: 12px;
-                    spacing: 2px;
-                    if SettingsState.search-results.length > 0: HorizontalLayout {
-                        padding-left: 16px;
-                        height: 28px;
-                        Text {
-                            text: SettingsState.search-fuzzy ? @tr("Did you mean") : @tr("{n} result" | "{n} results" % SettingsState.search-results.length);
-                            color: Theme.on-surface-variant;
-                            font-size: Type.label-medium;
-                            vertical-alignment: center;
-                        }
-                    }
-                    for r[i] in SettingsState.search-results: SearchResultItem {
-                        before: r.before;
-                        hit: r.hit;
-                        after: r.after;
-                        place: r.page ? @tr("Settings page") : root.place(r.category);
-                        snippet: r.snippet;
-                        icon: root.icon(r.category);
-                        selected: SettingsState.search-current == i || SettingsState.search-opened == r.category + "/" + r.anchor + "/" + r.before + r.hit + r.after;
-                        clicked => { root.open-result(i); }
-                    }
-                    if SettingsState.search-results.length == 0: VerticalLayout {
-                        padding: 16px;
-                        spacing: 4px;
-                        Text {
-                            text: @tr("No settings match “{}”", SettingsState.search-text);
-                            color: Theme.on-surface;
-                            font-size: Type.body-medium;
-                            horizontal-alignment: center;
-                            wrap: word-wrap;
-                        }
-                        Text {
-                            text: @tr("Try fewer letters, or the word in English or Turkish");
-                            color: Theme.on-surface-variant;
-                            font-size: Type.body-small;
-                            horizontal-alignment: center;
-                            wrap: word-wrap;
-                        }
-                    }
-                }
-            }
-            if SettingsState.search-text == "": categories := ScrollView {
-                vertical-stretch: 1;
-                content-width: self.visible-width;
-                content-height: list.preferred-height;
-                list := VerticalLayout {
-                    x: 0;
-                    width: categories.visible-width;
-                    padding-left: 12px;
-                    padding-right: 12px;
-                    padding-bottom: 12px;
-                    spacing: 2px;
-                    for section in [
-                        { title: @tr("App"), from: Cat.general, to: Cat.notifications },
-                        { title: @tr("Downloading"), from: Cat.downloads, to: Cat.streams },
-                        { title: @tr("Video"), from: Cat.video, to: Cat.ytdlp },
-                        { title: @tr("Network"), from: Cat.connection, to: Cat.servers },
-                        { title: @tr("Browser and Devices"), from: Cat.browser, to: Cat.remote },
-                        { title: "", from: Cat.about, to: Cat.about },
-                    ]: VerticalLayout {
-                        spacing: 2px;
-                        padding-top: section.from == Cat.general ? 0 : 10px;
-                        if section.title != "": HorizontalLayout {
-                            padding-left: 16px;
-                            height: 28px;
-                            SectionHeader { text: section.title; vertical-alignment: center; }
-                        }
-                        if section.title == "": Rectangle { height: 1px; background: Theme.outline-variant.with-alpha(0.5); }
-                        for i in section.to - section.from + 1: CategoryItem {
-                            text: root.title(section.from + i);
-                            icon: root.icon(section.from + i);
-                            selected: SettingsState.category == section.from + i;
-                            clicked => {
-                                SettingsState.category = section.from + i;
-                                SettingsState.category-opened(section.from + i);
-                            }
-                        }
-                    }
-                }
+    // The categories come after the page in the tree, so Tab goes from the search through the page's settings to them.
+    search-box := SearchField {
+        x: 12px;
+        y: 64px;
+        width: 236px;
+        placeholder: @tr("Search settings");
+        text <=> SettingsState.search-text;
+        navigable: true;
+        edited(t) => {
+            SettingsState.search(t, SettingsIndex.entries, root.pages);
+        }
+        released => { root.leave-search(); }
+        moved(d) => {
+            let last = SettingsState.search-results.length - 1;
+            SettingsState.search-current = max(0, min(last, SettingsState.search-current + d));
+        }
+        chosen => {
+            if (SettingsState.search-results.length > 0) {
+                root.open-result(max(0, SettingsState.search-current));
             }
         }
+    }
+    HorizontalLayout {
+        Rectangle { width: 260px; }
         Rectangle { width: 1px; background: Theme.outline-variant.with-alpha(0.5); }
         VerticalLayout {
             horizontal-stretch: 1;
@@ -2453,6 +2377,108 @@ export component SettingsPane inherits Rectangle {
                             icon: Icons.restart-alt-o;
                             text: @tr("Reset to defaults");
                             clicked => { SettingsState.confirm-reset = true; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    VerticalLayout {
+        x: 0;
+        y: 0;
+        width: 260px;
+        height: parent.height;
+        HorizontalLayout { padding-left: 24px; height: 64px; Text { text: @tr("Settings"); color: Theme.on-surface; font-size: Type.title-large; vertical-alignment: center; } }
+        Rectangle { height: 52px; }
+        if SettingsState.search-text != "": results-scroll := ScrollView {
+            vertical-stretch: 1;
+            content-width: self.visible-width;
+            // Rows are about 62 px; keeps the result ↑ and ↓ are on near the middle.
+            property <int> current: SettingsState.search-current;
+            changed current => {
+                self.content-y = -max(0px, min(self.content-height - self.visible-height, 28px + self.current * 62px - self.visible-height / 2));
+            }
+            content-height: results.preferred-height;
+            results := VerticalLayout {
+                x: 0;
+                width: results-scroll.visible-width;
+                padding-left: 12px;
+                padding-right: 12px;
+                spacing: 2px;
+                if SettingsState.search-results.length > 0: HorizontalLayout {
+                    padding-left: 16px;
+                    height: 28px;
+                    Text {
+                        text: SettingsState.search-fuzzy ? @tr("Did you mean") : @tr("{n} result" | "{n} results" % SettingsState.search-results.length);
+                        color: Theme.on-surface-variant;
+                        font-size: Type.label-medium;
+                        vertical-alignment: center;
+                    }
+                }
+                for r[i] in SettingsState.search-results: SearchResultItem {
+                    before: r.before;
+                    hit: r.hit;
+                    after: r.after;
+                    place: r.page ? @tr("Settings page") : root.place(r.category);
+                    snippet: r.snippet;
+                    icon: root.icon(r.category);
+                    selected: SettingsState.search-current == i || SettingsState.search-opened == r.category + "/" + r.anchor + "/" + r.before + r.hit + r.after;
+                    clicked => { root.open-result(i); }
+                }
+                if SettingsState.search-results.length == 0: VerticalLayout {
+                    padding: 16px;
+                    spacing: 4px;
+                    Text {
+                        text: @tr("No settings match “{}”", SettingsState.search-text);
+                        color: Theme.on-surface;
+                        font-size: Type.body-medium;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: @tr("Try fewer letters, or the word in English or Turkish");
+                        color: Theme.on-surface-variant;
+                        font-size: Type.body-small;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+        if SettingsState.search-text == "": categories := ScrollView {
+            vertical-stretch: 1;
+            content-width: self.visible-width;
+            content-height: list.preferred-height;
+            list := VerticalLayout {
+                x: 0;
+                width: categories.visible-width;
+                padding-left: 12px;
+                padding-right: 12px;
+                padding-bottom: 12px;
+                spacing: 2px;
+                for section in [
+                    { title: @tr("App"), from: Cat.general, to: Cat.notifications },
+                    { title: @tr("Downloading"), from: Cat.downloads, to: Cat.streams },
+                    { title: @tr("Video"), from: Cat.video, to: Cat.ytdlp },
+                    { title: @tr("Network"), from: Cat.connection, to: Cat.servers },
+                    { title: @tr("Browser and Devices"), from: Cat.browser, to: Cat.remote },
+                    { title: "", from: Cat.about, to: Cat.about },
+                ]: VerticalLayout {
+                    spacing: 2px;
+                    padding-top: section.from == Cat.general ? 0 : 10px;
+                    if section.title != "": HorizontalLayout {
+                        padding-left: 16px;
+                        height: 28px;
+                        SectionHeader { text: section.title; vertical-alignment: center; }
+                    }
+                    if section.title == "": Rectangle { height: 1px; background: Theme.outline-variant.with-alpha(0.5); }
+                    for i in section.to - section.from + 1: CategoryItem {
+                        text: root.title(section.from + i);
+                        icon: root.icon(section.from + i);
+                        selected: SettingsState.category == section.from + i;
+                        clicked => {
+                            SettingsState.category = section.from + i;
+                            SettingsState.category-opened(section.from + i);
                         }
                     }
                 }

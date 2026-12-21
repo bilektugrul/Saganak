@@ -333,9 +333,13 @@ export component AppWindow inherits Window {
         || SettingsState.showing-libraries || SettingsState.editing-agent || SettingsState.editing-rule
         || StatsState.picking || StatsState.confirm-clear || LogState.confirm-clear || StreamState.confirm-merge;
 
+    property <bool> tab-back;
     forward-focus: keys;
     keys := FocusScope {
         key-pressed(e) => {
+            if (e.text == Key.Tab || e.text == Key.Backtab) {
+                root.tab-back = e.text == Key.Backtab || e.modifiers.shift;
+            }
             if (root.modal-open) { return reject; }
             if (e.modifiers.control && (e.text == "n" || e.text == "N")) { root.add(""); return accept; }
             if (e.modifiers.control && (e.text == "f" || e.text == "F" || e.text == "e" || e.text == "E")) {
@@ -418,9 +422,10 @@ export component AppWindow inherits Window {
                     visible: !root.stacked;
                     width: root.stacked ? 0 : root.narrow || !root.details-open ? root.width - 88px
                         : root.list-width > 0 ? clamp(root.list-width, 360px, max(360px, root.width - 88px - 360px))
-                        : max(460px, min(root.width - 88px - 640px, (root.width - 88px) * 0.6));
+                        : max(460px, (root.width - 88px - 1px) / 2);
                     rows: root.rows;
                     focused-row: root.focused-row;
+                    tab-back: root.tab-back;
                     show-map: root.show-map;
                     selected-count: root.selected-count;
                     category-filter: root.category-filter;

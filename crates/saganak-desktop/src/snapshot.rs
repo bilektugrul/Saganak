@@ -91,18 +91,10 @@ fn out_dir() -> PathBuf {
     }
 }
 
-fn save(window: &MinimalSoftwareWindow, name: &str, width: u32, height: u32) {
+fn save(window: &MinimalSoftwareWindow, name: &str, width: u32, height: u32) -> Vec<Rgb8Pixel> {
     window.set_size(slint::PhysicalSize::new(width, height));
-    let w = width as usize;
-    let mut pixels = vec![Rgb8Pixel::default(); w * height as usize];
     settle(window, 400);
-    for _ in 0..3 {
-        slint::platform::update_timers_and_animations();
-        window.request_redraw();
-        window.draw_if_needed(|r| {
-            r.render(&mut pixels, w);
-        });
-    }
+    let pixels = render(window, width, height);
     std::fs::create_dir_all(out_dir()).unwrap();
     let file = std::fs::File::create(out_dir().join(name)).unwrap();
     let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), width, height);
@@ -110,6 +102,32 @@ fn save(window: &MinimalSoftwareWindow, name: &str, width: u32, height: u32) {
     let mut writer = encoder.write_header().unwrap();
     let bytes: Vec<u8> = pixels.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
     writer.write_image_data(&bytes).unwrap();
+    pixels
+}
+
+/// Draws the window as it is now, without letting time pass.
+fn render(window: &MinimalSoftwareWindow, width: u32, height: u32) -> Vec<Rgb8Pixel> {
+    let w = width as usize;
+    let mut pixels = vec![Rgb8Pixel::default(); w * height as usize];
+    for _ in 0..3 {
+        slint::platform::update_timers_and_animations();
+        window.request_redraw();
+        window.draw_if_needed(|r| {
+            r.render(&mut pixels, w);
+        });
+    }
+    pixels
+}
+
+/// The longest unbroken run of `color` down the column at `x`.
+fn column_run(pixels: &[Rgb8Pixel], width: u32, x: u32, color: slint::Color) -> usize {
+    let same = |p: &Rgb8Pixel| p.r == color.red() && p.g == color.green() && p.b == color.blue();
+    let (mut best, mut run) = (0, 0);
+    for p in pixels.iter().skip(x as usize).step_by(width as usize) {
+        run = if same(p) { run + 1 } else { 0 };
+        best = best.max(run);
+    }
+    best
 }
 
 fn item(id: i64, name: &str, status: Status, total: u64, downloaded: u64) -> Download {
@@ -242,9 +260,291 @@ fn renders_the_main_window() {
     render_extension_offer(&app, &window);
     render_add(&app, &window);
     render_schedule(&app, &window);
-    check_root_keys(&app, &window);
-    check_dialog_keys(&app, &window);
-    check_tooltip(&app, &window);
+    check_keys(&app, &window);
+    render_merging(&app, &window);
+}
+
+/// A stream joining its parts at the end: its card shows how far the joining got.
+fn render_merging(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    let joining = LiveStats {
+        downloaded: 1_400 << 20,
+        total: Some(1_400 << 20),
+        merge: Some(saganak_service::MergeProgress {
+            stage: saganak_service::MergeStage::Joining,
+            stages: vec![saganak_service::MergeStage::Joining],
+            done: 560 << 20,
+            total: 1_400 << 20,
+            speed: 180 << 20,
+            eta: Some(5),
+            elapsed_ms: 3_000,
+            output_bytes: 0,
+            factor: 0.0,
+            audio_tracks: 0,
+            subtitles: 0,
+        }),
+        ..LiveStats::default()
+    };
+    show(
+        app,
+        &[(
+            item(31, "lecture-08.mp4", Status::Merging, 1_400 << 20, 1_400 << 20),
+            Some(joining),
+        )],
+        comma(),
+        tr_units(),
+    );
+    save(window, "list-merging.png", 1180, 760);
+}
+
+fn check_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    check_root_keys(app, window);
+    check_dialog_keys(app, window);
+    check_tooltip(app, window);
+    check_list_tab_order(app, window);
+    check_settings_tab_order(app, window);
+}
+
+/// How many times Tab is pressed on each settings page before the focus ring shows in the category list.
+fn settings_tab_stops(app: &AppWindow, window: &MinimalSoftwareWindow) -> Vec<i32> {
+    let st = app.global::<crate::SettingsState>();
+    let primary = app.global::<crate::Theme>().get_primary();
+    let ring_in_categories = |pixels: &[Rgb8Pixel]| {
+        pixels.chunks(1180).skip(120).any(|row| {
+            row[..260]
+                .iter()
+                .any(|p| p.r == primary.red() && p.g == primary.green() && p.b == primary.blue())
+        })
+    };
+    let mut stops = Vec::new();
+    for category in 0..20 {
+        st.set_category(category);
+        app.invoke_restore_focus();
+        settle(window, 100);
+        let mut n = 0;
+        loop {
+            press(window, slint::platform::Key::Tab);
+            if ring_in_categories(&render(window, 1180, 760)) {
+                break;
+            }
+            n += 1;
+            assert!(n < 60, "Tab never reaches the categories from page {category}");
+        }
+        stops.push(n);
+    }
+    stops
+}
+
+/// Tab goes from the settings search through every control of the page, then down the category list.
+fn check_settings_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    use slint::platform::Key;
+    let st = app.global::<crate::SettingsState>();
+    let s = sample_settings();
+    crate::app::settings_page::fill(
+        &st,
+        &s,
+        saganak_domain::agents::WINDOWS_USER_AGENT,
+        r"C:\Users\User\Downloads\Sağanak",
+    );
+    crate::app::site_rules_page::fill(&st, &s, comma());
+    crate::app::queues_page::fill(&st, &s, &queue_downloads(), "Ana kuyruk".into());
+    app.set_section(3);
+    window.set_size(slint::PhysicalSize::new(1180, 760));
+    let calls = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let log = Rc::clone(&calls);
+    st.on_set_bool(move |k, _| log.borrow_mut().push(k.into()));
+    let log = Rc::clone(&calls);
+    st.on_set_int(move |k, v| log.borrow_mut().push(format!("{k}={v}")));
+    let log = Rc::clone(&calls);
+    st.on_update_check(move || log.borrow_mut().push("update-check".into()));
+    let log = Rc::clone(&calls);
+    st.on_backup_export(move || log.borrow_mut().push("export".into()));
+    let log = Rc::clone(&calls);
+    st.on_backup_import(move || log.borrow_mut().push("import".into()));
+    let log = Rc::clone(&calls);
+    st.on_category_opened(move |c| log.borrow_mut().push(format!("category {c}")));
+    let focus_search = || {
+        st.set_search_focus(st.get_search_focus() + 1);
+        settle(window, 50);
+    };
+
+    assert_eq!(
+        settings_tab_stops(app, window),
+        [13, 30, 3, 3, 6, 10, 6, 8, 8, 4, 10, 22, 31, 7, 8, 8, 1, 10, 3, 5],
+        "Tab stops from the window to the category list: the search and each page's settings"
+    );
+
+    st.set_category(cat::GENERAL);
+    settle(window, 100);
+    calls.borrow_mut().clear();
+    focus_search();
+    for _ in 0..11 {
+        press(window, Key::Tab);
+        press(window, Key::Space);
+    }
+    press(window, Key::Tab);
+    press(window, Key::Tab);
+    press(window, Key::Space);
+    let mut expected: Vec<String> = (0..3).map(|i| format!("language={i}")).collect();
+    for k in [
+        "autostart",
+        "close-to-tray",
+        "prevent-sleep",
+        "clipboard",
+        "check-updates",
+    ] {
+        expected.push(k.into());
+    }
+    expected.extend(["update-check", "export", "import", "category 0"].map(String::from));
+    assert_eq!(
+        *calls.borrow(),
+        expected,
+        "every General setting, Reset, then the first category"
+    );
+    assert!(!st.get_confirm_reset());
+    calls.borrow_mut().clear();
+    for _ in 1..20 {
+        press(window, Key::Tab);
+        press(window, Key::Space);
+    }
+    let all: Vec<String> = (1..20).map(|c| format!("category {c}")).collect();
+    assert_eq!(*calls.borrow(), all, "Tab goes down the category list");
+    calls.borrow_mut().clear();
+    for _ in 0..19 {
+        press(window, Key::Backtab);
+    }
+    press(window, Key::Space);
+    press(window, Key::Backtab);
+    press(window, Key::Backtab);
+    press(window, Key::Space);
+    assert_eq!(
+        *calls.borrow(),
+        ["category 0", "import"],
+        "Shift+Tab from the first category goes back into the page"
+    );
+    save(window, "settings-focus.png", 1180, 760);
+    st.set_category(cat::GENERAL);
+    app.set_section(0);
+    settle(window, 50);
+}
+
+/// Moves the list's keyboard focus the way the presenter does, for tests that step through rows.
+fn follow_list_focus(app: &AppWindow, steps: &Rc<std::cell::RefCell<Vec<(i32, bool)>>>) {
+    let (weak, log) = (app.as_weak(), Rc::clone(steps));
+    app.on_list_step(move |kind, _, _, ctrl| {
+        log.borrow_mut().push((kind, ctrl));
+        let app = weak.unwrap();
+        let rows = app.get_rows();
+        let last = i32::try_from(rows.row_count()).unwrap() - 1;
+        let now = app.get_focused_row();
+        let to = match kind {
+            0 if now < 0 => last,
+            0 => (now - 1).max(0),
+            1 => (now + 1).min(last),
+            4 => 0,
+            _ => last,
+        };
+        app.set_focused_row(to);
+        for i in 0..rows.row_count() {
+            let mut row = rows.row_data(i).unwrap();
+            row.focused = i32::try_from(i).unwrap() == to;
+            rows.set_row_data(i, row);
+        }
+    });
+}
+
+/// Tab reaches the toolbar, every filter in the sidebar and every row of the list; Shift+Tab goes back the same way.
+fn check_list_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    use slint::platform::Key;
+    let tr = tr_units();
+    show(
+        app,
+        &[
+            (item(21, "ubuntu.iso", Status::Paused, 4 << 30, 1 << 30), None),
+            (item(22, "report.pdf", Status::Completed, 3 << 20, 3 << 20), None),
+            (item(23, "film.mp4", Status::Queued, 900 << 20, 0), None),
+        ],
+        ',',
+        tr,
+    );
+    let present: Vec<i32> = app.get_categories_present().iter().collect();
+    app.set_section(0);
+    app.set_selected_count(0);
+    app.set_selected_id(-1);
+    app.set_summary(SelectionSummary::default());
+    app.set_status_filter(0);
+    app.set_category_filter(-1);
+    app.set_focused_row(-1);
+    app.set_list_width(1000.0);
+    window.set_size(slint::PhysicalSize::new(1500, 760));
+    settle(window, 50);
+    let calls = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let log = Rc::clone(&calls);
+    app.on_add(move |_| log.borrow_mut().push("add".into()));
+    let log = Rc::clone(&calls);
+    app.on_select_all(move || log.borrow_mut().push("select-all".into()));
+    let log = Rc::clone(&calls);
+    app.on_set_status(move |s| log.borrow_mut().push(format!("status {s}")));
+    let log = Rc::clone(&calls);
+    app.on_set_category(move |c| log.borrow_mut().push(format!("category {c}")));
+    let log = Rc::clone(&calls);
+    app.on_list_key(move |k| log.borrow_mut().push(k.into()));
+    let steps = Rc::new(std::cell::RefCell::new(Vec::new()));
+    follow_list_focus(app, &steps);
+    app.on_list_type(|_| false);
+
+    app.invoke_restore_focus();
+    for _ in 0..4 {
+        press(window, Key::Tab);
+    }
+    press(window, Key::Space);
+    press(window, Key::Tab);
+    press(window, Key::Space);
+    let mut expected = vec!["add".to_owned(), "select-all".to_owned()];
+    for s in 0..5 {
+        press(window, Key::Tab);
+        press(window, Key::Space);
+        expected.push(format!("status {s}"));
+    }
+    for c in std::iter::once(-1).chain(present.iter().copied()) {
+        press(window, Key::Tab);
+        press(window, Key::Space);
+        expected.push(format!("category {c}"));
+    }
+    assert_eq!(*calls.borrow(), expected, "the toolbar and the sidebar");
+    assert!(steps.borrow().is_empty());
+
+    for _ in 0..3 {
+        press(window, Key::Tab);
+    }
+    save(window, "focus-tab-row.png", 1500, 760);
+    assert_eq!(
+        *steps.borrow(),
+        [(4, true), (1, true), (1, true)],
+        "into the list and down its rows"
+    );
+    assert_eq!(app.get_focused_row(), 2);
+    press(window, Key::Tab);
+    assert_eq!(steps.borrow().len(), 3, "Tab on the last row leaves the list");
+    press(window, Key::Backtab);
+    assert_eq!(
+        steps.borrow().last(),
+        Some(&(5, true)),
+        "Shift+Tab comes back to the last row"
+    );
+    press(window, Key::Backtab);
+    press(window, Key::Backtab);
+    assert_eq!(app.get_focused_row(), 0);
+    calls.borrow_mut().clear();
+    press(window, Key::Backtab);
+    press(window, Key::Space);
+    assert_eq!(
+        *calls.borrow(),
+        [format!("category {}", present.last().unwrap())],
+        "Shift+Tab from the first row goes to the sidebar"
+    );
+    app.set_list_width(0.0);
+    window.set_size(slint::PhysicalSize::new(1180, 760));
+    settle(window, 50);
 }
 
 /// Arrow keys, clicks, a double click and right clicks in the download list.
@@ -392,6 +692,28 @@ fn render_schedule(app: &AppWindow, window: &MinimalSoftwareWindow) {
 }
 
 fn check_layouts(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    let pixels = save(window, "layout-wide.png", 1920, 1080);
+    let theme = app.global::<crate::Theme>();
+    let (line, under) = (theme.get_outline_variant(), theme.get_surface());
+    let mix = |a: u8, b: u8| (u16::from(a) + u16::from(b)).div_ceil(2);
+    let divider = [
+        mix(line.red(), under.red()),
+        mix(line.green(), under.green()),
+        mix(line.blue(), under.blue()),
+    ];
+    let near = |p: &Rgb8Pixel| {
+        [p.r, p.g, p.b]
+            .iter()
+            .zip(divider)
+            .all(|(c, d)| u16::from(*c).abs_diff(d) <= 2)
+    };
+    let x = (88..1920)
+        .find(|&x| pixels.iter().skip(x).step_by(1920).filter(|p| near(p)).count() > 900)
+        .unwrap();
+    assert!(
+        (1002..=1005).contains(&x),
+        "the list and the details share a wide window equally; the divider is at {x}"
+    );
     app.set_list_width(380.0);
     save(window, "layout-split.png", 1180, 760);
     app.set_list_width(0.0);
@@ -409,6 +731,7 @@ fn check_layouts(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_queue_names(ModelRc::new(VecModel::from(vec![SharedString::from("Gece")])));
     app.set_queue_filter(1);
     save(window, "list-sidebar.png", 1500, 760);
+    check_clipboard_card(app, window);
     check_queue_drag(app, window);
     app.set_queue_filter(-1);
     app.set_queue_names(ModelRc::default());
@@ -426,6 +749,29 @@ fn check_layouts(app: &AppWindow, window: &MinimalSoftwareWindow) {
 }
 
 /// Dragging a row onto a queue in the sidebar moves it there.
+/// The clipboard offer sits in the list above the first download, as wide and as tall as a finished download's card
+/// (50 px in the compact list).
+fn check_clipboard_card(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    app.set_clipboard_url("https://example.com/files/archive.zip".into());
+    let pixels = save(window, "list-clipboard.png", 1500, 760);
+    app.set_clipboard_url(SharedString::new());
+    let card = app.global::<crate::Theme>().get_tertiary_container();
+    let same = |p: &Rgb8Pixel| p.r == card.red() && p.g == card.green() && p.b == card.blue();
+    let column = |x: usize| pixels.iter().skip(x).step_by(1500).filter(|p| same(p)).count();
+    assert_eq!(column(88 + 100), 0, "the sidebar stays clear");
+    let height = column(88 + 1000 - 12 - 16);
+    assert!((49..=52).contains(&height), "a compact card's height, not {height} px");
+    let top = pixels.iter().skip(1060).step_by(1500).position(same).unwrap();
+    let row = &pixels[(top + height / 2) * 1500..(top + height / 2 + 1) * 1500];
+    let left = row.iter().position(same).unwrap();
+    let right = row.iter().rposition(same).unwrap();
+    assert_eq!(
+        (left, right),
+        (88 + 200 + 12, 88 + 1000 - 12 - 1),
+        "the list's width, less a card's margins"
+    );
+}
+
 fn check_queue_drag(app: &AppWindow, window: &MinimalSoftwareWindow) {
     use slint::platform::{PointerEventButton, WindowEvent};
     let moved = Rc::new(std::cell::Cell::new(-2));
@@ -1511,6 +1857,15 @@ fn render_logs(app: &AppWindow, window: &MinimalSoftwareWindow) {
         &entries, &expanded, &names,
     ))));
     save(window, "logs.png", 1180, 700);
+    s.set_searching(true);
+    let pixels = save(window, "logs-search.png", 1180, 700);
+    let field = app.global::<crate::Theme>().get_surface_container_high();
+    let height = column_run(&pixels, 1180, 1180 - 60, field);
+    assert!(
+        (36..=42).contains(&height),
+        "the search field is one line high, not {height} px"
+    );
+    s.set_searching(false);
     app.set_section(0);
 }
 
