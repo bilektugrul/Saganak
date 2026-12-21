@@ -3,13 +3,13 @@
 // Values crossing to Kotlin are owned, and records mirror Kotlin's flag-heavy models.
 #![allow(clippy::needless_pass_by_value, clippy::struct_excessive_bools)]
 
-#[cfg(feature = "torrent")]
-use saganak_torrent as _;
-
 mod host;
 mod list;
 mod records;
 mod reports;
+#[cfg(feature = "torrent")]
+mod torrent;
+mod torrent_records;
 mod video;
 
 use std::collections::BTreeSet;
@@ -92,6 +92,20 @@ pub trait Listener: Send + Sync {
     fn live(&self, stats: Vec<FfiLive>);
     fn log_changed(&self);
     fn stats_changed(&self);
+    /// Torrents whose live figures changed, and the ids that stopped being live; about twice a second while shown.
+    fn torrent_live(&self, changed: Vec<torrent_records::FfiTorrentLive>, removed: Vec<i64>);
+    /// Some changes were missed; read the whole list again.
+    fn reload(&self);
+}
+
+/// Whether the app is on screen; live torrent figures wait while it isn't.
+#[derive(Default)]
+pub struct Visible(std::sync::atomic::AtomicBool);
+
+impl Visible {
+    pub fn shown(&self) -> bool {
+        self.0.load(std::sync::atomic::Ordering::Relaxed)
+    }
 }
 
 #[derive(uniffi::Object)]
@@ -101,6 +115,7 @@ pub struct Core {
     network: watch::Sender<NetworkState>,
     tasks: Mutex<Vec<tokio::task::JoinHandle<()>>>,
     turkish: bool,
+    visible: Arc<Visible>,
 }
 
 /// The fields of a manual proxy address, for the settings form.
@@ -162,7 +177,11 @@ impl Core {
             language: config.language.clone(),
         })
         .map_err(failed)?;
-        let tasks = forward(&rt, &service, &listener);
+        let visible = Arc::new(Visible(std::sync::atomic::AtomicBool::new(true)));
+        #[allow(unused_mut)]
+        let mut tasks = forward(&rt, &service, &listener);
+        #[cfg(feature = "torrent")]
+        tasks.push(torrent::forward_live(&rt, &service, &listener, &visible));
         drop(entered);
         Ok(Arc::new(Self {
             rt,
@@ -170,7 +189,13 @@ impl Core {
             network,
             tasks: Mutex::new(tasks),
             turkish: config.language.starts_with("tr"),
+            visible,
         }))
+    }
+
+    /// The app came on screen or went to the background.
+    pub fn set_visible(&self, visible: bool) {
+        self.visible.0.store(visible, std::sync::atomic::Ordering::Relaxed);
     }
 
     pub fn downloads(&self) -> Vec<FfiDownload> {
@@ -582,7 +607,7 @@ fn forward(
                 Ok(ServiceEvent::DeleteFailed(paths)) => to.delete_failed(paths),
                 Ok(ServiceEvent::AllDone(action)) => to.all_done(action.as_str().to_owned()),
                 Ok(ServiceEvent::DeletedChanged) => to.deleted_changed(),
-                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => to.reload(),
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
             }
         }

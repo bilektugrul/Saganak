@@ -53,6 +53,8 @@ impl Listener for Quiet {
     fn live(&self, _stats: Vec<FfiLive>) {}
     fn log_changed(&self) {}
     fn stats_changed(&self) {}
+    fn torrent_live(&self, _changed: Vec<crate::torrent_records::FfiTorrentLive>, _removed: Vec<i64>) {}
+    fn reload(&self) {}
 }
 
 fn config(dir: &std::path::Path) -> CoreConfig {
@@ -97,4 +99,36 @@ fn the_core_starts_and_keeps_settings() {
     core.rt.block_on(core.service.shutdown());
     drop(core);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_torrent_summary_carries_its_fixed_facts() {
+    use saganak_domain::torrent::{InfoHash, TorrentSpec};
+
+    let spec = TorrentSpec {
+        hash: Some(InfoHash::v1([0xab; 20])),
+        name: "Pack".into(),
+        private: true,
+        pieces: 10,
+        piece_length: 1 << 20,
+        files: 3,
+        ..TorrentSpec::default()
+    };
+    let s = crate::torrent_records::FfiTorrentSummary::from(&spec);
+    assert_eq!(s.hash.as_deref(), Some("abababababababababababababababababababab"));
+    assert_eq!(
+        (s.private, s.pieces, s.files, s.layout.as_str()),
+        (true, 10, 3, "SUBFOLDER")
+    );
+    assert!(s.magnet.is_some_and(|m| m.starts_with("magnet:?xt=urn:btih:abab")));
+}
+
+#[cfg(feature = "torrent")]
+#[test]
+fn add_errors_keep_their_kind_and_figures() {
+    use saganak_service::torrent::TorrentAddError;
+
+    let crate::torrent_records::FfiTorrentAddError::Failed { kind, count, free, .. } =
+        TorrentAddError::NoSpace { needed: 9, free: 4 }.into();
+    assert_eq!((kind.as_str(), count, free), ("NO_SPACE", 9, 4));
 }

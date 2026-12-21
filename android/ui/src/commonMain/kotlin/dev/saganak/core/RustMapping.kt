@@ -152,6 +152,7 @@ fun DownloadItem.toFfi() = FfiDownload(
     activeMs = activeMs,
     mirrors = mirrors,
     queue = queue,
+    torrent = null,
     output = output.toFfi(),
     zipPick = zipPick,
     page = page?.let { FfiPageSource(it.video, it.audio, it.subtitles, it.height?.toUInt(), it.vcodec) },

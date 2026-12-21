@@ -152,10 +152,12 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         app.uiVisible = true
+        vm.controller.setVisible(true)
     }
 
     override fun onStop() {
         app.uiVisible = false
+        vm.controller.setVisible(false)
         super.onStop()
     }
 

@@ -5,6 +5,7 @@ import dev.saganak.core.ffi.FfiRelease
 import dev.saganak.core.ffi.FfiServerRecord
 import dev.saganak.core.ffi.FfiDiagnosis
 import dev.saganak.core.ffi.Core
+import dev.saganak.core.ffi.FfiTorrentLive
 import dev.saganak.core.ffi.CoreConfig
 import dev.saganak.core.ffi.CoreException
 import dev.saganak.core.ffi.FfiDownload
@@ -56,6 +57,10 @@ class DownloadController private constructor() : Listener, SettingsSource {
 
     private val _live = MutableStateFlow<Map<Long, LiveStats>>(emptyMap())
     val live: StateFlow<Map<Long, LiveStats>> = _live.asStateFlow()
+
+    private val _torrentLive = MutableStateFlow<Map<Long, FfiTorrentLive>>(emptyMap())
+    /** Torrents' live figures: peers, upload speed, why they wait and their piece strip. */
+    val torrentLive: StateFlow<Map<Long, FfiTorrentLive>> = _torrentLive.asStateFlow()
 
     /** Downloads running or waiting their turn; the process is kept alive while there are any. */
     private val _activeIds = MutableStateFlow<Set<Long>>(emptySet())
@@ -155,6 +160,22 @@ class DownloadController private constructor() : Listener, SettingsSource {
 
     override fun live(stats: List<FfiLive>) {
         _live.value = stats.associate { it.id to it.toLive() }
+    }
+
+    override fun torrentLive(changed: List<FfiTorrentLive>, removed: List<Long>) {
+        _torrentLive.update { old -> old - removed.toSet() + changed.associateBy { it.id } }
+    }
+
+    override fun reload() {
+        scope.launch {
+            publish(core.downloads().map { it.toItem() })
+            _deleted.value = core.deleted().map { it.toItem() }
+        }
+    }
+
+    /** The app came on screen or went away; live torrent figures pause while it is away. */
+    fun setVisible(visible: Boolean) {
+        if (::core.isInitialized) core.setVisible(visible)
     }
 
     override fun logChanged() = _logVersion.update { it + 1 }

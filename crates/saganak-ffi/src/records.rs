@@ -255,6 +255,7 @@ pub struct FfiDownload {
     pub active_ms: i64,
     pub mirrors: Vec<String>,
     pub queue: Option<String>,
+    pub torrent: Option<crate::torrent_records::FfiTorrentSummary>,
     pub output: FfiOutput,
     pub zip_pick: Vec<String>,
     /// For a download made from a video page: the quality to fetch when it starts.
@@ -408,6 +409,7 @@ impl From<&Download> for FfiDownload {
             active_ms: int(d.active_ms),
             mirrors: d.mirrors.clone(),
             queue: d.queue.clone(),
+            torrent: d.torrent.as_ref().map(Into::into),
             output: (&d.output).into(),
             zip_pick: d.zip_pick.clone(),
             page: d.page.clone().map(Into::into),
