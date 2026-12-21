@@ -72,6 +72,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn settings_with_values_from_a_newer_version_still_load() {
+        let db = Database::open_in_memory().unwrap();
+        let values = db.values();
+        values
+            .set(
+                SETTINGS,
+                r#"{"list_columns":["SPEED","RATIO_X"],"theme_mode":"NEON","accent":3}"#,
+            )
+            .unwrap();
+        let settings = values.settings().unwrap();
+        assert_eq!(settings.list_columns, vec![saganak_domain::settings::ListColumn::Speed]);
+        assert_eq!(settings.theme_mode, ThemeMode::System);
+        assert_eq!(settings.accent, 3);
+    }
+
+    #[test]
     fn values_and_settings_survive_reopening() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("saganak.db");

@@ -6,7 +6,9 @@ use crate::network::NetworkRule;
 use crate::site_rules::SiteRule;
 
 text_enum! {
+    #[derive(Default)]
     pub enum ThemeMode {
+        #[default]
         System = "SYSTEM",
         Light = "LIGHT",
         Dark = "DARK",
@@ -27,7 +29,9 @@ text_enum! {
 
 text_enum! {
     /// Which of yt-dlp's builds to keep: releases, nightly builds or a build for every change.
+    #[derive(Default)]
     pub enum HelperChannel {
+        #[default]
         Stable = "STABLE",
         Nightly = "NIGHTLY",
         Master = "MASTER",
@@ -36,8 +40,10 @@ text_enum! {
 
 text_enum! {
     /// How often to look for a newer helper program.
+    #[derive(Default)]
     pub enum UpdateCheck {
         EveryStart = "EVERY_START",
+        #[default]
         Daily = "DAILY",
         Weekly = "WEEKLY",
         Never = "NEVER",
@@ -46,28 +52,36 @@ text_enum! {
 
 text_enum! {
     /// The file video and sound are put together in.
+    #[derive(Default)]
     pub enum VideoContainer {
+        #[default]
         Mp4 = "MP4",
         Mkv = "MKV",
     }
 }
 
 text_enum! {
+    #[derive(Default)]
     pub enum ListDensity {
+        #[default]
         Comfortable = "COMFORTABLE",
         Compact = "COMPACT",
     }
 }
 
 text_enum! {
+    #[derive(Default)]
     pub enum ConflictPolicy {
+        #[default]
         Rename = "RENAME",
         Overwrite = "OVERWRITE",
     }
 }
 
 text_enum! {
+    #[derive(Default)]
     pub enum SortOrder {
+        #[default]
         DateDesc = "DATE_DESC",
         DateAsc = "DATE_ASC",
         Name = "NAME",
@@ -77,7 +91,9 @@ text_enum! {
 }
 
 text_enum! {
+    #[derive(Default)]
     pub enum DeleteMode {
+        #[default]
         Record = "RECORD",
         RecordAndFiles = "RECORD_AND_FILES",
         Files = "FILES",
@@ -85,7 +101,9 @@ text_enum! {
 }
 
 text_enum! {
+    #[derive(Default)]
     pub enum ProxyMode {
+        #[default]
         System = "SYSTEM",
         Direct = "DIRECT",
         Manual = "MANUAL",
@@ -96,7 +114,9 @@ text_enum! {
 text_enum! {
     /// How host names are looked up: the system first and the chosen resolver when it fails, the chosen resolver
     /// first, or only the system.
+    #[derive(Default)]
     pub enum DnsMode {
+        #[default]
         Fallback = "FALLBACK",
         Doh = "DOH",
         System = "SYSTEM",
@@ -105,7 +125,9 @@ text_enum! {
 
 text_enum! {
     /// The resolver asked besides the system's.
+    #[derive(Default)]
     pub enum DnsProvider {
+        #[default]
         Cloudflare = "CLOUDFLARE",
         Google = "GOOGLE",
         Quad9 = "QUAD9",
@@ -117,7 +139,9 @@ text_enum! {
 
 text_enum! {
     /// How that resolver is asked: DNS over HTTPS, DNS over TLS, or plain (unencrypted) DNS.
+    #[derive(Default)]
     pub enum DnsProtocol {
+        #[default]
         Https = "HTTPS",
         Tls = "TLS",
         Plain = "PLAIN",
@@ -170,13 +194,16 @@ pub fn default_user_agents() -> Vec<UserAgentPreset> {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    #[serde(deserialize_with = "crate::lenient::or_default")]
     pub theme_mode: ThemeMode,
     /// The interface language ("tr", "en"); `None` follows the system.
     pub language: Option<String>,
     pub dynamic_color: bool,
     pub accent: u32,
+    #[serde(deserialize_with = "crate::lenient::or_default")]
     pub density: ListDensity,
     /// The columns the compact list shows.
+    #[serde(deserialize_with = "crate::lenient::list")]
     pub list_columns: Vec<ListColumn>,
     /// The interface's size in percent; applied at the next start.
     pub ui_scale: u16,
@@ -197,6 +224,7 @@ pub struct Settings {
     pub auto_retries: u8,
     pub restart_non_resumable: bool,
     pub use_http2: bool,
+    #[serde(deserialize_with = "crate::lenient::or_default")]
     pub proxy_mode: ProxyMode,
     /// `http://`, `https://` or `socks5://`, with `user:password@` when the proxy asks for it.
     pub proxy_url: String,
@@ -206,8 +234,11 @@ pub struct Settings {
     pub proxy_http: bool,
     pub proxy_https: bool,
     pub pac_url: String,
+    #[serde(deserialize_with = "crate::lenient::or_default")]
     pub dns_mode: DnsMode,
+    #[serde(deserialize_with = "crate::lenient::or_default")]
     pub dns_provider: DnsProvider,
+    #[serde(deserialize_with = "crate::lenient::or_default")]
     pub dns_protocol: DnsProtocol,
     /// A custom resolver's servers for plain DNS and DNS over TLS (`ip` or `ip:port`, separated by spaces).
     pub dns_servers: String,
@@ -234,16 +265,19 @@ pub struct Settings {
     /// Append a stream's segments to its track file as they arrive, so little is left to join at the end.
     pub join_while_downloading: bool,
     pub permissions_prompt_seen: bool,
+    #[serde(deserialize_with = "crate::lenient::or_default")]
     pub storage_kind: StorageKind,
     pub storage_dir: Option<String>,
     pub hide_default_folder: bool,
     pub category_subfolders: bool,
     /// Put each download in a folder named after its file.
     pub own_folders: bool,
+    #[serde(deserialize_with = "crate::lenient::or_default")]
     pub conflict_policy: ConflictPolicy,
     pub clipboard_detection: bool,
     pub notify_per_download: bool,
     pub verbose_log: bool,
+    #[serde(deserialize_with = "crate::lenient::or_default")]
     pub delete_mode: DeleteMode,
     /// Deleted files go to the Recycle Bin instead of being removed for good (Windows).
     pub recycle_deleted: bool,
@@ -251,6 +285,7 @@ pub struct Settings {
     pub keep_deleted: bool,
     /// Deleted records older than this many days are cleared; 0 keeps them until emptied.
     pub deleted_keep_days: u16,
+    #[serde(deserialize_with = "crate::lenient::or_default")]
     pub sort_order: SortOrder,
     /// Turns the name, size or progress order around; set from the list's column headers.
     pub sort_reversed: bool,
@@ -279,9 +314,11 @@ pub struct Settings {
     pub video_compatible: bool,
     /// The sound language to pick when a video has several ("tr", "en"); empty for the original.
     pub video_audio_language: String,
+    #[serde(deserialize_with = "crate::lenient::or_default")]
     pub ytdlp_channel: HelperChannel,
     /// A yt-dlp version to stay on; no updates while it is set.
     pub ytdlp_pinned: Option<String>,
+    #[serde(deserialize_with = "crate::lenient::or_default")]
     pub ytdlp_check: UpdateCheck,
     /// When a site can't be read because yt-dlp is too old, update it and try once more.
     pub ytdlp_update_on_failure: bool,
@@ -301,6 +338,7 @@ pub struct Settings {
     pub video_auto_subtitles: bool,
     /// Put subtitles next to the video as files instead of inside it.
     pub video_subtitles_beside: bool,
+    #[serde(deserialize_with = "crate::lenient::or_default")]
     pub video_container: VideoContainer,
 }
 

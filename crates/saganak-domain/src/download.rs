@@ -78,7 +78,9 @@ text_enum! {
 }
 
 text_enum! {
+    #[derive(Default)]
     pub enum StorageKind {
+        #[default]
         Default = "DEFAULT",
         Path = "PATH",
         /// An Android Storage Access Framework folder.
