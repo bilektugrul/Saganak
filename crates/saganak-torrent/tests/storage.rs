@@ -187,3 +187,84 @@ async fn unselected_files_stay_out_of_the_folder_until_selected() {
     s.stop().await;
     swarm.stop().await;
 }
+
+fn progress(h: &common::Handle) -> (Vec<u64>, Vec<u64>) {
+    let stats = h.stats();
+    let sizes = h
+        .with_metadata(|m| m.file_infos.iter().map(|f| f.len).collect::<Vec<_>>())
+        .expect("metadata");
+    (stats.file_progress, sizes)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn finished_files_get_their_names() {
+    use saganak_torrent::storage::StorageNote;
+    let swarm = Swarm::new(&[("a.bin", 50_000), ("b.bin", 30_000), ("c.bin", 10_000)], 1).await;
+    let out = tempfile::tempdir().expect("ok");
+    let state = tempfile::tempdir().expect("ok");
+    let root = tempfile::tempdir().expect("ok");
+    let registry = StorageRegistry::new(HandleBudget::new(8));
+    let key = swarm.content.info_hash;
+    registry.register(
+        key,
+        placement(
+            root.path(),
+            &root.path().join(".parts"),
+            &["a.bin", "b.bin", "c.bin"],
+            true,
+        ),
+    );
+    std::fs::create_dir_all(root.path().join("Pack")).expect("ok");
+    std::fs::write(root.path().join("Pack/b.bin"), b"someone else's").expect("ok");
+    let s = ours(out.path(), state.path(), &registry).await;
+    let h = add(&s, &swarm.content.torrent, from_peer(swarm.seeders[0].addr)).await;
+    done(&h, 20).await;
+    assert!(root.path().join("Pack/a.bin.part").exists());
+
+    registry.handles.close(&key);
+    #[cfg(windows)]
+    let holder = {
+        use std::os::windows::fs::OpenOptionsExt as _;
+        std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(root.path().join("Pack/c.bin.part"))
+            .expect("ok")
+    };
+    let (have, sizes) = progress(&h);
+    registry.reconcile(&key, &have, &sizes);
+    assert_eq!(
+        std::fs::read(root.path().join("Pack/a.bin")).expect("ok"),
+        swarm.content.bytes_of(0)
+    );
+    assert_eq!(
+        std::fs::read(root.path().join("Pack/b.bin")).expect("ok"),
+        b"someone else's"
+    );
+    assert!(
+        root.path().join("Pack/b.bin.part").exists(),
+        "a taken name keeps the working name"
+    );
+    let notes: Vec<StorageNote> = registry.notes.take().into_iter().map(|(_, n)| n).collect();
+    assert!(notes.contains(&StorageNote::Done(0)));
+    assert!(notes.contains(&StorageNote::NameTaken(1)));
+    assert!(
+        notes
+            .iter()
+            .any(|n| matches!(n, StorageNote::Created(r) if r.index == 0))
+    );
+    #[cfg(windows)]
+    {
+        assert!(notes.contains(&StorageNote::NamePending(2)));
+        assert!(
+            std::fs::read_to_string(root.path().join("Pack/a.bin:Zone.Identifier"))
+                .expect("ok")
+                .contains("ZoneId=3")
+        );
+        drop(holder);
+        registry.reconcile(&key, &have, &sizes);
+    }
+    assert!(root.path().join("Pack/c.bin").exists());
+    s.stop().await;
+    swarm.stop().await;
+}

@@ -10,14 +10,16 @@ use std::sync::{Arc, PoisonError, RwLock};
 use librqbit::storage::filesystem::FilesystemStorageFactory;
 use librqbit::storage::{BoxStorageFactory, StorageFactory, StorageFactoryExt as _, TorrentStorage};
 use librqbit::{ManagedTorrentShared, TorrentMetadata};
-use saganak_domain::torrent::{FileDone, RelPath};
+use saganak_domain::torrent::{FileDone, FileReceipt};
 
-use super::{HandleBudget, OpenMode, TorrentPlacement};
+use super::space::{GIVE_UP_AFTER, RETRY_EVERY, with_space};
+use super::{HandleBudget, Notes, OpenMode, StorageNote, TorrentPlacement};
 use crate::status::HashKey;
 
 pub struct StorageRegistry {
     map: RwLock<HashMap<HashKey, Arc<TorrentPlacement>>>,
     pub handles: HandleBudget,
+    pub notes: Notes,
 }
 
 impl StorageRegistry {
@@ -25,6 +27,7 @@ impl StorageRegistry {
         Arc::new(Self {
             map: RwLock::new(HashMap::new()),
             handles,
+            notes: Notes::default(),
         })
     }
 
@@ -41,7 +44,7 @@ impl StorageRegistry {
         self.handles.close(key);
     }
 
-    fn get(&self, key: &HashKey) -> Option<Arc<TorrentPlacement>> {
+    pub(super) fn get(&self, key: &HashKey) -> Option<Arc<TorrentPlacement>> {
         self.map
             .read()
             .unwrap_or_else(PoisonError::into_inner)
@@ -126,16 +129,26 @@ impl SaganakStorage {
             return Err(io::Error::other("the file is finished"));
         }
         let path = if self.placement.part_ext && !finished {
-            RelPath::from_parts(&[format!("{}.part", path.as_str())])
+            super::part_name(path)
         } else {
             path.clone()
         };
         let mode = if finished { OpenMode::Read } else { OpenMode::Create };
         self.registry.handles.get((self.key, file_id, !finished), || {
-            let created = !self.placement.backend.exists(&path);
-            let file = self.placement.backend.open(&path, mode)?;
-            if created && !self.placement.preallocate {
-                saganak_engine::mark_sparse(&file);
+            let backend = self.placement.backend.as_ref();
+            let created = !backend.exists(&path);
+            let file = backend.open(&path, mode)?;
+            if created {
+                if !self.placement.preallocate {
+                    saganak_engine::mark_sparse(&file);
+                }
+                if let Some(created_ms) = backend.created(&path) {
+                    let receipt = FileReceipt {
+                        index: Self::index(file_id),
+                        created_ms,
+                    };
+                    self.registry.notes.push(self.key, StorageNote::Created(receipt));
+                }
             }
             Ok(file)
         })
@@ -159,11 +172,14 @@ impl TorrentStorage for SaganakStorage {
 
     fn pwrite_all(&self, file_id: usize, offset: u64, buf: &[u8]) -> anyhow::Result<()> {
         self.check_alive()?;
-        if self.wanted(file_id) {
-            saganak_engine::write_all_at(&*self.handle(file_id, true)?, buf, offset)?;
-        } else {
-            self.placement.parts.write(Self::index(file_id), offset, buf)?;
-        }
+        let note = |n| self.registry.notes.push(self.key, n);
+        with_space(&self.alive, note, RETRY_EVERY, GIVE_UP_AFTER, || {
+            if self.wanted(file_id) {
+                saganak_engine::write_all_at(&*self.handle(file_id, true)?, buf, offset)
+            } else {
+                self.placement.parts.write(Self::index(file_id), offset, buf)
+            }
+        })?;
         Ok(())
     }
 
@@ -189,7 +205,14 @@ impl TorrentStorage for SaganakStorage {
         self.check_alive()?;
         let file = self.handle(file_id, true)?;
         if file.metadata()?.len() < length {
-            file.set_len(length)?;
+            if self.placement.preallocate {
+                use fs4::fs_std::FileExt as _;
+                if file.allocate(length).is_err() {
+                    file.set_len(length)?;
+                }
+            } else {
+                file.set_len(length)?;
+            }
         }
         Ok(())
     }

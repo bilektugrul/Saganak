@@ -49,6 +49,14 @@ impl HandleBudget {
         Ok(file)
     }
 
+    /// Closes both handles of one file.
+    pub fn close_file(&self, torrent: &HashKey, file: usize) {
+        self.open
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .retain(|((t, f, _), _)| t != torrent || *f != file);
+    }
+
     /// Closes every handle of a torrent.
     pub fn close(&self, torrent: &HashKey) {
         self.open

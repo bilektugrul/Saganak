@@ -7013,6 +7013,7 @@ dependencies = [
  "anyhow",
  "aws-lc-sys",
  "bytes",
+ "fs4",
  "librqbit",
  "librqbit-core",
  "librqbit-sha1-wrapper",

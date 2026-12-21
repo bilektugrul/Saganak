@@ -3,17 +3,25 @@
 
 mod backend;
 mod factory;
+mod finish;
 mod handles;
+mod motw;
+mod notes;
 mod parts;
+mod space;
 
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, RwLock};
 
 pub use backend::{FileBackend, OpenMode, PathBackend};
 pub use factory::{SaganakStorage, SaganakStorageFactory, StorageRegistry};
+pub use finish::{FinishError, current_name, part_name};
 pub use handles::HandleBudget;
+pub use motw::mark_from_internet;
+pub use notes::{Notes, StorageNote};
 pub use parts::Parts;
 use saganak_domain::torrent::{RelPath, TorrentFiles};
+pub use space::with_space;
 
 /// Where one torrent's files are, as the app registered it.
 pub struct TorrentPlacement {

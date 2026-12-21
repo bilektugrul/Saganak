@@ -1,0 +1,165 @@
+//! Giving finished files their real name, and keeping the names on disk and the app's records in step.
+
+use std::io;
+use std::sync::{Arc, PoisonError};
+
+use saganak_domain::torrent::{FileDone, RelPath};
+
+use super::{FileBackend, StorageNote, StorageRegistry, TorrentPlacement};
+use crate::status::HashKey;
+
+#[derive(Debug)]
+pub enum FinishError {
+    /// Another program has the file open.
+    Busy,
+    /// Another file already has the name.
+    Taken,
+    NotRegistered,
+    Io(io::Error),
+}
+
+pub fn part_name(rel: &RelPath) -> RelPath {
+    RelPath::from_parts(&[format!("{}.part", rel.as_str())])
+}
+
+/// The name the file has on disk right now: what is there wins over what the records say, so a crash between a
+/// rename and saving the records does no harm.
+pub fn current_name(rel: &RelPath, done: FileDone, part_ext: bool, backend: &dyn FileBackend) -> RelPath {
+    if !part_ext {
+        return rel.clone();
+    }
+    let part = part_name(rel);
+    let has_part = backend.exists(&part);
+    if !has_part && (backend.exists(rel) || done == FileDone::Done) {
+        rel.clone()
+    } else {
+        part
+    }
+}
+
+fn sharing_violation(error: &io::Error) -> bool {
+    error.kind() == io::ErrorKind::PermissionDenied || (cfg!(windows) && matches!(error.raw_os_error(), Some(32 | 33)))
+}
+
+fn set_done(p: &TorrentPlacement, file: u32, done: FileDone) {
+    let mut files = p.files.lock().unwrap_or_else(PoisonError::into_inner);
+    let i = file as usize;
+    if files.done.len() <= i {
+        files.done.resize(p.paths.len().max(i + 1), FileDone::NotDone);
+    }
+    files.done[i] = done;
+}
+
+impl StorageRegistry {
+    /// Renames a finished file from its working name to its real one and marks it as from the internet.
+    ///
+    /// # Errors
+    /// The file is open elsewhere, the name is taken, or renaming failed.
+    pub fn finish_file(&self, key: &HashKey, file: u32) -> Result<(), FinishError> {
+        let p = self.placement(key).ok_or(FinishError::NotRegistered)?;
+        let Some(rel) = p.paths.get(file as usize).and_then(Option::as_ref) else {
+            return Ok(());
+        };
+        if !p.part_ext {
+            set_done(&p, file, FileDone::Done);
+            self.notes.push(*key, StorageNote::Done(file));
+            return Ok(());
+        }
+        let part = part_name(rel);
+        self.handles.close_file(key, file as usize);
+        let backend = p.backend.as_ref();
+        match (backend.exists(&part), backend.exists(rel)) {
+            (false, true) => {
+                set_done(&p, file, FileDone::Done);
+                return Ok(());
+            }
+            (true, true) => {
+                set_done(&p, file, FileDone::NamePending);
+                self.notes.push(*key, StorageNote::NameTaken(file));
+                return Err(FinishError::Taken);
+            }
+            _ => {}
+        }
+        match backend.rename(&part, rel) {
+            Ok(()) => {
+                set_done(&p, file, FileDone::Done);
+                if let Some(root) = backend.local_root() {
+                    super::motw::mark_from_internet(&rel.parts().fold(root, |path, part| path.join(part)));
+                }
+                self.notes.push(*key, StorageNote::Done(file));
+                Ok(())
+            }
+            Err(e) if sharing_violation(&e) => {
+                set_done(&p, file, FileDone::NamePending);
+                self.notes.push(*key, StorageNote::NamePending(file));
+                Err(FinishError::Busy)
+            }
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+                set_done(&p, file, FileDone::NamePending);
+                self.notes.push(*key, StorageNote::NameTaken(file));
+                Err(FinishError::Taken)
+            }
+            Err(e) => Err(FinishError::Io(e)),
+        }
+    }
+
+    /// Finishes every selected file that is complete but still has its working name, and takes back the finished
+    /// mark of files whose finished name isn't on disk. Run after a check and while the torrent downloads.
+    pub fn reconcile(&self, key: &HashKey, file_progress: &[u64], sizes: &[u64]) {
+        let Some(p) = self.placement(key) else { return };
+        let wanted: Vec<u32> = p
+            .wanted
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .iter()
+            .copied()
+            .collect();
+        for file in wanted {
+            let i = file as usize;
+            let Some(rel) = p.paths.get(i).and_then(Option::as_ref) else {
+                continue;
+            };
+            let done = p
+                .files
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .done
+                .get(i)
+                .copied()
+                .unwrap_or_default();
+            let complete = matches!((file_progress.get(i), sizes.get(i)), (Some(have), Some(size)) if have >= size);
+            if complete && done != FileDone::Done {
+                let _ = self.finish_file(key, file);
+            } else if !complete && done == FileDone::Done {
+                let on_disk = current_name(rel, done, p.part_ext, p.backend.as_ref());
+                if on_disk != *rel || !p.backend.exists(rel) {
+                    set_done(&p, file, FileDone::NotDone);
+                }
+            }
+        }
+    }
+
+    pub(crate) fn placement(&self, key: &HashKey) -> Option<Arc<TorrentPlacement>> {
+        self.get(key)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::storage::PathBackend;
+
+    #[test]
+    fn the_name_on_disk_wins() {
+        let dir = tempfile::tempdir().unwrap();
+        let b = PathBackend::new(dir.path());
+        let rel = RelPath::from_parts(&["a.bin"]);
+        assert_eq!(current_name(&rel, FileDone::NotDone, true, &b).as_str(), "a.bin.part");
+        assert_eq!(current_name(&rel, FileDone::Done, true, &b).as_str(), "a.bin");
+        std::fs::write(dir.path().join("a.bin"), b"x").unwrap();
+        assert_eq!(current_name(&rel, FileDone::NotDone, true, &b).as_str(), "a.bin");
+        std::fs::write(dir.path().join("a.bin.part"), b"x").unwrap();
+        assert_eq!(current_name(&rel, FileDone::Done, true, &b).as_str(), "a.bin.part");
+        assert_eq!(current_name(&rel, FileDone::NotDone, false, &b).as_str(), "a.bin");
+    }
+}
