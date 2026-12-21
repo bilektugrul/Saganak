@@ -698,6 +698,7 @@ fn check_layouts(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_queue_names(ModelRc::new(VecModel::from(vec![SharedString::from("Gece")])));
     app.set_queue_filter(1);
     save(window, "list-sidebar.png", 1500, 760);
+    check_clipboard_card(app, window);
     check_queue_drag(app, window);
     app.set_queue_filter(-1);
     app.set_queue_names(ModelRc::default());
@@ -715,6 +716,29 @@ fn check_layouts(app: &AppWindow, window: &MinimalSoftwareWindow) {
 }
 
 /// Dragging a row onto a queue in the sidebar moves it there.
+/// The clipboard offer sits in the list above the first download, as wide and as tall as a finished download's card
+/// (50 px in the compact list).
+fn check_clipboard_card(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    app.set_clipboard_url("https://example.com/files/archive.zip".into());
+    let pixels = save(window, "list-clipboard.png", 1500, 760);
+    app.set_clipboard_url(SharedString::new());
+    let card = app.global::<crate::Theme>().get_tertiary_container();
+    let same = |p: &Rgb8Pixel| p.r == card.red() && p.g == card.green() && p.b == card.blue();
+    let column = |x: usize| pixels.iter().skip(x).step_by(1500).filter(|p| same(p)).count();
+    assert_eq!(column(88 + 100), 0, "the sidebar stays clear");
+    let height = column(88 + 1000 - 12 - 16);
+    assert!((49..=52).contains(&height), "a compact card's height, not {height} px");
+    let top = pixels.iter().skip(1060).step_by(1500).position(same).unwrap();
+    let row = &pixels[(top + height / 2) * 1500..(top + height / 2 + 1) * 1500];
+    let left = row.iter().position(same).unwrap();
+    let right = row.iter().rposition(same).unwrap();
+    assert_eq!(
+        (left, right),
+        (88 + 200 + 12, 88 + 1000 - 12 - 1),
+        "the list's width, less a card's margins"
+    );
+}
+
 fn check_queue_drag(app: &AppWindow, window: &MinimalSoftwareWindow) {
     use slint::platform::{PointerEventButton, WindowEvent};
     let moved = Rc::new(std::cell::Cell::new(-2));
