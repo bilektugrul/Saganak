@@ -791,7 +791,21 @@ impl DownloadService {
     pub fn export_backup(&self, settings: bool, downloads: bool) -> String {
         let s = settings.then(|| self.inner.settings());
         let list = if downloads { self.inner.repo.all() } else { Vec::new() };
-        crate::backup::write(s.as_ref(), &list)
+        let mut torrents: Vec<(String, Vec<u8>)> = Vec::new();
+        for key in list.iter().filter_map(|d| {
+            d.torrent
+                .as_ref()?
+                .hash
+                .as_ref()
+                .map(saganak_domain::torrent::InfoHash::key)
+        }) {
+            if !torrents.iter().any(|(k, _)| *k == key)
+                && let Ok(Some(bytes)) = self.inner.db.torrents().blob(&key)
+            {
+                torrents.push((key, bytes));
+            }
+        }
+        crate::backup::write(s.as_ref(), &list, &torrents)
     }
 
     /// Restores what the backup holds of what was asked for: the settings replace the current ones, and downloads
@@ -810,6 +824,10 @@ impl DownloadService {
                 .filter(|d| !existing.iter().any(|e| e.url == d.url && e.file_name == d.file_name))
                 .collect();
             added = fresh.len();
+            let now = jiff::Timestamp::now().as_millisecond();
+            for (hash, bytes) in &contents.torrents {
+                let _ = self.inner.db.torrents().put_blob(hash, None, bytes, now);
+            }
             self.inner.repo.insert(fresh);
         }
         self.inner.log.say(

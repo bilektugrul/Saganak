@@ -1,13 +1,24 @@
 //! A backup file: the settings and the download list, so both can be carried to another install.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use saganak_domain::download::{Download, Status, StorageKind, StorageTarget};
 use saganak_domain::output::OutputSpec;
 use saganak_domain::request::{RequestOptions, StreamChoice};
 use saganak_domain::settings::Settings;
+use saganak_domain::torrent::{SeedStop, TorrentSpec};
 use serde::{Deserialize, Serialize};
 
 const APP: &str = "saganak";
 const VERSION: u32 = 1;
+/// Torrent files past this total are left out; their downloads get the list from peers again.
+const MAX_TORRENT_BYTES: usize = 10 * 1024 * 1024;
+
+#[derive(Serialize, Deserialize)]
+struct Blob {
+    hash: String,
+    bytes: String,
+}
 
 #[derive(Serialize, Deserialize)]
 struct File {
@@ -16,6 +27,8 @@ struct File {
     settings: Option<Settings>,
     #[serde(default)]
     downloads: Vec<Item>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    torrents: Vec<Blob>,
 }
 
 /// What is kept of a download: enough to list a finished one and to start an unfinished one again.
@@ -44,6 +57,8 @@ struct Item {
     queue: Option<String>,
     #[serde(default, skip_serializing_if = "OutputSpec::is_default")]
     output: OutputSpec,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    torrent: Option<TorrentSpec>,
 }
 
 impl Default for Item {
@@ -69,6 +84,7 @@ impl Default for Item {
             mirrors: Vec::new(),
             queue: None,
             output: OutputSpec::default(),
+            torrent: None,
         }
     }
 }
@@ -79,7 +95,7 @@ impl From<&Download> for Item {
             url: d.url.clone(),
             file_name: d.file_name.clone(),
             user_named: d.user_named,
-            finished: d.status == Status::Completed,
+            finished: matches!(d.status, Status::Completed | Status::Seeding),
             total_bytes: d.total_bytes,
             mime_type: d.mime_type.clone(),
             connections: d.connections,
@@ -89,19 +105,24 @@ impl From<&Download> for Item {
             dir_ref: d.storage.dir_ref.clone(),
             category_subfolder: d.storage.category_subfolder,
             own_folder: d.storage.own_folder,
-            file_ref: d.file_ref.clone().filter(|_| d.status == Status::Completed),
+            file_ref: d
+                .file_ref
+                .clone()
+                .filter(|_| matches!(d.status, Status::Completed | Status::Seeding)),
             options: d.options.clone(),
             created_at: d.created_at,
             finished_at: d.finished_at,
             mirrors: d.mirrors.clone(),
             queue: d.queue.clone(),
             output: d.output.clone(),
+            torrent: d.torrent.clone(),
         }
     }
 }
 
 impl Item {
-    /// A finished one comes back as a record; an unfinished one paused, to start over from the beginning.
+    /// A finished one comes back as a record; an unfinished one paused, to start over from the beginning. A finished
+    /// torrent doesn't share until its files are checked on this machine.
     fn into_download(self, now: i64) -> Download {
         let mut d = Download::new(
             self.url,
@@ -125,6 +146,13 @@ impl Item {
         d.mirrors = self.mirrors;
         d.queue = self.queue;
         d.output = self.output;
+        d.torrent = self.torrent.map(|mut t| {
+            t.wait = None;
+            t.force_start = false;
+            t.seed_stop = self.finished.then_some(SeedStop::User);
+            t.files_unverified = self.finished;
+            t
+        });
         if self.finished {
             d.status = Status::Completed;
             d.downloaded_bytes = self.total_bytes.unwrap_or(0);
@@ -137,12 +165,26 @@ impl Item {
     }
 }
 
-pub fn write(settings: Option<&Settings>, downloads: &[Download]) -> String {
+/// `torrents` holds each torrent file by its hash key.
+pub fn write(settings: Option<&Settings>, downloads: &[Download], torrents: &[(String, Vec<u8>)]) -> String {
+    let mut total = 0;
+    let blobs = torrents
+        .iter()
+        .filter(|(_, bytes)| {
+            total += bytes.len();
+            total <= MAX_TORRENT_BYTES
+        })
+        .map(|(hash, bytes)| Blob {
+            hash: hash.clone(),
+            bytes: STANDARD.encode(bytes),
+        })
+        .collect();
     let file = File {
         app: APP.to_owned(),
         version: VERSION,
         settings: settings.cloned(),
         downloads: downloads.iter().map(Item::from).collect(),
+        torrents: blobs,
     };
     serde_json::to_string_pretty(&file).unwrap_or_default()
 }
@@ -151,6 +193,8 @@ pub fn write(settings: Option<&Settings>, downloads: &[Download]) -> String {
 pub struct Contents {
     pub settings: Option<Settings>,
     pub downloads: Vec<Download>,
+    /// Torrent files by hash key.
+    pub torrents: Vec<(String, Vec<u8>)>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -177,5 +221,56 @@ pub fn read(text: &str, now: i64) -> Result<Contents, BackupError> {
             .filter(|i| !i.url.is_empty())
             .map(|i| i.into_download(now))
             .collect(),
+        torrents: file
+            .torrents
+            .into_iter()
+            .filter_map(|b| STANDARD.decode(b.bytes).ok().map(|bytes| (b.hash, bytes)))
+            .collect(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use saganak_domain::torrent::{InfoHash, SeedStop, TorrentSpec};
+
+    use super::*;
+
+    #[test]
+    fn torrents_come_back_unverified_and_without_their_state() {
+        let mut done = Download::new("magnet:?xt=urn:btih:aa", "Pack", 1);
+        done.status = Status::Seeding;
+        done.torrent = Some(TorrentSpec {
+            hash: Some(InfoHash::v1([1; 20])),
+            force_start: true,
+            ..TorrentSpec::default()
+        });
+        let mut half = Download::new("magnet:?xt=urn:btih:bb", "Half", 2);
+        half.status = Status::Downloading;
+        half.torrent = Some(TorrentSpec {
+            hash: Some(InfoHash::v1([2; 20])),
+            seed_stop: Some(SeedStop::Metered),
+            ..TorrentSpec::default()
+        });
+        let blobs = vec![("01".repeat(20), b"d4:infoe".to_vec())];
+        let text = write(None, &[done, half], &blobs);
+        let back = read(&text, 10).unwrap();
+        assert_eq!(back.torrents, blobs);
+        let (done, half) = (&back.downloads[0], &back.downloads[1]);
+        assert_eq!(done.status, Status::Completed);
+        let spec = done.torrent.as_ref().unwrap();
+        assert!(spec.files_unverified && !spec.force_start);
+        assert_eq!(spec.seed_stop, Some(SeedStop::User));
+        assert_eq!(half.status, Status::Paused);
+        let spec = half.torrent.as_ref().unwrap();
+        assert!(!spec.files_unverified);
+        assert_eq!(spec.seed_stop, None);
+    }
+
+    #[test]
+    fn large_torrent_files_are_left_out() {
+        let big = vec![0_u8; MAX_TORRENT_BYTES - 10];
+        let blobs = vec![("a".into(), big), ("b".into(), vec![1; 100])];
+        let back = read(&write(None, &[], &blobs), 0).unwrap();
+        assert_eq!(back.torrents.len(), 1);
+    }
 }

@@ -6931,6 +6931,7 @@ dependencies = [
 name = "saganak-service"
 version = "0.6.0"
 dependencies = [
+ "base64 0.22.1",
  "crc32fast",
  "flate2",
  "jiff 0.2.46",
