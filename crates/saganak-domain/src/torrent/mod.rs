@@ -8,6 +8,7 @@ pub mod magnet;
 mod meta;
 pub mod names;
 mod path;
+pub mod queue;
 pub mod trackers;
 pub mod transition;
 
