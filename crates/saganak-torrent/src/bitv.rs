@@ -8,8 +8,12 @@ use std::time::Duration;
 use crate::status::HashKey;
 
 pub fn hex(key: &HashKey) -> String {
+    hex_bytes(key)
+}
+
+pub fn hex_bytes(bytes: &[u8]) -> String {
     use std::fmt::Write as _;
-    key.iter().fold(String::with_capacity(40), |mut s, b| {
+    bytes.iter().fold(String::with_capacity(40), |mut s, b| {
         let _ = write!(s, "{b:02x}");
         s
     })

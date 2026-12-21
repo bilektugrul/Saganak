@@ -20,6 +20,7 @@ mod options;
 mod pauses;
 mod pieces;
 pub mod ports;
+pub mod relay;
 pub mod snapshot;
 pub mod status;
 pub mod storage;

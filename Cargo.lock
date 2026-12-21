@@ -7015,6 +7015,8 @@ dependencies = [
  "bitvec",
  "bytes",
  "fs4",
+ "futures-util",
+ "getrandom 0.3.4",
  "librqbit",
  "librqbit-core",
  "librqbit-sha1-wrapper",

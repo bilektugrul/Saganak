@@ -1,0 +1,246 @@
+//! A local relay librqbit sends HTTP tracker requests to, so they get the app's proxy and DNS, never reach the
+//! local network, keep a tracker's passkey out of librqbit's files, and carry the `completed` and `stopped` events
+//! librqbit leaves out.
+
+mod events;
+mod plan;
+mod server;
+
+use std::collections::HashMap;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError, RwLock};
+use std::time::Duration;
+
+pub use events::{has_event, with_event};
+pub use plan::{DropReason, TrackerPlan, forward_url, host_allowed, plan};
+use saganak_domain::request::RequestOptions;
+use saganak_net::{ClientConfig, HttpClient};
+use tokio::net::TcpListener;
+use tokio::sync::Semaphore;
+
+use crate::status::HashKey;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct RouteId(pub [u8; 16]);
+
+impl RouteId {
+    fn random() -> Self {
+        let mut bytes = [0; 16];
+        let _ = getrandom::fill(&mut bytes);
+        Self(bytes)
+    }
+
+    pub fn hex(&self) -> String {
+        crate::bitv::hex_bytes(&self.0)
+    }
+
+    pub fn from_hex(text: &str) -> Option<Self> {
+        if text.len() != 32 {
+            return None;
+        }
+        let mut out = [0; 16];
+        for (i, byte) in out.iter_mut().enumerate() {
+            *byte = u8::from_str_radix(text.get(i * 2..i * 2 + 2)?, 16).ok()?;
+        }
+        Some(Self(out))
+    }
+}
+
+pub struct Route {
+    pub target: String,
+    pub key: HashKey,
+    pub last_query: Mutex<Option<String>>,
+    pub completed_pending: AtomicBool,
+}
+
+pub struct Relay {
+    addr: SocketAddr,
+    routes: RwLock<HashMap<RouteId, Arc<Route>>>,
+    client: RwLock<HttpClient>,
+    lan_allowed: AtomicBool,
+    busy: Arc<Semaphore>,
+}
+
+pub const MAX_REDIRECTS: usize = 3;
+
+impl Relay {
+    /// The client settings the relay needs on top of the app's: no automatic redirects and, unless the local
+    /// network is allowed, only public addresses.
+    pub fn client_config(base: &ClientConfig, lan_allowed: bool) -> ClientConfig {
+        ClientConfig {
+            redirects: false,
+            resolve_filter: (!lan_allowed).then_some(saganak_net::addr::is_public as fn(IpAddr) -> bool),
+            ..base.clone()
+        }
+    }
+
+    /// # Errors
+    /// No local port could be opened.
+    pub async fn start(client: HttpClient, lan_allowed: bool) -> std::io::Result<Arc<Self>> {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
+        let relay = Arc::new(Self {
+            addr: listener.local_addr()?,
+            routes: RwLock::new(HashMap::new()),
+            client: RwLock::new(client),
+            lan_allowed: AtomicBool::new(lan_allowed),
+            busy: Arc::new(Semaphore::new(64)),
+        });
+        let weak = Arc::downgrade(&relay);
+        tokio::spawn(async move {
+            while let Ok((socket, _)) = listener.accept().await {
+                let Some(relay) = weak.upgrade() else { break };
+                let Ok(permit) = Arc::clone(&relay.busy).try_acquire_owned() else {
+                    continue;
+                };
+                tokio::spawn(async move {
+                    server::serve(relay, socket).await;
+                    drop(permit);
+                });
+            }
+        });
+        Ok(relay)
+    }
+
+    pub fn host(&self) -> String {
+        self.addr.to_string()
+    }
+
+    /// The local address librqbit announces to instead of `tracker`.
+    pub fn route(&self, key: HashKey, tracker: &str) -> String {
+        let id = RouteId::random();
+        let route = Route {
+            target: tracker.to_owned(),
+            key,
+            last_query: Mutex::new(None),
+            completed_pending: AtomicBool::new(false),
+        };
+        self.routes
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(id, Arc::new(route));
+        format!("http://{}/t/{}", self.addr, id.hex())
+    }
+
+    /// The tiers librqbit gets for a torrent, and the trackers left out.
+    pub fn plan_tiers(
+        &self,
+        key: HashKey,
+        tiers: &[Vec<String>],
+        proxy: bool,
+        resolve: &dyn Fn(&str) -> Vec<IpAddr>,
+    ) -> (Vec<Vec<String>>, Vec<(String, DropReason)>) {
+        let lan = self.lan_allowed.load(Ordering::Relaxed);
+        let mut dropped = Vec::new();
+        let planned = tiers
+            .iter()
+            .map(|tier| {
+                tier.iter()
+                    .filter_map(|url| match plan(url, lan, proxy, resolve) {
+                        TrackerPlan::Relay(target) => Some(self.route(key, &target)),
+                        TrackerPlan::UdpLiteral(literal) => Some(literal),
+                        TrackerPlan::Drop(reason) => {
+                            dropped.push((url.clone(), reason));
+                            None
+                        }
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .filter(|tier| !tier.is_empty())
+            .collect();
+        (planned, dropped)
+    }
+
+    pub fn forget(&self, key: HashKey) {
+        self.routes
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .retain(|_, r| r.key != key);
+    }
+
+    pub fn set_client(&self, client: HttpClient, lan_allowed: bool) {
+        *self.client.write().unwrap_or_else(PoisonError::into_inner) = client;
+        self.lan_allowed.store(lan_allowed, Ordering::Relaxed);
+    }
+
+    pub fn mark_completed(&self, key: HashKey) {
+        for route in self.routes_of(key) {
+            route.completed_pending.store(true, Ordering::Release);
+        }
+    }
+
+    fn routes_of(&self, key: HashKey) -> Vec<Arc<Route>> {
+        self.routes
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .values()
+            .filter(|r| r.key == key)
+            .cloned()
+            .collect()
+    }
+
+    /// Tells the torrent's HTTP trackers it stopped, repeating its last announce; failures are ignored.
+    pub async fn announce_stopped(&self, key: HashKey, timeout: Duration) {
+        let sends = self.routes_of(key).into_iter().filter_map(|route| {
+            let query = route
+                .last_query
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .clone()?;
+            let url = forward_url(&route.target, &with_event(&query, "stopped"), None);
+            Some(async move {
+                let _ = tokio::time::timeout(timeout, self.fetch(&url)).await;
+            })
+        });
+        futures_util::future::join_all(sends).await;
+    }
+
+    fn route_of(&self, id: &RouteId) -> Option<Arc<Route>> {
+        self.routes
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(id)
+            .cloned()
+    }
+
+    async fn forward(&self, route: &Route, query: &str) -> Option<(u16, Vec<u8>)> {
+        let inject =
+            (!has_event(query) && route.completed_pending.swap(false, Ordering::AcqRel)).then_some("event=completed");
+        let url = forward_url(&route.target, query, inject);
+        let answer = self.fetch(&url).await;
+        if answer.is_some() {
+            let sent = inject.map_or_else(|| query.to_owned(), |e| format!("{query}&{e}"));
+            *route.last_query.lock().unwrap_or_else(PoisonError::into_inner) = Some(sent);
+        } else if inject.is_some() {
+            route.completed_pending.store(true, Ordering::Release);
+        }
+        answer
+    }
+
+    /// Follows at most three redirects by hand, checking every host on the way.
+    async fn fetch(&self, url: &str) -> Option<(u16, Vec<u8>)> {
+        let client = self.client.read().unwrap_or_else(PoisonError::into_inner).clone();
+        let lan = self.lan_allowed.load(Ordering::Relaxed);
+        let mut current = url::Url::parse(url).ok()?;
+        for _ in 0..=MAX_REDIRECTS {
+            host_allowed(current.host_str()?, lan).ok()?;
+            let request = client.get(current.as_str(), &RequestOptions::default(), None);
+            let mut response = client.send(request).await.ok()?;
+            let status = response.status();
+            if status.is_redirection() {
+                let location = response.headers().get("location")?.to_str().ok()?;
+                current = current.join(location).ok()?;
+                continue;
+            }
+            let mut body = Vec::new();
+            while let Some(chunk) = response.chunk().await.ok()? {
+                body.extend_from_slice(&chunk);
+                if body.len() > server::MAX_BODY {
+                    return None;
+                }
+            }
+            return Some((status.as_u16(), body));
+        }
+        None
+    }
+}
