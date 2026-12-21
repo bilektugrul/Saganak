@@ -9,6 +9,7 @@ mod meta;
 pub mod names;
 mod path;
 pub mod trackers;
+pub mod transition;
 
 use serde::{Deserialize, Serialize};
 
