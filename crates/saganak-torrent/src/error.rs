@@ -14,6 +14,8 @@ pub enum TorrentError {
     NotLoaded,
     #[error("cancelled")]
     Cancelled,
+    #[error("no file is selected")]
+    NothingSelected,
 }
 
 impl From<anyhow::Error> for TorrentError {

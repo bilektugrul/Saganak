@@ -25,6 +25,7 @@ sha1.workspace = true
 sha2.workspace = true
 url.workspace = true
 fs4.workspace = true
+bitvec.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 aws-lc-sys.workspace = true

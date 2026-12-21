@@ -44,6 +44,7 @@ wreq = { version = "6.0.0-rc.31", default-features = false, features = ["webpki-
 wreq-util = { version = "3.0.0-rc.14", default-features = false, features = ["emulation"] }
 httpdate = "1"
 fs4 = "0.13"
+bitvec = "1.1"
 fluent-bundle = "0.16"
 unic-langid = "0.9"
 saganak-i18n = { path = "crates/saganak-i18n" }

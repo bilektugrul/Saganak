@@ -6,7 +6,9 @@ use librqbit as _;
 use librqbit_sha1_wrapper as _;
 
 mod bencode;
+pub mod bitv;
 pub mod blocklist;
+mod budget;
 pub mod command;
 pub mod config;
 mod engine;
@@ -15,12 +17,16 @@ mod lease;
 pub mod meta;
 mod options;
 mod pauses;
+mod pieces;
 pub mod ports;
+pub mod snapshot;
 pub mod status;
 pub mod storage;
 
+pub use budget::{PausedBudget, to_release};
 pub use engine::EngineHandle;
 pub use lease::{Lease, LeaseKind};
 pub use options::session_options;
+pub use pieces::buckets;
 
 pub use error::TorrentError;

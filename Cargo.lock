@@ -7012,6 +7012,7 @@ version = "0.6.0"
 dependencies = [
  "anyhow",
  "aws-lc-sys",
+ "bitvec",
  "bytes",
  "fs4",
  "librqbit",

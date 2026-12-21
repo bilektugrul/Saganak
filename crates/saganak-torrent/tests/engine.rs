@@ -1,0 +1,111 @@
+use std::collections::BTreeSet;
+use std::sync::{Arc, Mutex, RwLock};
+use std::time::Duration;
+
+use saganak_domain::settings::Settings;
+use saganak_domain::torrent::{RelPath, TorrentFiles};
+use saganak_testkit::swarm::Swarm;
+use saganak_torrent::command::{AddSpec, Command};
+use saganak_torrent::config::{NetFacts, config_from};
+use saganak_torrent::snapshot::{EngineTorrentState, TorrentSnapshot};
+use saganak_torrent::status::HashKey;
+use saganak_torrent::storage::{HandleBudget, Parts, PathBackend, StorageRegistry, TorrentPlacement};
+use saganak_torrent::{EngineHandle, LeaseKind};
+
+fn spec(swarm: &Swarm, root: &std::path::Path, paused: bool) -> AddSpec {
+    let names: Vec<String> = swarm.content.files.iter().map(|(n, _)| n.clone()).collect();
+    let wanted: BTreeSet<u32> = (0..u32::try_from(names.len()).expect("few")).collect();
+    AddSpec {
+        key: swarm.content.info_hash,
+        bytes: Arc::new(swarm.content.torrent.clone()),
+        placement: TorrentPlacement {
+            backend: Arc::new(PathBackend::new(root)),
+            paths: names.iter().map(|n| Some(RelPath::from_parts(&["Pack", n]))).collect(),
+            wanted: Arc::new(RwLock::new(wanted.clone())),
+            files: Arc::new(Mutex::new(TorrentFiles::default())),
+            parts: Parts::new(root.join(".parts")),
+            part_ext: false,
+            preallocate: false,
+        },
+        wanted,
+        paused,
+        peers: swarm.seeders.iter().map(|s| s.addr).collect(),
+        down_bps: None,
+        up_bps: None,
+        peer_limit: 0,
+    }
+}
+
+async fn wait(engine: &EngineHandle, key: HashKey, what: impl Fn(&TorrentSnapshot) -> bool) -> TorrentSnapshot {
+    let mut rx = engine.snapshots();
+    let found = tokio::time::timeout(Duration::from_secs(30), rx.wait_for(|s| s.get(&key).is_some_and(&what))).await;
+    let last = engine.snapshots().borrow().get(&key).cloned();
+    found
+        .unwrap_or_else(|_| panic!("in time: {last:?}"))
+        .expect("engine alive")
+        .get(&key)
+        .cloned()
+        .expect("there")
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn add_pause_leave_and_come_back_without_a_check() {
+    let swarm = Swarm::new(&[("a.bin", 120_000), ("b.bin", 40_000)], 1).await;
+    let data = tempfile::tempdir().expect("ok");
+    let root = tempfile::tempdir().expect("ok");
+    let facts = NetFacts {
+        test: true,
+        ..NetFacts::default()
+    };
+    let engine = EngineHandle::spawn(
+        config_from(&Settings::default(), &facts, data.path()),
+        StorageRegistry::new(HandleBudget::new(8)),
+    );
+    let _lease = engine.lease(LeaseKind::Lookup(1));
+    let key = swarm.content.info_hash;
+
+    let empty = AddSpec {
+        wanted: BTreeSet::new(),
+        ..spec(&swarm, root.path(), false)
+    };
+    assert!(engine.call(|r| Command::Add(Box::new(empty), r)).await.is_err());
+
+    engine
+        .call(|r| Command::Add(Box::new(spec(&swarm, root.path(), false)), r))
+        .await
+        .expect("added");
+    let done = wait(&engine, key, |s| s.finished && s.state == EngineTorrentState::Live).await;
+    assert_eq!(done.have, 160_000);
+    assert_eq!(
+        std::fs::read(root.path().join("Pack/a.bin")).expect("ok"),
+        swarm.content.bytes_of(0)
+    );
+
+    engine.call(|r| Command::Pause(key, r)).await.expect("paused");
+    wait(&engine, key, |s| s.state == EngineTorrentState::Paused).await;
+    assert!(engine.registry.handles.is_empty(), "pausing closes the files");
+    engine.call(|r| Command::Resume(key, r)).await.expect("resumed");
+    wait(&engine, key, |s| s.state == EngineTorrentState::Live && s.finished).await;
+
+    engine.call(|r| Command::Release(key, r)).await.expect("released");
+    assert!(engine.snapshots().borrow().get(&key).is_none());
+    let bitv = data
+        .path()
+        .join("torrent/session")
+        .join(format!("{}.bitv", saganak_torrent::bitv::hex(&key)));
+    assert!(bitv.exists(), "resume data kept");
+    std::fs::write(root.path().join("Pack/b.bin"), vec![0; 40_000]).expect("ok");
+    engine
+        .call(|r| Command::Add(Box::new(spec(&swarm, root.path(), true)), r))
+        .await
+        .expect("back");
+    let back = wait(&engine, key, |s| s.state == EngineTorrentState::Paused).await;
+    assert_eq!(
+        back.have, 160_000,
+        "the resume data was trusted, nothing was read again"
+    );
+
+    engine.call(|r| Command::Remove(key, r)).await.expect("removed");
+    assert!(!bitv.exists(), "removing forgets the resume data");
+    swarm.stop().await;
+}
