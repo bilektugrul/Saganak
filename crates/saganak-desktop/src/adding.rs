@@ -18,6 +18,8 @@ use saganak_service::DownloadService;
 use saganak_stream::{Stream, VideoOption};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
+#[cfg_attr(not(test), allow(dead_code))]
+mod file_tree;
 mod output;
 mod playlist;
 pub mod video;
