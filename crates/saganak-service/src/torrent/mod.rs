@@ -15,6 +15,7 @@ mod source;
 mod traffic;
 
 pub use add::{AddTorrent, Existing, TorrentAddError, TorrentPreview};
+pub use hub::LiveMap;
 pub(crate) use hub::TorrentHub;
 pub use live::TorrentLive;
 pub use source::{LookupHandle, TorrentSource};

@@ -36,6 +36,12 @@ thread_local! {
 
 const ENDING_SECONDS: i32 = 30;
 
+/// Whether the main window is on screen rather than hidden in the tray.
+#[cfg_attr(not(feature = "torrent"), allow(dead_code))]
+pub fn visible() -> bool {
+    VISIBLE.get()
+}
+
 /// Adds the tray icon and starts the clipboard watch.
 pub fn install(_p: &std::rc::Rc<Presenter>) {
     let build = || {

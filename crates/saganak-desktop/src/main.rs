@@ -28,6 +28,8 @@ mod snapshot;
 mod stats_view;
 mod stream_view;
 mod theme;
+#[cfg(feature = "torrent")]
+mod torrent_row;
 mod tray_menu;
 mod type_ahead;
 mod video_answer;

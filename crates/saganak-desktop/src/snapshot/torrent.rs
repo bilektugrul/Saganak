@@ -10,6 +10,138 @@ use crate::{AddState, AppWindow, SettingsState, TorrentAddState, TorrentFileRow}
 pub(super) fn render_all(app: &AppWindow, window: &MinimalSoftwareWindow) {
     render_settings(app, window);
     render_add(app, window);
+    #[cfg(feature = "torrent")]
+    render_list(app, window);
+}
+
+#[cfg(feature = "torrent")]
+fn torrent(
+    id: i64,
+    name: &str,
+    status: saganak_domain::download::Status,
+    total: u64,
+    done: u64,
+) -> saganak_domain::download::Download {
+    use saganak_domain::torrent::{InfoHash, TorrentSpec};
+
+    let mut d = super::item(id, name, status, total, done);
+    d.torrent = Some(TorrentSpec {
+        hash: Some(InfoHash::v1([u8::try_from(id).unwrap_or(0); 20])),
+        name: name.into(),
+        pieces: 1200,
+        piece_length: 1 << 20,
+        files: 7,
+        ..TorrentSpec::default()
+    });
+    d
+}
+
+#[cfg(feature = "torrent")]
+fn live(down: u64, up: u64, peers: u32) -> saganak_service::torrent::TorrentLive {
+    saganak_service::torrent::TorrentLive {
+        down,
+        up,
+        uploaded: 3 << 30,
+        ratio_percent: 142,
+        peers,
+        seeds: peers / 2,
+        buckets: Some(
+            (0..64u8)
+                .map(|i| {
+                    if i < 40 {
+                        255
+                    } else if i < 48 {
+                        120
+                    } else {
+                        0
+                    }
+                })
+                .collect::<Vec<_>>()
+                .into(),
+        ),
+        stalled: false,
+        waiting: None,
+        checking: None,
+        pause_after_check: false,
+        seed_eta: None,
+    }
+}
+
+#[cfg(feature = "torrent")]
+fn render_list(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    use std::sync::Arc;
+
+    use saganak_domain::download::Status;
+    use saganak_domain::format::DurationUnits;
+    use saganak_domain::torrent::WaitReason;
+    use saganak_service::torrent::TorrentLive;
+
+    use crate::list::Formats;
+
+    let f = Formats {
+        decimal: '.',
+        bits: false,
+        units: DurationUnits {
+            day: "d",
+            hour: "h",
+            minute: "m",
+            second: "s",
+        },
+    };
+    let rows = [
+        (
+            torrent(1, "Getting the file list", Status::Metadata, 0, 0),
+            live(0, 0, 12),
+        ),
+        (
+            torrent(2, "Checking files", Status::Checking, 8 << 30, 0),
+            TorrentLive {
+                checking: Some(437),
+                ..live(0, 0, 0)
+            },
+        ),
+        (
+            torrent(3, "Waiting to check", Status::Checking, 8 << 30, 0),
+            live(0, 0, 0),
+        ),
+        (
+            torrent(4, "Downloading", Status::Downloading, 8 << 30, 5 << 30),
+            live(6 << 20, 300 << 10, 38),
+        ),
+        (
+            torrent(5, "Stalled", Status::Downloading, 8 << 30, 2 << 30),
+            TorrentLive {
+                stalled: true,
+                ..live(0, 0, 3)
+            },
+        ),
+        (
+            torrent(6, "Waiting for the proxy", Status::WaitingNetwork, 8 << 30, 1 << 30),
+            TorrentLive {
+                waiting: Some(WaitReason::ProxyMissing),
+                ..live(0, 0, 0)
+            },
+        ),
+        (
+            torrent(7, "Sharing", Status::Seeding, 8 << 30, 8 << 30),
+            live(0, 120 << 10, 9),
+        ),
+        (
+            torrent(8, "Completed", Status::Completed, 8 << 30, 8 << 30),
+            live(0, 0, 0),
+        ),
+    ];
+    let ui: Vec<crate::DownloadRow> = rows
+        .iter()
+        .map(|(d, l)| {
+            let mut row = crate::app::ui_row(d, None, false, false, &f);
+            crate::torrent_row::fill(&mut row, d, Some(&Arc::new(l.clone())), &f);
+            row
+        })
+        .collect();
+    app.set_section(0);
+    app.set_rows(ModelRc::new(VecModel::from(ui)));
+    save(window, "list-torrent-states.png", 1180, 1000);
 }
 
 fn row(node: i32, depth: i32, name: &str, size: &str, folder: bool, check: i32, priority: i32) -> TorrentFileRow {

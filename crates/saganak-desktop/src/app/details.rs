@@ -77,6 +77,52 @@ impl Presenter {
         let missing = download.status == Status::Completed && self.is_missing(id);
         state.set_file_missing(missing);
         show_preview(&state, &download, missing);
+        self.show_torrent_general(&window, &download, &formats);
+    }
+
+    #[cfg_attr(not(feature = "torrent"), allow(clippy::unused_self))]
+    fn show_torrent_general(&self, window: &crate::AppWindow, d: &Download, f: &Formats<'_>) {
+        let t = window.global::<crate::TorrentDetailState>();
+        let Some(spec) = d.torrent.as_ref() else {
+            t.set_torrent(false);
+            return;
+        };
+        t.set_torrent(true);
+        let hash = spec
+            .hash
+            .as_ref()
+            .map_or_default(saganak_domain::torrent::InfoHash::key);
+        t.set_hash(hash.into());
+        t.set_files(spec.files.to_string().into());
+        t.set_pieces(
+            format!(
+                "{} × {}",
+                spec.pieces,
+                format::bytes(u64::from(spec.piece_length), f.decimal)
+            )
+            .into(),
+        );
+        t.set_private(spec.private);
+        t.set_magnet(
+            spec.hash
+                .as_ref()
+                .map_or_default(|h| saganak_domain::torrent::magnet::bare(h, Some(&spec.name)))
+                .into(),
+        );
+        #[cfg(feature = "torrent")]
+        {
+            let s = self.state.borrow();
+            let live = s.torrents.get(&d.id);
+            t.set_peers(
+                live.map_or_default(|l| format!("{} ({} seeds)", l.peers, l.seeds))
+                    .into(),
+            );
+            t.set_upload(live.map_or_default(|l| format::bytes(l.uploaded, f.decimal)).into());
+            t.set_ratio(
+                live.map_or_default(|l| format!("{}.{:02}", l.ratio_percent / 100, l.ratio_percent % 100))
+                    .into(),
+            );
+        }
     }
 
     fn location_of(&self, d: &Download) -> String {

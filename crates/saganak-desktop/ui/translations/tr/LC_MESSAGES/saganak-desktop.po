@@ -4496,3 +4496,107 @@ msgstr "Onları kullan"
 msgctxt "DownloadsPane"
 msgid "Open torrent file… (Ctrl+O)"
 msgstr "Torrent dosyası aç… (Ctrl+O)"
+
+msgctxt "DownloadCard"
+msgid "Checking {}%"
+msgstr "Denetleniyor %{}"
+
+msgctxt "DownloadCard"
+msgid "{} peers"
+msgstr "{} eş"
+
+msgctxt "DownloadCard"
+msgid "Waiting to check"
+msgstr "Denetlenmeyi bekliyor"
+
+msgctxt "DownloadCard"
+msgid "Stalled"
+msgstr "Takıldı"
+
+msgctxt "DownloadCard"
+msgid "ratio {}"
+msgstr "oran {}"
+
+msgctxt "Labels"
+msgid "This system can't bind torrents to the chosen adapter"
+msgstr "Bu sistem torrentleri seçilen bağdaştırıcıya bağlayamıyor"
+
+msgctxt "Labels"
+msgid "Torrents can't use this proxy"
+msgstr "Torrentler bu vekil sunucuyu kullanamıyor"
+
+msgctxt "Labels"
+msgid "The proxy can't be reached"
+msgstr "Vekil sunucuya ulaşılamıyor"
+
+msgctxt "Labels"
+msgid "The chosen network adapter is gone"
+msgstr "Seçilen ağ bağdaştırıcısı yok"
+
+msgctxt "Labels"
+msgid "The torrent port is in use"
+msgstr "Torrent bağlantı noktası kullanımda"
+
+msgctxt "Labels"
+msgid "The disk is almost full"
+msgstr "Disk neredeyse dolu"
+
+msgctxt "Labels"
+msgid "The disk isn't connected"
+msgstr "Disk bağlı değil"
+
+msgctxt "Labels"
+msgid "No files are selected"
+msgstr "Hiçbir dosya seçili değil"
+
+msgctxt "Labels"
+msgid "Other files are in the way"
+msgstr "Başka dosyalar engel oluyor"
+
+msgctxt "Labels"
+msgid "Needs a certificate"
+msgstr "Sertifika gerekiyor"
+
+msgctxt "Labels"
+msgid "I2P isn't running"
+msgstr "I2P çalışmıyor"
+
+msgctxt "DetailPane"
+msgid "Info hash"
+msgstr "Bilgi özeti"
+
+msgctxt "DetailPane"
+msgid "Files"
+msgstr "Dosyalar"
+
+msgctxt "DetailPane"
+msgid "Pieces"
+msgstr "Parçalar"
+
+msgctxt "DetailPane"
+msgid "Private"
+msgstr "Özel"
+
+msgctxt "DetailPane"
+msgid "Yes: only its trackers find peers"
+msgstr "Evet: eşleri yalnızca kendi izleyicileri bulur"
+
+msgctxt "DetailPane"
+msgid "No"
+msgstr "Hayır"
+
+msgctxt "DetailPane"
+msgid "Peers"
+msgstr "Eşler"
+
+msgctxt "DetailPane"
+msgid "Uploaded"
+msgstr "Yüklenen"
+
+msgctxt "DetailPane"
+msgid "Share ratio"
+msgstr "Paylaşım oranı"
+
+msgctxt "DetailPane"
+msgid "Magnet link"
+msgstr "Magnet bağlantısı"

@@ -38,6 +38,8 @@ pub use tray_actions::close_to_tray;
 pub mod site_rules_page;
 pub mod stats;
 pub mod streams;
+#[cfg(feature = "torrent")]
+mod torrent_live;
 pub mod torrent_settings;
 mod undo;
 pub mod update;
@@ -71,6 +73,8 @@ struct ListState {
     /// The records in Deleted, shown instead of `items` while that filter is on.
     deleted: Vec<Download>,
     live: BTreeMap<DownloadId, LiveStats>,
+    #[cfg(feature = "torrent")]
+    torrents: saganak_service::torrent::LiveMap,
     filter: ListFilter,
     selection: Selection,
     /// The shown downloads in order.
@@ -106,6 +110,10 @@ fn list_row_with(d: &Download, s: &ListState, live: Option<&LiveStats>, f: &Form
         f,
     );
     row.focused = s.selection.focus == Some(d.id);
+    #[cfg(feature = "torrent")]
+    if row.torrent {
+        crate::torrent_row::fill(&mut row, d, s.torrents.get(&d.id).map(AsRef::as_ref), f);
+    }
     row
 }
 
@@ -162,6 +170,16 @@ pub fn ui_row(d: &Download, live: Option<&LiveStats>, selected: bool, missing: b
         deleted: r.deleted.into(),
         file_kept: r.file_kept,
         has_page: r.has_page,
+        torrent: d.torrent.is_some(),
+        up_speed: SharedString::new(),
+        peers: 0,
+        seeds: 0,
+        wait: -1,
+        checking: -1,
+        stalled: false,
+        pieces: SharedString::new(),
+        pieces_part: SharedString::new(),
+        ratio: SharedString::new(),
     }
 }
 
@@ -323,6 +341,16 @@ impl Presenter {
                 }
             }
         });
+        #[cfg(feature = "torrent")]
+        {
+            let mut torrents = self.service.torrent_live();
+            self.rt.spawn(async move {
+                while torrents.changed().await.is_ok() {
+                    let map = torrents.borrow_and_update().clone();
+                    later(move |p| p.torrent_live(map));
+                }
+            });
+        }
     }
 
     fn reload(self: &Rc<Self>) {

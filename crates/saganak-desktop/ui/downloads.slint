@@ -32,6 +32,19 @@ export struct DownloadRow {
     deleted: string,
     file-kept: bool,
     has-page: bool,
+    torrent: bool,
+    up-speed: string,
+    peers: int,
+    seeds: int,
+    // Why a torrent waits, as `Labels.wait` numbers it; -1 when it doesn't.
+    wait: int,
+    // Checking progress in thousandths; -1 when not checking.
+    checking: int,
+    stalled: bool,
+    // The piece strip as path commands in a 64 × 1 box: buckets that are done, then those partly done.
+    pieces: string,
+    pieces-part: string,
+    ratio: string,
 }
 
 /// Download states, in the order the presenter numbers them.
@@ -57,6 +70,21 @@ export global Labels {
     // Connecting, downloading, waiting, verifying, merging, getting a file list, checking or moving.
     pure public function is-running(s: int) -> bool {
         return (s >= 2 && s <= 6) || s == 11 || s == 12 || s == 14;
+    }
+
+    pure public function wait(w: int) -> string {
+        if (w == 0) { return @tr("Waiting for network"); }
+        if (w == 1) { return @tr("This system can't bind torrents to the chosen adapter"); }
+        if (w == 2) { return @tr("Torrents can't use this proxy"); }
+        if (w == 3) { return @tr("The proxy can't be reached"); }
+        if (w == 4) { return @tr("The chosen network adapter is gone"); }
+        if (w == 5) { return @tr("The torrent port is in use"); }
+        if (w == 6) { return @tr("The disk is almost full"); }
+        if (w == 7) { return @tr("The disk isn't connected"); }
+        if (w == 8) { return @tr("No files are selected"); }
+        if (w == 9) { return @tr("Other files are in the way"); }
+        if (w == 10) { return @tr("Needs a certificate"); }
+        return @tr("I2P isn't running");
     }
 
     pure public function can-pause(s: int) -> bool {
@@ -301,6 +329,7 @@ component DownloadCard inherits Rectangle {
         if (root.gone) { return root.gone-state; }
         if (root.item.recording) { return @tr("Recording {}", root.item.eta); }
         if (root.item.file-missing) { return @tr("File not found"); }
+        if (root.torrent-text != "") { return root.torrent-text; }
         if (root.item.status == S.failed) { return Labels.error(root.item.error-kind); }
         if (root.item.status == S.paused && root.item.error-kind >= 0) { return Labels.error(root.item.error-kind); }
         if (root.item.status == S.downloading) {
@@ -311,6 +340,29 @@ component DownloadCard inherits Rectangle {
         }
         return Labels.status(root.item.status);
     }
+    property <string> torrent-text: {
+        if (!root.item.torrent || root.gone || root.finished) { return ""; }
+        if (root.item.checking >= 0) { return @tr("Checking {}%", floor(root.item.checking / 10)); }
+        if (root.item.status == 11) { return Labels.status(11) + " · " + @tr("{} peers", root.item.peers); }
+        if (root.item.status == 12) { return @tr("Waiting to check"); }
+        if (root.item.wait >= 0) { return Labels.wait(root.item.wait); }
+        if (root.item.status == S.downloading && root.item.stalled) {
+            return root.item.sizes + " · " + @tr("Stalled") + " · " + @tr("{} peers", root.item.peers);
+        }
+        if (root.item.status == S.downloading) {
+            return root.item.sizes
+                + (root.item.speed != "" ? " · ↓ " + root.item.speed : "")
+                + (root.item.up-speed != "" ? " · ↑ " + root.item.up-speed : "")
+                + " · " + @tr("{} peers", root.item.peers)
+                + (root.item.eta != "" ? " · " + root.item.eta : "");
+        }
+        if (root.item.status == 13) {
+            return root.item.sizes + " · " + Labels.status(13)
+                + (root.item.up-speed != "" ? " · ↑ " + root.item.up-speed : "")
+                + (root.item.ratio != "" ? " · " + @tr("ratio {}", root.item.ratio) : "");
+        }
+        return "";
+    }
     property <bool> show-size: root.compact && Theme.col-size && root.width > 380px;
     property <bool> show-speed: root.compact && Theme.col-speed && root.width > 480px;
     property <bool> show-eta: root.compact && Theme.col-eta && root.width > 560px;
@@ -319,6 +371,7 @@ component DownloadCard inherits Rectangle {
             return @tr("Deleted {}", root.item.deleted) + (root.item.sizes != "" ? " · " + root.item.sizes : "")
                 + " · " + root.gone-state;
         }
+        if (root.torrent-text != "") { return root.torrent-text; }
         if (root.item.recording) {
             return @tr("Recording {}", root.item.eta) + " · " + root.item.sizes
                 + (root.item.speed != "" ? " · " + root.item.speed : "");
@@ -379,7 +432,7 @@ component DownloadCard inherits Rectangle {
                 }
                 Icon {
                     size: root.compact ? 18px : 22px;
-                    source: root.item.selected ? Icons.check : Labels.category-icon(root.item.category);
+                    source: root.item.selected ? Icons.check : root.item.torrent ? Icons.magnet-o : Labels.category-icon(root.item.category);
                     colorize: root.item.selected ? Theme.on-primary : Theme.on-primary-container;
                 }
             }
@@ -423,7 +476,32 @@ component DownloadCard inherits Rectangle {
         if !root.finished && !root.gone && root.show-map && !root.compact && root.item.segments.length > 1: SegmentMap {
             segments: root.item.segments;
         }
-        if !root.finished && !root.gone && !(root.show-map && !root.compact && root.item.segments.length > 1): LinearProgress {
+        if !root.finished && !root.gone && root.item.pieces != "" && !root.compact: Rectangle {
+            height: 4px;
+            border-radius: 2px;
+            clip: true;
+            background: Theme.surface-container-highest;
+            accessible-role: none;
+            Path {
+                width: parent.width;
+                height: parent.width / 64;
+                y: (parent.height - self.height) / 2;
+                viewbox-width: 64;
+                viewbox-height: 1;
+                fill: Theme.primary.with-alpha(0.45);
+                commands: root.item.pieces-part;
+            }
+            Path {
+                width: parent.width;
+                height: parent.width / 64;
+                y: (parent.height - self.height) / 2;
+                viewbox-width: 64;
+                viewbox-height: 1;
+                fill: Theme.primary;
+                commands: root.item.pieces;
+            }
+        }
+        if !root.finished && !root.gone && !(root.item.pieces != "" && !root.compact) && !(root.show-map && !root.compact && root.item.segments.length > 1): LinearProgress {
             progress: root.item.progress;
             indeterminate: root.item.indeterminate;
         }

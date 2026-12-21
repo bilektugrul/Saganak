@@ -4,6 +4,7 @@ import { Icons } from "icons.slint";
 import { Icon, DialogFrame, IconButton, Button, ButtonKind, SegmentMap, SegmentBar, LinearProgress, Divider, TextField, Slider } from "components.slint";
 import { Labels } from "downloads.slint";
 import { LogRow, LogEntryItem } from "logs.slint";
+import { TorrentDetailState } from "torrent_detail.slint";
 
 export struct SelectionSummary {
     count: int,
@@ -805,6 +806,21 @@ export component DetailPane inherits Rectangle {
                 }
                 if DetailState.has-parts: PartsCard { }
                 if DetailState.error-kind >= 0 || DetailState.retrying: ErrorCard { }
+                if TorrentDetailState.torrent: Section {
+                    height: general.preferred-height;
+                    general := VerticalLayout {
+                        padding-top: 8px;
+                        padding-bottom: 8px;
+                        InfoRow { label: @tr("Info hash"); value: TorrentDetailState.hash; mono: true; copyable: true; copy => { DetailState.copy(TorrentDetailState.hash); } }
+                        InfoRow { label: @tr("Files"); value: TorrentDetailState.files; }
+                        InfoRow { label: @tr("Pieces"); value: TorrentDetailState.pieces; }
+                        InfoRow { label: @tr("Private"); value: TorrentDetailState.private ? @tr("Yes: only its trackers find peers") : @tr("No"); }
+                        if TorrentDetailState.peers != "": InfoRow { label: @tr("Peers"); value: TorrentDetailState.peers; }
+                        if TorrentDetailState.upload != "": InfoRow { label: @tr("Uploaded"); value: TorrentDetailState.upload; }
+                        if TorrentDetailState.ratio != "": InfoRow { label: @tr("Share ratio"); value: TorrentDetailState.ratio; }
+                        InfoRow { label: @tr("Magnet link"); value: TorrentDetailState.magnet; mono: true; copyable: true; copy => { DetailState.copy(TorrentDetailState.magnet); } }
+                    }
+                }
                 Section {
                     height: info.preferred-height;
                     info := VerticalLayout {
