@@ -7017,6 +7017,7 @@ dependencies = [
  "librqbit-core",
  "librqbit-sha1-wrapper",
  "saganak-domain",
+ "saganak-engine",
  "saganak-net",
  "saganak-testkit",
  "serde",
@@ -7027,6 +7028,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "url",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]

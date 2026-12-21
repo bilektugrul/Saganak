@@ -17,6 +17,7 @@ mod options;
 mod pauses;
 pub mod ports;
 pub mod status;
+pub mod storage;
 
 pub use engine::EngineHandle;
 pub use lease::{Lease, LeaseKind};
