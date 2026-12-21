@@ -1081,4 +1081,21 @@
     <string name="settings_torrent_upnp">Open the port on the router (UPnP)</string>
     <string name="settings_torrent_upnp_desc">Asks the router to forward the torrent port</string>
     <string name="settings_torrent_peers">Peers per torrent</string>
+    <string name="torrent_add_title">Add torrent</string>
+    <string name="torrent_looking_up">Looking up the file list</string>
+    <string name="torrent_reading">Reading the torrent…</string>
+    <string name="torrent_lookup_line">%1$d s · %2$d trackers · %3$d DHT nodes · %4$d peers seen</string>
+    <string name="torrent_lookup_privacy">Looking up the file list shares this magnet\'s hash with the network</string>
+    <string name="torrent_stop">Stop</string>
+    <string name="torrent_add_without_waiting">Add without waiting</string>
+    <string name="torrent_long_paths">Some paths are too long and may fail to save</string>
+    <string name="torrent_search_files">Search files</string>
+    <string name="torrent_all">All</string>
+    <string name="torrent_none">None</string>
+    <string name="torrent_invert">Invert</string>
+    <string name="torrent_selection">%1$d of %2$d files selected · %3$s</string>
+    <string name="torrent_peers">%1$d peers</string>
+    <string name="torrent_checking">Checking %1$d%%</string>
+    <string name="torrent_stalled">Stalled</string>
+    <string name="torrent_ratio">ratio %1$s</string>
 </resources>

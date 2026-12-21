@@ -1,5 +1,6 @@
 package dev.saganak.ui
 
+import dev.saganak.core.ffi.FfiTorrentLive
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.rememberCoroutineScope
@@ -140,6 +141,7 @@ fun MainScreen(
     val all by vm.all.collectAsStateWithLifecycle()
     val deleted by vm.deleted.collectAsStateWithLifecycle()
     val live by vm.live.collectAsStateWithLifecycle()
+    val torrentLive by vm.torrentLive.collectAsStateWithLifecycle()
     val filter by vm.filter.collectAsStateWithLifecycle()
     val selection by vm.selection.collectAsStateWithLifecycle()
     val missing by vm.missing.collectAsStateWithLifecycle()
@@ -439,6 +441,7 @@ fun MainScreen(
                         ) else DownloadRow(
                             item = item,
                             live = live[item.id],
+                            torrent = torrentLive[item.id],
                             selected = item.id in selection,
                             missing = item.id in missing && item.status == DownloadStatus.COMPLETED,
                             onClick = { if (selecting) vm.toggleSelection(item.id) else onOpenDetail(item.id) },
@@ -663,6 +666,7 @@ fun DownloadRow(
     onPrimaryAction: () -> Unit,
     modifier: Modifier = Modifier,
     missing: Boolean = false,
+    torrent: FfiTorrentLive? = null,
     menu: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
 ) {
     val settings = LocalSettings.current
@@ -711,7 +715,7 @@ fun DownloadRow(
                         when {
                             gone -> deletedSubtitle(item)
                             missing -> Format.bytes(item.totalBytes) + " · " + stringResource(Res.string.file_missing)
-                            else -> subtitle(item, live, downloaded, total)
+                            else -> torrentSubtitle(item, torrent, downloaded, total) ?: subtitle(item, live, downloaded, total)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (!gone && (item.status == DownloadStatus.FAILED || missing)) colors.error else colors.onSurfaceVariant,
@@ -846,6 +850,31 @@ private fun deletedSubtitle(item: DownloadItem): String = buildString {
         if (item.status == DownloadStatus.COMPLETED) statusLabel(item.status) else stringResource(Res.string.deleted_unfinished)
     )
     if (item.fileRef != null) append(" · ").append(stringResource(Res.string.deleted_file_kept))
+}
+
+@Composable
+private fun torrentSubtitle(item: DownloadItem, t: FfiTorrentLive?, downloaded: Long, total: Long): String? {
+    t ?: return null
+    val size = if (total > 0) "${Format.bytes(downloaded)} / ${Format.bytes(total)}" else Format.bytes(downloaded)
+    val peers = stringResource(Res.string.torrent_peers, t.peers.toInt())
+    return when {
+        t.checking >= 0 -> stringResource(Res.string.torrent_checking, t.checking / 10)
+        item.status == DownloadStatus.METADATA -> statusLabel(item.status) + " · " + peers
+        t.waiting != null -> statusLabel(DownloadStatus.WAITING_NETWORK)
+        item.status == DownloadStatus.DOWNLOADING && t.stalled -> "$size · ${stringResource(Res.string.torrent_stalled)} · $peers"
+        item.status == DownloadStatus.DOWNLOADING -> buildString {
+            append(size)
+            if (t.down > 0u) append(" · ↓ ").append(speedText(t.down.toLong()))
+            if (t.up > 0u) append(" · ↑ ").append(speedText(t.up.toLong()))
+            append(" · ").append(peers)
+        }
+        item.status == DownloadStatus.SEEDING -> buildString {
+            append(Format.bytes(total)).append(" · ").append(statusLabel(item.status))
+            if (t.up > 0u) append(" · ↑ ").append(speedText(t.up.toLong()))
+            append(" · ").append(stringResource(Res.string.torrent_ratio, "${t.ratioPercent / 100u}.${(t.ratioPercent % 100u).toString().padStart(2, '0')}"))
+        }
+        else -> null
+    }
 }
 
 @Composable

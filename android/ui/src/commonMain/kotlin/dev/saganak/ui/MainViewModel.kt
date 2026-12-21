@@ -1,5 +1,6 @@
 package dev.saganak.ui
 
+import dev.saganak.core.ffi.FfiTorrentLive
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.saganak.core.DownloadController
@@ -53,6 +54,8 @@ data class AddRequest(
     val output: OutputSpec? = null,
     val thumbnail: String? = null,
     val durationMs: Long? = null,
+    /** A .torrent file opened or shared from another app. */
+    val torrentBytes: ByteArray? = null,
 )
 
 enum class StatusFilter { ALL, ACTIVE, COMPLETED, PAUSED, FAILED, DELETED }
@@ -71,6 +74,7 @@ class MainViewModel(
 
     val settings: StateFlow<Settings> = prefs.settings
     val live: StateFlow<Map<Long, LiveStats>> = controller.live
+    val torrentLive: StateFlow<Map<Long, FfiTorrentLive>> = controller.torrentLive
     val all: StateFlow<List<DownloadItem>> = controller.items
     val deleted: StateFlow<List<DownloadItem>> = controller.deleted
 

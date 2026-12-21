@@ -173,6 +173,11 @@ class DownloadController private constructor() : Listener, SettingsSource {
         }
     }
 
+    fun previewTorrent(bytes: ByteArray) = core.previewTorrent(bytes)
+    fun fetchTorrent(url: String) = core.fetchTorrent(url)
+    fun torrentLookup(magnet: String) = core.torrentLookup(magnet)
+    fun addTorrent(add: dev.saganak.core.ffi.FfiAddTorrent) = core.addTorrent(add)
+
     /** The app came on screen or went away; live torrent figures pause while it is away. */
     fun setVisible(visible: Boolean) {
         if (::core.isInitialized) core.setVisible(visible)

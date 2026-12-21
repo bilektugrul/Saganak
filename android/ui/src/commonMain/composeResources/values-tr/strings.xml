@@ -1092,4 +1092,21 @@
     <string name="settings_torrent_upnp">Bağlantı noktasını yönlendiricide aç (UPnP)</string>
     <string name="settings_torrent_upnp_desc">Yönlendiriciden torrent bağlantı noktasını yönlendirmesini ister</string>
     <string name="settings_torrent_peers">Torrent başına eş</string>
+    <string name="torrent_add_title">Torrent ekle</string>
+    <string name="torrent_looking_up">Dosya listesi aranıyor</string>
+    <string name="torrent_reading">Torrent okunuyor…</string>
+    <string name="torrent_lookup_line">%1$d sn · %2$d izleyici · %3$d DHT düğümü · %4$d eş görüldü</string>
+    <string name="torrent_lookup_privacy">Dosya listesini aramak bu magnet\'in özetini ağla paylaşır</string>
+    <string name="torrent_stop">Durdur</string>
+    <string name="torrent_add_without_waiting">Beklemeden ekle</string>
+    <string name="torrent_long_paths">Bazı yollar çok uzun ve kaydedilemeyebilir</string>
+    <string name="torrent_search_files">Dosyalarda ara</string>
+    <string name="torrent_all">Tümü</string>
+    <string name="torrent_none">Hiçbiri</string>
+    <string name="torrent_invert">Tersine çevir</string>
+    <string name="torrent_selection">%2$d dosyadan %1$d tanesi seçili · %3$s</string>
+    <string name="torrent_peers">%1$d eş</string>
+    <string name="torrent_checking">Denetleniyor %%%1$d</string>
+    <string name="torrent_stalled">Takıldı</string>
+    <string name="torrent_ratio">oran %1$s</string>
 </resources>
