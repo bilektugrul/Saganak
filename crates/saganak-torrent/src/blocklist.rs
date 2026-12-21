@@ -4,6 +4,9 @@ use std::io::{self, Write as _};
 use std::net::IpAddr;
 use std::path::Path;
 
+/// What an empty list is written as: the engine can't read an empty file, and no peer has address 0.0.0.0.
+pub const EMPTY: &str = "blocked:0.0.0.0-0.0.0.0\n";
+
 /// Sorted, merged and inclusive.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Ranges {
@@ -77,6 +80,9 @@ pub fn build(local: bool, banned: &[IpAddr], user: Option<&Ranges>) -> Ranges {
 pub fn to_p2p(r: &Ranges) -> String {
     use std::fmt::Write as _;
     use std::net::{Ipv4Addr, Ipv6Addr};
+    if r.is_empty() {
+        return EMPTY.to_owned();
+    }
     let mut out = String::with_capacity((r.v4.len() + r.v6.len()) * 40);
     for (s, e) in &r.v4 {
         let _ = writeln!(out, "blocked:{}-{}", Ipv4Addr::from_bits(*s), Ipv4Addr::from_bits(*e));
