@@ -348,6 +348,10 @@ impl Inner {
             return Ok(());
         };
         self.begin_attempt(run, &d).await;
+        #[cfg(feature = "torrent")]
+        if d.torrent.is_some() {
+            return self.run_torrent(run, d).await;
+        }
         if !d.probed && d.page.is_none() {
             d = self.probe_download(d).await?;
         }
@@ -1045,6 +1049,8 @@ impl Inner {
                     .fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1)),
             ),
             Active::File(_) | Active::Zip(_) | Active::Live(_) => None,
+            #[cfg(feature = "torrent")]
+            Active::Torrent(_) => None,
         };
         let recording_ms = match &active {
             Active::Live(l) => Some(l.millis()),

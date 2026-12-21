@@ -62,6 +62,8 @@ pub(crate) enum Active {
     Stream(Arc<StreamTracks>),
     Zip(Arc<crate::zip::ZipProgress>),
     Live(Arc<crate::live::LiveRun>),
+    #[cfg(feature = "torrent")]
+    Torrent(Arc<crate::torrent::run::TorrentProgress>),
 }
 
 impl Active {
@@ -71,6 +73,8 @@ impl Active {
             Self::Stream(s) => s.downloaders.iter().map(|d| d.downloaded_bytes()).sum(),
             Self::Zip(z) => z.downloaded.load(std::sync::atomic::Ordering::Relaxed),
             Self::Live(l) => l.bytes(),
+            #[cfg(feature = "torrent")]
+            Self::Torrent(t) => t.have.load(std::sync::atomic::Ordering::Relaxed),
         }
     }
 
@@ -80,6 +84,8 @@ impl Active {
             Self::Stream(s) => s.downloaders.iter().map(|d| d.total_bytes()).sum(),
             Self::Zip(z) => Some(z.total),
             Self::Live(_) => None,
+            #[cfg(feature = "torrent")]
+            Self::Torrent(t) => Some(t.total.load(std::sync::atomic::Ordering::Relaxed)),
         }
     }
 
@@ -89,6 +95,8 @@ impl Active {
             Self::Stream(s) => s.downloaders.iter().map(|d| d.connection_count()).sum(),
             Self::Zip(_) => 1,
             Self::Live(l) => l.tracks(),
+            #[cfg(feature = "torrent")]
+            Self::Torrent(t) => t.peers.load(std::sync::atomic::Ordering::Relaxed),
         }
     }
 
@@ -102,6 +110,8 @@ impl Active {
                 .max()
                 .unwrap_or(0),
             Self::Zip(_) | Self::Live(_) => 0,
+            #[cfg(feature = "torrent")]
+            Self::Torrent(_) => 0,
         }
     }
 
@@ -125,6 +135,8 @@ impl Active {
                 .map(|(i, info)| (i as u64, info))
                 .collect(),
             Self::Zip(_) | Self::Live(_) => Vec::new(),
+            #[cfg(feature = "torrent")]
+            Self::Torrent(_) => Vec::new(),
         }
     }
 }

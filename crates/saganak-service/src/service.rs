@@ -105,7 +105,11 @@ pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 fn client_for(settings: &Settings, platform: &dyn Platform) -> Result<HttpClient, DownloadError> {
-    HttpClient::new(&ClientConfig {
+    HttpClient::new(&client_config(settings, platform))
+}
+
+pub(crate) fn client_config(settings: &Settings, platform: &dyn Platform) -> ClientConfig {
+    ClientConfig {
         http2: settings.use_http2,
         default_user_agent: settings
             .effective_user_agent(saganak_domain::agents::for_platform(platform.name()))
@@ -114,7 +118,7 @@ fn client_for(settings: &Settings, platform: &dyn Platform) -> Result<HttpClient
         dns: saganak_net::DnsConfig::from_settings(settings),
         local_address: settings.bind_address.trim().parse().ok(),
         ..ClientConfig::default()
-    })
+    }
 }
 
 pub(crate) fn proxy_for(settings: &Settings, platform: &dyn Platform) -> ProxyChoice {
@@ -1641,6 +1645,10 @@ impl Inner {
     }
 
     fn on_stopped(&self, run: &Run) {
+        #[cfg(feature = "torrent")]
+        if self.on_torrent_stopped(run) {
+            return;
+        }
         let kind = match run.stop_reason() {
             Some(StopReason::Discard | StopReason::Shutdown) => return,
             Some(StopReason::SystemTimeout) => Some(ErrorKind::SystemTimeout),

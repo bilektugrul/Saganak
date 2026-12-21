@@ -6,6 +6,7 @@ mod coalesce;
 mod hub;
 mod live;
 pub mod machine;
+pub(crate) mod run;
 mod source;
 mod traffic;
 

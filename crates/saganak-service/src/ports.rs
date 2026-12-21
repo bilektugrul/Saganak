@@ -202,6 +202,11 @@ pub trait Platform: Send + Sync {
         self.cache_dir()
     }
 
+    /// Keeps torrent traffic on this machine with no DHT or fixed ports; for tests.
+    fn loopback_torrents(&self) -> bool {
+        false
+    }
+
     /// Where Sağanak keeps its own helper programs (yt-dlp, Node.js); under the cache folder when `None`.
     fn helpers_dir(&self) -> Option<PathBuf> {
         None

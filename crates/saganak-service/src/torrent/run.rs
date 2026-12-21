@@ -1,0 +1,409 @@
+//! A torrent as a running download: from its file to the engine, followed until it finishes or stops.
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, RwLock};
+use std::time::Duration;
+
+use saganak_domain::download::{Download, Status};
+use saganak_domain::log::{LogCategory, LogLevel};
+use saganak_domain::torrent::{FilePriority, RelPath, TorrentMeta, TorrentSpec, WaitReason, layout, magnet};
+use saganak_engine::now_ms;
+use saganak_net::{DownloadError, HttpClient};
+use saganak_torrent::command::{AddSpec, Command};
+use saganak_torrent::meta::{ReadLimits, Rewrite, rewrite};
+use saganak_torrent::relay::Relay;
+use saganak_torrent::snapshot::{EngineTorrentState, TorrentSnapshot};
+use saganak_torrent::status::HashKey;
+use saganak_torrent::storage::{Parts, PathBackend, TorrentPlacement};
+use saganak_torrent::{EngineHandle, Lease, LeaseKind};
+
+use super::checks::foreign_files;
+use crate::run::{Active, Run, StopReason};
+use crate::service::{Inner, client_config, lock};
+
+const STOPPED_ANNOUNCE: Duration = Duration::from_secs(2);
+
+pub(crate) struct TorrentProgress {
+    pub have: AtomicU64,
+    pub total: AtomicU64,
+    pub peers: AtomicUsize,
+    pub checking: AtomicBool,
+    pub key: HashKey,
+}
+
+/// Pauses the torrent in the engine when the run's future is dropped, unless it finished or the app is closing.
+struct TorrentRunGuard {
+    engine: EngineHandle,
+    run: Arc<Run>,
+    progress: Arc<TorrentProgress>,
+    checked_once: bool,
+    armed: bool,
+    hub: Arc<Inner>,
+    _lease: Lease,
+}
+
+impl Drop for TorrentRunGuard {
+    fn drop(&mut self) {
+        if !self.armed {
+            return;
+        }
+        let key = self.progress.key;
+        match self.run.stop_reason() {
+            Some(StopReason::Shutdown) => {}
+            Some(StopReason::UserPause) if self.progress.checking.load(Ordering::Relaxed) && !self.checked_once => {
+                lock(&self.hub.torrent.pause_after_check).insert(key);
+            }
+            _ => self.engine.pause_now(key),
+        }
+    }
+}
+
+fn hash_key(spec: &TorrentSpec) -> Result<HashKey, DownloadError> {
+    spec.hash
+        .and_then(|h| h.v1)
+        .ok_or_else(|| DownloadError::Torrent("BitTorrent v2-only torrents aren't supported yet".into()))
+}
+
+fn full_path(dir: &Path, path: &RelPath) -> PathBuf {
+    path.parts().fold(dir.to_owned(), |p, part| p.join(part))
+}
+
+fn on_disk(dir: &Path, path: &RelPath) -> bool {
+    let full = full_path(dir, path);
+    full.exists() || full.with_file_name(format!("{}.part", path.file_name())).exists()
+}
+
+fn wanted_files(meta: &TorrentMeta, priorities: &[FilePriority]) -> BTreeSet<u32> {
+    (0..meta.files.len())
+        .filter(|i| !meta.files[*i].padding && priorities.get(*i).is_none_or(|p| *p != FilePriority::Skip))
+        .filter_map(|i| u32::try_from(i).ok())
+        .collect()
+}
+
+fn status_for(snap: &TorrentSnapshot) -> Option<Status> {
+    match snap.state {
+        EngineTorrentState::Initializing => Some(Status::Checking),
+        EngineTorrentState::Live if !snap.finished => Some(Status::Downloading),
+        _ => None,
+    }
+}
+
+impl Inner {
+    pub(crate) async fn torrent_relay(&self) -> Option<Arc<Relay>> {
+        let settings = self.settings();
+        let lan = settings.torrent_lan_peers;
+        let config = Relay::client_config(&client_config(&settings, self.platform.as_ref()), lan);
+        self.torrent
+            .relay
+            .get_or_try_init(|| async move {
+                let client = HttpClient::new(&config).map_err(|e| e.to_string())?;
+                Relay::start(client, lan).await.map_err(|e| e.to_string())
+            })
+            .await
+            .ok()
+            .cloned()
+    }
+
+    async fn relayed_bytes(
+        &self,
+        d: &Download,
+        key: HashKey,
+        bytes: &[u8],
+        meta: &TorrentMeta,
+        spec: &TorrentSpec,
+    ) -> Vec<u8> {
+        let mut tiers: Vec<Vec<String>> = meta
+            .trackers
+            .iter()
+            .chain(&spec.extra_trackers)
+            .map(|t| {
+                t.iter()
+                    .filter(|u| !spec.removed_trackers.contains(u))
+                    .cloned()
+                    .collect::<Vec<_>>()
+            })
+            .filter(|t| !t.is_empty())
+            .collect();
+        tiers.dedup();
+        let Some(relay) = self.torrent_relay().await else {
+            return bytes.to_vec();
+        };
+        let (planned, dropped) = relay.plan_tiers(key, &tiers, false, &|_| Vec::new());
+        for (url, reason) in dropped {
+            self.log.say(
+                LogLevel::Info,
+                LogCategory::Torrent,
+                Some(d),
+                "log_torrent_tracker_dropped",
+                &[&magnet::redact(&url), &format!("{reason:?}")],
+                None,
+            );
+        }
+        rewrite(
+            bytes,
+            &Rewrite {
+                trackers: &planned,
+                web_seeds: &spec.web_seeds,
+            },
+        )
+        .unwrap_or_else(|_| bytes.to_vec())
+    }
+
+    async fn ensure_metadata(
+        self: &Arc<Self>,
+        run: &Run,
+        d: &Download,
+        key: &str,
+    ) -> Result<Arc<Vec<u8>>, DownloadError> {
+        if let Some(bytes) = self.known_torrent(key) {
+            return Ok(bytes);
+        }
+        self.set_status(d, Status::Metadata);
+        let handle = self
+            .torrent_lookup(&d.url)
+            .map_err(|e| DownloadError::Torrent(e.to_string()))?;
+        let request = handle.request;
+        let found = tokio::select! {
+            r = handle.result => r.map_err(|_| DownloadError::Torrent("lookup ended".into()))?,
+            () = run.stopped() => {
+                self.cancel_torrent_lookup(request).await;
+                return Err(DownloadError::Torrent("stopped".into()));
+            }
+        };
+        let bytes = found.map_err(|e| DownloadError::Torrent(e.to_string()))?;
+        let _ = self.db.torrents().put_blob(key, None, &bytes, now_ms());
+        Ok(bytes)
+    }
+
+    fn wait_torrent(&self, d: &Download, reason: WaitReason) {
+        self.repo.update(d.id, |d| {
+            d.status = Status::Paused;
+            if let Some(t) = d.torrent.as_mut() {
+                t.wait = Some(reason);
+            }
+        });
+    }
+
+    pub(crate) async fn run_torrent(self: &Arc<Self>, run: &Arc<Run>, d: Download) -> Result<(), DownloadError> {
+        let spec = d.torrent.clone().unwrap_or_default();
+        let key = hash_key(&spec)?;
+        let hex = spec.hash.map_or_else(String::new, |h| h.key());
+        let bytes = self.ensure_metadata(run, &d, &hex).await?;
+        let meta = saganak_torrent::meta::read(&bytes, &ReadLimits::default())
+            .map_err(|e| DownloadError::Torrent(e.to_string()))?;
+        let (files, counters) = self.db.torrents().state(d.id).ok().flatten().unwrap_or_default();
+        let paths = layout::paths(&meta, &spec, &files.renamed);
+        let wanted = wanted_files(&meta, &files.priorities);
+        if wanted.is_empty() {
+            self.wait_torrent(&d, WaitReason::NoFilesSelected);
+            return Ok(());
+        }
+        let dir = self
+            .storage
+            .local_dir(&d.storage)
+            .ok_or_else(|| DownloadError::Storage("torrents need a folder on this device".into()))?;
+        let receipts = self.db.torrents().receipts(d.id).unwrap_or_default();
+        if !foreign_files(&paths, &wanted, &receipts, &|p| on_disk(&dir, p), spec.use_existing).is_empty() {
+            self.wait_torrent(&d, WaitReason::ForeignFiles);
+            return Ok(());
+        }
+        if spec.wait.is_some() {
+            self.repo.update(d.id, |d| {
+                if let Some(t) = d.torrent.as_mut() {
+                    t.wait = None;
+                }
+            });
+        }
+        let engine = self.torrent_engine().clone();
+        let relayed = self.relayed_bytes(&d, key, &bytes, &meta, &spec).await;
+        let settings = self.settings();
+        let files = Arc::new(Mutex::new(files));
+        let progress = Arc::new(TorrentProgress {
+            have: AtomicU64::new(d.downloaded_bytes),
+            total: AtomicU64::new(d.total_bytes.unwrap_or(0)),
+            peers: AtomicUsize::new(0),
+            checking: AtomicBool::new(false),
+            key,
+        });
+        run.begin(&d.url, Active::Torrent(Arc::clone(&progress)));
+        let lease = engine.lease(LeaseKind::Torrent(key));
+        let add = AddSpec {
+            key,
+            bytes: Arc::new(relayed),
+            placement: TorrentPlacement {
+                backend: Arc::new(PathBackend::new(&dir)),
+                paths,
+                wanted: Arc::new(RwLock::new(wanted.clone())),
+                files: Arc::clone(&files),
+                parts: Parts::new(self.platform.data_dir().join("torrent-parts").join(&hex)),
+                part_ext: settings.torrent_part_extension,
+                preallocate: settings.torrent_preallocate,
+            },
+            wanted,
+            paused: false,
+            peers: spec.peers.iter().filter_map(|p| p.parse().ok()).collect(),
+            down_bps: u32::try_from(d.speed_limit).ok().and_then(std::num::NonZeroU32::new),
+            up_bps: u32::try_from(spec.upload_limit)
+                .ok()
+                .and_then(std::num::NonZeroU32::new),
+            peer_limit: spec.peer_limit,
+        };
+        lock(&self.torrent.pause_after_check).remove(&key);
+        self.torrent.bind(d.id, key, files, counters);
+        let mut guard = TorrentRunGuard {
+            engine: engine.clone(),
+            run: Arc::clone(run),
+            progress: Arc::clone(&progress),
+            checked_once: spec.pause_after_check,
+            armed: true,
+            hub: Arc::clone(self),
+            _lease: lease,
+        };
+        engine
+            .call(|reply| Command::Add(Box::new(add), reply))
+            .await
+            .map_err(|e| DownloadError::Torrent(e.to_string()))?;
+        let finished = self.follow_torrent(&d, &engine, &progress).await?;
+        guard.armed = false;
+        drop(guard);
+        self.finish_torrent(&finished, &meta, &spec, key, &engine);
+        Ok(())
+    }
+
+    async fn follow_torrent(
+        &self,
+        d: &Download,
+        engine: &EngineHandle,
+        progress: &TorrentProgress,
+    ) -> Result<Download, DownloadError> {
+        let mut rx = engine.snapshots();
+        let mut shown = None;
+        loop {
+            let snap = rx.borrow_and_update().get(&progress.key).cloned();
+            if let Some(snap) = snap {
+                progress.have.store(snap.have, Ordering::Relaxed);
+                progress.total.store(snap.selected, Ordering::Relaxed);
+                progress.peers.store(snap.peers.connected as usize, Ordering::Relaxed);
+                progress
+                    .checking
+                    .store(snap.state == EngineTorrentState::Initializing, Ordering::Relaxed);
+                if let EngineTorrentState::Error(e) = &snap.state {
+                    return Err(DownloadError::Torrent(e.clone()));
+                }
+                if snap.finished && snap.state == EngineTorrentState::Live {
+                    return Ok(self.repo.get(d.id).unwrap_or_else(|| d.clone()));
+                }
+                let status = status_for(&snap);
+                if status.is_some() && status != shown {
+                    shown = status;
+                    if let Some(status) = status {
+                        self.set_status(d, status);
+                    }
+                }
+            }
+            if rx.changed().await.is_err() {
+                return Err(DownloadError::Torrent("the torrent engine stopped".into()));
+            }
+        }
+    }
+
+    fn finish_torrent(
+        &self,
+        d: &Download,
+        meta: &TorrentMeta,
+        spec: &TorrentSpec,
+        key: HashKey,
+        engine: &EngineHandle,
+    ) {
+        let root = layout::content_root(meta, spec).map(|r| r.as_str().to_owned());
+        let now = now_ms();
+        let mut first = false;
+        let completed = self.repo.update(d.id, |d| {
+            if d.status.is_running() || matches!(d.status, Status::Checking | Status::Metadata) {
+                first = true;
+                d.status = Status::Completed;
+                d.finished_at = Some(now);
+                d.downloaded_bytes = d.total_bytes.unwrap_or(d.downloaded_bytes);
+                d.file_ref.clone_from(&root);
+                if let Some(t) = d.torrent.as_mut() {
+                    t.pause_after_check = false;
+                }
+            }
+        });
+        if let Some(relay) = self.torrent.relay.get() {
+            relay.mark_completed(key);
+        }
+        engine.pause_now(key);
+        let Some(completed) = completed.filter(|_| first) else {
+            return;
+        };
+        self.log.say(
+            LogLevel::Info,
+            LogCategory::Queue,
+            Some(&completed),
+            "log_completed",
+            &[
+                &self.log.bytes(completed.total_bytes.unwrap_or(0)),
+                &self.log.duration((completed.active_ms / 1000).max(1)),
+                &self
+                    .log
+                    .bytes(completed.total_bytes.unwrap_or(0) / (completed.active_ms / 1000).max(1)),
+            ],
+            None,
+        );
+        self.stats.file_finished(&completed, true);
+        self.notifier.completed(&completed);
+    }
+
+    /// What a stopped torrent run leaves behind beyond the engine pause its guard already sent.
+    pub(crate) fn on_torrent_stopped(&self, run: &Run) -> bool {
+        let Some(Active::Torrent(progress)) = run.active() else {
+            return false;
+        };
+        let key = progress.key;
+        if lock(&self.torrent.pause_after_check).contains(&key) {
+            self.repo.update(run.id, |d| {
+                d.status = Status::Checking;
+                if let Some(t) = d.torrent.as_mut() {
+                    t.pause_after_check = true;
+                }
+            });
+            return true;
+        }
+        if run.stop_reason() == Some(StopReason::UserPause)
+            && let Some(relay) = self.torrent.relay.get().cloned()
+        {
+            tokio::spawn(async move { relay.announce_stopped(key, STOPPED_ANNOUNCE).await });
+        }
+        false
+    }
+
+    /// A torrent paused while checking: once the check is over it is paused for real.
+    pub(crate) fn after_checks(&self, snaps: &saganak_torrent::snapshot::Snapshots) {
+        let waiting: Vec<HashKey> = lock(&self.torrent.pause_after_check).iter().copied().collect();
+        for key in waiting {
+            let Some(id) = self.torrent.id_of(&key) else { continue };
+            let still_checking = snaps
+                .get(&key)
+                .is_some_and(|s| s.state == EngineTorrentState::Initializing);
+            let gave_up = self.repo.get(id).is_none_or(|d| d.status != Status::Checking);
+            if still_checking && !gave_up {
+                continue;
+            }
+            lock(&self.torrent.pause_after_check).remove(&key);
+            if let Some(engine) = self.torrent.engine() {
+                engine.pause_now(key);
+            }
+            self.repo.update(id, |d| {
+                if d.status == Status::Checking {
+                    d.status = Status::Paused;
+                }
+                if let Some(t) = d.torrent.as_mut() {
+                    t.pause_after_check = false;
+                }
+            });
+        }
+    }
+}

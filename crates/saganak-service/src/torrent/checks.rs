@@ -1,9 +1,10 @@
 //! The checks a torrent passes before it joins the list, one small step each.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use saganak_domain::download::Download;
-use saganak_domain::torrent::{InfoHash, RelPath};
+use saganak_domain::torrent::{FileReceipt, InfoHash, RelPath};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Existing {
@@ -70,6 +71,31 @@ pub fn existing_files(dir: &Path, paths: &[Option<RelPath>], wanted: &dyn Fn(usi
     (found, total)
 }
 
+/// Selected files on disk that Sağanak didn't create: they are in the way unless the user accepts them.
+pub fn foreign_files(
+    paths: &[Option<RelPath>],
+    wanted: &BTreeSet<u32>,
+    receipts: &[FileReceipt],
+    exists: &dyn Fn(&RelPath) -> bool,
+    use_existing: bool,
+) -> Vec<u32> {
+    if use_existing {
+        return Vec::new();
+    }
+    wanted
+        .iter()
+        .filter(|i| !receipts.iter().any(|r| r.index == **i))
+        .filter(|i| {
+            usize::try_from(**i)
+                .ok()
+                .and_then(|i| paths.get(i))
+                .and_then(Option::as_ref)
+                .is_some_and(exists)
+        })
+        .copied()
+        .collect()
+}
+
 pub fn writable(dir: &Path) -> bool {
     let probe = dir.join(".saganak-write-test");
     let ok = std::fs::write(&probe, b"").is_ok();
@@ -111,6 +137,29 @@ mod tests {
         assert_eq!(claimed(&listed, "D:/x", &paths).as_deref(), Some("pack"));
         assert_eq!(claimed(&listed, "D:/y", &paths), None);
         assert_eq!(space_needed(5, 7), 12);
+    }
+
+    #[test]
+    fn only_unreceipted_selected_files_are_foreign() {
+        let paths = [
+            Some(RelPath::from_parts(&["P", "a"])),
+            Some(RelPath::from_parts(&["P", "b"])),
+            None,
+            Some(RelPath::from_parts(&["P", "c"])),
+        ];
+        let wanted: BTreeSet<u32> = [0, 1, 2, 3].into();
+        let receipts = [FileReceipt {
+            index: 1,
+            created_ms: 5,
+        }];
+        let on_disk = |p: &RelPath| p.as_str() != "P/c";
+        assert_eq!(foreign_files(&paths, &wanted, &receipts, &on_disk, false), vec![0]);
+        assert_eq!(
+            foreign_files(&paths, &[3].into(), &receipts, &on_disk, false),
+            Vec::<u32>::new()
+        );
+        assert_eq!(foreign_files(&paths, &wanted, &[], &on_disk, false), vec![0, 1]);
+        assert_eq!(foreign_files(&paths, &wanted, &[], &on_disk, true).len(), 0);
     }
 
     #[test]

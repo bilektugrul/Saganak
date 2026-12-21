@@ -43,6 +43,8 @@ pub(crate) struct TorrentHub {
     pub dirty: Dirty,
     pub blobs: Mutex<HashMap<String, Arc<Vec<u8>>>>,
     pub lookups: Mutex<HashMap<u64, tokio::task::AbortHandle>>,
+    pub relay: tokio::sync::OnceCell<Arc<saganak_torrent::relay::Relay>>,
+    pub pause_after_check: Mutex<std::collections::HashSet<HashKey>>,
 }
 
 impl TorrentHub {
@@ -59,11 +61,12 @@ impl TorrentHub {
             dirty: Dirty::default(),
             blobs: Mutex::default(),
             lookups: Mutex::default(),
+            relay: tokio::sync::OnceCell::new(),
+            pause_after_check: Mutex::default(),
         }
     }
 
     /// A torrent the engine now serves for this download.
-    #[cfg_attr(not(test), allow(dead_code))]
     pub fn bind(&self, id: DownloadId, key: HashKey, files: Arc<Mutex<TorrentFiles>>, counters: SeedCounters) {
         lock(&self.keys).insert(key, id);
         lock(&self.files).insert(id, files);
@@ -84,6 +87,10 @@ impl TorrentHub {
         lock(&self.saved).remove(&id);
         self.live.send_if_modified(|m| m.remove(&id).is_some());
         lock(&self.counters).remove(&id).map(|c| c.latest)
+    }
+
+    pub fn engine(&self) -> Option<&EngineHandle> {
+        self.engine.get()
     }
 
     pub fn id_of(&self, key: &HashKey) -> Option<DownloadId> {
@@ -107,6 +114,7 @@ impl TorrentHub {
             progress.push((id, snap.have, snap.finished));
         }
         drop(counters);
+        let present: Vec<DownloadId> = built.iter().map(|(id, _)| *id).collect();
         self.live.send_if_modified(|map| {
             let mut changed = false;
             for (id, live) in built {
@@ -116,7 +124,7 @@ impl TorrentHub {
                 }
             }
             let before = map.len();
-            map.retain(|id, _| keys.values().any(|v| v == id));
+            map.retain(|id, _| present.contains(id));
             changed || map.len() != before
         });
         progress
@@ -137,7 +145,7 @@ impl Inner {
                 dht_port: machine::port(&self.db, machine::DHT_PORT),
                 bind_device: None,
                 android: self.platform.name() == "Android",
-                test: false,
+                test: self.platform.loopback_torrents(),
                 firewall_answered: machine::flag(&self.db, machine::FIREWALL_ASKED),
             };
             let config = config_from(&settings, &facts, &self.platform.data_dir());
@@ -155,6 +163,8 @@ impl Inner {
                 self.stats.add_bytes(traffic::DOMAIN_URL, delta, speed);
             }
         }
+        self.after_checks(snaps);
+        self.take_storage_notes();
         let now = Instant::now();
         for (id, have, finished) in self.torrent.apply(snaps) {
             let due = {
@@ -168,6 +178,63 @@ impl Inner {
             };
             if due && self.repo.update_quiet(id, |d| d.downloaded_bytes = have) == Some(true) {
                 self.torrent.dirty.mark(id);
+            }
+        }
+    }
+
+    /// What the storage noticed since the last look: files we made, finished files and disk trouble.
+    fn take_storage_notes(&self) {
+        use saganak_domain::log::{LogCategory, LogLevel};
+        use saganak_torrent::storage::StorageNote;
+        let mut receipts: HashMap<DownloadId, Vec<saganak_domain::torrent::FileReceipt>> = HashMap::new();
+        let mut finished = Vec::new();
+        for (key, note) in self.torrent.registry.notes.take() {
+            let Some(id) = self.torrent.id_of(&key) else { continue };
+            let d = self.repo.get(id);
+            match note {
+                StorageNote::Created(r) => receipts.entry(id).or_default().push(r),
+                StorageNote::Done(_) => finished.push(id),
+                StorageNote::NoSpace => {
+                    self.log.say(
+                        LogLevel::Warn,
+                        LogCategory::Storage,
+                        d.as_ref(),
+                        "log_torrent_no_space",
+                        &[],
+                        None,
+                    );
+                }
+                StorageNote::NameTaken(i) => {
+                    self.log.say(
+                        LogLevel::Warn,
+                        LogCategory::Storage,
+                        d.as_ref(),
+                        "log_torrent_name_taken",
+                        &[&i],
+                        None,
+                    );
+                }
+                StorageNote::Error { file, error } => {
+                    self.log.say(
+                        LogLevel::Error,
+                        LogCategory::Storage,
+                        d.as_ref(),
+                        "log_torrent_damaged",
+                        &[&file],
+                        Some(&error),
+                    );
+                }
+                StorageNote::NamePending(_) | StorageNote::Gone => {}
+            }
+        }
+        for (id, list) in receipts {
+            let _ = self.db.torrents().add_receipts(id, &list);
+        }
+        finished.dedup();
+        for id in finished {
+            if let Some(files) = lock(&self.torrent.files).get(&id).cloned() {
+                let done = lock(&files).done.clone();
+                let _ = self.db.torrents().put_done(id, &done);
             }
         }
     }

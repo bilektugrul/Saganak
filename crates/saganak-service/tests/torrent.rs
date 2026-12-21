@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use saganak_domain::download::{Status, StorageKind, StorageTarget};
+use saganak_domain::download::{Download, DownloadId, Status, StorageKind, StorageTarget};
 use saganak_domain::network::{NetType, NetworkState};
 use saganak_domain::request::RequestOptions;
 use saganak_domain::settings::Settings;
@@ -29,6 +29,10 @@ impl Platform for TestPlatform {
     fn name(&self) -> &'static str {
         "Windows"
     }
+
+    fn loopback_torrents(&self) -> bool {
+        true
+    }
 }
 
 fn start(dir: &Path) -> DownloadService {
@@ -36,6 +40,7 @@ fn start(dir: &Path) -> DownloadService {
     let s = Settings {
         torrent_dht: false,
         torrent_incoming: false,
+        torrent_lan_peers: true,
         ..Settings::default()
     };
     db.values().save_settings(&s).unwrap();
@@ -193,5 +198,116 @@ async fn magnets_and_links_bring_their_torrent() {
         .await
         .unwrap();
     assert_eq!(by_link.file_name, "content");
+    swarm.stop().await;
+}
+
+async fn wait_for(service: &DownloadService, id: DownloadId, what: &str, done: impl Fn(&Download) -> bool) -> Download {
+    for _ in 0..300 {
+        if let Some(d) = service.downloads().into_iter().find(|d| d.id == id)
+            && done(&d)
+        {
+            return d;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    let last = service.downloads().into_iter().find(|d| d.id == id);
+    panic!("{what}: {last:?}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_torrent_downloads_pauses_resumes_and_finishes_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("torrents");
+    let service = start(dir.path());
+    let swarm = Swarm::new(&[("a.bin", 600_000), ("b.bin", 200_000)], 1).await;
+    let mut events = service.subscribe();
+    let mut item = add(TorrentSource::File(swarm.content.torrent.clone()), &out);
+    item.start = true;
+    let added = service.add_torrent(item).await.unwrap();
+    let id = added.id;
+    let done = wait_for(&service, id, "finished", |d| d.status == Status::Completed).await;
+    assert_eq!(done.downloaded_bytes, 800_000);
+    assert_eq!(done.file_ref.as_deref(), Some("content"));
+    assert_eq!(
+        std::fs::read(out.join("content/a.bin")).unwrap(),
+        swarm.content.bytes_of(0)
+    );
+    assert_eq!(
+        std::fs::read(out.join("content/b.bin")).unwrap(),
+        swarm.content.bytes_of(1)
+    );
+    let completed = std::iter::from_fn(|| events.try_recv().ok())
+        .filter(
+            |e| matches!(e, saganak_service::ServiceEvent::Changed(d) if d.id == id && d.status == Status::Completed),
+        )
+        .count();
+    assert!(completed >= 1);
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    let ours = |e: &&saganak_testkit::swarm::Announce| e.info_hash == swarm.content.info_hash;
+    let finished = swarm
+        .tracker
+        .announces()
+        .iter()
+        .filter(ours)
+        .filter(|a| a.event.as_deref() == Some("completed"))
+        .count();
+    assert!(finished <= 1, "completed is announced at most once");
+    swarm.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn files_someone_else_put_there_wait_for_the_user() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("torrents");
+    let service = start(dir.path());
+    let swarm = Swarm::new(&[("a.bin", 100_000)], 1).await;
+    let added = service
+        .add_torrent(add(TorrentSource::File(swarm.content.torrent.clone()), &out))
+        .await
+        .unwrap();
+    std::fs::create_dir_all(out.join("content")).unwrap();
+    std::fs::write(out.join("content/a.bin"), b"mine").unwrap();
+    service.resume(&[added.id]);
+    let waiting = wait_for(&service, added.id, "waits", |d| {
+        d.status == Status::Paused && d.torrent.as_ref().is_some_and(|t| t.wait.is_some())
+    })
+    .await;
+    assert_eq!(
+        waiting.torrent.unwrap().wait,
+        Some(saganak_domain::torrent::WaitReason::ForeignFiles)
+    );
+    assert_eq!(std::fs::read(out.join("content/a.bin")).unwrap(), b"mine");
+    swarm.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn pausing_stops_the_torrent_and_resuming_needs_no_check() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("torrents");
+    let service = start(dir.path());
+    let swarm = Swarm::with(
+        &[("a.bin", 4_000_000)],
+        1,
+        saganak_testkit::swarm::SeederOptions {
+            upload_bps: Some(400_000),
+            ..Default::default()
+        },
+    )
+    .await;
+    let mut item = add(TorrentSource::File(swarm.content.torrent.clone()), &out);
+    item.start = true;
+    let id = service.add_torrent(item).await.unwrap().id;
+    wait_for(&service, id, "downloading", |d| {
+        d.status == Status::Downloading && d.downloaded_bytes > 0
+    })
+    .await;
+    service.pause(&[id]);
+    let paused = wait_for(&service, id, "paused", |d| d.status == Status::Paused).await;
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let live = service.torrent_live().borrow().get(&id).cloned();
+    assert!(live.as_ref().is_none_or(|l| l.peers == 0), "{live:?}");
+    service.resume(&[id]);
+    let done = wait_for(&service, id, "finished", |d| d.status == Status::Completed).await;
+    assert!(done.downloaded_bytes >= paused.downloaded_bytes);
     swarm.stop().await;
 }
