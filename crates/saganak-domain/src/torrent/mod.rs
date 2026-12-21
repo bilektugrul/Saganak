@@ -2,6 +2,7 @@
 
 mod files;
 mod hash;
+pub mod layout;
 pub mod magnet;
 mod meta;
 pub mod names;
