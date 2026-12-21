@@ -605,10 +605,16 @@ impl DownloadService {
         for &id in ids {
             inner.stop_and_wait(id).await;
             let Some(d) = inner.repo.get(id) else { continue };
+            #[cfg(feature = "torrent")]
+            if d.torrent.is_some() {
+                inner.delete_torrent(&d, DeleteMode::Files).await;
+            }
             if let Some(part) = &d.part_ref {
                 let _ = inner.storage.delete(&d.storage, part);
             }
-            inner.delete_working_files(&d);
+            if d.torrent.is_none() {
+                inner.delete_working_files(&d);
+            }
             inner.cancel_schedule(id);
             inner
                 .log
@@ -1563,13 +1569,16 @@ impl Inner {
         let mut busy: HashMap<Option<String>, usize> = HashMap::new();
         let running: Vec<DownloadId> = lock(&self.running).keys().copied().collect();
         for id in &running {
+            if self.repo.with(*id, |d| d.torrent.is_some()) == Some(true) {
+                continue;
+            }
             if let Some(name) = self.repo.with(*id, |d| line(d.queue.as_ref()).map(|q| q.name.clone())) {
                 *busy.entry(name).or_default() += 1;
             }
         }
         let mut queued: Vec<(i64, DownloadId, Option<String>)> = self
             .repo
-            .ids_where(|d| d.status == Status::Queued && !running.contains(&d.id))
+            .ids_where(|d| d.status == Status::Queued && d.torrent.is_none() && !running.contains(&d.id))
             .into_iter()
             .filter_map(|id| self.repo.with(id, |d| (d.created_at, d.id, d.queue.clone())))
             .collect();
@@ -1586,6 +1595,10 @@ impl Inner {
                 continue;
             }
             *count += 1;
+            launched.push(self.launch(id));
+        }
+        #[cfg(feature = "torrent")]
+        for id in self.next_torrents(&settings, &running) {
             launched.push(self.launch(id));
         }
         self.publish_active();

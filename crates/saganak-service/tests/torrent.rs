@@ -414,3 +414,44 @@ async fn closing_stops_the_engine_and_opening_again_queues_or_pauses() {
     service.shutdown().await;
     swarm.stop().await;
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn no_more_torrents_run_than_allowed_and_other_downloads_go_on() {
+    let dir = tempfile::tempdir().unwrap();
+    let service = start(dir.path());
+    service.update_settings(|s| {
+        s.torrent_max_downloads = 3;
+        s.max_concurrent = 1;
+    });
+    let mut ids = Vec::new();
+    for i in 0..4u64 {
+        let content = make_content(&[("a.bin", 1_000 + i)], PIECE, &[]);
+        let mut item = add(
+            TorrentSource::File(content.torrent.clone()),
+            &dir.path().join(format!("t{i}")),
+        );
+        item.start = true;
+        ids.push(service.add_torrent(item).await.unwrap().id);
+    }
+    let server = saganak_testkit::FileServer::start().await;
+    server.put("/f.bin", vec![7u8; 1_000]);
+    let mut file = Download::new(format!("{}/f.bin", server.base()), "f.bin", 0);
+    file.storage = StorageTarget {
+        kind: StorageKind::Path,
+        dir_ref: Some(dir.path().join("files").to_string_lossy().into_owned()),
+        ..StorageTarget::default()
+    };
+    let file_id = service.enqueue(vec![file])[0].id;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let running = service
+        .downloads()
+        .into_iter()
+        .filter(|d| ids.contains(&d.id) && d.status != Status::Queued)
+        .count();
+    assert_eq!(running, 3);
+    wait_for(&service, file_id, "the file finishes", |d| {
+        d.status == Status::Completed
+    })
+    .await;
+    service.shutdown().await;
+}
