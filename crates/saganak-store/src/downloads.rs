@@ -4,7 +4,9 @@ use std::str::FromStr;
 use rusqlite::types::Type;
 use rusqlite::{OptionalExtension, Row, ToSql, params, params_from_iter};
 use saganak_domain::checksum::Checksum;
-use saganak_domain::download::{Download, DownloadId, Failure, NetworkChoice, StorageTarget};
+use saganak_domain::download::{
+    Download, DownloadId, ErrorKind, Failure, NetworkChoice, ResumeSupport, Status, StorageKind, StorageTarget,
+};
 use saganak_domain::network::{NetType, NetworkRule};
 
 use crate::{Database, Result};
@@ -116,13 +118,22 @@ impl<'a> Downloads<'a> {
             .optional()?)
     }
 
-    /// Oldest first.
-    pub fn all(&self) -> Result<Vec<Download>> {
+    /// Oldest first, with the ids of downloads whose status this version doesn't know (they read as paused).
+    pub fn all(&self) -> Result<(Vec<Download>, Vec<DownloadId>)> {
         let sql = format!("SELECT id, {} FROM downloads ORDER BY id", COLUMNS.join(", "));
         let conn = self.db.conn();
         let mut stmt = conn.prepare_cached(&sql)?;
-        let rows = stmt.query_map([], from_row)?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
+        let rows = stmt.query_map([], read_row)?;
+        let mut downloads = Vec::new();
+        let mut unknown = Vec::new();
+        for row in rows {
+            let (download, unknown_status) = row?;
+            if unknown_status {
+                unknown.push(download.id);
+            }
+            downloads.push(download);
+        }
+        Ok((downloads, unknown))
     }
 
     pub fn delete(&self, ids: &[DownloadId]) -> Result<()> {
@@ -209,6 +220,11 @@ fn fields(d: &Download) -> Result<Vec<Box<dyn ToSql>>> {
 }
 
 fn from_row(row: &Row<'_>) -> rusqlite::Result<Download> {
+    read_row(row).map(|(download, _)| download)
+}
+
+fn read_row(row: &Row<'_>) -> rusqlite::Result<(Download, bool)> {
+    let (status, unknown_status) = parse_or(row, 8, Status::Paused)?;
     let networks: Option<String> = row.get(16)?;
     let avoid_metered: bool = row.get(15)?;
     let network = match networks {
@@ -228,12 +244,12 @@ fn from_row(row: &Row<'_>) -> rusqlite::Result<Download> {
     };
     let failure = match row.get::<_, Option<String>>(29)? {
         Some(kind) => Some(Failure {
-            kind: parse_text(29, &kind)?,
+            kind: kind.parse().unwrap_or(ErrorKind::Unknown),
             message: row.get(30)?,
         }),
         None => None,
     };
-    Ok(Download {
+    let download = Download {
         id: DownloadId(row.get(0)?),
         url: row.get(1)?,
         final_url: row.get(2)?,
@@ -242,8 +258,8 @@ fn from_row(row: &Row<'_>) -> rusqlite::Result<Download> {
         mime_type: row.get(5)?,
         total_bytes: row.get(6)?,
         downloaded_bytes: row.get(7)?,
-        status: parse_column(row, 8)?,
-        resume_support: parse_column(row, 9)?,
+        status,
+        resume_support: parse_or(row, 9, ResumeSupport::Unknown)?.0,
         probed: row.get(10)?,
         etag: row.get(11)?,
         last_modified: row.get(12)?,
@@ -252,7 +268,7 @@ fn from_row(row: &Row<'_>) -> rusqlite::Result<Download> {
         network,
         stream: parse_json(row, 17)?,
         storage: StorageTarget {
-            kind: parse_column(row, 18)?,
+            kind: parse_or(row, 18, StorageKind::Default)?.0,
             dir_ref: row.get(19)?,
             sub_dir: row.get(20)?,
             category_subfolder: row.get(21)?,
@@ -276,14 +292,14 @@ fn from_row(row: &Row<'_>) -> rusqlite::Result<Download> {
         zip_pick: parse_json(row, 39)?.unwrap_or_default(),
         page: parse_json(row, 40)?,
         deleted_at: row.get(41)?,
-    })
+    };
+    Ok((download, unknown_status))
 }
 
-fn parse_column<T: FromStr>(row: &Row<'_>, index: usize) -> rusqlite::Result<T>
-where
-    T::Err: std::error::Error + Send + Sync + 'static,
-{
-    parse_text(index, &row.get::<_, String>(index)?)
+/// Reads a text enum, using `fallback` for a name this version doesn't know; the flag tells which happened.
+fn parse_or<T: FromStr>(row: &Row<'_>, index: usize, fallback: T) -> rusqlite::Result<(T, bool)> {
+    let text = row.get::<_, String>(index)?;
+    Ok(text.parse().map_or((fallback, true), |value| (value, false)))
 }
 
 fn parse_text<T: FromStr>(index: usize, text: &str) -> rusqlite::Result<T>
@@ -361,6 +377,28 @@ mod tests {
     }
 
     #[test]
+    fn unknown_names_from_a_newer_version_still_load() {
+        let db = Database::open_in_memory().unwrap();
+        let downloads = db.downloads();
+        let id = downloads.insert(&sample()).unwrap();
+        db.conn()
+            .execute(
+                "UPDATE downloads SET status = 'FUTURE', error_kind = 'X', resume_support = 'MAYBE', \
+                 storage_kind = 'CLOUD' WHERE id = ?1",
+                [id.0],
+            )
+            .unwrap();
+        let (all, unknown) = downloads.all().unwrap();
+        assert_eq!(unknown, vec![id]);
+        let d = &all[0];
+        assert_eq!(d.status, Status::Paused);
+        assert_eq!(d.failure.as_ref().map(|f| f.kind), Some(ErrorKind::Unknown));
+        assert_eq!(d.resume_support, ResumeSupport::Unknown);
+        assert_eq!(d.storage.kind, StorageKind::Default);
+        assert_eq!(downloads.get(id).unwrap().map(|d| d.status), Some(Status::Paused));
+    }
+
+    #[test]
     fn round_trips_updates_and_deletes() {
         let db = Database::open_in_memory().unwrap();
         let downloads = db.downloads();
@@ -374,7 +412,7 @@ mod tests {
         changed.failure = None;
         changed.network = NetworkChoice::Settings { avoid_metered: true };
         downloads.update(&changed).unwrap();
-        assert_eq!(downloads.all().unwrap(), [changed.clone()]);
+        assert_eq!(downloads.all().unwrap().0, [changed.clone()]);
 
         downloads.save_progress(id, 700, Some("0:999:700"), 42).unwrap();
         let saved = downloads.get(id).unwrap().unwrap();
@@ -388,7 +426,7 @@ mod tests {
         assert_eq!(downloads.get(id).unwrap().unwrap().deleted_at, Some(5));
 
         downloads.delete(&[id]).unwrap();
-        assert_eq!(downloads.all().unwrap(), Vec::<Download>::new());
+        assert_eq!(downloads.all().unwrap().0, Vec::<Download>::new());
         assert!(downloads.get(id).unwrap().is_none());
     }
 }

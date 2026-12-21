@@ -25,6 +25,7 @@ log_net_none = disconnected
 log_net_unmetered = unmetered
 log_net_metered = metered
 log_added = Added · { $a1 } connections
+log_unknown_status = Saved by a newer version in a state this one doesn't know; shown as paused
 log_relocated = File found at { $a1 }
 log_site_rule = Site rule for { $a1 } applied
 log_scheduled = Scheduled for { $a1 }

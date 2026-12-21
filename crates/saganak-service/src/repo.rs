@@ -25,8 +25,18 @@ impl Repo {
         events: broadcast::Sender<ServiceEvent>,
         log: Logger,
     ) -> saganak_store::Result<Self> {
-        let (items, deleted): (Vec<_>, Vec<_>) =
-            db.downloads().all()?.into_iter().partition(|d| d.deleted_at.is_none());
+        let (all, unknown) = db.downloads().all()?;
+        for download in all.iter().filter(|d| unknown.contains(&d.id)) {
+            log.say(
+                LogLevel::Warn,
+                LogCategory::Storage,
+                Some(download),
+                "log_unknown_status",
+                &[],
+                None,
+            );
+        }
+        let (items, deleted): (Vec<_>, Vec<_>) = all.into_iter().partition(|d| d.deleted_at.is_none());
         Ok(Self {
             db,
             items: Mutex::new(items.into_iter().map(|d| (d.id, d)).collect()),
