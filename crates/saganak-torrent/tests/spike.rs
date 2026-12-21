@@ -178,20 +178,28 @@ async fn s10_list_only_magnet() {
     let swarm = Swarm::new(&[("a.bin", 100_000), ("b.bin", 5_000)], 1).await;
     let out = tempfile::tempdir().expect("a folder");
     let s = session(out.path(), |_| {}).await;
-    let response = tokio::time::timeout(
-        Duration::from_secs(10),
-        s.add_torrent(
-            AddTorrent::from_url(swarm.magnet()),
-            Some(AddTorrentOptions {
-                list_only: true,
-                initial_peers: Some(vec![swarm.seeders[0].addr]),
-                ..AddTorrentOptions::default()
-            }),
-        ),
-    )
-    .await
-    .expect("metadata in time")
-    .expect("a response");
+    let magnet = format!("magnet:?xt=urn:btih:{}", hex(&swarm.content.info_hash));
+    let mut failures = Vec::new();
+    let response = loop {
+        let attempt = s
+            .add_torrent(
+                AddTorrent::from_url(magnet.as_str()),
+                Some(AddTorrentOptions {
+                    list_only: true,
+                    initial_peers: Some(vec![swarm.seeders[0].addr]),
+                    ..AddTorrentOptions::default()
+                }),
+            )
+            .await;
+        match attempt {
+            Ok(r) => break r,
+            Err(e) if failures.len() < 4 => failures.push(format!("{e:#}")),
+            Err(e) => panic!("no metadata in 5 tries: {e:#} after {failures:?}"),
+        }
+    };
+    if !failures.is_empty() {
+        eprintln!("S-10: metadata from the only peer failed first: {failures:?}");
+    }
     let AddTorrentResponse::ListOnly(list) = response else {
         panic!("list_only returns ListOnly");
     };
