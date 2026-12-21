@@ -22,6 +22,7 @@ saganak-domain.workspace = true
 saganak-net.workspace = true
 sha1.workspace = true
 sha2.workspace = true
+url.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 aws-lc-sys.workspace = true

@@ -1,0 +1,256 @@
+//! What the engine runs with, derived from the settings, and which changes need a restart.
+
+use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use saganak_domain::settings::Settings;
+use saganak_domain::torrent::PeerProtocol;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[allow(clippy::struct_excessive_bools)]
+pub struct EngineConfig {
+    pub data_dir: PathBuf,
+    /// `None` takes no incoming connections.
+    pub listen: Option<SocketAddr>,
+    pub dht_port: Option<u16>,
+    pub protocol: PeerProtocol,
+    pub upnp: bool,
+    pub dht: bool,
+    pub lsd: bool,
+    pub ipv4_only: bool,
+    pub proxy: Option<String>,
+    pub bind_device: Option<String>,
+    pub blocklist: PathBuf,
+    pub peer_limit: u16,
+    pub max_checking: u8,
+    /// The engine's limit on blocking work at once, adding torrents included; not the runtime's thread count.
+    pub blocking_permits: u8,
+    pub client: String,
+    pub peer_id_prefix: String,
+    pub workers: usize,
+    /// How long the engine stays up with nothing to do.
+    pub idle: Duration,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[allow(clippy::struct_excessive_bools)]
+pub struct NetFacts {
+    /// The port kept from an earlier run.
+    pub port: Option<u16>,
+    pub dht_port: Option<u16>,
+    pub bind_device: Option<String>,
+    pub android: bool,
+    pub test: bool,
+    /// The Windows firewall question was answered, so listening won't pop it up unexpectedly.
+    pub firewall_answered: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ConfigChange {
+    Unchanged,
+    RestartNow,
+    WhenIdle,
+}
+
+/// `"0.6.0"` → `"-SG0600-"`.
+pub fn peer_id_prefix(version: &str) -> String {
+    let mut digits: Vec<char> = version
+        .split(['.', '-', '+'])
+        .take(3)
+        .map(|p| {
+            p.parse::<u32>()
+                .ok()
+                .and_then(|n| char::from_digit(n.min(35), 36))
+                .unwrap_or('0')
+        })
+        .map(|c| c.to_ascii_uppercase())
+        .collect();
+    digits.resize(4, '0');
+    format!("-SG{}-", digits.into_iter().collect::<String>())
+}
+
+pub fn config_from(s: &Settings, facts: &NetFacts, data_dir: &Path) -> EngineConfig {
+    let incoming = s.torrent_incoming && (facts.android || facts.firewall_answered || !cfg!(windows) || facts.test);
+    let port = if s.torrent_port != 0 {
+        Some(s.torrent_port)
+    } else {
+        facts.port
+    };
+    let listen = incoming.then(|| {
+        let ip = if facts.test {
+            Ipv4Addr::LOCALHOST.into()
+        } else if s.torrent_ipv4_only {
+            Ipv4Addr::UNSPECIFIED.into()
+        } else {
+            Ipv6Addr::UNSPECIFIED.into()
+        };
+        SocketAddr::new(ip, if facts.test { 0 } else { port.unwrap_or(0) })
+    });
+    let workers = if facts.android { 2 } else { 4 };
+    let version = env!("CARGO_PKG_VERSION");
+    EngineConfig {
+        data_dir: data_dir.to_path_buf(),
+        listen,
+        dht_port: if facts.test { None } else { facts.dht_port },
+        protocol: s.torrent_protocol,
+        upnp: s.torrent_upnp && !facts.test && listen.is_some(),
+        dht: s.torrent_dht && !facts.test,
+        lsd: s.torrent_lsd && !facts.test,
+        ipv4_only: s.torrent_ipv4_only || facts.test,
+        proxy: None,
+        bind_device: facts.bind_device.clone(),
+        blocklist: data_dir.join("torrent").join("blocklist.p2p"),
+        peer_limit: s.torrent_max_peers_per_torrent.max(1),
+        max_checking: s.torrent_max_checking.max(1),
+        blocking_permits: u8::try_from(workers).unwrap_or(2),
+        client: format!("Saganak/{version}"),
+        peer_id_prefix: peer_id_prefix(version),
+        workers,
+        idle: if facts.test {
+            Duration::from_millis(200)
+        } else if s.torrent_stop_engine_idle {
+            Duration::from_secs(60)
+        } else {
+            Duration::MAX
+        },
+    }
+}
+
+/// Anything that changes what other peers or the network learn about the user needs a restart now; the rest waits
+/// until the engine is idle.
+pub fn classify(old: &EngineConfig, new: &EngineConfig) -> ConfigChange {
+    if old == new {
+        return ConfigChange::Unchanged;
+    }
+    let privacy = old.proxy != new.proxy
+        || old.bind_device != new.bind_device
+        || old.dht != new.dht
+        || old.lsd != new.lsd
+        || old.upnp != new.upnp
+        || old.listen != new.listen
+        || old.ipv4_only != new.ipv4_only
+        || old.blocklist != new.blocklist
+        || old.client != new.client
+        || old.peer_id_prefix != new.peer_id_prefix;
+    if privacy {
+        ConfigChange::RestartNow
+    } else {
+        ConfigChange::WhenIdle
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn facts() -> NetFacts {
+        NetFacts {
+            port: Some(30_000),
+            dht_port: Some(30_001),
+            firewall_answered: true,
+            ..NetFacts::default()
+        }
+    }
+
+    #[test]
+    fn prefixes() {
+        assert_eq!(peer_id_prefix("0.6.0"), "-SG0600-");
+        assert_eq!(peer_id_prefix("1.12.3-beta"), "-SG1C30-");
+    }
+
+    #[test]
+    fn configs_from_settings() {
+        let dir = Path::new("/data");
+        let s = Settings::default();
+        let c = config_from(&s, &facts(), dir);
+        assert_eq!(c.listen, Some(SocketAddr::new(Ipv6Addr::UNSPECIFIED.into(), 30_000)));
+        assert!(c.dht && !c.lsd && c.upnp && !c.ipv4_only);
+        assert_eq!(c.blocklist, dir.join("torrent").join("blocklist.p2p"));
+        assert_eq!(c.idle, Duration::from_secs(60));
+
+        let own = Settings {
+            torrent_port: 41_000,
+            torrent_ipv4_only: true,
+            torrent_lsd: true,
+            torrent_dht: false,
+            ..Settings::default()
+        };
+        let c = config_from(&own, &facts(), dir);
+        assert_eq!(c.listen, Some(SocketAddr::new(Ipv4Addr::UNSPECIFIED.into(), 41_000)));
+        assert!(!c.dht && c.lsd && c.ipv4_only);
+
+        let closed = Settings {
+            torrent_incoming: false,
+            ..Settings::default()
+        };
+        let c = config_from(&closed, &facts(), dir);
+        assert_eq!(c.listen, None);
+        assert!(!c.upnp);
+
+        let unanswered = NetFacts {
+            firewall_answered: false,
+            ..facts()
+        };
+        assert_eq!(config_from(&s, &unanswered, dir).listen.is_none(), cfg!(windows));
+
+        let test = NetFacts { test: true, ..facts() };
+        let c = config_from(&s, &test, dir);
+        assert_eq!(c.listen, Some(SocketAddr::new(Ipv4Addr::LOCALHOST.into(), 0)));
+        assert!(!c.dht && !c.lsd && !c.upnp);
+        assert_eq!(c.idle, Duration::from_millis(200));
+
+        let android = NetFacts {
+            android: true,
+            firewall_answered: false,
+            ..facts()
+        };
+        let c = config_from(&s, &android, dir);
+        assert!(c.listen.is_some());
+        assert_eq!((c.workers, c.blocking_permits), (2, 2));
+    }
+
+    #[test]
+    fn which_changes_restart() {
+        let base = config_from(&Settings::default(), &facts(), Path::new("/d"));
+        assert_eq!(classify(&base, &base.clone()), ConfigChange::Unchanged);
+        let quiet = EngineConfig {
+            peer_limit: 7,
+            max_checking: 3,
+            ..base.clone()
+        };
+        assert_eq!(classify(&base, &quiet), ConfigChange::WhenIdle);
+        for changed in [
+            EngineConfig {
+                dht: false,
+                ..base.clone()
+            },
+            EngineConfig {
+                lsd: true,
+                ..base.clone()
+            },
+            EngineConfig {
+                upnp: false,
+                ..base.clone()
+            },
+            EngineConfig {
+                listen: None,
+                ..base.clone()
+            },
+            EngineConfig {
+                ipv4_only: true,
+                ..base.clone()
+            },
+            EngineConfig {
+                proxy: Some("socks5://x".into()),
+                ..base.clone()
+            },
+            EngineConfig {
+                bind_device: Some("eth0".into()),
+                ..base.clone()
+            },
+        ] {
+            assert_eq!(classify(&base, &changed), ConfigChange::RestartNow, "{changed:?}");
+        }
+    }
+}

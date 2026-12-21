@@ -7,7 +7,12 @@ use librqbit_sha1_wrapper as _;
 
 mod bencode;
 pub mod blocklist;
+pub mod config;
 mod error;
 pub mod meta;
+mod options;
+pub mod ports;
+
+pub use options::session_options;
 
 pub use error::TorrentError;
