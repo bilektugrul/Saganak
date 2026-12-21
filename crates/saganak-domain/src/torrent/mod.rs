@@ -2,6 +2,7 @@
 
 mod files;
 mod hash;
+pub mod magnet;
 mod meta;
 mod path;
 
