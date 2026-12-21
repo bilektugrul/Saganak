@@ -380,7 +380,7 @@ pub fn is_stream(d: &Download) -> bool {
         )
 }
 
-fn merge(m: &MergeProgress, f: &Formats<'_>) -> Merge {
+pub fn merge(m: &MergeProgress, f: &Formats<'_>) -> Merge {
     let code = |s: MergeStage| match s {
         MergeStage::Joining => 0,
         MergeStage::Muxing => 1,

@@ -261,6 +261,39 @@ fn renders_the_main_window() {
     render_add(&app, &window);
     render_schedule(&app, &window);
     check_keys(&app, &window);
+    render_merging(&app, &window);
+}
+
+/// A stream joining its parts at the end: its card shows how far the joining got.
+fn render_merging(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    let joining = LiveStats {
+        downloaded: 1_400 << 20,
+        total: Some(1_400 << 20),
+        merge: Some(saganak_service::MergeProgress {
+            stage: saganak_service::MergeStage::Joining,
+            stages: vec![saganak_service::MergeStage::Joining],
+            done: 560 << 20,
+            total: 1_400 << 20,
+            speed: 180 << 20,
+            eta: Some(5),
+            elapsed_ms: 3_000,
+            output_bytes: 0,
+            factor: 0.0,
+            audio_tracks: 0,
+            subtitles: 0,
+        }),
+        ..LiveStats::default()
+    };
+    show(
+        app,
+        &[(
+            item(31, "lecture-08.mp4", Status::Merging, 1_400 << 20, 1_400 << 20),
+            Some(joining),
+        )],
+        comma(),
+        tr_units(),
+    );
+    save(window, "list-merging.png", 1180, 760);
 }
 
 fn check_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
