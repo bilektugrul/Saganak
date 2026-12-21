@@ -1,7 +1,7 @@
 import { ListView, LineEdit } from "std-widgets.slint";
 import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, IconButton, SearchField, FilterChip, Pill, LinearProgress, SegmentMap, SegmentBar, ContextMenu, MenuEntry, Card, Button, ButtonKind } from "components.slint";
+import { Icon, IconButton, KeyFocus, SearchField, FilterChip, Pill, LinearProgress, SegmentMap, SegmentBar, ContextMenu, MenuEntry, Card, Button, ButtonKind } from "components.slint";
 
 export struct DownloadRow {
     id: int,
@@ -144,6 +144,10 @@ component FilterItem inherits Rectangle {
             vertical-alignment: center;
             overflow: elide;
         }
+    }
+    KeyFocus {
+        radius: root.border-radius;
+        pressed => { root.clicked(); }
     }
     touch := TouchArea {
         mouse-cursor: pointer;
@@ -518,6 +522,8 @@ export component DownloadsPane inherits Rectangle {
     callback update-later();
     in-out property <bool> searching;
     in-out property <string> query;
+    /// The last Tab went backwards, so the list starts from its last row when it gets the focus.
+    in property <bool> tab-back;
     callback open-detail(int);
     callback toggle-select(int);
     callback row-clicked(int, /* ctrl */ bool, /* shift */ bool);
@@ -874,9 +880,23 @@ export component DownloadsPane inherits Rectangle {
                     accessible-delegate-focus: root.focused-row;
                     visible: root.rows.length > 0;
                     focus-on-click: false;
+                    focus-gained(reason) => {
+                        if (reason == FocusReason.tab-navigation) {
+                            root.list-step(root.tab-back ? 5 : 4, 1, false, true);
+                        }
+                    }
                     key-pressed(e) => {
                         // A card is about 80 px tall; a page is what fits.
                         let page = max(1, floor(list.visible-height / 80px));
+                        // Tab goes through the rows before it leaves the list.
+                        if (e.text == Key.Tab && !e.modifiers.control && !e.modifiers.shift && root.focused-row < root.rows.length - 1) {
+                            root.list-step(1, 1, false, true);
+                            return accept;
+                        }
+                        if ((e.text == Key.Backtab || (e.text == Key.Tab && e.modifiers.shift)) && !e.modifiers.control && root.focused-row > 0) {
+                            root.list-step(0, 1, false, true);
+                            return accept;
+                        }
                         if (e.text == Key.UpArrow) { root.list-step(0, page, e.modifiers.shift, e.modifiers.control); return accept; }
                         if (e.text == Key.DownArrow) { root.list-step(1, page, e.modifiers.shift, e.modifiers.control); return accept; }
                         if (e.text == Key.PageUp) { root.list-step(2, page, e.modifiers.shift, e.modifiers.control); return accept; }

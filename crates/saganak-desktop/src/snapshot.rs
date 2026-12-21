@@ -245,6 +245,127 @@ fn renders_the_main_window() {
     check_root_keys(&app, &window);
     check_dialog_keys(&app, &window);
     check_tooltip(&app, &window);
+    check_list_tab_order(&app, &window);
+}
+
+/// Moves the list's keyboard focus the way the presenter does, for tests that step through rows.
+fn follow_list_focus(app: &AppWindow, steps: &Rc<std::cell::RefCell<Vec<(i32, bool)>>>) {
+    let (weak, log) = (app.as_weak(), Rc::clone(steps));
+    app.on_list_step(move |kind, _, _, ctrl| {
+        log.borrow_mut().push((kind, ctrl));
+        let app = weak.unwrap();
+        let rows = app.get_rows();
+        let last = i32::try_from(rows.row_count()).unwrap() - 1;
+        let now = app.get_focused_row();
+        let to = match kind {
+            0 if now < 0 => last,
+            0 => (now - 1).max(0),
+            1 => (now + 1).min(last),
+            4 => 0,
+            _ => last,
+        };
+        app.set_focused_row(to);
+        for i in 0..rows.row_count() {
+            let mut row = rows.row_data(i).unwrap();
+            row.focused = i32::try_from(i).unwrap() == to;
+            rows.set_row_data(i, row);
+        }
+    });
+}
+
+/// Tab reaches the toolbar, every filter in the sidebar and every row of the list; Shift+Tab goes back the same way.
+fn check_list_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    use slint::platform::Key;
+    let tr = tr_units();
+    show(
+        app,
+        &[
+            (item(21, "ubuntu.iso", Status::Paused, 4 << 30, 1 << 30), None),
+            (item(22, "report.pdf", Status::Completed, 3 << 20, 3 << 20), None),
+            (item(23, "film.mp4", Status::Queued, 900 << 20, 0), None),
+        ],
+        ',',
+        tr,
+    );
+    let present: Vec<i32> = app.get_categories_present().iter().collect();
+    app.set_section(0);
+    app.set_selected_count(0);
+    app.set_selected_id(-1);
+    app.set_summary(SelectionSummary::default());
+    app.set_status_filter(0);
+    app.set_category_filter(-1);
+    app.set_focused_row(-1);
+    app.set_list_width(1000.0);
+    window.set_size(slint::PhysicalSize::new(1500, 760));
+    settle(window, 50);
+    let calls = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let log = Rc::clone(&calls);
+    app.on_add(move |_| log.borrow_mut().push("add".into()));
+    let log = Rc::clone(&calls);
+    app.on_select_all(move || log.borrow_mut().push("select-all".into()));
+    let log = Rc::clone(&calls);
+    app.on_set_status(move |s| log.borrow_mut().push(format!("status {s}")));
+    let log = Rc::clone(&calls);
+    app.on_set_category(move |c| log.borrow_mut().push(format!("category {c}")));
+    let log = Rc::clone(&calls);
+    app.on_list_key(move |k| log.borrow_mut().push(k.into()));
+    let steps = Rc::new(std::cell::RefCell::new(Vec::new()));
+    follow_list_focus(app, &steps);
+    app.on_list_type(|_| false);
+
+    app.invoke_restore_focus();
+    for _ in 0..4 {
+        press(window, Key::Tab);
+    }
+    press(window, Key::Space);
+    press(window, Key::Tab);
+    press(window, Key::Space);
+    let mut expected = vec!["add".to_owned(), "select-all".to_owned()];
+    for s in 0..5 {
+        press(window, Key::Tab);
+        press(window, Key::Space);
+        expected.push(format!("status {s}"));
+    }
+    for c in std::iter::once(-1).chain(present.iter().copied()) {
+        press(window, Key::Tab);
+        press(window, Key::Space);
+        expected.push(format!("category {c}"));
+    }
+    assert_eq!(*calls.borrow(), expected, "the toolbar and the sidebar");
+    assert!(steps.borrow().is_empty());
+
+    for _ in 0..3 {
+        press(window, Key::Tab);
+    }
+    save(window, "focus-tab-row.png", 1500, 760);
+    assert_eq!(
+        *steps.borrow(),
+        [(4, true), (1, true), (1, true)],
+        "into the list and down its rows"
+    );
+    assert_eq!(app.get_focused_row(), 2);
+    press(window, Key::Tab);
+    assert_eq!(steps.borrow().len(), 3, "Tab on the last row leaves the list");
+    press(window, Key::Backtab);
+    assert_eq!(
+        steps.borrow().last(),
+        Some(&(5, true)),
+        "Shift+Tab comes back to the last row"
+    );
+    press(window, Key::Backtab);
+    press(window, Key::Backtab);
+    assert_eq!(app.get_focused_row(), 0);
+    calls.borrow_mut().clear();
+    press(window, Key::Backtab);
+    press(window, Key::Space);
+    assert_eq!(
+        *calls.borrow(),
+        [format!("category {}", present.last().unwrap())],
+        "Shift+Tab from the first row goes to the sidebar"
+    );
+    app.set_list_width(0.0);
+    window.set_size(slint::PhysicalSize::new(1180, 760));
+    settle(window, 50);
 }
 
 /// Arrow keys, clicks, a double click and right clicks in the download list.
