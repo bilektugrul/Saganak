@@ -28,6 +28,8 @@ import dev.saganak.engine.UrlPatterns
 import dev.saganak.service.LinkReceiverService
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
+import dev.saganak.ui.TorrentText
+import dev.saganak.ui.TorrentAddSheet
 import dev.saganak.ui.AddRequest
 import dev.saganak.ui.AddSheet
 import dev.saganak.ui.CollectorDialog
@@ -135,7 +137,11 @@ class MainActivity : ComponentActivity() {
                     CollectorDialog(vm, page) { vm.collecting.value = null }
                 }
                 addRequest?.let { request ->
-                    AddSheet(vm, request) { vm.addRequest.value = null }
+                    if (TorrentText.isTorrent(request)) {
+                        TorrentAddSheet(vm, request) { vm.addRequest.value = null }
+                    } else {
+                        AddSheet(vm, request) { vm.addRequest.value = null }
+                    }
                 }
                 PauseConfirmDialog(vm)
             }
@@ -173,13 +179,47 @@ class MainActivity : ComponentActivity() {
             openDetail.add(openId)
             return
         }
+        torrentFile(intent)?.let { bytes ->
+            vm.addRequest.value = AddRequest(torrentBytes = bytes)
+            return
+        }
         val text = when (intent.action) {
             Intent.ACTION_VIEW -> intent.dataString
             Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
             else -> null
         } ?: return
+        TorrentText.magnet(text)?.let { magnet ->
+            vm.addRequest.value = AddRequest(magnet)
+            return
+        }
         val urls = UrlPatterns.extractUrls(text)
         if (urls.isNotEmpty()) vm.addRequest.value = AddRequest(urls.joinToString("\n"))
+    }
+
+    /** The bytes of a .torrent file another app opened or shared with Sağanak; null for anything else. */
+    private fun torrentFile(intent: Intent): ByteArray? {
+        val uri = when (intent.action) {
+            Intent.ACTION_VIEW -> intent.data
+            Intent.ACTION_SEND -> androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, android.net.Uri::class.java)
+            else -> null
+        } ?: return null
+        if (uri.scheme != "content" && uri.scheme != "file") return null
+        val type = intent.type ?: contentResolver.getType(uri)
+        val named = uri.lastPathSegment?.endsWith(".torrent", ignoreCase = true) == true
+        if (type != "application/x-bittorrent" && !named) return null
+        return runCatching {
+            contentResolver.openInputStream(uri)?.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    out.write(buffer, 0, n)
+                    if (out.size() > MAX_TORRENT_BYTES) return@use null
+                }
+                out.toByteArray()
+            }
+        }.getOrNull()
     }
 
     private sealed interface Screen {
@@ -196,5 +236,6 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_OPEN_ID = "open_id"
+        private const val MAX_TORRENT_BYTES = 32 * 1024 * 1024
     }
 }
