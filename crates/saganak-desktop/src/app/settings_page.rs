@@ -87,19 +87,23 @@ pub(crate) mod cat {
     pub const FILES: i32 = 7;
     pub const DELETING: i32 = 8;
     pub const STREAMS: i32 = 9;
-    pub const VIDEO: i32 = 10;
-    pub const YTDLP: i32 = 11;
-    pub const CONNECTION: i32 = 12;
-    pub const PROXY: i32 = 13;
-    pub const DNS: i32 = 14;
+    pub const TORRENTS: i32 = 10;
+    pub const VIDEO: i32 = 11;
+    pub const YTDLP: i32 = 12;
+    pub const CONNECTION: i32 = 13;
+    pub const BITTORRENT: i32 = 14;
+    pub const PROXY: i32 = 15;
+    pub const DNS: i32 = 16;
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const SITE_RULES: i32 = 15;
+    pub const SITE_RULES: i32 = 17;
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const SERVERS: i32 = 16;
-    pub const BROWSER: i32 = 17;
-    pub const REMOTE: i32 = 18;
+    pub const SERVERS: i32 = 18;
+    pub const BROWSER: i32 = 19;
+    pub const REMOTE: i32 = 20;
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ABOUT: i32 = 19;
+    pub const ABOUT: i32 = 21;
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub const COUNT: usize = 22;
 }
 
 /// The settings of one category back at their defaults.
@@ -180,6 +184,8 @@ pub fn reset(category: i32, mut s: Settings) -> Settings {
             s.dns_fallback = d.dns_fallback;
         }
         cat::VIDEO => super::ytdlp_page::reset_video(&mut s, &d),
+        cat::TORRENTS => super::torrent_settings::reset_torrents(&mut s, &d),
+        cat::BITTORRENT => super::torrent_settings::reset_bittorrent(&mut s, &d),
         cat::YTDLP => super::ytdlp_page::reset_ytdlp(&mut s, &d),
         cat::BROWSER => s.extension_offer_at_start = d.extension_offer_at_start,
         cat::REMOTE => s.remote_control = d.remote_control,
@@ -189,7 +195,7 @@ pub fn reset(category: i32, mut s: Settings) -> Settings {
 }
 
 fn set_bool(s: &mut Settings, key: &str, v: bool) {
-    if super::ytdlp_page::set_bool(s, key, v) {
+    if super::ytdlp_page::set_bool(s, key, v) || super::torrent_settings::set_bool(s, key, v) {
         return;
     }
     if let Some((_, column)) = COLUMNS.iter().find(|(k, _)| *k == key) {
@@ -245,7 +251,7 @@ fn set_bool(s: &mut Settings, key: &str, v: bool) {
 }
 
 fn set_int(s: &mut Settings, key: &str, v: i32) {
-    if super::ytdlp_page::set_int(s, key, v) {
+    if super::ytdlp_page::set_int(s, key, v) || super::torrent_settings::set_int(s, key, v) {
         return;
     }
     let small = |v: i32| u8::try_from(v).unwrap_or(0);
@@ -431,6 +437,7 @@ pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location
             .and_then(|i| i32::try_from(i).ok())
             .unwrap_or(-1),
     );
+    st.set_torrent_dir(s.torrent_dir.clone().unwrap_or_else(|| location.to_owned()).into());
     st.set_location(location.into());
     st.set_custom_location(s.storage_kind == StorageKind::Path && s.storage_dir.is_some());
     st.set_category_dirs(s.category_subfolders);
@@ -495,6 +502,7 @@ impl Presenter {
         super::site_rules_page::fill(&st, &s, self.decimal());
         super::queues_page::fill(&st, &s, &self.service.downloads(), self.adding.main_queue_label());
         super::ytdlp_page::fill(&st, &s);
+        super::torrent_settings::fill(&st, &s);
         st.set_autostart(crate::os::autostart::enabled());
         st.set_firefox_linked(crate::os::firefox::registered(&saganak_ipc::data_dir()));
     }
@@ -520,6 +528,11 @@ impl Presenter {
     }
 
     pub(super) fn setting_text(&self, key: &str, v: &str) {
+        if key == "torrent-port" {
+            self.service
+                .update_settings(|s| super::torrent_settings::set_port(s, v));
+            return;
+        }
         if key.starts_with("video-") || key.starts_with("ytdlp-") {
             self.service.update_settings(|s| {
                 super::ytdlp_page::set_text(s, key, v);
@@ -636,6 +649,9 @@ impl Presenter {
         if category == cat::BROWSER {
             self.show_settings();
             self.refresh_extension_rows();
+        }
+        if category == cat::CONNECTION || category == cat::BITTORRENT {
+            self.refresh_torrent_status();
         }
     }
 

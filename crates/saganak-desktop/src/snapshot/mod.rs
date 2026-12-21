@@ -324,7 +324,7 @@ fn settings_tab_stops(app: &AppWindow, window: &MinimalSoftwareWindow) -> Vec<i3
         })
     };
     let mut stops = Vec::new();
-    for category in 0..20 {
+    for category in 0..i32::try_from(cat::COUNT).unwrap() {
         st.set_category(category);
         app.invoke_restore_focus();
         settle(window, 100);
@@ -377,7 +377,7 @@ fn check_settings_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
 
     assert_eq!(
         settings_tab_stops(app, window),
-        [13, 30, 3, 3, 6, 10, 6, 8, 8, 4, 10, 22, 31, 7, 8, 8, 1, 10, 3, 5],
+        [13, 30, 3, 3, 6, 10, 6, 8, 8, 4, 8, 10, 22, 36, 12, 7, 8, 8, 1, 10, 3, 5],
         "Tab stops from the window to the category list: the search and each page's settings"
     );
 

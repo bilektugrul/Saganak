@@ -38,6 +38,7 @@ pub use tray_actions::close_to_tray;
 pub mod site_rules_page;
 pub mod stats;
 pub mod streams;
+pub mod torrent_settings;
 mod undo;
 pub mod update;
 pub mod ytdlp_page;
@@ -1309,6 +1310,9 @@ impl Presenter {
         bind!(se, on, on_ytdlp_pin, |p, i: i32| p.ytdlp_pin(i));
         bind!(se, on, on_change_location, |p| p.settings_change_location());
         bind!(se, on, on_default_location, |p| p.settings_default_location());
+        bind!(se, on, on_torrent_change_dir, |p| p.torrent_change_dir());
+        bind!(se, on, on_torrent_default_dir, |p| p.torrent_default_dir());
+        bind!(se, on, on_torrent_random_port, |p| p.torrent_random_port());
         bind!(se, on, on_reset, |p| p.settings_reset());
         bind!(se, on, on_agent_select, |p, i: i32| p.agent_select(i));
         bind!(se, on, on_agent_edit, |p, i: i32| p.agent_edit(i));

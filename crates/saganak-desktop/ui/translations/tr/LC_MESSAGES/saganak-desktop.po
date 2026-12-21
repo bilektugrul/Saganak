@@ -4200,3 +4200,191 @@ msgstr "İndirmeler sürerken bilgisayar kendiliğinden uykuya geçmez; ekran yi
 msgctxt "DownloadsPane"
 msgid "Downloads"
 msgstr "İndirmeler"
+
+msgctxt "BitTorrent"
+msgid "Advanced"
+msgstr "Gelişmiş"
+
+msgctxt "BitTorrent"
+msgid "Allow peers and trackers on the local network"
+msgstr "Yerel ağdaki eşlere ve izleyicilere izin ver"
+
+msgctxt "BitTorrent"
+msgid "Checked at once"
+msgstr "Aynı anda denetlenen"
+
+msgctxt "BitTorrent"
+msgid "Connect directly"
+msgstr "Doğrudan bağlan"
+
+msgctxt "BitTorrent"
+msgid "Downloading at once"
+msgstr "Aynı anda inen"
+
+msgctxt "BitTorrent"
+msgid "Everyone in a swarm can see your IP address. Use a VPN that allows BitTorrent if that matters to you."
+msgstr "Sürüdeki herkes IP adresinizi görebilir. Bu sizin için önemliyse BitTorrent'e izin veren bir VPN kullanın."
+
+msgctxt "BitTorrent"
+msgid "Find peers on the local network"
+msgstr "Eşleri yerel ağda bul"
+
+msgctxt "BitTorrent"
+msgid "Find peers through DHT"
+msgstr "Eşleri DHT ile bul"
+
+msgctxt "BitTorrent"
+msgid "Frees the port and memory a while after the last torrent stops"
+msgstr "Son torrent durduktan bir süre sonra bağlantı noktasını ve belleği serbest bırakır"
+
+msgctxt "BitTorrent"
+msgid "How many torrents check their files at the same time"
+msgstr "Aynı anda kaç torrentin dosyalarını denetleyeceği"
+
+msgctxt "BitTorrent"
+msgid "IPv4 only"
+msgstr "Yalnızca IPv4"
+
+msgctxt "BitTorrent"
+msgid "Local Service Discovery"
+msgstr "Yerel Hizmet Keşfi (LSD)"
+
+msgctxt "BitTorrent"
+msgid "Needed for magnet links without trackers"
+msgstr "İzleyicisi olmayan magnet bağlantıları için gerekir"
+
+msgctxt "BitTorrent"
+msgid "New torrents go to"
+msgstr "Yeni torrentler şuraya gider"
+
+msgctxt "BitTorrent"
+msgid "Off keeps torrents from reaching devices in your home or office network"
+msgstr "Kapalıyken torrentler ev ya da iş ağınızdaki cihazlara ulaşmaz"
+
+msgctxt "BitTorrent"
+msgid "Privacy"
+msgstr "Gizlilik"
+
+msgctxt "BitTorrent"
+msgid "Protocol"
+msgstr "Protokol"
+
+msgctxt "BitTorrent"
+msgid "Queue"
+msgstr "Kuyruk"
+
+msgctxt "BitTorrent"
+msgid "Separate from the limit for other downloads"
+msgstr "Diğer indirmelerin sınırından ayrı"
+
+msgctxt "BitTorrent"
+msgid "Stop the engine when idle"
+msgstr "Boştayken motoru durdur"
+
+msgctxt "BitTorrent"
+msgid "Torrents can't use the chosen network adapter or proxy. When on they still start, and your real IP address is visible to everyone in the swarm."
+msgstr "Torrentler seçilen ağ bağdaştırıcısını ya da vekil sunucuyu kullanamaz. Açıkken yine de başlarlar ve gerçek IP adresiniz sürüdeki herkese görünür."
+
+msgctxt "BitTorrent"
+msgid "Torrents don't use the system proxy"
+msgstr "Torrentler sistem vekil sunucusunu kullanmaz"
+
+msgctxt "BitTorrent"
+msgid "µTP is experimental and can be slower"
+msgstr "µTP deneyseldir ve daha yavaş olabilir"
+
+msgctxt "Connection"
+msgid "Accept incoming connections"
+msgstr "Gelen bağlantıları kabul et"
+
+msgctxt "Connection"
+msgid "Open the port on the router (UPnP)"
+msgstr "Bağlantı noktasını yönlendiricide aç (UPnP)"
+
+msgctxt "Connection"
+msgid "Other peers can connect to you, which finds more of them"
+msgstr "Diğer eşler size bağlanabilir, bu da daha fazla eş bulur"
+
+msgctxt "Connection"
+msgid "Peers per torrent"
+msgstr "Torrent başına eş"
+
+msgctxt "Connection"
+msgid "Port"
+msgstr "Bağlantı noktası"
+
+msgctxt "Connection"
+msgid "Random"
+msgstr "Rastgele"
+
+msgctxt "SettingsPane"
+msgid "Torrents"
+msgstr "Torrentler"
+
+msgctxt "Torrents"
+msgid "Add .part to unfinished files"
+msgstr "Bitmemiş dosyalara .part ekle"
+
+msgctxt "Torrents"
+msgid "Adding"
+msgstr "Ekleme"
+
+msgctxt "Torrents"
+msgid "Always in a folder"
+msgstr "Her zaman bir klasörde"
+
+msgctxt "Torrents"
+msgid "As in the torrent"
+msgstr "Torrentteki gibi"
+
+msgctxt "Torrents"
+msgid "Change"
+msgstr "Değiştir"
+
+msgctxt "Torrents"
+msgid "Content layout"
+msgstr "İçerik düzeni"
+
+msgctxt "Torrents"
+msgid "Download .torrent files and magnet links"
+msgstr ".torrent dosyalarını ve magnet bağlantılarını indir"
+
+msgctxt "Torrents"
+msgid "Files keep a .part ending until they are complete, so they aren't opened half-done"
+msgstr "Dosyalar tamamlanana kadar .part uzantısıyla kalır, böylece yarım haliyle açılmaz"
+
+msgctxt "Torrents"
+msgid "Never in a folder"
+msgstr "Hiçbir zaman klasörde değil"
+
+msgctxt "Torrents"
+msgid "New torrents start downloading as soon as they are added"
+msgstr "Yeni torrentler eklenir eklenmez inmeye başlar"
+
+msgctxt "Torrents"
+msgid "Preallocate space"
+msgstr "Yeri önceden ayır"
+
+msgctxt "Torrents"
+msgid "Saving"
+msgstr "Kaydetme"
+
+msgctxt "Torrents"
+msgid "Start right away"
+msgstr "Hemen başlat"
+
+msgctxt "Torrents"
+msgid "Takes the whole size of the selected files on the disk when a torrent starts"
+msgstr "Torrent başlarken seçili dosyaların tüm boyutunu diskte ayırır"
+
+msgctxt "Torrents"
+msgid "Torrent folder"
+msgstr "Torrent klasörü"
+
+msgctxt "Torrents"
+msgid "Torrent support"
+msgstr "Torrent desteği"
+
+msgctxt "Torrents"
+msgid "Use the default folder"
+msgstr "Varsayılan klasörü kullan"

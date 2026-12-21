@@ -283,6 +283,16 @@ impl crate::DownloadService {
         self.inner.torrent.live.subscribe()
     }
 
+    /// The engine's state without starting it; `None` while it hasn't been needed yet.
+    pub fn torrent_status(&self) -> Option<EngineStatus> {
+        self.inner.torrent.engine().map(|e| e.status().borrow().clone())
+    }
+
+    /// Whether a system proxy was found, which torrents don't use.
+    pub fn torrent_system_proxy(&self) -> bool {
+        self.inner.torrent_gate() == Ok(super::gate::GateNote::SystemProxyIgnored)
+    }
+
     pub fn torrent_engine(&self) -> watch::Receiver<EngineStatus> {
         self.inner.torrent_engine().status()
     }

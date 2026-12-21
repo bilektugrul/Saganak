@@ -195,6 +195,34 @@ export global SettingsState {
     in property <string> remote-address;
     in property <string> remote-code;
     callback remote-new-code();
+    in property <bool> torrent-enabled;
+    in property <bool> torrent-start-now;
+    in property <int> torrent-layout;
+    in property <string> torrent-dir;
+    in property <bool> torrent-custom-dir;
+    in property <bool> torrent-part;
+    in property <bool> torrent-preallocate;
+    in property <bool> torrent-dht;
+    in property <bool> torrent-lsd;
+    in property <bool> torrent-lan;
+    in property <bool> torrent-direct;
+    in property <int> torrent-queue;
+    in property <int> torrent-max;
+    in property <bool> torrent-idle-stop;
+    in property <bool> torrent-ipv4;
+    in property <int> torrent-checking;
+    in property <int> torrent-protocol;
+    in property <bool> torrent-incoming;
+    in property <string> torrent-port;
+    in property <bool> torrent-upnp;
+    in property <int> torrent-peers;
+    /// What the engine is doing now, for the line under the port.
+    in property <string> torrent-engine;
+    /// A system proxy was found, which torrents don't use.
+    in property <bool> torrent-system-proxy;
+    callback torrent-change-dir();
+    callback torrent-default-dir();
+    callback torrent-random-port();
     callback set-bool(string, bool);
     callback set-int(string, int);
     callback set-text(string, string);
@@ -568,16 +596,18 @@ global Cat {
     out property <int> files: 7;
     out property <int> deleting: 8;
     out property <int> streams: 9;
-    out property <int> video: 10;
-    out property <int> ytdlp: 11;
-    out property <int> connection: 12;
-    out property <int> proxy: 13;
-    out property <int> dns: 14;
-    out property <int> site-rules: 15;
-    out property <int> servers: 16;
-    out property <int> browser: 17;
-    out property <int> remote: 18;
-    out property <int> about: 19;
+    out property <int> torrents: 10;
+    out property <int> video: 11;
+    out property <int> ytdlp: 12;
+    out property <int> connection: 13;
+    out property <int> bittorrent: 14;
+    out property <int> proxy: 15;
+    out property <int> dns: 16;
+    out property <int> site-rules: 17;
+    out property <int> servers: 18;
+    out property <int> browser: 19;
+    out property <int> remote: 20;
+    out property <int> about: 21;
 }
 
 export global SettingsIndex {
@@ -620,6 +650,26 @@ export global SettingsIndex {
         { category: Cat.deleting, anchor: "deleting-keep-deleted-downloads-deleted", reveal: "", title: @tr("Deleting" => "Clear Deleted after"), description: "", keywords: "clear temizle empty boşalt days gün auto otomatik deleted silinenler" },
         { category: Cat.streams, anchor: "streams-join-streams-while-downloading", reveal: "", title: @tr("Streams" => "Join streams while downloading"), description: @tr("Streams" => "Parts are added to the file as they arrive: the download ends right after the last part and needs no room for a second copy."), keywords: "join merge stream birleştir akış" },
         { category: Cat.streams, anchor: "streams-make-videos-web-ready", reveal: "", title: @tr("Streams" => "Make videos web-ready"), description: @tr("Streams" => "Lets a browser or web server play the video before it fully loads. Not needed on a computer or phone; joining takes longer."), keywords: "web faststart mp4 video" },
+        { category: Cat.torrents, anchor: "torrents-support", reveal: "", title: @tr("Torrents" => "Torrent support"), description: @tr("Torrents" => "Download .torrent files and magnet links"), keywords: "torrent magnet bittorrent destek" },
+        { category: Cat.torrents, anchor: "torrents-start-now", reveal: "", title: @tr("Torrents" => "Start right away"), description: "", keywords: "torrent start hemen başlat" },
+        { category: Cat.torrents, anchor: "torrents-layout", reveal: "", title: @tr("Torrents" => "Content layout"), description: "", keywords: "torrent folder subfolder klasör alt düzen" },
+        { category: Cat.torrents, anchor: "torrents-folder", reveal: "", title: @tr("Torrents" => "Torrent folder"), description: "", keywords: "torrent folder location klasör konum" },
+        { category: Cat.torrents, anchor: "torrents-part", reveal: "", title: @tr("Torrents" => "Add .part to unfinished files"), description: "", keywords: "torrent part unfinished bitmemiş uzantı" },
+        { category: Cat.torrents, anchor: "torrents-preallocate", reveal: "", title: @tr("Torrents" => "Preallocate space"), description: "", keywords: "torrent preallocate disk yer ayır" },
+        { category: Cat.bittorrent, anchor: "bittorrent-dht", reveal: "", title: @tr("BitTorrent" => "Find peers through DHT"), description: "", keywords: "dht peers eş magnet torrent" },
+        { category: Cat.bittorrent, anchor: "bittorrent-lsd", reveal: "", title: @tr("BitTorrent" => "Find peers on the local network"), description: "", keywords: "lsd local network yerel ağ peers eş" },
+        { category: Cat.bittorrent, anchor: "bittorrent-lan", reveal: "", title: @tr("BitTorrent" => "Allow peers and trackers on the local network"), description: "", keywords: "lan local network yerel ağ tracker izleyici" },
+        { category: Cat.bittorrent, anchor: "bittorrent-direct", reveal: "", title: @tr("BitTorrent" => "Connect directly"), description: "", keywords: "vpn proxy vekil direct doğrudan ip privacy gizlilik" },
+        { category: Cat.bittorrent, anchor: "bittorrent-queue", reveal: "", title: @tr("BitTorrent" => "New torrents go to"), description: "", keywords: "torrent queue kuyruk" },
+        { category: Cat.bittorrent, anchor: "bittorrent-at-once", reveal: "", title: @tr("BitTorrent" => "Downloading at once"), description: "", keywords: "torrent limit at once aynı anda sınır" },
+        { category: Cat.bittorrent, anchor: "bittorrent-idle", reveal: "", title: @tr("BitTorrent" => "Stop the engine when idle"), description: "", keywords: "torrent engine idle motor boşta durdur" },
+        { category: Cat.bittorrent, anchor: "bittorrent-ipv4", reveal: "", title: @tr("BitTorrent" => "IPv4 only"), description: "", keywords: "ipv4 ipv6 torrent" },
+        { category: Cat.bittorrent, anchor: "bittorrent-checking", reveal: "", title: @tr("BitTorrent" => "Checked at once"), description: "", keywords: "torrent check denetim aynı anda" },
+        { category: Cat.bittorrent, anchor: "bittorrent-protocol", reveal: "", title: @tr("BitTorrent" => "Protocol"), description: "", keywords: "utp µtp tcp protocol protokol torrent" },
+        { category: Cat.connection, anchor: "connection-torrent-incoming", reveal: "", title: @tr("Connection" => "Accept incoming connections"), description: "", keywords: "torrent incoming gelen bağlantı firewall güvenlik duvarı" },
+        { category: Cat.connection, anchor: "connection-torrent-port", reveal: "", title: @tr("Connection" => "Port"), description: "", keywords: "port torrent bağlantı noktası random rastgele" },
+        { category: Cat.connection, anchor: "connection-torrent-upnp", reveal: "", title: @tr("Connection" => "Open the port on the router (UPnP)"), description: "", keywords: "upnp nat-pmp router modem port torrent" },
+        { category: Cat.connection, anchor: "connection-torrent-peers", reveal: "", title: @tr("Connection" => "Peers per torrent"), description: "", keywords: "peers eş torrent limit sınır" },
         { category: Cat.video, anchor: "video-highest-resolution", reveal: "", title: @tr("VideoPrefs" => "Highest resolution"), description: "", keywords: "resolution quality çözünürlük kalite 1080p 4k video" },
         { category: Cat.video, anchor: "video-prefer-most-compatible-format", reveal: "", title: @tr("VideoPrefs" => "Prefer the most compatible format"), description: @tr("VideoPrefs" => "H.264 video with AAC sound, for older TVs and players; files are usually a little larger"), keywords: "compatible h264 aac uyumlu biçim codec" },
         { category: Cat.video, anchor: "video-sound-language", reveal: "", title: @tr("VideoPrefs" => "Sound language"), description: "", keywords: "audio sound language ses dil dublaj" },
@@ -1603,6 +1653,211 @@ component Connection inherits VerticalLayout {
             Button { has-icon: true; icon: Icons.add; text: @tr("Add user agent"); clicked => { SettingsState.agent-edit(-1); } }
         }
     }
+    Label { text: "BitTorrent"; }
+    ToggleRow {
+        anchor: "connection-torrent-incoming";
+        title: @tr("Accept incoming connections");
+        description: @tr("Other peers can connect to you, which finds more of them");
+        checked: SettingsState.torrent-incoming;
+        toggled(v) => { SettingsState.set-bool("torrent-incoming", v); }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        Anchored {
+            anchor: "connection-torrent-port";
+            TextField {
+                label: @tr("Port");
+                text: SettingsState.torrent-port;
+                placeholder: "6881";
+                supporting: SettingsState.torrent-engine;
+                edited(t) => { SettingsState.set-text("torrent-port", t); }
+            }
+        }
+        VerticalLayout {
+            alignment: start;
+            Button { text: @tr("Random"); clicked => { SettingsState.torrent-random-port(); } }
+        }
+    }
+    ToggleRow {
+        anchor: "connection-torrent-upnp";
+        title: @tr("Open the port on the router (UPnP)");
+        description: "";
+        checked: SettingsState.torrent-upnp;
+        toggled(v) => { SettingsState.set-bool("torrent-upnp", v); }
+    }
+    SliderRow {
+        anchor: "connection-torrent-peers";
+        title: @tr("Peers per torrent");
+        description: "";
+        minimum: 10;
+        maximum: 500;
+        value: SettingsState.torrent-peers;
+        changed(v) => { SettingsState.set-int("torrent-peers", v); }
+    }
+}
+
+component Torrents inherits VerticalLayout {
+    spacing: 14px;
+    ToggleRow {
+        anchor: "torrents-support";
+        title: @tr("Torrent support");
+        description: @tr("Download .torrent files and magnet links");
+        checked: SettingsState.torrent-enabled;
+        toggled(v) => { SettingsState.set-bool("torrent-enabled", v); }
+    }
+    Label { text: @tr("Adding"); }
+    ToggleRow {
+        anchor: "torrents-start-now";
+        title: @tr("Start right away");
+        description: @tr("New torrents start downloading as soon as they are added");
+        checked: SettingsState.torrent-start-now;
+        toggled(v) => { SettingsState.set-bool("torrent-start-now", v); }
+    }
+    Anchored {
+        anchor: "torrents-layout";
+        Dropdown {
+            label: @tr("Content layout");
+            options: [@tr("As in the torrent"), @tr("Always in a folder"), @tr("Never in a folder")];
+            current: SettingsState.torrent-layout;
+            picked(i) => { SettingsState.set-int("torrent-layout", i); }
+        }
+    }
+    Label { text: @tr("Saving"); }
+    Group {
+        anchor: "torrents-folder";
+        title: @tr("Torrent folder");
+        Text { text: SettingsState.torrent-dir; color: Theme.on-surface-variant; font-size: Type.body-medium; wrap: word-wrap; }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            Button { kind: ButtonKind.tonal; has-icon: true; icon: Icons.folder-open-o; text: @tr("Change"); clicked => { SettingsState.torrent-change-dir(); } }
+            if SettingsState.torrent-custom-dir: Button { text: @tr("Use the default folder"); clicked => { SettingsState.torrent-default-dir(); } }
+        }
+    }
+    ToggleRow {
+        anchor: "torrents-part";
+        title: @tr("Add .part to unfinished files");
+        description: @tr("Files keep a .part ending until they are complete, so they aren't opened half-done");
+        checked: SettingsState.torrent-part;
+        toggled(v) => { SettingsState.set-bool("torrent-part", v); }
+    }
+    ToggleRow {
+        anchor: "torrents-preallocate";
+        title: @tr("Preallocate space");
+        description: @tr("Takes the whole size of the selected files on the disk when a torrent starts");
+        checked: SettingsState.torrent-preallocate;
+        toggled(v) => { SettingsState.set-bool("torrent-preallocate", v); }
+    }
+}
+
+component BitTorrent inherits VerticalLayout {
+    spacing: 14px;
+    Rectangle {
+        height: note.preferred-height + 24px;
+        border-radius: 12px;
+        background: Theme.secondary-container;
+        note := Text {
+            x: 12px;
+            width: parent.width - 24px;
+            text: @tr("Everyone in a swarm can see your IP address. Use a VPN that allows BitTorrent if that matters to you.");
+            color: Theme.on-secondary-container;
+            font-size: Type.body-medium;
+            wrap: word-wrap;
+        }
+    }
+    if SettingsState.torrent-system-proxy: Text {
+        text: @tr("Torrents don't use the system proxy");
+        color: Theme.on-surface-variant;
+        font-size: Type.body-small;
+        wrap: word-wrap;
+    }
+    Label { text: @tr("Privacy"); }
+    ToggleRow {
+        anchor: "bittorrent-dht";
+        title: @tr("Find peers through DHT");
+        description: @tr("Needed for magnet links without trackers");
+        checked: SettingsState.torrent-dht;
+        toggled(v) => { SettingsState.set-bool("torrent-dht", v); }
+    }
+    ToggleRow {
+        anchor: "bittorrent-lsd";
+        title: @tr("Find peers on the local network");
+        description: @tr("Local Service Discovery");
+        checked: SettingsState.torrent-lsd;
+        toggled(v) => { SettingsState.set-bool("torrent-lsd", v); }
+    }
+    ToggleRow {
+        anchor: "bittorrent-lan";
+        title: @tr("Allow peers and trackers on the local network");
+        description: @tr("Off keeps torrents from reaching devices in your home or office network");
+        checked: SettingsState.torrent-lan;
+        toggled(v) => { SettingsState.set-bool("torrent-lan", v); }
+    }
+    ToggleRow {
+        anchor: "bittorrent-direct";
+        title: @tr("Connect directly");
+        description: @tr("Torrents can't use the chosen network adapter or proxy. When on they still start, and your real IP address is visible to everyone in the swarm.");
+        checked: SettingsState.torrent-direct;
+        toggled(v) => { SettingsState.set-bool("torrent-direct", v); }
+    }
+    Label { text: @tr("Queue"); }
+    Anchored {
+        anchor: "bittorrent-queue";
+        Dropdown {
+            label: @tr("New torrents go to");
+            options: SettingsState.queue-options;
+            current: SettingsState.torrent-queue;
+            picked(i) => { SettingsState.set-int("torrent-queue", i); }
+        }
+    }
+    SliderRow {
+        anchor: "bittorrent-at-once";
+        title: @tr("Downloading at once");
+        description: @tr("Separate from the limit for other downloads");
+        minimum: 1;
+        maximum: 20;
+        value: SettingsState.torrent-max;
+        changed(v) => { SettingsState.set-int("torrent-max", v); }
+    }
+    Label { text: @tr("Advanced"); }
+    ToggleRow {
+        anchor: "bittorrent-idle";
+        title: @tr("Stop the engine when idle");
+        description: @tr("Frees the port and memory a while after the last torrent stops");
+        checked: SettingsState.torrent-idle-stop;
+        toggled(v) => { SettingsState.set-bool("torrent-idle-stop", v); }
+    }
+    ToggleRow {
+        anchor: "bittorrent-ipv4";
+        title: @tr("IPv4 only");
+        description: "";
+        checked: SettingsState.torrent-ipv4;
+        toggled(v) => { SettingsState.set-bool("torrent-ipv4", v); }
+    }
+    SliderRow {
+        anchor: "bittorrent-checking";
+        title: @tr("Checked at once");
+        description: @tr("How many torrents check their files at the same time");
+        minimum: 1;
+        maximum: 4;
+        value: SettingsState.torrent-checking;
+        changed(v) => { SettingsState.set-int("torrent-checking", v); }
+    }
+    Anchored {
+        anchor: "bittorrent-protocol";
+        Dropdown {
+            label: @tr("Protocol");
+            options: ["TCP", "TCP + µTP", "µTP"];
+            current: SettingsState.torrent-protocol;
+            picked(i) => { SettingsState.set-int("torrent-protocol", i); }
+        }
+    }
+    if SettingsState.torrent-protocol > 0: Text {
+        text: @tr("µTP is experimental and can be slower");
+        color: Theme.on-surface-variant;
+        font-size: Type.body-small;
+        wrap: word-wrap;
+    }
 }
 
 component ConnectionTest inherits HorizontalLayout {
@@ -2255,9 +2510,11 @@ export component SettingsPane inherits Rectangle {
         if (i == Cat.files) { return @tr("Files and Folders"); }
         if (i == Cat.deleting) { return @tr("Deleting"); }
         if (i == Cat.streams) { return @tr("Streams"); }
+        if (i == Cat.torrents) { return @tr("Torrents"); }
         if (i == Cat.video) { return @tr("Video Preferences"); }
         if (i == Cat.ytdlp) { return "yt-dlp"; }
         if (i == Cat.connection) { return @tr("Connection"); }
+        if (i == Cat.bittorrent) { return "BitTorrent"; }
         if (i == Cat.proxy) { return @tr("Proxy"); }
         if (i == Cat.dns) { return @tr("DNS"); }
         if (i == Cat.site-rules) { return @tr("Site Rules"); }
@@ -2266,10 +2523,10 @@ export component SettingsPane inherits Rectangle {
         if (i == Cat.remote) { return @tr("Remote Control"); }
         return @tr("About");
     }
-    property <[string]> pages: [root.title(0), root.title(1), root.title(2), root.title(3), root.title(4), root.title(5), root.title(6), root.title(7), root.title(8), root.title(9), root.title(10), root.title(11), root.title(12), root.title(13), root.title(14), root.title(15), root.title(16), root.title(17), root.title(18), root.title(19)];
+    property <[string]> pages: [root.title(0), root.title(1), root.title(2), root.title(3), root.title(4), root.title(5), root.title(6), root.title(7), root.title(8), root.title(9), root.title(10), root.title(11), root.title(12), root.title(13), root.title(14), root.title(15), root.title(16), root.title(17), root.title(18), root.title(19), root.title(20), root.title(21)];
     pure function section(i: int) -> string {
         if (i <= Cat.notifications) { return @tr("App"); }
-        if (i <= Cat.streams) { return @tr("Downloading"); }
+        if (i <= Cat.torrents) { return @tr("Downloading"); }
         if (i <= Cat.ytdlp) { return @tr("Video"); }
         if (i <= Cat.servers) { return @tr("Network"); }
         if (i <= Cat.remote) { return @tr("Browser and Devices"); }
@@ -2289,9 +2546,11 @@ export component SettingsPane inherits Rectangle {
         if (i == Cat.files) { return Icons.folder-o; }
         if (i == Cat.deleting) { return Icons.delete-o; }
         if (i == Cat.streams) { return Icons.layers-o; }
+        if (i == Cat.torrents) { return Icons.magnet-o; }
         if (i == Cat.video) { return Icons.movie-o; }
         if (i == Cat.ytdlp) { return Icons.cloud-download-o; }
         if (i == Cat.connection) { return Icons.lan-o; }
+        if (i == Cat.bittorrent) { return Icons.share; }
         if (i == Cat.proxy) { return Icons.vpn-lock-o; }
         if (i == Cat.dns) { return Icons.dns-o; }
         if (i == Cat.site-rules) { return Icons.public-o; }
@@ -2358,9 +2617,11 @@ export component SettingsPane inherits Rectangle {
                     if SettingsState.category == Cat.files: Files { }
                     if SettingsState.category == Cat.deleting: Deleting { }
                     if SettingsState.category == Cat.streams: Streams { }
+                    if SettingsState.category == Cat.torrents: Torrents { }
                     if SettingsState.category == Cat.video: VideoPrefs { }
                     if SettingsState.category == Cat.ytdlp: Ytdlp { }
                     if SettingsState.category == Cat.connection: Connection { }
+                    if SettingsState.category == Cat.bittorrent: BitTorrent { }
                     if SettingsState.category == Cat.proxy: Proxy { }
                     if SettingsState.category == Cat.dns: Dns { }
                     if SettingsState.category == Cat.site-rules: SiteRules { }
@@ -2458,7 +2719,7 @@ export component SettingsPane inherits Rectangle {
                 spacing: 2px;
                 for section in [
                     { title: @tr("App"), from: Cat.general, to: Cat.notifications },
-                    { title: @tr("Downloading"), from: Cat.downloads, to: Cat.streams },
+                    { title: @tr("Downloading"), from: Cat.downloads, to: Cat.torrents },
                     { title: @tr("Video"), from: Cat.video, to: Cat.ytdlp },
                     { title: @tr("Network"), from: Cat.connection, to: Cat.servers },
                     { title: @tr("Browser and Devices"), from: Cat.browser, to: Cat.remote },

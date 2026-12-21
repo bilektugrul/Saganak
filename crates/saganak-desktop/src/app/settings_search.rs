@@ -256,7 +256,7 @@ mod tests {
     }
 
     fn pages() -> Vec<SharedString> {
-        let mut p: Vec<SharedString> = (0..20).map(|i| format!("Sayfa {i}").into()).collect();
+        let mut p: Vec<SharedString> = (0..cat::COUNT).map(|i| format!("Sayfa {i}").into()).collect();
         p[cat::DNS as usize] = "DNS".into();
         p[cat::PROXY as usize] = "Vekil sunucu".into();
         p[cat::VIDEO as usize] = "Video Tercihleri".into();
