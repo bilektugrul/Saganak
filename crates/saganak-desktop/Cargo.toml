@@ -10,7 +10,12 @@ publish.workspace = true
 name = "saganak"
 path = "src/main.rs"
 
+[features]
+default = ["torrent"]
+torrent = ["saganak-service/torrent", "dep:saganak-torrent"]
+
 [dependencies]
+saganak-torrent = { workspace = true, optional = true }
 saganak-domain.workspace = true
 saganak-helpers.workspace = true
 saganak-i18n.workspace = true

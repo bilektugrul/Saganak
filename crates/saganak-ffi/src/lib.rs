@@ -3,6 +3,9 @@
 // Values crossing to Kotlin are owned, and records mirror Kotlin's flag-heavy models.
 #![allow(clippy::needless_pass_by_value, clippy::struct_excessive_bools)]
 
+#[cfg(feature = "torrent")]
+use saganak_torrent as _;
+
 mod host;
 mod list;
 mod records;

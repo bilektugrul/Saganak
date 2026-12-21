@@ -16,9 +16,12 @@ path = "src/bindgen.rs"
 required-features = ["bindgen"]
 
 [features]
+default = ["torrent"]
 bindgen = ["uniffi/cli"]
+torrent = ["saganak-service/torrent", "dep:saganak-torrent"]
 
 [dependencies]
+saganak-torrent = { workspace = true, optional = true }
 saganak-domain.workspace = true
 saganak-ipc.workspace = true
 saganak-net.workspace = true

@@ -1,5 +1,8 @@
 #![windows_subsystem = "windows"]
 
+#[cfg(feature = "torrent")]
+use saganak_torrent as _;
+
 mod add;
 mod adding;
 mod app;

@@ -1,6 +1,9 @@
 //! The download service: queue, retries, network rules, scheduling, streams, the log and statistics. Interfaces
 //! (desktop, Android) drive it and listen to its events.
 
+#[cfg(feature = "torrent")]
+use saganak_torrent as _;
+
 mod backup;
 mod checksum;
 mod events;
