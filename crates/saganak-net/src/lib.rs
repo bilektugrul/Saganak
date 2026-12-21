@@ -1,5 +1,6 @@
 //! HTTP for downloads: the client, error kinds, response helpers and the probe that looks at a link first.
 
+pub mod addr;
 mod client;
 mod decode;
 pub mod diagnose;
