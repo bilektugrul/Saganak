@@ -24,6 +24,9 @@ use crate::service::Inner;
 /// Longest full path the target system takes without trouble.
 const LONG_PATH: usize = 260;
 
+const SAVE_HISTORY: &str = "torrent.save_history";
+const SAVE_HISTORY_LEN: usize = 8;
+
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum TorrentAddError {
     #[error("torrents are turned off")]
@@ -304,5 +307,34 @@ impl crate::DownloadService {
     /// One of the checks failed; nothing was saved.
     pub async fn add_torrent(&self, add: AddTorrent) -> Result<Download, TorrentAddError> {
         self.inner.add_torrent(add).await
+    }
+
+    /// The folders torrents were last saved to, newest first.
+    pub fn torrent_save_history(&self) -> Vec<String> {
+        self.inner
+            .db
+            .values()
+            .get(SAVE_HISTORY)
+            .ok()
+            .flatten()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default()
+    }
+
+    pub fn remember_torrent_dir(&self, dir: &str) {
+        let mut list = self.torrent_save_history();
+        list.retain(|d| d != dir);
+        list.insert(0, dir.to_owned());
+        list.truncate(SAVE_HISTORY_LEN);
+        if let Ok(text) = serde_json::to_string(&list) {
+            let _ = self.inner.db.values().set(SAVE_HISTORY, &text);
+        }
+    }
+
+    /// Free bytes where `dir` is, or on its nearest existing parent.
+    pub fn free_space(&self, dir: &std::path::Path) -> Option<u64> {
+        dir.ancestors()
+            .find(|d| d.exists())
+            .and_then(|d| saganak_engine::available_space(d).ok())
     }
 }

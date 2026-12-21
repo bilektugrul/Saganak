@@ -18,10 +18,12 @@ use saganak_service::DownloadService;
 use saganak_stream::{Stream, VideoOption};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
-#[cfg_attr(not(test), allow(dead_code))]
+#[cfg(feature = "torrent")]
 mod file_tree;
 mod output;
 mod playlist;
+#[cfg(feature = "torrent")]
+mod torrent;
 pub mod video;
 mod zip;
 
@@ -158,6 +160,10 @@ pub struct AddView {
     debounce: slint::Timer,
     /// Requests that came while the form was open, opened one by one after it closes.
     waiting: RefCell<std::collections::VecDeque<(Request, char)>>,
+    #[cfg(feature = "torrent")]
+    torrent: RefCell<Option<torrent::TorrentAdd>>,
+    #[cfg(feature = "torrent")]
+    torrent_timer: slint::Timer,
 }
 
 fn now_ms() -> i64 {
@@ -193,6 +199,10 @@ impl AddView {
             generation: Cell::new(0),
             debounce: slint::Timer::default(),
             waiting: RefCell::default(),
+            #[cfg(feature = "torrent")]
+            torrent: RefCell::default(),
+            #[cfg(feature = "torrent")]
+            torrent_timer: slint::Timer::default(),
         }
     }
 
@@ -331,6 +341,10 @@ impl AddView {
     /// The links changed: the count is shown and a single link is checked after a pause in typing.
     pub fn text_edited(&self, decimal: char) {
         let Some(w) = self.window.upgrade() else { return };
+        #[cfg(feature = "torrent")]
+        if self.torrent_text_edited(&w, decimal) {
+            return;
+        }
         let links = self.links();
         let a = w.global::<AddState>();
         a.set_link_count(i32::try_from(links.len()).unwrap_or(i32::MAX));
@@ -848,6 +862,10 @@ impl AddView {
     }
 
     pub fn submit(&self) {
+        #[cfg(feature = "torrent")]
+        if self.torrent_submit() {
+            return;
+        }
         let Some(w) = self.window.upgrade() else { return };
         let form = self.form(&w);
         let settings = self.settings();
@@ -921,10 +939,13 @@ impl AddView {
     }
 
     pub fn close(&self) {
+        #[cfg(feature = "torrent")]
+        self.torrent_close();
         self.generation.set(self.generation.get() + 1);
         self.debounce.stop();
         self.state.borrow_mut().list = None;
         if let Some(w) = self.window.upgrade() {
+            w.global::<AddState>().set_torrent_mode(false);
             w.set_adding(false);
             w.set_scheduling(false);
             let next = self.waiting.borrow_mut().pop_front();

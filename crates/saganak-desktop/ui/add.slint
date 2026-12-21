@@ -2,6 +2,7 @@ import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
 import { ListView, ScrollView } from "std-widgets.slint";
 import { MonthGrid, DayCell } from "stats.slint";
+import { TorrentAddBody, TorrentAddState } from "torrent_add.slint";
 import { Icon, DialogFrame, IconButton, Button, ButtonKind, TextField, CheckRow, Slider, Dropdown, Spinner, Segmented, LinearProgress } from "components.slint";
 
 /// One audio track or subtitle the user can tick.
@@ -37,6 +38,8 @@ export global AddState {
     in property <int> probe-state;
     // A single link to a video site, which is only added once yt-dlp has read it.
     in property <bool> video-link;
+    /// The link is a torrent: the form shows its files instead of the download options.
+    in property <bool> torrent-mode;
     // 0 the message as is, 1 bot check, 2 expired link, 3 another error status.
     in property <int> probe-error-kind;
     in property <string> probe-error;
@@ -921,11 +924,13 @@ export component AddDialog inherits DialogFrame {
     accept => { AddState.submit(); }
     width: 100%;
     height: 100%;
-    property <bool> blocked: AddState.link-count == 1 && ((AddState.probe-state == 3 && AddState.resume == 1 && !AddState.accept-no-resume) || AddState.probe-state == 6
+    property <bool> blocked: AddState.torrent-mode ? (TorrentAddState.phase != 2 || TorrentAddState.nothing-selected || TorrentAddState.name-problem != "" || TorrentAddState.duplicate > 0)
+        : AddState.link-count == 1 && ((AddState.probe-state == 3 && AddState.resume == 1 && !AddState.accept-no-resume) || AddState.probe-state == 6
         || (AddState.video-link && AddState.probe-state <= 1));
     panel := Rectangle {
-        width: min(600px, root.width * 0.92);
-        height: min(body.preferred-height + footer.preferred-height + 56px, root.height - 48px, 760px);
+        width: AddState.torrent-mode ? max(min(920px, root.width * 0.94), min(760px, root.width - 16px)) : min(600px, root.width * 0.92);
+        height: AddState.torrent-mode ? max(min(680px, root.height - 48px), min(520px, root.height - 16px))
+            : min(body.preferred-height + footer.preferred-height + 56px, root.height - 48px, 760px);
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         border-radius: Theme.radius-large + 8px;
@@ -991,7 +996,8 @@ export component AddDialog inherits DialogFrame {
                     edited => { AddState.text-edited(); }
                     trailing-clicked => { AddState.paste(); }
                 }
-                if AddState.link-count == 1 && AddState.refresh-name != "": Rectangle {
+                if AddState.torrent-mode: TorrentAddBody { }
+                if !AddState.torrent-mode && AddState.link-count == 1 && AddState.refresh-name != "": Rectangle {
                     border-radius: Theme.radius-large;
                     background: Theme.tertiary-container;
                     height: refresh-col.preferred-height;
@@ -1010,13 +1016,13 @@ export component AddDialog inherits DialogFrame {
                         }
                     }
                 }
-                if AddState.link-count == 1 && AddState.probe-state == 1: HorizontalLayout {
+                if !AddState.torrent-mode && AddState.link-count == 1 && AddState.probe-state == 1: HorizontalLayout {
                     spacing: 12px;
                     alignment: start;
                     Spinner { y: (parent.height - self.height) / 2; }
                     Text { text: @tr("Analyzing link…"); color: Theme.on-surface; font-size: Type.body-medium; vertical-alignment: center; }
                 }
-                if AddState.link-count == 1 && AddState.probe-state == 2: Rectangle {
+                if !AddState.torrent-mode && AddState.link-count == 1 && AddState.probe-state == 2: Rectangle {
                     border-radius: Theme.radius-medium;
                     background: Theme.error-container;
                     HorizontalLayout {
@@ -1046,43 +1052,43 @@ export component AddDialog inherits DialogFrame {
                         }
                     }
                 }
-                if AddState.link-count == 1 && AddState.probe-state == 3: ProbeCard { }
-                if AddState.link-count == 1 && AddState.probe-state == 4 && AddState.qualities.length > 1: Dropdown {
+                if !AddState.torrent-mode && AddState.link-count == 1 && AddState.probe-state == 3: ProbeCard { }
+                if !AddState.torrent-mode && AddState.link-count == 1 && AddState.probe-state == 4 && AddState.qualities.length > 1: Dropdown {
                     label: @tr("Quality");
                     options: AddState.qualities;
                     current <=> AddState.quality;
                     picked => { AddState.quality-picked(); }
                 }
-                if AddState.link-count == 1 && AddState.probe-state == 4: StreamCard { }
-                if AddState.link-count == 1 && AddState.probe-state == 5: VideoCard { }
-                if AddState.link-count == 1 && AddState.probe-state == 5 && AddState.video-qualities.length > 0: Dropdown {
+                if !AddState.torrent-mode && AddState.link-count == 1 && AddState.probe-state == 4: StreamCard { }
+                if !AddState.torrent-mode && AddState.link-count == 1 && AddState.probe-state == 5: VideoCard { }
+                if !AddState.torrent-mode && AddState.link-count == 1 && AddState.probe-state == 5 && AddState.video-qualities.length > 0: Dropdown {
                     label: @tr("Quality");
                     options: AddState.video-qualities;
                     current <=> AddState.video-quality;
                     picked => { AddState.video-quality-picked(); }
                 }
-                if AddState.link-count == 1 && AddState.probe-state == 6: HelperCard { }
-                if AddState.link-count == 1 && AddState.probe-state == 7: ListCard { }
-                if AddState.link-count == 1 && AddState.probe-state == 7: Dropdown {
+                if !AddState.torrent-mode && AddState.link-count == 1 && AddState.probe-state == 6: HelperCard { }
+                if !AddState.torrent-mode && AddState.link-count == 1 && AddState.probe-state == 7: ListCard { }
+                if !AddState.torrent-mode && AddState.link-count == 1 && AddState.probe-state == 7: Dropdown {
                     label: @tr("Quality");
                     options: AddState.list-qualities;
                     current <=> AddState.list-quality;
                 }
-                if AddState.link-count == 1 && AddState.probe-state == 7: TextField {
+                if !AddState.torrent-mode && AddState.link-count == 1 && AddState.probe-state == 7: TextField {
                     label: @tr("File names");
                     text <=> AddState.list-template;
                     supporting: AddState.list-preview != "" ? @tr("For example: {}", AddState.list-preview)
                         : @tr("{{number}}, {{title}}, {{channel}}, {{playlist}} and {{id}} are filled in");
                     edited => { AddState.list-template-edited(); }
                 }
-                if AddState.link-count == 1 && AddState.probe-state != 7: TextField {
+                if !AddState.torrent-mode && AddState.link-count == 1 && AddState.probe-state != 7: TextField {
                     label: @tr("File name");
                     text <=> AddState.file-name;
                     edited => { AddState.name-edited(); }
                 }
-                if AddState.link-count == 1 && AddState.zip-available: ZipCard { }
-                if AddState.link-count == 1 && AddState.formats.length > 1 && !AddState.zip-available: OutputCard { }
-                VerticalLayout {
+                if !AddState.torrent-mode && AddState.link-count == 1 && AddState.zip-available: ZipCard { }
+                if !AddState.torrent-mode && AddState.link-count == 1 && AddState.formats.length > 1 && !AddState.zip-available: OutputCard { }
+                if !AddState.torrent-mode: VerticalLayout {
                     HorizontalLayout {
                         spacing: 12px;
                         Text { text: @tr("Connections"); color: Theme.on-surface; font-size: Type.body-medium; vertical-alignment: center; }
@@ -1130,9 +1136,9 @@ export component AddDialog inherits DialogFrame {
                     options: AddState.queues;
                     current <=> AddState.queue;
                 }
-                CheckRow { text: @tr("Put it in a folder named after the file"); checked <=> AddState.own-folder; }
+                if !AddState.torrent-mode: CheckRow { text: @tr("Put it in a folder named after the file"); checked <=> AddState.own-folder; }
                 CheckRow { text: @tr("Add to queue, don't start now"); checked <=> AddState.start-paused; }
-                if AddState.advanced: Advanced { }
+                if AddState.advanced && !AddState.torrent-mode: Advanced { }
             }
         }
         footer := HorizontalLayout {
