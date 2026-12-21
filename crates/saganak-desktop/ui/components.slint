@@ -23,7 +23,10 @@ export component StateLayer inherits Rectangle {
 export component KeyFocus inherits FocusScope {
     in property <length> radius;
     in property <bool> tab-stop: true;
+    /// The arrow keys step: −1 for ← and ↑, 1 for → and ↓.
+    in property <bool> arrows;
     callback pressed();
+    callback stepped(/* step */ int, /* vertical */ bool);
     width: 100%;
     height: 100%;
     focus-on-click: false;
@@ -34,6 +37,14 @@ export component KeyFocus inherits FocusScope {
     key-pressed(e) => {
         if (e.text == " " || e.text == Key.Return) {
             root.pressed();
+            return EventResult.accept;
+        }
+        if (root.arrows && (e.text == Key.LeftArrow || e.text == Key.UpArrow)) {
+            root.stepped(-1, e.text == Key.UpArrow);
+            return EventResult.accept;
+        }
+        if (root.arrows && (e.text == Key.RightArrow || e.text == Key.DownArrow)) {
+            root.stepped(1, e.text == Key.DownArrow);
             return EventResult.accept;
         }
         EventResult.reject
@@ -727,6 +738,7 @@ export component CheckRow inherits Rectangle {
     in property <bool> partial;
     in property <bool> enabled: true;
     in property <color> content: Theme.on-surface;
+    in property <bool> tab-stop: true;
     callback toggled(bool);
     /// Shift was held for the last click, to tick a range.
     out property <bool> shift;
@@ -775,6 +787,16 @@ export component CheckRow inherits Rectangle {
             vertical-alignment: center;
         }
     }
+    KeyFocus {
+        enabled: root.enabled;
+        tab-stop: root.tab-stop;
+        radius: 8px;
+        pressed => {
+            root.shift = false;
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+    }
     touch := TouchArea {
         enabled: root.enabled;
         mouse-cursor: pointer;
@@ -805,6 +827,18 @@ export component Slider inherits Rectangle {
     accessible-value: root.value;
     accessible-value-minimum: root.minimum;
     accessible-value-maximum: root.maximum;
+    KeyFocus {
+        enabled: root.enabled;
+        arrows: true;
+        radius: 8px;
+        stepped(d, vertical) => {
+            let v = max(root.minimum, min(root.maximum, root.value + (vertical ? -d : d)));
+            if (v != root.value) {
+                root.value = v;
+                root.changed(v);
+            }
+        }
+    }
     Rectangle {
         x: 4px;
         y: (parent.height - self.height) / 2;
@@ -856,6 +890,18 @@ export component Dropdown inherits Rectangle {
     accessible-role: combobox;
     accessible-label: root.label;
     accessible-value: root.options[root.current];
+    KeyFocus {
+        arrows: true;
+        radius: 4px;
+        pressed => { menu.show(); }
+        stepped(d) => {
+            let i = max(0, min(root.options.length - 1, root.current + d));
+            if (i != root.current) {
+                root.current = i;
+                root.picked(i);
+            }
+        }
+    }
     Rectangle {
         border-radius: 4px;
         border-width: 1px;
@@ -972,6 +1018,10 @@ export component Segmented inherits HorizontalLayout {
                 font-weight: Type.medium;
                 vertical-alignment: center;
             }
+        }
+        KeyFocus {
+            radius: 20px;
+            pressed => { root.picked(i); }
         }
         TouchArea { mouse-cursor: pointer; clicked => { root.picked(i); } }
     }

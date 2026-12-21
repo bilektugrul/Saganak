@@ -260,10 +260,138 @@ fn renders_the_main_window() {
     render_extension_offer(&app, &window);
     render_add(&app, &window);
     render_schedule(&app, &window);
-    check_root_keys(&app, &window);
-    check_dialog_keys(&app, &window);
-    check_tooltip(&app, &window);
-    check_list_tab_order(&app, &window);
+    check_keys(&app, &window);
+}
+
+fn check_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    check_root_keys(app, window);
+    check_dialog_keys(app, window);
+    check_tooltip(app, window);
+    check_list_tab_order(app, window);
+    check_settings_tab_order(app, window);
+}
+
+/// How many times Tab is pressed on each settings page before the focus ring shows in the category list.
+fn settings_tab_stops(app: &AppWindow, window: &MinimalSoftwareWindow) -> Vec<i32> {
+    let st = app.global::<crate::SettingsState>();
+    let primary = app.global::<crate::Theme>().get_primary();
+    let ring_in_categories = |pixels: &[Rgb8Pixel]| {
+        pixels.chunks(1180).skip(120).any(|row| {
+            row[..260]
+                .iter()
+                .any(|p| p.r == primary.red() && p.g == primary.green() && p.b == primary.blue())
+        })
+    };
+    let mut stops = Vec::new();
+    for category in 0..20 {
+        st.set_category(category);
+        app.invoke_restore_focus();
+        settle(window, 100);
+        let mut n = 0;
+        loop {
+            press(window, slint::platform::Key::Tab);
+            if ring_in_categories(&render(window, 1180, 760)) {
+                break;
+            }
+            n += 1;
+            assert!(n < 60, "Tab never reaches the categories from page {category}");
+        }
+        stops.push(n);
+    }
+    stops
+}
+
+/// Tab goes from the settings search through every control of the page, then down the category list.
+fn check_settings_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    use slint::platform::Key;
+    let st = app.global::<crate::SettingsState>();
+    let s = sample_settings();
+    crate::app::settings_page::fill(
+        &st,
+        &s,
+        saganak_domain::agents::WINDOWS_USER_AGENT,
+        r"C:\Users\User\Downloads\Sağanak",
+    );
+    crate::app::site_rules_page::fill(&st, &s, comma());
+    crate::app::queues_page::fill(&st, &s, &queue_downloads(), "Ana kuyruk".into());
+    app.set_section(3);
+    window.set_size(slint::PhysicalSize::new(1180, 760));
+    let calls = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let log = Rc::clone(&calls);
+    st.on_set_bool(move |k, _| log.borrow_mut().push(k.into()));
+    let log = Rc::clone(&calls);
+    st.on_set_int(move |k, v| log.borrow_mut().push(format!("{k}={v}")));
+    let log = Rc::clone(&calls);
+    st.on_update_check(move || log.borrow_mut().push("update-check".into()));
+    let log = Rc::clone(&calls);
+    st.on_backup_export(move || log.borrow_mut().push("export".into()));
+    let log = Rc::clone(&calls);
+    st.on_backup_import(move || log.borrow_mut().push("import".into()));
+    let log = Rc::clone(&calls);
+    st.on_category_opened(move |c| log.borrow_mut().push(format!("category {c}")));
+    let focus_search = || {
+        st.set_search_focus(st.get_search_focus() + 1);
+        settle(window, 50);
+    };
+
+    assert_eq!(
+        settings_tab_stops(app, window),
+        [13, 30, 3, 3, 6, 10, 6, 8, 8, 4, 10, 22, 31, 7, 8, 8, 1, 10, 3, 5],
+        "Tab stops from the window to the category list: the search and each page's settings"
+    );
+
+    st.set_category(cat::GENERAL);
+    settle(window, 100);
+    calls.borrow_mut().clear();
+    focus_search();
+    for _ in 0..11 {
+        press(window, Key::Tab);
+        press(window, Key::Space);
+    }
+    press(window, Key::Tab);
+    press(window, Key::Tab);
+    press(window, Key::Space);
+    let mut expected: Vec<String> = (0..3).map(|i| format!("language={i}")).collect();
+    for k in [
+        "autostart",
+        "close-to-tray",
+        "prevent-sleep",
+        "clipboard",
+        "check-updates",
+    ] {
+        expected.push(k.into());
+    }
+    expected.extend(["update-check", "export", "import", "category 0"].map(String::from));
+    assert_eq!(
+        *calls.borrow(),
+        expected,
+        "every General setting, Reset, then the first category"
+    );
+    assert!(!st.get_confirm_reset());
+    calls.borrow_mut().clear();
+    for _ in 1..20 {
+        press(window, Key::Tab);
+        press(window, Key::Space);
+    }
+    let all: Vec<String> = (1..20).map(|c| format!("category {c}")).collect();
+    assert_eq!(*calls.borrow(), all, "Tab goes down the category list");
+    calls.borrow_mut().clear();
+    for _ in 0..19 {
+        press(window, Key::Backtab);
+    }
+    press(window, Key::Space);
+    press(window, Key::Backtab);
+    press(window, Key::Backtab);
+    press(window, Key::Space);
+    assert_eq!(
+        *calls.borrow(),
+        ["category 0", "import"],
+        "Shift+Tab from the first category goes back into the page"
+    );
+    save(window, "settings-focus.png", 1180, 760);
+    st.set_category(cat::GENERAL);
+    app.set_section(0);
+    settle(window, 50);
 }
 
 /// Moves the list's keyboard focus the way the presenter does, for tests that step through rows.
