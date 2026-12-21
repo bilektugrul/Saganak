@@ -319,7 +319,7 @@ impl Presenter {
             return;
         }
         DESKTOP.with_borrow_mut(|d| d.clipboard_seq = seq);
-        let Some(link) = crate::clipboard::text().and_then(|t| crate::add::links(&t).into_iter().next()) else {
+        let Some(link) = crate::clipboard::text().and_then(|t| clipboard_link(&t)) else {
             return;
         };
         let known = self.state.borrow().items.iter().any(|d| d.url == link);
@@ -329,6 +329,22 @@ impl Presenter {
         DESKTOP.with_borrow_mut(|d| d.offered = Some(link.clone()));
         if let Some(w) = self.window() {
             w.set_clipboard_url(link.into());
+        }
+    }
+
+    #[cfg(feature = "torrent")]
+    pub(super) fn open_torrent_files(&self) {
+        let Some(files) = rfd::FileDialog::new().add_filter("Torrent", &["torrent"]).pick_files() else {
+            return;
+        };
+        for path in files {
+            self.adding.open(
+                Request {
+                    text: path.display().to_string(),
+                    ..Request::default()
+                },
+                self.decimal(),
+            );
         }
     }
 
@@ -436,6 +452,18 @@ fn awake_change(held: bool, wanted: bool) -> Option<bool> {
     (held != wanted).then_some(wanted)
 }
 
+/// The first link on the clipboard worth offering: a download link, or a magnet or bare torrent hash.
+fn clipboard_link(text: &str) -> Option<String> {
+    #[cfg(feature = "torrent")]
+    if let Some(found) = crate::adding::torrent::source_of(text) {
+        use crate::adding::torrent::Detected;
+        if let Detected::Magnet(link) | Detected::Hash(link) = found {
+            return Some(link);
+        }
+    }
+    crate::add::links(text).into_iter().next()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -446,5 +474,21 @@ mod tests {
         assert_eq!(awake_change(true, true), None);
         assert_eq!(awake_change(true, false), Some(false));
         assert_eq!(awake_change(false, false), None);
+    }
+
+    #[cfg(feature = "torrent")]
+    #[test]
+    fn magnets_and_hashes_on_the_clipboard_are_offered() {
+        assert_eq!(
+            clipboard_link("magnet:?xt=urn:btih:abc").as_deref(),
+            Some("magnet:?xt=urn:btih:abc")
+        );
+        let hash = "c12fe1c06bba254a9dc9f519b335aa7c1367a88a";
+        assert_eq!(clipboard_link(hash).as_deref(), Some(hash));
+        assert_eq!(
+            clipboard_link("see https://x.org/a.zip").as_deref(),
+            Some("https://x.org/a.zip")
+        );
+        assert_eq!(clipboard_link("plain words"), None);
     }
 }
