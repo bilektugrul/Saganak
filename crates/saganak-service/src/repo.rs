@@ -122,6 +122,7 @@ impl Repo {
         Some(current.clone())
     }
 
+    #[cfg(feature = "torrent")]
     /// Like [`Self::update`] but announces nothing; the caller announces later with [`Self::announce_ids`].
     pub fn update_quiet(&self, id: DownloadId, change: impl FnOnce(&mut Download)) -> Option<bool> {
         let mut items = self.items();
@@ -135,6 +136,7 @@ impl Repo {
         Some(changed)
     }
 
+    #[cfg(feature = "torrent")]
     pub fn announce_ids(&self, ids: impl IntoIterator<Item = DownloadId>) {
         let items = self.items();
         for id in ids {
