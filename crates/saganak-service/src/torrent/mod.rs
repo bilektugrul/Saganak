@@ -4,6 +4,7 @@ mod add;
 mod checks;
 mod coalesce;
 mod hub;
+mod lifecycle;
 mod live;
 pub mod machine;
 pub(crate) mod run;

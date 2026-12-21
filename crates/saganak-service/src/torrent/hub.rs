@@ -80,13 +80,16 @@ impl TorrentHub {
     }
 
     /// The torrent left the engine; what it shared is added to its totals.
-    #[cfg_attr(not(test), allow(dead_code))]
     pub fn unbind(&self, id: DownloadId) -> Option<SeedCounters> {
         lock(&self.keys).retain(|_, v| *v != id);
         lock(&self.files).remove(&id);
         lock(&self.saved).remove(&id);
         self.live.send_if_modified(|m| m.remove(&id).is_some());
         lock(&self.counters).remove(&id).map(|c| c.latest)
+    }
+
+    pub fn bound_keys(&self) -> Vec<HashKey> {
+        lock(&self.keys).keys().copied().collect()
     }
 
     pub fn engine(&self) -> Option<&EngineHandle> {

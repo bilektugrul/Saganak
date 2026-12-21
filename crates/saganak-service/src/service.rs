@@ -251,6 +251,8 @@ impl DownloadService {
             torrent: crate::torrent::TorrentHub::new(),
             log,
         });
+        #[cfg(feature = "torrent")]
+        inner.reconcile_torrents_at_start();
         let resume = inner.settings().auto_resume;
         for id in inner.repo.ids_where(|d| d.status.is_running()) {
             inner
@@ -1019,7 +1021,17 @@ impl DownloadService {
                 &[&inner.log.text(key, &[])],
                 None,
             );
-            let left = if mode == DeleteMode::Record {
+            #[cfg(feature = "torrent")]
+            let torrent_left = if d.torrent.is_some() {
+                Some(inner.delete_torrent(&d, mode).await)
+            } else {
+                None
+            };
+            #[cfg(not(feature = "torrent"))]
+            let torrent_left: Option<Vec<String>> = None;
+            let left = if let Some(left) = torrent_left {
+                left
+            } else if mode == DeleteMode::Record {
                 if let Some(part) = &d.part_ref {
                     let _ = inner.storage.delete(&d.storage, part);
                 }
@@ -1027,7 +1039,9 @@ impl DownloadService {
             } else {
                 inner.delete_files(&d)
             };
-            inner.delete_working_files(&d);
+            if d.torrent.is_none() {
+                inner.delete_working_files(&d);
+            }
             if !left.is_empty() {
                 inner.log.say(
                     LogLevel::Warn,
@@ -1051,7 +1065,11 @@ impl DownloadService {
                 let now = now_ms();
                 inner.repo.discard(ids, |d| discard(d, now, mode == DeleteMode::Record));
             } else {
+                #[cfg(feature = "torrent")]
+                let gone: Vec<Download> = ids.iter().filter_map(|id| inner.repo.get(*id)).collect();
                 inner.repo.delete(ids);
+                #[cfg(feature = "torrent")]
+                inner.forget_torrent_files(&gone);
             }
             inner.prune_deleted(now_ms());
         }
@@ -1064,6 +1082,10 @@ impl DownloadService {
         let inner = &self.inner;
         let mut back = Vec::new();
         for d in inner.repo.deleted().into_iter().filter(|d| ids.contains(&d.id)) {
+            #[cfg(feature = "torrent")]
+            if !inner.torrent_restorable(&d) {
+                continue;
+            }
             let kept = match (&d.file_ref, d.status) {
                 (Some(file), Status::Completed) => {
                     let storage = Arc::clone(&inner.storage);
@@ -1098,13 +1120,26 @@ impl DownloadService {
 
     /// Deletes records in Deleted for good; their files aren't touched.
     pub fn purge(&self, ids: &[DownloadId]) {
+        #[cfg(feature = "torrent")]
+        let gone: Vec<Download> = self
+            .inner
+            .repo
+            .deleted()
+            .into_iter()
+            .filter(|d| ids.contains(&d.id))
+            .collect();
         self.inner.repo.purge(ids);
+        #[cfg(feature = "torrent")]
+        self.inner.forget_torrent_files(&gone);
     }
 
     /// Deletes every record in Deleted for good and returns how many there were.
     pub fn empty_deleted(&self) -> usize {
-        let ids: Vec<DownloadId> = self.inner.repo.deleted().iter().map(|d| d.id).collect();
+        let gone = self.inner.repo.deleted();
+        let ids: Vec<DownloadId> = gone.iter().map(|d| d.id).collect();
         self.inner.repo.purge(&ids);
+        #[cfg(feature = "torrent")]
+        self.inner.forget_torrent_files(&gone);
         if !ids.is_empty() {
             self.inner.log.say(
                 LogLevel::Info,
@@ -1372,6 +1407,8 @@ impl DownloadService {
         for (_, timer) in lock(&inner.timers).drain() {
             timer.abort();
         }
+        #[cfg(feature = "torrent")]
+        inner.shutdown_torrents().await;
         inner.stats.flush();
         inner.log.flush().await;
     }

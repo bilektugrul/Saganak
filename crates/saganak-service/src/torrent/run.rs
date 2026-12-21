@@ -91,6 +91,10 @@ fn status_for(snap: &TorrentSnapshot) -> Option<Status> {
 }
 
 impl Inner {
+    pub(crate) fn torrent_parts_dir(&self, hex: &str) -> PathBuf {
+        self.platform.data_dir().join("torrent").join("parts").join(hex)
+    }
+
     pub(crate) async fn torrent_relay(&self) -> Option<Arc<Relay>> {
         let settings = self.settings();
         let lan = settings.torrent_lan_peers;
@@ -237,7 +241,7 @@ impl Inner {
                 paths,
                 wanted: Arc::new(RwLock::new(wanted.clone())),
                 files: Arc::clone(&files),
-                parts: Parts::new(self.platform.data_dir().join("torrent-parts").join(&hex)),
+                parts: Parts::new(self.torrent_parts_dir(&hex)),
                 part_ext: settings.torrent_part_extension,
                 preallocate: settings.torrent_preallocate,
             },
@@ -317,7 +321,11 @@ impl Inner {
         key: HashKey,
         engine: &EngineHandle,
     ) {
-        let root = layout::content_root(meta, spec).map(|r| r.as_str().to_owned());
+        let root = layout::content_root(meta, spec).and_then(|r| {
+            self.storage
+                .local_dir(&d.storage)
+                .map(|dir| full_path(&dir, &r).to_string_lossy().into_owned())
+        });
         let now = now_ms();
         let mut first = false;
         let completed = self.repo.update(d.id, |d| {

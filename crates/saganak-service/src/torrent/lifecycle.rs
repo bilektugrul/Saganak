@@ -1,0 +1,205 @@
+//! Torrents at the edges of the app's life: opening, closing, deleting and bringing back.
+
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use saganak_domain::download::{Download, Status};
+use saganak_domain::log::{LogCategory, LogLevel};
+use saganak_domain::settings::DeleteMode;
+use saganak_domain::torrent::{FileReceipt, RelPath, layout};
+use saganak_torrent::command::Command;
+use saganak_torrent::meta::ReadLimits;
+
+use super::machine;
+use crate::service::{Inner, lock};
+
+const STOP_ANNOUNCES: Duration = Duration::from_secs(2);
+const ENGINE_STOP: Duration = Duration::from_secs(3);
+const REMOVE_WAIT: Duration = Duration::from_secs(5);
+
+/// A file may be deleted only if it is still the one Sağanak created: same creation time, give or take 2 s.
+pub fn deletable(receipt: &FileReceipt, created_now: Option<i64>) -> bool {
+    created_now.is_some_and(|now| (now - receipt.created_ms).abs() <= 2000)
+}
+
+fn created_ms(path: &Path) -> Option<i64> {
+    let created = std::fs::metadata(path).ok()?.created().ok()?;
+    let ms = created.duration_since(std::time::UNIX_EPOCH).ok()?.as_millis();
+    i64::try_from(ms).ok()
+}
+
+fn full_path(dir: &Path, path: &RelPath) -> PathBuf {
+    path.parts().fold(dir.to_owned(), |p, part| p.join(part))
+}
+
+fn same_torrent(a: &Download, b: &Download) -> bool {
+    let hash = |d: &Download| d.torrent.as_ref().and_then(|t| t.hash);
+    matches!((hash(a), hash(b)), (Some(x), Some(y)) if (x.v1.is_some() && x.v1 == y.v1) || (x.v2.is_some() && x.v2 == y.v2))
+}
+
+impl Inner {
+    /// Torrents that were running are queued or paused like every other download; a missing clean-exit mark is noted.
+    pub(crate) fn reconcile_torrents_at_start(&self) {
+        let ran = self.repo.any(|d| d.torrent.is_some() && d.status.is_running());
+        if ran && !machine::flag(&self.db, machine::CLEAN_EXIT) {
+            self.log.say(
+                LogLevel::Warn,
+                LogCategory::Torrent,
+                None,
+                "log_torrent_unclean_exit",
+                &[],
+                None,
+            );
+        }
+        machine::set_flag(&self.db, machine::CLEAN_EXIT, false);
+        for id in self
+            .repo
+            .ids_where(|d| d.torrent.as_ref().is_some_and(|t| t.pause_after_check))
+        {
+            self.repo.update(id, |d| {
+                d.status = Status::Paused;
+                if let Some(t) = d.torrent.as_mut() {
+                    t.pause_after_check = false;
+                }
+            });
+        }
+    }
+
+    pub(crate) async fn shutdown_torrents(&self) {
+        for (_, task) in lock(&self.torrent.lookups).drain() {
+            task.abort();
+        }
+        self.flush_torrent_counters();
+        if let Some(relay) = self.torrent.relay.get() {
+            let keys = self.torrent.bound_keys();
+            let announces = keys.into_iter().map(|k| relay.announce_stopped(k, STOP_ANNOUNCES));
+            let _ = tokio::time::timeout(STOP_ANNOUNCES, futures_util::future::join_all(announces)).await;
+        }
+        if let Some(engine) = self.torrent.engine() {
+            let _ = tokio::time::timeout(ENGINE_STOP, engine.call(Command::Stop)).await;
+        }
+        machine::set_flag(&self.db, machine::CLEAN_EXIT, true);
+    }
+
+    fn torrent_paths(&self, d: &Download) -> Option<(PathBuf, Vec<Option<RelPath>>)> {
+        let spec = d.torrent.as_ref()?;
+        let hash = spec.hash?;
+        let bytes = self.known_torrent(&hash.key())?;
+        let meta = saganak_torrent::meta::read(&bytes, &ReadLimits::default()).ok()?;
+        let (files, _) = self.db.torrents().state(d.id).ok().flatten().unwrap_or_default();
+        let dir = self.storage.local_dir(&d.storage)?;
+        Some((dir, layout::paths(&meta, spec, &files.renamed)))
+    }
+
+    /// Takes the torrent out of the engine and deletes what it may: its working data always, its files only when
+    /// asked and only those Sağanak created. Returns the files it couldn't delete.
+    pub(crate) async fn delete_torrent(&self, d: &Download, mode: DeleteMode) -> Vec<String> {
+        let Some(hash) = d.torrent.as_ref().and_then(|t| t.hash) else {
+            return Vec::new();
+        };
+        let key = hash.key();
+        let removed = match (hash.v1, self.torrent.engine()) {
+            (Some(k), Some(engine)) => tokio::time::timeout(REMOVE_WAIT, engine.call(|r| Command::Remove(k, r)))
+                .await
+                .is_ok(),
+            _ => true,
+        };
+        if let Some(k) = hash.v1 {
+            self.torrent.unbind(d.id);
+            if let Some(relay) = self.torrent.relay.get() {
+                relay.forget(k);
+            }
+        }
+        let _ = std::fs::remove_file(
+            self.platform
+                .data_dir()
+                .join("torrent")
+                .join("session")
+                .join(format!("{key}.bitv")),
+        );
+        let _ = std::fs::remove_dir_all(self.torrent_parts_dir(&key));
+        let mut left = Vec::new();
+        if mode != DeleteMode::Record
+            && let Some((dir, paths)) = self.torrent_paths(d)
+        {
+            let receipts = self.db.torrents().receipts(d.id).unwrap_or_default();
+            let mut folders = Vec::new();
+            for r in &receipts {
+                let Some(rel) = usize::try_from(r.index)
+                    .ok()
+                    .and_then(|i| paths.get(i))
+                    .and_then(Option::as_ref)
+                else {
+                    continue;
+                };
+                let file = full_path(&dir, rel);
+                let part = file.with_file_name(format!("{}.part", rel.file_name()));
+                for path in [file, part] {
+                    if !path.exists() {
+                        continue;
+                    }
+                    if !removed || !deletable(r, created_ms(&path)) {
+                        left.push(path.to_string_lossy().into_owned());
+                        continue;
+                    }
+                    if self.storage.delete(&d.storage, &path.to_string_lossy()).is_err() {
+                        left.push(path.to_string_lossy().into_owned());
+                    }
+                }
+                let mut parent = full_path(&dir, rel);
+                while parent.pop() && parent.starts_with(&dir) && parent != dir {
+                    folders.push(parent.clone());
+                }
+            }
+            folders.sort_by_key(|f| std::cmp::Reverse(f.components().count()));
+            folders.dedup();
+            for folder in folders {
+                let _ = std::fs::remove_dir(folder);
+            }
+        }
+        let _ = self.db.torrents().clear_receipts(d.id);
+        if let Ok(Some((mut files, _))) = self.db.torrents().state(d.id) {
+            files.done.clear();
+            let _ = self.db.torrents().put_files(d.id, &files);
+        }
+        left
+    }
+
+    /// Whether a deleted torrent may come back: not while the same torrent is in the list.
+    pub(crate) fn torrent_restorable(&self, d: &Download) -> bool {
+        d.torrent.is_none() || !self.repo.any(|live| live.torrent.is_some() && same_torrent(live, d))
+    }
+
+    /// Forgets torrent files no longer used by any record.
+    pub(crate) fn forget_torrent_files(&self, gone: &[Download]) {
+        for d in gone {
+            let Some(hash) = d.torrent.as_ref().and_then(|t| t.hash) else {
+                continue;
+            };
+            let still = self.repo.any(|o| o.id != d.id && same_torrent(o, d))
+                || self.repo.deleted().iter().any(|o| o.id != d.id && same_torrent(o, d));
+            if !still {
+                let _ = self.db.torrents().delete_blob(&hash.key());
+                lock(&self.torrent.blobs).remove(&hash.key());
+            }
+            let _ = self.db.torrents().delete_state(d.id);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_files_with_their_creation_time_are_deletable() {
+        let r = FileReceipt {
+            index: 0,
+            created_ms: 10_000,
+        };
+        assert!(deletable(&r, Some(11_500)));
+        assert!(deletable(&r, Some(8_000)));
+        assert!(!deletable(&r, Some(12_500)));
+        assert!(!deletable(&r, None));
+    }
+}

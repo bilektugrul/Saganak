@@ -233,3 +233,4 @@ log_torrent_files_changed = Seçili dosyalar değişti · { $a2 } dosyanın { $a
 log_torrent_no_space = Disk dolu; torrent boş yer bekliyor
 log_torrent_name_taken = Bu adda bir dosya zaten var: { $a1 }
 log_unknown_status = Bilinmeyen "{ $a1 }" durumu Duraklatıldı olarak okundu
+log_torrent_unclean_exit = Sağanak düzgün kapanmadı. Çalışan torrentlerin kaydedilmemiş parçaları olabilir

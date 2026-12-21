@@ -227,7 +227,10 @@ async fn a_torrent_downloads_pauses_resumes_and_finishes_once() {
     let id = added.id;
     let done = wait_for(&service, id, "finished", |d| d.status == Status::Completed).await;
     assert_eq!(done.downloaded_bytes, 800_000);
-    assert_eq!(done.file_ref.as_deref(), Some("content"));
+    assert_eq!(
+        done.file_ref.as_deref().map(Path::new),
+        Some(out.join("content").as_path())
+    );
     assert_eq!(
         std::fs::read(out.join("content/a.bin")).unwrap(),
         swarm.content.bytes_of(0)
@@ -309,5 +312,105 @@ async fn pausing_stops_the_torrent_and_resuming_needs_no_check() {
     service.resume(&[id]);
     let done = wait_for(&service, id, "finished", |d| d.status == Status::Completed).await;
     assert!(done.downloaded_bytes >= paused.downloaded_bytes);
+    swarm.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn deleting_removes_only_what_sağanak_made() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("torrents");
+    let service = start(dir.path());
+    let swarm = Swarm::new(&[("a.bin", 100_000)], 1).await;
+    let mut item = add(TorrentSource::File(swarm.content.torrent.clone()), &out);
+    item.start = true;
+    let id = service.add_torrent(item).await.unwrap().id;
+    let done = wait_for(&service, id, "finished", |d| d.status == Status::Completed).await;
+    assert!(
+        done.file_ref
+            .as_deref()
+            .is_some_and(|f| Path::new(f).ends_with("content"))
+    );
+    std::fs::write(out.join("content/notes.txt"), b"mine").unwrap();
+
+    service.delete(&[id], saganak_domain::settings::DeleteMode::Files).await;
+    let reset = service.downloads().into_iter().find(|d| d.id == id).unwrap();
+    assert_eq!(reset.status, Status::Paused);
+    assert!(reset.torrent.is_some(), "the torrent itself is kept");
+    assert!(!out.join("content/a.bin").exists());
+    assert_eq!(std::fs::read(out.join("content/notes.txt")).unwrap(), b"mine");
+
+    service.resume(&[id]);
+    wait_for(&service, id, "finished again", |d| d.status == Status::Completed).await;
+    assert_eq!(
+        std::fs::read(out.join("content/a.bin")).unwrap(),
+        swarm.content.bytes_of(0)
+    );
+    swarm.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_deleted_torrent_is_offered_back_instead_of_added_twice() {
+    let dir = tempfile::tempdir().unwrap();
+    let service = start(dir.path());
+    service.update_settings(|s| s.keep_deleted = true);
+    let content = make_content(&[("a.bin", 1_000)], PIECE, &[]);
+    let first = service
+        .add_torrent(add(
+            TorrentSource::File(content.torrent.clone()),
+            &dir.path().join("one"),
+        ))
+        .await
+        .unwrap();
+    service
+        .delete(&[first.id], saganak_domain::settings::DeleteMode::Record)
+        .await;
+    let again = service
+        .add_torrent(add(
+            TorrentSource::File(content.torrent.clone()),
+            &dir.path().join("two"),
+        ))
+        .await;
+    assert!(matches!(again, Err(TorrentAddError::Duplicate(Existing::Deleted(id))) if id == first.id));
+    assert_eq!(service.restore(&[first.id]).await, vec![first.id]);
+    assert_eq!(service.restore(&[first.id]).await.len(), 0);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn closing_stops_the_engine_and_opening_again_queues_or_pauses() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("torrents");
+    let swarm = Swarm::with(
+        &[("a.bin", 4_000_000)],
+        1,
+        saganak_testkit::swarm::SeederOptions {
+            upload_bps: Some(300_000),
+            ..Default::default()
+        },
+    )
+    .await;
+    let id = {
+        let service = start(dir.path());
+        let mut item = add(TorrentSource::File(swarm.content.torrent.clone()), &out);
+        item.start = true;
+        let id = service.add_torrent(item).await.unwrap().id;
+        wait_for(&service, id, "downloading", |d| {
+            d.status == Status::Downloading && d.downloaded_bytes > 0
+        })
+        .await;
+        let started = std::time::Instant::now();
+        service.shutdown().await;
+        assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
+        id
+    };
+    let service = start(dir.path());
+    let d = service.downloads().into_iter().find(|d| d.id == id).unwrap();
+    assert!(
+        matches!(
+            d.status,
+            Status::Queued | Status::Paused | Status::Connecting | Status::Downloading
+        ),
+        "{d:?}"
+    );
+    service.shutdown().await;
     swarm.stop().await;
 }

@@ -6934,6 +6934,7 @@ dependencies = [
  "base64 0.22.1",
  "crc32fast",
  "flate2",
+ "futures-util",
  "jiff 0.2.46",
  "md-5",
  "regex",
