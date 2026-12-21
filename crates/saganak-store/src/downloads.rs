@@ -11,7 +11,7 @@ use saganak_domain::network::{NetType, NetworkRule};
 
 use crate::{Database, Result};
 
-const COLUMNS: [&str; 41] = [
+const COLUMNS: [&str; 43] = [
     "url",
     "final_url",
     "file_name",
@@ -53,6 +53,8 @@ const COLUMNS: [&str; 41] = [
     "zip_pick",
     "page",
     "deleted_at",
+    "torrent",
+    "queue_pos",
 ];
 
 pub struct Downloads<'a> {
@@ -216,6 +218,8 @@ fn fields(d: &Download) -> Result<Vec<Box<dyn ToSql>>> {
         Box::new(zip_pick),
         Box::new(page),
         Box::new(d.deleted_at),
+        Box::new(d.torrent.as_ref().map(serde_json::to_string).transpose()?),
+        Box::new(d.queue_pos),
     ])
 }
 
@@ -292,8 +296,8 @@ fn read_row(row: &Row<'_>) -> rusqlite::Result<(Download, bool)> {
         zip_pick: parse_json(row, 39)?.unwrap_or_default(),
         page: parse_json(row, 40)?,
         deleted_at: row.get(41)?,
-        torrent: None,
-        queue_pos: None,
+        torrent: parse_json(row, 42)?,
+        queue_pos: row.get(43)?,
     };
     Ok((download, unknown_status))
 }
@@ -336,6 +340,41 @@ mod tests {
     use saganak_domain::request::{RequestOptions, StreamChoice, Subtitle};
 
     use super::*;
+
+    #[test]
+    fn torrent_spec_and_queue_position_round_trip() {
+        let db = Database::open_in_memory().unwrap();
+        let mut d = Download::new("magnet:?xt=urn:btih:aa", "Pack", 1);
+        d.torrent = Some(saganak_domain::torrent::TorrentSpec {
+            root_name: Some("Mine".into()),
+            ..saganak_domain::torrent::TorrentSpec::default()
+        });
+        d.queue_pos = Some(4);
+        let id = db.downloads().insert(&d).unwrap();
+        let read = db.downloads().get(id).unwrap().unwrap();
+        assert_eq!(read.torrent, d.torrent);
+        assert_eq!(read.queue_pos, Some(4));
+    }
+
+    #[test]
+    fn a_version_eight_database_moves_to_nine() {
+        let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+        for sql in &crate::schema::MIGRATIONS[..8] {
+            conn.execute_batch(sql).unwrap();
+        }
+        conn.pragma_update(None, "user_version", 8).unwrap();
+        crate::schema::migrate(&mut conn).unwrap();
+        let version: usize = conn.pragma_query_value(None, "user_version", |r| r.get(0)).unwrap();
+        assert_eq!(version, crate::schema::MIGRATIONS.len());
+        for table in ["torrent_files", "torrent_state", "torrent_receipts"] {
+            let n: i64 = conn
+                .query_row("SELECT COUNT(*) FROM sqlite_master WHERE name = ?1", [table], |r| {
+                    r.get(0)
+                })
+                .unwrap();
+            assert_eq!(n, 1, "{table}");
+        }
+    }
 
     fn sample() -> Download {
         let mut d = Download::new("https://example.com/a.mkv", "a.mkv", 1_000);

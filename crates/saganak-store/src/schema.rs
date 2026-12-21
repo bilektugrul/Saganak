@@ -1,7 +1,7 @@
 use rusqlite::Connection;
 
 /// Each entry moves the database one version up; the version is kept in `PRAGMA user_version`.
-const MIGRATIONS: &[&str] = &[
+pub(crate) const MIGRATIONS: &[&str] = &[
     r"
 CREATE TABLE downloads (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -89,6 +89,32 @@ CREATE TABLE kv (
     "ALTER TABLE downloads ADD COLUMN zip_pick TEXT;",
     "ALTER TABLE downloads ADD COLUMN page TEXT;",
     "ALTER TABLE downloads ADD COLUMN deleted_at INTEGER;",
+    r"
+ALTER TABLE downloads ADD COLUMN torrent TEXT;
+ALTER TABLE downloads ADD COLUMN queue_pos INTEGER;
+CREATE TABLE torrent_files (
+    id INTEGER PRIMARY KEY,
+    hash TEXT NOT NULL UNIQUE,
+    hash_v2 TEXT,
+    bytes BLOB NOT NULL,
+    added_at INTEGER NOT NULL
+);
+CREATE TABLE torrent_state (
+    download_id INTEGER PRIMARY KEY,
+    priorities BLOB NOT NULL,
+    renamed TEXT,
+    done BLOB NOT NULL,
+    uploaded INTEGER NOT NULL DEFAULT 0,
+    seeding_ms INTEGER NOT NULL DEFAULT 0,
+    idle_ms INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE torrent_receipts (
+    download_id INTEGER NOT NULL,
+    file_index INTEGER NOT NULL,
+    created_ms INTEGER NOT NULL,
+    PRIMARY KEY (download_id, file_index)
+) WITHOUT ROWID;
+",
 ];
 
 pub fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {

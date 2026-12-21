@@ -5,6 +5,7 @@ mod legacy;
 mod logs;
 mod schema;
 mod stats;
+mod torrents;
 mod values;
 
 use std::path::Path;
@@ -15,6 +16,7 @@ use rusqlite::Connection;
 pub use downloads::Downloads;
 pub use logs::Logs;
 pub use stats::Stats;
+pub use torrents::Torrents;
 pub use values::{Values, keys};
 
 #[derive(Debug, thiserror::Error)]
@@ -64,6 +66,10 @@ impl Database {
 
     pub fn stats(&self) -> Stats<'_> {
         Stats::new(self)
+    }
+
+    pub fn torrents(&self) -> Torrents<'_> {
+        Torrents::new(self)
     }
 
     pub fn values(&self) -> Values<'_> {
