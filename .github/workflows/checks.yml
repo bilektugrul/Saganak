@@ -1,0 +1,128 @@
+name: Checks
+
+on:
+  workflow_dispatch:
+
+env:
+  NDK_VERSION: 25.2.9519653
+  LINUX_DEPS: >-
+    cmake clang libclang-dev pkg-config libfontconfig1-dev libfreetype-dev libxkbcommon-dev
+    libxkbcommon-x11-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev
+
+jobs:
+  lint:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the Rust toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y $LINUX_DEPS
+      - run: cargo fmt --all --check
+      - name: Clippy with torrents
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Clippy without torrents
+        run: cargo clippy -p saganak-service -p saganak-desktop -p saganak-ffi --no-default-features --all-targets -- -D warnings
+      - name: No platform TLS verifier
+        run: |
+          if cargo tree -i rustls-platform-verifier > /dev/null 2>&1; then
+            echo "::error::rustls-platform-verifier is in the dependency tree"
+            exit 1
+          fi
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-22.04, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the Rust toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: Install build tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y $LINUX_DEPS
+      - name: Test
+        shell: bash
+        env:
+          LIBCLANG_PATH: ${{ runner.os == 'Windows' && 'C:\Program Files\LLVM\bin' || '' }}
+        run: cargo test --workspace
+
+  android-check:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the Rust toolchain
+        run: |
+          rustup toolchain install
+          cargo install cargo-ndk --locked
+      - uses: Swatinem/rust-cache@v2
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build clang libclang-dev
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
+          ndk="$ANDROID_HOME/ndk/$NDK_VERSION"
+          sysroot="$ndk/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
+          {
+            echo "ANDROID_NDK_HOME=$ndk"
+            echo "BINDGEN_EXTRA_CLANG_ARGS_aarch64-linux-android=--sysroot=$sysroot -isystem $sysroot/usr/include/aarch64-linux-android"
+            echo "BINDGEN_EXTRA_CLANG_ARGS_armv7-linux-androideabi=--sysroot=$sysroot -isystem $sysroot/usr/include/arm-linux-androideabi"
+            echo "BINDGEN_EXTRA_CLANG_ARGS_x86_64-linux-android=--sysroot=$sysroot -isystem $sysroot/usr/include/x86_64-linux-android"
+          } >> "$GITHUB_ENV"
+      - name: Build the torrent crate for every ABI
+        run: cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 build -p saganak-torrent
+      - name: Check the Android library
+        run: cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 check -p saganak-ffi
+
+  deny:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check licenses
+
+  size:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the Rust toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: Install build tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y $LINUX_DEPS
+      - name: Build with and without torrents
+        shell: bash
+        env:
+          LIBCLANG_PATH: ${{ runner.os == 'Windows' && 'C:\Program Files\LLVM\bin' || '' }}
+        run: |
+          exe=saganak
+          [ "$RUNNER_OS" = Windows ] && exe=saganak.exe
+          cargo build -p saganak-desktop --profile quick --no-default-features
+          without=$(wc -c < "target/quick/$exe")
+          cargo build -p saganak-desktop --profile quick
+          with=$(wc -c < "target/quick/$exe")
+          {
+            echo "### Desktop binary size ($RUNNER_OS, quick profile)"
+            echo ""
+            echo "| Build | Bytes |"
+            echo "|---|---|"
+            echo "| Without torrents | $without |"
+            echo "| With torrents | $with |"
+            echo "| Difference | $((with - without)) |"
+          } >> "$GITHUB_STEP_SUMMARY"
