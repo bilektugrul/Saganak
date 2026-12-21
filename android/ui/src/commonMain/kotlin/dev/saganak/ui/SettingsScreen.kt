@@ -54,6 +54,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import dev.saganak.data.DownloadStatus
 import androidx.compose.runtime.collectAsState
@@ -151,6 +153,8 @@ import dev.saganak.data.ConflictPolicy
 import dev.saganak.data.UpdateCheck
 import dev.saganak.data.YtdlpChannel
 import dev.saganak.data.ListDensity
+import dev.saganak.data.ContentLayout
+import dev.saganak.data.PeerProtocol
 import dev.saganak.data.Settings
 import dev.saganak.data.SiteRule
 import dev.saganak.data.StorageKind
@@ -178,10 +182,12 @@ enum class SettingsCategory(val section: SettingsSection) {
     SPEED(SettingsSection.DOWNLOADING),
     FILES(SettingsSection.DOWNLOADING),
     DELETING(SettingsSection.DOWNLOADING),
+    TORRENTS(SettingsSection.DOWNLOADING),
     STREAMS(SettingsSection.VIDEO),
     VIDEO(SettingsSection.VIDEO),
     YTDLP(SettingsSection.VIDEO),
     CONNECTION(SettingsSection.NETWORK),
+    BITTORRENT(SettingsSection.NETWORK),
     PROXY(SettingsSection.NETWORK),
     DNS(SettingsSection.NETWORK),
     SITE_RULES(SettingsSection.NETWORK),
@@ -227,6 +233,18 @@ enum class SettingsCategory(val section: SettingsSection) {
             CONNECTION -> settings.copy(
                 defaultConnections = d.defaultConnections, useHttp2 = d.useHttp2,
                 userAgents = d.userAgents, defaultUserAgent = d.defaultUserAgent,
+                torrentIncoming = d.torrentIncoming, torrentPort = d.torrentPort, torrentUpnp = d.torrentUpnp,
+                torrentMaxPeersPerTorrent = d.torrentMaxPeersPerTorrent,
+            )
+            TORRENTS -> settings.copy(
+                torrentEnabled = d.torrentEnabled, torrentStartNow = d.torrentStartNow, torrentContentLayout = d.torrentContentLayout,
+                torrentDir = d.torrentDir, torrentPartExtension = d.torrentPartExtension, torrentPreallocate = d.torrentPreallocate,
+                torrentQueue = d.torrentQueue, torrentMaxDownloads = d.torrentMaxDownloads, torrentMaxChecking = d.torrentMaxChecking,
+            )
+            BITTORRENT -> settings.copy(
+                torrentDht = d.torrentDht, torrentLsd = d.torrentLsd, torrentLanPeers = d.torrentLanPeers,
+                torrentAllowDirect = d.torrentAllowDirect, torrentStopEngineIdle = d.torrentStopEngineIdle,
+                torrentIpv4Only = d.torrentIpv4Only, torrentProtocol = d.torrentProtocol,
             )
             PROXY -> settings.copy(
                 proxyMode = d.proxyMode, proxyUrl = d.proxyUrl, proxyRemoteDns = d.proxyRemoteDns, proxyHttp = d.proxyHttp, proxyHttps = d.proxyHttps,
@@ -265,10 +283,12 @@ private fun SettingsCategory.titleRes() = when (this) {
     SettingsCategory.SPEED -> Res.string.settings_speed
     SettingsCategory.FILES -> Res.string.settings_files
     SettingsCategory.DELETING -> Res.string.settings_deleting
+    SettingsCategory.TORRENTS -> Res.string.settings_torrents
     SettingsCategory.STREAMS -> Res.string.settings_streams
     SettingsCategory.VIDEO -> Res.string.settings_video
     SettingsCategory.YTDLP -> Res.string.settings_ytdlp
     SettingsCategory.CONNECTION -> Res.string.settings_connection
+    SettingsCategory.BITTORRENT -> Res.string.settings_bittorrent
     SettingsCategory.PROXY -> Res.string.settings_proxy
     SettingsCategory.DNS -> Res.string.settings_dns_title
     SettingsCategory.SITE_RULES -> Res.string.settings_site_rules
@@ -290,10 +310,12 @@ private fun SettingsCategory.summaryRes() = when (this) {
     SettingsCategory.SPEED -> Res.string.settings_summary_speed
     SettingsCategory.FILES -> Res.string.settings_summary_files
     SettingsCategory.DELETING -> Res.string.settings_summary_deleting
+    SettingsCategory.TORRENTS -> Res.string.settings_summary_torrents
     SettingsCategory.STREAMS -> Res.string.settings_summary_streams
     SettingsCategory.VIDEO -> Res.string.settings_summary_video
     SettingsCategory.YTDLP -> Res.string.settings_summary_ytdlp
     SettingsCategory.CONNECTION -> Res.string.settings_summary_connection
+    SettingsCategory.BITTORRENT -> Res.string.settings_summary_bittorrent
     SettingsCategory.PROXY -> Res.string.settings_summary_proxy
     SettingsCategory.DNS -> Res.string.settings_summary_dns
     SettingsCategory.SITE_RULES -> Res.string.settings_summary_site_rules
@@ -315,10 +337,12 @@ private fun SettingsCategory.icon(): ImageVector = when (this) {
     SettingsCategory.SPEED -> Icons.Outlined.Speed
     SettingsCategory.FILES -> Icons.Outlined.Folder
     SettingsCategory.DELETING -> Icons.Outlined.Delete
+    SettingsCategory.TORRENTS -> Icons.Outlined.Link
     SettingsCategory.STREAMS -> Icons.Outlined.Layers
     SettingsCategory.VIDEO -> Icons.Outlined.Movie
     SettingsCategory.YTDLP -> Icons.Outlined.CloudDownload
     SettingsCategory.CONNECTION -> Icons.Outlined.Lan
+    SettingsCategory.BITTORRENT -> Icons.Outlined.Share
     SettingsCategory.PROXY -> Icons.Outlined.VpnLock
     SettingsCategory.DNS -> Icons.Outlined.Dns
     SettingsCategory.SITE_RULES -> Icons.Outlined.Public
@@ -582,6 +606,8 @@ fun SettingsCategoryScreen(
                 SettingsCategory.VIDEO -> VideoPrefsSection(s, vm::updateSettings)
                 SettingsCategory.YTDLP -> YtdlpSection(vm, s)
                 SettingsCategory.CONNECTION -> ConnectionSection(s, vm::updateSettings)
+                SettingsCategory.TORRENTS -> TorrentsSection(s, vm::updateSettings)
+                SettingsCategory.BITTORRENT -> BitTorrentSection(s, vm::updateSettings)
                 SettingsCategory.PROXY -> {
                     ProxySection(s, vm::updateSettings)
                     ConnectionTestRow(vm)
@@ -1064,6 +1090,79 @@ private fun ConnectionSection(s: Settings, update: Update) {
         update { it.copy(useHttp2 = v) }
     }
     UserAgentRows(s, update)
+    Label(stringResource(Res.string.settings_bittorrent))
+    ToggleRow(stringResource(Res.string.settings_torrent_incoming), s.torrentIncoming, stringResource(Res.string.settings_torrent_incoming_desc)) { v ->
+        update { it.copy(torrentIncoming = v) }
+    }
+    ToggleRow(stringResource(Res.string.settings_torrent_upnp), s.torrentUpnp, stringResource(Res.string.settings_torrent_upnp_desc)) { v ->
+        update { it.copy(torrentUpnp = v) }
+    }
+    SliderRow(stringResource(Res.string.settings_torrent_peers), s.torrentMaxPeersPerTorrent, 10..500) { v ->
+        update { it.copy(torrentMaxPeersPerTorrent = v) }
+    }
+}
+
+@Composable
+private fun TorrentsSection(s: Settings, update: Update) {
+    ToggleRow(stringResource(Res.string.settings_torrent_enabled), s.torrentEnabled, stringResource(Res.string.settings_torrent_enabled_desc)) { v ->
+        update { it.copy(torrentEnabled = v) }
+    }
+    ToggleRow(stringResource(Res.string.settings_torrent_start_now), s.torrentStartNow) { v ->
+        update { it.copy(torrentStartNow = v) }
+    }
+    Column {
+        Label(stringResource(Res.string.settings_torrent_layout))
+        ChoiceRow(stringResource(Res.string.torrent_layout_original), "", s.torrentContentLayout == ContentLayout.ORIGINAL) {
+            update { it.copy(torrentContentLayout = ContentLayout.ORIGINAL) }
+        }
+        ChoiceRow(stringResource(Res.string.torrent_layout_subfolder), "", s.torrentContentLayout == ContentLayout.SUBFOLDER) {
+            update { it.copy(torrentContentLayout = ContentLayout.SUBFOLDER) }
+        }
+        ChoiceRow(stringResource(Res.string.torrent_layout_none), "", s.torrentContentLayout == ContentLayout.NO_SUBFOLDER) {
+            update { it.copy(torrentContentLayout = ContentLayout.NO_SUBFOLDER) }
+        }
+    }
+    ToggleRow(stringResource(Res.string.settings_torrent_part), s.torrentPartExtension, stringResource(Res.string.settings_torrent_part_desc)) { v ->
+        update { it.copy(torrentPartExtension = v) }
+    }
+    ToggleRow(stringResource(Res.string.settings_torrent_preallocate), s.torrentPreallocate, stringResource(Res.string.settings_torrent_preallocate_desc)) { v ->
+        update { it.copy(torrentPreallocate = v) }
+    }
+    SliderRow(stringResource(Res.string.settings_torrent_max), s.torrentMaxDownloads, 1..10) { v ->
+        update { it.copy(torrentMaxDownloads = v) }
+    }
+    SliderRow(stringResource(Res.string.settings_torrent_checking), s.torrentMaxChecking, 1..4) { v ->
+        update { it.copy(torrentMaxChecking = v) }
+    }
+}
+
+@Composable
+private fun BitTorrentSection(s: Settings, update: Update) {
+    ToggleRow(stringResource(Res.string.settings_torrent_dht), s.torrentDht, stringResource(Res.string.settings_torrent_dht_desc)) { v ->
+        update { it.copy(torrentDht = v) }
+    }
+    ToggleRow(stringResource(Res.string.settings_torrent_lsd), s.torrentLsd, stringResource(Res.string.settings_torrent_lsd_desc)) { v ->
+        update { it.copy(torrentLsd = v) }
+    }
+    ToggleRow(stringResource(Res.string.settings_torrent_lan), s.torrentLanPeers) { v ->
+        update { it.copy(torrentLanPeers = v) }
+    }
+    ToggleRow(stringResource(Res.string.settings_torrent_direct), s.torrentAllowDirect, stringResource(Res.string.settings_torrent_direct_desc)) { v ->
+        update { it.copy(torrentAllowDirect = v) }
+    }
+    ToggleRow(stringResource(Res.string.settings_torrent_idle_stop), s.torrentStopEngineIdle) { v ->
+        update { it.copy(torrentStopEngineIdle = v) }
+    }
+    ToggleRow(stringResource(Res.string.settings_torrent_ipv4), s.torrentIpv4Only) { v ->
+        update { it.copy(torrentIpv4Only = v) }
+    }
+    Column {
+        Label(stringResource(Res.string.settings_torrent_protocol))
+        ChoiceRow("TCP", "", s.torrentProtocol == PeerProtocol.TCP) { update { it.copy(torrentProtocol = PeerProtocol.TCP) } }
+        ChoiceRow("TCP + µTP", stringResource(Res.string.settings_torrent_utp_warning), s.torrentProtocol == PeerProtocol.TCP_AND_UTP) {
+            update { it.copy(torrentProtocol = PeerProtocol.TCP_AND_UTP) }
+        }
+    }
 }
 
 @Composable

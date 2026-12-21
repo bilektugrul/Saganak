@@ -1048,4 +1048,37 @@
         <item quantity="other">%1$d results</item>
     </plurals>
     <string name="sort_reversed">Reverse order</string>
+    <string name="settings_torrents">Torrents</string>
+    <string name="settings_bittorrent">BitTorrent</string>
+    <string name="settings_summary_torrents">Adding torrents, file layout, how many run</string>
+    <string name="settings_summary_bittorrent">DHT, local peers, VPN, protocol</string>
+    <string name="settings_torrent_enabled">Download torrents</string>
+    <string name="settings_torrent_enabled_desc">Open magnet links and .torrent files in Sağanak</string>
+    <string name="settings_torrent_start_now">Start torrents as soon as they are added</string>
+    <string name="settings_torrent_layout">Torrent files go</string>
+    <string name="torrent_layout_original">As in the torrent</string>
+    <string name="torrent_layout_subfolder">In a folder</string>
+    <string name="torrent_layout_none">Not in a folder</string>
+    <string name="settings_torrent_part">Add .part to unfinished files</string>
+    <string name="settings_torrent_part_desc">Players and the gallery skip a file until it is complete</string>
+    <string name="settings_torrent_preallocate">Reserve disk space when starting</string>
+    <string name="settings_torrent_preallocate_desc">Fails early when the disk is too small; takes longer to start</string>
+    <string name="settings_torrent_max">Torrents downloading at once</string>
+    <string name="settings_torrent_checking">Torrents checked at once</string>
+    <string name="settings_torrent_dht">Find peers through DHT</string>
+    <string name="settings_torrent_dht_desc">Needed for magnets without trackers; private torrents never use it</string>
+    <string name="settings_torrent_lsd">Find peers on this network</string>
+    <string name="settings_torrent_lsd_desc">Local peer discovery; uses a little battery on Wi-Fi</string>
+    <string name="settings_torrent_lan">Prefer peers on this network</string>
+    <string name="settings_torrent_direct">Let torrents bypass the VPN or proxy</string>
+    <string name="settings_torrent_direct_desc">Off by default: torrents wait instead of going out directly</string>
+    <string name="settings_torrent_idle_stop">Stop the torrent engine when no torrent runs</string>
+    <string name="settings_torrent_ipv4">Use IPv4 only</string>
+    <string name="settings_torrent_protocol">Peer connections</string>
+    <string name="settings_torrent_utp_warning">µTP is experimental</string>
+    <string name="settings_torrent_incoming">Accept incoming peer connections</string>
+    <string name="settings_torrent_incoming_desc">More peers and faster downloads</string>
+    <string name="settings_torrent_upnp">Open the port on the router (UPnP)</string>
+    <string name="settings_torrent_upnp_desc">Asks the router to forward the torrent port</string>
+    <string name="settings_torrent_peers">Peers per torrent</string>
 </resources>

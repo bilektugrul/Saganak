@@ -1059,4 +1059,37 @@
         <item quantity="other">%1$d sonuç</item>
     </plurals>
     <string name="sort_reversed">Ters sırala</string>
+    <string name="settings_torrents">Torrentler</string>
+    <string name="settings_bittorrent">BitTorrent</string>
+    <string name="settings_summary_torrents">Torrent ekleme, dosya düzeni, aynı anda kaç tane</string>
+    <string name="settings_summary_bittorrent">DHT, yerel eşler, VPN, protokol</string>
+    <string name="settings_torrent_enabled">Torrentleri indir</string>
+    <string name="settings_torrent_enabled_desc">Magnet bağlantılarını ve .torrent dosyalarını Sağanak\'ta aç</string>
+    <string name="settings_torrent_start_now">Torrentleri eklenince hemen başlat</string>
+    <string name="settings_torrent_layout">Torrent dosyalarının yeri</string>
+    <string name="torrent_layout_original">Torrentteki gibi</string>
+    <string name="torrent_layout_subfolder">Bir klasörde</string>
+    <string name="torrent_layout_none">Klasörsüz</string>
+    <string name="settings_torrent_part">Bitmemiş dosyalara .part ekle</string>
+    <string name="settings_torrent_part_desc">Oynatıcılar ve galeri dosya bitene kadar onu atlar</string>
+    <string name="settings_torrent_preallocate">Başlarken disk alanı ayır</string>
+    <string name="settings_torrent_preallocate_desc">Disk yetmezse baştan söyler; başlaması daha uzun sürer</string>
+    <string name="settings_torrent_max">Aynı anda inen torrent</string>
+    <string name="settings_torrent_checking">Aynı anda denetlenen torrent</string>
+    <string name="settings_torrent_dht">Eşleri DHT ile bul</string>
+    <string name="settings_torrent_dht_desc">İzleyicisiz magnet\'ler için gerekli; özel torrentler hiç kullanmaz</string>
+    <string name="settings_torrent_lsd">Bu ağdaki eşleri bul</string>
+    <string name="settings_torrent_lsd_desc">Yerel eş bulma; Wi-Fi\'de biraz pil harcar</string>
+    <string name="settings_torrent_lan">Bu ağdaki eşleri öne al</string>
+    <string name="settings_torrent_direct">Torrentler VPN\'i ya da vekil sunucuyu atlayabilsin</string>
+    <string name="settings_torrent_direct_desc">Varsayılan olarak kapalı: torrentler doğrudan çıkmak yerine bekler</string>
+    <string name="settings_torrent_idle_stop">Torrent çalışmıyorken motoru durdur</string>
+    <string name="settings_torrent_ipv4">Yalnızca IPv4 kullan</string>
+    <string name="settings_torrent_protocol">Eş bağlantıları</string>
+    <string name="settings_torrent_utp_warning">µTP deneysel</string>
+    <string name="settings_torrent_incoming">Gelen eş bağlantılarını kabul et</string>
+    <string name="settings_torrent_incoming_desc">Daha çok eş ve daha hızlı indirme</string>
+    <string name="settings_torrent_upnp">Bağlantı noktasını yönlendiricide aç (UPnP)</string>
+    <string name="settings_torrent_upnp_desc">Yönlendiriciden torrent bağlantı noktasını yönlendirmesini ister</string>
+    <string name="settings_torrent_peers">Torrent başına eş</string>
 </resources>
