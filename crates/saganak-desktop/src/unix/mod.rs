@@ -35,7 +35,7 @@ pub fn clipboard_seq() -> u32 {
         .fold(0x811c_9dc5_u32, |h, b| (h ^ u32::from(b)).wrapping_mul(0x0100_0193))
 }
 
-/// The program to point launchers at: the AppImage when running from one, else this binary.
+/// The program to point launchers at: the app image when running from one, else this binary.
 pub fn app_path() -> std::path::PathBuf {
     std::env::var_os("APPIMAGE")
         .map(std::path::PathBuf::from)

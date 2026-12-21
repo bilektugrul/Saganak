@@ -14,5 +14,6 @@ impl Taskbar {
         None
     }
 
+    #[allow(clippy::unused_self)]
     pub fn set(&self, _progress: Progress) {}
 }

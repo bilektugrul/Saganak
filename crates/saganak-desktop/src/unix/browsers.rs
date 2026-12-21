@@ -27,9 +27,7 @@ pub fn entries() -> Vec<(String, String)> {
 
 #[cfg(not(target_os = "macos"))]
 pub fn entries() -> Vec<(String, String)> {
-    let path: Vec<PathBuf> = std::env::var_os("PATH")
-        .map(|p| std::env::split_paths(&p).collect())
-        .unwrap_or_default();
+    let path: Vec<PathBuf> = std::env::var_os("PATH").map_or_else(Vec::new, |p| std::env::split_paths(&p).collect());
     let mut out: Vec<(String, String)> = BROWSERS
         .iter()
         .filter_map(|b| {

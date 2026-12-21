@@ -1,4 +1,4 @@
-//! Installing a newer release: the AppImage replaces itself on Linux; on macOS the disk image is opened.
+//! Installing a newer release: the app image replaces itself on Linux; on macOS the disk image is opened.
 
 use std::path::Path;
 use std::process::Command;

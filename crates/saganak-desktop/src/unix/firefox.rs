@@ -1,5 +1,5 @@
 //! Introduces the native messaging host to the browsers in `saganak_ipc::browsers`: a manifest in each browser's
-//! folder for them. The helper is copied into the data folder, since an AppImage's own files move on every start.
+//! folder for them. The helper is copied into the data folder, since the files inside an app image move on every start.
 
 use std::io;
 use std::path::{Path, PathBuf};

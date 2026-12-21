@@ -1,4 +1,4 @@
-//! System proxy settings: the HTTP_PROXY and HTTPS_PROXY variables are read by the HTTP client itself.
+//! System proxy settings: the `HTTP_PROXY` and `HTTPS_PROXY` variables are read by the HTTP client itself.
 
 use std::net::IpAddr;
 
