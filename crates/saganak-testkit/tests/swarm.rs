@@ -63,7 +63,8 @@ async fn two_librqbit_sessions_transfer_a_torrent() {
         .expect("done within 10 seconds")
         .expect("completed");
     for (i, (name, _)) in swarm.content.files.iter().enumerate() {
-        let got = std::fs::read(out.path().join(saganak_testkit::swarm::NAME).join(name)).expect("the file");
+        let got = std::fs::read(saganak_testkit::swarm::layout(out.path(), swarm.content.files.len()).join(name))
+            .expect("the file");
         assert_eq!(got, swarm.content.bytes_of(i), "{name}");
     }
     assert!(started.elapsed() < Duration::from_secs(10), "{:?}", started.elapsed());

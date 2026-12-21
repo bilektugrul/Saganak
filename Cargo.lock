@@ -7013,7 +7013,11 @@ dependencies = [
  "librqbit",
  "librqbit-core",
  "librqbit-sha1-wrapper",
+ "saganak-testkit",
  "serde",
+ "serde_json",
+ "sha1",
+ "tempfile",
  "thiserror 2.0.21",
  "tokio",
 ]

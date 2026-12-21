@@ -5,7 +5,7 @@ use aws_lc_sys as _;
 use librqbit_core as _;
 use librqbit_sha1_wrapper as _;
 
-mod bencode;
+pub mod bencode;
 mod child;
 mod content;
 mod faults;
@@ -14,7 +14,7 @@ mod socks;
 mod tracker;
 
 pub use child::{is_child, run_child};
-pub use content::{Content, NAME, file_bytes, hex, make_content};
+pub use content::{Content, NAME, file_bytes, hex, layout, make_content};
 pub use faults::{CountingResolver, Quota, SlowFile, disk_full, mapped_address_tracker, redirecting_tracker};
 pub use seeder::{Seeder, SeederOptions, local_session};
 pub use socks::{Socks5, socks5};

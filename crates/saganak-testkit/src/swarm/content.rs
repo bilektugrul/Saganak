@@ -6,7 +6,7 @@ use sha1::{Digest, Sha1};
 
 use super::bencode::{bytes, int};
 
-/// The folder the files sit in, under the content's temporary folder.
+/// The torrent's name; librqbit puts the files in a folder of this name when there are two or more.
 pub const NAME: &str = "content";
 
 pub struct Content {
@@ -20,7 +20,7 @@ pub struct Content {
 impl Content {
     /// Where a file of the torrent is on disk.
     pub fn path(&self, name: &str) -> PathBuf {
-        self.dir.path().join(NAME).join(name)
+        layout(self.dir.path(), self.files.len()).join(name)
     }
 
     /// The bytes a file holds.
@@ -45,7 +45,7 @@ pub fn file_bytes(index: usize, len: u64) -> Vec<u8> {
 /// Writes the files to a new temporary folder and builds a multi-file torrent of them.
 pub fn make_content(files: &[(&str, u64)], piece_length: u32, trackers: &[String]) -> Content {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let root = dir.path().join(NAME);
+    let root = layout(dir.path(), files.len());
     let mut all = Vec::new();
     for (i, (name, len)) in files.iter().enumerate() {
         let path = root.join(name);
@@ -109,6 +109,15 @@ fn info_dict(files: &[(&str, u64)], piece_length: u32, pieces: &[u8]) -> Vec<u8>
     bytes(&mut out, pieces);
     out.push(b'e');
     out
+}
+
+/// The folder librqbit keeps a torrent's files in under its output folder: a name folder only for two or more files.
+pub fn layout(output: &std::path::Path, files: usize) -> PathBuf {
+    if files < 2 {
+        output.to_owned()
+    } else {
+        output.join(NAME)
+    }
 }
 
 /// The info hash in the form magnet links and trackers print it.
