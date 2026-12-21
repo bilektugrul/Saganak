@@ -220,6 +220,9 @@ impl Inner {
                 }
             });
         }
+        if !self.pass_torrent_gate(&d) {
+            return Ok(());
+        }
         let engine = self.torrent_engine().clone();
         let relayed = self.relayed_bytes(&d, key, &bytes, &meta, &spec).await;
         let settings = self.settings();

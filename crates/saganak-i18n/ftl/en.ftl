@@ -244,3 +244,6 @@ log_torrent_name_taken = A file with this name already exists: { $a1 }
 log_unknown_status = Unknown status "{ $a1 }" read as Paused
 log_torrent_unclean_exit = Sağanak didn't close properly. Torrents that were running may have unsaved pieces
 log_torrent_disk_gone = The download folder is gone; the torrent waits for it to come back
+log_torrent_system_proxy = Torrents don't use the system proxy
+log_torrent_bind_wait = Torrents wait: they can't be held to the chosen network adapter. Allow direct connections to start them
+log_torrent_proxy_wait = Torrents wait: they can't use this proxy. Allow direct connections to start them

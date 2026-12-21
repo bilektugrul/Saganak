@@ -455,3 +455,35 @@ async fn no_more_torrents_run_than_allowed_and_other_downloads_go_on() {
     .await;
     service.shutdown().await;
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_vpn_adapter_holds_torrents_until_direct_connections_are_allowed() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("torrents");
+    let service = start(dir.path());
+    let swarm = Swarm::with(
+        &[("a.bin", 4_000_000)],
+        1,
+        saganak_testkit::swarm::SeederOptions {
+            upload_bps: Some(300_000),
+            ..Default::default()
+        },
+    )
+    .await;
+    let mut item = add(TorrentSource::File(swarm.content.torrent.clone()), &out);
+    item.start = true;
+    let id = service.add_torrent(item).await.unwrap().id;
+    wait_for(&service, id, "downloading", |d| d.status == Status::Downloading).await;
+    service.update_settings(|s| s.bind_address = "10.8.0.2".into());
+    let held = wait_for(&service, id, "held", |d| d.status == Status::WaitingNetwork).await;
+    assert_eq!(
+        held.torrent.unwrap().wait,
+        Some(saganak_domain::torrent::WaitReason::BindUnsupported)
+    );
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let live = service.torrent_live().borrow().get(&id).cloned();
+    assert!(live.as_ref().is_none_or(|l| l.peers == 0), "{live:?}");
+    service.update_settings(|s| s.torrent_allow_direct = true);
+    wait_for(&service, id, "finished", |d| d.status == Status::Completed).await;
+    swarm.stop().await;
+}

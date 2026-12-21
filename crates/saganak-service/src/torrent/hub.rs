@@ -45,6 +45,7 @@ pub(crate) struct TorrentHub {
     pub lookups: Mutex<HashMap<u64, tokio::task::AbortHandle>>,
     pub relay: tokio::sync::OnceCell<Arc<saganak_torrent::relay::Relay>>,
     pub pause_after_check: Mutex<std::collections::HashSet<HashKey>>,
+    pub proxy_noted: std::sync::atomic::AtomicBool,
 }
 
 impl TorrentHub {
@@ -63,6 +64,7 @@ impl TorrentHub {
             lookups: Mutex::default(),
             relay: tokio::sync::OnceCell::new(),
             pause_after_check: Mutex::default(),
+            proxy_noted: std::sync::atomic::AtomicBool::new(false),
         }
     }
 

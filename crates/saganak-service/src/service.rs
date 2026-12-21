@@ -362,6 +362,14 @@ impl DownloadService {
             }
         }
         inner.settings.send_replace(after.clone());
+        #[cfg(feature = "torrent")]
+        if before.bind_address != after.bind_address
+            || before.proxy_mode != after.proxy_mode
+            || before.proxy_url != after.proxy_url
+            || before.torrent_allow_direct != after.torrent_allow_direct
+        {
+            inner.recheck_torrent_gate();
+        }
         inner.pump();
         after
     }

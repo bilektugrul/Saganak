@@ -235,3 +235,6 @@ log_torrent_name_taken = Bu adda bir dosya zaten var: { $a1 }
 log_unknown_status = Bilinmeyen "{ $a1 }" durumu Duraklatıldı olarak okundu
 log_torrent_unclean_exit = Sağanak düzgün kapanmadı. Çalışan torrentlerin kaydedilmemiş parçaları olabilir
 log_torrent_disk_gone = İndirme klasörü yok; torrent geri gelmesini bekliyor
+log_torrent_system_proxy = Torrentler sistem vekil sunucusunu kullanmaz
+log_torrent_bind_wait = Torrentler bekliyor: seçilen ağ bağdaştırıcısına bağlanamıyorlar. Başlatmak için doğrudan bağlantıya izin verin
+log_torrent_proxy_wait = Torrentler bekliyor: bu vekil sunucuyu kullanamıyorlar. Başlatmak için doğrudan bağlantıya izin verin
