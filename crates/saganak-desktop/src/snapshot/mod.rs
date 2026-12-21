@@ -2,6 +2,8 @@
 
 #![allow(clippy::unwrap_used)]
 
+mod torrent;
+
 use std::path::PathBuf;
 use std::rc::Rc;
 
@@ -38,7 +40,7 @@ impl Platform for Headless {
 }
 
 /// Lets `ms` of time pass in steps of a frame, so timers and animations run the same on every run.
-fn settle(window: &MinimalSoftwareWindow, ms: u64) {
+pub(super) fn settle(window: &MinimalSoftwareWindow, ms: u64) {
     for _ in 0..ms.div_ceil(16) {
         CLOCK.set(CLOCK.get() + std::time::Duration::from_millis(16));
         slint::platform::update_timers_and_animations();
@@ -91,7 +93,7 @@ fn out_dir() -> PathBuf {
     }
 }
 
-fn save(window: &MinimalSoftwareWindow, name: &str, width: u32, height: u32) -> Vec<Rgb8Pixel> {
+pub(super) fn save(window: &MinimalSoftwareWindow, name: &str, width: u32, height: u32) -> Vec<Rgb8Pixel> {
     window.set_size(slint::PhysicalSize::new(width, height));
     settle(window, 400);
     let pixels = render(window, width, height);
@@ -130,7 +132,7 @@ fn column_run(pixels: &[Rgb8Pixel], width: u32, x: u32, color: slint::Color) -> 
     best
 }
 
-fn item(id: i64, name: &str, status: Status, total: u64, downloaded: u64) -> Download {
+pub(super) fn item(id: i64, name: &str, status: Status, total: u64, downloaded: u64) -> Download {
     let mut d = Download::new(format!("https://example.com/{name}"), name, id);
     d.id = DownloadId(id);
     d.status = status;
@@ -141,7 +143,12 @@ fn item(id: i64, name: &str, status: Status, total: u64, downloaded: u64) -> Dow
     d
 }
 
-fn show(window: &AppWindow, items: &[(Download, Option<LiveStats>)], decimal: char, units: DurationUnits<'_>) {
+pub(super) fn show(
+    window: &AppWindow,
+    items: &[(Download, Option<LiveStats>)],
+    decimal: char,
+    units: DurationUnits<'_>,
+) {
     let f = Formats {
         decimal,
         bits: false,
@@ -262,6 +269,7 @@ fn renders_the_main_window() {
     render_schedule(&app, &window);
     check_keys(&app, &window);
     render_merging(&app, &window);
+    torrent::render_all(&app, &window);
 }
 
 /// A stream joining its parts at the end: its card shows how far the joining got.
@@ -820,7 +828,7 @@ fn right_click(window: &MinimalSoftwareWindow, x: f32, y: f32) {
 }
 
 /// A left click; the second of two quick clicks at the same place counts as a double click.
-fn click(window: &MinimalSoftwareWindow, x: f32, y: f32, nth: u32) {
+pub(super) fn click(window: &MinimalSoftwareWindow, x: f32, y: f32, nth: u32) {
     use slint::platform::{PointerEventButton, WindowEvent};
     let position = slint::LogicalPosition::new(x, y);
     window.dispatch_event(WindowEvent::PointerMoved { position });
@@ -895,7 +903,7 @@ fn check_dialog_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     settle(window, 50);
 }
 
-fn press(window: &MinimalSoftwareWindow, key: slint::platform::Key) {
+pub(super) fn press(window: &MinimalSoftwareWindow, key: slint::platform::Key) {
     let text: slint::SharedString = key.into();
     window.dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.clone() });
     window.dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
@@ -903,7 +911,7 @@ fn press(window: &MinimalSoftwareWindow, key: slint::platform::Key) {
 }
 
 /// Holds `mods` down while `text` is pressed, as a shortcut like Ctrl+A.
-fn chord(window: &MinimalSoftwareWindow, mods: &[slint::platform::Key], text: &str) {
+pub(super) fn chord(window: &MinimalSoftwareWindow, mods: &[slint::platform::Key], text: &str) {
     use slint::platform::WindowEvent;
     for m in mods {
         window.dispatch_event(WindowEvent::KeyPressed { text: (*m).into() });
