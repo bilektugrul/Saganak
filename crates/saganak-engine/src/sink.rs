@@ -73,6 +73,10 @@ mod positional {
     pub fn write_all_at(file: &File, data: &[u8], position: u64) -> io::Result<()> {
         file.write_all_at(data, position)
     }
+
+    pub fn read_exact_at(file: &File, buf: &mut [u8], position: u64) -> io::Result<()> {
+        file.read_exact_at(buf, position)
+    }
 }
 
 #[cfg(windows)]
@@ -92,7 +96,22 @@ mod positional {
         }
         Ok(())
     }
+
+    pub fn read_exact_at(file: &File, mut buf: &mut [u8], mut position: u64) -> io::Result<()> {
+        while !buf.is_empty() {
+            let n = file.seek_read(buf, position)?;
+            if n == 0 {
+                return Err(io::Error::from(io::ErrorKind::UnexpectedEof));
+            }
+            buf = &mut buf[n..];
+            position += n as u64;
+        }
+        Ok(())
+    }
 }
+
+pub use positional::{read_exact_at, write_all_at};
+pub use sparse::mark as mark_sparse;
 
 /// Windows fills every byte before a far write with zeros unless the file is sparse; on a large file that takes
 /// minutes and can't be stopped. The flag can only be set while the file is still empty.
