@@ -244,10 +244,10 @@ impl DownloadService {
             log,
         });
         let resume = inner.settings().auto_resume;
-        for d in inner.repo.all().into_iter().filter(|d| d.status.is_running()) {
-            inner.repo.update(d.id, |d| {
-                d.status = if resume { Status::Queued } else { Status::Paused }
-            });
+        for id in inner.repo.ids_where(|d| d.status.is_running()) {
+            inner
+                .repo
+                .update(id, |d| d.status = if resume { Status::Queued } else { Status::Paused });
         }
         inner.prune_deleted(now_ms());
         inner.watch_network();
@@ -920,15 +920,14 @@ impl DownloadService {
         tokio::task::spawn_blocking(move || {
             inner
                 .repo
-                .all()
+                .ids_where(|d| d.status == Status::Completed && d.file_ref.is_some())
                 .into_iter()
-                .filter(|d| d.status == Status::Completed)
-                .filter(|d| {
-                    d.file_ref
-                        .as_deref()
-                        .is_some_and(|f| !inner.storage.exists(&d.storage, f))
+                .filter(|id| {
+                    inner
+                        .repo
+                        .with(*id, |d| (d.storage.clone(), d.file_ref.clone()))
+                        .is_some_and(|(storage, file)| file.is_some_and(|f| !inner.storage.exists(&storage, &f)))
                 })
-                .map(|d| d.id)
                 .collect()
         })
         .await
@@ -1497,25 +1496,24 @@ impl Inner {
         }
         let settings = self.settings();
         let max = usize::from(settings.max_concurrent.max(1));
-        let line = |d: &Download| settings.queues.iter().find(|q| d.queue.as_ref() == Some(&q.name));
+        let line = |name: Option<&String>| settings.queues.iter().find(|q| name == Some(&q.name));
         let mut busy: HashMap<Option<String>, usize> = HashMap::new();
-        for id in lock(&self.running).keys() {
-            if let Some(d) = self.repo.get(*id) {
-                *busy.entry(line(&d).map(|q| q.name.clone())).or_default() += 1;
+        let running: Vec<DownloadId> = lock(&self.running).keys().copied().collect();
+        for id in &running {
+            if let Some(name) = self.repo.with(*id, |d| line(d.queue.as_ref()).map(|q| q.name.clone())) {
+                *busy.entry(name).or_default() += 1;
             }
         }
-        let mut queued: Vec<Download> = {
-            let running = lock(&self.running);
-            self.repo
-                .all()
-                .into_iter()
-                .filter(|d| d.status == Status::Queued && !running.contains_key(&d.id))
-                .collect()
-        };
-        queued.sort_by_key(|d| (d.created_at, d.id));
+        let mut queued: Vec<(i64, DownloadId, Option<String>)> = self
+            .repo
+            .ids_where(|d| d.status == Status::Queued && !running.contains(&d.id))
+            .into_iter()
+            .filter_map(|id| self.repo.with(id, |d| (d.created_at, d.id, d.queue.clone())))
+            .collect();
+        queued.sort_unstable_by_key(|(created, id, _)| (*created, *id));
         let mut launched = Vec::new();
-        for d in queued {
-            let queue = line(&d);
+        for (_, id, queue_name) in queued {
+            let queue = line(queue_name.as_ref());
             let limit = queue.map_or(max, |q| usize::from(q.max_concurrent.max(1)));
             if queue.is_some_and(|q| q.paused) {
                 continue;
@@ -1525,7 +1523,7 @@ impl Inner {
                 continue;
             }
             *count += 1;
-            launched.push(self.launch(d.id));
+            launched.push(self.launch(id));
         }
         self.publish_active();
         if !launched.is_empty() && !self.platform.keep_alive() {
@@ -1598,7 +1596,7 @@ impl Inner {
     /// Whether a queued download could still start: one in the main queue or a running named queue.
     fn work_left(&self) -> bool {
         let settings = self.settings();
-        self.repo.all().iter().any(|d| {
+        self.repo.any(|d| {
             d.status == Status::Queued
                 && !settings
                     .queues
@@ -1688,5 +1686,73 @@ impl Inner {
             })
             .cloned()
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use std::path::PathBuf;
+    use std::time::Instant;
+
+    use saganak_domain::queues::Queue;
+
+    use super::*;
+    use crate::ports::{NoNotifier, PathStorage};
+
+    struct Quiet(PathBuf);
+
+    impl Platform for Quiet {
+        fn ffmpeg(&self) -> Option<PathBuf> {
+            None
+        }
+
+        fn cache_dir(&self) -> PathBuf {
+            self.0.clone()
+        }
+
+        fn name(&self) -> &'static str {
+            "Windows"
+        }
+    }
+
+    #[tokio::test]
+    async fn the_queue_reads_ten_thousand_downloads_quickly() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Arc::new(Database::open(dir.path().join("saganak.db")).unwrap());
+        let mut settings = db.values().settings().unwrap();
+        settings.queues.push(Queue {
+            name: "held".into(),
+            paused: true,
+            ..Queue::default()
+        });
+        db.values().save_settings(&settings).unwrap();
+        for i in 0..10_000 {
+            let mut d = Download::new(format!("https://example.com/{i}"), format!("{i}.bin"), i);
+            d.status = Status::Queued;
+            d.queue = Some("held".into());
+            db.downloads().insert(&d).unwrap();
+        }
+        let (_network, rx) = watch::channel(NetworkState {
+            connected: true,
+            unmetered: true,
+            kind: None,
+        });
+        let service = DownloadService::start(ServiceConfig {
+            db,
+            storage: Arc::new(PathStorage::new(dir.path().join("default"))),
+            notifier: Arc::new(NoNotifier),
+            platform: Arc::new(Quiet(dir.path().join("cache"))),
+            network: rx,
+            language: "en".into(),
+        })
+        .unwrap();
+        service.inner.pump_now();
+        let started = Instant::now();
+        service.inner.pump_now();
+        let took = started.elapsed();
+        assert!(lock(&service.inner.running).is_empty());
+        assert!(took < Duration::from_millis(20), "pump_now took {took:?}");
     }
 }

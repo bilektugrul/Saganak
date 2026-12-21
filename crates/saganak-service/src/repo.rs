@@ -76,6 +76,20 @@ impl Repo {
         self.items().values().cloned().collect()
     }
 
+    /// Ids of downloads matching `keep`, in the map's order, without cloning the downloads.
+    pub fn ids_where(&self, keep: impl Fn(&Download) -> bool) -> Vec<DownloadId> {
+        self.items().values().filter(|d| keep(d)).map(|d| d.id).collect()
+    }
+
+    pub fn any(&self, keep: impl Fn(&Download) -> bool) -> bool {
+        self.items().values().any(keep)
+    }
+
+    /// Runs `f` on one download under the lock; for reads that need a few fields.
+    pub fn with<R>(&self, id: DownloadId, f: impl FnOnce(&Download) -> R) -> Option<R> {
+        self.items().get(&id).map(f)
+    }
+
     pub fn insert(&self, downloads: Vec<Download>) -> Vec<Download> {
         let mut saved = Vec::with_capacity(downloads.len());
         let mut items = self.items();
