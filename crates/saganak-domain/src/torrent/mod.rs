@@ -9,6 +9,7 @@ mod meta;
 pub mod names;
 mod path;
 pub mod queue;
+pub mod share;
 pub mod trackers;
 pub mod transition;
 
