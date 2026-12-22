@@ -414,6 +414,11 @@ pub struct Settings {
     pub torrent_max_seeds: u8,
     /// Torrents downloading and shared at once; 0 for no limit.
     pub torrent_max_active: u8,
+    /// Torrents slower than both limits for `torrent_slow_secs` don't count toward the limits above.
+    pub torrent_ignore_slow: bool,
+    pub torrent_slow_down_kib: u32,
+    pub torrent_slow_up_kib: u32,
+    pub torrent_slow_secs: u32,
     /// Read every piece again once a torrent finishes.
     pub torrent_recheck_on_finish: bool,
 }
@@ -540,6 +545,10 @@ impl Default for Settings {
             torrent_seed_in_background: false,
             torrent_max_seeds: 5,
             torrent_max_active: 8,
+            torrent_ignore_slow: true,
+            torrent_slow_down_kib: 2,
+            torrent_slow_up_kib: 2,
+            torrent_slow_secs: 60,
             torrent_recheck_on_finish: false,
         }
     }

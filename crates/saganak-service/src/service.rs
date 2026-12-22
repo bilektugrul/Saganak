@@ -78,7 +78,7 @@ pub(crate) struct Inner {
     pub db: Arc<Database>,
     client: RwLock<HttpClient>,
     pub global_throttle: Arc<Throttle>,
-    running: Mutex<HashMap<DownloadId, Arc<Run>>>,
+    pub(crate) running: Mutex<HashMap<DownloadId, Arc<Run>>>,
     pump_lock: Mutex<()>,
     pub live: watch::Sender<BTreeMap<DownloadId, LiveStats>>,
     active_ids: watch::Sender<BTreeSet<DownloadId>>,

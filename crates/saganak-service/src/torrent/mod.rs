@@ -12,6 +12,7 @@ mod live;
 pub mod machine;
 mod network;
 mod pump;
+mod queue;
 pub(crate) mod run;
 mod seeding;
 mod source;

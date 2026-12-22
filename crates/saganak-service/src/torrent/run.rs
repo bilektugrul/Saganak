@@ -373,6 +373,7 @@ impl Inner {
                 d.file_ref.clone_from(&root);
                 if let Some(t) = d.torrent.as_mut() {
                     t.pause_after_check = false;
+                    t.force_start = false;
                 }
             }
         });
@@ -408,6 +409,13 @@ impl Inner {
             return false;
         };
         let key = progress.key;
+        if run.stop_reason() == Some(StopReason::UserPause) {
+            self.repo.update(run.id, |d| {
+                if let Some(t) = d.torrent.as_mut() {
+                    t.force_start = false;
+                }
+            });
+        }
         if lock(&self.torrent.pause_after_check).contains(&key) {
             self.repo.update(run.id, |d| {
                 d.status = Status::Checking;

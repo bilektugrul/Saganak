@@ -69,8 +69,8 @@ fn start(dir: &Path, change: impl FnOnce(&mut Settings)) -> App {
     App { service, network }
 }
 
-async fn finish(app: &App, swarm: &Swarm, out: &Path) -> DownloadId {
-    let item = AddTorrent {
+fn adding(swarm: &Swarm, out: &Path) -> AddTorrent {
+    AddTorrent {
         source: TorrentSource::File(swarm.content.torrent.clone()),
         priorities: Vec::new(),
         renamed: std::collections::BTreeMap::default(),
@@ -89,8 +89,11 @@ async fn finish(app: &App, swarm: &Swarm, out: &Path) -> DownloadId {
         scheduled_at: None,
         origin: TorrentOrigin::File,
         stop_after: StopCondition::Nothing,
-    };
-    let id = app.service.add_torrent(item).await.unwrap().id;
+    }
+}
+
+async fn finish(app: &App, swarm: &Swarm, out: &Path) -> DownloadId {
+    let id = app.service.add_torrent(adding(swarm, out)).await.unwrap().id;
     // A limit reached at once may already have removed it.
     let finished = async {
         while app.service.download(id).is_some_and(|d| d.finished_at.is_none()) {
@@ -196,6 +199,64 @@ async fn a_no_ends_the_question() {
     app.service.answer_share(&[id], ShareAnswer::Never, false);
     wait_for(&app, id, "declined", |d| stopped(d, SeedStop::Declined)).await;
     assert_eq!(app.service.share_asks(), Vec::new());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_slow_torrent_gives_up_its_place() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = start(dir.path(), |s| {
+        s.torrent_max_downloads = 1;
+        s.torrent_slow_secs = 1;
+        s.torrent_share_after = ShareAfter::Never;
+    });
+    let dead = Swarm::new(&[("dead.bin", 100_000)], 0).await;
+    let alive = Swarm::new(&[("alive.bin", 110_000)], 1).await;
+    let stuck = app
+        .service
+        .add_torrent(adding(&dead, &dir.path().join("a")))
+        .await
+        .unwrap()
+        .id;
+    wait_for(&app, stuck, "started", |d| d.status == Status::Downloading).await;
+    let next = app
+        .service
+        .add_torrent(adding(&alive, &dir.path().join("b")))
+        .await
+        .unwrap()
+        .id;
+    assert_eq!(app.service.download(next).unwrap().status, Status::Queued);
+    wait_for(&app, next, "took the place", |d| d.status == Status::Completed).await;
+    assert_eq!(app.service.download(stuck).unwrap().status, Status::Downloading);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_forced_torrent_ignores_the_limit() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = start(dir.path(), |s| {
+        s.torrent_max_downloads = 1;
+        s.torrent_ignore_slow = false;
+        s.torrent_share_after = ShareAfter::Never;
+    });
+    let dead = Swarm::new(&[("dead.bin", 100_000)], 0).await;
+    let alive = Swarm::new(&[("alive.bin", 110_000)], 1).await;
+    let stuck = app
+        .service
+        .add_torrent(adding(&dead, &dir.path().join("a")))
+        .await
+        .unwrap()
+        .id;
+    wait_for(&app, stuck, "started", |d| d.status == Status::Downloading).await;
+    let next = app
+        .service
+        .add_torrent(adding(&alive, &dir.path().join("b")))
+        .await
+        .unwrap()
+        .id;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert_eq!(app.service.download(next).unwrap().status, Status::Queued);
+    app.service.force_torrents(&[next]);
+    let done = wait_for(&app, next, "forced", |d| d.status == Status::Completed).await;
+    assert!(!done.torrent.unwrap().force_start, "sharing keeps its own limits");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
