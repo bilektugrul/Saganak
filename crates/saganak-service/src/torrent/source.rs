@@ -100,6 +100,11 @@ impl Inner {
                 result,
             });
         }
+        if let Err(reason) = self.torrent_gate() {
+            return Err(TorrentAddError::Lookup(
+                self.log.text(super::gate::wait_key(reason), &[]),
+            ));
+        }
         let engine = self.torrent_engine().clone();
         let lease = engine.lease(LeaseKind::Lookup(request));
         let inner = Arc::clone(self);

@@ -192,6 +192,9 @@ impl Inner {
         let spec = d.torrent.clone().unwrap_or_default();
         let key = hash_key(&spec)?;
         let hex = spec.hash.map_or_else(String::new, |h| h.key());
+        if !self.pass_torrent_gate(&d) {
+            return Ok(());
+        }
         let bytes = self.ensure_metadata(run, &d, &hex).await?;
         let meta = saganak_torrent::meta::read(&bytes, &ReadLimits::default())
             .map_err(|e| DownloadError::Torrent(e.to_string()))?;
@@ -225,9 +228,6 @@ impl Inner {
                     t.wait = None;
                 }
             });
-        }
-        if !self.pass_torrent_gate(&d) {
-            return Ok(());
         }
         let engine = self.torrent_engine().clone();
         let relayed = self.relayed_bytes(&d, key, &bytes, &meta, &spec).await;
