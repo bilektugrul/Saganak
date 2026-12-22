@@ -12,6 +12,7 @@ pub mod queue;
 pub mod share;
 pub mod trackers;
 pub mod transition;
+pub mod upload_cap;
 
 use serde::{Deserialize, Serialize};
 
