@@ -9,6 +9,7 @@ mod hub;
 mod lifecycle;
 mod live;
 pub mod machine;
+mod network;
 mod pump;
 pub(crate) mod run;
 mod source;

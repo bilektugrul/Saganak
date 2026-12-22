@@ -173,6 +173,7 @@ impl Inner {
             announce_changes(Arc::downgrade(self));
             save_counters(Arc::downgrade(self));
             super::disk::watch_disks(Arc::downgrade(self));
+            super::network::watch_network(Arc::downgrade(self), self.network.clone());
             engine
         })
     }
