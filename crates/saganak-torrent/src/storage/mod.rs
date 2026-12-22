@@ -33,5 +33,7 @@ pub struct TorrentPlacement {
     pub files: Arc<Mutex<TorrentFiles>>,
     pub parts: Parts,
     pub part_ext: bool,
+    /// The user let files from before the download be used; they are written in place.
+    pub use_existing: bool,
     pub preallocate: bool,
 }

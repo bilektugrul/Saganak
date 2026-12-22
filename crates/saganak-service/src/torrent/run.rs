@@ -210,6 +210,7 @@ impl Inner {
                 files: placing.files,
                 parts: Parts::new(self.torrent_parts_dir(&saganak_torrent::bitv::hex(&key))),
                 part_ext: settings.torrent_part_extension,
+                use_existing: spec.use_existing,
                 preallocate: settings.torrent_preallocate,
             },
             wanted: placing.wanted,

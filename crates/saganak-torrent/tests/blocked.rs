@@ -45,6 +45,7 @@ async fn finishes_from_mapped_peer(block_local: bool) -> bool {
             files: Arc::new(Mutex::new(TorrentFiles::default())),
             parts: Parts::new(root.path().join(".parts")),
             part_ext: false,
+            use_existing: false,
             preallocate: false,
         },
         wanted,

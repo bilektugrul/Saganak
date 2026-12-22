@@ -204,6 +204,28 @@ impl Inner {
     }
 }
 
+impl crate::DownloadService {
+    /// The torrents' files on disk that deleting leaves, because Sağanak didn't create them.
+    pub fn torrent_files_spared(&self, ids: &[saganak_domain::download::DownloadId]) -> Vec<String> {
+        let mut spared = Vec::new();
+        for d in ids.iter().filter_map(|id| self.inner.repo.get(*id)) {
+            let Some((dir, paths)) = self.inner.torrent_paths(&d) else {
+                continue;
+            };
+            let receipts = self.inner.db.torrents().receipts(d.id).unwrap_or_default();
+            let ours: std::collections::HashSet<u32> = receipts.iter().map(|r| r.index).collect();
+            let files = (0u32..).zip(&paths).filter(|(i, _)| !ours.contains(i));
+            spared.extend(
+                files
+                    .filter_map(|(_, p)| p.as_ref())
+                    .filter(|p| full_path(&dir, p).is_file())
+                    .map(|p| p.as_str().to_owned()),
+            );
+        }
+        spared
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

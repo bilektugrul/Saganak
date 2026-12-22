@@ -25,6 +25,7 @@ fn spec(swarm: &Swarm, root: &std::path::Path, paused: bool) -> AddSpec {
             files: Arc::new(Mutex::new(TorrentFiles::default())),
             parts: Parts::new(root.join(".parts")),
             part_ext: false,
+            use_existing: false,
             preallocate: false,
         },
         wanted,

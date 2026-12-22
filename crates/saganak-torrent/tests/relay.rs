@@ -67,6 +67,7 @@ async fn trackers_are_reached_through_the_relay() {
             files: Arc::new(Mutex::new(TorrentFiles::default())),
             parts: Parts::new(root.path().join(".parts")),
             part_ext: false,
+            use_existing: false,
             preallocate: false,
         },
         wanted,

@@ -146,14 +146,16 @@ impl SaganakStorage {
                 .reopen_file(&self.key, &self.placement, Self::index(file_id))?;
             finished = false;
         }
-        let path = if self.placement.part_ext && !finished {
-            super::part_name(path)
-        } else {
-            path.clone()
-        };
         let mode = if finished { OpenMode::Read } else { OpenMode::Create };
         self.registry.handles.get((self.key, file_id, !finished), || {
             let backend = self.placement.backend.as_ref();
+            let path = if finished || !self.placement.part_ext {
+                path.clone()
+            } else if self.placement.use_existing {
+                super::current_name(path, FileDone::NotDone, true, backend)
+            } else {
+                super::part_name(path)
+            };
             let created = !backend.exists(&path);
             let file = backend.open(&path, mode)?;
             if created {

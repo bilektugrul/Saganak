@@ -23,6 +23,7 @@ fn placement(root: &std::path::Path, parts: &std::path::Path, names: &[&str], pa
         files: Arc::new(Mutex::new(TorrentFiles::default())),
         parts: Parts::new(parts),
         part_ext,
+        use_existing: false,
         preallocate: false,
     }
 }
