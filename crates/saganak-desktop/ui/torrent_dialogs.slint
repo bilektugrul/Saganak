@@ -1,5 +1,7 @@
 import { Theme, Type } from "theme.slint";
 import { DialogFrame, Button, ButtonKind, CheckRow, KeyFocus, StateLayer, TextField } from "components.slint";
+import { ScrollView } from "std-widgets.slint";
+import { ShareLimitFields, TorrentTabsState } from "torrent_tabs.slint";
 
 export global ShareAskState {
     in-out property <bool> open;
@@ -116,7 +118,7 @@ export component ShareAskDialog inherits DialogFrame {
 
 /// The dialogs of a torrent's Trackers and Peers tabs.
 export global TorrentDialogState {
-    // 0 none, 1 edit trackers, 2 add trackers, 3 add peers, 4 remove a tracker, 5 ban a peer.
+    // 0 none, 1 edit trackers, 2 add trackers, 3 add peers, 4 remove a tracker, 5 ban a peer, 6 check files again.
     in-out property <int> kind;
     in-out property <string> text;
     /// The tracker or peer it is about.
@@ -145,7 +147,7 @@ export component TorrentDialog inherits DialogFrame {
             spacing: 12px;
             Text {
                 text: root.kind == 1 ? @tr("Edit trackers") : root.kind == 2 ? @tr("Add trackers") : root.kind == 3 ? @tr("Add peers")
-                    : root.kind == 4 ? @tr("Remove this tracker?") : @tr("Ban this peer?");
+                    : root.kind == 4 ? @tr("Remove this tracker?") : root.kind == 5 ? @tr("Ban this peer?") : @tr("Check the files again?");
                 color: Theme.on-surface;
                 font-size: 24px;
                 wrap: word-wrap;
@@ -156,6 +158,7 @@ export component TorrentDialog inherits DialogFrame {
                     : root.kind == 2 ? @tr("One address per line. They are added as tiers of their own.")
                     : root.kind == 3 ? @tr("One IP address and port per line, such as 203.0.113.5:6881.")
                     : root.kind == 4 ? @tr("The torrent no longer asks it for peers. You can add it again later.")
+                    : root.kind == 6 ? @tr("Every file is read again, and parts that are damaged or missing are downloaded once more. That can take a while.")
                     : @tr("Sağanak never connects to this address again, for any torrent. You can lift the ban in the BitTorrent settings.");
                 color: Theme.on-surface-variant;
                 font-size: Type.body-medium;
@@ -175,9 +178,42 @@ export component TorrentDialog inherits DialogFrame {
                 Button { text: @tr("Cancel"); clicked => { TorrentDialogState.kind = 0; } }
                 Button {
                     kind: ButtonKind.filled;
-                    text: root.kind == 4 ? @tr("Remove") : root.kind == 5 ? @tr("Ban") : root.kind == 1 ? @tr("Apply") : @tr("Add");
+                    text: root.kind == 4 ? @tr("Remove") : root.kind == 5 ? @tr("Ban") : root.kind == 6 ? @tr("Check") : root.kind == 1 ? @tr("Apply") : @tr("Add");
                     clicked => { TorrentDialogState.apply(); }
                 }
+            }
+        }
+    }
+}
+
+export component TorrentLimitsDialog inherits DialogFrame {
+    function close() {
+        TorrentTabsState.dialog = false;
+        TorrentTabsState.dialog-closed();
+    }
+    cancel => { root.close(); }
+    Rectangle {
+        width: min(parent.width - 48px, 560px);
+        height: min(parent.height - 48px, inner.preferred-height);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: 28px;
+        background: Theme.surface-container;
+        TouchArea { }
+        inner := VerticalLayout {
+            padding: 24px;
+            spacing: 16px;
+            Text { text: TorrentTabsState.dialog-title; color: Theme.on-surface; font-size: 24px; overflow: elide; }
+            scroll := ScrollView {
+                preferred-height: fields.preferred-height;
+                min-height: 80px;
+                content-width: self.visible-width;
+                content-height: fields.preferred-height;
+                fields := ShareLimitFields { width: scroll.visible-width; }
+            }
+            HorizontalLayout {
+                alignment: end;
+                Button { text: @tr("Close"); clicked => { root.close(); } }
             }
         }
     }

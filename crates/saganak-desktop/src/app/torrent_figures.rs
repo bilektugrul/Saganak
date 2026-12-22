@@ -36,6 +36,7 @@ mod ask {
     pub const ADD_PEERS: i32 = 3;
     pub const REMOVE_TRACKER: i32 = 4;
     pub const BAN_PEER: i32 = 5;
+    pub const CHECK_AGAIN: i32 = 6;
 }
 
 pub enum Figures {
@@ -55,6 +56,15 @@ pub struct Asking {
     peers: Vec<String>,
     /// What the open dialog is about.
     target: String,
+    /// The torrents it is about when it was opened from the list.
+    pub(super) ids: Vec<DownloadId>,
+}
+
+impl Asking {
+    pub(super) fn refill(&mut self) {
+        self.filled = false;
+        self.at = None;
+    }
 }
 
 /// The last speeds of each running torrent, down and up.
@@ -416,6 +426,13 @@ impl Presenter {
         st.set_kind(kind);
     }
 
+    pub(super) fn open_recheck_dialog(&self, names: &str) {
+        self.open_torrent_dialog(ask::CHECK_AGAIN, "", "");
+        if let Some(w) = self.window() {
+            w.global::<TorrentDialogState>().set_detail(names.into());
+        }
+    }
+
     pub(super) fn torrent_edit_trackers(&self) {
         let Some(id) = self.selected() else { return };
         if let Ok(text) = self.service.tracker_text(id) {
@@ -457,10 +474,13 @@ impl Presenter {
     }
 
     pub(super) fn torrent_dialog_apply(&self) {
-        let (Some(id), Some(w)) = (self.selected(), self.window()) else {
-            return;
-        };
+        let Some(w) = self.window() else { return };
         let st = w.global::<TorrentDialogState>();
+        if st.get_kind() == ask::CHECK_AGAIN {
+            self.recheck_asked();
+            return;
+        }
+        let Some(id) = self.selected() else { return };
         let target = self.tabs.borrow().asking.target.clone();
         let text = st.get_text().to_string();
         let list = |id| self.service.tracker_text(id).unwrap_or_default();
@@ -532,20 +552,17 @@ impl Presenter {
     }
 
     pub(super) fn torrent_choice_picked(&self, index: i32) {
-        let Some(id) = self.selected() else { return };
         let choice = match index {
             0 => ShareChoice::Global,
             1 => ShareChoice::Unlimited,
             _ => return,
         };
-        self.service.set_share(&[id], choice);
+        self.service.set_share(&self.limited_torrents(), choice);
         self.ask_figures_again();
     }
 
     pub(super) fn torrent_apply_share(&self) {
-        let (Some(id), Some(w)) = (self.selected(), self.window()) else {
-            return;
-        };
+        let Some(w) = self.window() else { return };
         let st = w.global::<TorrentTabsState>();
         let action = usize::try_from(st.get_limit_action()).ok().and_then(|i| ACTIONS.get(i));
         let limits = ShareLimits {
@@ -556,30 +573,31 @@ impl Presenter {
             action: action.copied().unwrap_or_default(),
             match_all: st.get_limit_all(),
         };
-        self.service.set_share(&[id], ShareChoice::Own(limits));
+        self.service
+            .set_share(&self.limited_torrents(), ShareChoice::Own(limits));
         self.ask_figures_again();
     }
 
     pub(super) fn torrent_stop_picked(&self, on: bool) {
-        let Some(id) = self.selected() else { return };
         let stop = if on {
             StopCondition::Checked
         } else {
             StopCondition::Nothing
         };
-        self.service.set_stop_condition(id, stop);
+        for id in self.limited_torrents() {
+            self.service.set_stop_condition(id, stop);
+        }
     }
 
     pub(super) fn torrent_apply_limits(&self) {
-        let (Some(id), Some(w)) = (self.selected(), self.window()) else {
-            return;
-        };
+        let Some(w) = self.window() else { return };
         let st = w.global::<TorrentTabsState>();
         let bytes = |text: &str| number(text).map_or(0, |kib| u64::from(kib) * 1024);
         let peers = number(&st.get_max_peers()).map_or(0, |n| u16::try_from(n).unwrap_or(u16::MAX));
-        self.service
-            .set_torrent_limits(id, bytes(&st.get_max_down()), bytes(&st.get_max_up()), peers);
-        w.window().request_redraw();
+        let (down, up) = (bytes(&st.get_max_down()), bytes(&st.get_max_up()));
+        for id in self.limited_torrents() {
+            self.service.set_torrent_limits(id, down, up, peers);
+        }
     }
 }
 
@@ -612,7 +630,7 @@ fn clear(w: &AppWindow) {
 }
 
 /// Puts the torrent's own choices into the fields once, so typing isn't overwritten later.
-fn fill_choices(w: &AppWindow, d: &Download, decimal: char) {
+pub(super) fn fill_choices(w: &AppWindow, d: &Download, decimal: char) {
     let Some(spec) = &d.torrent else { return };
     let st = w.global::<TorrentTabsState>();
     let (index, limits) = match spec.share {

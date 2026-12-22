@@ -17,7 +17,7 @@ export { MiniWindow } from "mini.slint";
 export { TrayIcon, TrayEntry } from "tray.slint";
 import { DiagnoseDialog, DiagnoseState, DiagnoseStep } from "diagnose.slint";
 import { ExtensionOffer, ExtensionState, OfferRow } from "extension_offer.slint";
-import { ShareAskDialog, ShareAskState, TorrentDialog, TorrentDialogState } from "torrent_dialogs.slint";
+import { ShareAskDialog, ShareAskState, TorrentDialog, TorrentDialogState, TorrentLimitsDialog } from "torrent_dialogs.slint";
 import { TorrentTabsState, TrackerItem, PeerItem, SourceState } from "torrent_tabs.slint";
 
 export { DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, ShareAskState, TorrentDialogState, TorrentTabsState, TrackerItem, PeerItem, SourceState, Theme, Icons, Labels, DownloadRow, AddState, Pick, TorrentAddState, TorrentFileRow, TorrentDetailState, ListRow, ListNav, DetailState, PartRow, SourceRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, SettingsState, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState, CollectedLink }
@@ -290,6 +290,8 @@ export component AppWindow inherits Window {
     // Dialogs: the downloads they act on are kept by the presenter.
     in-out property <int> delete-count;
     in-out property <int> delete-mode;
+    /// Files of the torrents to delete that stay.
+    in property <string> delete-spared;
     in-out property <int> restart-count;
     in property <string> restart-lost;
     in-out property <bool> pause-confirm;
@@ -377,6 +379,10 @@ export component AppWindow inherits Window {
                 if (e.modifiers.shift && k == "r") { root.window-key("resume-all"); return accept; }
             }
             if (root.section != 0) { return reject; }
+            if (e.modifiers.alt && !e.modifiers.control && (e.text == Key.UpArrow || e.text == Key.DownArrow)) {
+                root.list-key(e.text == Key.UpArrow ? "order-up" : "order-down");
+                return accept;
+            }
             if (e.text == Key.UpArrow || e.text == Key.DownArrow) {
                 pane.focus-list();
                 root.list-step(e.text == Key.UpArrow ? 0 : 1, 1, e.modifiers.shift, e.modifiers.control);
@@ -587,6 +593,7 @@ export component AppWindow inherits Window {
     if ExtensionState.open: ExtensionOffer { }
     if ShareAskState.open && !root.adding: ShareAskDialog { }
     if TorrentDialogState.kind != 0: TorrentDialog { }
+    if TorrentTabsState.dialog: TorrentLimitsDialog { }
 
     if root.adding: AddDialog { }
 
@@ -703,6 +710,12 @@ export component AppWindow inherits Window {
                     Text { text: choice.description; color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
                 }
             }
+        }
+        if root.delete-spared != "" && root.delete-mode != 0: Text {
+            text: @tr("These were there before Sağanak, so they won't be deleted:") + "\n" + root.delete-spared;
+            wrap: word-wrap;
+            color: Theme.on-surface-variant;
+            font-size: Type.body-small;
         }
         if root.delete-keeps && root.delete-mode != 2: Text {
             text: @tr("Deleted records stay in Deleted, where you can restore them.");

@@ -2,9 +2,21 @@
 
 use saganak_domain::download::{DownloadId, Status};
 use saganak_domain::settings::DeleteMode;
+use saganak_service::Move;
 
 use super::{Presenter, StatusFilter, later, ui_id};
 use crate::platform::{open_file, show_in_folder};
+
+/// Where a "Move in the queue" entry or shortcut puts the waiting downloads.
+pub fn move_of(action: &str) -> Option<Move> {
+    match action {
+        "order-top" => Some(Move::Top),
+        "order-up" => Some(Move::Up),
+        "order-down" => Some(Move::Down),
+        "order-bottom" => Some(Move::Bottom),
+        _ => None,
+    }
+}
 
 /// The interface sizes, smallest first; matches the settings page.
 pub const SCALES: [u16; 6] = [80, 90, 100, 110, 125, 150];
@@ -91,6 +103,11 @@ impl Presenter {
                     self.ask_purge(targets);
                 } else {
                     self.ask_delete(targets);
+                }
+            }
+            _ if !deleted => {
+                if let Some(to) = move_of(action) {
+                    self.service.move_in_queue(&targets, to);
                 }
             }
             _ => {}

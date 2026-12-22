@@ -4927,83 +4927,83 @@ msgctxt "SharingTab"
 msgid "Not shared"
 msgstr "Paylaşılmıyor"
 
-msgctxt "SharingTab"
+msgctxt "ShareLimitFields"
 msgid "How long to share"
 msgstr "Ne kadar paylaşılsın"
 
-msgctxt "SharingTab"
+msgctxt "ShareLimitFields"
 msgid "As in settings"
 msgstr "Ayarlardaki gibi"
 
-msgctxt "SharingTab"
+msgctxt "ShareLimitFields"
 msgid "Always"
 msgstr "Her zaman"
 
-msgctxt "SharingTab"
+msgctxt "ShareLimitFields"
 msgid "Own limits"
 msgstr "Kendi sınırları"
 
-msgctxt "SharingTab"
+msgctxt "ShareLimitFields"
 msgid "Ratio"
 msgstr "Oran"
 
-msgctxt "SharingTab"
+msgctxt "ShareLimitFields"
 msgid "Minutes"
 msgstr "Dakika"
 
-msgctxt "SharingTab"
+msgctxt "ShareLimitFields"
 msgid "Minutes without upload"
 msgstr "Yüklemesiz dakika"
 
-msgctxt "SharingTab"
+msgctxt "ShareLimitFields"
 msgid "Other seeds"
 msgstr "Diğer kaynaklar"
 
-msgctxt "SharingTab"
+msgctxt "ShareLimitFields"
 msgid "Only when all of them are reached"
 msgstr "Yalnızca hepsine ulaşılınca"
 
-msgctxt "SharingTab"
+msgctxt "ShareLimitFields"
 msgid "Then"
 msgstr "Sonra"
 
-msgctxt "SharingTab"
+msgctxt "ShareLimitFields"
 msgid "Stop sharing"
 msgstr "Paylaşımı durdur"
 
-msgctxt "SharingTab"
+msgctxt "ShareLimitFields"
 msgid "Remove from the list"
 msgstr "Listeden kaldır"
 
-msgctxt "SharingTab"
+msgctxt "ShareLimitFields"
 msgid "Remove with its files"
 msgstr "Dosyalarıyla kaldır"
 
-msgctxt "SharingTab"
+msgctxt "ShareLimitFields"
 msgid "Apply"
 msgstr "Uygula"
 
-msgctxt "SharingTab"
+msgctxt "ShareLimitFields"
 msgid "Limits of this torrent"
 msgstr "Bu torrentin sınırları"
 
-msgctxt "SharingTab"
+msgctxt "ShareLimitFields"
 msgid "Download (KB/s)"
 msgstr "İndirme (KB/s)"
 
-msgctxt "SharingTab"
+msgctxt "ShareLimitFields"
 msgid "Upload (KB/s)"
 msgstr "Yükleme (KB/s)"
 
-msgctxt "SharingTab"
+msgctxt "ShareLimitFields"
 msgid "Peers"
 msgstr "Eşler"
 
-msgctxt "SharingTab"
+msgctxt "ShareLimitFields"
 msgid "Empty follows the settings."
 msgstr "Boş bırakılırsa ayarlar geçerlidir."
 
-msgctxt "SharingTab"
+msgctxt "ShareLimitFields"
 msgid "Pause it once its files are checked"
 msgstr "Dosyaları denetlenince duraklat"
 
@@ -5086,3 +5086,95 @@ msgstr "Uygula"
 msgctxt "TorrentDialog"
 msgid "Add"
 msgstr "Ekle"
+
+msgctxt "DownloadsPane"
+msgid "Torrent…"
+msgstr "Torrent…"
+
+msgctxt "DownloadsPane"
+msgid "Copy…"
+msgstr "Kopyala…"
+
+msgctxt "DownloadsPane"
+msgid "Move in the queue…"
+msgstr "Sırada taşı…"
+
+msgctxt "DownloadsPane"
+msgid "Start past the limits"
+msgstr "Sınırlara takılmadan başlat"
+
+msgctxt "DownloadsPane"
+msgid "Ask trackers now"
+msgstr "İzleyicilere şimdi sor"
+
+msgctxt "DownloadsPane"
+msgid "Check files again…"
+msgstr "Dosyaları yeniden denetle…"
+
+msgctxt "DownloadsPane"
+msgid "Sharing and speed limits…"
+msgstr "Paylaşım ve hız sınırları…"
+
+msgctxt "DownloadsPane"
+msgid "Save .torrent file…"
+msgstr ".torrent dosyasını kaydet…"
+
+msgctxt "DownloadsPane"
+msgid "Save it with its trackers…"
+msgstr "İzleyicileriyle kaydet…"
+
+msgctxt "DownloadsPane"
+msgid "Magnet link"
+msgstr "Magnet bağlantısı"
+
+msgctxt "DownloadsPane"
+msgid "Magnet link with trackers (private keys too)"
+msgstr "İzleyicili magnet (özel anahtarlar dahil)"
+
+msgctxt "DownloadsPane"
+msgid "Info hash v1"
+msgstr "Bilgi özeti v1"
+
+msgctxt "DownloadsPane"
+msgid "Info hash v2"
+msgstr "Bilgi özeti v2"
+
+msgctxt "DownloadsPane"
+msgid "Comment"
+msgstr "Yorum"
+
+msgctxt "DownloadsPane"
+msgid "To the top"
+msgstr "En üste"
+
+msgctxt "DownloadsPane"
+msgid "Up"
+msgstr "Yukarı"
+
+msgctxt "DownloadsPane"
+msgid "Down"
+msgstr "Aşağı"
+
+msgctxt "DownloadsPane"
+msgid "To the bottom"
+msgstr "En alta"
+
+msgctxt "AppWindow"
+msgid "These were there before Sağanak, so they won't be deleted:"
+msgstr "Bunlar Sağanak'tan önce vardı, bu yüzden silinmeyecek:"
+
+msgctxt "TorrentDialog"
+msgid "Check the files again?"
+msgstr "Dosyalar yeniden denetlensin mi?"
+
+msgctxt "TorrentDialog"
+msgid "Check"
+msgstr "Denetle"
+
+msgctxt "TorrentDialog"
+msgid "Every file is read again, and parts that are damaged or missing are downloaded once more. That can take a while."
+msgstr "Bütün dosyalar yeniden okunur; bozuk ya da eksik parçalar bir daha indirilir. Bu biraz sürebilir."
+
+msgctxt "TorrentLimitsDialog"
+msgid "Close"
+msgstr "Kapat"

@@ -982,6 +982,15 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     calls.borrow_mut().clear();
     app.set_section(0);
     settle(window, 50);
+    app.invoke_restore_focus();
+    let moves = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let log = Rc::clone(&moves);
+    app.on_list_key(move |a| log.borrow_mut().push(a.into()));
+    chord(window, &[Key::Alt], &slint::SharedString::from(Key::UpArrow));
+    chord(window, &[Key::Alt], &slint::SharedString::from(Key::DownArrow));
+    assert_eq!(*moves.borrow(), ["order-up", "order-down"]);
+    let log = Rc::clone(&calls);
+    app.on_list_key(move |a| log.borrow_mut().push(if a == "delete" { "delete" } else { "other" }));
     check_list_input(app, window);
     check_layouts(app, window);
     settle(window, 50);

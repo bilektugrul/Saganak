@@ -77,6 +77,10 @@ export global TorrentTabsState {
     callback apply-share();
     callback stop-picked(bool);
     callback apply-limits();
+    /// The same limits in a dialog, for the torrents chosen in the list.
+    in-out property <bool> dialog;
+    in property <string> dialog-title;
+    callback dialog-closed();
 
     in property <string> down-path;
     in property <string> up-path;
@@ -327,20 +331,9 @@ component Head inherits Text {
     font-weight: Type.medium;
 }
 
-export component SharingTab inherits VerticalLayout {
+/// How long to share and the own speed limits, for the open torrent or those chosen in the list.
+export component ShareLimitFields inherits VerticalLayout {
     spacing: 12px;
-    Section {
-        height: facts.preferred-height;
-        facts := VerticalLayout {
-            padding-top: 8px;
-            padding-bottom: 8px;
-            InfoRow { label: @tr("Uploaded"); value: TorrentTabsState.uploaded; }
-            InfoRow { label: @tr("Share ratio"); value: TorrentTabsState.ratio; }
-            InfoRow { label: @tr("Shared for"); value: TorrentTabsState.seeding-time; }
-            if TorrentTabsState.time-left != "": InfoRow { label: @tr("Time until the limit"); value: TorrentTabsState.time-left; }
-            if TorrentTabsState.stopped != "": InfoRow { label: @tr("Not shared"); value: TorrentTabsState.stopped; }
-        }
-    }
     Section {
         background: Theme.surface-container-high;
         height: limits.preferred-height;
@@ -403,6 +396,23 @@ export component SharingTab inherits VerticalLayout {
             }
         }
     }
+}
+
+export component SharingTab inherits VerticalLayout {
+    spacing: 12px;
+    Section {
+        height: facts.preferred-height;
+        facts := VerticalLayout {
+            padding-top: 8px;
+            padding-bottom: 8px;
+            InfoRow { label: @tr("Uploaded"); value: TorrentTabsState.uploaded; }
+            InfoRow { label: @tr("Share ratio"); value: TorrentTabsState.ratio; }
+            InfoRow { label: @tr("Shared for"); value: TorrentTabsState.seeding-time; }
+            if TorrentTabsState.time-left != "": InfoRow { label: @tr("Time until the limit"); value: TorrentTabsState.time-left; }
+            if TorrentTabsState.stopped != "": InfoRow { label: @tr("Not shared"); value: TorrentTabsState.stopped; }
+        }
+    }
+    ShareLimitFields { }
 }
 
 component SpeedLine inherits Path {

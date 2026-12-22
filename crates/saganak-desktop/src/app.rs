@@ -48,6 +48,8 @@ mod torrent_figures;
 mod torrent_files;
 #[cfg(feature = "torrent")]
 mod torrent_live;
+#[cfg(feature = "torrent")]
+mod torrent_menu;
 pub mod torrent_settings;
 #[cfg(feature = "torrent")]
 mod torrent_tabs;
@@ -766,6 +768,8 @@ impl Presenter {
         };
         w.set_delete_keeps(self.settings.borrow().keep_deleted);
         w.invoke_open_delete(i32::try_from(ids.len()).unwrap_or(i32::MAX), mode);
+        #[cfg(feature = "torrent")]
+        self.show_spared_files(&ids);
         self.state.borrow_mut().pending = ids;
     }
 
@@ -985,10 +989,21 @@ impl Presenter {
             "select" => self.toggle(id),
             "delete" => self.ask_delete(vec![id]),
             other => {
-                if let Some(q) = other.strip_prefix("queue:").and_then(|q| q.parse().ok()) {
-                    self.move_to_queue(&[id], q);
-                }
+                self.common_action(&[id], other);
             }
+        }
+    }
+
+    /// Menu entries that mean the same for one download and for the chosen ones.
+    fn common_action(self: &Rc<Self>, ids: &[DownloadId], action: &str) {
+        if let Some(q) = action.strip_prefix("queue:").and_then(|q| q.parse().ok()) {
+            self.move_to_queue(ids, q);
+        } else if let Some(to) = shortcuts::move_of(action) {
+            self.service.move_in_queue(ids, to);
+        }
+        #[cfg(feature = "torrent")]
+        if let Some(action) = action.strip_prefix("t-") {
+            self.torrent_menu(ids, action);
         }
     }
 
@@ -1119,9 +1134,7 @@ impl Presenter {
                 }
                 "purge" => p.ask_purge(ids),
                 other => {
-                    if let Some(q) = other.strip_prefix("queue:").and_then(|q| q.parse().ok()) {
-                        p.move_to_queue(&ids, q);
-                    }
+                    p.common_action(&ids, other);
                 }
             }
         });
@@ -1292,6 +1305,7 @@ impl Presenter {
         bind!(t, on, on_apply_share, |p| p.torrent_apply_share());
         bind!(t, on, on_stop_picked, |p, v: bool| p.torrent_stop_picked(v));
         bind!(t, on, on_apply_limits, |p| p.torrent_apply_limits());
+        bind!(t, on, on_dialog_closed, |p| p.close_torrent_limits());
         let t = w.global::<crate::TorrentDialogState>();
         bind!(t, on, on_apply, |p| p.torrent_dialog_apply());
     }

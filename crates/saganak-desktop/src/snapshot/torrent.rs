@@ -106,7 +106,7 @@ fn render_files_tab(app: &AppWindow, window: &MinimalSoftwareWindow) {
 
 #[cfg(feature = "torrent")]
 fn render_figure_tabs(app: &AppWindow, window: &MinimalSoftwareWindow) {
-    use crate::{PeerItem, SourceState, TorrentDialogState, TorrentTabsState, TrackerItem};
+    use crate::{PeerItem, SourceState, TorrentTabsState, TrackerItem};
 
     let t = crate::TorrentDetailState::get(app);
     let st = TorrentTabsState::get(app);
@@ -197,7 +197,15 @@ fn render_figure_tabs(app: &AppWindow, window: &MinimalSoftwareWindow) {
     st.set_speed_top("En yüksek 6.0 MB/s".into());
     t.set_tab(6);
     save(window, "detail-torrent-speed.png", 1180, 800);
+    render_dialogs(app, window);
+    render_menu(app, window);
+}
 
+#[cfg(feature = "torrent")]
+fn render_dialogs(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    use crate::{TorrentDialogState, TorrentTabsState};
+
+    let st = TorrentTabsState::get(app);
     let dialog = TorrentDialogState::get(app);
     dialog.set_text("https://tracker.example.org/0123456789abcdef0123/announce".into());
     dialog.set_kind(1);
@@ -207,6 +215,43 @@ fn render_figure_tabs(app: &AppWindow, window: &MinimalSoftwareWindow) {
     save(window, "torrent-dialog-ban.png", 1180, 800);
     super::press(window, slint::platform::Key::Escape);
     assert_eq!(dialog.get_kind(), 0, "Esc closes it");
+    dialog.set_detail("Open Movie Pack\nSintel".into());
+    dialog.set_kind(6);
+    save(window, "torrent-dialog-recheck.png", 1180, 800);
+    dialog.set_kind(0);
+    st.set_dialog_title("Open Movie Pack".into());
+    st.set_dialog(true);
+    save(window, "torrent-dialog-limits.png", 1180, 1000);
+    save(window, "torrent-dialog-limits-low.png", 1180, 560);
+    super::press(window, slint::platform::Key::Escape);
+    assert!(!st.get_dialog(), "Esc closes the limits");
+    app.set_delete_spared("Open Movie Pack/Sintel 2160p.mkv".into());
+    app.invoke_open_delete(1, 1);
+    save(window, "torrent-dialog-delete.png", 1180, 800);
+    app.set_delete_count(0);
+    app.set_delete_spared("".into());
+}
+
+#[cfg(feature = "torrent")]
+fn render_menu(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    use slint::platform::Key;
+
+    let picked = std::rc::Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let log = std::rc::Rc::clone(&picked);
+    app.on_row_menu(move |_, action| log.borrow_mut().push(action.into()));
+    window.set_size(slint::PhysicalSize::new(1180, 800));
+    settle(window, 50);
+    super::right_click(window, 300.0, 250.0);
+    save(window, "menu-torrent.png", 1180, 800);
+    // The fourth entry opens the torrent's own menu.
+    super::click(window, 340.0, 250.0 + 8.0 + 48.0 * 3.0 + 24.0, 1);
+    settle(window, 50);
+    save(window, "menu-torrent-more.png", 1180, 800);
+    super::click(window, 340.0, 250.0 + 8.0 + 24.0, 1);
+    settle(window, 50);
+    assert_eq!(*picked.borrow(), ["t-force"]);
+    super::press(window, Key::Escape);
+    app.on_row_menu(|_, _| {});
 }
 
 /// The middle of the first file row, found by clicking down the pane.
