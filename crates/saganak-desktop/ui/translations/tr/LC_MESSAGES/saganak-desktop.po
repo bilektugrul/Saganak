@@ -4645,3 +4645,24 @@ msgctxt "AddDialog"
 msgid "Recent folders"
 msgstr "Son klasörler"
 
+msgctxt "SourceLine"
+msgid "{n} connection"
+msgid_plural "{n} connections"
+msgstr[0] "{n} bağlantı"
+msgstr[1] "{n} bağlantı"
+
+msgctxt "SourceLine"
+msgid "Not used for now"
+msgstr "Şimdilik kullanılmıyor"
+
+msgctxt "SourceLine"
+msgid "Waiting"
+msgstr "Bekliyor"
+
+msgctxt "SourceLine"
+msgid "allows at most {}"
+msgstr "en fazla {} izin veriyor"
+
+msgctxt "PartsCard"
+msgid "Sources"
+msgstr "Kaynaklar"

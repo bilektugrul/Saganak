@@ -1489,6 +1489,7 @@ fn render_stream_connections(app: &AppWindow, window: &MinimalSoftwareWindow, f:
         error: None,
         retry_at: None,
         worker: None,
+        source: None,
     };
     let threads = vec![
         track(1_310 << 20, 820 << 20),
@@ -1565,6 +1566,45 @@ fn render_stream_connections(app: &AppWindow, window: &MinimalSoftwareWindow, f:
     save(window, "details-stream-connections.png", 1180, 1500);
 }
 
+fn render_sources(
+    app: &AppWindow,
+    window: &MinimalSoftwareWindow,
+    running: &Download,
+    live: &LiveStats,
+    f: &Formats<'_>,
+) {
+    let source = |host: &str, speed: u64, connections| saganak_service::SourceStats {
+        host: host.to_owned(),
+        speed,
+        connections,
+        downloaded: 400 << 20,
+        ..saganak_service::SourceStats::default()
+    };
+    let several = LiveStats {
+        sources: vec![
+            saganak_service::SourceStats {
+                limit: Some(2),
+                ..source("releases.ubuntu.com", 8 << 20, 2)
+            },
+            source("ftp.example.org", 4 << 20, 1),
+            saganak_service::SourceStats {
+                unused: true,
+                error: Some("HTTP 503 Service Unavailable".to_owned()),
+                ..source("mirror.example.net", 0, 0)
+            },
+        ],
+        ..live.clone()
+    };
+    fill(
+        &app.global::<DetailState>(),
+        running,
+        Some(&several),
+        f,
+        r"C:\Users\User\Downloads\Sağanak",
+    );
+    save(window, "details-sources.png", 1180, 1200);
+}
+
 fn render_details(app: &AppWindow, window: &MinimalSoftwareWindow) {
     language("tr");
     apply_settings(
@@ -1628,6 +1668,7 @@ fn render_details(app: &AppWindow, window: &MinimalSoftwareWindow) {
             error: None,
             retry_at: None,
             worker: (i < 3).then_some(usize::try_from(i).unwrap()),
+            source: Some(usize::from(i % 2 == 1)),
         })
         .collect::<Vec<_>>();
     let live = LiveStats {
@@ -1651,6 +1692,7 @@ fn render_details(app: &AppWindow, window: &MinimalSoftwareWindow) {
         r"C:\Users\User\Downloads\Sağanak",
     );
     save(window, "details-running.png", 1180, 1000);
+    render_sources(app, window, &running, &live, &f);
     render_stream_connections(app, window, &f);
     render_detail_log(app, window);
     app.set_mirrors_text("https://mirror-1.example/ubuntu.iso\nhttps://mirror-2.example/ubuntu.iso".into());
