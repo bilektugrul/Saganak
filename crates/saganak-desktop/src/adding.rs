@@ -20,6 +20,7 @@ use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 #[cfg(feature = "torrent")]
 pub mod file_rows;
+#[cfg(feature = "torrent")]
 pub mod file_tree;
 mod output;
 mod playlist;
