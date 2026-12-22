@@ -1,6 +1,7 @@
 //! Values the app keeps for this machine only, not in the settings: ports, the last layout, whether the last exit
 //! was clean.
 
+use saganak_domain::torrent::upload_cap::Measure;
 use saganak_store::{Database, keys};
 
 pub fn port(db: &Database, key: &str) -> Option<u16> {
@@ -27,6 +28,18 @@ pub fn flag(db: &Database, key: &str) -> bool {
 
 pub fn set_flag(db: &Database, key: &str, on: bool) {
     let _ = db.values().set(key, if on { "1" } else { "0" });
+}
+
+/// How fast this computer could upload on the networks it was on.
+pub fn measures(db: &Database) -> Vec<Measure> {
+    let kept = db.values().get(keys::TORRENT_UPLOAD_MEASURES).ok().flatten();
+    kept.and_then(|v| serde_json::from_str(&v).ok()).unwrap_or_default()
+}
+
+pub fn set_measures(db: &Database, measures: &[Measure]) {
+    if let Ok(text) = serde_json::to_string(measures) {
+        let _ = db.values().set(keys::TORRENT_UPLOAD_MEASURES, &text);
+    }
 }
 
 pub const PORT: &str = keys::TORRENT_PORT;

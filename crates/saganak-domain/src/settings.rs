@@ -419,6 +419,13 @@ pub struct Settings {
     pub torrent_slow_down_kib: u32,
     pub torrent_slow_up_kib: u32,
     pub torrent_slow_secs: u32,
+    /// All torrents together, in bytes per second; 0 for no limit.
+    pub torrent_download_limit: u64,
+    /// `None` finds a fitting one by itself, 0 is no limit.
+    #[serde(deserialize_with = "crate::lenient::value_or_default")]
+    pub torrent_upload_limit: Option<u64>,
+    /// What may be uploaded on a metered connection.
+    pub torrent_metered_upload_kib: u32,
     /// Read every piece again once a torrent finishes.
     pub torrent_recheck_on_finish: bool,
 }
@@ -549,6 +556,9 @@ impl Default for Settings {
             torrent_slow_down_kib: 2,
             torrent_slow_up_kib: 2,
             torrent_slow_secs: 60,
+            torrent_download_limit: 0,
+            torrent_upload_limit: None,
+            torrent_metered_upload_kib: 16,
             torrent_recheck_on_finish: false,
         }
     }

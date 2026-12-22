@@ -14,6 +14,7 @@ use saganak_domain::torrent::{
 use saganak_engine::now_ms;
 use saganak_net::{DownloadError, HttpClient};
 use saganak_torrent::command::{AddSpec, Command};
+use saganak_torrent::limits::limit;
 use saganak_torrent::meta::{ReadLimits, Rewrite, rewrite};
 use saganak_torrent::relay::Relay;
 use saganak_torrent::snapshot::{EngineTorrentState, TorrentSnapshot};
@@ -199,7 +200,6 @@ impl Inner {
         placing: Placing,
     ) -> AddSpec {
         let settings = self.settings();
-        let limit = |bps: u64| u32::try_from(bps).ok().and_then(std::num::NonZeroU32::new);
         AddSpec {
             key,
             bytes: Arc::new(bytes),

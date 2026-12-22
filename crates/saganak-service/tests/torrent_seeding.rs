@@ -15,6 +15,7 @@ use saganak_service::torrent::{AddTorrent, ShareAnswer, TorrentSource};
 use saganak_service::{DownloadService, NoNotifier, PathStorage, Platform, ServiceConfig, ServiceEvent};
 use saganak_store::Database;
 use saganak_testkit::swarm::{Swarm, leech};
+use saganak_testkit::{Config, TestServer, sample_data};
 use tokio::sync::watch;
 
 struct TestPlatform(PathBuf);
@@ -343,4 +344,45 @@ async fn a_reached_limit_can_remove_the_torrent_with_its_files() {
         }
     };
     tokio::time::timeout(Duration::from_secs(20), gone).await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn files_and_torrents_stay_within_one_limit() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = start(dir.path(), |s| {
+        s.global_speed_limit = 1_000_000;
+        s.torrent_share_after = ShareAfter::Never;
+    });
+    let server = TestServer::start(sample_data(2_500_000), Config::default()).await;
+    let swarm = Swarm::new(&[("pack.bin", 2_500_000)], 1).await;
+    let started = std::time::Instant::now();
+    let torrent = app
+        .service
+        .add_torrent(adding(&swarm, &dir.path().join("a")))
+        .await
+        .unwrap()
+        .id;
+    let mut file = Download::new(server.url(), "file.bin", 1);
+    file.storage.kind = StorageKind::Path;
+    file.storage.dir_ref = Some(dir.path().join("b").to_string_lossy().into_owned());
+    let file = app.service.enqueue(vec![file])[0].id;
+    wait_for(&app, torrent, "torrent done", |d| d.status == Status::Completed).await;
+    wait_for(&app, file, "file done", |d| d.status == Status::Completed).await;
+    let took = started.elapsed();
+    assert!(took > Duration::from_millis(3500), "5 MB at 1 MB/s took only {took:?}");
+    assert!(took < Duration::from_secs(12), "one side starved: {took:?}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn little_is_uploaded_on_metered_networks() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = start(dir.path(), |s| s.torrent_seed_metered = true);
+    let swarm = Swarm::new(&[("pack.bin", 1_000_000)], 1).await;
+    let id = finish(&app, &swarm, &dir.path().join("out")).await;
+    swarm.seeders[0].session.stop().await;
+    app.network.send_modify(|n| n.unmetered = false);
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    assert_eq!(app.service.download(id).unwrap().status, Status::Seeding);
+    let got = leech(&swarm.content, Duration::from_secs(4)).await;
+    assert!(got < 200_000, "{got} bytes in 4 s at 16 KiB/s");
 }

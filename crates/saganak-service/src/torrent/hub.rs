@@ -219,6 +219,7 @@ impl Inner {
             save_counters(Arc::downgrade(self));
             super::disk::watch_disks(Arc::downgrade(self));
             super::network::watch_network(Arc::downgrade(self), self.network.clone());
+            super::speed::watch_speed(Arc::downgrade(self), &engine);
             engine
         })
     }

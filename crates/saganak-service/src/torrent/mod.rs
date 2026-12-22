@@ -16,6 +16,7 @@ mod queue;
 pub(crate) mod run;
 mod seeding;
 mod source;
+mod speed;
 mod traffic;
 
 pub use add::{AddTorrent, Existing, TorrentAddError, TorrentPreview};

@@ -6,6 +6,7 @@ use std::sync::{Arc, PoisonError};
 use std::time::Duration;
 
 use librqbit::api::TorrentIdOrHash;
+use librqbit::limits::LimitsConfig;
 use librqbit::storage::{BoxStorageFactory, StorageFactoryExt as _};
 use librqbit::{AddTorrent, AddTorrentOptions, AddTorrentResponse, ManagedTorrent, ManagedTorrentState, Session};
 use saganak_domain::torrent::FileDone;
@@ -18,6 +19,7 @@ use crate::command::{AddSpec, Command, Reconfigured};
 use crate::config::{ConfigChange, EngineConfig, classify};
 use crate::details::PeerMarks;
 use crate::lease::{Lease, LeaseKind, Leases};
+use crate::limits::limit;
 use crate::pauses::PendingPauses;
 use crate::readd::{Terms, Waiting};
 use crate::snapshot::{BUCKETS, Detail, EngineTorrentState, PeerCounts, Snapshots, TorrentSnapshot};
@@ -61,6 +63,7 @@ impl EngineHandle {
             status: status_tx,
             events: events.clone(),
             idle_since: None,
+            limits: LimitsConfig::default(),
         };
         let workers = actor.config.workers.max(1);
         let spawned = std::thread::Builder::new()
@@ -137,6 +140,7 @@ pub(crate) struct Actor {
     status: watch::Sender<EngineStatus>,
     events: broadcast::Sender<EngineEvent>,
     idle_since: Option<Instant>,
+    limits: LimitsConfig,
     pub(crate) registry: Arc<StorageRegistry>,
     pub(crate) torrents: HashMap<HashKey, Known>,
     snapshots: watch::Sender<Arc<Snapshots>>,
@@ -212,6 +216,7 @@ impl Actor {
 
     async fn handle(&mut self, command: Command) {
         match command {
+            Command::SetSessionLimits { down, up } => self.set_limits(down, up),
             Command::Reconfigure(config, reply) => {
                 let done = self.reconfigure(*config).await;
                 let _ = reply.send(Ok(done));
@@ -601,9 +606,28 @@ impl Actor {
         }
     }
 
+    /// Setting a limit starts librqbit's count anew, so it is set only when it changes.
+    fn set_limits(&mut self, down: u64, up: u64) {
+        let limits = LimitsConfig {
+            download_bps: limit(down),
+            upload_bps: limit(up),
+        };
+        if let Some(session) = &self.session {
+            if limits.download_bps != self.limits.download_bps {
+                session.ratelimits.set_download_bps(limits.download_bps);
+            }
+            if limits.upload_bps != self.limits.upload_bps {
+                session.ratelimits.set_upload_bps(limits.upload_bps);
+            }
+        }
+        self.limits = limits;
+    }
+
     async fn start(&mut self) {
         match self.try_start().await {
             Ok(session) => {
+                session.ratelimits.set_download_bps(self.limits.download_bps);
+                session.ratelimits.set_upload_bps(self.limits.upload_bps);
                 let listen = session.listen_addr();
                 let utp = listen.is_some() && self.config.protocol != saganak_domain::torrent::PeerProtocol::Tcp;
                 self.session = Some(session);
