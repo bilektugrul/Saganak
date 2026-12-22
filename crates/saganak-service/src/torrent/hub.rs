@@ -29,6 +29,22 @@ struct Counters {
     /// What earlier engine sessions added up to.
     base: SeedCounters,
     latest: SeedCounters,
+    /// Uploaded in this engine session as last seen.
+    session: u64,
+}
+
+impl Counters {
+    /// The engine counts from zero again when a torrent is added back, so what it had counted joins the base.
+    fn uploaded(&mut self, session: u64) {
+        if session < self.session {
+            self.base.uploaded = self.latest.uploaded;
+        }
+        self.session = session;
+        self.latest = SeedCounters {
+            uploaded: self.base.uploaded + session,
+            ..self.base
+        };
+    }
 }
 
 pub(crate) struct TorrentHub {
@@ -77,6 +93,7 @@ impl TorrentHub {
             Counters {
                 base: counters,
                 latest: counters,
+                session: 0,
             },
         );
     }
@@ -111,10 +128,7 @@ impl TorrentHub {
         for (key, snap) in snaps {
             let Some(&id) = keys.get(key) else { continue };
             let entry = counters.entry(id).or_default();
-            entry.latest = SeedCounters {
-                uploaded: entry.base.uploaded + snap.uploaded_session,
-                ..entry.base
-            };
+            entry.uploaded(snap.uploaded_session);
             built.push((id, from_snapshot(snap, &entry.base)));
             progress.push((id, snap.have, snap.finished));
         }
@@ -347,5 +361,16 @@ mod tests {
         assert!(!Arc::ptr_eq(&first[&b], &second[&b]));
         hub.unbind(a);
         assert!(!hub.live.borrow().contains_key(&a));
+    }
+
+    #[test]
+    fn uploads_add_up_when_a_torrent_is_added_back() {
+        let mut c = Counters::default();
+        c.base.uploaded = 1000;
+        c.latest = c.base;
+        for (session, total) in [(0, 1000), (300, 1300), (500, 1500), (0, 1500), (40, 1540), (10, 1550)] {
+            c.uploaded(session);
+            assert_eq!(c.latest.uploaded, total, "{session}");
+        }
     }
 }
