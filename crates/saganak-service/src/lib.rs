@@ -34,7 +34,8 @@ mod zip;
 pub use backup::BackupError;
 pub use checksum::compute as compute_checksum;
 pub use events::{
-    ConnectionStats, LiveStats, MergeProgress, MergeStage, ServiceEvent, ThreadState, ThreadStats, TrackParts,
+    ConnectionStats, LiveStats, MergeProgress, MergeStage, ServiceEvent, SourceStats, ThreadState, ThreadStats,
+    TrackParts,
 };
 pub use helpers::{HelperError, HelperRelease};
 pub use hosts::ServerRecord;

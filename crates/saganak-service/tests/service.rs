@@ -649,15 +649,22 @@ async fn finished_files_moved_away_are_noticed_and_can_be_found_again() {
     assert!(app.service.missing_files().await.is_empty());
 }
 
+fn slow_source() -> Config {
+    Config {
+        chunk_delay: std::time::Duration::from_millis(20),
+        ..Config::default()
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn extra_sources_serving_the_same_file_share_the_download() {
     let dir = tempfile::tempdir().unwrap();
     let data = sample_data(4 << 20);
-    let main = TestServer::start(data.clone(), Config::default()).await;
-    let mirror = TestServer::start(data.clone(), Config::default()).await;
+    let main = TestServer::start(data.clone(), slow_source()).await;
+    let mirror = TestServer::start(data.clone(), slow_source()).await;
     let mut other = data.clone();
     other[(2 << 20) + 100] ^= 0xff;
-    let wrong = TestServer::start(other, Config::default()).await;
+    let wrong = TestServer::start(other, slow_source()).await;
     let app = start(dir.path(), ONLINE, |_| {});
     let mut d = item(&main.url(), "s.bin", &dir.path().join("out"));
     d.connections = 4;
@@ -670,6 +677,49 @@ async fn extra_sources_serving_the_same_file_share_the_download() {
     assert!(log.contains("serves the same file"), "{log}");
     assert!(log.contains("not used: its bytes differ"), "{log}");
     assert!(mirror.range_requests() > 1, "the source served parts");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn sources_change_without_stopping_the_download() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = sample_data(16 << 20);
+    let main = TestServer::start(data.clone(), slow_source()).await;
+    let limited = TestServer::start(
+        data.clone(),
+        Config {
+            max_concurrent: Some(1),
+            ..slow_source()
+        },
+    )
+    .await;
+    let app = start(dir.path(), ONLINE, |_| {});
+    let mut d = item(&main.url(), "live.bin", &dir.path().join("out"));
+    d.connections = 4;
+    let id = app.service.enqueue(vec![d])[0].id;
+    wait_status(&app, id, Status::Downloading).await;
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    app.service.set_mirrors(id, vec![limited.url()]).await;
+    assert_eq!(app.service.download(id).unwrap().status, Status::Downloading);
+    let mut live = app.service.live();
+    let served = async {
+        loop {
+            let found = live
+                .borrow_and_update()
+                .get(&id)
+                .is_some_and(|l| l.sources.len() == 2 && l.sources[1].downloaded > 0);
+            if found {
+                break;
+            }
+            live.changed().await.unwrap();
+        }
+    };
+    let waited = tokio::time::timeout(std::time::Duration::from_secs(10), served).await;
+    assert!(waited.is_ok(), "{}", log_text(&app).await);
+    app.service.set_mirrors(id, Vec::new()).await;
+    let done = wait_status(&app, id, Status::Completed).await;
+    assert_eq!(std::fs::read(done.file_ref.unwrap()).unwrap(), data);
+    let log = log_text(&app).await;
+    assert!(!log.contains("Paused"), "{log}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -938,20 +938,22 @@ impl DownloadService {
             .cloned()
     }
 
-    /// Replaces the download's extra sources; a running download picks them up at once.
+    /// Replaces the download's extra sources; a running file download picks them up without stopping.
     pub async fn set_mirrors(&self, id: DownloadId, mirrors: Vec<String>) {
         let inner = &self.inner;
-        let running = inner.running(id).is_some();
-        if running {
-            inner.stop_and_wait(id).await;
+        let Some(before) = inner.repo.get(id).map(|d| d.mirrors) else {
+            return;
+        };
+        if before == mirrors {
+            return;
         }
-        inner.repo.update(id, |d| {
-            d.mirrors = mirrors;
-            if running {
-                d.status = Status::Queued;
-            }
-        });
-        if running {
+        let Some(d) = inner.repo.update(id, |d| d.mirrors = mirrors) else {
+            return;
+        };
+        let Some(run) = inner.running(id) else { return };
+        if !inner.change_mirrors(&run, &d, &before) {
+            inner.stop_and_wait(id).await;
+            inner.repo.update(id, |d| d.status = Status::Queued);
             inner.pump();
         }
     }

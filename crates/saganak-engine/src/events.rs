@@ -18,8 +18,11 @@ pub enum EngineEvent {
         open: usize,
         retry_in: Duration,
     },
-    /// The server lets this many connections download at once.
-    ServerLimit(usize),
+    /// A server lets this many connections download at once.
+    ServerLimit {
+        host: String,
+        limit: usize,
+    },
     /// The server slows ranged requests down: one plain request got `plain_rate` bytes/s, each ranged one `ranged_rate`.
     RangeThrottled {
         plain_rate: u64,
@@ -60,6 +63,8 @@ pub enum EngineEvent {
     SourceDropped {
         host: String,
         reason: String,
+        /// It gets another chance after this long; `None` when it serves something else.
+        rest: Option<Duration>,
     },
     /// The link stopped working and a fresh one for the same file took its place.
     LinkRefreshed {

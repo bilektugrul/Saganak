@@ -385,6 +385,7 @@ impl StreamDownloader {
             last_error: blocked.then(|| "Server request limit".to_owned()),
             retry_at: blocked.then(|| Instant::now() + Duration::from_millis(waiting)),
             worker: None,
+            source: None,
         }]
     }
 

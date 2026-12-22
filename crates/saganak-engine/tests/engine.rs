@@ -177,7 +177,7 @@ async fn connection_limits_are_detected_and_the_download_completes() {
         assert_eq!(d.server_connection_limit(), 2, "HTTP {status}");
         assert!(s.refused() > 0, "HTTP {status}");
         let last_limit = events.lock().unwrap().iter().rev().find_map(|e| match e {
-            EngineEvent::ServerLimit(l) => Some(*l),
+            EngineEvent::ServerLimit { limit, .. } => Some(*limit),
             _ => None,
         });
         assert_eq!(last_limit, Some(2));

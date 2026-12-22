@@ -1,6 +1,7 @@
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
+use std::time::Duration;
 
 use saganak_domain::request::RequestOptions;
 use saganak_net::headers;
@@ -8,6 +9,8 @@ use saganak_net::{DownloadError, HttpClient, Prober, RangeRequest};
 
 /// Bytes compared to tell two addresses serve the same file.
 pub const SAMPLE_LEN: u64 = 64 * 1024;
+const SAMPLE_RETRIES: u32 = 3;
+const SAMPLE_RETRY: Duration = Duration::from_millis(500);
 
 /// An address the file can come from: the link itself, a mirror, or a refreshed link.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -16,9 +19,25 @@ pub struct Source {
     pub options: RequestOptions,
     /// This address's own `If-Range` value: mirrors have their own `ETag`.
     pub validator: Option<String>,
+    /// The most connections its server is known to allow.
+    pub max_connections: Option<u16>,
 }
 
 impl Source {
+    /// The server with its port, as addresses on one server share its limits.
+    pub fn origin(&self) -> String {
+        url::Url::parse(&self.url).map_or_else(
+            |_| self.url.clone(),
+            |u| {
+                format!(
+                    "{}:{}",
+                    u.host_str().unwrap_or_default().to_ascii_lowercase(),
+                    u.port_or_known_default().unwrap_or(0)
+                )
+            },
+        )
+    }
+
     pub fn host(&self) -> String {
         url::Url::parse(&self.url)
             .ok()
@@ -45,8 +64,27 @@ pub struct Sample {
     pub bytes: Vec<u8>,
 }
 
-/// Reads `len` bytes at `start` from an address.
+/// Reads `len` bytes at `start` from an address. A server that is busy for a moment, such as one that hasn't noticed
+/// an earlier connection close yet, is asked again.
 pub async fn fetch_sample(
+    client: &HttpClient,
+    url: &str,
+    options: &RequestOptions,
+    start: u64,
+    len: u64,
+) -> Result<Sample, DownloadError> {
+    for _ in 0..SAMPLE_RETRIES {
+        match read_sample(client, url, options, start, len).await {
+            Err(e) if e.is_retryable() || matches!(e.http_code(), 403 | 423) => {
+                tokio::time::sleep(SAMPLE_RETRY).await;
+            }
+            other => return other,
+        }
+    }
+    read_sample(client, url, options, start, len).await
+}
+
+async fn read_sample(
     client: &HttpClient,
     url: &str,
     options: &RequestOptions,
@@ -73,17 +111,40 @@ pub async fn fetch_sample(
     Ok(Sample { start, bytes })
 }
 
-/// Checks that `candidate` serves the same file: the same size, ranges, and the same bytes where `sample` was taken.
-/// Returns the address ready to use, or why it was turned down.
+/// Where in a file of `total` bytes addresses are compared: its start, middle and end.
+pub fn sample_places(total: u64) -> [u64; 3] {
+    let last = total.saturating_sub(SAMPLE_LEN);
+    [0, last / 2, last]
+}
+
+/// The request options another address may see. Cookies, passwords, own headers and the referrer were given for the
+/// link's server, so only addresses on that very server get them.
+pub fn options_for(link: &str, options: &RequestOptions, address: &str) -> RequestOptions {
+    let same = match (url::Url::parse(link), url::Url::parse(address)) {
+        (Ok(a), Ok(b)) => a.origin().is_tuple() && a.origin() == b.origin(),
+        _ => false,
+    };
+    if same {
+        return options.clone();
+    }
+    RequestOptions {
+        user_agent: options.user_agent.clone(),
+        ..RequestOptions::default()
+    }
+}
+
+/// Checks that `candidate` serves the same file as `link`: the same size, ranges, and the same bytes where the
+/// samples were taken. Returns the address ready to use, or why it was turned down.
 pub async fn check_same_file(
     client: &HttpClient,
+    link: &str,
     candidate: &str,
     options: &RequestOptions,
     total: u64,
-    sample: &Sample,
+    samples: &[Sample],
 ) -> Result<Source, String> {
     let probe = Prober::new(client.clone())
-        .probe(candidate, options)
+        .probe(candidate, &options_for(link, options, candidate))
         .await
         .map_err(|e| e.to_string())?;
     if !probe.supports_segmentation() {
@@ -95,12 +156,25 @@ pub async fn check_same_file(
             probe.content_length.unwrap_or(0)
         ));
     }
-    let len = sample.bytes.len() as u64;
-    let theirs = fetch_sample(client, &probe.final_url, options, sample.start, len)
-        .await
-        .map_err(|e| e.to_string())?;
-    if theirs.bytes != sample.bytes {
-        return Err("its bytes differ".into());
+    let mut options = options_for(link, options, &probe.final_url);
+    if probe.dropped_referer {
+        options.referer = None;
+    }
+    if probe.added_referer.is_some() {
+        options.referer = probe.added_referer;
+    }
+    if probe.user_agent.is_some() {
+        options.user_agent = probe.user_agent;
+    }
+    options.browser_tls |= probe.browser_tls;
+    for sample in samples {
+        let len = sample.bytes.len() as u64;
+        let theirs = fetch_sample(client, &probe.final_url, &options, sample.start, len)
+            .await
+            .map_err(|e| e.to_string())?;
+        if theirs.bytes != sample.bytes {
+            return Err("its bytes differ".into());
+        }
     }
     let validator = probe
         .etag
@@ -108,7 +182,8 @@ pub async fn check_same_file(
         .or(probe.last_modified);
     Ok(Source {
         url: probe.final_url,
-        options: options.clone(),
+        options,
         validator,
+        max_connections: None,
     })
 }

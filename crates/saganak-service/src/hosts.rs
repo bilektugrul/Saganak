@@ -102,11 +102,18 @@ impl Hosts {
     }
 
     pub fn remember_limit(&self, url: &str, limit: u16) {
-        let Some(host) = host_of(url) else { return };
-        if limit == 0 {
+        if let Some(host) = host_of(url) {
+            self.remember_host_limit(&host, limit);
+        }
+    }
+
+    pub fn remember_host_limit(&self, host: &str, limit: u16) {
+        let host = host.to_ascii_lowercase();
+        if host.is_empty() || limit == 0 {
             return;
         }
-        let kept = remember_connection_limit(self.known_limit(url), limit);
+        let known = self.value(&format!("host_conns.{host}")).and_then(|v| v.parse().ok());
+        let kept = remember_connection_limit(known, limit);
         let _ = self.db.values().set(&format!("host_conns.{host}"), &kept.to_string());
     }
 
