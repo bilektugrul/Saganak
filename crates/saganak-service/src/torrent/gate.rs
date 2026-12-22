@@ -19,11 +19,16 @@ pub struct GateCaps {
     pub socks5: bool,
 }
 
-/// What the engine can honour in this build.
+/// What the engine can honour in this build; binding also needs the adapter's device, see [`bind_device`].
 pub const CAPS: GateCaps = GateCaps {
     bind: false,
     socks5: false,
 };
+
+/// The network device torrents are held to: the one with the address set for downloads, found on Linux only.
+pub fn bind_device(s: &Settings) -> Option<String> {
+    saganak_net::iface::device_for_address(s.bind_address.trim().parse().ok()?)
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProxyKind {
@@ -76,11 +81,24 @@ pub fn privacy_gate(s: &Settings, proxy: ProxyKind, caps: GateCaps) -> Result<Ga
     }
 }
 
+/// The text saying why torrents wait.
+pub const fn wait_key(reason: WaitReason) -> &'static str {
+    if matches!(reason, WaitReason::BindUnsupported) {
+        "log_torrent_bind_wait"
+    } else {
+        "log_torrent_proxy_wait"
+    }
+}
+
 impl Inner {
     pub(crate) fn torrent_gate(&self) -> Result<GateNote, WaitReason> {
         let settings = self.settings();
         let proxy = effective_proxy(&settings, &proxy_for(&settings, self.platform.as_ref()));
-        privacy_gate(&settings, proxy, CAPS)
+        let caps = GateCaps {
+            bind: CAPS.bind || bind_device(&settings).is_some(),
+            ..CAPS
+        };
+        privacy_gate(&settings, proxy, caps)
     }
 
     /// Passes the gate or keeps the torrent waiting for the network with the reason.
@@ -117,13 +135,14 @@ impl Inner {
             run.stop(StopReason::Discard);
         }
         if let Some(d) = held {
-            let key = if reason == WaitReason::BindUnsupported {
-                "log_torrent_bind_wait"
-            } else {
-                "log_torrent_proxy_wait"
-            };
-            self.log
-                .say(LogLevel::Warn, LogCategory::Network, Some(&d), key, &[], None);
+            self.log.say(
+                LogLevel::Warn,
+                LogCategory::Network,
+                Some(&d),
+                wait_key(reason),
+                &[],
+                None,
+            );
         }
     }
 

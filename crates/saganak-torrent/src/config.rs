@@ -93,7 +93,11 @@ pub fn config_from(s: &Settings, facts: &NetFacts, data_dir: &Path) -> EngineCon
         data_dir: data_dir.to_path_buf(),
         listen,
         dht_port: if facts.test { None } else { facts.dht_port },
-        protocol: s.torrent_protocol,
+        protocol: if facts.bind_device.is_some() {
+            PeerProtocol::Tcp
+        } else {
+            s.torrent_protocol
+        },
         upnp: s.torrent_upnp && !facts.test && listen.is_some(),
         dht: s.torrent_dht && !facts.test,
         lsd: s.torrent_lsd && !facts.test,
@@ -208,6 +212,27 @@ mod tests {
         let c = config_from(&s, &android, dir);
         assert!(c.listen.is_some());
         assert_eq!((c.workers, c.blocking_permits), (2, 2));
+    }
+
+    #[test]
+    fn a_bound_engine_speaks_tcp_only() {
+        let bound = NetFacts {
+            bind_device: Some("tun0".into()),
+            ..facts()
+        };
+        let s = Settings {
+            torrent_protocol: PeerProtocol::TcpAndUtp,
+            ..Settings::default()
+        };
+        assert_eq!(
+            config_from(&s, &facts(), Path::new("/d")).protocol,
+            PeerProtocol::TcpAndUtp
+        );
+        let c = config_from(&s, &bound, Path::new("/d"));
+        assert_eq!(
+            (c.bind_device.as_deref(), c.protocol),
+            (Some("tun0"), PeerProtocol::Tcp)
+        );
     }
 
     #[test]
