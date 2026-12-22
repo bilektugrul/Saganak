@@ -9,12 +9,11 @@ use std::time::Duration;
 use saganak_domain::download::{Download, DownloadId, Status};
 use saganak_domain::torrent::trackers::{BadLine, TrackerScheme, parse_text, scheme, to_text};
 use saganak_domain::torrent::{
-    FileDone, FilePriority, SeedStop, ShareChoice, StopCondition, TorrentFiles, TorrentMeta, TorrentSpec, WaitReason,
-    layout, magnet,
+    FileDone, FilePriority, SeedStop, TorrentFiles, TorrentMeta, TorrentSpec, WaitReason, layout,
 };
 use saganak_torrent::command::Command;
 use saganak_torrent::details::{PeerRow, PieceMap};
-use saganak_torrent::meta::{ReadLimits, Rewrite, rewrite};
+use saganak_torrent::meta::ReadLimits;
 use saganak_torrent::readd::Change;
 use saganak_torrent::relay::{DropReason, Heard, TrackerPlan, plan};
 use saganak_torrent::snapshot::Detail;
@@ -41,7 +40,7 @@ pub enum TorrentCallError {
     Engine(String),
 }
 
-fn engine_error(e: impl std::fmt::Display) -> TorrentCallError {
+pub(super) fn engine_error(e: impl std::fmt::Display) -> TorrentCallError {
     TorrentCallError::Engine(e.to_string())
 }
 
@@ -150,12 +149,12 @@ fn edits(own: &[Vec<String>], tiers: &[Vec<String>]) -> (Vec<Vec<String>>, Vec<S
     (extra, removed)
 }
 
-struct Parts {
-    d: Download,
-    spec: TorrentSpec,
-    key: HashKey,
-    bytes: Arc<Vec<u8>>,
-    meta: TorrentMeta,
+pub(super) struct Parts {
+    pub d: Download,
+    pub spec: TorrentSpec,
+    pub key: HashKey,
+    pub bytes: Arc<Vec<u8>>,
+    pub meta: TorrentMeta,
 }
 
 impl Inner {
@@ -165,7 +164,7 @@ impl Inner {
             .flatten()
     }
 
-    fn torrent_parts(&self, id: DownloadId) -> Result<Parts, TorrentCallError> {
+    pub(super) fn torrent_parts(&self, id: DownloadId) -> Result<Parts, TorrentCallError> {
         let d = self.repo.get(id).ok_or(TorrentCallError::NotTorrent)?;
         let spec = d.torrent.clone().ok_or(TorrentCallError::NotTorrent)?;
         let hash = spec.hash.ok_or(TorrentCallError::NotTorrent)?;
@@ -520,79 +519,6 @@ impl DownloadService {
         let key = self.inner.torrent_key(id)?;
         let engine = self.inner.torrent.engine()?;
         engine.call(|reply| Command::Pieces(key, reply)).await.ok()
-    }
-
-    /// Sharing that ended at a limit goes on when the new choice allows more.
-    pub fn set_share(&self, ids: &[DownloadId], choice: ShareChoice) {
-        let inner = &self.inner;
-        for &id in ids {
-            let Some(d) = inner.repo.update(id, |d| {
-                if let Some(t) = d.torrent.as_mut() {
-                    t.share = choice;
-                }
-            }) else {
-                continue;
-            };
-            let at_limit = d
-                .torrent
-                .as_ref()
-                .is_some_and(|t| matches!(t.seed_stop, Some(SeedStop::Limit(_))));
-            if at_limit && inner.share_stop(&d, true).is_none() {
-                inner.share_agreed(id);
-            }
-        }
-    }
-
-    pub fn set_stop_condition(&self, id: DownloadId, stop: StopCondition) {
-        self.inner.repo.update(id, |d| {
-            if let Some(t) = d.torrent.as_mut() {
-                t.stop_after = stop;
-            }
-        });
-    }
-
-    /// Bytes per second, 0 for no limit; 0 peers follows the settings.
-    pub fn set_torrent_limits(&self, id: DownloadId, down: u64, up: u64, peers: u16) {
-        self.inner.repo.update(id, |d| {
-            d.speed_limit = down;
-            if let Some(t) = d.torrent.as_mut() {
-                t.upload_limit = up;
-                t.peer_limit = peers;
-            }
-        });
-        self.inner.apply_torrent_limits(id);
-    }
-
-    /// With trackers it may carry the user's private key.
-    pub fn torrent_magnet(&self, id: DownloadId, with_trackers: bool) -> Option<String> {
-        let d = self.inner.repo.get(id)?;
-        let spec = d.torrent.as_ref()?;
-        let hash = spec.hash?;
-        let name = Some(spec.name.as_str()).filter(|n| !n.is_empty());
-        if !with_trackers {
-            return Some(magnet::bare(&hash, name));
-        }
-        let trackers = self.inner.torrent_parts(id).map_or_else(
-            |_| spec.extra_trackers.concat(),
-            |p| tiers_of(&p.meta, &p.spec).concat(),
-        );
-        Some(magnet::build(&hash, name, &trackers))
-    }
-
-    /// The `.torrent` file; with trackers it may carry the user's private key.
-    ///
-    /// # Errors
-    /// Not a torrent, or its file isn't known yet.
-    pub fn export_torrent(&self, id: DownloadId, with_trackers: bool) -> Result<Vec<u8>, TorrentCallError> {
-        let parts = self.inner.torrent_parts(id)?;
-        if !with_trackers {
-            return saganak_torrent::meta::export(&parts.bytes, false).map_err(engine_error);
-        }
-        let own = Rewrite {
-            trackers: &tiers_of(&parts.meta, &parts.spec),
-            web_seeds: &parts.meta.web_seeds,
-        };
-        rewrite(&parts.bytes, &own).map_err(engine_error)
     }
 
     /// Reads every piece again. A paused torrent is paused again afterwards; a finished one fetches what is damaged.

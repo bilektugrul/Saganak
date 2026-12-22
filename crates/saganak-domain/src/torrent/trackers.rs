@@ -123,6 +123,42 @@ pub fn parse_text(text: &str) -> (Vec<Vec<String>>, Vec<BadLine>) {
     (tiers, bad)
 }
 
+/// The address as it may be shown: long parts of the path and the query's values, which can hold the user's private
+/// key, lose their middle, and a login is left out.
+pub fn masked(url: &str) -> String {
+    fn short(part: &str, longest: usize) -> String {
+        let chars: Vec<char> = part.chars().collect();
+        if chars.len() <= longest {
+            return part.to_owned();
+        }
+        let (head, tail) = (&chars[..2], &chars[chars.len() - 2..]);
+        head.iter().chain(&['…']).chain(tail).collect()
+    }
+    let Some((scheme, rest)) = url.split_once("://") else {
+        return url.to_owned();
+    };
+    let (path, query) = rest.split_once('?').map_or((rest, None), |(p, q)| (p, Some(q)));
+    let mut parts = path.split('/');
+    let host = parts.next().unwrap_or_default();
+    let mut out = format!("{scheme}://{}", host.rsplit('@').next().unwrap_or(host));
+    for part in parts {
+        out.push('/');
+        out.push_str(&short(part, 15));
+    }
+    if let Some(query) = query {
+        let values: Vec<String> = query
+            .split('&')
+            .map(|p| match p.split_once('=') {
+                Some((key, value)) => format!("{key}={}", short(value, 5)),
+                None => short(p, 5),
+            })
+            .collect();
+        out.push('?');
+        out.push_str(&values.join("&"));
+    }
+    out
+}
+
 pub fn to_text(tiers: &[Vec<String>]) -> String {
     tiers.iter().map(|t| t.join("\n")).collect::<Vec<_>>().join("\n\n")
 }
@@ -135,6 +171,24 @@ mod tests {
         t.iter()
             .map(|tier| tier.iter().map(|s| (*s).to_owned()).collect())
             .collect()
+    }
+
+    #[test]
+    fn private_keys_are_masked() {
+        for (url, shown) in [
+            ("http://t.example/announce", "http://t.example/announce"),
+            ("udp://t.example:80", "udp://t.example:80"),
+            (
+                "https://t.example/0123456789abcdef0123/announce",
+                "https://t.example/01…23/announce",
+            ),
+            (
+                "http://me:pw@t.example/a?passkey=0123456789&x=1",
+                "http://t.example/a?passkey=01…89&x=1",
+            ),
+        ] {
+            assert_eq!(masked(url), shown);
+        }
     }
 
     #[test]

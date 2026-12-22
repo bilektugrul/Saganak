@@ -7,7 +7,7 @@ use saganak_domain::download::{Download, DownloadId, ErrorKind, Failure, Status}
 use saganak_domain::settings::DeleteMode;
 use saganak_domain::torrent::queue::may_start_seeding;
 use saganak_domain::torrent::share::{ShareFacts, SharePolicy, effective_limits, seed_decision};
-use saganak_domain::torrent::{LimitAction, SeedStop, ShareAfter, ShareChoice, layout};
+use saganak_domain::torrent::{LimitAction, SeedStop, ShareAfter, ShareChoice, TorrentSpec, layout};
 use saganak_torrent::command::Command;
 use saganak_torrent::meta::ReadLimits;
 use saganak_torrent::snapshot::EngineTorrentState;
@@ -85,16 +85,12 @@ fn broken(e: impl std::fmt::Display) -> NotSharing {
 }
 
 impl Inner {
-    /// Why this finished torrent shouldn't be shared now; `None` shares it. One that was `agreed` to isn't asked about
-    /// again.
-    pub(super) fn share_stop(&self, d: &Download, agreed: bool) -> Option<SeedStop> {
-        let settings = self.settings();
-        let spec = d.torrent.as_ref()?;
+    pub(super) fn share_facts(&self, d: &Download, spec: &TorrentSpec) -> ShareFacts {
         let counters = self.torrent.seed_counters(d.id).unwrap_or_else(|| {
             let kept = self.db.torrents().state(d.id).ok().flatten();
             kept.map_or_default(|(_, counters)| counters)
         });
-        let facts = ShareFacts {
+        ShareFacts {
             uploaded: counters.uploaded,
             downloaded: d.downloaded_bytes,
             size: d.total_bytes.unwrap_or(0),
@@ -102,7 +98,15 @@ impl Inner {
             idle_ms: counters.idle_ms,
             other_seeds: spec.hash.and_then(|h| h.v1).and_then(|key| self.other_seeds(key)),
             private: spec.private,
-        };
+        }
+    }
+
+    /// Why this finished torrent shouldn't be shared now; `None` shares it. One that was `agreed` to isn't asked about
+    /// again.
+    pub(super) fn share_stop(&self, d: &Download, agreed: bool) -> Option<SeedStop> {
+        let settings = self.settings();
+        let spec = d.torrent.as_ref()?;
+        let facts = self.share_facts(d, spec);
         let policy = SharePolicy {
             after: if agreed {
                 ShareAfter::Always

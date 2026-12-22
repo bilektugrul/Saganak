@@ -9,7 +9,7 @@ use std::time::Duration;
 use saganak_domain::download::{Download, Status};
 use saganak_domain::log::{LogCategory, LogLevel};
 use saganak_domain::torrent::{
-    FilePriority, RelPath, TorrentFiles, TorrentMeta, TorrentSpec, WaitReason, layout, magnet,
+    FilePriority, RelPath, StopCondition, TorrentFiles, TorrentMeta, TorrentSpec, WaitReason, layout,
 };
 use saganak_engine::now_ms;
 use saganak_net::{DownloadError, HttpClient};
@@ -142,7 +142,7 @@ impl Inner {
                 LogCategory::Torrent,
                 Some(d),
                 "log_torrent_tracker_dropped",
-                &[&magnet::redact(&url), &format!("{reason:?}")],
+                &[&saganak_domain::torrent::trackers::masked(&url), &format!("{reason:?}")],
                 None,
             );
         }
@@ -350,8 +350,7 @@ impl Inner {
                         self.set_status(d, status);
                     }
                     if status == Some(Status::Downloading)
-                        && lock(&self.torrent.check_only).remove(&d.id)
-                        && d.finished_at.is_none()
+                        && self.pauses_after_check(d)
                         && let Some(run) = self.running(d.id)
                     {
                         run.stop(StopReason::UserPause);
@@ -362,6 +361,19 @@ impl Inner {
                 return Err(DownloadError::Torrent("the torrent engine stopped".into()));
             }
         }
+    }
+
+    /// It ran only to be checked, or was told to pause once its files are.
+    fn pauses_after_check(&self, d: &Download) -> bool {
+        let only = lock(&self.torrent.check_only).remove(&d.id) && d.finished_at.is_none();
+        let mut asked = false;
+        self.repo.update(d.id, |d| {
+            if let Some(t) = d.torrent.as_mut().filter(|t| t.stop_after == StopCondition::Checked) {
+                t.stop_after = StopCondition::Nothing;
+                asked = true;
+            }
+        });
+        only || asked
     }
 
     fn log_check(&self, d: &Download, before: Option<Status>, now: Option<Status>, snap: &TorrentSnapshot) {

@@ -216,7 +216,11 @@ impl Inner {
             files: u32::try_from(meta.files.len()).unwrap_or(u32::MAX),
             root_name: add.root_name.clone(),
             layout: add.layout,
-            stop_after: add.stop_after,
+            stop_after: if add.stop_after == StopCondition::Metadata {
+                StopCondition::Nothing
+            } else {
+                add.stop_after
+            },
             origin: add.origin,
             comment: meta.comment.clone(),
             use_existing: add.use_existing,
@@ -232,7 +236,8 @@ impl Inner {
         if let Some(dir) = &dir {
             warnings.extend(names::long_paths(&dir.to_string_lossy(), &paths, LONG_PATH));
         }
-        let start = add.start && add.origin != TorrentOrigin::Remote;
+        let listed = add.stop_after == StopCondition::Metadata;
+        let start = add.start && !listed && add.origin != TorrentOrigin::Remote;
         let selected: u64 = meta
             .files
             .iter()

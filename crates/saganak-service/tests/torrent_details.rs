@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use common::{App, item, open, quiet_settings};
 use saganak_domain::download::{DownloadId, Status};
 use saganak_domain::settings::Settings;
-use saganak_domain::torrent::{FilePriority, SeedStop, ShareAfter, WaitReason};
+use saganak_domain::torrent::{FilePriority, SeedStop, ShareAfter, StopCondition, WaitReason};
 use saganak_service::torrent::{DetailTab, TorrentCallError, TorrentSource, TrackerState};
 use saganak_testkit::swarm::{SeederOptions, Swarm};
 use saganak_torrent::meta::{Rewrite, rewrite};
@@ -208,6 +208,49 @@ async fn peers_are_added_by_hand_and_banned() {
         .await;
     let had = app.get(id).unwrap().downloaded_bytes;
     app.wait_for(id, "more data", |d| d.downloaded_bytes > had).await;
+    app.service.shutdown().await;
+    swarm.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_torrent_can_pause_itself_early() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = open(dir.path(), Some(&never_sharing()), true);
+    let swarm = Swarm::with(&[("a.bin", 2_000_000)], 1, slow(300_000)).await;
+    let mut add = item(TorrentSource::File(swarm.content.torrent.clone()), &app.out);
+    add.stop_after = StopCondition::Metadata;
+    let added = app.service.add_torrent(add).await.unwrap();
+    assert_eq!(added.status, Status::Paused, "its files are known, so it waits");
+    assert_eq!(added.torrent.unwrap().stop_after, StopCondition::Nothing);
+
+    app.service.set_stop_condition(added.id, StopCondition::Checked);
+    app.service.resume(&[added.id]);
+    app.wait_for(added.id, "paused after the check", |d| {
+        d.status == Status::Paused
+            && d.torrent
+                .as_ref()
+                .is_some_and(|t| t.stop_after == StopCondition::Nothing)
+    })
+    .await;
+    app.service.resume(&[added.id]);
+    finished(&app, added.id).await;
+    app.service.shutdown().await;
+    swarm.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn sharing_tells_why_it_stopped() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = open(dir.path(), Some(&never_sharing()), true);
+    let swarm = Swarm::with(&[("a.bin", 200_000)], 1, SeederOptions::default()).await;
+    let id = app.run(&swarm).await;
+    finished(&app, id).await;
+    until("a reason", || {
+        app.service.torrent_sharing(id).unwrap().stopped == Some(SeedStop::Declined)
+    })
+    .await;
+    let state = app.service.torrent_sharing(id).unwrap();
+    assert_eq!((state.uploaded, state.ratio_percent, state.time_left_ms), (0, 0, None));
     app.service.shutdown().await;
     swarm.stop().await;
 }
