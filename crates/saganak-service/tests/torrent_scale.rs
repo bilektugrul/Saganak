@@ -104,6 +104,7 @@ async fn a_thousand_paused_torrents_stay_light() {
     let dir = tempfile::tempdir().unwrap();
     let settings = Settings {
         torrent_max_downloads: 50,
+        torrent_max_active: 0,
         ..quiet_settings()
     };
     let app = open(dir.path(), Some(&settings), true);

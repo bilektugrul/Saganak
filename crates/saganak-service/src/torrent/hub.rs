@@ -84,6 +84,7 @@ pub(crate) struct TorrentHub {
     pub config: tokio::sync::Mutex<Option<EngineConfig>>,
     pub seeding: Mutex<BTreeMap<DownloadId, super::seeding::Seeder>>,
     pub seed_timer: std::sync::atomic::AtomicBool,
+    pub pace: Mutex<HashMap<DownloadId, super::queue::Pace>>,
     /// A share question is about to be announced.
     pub asking: std::sync::atomic::AtomicBool,
 }
@@ -109,6 +110,7 @@ impl TorrentHub {
             config: tokio::sync::Mutex::default(),
             seeding: Mutex::default(),
             seed_timer: std::sync::atomic::AtomicBool::new(false),
+            pace: Mutex::default(),
             asking: std::sync::atomic::AtomicBool::new(false),
         }
     }
@@ -214,6 +216,7 @@ impl Inner {
             super::finished::watch_finished(Arc::downgrade(self));
             super::multicast::watch_multicast(self, &engine);
             super::network::watch_network(Arc::downgrade(self), self.network.clone());
+            super::speed::watch_speed(Arc::downgrade(self), &engine);
             engine
         })
     }

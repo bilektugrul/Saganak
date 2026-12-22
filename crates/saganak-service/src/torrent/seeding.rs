@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use saganak_domain::download::{Download, DownloadId, ErrorKind, Failure, Status};
 use saganak_domain::settings::DeleteMode;
-use saganak_domain::torrent::queue::{TorrentCaps, TorrentCounts, may_start_seeding};
+use saganak_domain::torrent::queue::may_start_seeding;
 use saganak_domain::torrent::share::{ShareFacts, SharePolicy, effective_limits, seed_decision};
 use saganak_domain::torrent::{LimitAction, SeedStop, ShareAfter, ShareChoice, layout};
 use saganak_torrent::command::Command;
@@ -16,6 +16,7 @@ use saganak_torrent::storage::FileBackend;
 use saganak_torrent::{Lease, LeaseKind};
 
 use super::asks::ShareAnswer;
+use super::queue::caps;
 use super::run::{Placing, wanted_files};
 use crate::service::{DownloadService, Inner, lock};
 
@@ -67,6 +68,10 @@ const fn waits(stop: Option<SeedStop>) -> bool {
 
 fn stop_of(d: &Download) -> Option<SeedStop> {
     d.torrent.as_ref().and_then(|t| t.seed_stop)
+}
+
+fn is_forced(d: &Download) -> bool {
+    d.torrent.as_ref().is_some_and(|t| t.force_start)
 }
 
 /// Why a torrent couldn't go on sharing.
@@ -121,19 +126,7 @@ impl Inner {
     }
 
     fn room_to_seed(&self, force: bool) -> bool {
-        let settings = self.settings();
-        let running = |d: &Download| d.torrent.is_some() && d.status.is_running();
-        let counts = TorrentCounts {
-            downloading: self.repo.ids_where(running).len(),
-            seeding: lock(&self.torrent.seeding).len(),
-            checking: 0,
-        };
-        let caps = TorrentCaps {
-            max_downloads: 0,
-            max_seeds: usize::from(settings.torrent_max_seeds),
-            max_active: usize::from(settings.torrent_max_active),
-        };
-        may_start_seeding(&counts, &caps, force)
+        may_start_seeding(&self.torrent_counts(), &caps(&self.settings()), force)
     }
 
     /// What a torrent that just finished does next; it is still running in the engine.
@@ -156,7 +149,7 @@ impl Inner {
         } else {
             self.mark_seeding(id, key);
         }
-        self.watch_seeds();
+        self.watch_torrents();
     }
 
     pub(super) fn note_seed_stop(&self, id: DownloadId, stop: Option<SeedStop>) {
@@ -383,10 +376,10 @@ impl Inner {
             .into_iter()
             .filter(|d| d.status == Status::Completed && waits(stop_of(d)))
             .collect();
-        waiting.sort_unstable_by_key(|d| (d.queue_pos.unwrap_or(0), d.finished_at, d.id));
+        waiting.sort_unstable_by_key(|d| (d.queue_pos.is_none(), d.queue_pos, d.finished_at, d.id));
         for d in waiting {
             match self.share_stop(&d, true) {
-                None if self.room_to_seed(false) => self.start_seeding(d.id),
+                None if self.room_to_seed(is_forced(&d)) => self.start_seeding(d.id),
                 stop if stop.is_some() && stop != stop_of(&d) => self.note_seed_stop(d.id, stop),
                 _ => {}
             }
@@ -429,7 +422,7 @@ impl Inner {
     pub(super) fn share_agreed(self: &Arc<Self>, id: DownloadId) {
         let Some(d) = self.repo.get(id) else { return };
         match self.share_stop(&d, true) {
-            None if self.room_to_seed(false) => self.start_seeding(id),
+            None if self.room_to_seed(is_forced(&d)) => self.start_seeding(id),
             None => self.note_seed_stop(id, Some(SeedStop::Waiting)),
             Some(stop) => {
                 self.note_seed_stop(id, Some(stop));
@@ -438,7 +431,7 @@ impl Inner {
                 }
             }
         }
-        self.watch_seeds();
+        self.watch_torrents();
     }
 
     pub(crate) fn resume_all_seeding(self: &Arc<Self>) {
@@ -457,12 +450,12 @@ impl Inner {
             self.note_seed_stop(id, Some(stop));
         }
         if self.repo.any(|d| d.status == Status::Completed && waits(stop_of(d))) {
-            self.watch_seeds();
+            self.watch_torrents();
         }
     }
 
-    /// Starts the seeding timer once there is something for it to do.
-    fn watch_seeds(self: &Arc<Self>) {
+    /// Starts the torrent timer once there is something for it to do.
+    pub(super) fn watch_torrents(self: &Arc<Self>) {
         if self.torrent.seed_timer.swap(true, std::sync::atomic::Ordering::AcqRel) {
             return;
         }
@@ -473,6 +466,7 @@ impl Inner {
             loop {
                 timer.tick().await;
                 let Some(inner) = inner.upgrade() else { break };
+                inner.watch_pace();
                 inner.seed_tick();
             }
         });

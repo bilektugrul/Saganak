@@ -23,6 +23,7 @@ use crate::events::{LiveStats, ServiceEvent};
 use crate::hosts::Hosts;
 use crate::logger::Logger;
 use crate::ports::{Notifier, Platform, Storage};
+use crate::queue_order::start_order;
 use crate::repo::Repo;
 use crate::run::{Run, StopReason, StreamTrackView, StreamTracks};
 use crate::stats::StatsRecorder;
@@ -78,7 +79,7 @@ pub(crate) struct Inner {
     pub db: Arc<Database>,
     client: RwLock<HttpClient>,
     pub global_throttle: Arc<Throttle>,
-    running: Mutex<HashMap<DownloadId, Arc<Run>>>,
+    pub(crate) running: Mutex<HashMap<DownloadId, Arc<Run>>>,
     pump_lock: Mutex<()>,
     pub live: watch::Sender<BTreeMap<DownloadId, LiveStats>>,
     active_ids: watch::Sender<BTreeSet<DownloadId>>,
@@ -1604,15 +1605,15 @@ impl Inner {
                 *busy.entry(name).or_default() += 1;
             }
         }
-        let mut queued: Vec<(i64, DownloadId, Option<String>)> = self
+        let mut queued: Vec<_> = self
             .repo
             .ids_where(|d| d.status == Status::Queued && d.torrent.is_none() && !running.contains(&d.id))
             .into_iter()
-            .filter_map(|id| self.repo.with(id, |d| (d.created_at, d.id, d.queue.clone())))
+            .filter_map(|id| self.repo.with(id, |d| (start_order(d), d.queue.clone())))
             .collect();
-        queued.sort_unstable_by_key(|(created, id, _)| (*created, *id));
+        queued.sort_unstable_by_key(|(order, _)| *order);
         let mut launched = Vec::new();
-        for (_, id, queue_name) in queued {
+        for ((.., id), queue_name) in queued {
             let queue = line(queue_name.as_ref());
             let limit = queue.map_or(max, |q| usize::from(q.max_concurrent.max(1)));
             if queue.is_some_and(|q| q.paused) {

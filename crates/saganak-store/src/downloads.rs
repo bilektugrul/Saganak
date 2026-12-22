@@ -138,6 +138,19 @@ impl<'a> Downloads<'a> {
         Ok((downloads, unknown))
     }
 
+    pub fn set_queue_pos(&self, positions: &[(DownloadId, i64)]) -> Result<()> {
+        let mut conn = self.db.conn();
+        let tx = conn.transaction()?;
+        {
+            let mut stmt = tx.prepare_cached("UPDATE downloads SET queue_pos = ?2 WHERE id = ?1")?;
+            for (id, at) in positions {
+                stmt.execute(params![id.0, at])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
     pub fn delete(&self, ids: &[DownloadId]) -> Result<()> {
         let mut conn = self.db.conn();
         let tx = conn.transaction()?;
@@ -354,6 +367,8 @@ mod tests {
         let read = db.downloads().get(id).unwrap().unwrap();
         assert_eq!(read.torrent, d.torrent);
         assert_eq!(read.queue_pos, Some(4));
+        db.downloads().set_queue_pos(&[(id, 9)]).unwrap();
+        assert_eq!(db.downloads().get(id).unwrap().unwrap().queue_pos, Some(9));
     }
 
     #[test]

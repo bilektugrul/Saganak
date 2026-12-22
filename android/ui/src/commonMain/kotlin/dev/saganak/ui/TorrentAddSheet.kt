@@ -99,11 +99,9 @@ object TorrentText {
         if (request.torrentBytes != null) return listOf(request)
         val (torrents, rest) = request.text.lines().map { it.trim() }.filter { it.isNotEmpty() }.partition(::isTorrent)
         if (torrents.isEmpty()) return null
-        val links = UrlPatterns.extractUrls(rest.joinToString("
-"))
+        val links = UrlPatterns.extractUrls(rest.joinToString("\n"))
         return torrents.distinct().map { request.copy(text = it) } +
-            listOfNotNull(links.takeIf { it.isNotEmpty() }?.let { request.copy(text = it.joinToString("
-")) })
+            listOfNotNull(links.takeIf { it.isNotEmpty() }?.let { request.copy(text = it.joinToString("\n")) })
     }
 }
 

@@ -14,10 +14,12 @@ pub mod machine;
 mod multicast;
 mod network;
 mod pump;
+mod queue;
 mod reconfigure;
 pub(crate) mod run;
 mod seeding;
 mod source;
+mod speed;
 mod trackers;
 mod traffic;
 

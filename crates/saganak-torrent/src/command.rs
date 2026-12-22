@@ -55,6 +55,11 @@ pub enum Command {
     Reannounce(HashKey, Reply<bool>),
     Pieces(HashKey, Reply<PieceMap>),
     Peers(HashKey, Reply<Vec<PeerRow>>),
+    /// For all torrents together, in bytes per second; 0 is no limit.
+    SetSessionLimits {
+        down: u64,
+        up: u64,
+    },
     /// Changes limits, peers or trackers; several within two seconds are applied at once.
     Apply {
         key: HashKey,

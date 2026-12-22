@@ -25,6 +25,48 @@ pub fn split(total_bps: u64, wants: &[(DownloadId, u64)]) -> Vec<(DownloadId, u6
     shares
 }
 
+/// One side of a shared limit: how fast it is now and what it was last allowed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Pool {
+    pub active: bool,
+    pub now_bps: u64,
+    pub share_bps: u64,
+}
+
+impl Pool {
+    /// One that uses up its share could take more; how much isn't known.
+    const fn wants(&self) -> u64 {
+        if self.now_bps >= self.share_bps / 10 * 9 {
+            u64::MAX
+        } else {
+            self.now_bps
+        }
+    }
+}
+
+/// Shares a limit between file downloads and torrents. Neither gets less than `least`, so a side that has just started
+/// can show what it needs. Small changes are left out, since each new limit lets a burst through.
+pub fn share(total_bps: u64, files: Pool, torrents: Pool, least: u64) -> (u64, u64) {
+    let for_torrents = match (files.active, torrents.active) {
+        (true, false) => 0,
+        (false, true) => total_bps,
+        (false, false) => total_bps / 2,
+        (true, true) => {
+            let wants = [(DownloadId(0), files.wants()), (DownloadId(1), torrents.wants())];
+            split(total_bps, &wants)[1].1
+        }
+    };
+    let most = total_bps.saturating_sub(least);
+    let before = torrents.share_bps;
+    let for_torrents = if before <= most && for_torrents.abs_diff(before) <= before / 10 {
+        before
+    } else {
+        for_torrents.min(most)
+    };
+    let for_torrents = for_torrents.max(least);
+    (total_bps.saturating_sub(for_torrents).max(1), for_torrents)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -43,6 +85,33 @@ mod tests {
         assert_eq!(shares(300, &[10, 20]), [145, 155]);
         assert_eq!(shares(300, &[]), Vec::<u64>::new());
         assert_eq!(shares(0, &[5, 5]), [0, 0]);
+    }
+
+    #[test]
+    fn files_and_torrents_share_the_limit() {
+        let pool = |now_bps, share_bps| Pool {
+            active: true,
+            now_bps,
+            share_bps,
+        };
+        let idle = Pool::default();
+        let table = [
+            (pool(0, 0), pool(0, 0), (500_000, 500_000)),
+            (pool(500_000, 500_000), pool(500_000, 500_000), (500_000, 500_000)),
+            (pool(100_000, 500_000), pool(500_000, 500_000), (100_000, 900_000)),
+            (pool(100_000, 100_000), pool(900_000, 900_000), (500_000, 500_000)),
+            (pool(130_000, 500_000), pool(900_000, 900_000), (100_000, 900_000)),
+            (pool(0, 0), idle, (984_000, 16_000)),
+            (idle, pool(0, 0), (16_000, 984_000)),
+        ];
+        for (files, torrents, expected) in table {
+            assert_eq!(
+                share(1_000_000, files, torrents, 16_000),
+                expected,
+                "{files:?} {torrents:?}"
+            );
+        }
+        assert_eq!(share(10_000, pool(0, 0), pool(0, 0), 16_000), (1, 16_000));
     }
 
     #[test]

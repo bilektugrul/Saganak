@@ -146,6 +146,19 @@ impl Repo {
         }
     }
 
+    pub fn set_queue_pos(&self, changed: &[(DownloadId, i64)]) {
+        let mut items = self.items();
+        if let Err(e) = self.db.downloads().set_queue_pos(changed) {
+            self.failed(&e);
+        }
+        for (id, at) in changed {
+            if let Some(d) = items.get_mut(id) {
+                d.queue_pos = Some(*at);
+                self.announce(d);
+            }
+        }
+    }
+
     /// Saves progress that is safely on disk.
     pub fn save_progress(
         &self,
