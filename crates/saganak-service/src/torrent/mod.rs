@@ -10,6 +10,7 @@ mod lifecycle;
 mod live;
 pub mod machine;
 mod pump;
+mod reconfigure;
 pub(crate) mod run;
 mod source;
 mod traffic;

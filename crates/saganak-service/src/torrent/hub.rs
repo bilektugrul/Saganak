@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use saganak_domain::download::DownloadId;
 use saganak_domain::torrent::{SeedCounters, TorrentFiles};
 use saganak_torrent::EngineHandle;
-use saganak_torrent::config::{NetFacts, config_from};
+use saganak_torrent::config::EngineConfig;
 use saganak_torrent::snapshot::Snapshots;
 use saganak_torrent::status::{EngineStatus, HashKey};
 use saganak_torrent::storage::{HandleBudget, StorageRegistry};
@@ -15,7 +15,7 @@ use tokio::sync::watch;
 
 use super::coalesce::{self, Dirty};
 use super::live::{TorrentLive, from_snapshot};
-use super::{machine, traffic};
+use super::traffic;
 use crate::service::{Inner, lock};
 
 /// How often a running torrent's progress is written to the list.
@@ -46,6 +46,8 @@ pub(crate) struct TorrentHub {
     pub relay: tokio::sync::OnceCell<Arc<saganak_torrent::relay::Relay>>,
     pub pause_after_check: Mutex<std::collections::HashSet<HashKey>>,
     pub proxy_noted: std::sync::atomic::AtomicBool,
+    /// What the engine was last told to run with.
+    pub config: tokio::sync::Mutex<Option<EngineConfig>>,
 }
 
 impl TorrentHub {
@@ -65,6 +67,7 @@ impl TorrentHub {
             relay: tokio::sync::OnceCell::new(),
             pause_after_check: Mutex::default(),
             proxy_noted: std::sync::atomic::AtomicBool::new(false),
+            config: tokio::sync::Mutex::default(),
         }
     }
 
@@ -144,16 +147,10 @@ impl Inner {
     /// The engine, started on first use; its session starts only while a lease is held.
     pub(crate) fn torrent_engine(self: &Arc<Self>) -> &EngineHandle {
         self.torrent.engine.get_or_init(|| {
-            let settings = self.settings();
-            let facts = NetFacts {
-                port: machine::port(&self.db, machine::PORT),
-                dht_port: machine::port(&self.db, machine::DHT_PORT),
-                bind_device: None,
-                android: self.platform.name() == "Android",
-                test: self.platform.loopback_torrents(),
-                firewall_answered: machine::flag(&self.db, machine::FIREWALL_ASKED),
-            };
-            let config = config_from(&settings, &facts, &self.platform.data_dir());
+            let config = self.torrent_config();
+            if let Ok(mut current) = self.torrent.config.try_lock() {
+                *current = Some(config.clone());
+            }
             let engine = EngineHandle::spawn(config, Arc::clone(&self.torrent.registry));
             watch_snapshots(Arc::downgrade(self), engine.snapshots());
             announce_changes(Arc::downgrade(self));

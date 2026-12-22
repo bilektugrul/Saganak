@@ -1,0 +1,107 @@
+//! Settings changes reach the torrent engine: at once when they change what others learn about the user.
+
+use std::sync::Arc;
+
+use saganak_domain::download::{DownloadId, Status};
+use saganak_domain::log::{LogCategory, LogLevel};
+use saganak_net::{ClientConfig, HttpClient};
+use saganak_torrent::command::Command;
+use saganak_torrent::config::{ConfigChange, EngineConfig, NetFacts, classify, config_from};
+use saganak_torrent::relay::Relay;
+
+use super::machine;
+use crate::run::StopReason;
+use crate::service::{Inner, client_config};
+
+impl Inner {
+    pub(crate) fn torrent_config(&self) -> EngineConfig {
+        let settings = self.settings();
+        let facts = NetFacts {
+            port: machine::port(&self.db, machine::PORT),
+            dht_port: machine::port(&self.db, machine::DHT_PORT),
+            bind_device: super::gate::bind_device(&settings),
+            android: self.platform.name() == "Android",
+            test: self.platform.loopback_torrents(),
+            firewall_answered: machine::flag(&self.db, machine::FIREWALL_ASKED),
+        };
+        config_from(&settings, &facts, &self.platform.data_dir())
+    }
+
+    /// How trackers are asked: with the app's connection settings, but from the same address as peers when torrents
+    /// may go around the chosen adapter.
+    pub(crate) fn relay_config(&self) -> ClientConfig {
+        let settings = self.settings();
+        let mut base = client_config(&settings, self.platform.as_ref());
+        if settings.torrent_allow_direct && super::gate::bind_device(&settings).is_none() {
+            base.local_address = None;
+        }
+        Relay::client_config(&base, settings.torrent_lan_peers)
+    }
+
+    /// `network` says the settings trackers are asked with have changed.
+    pub(crate) fn reconfigure_torrents(self: &Arc<Self>, network: bool) {
+        if network
+            && let Some(relay) = self.torrent.relay.get()
+            && let Ok(client) = HttpClient::new(&self.relay_config())
+        {
+            relay.set_client(client, self.settings().torrent_lan_peers);
+        }
+        if self.torrent.engine().is_none() {
+            return;
+        }
+        let inner = Arc::clone(self);
+        tokio::spawn(async move { inner.apply_torrent_config().await });
+    }
+
+    async fn apply_torrent_config(self: &Arc<Self>) {
+        let mut current = self.torrent.config.lock().await;
+        let config = self.torrent_config();
+        let (Some(engine), Some(change)) = (self.torrent.engine(), current.as_ref().map(|c| classify(c, &config)))
+        else {
+            return;
+        };
+        if change == ConfigChange::Unchanged {
+            return;
+        }
+        let stopped = if change == ConfigChange::RestartNow {
+            self.stop_running_torrents().await
+        } else {
+            Vec::new()
+        };
+        let _ = engine
+            .call(|reply| Command::Reconfigure(Box::new(config.clone()), reply))
+            .await;
+        *current = Some(config);
+        if stopped.is_empty() {
+            return;
+        }
+        self.log.say(
+            LogLevel::Info,
+            LogCategory::Torrent,
+            None,
+            "log_torrent_engine_restarted",
+            &[],
+            None,
+        );
+        for id in stopped {
+            self.repo.update(id, |d| {
+                if d.status.is_running() {
+                    d.status = Status::Queued;
+                }
+            });
+        }
+        self.pump();
+    }
+
+    async fn stop_running_torrents(&self) -> Vec<DownloadId> {
+        let mut stopped = Vec::new();
+        for id in self.repo.ids_where(|d| d.torrent.is_some() && d.status.is_running()) {
+            if let Some(run) = self.running(id) {
+                run.stop(StopReason::Discard);
+                run.wait_finished().await;
+                stopped.push(id);
+            }
+        }
+        stopped
+    }
+}

@@ -370,6 +370,13 @@ impl DownloadService {
         {
             inner.recheck_torrent_gate();
         }
+        #[cfg(feature = "torrent")]
+        inner.reconfigure_torrents(
+            connection_settings(&before) != connection_settings(&after)
+                || identity(&before) != identity(&after)
+                || before.torrent_lan_peers != after.torrent_lan_peers
+                || before.torrent_allow_direct != after.torrent_allow_direct,
+        );
         inner.pump();
         after
     }

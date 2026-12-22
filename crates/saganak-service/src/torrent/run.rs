@@ -21,7 +21,7 @@ use saganak_torrent::{EngineHandle, Lease, LeaseKind};
 
 use super::checks::foreign_files;
 use crate::run::{Active, Run, StopReason};
-use crate::service::{Inner, client_config, lock};
+use crate::service::{Inner, lock};
 
 const STOPPED_ANNOUNCE: Duration = Duration::from_secs(2);
 
@@ -95,9 +95,8 @@ impl Inner {
     }
 
     pub(crate) async fn torrent_relay(&self) -> Option<Arc<Relay>> {
-        let settings = self.settings();
-        let lan = settings.torrent_lan_peers;
-        let config = Relay::client_config(&client_config(&settings, self.platform.as_ref()), lan);
+        let lan = self.settings().torrent_lan_peers;
+        let config = self.relay_config();
         self.torrent
             .relay
             .get_or_try_init(|| async move {
