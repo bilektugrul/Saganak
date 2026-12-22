@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
-use saganak_domain::download::{DownloadId, Status};
+use saganak_domain::download::{Download, DownloadId, Status};
 use saganak_domain::log::{LogCategory, LogLevel};
 use saganak_domain::torrent::WaitReason;
 
@@ -66,44 +66,45 @@ impl Inner {
             .into_iter()
             .filter(|d| d.torrent.is_some() && d.status != Status::Completed)
             .collect();
-        let mut volumes: HashMap<PathBuf, (u64, Vec<DownloadId>)> = HashMap::new();
+        let mut volumes: HashMap<PathBuf, (u64, Vec<&Download>)> = HashMap::new();
         let mut released = false;
         for d in &torrents {
-            let Some(dir) = self.storage.local_dir(&d.storage) else {
-                continue;
-            };
+            let dir = self.storage.local_dir(&d.storage);
+            let root = dir.as_deref().map_or_else(
+                || PathBuf::from(d.storage.dir_ref.as_deref().unwrap_or_default()),
+                volume,
+            );
             let wait = d.torrent.as_ref().and_then(|t| t.wait);
             let left = d.total_bytes.unwrap_or(0).saturating_sub(d.downloaded_bytes);
             match wait {
-                Some(WaitReason::DiskGone) if volume(&dir).exists() => {
+                Some(WaitReason::DiskGone) if dir.is_some() && root.exists() => {
                     released |= self.release_hold(d.id);
                 }
                 Some(WaitReason::DiskAlmostFull) => {
-                    if saganak_engine::available_space(&dir).is_ok_and(|free| free > left.saturating_add(ROOM_AGAIN)) {
+                    if self
+                        .storage
+                        .free_space(&d.storage)
+                        .is_some_and(|free| free > left.saturating_add(ROOM_AGAIN))
+                    {
                         released |= self.release_hold(d.id);
                     }
                 }
                 _ if d.status.is_running() => {
-                    let entry = volumes.entry(volume(&dir)).or_insert((0, Vec::new()));
+                    let entry = volumes.entry(root).or_insert((0, Vec::new()));
                     entry.0 = entry.0.saturating_add(left);
-                    entry.1.push(d.id);
+                    entry.1.push(d);
                 }
                 _ => {}
             }
         }
-        for (root, (left, ids)) in volumes {
-            if !root.exists() {
-                for id in &ids {
-                    self.hold_torrent(*id, WaitReason::DiskGone);
-                }
-                continue;
-            }
-            let Ok(free) = saganak_engine::available_space(&root) else {
-                continue;
-            };
-            if verdict(free, left, RESERVE) == DiskVerdict::AlmostFull {
-                for id in &ids {
-                    self.hold_torrent(*id, WaitReason::DiskAlmostFull);
+        for (root, (left, torrents)) in volumes {
+            for d in torrents {
+                if self.storage.local_dir(&d.storage).is_some() && !root.exists() {
+                    self.hold_torrent(d.id, WaitReason::DiskGone);
+                } else if let Some(free) = self.storage.free_space(&d.storage)
+                    && verdict(free, left, RESERVE) == DiskVerdict::AlmostFull
+                {
+                    self.hold_torrent(d.id, WaitReason::DiskAlmostFull);
                 }
             }
         }

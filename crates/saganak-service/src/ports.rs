@@ -40,6 +40,13 @@ pub trait Storage: Send + Sync {
         None
     }
 
+    /// Free bytes in the target folder, when the system tells.
+    fn free_space(&self, target: &StorageTarget) -> Option<u64> {
+        let dir = self.local_dir(target)?;
+        let existing = dir.ancestors().find(|d| d.exists())?;
+        saganak_engine::available_space(existing).ok()
+    }
+
     /// Where a torrent's files are read and written: a local folder, or a document folder on Android.
     /// # Errors
     /// The target can't hold torrent files.
