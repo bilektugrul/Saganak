@@ -17,6 +17,16 @@ pub trait FileBackend: Send + Sync {
     /// # Errors
     /// The file can't be opened in that mode.
     fn open(&self, rel: &RelPath, mode: OpenMode) -> io::Result<File>;
+    /// # Errors
+    /// The file ends before the buffer is full, or reading failed.
+    fn read(&self, file: &File, buf: &mut [u8], offset: u64) -> io::Result<()> {
+        saganak_engine::read_exact_at(file, buf, offset)
+    }
+    /// # Errors
+    /// The disk is full or gone, or writing failed.
+    fn write(&self, file: &File, buf: &[u8], offset: u64) -> io::Result<()> {
+        saganak_engine::write_all_at(file, buf, offset)
+    }
     fn exists(&self, rel: &RelPath) -> bool;
     /// # Errors
     /// The file is missing.

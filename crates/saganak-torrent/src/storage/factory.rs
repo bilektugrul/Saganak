@@ -163,7 +163,8 @@ impl TorrentStorage for SaganakStorage {
     fn pread_exact(&self, file_id: usize, offset: u64, buf: &mut [u8]) -> anyhow::Result<()> {
         self.check_alive()?;
         if self.wanted(file_id) {
-            saganak_engine::read_exact_at(&*self.handle(file_id, false)?, buf, offset)?;
+            let file = self.handle(file_id, false)?;
+            self.placement.backend.read(&file, buf, offset)?;
         } else {
             self.placement.parts.read(Self::index(file_id), offset, buf);
         }
@@ -175,7 +176,8 @@ impl TorrentStorage for SaganakStorage {
         let note = |n| self.registry.notes.push(self.key, n);
         with_space(&self.alive, note, RETRY_EVERY, GIVE_UP_AFTER, || {
             if self.wanted(file_id) {
-                saganak_engine::write_all_at(&*self.handle(file_id, true)?, buf, offset)
+                let file = self.handle(file_id, true)?;
+                self.placement.backend.write(&file, buf, offset)
             } else {
                 self.placement.parts.write(Self::index(file_id), offset, buf)
             }
