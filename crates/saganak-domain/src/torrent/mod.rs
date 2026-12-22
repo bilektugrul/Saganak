@@ -1,5 +1,6 @@
 //! Torrent downloads: what is stored about them and what is read from a `.torrent` file.
 
+pub mod budget;
 mod files;
 pub mod filter;
 mod hash;

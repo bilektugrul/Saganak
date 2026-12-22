@@ -33,6 +33,28 @@ pub const fn may_start_seeding(counts: &TorrentCounts, caps: &TorrentCaps, force
             && below(counts.downloading + counts.seeding + counts.checking, caps.max_active))
 }
 
+/// The speeds below which a torrent counts as slow, and for how long it must stay there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SlowRule {
+    pub down_bps: u64,
+    pub up_bps: u64,
+    pub grace_ms: u64,
+}
+
+const fn clearly_above(limit: u64) -> u64 {
+    limit.saturating_add(limit / 2)
+}
+
+/// A slow torrent doesn't hold its place in the queue. It must be clearly faster to count again, so it doesn't go back
+/// and forth.
+pub const fn is_slow(down_bps: u64, up_bps: u64, below_ms: u64, was_slow: bool, rule: &SlowRule) -> bool {
+    if was_slow {
+        down_bps <= clearly_above(rule.down_bps) && up_bps <= clearly_above(rule.up_bps)
+    } else {
+        down_bps < rule.down_bps && up_bps < rule.up_bps && below_ms >= rule.grace_ms
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -42,6 +64,27 @@ mod tests {
             downloading,
             seeding,
             checking,
+        }
+    }
+
+    #[test]
+    fn slow_torrents() {
+        let rule = SlowRule {
+            down_bps: 2000,
+            up_bps: 1000,
+            grace_ms: 60_000,
+        };
+        let table = [
+            (1999, 999, 60_000, false, true),
+            (1999, 999, 59_999, false, false),
+            (2000, 0, 90_000, false, false),
+            (0, 1000, 90_000, false, false),
+            (3000, 1500, 0, true, true),
+            (3001, 0, 0, true, false),
+            (0, 1501, 0, true, false),
+        ];
+        for (down, up, below, was, slow) in table {
+            assert_eq!(is_slow(down, up, below, was, &rule), slow, "{down} {up} {below} {was}");
         }
     }
 
