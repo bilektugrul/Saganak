@@ -969,12 +969,14 @@ private fun DeletingSection(s: Settings, update: Update) {
 private fun ChoiceRow(title: String, description: String, selected: Boolean, onSelect: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().settingAnchor(title).clip(MaterialTheme.shapes.small).clickable(onClick = onSelect).padding(vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().settingAnchor(title).clip(MaterialTheme.shapes.small).clickable(onClick = onSelect).heightIn(min = 48.dp).padding(vertical = 4.dp),
     ) {
         RadioButton(selected = selected, onClick = null, modifier = Modifier.padding(horizontal = 12.dp))
         Column {
             Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (description.isNotEmpty()) {
+                Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
