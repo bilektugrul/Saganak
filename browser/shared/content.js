@@ -339,6 +339,16 @@
     }
   }, true);
 
+  // Magnet links open in the app; when it doesn't want or get them, the browser goes on as if nothing had happened.
+  window.addEventListener("click", (e) => {
+    const magnet = clickedMagnet(e);
+    if (!magnet) return;
+    e.preventDefault();
+    browser.runtime.sendMessage({ type: "magnet", url: magnet })
+      .catch(() => null)
+      .then((res) => { if (!res || !res.taken) location.href = magnet; });
+  });
+
   // inject.js (page context) forwards MediaSource, manifest and segment events here.
   window.addEventListener("message", (e) => {
     if (e.source !== window || !e.data || e.data.__saganak_stream__ !== true) return;

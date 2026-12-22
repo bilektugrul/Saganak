@@ -115,5 +115,6 @@ The pages in `shared/test/` hold the cases the extension must handle. Serve `sha
   `await window.__done`
 - `deep.html`: a deep scan; `window.__found` after `await window.__deep(1)` or `__deep(2)`
 - `group.test.js`: grouping and quality labels; run with `node browser/shared/test/group.test.js`
+- `magnet.test.js`: which clicks on magnet links the app gets; run with `node browser/shared/test/magnet.test.js`
 - `mn.py`, `popshot.py`: headless Firefox over Marionette with the extension installed temporarily from
   `dist/firefox`; `popshot.py` builds it first and screenshots the popup

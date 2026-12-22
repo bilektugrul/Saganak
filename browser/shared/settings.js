@@ -66,7 +66,7 @@ function hostListed(host, list) {
  * Whether a download Firefox started should be handed to Sağanak. [download]: `downloads.DownloadItem`;
  * [bypassUntil]: if the user clicked with Alt or Shift, nothing is taken over until this time.
  */
-function shouldTakeOver(download, settings, ownId, now = Date.now(), bypassUntil = 0) {
+function shouldTakeOver(download, settings, ownId, now = Date.now(), bypassUntil = 0, torrents = false) {
   if (!settings.takeover || download.byExtensionId === ownId || now < bypassUntil) return false;
   const url = download.finalUrl || download.url || "";
   if (!/^https?:/i.test(url)) return false;
@@ -76,6 +76,7 @@ function shouldTakeOver(download, settings, ownId, now = Date.now(), bypassUntil
   const name = (download.filename || "").split(/[\\/]/).pop();
   const dot = name.lastIndexOf(".");
   const ext = extensionOf(url) || (dot > 0 ? name.substring(dot + 1).toLowerCase() : "");
+  if (torrents && (ext === "torrent" || download.mime === "application/x-bittorrent")) return true;
   if (!wordList(settings.takeoverExtensions).includes(ext)) return false;
   const min = Number(settings.takeoverMinSizeMb) * 1024 * 1024;
   return !(min > 0 && download.totalBytes > 0 && download.totalBytes < min);

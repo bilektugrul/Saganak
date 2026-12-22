@@ -19,6 +19,7 @@
       "common.js",
       "settings.js",
       "manifest.js",
+      "magnet.js",
       "background.js"
     ]
   }

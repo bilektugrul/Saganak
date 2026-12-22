@@ -332,6 +332,8 @@ function onMessage(msg, sender) {
         const target = android ? localTarget(msg.settings) : phoneTarget(msg.settings);
         return target ? phoneRequest(target, "/ping") : { ok: false, error: android ? i18n("errCodeNeeded") : i18n("errAddressCodeNeeded") };
       });
+    case "magnet":
+      return takeMagnet(msg.url).then((taken) => ({ taken }));
     case "bypass":
       bypassUntil = Date.now() + 5000;
       return undefined;
@@ -916,6 +918,20 @@ async function capabilities() {
   return appCapabilities.value;
 }
 
+/** The same, or what the app said last time while it isn't open. */
+async function knownCapabilities() {
+  const now = await capabilities();
+  if (now) return now;
+  return (await browser.storage.local.get("capabilities").catch(() => ({}))).capabilities || null;
+}
+
+/** Hands a clicked magnet link to the app; false when it stays with the browser. */
+async function takeMagnet(url) {
+  if (Date.now() < bypassUntil || !/^magnet:\?/i.test(url)) return false;
+  if (!takesMagnets(await loadSettings(), await knownCapabilities())) return false;
+  return (await sendToApp([{ url, fileName: null, referer: null, cookies: null }], null)) === null;
+}
+
 /**
  * Whether the app answers: "running", "closed" (the helper is there, the app isn't open; sending a download
  * opens it) or "missing" (no helper). Remembered for the session so a popup doesn't wait for it.
@@ -932,7 +948,10 @@ async function appStatus(fresh) {
   } else {
     try {
       const res = await nativeSend({ type: "ping" });
-      if (res && res.capabilities) appCapabilities = { value: res.capabilities, at: Date.now() };
+      if (res && res.capabilities) {
+        appCapabilities = { value: res.capabilities, at: Date.now() };
+        browser.storage.local.set({ capabilities: res.capabilities }).catch(() => {});
+      }
       status = { state: res && res.ok ? "running" : "closed", version: (res && res.version) || null, accent: (res && res.accent) || null };
     } catch (e) {
       status = { state: "missing" };
@@ -1289,7 +1308,8 @@ async function takeOver(d) {
     await browser.downloads.erase({ id: d.id }).catch(() => {});
     return;
   }
-  if (!shouldTakeOver(d, await loadSettings(), browser.runtime.id, Date.now(), bypassUntil)) return;
+  const torrents = !!((await knownCapabilities()) || {}).torrent;
+  if (!shouldTakeOver(d, await loadSettings(), browser.runtime.id, Date.now(), bypassUntil, torrents)) return;
   // Firefox's download is held until the app accepts; if it doesn't, it continues.
   await browser.downloads.pause(d.id).catch(() => {});
   const url = d.finalUrl || d.url;
