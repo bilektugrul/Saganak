@@ -593,7 +593,7 @@ impl Actor {
 
     async fn try_start(&self) -> Result<Arc<Session>, StartError> {
         let dir = self.config.data_dir.join("torrent");
-        prepare(&dir, &self.config.blocklist).map_err(|e| StartError::Other(e.to_string()))?;
+        prepare(&dir, &self.config).map_err(|e| StartError::Other(e.to_string()))?;
         if let Some(addr) = self.config.listen
             && addr.port() != 0
             && !crate::ports::port_free(addr.port(), self.config.ipv4_only)
@@ -712,19 +712,19 @@ async fn sleep_until(deadline: Option<Instant>) {
 }
 
 /// The engine always starts with an empty torrent list, the app adds its torrents back itself; and with a
-/// blocklist file, even an empty one.
-fn prepare(dir: &Path, blocklist: &Path) -> std::io::Result<()> {
+/// fresh blocklist file, even an empty one.
+fn prepare(dir: &Path, config: &EngineConfig) -> std::io::Result<()> {
     let session = dir.join("session");
     std::fs::create_dir_all(&session)?;
     crate::bitv::reset_session(&session)?;
     crate::bitv::recover_kept(&session)?;
-    if std::fs::metadata(blocklist).map_or(true, |m| m.len() == 0) {
-        if let Some(parent) = blocklist.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        std::fs::write(blocklist, crate::blocklist::EMPTY)?;
+    if let Some(parent) = config.blocklist.parent() {
+        std::fs::create_dir_all(parent)?;
     }
-    Ok(())
+    crate::blocklist::write(
+        &config.blocklist,
+        &crate::blocklist::build(config.block_local, &[], None),
+    )
 }
 
 #[cfg(test)]

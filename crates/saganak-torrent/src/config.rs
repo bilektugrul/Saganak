@@ -22,6 +22,8 @@ pub struct EngineConfig {
     pub proxy: Option<String>,
     pub bind_device: Option<String>,
     pub blocklist: PathBuf,
+    /// Peers in the local network are never connected to.
+    pub block_local: bool,
     pub peer_limit: u16,
     pub max_checking: u8,
     /// The engine's limit on blocking work at once, adding torrents included; not the runtime's thread count.
@@ -105,6 +107,7 @@ pub fn config_from(s: &Settings, facts: &NetFacts, data_dir: &Path) -> EngineCon
         proxy: None,
         bind_device: facts.bind_device.clone(),
         blocklist: data_dir.join("torrent").join("blocklist.p2p"),
+        block_local: !s.torrent_lan_peers && !facts.test,
         peer_limit: s.torrent_max_peers_per_torrent.max(1),
         max_checking: s.torrent_max_checking.max(1),
         blocking_permits: u8::try_from(workers).unwrap_or(2),
@@ -135,6 +138,7 @@ pub fn classify(old: &EngineConfig, new: &EngineConfig) -> ConfigChange {
         || old.listen != new.listen
         || old.ipv4_only != new.ipv4_only
         || old.blocklist != new.blocklist
+        || old.block_local != new.block_local
         || old.client != new.client
         || old.peer_id_prefix != new.peer_id_prefix;
     if privacy {
@@ -169,7 +173,7 @@ mod tests {
         let s = Settings::default();
         let c = config_from(&s, &facts(), dir);
         assert_eq!(c.listen, Some(SocketAddr::new(Ipv6Addr::UNSPECIFIED.into(), 30_000)));
-        assert!(c.dht && !c.lsd && c.upnp && !c.ipv4_only);
+        assert!(c.dht && !c.lsd && c.upnp && !c.ipv4_only && c.block_local);
         assert_eq!(c.blocklist, dir.join("torrent").join("blocklist.p2p"));
         assert_eq!(c.idle, Duration::from_secs(60));
 
@@ -178,11 +182,12 @@ mod tests {
             torrent_ipv4_only: true,
             torrent_lsd: true,
             torrent_dht: false,
+            torrent_lan_peers: true,
             ..Settings::default()
         };
         let c = config_from(&own, &facts(), dir);
         assert_eq!(c.listen, Some(SocketAddr::new(Ipv4Addr::UNSPECIFIED.into(), 41_000)));
-        assert!(!c.dht && c.lsd && c.ipv4_only);
+        assert!(!c.dht && c.lsd && c.ipv4_only && !c.block_local);
 
         let closed = Settings {
             torrent_incoming: false,
@@ -260,6 +265,10 @@ mod tests {
             },
             EngineConfig {
                 listen: None,
+                ..base.clone()
+            },
+            EngineConfig {
+                block_local: false,
                 ..base.clone()
             },
             EngineConfig {
