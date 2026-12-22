@@ -154,7 +154,11 @@ import dev.saganak.data.UpdateCheck
 import dev.saganak.data.YtdlpChannel
 import dev.saganak.data.ListDensity
 import dev.saganak.data.ContentLayout
+import dev.saganak.data.LimitAction
 import dev.saganak.data.PeerProtocol
+import dev.saganak.data.ShareAfter
+import dev.saganak.data.ShareLimits
+import dev.saganak.data.TorrentProxy
 import dev.saganak.data.Settings
 import dev.saganak.data.SiteRule
 import dev.saganak.data.StorageKind
@@ -240,11 +244,21 @@ enum class SettingsCategory(val section: SettingsSection) {
                 torrentEnabled = d.torrentEnabled, torrentStartNow = d.torrentStartNow, torrentContentLayout = d.torrentContentLayout,
                 torrentDir = d.torrentDir, torrentPartExtension = d.torrentPartExtension, torrentPreallocate = d.torrentPreallocate,
                 torrentQueue = d.torrentQueue, torrentMaxDownloads = d.torrentMaxDownloads, torrentMaxChecking = d.torrentMaxChecking,
+                torrentShareAfter = d.torrentShareAfter, torrentShareLimits = d.torrentShareLimits,
+                torrentSeedMetered = d.torrentSeedMetered, torrentSeedInBackground = d.torrentSeedInBackground,
+                torrentMeteredUploadKib = d.torrentMeteredUploadKib, torrentNotifyAdded = d.torrentNotifyAdded,
+                torrentNotifySeedDone = d.torrentNotifySeedDone, torrentNotifyErrors = d.torrentNotifyErrors,
+                torrentLinksAsFiles = d.torrentLinksAsFiles, torrentRecheckOnFinish = d.torrentRecheckOnFinish,
             )
             BITTORRENT -> settings.copy(
                 torrentDht = d.torrentDht, torrentLsd = d.torrentLsd, torrentLanPeers = d.torrentLanPeers,
                 torrentAllowDirect = d.torrentAllowDirect, torrentStopEngineIdle = d.torrentStopEngineIdle,
                 torrentIpv4Only = d.torrentIpv4Only, torrentProtocol = d.torrentProtocol,
+                torrentMaxSeeds = d.torrentMaxSeeds, torrentMaxActive = d.torrentMaxActive,
+                torrentIgnoreSlow = d.torrentIgnoreSlow, torrentSlowDownKib = d.torrentSlowDownKib,
+                torrentSlowUpKib = d.torrentSlowUpKib, torrentSlowSecs = d.torrentSlowSecs,
+                torrentDownloadLimit = d.torrentDownloadLimit, torrentUploadLimit = d.torrentUploadLimit,
+                torrentProxy = d.torrentProxy, torrentValidateHttps = d.torrentValidateHttps,
             )
             PROXY -> settings.copy(
                 proxyMode = d.proxyMode, proxyUrl = d.proxyUrl, proxyRemoteDns = d.proxyRemoteDns, proxyHttp = d.proxyHttp, proxyHttps = d.proxyHttps,
@@ -607,7 +621,10 @@ fun SettingsCategoryScreen(
                 SettingsCategory.YTDLP -> YtdlpSection(vm, s)
                 SettingsCategory.CONNECTION -> ConnectionSection(s, vm::updateSettings)
                 SettingsCategory.TORRENTS -> TorrentsSection(s, vm::updateSettings)
-                SettingsCategory.BITTORRENT -> BitTorrentSection(s, vm::updateSettings)
+                SettingsCategory.BITTORRENT -> {
+                    BitTorrentSection(s, vm::updateSettings)
+                    BannedPeers(vm.controller)
+                }
                 SettingsCategory.PROXY -> {
                     ProxySection(s, vm::updateSettings)
                     ConnectionTestRow(vm)
@@ -1134,6 +1151,74 @@ private fun TorrentsSection(s: Settings, update: Update) {
     SliderRow(stringResource(Res.string.settings_torrent_checking), s.torrentMaxChecking, 1..4) { v ->
         update { it.copy(torrentMaxChecking = v) }
     }
+    ToggleRow(stringResource(Res.string.settings_torrent_recheck), s.torrentRecheckOnFinish) { v ->
+        update { it.copy(torrentRecheckOnFinish = v) }
+    }
+    ToggleRow(stringResource(Res.string.settings_torrent_links_as_files), s.torrentLinksAsFiles, stringResource(Res.string.settings_torrent_links_as_files_desc)) { v ->
+        update { it.copy(torrentLinksAsFiles = v) }
+    }
+    TorrentSharing(s, update)
+    ToggleRow(stringResource(Res.string.settings_torrent_notify_added), s.torrentNotifyAdded) { v ->
+        update { it.copy(torrentNotifyAdded = v) }
+    }
+    ToggleRow(stringResource(Res.string.settings_torrent_notify_seed_done), s.torrentNotifySeedDone) { v ->
+        update { it.copy(torrentNotifySeedDone = v) }
+    }
+    ToggleRow(stringResource(Res.string.settings_torrent_notify_errors), s.torrentNotifyErrors, stringResource(Res.string.settings_torrent_notify_errors_desc)) { v ->
+        update { it.copy(torrentNotifyErrors = v) }
+    }
+}
+
+@Composable
+private fun TorrentSharing(s: Settings, update: Update) {
+    val limits = s.torrentShareLimits
+    val change = { f: (ShareLimits) -> ShareLimits -> update { it.copy(torrentShareLimits = f(it.torrentShareLimits)) } }
+    Column {
+        Label(stringResource(Res.string.settings_torrent_share_after))
+        ChoiceRow(stringResource(Res.string.torrent_share_after_ask), "", s.torrentShareAfter == ShareAfter.ASK) {
+            update { it.copy(torrentShareAfter = ShareAfter.ASK) }
+        }
+        ChoiceRow(stringResource(Res.string.torrent_share_after_always), "", s.torrentShareAfter == ShareAfter.ALWAYS) {
+            update { it.copy(torrentShareAfter = ShareAfter.ALWAYS) }
+        }
+        ChoiceRow(stringResource(Res.string.torrent_share_after_never), "", s.torrentShareAfter == ShareAfter.NEVER) {
+            update { it.copy(torrentShareAfter = ShareAfter.NEVER) }
+        }
+    }
+    SliderRow(
+        stringResource(Res.string.settings_torrent_share_ratio), limits.ratioPercent ?: 0, 0..500, "%",
+        stringResource(Res.string.settings_torrent_zero_none),
+    ) { v -> change { it.copy(ratioPercent = v.takeIf { n -> n > 0 }) } }
+    SliderRow(
+        stringResource(Res.string.settings_torrent_share_hours), (limits.seedingMinutes ?: 0) / 60, 0..168, "",
+        stringResource(Res.string.settings_torrent_zero_none),
+    ) { v -> change { it.copy(seedingMinutes = (v * 60).takeIf { n -> n > 0 }) } }
+    SliderRow(
+        stringResource(Res.string.settings_torrent_share_idle_hours), (limits.inactiveMinutes ?: 0) / 60, 0..72, "",
+        stringResource(Res.string.settings_torrent_zero_none),
+    ) { v -> change { it.copy(inactiveMinutes = (v * 60).takeIf { n -> n > 0 }) } }
+    ToggleRow(stringResource(Res.string.settings_torrent_share_all), limits.matchAll) { v -> change { it.copy(matchAll = v) } }
+    Column {
+        Label(stringResource(Res.string.settings_torrent_share_then))
+        ChoiceRow(stringResource(Res.string.torrent_share_then_stop), "", limits.action == LimitAction.STOP_SEEDING) {
+            change { it.copy(action = LimitAction.STOP_SEEDING) }
+        }
+        ChoiceRow(stringResource(Res.string.torrent_share_then_remove), "", limits.action == LimitAction.REMOVE) {
+            change { it.copy(action = LimitAction.REMOVE) }
+        }
+        ChoiceRow(stringResource(Res.string.torrent_share_then_remove_files), "", limits.action == LimitAction.REMOVE_WITH_FILES) {
+            change { it.copy(action = LimitAction.REMOVE_WITH_FILES) }
+        }
+    }
+    ToggleRow(stringResource(Res.string.settings_torrent_share_background), s.torrentSeedInBackground, stringResource(Res.string.settings_torrent_share_background_desc)) { v ->
+        update { it.copy(torrentSeedInBackground = v) }
+    }
+    ToggleRow(stringResource(Res.string.settings_torrent_share_metered), s.torrentSeedMetered) { v ->
+        update { it.copy(torrentSeedMetered = v) }
+    }
+    SliderRow(stringResource(Res.string.settings_torrent_metered_upload), s.torrentMeteredUploadKib, 0..256, " KB/s") { v ->
+        update { it.copy(torrentMeteredUploadKib = v) }
+    }
 }
 
 @Composable
@@ -1162,6 +1247,62 @@ private fun BitTorrentSection(s: Settings, update: Update) {
         ChoiceRow("TCP + µTP", stringResource(Res.string.settings_torrent_utp_warning), s.torrentProtocol == PeerProtocol.TCP_AND_UTP) {
             update { it.copy(torrentProtocol = PeerProtocol.TCP_AND_UTP) }
         }
+    }
+    TorrentTraffic(s, update)
+}
+
+@Composable
+private fun TorrentTraffic(s: Settings, update: Update) {
+    val none = stringResource(Res.string.settings_torrent_zero_none)
+    SliderRow(stringResource(Res.string.settings_torrent_max_seeds), s.torrentMaxSeeds, 0..50, "", none) { v ->
+        update { it.copy(torrentMaxSeeds = v) }
+    }
+    SliderRow(stringResource(Res.string.settings_torrent_max_active), s.torrentMaxActive, 0..50, "", none) { v ->
+        update { it.copy(torrentMaxActive = v) }
+    }
+    ToggleRow(stringResource(Res.string.settings_torrent_ignore_slow), s.torrentIgnoreSlow, stringResource(Res.string.settings_torrent_ignore_slow_desc)) { v ->
+        update { it.copy(torrentIgnoreSlow = v) }
+    }
+    if (s.torrentIgnoreSlow) {
+        SliderRow(stringResource(Res.string.settings_torrent_slow_down), s.torrentSlowDownKib, 1..100, " KB/s") { v ->
+            update { it.copy(torrentSlowDownKib = v) }
+        }
+        SliderRow(stringResource(Res.string.settings_torrent_slow_up), s.torrentSlowUpKib, 1..100, " KB/s") { v ->
+            update { it.copy(torrentSlowUpKib = v) }
+        }
+        SliderRow(stringResource(Res.string.settings_torrent_slow_secs), s.torrentSlowSecs, 10..600) { v ->
+            update { it.copy(torrentSlowSecs = v) }
+        }
+    }
+    SliderRow(stringResource(Res.string.settings_torrent_download_limit), (s.torrentDownloadLimit / 1024).toInt(), 0..20_480, " KB/s", none) { v ->
+        update { it.copy(torrentDownloadLimit = v * 1024L) }
+    }
+    ToggleRow(
+        stringResource(Res.string.settings_torrent_upload_auto), s.torrentUploadLimit == null,
+        stringResource(Res.string.settings_torrent_upload_auto_desc),
+    ) { v -> update { it.copy(torrentUploadLimit = if (v) null else 0) } }
+    s.torrentUploadLimit?.let { limit ->
+        SliderRow(stringResource(Res.string.settings_torrent_upload_limit), (limit / 1024).toInt(), 0..20_480, " KB/s", none) { v ->
+            update { it.copy(torrentUploadLimit = v * 1024L) }
+        }
+    }
+    Column {
+        Label(stringResource(Res.string.settings_torrent_proxy))
+        ChoiceRow(stringResource(Res.string.torrent_proxy_if_socks), "", s.torrentProxy == TorrentProxy.IF_SOCKS) {
+            update { it.copy(torrentProxy = TorrentProxy.IF_SOCKS) }
+        }
+        ChoiceRow(stringResource(Res.string.torrent_proxy_required), "", s.torrentProxy == TorrentProxy.REQUIRED) {
+            update { it.copy(torrentProxy = TorrentProxy.REQUIRED) }
+        }
+        ChoiceRow(stringResource(Res.string.torrent_proxy_trackers), "", s.torrentProxy == TorrentProxy.TRACKERS_ONLY) {
+            update { it.copy(torrentProxy = TorrentProxy.TRACKERS_ONLY) }
+        }
+        ChoiceRow(stringResource(Res.string.torrent_proxy_never), "", s.torrentProxy == TorrentProxy.NEVER) {
+            update { it.copy(torrentProxy = TorrentProxy.NEVER) }
+        }
+    }
+    ToggleRow(stringResource(Res.string.settings_torrent_validate_https), s.torrentValidateHttps) { v ->
+        update { it.copy(torrentValidateHttps = v) }
     }
 }
 

@@ -1,5 +1,6 @@
 package dev.saganak.data
 
+import dev.saganak.core.ffi.FfiTorrentSummary
 import dev.saganak.engine.ChecksumType
 import dev.saganak.engine.FileCategory
 import dev.saganak.engine.FileNames
@@ -90,7 +91,9 @@ data class DownloadItem(
     val zipPick: List<String> = emptyList(),
     /** For a video page read with yt-dlp: the quality to fetch when the download starts. */
     val page: PageChoice? = null,
+    val torrent: FfiTorrentSummary? = null,
 ) {
+    val isTorrent: Boolean get() = torrent != null
     val category: FileCategory get() = FileNames.categoryOf(fileName, mimeType)
     val segmentStates: List<SegmentState> get() = SegmentState.decodeAll(segments)
     val progress: Float get() = if (totalBytes > 0) (downloadedBytes.toFloat() / totalBytes).coerceIn(0f, 1f) else 0f

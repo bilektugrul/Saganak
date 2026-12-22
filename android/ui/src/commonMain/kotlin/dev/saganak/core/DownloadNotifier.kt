@@ -4,6 +4,7 @@ import dev.saganak.data.DownloadItem
 import dev.saganak.data.ErrorKind
 import dev.saganak.resources.*
 import dev.saganak.resources.Res
+import dev.saganak.core.ffi.FfiTorrentProblem
 import org.jetbrains.compose.resources.StringResource
 
 interface DownloadNotifier {
@@ -11,6 +12,9 @@ interface DownloadNotifier {
     fun failed(item: DownloadItem)
     /** [missing] segments of the stream couldn't be downloaded; merging waits for the user's approval. */
     fun reviewNeeded(item: DownloadItem, missing: Int)
+    fun torrentAdded(item: DownloadItem)
+    fun seedingDone(item: DownloadItem)
+    fun torrentError(item: DownloadItem, problem: FfiTorrentProblem)
     fun resumeNeeded(timeout: Boolean)
     fun cancel(id: Long)
 }

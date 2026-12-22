@@ -58,7 +58,7 @@ data class AddRequest(
     val torrentBytes: ByteArray? = null,
 )
 
-enum class StatusFilter { ALL, ACTIVE, COMPLETED, PAUSED, FAILED, DELETED }
+enum class StatusFilter { ALL, ACTIVE, COMPLETED, PAUSED, FAILED, TORRENTS, DELETED }
 
 data class ListFilter(
     val query: String = "",
@@ -111,6 +111,7 @@ class MainViewModel(
                     StatusFilter.COMPLETED -> it.status == DownloadStatus.COMPLETED || it.status == DownloadStatus.SEEDING
                     StatusFilter.PAUSED -> it.status == DownloadStatus.PAUSED
                     StatusFilter.FAILED -> it.status == DownloadStatus.FAILED
+                    StatusFilter.TORRENTS -> it.isTorrent
                 }
             }
             .filter { q.isEmpty() || it.fileName.contains(q, ignoreCase = true) || it.url.contains(q, ignoreCase = true) }

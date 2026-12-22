@@ -89,6 +89,7 @@ fun FfiDownload.toItem() = DownloadItem(
     output = output.toSpec(),
     zipPick = zipPick,
     page = page?.let { PageChoice(it.video, it.audio, it.subtitles, it.height?.toInt(), it.vcodec) },
+    torrent = torrent,
 )
 
 fun FfiOutput.toSpec() = OutputSpec(
@@ -153,7 +154,7 @@ fun DownloadItem.toFfi() = FfiDownload(
     activeMs = activeMs,
     mirrors = mirrors,
     queue = queue,
-    torrent = null,
+    torrent = torrent,
     output = output.toFfi(),
     zipPick = zipPick,
     page = page?.let { FfiPageSource(it.video, it.audio, it.subtitles, it.height?.toUInt(), it.vcodec) },

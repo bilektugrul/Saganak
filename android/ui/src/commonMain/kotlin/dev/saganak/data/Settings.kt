@@ -9,6 +9,18 @@ enum class ConflictPolicy { RENAME, OVERWRITE }
 enum class SortOrder { DATE_DESC, DATE_ASC, NAME, SIZE, PROGRESS }
 enum class ContentLayout { ORIGINAL, SUBFOLDER, NO_SUBFOLDER }
 enum class MergeTrackers { ASK, ALWAYS, NEVER }
+enum class ShareAfter { ASK, ALWAYS, NEVER }
+enum class LimitAction { STOP_SEEDING, REMOVE, REMOVE_WITH_FILES, SUPER_SEED }
+enum class TorrentProxy { IF_SOCKS, REQUIRED, TRACKERS_ONLY, NEVER }
+
+/** When a finished torrent stops being shared; `null` for no such limit. */
+data class ShareLimits(
+    val ratioPercent: Int? = 100,
+    val seedingMinutes: Int? = 24 * 60,
+    val inactiveMinutes: Int? = null,
+    val action: LimitAction = LimitAction.STOP_SEEDING,
+    val matchAll: Boolean = false,
+)
 enum class PeerProtocol { TCP, TCP_AND_UTP, UTP }
 
 data class UserAgentPreset(val name: String, val value: String)
@@ -172,6 +184,30 @@ data class Settings(
     val torrentPort: Int = 0,
     val torrentUpnp: Boolean = true,
     val torrentMaxPeersPerTorrent: Int = 100,
+    val torrentShareAfter: ShareAfter = ShareAfter.ASK,
+    val torrentShareLimits: ShareLimits = ShareLimits(),
+    val torrentSeedMetered: Boolean = false,
+    /** Torrents may be shared while the app isn't on screen. */
+    val torrentSeedInBackground: Boolean = false,
+    val torrentMeteredUploadKib: Int = 16,
+    val torrentNotifyAdded: Boolean = false,
+    val torrentNotifySeedDone: Boolean = false,
+    val torrentNotifyErrors: Boolean = true,
+    val torrentLinksAsFiles: Boolean = false,
+    val torrentRecheckOnFinish: Boolean = false,
+    /** 0 for no limit, here and below. */
+    val torrentMaxSeeds: Int = 5,
+    val torrentMaxActive: Int = 8,
+    val torrentIgnoreSlow: Boolean = true,
+    val torrentSlowDownKib: Int = 2,
+    val torrentSlowUpKib: Int = 2,
+    val torrentSlowSecs: Int = 60,
+    /** Bytes per second. */
+    val torrentDownloadLimit: Long = 0,
+    /** `null` finds a fitting one by itself. */
+    val torrentUploadLimit: Long? = null,
+    val torrentProxy: TorrentProxy = TorrentProxy.IF_SOCKS,
+    val torrentValidateHttps: Boolean = true,
 ) {
     val networkRule: NetworkRule get() = NetworkRule(avoidMetered, allowedNetworks)
 

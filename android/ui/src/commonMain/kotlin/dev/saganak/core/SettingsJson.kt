@@ -2,8 +2,10 @@ package dev.saganak.core
 
 import dev.saganak.data.DownloadQueue
 import dev.saganak.data.DefaultUserAgents
+import dev.saganak.data.LimitAction
 import dev.saganak.data.NetType
 import dev.saganak.data.Settings
+import dev.saganak.data.ShareLimits
 import dev.saganak.data.SiteRule
 import dev.saganak.data.StorageKind
 import dev.saganak.data.UserAgentPreset
@@ -150,6 +152,37 @@ object SettingsJson {
             torrentPort = o.int("torrent_port", d.torrentPort),
             torrentUpnp = o.bool("torrent_upnp", d.torrentUpnp),
             torrentMaxPeersPerTorrent = o.int("torrent_max_peers_per_torrent", d.torrentMaxPeersPerTorrent),
+            torrentShareAfter = o.enum("torrent_share_after", d.torrentShareAfter),
+            torrentShareLimits = (o["torrent_share_limits"] as? JsonObject)?.let(::shareLimits) ?: d.torrentShareLimits,
+            torrentSeedMetered = o.bool("torrent_seed_metered", d.torrentSeedMetered),
+            torrentSeedInBackground = o.bool("torrent_seed_in_background", d.torrentSeedInBackground),
+            torrentMeteredUploadKib = o.int("torrent_metered_upload_kib", d.torrentMeteredUploadKib),
+            torrentNotifyAdded = o.bool("torrent_notify_added", d.torrentNotifyAdded),
+            torrentNotifySeedDone = o.bool("torrent_notify_seed_done", d.torrentNotifySeedDone),
+            torrentNotifyErrors = o.bool("torrent_notify_errors", d.torrentNotifyErrors),
+            torrentLinksAsFiles = o.bool("torrent_links_as_files", d.torrentLinksAsFiles),
+            torrentRecheckOnFinish = o.bool("torrent_recheck_on_finish", d.torrentRecheckOnFinish),
+            torrentMaxSeeds = o.int("torrent_max_seeds", d.torrentMaxSeeds),
+            torrentMaxActive = o.int("torrent_max_active", d.torrentMaxActive),
+            torrentIgnoreSlow = o.bool("torrent_ignore_slow", d.torrentIgnoreSlow),
+            torrentSlowDownKib = o.int("torrent_slow_down_kib", d.torrentSlowDownKib),
+            torrentSlowUpKib = o.int("torrent_slow_up_kib", d.torrentSlowUpKib),
+            torrentSlowSecs = o.int("torrent_slow_secs", d.torrentSlowSecs),
+            torrentDownloadLimit = o.long("torrent_download_limit", d.torrentDownloadLimit),
+            torrentUploadLimit = (o["torrent_upload_limit"] as? JsonPrimitive)?.longOrNull,
+            torrentProxy = o.enum("torrent_proxy", d.torrentProxy),
+            torrentValidateHttps = o.bool("torrent_validate_https", d.torrentValidateHttps),
+        )
+    }
+
+    private fun shareLimits(o: JsonObject): ShareLimits {
+        val number = { key: String -> (o[key] as? JsonPrimitive)?.intOrNull }
+        return ShareLimits(
+            ratioPercent = number("ratio_percent"),
+            seedingMinutes = number("seeding_minutes"),
+            inactiveMinutes = number("inactive_minutes"),
+            action = o.enum("action", LimitAction.STOP_SEEDING),
+            matchAll = o.bool("match_all", false),
         )
     }
 
@@ -264,6 +297,34 @@ object SettingsJson {
         o["torrent_port"] = JsonPrimitive(s.torrentPort)
         o["torrent_upnp"] = JsonPrimitive(s.torrentUpnp)
         o["torrent_max_peers_per_torrent"] = JsonPrimitive(s.torrentMaxPeersPerTorrent)
+        o["torrent_share_after"] = JsonPrimitive(s.torrentShareAfter.name)
+        o["torrent_share_limits"] = JsonObject(
+            (o["torrent_share_limits"] as? JsonObject).orEmpty() + mapOf(
+                "ratio_percent" to JsonPrimitive(s.torrentShareLimits.ratioPercent),
+                "seeding_minutes" to JsonPrimitive(s.torrentShareLimits.seedingMinutes),
+                "inactive_minutes" to JsonPrimitive(s.torrentShareLimits.inactiveMinutes),
+                "action" to JsonPrimitive(s.torrentShareLimits.action.name),
+                "match_all" to JsonPrimitive(s.torrentShareLimits.matchAll),
+            ),
+        )
+        o["torrent_seed_metered"] = JsonPrimitive(s.torrentSeedMetered)
+        o["torrent_seed_in_background"] = JsonPrimitive(s.torrentSeedInBackground)
+        o["torrent_metered_upload_kib"] = JsonPrimitive(s.torrentMeteredUploadKib)
+        o["torrent_notify_added"] = JsonPrimitive(s.torrentNotifyAdded)
+        o["torrent_notify_seed_done"] = JsonPrimitive(s.torrentNotifySeedDone)
+        o["torrent_notify_errors"] = JsonPrimitive(s.torrentNotifyErrors)
+        o["torrent_links_as_files"] = JsonPrimitive(s.torrentLinksAsFiles)
+        o["torrent_recheck_on_finish"] = JsonPrimitive(s.torrentRecheckOnFinish)
+        o["torrent_max_seeds"] = JsonPrimitive(s.torrentMaxSeeds)
+        o["torrent_max_active"] = JsonPrimitive(s.torrentMaxActive)
+        o["torrent_ignore_slow"] = JsonPrimitive(s.torrentIgnoreSlow)
+        o["torrent_slow_down_kib"] = JsonPrimitive(s.torrentSlowDownKib)
+        o["torrent_slow_up_kib"] = JsonPrimitive(s.torrentSlowUpKib)
+        o["torrent_slow_secs"] = JsonPrimitive(s.torrentSlowSecs)
+        o["torrent_download_limit"] = JsonPrimitive(s.torrentDownloadLimit)
+        o["torrent_upload_limit"] = JsonPrimitive(s.torrentUploadLimit)
+        o["torrent_proxy"] = JsonPrimitive(s.torrentProxy.name)
+        o["torrent_validate_https"] = JsonPrimitive(s.torrentValidateHttps)
         o["queues"] = JsonArray(s.queues.map { JsonObject(mapOf("name" to JsonPrimitive(it.name), "max_concurrent" to JsonPrimitive(it.maxConcurrent), "paused" to JsonPrimitive(it.paused))) })
         return JsonObject(o).toString()
     }

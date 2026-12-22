@@ -44,6 +44,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -625,6 +627,7 @@ private fun FilterRows(
                                 StatusFilter.COMPLETED -> Res.string.filter_completed
                                 StatusFilter.PAUSED -> Res.string.filter_paused
                                 StatusFilter.FAILED -> Res.string.filter_failed
+                                StatusFilter.TORRENTS -> Res.string.filter_torrents
                                 StatusFilter.DELETED -> Res.string.filter_deleted
                             }
                         )
@@ -811,12 +814,24 @@ private fun ColumnScope.RowMenu(
         entry(Res.string.action_open, Icons.AutoMirrored.Filled.OpenInNew) { platform.open(item) }
         entry(Res.string.action_show_in_folder, Icons.Outlined.FolderOpen) { platform.showInFolder(item) }
     } else if (item.status.canPause) {
-        entry(Res.string.action_pause, Icons.Default.Pause) { vm.pause(listOf(item.id)) }
+        entry(if (item.status.isSeeding) Res.string.torrent_stop_sharing else Res.string.action_pause, Icons.Default.Pause) { vm.pause(listOf(item.id)) }
     } else {
         entry(Res.string.action_resume, Icons.Default.PlayArrow) { vm.resume(listOf(item.id)) }
     }
-    entry(if (missing) Res.string.action_download_again else Res.string.action_restart, Icons.Default.Refresh, onRestart)
-    entry(Res.string.action_copy_link, Icons.Outlined.Link) { platform.copy(item.url) }
+    val torrents = vm.controller.torrents
+    if (item.isTorrent) {
+        if (item.status == DownloadStatus.COMPLETED) entry(Res.string.torrent_share_now, Icons.Default.PlayArrow) { vm.resume(listOf(item.id)) }
+        if (!item.status.isSeeding) entry(Res.string.torrent_force_start, Icons.Default.PlayArrow) { torrents.forceTorrents(listOf(item.id)) }
+        entry(Res.string.torrent_recheck, Icons.Default.Refresh) { torrents.recheckTorrents(listOf(item.id)) }
+        entry(Res.string.torrent_copy_magnet, Icons.Outlined.Link) { torrents.torrentMagnet(item.id, false)?.let(platform::copy) }
+    } else {
+        entry(if (missing) Res.string.action_download_again else Res.string.action_restart, Icons.Default.Refresh, onRestart)
+        entry(Res.string.action_copy_link, Icons.Outlined.Link) { platform.copy(item.url) }
+    }
+    if (item.status == DownloadStatus.QUEUED) {
+        entry(Res.string.queue_move_top, Icons.Default.KeyboardArrowUp) { torrents.moveInQueue(listOf(item.id), "TOP") }
+        entry(Res.string.queue_move_bottom, Icons.Default.KeyboardArrowDown) { torrents.moveInQueue(listOf(item.id), "BOTTOM") }
+    }
     HorizontalDivider()
     entry(Res.string.action_details, Icons.Outlined.Info, onOpenDetail)
     entry(Res.string.action_select, Icons.Outlined.CheckBox, onSelect)

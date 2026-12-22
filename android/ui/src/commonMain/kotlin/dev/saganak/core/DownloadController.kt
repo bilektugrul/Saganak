@@ -5,6 +5,7 @@ import dev.saganak.core.ffi.FfiRelease
 import dev.saganak.core.ffi.FfiServerRecord
 import dev.saganak.core.ffi.FfiDiagnosis
 import dev.saganak.core.ffi.Core
+import dev.saganak.core.ffi.CoreInterface
 import dev.saganak.core.ffi.FfiTorrentLive
 import dev.saganak.core.ffi.CoreConfig
 import dev.saganak.core.ffi.CoreException
@@ -130,7 +131,7 @@ class DownloadController private constructor() : Listener, SettingsSource {
 
     private fun publish(list: List<DownloadItem>) {
         _items.value = list
-        _activeIds.value = list.filter { it.status.isRunning || it.status == DownloadStatus.QUEUED }.mapTo(HashSet()) { it.id }
+        _activeIds.value = list.filter { it.status.isRunning || it.status.isSeeding || it.status == DownloadStatus.QUEUED }.mapTo(HashSet()) { it.id }
     }
 
     override fun changed(download: FfiDownload) {
@@ -190,6 +191,9 @@ class DownloadController private constructor() : Listener, SettingsSource {
             _deleted.value = core.deleted().map { it.toItem() }
         }
     }
+
+    /** A torrent's details and actions; the calls that wait for the network block. */
+    val torrents: CoreInterface get() = core
 
     fun previewTorrent(bytes: ByteArray) = core.previewTorrent(bytes)
     fun fetchTorrent(url: String) = core.fetchTorrent(url)

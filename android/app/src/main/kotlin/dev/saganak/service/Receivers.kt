@@ -16,6 +16,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
             ACTION_CANCEL -> controller.delete(listOf(id), DeleteMode.RECORD_AND_FILES)
             ACTION_PAUSE_ALL -> controller.pauseAll(skipNonResumable = true)
             ACTION_RESUME_ALL -> controller.resumeAll()
+            ACTION_STOP_SHARING -> controller.pause(controller.items.value.filter { it.status.isSeeding }.map { it.id })
         }
     }
 
@@ -26,6 +27,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
         const val ACTION_CANCEL = "dev.saganak.CANCEL"
         const val ACTION_PAUSE_ALL = "dev.saganak.PAUSE_ALL"
         const val ACTION_RESUME_ALL = "dev.saganak.RESUME_ALL"
+        const val ACTION_STOP_SHARING = "dev.saganak.STOP_SHARING"
     }
 }
 

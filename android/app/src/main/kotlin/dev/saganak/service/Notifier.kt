@@ -19,6 +19,7 @@ import dev.saganak.R
 import dev.saganak.core.DownloadNotifier
 import dev.saganak.core.LiveStats
 import dev.saganak.core.errorText
+import dev.saganak.core.ffi.FfiTorrentProblem
 import dev.saganak.data.DownloadItem
 import dev.saganak.data.DownloadStatus
 import dev.saganak.data.ErrorKind
@@ -26,6 +27,7 @@ import dev.saganak.data.Prefs
 import dev.saganak.engine.Format
 import dev.saganak.engine.ResumeSupport
 import dev.saganak.storage.StorageManager
+import org.jetbrains.compose.resources.StringResource
 
 class Notifier(
     private val context: Context,
@@ -97,13 +99,18 @@ class Notifier(
     fun foreground(items: List<DownloadItem>, live: Map<Long, LiveStats>): Notification {
         val running = items.filter { it.status.isRunning }
         val speed = running.sumOf { live[it.id]?.speed ?: 0L }
-        val title = if (running.isEmpty()) str(Res.string.notif_preparing)
+        val sharing = items.count { it.status.isSeeding }
+        val onlySharing = running.isEmpty() && sharing > 0
+        val title = if (onlySharing) plural(Res.plurals.notif_sharing_count, sharing, sharing)
+        else if (running.isEmpty()) str(Res.string.notif_preparing)
         else plural(Res.plurals.notif_downloading_count, running.size, running.size)
         val totalBytes = running.sumOf { (live[it.id]?.total ?: it.totalBytes).coerceAtLeast(0) }
         val doneBytes = running.sumOf { live[it.id]?.downloaded ?: it.downloadedBytes }
         val waiting = running.count { it.status == DownloadStatus.WAITING_NETWORK }
         val text = buildString {
+            if (onlySharing) return@buildString
             append(speedText(speed))
+            if (sharing > 0) append(" · ").append(plural(Res.plurals.notif_sharing_count, sharing, sharing))
             if (totalBytes > 0) append(" · ").append(Format.bytes(doneBytes)).append(" / ").append(Format.bytes(totalBytes))
             if (waiting > 0) append(" · ").append(str(Res.string.status_waiting_network))
         }
@@ -117,9 +124,12 @@ class Notifier(
             .setGroup(GROUP_ACTIVE)
             .setGroupSummary(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .setProgress(100, if (totalBytes > 0) (doneBytes * 100 / totalBytes).toInt() else 0, totalBytes <= 0 && running.isNotEmpty())
+            .setProgress(if (onlySharing) 0 else 100, if (totalBytes > 0) (doneBytes * 100 / totalBytes).toInt() else 0, totalBytes <= 0 && running.isNotEmpty())
             .setContentIntent(openApp())
-            .addAction(0, str(Res.string.action_pause_all), action(NotificationActionReceiver.ACTION_PAUSE_ALL, -1))
+            .apply {
+                if (sharing > 0) addAction(0, str(Res.string.torrent_stop_sharing), action(NotificationActionReceiver.ACTION_STOP_SHARING, -1))
+                if (!onlySharing) addAction(0, str(Res.string.action_pause_all), action(NotificationActionReceiver.ACTION_PAUSE_ALL, -1))
+            }
             .build()
     }
 
@@ -222,6 +232,33 @@ class Notifier(
             .setSmallIcon(R.drawable.ic_stat_error)
             .setContentTitle(item.fileName)
             .setContentText(str(Res.string.notif_review, missing))
+            .setAutoCancel(true)
+            .setContentIntent(openApp(item.id))
+            .build()
+        nm.notify(notifId(item.id), n)
+    }
+
+    override fun torrentAdded(item: DownloadItem) = torrentNote(item, Res.string.notif_torrent_added, R.drawable.ic_stat_download)
+
+    override fun seedingDone(item: DownloadItem) = torrentNote(item, Res.string.notif_seeding_done, R.drawable.ic_stat_done)
+
+    override fun torrentError(item: DownloadItem, problem: FfiTorrentProblem) = torrentNote(
+        item,
+        when (problem) {
+            FfiTorrentProblem.NO_SPACE -> Res.string.notif_torrent_no_space
+            FfiTorrentProblem.DISK_GONE -> Res.string.notif_torrent_disk_gone
+            FfiTorrentProblem.MISSING_FILES -> Res.string.notif_torrent_missing
+        },
+        R.drawable.ic_stat_error,
+    )
+
+    private fun torrentNote(item: DownloadItem, text: StringResource, icon: Int) {
+        synchronized(posted) { posted.remove(item.id) }
+        if (!canPost()) return
+        val n = NotificationCompat.Builder(context, CH_ALERT)
+            .setSmallIcon(icon)
+            .setContentTitle(item.fileName)
+            .setContentText(str(text))
             .setAutoCancel(true)
             .setContentIntent(openApp(item.id))
             .build()

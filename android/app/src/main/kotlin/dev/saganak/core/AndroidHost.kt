@@ -10,6 +10,7 @@ import android.system.OsConstants
 import androidx.documentfile.provider.DocumentFile
 import dev.saganak.core.ffi.FfiCreated
 import dev.saganak.core.ffi.FfiDownload
+import dev.saganak.core.ffi.FfiTorrentProblem
 import dev.saganak.core.ffi.FfiTreeEntry
 import dev.saganak.core.ffi.Host
 import dev.saganak.core.ffi.HostException
@@ -28,6 +29,10 @@ class AndroidHost(
     override fun completed(download: FfiDownload) = notifier().completed(download.toItem())
     override fun failed(download: FfiDownload) = notifier().failed(download.toItem())
     override fun reviewNeeded(download: FfiDownload, missing: Int) = notifier().reviewNeeded(download.toItem(), missing)
+    override fun torrentAdded(download: FfiDownload) = notifier().torrentAdded(download.toItem())
+    override fun seedingDone(download: FfiDownload) = notifier().seedingDone(download.toItem())
+    override fun torrentError(download: FfiDownload, problem: FfiTorrentProblem) =
+        notifier().torrentError(download.toItem(), problem)
     override fun cancelNotification(id: Long) = notifier().cancel(id)
     override fun resumeNeeded(timeout: Boolean) = notifier().resumeNeeded(timeout)
 
