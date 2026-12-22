@@ -1236,6 +1236,30 @@
   "url": "https://github.com/java-native-access/jna"
  },
  {
+  "name": "jni",
+  "version": "0.22.5",
+  "license": "MIT OR Apache-2.0",
+  "url": "https://github.com/jni-rs/jni-rs"
+ },
+ {
+  "name": "jni-macros",
+  "version": "0.22.5",
+  "license": "MIT OR Apache-2.0",
+  "url": "https://github.com/jni-rs/jni-rs"
+ },
+ {
+  "name": "jni-sys",
+  "version": "0.4.1",
+  "license": "MIT OR Apache-2.0",
+  "url": "https://github.com/jni-rs/jni-sys"
+ },
+ {
+  "name": "jni-sys-macros",
+  "version": "0.4.1",
+  "license": "MIT OR Apache-2.0",
+  "url": "https://github.com/jni-rs/jni-sys"
+ },
+ {
   "name": "k256",
   "version": "0.13.4",
   "license": "Apache-2.0 OR MIT",
@@ -1968,6 +1992,18 @@
   "url": "https://github.com/rustls/pki-types"
  },
  {
+  "name": "rustls-platform-verifier",
+  "version": "0.7.1",
+  "license": "MIT OR Apache-2.0",
+  "url": "https://github.com/rustls/rustls-platform-verifier"
+ },
+ {
+  "name": "rustls-platform-verifier-android",
+  "version": "0.2.0",
+  "license": "MIT OR Apache-2.0",
+  "url": "https://github.com/rustls/rustls-platform-verifier"
+ },
+ {
   "name": "rustls-webpki",
   "version": "0.103.17",
   "license": "ISC",
@@ -2152,6 +2188,12 @@
   "version": "0.3.10",
   "license": "MIT",
   "url": "https://github.com/mcountryman/simd-adler32"
+ },
+ {
+  "name": "simd_cesu8",
+  "version": "1.2.1",
+  "license": "Apache-2.0 OR MIT",
+  "url": "https://github.com/seancroach/simd_cesu8"
  },
  {
   "name": "simdutf8",
@@ -2548,6 +2590,12 @@
   "version": "1.0.27",
   "license": "(MIT OR Apache-2.0) AND Unicode-3.0",
   "url": "https://github.com/dtolnay/unicode-ident"
+ },
+ {
+  "name": "unicode-normalization",
+  "version": "0.1.26",
+  "license": "(MIT OR Apache-2.0) AND Unicode-3.0",
+  "url": "https://github.com/unicode-rs/unicode-normalization"
  },
  {
   "name": "unicode-segmentation",

@@ -2568,6 +2568,12 @@
   "url": "https://github.com/rustls/pki-types"
  },
  {
+  "name": "rustls-platform-verifier",
+  "version": "0.7.1",
+  "license": "MIT OR Apache-2.0",
+  "url": "https://github.com/rustls/rustls-platform-verifier"
+ },
+ {
   "name": "rustls-webpki",
   "version": "0.103.17",
   "license": "ISC",
@@ -3250,6 +3256,12 @@
   "version": "0.1.5",
   "license": "Apache-2.0",
   "url": "https://github.com/axelf4/unicode-linebreak"
+ },
+ {
+  "name": "unicode-normalization",
+  "version": "0.1.26",
+  "license": "(MIT OR Apache-2.0) AND Unicode-3.0",
+  "url": "https://github.com/unicode-rs/unicode-normalization"
  },
  {
   "name": "unicode-script",
