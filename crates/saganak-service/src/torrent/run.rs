@@ -167,6 +167,7 @@ impl Inner {
             .torrent_lookup(&d.url)
             .map_err(|e| DownloadError::Torrent(e.to_string()))?;
         let request = handle.request;
+        let asked = std::time::Instant::now();
         let found = tokio::select! {
             r = handle.result => r.map_err(|_| DownloadError::Torrent("lookup ended".into()))?,
             () = run.stopped() => {
@@ -175,6 +176,14 @@ impl Inner {
             }
         };
         let bytes = found.map_err(|e| DownloadError::Torrent(e.to_string()))?;
+        self.log.say(
+            LogLevel::Info,
+            LogCategory::Torrent,
+            Some(d),
+            "log_torrent_metadata",
+            &[&self.log.duration(asked.elapsed().as_secs().max(1))],
+            None,
+        );
         let _ = self.db.torrents().put_blob(key, None, &bytes, now_ms());
         Ok(bytes)
     }
@@ -310,6 +319,7 @@ impl Inner {
                 }
                 let status = status_for(&snap);
                 if status.is_some() && status != shown {
+                    self.log_check(d, shown, status, &snap);
                     shown = status;
                     if let Some(status) = status {
                         self.set_status(d, status);
@@ -320,6 +330,17 @@ impl Inner {
                 return Err(DownloadError::Torrent("the torrent engine stopped".into()));
             }
         }
+    }
+
+    fn log_check(&self, d: &Download, before: Option<Status>, now: Option<Status>, snap: &TorrentSnapshot) {
+        let (have, total) = (self.log.bytes(snap.have), self.log.bytes(snap.selected));
+        let (key, args): (_, &[&dyn std::fmt::Display]) = match (before, now) {
+            (_, Some(Status::Checking)) => ("log_torrent_checking", &[]),
+            (Some(Status::Checking), _) => ("log_torrent_checked", &[&have, &total]),
+            _ => return,
+        };
+        self.log
+            .say(LogLevel::Info, LogCategory::Torrent, Some(d), key, args, None);
     }
 
     fn finish_torrent(
