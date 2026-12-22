@@ -1,5 +1,7 @@
 //! What a tracker answered last.
 
+use std::net::IpAddr;
+
 use crate::bencode;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -12,6 +14,14 @@ pub struct Heard {
     pub seeds: Option<u32>,
     pub leechers: Option<u32>,
     pub downloaded: Option<u32>,
+    /// The address the tracker sees us at.
+    pub external_ip: Option<IpAddr>,
+}
+
+/// Four bytes for IPv4, sixteen for IPv6.
+fn address(bytes: &[u8]) -> Option<IpAddr> {
+    let four = <[u8; 4]>::try_from(bytes).map(IpAddr::from);
+    four.or_else(|_| <[u8; 16]>::try_from(bytes).map(IpAddr::from)).ok()
 }
 
 pub fn read(answer: Option<&(u16, Vec<u8>)>, at_ms: i64) -> Heard {
@@ -47,6 +57,10 @@ pub fn read(answer: Option<&(u16, Vec<u8>)>, at_ms: i64) -> Heard {
         seeds: count("complete"),
         leechers: count("incomplete"),
         downloaded: count("downloaded"),
+        external_ip: root
+            .get("external ip")
+            .and_then(bencode::Value::bytes)
+            .and_then(address),
         ..heard
     }
 }
@@ -63,6 +77,12 @@ mod tests {
             (ok.at_ms, ok.seeds, ok.leechers, ok.failure),
             (7, Some(5), Some(2), None)
         );
+        assert_eq!(ok.external_ip, None);
+        let seen = hear(200, b"d11:external ip4:\x01\x02\x03\x048:intervali60ee");
+        assert_eq!(seen.external_ip, Some("1.2.3.4".parse().unwrap()));
+        let six = hear(200, b"d11:external ip16:\x20\x01\x0d\xb8\0\0\0\0\0\0\0\0\0\0\0\x01e");
+        assert_eq!(six.external_ip, Some("2001:db8::1".parse().unwrap()));
+        assert_eq!(hear(200, b"d11:external ip3:abce").external_ip, None);
         let refused = hear(200, b"d14:failure reason9:not knowne");
         assert_eq!(refused.failure.as_deref(), Some("not known"));
         assert_eq!(hear(503, b"<html>").failure.as_deref(), Some("HTTP 503"));

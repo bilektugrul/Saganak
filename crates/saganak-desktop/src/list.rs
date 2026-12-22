@@ -1,6 +1,11 @@
 //! What the download list shows: filtering, sorting and one row's figures. Kept free of the interface so it can be
 //! tested on its own.
 
+#[cfg(feature = "torrent")]
+pub mod columns;
+#[cfg(feature = "torrent")]
+pub mod torrent_filters;
+
 use std::collections::BTreeSet;
 
 use saganak_domain::download::{Download, DownloadId, ErrorKind, ResumeSupport, Status};
@@ -258,7 +263,7 @@ pub struct Row {
     pub has_page: bool,
 }
 
-fn added_date(ms: i64) -> String {
+pub(crate) fn added_date(ms: i64) -> String {
     jiff::Timestamp::from_millisecond(ms).map_or_else(
         |_| String::new(),
         |t| {

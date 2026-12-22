@@ -1,4 +1,4 @@
-import { ListView, LineEdit } from "std-widgets.slint";
+import { ListView, LineEdit, ScrollView } from "std-widgets.slint";
 import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Icon, IconButton, KeyFocus, SearchField, FilterChip, Pill, LinearProgress, SegmentMap, SegmentBar, ContextMenu, MenuEntry, Card, Button, ButtonKind } from "components.slint";
@@ -45,6 +45,19 @@ export struct DownloadRow {
     pieces: string,
     pieces-part: string,
     ratio: string,
+    // Why a finished torrent isn't shared, as `Labels.share-stop` numbers it; -1 when that doesn't matter.
+    share-stop: int,
+    // The ratio its sharing stops at; empty without one.
+    ratio-limit: string,
+    // The texts of `Theme.extra-columns`.
+    extras: [string],
+}
+
+/// One of the sidebar's torrent filters.
+export struct SideFilter {
+    key: string,
+    text: string,
+    count: int,
 }
 
 /// Download states, in the order the presenter numbers them.
@@ -72,6 +85,18 @@ export global Labels {
         return (s >= 2 && s <= 6) || s == 11 || s == 12 || s == 14;
     }
 
+    pure public function share-stop(s: int) -> string {
+        if (s == 0) { return @tr("Waiting to know whether to share"); }
+        if (s == 1) { return @tr("Sharing stopped"); }
+        if (s == 2) { return @tr("Shared · ratio limit"); }
+        if (s == 3) { return @tr("Shared · time limit"); }
+        if (s == 4) { return @tr("Shared · nobody needed it"); }
+        if (s == 5) { return @tr("Shared · others share it"); }
+        if (s == 6) { return @tr("Sharing paused (metered)"); }
+        if (s == 7) { return @tr("Sharing paused in the background"); }
+        if (s == 8) { return @tr("Waiting to share"); }
+        return @tr("Files changed on disk");
+    }
     pure public function wait(w: int) -> string {
         if (w == 0) { return @tr("Waiting for network"); }
         if (w == 1) { return @tr("This system can't bind torrents to the chosen adapter"); }
@@ -155,6 +180,8 @@ component FilterItem inherits Rectangle {
     in property <string> text;
     in property <image> icon;
     in property <bool> selected;
+    /// How many it shows; negative for none.
+    in property <int> count: -1;
     accessible-role: tab;
     accessible-label: root.text;
     accessible-item-selected: root.selected;
@@ -186,6 +213,13 @@ component FilterItem inherits Rectangle {
             font-weight: root.selected ? Type.medium : 400;
             vertical-alignment: center;
             overflow: elide;
+            horizontal-stretch: 1;
+        }
+        if root.count >= 0: Text {
+            text: root.count;
+            color: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
+            font-size: Type.label-medium;
+            vertical-alignment: center;
         }
     }
     KeyFocus {
@@ -218,8 +252,16 @@ component FilterSidebar inherits Rectangle {
     callback set-category(int);
     callback set-queue(int);
     callback drop-on-queue(int);
+    in property <[SideFilter]> torrent-filters;
+    in property <[SideFilter]> tracker-filters;
+    in property <string> torrent-filter;
+    callback set-torrent-filter(string);
     width: 200px;
+    ScrollView {
+    horizontal-scrollbar-policy: always-off;
     VerticalLayout {
+        width: 200px;
+        padding-bottom: 8px;
         padding-left: 12px;
         padding-right: 4px;
         padding-top: 8px;
@@ -259,6 +301,25 @@ component FilterSidebar inherits Rectangle {
             clicked => { root.set-queue(root.queue-filter == i + 1 ? -1 : i + 1); }
             dropped => { root.drop-on-queue(i + 1); }
         }
+        if root.torrent-filters.length > 0: Rectangle { height: 12px; }
+        if root.torrent-filters.length > 0: HorizontalLayout { padding-left: 16px; Text { text: @tr("Torrents"); color: Theme.on-surface-variant; font-size: Type.label-medium; height: 28px; vertical-alignment: center; } }
+        for f in root.torrent-filters: FilterItem {
+            text: f.text;
+            icon: Icons.magnet-o;
+            count: f.count;
+            selected: root.torrent-filter == f.key;
+            clicked => { root.set-torrent-filter(f.key); }
+        }
+        if root.tracker-filters.length > 0: Rectangle { height: 12px; }
+        if root.tracker-filters.length > 0: HorizontalLayout { padding-left: 16px; Text { text: @tr("Trackers"); color: Theme.on-surface-variant; font-size: Type.label-medium; height: 28px; vertical-alignment: center; } }
+        for f in root.tracker-filters: FilterItem {
+            text: f.text;
+            icon: Icons.link-o;
+            count: f.count;
+            selected: root.torrent-filter == f.key;
+            clicked => { root.set-torrent-filter(f.key); }
+        }
+    }
     }
 }
 
@@ -341,7 +402,11 @@ component DownloadCard inherits Rectangle {
         return Labels.status(root.item.status);
     }
     property <string> torrent-text: {
-        if (!root.item.torrent || root.gone || root.finished) { return ""; }
+        if (!root.item.torrent || root.gone) { return ""; }
+        if (root.finished) {
+            return root.item.share-stop < 0 || root.item.file-missing ? ""
+                : root.item.sizes + " · " + Labels.share-stop(root.item.share-stop);
+        }
         if (root.item.checking >= 0) { return @tr("Checking {}%", floor(root.item.checking / 10)); }
         if (root.item.status == 11) { return Labels.status(11) + " · " + @tr("{} peers", root.item.peers); }
         if (root.item.status == 12) { return @tr("Waiting to check"); }
@@ -359,7 +424,8 @@ component DownloadCard inherits Rectangle {
         if (root.item.status == 13) {
             return root.item.sizes + " · " + Labels.status(13)
                 + (root.item.up-speed != "" ? " · ↑ " + root.item.up-speed : "")
-                + (root.item.ratio != "" ? " · " + @tr("ratio {}", root.item.ratio) : "");
+                + (root.item.ratio != "" ? " · " + @tr("ratio {}", root.item.ratio) : "")
+                + (root.item.ratio-limit != "" ? " · " + @tr("stops at {}", root.item.ratio-limit) : "");
         }
         return "";
     }
@@ -463,6 +529,12 @@ component DownloadCard inherits Rectangle {
             if root.show-eta: Column { width: 70px; text: root.item.status == S.downloading ? root.item.eta : ""; }
             if root.compact && Theme.col-added && root.width > 680px: Column { width: 90px; text: root.item.added; }
             if root.compact && Theme.col-site && root.width > 820px: Column { width: 130px; text: root.item.site; }
+            if root.compact && Theme.extra-columns.length > 0: HorizontalLayout {
+                for c[i] in Theme.extra-columns: Rectangle {
+                    width: root.width > c.from ? c.width + 12px : 0;
+                    if root.width > c.from: Column { x: 0; width: c.width; height: 100%; text: root.item.extras[i]; }
+                }
+            }
             IconButton {
                 tab-stop: false;
                 y: (parent.height - self.height) / 2;
@@ -601,6 +673,16 @@ export component DownloadsPane inherits Rectangle {
     in property <int> sort-order;
     in property <bool> sort-reversed;
     in property <string> status-line;
+    in property <[SideFilter]> torrent-filters;
+    in property <[SideFilter]> tracker-filters;
+    in property <string> torrent-filter;
+    callback set-torrent-filter(string);
+    in property <[MenuEntry]> extra-column-entries;
+    callback extra-column-picked(string);
+    /// The torrent engine's port, DHT and free space, whether something is wrong, and our address outside.
+    in property <string> engine-line;
+    in property <bool> engine-warns;
+    in property <string> engine-tip;
     /// A wide list shows the filters in a column on the left instead of rows of chips.
     property <bool> wide: root.width >= 900px;
     property <length> list-w: root.width - (root.wide ? 200px : 0);
@@ -801,6 +883,10 @@ export component DownloadsPane inherits Rectangle {
                 set-category(c) => { root.set-category(c); }
                 set-queue(q) => { root.set-queue-filter(q); }
                 drop-on-queue(q) => { root.move-to-queue(q); }
+                torrent-filters: root.torrent-filters;
+                tracker-filters: root.tracker-filters;
+                torrent-filter: root.torrent-filter;
+                set-torrent-filter(k) => { root.set-torrent-filter(k); }
             }
             VerticalLayout {
                 // Category and status filters.
@@ -887,6 +973,12 @@ export component DownloadsPane inherits Rectangle {
                             clicked => { root.sort-header(2); }
                         }
                         if Theme.col-site && root.list-w - 24px > 820px: HeaderCell { width: 130px; text: @tr("Site"); sortable: false; }
+                        if Theme.extra-columns.length > 0: HorizontalLayout {
+                            for c in Theme.extra-columns: Rectangle {
+                                width: root.list-w - 24px > c.from ? c.width + 12px : 0;
+                                if root.list-w - 24px > c.from: HeaderCell { x: 0; width: c.width; text: c.title; sortable: false; }
+                            }
+                        }
                     }
                     TouchArea {
                         pointer-event(e) => {
@@ -1114,12 +1206,24 @@ export component DownloadsPane inherits Rectangle {
             }
             Text {
                 x: 16px;
-                width: parent.width - 32px;
+                width: parent.width - 48px - engine.preferred-width;
                 text: root.status-line;
                 color: Theme.on-surface-variant;
                 font-size: Type.label-medium;
                 vertical-alignment: center;
                 overflow: elide;
+            }
+            engine := Text {
+                x: parent.width - self.width - 16px;
+                width: min(self.preferred-width, parent.width * 0.6);
+                text: root.engine-line;
+                color: root.engine-warns ? Theme.error : Theme.on-surface-variant;
+                font-size: Type.label-medium;
+                vertical-alignment: center;
+                overflow: elide;
+                if root.engine-tip != "": Tooltip {
+                    text: @markdown("\{root.engine-tip}");
+                }
             }
         }
     }
@@ -1269,12 +1373,20 @@ export component DownloadsPane inherits Rectangle {
             { id: "col-eta", text: @tr("Left"), icon: Theme.col-eta ? Icons.check-box : Icons.check-box-outline-blank },
             { id: "col-added", text: @tr("Added"), icon: Theme.col-added ? Icons.check-box : Icons.check-box-outline-blank },
             { id: "col-site", text: @tr("Site"), icon: Theme.col-site ? Icons.check-box : Icons.check-box-outline-blank },
+            { id: "more", text: root.extra-column-entries.length > 0 ? @tr("More columns…") : "", icon: Icons.more-vert },
         ];
         pick(id) => {
+            if id == "more" { extra-column-menu.show(); return; }
             root.column-toggled(id,
                 id == "col-size" ? !Theme.col-size : id == "col-speed" ? !Theme.col-speed : id == "col-eta" ? !Theme.col-eta
                 : id == "col-added" ? !Theme.col-added : !Theme.col-site);
         }
+    }
+    extra-column-menu := ContextMenu {
+        x: min(root.menu-x, root.width - self.width);
+        y: max(0px, min(root.menu-y, root.height - self.height));
+        entries: root.extra-column-entries;
+        pick(id) => { root.extra-column-picked(id); }
     }
     empty-menu := ContextMenu {
         x: min(root.menu-x, root.width - self.width);

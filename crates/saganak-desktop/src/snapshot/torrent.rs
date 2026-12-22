@@ -416,6 +416,112 @@ fn render_list(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_section(0);
     app.set_rows(ModelRc::new(VecModel::from(ui)));
     save(window, "list-torrent-states.png", 1180, 1000);
+    render_list_extras(app, window);
+}
+
+#[cfg(feature = "torrent")]
+fn render_list_extras(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    use std::sync::Arc;
+
+    use saganak_domain::download::Status;
+    use saganak_domain::settings::ListColumn;
+    use saganak_domain::torrent::{LimitHit, SeedStop};
+
+    use crate::list::columns::{self, Facts};
+    use crate::{ExtraColumn, SideFilter, Theme};
+
+    let f = formats();
+    let stops = [
+        None,
+        Some(SeedStop::Limit(LimitHit::Ratio)),
+        Some(SeedStop::Metered),
+        Some(SeedStop::Waiting),
+        Some(SeedStop::FilesChanged),
+    ];
+    let wanted = [
+        ListColumn::Size,
+        ListColumn::Speed,
+        ListColumn::TimeLeft,
+        ListColumn::Upload,
+        ListColumn::Peers,
+        ListColumn::RatioLimit,
+        ListColumn::Tracker,
+    ];
+    let shown = columns::chosen(&wanted);
+    let hosts = vec!["tracker.opentrackr.org".to_owned()];
+    let rows: Vec<crate::DownloadRow> = (1..)
+        .zip(stops)
+        .map(|(id, stop)| {
+            let status = if stop.is_none() {
+                Status::Seeding
+            } else {
+                Status::Completed
+            };
+            let mut d = torrent(id, "Open Movie Pack", status, 8 << 30, 8 << 30);
+            d.torrent.as_mut().unwrap().seed_stop = stop;
+            let live = live(0, 120 << 10, 9);
+            let mut row = crate::app::ui_row(&d, None, false, false, &f);
+            crate::torrent_row::fill(&mut row, &d, Some(&Arc::new(live.clone())), &f);
+            row.share_stop = crate::torrent_row::stop_index(&d);
+            row.ratio_limit = "1.00".into();
+            let facts = Facts {
+                live: Some(&live),
+                hosts: Some(&hosts),
+                ..Facts::default()
+            };
+            let texts: Vec<slint::SharedString> = shown
+                .iter()
+                .map(|c| columns::text(c.0, &d, &facts, &f).into())
+                .collect();
+            row.extras = ModelRc::new(VecModel::from(texts));
+            row
+        })
+        .collect();
+    app.set_rows(ModelRc::new(VecModel::from(rows)));
+    let side = |list: &[(&str, &str, i32)]| {
+        let rows: Vec<SideFilter> = list
+            .iter()
+            .map(|(key, text, count)| SideFilter {
+                key: (*key).into(),
+                text: (*text).into(),
+                count: *count,
+            })
+            .collect();
+        ModelRc::new(VecModel::from(rows))
+    };
+    app.set_torrent_filters(side(&[("all", "Bütün torrentler", 5), ("sharing", "Paylaşılıyor", 1)]));
+    app.set_tracker_filters(side(&[("host:t", "tracker.opentrackr.org", 5)]));
+    app.set_torrent_filter("sharing".into());
+    app.set_status_line("5 indirme · 1 paylaşılıyor · ↑ 120 KB/s".into());
+    app.set_engine_line("Port 51413 · gelen bağlantı yok · DHT 212 · 80,0 GB boş".into());
+    save(window, "sidebar-torrent-filters.png", 2400, 900);
+    save(window, "sidebar-torrent-filters-low.png", 2400, 560);
+    let texts = saganak_i18n::Texts::new("tr");
+    let theme = app.global::<Theme>();
+    let compact = theme.get_compact();
+    theme.set_compact(true);
+    let titles: Vec<ExtraColumn> = shown
+        .iter()
+        .map(|&(_, title, width, from)| ExtraColumn {
+            title: texts.get(title, &[]).into(),
+            width: f32::from(width),
+            from: f32::from(from),
+        })
+        .collect();
+    theme.set_extra_columns(ModelRc::new(VecModel::from(titles)));
+    app.set_engine_line("51413 portu kullanımda; torrentler başlayamıyor".into());
+    app.set_engine_warns(true);
+    save(window, "list-torrent-columns.png", 2400, 900);
+    app.set_quit_sharing(3);
+    save(window, "torrent-dialog-quit.png", 1180, 800);
+    app.set_quit_sharing(0);
+    theme.set_compact(compact);
+    theme.set_extra_columns(ModelRc::default());
+    app.set_torrent_filters(ModelRc::default());
+    app.set_tracker_filters(ModelRc::default());
+    app.set_torrent_filter("".into());
+    app.set_engine_line("".into());
+    app.set_engine_warns(false);
 }
 
 fn row(node: i32, depth: i32, name: &str, size: &str, folder: bool, check: i32, priority: i32) -> TorrentFileRow {

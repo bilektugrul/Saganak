@@ -1,8 +1,8 @@
 import { Palette } from "std-widgets.slint";
-import { Theme, Type } from "theme.slint";
+import { Theme, Type, ExtraColumn } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Icon, Button, ButtonKind, Divider, DialogFrame, Snackbar, MenuEntry } from "components.slint";
-import { DownloadsPane, DownloadRow, Labels } from "downloads.slint";
+import { DownloadsPane, DownloadRow, SideFilter, Labels } from "downloads.slint";
 import { AddDialog, AddState, Pick, ListRow, ListNav, ScheduleDialog } from "add.slint";
 import { TorrentAddState } from "torrent_add.slint";
 import { TorrentFileRow } from "torrent_files.slint";
@@ -20,7 +20,7 @@ import { ExtensionOffer, ExtensionState, OfferRow } from "extension_offer.slint"
 import { ShareAskDialog, ShareAskState, TorrentDialog, TorrentDialogState, TorrentLimitsDialog } from "torrent_dialogs.slint";
 import { TorrentTabsState, TrackerItem, PeerItem, SourceState } from "torrent_tabs.slint";
 
-export { DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, ShareAskState, TorrentDialogState, TorrentTabsState, TrackerItem, PeerItem, SourceState, Theme, Icons, Labels, DownloadRow, AddState, Pick, TorrentAddState, TorrentFileRow, TorrentDetailState, ListRow, ListNav, DetailState, PartRow, SourceRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, SettingsState, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState, CollectedLink }
+export { DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, ShareAskState, TorrentDialogState, TorrentTabsState, TrackerItem, PeerItem, SourceState, Theme, ExtraColumn, SideFilter, Icons, Labels, DownloadRow, AddState, Pick, TorrentAddState, TorrentFileRow, TorrentDetailState, ListRow, ListNav, DetailState, PartRow, SourceRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, SettingsState, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState, CollectedLink }
 
 component RailItem inherits Rectangle {
     in property <string> text;
@@ -234,6 +234,15 @@ export component AppWindow inherits Window {
     in property <int> sort-order;
     in property <bool> sort-reversed;
     in property <string> status-line;
+    in property <[SideFilter]> torrent-filters;
+    in property <[SideFilter]> tracker-filters;
+    in property <string> torrent-filter;
+    callback set-torrent-filter(string);
+    in property <[MenuEntry]> extra-column-entries;
+    callback extra-column-picked(string);
+    in property <string> engine-line;
+    in property <bool> engine-warns;
+    in property <string> engine-tip;
     callback sort-header(int);
     in-out property <int> when-done;
     // The finish action waiting to run (index into the when-done list), or 0; seconds left before it runs.
@@ -297,6 +306,8 @@ export component AppWindow inherits Window {
     in-out property <bool> pause-confirm;
     /// Running downloads that would start over if the app quit now; asks before quitting.
     in-out property <int> quit-confirm;
+    /// Torrents being shared, which stop when the app quits.
+    in-out property <int> quit-sharing;
     callback quit-confirmed();
     in property <int> pause-confirm-count;
     in property <string> pause-confirm-lost;
@@ -335,7 +346,7 @@ export component AppWindow inherits Window {
     out property <bool> modal-open: root.adding || root.refreshing || root.editing-mirrors || root.ending > 0
         || root.limiting || root.checking || root.scheduling || root.delete-count > 0 || root.purge-count > 0
         || root.empty-count > 0 || root.restart-count > 0 || root.pause-confirm || CollectorState.open
-        || DiagnoseState.open || ExtensionState.open || root.section-modal || root.quit-confirm > 0;
+        || DiagnoseState.open || ExtensionState.open || root.section-modal || root.quit-confirm > 0 || root.quit-sharing > 0;
     property <bool> section-modal: SettingsState.editing-queue || SettingsState.deleting-queue || SettingsState.confirm-reset
         || SettingsState.showing-libraries || SettingsState.editing-agent || SettingsState.editing-rule
         || StatsState.picking || StatsState.confirm-clear || LogState.confirm-clear || StreamState.confirm-merge;
@@ -455,6 +466,15 @@ export component AppWindow inherits Window {
                     sort-order: root.sort-order;
                     sort-reversed: root.sort-reversed;
                     status-line: root.status-line;
+                    torrent-filters: root.torrent-filters;
+                    tracker-filters: root.tracker-filters;
+                    torrent-filter: root.torrent-filter;
+                    set-torrent-filter(k) => { root.set-torrent-filter(k); }
+                    extra-column-entries: root.extra-column-entries;
+                    extra-column-picked(c) => { root.extra-column-picked(c); }
+                    engine-line: root.engine-line;
+                    engine-warns: root.engine-warns;
+                    engine-tip: root.engine-tip;
                     sort-header(c) => { root.sort-header(c); }
                     column-toggled(key, on) => { SettingsState.set-bool(key, on); }
                     when-done: root.when-done;
@@ -806,17 +826,27 @@ export component AppWindow inherits Window {
             font-size: Type.body-medium;
         }
     }
-    if root.quit-confirm > 0: Dialog {
+    if root.quit-confirm > 0 || root.quit-sharing > 0: Dialog {
         icon: Icons.sync-disabled-o;
         title: @tr("Quit Sağanak?");
         confirm-text: @tr("Quit anyway");
-        dismiss-text: @tr("Keep downloading");
+        dismiss-text: root.quit-confirm > 0 ? @tr("Keep downloading") : @tr("Keep sharing");
         confirm => {
             root.quit-confirm = 0;
+            root.quit-sharing = 0;
             root.quit-confirmed();
         }
-        dismiss => { root.quit-confirm = 0; }
-        Text {
+        dismiss => {
+            root.quit-confirm = 0;
+            root.quit-sharing = 0;
+        }
+        if root.quit-sharing > 0: Text {
+            text: @tr("{n} torrent is being shared and stops when Sağanak closes." | "{n} torrents are being shared and stop when Sağanak closes." % root.quit-sharing);
+            wrap: word-wrap;
+            color: Theme.on-surface-variant;
+            font-size: Type.body-medium;
+        }
+        if root.quit-confirm > 0: Text {
             text: @tr("{n} running download can't resume and will start over next time." | "{n} running downloads can't resume and will start over next time." % root.quit-confirm);
             wrap: word-wrap;
             color: Theme.on-surface-variant;

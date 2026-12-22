@@ -88,16 +88,24 @@ impl Presenter {
             .count()
     }
 
-    /// Quits, first asking when running downloads can't resume.
+    /// Finished torrents being shared, which stop when the app quits.
+    fn sharing_count(&self) -> usize {
+        let s = self.state.borrow();
+        s.items.iter().filter(|d| d.status.is_seeding()).count()
+    }
+
+    /// Quits, first asking when running downloads can't resume or torrents are being shared.
     pub(super) fn quit_requested(&self) {
         let count = self.unresumable_running();
-        if count == 0 {
+        let sharing = self.sharing_count();
+        if count == 0 && sharing == 0 {
             quit_now();
             return;
         }
         self.show_window();
         if let Some(w) = self.window() {
             w.set_quit_confirm(i32::try_from(count).unwrap_or(i32::MAX));
+            w.set_quit_sharing(i32::try_from(sharing).unwrap_or(i32::MAX));
         }
     }
 

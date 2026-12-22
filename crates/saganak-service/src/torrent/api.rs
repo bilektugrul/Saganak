@@ -405,6 +405,27 @@ impl DownloadService {
         Ok(self.inner.tracker_rows(&parts))
     }
 
+    /// The hosts of the torrent's trackers without repeats; `None` while its file isn't known.
+    pub fn torrent_hosts(&self, id: DownloadId) -> Option<Vec<String>> {
+        let parts = self.inner.torrent_parts(id).ok()?;
+        let mut hosts: Vec<String> = Vec::new();
+        for host in tiers_of(&parts.meta, &parts.spec)
+            .iter()
+            .flatten()
+            .filter_map(|url| saganak_domain::torrent::trackers::host(url))
+        {
+            if !hosts.contains(&host) {
+                hosts.push(host);
+            }
+        }
+        Some(hosts)
+    }
+
+    /// Our address as trackers see it.
+    pub fn torrent_external_ip(&self) -> Option<std::net::IpAddr> {
+        self.inner.torrent.relay.get()?.external_ip()
+    }
+
     /// The trackers as text for editing: one per line, a blank line between tiers.
     ///
     /// # Errors

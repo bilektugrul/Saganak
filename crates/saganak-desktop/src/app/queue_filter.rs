@@ -22,7 +22,7 @@ impl Presenter {
                 id: format!("queue:{i}").into(),
                 text: text.into(),
                 icon: icon.clone(),
-                separator: false,
+                ..MenuEntry::default()
             })
             .collect();
         w.set_queue_entries(ModelRc::new(VecModel::from(entries)));

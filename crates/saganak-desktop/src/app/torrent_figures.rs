@@ -654,7 +654,7 @@ pub(super) fn fill_choices(w: &AppWindow, d: &Download, decimal: char) {
 }
 
 /// Changes the rows in place when there are as many as before, so a menu or a scroll isn't lost.
-fn replace<T: Clone + PartialEq + 'static>(model: &ModelRc<T>, rows: Vec<T>, set: impl FnOnce(ModelRc<T>)) {
+pub(super) fn replace<T: Clone + PartialEq + 'static>(model: &ModelRc<T>, rows: Vec<T>, set: impl FnOnce(ModelRc<T>)) {
     if model.row_count() != rows.len() {
         set(ModelRc::new(VecModel::from(rows)));
         return;

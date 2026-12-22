@@ -577,6 +577,32 @@ impl Actor {
             next.insert(*key, snap);
         }
         self.snapshots.send_replace(Arc::new(next));
+        if now || tick.is_multiple_of(NETWORK_TICKS) {
+            self.note_network(&session);
+        }
+    }
+
+    /// The DHT's size, and whether a peer has ever reached us.
+    // The filter type librqbit takes here isn't exported, so it can't be named.
+    #[allow(clippy::default_trait_access)]
+    fn note_network(&self, session: &Session) {
+        let dht_nodes = session.get_dht().map_or(0, |d| d.stats().routing_table_size);
+        let incoming_seen = self.status.borrow().incoming_seen
+            || self
+                .torrents
+                .keys()
+                .filter_map(|key| session.get(id(*key))?.live())
+                .any(|live| {
+                    live.per_peer_stats_snapshot(Default::default())
+                        .peers
+                        .values()
+                        .any(|p| p.counters.incoming_connections > 0)
+                });
+        self.status.send_if_modified(|s| {
+            let changed = (s.dht_nodes, s.incoming_seen) != (dht_nodes, incoming_seen);
+            (s.dht_nodes, s.incoming_seen) = (dht_nodes, incoming_seen);
+            changed
+        });
     }
 
     async fn apply_pauses(&mut self) {
@@ -709,6 +735,7 @@ impl Actor {
         self.status.send_modify(|s| {
             s.running = false;
             s.listen = None;
+            s.dht_nodes = 0;
             s.pending_reconfigure = false;
         });
         let _ = self.events.send(EngineEvent::Stopped);
@@ -716,6 +743,7 @@ impl Actor {
 }
 
 const TICK: Duration = Duration::from_millis(500);
+const NETWORK_TICKS: u64 = 10;
 
 fn take_snapshot(handle: &Arc<ManagedTorrent>, total: u64) -> TorrentSnapshot {
     let (state, checked) = handle.with_state(|s| match s {

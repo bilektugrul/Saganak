@@ -4,7 +4,7 @@ use std::fmt::Write as _;
 
 use saganak_domain::download::{Download, Status};
 use saganak_domain::format;
-use saganak_domain::torrent::WaitReason;
+use saganak_domain::torrent::{LimitHit, SeedStop, WaitReason};
 use saganak_service::torrent::TorrentLive;
 
 use crate::DownloadRow;
@@ -53,6 +53,24 @@ pub fn pieces_paths(buckets: &[u8]) -> (String, String) {
         i = j;
     }
     (done.trim_end().to_owned(), part.trim_end().to_owned())
+}
+
+/// Why a finished torrent isn't shared, as `Labels.share-stop` numbers it; -1 when that doesn't matter.
+pub fn stop_index(d: &Download) -> i32 {
+    let stop = d.torrent.as_ref().and_then(|t| t.seed_stop);
+    match stop.filter(|_| d.status == Status::Completed) {
+        None | Some(SeedStop::Declined) => -1,
+        Some(SeedStop::AwaitingConsent) => 0,
+        Some(SeedStop::User | SeedStop::PauseAll) => 1,
+        Some(SeedStop::Limit(LimitHit::Ratio)) => 2,
+        Some(SeedStop::Limit(LimitHit::SeedingTime)) => 3,
+        Some(SeedStop::Limit(LimitHit::Inactive)) => 4,
+        Some(SeedStop::Limit(LimitHit::OtherSeeds)) => 5,
+        Some(SeedStop::Metered) => 6,
+        Some(SeedStop::Background) => 7,
+        Some(SeedStop::Waiting) => 8,
+        Some(SeedStop::FilesChanged) => 9,
+    }
 }
 
 pub fn fill(row: &mut DownloadRow, d: &Download, live: Option<&TorrentLive>, f: &Formats<'_>) {

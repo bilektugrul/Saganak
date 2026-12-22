@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use saganak_domain::download::DownloadId;
 use saganak_service::torrent::LiveMap;
 use slint::Model;
 
@@ -11,6 +12,7 @@ impl Presenter {
     pub(super) fn torrent_live(&self, map: LiveMap) {
         self.keep_torrent_speeds(&map);
         let mut updates = Vec::new();
+        let moved: Vec<DownloadId>;
         {
             let mut s = self.state.borrow_mut();
             let changed: Vec<_> = map
@@ -23,8 +25,13 @@ impl Presenter {
             if changed.is_empty() {
                 return;
             }
+            moved = changed;
+        }
+        self.renew_sharing(&moved);
+        {
+            let s = self.state.borrow();
             self.with_formats(|f| {
-                for id in changed {
+                for &id in &moved {
                     if let (Some(&index), Some(d)) = (s.shown.get(&id), s.items.iter().find(|d| d.id == id)) {
                         updates.push((index, list_row_with(d, &s, s.live.get(&id), f)));
                     }
@@ -36,12 +43,17 @@ impl Presenter {
             self.paint_status_line();
             return;
         }
+        if self.torrent_filter_moved(&moved) {
+            self.refresh();
+            return;
+        }
         for (index, row) in updates {
             if index < self.rows.row_count() {
                 self.rows.set_row_data(index, row);
             }
         }
         self.show_detail();
+        self.update_taskbar();
         self.paint_status_line();
     }
 }

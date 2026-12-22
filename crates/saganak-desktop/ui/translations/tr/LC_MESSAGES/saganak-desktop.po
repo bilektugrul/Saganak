@@ -5178,3 +5178,69 @@ msgstr "Bütün dosyalar yeniden okunur; bozuk ya da eksik parçalar bir daha in
 msgctxt "TorrentLimitsDialog"
 msgid "Close"
 msgstr "Kapat"
+
+msgctxt "AppWindow"
+msgid "Keep sharing"
+msgstr "Paylaşmaya devam et"
+
+msgctxt "Labels"
+msgid "Waiting to know whether to share"
+msgstr "Paylaşım için cevabın bekleniyor"
+
+msgctxt "Labels"
+msgid "Sharing stopped"
+msgstr "Paylaşım durduruldu"
+
+msgctxt "Labels"
+msgid "Shared · ratio limit"
+msgstr "Paylaşıldı · oran sınırı"
+
+msgctxt "Labels"
+msgid "Shared · time limit"
+msgstr "Paylaşıldı · süre sınırı"
+
+msgctxt "Labels"
+msgid "Shared · nobody needed it"
+msgstr "Paylaşıldı · alan kalmadı"
+
+msgctxt "Labels"
+msgid "Shared · others share it"
+msgstr "Paylaşıldı · başkaları paylaşıyor"
+
+msgctxt "Labels"
+msgid "Sharing paused (metered)"
+msgstr "Paylaşım duraklatıldı (kotalı bağlantı)"
+
+msgctxt "Labels"
+msgid "Sharing paused in the background"
+msgstr "Paylaşım arka planda duraklatıldı"
+
+msgctxt "Labels"
+msgid "Waiting to share"
+msgstr "Paylaşmak için bekliyor"
+
+msgctxt "Labels"
+msgid "Files changed on disk"
+msgstr "Dosyalar diskte değişmiş"
+
+msgctxt "FilterSidebar"
+msgid "Torrents"
+msgstr "Torrentler"
+
+msgctxt "FilterSidebar"
+msgid "Trackers"
+msgstr "İzleyiciler"
+
+msgctxt "DownloadCard"
+msgid "stops at {}"
+msgstr "{} olunca durur"
+
+msgctxt "DownloadsPane"
+msgid "More columns…"
+msgstr "Diğer sütunlar…"
+
+msgctxt "AppWindow"
+msgid "{n} torrent is being shared and stops when Sağanak closes."
+msgid_plural "{n} torrents are being shared and stop when Sağanak closes."
+msgstr[0] "{n} torrent paylaşılıyor; Sağanak kapanınca paylaşım durur."
+msgstr[1] "{n} torrent paylaşılıyor; Sağanak kapanınca paylaşım durur."

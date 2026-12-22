@@ -405,6 +405,8 @@ export struct MenuEntry {
     text: string,
     icon: image,
     separator: bool,
+    // 1 for an empty check box, 2 for a ticked one.
+    check: int,
 }
 
 /// A context menu that opens where it is placed; `pick` gives the chosen entry's id.
@@ -439,7 +441,7 @@ export component ContextMenu inherits PopupWindow {
                         spacing: 12px;
                         Icon {
                             y: (parent.height - self.height) / 2;
-                            source: e.icon;
+                            source: e.check == 2 ? Icons.check-box : e.check == 1 ? Icons.check-box-outline-blank : e.icon;
                             colorize: Theme.on-surface-variant;
                         }
                         Text {

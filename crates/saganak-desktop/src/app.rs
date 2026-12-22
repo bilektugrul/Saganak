@@ -47,6 +47,8 @@ mod torrent_figures;
 #[cfg(feature = "torrent")]
 mod torrent_files;
 #[cfg(feature = "torrent")]
+mod torrent_list;
+#[cfg(feature = "torrent")]
 mod torrent_live;
 #[cfg(feature = "torrent")]
 mod torrent_menu;
@@ -90,6 +92,8 @@ struct ListState {
     live: BTreeMap<DownloadId, LiveStats>,
     #[cfg(feature = "torrent")]
     torrents: saganak_service::torrent::LiveMap,
+    #[cfg(feature = "torrent")]
+    extra: torrent_list::TorrentList,
     filter: ListFilter,
     selection: Selection,
     /// The shown downloads in order.
@@ -133,6 +137,8 @@ fn list_row_with(d: &Download, s: &ListState, live: Option<&LiveStats>, f: &Form
     if row.torrent {
         crate::torrent_row::fill(&mut row, d, s.torrents.get(&d.id).map(AsRef::as_ref), f);
     }
+    #[cfg(feature = "torrent")]
+    torrent_list::fill(&mut row, d, s, f);
     row
 }
 
@@ -205,6 +211,9 @@ pub fn ui_row(d: &Download, live: Option<&LiveStats>, selected: bool, missing: b
         pieces: SharedString::new(),
         pieces_part: SharedString::new(),
         ratio: SharedString::new(),
+        share_stop: -1,
+        ratio_limit: SharedString::new(),
+        extras: ModelRc::default(),
     }
 }
 
@@ -567,6 +576,8 @@ impl Presenter {
             let settings = self.settings.borrow();
             ((settings.sort_order, settings.sort_reversed), settings.keep_deleted)
         };
+        #[cfg(feature = "torrent")]
+        self.prepare_torrent_rows();
         let (rows, present, shown, selected, deleted) = {
             let mut guard = self.state.borrow_mut();
             let s = &mut *guard;
@@ -577,6 +588,8 @@ impl Presenter {
             };
             let mut visible = list::visible(source, &s.filter, sort.0, sort.1);
             visible.retain(|d| !s.undo.hidden.contains(&d.id));
+            #[cfg(feature = "torrent")]
+            visible.retain(|d| s.extra.shows(d, &s.torrents));
             let order: Vec<DownloadId> = visible.iter().map(|d| d.id).collect();
             s.selection.prune(&s.order, &order);
             let rows: Vec<DownloadRow> = self.with_formats(|f| {
@@ -615,6 +628,8 @@ impl Presenter {
         w.set_selected_count(i32::try_from(selected).unwrap_or(i32::MAX));
         self.paint_summary();
         self.paint_status_line();
+        #[cfg(feature = "torrent")]
+        self.paint_torrent_filters();
     }
 
     /// The bar under the list: how many downloads, how many run, and the speed of all of them.
@@ -624,18 +639,33 @@ impl Presenter {
             let s = self.state.borrow();
             let active = s.items.iter().filter(|d| d.status.can_pause()).count();
             let speed: u64 = s.live.values().map(|l| l.speed).sum();
+            #[cfg(feature = "torrent")]
+            let (speed, up, sharing) = {
+                let (down, up, sharing) = torrent_list::totals(&s);
+                (speed + down, up, sharing)
+            };
+            #[cfg(not(feature = "torrent"))]
+            let (up, sharing) = (0, 0);
             let mut parts = vec![self.texts.get("status_downloads", &[&s.items.len()])];
             if active > 0 {
                 parts.push(self.texts.get("status_active", &[&active]));
             }
+            if sharing > 0 {
+                parts.push(self.texts.get("status_sharing", &[&sharing]));
+            }
+            let (decimal, bits, _) = self.formats();
             if speed > 0 {
-                let (decimal, bits, _) = self.formats();
                 parts.push(format::speed(speed, bits, decimal));
+            }
+            if up > 0 {
+                parts.push(format!("↑ {}", format::speed(up, bits, decimal)));
             }
             parts.join(" · ")
         };
         tray_actions::paint_tray_tooltip(&text);
         w.set_status_line(text.into());
+        #[cfg(feature = "torrent")]
+        self.paint_engine_line(&w);
     }
 
     /// Updates only the rows of running downloads.
@@ -675,6 +705,8 @@ impl Presenter {
         if let Some(w) = self.window() {
             apply_settings(&w, &self.settings.borrow());
             self.paint_queues(&w);
+            #[cfg(feature = "torrent")]
+            self.paint_extra_columns(&w);
         }
         self.apply_mini();
         self.paint_mini();
@@ -1073,6 +1105,13 @@ impl Presenter {
         bind!(w, on, on_quit_confirmed, |_p| tray_actions::quit_now());
         bind!(w, on, on_move_to_queue, |p, q: i32| p.move_to_queue(&p.selection(), q));
         bind!(w, on, on_set_queue_filter, |p, q: i32| p.set_queue_filter(q));
+        #[cfg(feature = "torrent")]
+        {
+            bind!(w, on, on_set_torrent_filter, |p, key: SharedString| p
+                .torrent_filter_picked(&key));
+            bind!(w, on, on_extra_column_picked, |p, name: SharedString| p
+                .extra_column_picked(&name));
+        }
         bind!(w, on, on_toggle_select, |p, id: i32| p.toggle(id_of(id)));
         bind!(w, on, on_list_step, |p,
                                     kind: i32,

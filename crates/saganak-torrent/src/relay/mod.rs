@@ -62,6 +62,7 @@ pub struct Relay {
     routes: RwLock<HashMap<RouteId, Arc<Route>>>,
     client: RwLock<HttpClient>,
     lan_allowed: AtomicBool,
+    external_ip: Mutex<Option<IpAddr>>,
     busy: Arc<Semaphore>,
 }
 
@@ -87,6 +88,7 @@ impl Relay {
             routes: RwLock::new(HashMap::new()),
             client: RwLock::new(client),
             lan_allowed: AtomicBool::new(lan_allowed),
+            external_ip: Mutex::default(),
             busy: Arc::new(Semaphore::new(64)),
         });
         let weak = Arc::downgrade(&relay);
@@ -103,6 +105,11 @@ impl Relay {
             }
         });
         Ok(relay)
+    }
+
+    /// Our address as the last tracker that told it sees it.
+    pub fn external_ip(&self) -> Option<IpAddr> {
+        *self.external_ip.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub fn addr(&self) -> SocketAddr {
@@ -251,6 +258,9 @@ impl Relay {
         let url = forward_url(&route.target, query, inject);
         let answer = self.fetch(&url).await;
         let mut heard = heard::read(answer.as_ref(), saganak_engine::now_ms());
+        if heard.external_ip.is_some() {
+            *self.external_ip.lock().unwrap_or_else(PoisonError::into_inner) = heard.external_ip;
+        }
         {
             let mut last = route.heard.lock().unwrap_or_else(PoisonError::into_inner);
             if let Some(before) = last.take() {

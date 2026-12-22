@@ -106,6 +106,8 @@ async fn trackers_tell_their_state_and_can_be_edited() {
         .set_trackers(id, "http://ok.example/announce\nnonsense")
         .await;
     assert!(matches!(bad, Err(TorrentCallError::BadTrackers(lines)) if lines[0].line == 2));
+    let hosts = app.service.torrent_hosts(id).unwrap();
+    assert_eq!(hosts, ["127.0.0.1"]);
     let dead = "http://127.0.0.1:1/announce?passkey=SECRET";
     let text = format!("{}\n\n{dead}", app.service.tracker_text(id).unwrap());
     app.service.set_trackers(id, &text).await.unwrap();

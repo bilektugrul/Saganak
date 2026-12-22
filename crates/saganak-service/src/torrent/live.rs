@@ -5,7 +5,7 @@ use std::sync::Arc;
 use saganak_domain::torrent::{SeedCounters, WaitReason};
 use saganak_torrent::snapshot::{EngineTorrentState, TorrentSnapshot};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TorrentLive {
     pub down: u64,
     pub up: u64,
