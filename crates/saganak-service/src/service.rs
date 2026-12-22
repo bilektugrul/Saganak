@@ -939,7 +939,7 @@ impl DownloadService {
     }
 
     /// Replaces the download's extra sources; a running file download picks them up without stopping.
-    pub async fn set_mirrors(&self, id: DownloadId, mirrors: Vec<String>) {
+    pub fn set_mirrors(&self, id: DownloadId, mirrors: Vec<String>) {
         let inner = &self.inner;
         let Some(before) = inner.repo.get(id).map(|d| d.mirrors) else {
             return;
@@ -951,11 +951,7 @@ impl DownloadService {
             return;
         };
         let Some(run) = inner.running(id) else { return };
-        if !inner.change_mirrors(&run, &d, &before) {
-            inner.stop_and_wait(id).await;
-            inner.repo.update(id, |d| d.status = Status::Queued);
-            inner.pump();
-        }
+        inner.change_mirrors(&run, &d, &before);
     }
 
     /// Finished downloads whose file is no longer where it was saved: moved, renamed or deleted outside the app.

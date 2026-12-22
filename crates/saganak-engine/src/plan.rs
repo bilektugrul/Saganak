@@ -3,6 +3,8 @@ use std::time::{Duration, Instant};
 use saganak_domain::download::ResumeSupport;
 use saganak_domain::segments::SegmentState;
 
+use crate::downloader::FAIR_MEASURE;
+
 /// One part of the file and what its connection is doing. A part is known by its first byte, which never changes.
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, Debug)]
@@ -22,6 +24,10 @@ pub struct Seg {
     pub source: Option<usize>,
     /// Its connection should stop here and go on from another address.
     pub moving: bool,
+    /// The last byte its current ranged reply holds.
+    pub reply_last: Option<u64>,
+    /// Failed tries in a row.
+    pub attempts: u32,
     /// Downloaded with a plain request from the start of the file, without a range.
     pub plain: bool,
     pub first_data: Option<Instant>,
@@ -43,6 +49,8 @@ impl Seg {
             worker: None,
             source: None,
             moving: false,
+            reply_last: None,
+            attempts: 0,
             plain: false,
             first_data: None,
             last_data: None,
@@ -98,6 +106,17 @@ impl Seg {
     pub fn live_rate(&self) -> u64 {
         self.last_data
             .map_or(0, |last| self.rate_until(last.max(Instant::now())))
+    }
+
+    /// How long its speed has been measured.
+    pub fn measured_for(&self) -> Duration {
+        self.first_data.map_or(Duration::ZERO, |first| first.elapsed())
+    }
+
+    /// The seconds it still needs, when its connection may be moved to another address and that's worth a new request.
+    pub fn movable(&self) -> Option<u64> {
+        let left = self.remaining().checked_div(self.live_rate()).unwrap_or(u64::MAX);
+        (self.connected && !self.plain && self.measured_for() >= FAIR_MEASURE && left >= 2).then_some(left)
     }
 
     fn rate_until(&self, end: Instant) -> u64 {

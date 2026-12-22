@@ -56,6 +56,12 @@ pub struct Config {
     pub need_browser: bool,
     /// Only bounded ranges up to this size are served; anything else gets a page.
     pub bounded_only: Option<u64>,
+    /// Every request is redirected to this address.
+    pub redirect: Option<String>,
+    /// Requests whose path contains this are refused with `limit_status`.
+    pub refuse_path: Option<String>,
+    /// Ranged replies hold at most this many bytes.
+    pub max_reply: Option<u64>,
 }
 
 impl Default for Config {
@@ -82,6 +88,9 @@ impl Default for Config {
             need_referer: false,
             need_browser: false,
             bounded_only: None,
+            redirect: None,
+            refuse_path: None,
+            max_reply: None,
         }
     }
 }
@@ -228,6 +237,10 @@ async fn handle(inner: &Inner, socket: TcpStream, refuse: bool) -> std::io::Resu
     let config = inner.config();
     let path = request_line.split(' ').nth(1).unwrap_or_default();
 
+    if let Some(target) = &config.redirect {
+        return reply(&mut out, "302 Found", &[&format!("Location: {target}")], b"").await;
+    }
+    let refuse = refuse || config.refuse_path.as_ref().is_some_and(|p| path.contains(p.as_str()));
     if config.drop_browser_agents && headers.get("user-agent").is_some_and(|a| a.starts_with("Mozilla/")) {
         return Ok(());
     }
@@ -308,6 +321,7 @@ async fn handle(inner: &Inner, socket: TcpStream, refuse: bool) -> std::io::Resu
         }
         from = a;
         to = b.map_or(size - 1, |b| b.min(size - 1));
+        to = config.max_reply.map_or(to, |max| to.min(from + max - 1));
         partial = true;
     }
     let mut head = String::from(if partial {

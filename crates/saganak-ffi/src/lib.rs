@@ -502,8 +502,9 @@ impl Core {
             .map_err(Into::into)
     }
 
-    pub async fn set_mirrors(&self, id: i64, mirrors: Vec<String>) {
-        self.service.set_mirrors(DownloadId(id), mirrors).await;
+    pub fn set_mirrors(&self, id: i64, mirrors: Vec<String>) {
+        let _guard = self.rt.enter();
+        self.service.set_mirrors(DownloadId(id), mirrors);
     }
 
     /// Finished downloads whose file was moved or deleted outside the app.

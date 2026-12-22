@@ -15,7 +15,7 @@ use tokio::task::JoinSet;
 use crate::events::EngineEvent;
 use crate::plan::{Plan, Seg};
 use crate::sink::Sink;
-use crate::sources::{LinkRefresher, Source};
+use crate::sources::{LinkRefresher, SAMPLE_LEN, Sample, Source};
 use crate::throttle::Throttle;
 
 const MIN_BOUNDED_CHUNK: u64 = 1 << 20;
@@ -48,6 +48,19 @@ const LIMIT_SETTLES: Duration = Duration::from_secs(5);
 const LIMIT_PROBE: Duration = Duration::from_secs(10);
 /// How often a connection without an address or a part looks again.
 const IDLE_POLL: Duration = Duration::from_millis(100);
+/// An address this many times slower than another free one gets no new requests and loses its connections one by one.
+const MUCH_SLOWER: u64 = 2;
+/// A speed measured this long is worth acting on.
+pub(crate) const FAIR_MEASURE: Duration = Duration::from_secs(1);
+const BALANCE_EVERY: Duration = Duration::from_millis(500);
+/// Connections an extra address may get before its speed is known.
+const UNKNOWN_SHARE: usize = 2;
+/// With several addresses, how long none of them may bring anything before the download fails.
+const FRUITLESS: Duration = Duration::from_secs(20);
+/// About how many places of the file other addresses are compared at.
+const MAX_SAMPLES: usize = 6;
+/// The slice size for addresses that serve only slices.
+const SOURCE_CHUNK: u64 = 8 << 20;
 
 /// What to download and how hard to try.
 #[derive(Clone, Debug)]
@@ -61,6 +74,8 @@ pub struct DownloadSpec {
     pub connections: u16,
     /// The most connections the link's own server is known to allow.
     pub max_connections: Option<u16>,
+    /// Where the link leads after redirects.
+    pub served_from: Option<String>,
     /// Parts with less than twice this left aren't split.
     pub min_split: u64,
     /// Failed tries in a row on one part before the download fails.
@@ -84,6 +99,7 @@ impl DownloadSpec {
             last_modified: None,
             connections: 8,
             max_connections: None,
+            served_from: None,
             min_split: 512 * 1024,
             max_retries: 8,
             bounded_chunk: None,
@@ -188,6 +204,10 @@ struct SourceSlot {
     strikes: u32,
     /// Failed replies in a row, with or without data.
     breaks: u32,
+    /// Requests waiting for their reply.
+    in_flight: usize,
+    /// Its last failure.
+    failure: Option<DownloadError>,
     dropped: bool,
     removed: bool,
     /// Not asked before this moment after a failure.
@@ -211,6 +231,8 @@ impl SourceSlot {
             delivered: 0,
             strikes: 0,
             breaks: 0,
+            in_flight: 0,
+            failure: None,
             dropped: false,
             removed: false,
             rest_until: None,
@@ -242,6 +264,8 @@ struct HostSlot {
     peak_at: Option<Instant>,
     refused: bool,
     refused_at: Option<Instant>,
+    /// The first refusal since it was last thought unlimited.
+    refused_since: Option<Instant>,
     refusals: u32,
     rest_until: Option<Instant>,
     retry_after: Option<Duration>,
@@ -251,6 +275,13 @@ struct HostSlot {
 impl HostSlot {
     const fn limit(&self) -> usize {
         if self.refused { self.peak } else { 0 }
+    }
+
+    const fn forget_limit(&mut self) {
+        self.refused = false;
+        self.refused_since = None;
+        self.peak = 0;
+        self.peak_at = None;
     }
 
     const fn full(&self) -> bool {
@@ -287,6 +318,8 @@ enum StreamError {
     NoRoom,
     Refused(DownloadError),
     Failed(DownloadError),
+    /// No address brings anything any more.
+    Fatal(DownloadError),
 }
 
 #[allow(clippy::struct_excessive_bools)]
@@ -319,6 +352,11 @@ struct State {
     hosts: Vec<HostSlot>,
     /// The speed each connection reached on its last part.
     worker_rates: HashMap<usize, u64>,
+    /// More addresses are being checked, so a failing one isn't the end yet.
+    expecting: usize,
+    /// Failures since any address last brought data, and when the first came.
+    fruitless: u32,
+    fruitless_since: Option<Instant>,
     /// Goes up each time the link is refreshed.
     link_generation: u64,
     refresh_failed_at: Option<u64>,
@@ -336,7 +374,7 @@ impl State {
         } else {
             self.hosts.push(HostSlot {
                 key,
-                name: source.host(),
+                name: source.server(),
                 known,
                 ..HostSlot::default()
             });
@@ -346,12 +384,15 @@ impl State {
 
     fn add_source(&mut self, source: Source) {
         let host = self.host_of(&source);
+        if source.bounded && self.chunk == 0 {
+            self.chunk = SOURCE_CHUNK;
+        }
         self.sources.push(SourceSlot::new(source, host));
     }
 
-    /// Several addresses can serve the file, even if some rest now.
+    /// Several addresses can serve the file, even if some rest or are still being checked.
     fn several(&self) -> bool {
-        self.sources.iter().filter(|s| !s.dropped).nth(1).is_some()
+        self.expecting > 0 || self.sources.iter().filter(|s| !s.dropped).nth(1).is_some()
     }
 
     fn has_room(&self, index: usize, several: bool, now: Instant) -> bool {
@@ -379,24 +420,98 @@ impl State {
         self.range_penalty && self.sources.iter().skip(1).any(|s| s.usable(now))
     }
 
-    /// The address for the next ranged request. Requests are spread by speed; an unknown one counts as fast, so it's
-    /// tried.
+    /// The address for the next ranged request: requests are spread by speed, but one much slower than another free one
+    /// gets none. One of unknown speed is tried with a few connections first.
     fn best_source(&self) -> Option<usize> {
         let now = Instant::now();
         let several = self.several();
         let avoided = self.avoids_link().then_some(0);
-        let free: Vec<(usize, u64)> = (0..self.sources.len())
-            .filter(|i| Some(*i) != avoided && self.has_room(*i, several, now))
-            .map(|i| (i, if several { self.source_rate(i) } else { 0 }))
+        let rates: Vec<u64> = (0..self.sources.len())
+            .map(|i| if several { self.source_rate(i) } else { 0 })
+            .collect();
+        let free: Vec<(usize, u64)> = rates
+            .into_iter()
+            .enumerate()
+            .filter(|(i, rate)| {
+                let untried = several && *i != 0 && *rate == 0 && self.sources[*i].busy >= UNKNOWN_SHARE;
+                Some(*i) != avoided && !untried && self.has_room(*i, several, now)
+            })
             .collect();
         let fastest = free.iter().map(|(_, r)| *r).max().filter(|r| *r > 0).unwrap_or(1);
         free.into_iter()
+            .filter(|(_, rate)| *rate == 0 || rate.saturating_mul(MUCH_SLOWER) >= fastest)
             .min_by_key(|(i, rate)| {
                 let rate = if *rate == 0 { fastest } else { *rate };
                 let load = u128::try_from(self.sources[*i].busy + 1).unwrap_or(1);
                 (load * u128::from(fastest) * 1000 / u128::from(rate), *i)
             })
             .map(|(i, _)| i)
+    }
+
+    /// Moves connections to a better address: some off those much slower, else one when the load is uneven. Only a few
+    /// move at a time, so the speeds can settle in between.
+    fn rebalance(&mut self) {
+        if !self.several() || self.plan.segs.iter().any(|s| s.moving) {
+            return;
+        }
+        let Some(target) = self.best_source() else { return };
+        let fast = self.source_rate(target);
+        let measured = self
+            .plan
+            .segs
+            .iter()
+            .any(|s| s.connected && s.source == Some(target) && s.measured_for() >= FAIR_MEASURE);
+        if fast > 0 && !measured && self.sources[target].rate == 0 {
+            return;
+        }
+        let mut slow: Vec<(u64, &mut Seg)> = self
+            .plan
+            .segs
+            .iter_mut()
+            .filter(|s| s.source != Some(target) && s.live_rate().saturating_mul(MUCH_SLOWER) < fast)
+            .filter_map(|s| s.movable().map(|left| (left, s)))
+            .collect();
+        slow.sort_by_key(|(left, _)| std::cmp::Reverse(*left));
+        let moves = slow.len().div_ceil(2);
+        for (_, seg) in slow.into_iter().take(moves) {
+            seg.moving = true;
+        }
+        if moves == 0 {
+            self.even_out(target, fast);
+        }
+    }
+
+    /// Moves one connection from the busiest address, for its speed, to one with clearly less to do.
+    fn even_out(&mut self, target: usize, fast: u64) {
+        let rates: Vec<u64> = (0..self.sources.len()).map(|i| self.source_rate(i)).collect();
+        let fast = if fast == 0 {
+            rates.iter().copied().max().unwrap_or(0)
+        } else {
+            fast
+        };
+        // Loads are connections per speed, compared crosswise to stay in whole numbers.
+        let busy = |i: usize| u64::try_from(self.sources[i].busy).unwrap_or(u64::MAX);
+        let busiest = (0..self.sources.len())
+            .filter(|i| *i != target && rates[*i] > 0 && self.sources[*i].busy > 1)
+            .max_by(|a, b| {
+                let (a, b) = (*a, *b);
+                busy(a).saturating_mul(rates[b]).cmp(&busy(b).saturating_mul(rates[a]))
+            });
+        let Some(busiest) = busiest else { return };
+        // A connection moves only when the busiest still has a quarter more to do than the target then has.
+        let there = (busy(target) + 1).saturating_mul(rates[busiest]);
+        if there.saturating_mul(5) >= busy(busiest).saturating_mul(fast).saturating_mul(4) {
+            return;
+        }
+        let longest = self
+            .plan
+            .segs
+            .iter_mut()
+            .filter(|s| s.source == Some(busiest) && s.movable().is_some())
+            .max_by_key(|s| s.remaining());
+        if let Some(seg) = longest {
+            seg.moving = true;
+        }
     }
 
     fn occupy(&mut self, index: usize) -> (Source, usize) {
@@ -441,7 +556,10 @@ impl State {
         self.hosts
             .iter_mut()
             .filter(|h| h.limit() > 0 && h.limit() != h.reported)
-            .filter(|h| finished || h.peak_at.is_some_and(|t| t.elapsed() >= LIMIT_SETTLES))
+            .filter(|h| {
+                let settled = |t: Option<Instant>| t.is_some_and(|t| t.elapsed() >= LIMIT_SETTLES);
+                finished || (settled(h.peak_at) && settled(h.refused_since))
+            })
             .map(|h| {
                 h.reported = h.limit();
                 EngineEvent::ServerLimit {
@@ -452,31 +570,66 @@ impl State {
             .collect()
     }
 
-    /// Leaves an address alone for a while. Without another one to use, the others get their chance again.
-    fn set_aside(&mut self, index: usize) -> Duration {
+    /// Leaves an address alone for a while and tells how long. Without another one to use it only waits a little, and
+    /// the others get their chance again.
+    fn set_aside(&mut self, index: usize) -> Option<Duration> {
         let now = Instant::now();
+        let others = self
+            .sources
+            .iter()
+            .enumerate()
+            .any(|(i, s)| i != index && s.usable(now));
         let slot = &mut self.sources[index];
-        let rest = ASIDE[slot.asides.min(ASIDE.len() - 1)];
-        slot.aside_until = Some(now + rest);
-        slot.asides += 1;
-        slot.recovering = true;
         // One more failure after it returns is enough.
         slot.strikes = SOURCE_STRIKES - 1;
         slot.breaks = SOURCE_BREAKS - 1;
-        self.revive_if_none(index);
-        rest
+        let step = slot.asides;
+        slot.asides += 1;
+        slot.rest_until = Some(now + backoff(u32::try_from(step + 1).unwrap_or(u32::MAX)));
+        if !others {
+            self.revive(index);
+            return None;
+        }
+        let rest = ASIDE[step.min(ASIDE.len() - 1)];
+        slot.aside_until = Some(now + rest);
+        slot.recovering = true;
+        Some(rest)
     }
 
     fn revive_if_none(&mut self, except: usize) {
         let now = Instant::now();
-        if self.sources.iter().any(|s| s.usable(now)) {
-            return;
+        if !self.sources.iter().any(|s| s.usable(now)) {
+            self.revive(except);
         }
+    }
+
+    fn revive(&mut self, except: usize) {
         for (i, slot) in self.sources.iter_mut().enumerate() {
             if i != except {
                 slot.aside_until = None;
             }
         }
+    }
+
+    /// Notes a failure while nothing arrives. Returns the error to end with once every address had its chances.
+    fn fruitless(&mut self, index: usize, error: &DownloadError, max_retries: u32) -> Option<DownloadError> {
+        self.sources[index].failure = Some(error.clone());
+        if self.receiving > 0 || !self.several() {
+            return None;
+        }
+        self.fruitless += 1;
+        let since = *self.fruitless_since.get_or_insert_with(Instant::now);
+        let live = u32::try_from(self.sources.iter().filter(|s| !s.dropped).count()).unwrap_or(1);
+        (self.expecting == 0 && self.fruitless > max_retries.max(SOURCE_STRIKES) * live && since.elapsed() >= FRUITLESS)
+            .then(|| self.last_failure())
+    }
+
+    /// Why the download can't go on; the link's own failure says the most.
+    fn last_failure(&self) -> DownloadError {
+        self.sources
+            .iter()
+            .find_map(|s| s.failure.clone())
+            .unwrap_or_else(|| DownloadError::Unknown("No address for the file works any more".into()))
     }
 
     /// Another address works without trouble, so a failed part can go on there right away.
@@ -491,7 +644,9 @@ impl State {
         let now = Instant::now();
         let Some(added) = self.sources.last() else { return };
         let known = self.hosts[added.host].known.unwrap_or(usize::MAX);
-        let share = (planned / self.sources.iter().filter(|s| s.usable(now)).count().max(1)).min(known);
+        let share = (planned / self.sources.iter().filter(|s| s.usable(now)).count().max(1))
+            .min(known)
+            .min(UNKNOWN_SHARE);
         let busy: usize = self.sources.iter().map(|s| s.busy).sum();
         let moves = share.saturating_sub(planned.saturating_sub(busy));
         let mut parts: Vec<&mut Seg> = self
@@ -669,6 +824,8 @@ impl SegmentedDownloader {
             options: spec.options.clone(),
             validator: spec.validator(),
             max_connections: spec.max_connections,
+            served_from: spec.served_from.clone(),
+            bounded: spec.bounded_chunk.is_some(),
         };
         let mut state = State {
             downloaded: plan.downloaded(),
@@ -706,10 +863,54 @@ impl SegmentedDownloader {
                 return;
             }
             st.add_source(source);
+            // Compared with the addresses known until now, one plain connection was the fastest; that's open again.
+            st.plain_only = false;
             let planned = st.wanted_connections(self.shared.spec.connections);
             st.make_room(planned, self.shared.spec.min_split);
         }
         self.shared.grown.notify_one();
+    }
+
+    /// While the returned guard lives, more addresses may come, so one that fails doesn't end the download.
+    pub fn expect_sources(&self) -> Expecting {
+        self.shared.lock().expecting += 1;
+        Expecting(Arc::clone(&self.shared))
+    }
+
+    /// Bytes already downloaded, from all over the file, to compare other addresses with. Empty until every part has
+    /// some or `hurry` settles for fewer.
+    pub fn samples(&self, hurry: bool) -> Vec<Sample> {
+        let places = {
+            let _io = self.shared.io.write().unwrap_or_else(PoisonError::into_inner);
+            let st = self.shared.lock();
+            let long = |s: &&Seg| s.end.is_none_or(|end| end + 1 - s.start >= SAMPLE_LEN);
+            let wanted = st.plan.segs.iter().filter(long).count();
+            let mut ready: Vec<(u64, u64)> = st
+                .plan
+                .segs
+                .iter()
+                .filter(|s| s.pos - s.start >= SAMPLE_LEN)
+                .map(|s| (s.start, s.pos))
+                .collect();
+            ready.sort_unstable();
+            let Some(last) = ready.last().copied().filter(|_| hurry || ready.len() >= wanted) else {
+                return Vec::new();
+            };
+            let step = ready.len().div_ceil(MAX_SAMPLES);
+            let mut places: Vec<u64> = ready.iter().step_by(step).map(|(start, _)| *start).collect();
+            places.extend([last.0, last.1 - SAMPLE_LEN]);
+            places.sort_unstable();
+            places.dedup();
+            places
+        };
+        places
+            .into_iter()
+            .filter_map(|start| {
+                let mut bytes = vec![0; usize::try_from(SAMPLE_LEN).ok()?];
+                self.shared.sink.read_at(start, &mut bytes).ok()?;
+                Some(Sample { start, bytes })
+            })
+            .collect()
     }
 
     /// Stops using an address other than the link itself.
@@ -820,6 +1021,7 @@ impl SegmentedDownloader {
         fill(&mut workers, &mut places);
         let mut ticker = tokio::time::interval(shared.options.checkpoint_interval);
         ticker.tick().await;
+        let mut balance = tokio::time::interval(BALANCE_EVERY);
         loop {
             tokio::select! {
                 joined = workers.join_next() => match joined {
@@ -829,6 +1031,12 @@ impl SegmentedDownloader {
                     Some(Err(error)) => return Err(DownloadError::Unknown(format!("A connection stopped: {error}"))),
                 },
                 () = shared.grown.notified() => fill(&mut workers, &mut places),
+                // Under a speed limit every address is slowed alike, so moving gains nothing.
+                _ = balance.tick() => {
+                    if shared.options.throttles.iter().all(|t| t.rate() == 0) {
+                        shared.lock().rebalance();
+                    }
+                }
                 _ = ticker.tick() => {
                     shared.checkpoint();
                     shared.report_limits(false);
@@ -864,10 +1072,24 @@ impl Drop for CheckpointOnDrop {
     }
 }
 
+/// See [`SegmentedDownloader::expect_sources`].
+pub struct Expecting(Arc<Shared>);
+
+impl Drop for Expecting {
+    fn drop(&mut self) {
+        let mut st = self.0.lock();
+        st.expecting -= 1;
+        if !st.several() {
+            st.revive(usize::MAX);
+        }
+    }
+}
+
 /// Counts a request until its reply arrives, even if the wait is cancelled.
 struct InFlight<'a> {
     shared: &'a Shared,
     host: usize,
+    source: usize,
 }
 
 impl Drop for InFlight<'_> {
@@ -875,6 +1097,7 @@ impl Drop for InFlight<'_> {
         let mut st = self.shared.lock();
         st.in_flight -= 1;
         st.hosts[self.host].in_flight -= 1;
+        st.sources[self.source].in_flight -= 1;
     }
 }
 
@@ -1008,6 +1231,9 @@ impl Shared {
                 return Next::Done;
             }
             let several = st.several();
+            if !several && worker >= st.wanted_connections(self.spec.connections) && self.spec.can_segment() {
+                return Next::Done;
+            }
             let source = st.best_source();
             let idle = if several && !st.plan.all_done() {
                 Next::Wait
@@ -1065,7 +1291,8 @@ impl Shared {
     /// others read.
     fn give_up_slot(&self, start: u64, refusals: u32) -> bool {
         let mut st = self.lock();
-        if st.limit_full() || (st.receiving > 0 && refusals > LAG_RETRIES) {
+        // The first refusal can come from a request the server hasn't let go of yet, such as the probe's.
+        if (refusals != 1 && st.limit_full()) || (st.receiving > 0 && refusals > LAG_RETRIES) {
             if let Some(seg) = st.plan.get_mut(start) {
                 seg.last_error = None;
                 seg.retry_at = None;
@@ -1095,15 +1322,37 @@ impl Shared {
 
     /// A refusal status while its server serves or answers other requests means a connection limit. When it's the only
     /// address, one soon after data counts too; long after the last data the same status is a real error, such as an
-    /// expired link.
+    /// expired link. An address refused while only others on its server are served is at fault itself.
     fn is_connection_refusal(&self, index: usize, error: &DownloadError) -> bool {
         let st = self.lock();
-        let host = &st.hosts[st.sources[index].host];
-        let others_busy = host.receiving > 0 || host.in_flight > 0;
-        let recent = !st.several() && st.last_data.is_some_and(|t| t.elapsed() < REFUSAL_GRACE);
-        (others_busy || recent)
+        let slot = &st.sources[index];
+        let host = &st.hosts[slot.host];
+        let limited = if st.several() {
+            slot.receiving > 0 || (slot.in_flight > 0 && host.receiving == 0)
+        } else {
+            host.receiving > 0 || host.in_flight > 0 || st.last_data.is_some_and(|t| t.elapsed() < REFUSAL_GRACE)
+        };
+        limited
             && matches!(error, DownloadError::Http { .. } | DownloadError::Network { .. })
             && REFUSAL_CODES.contains(&error.http_code())
+    }
+
+    /// The reply brought all it held, though less than asked: some servers cap what one request gets.
+    fn reply_complete(&self, start: u64) -> bool {
+        self.lock()
+            .plan
+            .get(start)
+            .is_some_and(|s| s.reply_last.is_some_and(|last| s.pos == last + 1))
+    }
+
+    /// The plain stream broke, so with other addresses around ranged connections go on in its place.
+    fn plain_ended(&self) {
+        let mut st = self.lock();
+        if st.plain_only && st.several() {
+            st.plain_only = false;
+            drop(st);
+            self.grown.notify_one();
+        }
     }
 
     fn seg_done(&self, start: u64) -> bool {
@@ -1123,7 +1372,6 @@ impl Shared {
 
     /// Downloads a part, trying again after failures.
     async fn download_segment(&self, start: u64) -> Result<Outcome, DownloadError> {
-        let mut attempts = 0u32;
         while !self.seg_done(start) {
             self.wait_for_network().await;
             let before = self.seg_pos(start);
@@ -1133,7 +1381,7 @@ impl Shared {
                 Ok(false) if self.seg_done(start) => return Ok(Outcome::Done),
                 Ok(false) => {
                     let moved = self.seg_pos(start) > before || self.lock().chunk_shrinks != shrinks;
-                    if self.spec.bounded_chunk.is_some() && moved {
+                    if moved {
                         continue;
                     }
                     DownloadError::network("The server closed the connection early", NetCause::Closed)
@@ -1145,6 +1393,7 @@ impl Shared {
                     }
                     return Ok(Outcome::Refused);
                 }
+                Err(StreamError::Fatal(error)) => return Err(error),
                 Err(StreamError::Failed(error)) if !error.is_retryable() => {
                     if matches!(error, DownloadError::Storage(_)) {
                         self.lock().failed = true;
@@ -1156,11 +1405,14 @@ impl Shared {
             if let Some(seg) = self.lock().plan.get_mut(start) {
                 seg.last_error = Some(error.to_string());
             }
-            if self.seg_pos(start) > before {
-                attempts = 0;
-            } else {
-                attempts += 1;
-            }
+            let attempts = {
+                let moved = self.seg_pos(start) > before;
+                let mut st = self.lock();
+                st.plan.get_mut(start).map_or(0, |seg| {
+                    seg.attempts = if moved { 0 } else { seg.attempts + 1 };
+                    seg.attempts
+                })
+            };
             self.emit(&EngineEvent::SegmentRetry {
                 segment: start,
                 message: error.to_string(),
@@ -1168,7 +1420,8 @@ impl Shared {
                 max_attempts: self.spec.max_retries,
             });
             if attempts > self.spec.max_retries {
-                return Err(error);
+                let st = self.lock();
+                return Err(if st.several() { st.last_failure() } else { error });
             }
             if !self.spec.can_segment()
                 && self.spec.resume_support == ResumeSupport::NotSupported
@@ -1196,7 +1449,12 @@ impl Shared {
         if matches!(error, DownloadError::Storage(_)) {
             return StreamError::Failed(error);
         }
-        if self.is_connection_refusal(index, &error) {
+        let refused = self.is_connection_refusal(index, &error);
+        let over = self.lock().fruitless(index, &error, self.spec.max_retries);
+        if let Some(last) = over {
+            return StreamError::Fatal(last);
+        }
+        if refused {
             self.note_refusal(start, index, &error);
             return StreamError::Refused(error);
         }
@@ -1210,8 +1468,8 @@ impl Shared {
             let now = Instant::now();
             let mut st = self.lock();
             let several = st.several();
-            let host = st.sources[index].host;
-            let retry_after = st.hosts[host].retry_after.take();
+            let host_index = st.sources[index].host;
+            let retry_after = st.hosts[host_index].retry_after.take();
             let slot = &mut st.sources[index];
             slot.last_error = Some(error.to_string());
             if slot.usable(now) {
@@ -1228,7 +1486,14 @@ impl Shared {
                     st.revive_if_none(index);
                     None
                 } else if slot.strikes >= SOURCE_STRIKES || slot.breaks >= SOURCE_BREAKS {
-                    Some(st.set_aside(index))
+                    if refused && st.hosts[host_index].receiving == 0 {
+                        // It keeps refusing with nothing else open, so this never was a connection limit.
+                        st.hosts[host_index].forget_limit();
+                    }
+                    let Some(rest) = st.set_aside(index) else {
+                        return StreamError::Failed(DownloadError::network(error.to_string(), NetCause::Other));
+                    };
+                    Some(rest)
                 } else {
                     slot.rest_until = Some(now + retry_after.unwrap_or(backoff(slot.strikes)).min(MAX_RETRY_AFTER));
                     return StreamError::Failed(DownloadError::network(error.to_string(), NetCause::Other));
@@ -1262,6 +1527,7 @@ impl Shared {
             host.refused = true;
             host.retry_after = None;
             host.refused_at = Some(now);
+            host.refused_since.get_or_insert(now);
             host.refusals += 1;
             let wait = LAG_RETRY * (1 << (host.refusals - 1).min(4));
             host.rest_until = Some(now + wait);
@@ -1303,6 +1569,8 @@ impl Shared {
                         url: p.final_url,
                         options,
                         max_connections: None,
+                        served_from: None,
+                        bounded: p.bounded_ranges,
                     })
             }
             None => None,
@@ -1361,14 +1629,16 @@ impl Shared {
                 if several {
                     return Err(StreamError::NoRoom);
                 }
-                return Err(StreamError::Failed(DownloadError::Unknown(
-                    "No address for the file works any more".into(),
-                )));
+                if st.expecting > 0 {
+                    return Err(StreamError::NoRoom);
+                }
+                return Err(StreamError::Failed(st.last_failure()));
             };
             let (source, host) = st.occupy(index);
             if let Some(seg) = st.plan.get_mut(start) {
                 seg.plain = plain;
                 seg.read_from(index);
+                seg.reply_last = None;
             }
             if plain {
                 st.plain_worker = worker;
@@ -1378,14 +1648,18 @@ impl Shared {
         let result = self.stream_from(start, index, &source, from, to, plain, chunk).await;
         self.lock().vacate(index, host, start);
         let result = match result {
-            Ok(false) if !bounded && !self.seg_done(start) => Err(DownloadError::network(
-                "The server closed the connection early",
-                NetCause::Closed,
-            )),
+            Ok(false) if !source.bounded && !self.seg_done(start) && !self.reply_complete(start) => Err(
+                DownloadError::network("The server closed the connection early", NetCause::Closed),
+            ),
             other => other,
         };
         match result {
-            Err(error) => Err(self.source_failed(start, index, generation, error).await),
+            Err(error) => {
+                if plain {
+                    self.plain_ended();
+                }
+                Err(self.source_failed(start, index, generation, error).await)
+            }
             Ok(done) => {
                 self.lock().sources[index].breaks = 0;
                 Ok(done)
@@ -1405,7 +1679,7 @@ impl Shared {
         chunk: u64,
     ) -> Result<bool, DownloadError> {
         let can_segment = self.spec.can_segment();
-        let bounded = self.spec.bounded_chunk.is_some() && can_segment;
+        let bounded = source.bounded && can_segment;
         let send_range = (can_segment || from > 0) && !plain;
         // Open-ended, so a connection finishing its part can read on from the same reply. Some servers answer an
         // open-ended range from zero like the whole file, so the first part is asked closed.
@@ -1431,13 +1705,25 @@ impl Shared {
                 st.in_flight += 1;
                 let host = st.sources[index].host;
                 st.hosts[host].in_flight += 1;
+                st.sources[index].in_flight += 1;
                 host
             };
-            let _in_flight = InFlight { shared: self, host };
+            let _in_flight = InFlight {
+                shared: self,
+                host,
+                source: index,
+            };
             self.client.send(request).await?
         };
-        self.handle_response(start, index, response, from, send_range, asked.unwrap_or(chunk))
-            .await
+        self.handle_response(
+            start,
+            index,
+            response,
+            from,
+            send_range,
+            bounded.then(|| asked.unwrap_or(chunk)),
+        )
+        .await
     }
 
     async fn handle_response(
@@ -1447,13 +1733,13 @@ impl Shared {
         mut response: Response,
         from: u64,
         sent_range: bool,
-        asked: u64,
+        slice: Option<u64>,
     ) -> Result<bool, DownloadError> {
         let code = response.status().as_u16();
         let to_end = match code {
-            206 => self.check_partial(&response, from)?,
-            200 if self.spec.bounded_chunk.is_some() && headers::is_html(response.headers()) => {
-                self.shrink_chunk(asked)?;
+            206 => self.check_partial(start, &response, from)?,
+            200 if slice.is_some() && headers::is_html(response.headers()) => {
+                self.shrink_chunk(slice.unwrap_or(0))?;
                 return Ok(false);
             }
             200 => {
@@ -1464,7 +1750,7 @@ impl Shared {
                         .encoding()
                         .is_some_and(|e| !self.spec.file_name.as_deref().is_some_and(|n| e.is_file_format(n)))
                     && response.decode_body();
-                self.check_whole(start, &response, sent_range, decoded)?
+                self.check_whole(start, source, &response, sent_range, decoded)?
             }
             416 => {
                 let mut st = self.lock();
@@ -1532,7 +1818,7 @@ impl Shared {
     }
 
     /// Checks a 206 reply; returns whether it runs to the end of the file.
-    fn check_partial(&self, response: &Response, from: u64) -> Result<bool, DownloadError> {
+    fn check_partial(&self, start: u64, response: &Response, from: u64) -> Result<bool, DownloadError> {
         let range = content_range(response.headers());
         let Some(range) = range.filter(|r| r.first == from) else {
             let header = headers::text(response.headers(), CONTENT_RANGE).unwrap_or_default();
@@ -1547,18 +1833,29 @@ impl Shared {
                 "The file's size on the server changed ({total} → {now})"
             )));
         }
-        Ok(self.lock().known_total.is_some_and(|total| range.last + 1 == total))
+        let mut st = self.lock();
+        if let Some(seg) = st.plan.get_mut(start) {
+            seg.reply_last = Some(range.last);
+        }
+        Ok(st.known_total.is_some_and(|total| range.last + 1 == total))
     }
 
     /// Checks a 200 reply; returns whether it runs to the end of the file.
     fn check_whole(
         &self,
         start: u64,
+        source: usize,
         response: &Response,
         sent_range: bool,
         decoded: bool,
     ) -> Result<bool, DownloadError> {
         if sent_range {
+            let mixed = self.lock().sources.iter().skip(1).any(|s| s.delivered > 0);
+            if source != 0 || mixed {
+                return Err(DownloadError::FileChanged(
+                    "The server sent the whole file instead of the part asked for, so it may have changed".into(),
+                ));
+            }
             if self.spec.can_segment() && self.lock().plan.segs.len() > 1 {
                 return Err(if self.spec.etag.is_some() || self.spec.last_modified.is_some() {
                     DownloadError::FileChanged(
@@ -1752,8 +2049,11 @@ impl Shared {
         st.downloaded += len;
         let slot = &mut st.sources[source];
         slot.delivered += len;
+        slot.failure = None;
         slot.strikes = 0;
         st.last_data = Some(now);
+        st.fruitless = 0;
+        st.fruitless_since = None;
         let plain = {
             let seg = st.plan.get_mut(start)?;
             seg.first_data.get_or_insert(now);

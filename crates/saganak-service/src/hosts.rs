@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use saganak_engine::{HostLimits, RateGate, now_ms, remember_connection_limit};
+use saganak_engine::{HostLimits, RateGate, now_ms};
 use saganak_store::Database;
 
 /// What servers taught earlier downloads: request limits, connection limits and servers that serve only slices.
@@ -107,14 +107,13 @@ impl Hosts {
         }
     }
 
+    /// Keeps the latest limit seen: an earlier, lower one may have come from other downloads using the server too.
     pub fn remember_host_limit(&self, host: &str, limit: u16) {
         let host = host.to_ascii_lowercase();
         if host.is_empty() || limit == 0 {
             return;
         }
-        let known = self.value(&format!("host_conns.{host}")).and_then(|v| v.parse().ok());
-        let kept = remember_connection_limit(known, limit);
-        let _ = self.db.values().set(&format!("host_conns.{host}"), &kept.to_string());
+        let _ = self.db.values().set(&format!("host_conns.{host}"), &limit.to_string());
     }
 
     /// Every server something is remembered about, by name.
@@ -193,7 +192,7 @@ mod tests {
         assert_eq!(hosts.known_limit("https://a.example/x"), None);
         hosts.remember_limit("https://a.example/x", 4);
         hosts.remember_limit("https://a.example/y", 6);
-        assert_eq!(hosts.known_limit("https://A.example/z"), Some(4));
+        assert_eq!(hosts.known_limit("https://A.example/z"), Some(6));
         assert!(!hosts.bounded("https://b.example/"));
         hosts.set_bounded("https://b.example/f");
         assert!(hosts.bounded("https://b.example/g"));
@@ -201,7 +200,7 @@ mod tests {
         assert_eq!(records.len(), 2);
         assert_eq!(
             (records[0].host.as_str(), records[0].connections),
-            ("a.example", Some(4))
+            ("a.example", Some(6))
         );
         assert!(records[1].bounded);
         hosts.forget(Some("a.example"));

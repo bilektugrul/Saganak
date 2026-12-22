@@ -21,13 +21,26 @@ pub struct Source {
     pub validator: Option<String>,
     /// The most connections its server is known to allow.
     pub max_connections: Option<u16>,
+    /// Where the address leads after redirects: the server whose limits count.
+    pub served_from: Option<String>,
+    /// It serves only slices of bounded size.
+    pub bounded: bool,
 }
 
 impl Source {
+    pub fn served(&self) -> &str {
+        self.served_from.as_deref().unwrap_or(&self.url)
+    }
+
+    /// The name of the server that answers in the end.
+    pub fn server(&self) -> String {
+        host_name(self.served())
+    }
+
     /// The server with its port, as addresses on one server share its limits.
     pub fn origin(&self) -> String {
-        url::Url::parse(&self.url).map_or_else(
-            |_| self.url.clone(),
+        url::Url::parse(self.served()).map_or_else(
+            |_| self.served().to_owned(),
             |u| {
                 format!(
                     "{}:{}",
@@ -39,11 +52,15 @@ impl Source {
     }
 
     pub fn host(&self) -> String {
-        url::Url::parse(&self.url)
-            .ok()
-            .and_then(|u| u.host_str().map(str::to_owned))
-            .unwrap_or_default()
+        host_name(&self.url)
     }
+}
+
+fn host_name(url: &str) -> String {
+    url::Url::parse(url)
+        .ok()
+        .and_then(|u| u.host_str().map(str::to_owned))
+        .unwrap_or_default()
 }
 
 /// A new address for the same file, found when the old one expired (a fresh signed link, say).
@@ -111,12 +128,6 @@ async fn read_sample(
     Ok(Sample { start, bytes })
 }
 
-/// Where in a file of `total` bytes addresses are compared: its start, middle and end.
-pub fn sample_places(total: u64) -> [u64; 3] {
-    let last = total.saturating_sub(SAMPLE_LEN);
-    [0, last / 2, last]
-}
-
 /// The request options another address may see. Cookies, passwords, own headers and the referrer were given for the
 /// link's server, so only addresses on that very server get them.
 pub fn options_for(link: &str, options: &RequestOptions, address: &str) -> RequestOptions {
@@ -134,7 +145,8 @@ pub fn options_for(link: &str, options: &RequestOptions, address: &str) -> Reque
 }
 
 /// Checks that `candidate` serves the same file as `link`: the same size, ranges, and the same bytes where the
-/// samples were taken. Returns the address ready to use, or why it was turned down.
+/// samples were taken. Returns the address ready to use, or why it was turned down. The address is kept as given, not
+/// where it redirects to: such targets are often signed for a short time.
 pub async fn check_same_file(
     client: &HttpClient,
     link: &str,
@@ -156,7 +168,7 @@ pub async fn check_same_file(
             probe.content_length.unwrap_or(0)
         ));
     }
-    let mut options = options_for(link, options, &probe.final_url);
+    let mut options = options_for(link, options, candidate);
     if probe.dropped_referer {
         options.referer = None;
     }
@@ -169,7 +181,7 @@ pub async fn check_same_file(
     options.browser_tls |= probe.browser_tls;
     for sample in samples {
         let len = sample.bytes.len() as u64;
-        let theirs = fetch_sample(client, &probe.final_url, &options, sample.start, len)
+        let theirs = fetch_sample(client, candidate, &options, sample.start, len)
             .await
             .map_err(|e| e.to_string())?;
         if theirs.bytes != sample.bytes {
@@ -181,9 +193,11 @@ pub async fn check_same_file(
         .filter(|e| headers::is_strong_etag(e))
         .or(probe.last_modified);
     Ok(Source {
-        url: probe.final_url,
+        url: candidate.to_owned(),
         options,
         validator,
         max_connections: None,
+        served_from: Some(probe.final_url),
+        bounded: probe.bounded_ranges,
     })
 }

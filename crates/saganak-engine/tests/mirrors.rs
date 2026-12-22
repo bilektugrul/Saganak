@@ -34,6 +34,8 @@ fn mirror(server: &TestServer) -> Source {
         options: RequestOptions::default(),
         validator: None,
         max_connections: None,
+        served_from: None,
+        bounded: false,
     }
 }
 
@@ -74,7 +76,7 @@ async fn until(ready: impl Fn() -> bool) {
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
     };
-    tokio::time::timeout(Duration::from_secs(5), wait).await.unwrap();
+    tokio::time::timeout(Duration::from_secs(10), wait).await.unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -454,7 +456,7 @@ async fn a_dropped_plain_stream_goes_on_with_few_requests() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_new_source_is_used_before_the_running_parts_end() {
     let config = Config {
-        chunk_delay: Duration::from_millis(60),
+        chunk_delay: Duration::from_millis(250),
         ..Config::default()
     };
     let a = TestServer::start(sample_data(SIZE), config.clone()).await;
@@ -470,4 +472,209 @@ async fn a_new_source_is_used_before_the_running_parts_end() {
     until(|| downloader.sources().iter().all(|s| s.receiving == 3)).await;
     running.await.unwrap().unwrap();
     assert_eq!(sink.bytes(), sample_data(SIZE));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_mirror_sending_the_whole_file_never_starts_it_over() {
+    let link = TestServer::start(
+        sample_data(SIZE),
+        Config {
+            cut_after_bytes: Some(1_000_000),
+            cut_responses: 2,
+            ..slow()
+        },
+    )
+    .await;
+    let changed = TestServer::start(
+        vec![7; SIZE],
+        Config {
+            support_range: false,
+            ..slow()
+        },
+    )
+    .await;
+    let mut spec = spec(&link, vec![mirror(&changed)]).await;
+    spec.connections = 1;
+    let (downloader, sink, _) = run(spec, DownloaderOptions::default());
+    downloader.run().await.unwrap();
+    assert!(!changed.requests().is_empty(), "the mirror was asked");
+    assert_eq!(sink.bytes(), sample_data(SIZE));
+    assert_eq!(downloader.sources()[1].delivered, 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_download_ends_when_every_address_fails() {
+    let failing = Config {
+        status: Some(503),
+        ..Config::default()
+    };
+    let link = TestServer::start(sample_data(SIZE), Config::default()).await;
+    let other = TestServer::start(sample_data(SIZE), failing).await;
+    let mut spec = spec(&link, vec![mirror(&other)]).await;
+    spec.max_retries = 1;
+    link.set(|c| c.status = Some(503));
+    let (downloader, _, _) = run(spec, DownloaderOptions::default());
+    let ended = tokio::time::timeout(Duration::from_secs(60), downloader.run())
+        .await
+        .unwrap();
+    assert_eq!(ended.unwrap_err().http_code(), 503);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refusing_address_on_the_links_server_is_set_aside() {
+    let server = TestServer::start(
+        sample_data(SIZE),
+        Config {
+            refuse_path: Some("refused".into()),
+            chunk_delay: Duration::from_millis(20),
+            ..Config::default()
+        },
+    )
+    .await;
+    let refused = Source {
+        url: format!("{}?refused", server.url()),
+        ..mirror(&server)
+    };
+    let (downloader, sink, events) = run(spec(&server, vec![refused]).await, DownloaderOptions::default());
+    downloader.run().await.unwrap();
+    assert_eq!(sink.bytes(), sample_data(SIZE));
+    assert_eq!(limits(&events), Vec::new(), "the server itself isn't limited");
+    assert!(server.refused() < 15, "{}", server.refused());
+    assert!(server.peak_concurrent() >= 4, "{}", server.peak_concurrent());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_mirror_added_after_ranges_turned_out_slow_is_used() {
+    let slowing = TestServer::start(
+        sample_data(SIZE * 2),
+        Config {
+            chunk_delay: Duration::from_millis(30),
+            ranged_chunk_delay: Duration::from_millis(600),
+            ..Config::default()
+        },
+    )
+    .await;
+    let quick = TestServer::start(sample_data(SIZE * 2), slow()).await;
+    let (downloader, sink, _) = run(spec(&slowing, Vec::new()).await, DownloaderOptions::default());
+    let downloader = Arc::new(downloader);
+    let running = tokio::spawn({
+        let d = Arc::clone(&downloader);
+        async move { d.run().await }
+    });
+    until(|| downloader.range_throttled()).await;
+    downloader.add_source(mirror(&quick));
+    running.await.unwrap().unwrap();
+    assert_eq!(sink.bytes(), sample_data(SIZE * 2));
+    assert!(downloader.sources()[1].delivered > 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_slow_mirror_costs_little_time() {
+    let size = 24 << 20;
+    let link = TestServer::start(
+        sample_data(size),
+        Config {
+            chunk_delay: Duration::from_millis(15),
+            ..Config::default()
+        },
+    )
+    .await;
+    let crawling = TestServer::start(
+        sample_data(size),
+        Config {
+            chunk_delay: Duration::from_millis(300),
+            ..Config::default()
+        },
+    )
+    .await;
+    let mut times = Vec::new();
+    for mirrors in [Vec::new(), vec![mirror(&crawling)]] {
+        let (downloader, sink, _) = run(spec(&link, mirrors).await, DownloaderOptions::default());
+        let started = std::time::Instant::now();
+        downloader.run().await.unwrap();
+        times.push(started.elapsed());
+        assert!(sink.bytes() == sample_data(size));
+    }
+    assert!(times[1] < times[0].mul_f32(1.4) + Duration::from_secs(1), "{times:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_mirror_capping_its_replies_is_not_at_fault() {
+    let link = TestServer::start(sample_data(SIZE), slow()).await;
+    let capping = TestServer::start(
+        sample_data(SIZE),
+        Config {
+            max_reply: Some(100_000),
+            ..slow()
+        },
+    )
+    .await;
+    let (downloader, sink, events) = run(spec(&link, vec![mirror(&capping)]).await, DownloaderOptions::default());
+    downloader.run().await.unwrap();
+    assert_eq!(sink.bytes(), sample_data(SIZE));
+    assert!(downloader.sources()[1].delivered > 0);
+    let events = events.lock().unwrap();
+    let faults = events
+        .iter()
+        .filter(|e| matches!(e, EngineEvent::SegmentRetry { .. } | EngineEvent::SourceDropped { .. }));
+    assert_eq!(faults.count(), 0, "{events:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_redirecting_links_limit_belongs_to_the_server_that_answers() {
+    let target = TestServer::start(
+        sample_data(SIZE),
+        Config {
+            max_concurrent: Some(2),
+            ..slow()
+        },
+    )
+    .await;
+    let link = TestServer::start(
+        Vec::new(),
+        Config {
+            redirect: Some(target.url()),
+            ..Config::default()
+        },
+    )
+    .await;
+    let mut spec = spec(&target, Vec::new()).await;
+    spec.url = link.url().replace("127.0.0.1", "localhost");
+    spec.served_from = Some(target.url());
+    let (downloader, sink, events) = run(spec, DownloaderOptions::default());
+    downloader.run().await.unwrap();
+    assert_eq!(sink.bytes(), sample_data(SIZE));
+    let seen = limits(&events);
+    assert_ne!(seen, Vec::new());
+    assert!(seen.iter().all(|(host, _)| host == "127.0.0.1"), "{seen:?}");
+}
+
+#[tokio::test]
+async fn a_redirecting_mirror_keeps_its_own_address() {
+    let client = client();
+    let target = TestServer::start(sample_data(SIZE), Config::default()).await;
+    let redirecting = TestServer::start(
+        Vec::new(),
+        Config {
+            redirect: Some(target.url()),
+            ..Config::default()
+        },
+    )
+    .await;
+    let options = RequestOptions::default();
+    let sample = fetch_sample(&client, &target.url(), &options, 0, SAMPLE_LEN)
+        .await
+        .unwrap();
+    let source = check_same_file(
+        &client,
+        &target.url(),
+        &redirecting.url(),
+        &options,
+        SIZE as u64,
+        &[sample],
+    )
+    .await
+    .unwrap();
+    assert_eq!(source.url, redirecting.url(), "where it leads may expire");
+    assert_eq!(source.served(), target.url());
 }

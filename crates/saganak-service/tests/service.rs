@@ -698,7 +698,7 @@ async fn sources_change_without_stopping_the_download() {
     let id = app.service.enqueue(vec![d])[0].id;
     wait_status(&app, id, Status::Downloading).await;
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
-    app.service.set_mirrors(id, vec![limited.url()]).await;
+    app.service.set_mirrors(id, vec![limited.url()]);
     assert_eq!(app.service.download(id).unwrap().status, Status::Downloading);
     let mut live = app.service.live();
     let served = async {
@@ -715,11 +715,79 @@ async fn sources_change_without_stopping_the_download() {
     };
     let waited = tokio::time::timeout(std::time::Duration::from_secs(10), served).await;
     assert!(waited.is_ok(), "{}", log_text(&app).await);
-    app.service.set_mirrors(id, Vec::new()).await;
+    app.service.set_mirrors(id, Vec::new());
     let done = wait_status(&app, id, Status::Completed).await;
     assert_eq!(std::fs::read(done.file_ref.unwrap()).unwrap(), data);
     let log = log_text(&app).await;
     assert!(!log.contains("Paused"), "{log}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_source_finishes_a_download_whose_link_died() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = sample_data(8 << 20);
+    let main = TestServer::start(data.clone(), slow_source()).await;
+    let mirror = TestServer::start(data.clone(), slow_source()).await;
+    let app = start(dir.path(), ONLINE, |_| {});
+    let mut d = item(&main.url(), "dead.bin", &dir.path().join("out"));
+    d.connections = 4;
+    let id = app.service.enqueue(vec![d])[0].id;
+    wait_live(&app, id, 1 << 20).await;
+    app.service.pause(&[id]);
+    wait_status(&app, id, Status::Paused).await;
+    main.set(|c| c.status = Some(404));
+    app.service.set_mirrors(id, vec![mirror.url()]);
+    app.service.resume(&[id]);
+    let done = wait_status(&app, id, Status::Completed).await;
+    assert_eq!(std::fs::read(done.file_ref.unwrap()).unwrap(), data);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_source_joins_while_the_links_server_is_full() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = sample_data(12 << 20);
+    let config = Config {
+        max_concurrent: Some(2),
+        ..slow_source()
+    };
+    let main = TestServer::start(data.clone(), config).await;
+    let mirror = TestServer::start(data.clone(), slow_source()).await;
+    let app = start(dir.path(), ONLINE, |_| {});
+    let mut d = item(&main.url(), "full.bin", &dir.path().join("out"));
+    d.connections = 4;
+    let id = app.service.enqueue(vec![d])[0].id;
+    wait_live(&app, id, 2 << 20).await;
+    app.service.set_mirrors(id, vec![mirror.url()]);
+    let done = wait_status(&app, id, Status::Completed).await;
+    assert_eq!(std::fs::read(done.file_ref.unwrap()).unwrap(), data);
+    let log = log_text(&app).await;
+    assert!(log.contains("serves the same file"), "{log}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_source_on_the_server_a_link_redirects_to_gets_no_cookies() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = sample_data(4 << 20);
+    let target = TestServer::start(data.clone(), slow_source()).await;
+    let config = Config {
+        redirect: Some(target.url()),
+        ..Config::default()
+    };
+    let link = TestServer::start(Vec::new(), config).await;
+    let app = start(dir.path(), ONLINE, |_| {});
+    let mut d = item(&link.url(), "cookies.bin", &dir.path().join("out"));
+    d.options.cookies = Some("session=1".into());
+    d.mirrors = vec![format!("{}?extra", target.url())];
+    let id = app.service.enqueue(vec![d])[0].id;
+    let done = wait_status(&app, id, Status::Completed).await;
+    assert_eq!(std::fs::read(done.file_ref.unwrap()).unwrap(), data);
+    let extra: Vec<_> = target
+        .requests()
+        .into_iter()
+        .filter(|r| r.line.contains("?extra"))
+        .collect();
+    assert!(!extra.is_empty());
+    assert!(extra.iter().all(|r| !r.headers.contains_key("cookie")), "{extra:?}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

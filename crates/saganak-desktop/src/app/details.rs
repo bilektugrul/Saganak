@@ -281,7 +281,7 @@ impl Presenter {
         let mirrors = d.parse_mirrors(&w.get_mirrors_text());
         w.set_editing_mirrors(false);
         let service = self.service.clone();
-        self.rt.spawn(async move { service.set_mirrors(id, mirrors).await });
+        self.rt.spawn(async move { service.set_mirrors(id, mirrors) });
     }
 
     pub(super) fn apply_limits(&self) {

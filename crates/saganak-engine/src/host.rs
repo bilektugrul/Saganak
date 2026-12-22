@@ -360,11 +360,6 @@ impl RateGate {
     }
 }
 
-/// The fewest connections a server ever allowed, for later downloads from it.
-pub fn remember_connection_limit(old: Option<u16>, seen: u16) -> u16 {
-    old.filter(|o| *o > 0).map_or(seen, |o| o.min(seen))
-}
-
 #[cfg(test)]
 mod tests {
     use std::sync::{Arc, Mutex};
@@ -526,8 +521,6 @@ mod tests {
             0,
             "undated records lose their gap"
         );
-        assert_eq!(remember_connection_limit(Some(4), 2), 2);
-        assert_eq!(remember_connection_limit(None, 3), 3);
     }
 
     #[tokio::test]

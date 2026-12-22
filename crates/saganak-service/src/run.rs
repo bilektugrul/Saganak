@@ -3,9 +3,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
 use saganak_domain::download::DownloadId;
-use saganak_engine::{
-    Sample, SegmentInfo, SegmentedDownloader, SlowdownDetector, SpeedMeter, Throttle, eta_seconds, now_ms,
-};
+use saganak_engine::{SegmentInfo, SegmentedDownloader, SlowdownDetector, SpeedMeter, Throttle, eta_seconds, now_ms};
 use saganak_stream::{Stream, StreamDownloader, StreamSegmentInfo, StreamSourceInfo};
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
@@ -259,10 +257,10 @@ pub(crate) struct RunState {
     pub thread_meters: HashMap<u64, SpeedMeter>,
     pub connection_meters: HashMap<u64, SpeedMeter>,
     pub source_meters: Vec<SpeedMeter>,
-    /// The link's bytes other addresses are compared with.
-    pub samples: Option<Arc<Vec<Sample>>>,
-    /// Extra sources in use: as given, and the address they lead to.
-    pub mirrors: Vec<(String, String)>,
+    /// Checks of extra sources under way.
+    pub mirror_checks: Vec<AbortOnDrop>,
+    /// Extra sources in use.
+    pub mirrors: Vec<String>,
     pub url: String,
     pub last_downloaded: u64,
     pub base_active_ms: u64,
@@ -296,7 +294,7 @@ impl Run {
                 thread_meters: HashMap::new(),
                 connection_meters: HashMap::new(),
                 source_meters: Vec::new(),
-                samples: None,
+                mirror_checks: Vec::new(),
                 mirrors: Vec::new(),
                 url: String::new(),
                 last_downloaded: 0,
@@ -387,6 +385,16 @@ impl Run {
         s.session_start = None;
         s.network_gate = None;
         active
+    }
+}
+
+/// Ends the checks of extra sources with the download they are for.
+pub(crate) struct EndMirrorChecks(pub Arc<Run>);
+
+impl Drop for EndMirrorChecks {
+    fn drop(&mut self) {
+        let checks = std::mem::take(&mut self.0.lock().mirror_checks);
+        drop(checks);
     }
 }
 
