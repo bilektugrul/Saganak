@@ -85,7 +85,7 @@ pub fn config_from(s: &Settings, facts: &NetFacts, data_dir: &Path) -> EngineCon
         } else {
             Ipv6Addr::UNSPECIFIED.into()
         };
-        SocketAddr::new(ip, if facts.test { 0 } else { port.unwrap_or(0) })
+        SocketAddr::new(ip, port.unwrap_or(0))
     });
     let workers = if facts.android { 2 } else { 4 };
     let version = env!("CARGO_PKG_VERSION");
@@ -196,7 +196,7 @@ mod tests {
 
         let test = NetFacts { test: true, ..facts() };
         let c = config_from(&s, &test, dir);
-        assert_eq!(c.listen, Some(SocketAddr::new(Ipv4Addr::LOCALHOST.into(), 0)));
+        assert_eq!(c.listen, Some(SocketAddr::new(Ipv4Addr::LOCALHOST.into(), 30_000)));
         assert!(!c.dht && !c.lsd && !c.upnp);
         assert_eq!(c.idle, Duration::from_millis(200));
 

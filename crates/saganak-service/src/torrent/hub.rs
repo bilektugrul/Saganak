@@ -159,13 +159,18 @@ impl Inner {
     pub(crate) fn torrent_engine(self: &Arc<Self>) -> &EngineHandle {
         self.torrent.engine.get_or_init(|| {
             let settings = self.settings();
+            let test = self.platform.loopback_torrents();
+            let android = self.platform.name() == "Android";
+            let firewall_answered = machine::flag(&self.db, machine::FIREWALL_ASKED);
+            // Trying ports out would bring up the Windows firewall's question before the app has asked.
+            let listens = settings.torrent_incoming && (test || android || firewall_answered || !cfg!(windows));
             let facts = NetFacts {
-                port: machine::port(&self.db, machine::PORT),
+                port: listens.then(|| machine::kept_port(&self.db, machine::PORT)).flatten(),
                 dht_port: machine::port(&self.db, machine::DHT_PORT),
                 bind_device: None,
-                android: self.platform.name() == "Android",
-                test: self.platform.loopback_torrents(),
-                firewall_answered: machine::flag(&self.db, machine::FIREWALL_ASKED),
+                android,
+                test,
+                firewall_answered,
             };
             let config = config_from(&settings, &facts, &self.platform.data_dir());
             let engine = EngineHandle::spawn(config, Arc::clone(&self.torrent.registry));
