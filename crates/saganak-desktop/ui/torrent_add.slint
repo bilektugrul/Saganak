@@ -36,6 +36,8 @@ export global TorrentAddState {
     in property <int> existing-files;
     in property <bool> folder-missing;
     in property <string> warning;
+    in property <bool> long-paths;
+    in property <bool> can-shorten;
     in property <[TorrentFileRow]> rows;
     in property <string> selection;
     in property <bool> no-room;
@@ -62,6 +64,7 @@ export global TorrentAddState {
     callback root-edited();
     callback rename-node(int, string);
     callback pick-recent(int);
+    callback shorten();
 }
 
 component Card inherits Rectangle {
@@ -266,6 +269,19 @@ export component TorrentOptions inherits VerticalLayout {
         picked(i) => { TorrentAddState.layout-picked(); }
     }
     if TorrentAddState.warning != "": Text { text: TorrentAddState.warning; color: Theme.error; font-size: Type.body-small; wrap: word-wrap; }
+    if TorrentAddState.long-paths: Card {
+        tint: Theme.tertiary-container;
+        Text {
+            text: @tr("Some files' full paths are longer than 260 characters. They download fine, but other programs may not open them.");
+            color: Theme.on-tertiary-container;
+            font-size: Type.body-small;
+            wrap: word-wrap;
+        }
+        if TorrentAddState.can-shorten: HorizontalLayout {
+            alignment: start;
+            Button { kind: ButtonKind.tonal; text: @tr("Shorten"); clicked => { TorrentAddState.shorten(); } }
+        }
+    }
     Card {
         Text { text: @tr("Torrent information"); color: Theme.on-surface; font-size: Type.title-small; font-weight: Type.medium; }
         Fact { label: @tr("Size"); value: TorrentAddState.info-free != "" ? @tr("{} ({} free on disk)", TorrentAddState.info-size, TorrentAddState.info-free) : TorrentAddState.info-size; }

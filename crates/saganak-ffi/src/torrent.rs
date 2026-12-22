@@ -158,6 +158,13 @@ impl Core {
     }
 }
 
+/// Whether a torrent's file or folder can be given this name.
+#[uniffi::export]
+pub fn torrent_name_allowed(name: String) -> bool {
+    use saganak_domain::torrent::names::{NameRules, check_component};
+    check_component(&name, &NameRules::for_this_system()).is_ok()
+}
+
 /// Sends changed torrents to Kotlin at most twice a second, and nothing while the app is in the background.
 pub fn forward_live(
     rt: &tokio::runtime::Runtime,

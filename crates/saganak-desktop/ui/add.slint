@@ -34,6 +34,9 @@ export global AddState {
     in property <int> link-count;
     /// Requests from the browser that came while this form was open; they open after it.
     in property <int> waiting;
+    in property <int> waiting-torrents;
+    /// "2 / 4" while several requests come one after another.
+    in property <string> queue-place;
     in property <string> source;
     in property <int> probe-state;
     // A single link to a video site, which is only added once yt-dlp has read it.
@@ -102,6 +105,7 @@ export global AddState {
     callback toggle-subtitle(int, bool);
     callback checksum-edited();
     callback submit();
+    callback submit-all();
     callback cancel();
     in property <string> refresh-name;
     callback refresh-existing();
@@ -1147,7 +1151,16 @@ export component AddDialog inherits DialogFrame {
             padding-left: 20px;
             padding-right: 20px;
             spacing: 10px;
-            Text { text: @tr("Add torrent"); color: Theme.on-surface; font-size: Type.title-medium; font-weight: Type.medium; }
+            HorizontalLayout {
+                spacing: 8px;
+                Text { horizontal-stretch: 1; text: @tr("Add torrent"); color: Theme.on-surface; font-size: Type.title-medium; font-weight: Type.medium; }
+                if AddState.queue-place != "": Text {
+                    text: AddState.queue-place;
+                    color: Theme.on-surface-variant;
+                    font-size: Type.body-medium;
+                    vertical-alignment: center;
+                }
+            }
             TextField {
                 vertical-stretch: 0;
                 label: @tr("Link(s)");
@@ -1220,6 +1233,12 @@ export component AddDialog inherits DialogFrame {
             }
             Rectangle { horizontal-stretch: 1; }
             Button { text: @tr("Cancel"); clicked => { AddState.cancel(); } }
+            if AddState.torrent-mode && AddState.waiting-torrents > 0: Button {
+                kind: ButtonKind.tonal;
+                enabled: !root.blocked;
+                text: @tr("Add all with these settings");
+                clicked => { AddState.submit-all(); }
+            }
             if AddState.page != "": Button {
                 enabled: AddState.link-count > 0 && !root.blocked;
                 text: @tr("Later");

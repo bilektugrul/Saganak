@@ -12,6 +12,64 @@ pub(super) fn render_all(app: &AppWindow, window: &MinimalSoftwareWindow) {
     render_add(app, window);
     #[cfg(feature = "torrent")]
     render_list(app, window);
+    #[cfg(feature = "torrent")]
+    render_detail(app, window);
+}
+
+#[cfg(feature = "torrent")]
+fn render_detail(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    use saganak_domain::download::Status;
+
+    use crate::{DetailState, LogRow, TorrentDetailState};
+
+    let f = formats();
+    let d = torrent(4, "Open Movie Pack", Status::Downloading, 8 << 30, 5 << 30);
+    app.set_rows(ModelRc::new(VecModel::from(vec![crate::app::ui_row(
+        &d, None, false, true, &f,
+    )])));
+    app.set_selected_id(4);
+    let detail = DetailState::get(app);
+    crate::app::details::fill(&detail, &d, None, &f, r"C:\Users\User\Downloads\Sağanak");
+    let t = TorrentDetailState::get(app);
+    t.set_torrent(true);
+    t.set_hash("c12fe1c06bba254a9dc9f519b335aa7c1367a88a".into());
+    t.set_files("7".into());
+    t.set_pieces("1200 × 1.0 MB".into());
+    t.set_peers("38 (19 seeds)".into());
+    let log = |id, time: &str, message: &str| LogRow {
+        id,
+        time: time.into(),
+        level: 1,
+        category: 7,
+        message: message.into(),
+        ..LogRow::default()
+    };
+    detail.set_log_rows(ModelRc::new(VecModel::from(vec![
+        log(4, "14:02:11", "Files checked · 5.0 GB of 8.0 GB already there"),
+        log(3, "14:01:58", "Checking the torrent's files"),
+        log(2, "14:01:57", "Torrent details received from peers in 12 s"),
+        log(1, "14:01:45", "Torrent added · 7 files · 8.0 GB"),
+    ])));
+    detail.set_log_open(true);
+    save(window, "detail-torrent-general.png", 1180, 1900);
+    detail.set_log_open(false);
+    detail.set_log_rows(ModelRc::default());
+    t.set_torrent(false);
+    app.set_selected_id(-1);
+}
+
+#[cfg(feature = "torrent")]
+fn formats() -> crate::list::Formats<'static> {
+    crate::list::Formats {
+        decimal: '.',
+        bits: false,
+        units: saganak_domain::format::DurationUnits {
+            day: "d",
+            hour: "h",
+            minute: "m",
+            second: "s",
+        },
+    }
 }
 
 #[cfg(feature = "torrent")]
@@ -72,22 +130,10 @@ fn render_list(app: &AppWindow, window: &MinimalSoftwareWindow) {
     use std::sync::Arc;
 
     use saganak_domain::download::Status;
-    use saganak_domain::format::DurationUnits;
     use saganak_domain::torrent::WaitReason;
     use saganak_service::torrent::TorrentLive;
 
-    use crate::list::Formats;
-
-    let f = Formats {
-        decimal: '.',
-        bits: false,
-        units: DurationUnits {
-            day: "d",
-            hour: "h",
-            minute: "m",
-            second: "s",
-        },
-    };
+    let f = formats();
     let rows = [
         (
             torrent(1, "Getting the file list", Status::Metadata, 0, 0),
@@ -196,9 +242,13 @@ fn render_add(app: &AppWindow, window: &MinimalSoftwareWindow) {
         r"D:\Movies",
     )])));
     save(window, "torrent-add-tree.png", 1180, 900);
-    t.set_warning("Some paths are longer than Windows allows and may fail to save; shorter names help.".into());
+    t.set_long_paths(true);
+    t.set_can_shorten(true);
     save(window, "torrent-add-longpath.png", 1180, 900);
-    t.set_warning("".into());
+    t.set_long_paths(false);
+    a.set_queue_place("1 / 4".into());
+    a.set_waiting_torrents(3);
+    save(window, "torrent-add-queue.png", 1180, 760);
     t.set_error("Not enough free space: 18.1 GB needed, 2.0 GB free".into());
     t.set_no_room(true);
     save(window, "torrent-add-errors.png", 1180, 900);
@@ -209,6 +259,8 @@ fn render_add(app: &AppWindow, window: &MinimalSoftwareWindow) {
     t.set_error("".into());
     t.set_duplicate(0);
     save(window, "torrent-add-small.png", 760, 520);
+    a.set_queue_place("".into());
+    a.set_waiting_torrents(0);
     a.set_torrent_mode(false);
     app.set_adding(false);
     settle(window, 50);

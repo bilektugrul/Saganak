@@ -1197,10 +1197,9 @@ impl Presenter {
         ));
         bind!(w, on, on_paste_shortcut, |p| {
             let text = crate::clipboard::text().unwrap_or_default();
-            let links = crate::add::links(&text);
             p.adding.open(
                 Request {
-                    text: links.join("\n"),
+                    text: crate::adding::waiting::pasted(&text),
                     ..Request::default()
                 },
                 p.decimal(),
@@ -1236,6 +1235,10 @@ impl Presenter {
             bind!(t, on, on_rename_node, |p, n: i32, s: SharedString| p
                 .adding
                 .torrent_rename(n, &s));
+            bind!(t, on, on_shorten, |p| p.adding.torrent_shorten());
+            bind!(w.global::<AddState>(), on, on_submit_all, |p| p
+                .adding
+                .torrent_submit_all());
             bind!(t, on, on_pick_recent, |p, i: i32| p.adding.torrent_pick_recent(i));
         }
         bind!(w.global::<crate::DiagnoseState>(), on, on_again, |p| p.run_diagnose());

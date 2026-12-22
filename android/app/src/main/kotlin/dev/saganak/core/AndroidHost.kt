@@ -3,6 +3,7 @@ package dev.saganak.core
 import android.content.Context
 import android.media.MediaScannerConnection
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.provider.DocumentsContract
 import android.system.Os
 import android.system.OsConstants
@@ -37,6 +38,20 @@ class AndroidHost(
 
     override fun scan(path: String) {
         MediaScannerConnection.scanFile(context, arrayOf(path), null, null)
+    }
+
+    override fun scanAll(paths: List<String>) {
+        MediaScannerConnection.scanFile(context, paths.toTypedArray(), null, null)
+    }
+
+    private val multicastLock by lazy {
+        context.applicationContext.getSystemService(WifiManager::class.java)
+            ?.createMulticastLock("saganak-local-peers")
+            ?.apply { setReferenceCounted(false) }
+    }
+
+    override fun multicast(on: Boolean) {
+        runCatching { if (on) multicastLock?.acquire() else multicastLock?.release() }
     }
 
     private fun folder(tree: String, subDir: String?): DocumentFile {

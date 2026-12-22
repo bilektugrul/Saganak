@@ -23,8 +23,11 @@ mod file_tree;
 mod output;
 mod playlist;
 #[cfg(feature = "torrent")]
+mod shorten;
+#[cfg(feature = "torrent")]
 pub mod torrent;
 pub mod video;
+pub mod waiting;
 mod zip;
 
 use output::strings;
@@ -160,6 +163,8 @@ pub struct AddView {
     debounce: slint::Timer,
     /// Requests that came while the form was open, opened one by one after it closes.
     waiting: RefCell<std::collections::VecDeque<(Request, char)>>,
+    /// How many of the requests that waited together are already done.
+    taken: Cell<usize>,
     #[cfg(feature = "torrent")]
     torrent: RefCell<Option<torrent::TorrentAdd>>,
     #[cfg(feature = "torrent")]
@@ -199,6 +204,7 @@ impl AddView {
             generation: Cell::new(0),
             debounce: slint::Timer::default(),
             waiting: RefCell::default(),
+            taken: Cell::new(0),
             #[cfg(feature = "torrent")]
             torrent: RefCell::default(),
             #[cfg(feature = "torrent")]
@@ -216,13 +222,17 @@ impl AddView {
 
     pub fn open(&self, request: Request, decimal: char) {
         let Some(w) = self.window.upgrade() else { return };
+        let mut requests = self.split_request(request);
         if w.get_adding() {
-            let mut waiting = self.waiting.borrow_mut();
-            waiting.push_back((request, decimal));
-            w.global::<AddState>()
-                .set_waiting(i32::try_from(waiting.len()).unwrap_or(i32::MAX));
+            self.waiting
+                .borrow_mut()
+                .extend(requests.into_iter().map(|r| (r, decimal)));
+            self.show_waiting(&w);
             return;
         }
+        let request = requests.remove(0);
+        self.wait_first(requests, decimal);
+        self.show_waiting(&w);
         let settings = self.settings();
         let form = Form::new(&settings, agents::for_platform("Windows"), &request.text);
         *self.state.borrow_mut() = State {
@@ -768,6 +778,8 @@ impl AddView {
             s.dir_ref = Some(dir.display().to_string());
             drop(s);
             self.show_location(&w);
+            #[cfg(feature = "torrent")]
+            self.torrent_refresh_view();
         }
     }
 
@@ -948,9 +960,8 @@ impl AddView {
             w.global::<AddState>().set_torrent_mode(false);
             w.set_adding(false);
             w.set_scheduling(false);
-            let next = self.waiting.borrow_mut().pop_front();
-            w.global::<AddState>()
-                .set_waiting(i32::try_from(self.waiting.borrow().len()).unwrap_or(i32::MAX));
+            let next = self.next_waiting();
+            self.show_waiting(&w);
             if let Some((request, decimal)) = next {
                 crate::app::later(move |p| p.adding().open(request, decimal));
             }

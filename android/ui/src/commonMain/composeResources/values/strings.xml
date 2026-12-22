@@ -1098,4 +1098,9 @@
     <string name="torrent_checking">Checking %1$d%%</string>
     <string name="torrent_stalled">Stalled</string>
     <string name="torrent_ratio">ratio %1$s</string>
+    <string name="torrent_folder_name">Folder name</string>
+    <string name="torrent_bad_name">This name can\'t be used here</string>
+    <string name="torrent_rename_file">Rename file</string>
+    <string name="torrent_add_all">Add all with these settings</string>
+    <string name="torrent_many_saf_files">This torrent has %1$d files, and saving that many to a folder picked in Android is slow. A folder in the phone\'s own storage is faster.</string>
 </resources>

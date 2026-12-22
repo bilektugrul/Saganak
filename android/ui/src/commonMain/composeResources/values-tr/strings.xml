@@ -1109,4 +1109,9 @@
     <string name="torrent_checking">Denetleniyor %%%1$d</string>
     <string name="torrent_stalled">Takıldı</string>
     <string name="torrent_ratio">oran %1$s</string>
+    <string name="torrent_folder_name">Klasör adı</string>
+    <string name="torrent_bad_name">Bu ad burada kullanılamaz</string>
+    <string name="torrent_rename_file">Dosyayı yeniden adlandır</string>
+    <string name="torrent_add_all">Hepsini bu ayarlarla ekle</string>
+    <string name="torrent_many_saf_files">Bu torrentte %1$d dosya var ve Android\'de seçilen bir klasöre bu kadar çok dosya kaydetmek yavaştır. Telefonun kendi depolamasındaki bir klasör daha hızlıdır.</string>
 </resources>

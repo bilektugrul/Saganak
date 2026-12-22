@@ -2,7 +2,7 @@
 //! picked through the Storage Access Framework.
 
 use std::io::{self, Read};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use saganak_domain::download::{Download, DownloadId, StorageKind, StorageTarget};
@@ -43,6 +43,10 @@ pub trait Host: Send + Sync {
     fn cancel_schedule(&self, id: i64);
     /// A finished file in a shared folder, for the gallery and other apps.
     fn scan(&self, path: String);
+    /// The same for several files at once.
+    fn scan_all(&self, paths: Vec<String>);
+    /// Holds or releases the lock that lets multicast through on Wi-Fi.
+    fn multicast(&self, on: bool);
 
     /// The names in a picked folder (and its sub-folder), for picking a free name.
     fn saf_names(&self, tree: String, sub_dir: Option<String>) -> Result<Vec<String>, HostError>;
@@ -124,6 +128,10 @@ impl Platform for AndroidPlatform {
         self.host.keep_alive()
     }
 
+    fn multicast(&self, on: bool) {
+        self.host.multicast(on);
+    }
+
     fn schedule(&self, id: DownloadId, at: i64) {
         self.host.schedule(id.0, at);
     }
@@ -173,6 +181,13 @@ pub(crate) fn file_of(fd: i32) -> std::fs::File {
 }
 
 impl AndroidStorage {
+    fn for_gallery(&self, path: &Path) -> bool {
+        !self.hidden.iter().any(|h| path.starts_with(h))
+            && !path
+                .components()
+                .any(|c| c.as_os_str().to_string_lossy().starts_with('.'))
+    }
+
     fn saf_tree(target: &StorageTarget) -> io::Result<String> {
         target
             .dir_ref
@@ -197,6 +212,14 @@ impl Storage for AndroidStorage {
             None
         } else {
             self.files.local_dir(&as_path(target))
+        }
+    }
+
+    fn free_space(&self, target: &StorageTarget) -> Option<u64> {
+        if target.kind == StorageKind::Saf {
+            self.host.saf_free_space(Self::saf_tree(target).ok()?)
+        } else {
+            self.files.free_space(&as_path(target))
         }
     }
 
@@ -268,12 +291,7 @@ impl Storage for AndroidStorage {
     fn finish(&self, target: &StorageTarget, part: &str, name: &str, policy: ConflictPolicy) -> io::Result<Prepared> {
         if target.kind != StorageKind::Saf {
             let done = self.files.finish(&as_path(target), part, name, policy)?;
-            let path = PathBuf::from(&done.file_ref);
-            if !self.hidden.iter().any(|h| path.starts_with(h))
-                && !path
-                    .components()
-                    .any(|c| c.as_os_str().to_string_lossy().starts_with('.'))
-            {
+            if self.for_gallery(Path::new(&done.file_ref)) {
                 self.host.scan(done.file_ref.clone());
             }
             return Ok(done);
@@ -285,6 +303,17 @@ impl Storage for AndroidStorage {
         };
         let uri = self.host.saf_rename(part.to_owned(), name.clone()).map_err(io_error)?;
         Ok(Prepared { name, file_ref: uri })
+    }
+
+    fn files_finished(&self, files: &[PathBuf]) {
+        let shown: Vec<String> = files
+            .iter()
+            .filter(|f| self.for_gallery(f))
+            .map(|f| f.to_string_lossy().into_owned())
+            .collect();
+        if !shown.is_empty() {
+            self.host.scan_all(shown);
+        }
     }
 
     fn delete(&self, target: &StorageTarget, file_ref: &str) -> io::Result<()> {

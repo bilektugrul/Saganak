@@ -1,4 +1,5 @@
-//! Links and link lists dropped onto a window from other apps: text, a browser's link, `.url` and `.txt` files.
+//! Links and link lists dropped onto a window from other apps: text, a browser's link, `.url`, `.txt` and `.torrent`
+//! files.
 
 #![allow(
     clippy::ref_as_ptr,
@@ -40,10 +41,25 @@ pub fn url_file_link(content: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// The text the dropped files give: the address of each `.url` file and the contents of each `.txt` file.
+fn has_extension(path: &Path, wanted: &[&str]) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| wanted.iter().any(|w| e.eq_ignore_ascii_case(w)))
+}
+
+fn is_torrent(path: &Path) -> bool {
+    cfg!(feature = "torrent") && has_extension(path, &["torrent"])
+}
+
+/// The text the dropped files give: the address of each `.url` file, the contents of each `.txt` file and the path of
+/// each `.torrent` file.
 pub fn files_text(paths: &[std::path::PathBuf]) -> String {
     let mut out = Vec::new();
     for path in paths {
+        if is_torrent(path) {
+            out.push(path.display().to_string());
+            continue;
+        }
         let ext = path.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase);
         if !matches!(ext.as_deref(), Some("url" | "txt")) || too_big(path) {
             continue;
@@ -62,13 +78,13 @@ fn too_big(path: &Path) -> bool {
     std::fs::metadata(path).map_or(true, |m| m.len() > MAX_LIST)
 }
 
-/// Whether the files could carry links: only `.url` and `.txt` files are looked at.
+/// Whether the files could carry links or are torrents.
 fn droppable_files(paths: &[std::path::PathBuf]) -> bool {
-    paths.iter().any(|p| {
-        p.extension()
-            .and_then(|e| e.to_str())
-            .is_some_and(|e| e.eq_ignore_ascii_case("url") || e.eq_ignore_ascii_case("txt"))
-    })
+    paths.iter().any(|p| is_torrent(p) || has_extension(p, &["url", "txt"]))
+}
+
+fn offers_nothing(text: &str) -> bool {
+    crate::adding::waiting::pasted(text).is_empty()
 }
 
 #[implement(IDropTarget)]
@@ -150,7 +166,7 @@ impl Target {
             .into_iter()
             .filter_map(|cf| read(data, cf))
             .find(|r| match r {
-                Read::Text(t) => !crate::add::links(t).is_empty(),
+                Read::Text(t) => !offers_nothing(t),
                 Read::Files(f) => droppable_files(f),
             })
     }
@@ -218,7 +234,7 @@ impl IDropTarget_Impl for Target_Impl {
             Some(Read::Files(f)) => files_text(&f),
             None => String::new(),
         };
-        if crate::add::links(&text).is_empty() {
+        if offers_nothing(&text) {
             set_effect(effect, DROPEFFECT_NONE);
         } else {
             set_effect(effect, DROPEFFECT_COPY);
@@ -272,5 +288,15 @@ mod tests {
         let links = crate::add::links(&files_text(&paths));
         assert_eq!(links, vec!["https://a.test/1", "https://b.test/2", "https://b.test/3"]);
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[cfg(feature = "torrent")]
+    #[test]
+    fn takes_torrent_files_by_their_path() {
+        let paths = [r"C:\dl\a.torrent", r"C:\dl\B.TORRENT", r"C:\dl\x.bin"].map(std::path::PathBuf::from);
+        assert!(droppable_files(&paths[..1]));
+        let text = files_text(&paths);
+        assert_eq!(text, "C:\\dl\\a.torrent\nC:\\dl\\B.TORRENT");
+        assert!(!offers_nothing(&text));
     }
 }

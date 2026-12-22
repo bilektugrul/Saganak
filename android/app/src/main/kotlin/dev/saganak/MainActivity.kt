@@ -1,6 +1,7 @@
 package dev.saganak
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -12,6 +13,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.key
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -19,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import androidx.core.content.IntentCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -83,7 +86,7 @@ class MainActivity : ComponentActivity() {
                         .collect { request ->
                             app.incoming.value = null
                             app.notifier.clearLinksReceived()
-                            vm.addRequest.value = request
+                            vm.torrentQueue.open(TorrentText.split(request) ?: listOf(request))
                         }
                 }
             }
@@ -137,10 +140,12 @@ class MainActivity : ComponentActivity() {
                     CollectorDialog(vm, page) { vm.collecting.value = null }
                 }
                 addRequest?.let { request ->
-                    if (TorrentText.isTorrent(request)) {
-                        TorrentAddSheet(vm, request) { vm.addRequest.value = null }
-                    } else {
-                        AddSheet(vm, request) { vm.addRequest.value = null }
+                    key(request) {
+                        if (TorrentText.isTorrent(request)) {
+                            TorrentAddSheet(vm, request) { vm.torrentQueue.next() }
+                        } else {
+                            AddSheet(vm, request) { vm.torrentQueue.next() }
+                        }
                     }
                 }
                 PauseConfirmDialog(vm)
@@ -179,8 +184,9 @@ class MainActivity : ComponentActivity() {
             openDetail.add(openId)
             return
         }
-        torrentFile(intent)?.let { bytes ->
-            vm.addRequest.value = AddRequest(torrentBytes = bytes)
+        val torrents = torrentFiles(intent)
+        if (torrents.isNotEmpty()) {
+            vm.torrentQueue.open(torrents.map { AddRequest(torrentBytes = it) })
             return
         }
         val text = when (intent.action) {
@@ -188,21 +194,27 @@ class MainActivity : ComponentActivity() {
             Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
             else -> null
         } ?: return
-        TorrentText.magnet(text)?.let { magnet ->
-            vm.addRequest.value = AddRequest(magnet)
+        TorrentText.split(AddRequest(text))?.let { requests ->
+            vm.torrentQueue.open(requests)
             return
         }
         val urls = UrlPatterns.extractUrls(text)
         if (urls.isNotEmpty()) vm.addRequest.value = AddRequest(urls.joinToString("\n"))
     }
 
-    /** The bytes of a .torrent file another app opened or shared with Sağanak; null for anything else. */
-    private fun torrentFile(intent: Intent): ByteArray? {
-        val uri = when (intent.action) {
-            Intent.ACTION_VIEW -> intent.data
-            Intent.ACTION_SEND -> androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, android.net.Uri::class.java)
-            else -> null
-        } ?: return null
+    /** The bytes of the .torrent files another app opened or shared with Sağanak; empty for anything else. */
+    private fun torrentFiles(intent: Intent): List<ByteArray> {
+        val stream = Intent.EXTRA_STREAM
+        val uris = when (intent.action) {
+            Intent.ACTION_VIEW -> listOfNotNull(intent.data)
+            Intent.ACTION_SEND -> listOfNotNull(IntentCompat.getParcelableExtra(intent, stream, Uri::class.java))
+            Intent.ACTION_SEND_MULTIPLE -> IntentCompat.getParcelableArrayListExtra(intent, stream, Uri::class.java).orEmpty()
+            else -> emptyList()
+        }
+        return uris.mapNotNull { torrentFile(intent, it) }
+    }
+
+    private fun torrentFile(intent: Intent, uri: Uri): ByteArray? {
         if (uri.scheme != "content" && uri.scheme != "file") return null
         val type = intent.type ?: contentResolver.getType(uri)
         val named = uri.lastPathSegment?.endsWith(".torrent", ignoreCase = true) == true

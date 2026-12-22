@@ -1,5 +1,17 @@
 package dev.saganak.ui
 
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateMapOf
+import dev.saganak.core.ffi.FfiRename
+import dev.saganak.core.ffi.torrentNameAllowed
+import dev.saganak.data.StorageKind
+import dev.saganak.engine.UrlPatterns
+import kotlinx.coroutines.Job
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -72,8 +84,33 @@ object TorrentText {
         return t.takeIf { (it.startsWith("http://") || it.startsWith("https://")) && path.endsWith(".torrent") }
     }
 
-    fun isTorrent(request: AddRequest) = request.torrentBytes != null || magnet(request.text) != null || fileLink(request.text) != null
+    fun isTorrent(request: AddRequest) = request.torrentBytes != null || isTorrent(request.text)
+
+    private fun isTorrent(text: String) = magnet(text) != null || fileLink(text) != null
+
+    fun origin(request: AddRequest) = when {
+        request.torrentBytes != null -> "FILE"
+        magnet(request.text) != null -> "MAGNET"
+        else -> "URL"
+    }
+
+    /** One request per torrent in the text and one for the other links; null without a torrent. */
+    fun split(request: AddRequest): List<AddRequest>? {
+        if (request.torrentBytes != null) return listOf(request)
+        val (torrents, rest) = request.text.lines().map { it.trim() }.filter { it.isNotEmpty() }.partition(::isTorrent)
+        if (torrents.isEmpty()) return null
+        val links = UrlPatterns.extractUrls(rest.joinToString("
+"))
+        return torrents.distinct().map { request.copy(text = it) } +
+            listOfNotNull(links.takeIf { it.isNotEmpty() }?.let { request.copy(text = it.joinToString("
+")) })
+    }
 }
+
+/** Android's file picker folders open every file through another app, which adds up. */
+private const val MANY_SAF_FILES = 2000
+
+private fun renamedPath(path: String, name: String) = path.substringBeforeLast('/', "").let { if (it.isEmpty()) name else "$it/$name" }
 
 private fun addErrorText(e: FfiTorrentAddException): String = when (e) {
     is FfiTorrentAddException.Failed -> e.detail
@@ -95,27 +132,32 @@ fun TorrentAddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Uni
     var startNow by remember { mutableStateOf(settings.torrentStartNow) }
     var adding by remember { mutableStateOf(false) }
     val magnet = remember(request) { TorrentText.magnet(request.text) }
+    val platform = LocalPlatformUi.current
+    val withStorage = platform.rememberStorageAccess()
+    val place by vm.torrentQueue.place.collectAsState()
+    var kind by remember { mutableStateOf(if (settings.torrentDir != null) StorageKind.PATH else settings.storageKind) }
+    var dirRef by remember { mutableStateOf(settings.torrentDir ?: settings.storageDir) }
+    var chooseLocation by remember { mutableStateOf(false) }
+    var folderName by remember { mutableStateOf("") }
+    val renamed = remember { mutableStateMapOf<Int, String>() }
+    var renaming by remember { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(request) {
         try {
             val found = withContext(Dispatchers.IO) {
-                val bytes = request.torrentBytes
-                val link = TorrentText.fileLink(request.text)
-                when {
-                    bytes != null -> vm.controller.previewTorrent(bytes)
-                    link != null -> vm.controller.fetchTorrent(link)
-                    magnet != null -> {
-                        val handle = vm.controller.torrentLookup(magnet)
+                var ticker: Job? = null
+                try {
+                    vm.controller.readTorrent(request) { handle ->
                         lookup = handle
-                        val ticker = scope.launch {
+                        ticker = scope.launch {
                             while (isActive) {
                                 progress = handle.progress()
                                 delay(500)
                             }
                         }
-                        try { handle.wait() } finally { ticker.cancel() }
                     }
-                    else -> null
+                } finally {
+                    ticker?.cancel()
                 }
             }
             lookup = null
@@ -123,6 +165,8 @@ fun TorrentAddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Uni
                 preview = found
                 selected.clear()
                 selected.addAll(found.meta.files.map { true })
+                renamed.clear()
+                folderName = found.meta.run { if (files.size == 1) name.substringBeforeLast('.') else name }
                 if (found.existingId != 0L) error = null
             }
         } catch (e: FfiTorrentAddException) {
@@ -136,7 +180,7 @@ fun TorrentAddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Uni
         onDismiss()
     }
 
-    fun add(withoutWaiting: Boolean) {
+    fun add(withoutWaiting: Boolean, withWaiting: Boolean = false) {
         val p = preview
         adding = true
         scope.launch {
@@ -146,30 +190,24 @@ fun TorrentAddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Uni
                     p.meta.indices.forEachIndexed { i, index -> if (!selected[i]) list[index.toInt()] = "SKIP" }
                     list
                 }
-                withContext(Dispatchers.IO) {
-                    vm.controller.addTorrent(
-                        FfiAddTorrent(
-                            file = if (withoutWaiting) null else p?.bytes,
-                            magnet = if (withoutWaiting || p == null) magnet else null,
-                            priorities = if (withoutWaiting) emptyList() else priorities,
-                            renamed = emptyList(),
-                            rootName = null,
-                            layout = layout.name,
-                            storageKind = "DEFAULT",
-                            dirRef = null,
-                            queue = settings.torrentQueue,
-                            start = startNow,
-                            useExisting = false,
-                            createFolder = false,
-                            scheduledAt = 0,
-                            origin = when {
-                                request.torrentBytes != null -> "FILE"
-                                magnet != null -> "MAGNET"
-                                else -> "URL"
-                            },
-                        )
-                    )
-                }
+                val add = FfiAddTorrent(
+                    file = if (withoutWaiting) null else p?.bytes,
+                    magnet = if (withoutWaiting || p == null) magnet else null,
+                    priorities = if (withoutWaiting) emptyList() else priorities,
+                    renamed = if (p == null) emptyList() else renamed.map { (i, path) -> FfiRename(p.meta.indices[i], path) },
+                    rootName = folderName.trim().ifEmpty { null },
+                    layout = layout.name,
+                    storageKind = kind.name,
+                    dirRef = platform.resolveDirRef(kind, dirRef, settings.hideDefaultFolder),
+                    queue = settings.torrentQueue,
+                    start = startNow,
+                    useExisting = false,
+                    createFolder = kind != StorageKind.SAF,
+                    scheduledAt = 0,
+                    origin = TorrentText.origin(request),
+                )
+                withContext(Dispatchers.IO) { vm.controller.addTorrent(add) }
+                if (withWaiting) vm.torrentQueue.addWaiting(add)
                 lookup?.cancel()
                 onDismiss()
             } catch (e: FfiTorrentAddException) {
@@ -185,7 +223,10 @@ fun TorrentAddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Uni
             Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(stringResource(Res.string.torrent_add_title), style = MaterialTheme.typography.titleLarge)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(Res.string.torrent_add_title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                if (place.total > 1) Text("${place.index} / ${place.total}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             val p = preview
             if (p == null && error == null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -212,7 +253,7 @@ fun TorrentAddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Uni
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = ::close) { Text(stringResource(Res.string.torrent_stop)) }
-                        TextButton(onClick = { add(withoutWaiting = true) }, enabled = !adding) {
+                        TextButton(onClick = { withStorage(kind) { add(withoutWaiting = true) } }, enabled = !adding) {
                             Text(stringResource(Res.string.torrent_add_without_waiting))
                         }
                     }
@@ -227,6 +268,20 @@ fun TorrentAddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Uni
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (p.longPaths) Text(stringResource(Res.string.torrent_long_paths), color = MaterialTheme.colorScheme.error)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Folder, null, Modifier.size(20.dp))
+                    Text(
+                        platform.describeLocation(kind, platform.resolveDirRef(kind, dirRef, settings.hideDefaultFolder)),
+                        style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+                    )
+                    TextButton(onClick = { chooseLocation = true }) { Text(stringResource(Res.string.action_change)) }
+                }
+                if (kind == StorageKind.SAF && p.meta.files.size > MANY_SAF_FILES) Text(
+                    stringResource(Res.string.torrent_many_saf_files, p.meta.files.size),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
                 OutlinedTextField(
                     search, { search = it },
                     label = { Text(stringResource(Res.string.torrent_search_files)) },
@@ -243,7 +298,7 @@ fun TorrentAddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Uni
                         val f = p.meta.files[i]
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                             Checkbox(selected.getOrElse(i) { true }, { selected[i] = it })
-                            Text(f.path, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                            Text(renamed[i] ?: f.path, Modifier.weight(1f).clickable { renaming = i }, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
                             Text(Format.bytes(f.size.toLong()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -263,15 +318,72 @@ fun TorrentAddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Uni
                         FilterChip(selected = layout == l, onClick = { layout = l }, label = { Text(stringResource(title)) })
                     }
                 }
+                val hasFolder = layout == ContentLayout.SUBFOLDER || (layout == ContentLayout.ORIGINAL && p.meta.files.size > 1)
+                val badFolder = hasFolder && folderName.isNotBlank() && !torrentNameAllowed(folderName.trim())
+                if (hasFolder) OutlinedTextField(
+                    folderName, { folderName = it },
+                    label = { Text(stringResource(Res.string.torrent_folder_name)) },
+                    isError = badFolder,
+                    supportingText = if (badFolder) ({ Text(stringResource(Res.string.torrent_bad_name)) }) else null,
+                    singleLine = true, modifier = Modifier.fillMaxWidth(),
+                )
                 ToggleRow(stringResource(Res.string.settings_torrent_start_now), startNow) { startNow = it }
                 Spacer(Modifier.height(4.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = ::close) { Text(stringResource(Res.string.action_cancel)) }
-                    Button(onClick = { add(withoutWaiting = false) }, enabled = !adding && chosen.isNotEmpty()) {
+                    Button(
+                        onClick = { withStorage(kind) { add(withoutWaiting = false) } },
+                        enabled = !adding && chosen.isNotEmpty() && !badFolder,
+                    ) {
                         Text(stringResource(Res.string.action_download))
                     }
                 }
+                if (place.torrents > 0) TextButton(
+                    onClick = { withStorage(kind) { add(withoutWaiting = false, withWaiting = true) } },
+                    enabled = !adding && chosen.isNotEmpty() && !badFolder,
+                    modifier = Modifier.align(Alignment.End),
+                ) { Text(stringResource(Res.string.torrent_add_all)) }
             }
         }
     }
+
+    if (chooseLocation) {
+        platform.LocationChooser(
+            hideDefault = settings.hideDefaultFolder,
+            onChosen = { k, ref -> kind = k; dirRef = ref; chooseLocation = false },
+            onDismiss = { chooseLocation = false },
+        )
+    }
+    val files = preview?.meta?.files
+    renaming?.let { i ->
+        val path = renamed[i] ?: files?.getOrNull(i)?.path ?: return@let
+        RenameFileDialog(
+            path = path,
+            taken = { new -> files.orEmpty().indices.any { it != i && (renamed[it] ?: files!![it].path).equals(new, ignoreCase = true) } },
+            onRename = { renamed[i] = it; renaming = null },
+            onDismiss = { renaming = null },
+        )
+    }
+}
+
+@Composable
+private fun RenameFileDialog(path: String, taken: (String) -> Boolean, onRename: (String) -> Unit, onDismiss: () -> Unit) {
+    var name by remember { mutableStateOf(path.substringAfterLast('/')) }
+    val new = renamedPath(path, name.trim())
+    val ok = torrentNameAllowed(name.trim()) && !taken(new)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.torrent_rename_file)) },
+        text = {
+            OutlinedTextField(
+                name, { name = it },
+                label = { Text(stringResource(Res.string.add_file_name)) },
+                isError = !ok,
+                supportingText = if (ok) null else ({ Text(stringResource(Res.string.torrent_bad_name)) }),
+                singleLine = true, modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = { TextButton(onClick = { onRename(new) }, enabled = ok) { Text(stringResource(Res.string.action_ok)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
+    )
 }

@@ -37,6 +37,10 @@ msgid "{} libraries and their licenses"
 msgstr "{} kitaplık ve lisansları"
 
 msgctxt "AddDialog"
+msgid "Add all with these settings"
+msgstr "Hepsini bu ayarlarla ekle"
+
+msgctxt "AddDialog"
 msgid "Add to queue, don't start now"
 msgstr "Kuyruğa ekle, şimdi başlatma"
 
@@ -4576,6 +4580,14 @@ msgstr "Hiçbiri"
 msgctxt "TorrentFilesPane"
 msgid "Search files"
 msgstr "Dosyalarda ara"
+
+msgctxt "TorrentOptions"
+msgid "Shorten"
+msgstr "Kısalt"
+
+msgctxt "TorrentOptions"
+msgid "Some files' full paths are longer than 260 characters. They download fine, but other programs may not open them."
+msgstr "Bazı dosyaların tam yolu 260 karakterden uzun. Sorunsuz inerler ama başka programlar açamayabilir."
 
 msgctxt "TorrentOptions"
 msgid "As in the torrent"

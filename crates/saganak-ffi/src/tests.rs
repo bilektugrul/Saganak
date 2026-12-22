@@ -5,6 +5,8 @@ use super::*;
 #[derive(Default)]
 struct Quiet {
     changed: Mutex<Vec<FfiDownload>>,
+    scanned: Mutex<Vec<String>>,
+    multicast: Mutex<Vec<bool>>,
 }
 
 impl Host for Quiet {
@@ -19,6 +21,15 @@ impl Host for Quiet {
     fn schedule(&self, _id: i64, _at: i64) {}
     fn cancel_schedule(&self, _id: i64) {}
     fn scan(&self, _path: String) {}
+    fn scan_all(&self, paths: Vec<String>) {
+        self.scanned
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .extend(paths);
+    }
+    fn multicast(&self, on: bool) {
+        self.multicast.lock().unwrap_or_else(PoisonError::into_inner).push(on);
+    }
     fn saf_names(&self, _tree: String, _sub_dir: Option<String>) -> Result<Vec<String>, HostError> {
         Ok(Vec::new())
     }
@@ -181,4 +192,31 @@ fn a_document_folder_refuses_names_it_changes() {
     assert_eq!(err.kind(), std::io::ErrorKind::InvalidInput);
     assert!(!backend.exists(&RelPath::from_parts(&["Pack", "c:d.bin"])));
     assert_eq!(backend.free_space(), Some(1));
+}
+
+#[test]
+fn finished_torrent_files_reach_the_gallery_unless_hidden() {
+    use saganak_service::Storage as _;
+
+    let host = Arc::new(Quiet::default());
+    let storage = host::AndroidStorage {
+        host: host.clone(),
+        files: saganak_service::PathStorage::new("/sd/Download"),
+        hidden: vec!["/sd/vault".into()],
+        naming: Mutex::new(()),
+    };
+    storage.files_finished(&[
+        "/sd/Download/Pack/a.jpg".into(),
+        "/sd/vault/b.jpg".into(),
+        "/sd/.Download/c.jpg".into(),
+    ]);
+    assert_eq!(*host.scanned.lock().unwrap(), ["/sd/Download/Pack/a.jpg"]);
+}
+
+#[cfg(feature = "torrent")]
+#[test]
+fn torrent_names_are_checked_for_the_form() {
+    assert!(crate::torrent::torrent_name_allowed("Season 1".into()));
+    assert!(!crate::torrent::torrent_name_allowed("a/b".into()));
+    assert!(!crate::torrent::torrent_name_allowed("..".into()));
 }

@@ -18,6 +18,8 @@ use slint::{ComponentHandle, Model, ModelNotify, ModelRc, ModelTracker, SharedSt
 
 use super::AddView;
 use super::file_tree::{Check, Row, Tree};
+use super::shorten::{self, Shorter};
+use super::waiting::Same;
 use crate::app::later;
 use crate::{AddState, AppWindow, TorrentAddState, TorrentFileRow};
 
@@ -137,6 +139,8 @@ pub struct TorrentAdd {
     use_existing: bool,
     create_folder: bool,
     duplicate: Option<Existing>,
+    /// The waiting torrents are added with this one's settings.
+    with_waiting: bool,
 }
 
 impl TorrentAdd {
@@ -216,11 +220,9 @@ impl AddView {
     /// Switches the form to torrent mode when its text is a torrent; true while it is.
     pub(super) fn torrent_text_edited(&self, w: &AppWindow, decimal: char) -> bool {
         let a = w.global::<AddState>();
-        let detected = if self.settings().torrent_enabled {
-            source_of(&a.get_text())
-        } else {
-            None
-        };
+        let settings = self.settings();
+        let text = self.first_torrent(w, &settings, decimal);
+        let detected = settings.torrent_enabled.then(|| source_of(&text)).flatten();
         let Some(detected) = detected else {
             if a.get_torrent_mode() {
                 self.torrent_close();
@@ -236,7 +238,6 @@ impl AddView {
         self.clear_probe(w);
         a.set_torrent_mode(true);
         a.set_link_count(1);
-        let settings = self.settings();
         a.set_start_paused(!settings.torrent_start_now);
         if let Some(i) = settings
             .torrent_queue
@@ -252,6 +253,8 @@ impl AddView {
         t.set_existing_files(0);
         t.set_folder_missing(false);
         t.set_warning(SharedString::new());
+        t.set_long_paths(false);
+        t.set_can_shorten(false);
         t.set_search(SharedString::new());
         t.set_renaming(-1);
         t.set_root_name(SharedString::new());
@@ -280,6 +283,7 @@ impl AddView {
             use_existing: false,
             create_folder: false,
             duplicate: None,
+            with_waiting: false,
         }));
         let generation = self.generation.get();
         match detected {
@@ -422,15 +426,6 @@ impl AddView {
                 .map_or_else(String::new, |z| names.medium(z.date()))
                 .into(),
         );
-        let long = preview
-            .warnings
-            .iter()
-            .any(|w| matches!(w, saganak_domain::torrent::names::NameWarning::LongPath { .. }));
-        st.set_warning(if long {
-            texts.get("torrent_long_paths", &[]).into()
-        } else {
-            SharedString::new()
-        });
         st.set_rows(ModelRc::from(Rc::clone(&files) as Rc<dyn Model<Data = TorrentFileRow>>));
         let duplicate = preview.existing;
         if let Some(t) = self.torrent.borrow_mut().as_mut() {
@@ -518,7 +513,31 @@ impl AddView {
             .and_then(|n| check_component(n, &NameRules::for_this_system()).err())
             .map_or_else(SharedString::new, |_| texts.get("torrent_bad_name", &[]).into());
         st.set_name_problem(problem);
+        let long = cfg!(windows) && shorten::longest(&preview.meta, &spec, &t.renamed, &base) > shorten::MAX_PATH;
+        st.set_long_paths(long);
+        st.set_can_shorten(
+            long && shorten::shorter(&preview.meta, &spec, &t.renamed, &base, shorten::MAX_PATH).is_some(),
+        );
         files.changed();
+    }
+
+    pub fn torrent_shorten(&self) {
+        let Some(w) = self.window.upgrade() else { return };
+        let st = w.global::<TorrentAddState>();
+        let base = self.base_dir();
+        let found = self.torrent.borrow().as_ref().and_then(|t| {
+            let meta = &t.preview.as_ref()?.meta;
+            shorten::shorter(meta, &Self::spec(&st), &t.renamed, &base, shorten::MAX_PATH)
+        });
+        match found {
+            Some(Shorter::Folder(name)) => st.set_root_name(name.into()),
+            Some(Shorter::NoFolder) => {
+                let flat = LAYOUTS.iter().position(|l| *l == ContentLayout::NoSubfolder);
+                st.set_layout(flat.and_then(|i| i32::try_from(i).ok()).unwrap_or(2));
+            }
+            None => return,
+        }
+        self.torrent_refresh();
     }
 
     fn with_files(&self, f: impl FnOnce(&Files)) {
@@ -670,6 +689,14 @@ impl AddView {
         true
     }
 
+    /// Adds this torrent, and once it is in the list the waiting ones with the same settings.
+    pub fn torrent_submit_all(&self) {
+        if let Some(t) = self.torrent.borrow_mut().as_mut() {
+            t.with_waiting = true;
+        }
+        self.torrent_send(false);
+    }
+
     fn torrent_send(&self, without_waiting: bool) {
         let Some(w) = self.window.upgrade() else { return };
         let a = w.global::<AddState>();
@@ -717,6 +744,7 @@ impl AddView {
             origin: t.origin(),
             stop_after: StopCondition::default(),
         };
+        let same = t.with_waiting.then(|| Same::of(&add));
         let generation = self.generation.get();
         let decimal = t.files.as_ref().map_or('.', |f| f.decimal);
         let dir = self.base_dir();
@@ -725,20 +753,35 @@ impl AddView {
         let service = self.service.clone();
         self.rt.spawn(async move {
             let result = service.add_torrent(add).await.map(|_| ());
-            later(move |p| p.adding().torrent_added(generation, result, &dir, decimal));
+            later(move |p| p.adding().torrent_added(generation, result, &dir, same, decimal));
         });
     }
 
-    fn torrent_added(&self, generation: u64, result: Result<(), TorrentAddError>, dir: &str, decimal: char) {
+    fn torrent_added(
+        &self,
+        generation: u64,
+        result: Result<(), TorrentAddError>,
+        dir: &str,
+        same: Option<Same>,
+        decimal: char,
+    ) {
         if generation != self.generation.get() {
             return;
         }
         match result {
             Ok(()) => {
                 self.service.remember_torrent_dir(dir);
+                if let Some(same) = same {
+                    self.add_waiting(&same);
+                }
                 self.close();
             }
-            Err(e) => self.torrent_failed(&e, decimal),
+            Err(e) => {
+                if let Some(t) = self.torrent.borrow_mut().as_mut() {
+                    t.with_waiting = false;
+                }
+                self.torrent_failed(&e, decimal);
+            }
         }
     }
 

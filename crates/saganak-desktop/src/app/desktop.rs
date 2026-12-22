@@ -343,15 +343,14 @@ impl Presenter {
         let Some(files) = rfd::FileDialog::new().add_filter("Torrent", &["torrent"]).pick_files() else {
             return;
         };
-        for path in files {
-            self.adding.open(
-                Request {
-                    text: path.display().to_string(),
-                    ..Request::default()
-                },
-                self.decimal(),
-            );
-        }
+        let paths: Vec<String> = files.iter().map(|p| p.display().to_string()).collect();
+        self.adding.open(
+            Request {
+                text: paths.join("\n"),
+                ..Request::default()
+            },
+            self.decimal(),
+        );
     }
 
     pub(super) fn clipboard_download(&self) {

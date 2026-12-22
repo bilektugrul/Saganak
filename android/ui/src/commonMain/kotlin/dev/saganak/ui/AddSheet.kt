@@ -307,6 +307,10 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
     var probeKey by remember { mutableStateOf(0) }
     var verifying by remember { mutableStateOf(false) }
 
+    LaunchedEffect(form.text) {
+        if (settings.torrentEnabled) TorrentText.split(request.copy(text = form.text))?.let(vm.torrentQueue::replace)
+    }
+
     LaunchedEffect(urls.singleOrNull(), probeKey) {
         val url = urls.singleOrNull()
         form.probe = null

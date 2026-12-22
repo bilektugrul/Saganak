@@ -97,6 +97,7 @@ class MainViewModel(
 
     /** Text from sharing/clipboard/browser to open in the add sheet. */
     val addRequest = MutableStateFlow<AddRequest?>(null)
+    val torrentQueue = TorrentQueue(controller, addRequest, viewModelScope)
 
     val visible: StateFlow<List<DownloadItem>> = combine(all, deleted, filter, settings) { live, gone, f, s ->
         val q = f.query.trim()
