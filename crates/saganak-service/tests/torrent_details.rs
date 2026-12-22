@@ -1,0 +1,213 @@
+#![cfg(feature = "torrent")]
+#![allow(clippy::unwrap_used)]
+
+mod common;
+
+use std::time::{Duration, Instant};
+
+use common::{App, item, open, quiet_settings};
+use saganak_domain::download::{DownloadId, Status};
+use saganak_domain::settings::Settings;
+use saganak_domain::torrent::{FilePriority, SeedStop, ShareAfter, WaitReason};
+use saganak_service::torrent::{DetailTab, TorrentCallError, TorrentSource, TrackerState};
+use saganak_testkit::swarm::{SeederOptions, Swarm};
+use saganak_torrent::meta::{Rewrite, rewrite};
+
+const SKIP: FilePriority = FilePriority::Skip;
+const NORMAL: FilePriority = FilePriority::Normal;
+
+fn never_sharing() -> Settings {
+    Settings {
+        torrent_share_after: ShareAfter::Never,
+        ..quiet_settings()
+    }
+}
+
+fn slow(upload_bps: u32) -> SeederOptions {
+    SeederOptions {
+        upload_bps: Some(upload_bps),
+        ..SeederOptions::default()
+    }
+}
+
+async fn finished(app: &App, id: DownloadId) {
+    app.wait_for(id, "finished", |d| d.status == Status::Completed).await;
+}
+
+async fn until(what: &str, mut done: impl FnMut() -> bool) {
+    let started = Instant::now();
+    while !done() {
+        assert!(started.elapsed() < Duration::from_secs(30), "{what}");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn files_can_be_left_out_and_fetched_later() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = open(dir.path(), Some(&never_sharing()), true);
+    let swarm = Swarm::with(&[("a.bin", 600_000), ("b.bin", 900_000)], 1, slow(400_000)).await;
+    let id = app.run(&swarm).await;
+    app.wait_for(id, "downloading", |d| d.status == Status::Downloading)
+        .await;
+    let watching = app.service.subscribe_torrent(id, DetailTab::Files).unwrap();
+    until("file progress", || app.service.torrent_file_progress(id).is_some()).await;
+    app.service.set_file_priorities(id, &[(1, SKIP)]).await.unwrap();
+    finished(&app, id).await;
+    drop(watching);
+    assert_eq!(app.get(id).unwrap().total_bytes, Some(600_000));
+    let content = app.out.join("content");
+    assert_eq!(std::fs::read(content.join("a.bin")).unwrap(), swarm.content.bytes_of(0));
+    assert!(!content.join("b.bin").exists());
+    let rows = app.service.torrent_files(id).unwrap();
+    assert_eq!(rows.iter().map(|r| r.priority).collect::<Vec<_>>(), [NORMAL, SKIP]);
+    assert_eq!(rows[0].path, "content/a.bin");
+
+    app.service.set_file_priorities(id, &[(1, NORMAL)]).await.unwrap();
+    assert_ne!(app.get(id).unwrap().status, Status::Completed);
+    finished(&app, id).await;
+    assert_eq!(std::fs::read(content.join("b.bin")).unwrap(), swarm.content.bytes_of(1));
+    app.service.shutdown().await;
+    swarm.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_torrent_without_files_waits_for_a_choice() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = open(dir.path(), Some(&never_sharing()), true);
+    let swarm = Swarm::with(&[("a.bin", 900_000)], 1, slow(300_000)).await;
+    let id = app.run(&swarm).await;
+    app.wait_for(id, "downloading", |d| d.status == Status::Downloading)
+        .await;
+    app.service.set_file_priorities(id, &[(0, SKIP)]).await.unwrap();
+    let d = app.get(id).unwrap();
+    assert_eq!(d.status, Status::Paused);
+    assert_eq!(d.torrent.unwrap().wait, Some(WaitReason::NoFilesSelected));
+    app.service.set_file_priorities(id, &[(0, NORMAL)]).await.unwrap();
+    assert_eq!(app.get(id).unwrap().torrent.unwrap().wait, None);
+    app.service.resume(&[id]);
+    finished(&app, id).await;
+    app.service.shutdown().await;
+    swarm.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn trackers_tell_their_state_and_can_be_edited() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = open(dir.path(), Some(&never_sharing()), true);
+    let swarm = Swarm::with(&[("a.bin", 2_000_000)], 1, slow(200_000)).await;
+    let id = app.run(&swarm).await;
+    let state = || app.service.torrent_trackers(id).unwrap().remove(0).state;
+    until("an answer", || state() == TrackerState::Working).await;
+    assert!(app.service.torrent_trackers(id).unwrap()[0].heard_at.is_some());
+
+    let bad = app
+        .service
+        .set_trackers(id, "http://ok.example/announce\nnonsense")
+        .await;
+    assert!(matches!(bad, Err(TorrentCallError::BadTrackers(lines)) if lines[0].line == 2));
+    let dead = "http://127.0.0.1:1/announce?passkey=SECRET";
+    let text = format!("{}\n\n{dead}", app.service.tracker_text(id).unwrap());
+    app.service.set_trackers(id, &text).await.unwrap();
+    let rows = app.service.torrent_trackers(id).unwrap();
+    assert_eq!((rows.len(), rows[1].tier, rows[1].url.as_str()), (2, 1, dead));
+    until("the new one is asked", || {
+        matches!(
+            app.service.torrent_trackers(id).unwrap()[1].state,
+            TrackerState::Failed(_)
+        )
+    })
+    .await;
+    assert!(app.service.torrent_magnet(id, true).unwrap().contains("SECRET"));
+    assert!(!app.service.torrent_magnet(id, false).unwrap().contains("&tr="));
+    let text_of = |with| String::from_utf8_lossy(&app.service.export_torrent(id, with).unwrap()).into_owned();
+    assert!(text_of(true).contains("SECRET"));
+    assert!(!text_of(false).contains("announce"));
+    app.service.shutdown().await;
+    swarm.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn checking_again_repairs_a_finished_torrent() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = open(dir.path(), Some(&never_sharing()), true);
+    let swarm = Swarm::new(&[("a.bin", 500_000)], 1).await;
+    let id = app.run(&swarm).await;
+    finished(&app, id).await;
+    let path = app.out.join("content/a.bin");
+    until("the file is closed", || {
+        std::fs::OpenOptions::new().write(true).open(&path).is_ok()
+    })
+    .await;
+    let mut data = std::fs::read(&path).unwrap();
+    data[250_000] ^= 0xff;
+    std::fs::write(&path, &data).unwrap();
+    app.service.recheck_torrents(&[id]).await;
+    assert_ne!(app.get(id).unwrap().status, Status::Completed);
+    finished(&app, id).await;
+    assert_eq!(std::fs::read(&path).unwrap(), swarm.content.bytes_of(0));
+
+    let whole = app.get(id).unwrap().finished_at;
+    app.service.recheck_torrents(&[id]).await;
+    finished(&app, id).await;
+    let d = app.get(id).unwrap();
+    assert_eq!(d.finished_at, whole, "an intact one didn't finish anew");
+    assert_eq!(d.torrent.unwrap().seed_stop, Some(SeedStop::Declined));
+    app.service.shutdown().await;
+    swarm.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_paused_torrent_is_paused_again_after_its_check() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = open(dir.path(), Some(&never_sharing()), true);
+    let swarm = Swarm::with(&[("a.bin", 8_000_000)], 1, slow(300_000)).await;
+    let id = app.run(&swarm).await;
+    app.wait_for(id, "some data", |d| d.downloaded_bytes > 100_000).await;
+    app.service.pause(&[id]);
+    app.wait_for(id, "paused", |d| d.status == Status::Paused).await;
+    app.service.recheck_torrents(&[id]).await;
+    let d = app.wait_for(id, "paused again", |d| d.status == Status::Paused).await;
+    assert!(d.downloaded_bytes > 0);
+    app.service.shutdown().await;
+    swarm.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn peers_are_added_by_hand_and_banned() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = open(dir.path(), Some(&never_sharing()), true);
+    let swarm = Swarm::with(&[("a.bin", 3_000_000)], 1, slow(200_000)).await;
+    let own = Rewrite {
+        trackers: &[],
+        web_seeds: &[],
+    };
+    let source = TorrentSource::File(rewrite(&swarm.content.torrent, &own).unwrap());
+    let id = app.service.add_torrent(item(source, &app.out)).await.unwrap().id;
+    app.wait_for(id, "started", |d| d.status == Status::Downloading).await;
+    let seeder = swarm.seeders[0].addr;
+    let texts = [seeder.to_string(), "nonsense".to_owned(), " ".to_owned()];
+    let report = app.service.add_peers(id, &texts).await.unwrap();
+    assert_eq!(
+        (report.added, report.bad.as_slice()),
+        (1, ["nonsense".to_owned()].as_slice())
+    );
+    app.wait_for(id, "data", |d| d.downloaded_bytes > 0).await;
+    let peers = app.service.torrent_peers(id).await;
+    assert_eq!(peers.len(), 1);
+    assert_eq!(peers[0].addr, seeder.to_string());
+
+    app.service.ban_peers(&[seeder.ip()]);
+    assert_eq!(app.service.banned_peers(), [seeder.ip()]);
+    let refused = app.service.add_peers(id, &texts[..1]).await.unwrap().refused;
+    assert_eq!(refused, texts[..1]);
+    tokio::time::sleep(Duration::from_secs(4)).await;
+    assert_eq!(app.service.torrent_peers(id).await, []);
+    app.service.unban_peers(&[seeder.ip()]);
+    app.wait_for(id, "running again", |d| d.status == Status::Downloading)
+        .await;
+    let had = app.get(id).unwrap().downloaded_bytes;
+    app.wait_for(id, "more data", |d| d.downloaded_bytes > had).await;
+    app.service.shutdown().await;
+    swarm.stop().await;
+}

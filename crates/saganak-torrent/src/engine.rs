@@ -9,7 +9,6 @@ use librqbit::api::TorrentIdOrHash;
 use librqbit::limits::LimitsConfig;
 use librqbit::storage::{BoxStorageFactory, StorageFactoryExt as _};
 use librqbit::{AddTorrent, AddTorrentOptions, AddTorrentResponse, ManagedTorrent, ManagedTorrentState, Session};
-use saganak_domain::torrent::FileDone;
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
 use tokio::time::Instant;
 
@@ -310,7 +309,9 @@ impl Actor {
             .write()
             .unwrap_or_else(PoisonError::into_inner)
             .clone_from(&spec.wanted);
-        self.registry.register(spec.key, spec.placement);
+        for &file in &spec.wanted {
+            self.registry.take_over_parts(spec.key, &spec.placement, file)?;
+        }
         let terms = Terms {
             bytes: spec.bytes,
             peers: spec.peers,
@@ -318,6 +319,18 @@ impl Actor {
             up_bps: spec.up_bps,
             peer_limit: spec.peer_limit,
         };
+        // One paused here is still there with the files, limits and trackers it had.
+        let differs = self.torrents.get(&spec.key).is_some_and(|known| {
+            let wanted = self
+                .registry
+                .get(&spec.key)
+                .map(|p| p.wanted.read().is_ok_and(|w| *w == spec.wanted));
+            known.terms != terms || wanted != Some(true)
+        });
+        if differs {
+            self.release(spec.key).await?;
+        }
+        self.registry.register(spec.key, spec.placement);
         let handle = match self.join_session(&terms, &spec.wanted, spec.paused).await {
             Ok(handle) => handle,
             Err(e) => {
@@ -494,10 +507,7 @@ impl Actor {
         if let Some(p) = self.registry.placement(&key) {
             let mut current = p.wanted.write().unwrap_or_else(PoisonError::into_inner);
             for &file in wanted.difference(&current) {
-                if let Some(rel) = p.paths.get(file as usize).and_then(Option::as_ref) {
-                    let name = crate::storage::current_name(rel, FileDone::NotDone, p.part_ext, p.backend.as_ref());
-                    p.parts.adopt(file, p.backend.as_ref(), &name)?;
-                }
+                self.registry.take_over_parts(key, &p, file)?;
             }
             current.clone_from(&wanted);
         }
@@ -776,7 +786,7 @@ fn prepare(dir: &Path, config: &EngineConfig) -> std::io::Result<()> {
     }
     crate::blocklist::write(
         &config.blocklist,
-        &crate::blocklist::build(config.block_local, &[], None),
+        &crate::blocklist::build(config.block_local, &config.banned, None),
     )
 }
 

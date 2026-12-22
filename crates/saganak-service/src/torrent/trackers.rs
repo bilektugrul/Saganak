@@ -6,7 +6,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use saganak_domain::torrent::magnet::Magnet;
-use saganak_domain::torrent::trackers::{TrackerScheme, host, scheme};
+use saganak_domain::torrent::trackers::{TrackerScheme, host, merge, scheme};
+use saganak_domain::torrent::{TorrentMeta, TorrentSpec};
 use saganak_net::{DnsConfig, FallbackResolver};
 use saganak_torrent::meta::{Rewrite, rewrite};
 use saganak_torrent::relay::{DropReason, Relay};
@@ -25,6 +26,12 @@ fn udp_hosts(tiers: &[Vec<String>]) -> BTreeSet<String> {
         .filter_map(|url| host(url))
         .filter(|host| host.parse::<IpAddr>().is_err())
         .collect()
+}
+
+/// The torrent's own trackers and those the user added, without the ones they removed.
+pub(super) fn tiers_of(meta: &TorrentMeta, spec: &TorrentSpec) -> Vec<Vec<String>> {
+    let all: Vec<Vec<String>> = meta.trackers.iter().chain(&spec.extra_trackers).cloned().collect();
+    merge(&all, &[], &spec.removed_trackers, spec.private)
 }
 
 impl Inner {

@@ -3,6 +3,7 @@
 //! librqbit leaves out.
 
 mod events;
+mod heard;
 mod plan;
 mod server;
 
@@ -13,6 +14,7 @@ use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use std::time::Duration;
 
 pub use events::{has_event, with_event};
+pub use heard::Heard;
 pub use plan::{DropReason, TrackerPlan, forward_url, host_allowed, plan};
 use saganak_domain::request::RequestOptions;
 use saganak_net::{ClientConfig, HttpClient};
@@ -52,6 +54,7 @@ pub struct Route {
     pub key: HashKey,
     pub last_query: Mutex<Option<String>>,
     pub completed_pending: AtomicBool,
+    pub heard: Mutex<Option<Heard>>,
 }
 
 pub struct Relay {
@@ -112,17 +115,20 @@ impl Relay {
 
     /// The local address librqbit announces to instead of `tracker`.
     pub fn route(&self, key: HashKey, tracker: &str) -> String {
+        let mut routes = self.routes.write().unwrap_or_else(PoisonError::into_inner);
+        let kept = routes.iter().find(|(_, r)| r.key == key && r.target == tracker);
+        if let Some((id, _)) = kept {
+            return format!("http://{}/t/{}", self.addr, id.hex());
+        }
         let id = RouteId::random();
         let route = Route {
             target: tracker.to_owned(),
             key,
             last_query: Mutex::new(None),
             completed_pending: AtomicBool::new(false),
+            heard: Mutex::default(),
         };
-        self.routes
-            .write()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(id, Arc::new(route));
+        routes.insert(id, Arc::new(route));
         format!("http://{}/t/{}", self.addr, id.hex())
     }
 
@@ -199,6 +205,34 @@ impl Relay {
         futures_util::future::join_all(sends).await;
     }
 
+    /// The last answer of each tracker of a torrent, by the tracker's address.
+    pub fn heard(&self, key: HashKey) -> HashMap<String, Heard> {
+        let mut out: HashMap<String, Heard> = HashMap::new();
+        for route in self.routes_of(key) {
+            let Some(heard) = route.heard.lock().unwrap_or_else(PoisonError::into_inner).clone() else {
+                continue;
+            };
+            if out.get(&route.target).is_none_or(|h| h.at_ms < heard.at_ms) {
+                out.insert(route.target.clone(), heard);
+            }
+        }
+        out
+    }
+
+    /// Asks the torrent's trackers for their counts without announcing.
+    pub async fn refresh_counts(&self, key: HashKey) {
+        for (_, tracker, row) in self.scrape(&[key]).await {
+            for route in self.routes_of(key).into_iter().filter(|r| r.target == tracker) {
+                let mut last = route.heard.lock().unwrap_or_else(PoisonError::into_inner);
+                if let Some(heard) = last.as_mut() {
+                    heard.seeds = Some(row.complete);
+                    heard.leechers = Some(row.incomplete);
+                    heard.downloaded = Some(row.downloaded);
+                }
+            }
+        }
+    }
+
     pub(crate) fn trackers_of(&self, key: HashKey) -> Vec<String> {
         self.routes_of(key).iter().map(|r| r.target.clone()).collect()
     }
@@ -216,6 +250,14 @@ impl Relay {
             (!has_event(query) && route.completed_pending.swap(false, Ordering::AcqRel)).then_some("event=completed");
         let url = forward_url(&route.target, query, inject);
         let answer = self.fetch(&url).await;
+        let mut heard = heard::read(answer.as_ref(), saganak_engine::now_ms());
+        {
+            let mut last = route.heard.lock().unwrap_or_else(PoisonError::into_inner);
+            if let Some(before) = last.take() {
+                heard.downloaded = heard.downloaded.or(before.downloaded);
+            }
+            *last = Some(heard);
+        }
         if answer.is_some() {
             let sent = inject.map_or_else(|| query.to_owned(), |e| format!("{query}&{e}"));
             *route.last_query.lock().unwrap_or_else(PoisonError::into_inner) = Some(sent);

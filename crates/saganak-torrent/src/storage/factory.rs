@@ -44,6 +44,25 @@ impl StorageRegistry {
         self.handles.close(key);
     }
 
+    /// Moves what the parts folder kept for a file the user now wants to its place.
+    pub(crate) fn take_over_parts(&self, key: HashKey, p: &TorrentPlacement, file: u32) -> std::io::Result<()> {
+        let Some(rel) = p.paths.get(file as usize).and_then(Option::as_ref) else {
+            return Ok(());
+        };
+        let backend = p.backend.as_ref();
+        let name = super::current_name(rel, FileDone::NotDone, p.part_ext, backend);
+        if p.parts.adopt(file, backend, &name)?
+            && let Some(created_ms) = backend.created(&name)
+        {
+            let receipt = FileReceipt {
+                index: file,
+                created_ms,
+            };
+            self.notes.push(key, StorageNote::Created(receipt));
+        }
+        Ok(())
+    }
+
     pub(crate) fn get(&self, key: &HashKey) -> Option<Arc<TorrentPlacement>> {
         self.map
             .read()

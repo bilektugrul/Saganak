@@ -23,6 +23,7 @@ use saganak_torrent::storage::{FileBackend, Parts, TorrentPlacement};
 use saganak_torrent::{EngineHandle, Lease, LeaseKind};
 
 use super::checks::foreign_files;
+use super::trackers::tiers_of;
 use crate::run::{Active, Run, StopReason};
 use crate::service::{Inner, lock};
 
@@ -130,19 +131,7 @@ impl Inner {
         meta: &TorrentMeta,
         spec: &TorrentSpec,
     ) -> Vec<u8> {
-        let mut tiers: Vec<Vec<String>> = meta
-            .trackers
-            .iter()
-            .chain(&spec.extra_trackers)
-            .map(|t| {
-                t.iter()
-                    .filter(|u| !spec.removed_trackers.contains(u))
-                    .cloned()
-                    .collect::<Vec<_>>()
-            })
-            .filter(|t| !t.is_empty())
-            .collect();
-        tiers.dedup();
+        let tiers = tiers_of(meta, spec);
         let Some(relay) = self.torrent_relay().await else {
             return bytes.to_vec();
         };
@@ -360,6 +349,13 @@ impl Inner {
                     if let Some(status) = status {
                         self.set_status(d, status);
                     }
+                    if status == Some(Status::Downloading)
+                        && lock(&self.torrent.check_only).remove(&d.id)
+                        && d.finished_at.is_none()
+                        && let Some(run) = self.running(d.id)
+                    {
+                        run.stop(StopReason::UserPause);
+                    }
                 }
             }
             if rx.changed().await.is_err() {
@@ -386,12 +382,15 @@ impl Inner {
                 .map(|dir| full_path(&dir, &r).to_string_lossy().into_owned())
         });
         let now = now_ms();
+        let checked_again = lock(&self.torrent.check_only).remove(&d.id) && d.finished_at.is_some();
         let mut first = false;
         let completed = self.repo.update(d.id, |d| {
             if d.status.is_running() || matches!(d.status, Status::Checking | Status::Metadata) {
                 first = true;
                 d.status = Status::Completed;
-                d.finished_at = Some(now);
+                if !checked_again {
+                    d.finished_at = Some(now);
+                }
                 d.downloaded_bytes = d.total_bytes.unwrap_or(d.downloaded_bytes);
                 d.file_ref.clone_from(&root);
                 if let Some(t) = d.torrent.as_mut() {
@@ -408,6 +407,9 @@ impl Inner {
             return;
         };
         self.share_or_stop(d.id, key);
+        if checked_again {
+            return;
+        }
         self.log.say(
             LogLevel::Info,
             LogCategory::Queue,

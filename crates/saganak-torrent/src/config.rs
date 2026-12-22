@@ -1,6 +1,6 @@
 //! What the engine runs with, derived from the settings, and which changes need a restart.
 
-use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -25,6 +25,7 @@ pub struct EngineConfig {
     pub blocklist: PathBuf,
     /// Peers in the local network are never connected to.
     pub block_local: bool,
+    pub banned: Vec<IpAddr>,
     pub peer_limit: u16,
     pub max_checking: u8,
     /// The engine's limit on blocking work at once, adding torrents included; not the runtime's thread count.
@@ -44,6 +45,7 @@ pub struct NetFacts {
     pub dht_port: Option<u16>,
     pub bind_device: Option<String>,
     pub proxy: Option<String>,
+    pub banned: Vec<IpAddr>,
     pub android: bool,
     pub test: bool,
     /// The Windows firewall question was answered, so listening won't pop it up unexpectedly.
@@ -112,6 +114,7 @@ pub fn config_from(s: &Settings, facts: &NetFacts, data_dir: &Path) -> EngineCon
         bind_device: facts.bind_device.clone(),
         blocklist: data_dir.join("torrent").join("blocklist.p2p"),
         block_local: !s.torrent_lan_peers && !facts.test,
+        banned: facts.banned.clone(),
         peer_limit: s.torrent_max_peers_per_torrent.max(1),
         max_checking: s.torrent_max_checking.max(1),
         blocking_permits: u8::try_from(workers).unwrap_or(2),
@@ -143,6 +146,7 @@ pub fn classify(old: &EngineConfig, new: &EngineConfig) -> ConfigChange {
         || old.ipv4_only != new.ipv4_only
         || old.blocklist != new.blocklist
         || old.block_local != new.block_local
+        || old.banned != new.banned
         || old.client != new.client
         || old.peer_id_prefix != new.peer_id_prefix;
     if privacy {
@@ -273,6 +277,10 @@ mod tests {
             },
             EngineConfig {
                 block_local: false,
+                ..base.clone()
+            },
+            EngineConfig {
+                banned: vec![Ipv4Addr::new(9, 9, 9, 9).into()],
                 ..base.clone()
             },
             EngineConfig {

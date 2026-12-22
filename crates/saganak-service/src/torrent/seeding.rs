@@ -87,7 +87,7 @@ fn broken(e: impl std::fmt::Display) -> NotSharing {
 impl Inner {
     /// Why this finished torrent shouldn't be shared now; `None` shares it. One that was `agreed` to isn't asked about
     /// again.
-    fn share_stop(&self, d: &Download, agreed: bool) -> Option<SeedStop> {
+    pub(super) fn share_stop(&self, d: &Download, agreed: bool) -> Option<SeedStop> {
         let settings = self.settings();
         let spec = d.torrent.as_ref()?;
         let counters = self.torrent.seed_counters(d.id).unwrap_or_else(|| {
@@ -100,7 +100,7 @@ impl Inner {
             size: d.total_bytes.unwrap_or(0),
             seeding_ms: counters.seeding_ms,
             idle_ms: counters.idle_ms,
-            other_seeds: None,
+            other_seeds: spec.hash.and_then(|h| h.v1).and_then(|key| self.other_seeds(key)),
             private: spec.private,
         };
         let policy = SharePolicy {
@@ -123,6 +123,27 @@ impl Inner {
             spec.share
         };
         seed_decision(&facts, &policy, &choice).or_else(|| self.torrent_gate().is_err().then_some(SeedStop::Waiting))
+    }
+
+    /// How many others share the torrent, as far as its trackers said.
+    fn other_seeds(&self, key: HashKey) -> Option<u32> {
+        let heard = self.torrent.relay.get()?.heard(key);
+        // Trackers count this computer too once it finished.
+        let history: Vec<(u64, u32)> = heard
+            .values()
+            .filter_map(|h| Some((u64::try_from(h.at_ms).ok()?, h.seeds?.saturating_sub(1))))
+            .collect();
+        if history.is_empty() {
+            return None;
+        }
+        let snapshots = self.torrent.engine().map(|e| Arc::clone(&e.snapshots().borrow()));
+        let connected = snapshots.and_then(|s| s.get(&key).map(|t| t.peers.seeders));
+        let now = u64::try_from(saganak_engine::now_ms()).unwrap_or(0);
+        Some(saganak_torrent::scrape::other_seeds(
+            &history,
+            connected.unwrap_or(0),
+            now,
+        ))
     }
 
     fn room_to_seed(&self, force: bool) -> bool {

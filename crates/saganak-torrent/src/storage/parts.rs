@@ -64,15 +64,18 @@ impl Parts {
     /// Moves what was kept for a file that is now selected into its place, then forgets it. A file already in
     /// place is left as it is.
     ///
+    /// Returns whether it made the file.
+    ///
     /// # Errors
     /// Copying failed; the kept data stays.
-    pub fn adopt(&self, file: u32, backend: &dyn FileBackend, rel: &RelPath) -> io::Result<()> {
+    pub fn adopt(&self, file: u32, backend: &dyn FileBackend, rel: &RelPath) -> io::Result<bool> {
         let _guard = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let path = self.path(file);
         let Ok(mut source) = File::open(&path) else {
-            return Ok(());
+            return Ok(false);
         };
-        if !backend.exists(rel) {
+        let creates = !backend.exists(rel);
+        if creates {
             let mut target = backend.open(rel, OpenMode::Create)?;
             saganak_engine::mark_sparse(&target);
             let mut buf = vec![0; 1 << 16];
@@ -85,7 +88,8 @@ impl Parts {
             }
         }
         drop(source);
-        std::fs::remove_file(path)
+        std::fs::remove_file(path)?;
+        Ok(creates)
     }
 
     /// Only when the torrent itself is removed.

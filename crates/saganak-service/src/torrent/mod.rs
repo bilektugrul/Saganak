@@ -1,6 +1,7 @@
 //! Torrents in the service: the hub that owns the engine and turns its snapshots into the app's view.
 
 mod add;
+mod api;
 mod asks;
 mod checks;
 mod coalesce;
@@ -24,6 +25,7 @@ mod trackers;
 mod traffic;
 
 pub use add::{AddTorrent, Existing, TorrentAddError, TorrentPreview};
+pub use api::{AddPeersReport, DetailTab, FileRow, TorrentCallError, TorrentSubscription, TrackerRow, TrackerState};
 pub use asks::ShareAnswer;
 pub use hub::LiveMap;
 pub(crate) use hub::TorrentHub;

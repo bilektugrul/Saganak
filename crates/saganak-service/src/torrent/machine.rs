@@ -30,6 +30,17 @@ pub fn set_flag(db: &Database, key: &str, on: bool) {
     let _ = db.values().set(key, if on { "1" } else { "0" });
 }
 
+/// Peers the user banned, one address per line.
+pub fn banned(db: &Database) -> Vec<std::net::IpAddr> {
+    let kept = db.values().get(keys::TORRENT_BANNED).ok().flatten().unwrap_or_default();
+    kept.lines().filter_map(|l| l.trim().parse().ok()).collect()
+}
+
+pub fn set_banned(db: &Database, ips: &[std::net::IpAddr]) {
+    let lines: Vec<String> = ips.iter().map(ToString::to_string).collect();
+    let _ = db.values().set(keys::TORRENT_BANNED, &lines.join("\n"));
+}
+
 /// How fast this computer could upload on the networks it was on.
 pub fn measures(db: &Database) -> Vec<Measure> {
     let kept = db.values().get(keys::TORRENT_UPLOAD_MEASURES).ok().flatten();

@@ -1195,6 +1195,8 @@ impl DownloadService {
         if let Some(run) = self.inner.running(id) {
             run.throttle.set_rate(bytes_per_second);
         }
+        #[cfg(feature = "torrent")]
+        self.inner.apply_torrent_limits(id);
     }
 
     pub fn set_connections(&self, id: DownloadId, connections: u16) {

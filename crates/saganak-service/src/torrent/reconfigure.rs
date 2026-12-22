@@ -29,6 +29,7 @@ impl Inner {
             dht_port: machine::port(&self.db, machine::DHT_PORT),
             bind_device: super::gate::bind_device(&settings),
             proxy,
+            banned: machine::banned(&self.db),
             android,
             test,
             firewall_answered,
