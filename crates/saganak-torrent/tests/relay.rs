@@ -170,3 +170,25 @@ async fn only_local_announces_are_served() {
     .await;
     assert!(random.starts_with("HTTP/1.1 404"), "{random}");
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn trackers_tell_how_many_share() {
+    use saganak_testkit::swarm::Tracker;
+    use saganak_torrent::scrape::ScrapeRow;
+    let tracker = Tracker::start().await;
+    let client = HttpClient::new(&Relay::client_config(&ClientConfig::default(), true)).expect("client");
+    let relay = Relay::start(client, true).await.expect("relay");
+    let (known, unknown) = ([1; 20], [2; 20]);
+    tracker.set_counts(known, 12, 3, 400);
+    let odd = "http://127.0.0.1:1/a".to_owned();
+    for key in [known, unknown] {
+        let _ = relay.plan_tiers(key, &[vec![tracker.url(), odd.clone()]], false, &|_| Vec::new());
+    }
+    let rows = relay.scrape(&[known, unknown]).await;
+    let row = ScrapeRow {
+        complete: 12,
+        incomplete: 3,
+        downloaded: 400,
+    };
+    assert_eq!(rows, [(known, tracker.url(), row)]);
+}
