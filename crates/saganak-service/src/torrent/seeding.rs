@@ -1,0 +1,488 @@
+//! Sharing finished torrents: when it starts, how long it goes on and what ends it.
+
+use std::sync::{Arc, Mutex, Weak};
+use std::time::{Duration, Instant};
+
+use saganak_domain::download::{Download, DownloadId, ErrorKind, Failure, Status};
+use saganak_domain::settings::DeleteMode;
+use saganak_domain::torrent::queue::{TorrentCaps, TorrentCounts, may_start_seeding};
+use saganak_domain::torrent::share::{ShareFacts, SharePolicy, effective_limits, seed_decision};
+use saganak_domain::torrent::{LimitAction, SeedStop, ShareAfter, ShareChoice, layout};
+use saganak_torrent::command::Command;
+use saganak_torrent::meta::ReadLimits;
+use saganak_torrent::snapshot::EngineTorrentState;
+use saganak_torrent::status::HashKey;
+use saganak_torrent::storage::FileBackend;
+use saganak_torrent::{Lease, LeaseKind};
+
+use super::run::{Placing, wanted_files};
+use crate::service::{DownloadService, Inner, lock};
+
+const TICK: Duration = Duration::from_secs(5);
+/// Longer gaps are sleep, which isn't sharing time.
+const LONGEST_TICK: Duration = Duration::from_secs(30);
+/// Ticks without a trace in the engine before a torrent is put back into it.
+const LOST_AFTER: u8 = 3;
+const STOPPED_ANNOUNCE: Duration = Duration::from_secs(2);
+
+pub(crate) struct Seeder {
+    key: HashKey,
+    at: Instant,
+    lost: u8,
+    _lease: Lease,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Intact {
+    Yes,
+    Missing(Vec<u32>),
+    Changed(Vec<u32>),
+}
+
+/// Whether finished files are as Sağanak left them; `seen` holds each file's length and when it was last changed.
+pub fn files_intact(expected: &[(u32, u64)], seen: &[(u32, Option<(u64, i64)>)], finished_at_ms: i64) -> Intact {
+    let mut missing = Vec::new();
+    let mut changed = Vec::new();
+    for ((index, size), (_, found)) in expected.iter().zip(seen) {
+        match found {
+            None => missing.push(*index),
+            Some((len, modified)) if len != size || *modified > finished_at_ms + 2000 => changed.push(*index),
+            Some(_) => {}
+        }
+    }
+    if !missing.is_empty() {
+        Intact::Missing(missing)
+    } else if !changed.is_empty() {
+        Intact::Changed(changed)
+    } else {
+        Intact::Yes
+    }
+}
+
+/// Stops that end by themselves once their reason is gone.
+const fn waits(stop: Option<SeedStop>) -> bool {
+    matches!(stop, Some(SeedStop::Metered | SeedStop::Background | SeedStop::Waiting))
+}
+
+fn stop_of(d: &Download) -> Option<SeedStop> {
+    d.torrent.as_ref().and_then(|t| t.seed_stop)
+}
+
+/// Why a torrent couldn't go on sharing.
+enum NotSharing {
+    Stop(SeedStop),
+    Fail(ErrorKind, String),
+}
+
+fn broken(e: impl std::fmt::Display) -> NotSharing {
+    NotSharing::Fail(ErrorKind::Torrent, e.to_string())
+}
+
+impl Inner {
+    /// Why this finished torrent shouldn't be shared now; `None` shares it. One that was `agreed` to isn't asked about
+    /// again.
+    fn share_stop(&self, d: &Download, agreed: bool) -> Option<SeedStop> {
+        let settings = self.settings();
+        let spec = d.torrent.as_ref()?;
+        let counters = self.torrent.seed_counters(d.id).unwrap_or_else(|| {
+            let kept = self.db.torrents().state(d.id).ok().flatten();
+            kept.map_or_default(|(_, counters)| counters)
+        });
+        let facts = ShareFacts {
+            uploaded: counters.uploaded,
+            downloaded: d.downloaded_bytes,
+            size: d.total_bytes.unwrap_or(0),
+            seeding_ms: counters.seeding_ms,
+            idle_ms: counters.idle_ms,
+            other_seeds: None,
+            private: spec.private,
+        };
+        let policy = SharePolicy {
+            after: if agreed {
+                ShareAfter::Always
+            } else {
+                settings.torrent_share_after
+            },
+            consented: None,
+            metered: !self.network.borrow().unmetered,
+            metered_seed: settings.torrent_seed_metered,
+            background_ok: settings.torrent_seed_in_background || !self.platform.in_background(),
+            global: settings.torrent_share_limits,
+            at_startup: false,
+            auto_resume: settings.auto_resume,
+        };
+        let choice = if spec.force_start {
+            ShareChoice::Unlimited
+        } else {
+            spec.share
+        };
+        seed_decision(&facts, &policy, &choice).or_else(|| self.torrent_gate().is_err().then_some(SeedStop::Waiting))
+    }
+
+    fn room_to_seed(&self, force: bool) -> bool {
+        let settings = self.settings();
+        let running = |d: &Download| d.torrent.is_some() && d.status.is_running();
+        let counts = TorrentCounts {
+            downloading: self.repo.ids_where(running).len(),
+            seeding: lock(&self.torrent.seeding).len(),
+            checking: 0,
+        };
+        let caps = TorrentCaps {
+            max_downloads: 0,
+            max_seeds: usize::from(settings.torrent_max_seeds),
+            max_active: usize::from(settings.torrent_max_active),
+        };
+        may_start_seeding(&counts, &caps, force)
+    }
+
+    /// What a torrent that just finished does next; it is still running in the engine.
+    pub(crate) fn share_or_stop(self: &Arc<Self>, id: DownloadId, key: HashKey) {
+        let Some(d) = self.repo.get(id) else { return };
+        let stop = self
+            .share_stop(&d, false)
+            .or_else(|| (!self.room_to_seed(false)).then_some(SeedStop::Waiting));
+        if let Some(stop) = stop {
+            self.torrent_engine().pause_now(key);
+            self.note_seed_stop(id, Some(stop));
+            if matches!(stop, SeedStop::Limit(_)) {
+                self.after_limit(&d);
+            }
+        } else {
+            self.mark_seeding(id, key);
+        }
+        self.watch_seeds();
+    }
+
+    fn note_seed_stop(&self, id: DownloadId, stop: Option<SeedStop>) {
+        self.repo.update(id, |d| {
+            if d.status == Status::Seeding {
+                d.status = Status::Completed;
+            }
+            if let Some(t) = d.torrent.as_mut() {
+                t.seed_stop = stop;
+            }
+        });
+    }
+
+    /// `false` when it was already sharing.
+    fn mark_seeding(self: &Arc<Self>, id: DownloadId, key: HashKey) -> bool {
+        let lease = self.torrent_engine().lease(LeaseKind::Torrent(key));
+        {
+            let mut seeding = lock(&self.torrent.seeding);
+            if seeding.contains_key(&id) {
+                return false;
+            }
+            let seeder = Seeder {
+                key,
+                at: Instant::now(),
+                lost: 0,
+                _lease: lease,
+            };
+            seeding.insert(id, seeder);
+        }
+        self.repo.update(id, |d| {
+            d.status = Status::Seeding;
+            d.failure = None;
+            if let Some(t) = d.torrent.as_mut() {
+                t.seed_stop = None;
+            }
+        });
+        true
+    }
+
+    /// Shares a finished torrent that isn't running in the engine.
+    fn start_seeding(self: &Arc<Self>, id: DownloadId) {
+        let key = self
+            .repo
+            .with(id, |d| d.torrent.as_ref().and_then(|t| t.hash).and_then(|h| h.v1));
+        if let Some(Some(key)) = key
+            && self.mark_seeding(id, key)
+        {
+            self.join_in_background(id, key);
+        }
+    }
+
+    fn join_in_background(self: &Arc<Self>, id: DownloadId, key: HashKey) {
+        let inner = Arc::clone(self);
+        tokio::spawn(async move {
+            match inner.join_as_seed(id, key).await {
+                Ok(()) if lock(&inner.torrent.seeding).contains_key(&id) => {}
+                // Stopped while it was joining.
+                Ok(()) => inner.torrent_engine().pause_now(key),
+                Err(NotSharing::Stop(stop)) => inner.stop_seeding(id, stop),
+                Err(NotSharing::Fail(kind, message)) => inner.fail_seeding(id, kind, message),
+            }
+        });
+    }
+
+    async fn join_as_seed(self: &Arc<Self>, id: DownloadId, key: HashKey) -> Result<(), NotSharing> {
+        let d = self.repo.get(id).ok_or_else(|| broken("gone"))?;
+        let spec = d.torrent.clone().unwrap_or_default();
+        let hex = spec.hash.map_or_else(String::new, |h| h.key());
+        let bytes = self
+            .known_torrent(&hex)
+            .ok_or_else(|| broken("the torrent file is gone"))?;
+        let meta = saganak_torrent::meta::read(&bytes, &ReadLimits::default()).map_err(broken)?;
+        let (stored, counters) = self.db.torrents().state(id).ok().flatten().unwrap_or_default();
+        let paths = layout::paths(&meta, &spec, &stored.renamed);
+        let wanted = wanted_files(&meta, &stored.priorities);
+        let backend = self.storage.torrent_backend(&d.storage).map_err(broken)?;
+        let expected: Vec<(u32, u64)> = wanted
+            .iter()
+            .map(|i| (*i, meta.files.get(*i as usize).map_or(0, |f| f.size)))
+            .collect();
+        let finished_at = d.finished_at.unwrap_or(i64::MAX - 2000);
+        let (seen_by, looked) = (Arc::clone(&backend), paths.clone());
+        let intact = tokio::task::spawn_blocking(move || {
+            let seen: Vec<_> = expected
+                .iter()
+                .map(|(i, _)| (*i, look(&*seen_by, looked.get(*i as usize).and_then(Option::as_ref))))
+                .collect();
+            files_intact(&expected, &seen, finished_at)
+        })
+        .await
+        .map_err(broken)?;
+        match intact {
+            Intact::Yes => {}
+            Intact::Missing(files) => {
+                let message = format!("{} files are missing", files.len());
+                return Err(NotSharing::Fail(ErrorKind::MissingFiles, message));
+            }
+            Intact::Changed(_) => return Err(NotSharing::Stop(SeedStop::FilesChanged)),
+        }
+        let engine = self.torrent_engine().clone();
+        if engine.call(|r| Command::Resume(key, r)).await.is_ok() {
+            return Ok(());
+        }
+        let files = self.torrent.files_of(id).unwrap_or_else(|| {
+            let files = Arc::new(Mutex::new(stored));
+            self.torrent.bind(id, key, Arc::clone(&files), counters);
+            files
+        });
+        let relayed = self.relayed_bytes(&d, key, &bytes, &meta, &spec).await;
+        let placing = Placing {
+            backend,
+            paths,
+            wanted,
+            files,
+        };
+        let add = self.add_spec(&d, &spec, key, relayed, placing);
+        engine
+            .call(|reply| Command::Add(Box::new(add), reply))
+            .await
+            .map_err(broken)
+    }
+
+    pub(crate) fn stop_seeding(self: &Arc<Self>, id: DownloadId, why: SeedStop) {
+        let Some(seeder) = lock(&self.torrent.seeding).remove(&id) else {
+            return;
+        };
+        self.torrent_engine().pause_now(seeder.key);
+        self.repo.update(id, |d| {
+            if let Some(t) = d.torrent.as_mut() {
+                t.force_start = false;
+            }
+        });
+        self.note_seed_stop(id, Some(why));
+        self.flush_torrent_counters();
+        if let Some(relay) = self.torrent.relay.get().cloned() {
+            tokio::spawn(async move { relay.announce_stopped(seeder.key, STOPPED_ANNOUNCE).await });
+        }
+    }
+
+    fn fail_seeding(&self, id: DownloadId, kind: ErrorKind, message: String) {
+        if let Some(seeder) = lock(&self.torrent.seeding).remove(&id)
+            && let Some(engine) = self.torrent.engine()
+        {
+            engine.pause_now(seeder.key);
+        }
+        self.repo.update(id, |d| {
+            d.status = Status::Failed;
+            d.failure = Some(Failure {
+                kind,
+                message: Some(message),
+            });
+        });
+    }
+
+    fn after_limit(self: &Arc<Self>, d: &Download) {
+        let choice = d.torrent.as_ref().map_or_default(|t| t.share);
+        let global = self.settings().torrent_share_limits;
+        let mode = match effective_limits(&choice, &global).map(|l| l.action) {
+            Some(LimitAction::Remove) => DeleteMode::Record,
+            Some(LimitAction::RemoveWithFiles) => DeleteMode::RecordAndFiles,
+            Some(LimitAction::StopSeeding | LimitAction::SuperSeed) | None => return,
+        };
+        let service = DownloadService {
+            inner: Arc::clone(self),
+        };
+        let id = d.id;
+        tokio::spawn(async move { service.delete(&[id], mode).await });
+    }
+
+    /// Counts sharing time, ends sharing that is over and starts what may share again.
+    pub(crate) fn seed_tick(self: &Arc<Self>) {
+        let now = Instant::now();
+        let snapshots = self.torrent.engine().map(|e| Arc::clone(&e.snapshots().borrow()));
+        let mut live = Vec::new();
+        let mut lost = Vec::new();
+        for (id, seeder) in lock(&self.torrent.seeding).iter_mut() {
+            let delta = now
+                .duration_since(std::mem::replace(&mut seeder.at, now))
+                .min(LONGEST_TICK);
+            match snapshots.as_ref().and_then(|s| s.get(&seeder.key)).map(|s| &s.state) {
+                Some(EngineTorrentState::Error(e)) => live.push((*id, Duration::ZERO, Some(e.clone()))),
+                Some(state) => {
+                    seeder.lost = 0;
+                    let counted = if *state == EngineTorrentState::Live {
+                        delta
+                    } else {
+                        Duration::ZERO
+                    };
+                    live.push((*id, counted, None));
+                }
+                None => {
+                    seeder.lost += 1;
+                    if seeder.lost >= LOST_AFTER {
+                        seeder.lost = 0;
+                        lost.push((*id, seeder.key));
+                    }
+                }
+            }
+        }
+        for (id, counted, error) in live {
+            if let Some(message) = error {
+                self.fail_seeding(id, ErrorKind::Torrent, message);
+                continue;
+            }
+            self.torrent.count_seeding(id, counted);
+            let Some(d) = self.repo.get(id) else { continue };
+            if let Some(stop) = self.share_stop(&d, true) {
+                self.stop_seeding(id, stop);
+                if matches!(stop, SeedStop::Limit(_)) {
+                    self.after_limit(&d);
+                }
+            }
+        }
+        for (id, key) in lost {
+            self.join_in_background(id, key);
+        }
+        self.start_waiting_seeds();
+    }
+
+    fn start_waiting_seeds(self: &Arc<Self>) {
+        let mut waiting: Vec<Download> = self
+            .repo
+            .all()
+            .into_iter()
+            .filter(|d| d.status == Status::Completed && waits(stop_of(d)))
+            .collect();
+        waiting.sort_unstable_by_key(|d| (d.queue_pos.unwrap_or(0), d.finished_at, d.id));
+        for d in waiting {
+            match self.share_stop(&d, true) {
+                None if self.room_to_seed(false) => self.start_seeding(d.id),
+                stop if stop.is_some() && stop != stop_of(&d) => self.note_seed_stop(d.id, stop),
+                _ => {}
+            }
+        }
+    }
+
+    /// Ends sharing on the user's word; `false` when it isn't sharing.
+    pub(crate) fn pause_seeding(self: &Arc<Self>, id: DownloadId, why: SeedStop) -> bool {
+        let sharing = lock(&self.torrent.seeding).contains_key(&id);
+        if sharing {
+            self.stop_seeding(id, why);
+        }
+        sharing
+    }
+
+    pub(crate) fn pause_all_seeding(self: &Arc<Self>) {
+        let ids: Vec<DownloadId> = lock(&self.torrent.seeding).keys().copied().collect();
+        for id in ids {
+            self.stop_seeding(id, SeedStop::PauseAll);
+        }
+    }
+
+    /// Shares a finished torrent because the user said so, past a limit it already reached. `false` when it isn't one.
+    pub(crate) fn resume_seeding(self: &Arc<Self>, d: &Download) -> bool {
+        let Some(stop) = stop_of(d).filter(|_| d.status == Status::Completed) else {
+            return false;
+        };
+        if matches!(stop, SeedStop::Limit(_)) {
+            self.repo.update(d.id, |d| {
+                if let Some(t) = d.torrent.as_mut() {
+                    t.force_start = true;
+                }
+            });
+        }
+        let Some(d) = self.repo.get(d.id) else { return true };
+        match self.share_stop(&d, true) {
+            None if self.room_to_seed(false) => self.start_seeding(d.id),
+            None => self.note_seed_stop(d.id, Some(SeedStop::Waiting)),
+            Some(stop) => self.note_seed_stop(d.id, Some(stop)),
+        }
+        self.watch_seeds();
+        true
+    }
+
+    pub(crate) fn resume_all_seeding(self: &Arc<Self>) {
+        for d in self.repo.all() {
+            if stop_of(&d) == Some(SeedStop::PauseAll) {
+                self.resume_seeding(&d);
+            }
+        }
+    }
+
+    /// Torrents that were sharing when the app closed go on, unless nothing is to start by itself.
+    pub(crate) fn resume_seeds_at_start(self: &Arc<Self>) {
+        let resume = self.settings().auto_resume;
+        for id in self.repo.ids_where(|d| d.status == Status::Seeding) {
+            let stop = if resume { SeedStop::Waiting } else { SeedStop::User };
+            self.note_seed_stop(id, Some(stop));
+        }
+        if self.repo.any(|d| d.status == Status::Completed && waits(stop_of(d))) {
+            self.watch_seeds();
+        }
+    }
+
+    /// Starts the seeding timer once there is something for it to do.
+    fn watch_seeds(self: &Arc<Self>) {
+        if self.torrent.seed_timer.swap(true, std::sync::atomic::Ordering::AcqRel) {
+            return;
+        }
+        let inner: Weak<Self> = Arc::downgrade(self);
+        tokio::spawn(async move {
+            let mut timer = tokio::time::interval(TICK);
+            timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            loop {
+                timer.tick().await;
+                let Some(inner) = inner.upgrade() else { break };
+                inner.seed_tick();
+            }
+        });
+    }
+}
+
+fn look(backend: &dyn FileBackend, path: Option<&saganak_domain::torrent::RelPath>) -> Option<(u64, i64)> {
+    backend.len_and_modified(path?).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_files_left_as_they_were_are_shared() {
+        let expected = [(0, 10), (2, 20)];
+        let ok = |i, len, modified| (i, Some((len, modified)));
+        let table = [
+            ([ok(0, 10, 900), ok(2, 20, 3000)], Intact::Yes),
+            ([ok(0, 10, 900), ok(2, 20, 3001)], Intact::Changed(vec![2])),
+            ([ok(0, 11, 900), ok(2, 20, 900)], Intact::Changed(vec![0])),
+            ([(0, None), ok(2, 21, 900)], Intact::Missing(vec![0])),
+        ];
+        for (seen, want) in table {
+            assert_eq!(files_intact(&expected, &seen, 1000), want, "{seen:?}");
+        }
+    }
+}

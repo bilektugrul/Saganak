@@ -16,7 +16,7 @@ mod tracker;
 pub use child::{is_child, run_child};
 pub use content::{Content, NAME, file_bytes, hex, layout, make_content};
 pub use faults::{CountingResolver, Quota, SlowFile, disk_full, mapped_address_tracker, redirecting_tracker};
-pub use seeder::{Seeder, SeederOptions, local_session};
+pub use seeder::{Seeder, SeederOptions, leech, local_session};
 pub use socks::{Socks5, socks5};
 pub use tracker::{Announce, Tracker};
 

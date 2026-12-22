@@ -12,6 +12,7 @@ pub mod machine;
 mod network;
 mod pump;
 pub(crate) mod run;
+mod seeding;
 mod source;
 mod traffic;
 

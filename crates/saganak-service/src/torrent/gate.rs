@@ -129,6 +129,7 @@ impl Inner {
 
     /// After a settings change: running torrents behind a closed gate stop at once; waiting ones go on if it opened.
     pub(crate) fn recheck_torrent_gate(self: &Arc<Self>) {
+        self.seed_tick();
         let gate = self.torrent_gate();
         let mut released = false;
         for d in self.repo.all().into_iter().filter(|d| d.torrent.is_some()) {

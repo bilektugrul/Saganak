@@ -97,6 +97,7 @@ impl Inner {
         let Some(hash) = d.torrent.as_ref().and_then(|t| t.hash) else {
             return Vec::new();
         };
+        lock(&self.torrent.seeding).remove(&d.id);
         let key = hash.key();
         let removed = match (hash.v1, self.torrent.engine()) {
             (Some(k), Some(engine)) => tokio::time::timeout(REMOVE_WAIT, engine.call(|r| Command::Remove(k, r)))

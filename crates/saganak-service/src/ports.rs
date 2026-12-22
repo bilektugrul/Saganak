@@ -233,6 +233,11 @@ pub trait Platform: Send + Sync {
         true
     }
 
+    /// The app isn't visible and the system may stop it, as on phones.
+    fn in_background(&self) -> bool {
+        false
+    }
+
     /// Wakes the service at `at` (epoch ms) for a scheduled download even if the process is gone; in-process timers
     /// cover the rest.
     fn schedule(&self, _id: DownloadId, _at: i64) {}

@@ -4,7 +4,7 @@ use crate::agents::{ANDROID_USER_AGENT, WINDOWS_USER_AGENT};
 use crate::download::StorageKind;
 use crate::network::NetworkRule;
 use crate::site_rules::SiteRule;
-use crate::torrent::{ContentLayout, MergeTrackers, PeerProtocol};
+use crate::torrent::{ContentLayout, MergeTrackers, PeerProtocol, ShareAfter, ShareLimits};
 
 text_enum! {
     #[derive(Default)]
@@ -403,6 +403,19 @@ pub struct Settings {
     pub torrent_port: u16,
     pub torrent_upnp: bool,
     pub torrent_max_peers_per_torrent: u16,
+    #[serde(deserialize_with = "crate::lenient::or_default")]
+    pub torrent_share_after: ShareAfter,
+    pub torrent_share_limits: ShareLimits,
+    /// Share on metered connections too.
+    pub torrent_seed_metered: bool,
+    /// Share while the app isn't visible; phones only.
+    pub torrent_seed_in_background: bool,
+    /// Torrents shared at once; 0 for no limit.
+    pub torrent_max_seeds: u8,
+    /// Torrents downloading and shared at once; 0 for no limit.
+    pub torrent_max_active: u8,
+    /// Read every piece again once a torrent finishes.
+    pub torrent_recheck_on_finish: bool,
 }
 
 impl Default for Settings {
@@ -517,6 +530,17 @@ impl Default for Settings {
             torrent_port: 0,
             torrent_upnp: true,
             torrent_max_peers_per_torrent: 100,
+            torrent_share_after: ShareAfter::Ask,
+            torrent_share_limits: ShareLimits {
+                ratio_percent: Some(100),
+                seeding_minutes: Some(24 * 60),
+                ..ShareLimits::default()
+            },
+            torrent_seed_metered: false,
+            torrent_seed_in_background: false,
+            torrent_max_seeds: 5,
+            torrent_max_active: 8,
+            torrent_recheck_on_finish: false,
         }
     }
 }

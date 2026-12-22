@@ -1,0 +1,236 @@
+#![cfg(feature = "torrent")]
+#![allow(clippy::unwrap_used)]
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Duration;
+
+use saganak_domain::download::{Download, DownloadId, Status, StorageKind, StorageTarget};
+use saganak_domain::network::{NetType, NetworkState};
+use saganak_domain::settings::Settings;
+use saganak_domain::torrent::{
+    ContentLayout, LimitAction, LimitHit, SeedStop, ShareAfter, ShareLimits, StopCondition, TorrentOrigin,
+};
+use saganak_service::torrent::{AddTorrent, TorrentSource};
+use saganak_service::{DownloadService, NoNotifier, PathStorage, Platform, ServiceConfig};
+use saganak_store::Database;
+use saganak_testkit::swarm::{Swarm, leech};
+use tokio::sync::watch;
+
+struct TestPlatform(PathBuf);
+
+impl Platform for TestPlatform {
+    fn ffmpeg(&self) -> Option<PathBuf> {
+        None
+    }
+
+    fn cache_dir(&self) -> PathBuf {
+        self.0.clone()
+    }
+
+    fn name(&self) -> &'static str {
+        "Windows"
+    }
+
+    fn loopback_torrents(&self) -> bool {
+        true
+    }
+}
+
+struct App {
+    service: DownloadService,
+    network: watch::Sender<NetworkState>,
+}
+
+fn start(dir: &Path, change: impl FnOnce(&mut Settings)) -> App {
+    let db = Arc::new(Database::open(dir.join("saganak.db")).unwrap());
+    let mut s = Settings {
+        torrent_dht: false,
+        torrent_lan_peers: true,
+        torrent_share_after: ShareAfter::Always,
+        ..Settings::default()
+    };
+    change(&mut s);
+    db.values().save_settings(&s).unwrap();
+    let (network, rx) = watch::channel(NetworkState {
+        connected: true,
+        unmetered: true,
+        kind: Some(NetType::Wired),
+    });
+    let service = DownloadService::start(ServiceConfig {
+        db,
+        storage: Arc::new(PathStorage::new(dir.join("out"))),
+        notifier: Arc::new(NoNotifier),
+        platform: Arc::new(TestPlatform(dir.join("data"))),
+        network: rx,
+        language: "en".into(),
+    })
+    .unwrap();
+    App { service, network }
+}
+
+async fn finish(app: &App, swarm: &Swarm, out: &Path) -> DownloadId {
+    let item = AddTorrent {
+        source: TorrentSource::File(swarm.content.torrent.clone()),
+        priorities: Vec::new(),
+        renamed: std::collections::BTreeMap::default(),
+        root_name: None,
+        layout: ContentLayout::Subfolder,
+        storage: StorageTarget {
+            kind: StorageKind::Path,
+            dir_ref: Some(out.to_string_lossy().into_owned()),
+            ..StorageTarget::default()
+        },
+        queue: None,
+        start: true,
+        top_of_queue: false,
+        use_existing: false,
+        create_folder: true,
+        scheduled_at: None,
+        origin: TorrentOrigin::File,
+        stop_after: StopCondition::Nothing,
+    };
+    let id = app.service.add_torrent(item).await.unwrap().id;
+    // A limit reached at once may already have removed it.
+    let finished = async {
+        while app.service.download(id).is_some_and(|d| d.finished_at.is_none()) {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(30), finished).await.unwrap();
+    id
+}
+
+async fn wait_for(app: &App, id: DownloadId, what: &str, done: impl Fn(&Download) -> bool) -> Download {
+    for _ in 0..600 {
+        let d = app.service.download(id).unwrap();
+        if done(&d) {
+            return d;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("waited for {what}: {:?}", app.service.download(id));
+}
+
+fn stop(d: &Download) -> Option<SeedStop> {
+    d.torrent.as_ref().unwrap().seed_stop
+}
+
+fn stopped(d: &Download, why: SeedStop) -> bool {
+    d.status == Status::Completed && stop(d) == Some(why)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_finished_torrent_is_shared_until_its_ratio() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = start(dir.path(), |_| {});
+    let swarm = Swarm::new(&[("a.bin", 400_000)], 1).await;
+    let id = finish(&app, &swarm, &dir.path().join("t")).await;
+    wait_for(&app, id, "sharing", |d| d.status == Status::Seeding).await;
+    swarm.seeders[0].session.stop().await;
+    let taken = leech(&swarm.content, Duration::from_secs(20)).await;
+    assert_eq!(taken, 400_000, "another peer got everything from us");
+    wait_for(&app, id, "ratio reached", |d| {
+        stopped(d, SeedStop::Limit(LimitHit::Ratio))
+    })
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn nothing_is_shared_before_the_user_agreed() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = start(dir.path(), |s| s.torrent_share_after = ShareAfter::Ask);
+    let swarm = Swarm::new(&[("a.bin", 200_000)], 1).await;
+    let id = finish(&app, &swarm, &dir.path().join("t")).await;
+    wait_for(&app, id, "asks", |d| stopped(d, SeedStop::AwaitingConsent)).await;
+    swarm.seeders[0].session.stop().await;
+    assert_eq!(leech(&swarm.content, Duration::from_secs(8)).await, 0);
+    app.service.resume(&[id]);
+    wait_for(&app, id, "shared on request", |d| d.status == Status::Seeding).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn sharing_pauses_and_goes_on() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = start(dir.path(), |_| {});
+    let swarm = Swarm::new(&[("a.bin", 100_000)], 1).await;
+    let id = finish(&app, &swarm, &dir.path().join("t")).await;
+    let seeding = |d: &Download| d.status == Status::Seeding && stop(d).is_none();
+    wait_for(&app, id, "sharing", seeding).await;
+
+    app.service.pause(&[id]);
+    assert!(stopped(&app.service.download(id).unwrap(), SeedStop::User));
+    app.service.resume_all();
+    assert!(
+        stopped(&app.service.download(id).unwrap(), SeedStop::User),
+        "the user stopped it"
+    );
+    app.service.resume(&[id]);
+    wait_for(&app, id, "resumed", seeding).await;
+
+    app.service.pause_all(false);
+    assert!(stopped(&app.service.download(id).unwrap(), SeedStop::PauseAll));
+    app.service.resume_all();
+    wait_for(&app, id, "all resumed", seeding).await;
+
+    app.network.send_modify(|n| n.unmetered = false);
+    wait_for(&app, id, "metered", |d| stopped(d, SeedStop::Metered)).await;
+    app.network.send_modify(|n| n.unmetered = true);
+    wait_for(&app, id, "unmetered again", seeding).await;
+    app.service
+        .delete(&[id], saganak_domain::settings::DeleteMode::Record)
+        .await;
+    assert!(app.service.download(id).is_none());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn after_a_restart_only_untouched_files_are_shared() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("t");
+    let swarm = Swarm::new(&[("a.bin", 100_000)], 1).await;
+    let id = {
+        let app = start(dir.path(), |_| {});
+        let id = finish(&app, &swarm, &out).await;
+        wait_for(&app, id, "sharing", |d| d.status == Status::Seeding).await;
+        app.service.shutdown().await;
+        id
+    };
+    let app = start(dir.path(), |_| {});
+    wait_for(&app, id, "sharing again", |d| d.status == Status::Seeding).await;
+    app.service.shutdown().await;
+    drop(app);
+
+    tokio::time::sleep(Duration::from_millis(2500)).await;
+    let file = out.join("content/a.bin");
+    std::fs::write(&file, vec![1; 100_000]).unwrap();
+    let app = start(dir.path(), |_| {});
+    wait_for(&app, id, "changed", |d| stopped(d, SeedStop::FilesChanged)).await;
+    std::fs::remove_file(&file).unwrap();
+    app.service.resume(&[id]);
+    let d = wait_for(&app, id, "missing", |d| d.status == Status::Failed).await;
+    let kind = d.failure.unwrap().kind;
+    assert_eq!(kind, saganak_domain::download::ErrorKind::MissingFiles);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_reached_limit_can_remove_the_torrent_with_its_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("t");
+    let app = start(dir.path(), |s| {
+        s.torrent_recheck_on_finish = true;
+        s.torrent_share_limits = ShareLimits {
+            inactive_minutes: Some(0),
+            action: LimitAction::RemoveWithFiles,
+            ..ShareLimits::default()
+        };
+    });
+    let swarm = Swarm::new(&[("a.bin", 100_000)], 1).await;
+    let id = finish(&app, &swarm, &out).await;
+    let file = out.join("content/a.bin");
+    let gone = async {
+        while app.service.download(id).is_some() || file.exists() {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(20), gone).await.unwrap();
+}

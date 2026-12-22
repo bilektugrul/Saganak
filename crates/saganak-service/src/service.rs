@@ -252,7 +252,10 @@ impl DownloadService {
             log,
         });
         #[cfg(feature = "torrent")]
-        inner.reconcile_torrents_at_start();
+        {
+            inner.reconcile_torrents_at_start();
+            inner.resume_seeds_at_start();
+        }
         let resume = inner.settings().auto_resume;
         for id in inner.repo.ids_where(|d| d.status.is_running()) {
             inner
@@ -528,6 +531,10 @@ impl DownloadService {
                 }
                 continue;
             }
+            #[cfg(feature = "torrent")]
+            if inner.pause_seeding(id, saganak_domain::torrent::SeedStop::User) {
+                continue;
+            }
             let Some(d) = inner.repo.get(id) else { continue };
             if d.status.is_pending() {
                 inner.cancel_schedule(id);
@@ -547,6 +554,8 @@ impl DownloadService {
 
     /// `skip_not_resumable`: downloads that couldn't continue aren't stopped from places that can't ask first.
     pub fn pause_all(&self, skip_not_resumable: bool) {
+        #[cfg(feature = "torrent")]
+        self.inner.pause_all_seeding();
         let ids: Vec<DownloadId> = self
             .inner
             .repo
@@ -568,6 +577,10 @@ impl DownloadService {
                 continue;
             }
             let Some(d) = inner.repo.get(id) else { continue };
+            #[cfg(feature = "torrent")]
+            if inner.resume_seeding(&d) {
+                continue;
+            }
             if !d.status.can_resume() && d.status != Status::Scheduled {
                 continue;
             }
@@ -596,6 +609,8 @@ impl DownloadService {
     }
 
     pub fn resume_all(&self) {
+        #[cfg(feature = "torrent")]
+        self.inner.resume_all_seeding();
         let ids: Vec<DownloadId> = self
             .inner
             .repo

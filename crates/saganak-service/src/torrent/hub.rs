@@ -31,9 +31,25 @@ struct Counters {
     latest: SeedCounters,
     /// Uploaded in this engine session as last seen.
     session: u64,
+    /// The upload total when sharing time was last counted.
+    counted_at: u64,
 }
 
 impl Counters {
+    fn seeding(&mut self, ms: u64) {
+        self.base.seeding_ms += ms;
+        if self.latest.uploaded > self.counted_at {
+            self.base.idle_ms = 0;
+        } else {
+            self.base.idle_ms += ms;
+        }
+        self.counted_at = self.latest.uploaded;
+        self.latest = SeedCounters {
+            uploaded: self.latest.uploaded,
+            ..self.base
+        };
+    }
+
     /// The engine counts from zero again when a torrent is added back, so what it had counted joins the base.
     fn uploaded(&mut self, session: u64) {
         if session < self.session {
@@ -62,6 +78,8 @@ pub(crate) struct TorrentHub {
     pub relay: tokio::sync::OnceCell<Arc<saganak_torrent::relay::Relay>>,
     pub pause_after_check: Mutex<std::collections::HashSet<HashKey>>,
     pub proxy_noted: std::sync::atomic::AtomicBool,
+    pub seeding: Mutex<BTreeMap<DownloadId, super::seeding::Seeder>>,
+    pub seed_timer: std::sync::atomic::AtomicBool,
 }
 
 impl TorrentHub {
@@ -81,6 +99,8 @@ impl TorrentHub {
             relay: tokio::sync::OnceCell::new(),
             pause_after_check: Mutex::default(),
             proxy_noted: std::sync::atomic::AtomicBool::new(false),
+            seeding: Mutex::default(),
+            seed_timer: std::sync::atomic::AtomicBool::new(false),
         }
     }
 
@@ -94,6 +114,7 @@ impl TorrentHub {
                 base: counters,
                 latest: counters,
                 session: 0,
+                counted_at: counters.uploaded,
             },
         );
     }
@@ -147,6 +168,20 @@ impl TorrentHub {
             changed || map.len() != before
         });
         progress
+    }
+
+    pub fn files_of(&self, id: DownloadId) -> Option<Arc<Mutex<TorrentFiles>>> {
+        lock(&self.files).get(&id).cloned()
+    }
+
+    pub fn seed_counters(&self, id: DownloadId) -> Option<SeedCounters> {
+        lock(&self.counters).get(&id).map(|c| c.latest)
+    }
+
+    pub fn count_seeding(&self, id: DownloadId, time: Duration) {
+        if let Some(c) = lock(&self.counters).get_mut(&id) {
+            c.seeding(u64::try_from(time.as_millis()).unwrap_or(u64::MAX));
+        }
     }
 
     pub fn counters_to_save(&self) -> Vec<(DownloadId, SeedCounters)> {
@@ -378,5 +413,18 @@ mod tests {
             c.uploaded(session);
             assert_eq!(c.latest.uploaded, total, "{session}");
         }
+    }
+
+    #[test]
+    fn idle_time_starts_over_with_every_upload() {
+        let mut c = Counters::default();
+        c.seeding(5000);
+        c.seeding(5000);
+        assert_eq!((c.latest.seeding_ms, c.latest.idle_ms), (10_000, 10_000));
+        c.uploaded(10);
+        c.seeding(5000);
+        assert_eq!((c.latest.seeding_ms, c.latest.idle_ms), (15_000, 0));
+        c.seeding(2000);
+        assert_eq!((c.latest.uploaded, c.latest.idle_ms), (10, 2000));
     }
 }
