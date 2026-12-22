@@ -94,6 +94,14 @@ impl Waiting {
     }
 }
 
+/// How a torrent comes back into the session.
+#[derive(Clone, Copy)]
+pub(crate) struct Return {
+    /// Off, every piece is read again.
+    pub trust_resume_data: bool,
+    pub paused: bool,
+}
+
 impl Actor {
     pub(crate) fn change(&mut self, key: HashKey, changes: Vec<Change>, reply: Reply<Applied>) {
         let Some(known) = self.torrents.get_mut(&key) else {
@@ -161,14 +169,24 @@ impl Actor {
 
     /// Takes the torrent out of the session and adds it back with its current terms, running.
     pub(crate) async fn readd(&mut self, key: HashKey) -> Result<(), TorrentError> {
-        let result = self.leave_and_return(key).await;
+        let how = Return {
+            trust_resume_data: true,
+            paused: false,
+        };
+        self.come_back(key, how).await
+    }
+
+    pub(crate) async fn come_back(&mut self, key: HashKey, how: Return) -> Result<(), TorrentError> {
+        let result = self.leave_and_return(key, how).await;
+        let tick = self.tick;
         let Some(known) = self.torrents.get_mut(&key) else {
             return result;
         };
         known.waiting.changed = false;
         known.waiting.due = None;
-        known.paused_at = None;
-        known.settling = Some(Instant::now() + SETTLES);
+        known.paused_at = how.paused.then_some(tick);
+        known.settling = how.trust_resume_data.then(|| Instant::now() + SETTLES);
+        known.pieces_done = u64::MAX;
         known.failed = result.as_ref().err().map(ToString::to_string);
         if let Some(why) = &known.failed {
             for reply in known.waiting.replies.drain(..) {
@@ -178,7 +196,7 @@ impl Actor {
         result
     }
 
-    async fn leave_and_return(&self, key: HashKey) -> Result<(), TorrentError> {
+    async fn leave_and_return(&self, key: HashKey, how: Return) -> Result<(), TorrentError> {
         let (session, handle) = self.handle_of(key)?;
         let known = self.torrents.get(&key).ok_or(TorrentError::NotLoaded)?;
         let placement = self.registry.get(&key).ok_or(TorrentError::NotLoaded)?;
@@ -187,7 +205,11 @@ impl Actor {
             session.pause(&handle).await?;
         }
         let dir = self.config.data_dir.join("torrent").join("session");
-        let kept = crate::bitv::keep(&dir, &key)?;
+        let kept = if how.trust_resume_data {
+            crate::bitv::keep(&dir, &key)?
+        } else {
+            None
+        };
         drop(handle);
         session.delete(id(key), false).await?;
         self.registry.handles.close(&key);
@@ -195,7 +217,7 @@ impl Actor {
             // Without the resume data the files are checked again, nothing worse.
             let _ = crate::bitv::put_back(kept).await;
         }
-        self.join_session(&known.terms, &wanted, false).await?;
+        self.join_session(&known.terms, &wanted, how.paused).await?;
         Ok(())
     }
 

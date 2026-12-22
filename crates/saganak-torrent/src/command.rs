@@ -10,6 +10,7 @@ use tokio::sync::{oneshot, watch};
 
 use crate::TorrentError;
 use crate::config::EngineConfig;
+use crate::details::{PeerRow, PieceMap};
 use crate::lookup::LookupProgress;
 use crate::readd::{Applied, Change};
 use crate::snapshot::Detail;
@@ -48,6 +49,12 @@ pub enum Command {
     Release(HashKey, Reply<()>),
     /// Leaves the engine and forgets its resume data.
     Remove(HashKey, Reply<()>),
+    /// Reads every piece again.
+    Recheck(HashKey, Reply<()>),
+    /// `false` when it is paused or announced a moment ago.
+    Reannounce(HashKey, Reply<bool>),
+    Pieces(HashKey, Reply<PieceMap>),
+    Peers(HashKey, Reply<Vec<PeerRow>>),
     /// Changes limits, peers or trackers; several within two seconds are applied at once.
     Apply {
         key: HashKey,

@@ -16,6 +16,7 @@ use crate::TorrentError;
 use crate::budget::{PausedBudget, to_release};
 use crate::command::{AddSpec, Command, Reconfigured};
 use crate::config::{ConfigChange, EngineConfig, classify};
+use crate::details::PeerMarks;
 use crate::lease::{Lease, LeaseKind, Leases};
 use crate::pauses::PendingPauses;
 use crate::readd::{Terms, Waiting};
@@ -139,7 +140,7 @@ pub(crate) struct Actor {
     pub(crate) registry: Arc<StorageRegistry>,
     pub(crate) torrents: HashMap<HashKey, Known>,
     snapshots: watch::Sender<Arc<Snapshots>>,
-    tick: u64,
+    pub(crate) tick: u64,
     budget: PausedBudget,
     lookups: HashMap<u64, tokio::task::AbortHandle>,
 }
@@ -156,7 +157,9 @@ pub(crate) struct Known {
     /// Why it couldn't come back into the session.
     pub(crate) failed: Option<String>,
     detail: Detail,
-    pieces_done: u64,
+    pub(crate) pieces_done: u64,
+    pub(crate) announced_at: Option<Instant>,
+    pub(crate) peer_marks: PeerMarks,
     buckets: Option<Arc<[u8]>>,
     sizes: Arc<[u64]>,
 }
@@ -242,6 +245,20 @@ impl Actor {
                 self.snapshot(true);
                 let _ = reply.send(result);
             }
+            Command::Recheck(key, reply) => {
+                let result = self.recheck(key).await;
+                self.snapshot(true);
+                let _ = reply.send(result);
+            }
+            Command::Reannounce(key, reply) => {
+                let _ = reply.send(self.reannounce(key).await);
+            }
+            Command::Pieces(key, reply) => {
+                let _ = reply.send(self.pieces(key));
+            }
+            Command::Peers(key, reply) => {
+                let _ = reply.send(self.peers(key));
+            }
             Command::Apply { key, changes, reply } => self.change(key, changes, reply),
             Command::SetFiles { key, wanted, reply } => {
                 let _ = reply.send(self.set_files(key, wanted).await);
@@ -320,6 +337,8 @@ impl Actor {
                 failed: None,
                 detail: Detail::List,
                 pieces_done: u64::MAX,
+                announced_at: None,
+                peer_marks: PeerMarks::default(),
                 buckets: None,
                 sizes,
             },

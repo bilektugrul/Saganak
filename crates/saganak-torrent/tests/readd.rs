@@ -62,6 +62,17 @@ async fn wait(engine: &EngineHandle, key: HashKey, what: impl Fn(&TorrentSnapsho
         .expect("there")
 }
 
+async fn renamed(file: &std::path::Path) {
+    let there = async {
+        while !file.exists() {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(10), there)
+        .await
+        .expect("finished files get their name");
+}
+
 async fn apply(engine: &EngineHandle, key: HashKey, changes: Vec<Change>) -> Applied {
     engine
         .call(|reply| Command::Apply { key, changes, reply })
@@ -186,4 +197,92 @@ async fn a_paused_torrent_takes_changes_along() {
         .await;
     assert!(unknown.is_err());
     swarm.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn rechecking_fetches_only_damaged_pieces() {
+    let swarm = Swarm::new(&[("a.bin", 400_000), ("b.bin", 200_000)], 1).await;
+    let (data, root) = (tempfile::tempdir().expect("ok"), tempfile::tempdir().expect("ok"));
+    let engine = engine(data.path());
+    let _lease = engine.lease(LeaseKind::Lookup(1));
+    let key = swarm.content.info_hash;
+    let mut add = spec(&swarm, root.path());
+    add.placement.part_ext = true;
+    engine.call(|r| Command::Add(Box::new(add), r)).await.expect("added");
+    let live = |s: &TorrentSnapshot| s.finished && s.state == EngineTorrentState::Live;
+    wait(&engine, key, live).await;
+    let file = root.path().join("Pack/b.bin");
+    renamed(&file).await;
+    let map = engine.call(|r| Command::Pieces(key, r)).await.expect("pieces");
+    assert_eq!(map.have.iter().map(|b| b.count_ones()).sum::<u32>(), map.total);
+
+    engine.call(|r| Command::Pause(key, r)).await.expect("paused");
+    let mut bytes = std::fs::read(&file).expect("ok");
+    bytes[150_000] ^= 0xff;
+    std::fs::write(&file, &bytes).expect("ok");
+    engine.call(|r| Command::Recheck(key, r)).await.expect("rechecked");
+    let paused = wait(&engine, key, |s| s.state == EngineTorrentState::Paused).await;
+    assert!(!paused.finished, "it stays paused with a piece missing");
+    let missing = paused.total - paused.have;
+    assert_eq!(missing, u64::from(swarm.content.piece_length));
+
+    engine.call(|r| Command::Resume(key, r)).await.expect("resumed");
+    let done = wait(&engine, key, live).await;
+    assert_eq!(done.downloaded_session, missing, "only the damaged piece");
+    renamed(&file).await;
+    assert_eq!(std::fs::read(&file).expect("ok"), swarm.content.bytes_of(1));
+    swarm.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn announcing_again_reaches_the_tracker_once_a_minute() {
+    let swarm = Swarm::new(&[("a.bin", 100_000)], 1).await;
+    let (data, root) = (tempfile::tempdir().expect("ok"), tempfile::tempdir().expect("ok"));
+    let engine = engine(data.path());
+    let _lease = engine.lease(LeaseKind::Lookup(1));
+    let key = swarm.content.info_hash;
+    engine
+        .call(|r| Command::Add(Box::new(spec(&swarm, root.path())), r))
+        .await
+        .expect("added");
+    wait(&engine, key, |s| s.finished && s.state == EngineTorrentState::Live).await;
+    let starts = || {
+        let all = swarm.tracker.announces();
+        all.iter().filter(|a| a.event.as_deref() == Some("started")).count()
+    };
+    let before = starts();
+    assert!(engine.call(|r| Command::Reannounce(key, r)).await.expect("asked"));
+    let asked = async {
+        while starts() == before {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(10), asked)
+        .await
+        .expect("asked again");
+    assert!(!engine.call(|r| Command::Reannounce(key, r)).await.expect("too soon"));
+    engine.call(|r| Command::Pause(key, r)).await.expect("paused");
+    assert_eq!(
+        engine.call(|r| Command::Peers(key, r)).await.expect("peers"),
+        Vec::new()
+    );
+    swarm.stop().await;
+}
+
+#[test]
+fn exported_files_keep_their_hash() {
+    use saganak_testkit::swarm::make_content;
+    use saganak_torrent::meta::{ReadLimits, export, read};
+    let tracker = "http://tracker.example/secret/announce".to_owned();
+    let content = make_content(&[("a.bin", 50_000)], 16_384, std::slice::from_ref(&tracker));
+    let limits = ReadLimits::default();
+    let whole = read(&export(&content.torrent, true).expect("ok"), &limits).expect("ok");
+    assert_eq!(whole.trackers, [[tracker]]);
+    let bare = read(&export(&content.torrent, false).expect("ok"), &limits).expect("ok");
+    assert_eq!(bare.trackers, Vec::<Vec<String>>::new());
+    assert_eq!(
+        (bare.hash.v1, whole.hash.v1),
+        (Some(content.info_hash), Some(content.info_hash))
+    );
+    assert!(export(b"nope", true).is_err());
 }
