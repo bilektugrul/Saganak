@@ -65,21 +65,53 @@ pub fn language(settings: &saganak_domain::settings::Settings) -> String {
 fn ping_reply(service: &DownloadService) -> saganak_ipc::Reply {
     let accent = theme::accent(service.settings().accent) & 0x00ff_ffff;
     saganak_ipc::Reply {
-        capabilities: capabilities::get(),
+        capabilities: capabilities::for_settings(&service.settings()),
         accent: Some(format!("#{accent:06x}")),
         ..saganak_ipc::Reply::ok()
     }
 }
 
+/// The installer runs this before it removes the app, so Windows doesn't keep pointing to it.
+#[cfg(feature = "torrent")]
+const FORGET_LINKS: &str = "--forget-links";
+
+/// The links, torrent files and magnets the app was started with; a file's path is made whole, as the running copy may
+/// have another working folder.
+fn opened(text: &str) -> Vec<String> {
+    #[cfg(feature = "torrent")]
+    {
+        use adding::torrent::{Detected, source_of};
+        let (torrents, rest): (Vec<&str>, Vec<&str>) = text
+            .lines()
+            .partition(|l| matches!(source_of(l), Some(Detected::Magnet(_) | Detected::Path(_))));
+        let mut out: Vec<String> = torrents
+            .into_iter()
+            .map(|l| match source_of(l) {
+                Some(Detected::Path(p)) => std::path::absolute(&p).unwrap_or(p).to_string_lossy().into_owned(),
+                _ => l.trim().to_owned(),
+            })
+            .collect();
+        out.extend(add::links(&rest.join("\n")));
+        out
+    }
+    #[cfg(not(feature = "torrent"))]
+    add::links(text)
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let background = args.iter().any(|a| a == os::autostart::BACKGROUND_FLAG);
+    #[cfg(feature = "torrent")]
+    if args.iter().any(|a| a == FORGET_LINKS) {
+        os::associations::set(false)?;
+        return Ok(());
+    }
     let data = saganak_ipc::data_dir();
     std::fs::create_dir_all(&data)?;
     log_panics(&data);
     let links = match cli::parse(&args) {
-        None => add::links(&args.join("\n")),
-        Some(cli::Cli::Add(text)) => add::links(&text),
+        None => opened(&args.join("\n")),
+        Some(cli::Cli::Add(text)) => opened(&text),
         Some(command) => {
             run_command(command, &data);
             return Ok(());
@@ -103,6 +135,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let _ = os::firefox::register(&data);
     }
 
+    run(&data, launch, background, &rt, server, pipe)
+}
+
+/// Opens the window and stays until the app is quit.
+fn run(
+    data: &std::path::Path,
+    launch: Message,
+    background: bool,
+    rt: &tokio::runtime::Runtime,
+    server: saganak_ipc::pipe::Server,
+    pipe: String,
+) -> Result<(), Box<dyn std::error::Error>> {
     let db = Arc::new(Database::open(data.join("saganak.db"))?);
     let _ = db.import_legacy_stats(&data.join("stats.db"));
     let settings = db.values().settings()?;
@@ -122,7 +166,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         db: Arc::clone(&db),
         storage: Arc::new(PathStorage::new(download_dir).with_remover(os::trash::delete)),
         notifier: Arc::new(notifier::TrayNotifier::new(Arc::clone(&db))),
-        platform: Arc::new(platform::DesktopPlatform::new(data.clone())),
+        platform: Arc::new(platform::DesktopPlatform::new(data.to_path_buf())),
         network: network_rx,
         language: lang.clone(),
     })?;
@@ -260,5 +304,17 @@ fn run_command(command: cli::Cli, data: &std::path::Path) {
             Some(downloads) => say(&cli::table(&downloads)),
             None => say("Done."),
         },
+    }
+}
+
+#[cfg(all(test, feature = "torrent"))]
+mod tests {
+    #[test]
+    fn torrents_and_links_on_the_command_line() {
+        let got = super::opened("--background\nmagnet:?xt=urn:btih:abc\nmovie.torrent\nhttps://x.org/a.zip");
+        assert_eq!(got.len(), 3);
+        assert_eq!(got[0], "magnet:?xt=urn:btih:abc");
+        assert!(std::path::Path::new(&got[1]).is_absolute() && got[1].ends_with("movie.torrent"));
+        assert_eq!(got[2], "https://x.org/a.zip");
     }
 }

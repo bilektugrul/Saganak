@@ -1,5 +1,6 @@
 //! Sharing finished torrents: when it starts, how long it goes on and what ends it.
 
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
 
@@ -116,7 +117,8 @@ impl Inner {
             consented: self.remembered_share().map(|a| a != ShareAnswer::Never),
             metered: !self.network.borrow().unmetered,
             metered_seed: settings.torrent_seed_metered,
-            background_ok: settings.torrent_seed_in_background || !self.platform.in_background(),
+            background_ok: !self.torrent.background_lost.load(Ordering::Relaxed)
+                && (settings.torrent_seed_in_background || !self.platform.in_background()),
             global: settings.torrent_share_limits,
             at_startup: false,
             auto_resume: settings.auto_resume,
@@ -219,10 +221,24 @@ impl Inner {
         let key = self
             .repo
             .with(id, |d| d.torrent.as_ref().and_then(|t| t.hash).and_then(|h| h.v1));
-        if let Some(Some(key)) = key
-            && self.mark_seeding(id, key)
-        {
+        let Some(Some(key)) = key else { return };
+        if !self.platform.keep_alive() {
+            if self.repo.get(id).as_ref().and_then(stop_of) != Some(SeedStop::Background) {
+                self.note_seed_stop(id, Some(SeedStop::Background));
+            }
+            return;
+        }
+        if self.mark_seeding(id, key) {
             self.join_in_background(id, key);
+        }
+    }
+
+    /// The system no longer lets the app run in the background.
+    pub(crate) fn lose_background(self: &Arc<Self>) {
+        self.torrent.background_lost.store(true, Ordering::Relaxed);
+        let ids: Vec<DownloadId> = lock(&self.torrent.seeding).keys().copied().collect();
+        for id in ids {
+            self.stop_seeding(id, SeedStop::Background);
         }
     }
 
@@ -489,7 +505,7 @@ impl Inner {
 
     /// Starts the torrent timer once there is something for it to do.
     pub(super) fn watch_torrents(self: &Arc<Self>) {
-        if self.torrent.seed_timer.swap(true, std::sync::atomic::Ordering::AcqRel) {
+        if self.torrent.seed_timer.swap(true, Ordering::AcqRel) {
             return;
         }
         let inner: Weak<Self> = Arc::downgrade(self);

@@ -17,6 +17,8 @@ pub enum ServiceEvent {
     AllDone(saganak_domain::queues::WhenDone),
     /// Every finished torrent waiting for the user to say whether it is shared.
     ShareAsk(Vec<DownloadId>),
+    /// A torrent's file the user wanted opened is finished.
+    OpenFile(std::path::PathBuf),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

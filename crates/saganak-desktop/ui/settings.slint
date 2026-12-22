@@ -23,6 +23,37 @@ export struct ServerItem {
 }
 
 // Everything the settings search can find: the setting's title as the page shows it, and words people may type.
+/// Torrent settings about sharing, limits, notifications and links.
+export struct TorrentMore {
+    recheck: bool,
+    share-all: bool,
+    share-metered: bool,
+    awake: bool,
+    notify-added: bool,
+    notify-done: bool,
+    notify-errors: bool,
+    links-as-files: bool,
+    leave-magnets: bool,
+    ignore-slow: bool,
+    upload-auto: bool,
+    validate-https: bool,
+    history-len: int,
+    share-after: int,
+    share-then: int,
+    metered-upload: int,
+    max-seeds: int,
+    max-active: int,
+    slow-down: int,
+    slow-up: int,
+    slow-secs: int,
+    proxy: int,
+    share-ratio: string,
+    share-time: string,
+    share-idle: string,
+    download-limit: string,
+    upload-limit: string,
+}
+
 export struct SearchEntry {
     category: int,
     anchor: string,
@@ -220,6 +251,18 @@ export global SettingsState {
     in property <string> torrent-engine;
     /// A system proxy was found, which torrents don't use.
     in property <bool> torrent-system-proxy;
+    in property <TorrentMore> torrent-more;
+    /// The system opens .torrent files and magnet links with Sağanak.
+    in property <bool> torrent-links;
+    /// Another app was picked in Windows, which only the user can change there.
+    in property <bool> torrent-links-taken;
+    callback torrent-links-change(bool);
+    /// The Windows firewall rule for torrents: 0 not known or no Windows, 1 missing, 2 there.
+    in property <int> firewall-rule;
+    in property <bool> firewall-working;
+    callback firewall-change(bool);
+    in property <[string]> torrent-banned;
+    callback torrent-unban(string);
     callback torrent-change-dir();
     callback torrent-default-dir();
     callback torrent-random-port();
@@ -656,6 +699,23 @@ export global SettingsIndex {
         { category: Cat.torrents, anchor: "torrents-folder", reveal: "", title: @tr("Torrents" => "Torrent folder"), description: "", keywords: "torrent folder location klasör konum" },
         { category: Cat.torrents, anchor: "torrents-part", reveal: "", title: @tr("Torrents" => "Add .part to unfinished files"), description: "", keywords: "torrent part unfinished bitmemiş uzantı" },
         { category: Cat.torrents, anchor: "torrents-preallocate", reveal: "", title: @tr("Torrents" => "Preallocate space"), description: "", keywords: "torrent preallocate disk yer ayır" },
+        { category: Cat.torrents, anchor: "torrents-recent-folders", reveal: "", title: @tr("Torrents" => "Remembered folders"), description: "", keywords: "recent folders history son klasörler geçmiş hatırla" },
+        { category: Cat.torrents, anchor: "torrents-recheck", reveal: "", title: @tr("Torrents" => "Check files again when a torrent finishes"), description: "", keywords: "recheck hash finish denetle bitince" },
+        { category: Cat.torrents, anchor: "torrents-share-after", reveal: "", title: @tr("Torrents" => "After downloading, share"), description: "", keywords: "seed share ask paylaş yükle sor" },
+        { category: Cat.torrents, anchor: "torrents-share-ratio", reveal: "", title: @tr("Torrents" => "Share until this ratio"), description: "", keywords: "ratio seed limit oran sınır paylaş" },
+        { category: Cat.torrents, anchor: "torrents-share-time", reveal: "", title: @tr("Torrents" => "Share for (minutes)"), description: "", keywords: "time seed limit süre dakika paylaş" },
+        { category: Cat.torrents, anchor: "torrents-share-idle", reveal: "", title: @tr("Torrents" => "Stop when nobody takes it for (minutes)"), description: "", keywords: "inactive idle seed hareketsiz boşta paylaş" },
+        { category: Cat.torrents, anchor: "torrents-share-all", reveal: "", title: @tr("Torrents" => "Only when all limits are reached"), description: "", keywords: "limits all sınır bütün hepsi" },
+        { category: Cat.torrents, anchor: "torrents-share-then", reveal: "", title: @tr("Torrents" => "At the limit"), description: "", keywords: "limit action remove stop sınır kaldır durdur" },
+        { category: Cat.torrents, anchor: "torrents-share-metered", reveal: "", title: @tr("Torrents" => "Share on metered connections"), description: "", keywords: "metered hotspot kotalı bağlantı" },
+        { category: Cat.torrents, anchor: "torrents-metered-upload", reveal: "", title: @tr("Torrents" => "Upload on metered connections"), description: "", keywords: "metered upload kotalı yükleme hız" },
+        { category: Cat.torrents, anchor: "torrents-awake", reveal: "", title: @tr("Torrents" => "Keep the computer awake"), description: "", keywords: "sleep awake uyku uyanık" },
+        { category: Cat.torrents, anchor: "torrents-notify-added", reveal: "", title: @tr("Torrents" => "Notify when a torrent is added"), description: "", keywords: "notification bildirim added eklendi" },
+        { category: Cat.torrents, anchor: "torrents-notify-done", reveal: "", title: @tr("Torrents" => "Notify when sharing ends"), description: "", keywords: "notification bildirim seed paylaşım" },
+        { category: Cat.torrents, anchor: "torrents-notify-errors", reveal: "", title: @tr("Torrents" => "Notify about torrent problems"), description: "", keywords: "notification error bildirim hata disk" },
+        { category: Cat.torrents, anchor: "torrents-notify-errors", reveal: "", title: @tr("Torrents" => "Open .torrent files and magnet links with Sağanak"), description: "", keywords: "default app association magnet varsayılan uygulama ilişkilendir aç" },
+        { category: Cat.torrents, anchor: "torrents-links-as-files", reveal: "", title: @tr("Torrents" => "Download .torrent links as files"), description: "", keywords: "torrent link file bağlantı dosya" },
+        { category: Cat.torrents, anchor: "torrents-leave-magnets", reveal: "", title: @tr("Torrents" => "Leave magnet links to the browser"), description: "", keywords: "magnet browser extension tarayıcı eklenti" },
         { category: Cat.bittorrent, anchor: "bittorrent-dht", reveal: "", title: @tr("BitTorrent" => "Find peers through DHT"), description: "", keywords: "dht peers eş magnet torrent" },
         { category: Cat.bittorrent, anchor: "bittorrent-lsd", reveal: "", title: @tr("BitTorrent" => "Find peers on the local network"), description: "", keywords: "lsd local network yerel ağ peers eş" },
         { category: Cat.bittorrent, anchor: "bittorrent-lan", reveal: "", title: @tr("BitTorrent" => "Allow peers and trackers on the local network"), description: "", keywords: "lan local network yerel ağ tracker izleyici" },
@@ -666,7 +726,19 @@ export global SettingsIndex {
         { category: Cat.bittorrent, anchor: "bittorrent-ipv4", reveal: "", title: @tr("BitTorrent" => "IPv4 only"), description: "", keywords: "ipv4 ipv6 torrent" },
         { category: Cat.bittorrent, anchor: "bittorrent-checking", reveal: "", title: @tr("BitTorrent" => "Checked at once"), description: "", keywords: "torrent check denetim aynı anda" },
         { category: Cat.bittorrent, anchor: "bittorrent-protocol", reveal: "", title: @tr("BitTorrent" => "Protocol"), description: "", keywords: "utp µtp tcp protocol protokol torrent" },
+        { category: Cat.bittorrent, anchor: "bittorrent-max-seeds", reveal: "", title: @tr("BitTorrent" => "Shared at once"), description: "", keywords: "seed share limit paylaş aynı anda sınır" },
+        { category: Cat.bittorrent, anchor: "bittorrent-max-active", reveal: "", title: @tr("BitTorrent" => "Active at once"), description: "", keywords: "active limit etkin aynı anda sınır" },
+        { category: Cat.bittorrent, anchor: "bittorrent-ignore-slow", reveal: "", title: @tr("BitTorrent" => "Don't count slow torrents"), description: "", keywords: "slow stalled queue yavaş kuyruk" },
+        { category: Cat.bittorrent, anchor: "bittorrent-slow-down", reveal: "", title: @tr("BitTorrent" => "Slow when downloading under"), description: "", keywords: "slow threshold yavaş eşik indirme" },
+        { category: Cat.bittorrent, anchor: "bittorrent-slow-up", reveal: "", title: @tr("BitTorrent" => "Slow when uploading under"), description: "", keywords: "slow threshold yavaş eşik yükleme" },
+        { category: Cat.bittorrent, anchor: "bittorrent-slow-secs", reveal: "", title: @tr("BitTorrent" => "Slow for at least (seconds)"), description: "", keywords: "slow seconds yavaş saniye süre" },
+        { category: Cat.bittorrent, anchor: "bittorrent-download-limit", reveal: "", title: @tr("BitTorrent" => "Download limit (KB/s)"), description: "", keywords: "speed limit download hız sınır indirme" },
+        { category: Cat.bittorrent, anchor: "bittorrent-upload-auto", reveal: "", title: @tr("BitTorrent" => "Find the upload limit automatically"), description: "", keywords: "upload automatic yükleme otomatik hız" },
+        { category: Cat.bittorrent, anchor: "bittorrent-upload-limit", reveal: "", title: @tr("BitTorrent" => "Upload limit (KB/s)"), description: "", keywords: "speed limit upload hız sınır yükleme" },
+        { category: Cat.bittorrent, anchor: "bittorrent-validate-https", reveal: "", title: @tr("BitTorrent" => "Check HTTPS trackers' certificates"), description: "", keywords: "https tls certificate tracker sertifika izleyici" },
+        { category: Cat.bittorrent, anchor: "bittorrent-banned", reveal: "", title: @tr("BitTorrent" => "Banned peers"), description: "", keywords: "ban ip peers engelle eş yasak" },
         { category: Cat.connection, anchor: "connection-torrent-incoming", reveal: "", title: @tr("Connection" => "Accept incoming connections"), description: "", keywords: "torrent incoming gelen bağlantı firewall güvenlik duvarı" },
+        { category: Cat.connection, anchor: "connection-torrent-incoming", reveal: "", title: @tr("Connection" => "Windows Firewall"), description: "", keywords: "firewall güvenlik duvarı torrent port incoming gelen izin" },
         { category: Cat.connection, anchor: "connection-torrent-port", reveal: "", title: @tr("Connection" => "Port"), description: "", keywords: "port torrent bağlantı noktası random rastgele" },
         { category: Cat.connection, anchor: "connection-torrent-upnp", reveal: "", title: @tr("Connection" => "Open the port on the router (UPnP)"), description: "", keywords: "upnp nat-pmp router modem port torrent" },
         { category: Cat.connection, anchor: "connection-torrent-peers", reveal: "", title: @tr("Connection" => "Peers per torrent"), description: "", keywords: "peers eş torrent limit sınır" },
@@ -703,6 +775,7 @@ export global SettingsIndex {
         { category: Cat.proxy, anchor: "proxy-pac-script", reveal: "", title: @tr("Proxy" => "PAC script"), description: @tr("Proxy" => "A script that picks the proxy for each address"), keywords: "pac script betik wpad" },
         { category: Cat.proxy, anchor: "proxy-manual", reveal: "", title: @tr("Proxy" => "Look up site names through the proxy"), description: "", keywords: "remote dns socks5h uzak çözümle" },
         { category: Cat.proxy, anchor: "proxy-manual", reveal: "", title: @tr("Proxy" => "Use the proxy for"), description: "", keywords: "proxy http https protocol protokol" },
+        { category: Cat.proxy, anchor: "proxy-torrents", reveal: "", title: @tr("Proxy" => "Torrents"), description: "", keywords: "torrent proxy socks5 vekil izleyici tracker" },
         { category: Cat.dns, anchor: "dns-system-then-chosen-server", reveal: "", title: @tr("Dns" => "System, then the chosen server"), description: @tr("Dns" => "The system's DNS first; the server below when it can't find a site, as when a provider blocks it"), keywords: "dns mode system sistem fallback engel block önce sonra" },
         { category: Cat.dns, anchor: "dns-chosen-server-first", reveal: "", title: @tr("Dns" => "The chosen server first"), description: @tr("Dns" => "Every lookup goes to the server below, so the provider can't see or change it"), keywords: "dns mode chosen server first seçilen sunucu önce encrypted şifreli" },
         { category: Cat.dns, anchor: "dns-system-only", reveal: "", title: @tr("Dns" => "System only"), description: @tr("Dns" => "Never ask another server"), keywords: "dns mode system only yalnızca sistem kapalı off" },
@@ -1661,6 +1734,19 @@ component Connection inherits VerticalLayout {
         checked: SettingsState.torrent-incoming;
         toggled(v) => { SettingsState.set-bool("torrent-incoming", v); }
     }
+    if SettingsState.firewall-rule > 0: Group {
+        title: @tr("Windows Firewall");
+        description: SettingsState.firewall-rule == 2 ? @tr("A rule lets peers connect. It stays after uninstalling Sağanak unless you remove it here.")
+            : @tr("No rule lets peers connect yet. Windows asks for permission to add it.");
+        HorizontalLayout {
+            alignment: start;
+            Button {
+                enabled: !SettingsState.firewall-working;
+                text: SettingsState.firewall-rule == 2 ? @tr("Remove the rule") : @tr("Add the rule");
+                clicked => { SettingsState.firewall-change(SettingsState.firewall-rule != 2); }
+            }
+        }
+    }
     HorizontalLayout {
         spacing: 8px;
         Anchored {
@@ -1748,6 +1834,142 @@ component Torrents inherits VerticalLayout {
         checked: SettingsState.torrent-preallocate;
         toggled(v) => { SettingsState.set-bool("torrent-preallocate", v); }
     }
+    SliderRow {
+        anchor: "torrents-recent-folders";
+        title: @tr("Remembered folders");
+        description: @tr("Folders offered again when adding a torrent; 0 remembers none");
+        minimum: 0;
+        maximum: 20;
+        value: SettingsState.torrent-more.history-len;
+        changed(v) => { SettingsState.set-int("torrent-history-len", v); }
+    }
+    ToggleRow {
+        anchor: "torrents-recheck";
+        title: @tr("Check files again when a torrent finishes");
+        description: "";
+        checked: SettingsState.torrent-more.recheck;
+        toggled(v) => { SettingsState.set-bool("torrent-recheck", v); }
+    }
+    Label { text: @tr("Sharing"); }
+    Anchored {
+        anchor: "torrents-share-after";
+        Dropdown {
+            label: @tr("After downloading, share");
+            options: [@tr("Ask me"), @tr("Always"), @tr("Never")];
+            current: SettingsState.torrent-more.share-after;
+            picked(i) => { SettingsState.set-int("torrent-share-after", i); }
+        }
+    }
+    Anchored {
+        anchor: "torrents-share-ratio";
+        TextField {
+            label: @tr("Share until this ratio");
+            text: SettingsState.torrent-more.share-ratio;
+            supporting: @tr("1.00 uploads as much as was downloaded. Empty for no limit");
+            edited(t) => { SettingsState.set-text("torrent-share-ratio", t); }
+        }
+    }
+    Anchored {
+        anchor: "torrents-share-time";
+        TextField {
+            label: @tr("Share for (minutes)");
+            text: SettingsState.torrent-more.share-time;
+            supporting: @tr("Empty for no limit");
+            edited(t) => { SettingsState.set-text("torrent-share-time", t); }
+        }
+    }
+    Anchored {
+        anchor: "torrents-share-idle";
+        TextField {
+            label: @tr("Stop when nobody takes it for (minutes)");
+            text: SettingsState.torrent-more.share-idle;
+            supporting: @tr("Empty for no limit");
+            edited(t) => { SettingsState.set-text("torrent-share-idle", t); }
+        }
+    }
+    ToggleRow {
+        anchor: "torrents-share-all";
+        title: @tr("Only when all limits are reached");
+        description: @tr("Off stops at the first one");
+        checked: SettingsState.torrent-more.share-all;
+        toggled(v) => { SettingsState.set-bool("torrent-share-all", v); }
+    }
+    Anchored {
+        anchor: "torrents-share-then";
+        Dropdown {
+            label: @tr("At the limit");
+            options: [@tr("Stop sharing"), @tr("Remove from the list"), @tr("Remove with its files")];
+            current: SettingsState.torrent-more.share-then;
+            picked(i) => { SettingsState.set-int("torrent-share-then", i); }
+        }
+    }
+    ToggleRow {
+        anchor: "torrents-share-metered";
+        title: @tr("Share on metered connections");
+        description: "";
+        checked: SettingsState.torrent-more.share-metered;
+        toggled(v) => { SettingsState.set-bool("torrent-share-metered", v); }
+    }
+    SliderRow {
+        anchor: "torrents-metered-upload";
+        title: @tr("Upload on metered connections");
+        description: @tr("Other torrents need a little upload to download well");
+        minimum: 0;
+        maximum: 256;
+        value: SettingsState.torrent-more.metered-upload;
+        suffix: " KB/s";
+        changed(v) => { SettingsState.set-int("torrent-metered-upload", v); }
+    }
+    Label { text: @tr("While torrents run"); }
+    ToggleRow {
+        anchor: "torrents-awake";
+        title: @tr("Keep the computer awake");
+        description: @tr("While torrents download or are shared");
+        checked: SettingsState.torrent-more.awake;
+        toggled(v) => { SettingsState.set-bool("torrent-awake", v); }
+    }
+    ToggleRow {
+        anchor: "torrents-notify-added";
+        title: @tr("Notify when a torrent is added");
+        description: "";
+        checked: SettingsState.torrent-more.notify-added;
+        toggled(v) => { SettingsState.set-bool("torrent-notify-added", v); }
+    }
+    ToggleRow {
+        anchor: "torrents-notify-done";
+        title: @tr("Notify when sharing ends");
+        description: "";
+        checked: SettingsState.torrent-more.notify-done;
+        toggled(v) => { SettingsState.set-bool("torrent-notify-done", v); }
+    }
+    ToggleRow {
+        anchor: "torrents-notify-errors";
+        title: @tr("Notify about torrent problems");
+        description: @tr("A full disk, a missing drive or missing files");
+        checked: SettingsState.torrent-more.notify-errors;
+        toggled(v) => { SettingsState.set-bool("torrent-notify-errors", v); }
+    }
+    Label { text: @tr("Links"); }
+    if SettingsState.platform != "macOS": ToggleRow {
+        title: @tr("Open .torrent files and magnet links with Sağanak");
+        description: SettingsState.torrent-links-taken ? @tr("Another app is chosen in Windows; choose Sağanak in Default apps.") : @tr("From your browser and file manager");
+        checked: SettingsState.torrent-links;
+        toggled(v) => { SettingsState.torrent-links-change(v); }
+    }
+    ToggleRow {
+        anchor: "torrents-links-as-files";
+        title: @tr("Download .torrent links as files");
+        description: @tr("Off opens the torrent instead");
+        checked: SettingsState.torrent-more.links-as-files;
+        toggled(v) => { SettingsState.set-bool("torrent-links-as-files", v); }
+    }
+    ToggleRow {
+        anchor: "torrents-leave-magnets";
+        title: @tr("Leave magnet links to the browser");
+        description: @tr("The browser extension won't catch them");
+        checked: SettingsState.torrent-more.leave-magnets;
+        toggled(v) => { SettingsState.set-bool("torrent-leave-magnets", v); }
+    }
 }
 
 component BitTorrent inherits VerticalLayout {
@@ -1819,6 +2041,87 @@ component BitTorrent inherits VerticalLayout {
         value: SettingsState.torrent-max;
         changed(v) => { SettingsState.set-int("torrent-max", v); }
     }
+    SliderRow {
+        anchor: "bittorrent-max-seeds";
+        title: @tr("Shared at once");
+        description: @tr("0 for no limit");
+        minimum: 0;
+        maximum: 50;
+        value: SettingsState.torrent-more.max-seeds;
+        changed(v) => { SettingsState.set-int("torrent-max-seeds", v); }
+    }
+    SliderRow {
+        anchor: "bittorrent-max-active";
+        title: @tr("Active at once");
+        description: @tr("Downloading and shared torrents together; 0 for no limit");
+        minimum: 0;
+        maximum: 50;
+        value: SettingsState.torrent-more.max-active;
+        changed(v) => { SettingsState.set-int("torrent-max-active", v); }
+    }
+    ToggleRow {
+        anchor: "bittorrent-ignore-slow";
+        title: @tr("Don't count slow torrents");
+        description: @tr("A torrent that barely moves doesn't hold a place in the queue");
+        checked: SettingsState.torrent-more.ignore-slow;
+        toggled(v) => { SettingsState.set-bool("torrent-ignore-slow", v); }
+    }
+    SliderRow {
+        anchor: "bittorrent-slow-down";
+        title: @tr("Slow when downloading under");
+        description: "";
+        minimum: 1;
+        maximum: 100;
+        value: SettingsState.torrent-more.slow-down;
+        suffix: " KB/s";
+        changed(v) => { SettingsState.set-int("torrent-slow-down", v); }
+    }
+    SliderRow {
+        anchor: "bittorrent-slow-up";
+        title: @tr("Slow when uploading under");
+        description: "";
+        minimum: 1;
+        maximum: 100;
+        value: SettingsState.torrent-more.slow-up;
+        suffix: " KB/s";
+        changed(v) => { SettingsState.set-int("torrent-slow-up", v); }
+    }
+    SliderRow {
+        anchor: "bittorrent-slow-secs";
+        title: @tr("Slow for at least (seconds)");
+        description: "";
+        minimum: 10;
+        maximum: 600;
+        value: SettingsState.torrent-more.slow-secs;
+        changed(v) => { SettingsState.set-int("torrent-slow-secs", v); }
+    }
+    Label { text: @tr("Speed"); }
+    Anchored {
+        anchor: "bittorrent-download-limit";
+        TextField {
+            label: @tr("Download limit (KB/s)");
+            text: SettingsState.torrent-more.download-limit;
+            supporting: @tr("All torrents together. Empty or 0 = unlimited");
+            edited(t) => { SettingsState.set-text("torrent-download-limit", t); }
+        }
+    }
+    ToggleRow {
+        anchor: "bittorrent-upload-auto";
+        title: @tr("Find the upload limit automatically");
+        description: @tr("Keeps uploads from slowing down the connection");
+        checked: SettingsState.torrent-more.upload-auto;
+        toggled(v) => { SettingsState.set-bool("torrent-upload-auto", v); }
+    }
+    Anchored {
+        anchor: "bittorrent-upload-limit";
+        TextField {
+            label: @tr("Upload limit (KB/s)");
+            text: SettingsState.torrent-more.upload-limit;
+            supporting: @tr("All torrents together. Empty or 0 = unlimited");
+            enabled: !SettingsState.torrent-more.upload-auto;
+            edited(t) => { SettingsState.set-text("torrent-upload-limit", t); }
+        }
+    }
     Label { text: @tr("Advanced"); }
     ToggleRow {
         anchor: "bittorrent-idle";
@@ -1857,6 +2160,23 @@ component BitTorrent inherits VerticalLayout {
         color: Theme.on-surface-variant;
         font-size: Type.body-small;
         wrap: word-wrap;
+    }
+    ToggleRow {
+        anchor: "bittorrent-validate-https";
+        title: @tr("Check HTTPS trackers' certificates");
+        description: "";
+        checked: SettingsState.torrent-more.validate-https;
+        toggled(v) => { SettingsState.set-bool("torrent-validate-https", v); }
+    }
+    Group {
+        anchor: "bittorrent-banned";
+        title: @tr("Banned peers");
+        if SettingsState.torrent-banned.length == 0: Text { text: @tr("Nobody is banned. Ban someone from a torrent's Peers tab."); color: Theme.on-surface-variant; font-size: Type.body-medium; wrap: word-wrap; }
+        for ip in SettingsState.torrent-banned: HorizontalLayout {
+            spacing: 8px;
+            Text { horizontal-stretch: 1; text: ip; color: Theme.on-surface; font-size: Type.body-medium; vertical-alignment: center; overflow: elide; }
+            Button { text: @tr("Allow again"); clicked => { SettingsState.torrent-unban(ip); } }
+        }
     }
 }
 
@@ -2002,6 +2322,16 @@ component Proxy inherits VerticalLayout {
         }
     }
     ConnectionTest { }
+    Rectangle { height: 12px; }
+    Anchored {
+        anchor: "proxy-torrents";
+        Dropdown {
+            label: @tr("Torrents");
+            options: [@tr("Use the proxy when it is SOCKS5"), @tr("Always; wait without a SOCKS5 proxy"), @tr("Only for trackers"), @tr("Never use the proxy")];
+            current: SettingsState.torrent-more.proxy;
+            picked(i) => { SettingsState.set-int("torrent-proxy", i); }
+        }
+    }
 }
 
 component Dns inherits VerticalLayout {

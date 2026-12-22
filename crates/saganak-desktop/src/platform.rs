@@ -107,6 +107,16 @@ pub fn show_in_folder(path: &Path) {
     }
 }
 
+/// Opens a file that just finished; a program is only shown, as nobody is there to see it start.
+pub fn open_finished(path: &Path) {
+    use saganak_domain::files::{FileCategory, category_of};
+    let name = path.file_name().map_or_default(std::ffi::OsStr::to_string_lossy);
+    match category_of(&name, None) {
+        FileCategory::App | FileCategory::Other => show_in_folder(path),
+        _ => open_file(path),
+    }
+}
+
 /// Opens a web address in the default browser.
 #[cfg(unix)]
 pub fn open_url(url: &str) {

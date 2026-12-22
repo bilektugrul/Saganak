@@ -156,7 +156,11 @@ impl AddView {
         let a = w.global::<AddState>();
         let settings = self.settings();
         let text = self.first_torrent(w, &settings, decimal);
-        let detected = settings.torrent_enabled.then(|| source_of(&text)).flatten();
+        let detected = settings
+            .torrent_enabled
+            .then(|| source_of(&text))
+            .flatten()
+            .filter(|d| !(settings.torrent_links_as_files && matches!(d, Detected::Url(_))));
         let Some(detected) = detected else {
             if a.get_torrent_mode() {
                 self.torrent_close();
@@ -703,6 +707,7 @@ impl AddView {
         match result {
             Ok(()) => {
                 self.service.remember_torrent_dir(dir);
+                later(|p| p.maybe_ask_torrent_links());
                 if let Some(same) = same {
                     self.add_waiting(&same);
                 }

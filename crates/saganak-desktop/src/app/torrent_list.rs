@@ -299,6 +299,8 @@ impl Presenter {
             w.set_engine_line(SharedString::new());
             return;
         };
+        #[cfg(windows)]
+        self.maybe_ask_firewall();
         let space = self.torrent_space().map(|b| format::bytes(b, self.decimal()));
         let running = *self
             .state

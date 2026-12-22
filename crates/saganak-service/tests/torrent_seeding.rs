@@ -18,7 +18,7 @@ use saganak_testkit::swarm::{Swarm, leech};
 use saganak_testkit::{Config, TestServer, sample_data};
 use tokio::sync::watch;
 
-struct TestPlatform(PathBuf);
+struct TestPlatform(PathBuf, Arc<std::sync::atomic::AtomicBool>);
 
 impl Platform for TestPlatform {
     fn ffmpeg(&self) -> Option<PathBuf> {
@@ -36,12 +36,17 @@ impl Platform for TestPlatform {
     fn loopback_torrents(&self) -> bool {
         true
     }
+
+    fn in_background(&self) -> bool {
+        self.1.load(std::sync::atomic::Ordering::SeqCst)
+    }
 }
 
 struct App {
     service: DownloadService,
     done: Arc<Done>,
     network: watch::Sender<NetworkState>,
+    hidden: Arc<std::sync::atomic::AtomicBool>,
 }
 
 /// Counts the "done sharing" notifications.
@@ -70,16 +75,22 @@ fn start(dir: &Path, change: impl FnOnce(&mut Settings)) -> App {
         kind: Some(NetType::Wired),
     });
     let done = Arc::new(Done::default());
+    let hidden = Arc::default();
     let service = DownloadService::start(ServiceConfig {
         db,
         storage: Arc::new(PathStorage::new(dir.join("out"))),
         notifier: Arc::clone(&done) as Arc<dyn Notifier>,
-        platform: Arc::new(TestPlatform(dir.join("data"))),
+        platform: Arc::new(TestPlatform(dir.join("data"), Arc::clone(&hidden))),
         network: rx,
         language: "en".into(),
     })
     .unwrap();
-    App { service, done, network }
+    App {
+        service,
+        done,
+        network,
+        hidden,
+    }
 }
 
 fn adding(swarm: &Swarm, out: &Path) -> AddTorrent {
@@ -408,4 +419,30 @@ async fn little_is_uploaded_on_metered_networks() {
     assert_eq!(app.service.download(id).unwrap().status, Status::Seeding);
     let got = leech(&swarm.content, Duration::from_secs(4)).await;
     assert!(got < 200_000, "{got} bytes in 4 s at 16 KiB/s");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn sharing_waits_while_the_app_is_in_the_background() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = start(dir.path(), |_| {});
+    let swarm = Swarm::new(&[("a.bin", 100_000)], 1).await;
+    let id = finish(&app, &swarm, &dir.path().join("t")).await;
+    let sharing = |d: &Download| d.status == Status::Seeding;
+    wait_for(&app, id, "sharing", sharing).await;
+    app.hidden.store(true, std::sync::atomic::Ordering::SeqCst);
+    wait_for(&app, id, "waits in the background", |d| {
+        stopped(d, SeedStop::Background)
+    })
+    .await;
+    app.hidden.store(false, std::sync::atomic::Ordering::SeqCst);
+    app.service.on_shown();
+    wait_for(&app, id, "sharing again", sharing).await;
+
+    app.service.update_settings(|s| s.torrent_seed_in_background = true);
+    app.service.on_system_timeout();
+    wait_for(&app, id, "stopped by the system", |d| stopped(d, SeedStop::Background)).await;
+    tokio::time::sleep(Duration::from_secs(12)).await;
+    assert!(stopped(&app.service.download(id).unwrap(), SeedStop::Background));
+    app.service.on_shown();
+    wait_for(&app, id, "sharing after coming back", sharing).await;
 }

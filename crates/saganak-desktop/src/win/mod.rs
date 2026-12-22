@@ -3,12 +3,16 @@
 
 #![allow(unsafe_code)]
 
+#[cfg(feature = "torrent")]
+pub mod associations;
 pub mod autostart;
 pub mod browsers;
 pub mod console;
 pub mod dpi;
 pub mod drop;
 pub mod firefox;
+#[cfg(feature = "torrent")]
+pub mod firewall;
 pub mod motion;
 pub mod network;
 pub mod power;

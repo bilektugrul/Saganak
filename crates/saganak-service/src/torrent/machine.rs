@@ -57,6 +57,7 @@ pub const PORT: &str = keys::TORRENT_PORT;
 pub const DHT_PORT: &str = keys::TORRENT_DHT_PORT;
 pub const CLEAN_EXIT: &str = keys::TORRENT_CLEAN_EXIT;
 pub const FIREWALL_ASKED: &str = keys::TORRENT_FIREWALL_ASKED;
+pub const LINKS_ASKED: &str = keys::TORRENT_LINKS_ASKED;
 pub const SHARE_CONSENT: &str = keys::TORRENT_SHARE_CONSENT;
 
 #[cfg(test)]

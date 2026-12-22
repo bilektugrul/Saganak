@@ -172,6 +172,7 @@ pub fn reset(category: i32, mut s: Settings) -> Settings {
             s.proxy_http = d.proxy_http;
             s.proxy_https = d.proxy_https;
             s.pac_url = d.pac_url;
+            s.torrent_proxy = d.torrent_proxy;
         }
         cat::DNS => {
             s.dns_mode = d.dns_mode;
@@ -502,7 +503,7 @@ impl Presenter {
         super::site_rules_page::fill(&st, &s, self.decimal());
         super::queues_page::fill(&st, &s, &self.service.downloads(), self.adding.main_queue_label());
         super::ytdlp_page::fill(&st, &s);
-        super::torrent_settings::fill(&st, &s);
+        super::torrent_settings::fill(&st, &s, self.decimal());
         st.set_autostart(crate::os::autostart::enabled());
         st.set_firefox_linked(crate::os::firefox::registered(&saganak_ipc::data_dir()));
     }
@@ -528,9 +529,10 @@ impl Presenter {
     }
 
     pub(super) fn setting_text(&self, key: &str, v: &str) {
-        if key == "torrent-port" {
-            self.service
-                .update_settings(|s| super::torrent_settings::set_port(s, v));
+        if key.starts_with("torrent-") {
+            self.service.update_settings(|s| {
+                super::torrent_settings::set_text(s, key, v);
+            });
             return;
         }
         if key.starts_with("video-") || key.starts_with("ytdlp-") {
@@ -650,8 +652,10 @@ impl Presenter {
             self.show_settings();
             self.refresh_extension_rows();
         }
-        if category == cat::CONNECTION || category == cat::BITTORRENT {
+        if matches!(category, cat::CONNECTION | cat::TORRENTS | cat::BITTORRENT) {
             self.refresh_torrent_status();
+            #[cfg(all(windows, feature = "torrent"))]
+            self.refresh_firewall_rule();
         }
     }
 

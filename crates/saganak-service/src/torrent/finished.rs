@@ -7,7 +7,8 @@ use std::time::Duration;
 
 use saganak_domain::download::DownloadId;
 
-use crate::service::{Inner, lock};
+use crate::events::ServiceEvent;
+use crate::service::{DownloadService, Inner, lock};
 
 const EVERY: Duration = Duration::from_secs(5);
 
@@ -22,13 +23,35 @@ impl Inner {
             let Some((dir, paths)) = self.torrent_paths(&d) else {
                 continue;
             };
-            let done: Vec<PathBuf> = indexes
-                .into_iter()
-                .filter_map(|i| paths.get(usize::try_from(i).ok()?)?.as_ref())
-                .map(|rel| rel.parts().fold(dir.clone(), |p, part| p.join(part)))
-                .collect();
+            let mut done: Vec<PathBuf> = Vec::new();
+            for i in indexes {
+                let Some(rel) = paths.get(i as usize).and_then(Option::as_ref) else {
+                    continue;
+                };
+                let path = rel.parts().fold(dir.clone(), |p, part| p.join(part));
+                if lock(&self.torrent.open_when_done).remove(&(id, i)) {
+                    let _ = self.events.send(ServiceEvent::OpenFile(path.clone()));
+                }
+                done.push(path);
+            }
             self.storage.files_finished(&done);
         }
+    }
+}
+
+impl DownloadService {
+    /// Whether to open a file as soon as it is finished; forgotten when the app closes.
+    pub fn set_open_when_done(&self, id: DownloadId, file: u32, on: bool) {
+        let mut marked = lock(&self.inner.torrent.open_when_done);
+        if on {
+            marked.insert((id, file));
+        } else {
+            marked.remove(&(id, file));
+        }
+    }
+
+    pub fn opens_when_done(&self, id: DownloadId, file: u32) -> bool {
+        lock(&self.inner.torrent.open_when_done).contains(&(id, file))
     }
 }
 

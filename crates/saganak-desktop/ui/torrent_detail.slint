@@ -33,6 +33,8 @@ export global TorrentDetailState {
     in property <int> file-reveal;
     /// What the menu may do with the chosen files: one finished file can be opened.
     in property <bool> file-openable;
+    in property <bool> file-can-wait;
+    in property <bool> file-opens-when-done;
     callback file-search-edited();
     callback file-toggle(int, bool);
     callback file-expand(int, bool);
@@ -176,6 +178,7 @@ component FilesTab inherits VerticalLayout {
         y: root.menu-y;
         entries: [
             { id: "open", text: TorrentDetailState.file-openable ? @tr("Open") : "", icon: Icons.folder-open-o },
+            { id: "when-done", text: TorrentDetailState.file-can-wait ? @tr("Open when done") : "", icon: TorrentDetailState.file-opens-when-done ? Icons.check : Icons.folder-open-o },
             { id: "folder", text: @tr("Show in folder"), icon: Icons.folder-o },
             { separator: true },
             { id: "3", text: @tr("Maximum priority"), icon: Icons.keyboard-arrow-right },
@@ -184,7 +187,7 @@ component FilesTab inherits VerticalLayout {
             { id: "0", text: @tr("Don't download"), icon: Icons.close },
         ];
         pick(id) => {
-            if (id == "open" || id == "folder") { TorrentDetailState.file-action(id); }
+            if (id == "open" || id == "folder" || id == "when-done") { TorrentDetailState.file-action(id); }
             else { TorrentDetailState.file-priority(id.to-float()); }
         }
     }

@@ -298,6 +298,12 @@ fn render_share_ask(app: &AppWindow, window: &MinimalSoftwareWindow) {
     st.set_open(true);
     save(window, "torrent-share-ask.png", 900, 700);
     st.set_open(false);
+    app.set_firewall_ask(true);
+    save(window, "torrent-firewall-ask.png", 900, 600);
+    app.set_firewall_ask(false);
+    app.set_links_ask(true);
+    save(window, "torrent-links-ask.png", 900, 600);
+    app.set_links_ask(false);
 }
 
 #[cfg(feature = "torrent")]
@@ -605,18 +611,20 @@ fn render_add(app: &AppWindow, window: &MinimalSoftwareWindow) {
 fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let st = SettingsState::get(app);
     let s = saganak_domain::settings::Settings::default();
-    crate::app::torrent_settings::fill(&st, &s);
+    crate::app::torrent_settings::fill(&st, &s, ',');
     st.set_torrent_dir(r"C:\Users\User\Downloads\Sağanak".into());
     st.set_torrent_engine("Listening on port 51413 · opened on the router".into());
     st.set_torrent_system_proxy(true);
     app.set_section(3);
     st.set_category(cat::TORRENTS);
-    save(window, "settings-torrents.png", 1180, 760);
+    save(window, "settings-torrents.png", 1180, 2600);
     st.set_category(cat::BITTORRENT);
-    save(window, "settings-bittorrent.png", 1180, 1100);
+    st.set_torrent_banned([slint::SharedString::from("203.0.113.5")].as_slice().into());
+    save(window, "settings-bittorrent.png", 1180, 2400);
     st.set_torrent_protocol(1);
     save(window, "settings-bittorrent-utp.png", 1180, 1100);
     st.set_category(cat::CONNECTION);
+    st.set_firewall_rule(1);
     save(window, "settings-connection-torrent.png", 1180, 1100);
     check_dht_search(app, window);
     app.set_section(0);

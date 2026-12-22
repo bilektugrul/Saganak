@@ -511,6 +511,31 @@ impl DownloadService {
         Ok(report)
     }
 
+    /// Whether the user still has to be told that Windows may ask about letting peers in; until the answer torrents
+    /// run without listening.
+    pub fn firewall_question(&self) -> bool {
+        let inner = &self.inner;
+        cfg!(windows)
+            && inner.torrent.engine().is_some()
+            && inner.settings().torrent_incoming
+            && !inner.platform.loopback_torrents()
+            && inner.torrent_proxy_address().is_none()
+            && !machine::flag(&inner.db, machine::FIREWALL_ASKED)
+    }
+
+    /// `true` the first time only: whether to ask to open torrents with the app.
+    pub fn links_question(&self) -> bool {
+        let asked = machine::flag(&self.inner.db, machine::LINKS_ASKED);
+        machine::set_flag(&self.inner.db, machine::LINKS_ASKED, true);
+        !asked
+    }
+
+    /// Torrents may listen from now on.
+    pub fn answer_firewall(&self) {
+        machine::set_flag(&self.inner.db, machine::FIREWALL_ASKED, true);
+        self.inner.reconfigure_torrents(false);
+    }
+
     pub fn banned_peers(&self) -> Vec<IpAddr> {
         machine::banned(&self.inner.db)
     }

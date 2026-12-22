@@ -13,6 +13,7 @@ use saganak_torrent::relay::DropReason;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use super::piece_image::{self, Colors};
+use super::torrent_settings::{ratio_from, ratio_shown};
 use super::torrent_tabs::{GENERAL, PEERS, PIECES, SPEED, TRACKERS};
 use super::{Presenter, later};
 use crate::adding::now_ms;
@@ -90,28 +91,12 @@ const fn stop_text(stop: SeedStop) -> &'static str {
     }
 }
 
-/// "1.5" or "1,5" as a percentage.
-fn ratio_from(text: &str) -> Option<u32> {
-    let text = text.trim().replace(',', ".");
-    if text.is_empty() {
-        return None;
-    }
-    let (whole, part) = text.split_once('.').unwrap_or((&text, ""));
-    let digits: String = part.chars().chain("00".chars()).take(2).collect();
-    let whole: u32 = if whole.is_empty() { 0 } else { whole.parse().ok()? };
-    whole.checked_mul(100)?.checked_add(digits.parse().ok()?)
-}
-
 fn number(text: &str) -> Option<u32> {
     text.trim().parse().ok()
 }
 
 fn shown<T: ToString>(value: Option<T>) -> SharedString {
     value.map_or_default(|v| v.to_string().into())
-}
-
-fn ratio_shown(percent: u32, decimal: char) -> String {
-    format!("{}{decimal}{:02}", percent / 100, percent % 100)
 }
 
 fn line_path(values: impl Iterator<Item = u64>, top: u64) -> SharedString {

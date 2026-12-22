@@ -27,6 +27,22 @@
         <File Id="HostExe" Name="saganak-nmhost.exe" Source="$(var.BinDir)\saganak-nmhost.exe" />
         <RemoveFolder Id="RemoveInstallDir" On="uninstall" />
       </Component>
+      <!-- Lists the app under "Open with" and Windows' default apps without taking anything over. -->
+      <Component Id="TorrentTypes" Guid="3B5D0B52-7E0B-4C38-9B7C-5F0C1E6D2A94">
+        <RegistryValue Root="HKCU" Key="Software\Classes\Saganak.Torrent" Type="string" Value="Torrent" KeyPath="yes" />
+        <RegistryValue Root="HKCU" Key="Software\Classes\Saganak.Torrent\DefaultIcon" Type="string" Value="&quot;[INSTALLDIR]Saganak.exe&quot;,0" />
+        <RegistryValue Root="HKCU" Key="Software\Classes\Saganak.Torrent\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Saganak.exe&quot; &quot;%1&quot;" />
+        <RegistryValue Root="HKCU" Key="Software\Classes\Saganak.Magnet" Type="string" Value="URL:Magnet link" />
+        <RegistryValue Root="HKCU" Key="Software\Classes\Saganak.Magnet" Name="URL Protocol" Type="string" Value="" />
+        <RegistryValue Root="HKCU" Key="Software\Classes\Saganak.Magnet\DefaultIcon" Type="string" Value="&quot;[INSTALLDIR]Saganak.exe&quot;,0" />
+        <RegistryValue Root="HKCU" Key="Software\Classes\Saganak.Magnet\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Saganak.exe&quot; &quot;%1&quot;" />
+        <RegistryValue Root="HKCU" Key="Software\Classes\.torrent\OpenWithProgids" Name="Saganak.Torrent" Type="string" Value="" />
+        <RegistryValue Root="HKCU" Key="Software\Saganak\Capabilities" Name="ApplicationName" Type="string" Value="Sağanak" />
+        <RegistryValue Root="HKCU" Key="Software\Saganak\Capabilities" Name="ApplicationDescription" Type="string" Value="Download manager" />
+        <RegistryValue Root="HKCU" Key="Software\Saganak\Capabilities\FileAssociations" Name=".torrent" Type="string" Value="Saganak.Torrent" />
+        <RegistryValue Root="HKCU" Key="Software\Saganak\Capabilities\URLAssociations" Name="magnet" Type="string" Value="Saganak.Magnet" />
+        <RegistryValue Root="HKCU" Key="Software\RegisteredApplications" Name="Sağanak" Type="string" Value="Software\Saganak\Capabilities" />
+      </Component>
     </DirectoryRef>
 
     <DirectoryRef Id="ProgramMenuFolder">
@@ -43,8 +59,15 @@
       </Component>
     </DirectoryRef>
 
+    <!-- Uninstalling takes back the links the user let the app open. -->
+    <CustomAction Id="ForgetLinks" FileKey="SaganakExe" ExeCommand="--forget-links" Return="ignore" Execute="immediate" />
+    <InstallExecuteSequence>
+      <Custom Action="ForgetLinks" Before="RemoveFiles">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
+    </InstallExecuteSequence>
+
     <Feature Id="Main" Level="1">
       <ComponentRef Id="App" />
+      <ComponentRef Id="TorrentTypes" />
       <ComponentRef Id="StartMenuShortcut" />
       <ComponentRef Id="DesktopShortcut" />
     </Feature>

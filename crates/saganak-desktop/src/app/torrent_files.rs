@@ -253,7 +253,11 @@ impl Presenter {
         });
         if let Some(w) = self.window() {
             let openable = self.chosen_torrent_file().is_some_and(|(_, done)| done);
-            w.global::<TorrentDetailState>().set_file_openable(openable);
+            let st = w.global::<TorrentDetailState>();
+            st.set_file_openable(openable);
+            let waiting = self.unfinished_file();
+            st.set_file_can_wait(waiting.is_some());
+            st.set_file_opens_when_done(waiting.is_some_and(|(id, i)| self.service.opens_when_done(id, i)));
         }
     }
 
@@ -285,7 +289,23 @@ impl Presenter {
         Some((full, done))
     }
 
+    /// The focused file while it is still being downloaded.
+    fn unfinished_file(&self) -> Option<(DownloadId, u32)> {
+        let id = self.selected()?;
+        let tabs = self.tabs.borrow();
+        let tab = tabs.files.as_ref()?;
+        let file = tab.files.tree.borrow().file_of(tab.files.selection.borrow().focus?)?;
+        (!tab.done.get(file as usize).copied().unwrap_or(true)).then_some((id, file))
+    }
+
     pub(super) fn torrent_file_action(&self, action: &str) {
+        if action == "when-done" {
+            if let Some((id, file)) = self.unfinished_file() {
+                let on = !self.service.opens_when_done(id, file);
+                self.service.set_open_when_done(id, file, on);
+            }
+            return;
+        }
         let Some((path, done)) = self.chosen_torrent_file() else {
             return;
         };

@@ -28,6 +28,7 @@ pub async fn detect() {
                     .map(|c| c.as_str().to_owned())
                     .collect(),
                 precise_cut: encoders.can_make(Container::Mp4, true),
+                ..saganak_ipc::Capabilities::default()
             }
         }
         None => saganak_ipc::Capabilities::default(),
@@ -35,9 +36,12 @@ pub async fn detect() {
     let _ = CAPABILITIES.set(found);
 }
 
-/// `None` until detection has finished.
-pub fn get() -> Option<saganak_ipc::Capabilities> {
-    CAPABILITIES.get().cloned()
+/// What the extension is told; `None` until detection has finished.
+pub fn for_settings(settings: &saganak_domain::settings::Settings) -> Option<saganak_ipc::Capabilities> {
+    let mut found = CAPABILITIES.get()?.clone();
+    found.torrent = cfg!(feature = "torrent") && settings.torrent_enabled;
+    found.leave_magnets = settings.torrent_leave_magnets;
+    Some(found)
 }
 
 /// The containers the add window offers: all of them until detection finishes, then those ffmpeg can make.

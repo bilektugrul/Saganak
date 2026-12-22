@@ -5244,3 +5244,303 @@ msgid "{n} torrent is being shared and stops when Sağanak closes."
 msgid_plural "{n} torrents are being shared and stop when Sağanak closes."
 msgstr[0] "{n} torrent paylaşılıyor; Sağanak kapanınca paylaşım durur."
 msgstr[1] "{n} torrent paylaşılıyor; Sağanak kapanınca paylaşım durur."
+
+msgctxt "Torrents"
+msgid "Remembered folders"
+msgstr "Hatırlanan klasörler"
+
+msgctxt "Torrents"
+msgid "Folders offered again when adding a torrent; 0 remembers none"
+msgstr "Torrent eklerken yeniden önerilen klasörler; 0 hiçbirini hatırlamaz"
+
+msgctxt "Torrents"
+msgid "Check files again when a torrent finishes"
+msgstr "Torrent bitince dosyaları yeniden denetle"
+
+msgctxt "Torrents"
+msgid "Sharing"
+msgstr "Paylaşım"
+
+msgctxt "Torrents"
+msgid "After downloading, share"
+msgstr "İndirme bitince paylaş"
+
+msgctxt "Torrents"
+msgid "Ask me"
+msgstr "Bana sor"
+
+msgctxt "Torrents"
+msgid "Always"
+msgstr "Her zaman"
+
+msgctxt "Torrents"
+msgid "Never"
+msgstr "Hiçbir zaman"
+
+msgctxt "Torrents"
+msgid "Share until this ratio"
+msgstr "Şu orana kadar paylaş"
+
+msgctxt "Torrents"
+msgid "1.00 uploads as much as was downloaded. Empty for no limit"
+msgstr "1,00 indirilen kadar yükler. Sınır olmasın diye boş bırak"
+
+msgctxt "Torrents"
+msgid "Share for (minutes)"
+msgstr "Paylaşma süresi (dakika)"
+
+msgctxt "Torrents"
+msgid "Empty for no limit"
+msgstr "Sınır olmasın diye boş bırak"
+
+msgctxt "Torrents"
+msgid "Stop when nobody takes it for (minutes)"
+msgstr "Kimse almıyorsa durdur (dakika)"
+
+msgctxt "Torrents"
+msgid "Only when all limits are reached"
+msgstr "Yalnızca bütün sınırlara ulaşılınca"
+
+msgctxt "Torrents"
+msgid "Off stops at the first one"
+msgstr "Kapalıyken ilk ulaşılan sınırda durur"
+
+msgctxt "Torrents"
+msgid "At the limit"
+msgstr "Sınıra ulaşınca"
+
+msgctxt "Torrents"
+msgid "Stop sharing"
+msgstr "Paylaşımı durdur"
+
+msgctxt "Torrents"
+msgid "Remove from the list"
+msgstr "Listeden kaldır"
+
+msgctxt "Torrents"
+msgid "Remove with its files"
+msgstr "Dosyalarıyla birlikte kaldır"
+
+msgctxt "Torrents"
+msgid "Share on metered connections"
+msgstr "Kotalı bağlantıda paylaş"
+
+msgctxt "Torrents"
+msgid "Upload on metered connections"
+msgstr "Kotalı bağlantıda yükleme"
+
+msgctxt "Torrents"
+msgid "Other torrents need a little upload to download well"
+msgstr "Torrentin düzgün inmesi için biraz yükleme gerekir"
+
+msgctxt "Torrents"
+msgid "While torrents run"
+msgstr "Torrentler çalışırken"
+
+msgctxt "Torrents"
+msgid "Keep the computer awake"
+msgstr "Bilgisayarı uyanık tut"
+
+msgctxt "Torrents"
+msgid "While torrents download or are shared"
+msgstr "Torrentler inerken ya da paylaşılırken"
+
+msgctxt "Torrents"
+msgid "Notify when a torrent is added"
+msgstr "Torrent eklenince bildir"
+
+msgctxt "Torrents"
+msgid "Notify when sharing ends"
+msgstr "Paylaşım bitince bildir"
+
+msgctxt "Torrents"
+msgid "Notify about torrent problems"
+msgstr "Torrent sorunlarını bildir"
+
+msgctxt "Torrents"
+msgid "A full disk, a missing drive or missing files"
+msgstr "Dolan disk, çıkarılan sürücü ya da eksik dosyalar"
+
+msgctxt "Torrents"
+msgid "Links"
+msgstr "Bağlantılar"
+
+msgctxt "Torrents"
+msgid "Download .torrent links as files"
+msgstr ".torrent bağlantılarını dosya olarak indir"
+
+msgctxt "Torrents"
+msgid "Off opens the torrent instead"
+msgstr "Kapalıyken torrentin kendisi açılır"
+
+msgctxt "Torrents"
+msgid "Leave magnet links to the browser"
+msgstr "Magnet bağlantılarını tarayıcıya bırak"
+
+msgctxt "Torrents"
+msgid "The browser extension won't catch them"
+msgstr "Tarayıcı eklentisi onları yakalamaz"
+
+msgctxt "BitTorrent"
+msgid "Shared at once"
+msgstr "Aynı anda paylaşılan"
+
+msgctxt "BitTorrent"
+msgid "0 for no limit"
+msgstr "Sınır olmasın diye 0"
+
+msgctxt "BitTorrent"
+msgid "Active at once"
+msgstr "Aynı anda etkin"
+
+msgctxt "BitTorrent"
+msgid "Downloading and shared torrents together; 0 for no limit"
+msgstr "İnen ve paylaşılan torrentler birlikte; sınır olmasın diye 0"
+
+msgctxt "BitTorrent"
+msgid "Don't count slow torrents"
+msgstr "Yavaş torrentleri sayma"
+
+msgctxt "BitTorrent"
+msgid "A torrent that barely moves doesn't hold a place in the queue"
+msgstr "Neredeyse durmuş bir torrent kuyrukta yer tutmaz"
+
+msgctxt "BitTorrent"
+msgid "Slow when downloading under"
+msgstr "Şunun altında inerken yavaş"
+
+msgctxt "BitTorrent"
+msgid "Slow when uploading under"
+msgstr "Şunun altında yüklerken yavaş"
+
+msgctxt "BitTorrent"
+msgid "Slow for at least (seconds)"
+msgstr "En az bu kadar yavaş kalınca (saniye)"
+
+msgctxt "BitTorrent"
+msgid "Speed"
+msgstr "Hız"
+
+msgctxt "BitTorrent"
+msgid "Download limit (KB/s)"
+msgstr "İndirme sınırı (KB/s)"
+
+msgctxt "BitTorrent"
+msgid "All torrents together. Empty or 0 = unlimited"
+msgstr "Bütün torrentler birlikte. Boş ya da 0 = sınırsız"
+
+msgctxt "BitTorrent"
+msgid "Find the upload limit automatically"
+msgstr "Yükleme sınırını kendiliğinden bul"
+
+msgctxt "BitTorrent"
+msgid "Keeps uploads from slowing down the connection"
+msgstr "Yüklemenin bağlantıyı yavaşlatmasını önler"
+
+msgctxt "BitTorrent"
+msgid "Upload limit (KB/s)"
+msgstr "Yükleme sınırı (KB/s)"
+
+msgctxt "BitTorrent"
+msgid "Check HTTPS trackers' certificates"
+msgstr "HTTPS izleyicilerin sertifikasını denetle"
+
+msgctxt "BitTorrent"
+msgid "Banned peers"
+msgstr "Engellenen eşler"
+
+msgctxt "BitTorrent"
+msgid "Nobody is banned. Ban someone from a torrent's Peers tab."
+msgstr "Engellenen yok. Bir torrentin Eşler sekmesinden engelleyebilirsin."
+
+msgctxt "BitTorrent"
+msgid "Allow again"
+msgstr "Yeniden izin ver"
+
+msgctxt "Proxy"
+msgid "Torrents"
+msgstr "Torrentler"
+
+msgctxt "Proxy"
+msgid "Use the proxy when it is SOCKS5"
+msgstr "SOCKS5 ise vekili kullan"
+
+msgctxt "Proxy"
+msgid "Always; wait without a SOCKS5 proxy"
+msgstr "Her zaman; SOCKS5 yoksa bekle"
+
+msgctxt "Proxy"
+msgid "Only for trackers"
+msgstr "Yalnızca izleyiciler için"
+
+msgctxt "Proxy"
+msgid "Never use the proxy"
+msgstr "Vekili hiç kullanma"
+
+msgctxt "Connection"
+msgid "Windows Firewall"
+msgstr "Windows Güvenlik Duvarı"
+
+msgctxt "Connection"
+msgid "A rule lets peers connect. It stays after uninstalling Sağanak unless you remove it here."
+msgstr "Bir kural eşlerin bağlanmasına izin veriyor. Buradan kaldırmazsan Sağanak silinse de kalır."
+
+msgctxt "Connection"
+msgid "No rule lets peers connect yet. Windows asks for permission to add it."
+msgstr "Eşlerin bağlanmasına izin veren bir kural yok. Eklemek için Windows izin ister."
+
+msgctxt "Connection"
+msgid "Remove the rule"
+msgstr "Kuralı kaldır"
+
+msgctxt "Connection"
+msgid "Add the rule"
+msgstr "Kural ekle"
+
+msgctxt "AppWindow"
+msgid "Let others connect to you?"
+msgstr "Başkaları size bağlanabilsin mi?"
+
+msgctxt "AppWindow"
+msgid "Allow"
+msgstr "İzin ver"
+
+msgctxt "AppWindow"
+msgid "Not now"
+msgstr "Şimdi değil"
+
+msgctxt "AppWindow"
+msgid "Torrents download faster when other peers can reach this computer. Windows asks for permission once to add a firewall rule for Sağanak."
+msgstr "Diğer eşler bu bilgisayara ulaşabildiğinde torrentler daha hızlı iner. Sağanak için bir güvenlik duvarı kuralı eklemek üzere Windows bir kez izin ister."
+
+msgctxt "Torrents"
+msgid "Open .torrent files and magnet links with Sağanak"
+msgstr ".torrent dosyalarını ve magnet bağlantılarını Sağanak ile aç"
+
+msgctxt "Torrents"
+msgid "Another app is chosen in Windows; choose Sağanak in Default apps."
+msgstr "Windows'ta başka bir uygulama seçili; Varsayılan uygulamalar'dan Sağanak'ı seçin."
+
+msgctxt "Torrents"
+msgid "From your browser and file manager"
+msgstr "Tarayıcıdan ve dosya yöneticisinden"
+
+msgctxt "AppWindow"
+msgid "Open torrents with Sağanak?"
+msgstr "Torrentler Sağanak ile açılsın mı?"
+
+msgctxt "AppWindow"
+msgid "Yes, open them"
+msgstr "Evet, aç"
+
+msgctxt "AppWindow"
+msgid "No"
+msgstr "Hayır"
+
+msgctxt "AppWindow"
+msgid ".torrent files and magnet links you click will open in Sağanak. You can change this under Settings, Torrents."
+msgstr "Tıkladığınız .torrent dosyaları ve magnet bağlantıları Sağanak'ta açılır. Bunu Ayarlar, Torrentler altından değiştirebilirsiniz."
+
+msgctxt "FilesTab"
+msgid "Open when done"
+msgstr "Bitince aç"

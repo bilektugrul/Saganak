@@ -9,6 +9,7 @@ use common::{App, item, open, quiet_settings};
 use saganak_domain::download::{DownloadId, Status};
 use saganak_domain::settings::Settings;
 use saganak_domain::torrent::{FilePriority, SeedStop, ShareAfter, StopCondition, WaitReason};
+use saganak_service::ServiceEvent;
 use saganak_service::torrent::{DetailTab, TorrentCallError, TorrentSource, TrackerState};
 use saganak_testkit::swarm::{SeederOptions, Swarm};
 use saganak_torrent::meta::{Rewrite, rewrite};
@@ -63,10 +64,21 @@ async fn files_can_be_left_out_and_fetched_later() {
     assert_eq!(rows.iter().map(|r| r.priority).collect::<Vec<_>>(), [NORMAL, SKIP]);
     assert_eq!(rows[0].path, "content/a.bin");
 
+    let mut events = app.service.subscribe();
+    app.service.set_open_when_done(id, 1, true);
     app.service.set_file_priorities(id, &[(1, NORMAL)]).await.unwrap();
     assert_ne!(app.get(id).unwrap().status, Status::Completed);
     finished(&app, id).await;
     assert_eq!(std::fs::read(content.join("b.bin")).unwrap(), swarm.content.bytes_of(1));
+    let opened = tokio::time::timeout(Duration::from_secs(20), async {
+        loop {
+            if let Ok(ServiceEvent::OpenFile(path)) = events.recv().await {
+                return path;
+            }
+        }
+    });
+    assert_eq!(opened.await.unwrap(), content.join("b.bin"));
+    assert!(!app.service.opens_when_done(id, 1));
     app.service.shutdown().await;
     swarm.stop().await;
 }

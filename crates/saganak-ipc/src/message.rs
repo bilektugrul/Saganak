@@ -224,12 +224,19 @@ pub struct Reply {
 /// Containers the app's ffmpeg can make (`"MP3"`, …), and whether it can cut exactly.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[allow(clippy::struct_excessive_bools)]
 pub struct Capabilities {
     pub ffmpeg: bool,
     #[serde(default)]
     pub containers: Vec<String>,
     #[serde(default)]
     pub precise_cut: bool,
+    /// The app takes magnet links and `.torrent` files.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub torrent: bool,
+    /// The user wants the browser to handle magnet links.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub leave_magnets: bool,
 }
 
 impl Reply {
@@ -536,6 +543,7 @@ mod tests {
                 ffmpeg: true,
                 containers: vec!["MP3".into()],
                 precise_cut: true,
+                ..Capabilities::default()
             }),
             ..Reply::ok()
         };

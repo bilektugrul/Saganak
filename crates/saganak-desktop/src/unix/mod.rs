@@ -1,6 +1,8 @@
 //! Linux and macOS integration with the same shape as the Windows one: the tray icon and notifications, starting at
 //! sign-in, the trash, the browser helper and power actions. There is no taskbar progress yet.
 
+#[cfg(feature = "torrent")]
+pub mod associations;
 pub mod autostart;
 pub mod browsers;
 pub mod console;

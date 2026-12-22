@@ -1420,6 +1420,8 @@ impl DownloadService {
             None,
         );
         self.inner.stop_all(StopReason::SystemTimeout);
+        #[cfg(feature = "torrent")]
+        self.inner.lose_background();
         self.inner.notifier.resume_needed(true);
     }
 
@@ -1429,7 +1431,18 @@ impl DownloadService {
             .log
             .say(LogLevel::Error, LogCategory::System, None, "log_fg_denied", &[], None);
         self.inner.stop_all(StopReason::Background);
+        #[cfg(feature = "torrent")]
+        self.inner.lose_background();
         self.inner.notifier.resume_needed(false);
+    }
+
+    /// The app is on screen again: sharing that stopped in the background goes on.
+    pub fn on_shown(&self) {
+        #[cfg(feature = "torrent")]
+        {
+            self.inner.torrent.background_lost.store(false, Ordering::Relaxed);
+            self.inner.seed_tick();
+        }
     }
 
     /// Stops running downloads keeping their progress, and writes what is pending. The next start resumes them as

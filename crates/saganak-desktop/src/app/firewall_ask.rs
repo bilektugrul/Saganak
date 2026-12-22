@@ -1,0 +1,62 @@
+//! The question whether Windows may let torrent peers in, and the rule's row in the settings.
+
+use slint::ComponentHandle;
+
+use super::{Presenter, later};
+use crate::SettingsState;
+use crate::os::firewall;
+
+const NO_RULE: i32 = 1;
+const RULE: i32 = 2;
+
+impl Presenter {
+    /// Asks once, when torrents first run; until then nobody can connect to them.
+    pub(super) fn maybe_ask_firewall(&self) {
+        let Some(w) = self.window().filter(|w| !w.get_firewall_ask()) else {
+            return;
+        };
+        if super::desktop::visible() && self.service.firewall_question() {
+            w.set_firewall_ask(true);
+        }
+    }
+
+    pub(super) fn answer_firewall(&self, allow: bool) {
+        if let Some(w) = self.window() {
+            w.set_firewall_ask(false);
+        }
+        self.service.answer_firewall();
+        if allow {
+            self.change_firewall_rule(true);
+        }
+    }
+
+    pub(super) fn change_firewall_rule(&self, add: bool) {
+        if let Some(w) = self.window() {
+            w.global::<SettingsState>().set_firewall_working(true);
+        }
+        self.rt.spawn_blocking(move || {
+            if let Ok(exe) = std::env::current_exe() {
+                let script = if add {
+                    firewall::script(&exe)
+                } else {
+                    firewall::remove_script(&exe)
+                };
+                let _ = firewall::run_elevated(&script);
+            }
+            later(|p| p.refresh_firewall_rule());
+        });
+    }
+
+    pub(super) fn refresh_firewall_rule(&self) {
+        self.rt.spawn_blocking(|| {
+            let present = std::env::current_exe().is_ok_and(|exe| firewall::rule_present(&exe));
+            later(move |p| {
+                if let Some(w) = p.window() {
+                    let st = w.global::<SettingsState>();
+                    st.set_firewall_rule(if present { RULE } else { NO_RULE });
+                    st.set_firewall_working(false);
+                }
+            });
+        });
+    }
+}

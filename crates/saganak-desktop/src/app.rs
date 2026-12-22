@@ -35,6 +35,8 @@ pub mod settings_search;
 mod shortcuts;
 mod tray_actions;
 pub use tray_actions::close_to_tray;
+#[cfg(all(windows, feature = "torrent"))]
+mod firewall_ask;
 #[cfg(feature = "torrent")]
 mod piece_image;
 pub mod site_rules_page;
@@ -369,6 +371,7 @@ impl Presenter {
                         Ok(ServiceEvent::ShareAsk(ids)) => later(move |p| p.ask_to_share(&ids)),
                         #[cfg(not(feature = "torrent"))]
                         Ok(ServiceEvent::ShareAsk(_)) => {}
+                        Ok(ServiceEvent::OpenFile(path)) => later(move |_| crate::platform::open_finished(&path)),
                         Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => later(Presenter::reload),
                         Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
                     },
@@ -1464,31 +1467,7 @@ impl Presenter {
         bind!(se, on, on_proxy_from_system, |p| p.proxy_from_system());
     }
 
-    fn connect_detail(w: &AppWindow, d: &DetailState<'_>, on: &On) {
-        bind!(d, on, on_close, |p| {
-            if let Some(w) = p.window() {
-                w.set_selected_id(-1);
-            }
-        });
-        bind!(d, on, on_act, |p, action: SharedString| {
-            match action.as_str() {
-                "stream" | "sources" => {
-                    if let Some(w) = p.window() {
-                        w.set_detail_page(if action == "stream" { 1 } else { 2 });
-                    }
-                }
-                _ => p.detail_action(&action),
-            }
-        });
-        bind!(d, on, on_copy, |_p, value: SharedString| crate::clipboard::set_text(
-            &value
-        ));
-        bind!(w, on, on_selected_changed, |p| p.show_detail());
-        bind!(w, on, on_detail_page_changed, |p| p.detail_page_changed());
-        bind!(w, on, on_section_changed, |p| {
-            p.refresh_stats();
-            p.refresh_logs();
-        });
+    fn connect_settings(w: &AppWindow, on: &On) {
         let se = w.global::<crate::SettingsState>();
         bind!(se, on, on_set_bool, |p, k: SharedString, v: bool| p.setting_bool(&k, v));
         bind!(se, on, on_set_int, |p, k: SharedString, v: i32| p.setting_int(&k, v));
@@ -1501,6 +1480,23 @@ impl Presenter {
         bind!(se, on, on_torrent_change_dir, |p| p.torrent_change_dir());
         bind!(se, on, on_torrent_default_dir, |p| p.torrent_default_dir());
         bind!(se, on, on_torrent_random_port, |p| p.torrent_random_port());
+        #[cfg(all(windows, feature = "torrent"))]
+        {
+            bind!(w, on, on_firewall_answer, |p, allow: bool| p.answer_firewall(allow));
+            bind!(se, on, on_firewall_change, |p, add: bool| p.change_firewall_rule(add));
+        }
+        #[cfg(feature = "torrent")]
+        {
+            bind!(w, on, on_links_answer, |p, open: bool| if open {
+                p.set_torrent_links(true);
+            } else if let Some(w) = p.window() {
+                w.set_links_ask(false);
+            });
+            bind!(se, on, on_torrent_links_change, |p, open: bool| p
+                .set_torrent_links(open));
+        }
+        bind!(se, on, on_torrent_unban, |p, ip: slint::SharedString| p
+            .torrent_unban(&ip));
         bind!(se, on, on_reset, |p| p.settings_reset());
         bind!(se, on, on_agent_select, |p, i: i32| p.agent_select(i));
         bind!(se, on, on_agent_edit, |p, i: i32| p.agent_edit(i));
@@ -1527,6 +1523,34 @@ impl Presenter {
                 w.global::<crate::SettingsState>().set_showing_libraries(true);
             }
         });
+    }
+
+    fn connect_detail(w: &AppWindow, d: &DetailState<'_>, on: &On) {
+        bind!(d, on, on_close, |p| {
+            if let Some(w) = p.window() {
+                w.set_selected_id(-1);
+            }
+        });
+        bind!(d, on, on_act, |p, action: SharedString| {
+            match action.as_str() {
+                "stream" | "sources" => {
+                    if let Some(w) = p.window() {
+                        w.set_detail_page(if action == "stream" { 1 } else { 2 });
+                    }
+                }
+                _ => p.detail_action(&action),
+            }
+        });
+        bind!(d, on, on_copy, |_p, value: SharedString| crate::clipboard::set_text(
+            &value
+        ));
+        bind!(w, on, on_selected_changed, |p| p.show_detail());
+        bind!(w, on, on_detail_page_changed, |p| p.detail_page_changed());
+        bind!(w, on, on_section_changed, |p| {
+            p.refresh_stats();
+            p.refresh_logs();
+        });
+        Self::connect_settings(w, on);
         let ls = w.global::<crate::LogState>();
         bind!(ls, on, on_level_picked, |p, i: i32| p.log_level_picked(i));
         bind!(ls, on, on_search_edited, |p, t: SharedString| p

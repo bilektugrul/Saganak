@@ -11,7 +11,7 @@ import { DetailPane, DetailState, PartRow, SourceRow, SelectionSummary, Selectio
 import { StreamPane, SourcesPane, StreamDialogs, StreamState, SegmentRow, TimelineRun, SourceCard } from "stream.slint";
 import { StatsPane, StatsDialogs, StatsState, ChartBar, RankRow, DayCell } from "stats.slint";
 import { LogPane, LogDialogs, LogState, LogRow } from "logs.slint";
-import { SettingsPane, SettingsDialogs, SettingsState, AgentItem, LibraryItem, SearchEntry, SettingsIndex, SettingsJump } from "settings.slint";
+import { SettingsPane, SettingsDialogs, SettingsState, TorrentMore, AgentItem, LibraryItem, SearchEntry, SettingsIndex, SettingsJump } from "settings.slint";
 import { CollectorDialog, CollectorState, CollectedLink } from "collector.slint";
 export { MiniWindow } from "mini.slint";
 export { TrayIcon, TrayEntry } from "tray.slint";
@@ -20,7 +20,7 @@ import { ExtensionOffer, ExtensionState, OfferRow } from "extension_offer.slint"
 import { ShareAskDialog, ShareAskState, TorrentDialog, TorrentDialogState, TorrentLimitsDialog } from "torrent_dialogs.slint";
 import { TorrentTabsState, TrackerItem, PeerItem, SourceState } from "torrent_tabs.slint";
 
-export { DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, ShareAskState, TorrentDialogState, TorrentTabsState, TrackerItem, PeerItem, SourceState, Theme, ExtraColumn, SideFilter, Icons, Labels, DownloadRow, AddState, Pick, TorrentAddState, TorrentFileRow, TorrentDetailState, ListRow, ListNav, DetailState, PartRow, SourceRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, SettingsState, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState, CollectedLink }
+export { DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, ShareAskState, TorrentDialogState, TorrentTabsState, TrackerItem, PeerItem, SourceState, Theme, ExtraColumn, SideFilter, Icons, Labels, DownloadRow, AddState, Pick, TorrentAddState, TorrentFileRow, TorrentDetailState, ListRow, ListNav, DetailState, PartRow, SourceRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, SettingsState, TorrentMore, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState, CollectedLink }
 
 component RailItem inherits Rectangle {
     in property <string> text;
@@ -309,6 +309,12 @@ export component AppWindow inherits Window {
     /// Torrents being shared, which stop when the app quits.
     in-out property <int> quit-sharing;
     callback quit-confirmed();
+    /// Asks once before torrents let others connect.
+    in-out property <bool> firewall-ask;
+    /// Asks once after the first torrent.
+    in-out property <bool> links-ask;
+    callback links-answer(bool);
+    callback firewall-answer(bool);
     in property <int> pause-confirm-count;
     in property <string> pause-confirm-lost;
     in property <bool> delete-keeps;
@@ -346,7 +352,7 @@ export component AppWindow inherits Window {
     out property <bool> modal-open: root.adding || root.refreshing || root.editing-mirrors || root.ending > 0
         || root.limiting || root.checking || root.scheduling || root.delete-count > 0 || root.purge-count > 0
         || root.empty-count > 0 || root.restart-count > 0 || root.pause-confirm || CollectorState.open
-        || DiagnoseState.open || ExtensionState.open || root.section-modal || root.quit-confirm > 0 || root.quit-sharing > 0;
+        || DiagnoseState.open || ExtensionState.open || root.section-modal || root.quit-confirm > 0 || root.quit-sharing > 0 || root.firewall-ask || root.links-ask;
     property <bool> section-modal: SettingsState.editing-queue || SettingsState.deleting-queue || SettingsState.confirm-reset
         || SettingsState.showing-libraries || SettingsState.editing-agent || SettingsState.editing-rule
         || StatsState.picking || StatsState.confirm-clear || LogState.confirm-clear || StreamState.confirm-merge;
@@ -821,6 +827,34 @@ export component AppWindow inherits Window {
             text: root.pause-confirm-count == 1
                 ? @tr("This server does not support resuming. If you stop, the {} downloaded so far is lost and the download starts over later.", root.pause-confirm-lost)
                 : @tr("The servers of these {} downloads do not support resuming. If you stop, the {} downloaded so far is lost and the downloads start over later.", root.pause-confirm-count, root.pause-confirm-lost);
+            wrap: word-wrap;
+            color: Theme.on-surface-variant;
+            font-size: Type.body-medium;
+        }
+    }
+    if root.firewall-ask && !root.adding && !ShareAskState.open: Dialog {
+        icon: Icons.shield-o;
+        title: @tr("Let others connect to you?");
+        confirm-text: @tr("Allow");
+        dismiss-text: @tr("Not now");
+        confirm => { root.firewall-answer(true); }
+        dismiss => { root.firewall-answer(false); }
+        Text {
+            text: @tr("Torrents download faster when other peers can reach this computer. Windows asks for permission once to add a firewall rule for Sağanak.");
+            wrap: word-wrap;
+            color: Theme.on-surface-variant;
+            font-size: Type.body-medium;
+        }
+    }
+    if root.links-ask && !root.firewall-ask && !root.adding && !ShareAskState.open: Dialog {
+        icon: Icons.magnet-o;
+        title: @tr("Open torrents with Sağanak?");
+        confirm-text: @tr("Yes, open them");
+        dismiss-text: @tr("No");
+        confirm => { root.links-answer(true); }
+        dismiss => { root.links-answer(false); }
+        Text {
+            text: @tr(".torrent files and magnet links you click will open in Sağanak. You can change this under Settings, Torrents.");
             wrap: word-wrap;
             color: Theme.on-surface-variant;
             font-size: Type.body-medium;
