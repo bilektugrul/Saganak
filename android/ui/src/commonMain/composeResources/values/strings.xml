@@ -136,7 +136,7 @@
     <string name="error_system_timeout">The system ended the background time limit</string>
     <string name="error_background">The system did not allow starting in the background</string>
     <string name="error_unknown">Unexpected error</string>
-    <string name="error_missing_files">The torrent\'s files are no longer where they were saved</string>
+    <string name="error_missing_files">The torrent's files are no longer where they were saved</string>
     <string name="error_torrent">Torrent error</string>
 
     <string name="detail_title">Details</string>
@@ -1092,7 +1092,7 @@
     <string name="torrent_looking_up">Looking up the file list</string>
     <string name="torrent_reading">Reading the torrent…</string>
     <string name="torrent_lookup_line">%1$d s · %2$d trackers · %3$d DHT nodes · %4$d peers seen</string>
-    <string name="torrent_lookup_privacy">Looking up the file list shares this magnet\'s hash with the network</string>
+    <string name="torrent_lookup_privacy">Looking up the file list shares this magnet's hash with the network</string>
     <string name="torrent_stop">Stop</string>
     <string name="torrent_add_without_waiting">Add without waiting</string>
     <string name="torrent_long_paths">Some paths are too long and may fail to save</string>
@@ -1102,14 +1102,14 @@
     <string name="torrent_invert">Invert</string>
     <string name="torrent_selection">%1$d of %2$d files selected · %3$s</string>
     <string name="torrent_peers">%1$d peers</string>
-    <string name="torrent_checking">Checking %1$d%%</string>
+    <string name="torrent_checking">Checking %1$d%</string>
     <string name="torrent_stalled">Stalled</string>
     <string name="torrent_ratio">ratio %1$s</string>
     <string name="torrent_folder_name">Folder name</string>
-    <string name="torrent_bad_name">This name can\'t be used here</string>
+    <string name="torrent_bad_name">This name can't be used here</string>
     <string name="torrent_rename_file">Rename file</string>
     <string name="torrent_add_all">Add all with these settings</string>
-    <string name="torrent_many_saf_files">This torrent has %1$d files, and saving that many to a folder picked in Android is slow. A folder in the phone\'s own storage is faster.</string>
+    <string name="torrent_many_saf_files">This torrent has %1$d files, and saving that many to a folder picked in Android is slow. A folder in the phone's own storage is faster.</string>
     <string name="torrent_share_ask_title">Share this torrent back?</string>
     <string name="torrent_share_ask_title_many">%1$d torrents finished. Share them back?</string>
     <string name="torrent_share_ask_more">and %1$d more</string>
@@ -1148,8 +1148,8 @@
     <string name="settings_torrent_metered_upload">Upload on metered connections</string>
     <string name="settings_torrent_max_seeds">Torrents shared at once</string>
     <string name="settings_torrent_max_active">Active torrents at once</string>
-    <string name="settings_torrent_ignore_slow">Don\'t count slow torrents</string>
-    <string name="settings_torrent_ignore_slow_desc">A torrent that barely moves doesn\'t hold a place in the queue</string>
+    <string name="settings_torrent_ignore_slow">Don't count slow torrents</string>
+    <string name="settings_torrent_ignore_slow_desc">A torrent that barely moves doesn't hold a place in the queue</string>
     <string name="settings_torrent_slow_down">Slow below, downloading</string>
     <string name="settings_torrent_slow_up">Slow below, uploading</string>
     <string name="settings_torrent_slow_secs">Slow for (seconds)</string>
@@ -1161,7 +1161,7 @@
     <string name="torrent_proxy_if_socks">When it is a SOCKS5 proxy</string>
     <string name="torrent_proxy_required">Always; wait without one</string>
     <string name="torrent_proxy_never">Never</string>
-    <string name="settings_torrent_validate_https">Check HTTPS trackers\' certificates</string>
+    <string name="settings_torrent_validate_https">Check HTTPS trackers' certificates</string>
     <string name="notif_torrent_added">Torrent added</string>
     <string name="notif_seeding_done">Done sharing</string>
     <string name="notif_torrent_no_space">Paused: storage is almost full</string>
@@ -1183,8 +1183,8 @@
     <string name="torrent_stop_sharing">Stop sharing</string>
     <string name="queue_move_top">Start first</string>
     <string name="queue_move_bottom">Start last</string>
-    <string name="torrent_no_file_list">The file list isn\'t known yet</string>
-    <string name="torrent_priority_skip">Don\'t download</string>
+    <string name="torrent_no_file_list">The file list isn't known yet</string>
+    <string name="torrent_priority_skip">Don't download</string>
     <string name="torrent_priority_normal">Normal priority</string>
     <string name="torrent_priority_high">High priority</string>
     <string name="torrent_priority_maximum">Maximum priority</string>
@@ -1197,13 +1197,13 @@
     <string name="torrent_tracker_counts">%1$d seeds, %2$d downloading</string>
     <string name="torrent_edit_trackers">Edit trackers</string>
     <string name="torrent_edit_trackers_hint">One per line, with an empty line between groups</string>
-    <string name="torrent_bad_trackers">Some lines aren\'t tracker addresses</string>
+    <string name="torrent_bad_trackers">Some lines aren't tracker addresses</string>
     <string name="torrent_no_peers">No connected peers</string>
     <string name="torrent_copy_address">Copy address</string>
     <string name="torrent_ban_peer">Ban this address</string>
     <string name="torrent_add_peers">Add peers</string>
     <string name="torrent_add_peers_hint">One address and port per line</string>
-    <string name="torrent_bad_peers">Some addresses couldn\'t be added</string>
+    <string name="torrent_bad_peers">Some addresses couldn't be added</string>
     <string name="torrent_no_pieces">Pieces show while the torrent runs</string>
     <string name="torrent_pieces_line">%1$d of %2$d pieces</string>
     <string name="torrent_stop_consent">Waiting for your answer whether to share it</string>
