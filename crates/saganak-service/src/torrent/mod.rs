@@ -10,6 +10,7 @@ mod hub;
 mod lifecycle;
 mod live;
 pub mod machine;
+mod multicast;
 mod pump;
 mod reconfigure;
 pub(crate) mod run;

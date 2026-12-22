@@ -249,6 +249,9 @@ pub trait Platform: Send + Sync {
 
     fn cancel_schedule(&self, _id: DownloadId) {}
 
+    /// Lets multicast traffic through, on systems that drop it to save power.
+    fn multicast(&self, _on: bool) {}
+
     /// Picks the proxy per address: from the operating system's settings, or from the PAC script at `pac`. `None`
     /// when the platform can't.
     fn proxy_lookup(&self, _pac: Option<&str>) -> Option<saganak_net::ProxyLookup> {
