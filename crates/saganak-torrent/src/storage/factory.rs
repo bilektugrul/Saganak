@@ -44,7 +44,7 @@ impl StorageRegistry {
         self.handles.close(key);
     }
 
-    pub(super) fn get(&self, key: &HashKey) -> Option<Arc<TorrentPlacement>> {
+    pub(crate) fn get(&self, key: &HashKey) -> Option<Arc<TorrentPlacement>> {
         self.map
             .read()
             .unwrap_or_else(PoisonError::into_inner)

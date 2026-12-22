@@ -11,6 +11,7 @@ use tokio::sync::{oneshot, watch};
 use crate::TorrentError;
 use crate::config::EngineConfig;
 use crate::lookup::LookupProgress;
+use crate::readd::{Applied, Change};
 use crate::snapshot::Detail;
 use crate::status::HashKey;
 use crate::storage::TorrentPlacement;
@@ -47,6 +48,12 @@ pub enum Command {
     Release(HashKey, Reply<()>),
     /// Leaves the engine and forgets its resume data.
     Remove(HashKey, Reply<()>),
+    /// Changes limits, peers or trackers; several within two seconds are applied at once.
+    Apply {
+        key: HashKey,
+        changes: Vec<Change>,
+        reply: Reply<Applied>,
+    },
     SetFiles {
         key: HashKey,
         wanted: BTreeSet<u32>,
