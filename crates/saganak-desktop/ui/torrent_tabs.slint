@@ -1,0 +1,439 @@
+import { Theme, Type } from "theme.slint";
+import { Icons } from "icons.slint";
+import { ListView } from "std-widgets.slint";
+import { Icon, Button, ButtonKind, CheckRow, ContextMenu, Divider, Dropdown, Segmented, TextField } from "components.slint";
+import { Section, InfoRow } from "detail_parts.slint";
+
+export struct TrackerItem {
+    // Without the user's private key in it.
+    url: string,
+    // The whole address holds that key.
+    secret: bool,
+    tier: string,
+    state: string,
+    // 0 plain, 1 works, 2 failed, 3 not used.
+    tone: int,
+    message: string,
+    seeds: string,
+    leechers: string,
+    downloaded: string,
+}
+
+export struct SourceState {
+    name: string,
+    state: string,
+}
+
+export struct PeerItem {
+    addr: string,
+    client: string,
+    kind: string,
+    incoming: bool,
+    // How many pieces came from it.
+    pieces: string,
+    down: string,
+    up: string,
+    downloaded: string,
+    uploaded: string,
+}
+
+export global TorrentTabsState {
+    in property <[TrackerItem]> trackers;
+    in property <bool> trackers-known;
+    /// DHT, peer exchange and local discovery.
+    in property <[SourceState]> other-sources;
+    callback announce();
+    callback edit-trackers();
+    callback add-trackers();
+    callback tracker-action(int, string);
+
+    in property <[PeerItem]> peers;
+    in property <string> peers-line;
+    callback add-peers();
+    callback peer-action(int, string);
+
+    in property <image> pieces;
+    in property <float> pieces-aspect: 1;
+    in property <string> pieces-line;
+
+    in property <string> uploaded;
+    in property <string> ratio;
+    in property <string> seeding-time;
+    in property <string> time-left;
+    in property <string> stopped;
+    // 0 as in the settings, 1 always, 2 own limits.
+    in-out property <int> choice;
+    in-out property <string> limit-ratio;
+    in-out property <string> limit-minutes;
+    in-out property <string> limit-idle;
+    in-out property <string> limit-seeds;
+    in-out property <bool> limit-all;
+    in-out property <int> limit-action;
+    in-out property <bool> stop-checked;
+    in-out property <string> max-down;
+    in-out property <string> max-up;
+    in-out property <string> max-peers;
+    callback choice-picked(int);
+    callback apply-share();
+    callback stop-picked(bool);
+    callback apply-limits();
+
+    in property <string> down-path;
+    in property <string> up-path;
+    in property <int> speed-points;
+    in property <string> down-now;
+    in property <string> up-now;
+    in property <string> speed-top;
+}
+
+component Small inherits Text {
+    color: Theme.on-surface-variant;
+    font-size: Type.body-small;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+component TrackerLine inherits Rectangle {
+    in property <TrackerItem> item;
+    callback menu(length, length);
+    height: body.preferred-height;
+    background: touch.has-hover ? Theme.on-surface.with-alpha(0.05) : transparent;
+    touch := TouchArea {
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) { root.menu(self.mouse-x, self.mouse-y); }
+        }
+    }
+    body := VerticalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+        spacing: 2px;
+        Text {
+            text: root.item.url;
+            color: root.item.tone == 3 ? Theme.on-surface-variant : Theme.on-surface;
+            font-size: Type.body-medium;
+            overflow: elide;
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            Small { text: root.item.tier; }
+            Text {
+                horizontal-stretch: 1;
+                text: root.item.state;
+                color: root.item.tone == 1 ? Theme.primary : root.item.tone == 2 ? Theme.error : Theme.on-surface-variant;
+                font-size: Type.body-small;
+                overflow: elide;
+            }
+            if root.item.seeds != "": Small { text: @tr("Seeds {}", root.item.seeds); }
+            if root.item.leechers != "": Small { text: @tr("Leechers {}", root.item.leechers); }
+            if root.item.downloaded != "": Small { text: @tr("Downloaded {}", root.item.downloaded); }
+        }
+        if root.item.message != "": Text {
+            text: root.item.message;
+            color: Theme.on-surface-variant;
+            font-size: Type.body-small;
+            wrap: word-wrap;
+        }
+    }
+}
+
+export component TrackersTab inherits VerticalLayout {
+    property <int> chosen;
+    property <bool> secret;
+    property <length> menu-x;
+    property <length> menu-y;
+    spacing: 8px;
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        Button { kind: ButtonKind.tonal; text: @tr("Announce now"); clicked => { TorrentTabsState.announce(); } }
+        Button { text: @tr("Add trackers…"); enabled: TorrentTabsState.trackers-known; clicked => { TorrentTabsState.add-trackers(); } }
+        Button { text: @tr("Edit trackers…"); enabled: TorrentTabsState.trackers-known; clicked => { TorrentTabsState.edit-trackers(); } }
+    }
+    Section {
+        height: lines.preferred-height;
+        lines := VerticalLayout {
+            padding-top: 4px;
+            padding-bottom: 4px;
+            if TorrentTabsState.trackers.length == 0: Rectangle {
+                height: 48px;
+                Small {
+                    x: 16px;
+                    width: parent.width - 32px;
+                    text: TorrentTabsState.trackers-known ? @tr("This torrent has no trackers.") : @tr("The trackers aren't known yet.");
+                }
+            }
+            for t[i] in TorrentTabsState.trackers: line := TrackerLine {
+                item: t;
+                menu(x, y) => {
+                    root.chosen = i;
+                    root.secret = t.secret;
+                    root.menu-x = line.absolute-position.x - root.absolute-position.x + x;
+                    root.menu-y = line.absolute-position.y - root.absolute-position.y + y;
+                    tracker-menu.show();
+                }
+            }
+            Divider { background: Theme.outline-variant.with-alpha(0.4); }
+            for s in TorrentTabsState.other-sources: HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                height: 32px;
+                Text { width: 45%; text: s.name; color: Theme.on-surface; font-size: Type.body-medium; vertical-alignment: center; overflow: elide; }
+                Small { horizontal-stretch: 1; text: s.state; }
+            }
+        }
+    }
+    tracker-menu := ContextMenu {
+        x: min(root.menu-x, root.width - self.width);
+        y: root.menu-y;
+        width: 260px;
+        entries: [
+            { id: "copy", text: root.secret ? @tr("Copy URL with your private key") : @tr("Copy tracker URL"), icon: Icons.content-copy-o },
+            { id: "edit", text: @tr("Edit trackers…"), icon: Icons.edit-o },
+            { separator: true },
+            { id: "remove", text: @tr("Remove tracker"), icon: Icons.delete-o },
+        ];
+        pick(id) => { TorrentTabsState.tracker-action(root.chosen, id); }
+    }
+}
+
+component PeerLine inherits Rectangle {
+    in property <PeerItem> item;
+    callback menu(length, length);
+    height: 56px;
+    background: touch.has-hover ? Theme.on-surface.with-alpha(0.05) : transparent;
+    touch := TouchArea {
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) { root.menu(self.mouse-x, self.mouse-y); }
+        }
+    }
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 12px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text { text: root.item.addr; color: Theme.on-surface; font-size: Type.body-medium; overflow: elide; }
+            HorizontalLayout {
+                spacing: 8px;
+                Small { text: root.item.client != "" ? root.item.client : @tr("Unknown client"); }
+                Small { text: root.item.kind; }
+                if root.item.incoming: Small { text: @tr("Connected to us"); }
+                if root.item.pieces != "": Small { text: root.item.pieces; }
+                Rectangle { horizontal-stretch: 1; }
+            }
+        }
+        VerticalLayout {
+            width: 88px;
+            alignment: center;
+            spacing: 2px;
+            Small { text: "↓ " + root.item.down; horizontal-alignment: right; }
+            Small { text: "↑ " + root.item.up; horizontal-alignment: right; }
+        }
+        VerticalLayout {
+            width: 80px;
+            alignment: center;
+            spacing: 2px;
+            Small { text: root.item.downloaded; horizontal-alignment: right; }
+            Small { text: root.item.uploaded; horizontal-alignment: right; }
+        }
+    }
+}
+
+export component PeersTab inherits VerticalLayout {
+    property <int> chosen;
+    property <length> menu-x;
+    property <length> menu-y;
+    spacing: 8px;
+    HorizontalLayout {
+        spacing: 8px;
+        Small { horizontal-stretch: 1; text: TorrentTabsState.peers-line; }
+        Button { kind: ButtonKind.tonal; text: @tr("Add peers…"); clicked => { TorrentTabsState.add-peers(); } }
+    }
+    Section {
+        height: clamp(TorrentTabsState.peers.length * 56px + 8px, 64px, 512px);
+        clip: true;
+        if TorrentTabsState.peers.length == 0: Small {
+            x: 16px;
+            width: parent.width - 32px;
+            text: @tr("No peer is connected.");
+        }
+        ListView {
+            y: 4px;
+            height: parent.height - 8px;
+            for p[i] in TorrentTabsState.peers: line := PeerLine {
+                item: p;
+                menu(x, y) => {
+                    root.chosen = i;
+                    root.menu-x = line.absolute-position.x - root.absolute-position.x + x;
+                    root.menu-y = line.absolute-position.y - root.absolute-position.y + y;
+                    peer-menu.show();
+                }
+            }
+        }
+    }
+    peer-menu := ContextMenu {
+        x: min(root.menu-x, root.width - self.width);
+        y: root.menu-y;
+        width: 260px;
+        entries: [
+            { id: "copy", text: @tr("Copy IP and port"), icon: Icons.content-copy-o },
+            { separator: true },
+            { id: "ban", text: @tr("Ban peer permanently"), icon: Icons.gavel-o },
+        ];
+        pick(id) => { TorrentTabsState.peer-action(root.chosen, id); }
+    }
+}
+
+component Legend inherits HorizontalLayout {
+    in property <string> text;
+    in property <color> tint;
+    spacing: 6px;
+    Rectangle { width: 12px; height: 12px; y: (parent.height - self.height) / 2; border-radius: 2px; background: root.tint; }
+    Small { text: root.text; }
+}
+
+export component PiecesTab inherits VerticalLayout {
+    spacing: 12px;
+    Section {
+        height: body.preferred-height;
+        body := VerticalLayout {
+            padding: 16px;
+            spacing: 12px;
+            Text { text: TorrentTabsState.pieces-line; color: Theme.on-surface; font-size: Type.body-medium; wrap: word-wrap; }
+            Image {
+                width: root.width - 32px;
+                height: self.width * TorrentTabsState.pieces-aspect;
+                source: TorrentTabsState.pieces;
+                image-fit: fill;
+            }
+            HorizontalLayout {
+                spacing: 16px;
+                alignment: start;
+                Legend { text: @tr("Here"); tint: Theme.primary; }
+                Legend { text: @tr("Partly"); tint: Theme.primary.mix(Theme.surface-container-highest, 0.5); }
+                Legend { text: @tr("Missing"); tint: Theme.surface-container-highest; }
+            }
+        }
+    }
+}
+
+component Head inherits Text {
+    color: Theme.on-surface;
+    font-size: Type.title-small;
+    font-weight: Type.medium;
+}
+
+export component SharingTab inherits VerticalLayout {
+    spacing: 12px;
+    Section {
+        height: facts.preferred-height;
+        facts := VerticalLayout {
+            padding-top: 8px;
+            padding-bottom: 8px;
+            InfoRow { label: @tr("Uploaded"); value: TorrentTabsState.uploaded; }
+            InfoRow { label: @tr("Share ratio"); value: TorrentTabsState.ratio; }
+            InfoRow { label: @tr("Shared for"); value: TorrentTabsState.seeding-time; }
+            if TorrentTabsState.time-left != "": InfoRow { label: @tr("Time until the limit"); value: TorrentTabsState.time-left; }
+            if TorrentTabsState.stopped != "": InfoRow { label: @tr("Not shared"); value: TorrentTabsState.stopped; }
+        }
+    }
+    Section {
+        background: Theme.surface-container-high;
+        height: limits.preferred-height;
+        limits := VerticalLayout {
+            padding: 16px;
+            spacing: 12px;
+            Head { text: @tr("How long to share"); }
+            Segmented {
+                options: [@tr("As in settings"), @tr("Always"), @tr("Own limits")];
+                selected: TorrentTabsState.choice;
+                picked(i) => {
+                    TorrentTabsState.choice = i;
+                    TorrentTabsState.choice-picked(i);
+                }
+            }
+            if TorrentTabsState.choice == 2: HorizontalLayout {
+                spacing: 8px;
+                TextField { horizontal-stretch: 1; label: @tr("Ratio"); placeholder: "1.0"; text <=> TorrentTabsState.limit-ratio; }
+                TextField { horizontal-stretch: 1; label: @tr("Minutes"); text <=> TorrentTabsState.limit-minutes; }
+            }
+            if TorrentTabsState.choice == 2: HorizontalLayout {
+                spacing: 8px;
+                TextField { horizontal-stretch: 1; label: @tr("Minutes without upload"); text <=> TorrentTabsState.limit-idle; }
+                TextField { horizontal-stretch: 1; label: @tr("Other seeds"); text <=> TorrentTabsState.limit-seeds; }
+            }
+            if TorrentTabsState.choice == 2: CheckRow { text: @tr("Only when all of them are reached"); checked <=> TorrentTabsState.limit-all; }
+            if TorrentTabsState.choice == 2: Dropdown {
+                label: @tr("Then");
+                options: [@tr("Stop sharing"), @tr("Remove from the list"), @tr("Remove with its files")];
+                current <=> TorrentTabsState.limit-action;
+            }
+            if TorrentTabsState.choice == 2: HorizontalLayout {
+                alignment: end;
+                Button { kind: ButtonKind.tonal; text: @tr("Apply"); clicked => { TorrentTabsState.apply-share(); } }
+            }
+        }
+    }
+    Section {
+        background: Theme.surface-container-high;
+        height: speeds.preferred-height;
+        speeds := VerticalLayout {
+            padding: 16px;
+            spacing: 12px;
+            Head { text: @tr("Limits of this torrent"); }
+            HorizontalLayout {
+                spacing: 8px;
+                TextField { horizontal-stretch: 1; label: @tr("Download (KB/s)"); text <=> TorrentTabsState.max-down; }
+                TextField { horizontal-stretch: 1; label: @tr("Upload (KB/s)"); text <=> TorrentTabsState.max-up; }
+                TextField { horizontal-stretch: 1; label: @tr("Peers"); text <=> TorrentTabsState.max-peers; }
+            }
+            Small { text: @tr("Empty follows the settings."); }
+            HorizontalLayout {
+                alignment: end;
+                Button { kind: ButtonKind.tonal; text: @tr("Apply"); clicked => { TorrentTabsState.apply-limits(); } }
+            }
+            CheckRow {
+                text: @tr("Pause it once its files are checked");
+                checked <=> TorrentTabsState.stop-checked;
+                toggled(on) => { TorrentTabsState.stop-picked(on); }
+            }
+        }
+    }
+}
+
+component SpeedLine inherits Path {
+    width: 100%;
+    height: 100%;
+    stroke-width: 2px;
+    viewbox-width: max(1, TorrentTabsState.speed-points - 1);
+    viewbox-height: 1.05;
+}
+
+export component SpeedTab inherits VerticalLayout {
+    Section {
+        height: body.preferred-height;
+        body := VerticalLayout {
+            padding: 16px;
+            spacing: 12px;
+            HorizontalLayout {
+                spacing: 16px;
+                Legend { text: @tr("Download {}", TorrentTabsState.down-now); tint: Theme.primary; }
+                Legend { text: @tr("Upload {}", TorrentTabsState.up-now); tint: Theme.tertiary; }
+                Small { horizontal-stretch: 1; horizontal-alignment: right; text: TorrentTabsState.speed-top; }
+            }
+            Rectangle {
+                height: 180px;
+                border-radius: Theme.radius-small;
+                background: Theme.surface-container;
+                clip: true;
+                if TorrentTabsState.speed-points > 1: SpeedLine { stroke: Theme.primary; commands: TorrentTabsState.down-path; }
+                if TorrentTabsState.speed-points > 1: SpeedLine { stroke: Theme.tertiary; commands: TorrentTabsState.up-path; }
+            }
+            Small { text: @tr("The last two minutes"); }
+        }
+    }
+}

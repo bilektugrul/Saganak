@@ -3,6 +3,7 @@ import { Icons } from "icons.slint";
 import { ListView } from "std-widgets.slint";
 import { KeyFocus, StateLayer, TextField, ContextMenu } from "components.slint";
 import { TorrentFileRow, FileLine } from "torrent_files.slint";
+import { TrackersTab, PeersTab, PiecesTab, SharingTab, SpeedTab } from "torrent_tabs.slint";
 
 /// The torrent in the details pane: its facts and the tab that is open.
 export global TorrentDetailState {
@@ -13,10 +14,13 @@ export global TorrentDetailState {
     in property <string> peers;
     in property <string> upload;
     in property <string> ratio;
+    in property <string> active;
+    in property <string> popularity;
+    in property <string> up-speed;
     in property <string> files;
     in property <string> magnet;
 
-    // 0 general, 1 files.
+    // 0 general, 1 files, 2 trackers, 3 peers, 4 pieces, 5 sharing, 6 speed.
     in-out property <int> tab;
     callback tab-picked(int);
 
@@ -73,7 +77,7 @@ component TabItem inherits Rectangle {
 /// The tabs of a torrent's details, in two rows when the pane is narrow.
 export component TorrentTabs inherits Rectangle {
     in property <bool> slim;
-    property <[string]> names: [@tr("General"), @tr("Files")];
+    property <[string]> names: [@tr("General"), @tr("Files"), @tr("Trackers"), @tr("Peers"), @tr("Pieces"), @tr("Sharing"), @tr("Speed")];
     property <int> per-row: root.slim ? 4 : root.names.length;
     property <int> rows: ceil(root.names.length / root.per-row);
     height: 40px * root.rows;
@@ -189,4 +193,9 @@ component FilesTab inherits VerticalLayout {
 /// The open tab other than General.
 export component TorrentTab inherits VerticalLayout {
     if TorrentDetailState.tab == 1: FilesTab { }
+    if TorrentDetailState.tab == 2: TrackersTab { }
+    if TorrentDetailState.tab == 3: PeersTab { }
+    if TorrentDetailState.tab == 4: PiecesTab { }
+    if TorrentDetailState.tab == 5: SharingTab { }
+    if TorrentDetailState.tab == 6: SpeedTab { }
 }

@@ -56,6 +56,7 @@ fn render_detail(app: &AppWindow, window: &MinimalSoftwareWindow) {
     detail.set_log_open(false);
     detail.set_log_rows(ModelRc::default());
     render_files_tab(app, window);
+    render_figure_tabs(app, window);
     t.set_tab(0);
     t.set_torrent(false);
     app.set_selected_id(-1);
@@ -101,6 +102,111 @@ fn render_files_tab(app: &AppWindow, window: &MinimalSoftwareWindow) {
     super::right_click(window, x, y + 36.0);
     save(window, "detail-torrent-files-menu.png", 1900, 1100);
     super::press(window, Key::Escape);
+}
+
+#[cfg(feature = "torrent")]
+fn render_figure_tabs(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    use crate::{PeerItem, SourceState, TorrentDialogState, TorrentTabsState, TrackerItem};
+
+    let t = crate::TorrentDetailState::get(app);
+    let st = TorrentTabsState::get(app);
+    let tracker = |url: &str, state: &str, tone, message: &str| TrackerItem {
+        url: url.into(),
+        tier: "Katman 1".into(),
+        state: state.into(),
+        tone,
+        message: message.into(),
+        seeds: if tone == 1 { "214" } else { "" }.into(),
+        leechers: if tone == 1 { "38" } else { "" }.into(),
+        ..TrackerItem::default()
+    };
+    st.set_trackers_known(true);
+    st.set_trackers(ModelRc::new(VecModel::from(vec![
+        tracker(
+            "https://tracker.example.org/01…23/announce",
+            "Çalışıyor · 4d önce",
+            1,
+            "",
+        ),
+        tracker(
+            "http://old.example.net/announce",
+            "Başarısız · 2d önce",
+            2,
+            "torrent not registered",
+        ),
+        tracker("udp://192.168.1.4:6969", "Kullanılmıyor: yerel adres", 3, ""),
+    ])));
+    let source = |name: &str, state: &str| SourceState {
+        name: name.into(),
+        state: state.into(),
+    };
+    st.set_other_sources(ModelRc::new(VecModel::from(vec![
+        source("DHT", "Açık"),
+        source("Eş değişimi (PeX)", "Açık"),
+        source("Yerel eş keşfi", "Kapalı"),
+    ])));
+    t.set_tab(2);
+    save(window, "detail-torrent-trackers.png", 1180, 900);
+
+    let peer = |addr: &str, client: &str, incoming| PeerItem {
+        addr: addr.into(),
+        client: client.into(),
+        kind: "TCP".into(),
+        incoming,
+        pieces: "184 parça".into(),
+        down: "2.4 MB/s".into(),
+        up: "0 B/s".into(),
+        downloaded: "184 MB".into(),
+        uploaded: "12.0 MB".into(),
+    };
+    st.set_peers_line("38 eş bağlı".into());
+    st.set_peers(ModelRc::new(VecModel::from(vec![
+        peer("203.0.113.5:6881", "qBittorrent 5.1.0", false),
+        peer("[2001:db8:85a3::8a2e:370:7334]:51413", "Transmission 4.0.6", true),
+        peer("198.51.100.23:49160", "", false),
+    ])));
+    t.set_tab(3);
+    save(window, "detail-torrent-peers.png", 1180, 900);
+
+    let map = saganak_torrent::details::PieceMap {
+        have: (0..150u8)
+            .map(|i| if i < 90 { 0xff } else { i & 0x55 })
+            .collect::<Vec<_>>()
+            .into(),
+        total: 1200,
+    };
+    crate::app::show_piece_map(app, &map);
+    st.set_pieces_line("1200 parçadan 840 tanesi · her biri 1.0 MB".into());
+    t.set_tab(4);
+    save(window, "detail-torrent-pieces.png", 1180, 1000);
+
+    st.set_uploaded("3.00 GB".into());
+    st.set_ratio("0.37".into());
+    st.set_seeding_time("2sa 14dk".into());
+    st.set_time_left("9sa 5dk".into());
+    st.set_choice(2);
+    st.set_limit_ratio("1.50".into());
+    t.set_tab(5);
+    save(window, "detail-torrent-sharing.png", 1180, 1400);
+
+    st.set_down_path("M 0 1.05 L 1 0.6 L 2 0.4 L 3 0.05 L 4 0.2".into());
+    st.set_up_path("M 0 1.05 L 1 0.95 L 2 0.9 L 3 0.92 L 4 0.8".into());
+    st.set_speed_points(5);
+    st.set_down_now("5.1 MB/s".into());
+    st.set_up_now("1.2 MB/s".into());
+    st.set_speed_top("En yüksek 6.0 MB/s".into());
+    t.set_tab(6);
+    save(window, "detail-torrent-speed.png", 1180, 800);
+
+    let dialog = TorrentDialogState::get(app);
+    dialog.set_text("https://tracker.example.org/0123456789abcdef0123/announce".into());
+    dialog.set_kind(1);
+    save(window, "torrent-dialog-trackers.png", 1180, 800);
+    dialog.set_detail("203.0.113.5:6881".into());
+    dialog.set_kind(5);
+    save(window, "torrent-dialog-ban.png", 1180, 800);
+    super::press(window, slint::platform::Key::Escape);
+    assert_eq!(dialog.get_kind(), 0, "Esc closes it");
 }
 
 /// The middle of the first file row, found by clicking down the pane.

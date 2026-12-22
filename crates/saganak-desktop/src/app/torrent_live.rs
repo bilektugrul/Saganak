@@ -9,6 +9,7 @@ use super::{Presenter, list_row_with};
 
 impl Presenter {
     pub(super) fn torrent_live(&self, map: LiveMap) {
+        self.keep_torrent_speeds(&map);
         let mut updates = Vec::new();
         {
             let mut s = self.state.borrow_mut();

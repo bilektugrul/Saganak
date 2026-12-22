@@ -17,9 +17,10 @@ export { MiniWindow } from "mini.slint";
 export { TrayIcon, TrayEntry } from "tray.slint";
 import { DiagnoseDialog, DiagnoseState, DiagnoseStep } from "diagnose.slint";
 import { ExtensionOffer, ExtensionState, OfferRow } from "extension_offer.slint";
-import { ShareAskDialog, ShareAskState } from "torrent_dialogs.slint";
+import { ShareAskDialog, ShareAskState, TorrentDialog, TorrentDialogState } from "torrent_dialogs.slint";
+import { TorrentTabsState, TrackerItem, PeerItem, SourceState } from "torrent_tabs.slint";
 
-export { DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, ShareAskState, Theme, Icons, Labels, DownloadRow, AddState, Pick, TorrentAddState, TorrentFileRow, TorrentDetailState, ListRow, ListNav, DetailState, PartRow, SourceRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, SettingsState, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState, CollectedLink }
+export { DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, ShareAskState, TorrentDialogState, TorrentTabsState, TrackerItem, PeerItem, SourceState, Theme, Icons, Labels, DownloadRow, AddState, Pick, TorrentAddState, TorrentFileRow, TorrentDetailState, ListRow, ListNav, DetailState, PartRow, SourceRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, SettingsState, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState, CollectedLink }
 
 component RailItem inherits Rectangle {
     in property <string> text;
@@ -585,6 +586,7 @@ export component AppWindow inherits Window {
     if DiagnoseState.open: DiagnoseDialog { }
     if ExtensionState.open: ExtensionOffer { }
     if ShareAskState.open && !root.adding: ShareAskDialog { }
+    if TorrentDialogState.kind != 0: TorrentDialog { }
 
     if root.adding: AddDialog { }
 

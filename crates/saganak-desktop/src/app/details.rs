@@ -137,11 +137,7 @@ impl Presenter {
                 live.map_or_default(|l| format!("{} ({} seeds)", l.peers, l.seeds))
                     .into(),
             );
-            t.set_upload(live.map_or_default(|l| format::bytes(l.uploaded, f.decimal)).into());
-            t.set_ratio(
-                live.map_or_default(|l| format!("{}.{:02}", l.ratio_percent / 100, l.ratio_percent % 100))
-                    .into(),
-            );
+            self.fill_torrent_card(window, d, live.map(AsRef::as_ref), f);
             drop(s);
             self.show_torrent_tab(d);
         }

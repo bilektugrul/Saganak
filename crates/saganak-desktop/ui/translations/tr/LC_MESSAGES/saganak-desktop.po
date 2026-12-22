@@ -4790,3 +4790,299 @@ msgstr "Normal öncelik"
 msgctxt "FilesTab"
 msgid "Don't download"
 msgstr "İndirilmesin"
+
+msgctxt "TorrentTabs"
+msgid "Trackers"
+msgstr "İzleyiciler"
+
+msgctxt "TorrentTabs"
+msgid "Peers"
+msgstr "Eşler"
+
+msgctxt "TorrentTabs"
+msgid "Pieces"
+msgstr "Parçalar"
+
+msgctxt "TorrentTabs"
+msgid "Sharing"
+msgstr "Paylaşım"
+
+msgctxt "TorrentTabs"
+msgid "Speed"
+msgstr "Hız"
+
+msgctxt "ProgressCard"
+msgid "Upload"
+msgstr "Yükleme"
+
+msgctxt "ProgressCard"
+msgid "Peers"
+msgstr "Eşler"
+
+msgctxt "DetailPane"
+msgid "Time active"
+msgstr "Etkin süre"
+
+msgctxt "DetailPane"
+msgid "Popularity (ratio per active day)"
+msgstr "Popülerlik (etkin gün başına oran)"
+
+msgctxt "TrackerLine"
+msgid "Seeds {}"
+msgstr "Kaynak {}"
+
+msgctxt "TrackerLine"
+msgid "Leechers {}"
+msgstr "İndiren {}"
+
+msgctxt "TrackerLine"
+msgid "Downloaded {}"
+msgstr "İndirilmiş {}"
+
+msgctxt "TrackersTab"
+msgid "Announce now"
+msgstr "Şimdi sor"
+
+msgctxt "TrackersTab"
+msgid "Add trackers…"
+msgstr "İzleyici ekle…"
+
+msgctxt "TrackersTab"
+msgid "Edit trackers…"
+msgstr "İzleyicileri düzenle…"
+
+msgctxt "TrackersTab"
+msgid "This torrent has no trackers."
+msgstr "Bu torrentin izleyicisi yok."
+
+msgctxt "TrackersTab"
+msgid "The trackers aren't known yet."
+msgstr "İzleyiciler henüz bilinmiyor."
+
+msgctxt "TrackersTab"
+msgid "Copy tracker URL"
+msgstr "İzleyici adresini kopyala"
+
+msgctxt "TrackersTab"
+msgid "Copy URL with your private key"
+msgstr "Özel anahtarınızla kopyala"
+
+msgctxt "TrackersTab"
+msgid "Remove tracker"
+msgstr "İzleyiciyi kaldır"
+
+msgctxt "PeerLine"
+msgid "Unknown client"
+msgstr "Bilinmeyen istemci"
+
+msgctxt "PeerLine"
+msgid "Connected to us"
+msgstr "Bize bağlandı"
+
+msgctxt "PeersTab"
+msgid "Add peers…"
+msgstr "Eş ekle…"
+
+msgctxt "PeersTab"
+msgid "No peer is connected."
+msgstr "Bağlı eş yok."
+
+msgctxt "PeersTab"
+msgid "Copy IP and port"
+msgstr "IP ve portu kopyala"
+
+msgctxt "PeersTab"
+msgid "Ban peer permanently"
+msgstr "Eşi kalıcı yasakla"
+
+msgctxt "PiecesTab"
+msgid "Here"
+msgstr "Var"
+
+msgctxt "PiecesTab"
+msgid "Partly"
+msgstr "Kısmen"
+
+msgctxt "PiecesTab"
+msgid "Missing"
+msgstr "Eksik"
+
+msgctxt "SharingTab"
+msgid "Uploaded"
+msgstr "Yüklenen"
+
+msgctxt "SharingTab"
+msgid "Share ratio"
+msgstr "Paylaşım oranı"
+
+msgctxt "SharingTab"
+msgid "Shared for"
+msgstr "Paylaşım süresi"
+
+msgctxt "SharingTab"
+msgid "Time until the limit"
+msgstr "Sınıra kalan süre"
+
+msgctxt "SharingTab"
+msgid "Not shared"
+msgstr "Paylaşılmıyor"
+
+msgctxt "SharingTab"
+msgid "How long to share"
+msgstr "Ne kadar paylaşılsın"
+
+msgctxt "SharingTab"
+msgid "As in settings"
+msgstr "Ayarlardaki gibi"
+
+msgctxt "SharingTab"
+msgid "Always"
+msgstr "Her zaman"
+
+msgctxt "SharingTab"
+msgid "Own limits"
+msgstr "Kendi sınırları"
+
+msgctxt "SharingTab"
+msgid "Ratio"
+msgstr "Oran"
+
+msgctxt "SharingTab"
+msgid "Minutes"
+msgstr "Dakika"
+
+msgctxt "SharingTab"
+msgid "Minutes without upload"
+msgstr "Yüklemesiz dakika"
+
+msgctxt "SharingTab"
+msgid "Other seeds"
+msgstr "Diğer kaynaklar"
+
+msgctxt "SharingTab"
+msgid "Only when all of them are reached"
+msgstr "Yalnızca hepsine ulaşılınca"
+
+msgctxt "SharingTab"
+msgid "Then"
+msgstr "Sonra"
+
+msgctxt "SharingTab"
+msgid "Stop sharing"
+msgstr "Paylaşımı durdur"
+
+msgctxt "SharingTab"
+msgid "Remove from the list"
+msgstr "Listeden kaldır"
+
+msgctxt "SharingTab"
+msgid "Remove with its files"
+msgstr "Dosyalarıyla kaldır"
+
+msgctxt "SharingTab"
+msgid "Apply"
+msgstr "Uygula"
+
+msgctxt "SharingTab"
+msgid "Limits of this torrent"
+msgstr "Bu torrentin sınırları"
+
+msgctxt "SharingTab"
+msgid "Download (KB/s)"
+msgstr "İndirme (KB/s)"
+
+msgctxt "SharingTab"
+msgid "Upload (KB/s)"
+msgstr "Yükleme (KB/s)"
+
+msgctxt "SharingTab"
+msgid "Peers"
+msgstr "Eşler"
+
+msgctxt "SharingTab"
+msgid "Empty follows the settings."
+msgstr "Boş bırakılırsa ayarlar geçerlidir."
+
+msgctxt "SharingTab"
+msgid "Pause it once its files are checked"
+msgstr "Dosyaları denetlenince duraklat"
+
+msgctxt "SpeedTab"
+msgid "Download {}"
+msgstr "İndirme {}"
+
+msgctxt "SpeedTab"
+msgid "Upload {}"
+msgstr "Yükleme {}"
+
+msgctxt "SpeedTab"
+msgid "The last two minutes"
+msgstr "Son iki dakika"
+
+msgctxt "TorrentDialog"
+msgid "Edit trackers"
+msgstr "İzleyicileri düzenle"
+
+msgctxt "TorrentDialog"
+msgid "Add trackers"
+msgstr "İzleyici ekle"
+
+msgctxt "TorrentDialog"
+msgid "Add peers"
+msgstr "Eş ekle"
+
+msgctxt "TorrentDialog"
+msgid "Remove this tracker?"
+msgstr "Bu izleyici kaldırılsın mı?"
+
+msgctxt "TorrentDialog"
+msgid "Ban this peer?"
+msgstr "Bu eş yasaklansın mı?"
+
+msgctxt "TorrentDialog"
+msgid "One address per line. An empty line starts the next tier, which is asked when the one before doesn't answer. Private keys are shown here."
+msgstr "Her satıra bir adres. Boş satır sonraki katmanı başlatır; o katmana önceki yanıt vermezse sorulur. Özel anahtarlar burada görünür."
+
+msgctxt "TorrentDialog"
+msgid "One address per line. They are added as tiers of their own."
+msgstr "Her satıra bir adres. Ayrı katmanlar olarak eklenirler."
+
+msgctxt "TorrentDialog"
+msgid "One IP address and port per line, such as 203.0.113.5:6881."
+msgstr "Her satıra bir IP adresi ve port, örneğin 203.0.113.5:6881."
+
+msgctxt "TorrentDialog"
+msgid "The torrent no longer asks it for peers. You can add it again later."
+msgstr "Torrent artık ona eş sormaz. Sonra yeniden ekleyebilirsiniz."
+
+msgctxt "TorrentDialog"
+msgid "Sağanak never connects to this address again, for any torrent. You can lift the ban in the BitTorrent settings."
+msgstr "Sağanak hiçbir torrent için bu adrese bir daha bağlanmaz. Yasağı BitTorrent ayarlarından kaldırabilirsiniz."
+
+msgctxt "TorrentDialog"
+msgid "Peers"
+msgstr "Eşler"
+
+msgctxt "TorrentDialog"
+msgid "Trackers"
+msgstr "İzleyiciler"
+
+msgctxt "TorrentDialog"
+msgid "Cancel"
+msgstr "Vazgeç"
+
+msgctxt "TorrentDialog"
+msgid "Remove"
+msgstr "Kaldır"
+
+msgctxt "TorrentDialog"
+msgid "Ban"
+msgstr "Yasakla"
+
+msgctxt "TorrentDialog"
+msgid "Apply"
+msgstr "Uygula"
+
+msgctxt "TorrentDialog"
+msgid "Add"
+msgstr "Ekle"

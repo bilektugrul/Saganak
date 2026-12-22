@@ -172,7 +172,7 @@ pub struct AddView {
     torrent_timer: slint::Timer,
 }
 
-fn now_ms() -> i64 {
+pub fn now_ms() -> i64 {
     jiff::Timestamp::now().as_millisecond()
 }
 

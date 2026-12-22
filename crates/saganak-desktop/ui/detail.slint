@@ -597,9 +597,10 @@ component ProgressCard inherits Section {
         }
         if DetailState.running: HorizontalLayout {
             Stat { label: @tr("Speed"); value: DetailState.speed; }
-            if !DetailState.recording: Stat { label: @tr("Average speed"); value: DetailState.average-speed != "" ? DetailState.average-speed : "—"; }
+            if TorrentDetailState.torrent: Stat { label: @tr("Upload"); value: TorrentDetailState.up-speed; }
+            if !DetailState.recording && !TorrentDetailState.torrent: Stat { label: @tr("Average speed"); value: DetailState.average-speed != "" ? DetailState.average-speed : "—"; }
             Stat { label: DetailState.recording ? @tr("Recorded") : @tr("Time left"); value: DetailState.eta; }
-            Stat { label: @tr("Connections"); value: DetailState.connections; }
+            Stat { label: TorrentDetailState.torrent ? @tr("Peers") : @tr("Connections"); value: DetailState.connections; }
         }
         if DetailState.running: SpeedGraph { commands: DetailState.history-path; points: DetailState.history-width; }
     }
@@ -812,6 +813,8 @@ export component DetailPane inherits Rectangle {
                         if TorrentDetailState.peers != "": InfoRow { label: @tr("Peers"); value: TorrentDetailState.peers; }
                         if TorrentDetailState.upload != "": InfoRow { label: @tr("Uploaded"); value: TorrentDetailState.upload; }
                         if TorrentDetailState.ratio != "": InfoRow { label: @tr("Share ratio"); value: TorrentDetailState.ratio; }
+                        if TorrentDetailState.active != "": InfoRow { label: @tr("Time active"); value: TorrentDetailState.active; }
+                        if TorrentDetailState.popularity != "": InfoRow { label: @tr("Popularity (ratio per active day)"); value: TorrentDetailState.popularity; }
                         InfoRow { label: @tr("Magnet link"); value: TorrentDetailState.magnet; mono: true; copyable: true; copy => { DetailState.copy(TorrentDetailState.magnet); } }
                     }
                 }

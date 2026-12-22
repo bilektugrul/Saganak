@@ -5,10 +5,16 @@ use saganak_service::torrent::{DetailTab, TorrentSubscription};
 use slint::ComponentHandle;
 
 use super::Presenter;
+use super::torrent_figures::Asking;
 use super::torrent_files::FilesTab;
 use crate::TorrentDetailState;
 
+pub const GENERAL: i32 = 0;
 pub const FILES: i32 = 1;
+pub const TRACKERS: i32 = 2;
+pub const PEERS: i32 = 3;
+pub const PIECES: i32 = 4;
+pub const SPEED: i32 = 6;
 
 #[derive(Default)]
 pub struct Tabs {
@@ -16,6 +22,13 @@ pub struct Tabs {
     open: Option<(DownloadId, i32)>,
     _watching: Option<TorrentSubscription>,
     pub files: Option<FilesTab>,
+    pub asking: Asking,
+}
+
+impl Tabs {
+    pub fn is_open(&self, id: DownloadId, tab: i32) -> bool {
+        self.open == Some((id, tab))
+    }
 }
 
 impl Presenter {
@@ -27,6 +40,8 @@ impl Presenter {
         if self.tabs.borrow().open != now {
             let watched = match tab {
                 FILES => Some(DetailTab::Files),
+                TRACKERS => Some(DetailTab::Trackers),
+                PIECES => Some(DetailTab::Pieces),
                 _ => None,
             };
             let _runtime = self.rt.enter();
@@ -42,6 +57,8 @@ impl Presenter {
         }
         if tab == FILES {
             self.update_torrent_files(&w, d);
+        } else {
+            self.update_torrent_figures(&w, d, tab);
         }
     }
 

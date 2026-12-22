@@ -35,11 +35,15 @@ pub mod settings_search;
 mod shortcuts;
 mod tray_actions;
 pub use tray_actions::close_to_tray;
+#[cfg(feature = "torrent")]
+mod piece_image;
 pub mod site_rules_page;
 pub mod stats;
 pub mod streams;
 #[cfg(feature = "torrent")]
 mod torrent_asks;
+#[cfg(feature = "torrent")]
+mod torrent_figures;
 #[cfg(feature = "torrent")]
 mod torrent_files;
 #[cfg(feature = "torrent")]
@@ -54,6 +58,9 @@ pub mod ytdlp_page;
 thread_local! {
     static PRESENTER: RefCell<Option<Rc<Presenter>>> = const { RefCell::new(None) };
 }
+
+#[cfg(all(test, feature = "torrent"))]
+pub use torrent_figures::show_piece_map;
 
 /// Runs `f` with the presenter on the interface thread.
 pub(crate) fn with_presenter(f: impl FnOnce(&Rc<Presenter>)) {
@@ -107,6 +114,8 @@ pub struct Presenter {
     adding: AddView,
     #[cfg(feature = "torrent")]
     tabs: RefCell<torrent_tabs::Tabs>,
+    #[cfg(feature = "torrent")]
+    speeds: RefCell<torrent_figures::Speeds>,
 }
 
 fn list_row_with(d: &Download, s: &ListState, live: Option<&LiveStats>, f: &Formats<'_>) -> DownloadRow {
@@ -292,6 +301,8 @@ impl Presenter {
             adding: AddView::new(window, service_for_add, rt_for_add, default_dir, language),
             #[cfg(feature = "torrent")]
             tabs: RefCell::default(),
+            #[cfg(feature = "torrent")]
+            speeds: RefCell::default(),
         });
         PRESENTER.with(|cell| *cell.borrow_mut() = Some(Rc::clone(&p)));
         p.connect(window);
@@ -1268,6 +1279,21 @@ impl Presenter {
         bind!(t, on, on_file_action, |p, a: SharedString| p.torrent_file_action(&a));
         bind!(t, on, on_file_key, |p, k: i32, c: bool, s: bool| p
             .torrent_file_key(k, c, s));
+        let t = w.global::<crate::TorrentTabsState>();
+        bind!(t, on, on_announce, |p| p.torrent_announce());
+        bind!(t, on, on_edit_trackers, |p| p.torrent_edit_trackers());
+        bind!(t, on, on_add_trackers, |p| p.torrent_add_trackers());
+        bind!(t, on, on_tracker_action, |p, i: i32, a: SharedString| p
+            .torrent_tracker_action(i, &a));
+        bind!(t, on, on_add_peers, |p| p.torrent_add_peers());
+        bind!(t, on, on_peer_action, |p, i: i32, a: SharedString| p
+            .torrent_peer_action(i, &a));
+        bind!(t, on, on_choice_picked, |p, i: i32| p.torrent_choice_picked(i));
+        bind!(t, on, on_apply_share, |p| p.torrent_apply_share());
+        bind!(t, on, on_stop_picked, |p, v: bool| p.torrent_stop_picked(v));
+        bind!(t, on, on_apply_limits, |p| p.torrent_apply_limits());
+        let t = w.global::<crate::TorrentDialogState>();
+        bind!(t, on, on_apply, |p| p.torrent_dialog_apply());
     }
 
     #[cfg(feature = "torrent")]

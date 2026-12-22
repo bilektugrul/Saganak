@@ -1,5 +1,5 @@
 import { Theme, Type } from "theme.slint";
-import { DialogFrame, Button, CheckRow, KeyFocus, StateLayer } from "components.slint";
+import { DialogFrame, Button, ButtonKind, CheckRow, KeyFocus, StateLayer, TextField } from "components.slint";
 
 export global ShareAskState {
     in-out property <bool> open;
@@ -109,6 +109,75 @@ export component ShareAskDialog inherits DialogFrame {
                 }
                 Rectangle { horizontal-stretch: 1; }
                 Button { text: @tr("Decide later"); clicked => { ShareAskState.open = false; } }
+            }
+        }
+    }
+}
+
+/// The dialogs of a torrent's Trackers and Peers tabs.
+export global TorrentDialogState {
+    // 0 none, 1 edit trackers, 2 add trackers, 3 add peers, 4 remove a tracker, 5 ban a peer.
+    in-out property <int> kind;
+    in-out property <string> text;
+    /// The tracker or peer it is about.
+    in property <string> detail;
+    in property <string> message;
+    callback apply();
+}
+
+export component TorrentDialog inherits DialogFrame {
+    property <int> kind: TorrentDialogState.kind;
+    property <bool> asks: root.kind >= 4;
+    cancel => { TorrentDialogState.kind = 0; }
+    can-accept: true;
+    ctrl-accept: !root.asks;
+    accept => { TorrentDialogState.apply(); }
+    Rectangle {
+        width: min(parent.width - 48px, root.asks ? 440px : 600px);
+        height: inner.preferred-height;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: 28px;
+        background: Theme.surface-container-high;
+        TouchArea { }
+        inner := VerticalLayout {
+            padding: 24px;
+            spacing: 12px;
+            Text {
+                text: root.kind == 1 ? @tr("Edit trackers") : root.kind == 2 ? @tr("Add trackers") : root.kind == 3 ? @tr("Add peers")
+                    : root.kind == 4 ? @tr("Remove this tracker?") : @tr("Ban this peer?");
+                color: Theme.on-surface;
+                font-size: 24px;
+                wrap: word-wrap;
+            }
+            if root.asks: Text { text: TorrentDialogState.detail; color: Theme.on-surface; font-size: Type.body-medium; wrap: char-wrap; }
+            Text {
+                text: root.kind == 1 ? @tr("One address per line. An empty line starts the next tier, which is asked when the one before doesn't answer. Private keys are shown here.")
+                    : root.kind == 2 ? @tr("One address per line. They are added as tiers of their own.")
+                    : root.kind == 3 ? @tr("One IP address and port per line, such as 203.0.113.5:6881.")
+                    : root.kind == 4 ? @tr("The torrent no longer asks it for peers. You can add it again later.")
+                    : @tr("Sağanak never connects to this address again, for any torrent. You can lift the ban in the BitTorrent settings.");
+                color: Theme.on-surface-variant;
+                font-size: Type.body-medium;
+                wrap: word-wrap;
+            }
+            if !root.asks: TextField {
+                label: root.kind == 3 ? @tr("Peers") : @tr("Trackers");
+                text <=> TorrentDialogState.text;
+                multiline: true;
+                min-lines-height: root.kind == 1 ? 200px : 110px;
+                error: TorrentDialogState.message != "";
+            }
+            if TorrentDialogState.message != "": Text { text: TorrentDialogState.message; color: Theme.error; font-size: Type.body-small; wrap: word-wrap; }
+            HorizontalLayout {
+                alignment: end;
+                spacing: 8px;
+                Button { text: @tr("Cancel"); clicked => { TorrentDialogState.kind = 0; } }
+                Button {
+                    kind: ButtonKind.filled;
+                    text: root.kind == 4 ? @tr("Remove") : root.kind == 5 ? @tr("Ban") : root.kind == 1 ? @tr("Apply") : @tr("Add");
+                    clicked => { TorrentDialogState.apply(); }
+                }
             }
         }
     }
