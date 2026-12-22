@@ -16,8 +16,10 @@ use crate::TorrentError;
 use crate::budget::{PausedBudget, to_release};
 use crate::command::{AddSpec, Command, Reconfigured};
 use crate::config::{ConfigChange, EngineConfig, classify};
+use crate::details::PeerMarks;
 use crate::lease::{Lease, LeaseKind, Leases};
 use crate::pauses::PendingPauses;
+use crate::readd::{Terms, Waiting};
 use crate::snapshot::{BUCKETS, Detail, EngineTorrentState, PeerCounts, Snapshots, TorrentSnapshot};
 use crate::status::{EngineEvent, EngineStatus, HashKey, StartError};
 use crate::storage::{SaganakStorageFactory, StorageRegistry};
@@ -123,38 +125,46 @@ impl EngineHandle {
     }
 }
 
-struct Actor {
-    config: EngineConfig,
+pub(crate) struct Actor {
+    pub(crate) config: EngineConfig,
     /// A change that waits for the engine to be idle.
     pending: Option<EngineConfig>,
     factory: BoxStorageFactory,
-    session: Option<Arc<Session>>,
+    pub(crate) session: Option<Arc<Session>>,
     rx: mpsc::Receiver<Command>,
     pauses: Arc<PendingPauses>,
     leases: Arc<Leases>,
     status: watch::Sender<EngineStatus>,
     events: broadcast::Sender<EngineEvent>,
     idle_since: Option<Instant>,
-    registry: Arc<StorageRegistry>,
-    torrents: HashMap<HashKey, Known>,
+    pub(crate) registry: Arc<StorageRegistry>,
+    pub(crate) torrents: HashMap<HashKey, Known>,
     snapshots: watch::Sender<Arc<Snapshots>>,
-    tick: u64,
+    pub(crate) tick: u64,
     budget: PausedBudget,
     lookups: HashMap<u64, tokio::task::AbortHandle>,
 }
 
 /// What the actor remembers of a torrent in the session.
-struct Known {
+pub(crate) struct Known {
     files: u32,
     total: u64,
-    paused_at: Option<u64>,
+    pub(crate) paused_at: Option<u64>,
+    pub(crate) terms: Terms,
+    pub(crate) waiting: Waiting,
+    /// Until then a short check after coming back isn't shown.
+    pub(crate) settling: Option<Instant>,
+    /// Why it couldn't come back into the session.
+    pub(crate) failed: Option<String>,
     detail: Detail,
-    pieces_done: u64,
+    pub(crate) pieces_done: u64,
+    pub(crate) announced_at: Option<Instant>,
+    pub(crate) peer_marks: PeerMarks,
     buckets: Option<Arc<[u8]>>,
     sizes: Arc<[u64]>,
 }
 
-fn id(key: HashKey) -> TorrentIdOrHash {
+pub(crate) fn id(key: HashKey) -> TorrentIdOrHash {
     TorrentIdOrHash::Hash(librqbit::dht::Id20::new(key))
 }
 
@@ -166,6 +176,7 @@ impl Actor {
                 self.start().await;
             }
             let deadline = self.idle_deadline();
+            let readd = self.next_readd();
             let ticking = self.session.is_some() && !self.torrents.is_empty();
             tokio::select! {
                 biased;
@@ -175,6 +186,7 @@ impl Actor {
                     Some(command) => self.handle(command).await,
                     None => break,
                 },
+                () = sleep_until(readd), if readd.is_some() => self.apply_changes().await,
                 () = tokio::time::sleep(TICK), if ticking => self.snapshot(false),
                 () = sleep_until(deadline), if deadline.is_some() => self.stop().await,
             }
@@ -233,6 +245,21 @@ impl Actor {
                 self.snapshot(true);
                 let _ = reply.send(result);
             }
+            Command::Recheck(key, reply) => {
+                let result = self.recheck(key).await;
+                self.snapshot(true);
+                let _ = reply.send(result);
+            }
+            Command::Reannounce(key, reply) => {
+                let _ = reply.send(self.reannounce(key).await);
+            }
+            Command::Pieces(key, reply) => {
+                let _ = reply.send(self.pieces(key));
+            }
+            Command::Peers(key, reply) => {
+                let _ = reply.send(self.peers(key));
+            }
+            Command::Apply { key, changes, reply } => self.change(key, changes, reply),
             Command::SetFiles { key, wanted, reply } => {
                 let _ = reply.send(self.set_files(key, wanted).await);
             }
@@ -255,7 +282,7 @@ impl Actor {
         }
     }
 
-    fn handle_of(&self, key: HashKey) -> Result<(&Arc<Session>, Arc<ManagedTorrent>), TorrentError> {
+    pub(crate) fn handle_of(&self, key: HashKey) -> Result<(&Arc<Session>, Arc<ManagedTorrent>), TorrentError> {
         let session = self.session.as_ref().ok_or(TorrentError::NotLoaded)?;
         let handle = session.get(id(key)).ok_or(TorrentError::NotLoaded)?;
         Ok((session, handle))
@@ -268,10 +295,10 @@ impl Actor {
         if self.session.is_none() && self.status.borrow().start_error.is_none() {
             self.start().await;
         }
-        let Some(session) = self.session.clone() else {
+        if self.session.is_none() {
             let why = self.status.borrow().start_error.clone();
             return Err(TorrentError::Engine(format!("the engine didn't start: {why:?}")));
-        };
+        }
         let files = u32::try_from(spec.placement.paths.len()).unwrap_or(u32::MAX);
         spec.placement
             .wanted
@@ -279,41 +306,18 @@ impl Actor {
             .unwrap_or_else(PoisonError::into_inner)
             .clone_from(&spec.wanted);
         self.registry.register(spec.key, spec.placement);
-        let options = AddTorrentOptions {
-            paused: spec.paused,
-            only_files: Some(spec.wanted.iter().map(|&i| i as usize).collect()),
-            overwrite: true,
-            output_folder: Some(
-                self.config
-                    .data_dir
-                    .join("torrent")
-                    .join("unused")
-                    .to_string_lossy()
-                    .into_owned(),
-            ),
-            ratelimits: librqbit::limits::LimitsConfig {
-                upload_bps: spec.up_bps,
-                download_bps: spec.down_bps,
-            },
-            initial_peers: (!spec.peers.is_empty()).then_some(spec.peers),
-            peer_limit: (spec.peer_limit > 0).then_some(usize::from(spec.peer_limit)),
-            ..AddTorrentOptions::default()
+        let terms = Terms {
+            bytes: spec.bytes,
+            peers: spec.peers,
+            down_bps: spec.down_bps,
+            up_bps: spec.up_bps,
+            peer_limit: spec.peer_limit,
         };
-        let added = session
-            .add_torrent(AddTorrent::from_bytes(spec.bytes.as_ref().clone()), Some(options))
-            .await;
-        let handle = match added {
-            Ok(AddTorrentResponse::Added(_, handle)) => handle,
-            Ok(AddTorrentResponse::AlreadyManaged(_, handle)) => {
-                if !spec.paused && handle.is_paused() {
-                    session.unpause(&handle).await?;
-                }
-                handle
-            }
-            Ok(AddTorrentResponse::ListOnly(_)) => return Err(TorrentError::Engine("listed only".into())),
+        let handle = match self.join_session(&terms, &spec.wanted, spec.paused).await {
+            Ok(handle) => handle,
             Err(e) => {
                 self.registry.unregister(&spec.key);
-                return Err(e.into());
+                return Err(e);
             }
         };
         let sizes: Arc<[u64]> = handle
@@ -327,8 +331,14 @@ impl Actor {
                 files,
                 total,
                 paused_at: spec.paused.then_some(self.tick),
+                terms,
+                waiting: Waiting::default(),
+                settling: None,
+                failed: None,
                 detail: Detail::List,
                 pieces_done: u64::MAX,
+                announced_at: None,
+                peer_marks: PeerMarks::default(),
                 buckets: None,
                 sizes,
             },
@@ -436,6 +446,9 @@ impl Actor {
     }
 
     async fn resume(&mut self, key: HashKey) -> Result<(), TorrentError> {
+        if self.torrents.get(&key).is_some_and(|t| t.waiting.changed) {
+            return self.readd(key).await;
+        }
         let (session, handle) = self.handle_of(key)?;
         if handle.is_paused() {
             session.unpause(&handle).await?;
@@ -489,7 +502,7 @@ impl Actor {
     }
 
     /// Active torrents every tick, others every tenth; file progress only while someone looks at the files.
-    fn snapshot(&mut self, now: bool) {
+    pub(crate) fn snapshot(&mut self, now: bool) {
         self.tick += 1;
         let Some(session) = self.session.clone() else { return };
         let tick = self.tick;
@@ -497,8 +510,14 @@ impl Actor {
         let mut next = Snapshots::with_capacity(self.torrents.len());
         let api = librqbit::api::Api::new(Arc::clone(&session), None);
         for (key, known) in &mut self.torrents {
-            let Some(handle) = session.get(id(*key)) else { continue };
             let previous = old.get(key);
+            let Some(handle) = session.get(id(*key)) else {
+                if let (Some(why), Some(p)) = (&known.failed, previous) {
+                    let state = EngineTorrentState::Error(why.clone());
+                    next.insert(*key, TorrentSnapshot { state, ..p.clone() });
+                }
+                continue;
+            };
             let active =
                 handle.live().is_some() || handle.with_state(|s| matches!(s, ManagedTorrentState::Initializing(_)));
             if !now
@@ -511,6 +530,16 @@ impl Actor {
                 continue;
             }
             let mut snap = take_snapshot(&handle, known.total);
+            if let Some(until) = known.settling {
+                if snap.state == EngineTorrentState::Initializing
+                    && Instant::now() < until
+                    && let Some(p) = previous
+                {
+                    next.insert(*key, p.clone());
+                    continue;
+                }
+                known.settling = None;
+            }
             let moved = previous.is_none_or(|p| p.have != snap.have || p.state != snap.state);
             if moved && snap.state != EngineTorrentState::Initializing {
                 let progress = handle.stats().file_progress;

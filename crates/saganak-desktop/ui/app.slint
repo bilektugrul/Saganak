@@ -6,7 +6,7 @@ import { DownloadsPane, DownloadRow, Labels } from "downloads.slint";
 import { AddDialog, AddState, Pick, ListRow, ListNav, ScheduleDialog } from "add.slint";
 import { TorrentAddState, TorrentFileRow } from "torrent_add.slint";
 import { TorrentDetailState } from "torrent_detail.slint";
-import { DetailPane, DetailState, PartRow, SelectionSummary, SelectionSummaryPane, RefreshDialog, LimitsDialog, MirrorsDialog, ChecksumDialog } from "detail.slint";
+import { DetailPane, DetailState, PartRow, SourceRow, SelectionSummary, SelectionSummaryPane, RefreshDialog, LimitsDialog, MirrorsDialog, ChecksumDialog } from "detail.slint";
 import { StreamPane, SourcesPane, StreamDialogs, StreamState, SegmentRow, TimelineRun, SourceCard } from "stream.slint";
 import { StatsPane, StatsDialogs, StatsState, ChartBar, RankRow, DayCell } from "stats.slint";
 import { LogPane, LogDialogs, LogState, LogRow } from "logs.slint";
@@ -16,8 +16,9 @@ export { MiniWindow } from "mini.slint";
 export { TrayIcon, TrayEntry } from "tray.slint";
 import { DiagnoseDialog, DiagnoseState, DiagnoseStep } from "diagnose.slint";
 import { ExtensionOffer, ExtensionState, OfferRow } from "extension_offer.slint";
+import { ShareAskDialog, ShareAskState } from "torrent_dialogs.slint";
 
-export { DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, Theme, Icons, Labels, DownloadRow, AddState, Pick, TorrentAddState, TorrentFileRow, TorrentDetailState, ListRow, ListNav, DetailState, PartRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, SettingsState, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState, CollectedLink }
+export { DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, ShareAskState, Theme, Icons, Labels, DownloadRow, AddState, Pick, TorrentAddState, TorrentFileRow, TorrentDetailState, ListRow, ListNav, DetailState, PartRow, SourceRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, SettingsState, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState, CollectedLink }
 
 component RailItem inherits Rectangle {
     in property <string> text;
@@ -582,6 +583,7 @@ export component AppWindow inherits Window {
     if CollectorState.open: CollectorDialog { }
     if DiagnoseState.open: DiagnoseDialog { }
     if ExtensionState.open: ExtensionOffer { }
+    if ShareAskState.open && !root.adding: ShareAskDialog { }
 
     if root.adding: AddDialog { }
 

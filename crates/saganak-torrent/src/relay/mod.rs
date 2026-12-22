@@ -195,6 +195,10 @@ impl Relay {
         futures_util::future::join_all(sends).await;
     }
 
+    pub(crate) fn trackers_of(&self, key: HashKey) -> Vec<String> {
+        self.routes_of(key).iter().map(|r| r.target.clone()).collect()
+    }
+
     fn route_of(&self, id: &RouteId) -> Option<Arc<Route>> {
         self.routes
             .read()
@@ -218,7 +222,7 @@ impl Relay {
     }
 
     /// Follows at most three redirects by hand, checking every host on the way.
-    async fn fetch(&self, url: &str) -> Option<(u16, Vec<u8>)> {
+    pub(crate) async fn fetch(&self, url: &str) -> Option<(u16, Vec<u8>)> {
         let client = self.client.read().unwrap_or_else(PoisonError::into_inner).clone();
         let lan = self.lan_allowed.load(Ordering::Relaxed);
         let mut current = url::Url::parse(url).ok()?;

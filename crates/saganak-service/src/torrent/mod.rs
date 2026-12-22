@@ -1,6 +1,7 @@
 //! Torrents in the service: the hub that owns the engine and turns its snapshots into the app's view.
 
 mod add;
+mod asks;
 mod checks;
 mod coalesce;
 mod disk;
@@ -11,14 +12,17 @@ mod lifecycle;
 mod live;
 pub mod machine;
 mod multicast;
+mod network;
 mod pump;
 mod reconfigure;
 pub(crate) mod run;
+mod seeding;
 mod source;
 mod trackers;
 mod traffic;
 
 pub use add::{AddTorrent, Existing, TorrentAddError, TorrentPreview};
+pub use asks::ShareAnswer;
 pub use hub::LiveMap;
 pub(crate) use hub::TorrentHub;
 pub use live::TorrentLive;

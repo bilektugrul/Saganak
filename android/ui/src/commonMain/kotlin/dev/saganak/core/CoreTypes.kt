@@ -35,7 +35,12 @@ data class LiveStats(
     val streamConnections: List<StreamConnection> = emptyList(),
     /** Each track's segments: done and total. */
     val trackParts: List<Pair<Int, Int>> = emptyList(),
+    /** The servers a file comes from, the link's first. */
+    val sources: List<FileSource> = emptyList(),
 ) {
+    /** The servers still in use, when there is more than one. */
+    val severalSources get() = sources.filterNot { it.removed }.takeIf { it.size > 1 }.orEmpty()
+
     val recording get() = recordingMs >= 0
 }
 
@@ -72,6 +77,22 @@ data class ThreadStats(
     val error: String? = null,
     val retryAt: Long = 0,
     val worker: Int = -1,
+    /** Its index in [LiveStats.sources]; -1 when unknown. */
+    val source: Int = -1,
+)
+
+/** One of the servers a file comes from; [name] is its host, numbered when several share it. */
+data class FileSource(
+    val name: String,
+    val connections: Int,
+    val downloaded: Long,
+    val speed: Long,
+    /** The connections it allows; 0 when unknown. */
+    val limit: Int,
+    /** Given up, or left alone for a while. */
+    val unused: Boolean,
+    val removed: Boolean,
+    val error: String?,
 )
 
 /** One connection of a stream download: [segment] (from 1) of [segments] in track [track] (from 0). */

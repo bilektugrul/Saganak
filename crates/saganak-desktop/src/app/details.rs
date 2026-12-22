@@ -10,10 +10,10 @@ use saganak_service::{LiveStats, RefreshResult};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use super::{Presenter, id_of, later};
-use crate::detail::{self, Part};
+use crate::detail::{self, Part, SourceLine};
 use crate::list::{self, Formats};
 use crate::platform::{open_file, show_in_folder};
-use crate::{DetailState, PartRow, SegmentBar};
+use crate::{DetailState, PartRow, SegmentBar, SourceRow};
 
 fn rows(parts: &[Part]) -> ModelRc<PartRow> {
     ModelRc::new(VecModel::from(
@@ -34,6 +34,24 @@ fn rows(parts: &[Part]) -> ModelRc<PartRow> {
                 segments: p.segments,
                 conns: p.conns,
                 parts: p.parts,
+                source: p.source.as_str().into(),
+            })
+            .collect::<Vec<_>>(),
+    ))
+}
+
+fn source_rows(sources: &[SourceLine]) -> ModelRc<SourceRow> {
+    ModelRc::new(VecModel::from(
+        sources
+            .iter()
+            .map(|s| SourceRow {
+                host: text(&s.host),
+                speed: text(&s.speed),
+                downloaded: text(&s.downloaded),
+                connections: s.connections,
+                limit: s.limit,
+                unused: s.unused,
+                error: text(&s.error),
             })
             .collect::<Vec<_>>(),
     ))
@@ -263,7 +281,7 @@ impl Presenter {
         let mirrors = d.parse_mirrors(&w.get_mirrors_text());
         w.set_editing_mirrors(false);
         let service = self.service.clone();
-        self.rt.spawn(async move { service.set_mirrors(id, mirrors).await });
+        self.rt.spawn(async move { service.set_mirrors(id, mirrors) });
     }
 
     pub(super) fn apply_limits(&self) {
@@ -371,6 +389,7 @@ pub fn fill(s: &DetailState<'_>, d: &Download, live: Option<&LiveStats>, f: &For
     if let Some(p) = &x.parts {
         s.set_parts_tracks(rows(&p.tracks));
         s.set_parts_connections_view(p.connections_view);
+        s.set_parts_sources(source_rows(&p.sources));
         s.set_parts_working(rows(&p.working));
         s.set_parts_waiting(rows(&p.waiting));
         s.set_parts_refused(i32::try_from(p.refused).unwrap_or(0));

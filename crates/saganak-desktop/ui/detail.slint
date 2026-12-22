@@ -100,6 +100,17 @@ export struct PartRow {
     // For a track: the connections working on it; for a connection: the segments it has downloaded.
     conns: int,
     parts: int,
+    source: string,
+}
+
+export struct SourceRow {
+    host: string,
+    speed: string,
+    downloaded: string,
+    connections: int,
+    limit: int,
+    unused: bool,
+    error: string,
 }
 
 export global DetailState {
@@ -155,6 +166,7 @@ export global DetailState {
     in property <[PartRow]> parts-tracks;
     in property <bool> parts-connections-view;
     in property <[PartRow]> parts-working;
+    in property <[SourceRow]> parts-sources;
     in property <[PartRow]> parts-waiting;
     in property <int> parts-refused;
     in property <int> parts-waiting-total;
@@ -331,7 +343,7 @@ component PartLine inherits VerticalLayout {
     property <string> title: root.part.track == 1 ? @tr("Video") + root.track-parts
         : root.part.track == 2 ? @tr("Audio {}", root.part.index - 1) + root.track-parts
         : root.part.track == 3 ? "#" + root.part.index + root.track-text + root.segment-text
-        : "#" + root.part.index;
+        : "#" + root.part.index + (root.part.source != "" ? " · " + root.part.source : "");
     property <string> downloaded-text: root.part.track == 3 && root.part.parts > 0 ? " · " + @tr("{n} part downloaded" | "{n} parts downloaded" % root.part.parts) : "";
     padding-top: 6px;
     padding-bottom: 6px;
@@ -366,6 +378,40 @@ component PartLine inherits VerticalLayout {
             overflow: elide;
         }
         if root.part.bytes != "": Text { text: root.part.bytes; color: Theme.on-surface-variant; font-size: Type.body-small; }
+    }
+}
+
+component SourceLine inherits VerticalLayout {
+    in property <SourceRow> source;
+    padding-top: 6px;
+    padding-bottom: 6px;
+    spacing: 2px;
+    HorizontalLayout {
+        spacing: 8px;
+        Text {
+            horizontal-stretch: 1;
+            text: root.source.host;
+            color: root.source.unused ? Theme.on-surface-variant : Theme.on-surface;
+            font-size: Type.label-medium;
+            font-weight: Type.medium;
+            overflow: elide;
+        }
+        Text { text: root.source.downloaded; color: Theme.on-surface-variant; font-size: Type.body-small; }
+    }
+    Text {
+        text: (root.source.unused ? @tr("Not used for now")
+                : root.source.speed != "" ? root.source.speed + " · " + @tr("{n} connection" | "{n} connections" % root.source.connections)
+                : @tr("Waiting"))
+            + (root.source.limit > 0 ? " · " + @tr("allows at most {}", root.source.limit) : "");
+        color: root.source.unused ? Theme.error : root.source.speed != "" ? Theme.primary : Theme.on-surface-variant;
+        font-size: Type.label-medium;
+        overflow: elide;
+    }
+    if root.source.error != "": Text {
+        text: root.source.error;
+        color: Theme.on-surface-variant;
+        font-size: Type.body-small;
+        wrap: char-wrap;
     }
 }
 
@@ -419,7 +465,14 @@ component PartsCard inherits Section {
                 font-weight: Type.medium;
             }
             for p in DetailState.parts-tracks: PartLine { part: p; }
-            if DetailState.parts-tracks.length > 0: Text {
+            if DetailState.parts-sources.length > 0: Text {
+                text: @tr("Sources");
+                color: Theme.on-surface-variant;
+                font-size: Type.label-medium;
+                font-weight: Type.medium;
+            }
+            for s in DetailState.parts-sources: SourceLine { source: s; }
+            if DetailState.parts-tracks.length > 0 || DetailState.parts-sources.length > 0: Text {
                 text: @tr("Connections");
                 color: Theme.on-surface-variant;
                 font-size: Type.label-medium;

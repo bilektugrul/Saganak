@@ -39,6 +39,8 @@ pub mod site_rules_page;
 pub mod stats;
 pub mod streams;
 #[cfg(feature = "torrent")]
+mod torrent_asks;
+#[cfg(feature = "torrent")]
 mod torrent_live;
 pub mod torrent_settings;
 mod undo;
@@ -296,6 +298,8 @@ impl Presenter {
             p.check_update(true);
         }
         p.start_extension_watch();
+        #[cfg(feature = "torrent")]
+        p.ask_to_share(&p.service.share_asks());
         p
     }
 
@@ -325,6 +329,10 @@ impl Presenter {
                         Ok(ServiceEvent::DeleteFailed(_)) => {}
                         Ok(ServiceEvent::DeletedChanged) => later(Presenter::deleted_changed),
                         Ok(ServiceEvent::AllDone(action)) => later(move |p| p.all_done(action)),
+                        #[cfg(feature = "torrent")]
+                        Ok(ServiceEvent::ShareAsk(ids)) => later(move |p| p.ask_to_share(&ids)),
+                        #[cfg(not(feature = "torrent"))]
+                        Ok(ServiceEvent::ShareAsk(_)) => {}
                         Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => later(Presenter::reload),
                         Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
                     },
@@ -1215,32 +1223,7 @@ impl Presenter {
         bind!(w, on, on_schedule_day_picked, |p, i: i32| p.schedule_day_picked(i));
         Self::connect_add(&w.global::<AddState>(), on);
         #[cfg(feature = "torrent")]
-        {
-            let t = w.global::<crate::TorrentAddState>();
-            bind!(t, on, on_toggle, |p, n: i32, v: bool| p.adding.torrent_toggle(n, v));
-            bind!(t, on, on_expand, |p, n: i32, v: bool| p.adding.torrent_expand(n, v));
-            bind!(t, on, on_set_priority, |p, n: i32, v: i32| p
-                .adding
-                .torrent_priority(n, v));
-            bind!(t, on, on_search_edited, |p| p.adding.torrent_search());
-            bind!(t, on, on_select_shown, |p, v: bool| p.adding.torrent_select_shown(v));
-            bind!(t, on, on_invert, |p| p.adding.torrent_invert());
-            bind!(t, on, on_stop_lookup, |p| p.adding.torrent_stop_lookup());
-            bind!(t, on, on_add_without_waiting, |p| p.adding.torrent_without_waiting());
-            bind!(t, on, on_use_existing, |p| p.adding.torrent_use_existing());
-            bind!(t, on, on_create_folder, |p| p.adding.torrent_create_folder());
-            bind!(t, on, on_show_duplicate, |p| p.adding.torrent_show_duplicate());
-            bind!(t, on, on_layout_picked, |p| p.adding.torrent_refresh_view());
-            bind!(t, on, on_root_edited, |p| p.adding.torrent_refresh_view());
-            bind!(t, on, on_rename_node, |p, n: i32, s: SharedString| p
-                .adding
-                .torrent_rename(n, &s));
-            bind!(t, on, on_shorten, |p| p.adding.torrent_shorten());
-            bind!(w.global::<AddState>(), on, on_submit_all, |p| p
-                .adding
-                .torrent_submit_all());
-            bind!(t, on, on_pick_recent, |p, i: i32| p.adding.torrent_pick_recent(i));
-        }
+        Self::connect_torrents(w, on);
         bind!(w.global::<crate::DiagnoseState>(), on, on_again, |p| p.run_diagnose());
         let ext = w.global::<crate::ExtensionState>();
         bind!(ext, on, on_act, |p, i: i32| p.extension_act(i));
@@ -1252,6 +1235,36 @@ impl Presenter {
         bind!(ext, on, on_open_folder, |_p| Presenter::extension_open_folder());
         Self::connect_detail(w, &w.global::<DetailState>(), on);
         Self::connect_settings_tools(&w.global::<crate::SettingsState>(), on);
+    }
+
+    #[cfg(feature = "torrent")]
+    fn connect_torrents(w: &AppWindow, on: &On) {
+        let t = w.global::<crate::TorrentAddState>();
+        bind!(t, on, on_toggle, |p, n: i32, v: bool| p.adding.torrent_toggle(n, v));
+        bind!(t, on, on_expand, |p, n: i32, v: bool| p.adding.torrent_expand(n, v));
+        bind!(t, on, on_set_priority, |p, n: i32, v: i32| p
+            .adding
+            .torrent_priority(n, v));
+        bind!(t, on, on_search_edited, |p| p.adding.torrent_search());
+        bind!(t, on, on_select_shown, |p, v: bool| p.adding.torrent_select_shown(v));
+        bind!(t, on, on_invert, |p| p.adding.torrent_invert());
+        bind!(t, on, on_stop_lookup, |p| p.adding.torrent_stop_lookup());
+        bind!(t, on, on_add_without_waiting, |p| p.adding.torrent_without_waiting());
+        bind!(t, on, on_use_existing, |p| p.adding.torrent_use_existing());
+        bind!(t, on, on_create_folder, |p| p.adding.torrent_create_folder());
+        bind!(t, on, on_show_duplicate, |p| p.adding.torrent_show_duplicate());
+        bind!(t, on, on_layout_picked, |p| p.adding.torrent_refresh_view());
+        bind!(t, on, on_root_edited, |p| p.adding.torrent_refresh_view());
+        bind!(t, on, on_rename_node, |p, n: i32, s: SharedString| p
+            .adding
+            .torrent_rename(n, &s));
+        bind!(t, on, on_shorten, |p| p.adding.torrent_shorten());
+        bind!(w.global::<AddState>(), on, on_submit_all, |p| p
+            .adding
+            .torrent_submit_all());
+        bind!(t, on, on_pick_recent, |p, i: i32| p.adding.torrent_pick_recent(i));
+        bind!(w.global::<crate::ShareAskState>(), on, on_answer, |p, i: i32| p
+            .answer_share(i));
     }
 
     fn connect_add(a: &AddState<'_>, on: &On) {

@@ -1,7 +1,9 @@
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use saganak_domain::download::ResumeSupport;
 use saganak_domain::segments::SegmentState;
+
+use crate::downloader::FAIR_MEASURE;
 
 /// One part of the file and what its connection is doing. A part is known by its first byte, which never changes.
 #[allow(clippy::struct_excessive_bools)]
@@ -18,6 +20,14 @@ pub struct Seg {
     pub last_error: Option<String>,
     pub retry_at: Option<Instant>,
     pub worker: Option<usize>,
+    /// The address it was last asked from.
+    pub source: Option<usize>,
+    /// Its connection should stop here and go on from another address.
+    pub moving: bool,
+    /// The last byte its current ranged reply holds.
+    pub reply_last: Option<u64>,
+    /// Failed tries in a row.
+    pub attempts: u32,
     /// Downloaded with a plain request from the start of the file, without a range.
     pub plain: bool,
     pub first_data: Option<Instant>,
@@ -37,6 +47,10 @@ impl Seg {
             last_error: None,
             retry_at: None,
             worker: None,
+            source: None,
+            moving: false,
+            reply_last: None,
+            attempts: 0,
             plain: false,
             first_data: None,
             last_data: None,
@@ -65,27 +79,62 @@ impl Seg {
     /// at its own measured speed it has more than [`SPLIT_SECONDS`] left, so a new request isn't spent on a tail that
     /// would be done before the new connection gets going.
     pub fn worth_splitting(&self, min_split: u64) -> bool {
-        let remaining = self.remaining();
-        if self.end.is_none() || remaining < 2 * min_split {
-            return false;
-        }
-        let rate = self.rate();
-        rate == 0 || remaining / rate >= SPLIT_SECONDS
+        self.end.is_some() && self.remaining() >= 2 * min_split && self.takes_long()
     }
 
-    /// This connection's own speed while it was measured.
-    pub fn rate(&self) -> u64 {
-        match (self.first_data, self.last_data) {
-            (Some(first), Some(last)) if last > first => {
-                let ms = u64::try_from(last.duration_since(first).as_millis())
-                    .unwrap_or(u64::MAX)
-                    .max(1);
-                self.measured * 1000 / ms
-            }
-            _ => 0,
+    fn takes_long(&self) -> bool {
+        let rate = self.live_rate();
+        rate == 0 || self.remaining() / rate >= SPLIT_SECONDS
+    }
+
+    /// Notes which address is asked now; the speed measured at another one no longer counts.
+    pub const fn read_from(&mut self, source: usize) {
+        if !matches!(self.source, Some(s) if s == source) {
+            self.source = Some(source);
+            self.first_data = None;
+            self.last_data = None;
+            self.measured = 0;
         }
     }
+
+    /// This connection's own speed while it was measured; 0 until there's enough to tell.
+    pub fn rate(&self) -> u64 {
+        self.last_data.map_or(0, |last| self.rate_until(last))
+    }
+
+    /// Like [`Self::rate`], but falls while no data arrives.
+    pub fn live_rate(&self) -> u64 {
+        self.last_data
+            .map_or(0, |last| self.rate_until(last.max(Instant::now())))
+    }
+
+    /// How long its speed has been measured.
+    pub fn measured_for(&self) -> Duration {
+        self.first_data.map_or(Duration::ZERO, |first| first.elapsed())
+    }
+
+    /// The seconds it still needs, when its connection may be moved to another address and that's worth a new request.
+    pub fn movable(&self) -> Option<u64> {
+        let left = self.remaining().checked_div(self.live_rate()).unwrap_or(u64::MAX);
+        (self.connected && !self.plain && self.measured_for() >= FAIR_MEASURE && left >= 2).then_some(left)
+    }
+
+    fn rate_until(&self, end: Instant) -> u64 {
+        let window = self
+            .first_data
+            .map_or(Duration::ZERO, |first| end.duration_since(first));
+        if window < MIN_RATE_WINDOW {
+            return 0;
+        }
+        self.measured * 1000 / u64::try_from(window.as_millis()).unwrap_or(u64::MAX)
+    }
 }
+
+/// A speed measured over less time says little.
+const MIN_RATE_WINDOW: Duration = Duration::from_millis(100);
+/// A part this much slower than the connection taking work from it may be cut into smaller pieces.
+const MUCH_FASTER: u64 = 3;
+const SMALL_SPLIT: u64 = 64 * 1024;
 
 /// A busy part is split only if it would still take this many seconds at its own speed.
 pub const SPLIT_SECONDS: u64 = 4;
@@ -167,27 +216,39 @@ impl Plan {
 
     /// Splits the busy part that will finish last and claims its tail, unless that would leave pieces smaller than
     /// `min_split`. When both speeds are known the tail is sized so the two finish together, so a fast connection
-    /// takes most of a slow one's work; otherwise the part is halved. Returns the split part and the new one.
-    pub fn split_slowest(&mut self, min_split: u64, thief_rate: u64) -> Option<(u64, Seg)> {
+    /// takes most of a slow one's work; otherwise the part is halved. A much faster connection also takes from a small
+    /// slow part. With `choosy`, one too slow to help takes nothing. Returns the split part and the new one.
+    pub fn split_slowest(&mut self, min_split: u64, thief_rate: u64, choosy: bool) -> Option<(u64, Seg)> {
+        let smallest = |s: &Seg| {
+            let rate = s.live_rate();
+            if rate > 0 && thief_rate / rate >= MUCH_FASTER {
+                min_split.min(SMALL_SPLIT)
+            } else {
+                min_split
+            }
+        };
         let victim = self
             .segs
             .iter_mut()
-            .filter(|s| s.active && !s.is_done() && s.worth_splitting(min_split))
+            .filter(|s| s.active && !s.is_done() && s.worth_splitting(smallest(s)))
             .max_by_key(|s| {
                 let eta = s
                     .remaining()
                     .saturating_mul(1000)
-                    .checked_div(s.rate())
+                    .checked_div(s.live_rate())
                     .unwrap_or(u64::MAX);
                 (eta, s.remaining())
             })?;
+        let least = smallest(victim);
         let remaining = victim.remaining();
-        let rate = victim.rate();
+        let rate = victim.live_rate();
         let kept = if rate > 0 && thief_rate > 0 {
             let share = u128::from(remaining) * u128::from(rate) / (u128::from(rate) + u128::from(thief_rate));
-            u64::try_from(share)
-                .unwrap_or(remaining / 2)
-                .clamp(min_split, remaining - min_split)
+            let share = u64::try_from(share).unwrap_or(remaining / 2);
+            if choosy && remaining - share < least {
+                return None;
+            }
+            share.clamp(least, remaining - least)
         } else {
             remaining / 2
         };
@@ -198,16 +259,6 @@ impl Plan {
         let split = victim.start;
         self.segs.push(fresh.clone());
         Some((split, fresh))
-    }
-
-    /// The speed `worker` reached on the parts it finished, 0 when unknown.
-    pub fn rate_of(&self, worker: usize) -> u64 {
-        self.segs
-            .iter()
-            .filter(|s| s.worker == Some(worker))
-            .map(Seg::rate)
-            .max()
-            .unwrap_or(0)
     }
 
     pub fn has_unclaimed_work(&self, can_split: bool, min_split: u64) -> bool {
@@ -257,8 +308,9 @@ mod tests {
         seg.worker = Some(1);
         measure(seg, 1024 * 1024);
         let remaining = p.get(slow).unwrap().remaining();
-        assert_eq!(p.rate_of(0), 9 * 1024 * 1024);
-        let (split, fresh) = p.split_slowest(512 * 1024, p.rate_of(0)).unwrap();
+        let rate = p.get(fast).unwrap().rate();
+        assert_eq!(rate, 9 * 1024 * 1024);
+        let (split, fresh) = p.split_slowest(512 * 1024, rate, false).unwrap();
         assert_eq!(split, slow);
         let kept = p.get(slow).unwrap().remaining();
         assert_eq!(kept + fresh.remaining(), remaining);
@@ -284,13 +336,13 @@ mod tests {
         seg.first_data = Some(now);
         seg.last_data = Some(now + Duration::from_secs(1));
         seg.measured = 100 * 1024;
-        let (split, _) = p.split_slowest(512 * 1024, 0).unwrap();
+        let (split, _) = p.split_slowest(512 * 1024, 0, false).unwrap();
         assert_eq!(split, slow, "only the slow part has seconds left");
         for seg in p.segs.iter_mut().filter(|s| s.start != fast) {
             seg.pos = seg.end.unwrap() + 1;
         }
         assert!(
-            p.split_slowest(512 * 1024, 0).is_none(),
+            p.split_slowest(512 * 1024, 0, false).is_none(),
             "a 2 MB tail at 10 MB/s is not split"
         );
     }
@@ -360,9 +412,9 @@ mod tests {
         p.segs[1].pos = p.segs[1].end.unwrap() - 10;
         assert_eq!(p.claim_idle(), Some(250 * KB));
         while p.claim_idle().is_some() {}
-        let (split, fresh) = p.split_slowest(64 * KB, 0).unwrap();
+        let (split, fresh) = p.split_slowest(64 * KB, 0, false).unwrap();
         assert_eq!(fresh.start, split + 125 * KB);
-        while p.split_slowest(64 * KB, 0).is_some() {}
+        while p.split_slowest(64 * KB, 0, false).is_some() {}
         assert!(covers_exactly(&p, 1000 * KB));
         assert!(
             p.segs.iter().all(|s| s.remaining() < 128 * KB),
@@ -399,7 +451,7 @@ mod tests {
                     p.claim_idle();
                 }
                 1 => {
-                    p.split_slowest(16 * KB, 0);
+                    p.split_slowest(16 * KB, 0, false);
                 }
                 2 => {
                     let i = usize::try_from(state % p.segs.len() as u64).unwrap();

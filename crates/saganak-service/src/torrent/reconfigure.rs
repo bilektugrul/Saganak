@@ -16,15 +16,27 @@ use crate::service::{Inner, client_config};
 impl Inner {
     pub(crate) fn torrent_config(&self) -> EngineConfig {
         let settings = self.settings();
+        let test = self.platform.loopback_torrents();
+        let android = self.platform.name() == "Android";
+        let firewall_answered = machine::flag(&self.db, machine::FIREWALL_ASKED);
+        // Trying ports out would bring up the Windows firewall's question before the app has asked.
+        let listens = settings.torrent_incoming && (test || android || firewall_answered || !cfg!(windows));
         let facts = NetFacts {
-            port: machine::port(&self.db, machine::PORT),
+            port: listens.then(|| self.torrent_port()).flatten(),
             dht_port: machine::port(&self.db, machine::DHT_PORT),
             bind_device: super::gate::bind_device(&settings),
-            android: self.platform.name() == "Android",
-            test: self.platform.loopback_torrents(),
-            firewall_answered: machine::flag(&self.db, machine::FIREWALL_ASKED),
+            android,
+            test,
+            firewall_answered,
         };
         config_from(&settings, &facts, &self.platform.data_dir())
+    }
+
+    /// The kept port. While the engine runs it holds that port itself, so whether it is free isn't tried again.
+    fn torrent_port(&self) -> Option<u16> {
+        machine::port(&self.db, machine::PORT)
+            .filter(|_| self.torrent.engine().is_some())
+            .or_else(|| machine::kept_port(&self.db, machine::PORT))
     }
 
     /// How trackers are asked: with the app's connection settings, but from the same address as peers when torrents

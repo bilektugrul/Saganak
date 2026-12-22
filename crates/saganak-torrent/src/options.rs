@@ -47,6 +47,8 @@ pub fn session_options(c: &EngineConfig, factory: BoxStorageFactory) -> SessionO
             listen_addr: addr,
             enable_upnp_port_forwarding: c.upnp,
             ipv4_only: c.ipv4_only,
+            // On a loopback address, as in tests, librqbit would announce a port nobody listens on.
+            announce_port: Some(addr.port()).filter(|p| *p != 0),
             ..ListenerOptions::default()
         }),
         connect: Some(ConnectionOptions {

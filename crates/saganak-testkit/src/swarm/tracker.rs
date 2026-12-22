@@ -24,6 +24,8 @@ pub struct Announce {
 struct State {
     announces: Vec<Announce>,
     peers: HashMap<[u8; 20], Vec<SocketAddr>>,
+    /// Complete, incomplete and downloaded counts for scrapes.
+    counts: HashMap<[u8; 20], [i64; 3]>,
 }
 
 /// How the tracker answers announces.
@@ -82,6 +84,10 @@ impl Tracker {
         }
     }
 
+    pub fn set_counts(&self, hash: [u8; 20], complete: i64, incomplete: i64, downloaded: i64) {
+        self.lock().counts.insert(hash, [complete, incomplete, downloaded]);
+    }
+
     fn lock(&self) -> std::sync::MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -112,7 +118,7 @@ async fn handle(state: &Mutex<State>, socket: TcpStream, peer: SocketAddr, mode:
     }
     let (path, query) = target.split_once('?').unwrap_or((target.as_str(), ""));
     let body = if path.ends_with("/scrape") {
-        b"d5:filesdee".to_vec()
+        scrape(state, query)
     } else {
         announce(state, query, peer, mode)
     };
@@ -161,6 +167,35 @@ fn announce(state: &Mutex<State>, query: &str, peer: SocketAddr, mode: &Mode) ->
         return mapped_reply(*peer);
     }
     reply(&others)
+}
+
+fn scrape(state: &Mutex<State>, query: &str) -> Vec<u8> {
+    let state = state.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut asked: Vec<[u8; 20]> = query
+        .split('&')
+        .filter_map(|p| p.strip_prefix("info_hash="))
+        .filter_map(|h| unescape(h).try_into().ok())
+        .collect();
+    asked.sort_unstable();
+    let mut out = b"d5:filesd".to_vec();
+    for hash in asked {
+        let Some([complete, incomplete, downloaded]) = state.counts.get(&hash).copied() else {
+            continue;
+        };
+        bytes(&mut out, &hash);
+        out.push(b'd');
+        for (name, count) in [
+            ("complete", complete),
+            ("downloaded", downloaded),
+            ("incomplete", incomplete),
+        ] {
+            bytes(&mut out, name.as_bytes());
+            int(&mut out, count);
+        }
+        out.push(b'e');
+    }
+    out.extend_from_slice(b"ee");
+    out
 }
 
 fn mapped_reply(peer: SocketAddr) -> Vec<u8> {

@@ -179,6 +179,8 @@ fun MainScreen(
             permissionsFor = PermissionsReason.DELETE
         }
     }
+    val shareAsks by vm.shareAsks.collectAsStateWithLifecycle()
+    if (shareAsks.isNotEmpty() && missingPermissions.isEmpty()) ShareAskSheet(vm, shareAsks)
     permissionsFor?.let { reason ->
         PermissionsDialog(missingPermissions, reason) {
             permissionsFor = null

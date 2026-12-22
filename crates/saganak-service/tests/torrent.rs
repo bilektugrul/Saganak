@@ -13,7 +13,7 @@ use saganak_domain::torrent::{ContentLayout, StopCondition, TorrentOrigin};
 use saganak_service::torrent::{AddTorrent, Existing, TorrentAddError, TorrentSource};
 use saganak_service::{DownloadService, NoNotifier, PathStorage, Platform, ServiceConfig};
 use saganak_store::Database;
-use saganak_testkit::swarm::{PIECE, Swarm, make_content};
+use saganak_testkit::swarm::{PIECE, SeederOptions, Swarm, make_content};
 use tokio::sync::watch;
 
 struct TestPlatform(PathBuf);
@@ -37,6 +37,12 @@ impl Platform for TestPlatform {
 }
 
 fn start(dir: &Path) -> DownloadService {
+    let (service, network) = start_online(dir);
+    std::mem::forget(network);
+    service
+}
+
+fn start_online(dir: &Path) -> (DownloadService, watch::Sender<NetworkState>) {
     let db = Arc::new(Database::open(dir.join("saganak.db")).unwrap());
     let s = Settings {
         torrent_dht: false,
@@ -50,8 +56,7 @@ fn start(dir: &Path) -> DownloadService {
         unmetered: true,
         kind: Some(NetType::Wired),
     });
-    std::mem::forget(network);
-    DownloadService::start(ServiceConfig {
+    let service = DownloadService::start(ServiceConfig {
         db,
         storage: Arc::new(PathStorage::new(dir.join("out"))),
         notifier: Arc::new(NoNotifier),
@@ -59,7 +64,8 @@ fn start(dir: &Path) -> DownloadService {
         network: rx,
         language: "en".into(),
     })
-    .unwrap()
+    .unwrap();
+    (service, network)
 }
 
 fn add(source: TorrentSource, out: &Path) -> AddTorrent {
@@ -486,5 +492,41 @@ async fn a_vpn_adapter_holds_torrents_until_direct_connections_are_allowed() {
     assert!(live.as_ref().is_none_or(|l| l.peers == 0), "{live:?}");
     service.update_settings(|s| s.torrent_allow_direct = true);
     wait_for(&service, id, "finished", |d| d.status == Status::Completed).await;
+    swarm.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn trackers_hear_again_when_the_network_changes() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("torrents");
+    let (service, network) = start_online(dir.path());
+    let slow = SeederOptions {
+        upload_bps: Some(60_000),
+        ..SeederOptions::default()
+    };
+    let swarm = Swarm::with(&[("a.bin", 3_000_000)], 1, slow).await;
+    let mut item = add(TorrentSource::File(swarm.content.torrent.clone()), &out);
+    item.start = true;
+    let id = service.add_torrent(item).await.unwrap().id;
+    wait_for(&service, id, "downloading", |d| d.status == Status::Downloading).await;
+    let seeder = swarm.seeders[0].addr.port();
+    let starts = || {
+        let all = swarm.tracker.announces();
+        all.iter()
+            .filter(|a| a.port != seeder && a.event.as_deref() == Some("started"))
+            .count()
+    };
+    let heard = async |more_than: usize| {
+        while starts() <= more_than {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(10), heard(0)).await.unwrap();
+    let before = starts();
+    network.send_modify(|n| n.kind = Some(NetType::Wifi));
+    tokio::time::timeout(Duration::from_secs(10), heard(before))
+        .await
+        .unwrap();
+    assert_eq!(service.download(id).unwrap().status, Status::Downloading);
     swarm.stop().await;
 }

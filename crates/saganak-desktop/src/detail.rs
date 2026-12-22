@@ -5,7 +5,7 @@ use std::time::Instant;
 use saganak_domain::download::{Download, ResumeSupport, Status};
 use saganak_domain::format;
 use saganak_domain::segments::{self, SegmentState};
-use saganak_service::{ConnectionStats, LiveStats, MergeProgress, MergeStage, ThreadState, ThreadStats};
+use saganak_service::{ConnectionStats, LiveStats, MergeProgress, MergeStage, SourceStats, ThreadState, ThreadStats};
 
 use crate::list::Formats;
 
@@ -32,6 +32,22 @@ pub struct Part {
     /// For a track: the connections working on it; for a connection: the segments it has downloaded.
     pub conns: i32,
     pub parts: i32,
+    /// The server it comes from, when the file has several sources.
+    pub source: String,
+}
+
+/// One of the servers a file comes from.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SourceLine {
+    pub host: String,
+    pub speed: String,
+    pub downloaded: String,
+    pub connections: i32,
+    /// The connections it allows, 0 when unknown.
+    pub limit: i32,
+    /// Given up, or left alone for a while.
+    pub unused: bool,
+    pub error: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -51,6 +67,8 @@ pub struct Parts {
     pub done_bytes: String,
     pub receiving: usize,
     pub connections: usize,
+    /// The file's servers, when it has more than one.
+    pub sources: Vec<SourceLine>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -147,6 +165,58 @@ fn state_code(t: &ThreadStats, running: bool) -> i32 {
         ThreadState::Idle if t.segment.position > t.segment.start => 4,
         ThreadState::Idle => 5,
     }
+}
+
+/// How each source is named: its host, numbered when several share it.
+fn source_names(sources: &[SourceStats]) -> Vec<String> {
+    sources
+        .iter()
+        .enumerate()
+        .map(|(i, s)| {
+            let same = |o: &&SourceStats| !o.removed && o.host == s.host;
+            if sources.iter().filter(same).count() > 1 {
+                let number = sources[..=i].iter().filter(same).count();
+                format!("{} ({number})", s.host)
+            } else {
+                s.host.clone()
+            }
+        })
+        .collect()
+}
+
+fn several_sources(live: &LiveStats) -> bool {
+    live.sources.iter().filter(|s| !s.removed).nth(1).is_some()
+}
+
+/// Names the source of each part and lists the sources, when there are several.
+fn add_sources(p: &mut Parts, live: &LiveStats, threads: &[ThreadStats], f: &Formats<'_>) {
+    let names = source_names(&live.sources);
+    for part in &mut p.working {
+        let name = threads
+            .get(part.index - 1)
+            .and_then(|t| t.source)
+            .and_then(|i| names.get(i));
+        part.source = name.cloned().unwrap_or_default();
+    }
+    p.sources = live
+        .sources
+        .iter()
+        .zip(names)
+        .filter(|(s, _)| !s.removed)
+        .map(|(s, host)| SourceLine {
+            host,
+            speed: if s.connections > 0 {
+                format::speed(s.speed, f.bits, f.decimal)
+            } else {
+                String::new()
+            },
+            downloaded: format::bytes(s.downloaded, f.decimal),
+            connections: i32::try_from(s.connections).unwrap_or(0),
+            limit: s.limit.map_or(0, |l| i32::try_from(l).unwrap_or(0)),
+            unused: s.unused,
+            error: s.error.clone().filter(|_| s.unused).unwrap_or_default(),
+        })
+        .collect();
 }
 
 fn part(index: usize, t: &ThreadStats, running: bool, now: Instant, f: &Formats<'_>) -> Part {
@@ -303,6 +373,7 @@ fn parts(d: &Download, live: Option<&LiveStats>, now: Instant, f: &Formats<'_>) 
                     error: None,
                     retry_at: None,
                     worker: None,
+                    source: None,
                 })
                 .collect()
         },
@@ -356,7 +427,7 @@ fn parts(d: &Download, live: Option<&LiveStats>, now: Instant, f: &Formats<'_>) 
     p.retry_in = next_retry.map_or_else(String::new, |at| format::duration((at - now).as_secs(), f.units));
     p.done_bytes = format::bytes(done_bytes, f.decimal);
     let single = !stream && d.probed && (d.resume_support != ResumeSupport::Supported || d.total_bytes.is_none());
-    let throttled = live.is_some_and(|l| l.range_throttled);
+    let throttled = live.is_some_and(|l| l.range_throttled && !several_sources(l));
     if stream && let Some(l) = live {
         p.receiving = l.connections;
     }
@@ -367,6 +438,9 @@ fn parts(d: &Download, live: Option<&LiveStats>, now: Instant, f: &Formats<'_>) 
     };
     if stream && let Some(l) = live.filter(|l| l.merge.is_none()) {
         stream_connection_parts(&mut p, l, &threads, now, f);
+    }
+    if let Some(l) = live.filter(|l| several_sources(l)) {
+        add_sources(&mut p, l, &threads, f);
     }
     Some(p)
 }
@@ -506,9 +580,9 @@ pub fn build(d: &Download, live: Option<&LiveStats>, f: &Formats<'_>, now: Insta
         merge: live.and_then(|l| l.merge.as_ref()).map(|m| merge(m, f)),
         parts: parts(d, live, now, f),
         server_limit: live
-            .filter(|l| l.server_limit < usize::from(d.connections))
+            .filter(|l| l.server_limit < usize::from(d.connections) && !several_sources(l))
             .map_or(0, |l| i32::try_from(l.server_limit).unwrap_or(0)),
-        range_throttled: live.is_some_and(|l| l.range_throttled),
+        range_throttled: live.is_some_and(|l| l.range_throttled && !several_sources(l)),
         http_code: http_code_of(&reply).map_or(0, i32::from),
         reply,
         size: d
@@ -599,6 +673,7 @@ mod tests {
             error: None,
             retry_at: None,
             worker: Some(0),
+            source: None,
         };
         let live = LiveStats {
             downloaded: 150,
@@ -619,6 +694,55 @@ mod tests {
         assert!((p.working[0].fraction - 0.5).abs() < 1e-6);
         assert_eq!(p.waiting[0].state, 5);
         assert_eq!(p.done_bytes, "100 B");
+    }
+
+    #[test]
+    fn parts_name_their_source_when_there_are_several() {
+        let mut d = Download::new("https://x/f", "f.bin", 0);
+        d.total_bytes = Some(200);
+        d.status = Status::Downloading;
+        let thread = |start, source| ThreadStats {
+            segment: SegmentState {
+                start,
+                end: Some(start + 99),
+                position: start + 10,
+            },
+            speed: 1024,
+            state: ThreadState::Receiving,
+            error: None,
+            retry_at: None,
+            worker: Some(0),
+            source: Some(source),
+        };
+        let source = |host: &str, unused| SourceStats {
+            host: host.into(),
+            connections: 1,
+            speed: 1024,
+            downloaded: 10,
+            unused,
+            error: Some("HTTP 503".into()),
+            ..SourceStats::default()
+        };
+        let mut live = LiveStats {
+            threads: vec![thread(0, 0), thread(100, 2)],
+            sources: vec![source("a.org", false), source("b.org", true), source("a.org", false)],
+            server_limit: 2,
+            ..LiveStats::default()
+        };
+        let detail = build(&d, Some(&live), &f(), Instant::now());
+        assert_eq!(detail.server_limit, 0, "each source tells its own limit");
+        let p = detail.parts.unwrap_or_default();
+        let names: Vec<&str> = p.working.iter().map(|w| w.source.as_str()).collect();
+        assert_eq!(names, ["a.org (1)", "a.org (2)"]);
+        assert_eq!(p.sources.len(), 3);
+        assert_eq!(
+            (p.sources[0].error.as_str(), p.sources[1].error.as_str()),
+            ("", "HTTP 503")
+        );
+        live.sources[1].removed = true;
+        live.sources[2].removed = true;
+        let p = build(&d, Some(&live), &f(), Instant::now()).parts.unwrap_or_default();
+        assert!(p.sources.is_empty() && p.working[0].source.is_empty());
     }
 
     #[test]

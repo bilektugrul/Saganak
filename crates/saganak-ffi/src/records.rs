@@ -12,7 +12,7 @@ use saganak_domain::network::{NetType, NetworkRule};
 use saganak_domain::output::{ChapterMode, Clip, Container, OutputSpec};
 use saganak_domain::request::{RequestOptions, StreamChoice, Subtitle};
 use saganak_domain::segments::SegmentState;
-use saganak_service::{ConnectionStats, LiveStats, MergeProgress, StreamTrackView, ThreadStats};
+use saganak_service::{ConnectionStats, LiveStats, MergeProgress, SourceStats, StreamTrackView, ThreadStats};
 
 pub(crate) fn int(value: u64) -> i64 {
     i64::try_from(value).unwrap_or(i64::MAX)
@@ -549,6 +549,40 @@ pub struct FfiThread {
     pub error: Option<String>,
     /// Milliseconds until the next try; 0 when none is waiting.
     pub retry_in_ms: i64,
+    /// The connection working on it, from 0; -1 when none.
+    pub worker: i32,
+    /// Its index in [`FfiLive::sources`]; -1 when unknown.
+    pub source: i32,
+}
+
+/// One of the servers a file comes from.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiSource {
+    pub host: String,
+    pub connections: i32,
+    pub downloaded: i64,
+    pub speed: i64,
+    /// The connections it allows; 0 when unknown.
+    pub limit: i32,
+    /// Given up, or left alone for a while.
+    pub unused: bool,
+    pub removed: bool,
+    pub error: Option<String>,
+}
+
+impl From<&SourceStats> for FfiSource {
+    fn from(s: &SourceStats) -> Self {
+        Self {
+            host: s.host.clone(),
+            connections: i32::try_from(s.connections).unwrap_or(i32::MAX),
+            downloaded: int(s.downloaded),
+            speed: int(s.speed),
+            limit: s.limit.map_or(0, |l| i32::try_from(l).unwrap_or(i32::MAX)),
+            unused: s.unused,
+            removed: s.removed,
+            error: s.error.clone(),
+        }
+    }
 }
 
 impl From<&ThreadStats> for FfiThread {
@@ -561,6 +595,8 @@ impl From<&ThreadStats> for FfiThread {
             retry_in_ms: t.retry_at.map_or(0, |at| {
                 i64::try_from(at.saturating_duration_since(std::time::Instant::now()).as_millis()).unwrap_or(0)
             }),
+            worker: t.worker.map_or(-1, |w| i32::try_from(w).unwrap_or(-1)),
+            source: t.source.map_or(-1, |s| i32::try_from(s).unwrap_or(-1)),
         }
     }
 }
@@ -664,6 +700,8 @@ pub struct FfiLive {
     /// A stream's connections, one per place in its pool.
     pub stream_connections: Vec<FfiConnection>,
     pub track_parts: Vec<FfiTrackParts>,
+    /// The servers the file comes from, the link's first.
+    pub sources: Vec<FfiSource>,
 }
 
 impl FfiLive {
@@ -696,6 +734,7 @@ impl FfiLive {
                     segments: i32::try_from(t.segments).unwrap_or(i32::MAX),
                 })
                 .collect(),
+            sources: l.sources.iter().map(Into::into).collect(),
         }
     }
 }

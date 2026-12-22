@@ -252,6 +252,22 @@ pub fn rewrite(bytes: &[u8], with: &Rewrite<'_>) -> Result<Vec<u8>, TorrentError
     Ok(out)
 }
 
+/// The torrent's file to give to others; without its trackers it carries no private key.
+///
+/// # Errors
+/// The file isn't a torrent.
+pub fn export(bytes: &[u8], with_trackers: bool) -> Result<Vec<u8>, TorrentError> {
+    if with_trackers {
+        read(bytes, &ReadLimits::default()).map(|_| bytes.to_vec())
+    } else {
+        let none = Rewrite {
+            trackers: &[],
+            web_seeds: &[],
+        };
+        rewrite(bytes, &none)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

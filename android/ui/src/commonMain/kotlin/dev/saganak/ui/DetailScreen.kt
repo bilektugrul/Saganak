@@ -105,6 +105,7 @@ import androidx.compose.animation.animateContentSize
 import dev.saganak.core.RefreshResult
 import dev.saganak.core.ThreadState
 import dev.saganak.core.StreamConnection
+import dev.saganak.core.FileSource
 import dev.saganak.core.ThreadStats
 import dev.saganak.data.DownloadItem
 import dev.saganak.data.DownloadStatus
@@ -317,8 +318,10 @@ fun DetailScreen(
                 val streamLive = live?.takeIf { it.merge == null && item.isStream() }
                 if (streamLive != null && threads.isNotEmpty() && streamLive.streamConnections.isNotEmpty()) StreamPartsTable(threads, streamLive.streamConnections, streamLive.trackParts)
                 else if (threads.isNotEmpty()) PartsTable(
-                    threads, connections = if (item.singleReason() != null || live?.rangeThrottled == true) 1 else item.connections,
+                    threads,
+                    connections = if (item.singleReason() != null || live?.rangeThrottled == true && live.severalSources.isEmpty()) 1 else item.connections,
                     running = live != null, serverLimit = live?.serverLimit ?: 0, rangeThrottled = live?.rangeThrottled == true,
+                    sources = live?.sources.orEmpty(), several = live?.severalSources.orEmpty(),
                 )
             }
 
@@ -724,7 +727,7 @@ private fun LimitsDialog(vm: MainViewModel, item: DownloadItem, onDone: () -> Un
  * When collapsed only running segments show; the button at the top right shows all of them.
  */
 @Composable
-private fun PartsTable(threads: List<ThreadStats>, connections: Int, running: Boolean, serverLimit: Int, rangeThrottled: Boolean) {
+private fun PartsTable(threads: List<ThreadStats>, connections: Int, running: Boolean, serverLimit: Int, rangeThrottled: Boolean, sources: List<FileSource>, several: List<FileSource>) {
     val colors = MaterialTheme.colorScheme
     val isWorking = { t: ThreadStats -> t.state == ThreadState.RECEIVING || t.state == ThreadState.CONNECTING }
     val indexed = threads.withIndex().toList()
@@ -770,7 +773,7 @@ private fun PartsTable(threads: List<ThreadStats>, connections: Int, running: Bo
                     }
                 }
             }
-            if (rangeThrottled || serverLimit > 0) {
+            if (several.isEmpty() && (rangeThrottled || serverLimit > 0)) {
                 Text(
                     if (rangeThrottled) stringResource(Res.string.range_throttled_note) else stringResource(Res.string.server_limit_note, serverLimit),
                     style = MaterialTheme.typography.bodySmall,
@@ -779,8 +782,16 @@ private fun PartsTable(threads: List<ThreadStats>, connections: Int, running: Bo
                 )
             }
             Column(Modifier.padding(end = 8.dp).animateContentSize()) {
+                if (several.isNotEmpty()) {
+                    Text(stringResource(Res.string.parts_sources), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                    several.forEach { SourceRow(it) }
+                    Text(
+                        stringResource(Res.string.parts_connections), Modifier.padding(top = 4.dp),
+                        style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant,
+                    )
+                }
                 shown.forEachIndexed { row, (i, t) ->
-                    ThreadRow(i, t, running)
+                    ThreadRow(i, t, running, if (several.isEmpty()) null else sources.getOrNull(t.source)?.name)
                     if (row < shown.lastIndex) HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.4f))
                 }
                 if (summarized.isNotEmpty()) {
@@ -963,7 +974,33 @@ private fun onConnection(worker: Int, text: String): String =
     if (worker >= 0) stringResource(Res.string.part_on_connection, worker + 1, text) else text
 
 @Composable
-private fun ThreadRow(index: Int, t: ThreadStats, running: Boolean) {
+private fun SourceRow(s: FileSource) {
+    val colors = MaterialTheme.colorScheme
+    val receiving = s.connections > 0
+    val state = when {
+        s.unused -> stringResource(Res.string.source_unused)
+        receiving -> speedText(s.speed) + " · " + pluralStringResource(Res.plurals.parts_connection_count, s.connections, s.connections)
+        else -> stringResource(Res.string.source_waiting)
+    }
+    Column(Modifier.padding(vertical = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                s.name, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = if (s.unused) colors.onSurfaceVariant else colors.onSurface,
+            )
+            Text(Format.bytes(s.downloaded), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1)
+        }
+        Text(
+            if (s.limit > 0) state + " · " + stringResource(Res.string.source_limit, s.limit) else state,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (s.unused) colors.error else if (receiving) colors.primary else colors.onSurfaceVariant,
+        )
+        s.error?.takeIf { s.unused }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant) }
+    }
+}
+
+@Composable
+private fun ThreadRow(index: Int, t: ThreadStats, running: Boolean, source: String? = null) {
     val colors = MaterialTheme.colorScheme
     val s = t.segment
     val len = if (s.end >= 0) (s.end - s.start + 1).coerceAtLeast(1) else -1L
@@ -985,6 +1022,12 @@ private fun ThreadRow(index: Int, t: ThreadStats, running: Boolean) {
     }
     val dim = t.state != ThreadState.RECEIVING && t.state != ThreadState.CONNECTING
     Column(Modifier.padding(vertical = 6.dp)) {
+        source?.let {
+            Text(
+                it, Modifier.padding(start = 36.dp), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "#${index + 1}", Modifier.width(36.dp), style = MaterialTheme.typography.labelMedium,

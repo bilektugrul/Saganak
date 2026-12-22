@@ -103,6 +103,27 @@ impl StorageRegistry {
         }
     }
 
+    /// Gives a finished file its working name back so missing pieces can be written.
+    pub(super) fn reopen_file(&self, key: &HashKey, p: &TorrentPlacement, file: u32) -> io::Result<()> {
+        let i = file as usize;
+        let mut files = p.files.lock().unwrap_or_else(PoisonError::into_inner);
+        if files.done.get(i) != Some(&FileDone::Done) {
+            return Ok(());
+        }
+        self.handles.close_file(key, i);
+        if p.part_ext
+            && let Some(rel) = p.paths.get(i).and_then(Option::as_ref)
+        {
+            let part = part_name(rel);
+            if p.backend.exists(rel) && !p.backend.exists(&part) {
+                p.backend.rename(rel, &part)?;
+            }
+        }
+        files.done[i] = FileDone::NotDone;
+        self.notes.push(*key, StorageNote::Reopened(file));
+        Ok(())
+    }
+
     /// Finishes every selected file that is complete but still has its working name, and takes back the finished
     /// mark of files whose finished name isn't on disk. Run after a check and while the torrent downloads.
     pub fn reconcile(&self, key: &HashKey, file_progress: &[u64], sizes: &[u64]) {

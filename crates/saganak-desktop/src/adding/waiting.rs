@@ -66,7 +66,7 @@ pub use torrents::{Same, has_torrent};
 
 #[cfg(feature = "torrent")]
 mod torrents {
-    use std::collections::BTreeMap;
+    use std::collections::{BTreeMap, VecDeque};
     use std::sync::Arc;
 
     use saganak_domain::download::StorageTarget;
@@ -221,9 +221,9 @@ mod torrents {
         /// Adds the waiting torrents. One that can't be added comes back in the form, which says why.
         pub(in crate::adding) fn add_waiting(&self, same: &Same) {
             let waiting = self.waiting.take();
-            let (torrents, others) = waiting.into_iter().partition(|(r, _)| is_torrent(r));
+            let (torrents, others): (VecDeque<(Request, char)>, _) =
+                waiting.into_iter().partition(|(r, _)| is_torrent(r));
             self.waiting.replace(others);
-            let torrents: Vec<(Request, char)> = torrents;
             for (request, decimal) in torrents {
                 let Some(detected) = source_of(&request.text) else {
                     continue;

@@ -39,8 +39,8 @@ pub fn shorter(
         layout: ContentLayout::NoSubfolder,
         ..spec.clone()
     };
-    let bare = longest(meta, &without, renamed, base);
-    if bare == longest(meta, spec, renamed, base) {
+    let unfoldered = longest(meta, &without, renamed, base);
+    if unfoldered == longest(meta, spec, renamed, base) {
         return None;
     }
     let folder = layout::content_root(meta, spec)?;
@@ -50,7 +50,7 @@ pub fn shorter(
     if cut.chars().count() >= SHORTEST_NAME {
         return Some(Shorter::Folder(cut.to_owned()));
     }
-    (bare <= max).then_some(Shorter::NoFolder)
+    (unfoldered <= max).then_some(Shorter::NoFolder)
 }
 
 #[cfg(test)]

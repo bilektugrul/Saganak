@@ -181,6 +181,9 @@ class MainViewModel(
 
     val deleteFailures get() = controller.deleteFailures
     val allDone get() = controller.allDone
+    val shareAsks get() = controller.shareAsks
+    fun answerShare(answer: String, remember: Boolean) { controller.start(); controller.answerShare(answer, remember) }
+    fun postponeShare() = controller.postponeShare()
     val whenDone get() = controller.whenDone
     fun setWhenDone(action: String) = controller.setWhenDone(action)
     fun exportBackup() = controller.exportBackup()

@@ -1,0 +1,115 @@
+import { Theme, Type } from "theme.slint";
+import { DialogFrame, Button, CheckRow, KeyFocus, StateLayer } from "components.slint";
+
+export global ShareAskState {
+    in-out property <bool> open;
+    /// The finished torrents waiting for an answer: how many, and the first few names.
+    in property <int> count;
+    in property <[string]> names;
+    in property <int> more;
+    /// The share limits from the settings; empty when there is none or they don't fit in a line.
+    in property <string> ratio;
+    in property <string> time;
+    in-out property <bool> remember;
+    /// 0 within the limits, 1 always, 2 never.
+    callback answer(int);
+}
+
+component AnswerCard inherits Rectangle {
+    in property <string> title;
+    in property <string> detail;
+    callback clicked();
+    horizontal-stretch: 1;
+    border-radius: Theme.radius-medium;
+    background: Theme.surface-container-highest;
+    accessible-role: button;
+    accessible-label: root.title + ". " + root.detail;
+    accessible-action-default => { root.clicked(); }
+    StateLayer {
+        border-radius: Theme.radius-medium;
+        hovered: touch.has-hover;
+        pressed: touch.pressed;
+    }
+    KeyFocus {
+        radius: Theme.radius-medium;
+        pressed => { root.clicked(); }
+    }
+    VerticalLayout {
+        padding: 14px;
+        spacing: 2px;
+        Text { text: root.title; color: Theme.on-surface; font-size: Type.title-small; font-weight: Type.medium; }
+        Text { text: root.detail; color: Theme.on-surface-variant; font-size: Type.body-medium; wrap: word-wrap; }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+/// Asked when torrents finish and the user hasn't said yet whether to share them.
+export component ShareAskDialog inherits DialogFrame {
+    cancel => { ShareAskState.open = false; }
+    Rectangle {
+        width: min(parent.width - 48px, 520px);
+        height: min(parent.height - 48px, inner.preferred-height);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: 28px;
+        background: Theme.surface-container-high;
+        clip: true;
+        inner := VerticalLayout {
+            padding: 24px;
+            spacing: 12px;
+            Text {
+                text: ShareAskState.count == 1 ? @tr("Share this torrent back?") : @tr("{} torrents finished. Share them back?", ShareAskState.count);
+                color: Theme.on-surface;
+                font-size: 24px;
+                wrap: word-wrap;
+            }
+            VerticalLayout {
+                spacing: 2px;
+                for name in ShareAskState.names: Text {
+                    text: name;
+                    color: Theme.on-surface;
+                    font-size: Type.body-medium;
+                    overflow: elide;
+                }
+                if ShareAskState.more > 0: Text {
+                    text: @tr("and {} more", ShareAskState.more);
+                    color: Theme.on-surface-variant;
+                    font-size: Type.body-medium;
+                }
+            }
+            Text {
+                text: @tr("Sharing uploads the files to others who are downloading them. Your IP address stays visible to them meanwhile.");
+                color: Theme.on-surface-variant;
+                font-size: Type.body-medium;
+                wrap: word-wrap;
+            }
+            AnswerCard {
+                title: @tr("Share for a while");
+                detail: ShareAskState.ratio != "" && ShareAskState.time != "" ? @tr("Until the ratio is {} or {} pass", ShareAskState.ratio, ShareAskState.time)
+                    : ShareAskState.ratio != "" ? @tr("Until the ratio is {}", ShareAskState.ratio)
+                    : ShareAskState.time != "" ? @tr("For {}", ShareAskState.time)
+                    : @tr("Within the limits from the settings");
+                clicked => { ShareAskState.answer(0); }
+            }
+            AnswerCard {
+                title: @tr("Always share");
+                detail: @tr("Until you stop it");
+                clicked => { ShareAskState.answer(1); }
+            }
+            AnswerCard {
+                title: @tr("Don't share");
+                detail: @tr("Nothing more is uploaded");
+                clicked => { ShareAskState.answer(2); }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                CheckRow {
+                    text: @tr("Remember my answer");
+                    checked <=> ShareAskState.remember;
+                }
+                Rectangle { horizontal-stretch: 1; }
+                Button { text: @tr("Decide later"); clicked => { ShareAskState.open = false; } }
+            }
+        }
+    }
+}

@@ -252,7 +252,10 @@ impl DownloadService {
             log,
         });
         #[cfg(feature = "torrent")]
-        inner.reconcile_torrents_at_start();
+        {
+            inner.reconcile_torrents_at_start();
+            inner.resume_seeds_at_start();
+        }
         let resume = inner.settings().auto_resume;
         for id in inner.repo.ids_where(|d| d.status.is_running()) {
             inner
@@ -535,6 +538,10 @@ impl DownloadService {
                 }
                 continue;
             }
+            #[cfg(feature = "torrent")]
+            if inner.pause_seeding(id, saganak_domain::torrent::SeedStop::User) {
+                continue;
+            }
             let Some(d) = inner.repo.get(id) else { continue };
             if d.status.is_pending() {
                 inner.cancel_schedule(id);
@@ -554,6 +561,8 @@ impl DownloadService {
 
     /// `skip_not_resumable`: downloads that couldn't continue aren't stopped from places that can't ask first.
     pub fn pause_all(&self, skip_not_resumable: bool) {
+        #[cfg(feature = "torrent")]
+        self.inner.pause_all_seeding();
         let ids: Vec<DownloadId> = self
             .inner
             .repo
@@ -575,6 +584,10 @@ impl DownloadService {
                 continue;
             }
             let Some(d) = inner.repo.get(id) else { continue };
+            #[cfg(feature = "torrent")]
+            if inner.resume_seeding(&d) {
+                continue;
+            }
             if !d.status.can_resume() && d.status != Status::Scheduled {
                 continue;
             }
@@ -603,6 +616,8 @@ impl DownloadService {
     }
 
     pub fn resume_all(&self) {
+        #[cfg(feature = "torrent")]
+        self.inner.resume_all_seeding();
         let ids: Vec<DownloadId> = self
             .inner
             .repo
@@ -945,22 +960,20 @@ impl DownloadService {
             .cloned()
     }
 
-    /// Replaces the download's extra sources; a running download picks them up at once.
-    pub async fn set_mirrors(&self, id: DownloadId, mirrors: Vec<String>) {
+    /// Replaces the download's extra sources; a running file download picks them up without stopping.
+    pub fn set_mirrors(&self, id: DownloadId, mirrors: Vec<String>) {
         let inner = &self.inner;
-        let running = inner.running(id).is_some();
-        if running {
-            inner.stop_and_wait(id).await;
+        let Some(before) = inner.repo.get(id).map(|d| d.mirrors) else {
+            return;
+        };
+        if before == mirrors {
+            return;
         }
-        inner.repo.update(id, |d| {
-            d.mirrors = mirrors;
-            if running {
-                d.status = Status::Queued;
-            }
-        });
-        if running {
-            inner.pump();
-        }
+        let Some(d) = inner.repo.update(id, |d| d.mirrors = mirrors) else {
+            return;
+        };
+        let Some(run) = inner.running(id) else { return };
+        inner.change_mirrors(&run, &d, &before);
     }
 
     /// Finished downloads whose file is no longer where it was saved: moved, renamed or deleted outside the app.

@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use saganak_domain::checksum;
 use saganak_domain::download::{Download, ErrorKind, Failure, ResumeSupport, Status};
@@ -12,15 +12,16 @@ use saganak_domain::log::{LogCategory, LogLevel};
 use saganak_domain::network::{NetType, NetworkRule};
 use saganak_domain::segments::{self, SegmentState};
 use saganak_engine::{
-    DownloadSpec, DownloaderOptions, EngineEvent, Hooks, SegmentedDownloader, Sink, SpeedMeter, now_ms,
+    DownloadSpec, DownloaderOptions, EngineEvent, Hooks, SAMPLE_LEN, Sample, SegmentInfo, SegmentedDownloader, Sink,
+    SourceInfo, SpeedMeter, check_same_file, now_ms,
 };
 use saganak_net::{DownloadError, ProbeResult};
 use saganak_stream::{Stream, StreamDownloader, StreamProgress, dash, hls};
 use tokio::sync::watch;
 
 use crate::checksum::compute;
-use crate::events::{ConnectionStats, LiveStats, MergeStage, ThreadState, ThreadStats, TrackParts};
-use crate::run::{AbortOnDrop, Active, MergeTracker, Run, StreamTracks};
+use crate::events::{ConnectionStats, LiveStats, MergeStage, SourceStats, ThreadState, ThreadStats, TrackParts};
+use crate::run::{AbortOnDrop, Active, EndMirrorChecks, MergeTracker, Run, StreamTracks};
 use crate::service::{Inner, stream_choice};
 
 /// The slice asked per request from a server that serves the file only in bounded ranges.
@@ -28,6 +29,13 @@ const BOUNDED_CHUNK: u64 = 8 << 20;
 const HISTORY: usize = 120;
 const MAX_RETRY_AFTER: Duration = Duration::from_secs(3600);
 const LIVE_EVERY: Duration = Duration::from_millis(500);
+/// An address that takes longer to compare isn't worth using.
+const MIRROR_CHECK: Duration = Duration::from_secs(20);
+const SAMPLES_POLL: Duration = Duration::from_millis(100);
+/// Extra sources are then compared with fewer places than would be best.
+const SAMPLES_HURRY: Duration = Duration::from_secs(3);
+/// How long a link that brings nothing is given while there is nothing to compare extra sources with.
+const SAMPLES_WAIT: Duration = Duration::from_secs(20);
 
 pub(crate) const fn net_type_key(kind: NetType) -> &'static str {
     match kind {
@@ -83,8 +91,11 @@ fn may_be_stream(d: &Download) -> bool {
     {
         return true;
     }
+    // One partly downloaded as a plain file isn't a stream.
+    let begun = d.downloaded_bytes > 0 && d.progress_state.is_some();
     let small = d.total_bytes.is_none_or(|t| t <= 8 << 20);
-    small
+    !begun
+        && small
         && mime.as_deref().is_none_or(|m| {
             m.starts_with("text/") || m.contains("octet-stream") || m.contains("json") || m.contains("xml")
         })
@@ -612,13 +623,20 @@ impl Inner {
         }))
     }
 
-    /// The download's extra addresses that serve the very same file; the others are logged and left out.
-    async fn checked_mirrors(&self, d: &Download) -> Vec<saganak_engine::Source> {
-        let total = d.total_bytes.unwrap_or(0);
-        if d.mirrors.is_empty() {
-            return Vec::new();
+    /// Checks extra addresses in the background and hands each one serving the very same file to the running download;
+    /// the others are logged and left out. They are compared with what is already downloaded, so the link's server
+    /// isn't asked for more.
+    fn start_mirror_checks(
+        self: &Arc<Self>,
+        run: &Arc<Run>,
+        d: &Download,
+        mirrors: Vec<String>,
+        downloader: &Arc<SegmentedDownloader>,
+    ) {
+        if mirrors.is_empty() {
+            return;
         }
-        if total < saganak_engine::SAMPLE_LEN * 2 || d.resume_support != ResumeSupport::Supported {
+        if d.total_bytes.unwrap_or(0) < SAMPLE_LEN * 2 || d.resume_support != ResumeSupport::Supported {
             self.log.say(
                 LogLevel::Warn,
                 LogCategory::Connection,
@@ -627,70 +645,105 @@ impl Inner {
                 &[],
                 None,
             );
-            return Vec::new();
+            return;
         }
-        let client = self.client();
-        let start = total / 2;
-        let sample =
-            match saganak_engine::fetch_sample(&client, d.request_url(), &d.options, start, saganak_engine::SAMPLE_LEN)
-                .await
-            {
-                Ok(sample) => sample,
-                Err(e) => {
-                    let message = e.to_string();
-                    self.log.say(
-                        LogLevel::Warn,
-                        LogCategory::Connection,
-                        Some(d),
-                        "log_mirrors_unusable",
-                        &[],
-                        Some(&message),
-                    );
-                    return Vec::new();
+        let expecting = downloader.expect_sources();
+        let (inner, run_c, d, downloader) = (Arc::clone(self), Arc::clone(run), d.clone(), Arc::clone(downloader));
+        let check = tokio::spawn(async move {
+            let started = Instant::now();
+            let mut expecting = Some(expecting);
+            let samples = loop {
+                let waited = started.elapsed();
+                let samples = downloader.samples(waited >= SAMPLES_HURRY);
+                if !samples.is_empty() {
+                    break samples;
                 }
+                if waited >= SAMPLES_WAIT {
+                    expecting = None;
+                }
+                tokio::time::sleep(SAMPLES_POLL).await;
             };
-        let mut accepted = Vec::new();
-        for url in &d.mirrors {
-            match saganak_engine::check_same_file(&client, url, &d.options, total, &sample).await {
-                Ok(source) => {
-                    self.log.say(
-                        LogLevel::Info,
-                        LogCategory::Connection,
-                        Some(d),
-                        "log_mirror_added",
-                        &[url],
-                        None,
-                    );
-                    accepted.push(source);
-                }
-                Err(reason) => {
-                    self.log.say(
-                        LogLevel::Warn,
-                        LogCategory::Connection,
-                        Some(d),
-                        "log_mirror_rejected",
-                        &[url, &reason],
-                        None,
-                    );
-                }
-            }
-        }
-        accepted
+            inner.check_mirrors(&run_c, &d, mirrors, samples, &downloader).await;
+            drop(expecting);
+        });
+        run.lock().mirror_checks.push(AbortOnDrop(check));
     }
 
-    async fn run_file(self: &Arc<Self>, run: &Arc<Run>, d: Download, sink: Arc<dyn Sink>) -> Result<(), DownloadError> {
-        let url = d.request_url().to_owned();
-        let connections = d
-            .connections
-            .clamp(1, 32)
-            .min(self.hosts.known_limit(&url).unwrap_or(32));
+    async fn check_mirrors(
+        &self,
+        run: &Run,
+        d: &Download,
+        mirrors: Vec<String>,
+        samples: Vec<Sample>,
+        downloader: &SegmentedDownloader,
+    ) {
+        let total = d.total_bytes.unwrap_or(0);
+        let samples = Arc::new(samples);
+        let mut checks = tokio::task::JoinSet::new();
+        for url in mirrors {
+            let (client, link, options, samples) =
+                (self.client(), d.url.clone(), d.options.clone(), Arc::clone(&samples));
+            checks.spawn(async move {
+                let check = check_same_file(&client, &link, &url, &options, total, &samples);
+                let checked = tokio::time::timeout(MIRROR_CHECK, check)
+                    .await
+                    .unwrap_or_else(|_| Err("it answered too slowly".into()));
+                (url, checked)
+            });
+        }
+        while let Some(joined) = checks.join_next().await {
+            let Ok((url, checked)) = joined else { continue };
+            let (level, key, reason) = match checked {
+                Ok(mut source) => {
+                    source.max_connections = self.hosts.known_limit(source.served());
+                    // Under the run's lock, so a source removed meanwhile isn't added.
+                    let mut s = run.lock();
+                    if self.repo.get(d.id).is_none_or(|now| !now.mirrors.contains(&url)) {
+                        continue;
+                    }
+                    s.mirrors.push(url.clone());
+                    downloader.add_source(source);
+                    (LogLevel::Info, "log_mirror_added", String::new())
+                }
+                Err(reason) => (LogLevel::Warn, "log_mirror_rejected", reason),
+            };
+            self.log
+                .say(level, LogCategory::Connection, Some(d), key, &[&url, &reason], None);
+        }
+    }
+
+    /// Gives a running file download its new extra sources and takes the removed ones away, without stopping it. One
+    /// that hasn't begun yet reads them when it does.
+    pub fn change_mirrors(self: &Arc<Self>, run: &Arc<Run>, d: &Download, before: &[String]) {
+        let Some(Active::File(downloader)) = run.active() else {
+            return;
+        };
+        run.lock().mirrors.retain(|url| {
+            let kept = d.mirrors.contains(url);
+            if !kept {
+                downloader.remove_source(url);
+            }
+            kept
+        });
+        let fresh = d.mirrors.iter().filter(|m| !before.contains(m)).cloned().collect();
+        self.start_mirror_checks(run, d, fresh, &downloader);
+    }
+
+    fn file_spec(&self, d: &Download) -> DownloadSpec {
         let mut spec = DownloadSpec::new(d.url.clone(), d.total_bytes, d.resume_support);
         spec.options = d.options.clone();
         spec.etag.clone_from(&d.etag);
         spec.last_modified.clone_from(&d.last_modified);
-        spec.connections = connections;
-        spec.mirrors = self.checked_mirrors(&d).await;
+        spec.connections = d.connections.clamp(1, 32);
+        spec.max_connections = self.hosts.known_limit(d.request_url());
+        spec.served_from = Some(d.request_url().to_owned());
         spec.file_name = Some(d.file_name.clone());
+        spec
+    }
+
+    async fn run_file(self: &Arc<Self>, run: &Arc<Run>, d: Download, sink: Arc<dyn Sink>) -> Result<(), DownloadError> {
+        let url = d.request_url().to_owned();
+        let mut spec = self.file_spec(&d);
         if self.hosts.bounded(&url) {
             spec.bounded_chunk = Some(BOUNDED_CHUNK);
             self.log.say(
@@ -746,13 +799,20 @@ impl Inner {
             LogCategory::Connection,
             Some(&d),
             "log_connections",
-            &[&connections],
+            &[&downloader.planned_connections()],
             None,
         );
         run.begin(&d.url, Active::File(Arc::clone(&downloader)));
+        run.lock().mirrors.clear();
+        let _checks = EndMirrorChecks(Arc::clone(run));
+        let mirrors = self.repo.get(d.id).map_or_default(|now| now.mirrors);
+        self.start_mirror_checks(run, &d, mirrors, &downloader);
         self.set_status(&d, Status::Downloading);
         let ticker = self.live_ticker(run);
-        downloader.run().await?;
+        if let Err(e) = downloader.run().await {
+            run.lock().active = None;
+            return Err(e);
+        }
         drop(ticker);
         self.publish_live(run);
         let total = downloader
@@ -884,18 +944,18 @@ impl Inner {
                     Some(message),
                 );
             }
-            EngineEvent::ServerLimit(limit) => {
+            EngineEvent::ServerLimit { host, limit } => {
                 log.say(
                     LogLevel::Warn,
                     LogCategory::Connection,
                     Some(d),
                     "log_server_limit",
                     &[limit],
-                    None,
+                    Some(host),
                 );
                 if !is_stream {
                     self.hosts
-                        .remember_limit(d.request_url(), u16::try_from(*limit).unwrap_or(u16::MAX));
+                        .remember_host_limit(host, u16::try_from(*limit).unwrap_or(u16::MAX));
                 }
             }
             EngineEvent::RangeThrottled {
@@ -1000,12 +1060,18 @@ impl Inner {
                     None,
                 );
             }
-            EngineEvent::SourceDropped { host, reason } => {
-                log.log(
+            EngineEvent::SourceDropped { host, reason, rest } => {
+                let rest = rest.as_ref().map(secs);
+                let (key, args): (_, Vec<&dyn std::fmt::Display>) = match &rest {
+                    Some(rest) => ("log_source_rests", vec![host, rest]),
+                    None => ("log_source_dropped", vec![host]),
+                };
+                log.say(
                     LogLevel::Warn,
                     LogCategory::Connection,
                     Some(d),
-                    &format!("Source dropped: {host}"),
+                    key,
+                    &args,
                     Some(reason),
                 );
             }
@@ -1070,27 +1136,11 @@ impl Inner {
             s.history.pop_front();
         }
         let history: Vec<u64> = s.history.iter().copied().collect();
-        let keys: std::collections::HashSet<u64> = infos.iter().map(|(k, _)| *k).collect();
-        s.thread_meters.retain(|k, _| keys.contains(k));
-        let threads: Vec<ThreadStats> = infos
-            .iter()
-            .map(|(key, info)| {
-                let state = thread_state(info);
-                let sampled = s
-                    .thread_meters
-                    .entry(*key)
-                    .or_default()
-                    .sample(info.state.downloaded(), now);
-                ThreadStats {
-                    segment: info.state,
-                    speed: if state == ThreadState::Receiving { sampled } else { 0 },
-                    state,
-                    error: info.last_error.clone(),
-                    retry_at: info.retry_at,
-                    worker: info.worker,
-                }
-            })
-            .collect();
+        let threads = thread_stats(&infos, &mut s.thread_meters, now);
+        let sources = match &active {
+            Active::File(f) => source_stats(&f.sources(), &mut s.source_meters, now),
+            _ => Vec::new(),
+        };
         let (stream_connections, track_parts) = match &active {
             Active::Stream(st) => (
                 stream_connections(&st.downloaders, &mut s.connection_meters, now),
@@ -1131,6 +1181,7 @@ impl Inner {
             active_ms: run.active_ms(),
             stream_connections,
             track_parts,
+            sources,
         };
         self.live.send_modify(|map| {
             map.insert(run.id, live);
@@ -1323,6 +1374,47 @@ fn stream_connections(
                 speed: if state == ThreadState::Receiving { sampled } else { 0 },
                 parts: s.parts,
             }
+        })
+        .collect()
+}
+
+fn thread_stats(infos: &[(u64, SegmentInfo)], meters: &mut HashMap<u64, SpeedMeter>, now: u64) -> Vec<ThreadStats> {
+    let keys: std::collections::HashSet<u64> = infos.iter().map(|(k, _)| *k).collect();
+    meters.retain(|k, _| keys.contains(k));
+    infos
+        .iter()
+        .map(|(key, info)| {
+            let state = thread_state(info);
+            let sampled = meters.entry(*key).or_default().sample(info.state.downloaded(), now);
+            ThreadStats {
+                segment: info.state,
+                speed: if state == ThreadState::Receiving { sampled } else { 0 },
+                state,
+                error: info.last_error.clone(),
+                retry_at: info.retry_at,
+                worker: info.worker,
+                source: info.source,
+            }
+        })
+        .collect()
+}
+
+/// The addresses a file comes from, the link first, with the speed each reaches.
+fn source_stats(infos: &[SourceInfo], meters: &mut Vec<SpeedMeter>, now: u64) -> Vec<SourceStats> {
+    meters.resize_with(infos.len(), SpeedMeter::default);
+    infos
+        .iter()
+        .zip(meters)
+        .map(|(i, meter)| SourceStats {
+            url: i.url.clone(),
+            host: i.host.clone(),
+            connections: i.receiving,
+            downloaded: i.delivered,
+            speed: meter.sample(i.delivered, now),
+            limit: i.limit,
+            unused: i.dropped,
+            removed: i.removed,
+            error: i.last_error.clone(),
         })
         .collect()
 }

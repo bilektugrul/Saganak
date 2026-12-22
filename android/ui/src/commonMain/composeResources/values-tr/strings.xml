@@ -810,6 +810,10 @@
     <string name="settings_join_early_desc">Akışın parçalarını indikçe dosyasına ekler; böylece indirme, sonda her şeyi birleştirmek yerine son parçadan hemen sonra biter ve parçalar diskte iki kat yer kaplamaz. Kapatırsanız her parça sona kadar kendi dosyasında kalır.</string>
     <string name="parts_tracks">İzler</string>
     <string name="parts_connections">Bağlantılar</string>
+    <string name="parts_sources">Kaynaklar</string>
+    <string name="source_unused">Şimdilik kullanılmıyor</string>
+    <string name="source_waiting">Bekliyor</string>
+    <string name="source_limit">en fazla %1$d izin veriyor</string>
     <string name="parts_waiting_for_segment">Parça bekliyor</string>
     <string name="parts_segment">parça %1$d</string>
     <string name="parts_done_of">%1$d / %2$d parça</string>
@@ -1114,4 +1118,16 @@
     <string name="torrent_rename_file">Dosyayı yeniden adlandır</string>
     <string name="torrent_add_all">Hepsini bu ayarlarla ekle</string>
     <string name="torrent_many_saf_files">Bu torrentte %1$d dosya var ve Android\'de seçilen bir klasöre bu kadar çok dosya kaydetmek yavaştır. Telefonun kendi depolamasındaki bir klasör daha hızlıdır.</string>
+    <string name="torrent_share_ask_title">Bu torrent paylaşılsın mı?</string>
+    <string name="torrent_share_ask_title_many">%1$d torrent bitti. Paylaşılsınlar mı?</string>
+    <string name="torrent_share_ask_more">ve %1$d tane daha</string>
+    <string name="torrent_share_ask_text">Paylaşınca dosyalar, onları indiren başkalarına yüklenir. Bu sırada IP adresinizi görebilirler.</string>
+    <string name="torrent_share_ask_limits">Bir süre paylaş</string>
+    <string name="torrent_share_ask_limits_text">Paylaşım sınırlarına ulaşılana kadar</string>
+    <string name="torrent_share_ask_always">Hep paylaş</string>
+    <string name="torrent_share_ask_always_text">Siz durdurana kadar</string>
+    <string name="torrent_share_ask_never">Paylaşma</string>
+    <string name="torrent_share_ask_never_text">Artık hiçbir şey yüklenmez</string>
+    <string name="torrent_share_ask_remember">Yanıtımı hatırla</string>
+    <string name="torrent_share_ask_later">Sonra karar ver</string>
 </resources>

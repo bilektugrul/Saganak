@@ -11,6 +11,8 @@ pub enum StorageNote {
     /// The app made this file and may delete it later.
     Created(FileReceipt),
     Done(u32),
+    /// A finished file has missing pieces after all and is written again.
+    Reopened(u32),
     /// Finished, but another program holds the file so it keeps its working name for now.
     NamePending(u32),
     /// Finished, but another file already has its name.

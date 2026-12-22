@@ -15,6 +15,8 @@ pub enum ServiceEvent {
     DeletedChanged,
     /// Every download finished; the platform carries out what the user asked for then.
     AllDone(saganak_domain::queues::WhenDone),
+    /// Every finished torrent waiting for the user to say whether it is shared.
+    ShareAsk(Vec<DownloadId>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -68,6 +70,27 @@ pub struct ThreadStats {
     pub error: Option<String>,
     pub retry_at: Option<Instant>,
     pub worker: Option<usize>,
+    /// Where it comes from: an index into [`LiveStats::sources`].
+    pub source: Option<usize>,
+}
+
+/// One address a file is downloaded from.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SourceStats {
+    pub url: String,
+    pub host: String,
+    /// Connections receiving from it now.
+    pub connections: usize,
+    /// What it delivered since the download last started.
+    pub downloaded: u64,
+    pub speed: u64,
+    /// The connections its server allows, once it refused more.
+    pub limit: Option<usize>,
+    /// Given up, or left alone for a while after failures.
+    pub unused: bool,
+    /// Taken out by the user.
+    pub removed: bool,
+    pub error: Option<String>,
 }
 
 /// One connection of a stream download, in its fixed place: the segment it fetches while busy and how far that got.
@@ -116,4 +139,6 @@ pub struct LiveStats {
     /// A stream's connections, one per place in its pool.
     pub stream_connections: Vec<ConnectionStats>,
     pub track_parts: Vec<TrackParts>,
+    /// The addresses the file comes from, the link first.
+    pub sources: Vec<SourceStats>,
 }

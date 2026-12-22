@@ -1,5 +1,6 @@
 //! Torrent downloads: what is stored about them and what is read from a `.torrent` file.
 
+pub mod budget;
 mod files;
 pub mod filter;
 mod hash;
@@ -9,8 +10,10 @@ mod meta;
 pub mod names;
 mod path;
 pub mod queue;
+pub mod share;
 pub mod trackers;
 pub mod transition;
+pub mod upload_cap;
 
 use serde::{Deserialize, Serialize};
 

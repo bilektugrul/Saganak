@@ -72,6 +72,9 @@ class DownloadController private constructor() : Listener, SettingsSource {
     private val _allDone = MutableSharedFlow<String>(extraBufferCapacity = 1)
     /** The finish action that came due once every download ended. */
     val allDone: SharedFlow<String> = _allDone
+    private val _shareAsks = MutableStateFlow<Set<Long>>(emptySet())
+    /** Finished torrents the user hasn't yet said whether to share. */
+    val shareAsks: StateFlow<Set<Long>> = _shareAsks.asStateFlow()
     private val _whenDone = MutableStateFlow("NOTHING")
     val whenDone: StateFlow<String> = _whenDone
 
@@ -152,6 +155,21 @@ class DownloadController private constructor() : Listener, SettingsSource {
     override fun allDone(action: String) {
         _whenDone.value = "NOTHING"
         _allDone.tryEmit(action)
+    }
+
+    override fun shareAsk(ids: List<Long>) {
+        _shareAsks.value = ids.toSet()
+    }
+
+    /** `LIMITS`, `ALWAYS` or `NEVER` for every torrent waiting. */
+    fun answerShare(answer: String, remember: Boolean) {
+        _shareAsks.value = emptySet()
+        scope.launch { core.answerShare(answer, remember) }
+    }
+
+    /** Asked again when another torrent finishes or the app starts anew. */
+    fun postponeShare() {
+        _shareAsks.value = emptySet()
     }
 
     override fun deletedChanged() {
@@ -379,6 +397,7 @@ class DownloadController private constructor() : Listener, SettingsSource {
                 controller.publish(controller.core.downloads().map { known[it.id] ?: it.toItem() })
             }
             controller._deleted.value = controller.core.deleted().map { it.toItem() }
+            controller._shareAsks.value = controller.core.shareAsks().toSet()
             return controller
         }
     }

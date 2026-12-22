@@ -6,6 +6,7 @@ use std::num::NonZeroU32;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use librqbit::limits::LimitsConfig;
 use librqbit::storage::filesystem::FilesystemStorageFactory;
@@ -52,6 +53,22 @@ pub async fn local_session(folder: &Path, storage: Option<BoxStorageFactory>) ->
     Session::new_with_opts(folder.to_owned(), options)
         .await
         .expect("a librqbit session")
+}
+
+/// A peer with nothing downloads from whoever its tracker names; returns the bytes it got within `most`.
+pub async fn leech(content: &Content, most: Duration) -> u64 {
+    let folder = tempfile::tempdir().expect("a folder");
+    let session = local_session(folder.path(), None).await;
+    let handle = session
+        .add_torrent(AddTorrent::from_bytes(content.torrent.clone()), None)
+        .await
+        .expect("the peer adds the torrent")
+        .into_handle()
+        .expect("a torrent handle");
+    let _ = tokio::time::timeout(most, handle.wait_until_completed()).await;
+    let got = handle.stats().progress_bytes;
+    session.stop().await;
+    got
 }
 
 impl Seeder {

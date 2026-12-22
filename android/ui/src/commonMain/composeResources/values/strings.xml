@@ -799,6 +799,10 @@
     <string name="settings_join_early_desc">Adds a stream's parts to its file as they arrive, so the download finishes almost right after the last part instead of joining everything at the end; the parts also don't take up space twice. Turn it off to keep every part in its own file until the end.</string>
     <string name="parts_tracks">Tracks</string>
     <string name="parts_connections">Connections</string>
+    <string name="parts_sources">Sources</string>
+    <string name="source_unused">Not used for now</string>
+    <string name="source_waiting">Waiting</string>
+    <string name="source_limit">allows at most %1$d</string>
     <string name="parts_waiting_for_segment">Waiting for a part</string>
     <string name="parts_segment">part %1$d</string>
     <string name="parts_done_of">%1$d / %2$d parts</string>
@@ -1103,4 +1107,16 @@
     <string name="torrent_rename_file">Rename file</string>
     <string name="torrent_add_all">Add all with these settings</string>
     <string name="torrent_many_saf_files">This torrent has %1$d files, and saving that many to a folder picked in Android is slow. A folder in the phone\'s own storage is faster.</string>
+    <string name="torrent_share_ask_title">Share this torrent back?</string>
+    <string name="torrent_share_ask_title_many">%1$d torrents finished. Share them back?</string>
+    <string name="torrent_share_ask_more">and %1$d more</string>
+    <string name="torrent_share_ask_text">Sharing uploads the files to others who are downloading them. Your IP address stays visible to them meanwhile.</string>
+    <string name="torrent_share_ask_limits">Share for a while</string>
+    <string name="torrent_share_ask_limits_text">Until the share limits are reached</string>
+    <string name="torrent_share_ask_always">Always share</string>
+    <string name="torrent_share_ask_always_text">Until you stop it</string>
+    <string name="torrent_share_ask_never">Don't share</string>
+    <string name="torrent_share_ask_never_text">Nothing more is uploaded</string>
+    <string name="torrent_share_ask_remember">Remember my answer</string>
+    <string name="torrent_share_ask_later">Decide later</string>
 </resources>

@@ -7,6 +7,9 @@ use std::sync::{Mutex, PoisonError};
 pub trait Sink: Send + Sync {
     fn write_at(&self, position: u64, data: &[u8]) -> io::Result<()>;
 
+    /// Reads back bytes written before.
+    fn read_at(&self, position: u64, buf: &mut [u8]) -> io::Result<()>;
+
     /// Makes what was written durable; progress is saved only after this.
     fn sync(&self) -> io::Result<()>;
 
@@ -50,6 +53,10 @@ impl FileSink {
 impl Sink for FileSink {
     fn write_at(&self, position: u64, data: &[u8]) -> io::Result<()> {
         positional::write_all_at(&self.file, data, position)
+    }
+
+    fn read_at(&self, position: u64, buf: &mut [u8]) -> io::Result<()> {
+        positional::read_exact_at(&self.file, buf, position)
     }
 
     fn sync(&self) -> io::Result<()> {
@@ -174,6 +181,16 @@ impl Sink for MemorySink {
             bytes.resize(end, 0);
         }
         bytes[start..end].copy_from_slice(data);
+        Ok(())
+    }
+
+    fn read_at(&self, position: u64, buf: &mut [u8]) -> io::Result<()> {
+        let bytes = self.bytes.lock().unwrap_or_else(PoisonError::into_inner);
+        let start = usize::try_from(position).map_err(io::Error::other)?;
+        let found = bytes
+            .get(start..start + buf.len())
+            .ok_or(io::ErrorKind::UnexpectedEof)?;
+        buf.copy_from_slice(found);
         Ok(())
     }
 

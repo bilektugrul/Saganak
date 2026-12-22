@@ -8,7 +8,9 @@ use std::time::Duration;
 
 use saganak_domain::download::{Download, Status};
 use saganak_domain::log::{LogCategory, LogLevel};
-use saganak_domain::torrent::{FilePriority, RelPath, TorrentMeta, TorrentSpec, WaitReason, layout, magnet};
+use saganak_domain::torrent::{
+    FilePriority, RelPath, TorrentFiles, TorrentMeta, TorrentSpec, WaitReason, layout, magnet,
+};
 use saganak_engine::now_ms;
 use saganak_net::{DownloadError, HttpClient};
 use saganak_torrent::command::{AddSpec, Command};
@@ -74,11 +76,19 @@ fn on_disk(backend: &dyn FileBackend, path: &RelPath) -> bool {
     backend.exists(path) || backend.exists(&saganak_torrent::storage::part_name(path))
 }
 
-fn wanted_files(meta: &TorrentMeta, priorities: &[FilePriority]) -> BTreeSet<u32> {
+pub(crate) fn wanted_files(meta: &TorrentMeta, priorities: &[FilePriority]) -> BTreeSet<u32> {
     (0..meta.files.len())
         .filter(|i| !meta.files[*i].padding && priorities.get(*i).is_none_or(|p| *p != FilePriority::Skip))
         .filter_map(|i| u32::try_from(i).ok())
         .collect()
+}
+
+/// Where a torrent's files are and which are wanted.
+pub(crate) struct Placing {
+    pub backend: Arc<dyn FileBackend>,
+    pub paths: Vec<Option<RelPath>>,
+    pub wanted: BTreeSet<u32>,
+    pub files: Arc<Mutex<TorrentFiles>>,
 }
 
 fn status_for(snap: &TorrentSnapshot) -> Option<Status> {
@@ -108,7 +118,7 @@ impl Inner {
             .cloned()
     }
 
-    async fn relayed_bytes(
+    pub(crate) async fn relayed_bytes(
         &self,
         d: &Download,
         key: HashKey,
@@ -188,6 +198,37 @@ impl Inner {
         Ok(bytes)
     }
 
+    pub(crate) fn add_spec(
+        &self,
+        d: &Download,
+        spec: &TorrentSpec,
+        key: HashKey,
+        bytes: Vec<u8>,
+        placing: Placing,
+    ) -> AddSpec {
+        let settings = self.settings();
+        let limit = |bps: u64| u32::try_from(bps).ok().and_then(std::num::NonZeroU32::new);
+        AddSpec {
+            key,
+            bytes: Arc::new(bytes),
+            placement: TorrentPlacement {
+                backend: placing.backend,
+                paths: placing.paths,
+                wanted: Arc::new(RwLock::new(placing.wanted.clone())),
+                files: placing.files,
+                parts: Parts::new(self.torrent_parts_dir(&saganak_torrent::bitv::hex(&key))),
+                part_ext: settings.torrent_part_extension,
+                preallocate: settings.torrent_preallocate,
+            },
+            wanted: placing.wanted,
+            paused: false,
+            peers: spec.peers.iter().filter_map(|p| p.parse().ok()).collect(),
+            down_bps: limit(d.speed_limit),
+            up_bps: limit(spec.upload_limit),
+            peer_limit: spec.peer_limit,
+        }
+    }
+
     fn wait_torrent(&self, d: &Download, reason: WaitReason) {
         self.repo.update(d.id, |d| {
             d.status = Status::Paused;
@@ -240,7 +281,6 @@ impl Inner {
         }
         let engine = self.torrent_engine().clone();
         let relayed = self.relayed_bytes(&d, key, &bytes, &meta, &spec).await;
-        let settings = self.settings();
         let files = Arc::new(Mutex::new(files));
         let progress = Arc::new(TorrentProgress {
             have: AtomicU64::new(d.downloaded_bytes),
@@ -251,27 +291,13 @@ impl Inner {
         });
         run.begin(&d.url, Active::Torrent(Arc::clone(&progress)));
         let lease = engine.lease(LeaseKind::Torrent(key));
-        let add = AddSpec {
-            key,
-            bytes: Arc::new(relayed),
-            placement: TorrentPlacement {
-                backend,
-                paths,
-                wanted: Arc::new(RwLock::new(wanted.clone())),
-                files: Arc::clone(&files),
-                parts: Parts::new(self.torrent_parts_dir(&hex)),
-                part_ext: settings.torrent_part_extension,
-                preallocate: settings.torrent_preallocate,
-            },
+        let placing = Placing {
+            backend,
+            paths,
             wanted,
-            paused: false,
-            peers: spec.peers.iter().filter_map(|p| p.parse().ok()).collect(),
-            down_bps: u32::try_from(d.speed_limit).ok().and_then(std::num::NonZeroU32::new),
-            up_bps: u32::try_from(spec.upload_limit)
-                .ok()
-                .and_then(std::num::NonZeroU32::new),
-            peer_limit: spec.peer_limit,
+            files: Arc::clone(&files),
         };
+        let add = self.add_spec(&d, &spec, key, relayed, placing);
         lock(&self.torrent.pause_after_check).remove(&key);
         self.torrent.bind(d.id, key, files, counters);
         let mut guard = TorrentRunGuard {
@@ -287,10 +313,17 @@ impl Inner {
             .call(|reply| Command::Add(Box::new(add), reply))
             .await
             .map_err(|e| DownloadError::Torrent(e.to_string()))?;
-        let finished = self.follow_torrent(&d, &engine, &progress).await?;
+        let mut finished = self.follow_torrent(&d, &engine, &progress).await?;
+        if self.settings().torrent_recheck_on_finish {
+            engine
+                .call(|reply| Command::Recheck(key, reply))
+                .await
+                .map_err(|e| DownloadError::Torrent(e.to_string()))?;
+            finished = self.follow_torrent(&d, &engine, &progress).await?;
+        }
         guard.armed = false;
         drop(guard);
-        self.finish_torrent(&finished, &meta, &spec, key, &engine);
+        self.finish_torrent(&finished, &meta, &spec, key);
         Ok(())
     }
 
@@ -343,14 +376,7 @@ impl Inner {
             .say(LogLevel::Info, LogCategory::Torrent, Some(d), key, args, None);
     }
 
-    fn finish_torrent(
-        &self,
-        d: &Download,
-        meta: &TorrentMeta,
-        spec: &TorrentSpec,
-        key: HashKey,
-        engine: &EngineHandle,
-    ) {
+    fn finish_torrent(self: &Arc<Self>, d: &Download, meta: &TorrentMeta, spec: &TorrentSpec, key: HashKey) {
         let root = layout::content_root(meta, spec).and_then(|r| {
             self.storage
                 .local_dir(&d.storage)
@@ -373,10 +399,11 @@ impl Inner {
         if let Some(relay) = self.torrent.relay.get() {
             relay.mark_completed(key);
         }
-        engine.pause_now(key);
         let Some(completed) = completed.filter(|_| first) else {
+            self.torrent_engine().pause_now(key);
             return;
         };
+        self.share_or_stop(d.id, key);
         self.log.say(
             LogLevel::Info,
             LogCategory::Queue,
