@@ -9,7 +9,7 @@ use saganak_domain::download::{Download, DownloadId, StorageKind, StorageTarget}
 use saganak_domain::files;
 use saganak_domain::settings::ConflictPolicy;
 use saganak_engine::{FileSink, Sink};
-use saganak_service::{Notifier, PathStorage, Platform, Prepared, Storage};
+use saganak_service::{Notifier, PathStorage, Platform, Prepared, Storage, TorrentProblem};
 
 use crate::records::FfiDownload;
 
@@ -35,6 +35,9 @@ pub trait Host: Send + Sync {
     fn completed(&self, download: FfiDownload);
     fn failed(&self, download: FfiDownload);
     fn review_needed(&self, download: FfiDownload, missing: i32);
+    fn torrent_added(&self, download: FfiDownload);
+    fn seeding_done(&self, download: FfiDownload);
+    fn torrent_error(&self, download: FfiDownload, problem: FfiTorrentProblem);
     fn cancel_notification(&self, id: i64);
     fn resume_needed(&self, timeout: bool);
     /// Starts the foreground service; `false` when the system refused.
@@ -80,6 +83,23 @@ pub struct FfiTreeEntry {
     pub uri: String,
 }
 
+#[derive(uniffi::Enum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FfiTorrentProblem {
+    NoSpace,
+    DiskGone,
+    MissingFiles,
+}
+
+impl From<TorrentProblem> for FfiTorrentProblem {
+    fn from(problem: TorrentProblem) -> Self {
+        match problem {
+            TorrentProblem::NoSpace => Self::NoSpace,
+            TorrentProblem::DiskGone => Self::DiskGone,
+            TorrentProblem::MissingFiles => Self::MissingFiles,
+        }
+    }
+}
+
 pub(crate) struct AndroidNotifier(pub Arc<dyn Host>);
 
 impl Notifier for AndroidNotifier {
@@ -100,6 +120,18 @@ impl Notifier for AndroidNotifier {
         self.0.cancel_notification(id.0);
     }
 
+    fn torrent_added(&self, download: &Download) {
+        self.0.torrent_added(download.into());
+    }
+
+    fn seeding_done(&self, download: &Download) {
+        self.0.seeding_done(download.into());
+    }
+
+    fn torrent_error(&self, download: &Download, problem: TorrentProblem) {
+        self.0.torrent_error(download.into(), problem.into());
+    }
+
     fn resume_needed(&self, timeout: bool) {
         self.0.resume_needed(timeout);
     }
@@ -109,6 +141,7 @@ pub(crate) struct AndroidPlatform {
     pub host: Arc<dyn Host>,
     pub ffmpeg: Option<PathBuf>,
     pub cache: PathBuf,
+    pub visible: Arc<crate::Visible>,
 }
 
 impl Platform for AndroidPlatform {
@@ -126,6 +159,10 @@ impl Platform for AndroidPlatform {
 
     fn keep_alive(&self) -> bool {
         self.host.keep_alive()
+    }
+
+    fn in_background(&self) -> bool {
+        !self.visible.shown()
     }
 
     fn multicast(&self, on: bool) {

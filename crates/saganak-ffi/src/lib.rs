@@ -11,6 +11,8 @@ mod reports;
 mod saf_backend;
 #[cfg(feature = "torrent")]
 mod torrent;
+#[cfg(feature = "torrent")]
+mod torrent_detail;
 mod torrent_records;
 mod video;
 
@@ -168,6 +170,7 @@ impl Core {
             ],
             naming: Mutex::new(()),
         };
+        let visible = Arc::new(Visible(std::sync::atomic::AtomicBool::new(true)));
         let service = DownloadService::start(ServiceConfig {
             db: Arc::clone(&db),
             storage: Arc::new(storage),
@@ -176,12 +179,12 @@ impl Core {
                 host,
                 ffmpeg: config.ffmpeg.map(PathBuf::from),
                 cache: PathBuf::from(&config.cache_dir),
+                visible: Arc::clone(&visible),
             }),
             network: network_rx,
             language: config.language.clone(),
         })
         .map_err(failed)?;
-        let visible = Arc::new(Visible(std::sync::atomic::AtomicBool::new(true)));
         #[allow(unused_mut)]
         let mut tasks = forward(&rt, &service, &listener);
         #[cfg(feature = "torrent")]
@@ -200,6 +203,10 @@ impl Core {
     /// The app came on screen or went to the background.
     pub fn set_visible(&self, visible: bool) {
         self.visible.0.store(visible, std::sync::atomic::Ordering::Relaxed);
+        if visible {
+            let _guard = self.rt.enter();
+            self.service.on_shown();
+        }
     }
 
     pub fn downloads(&self) -> Vec<FfiDownload> {
@@ -612,6 +619,7 @@ fn forward(
                 Ok(ServiceEvent::DeleteFailed(paths)) => to.delete_failed(paths),
                 Ok(ServiceEvent::AllDone(action)) => to.all_done(action.as_str().to_owned()),
                 Ok(ServiceEvent::DeletedChanged) => to.deleted_changed(),
+                Ok(ServiceEvent::OpenFile(_)) => {}
                 Ok(ServiceEvent::ShareAsk(ids)) => to.share_ask(ids.iter().map(|i| i.0).collect()),
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => to.reload(),
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => break,

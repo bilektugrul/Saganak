@@ -1,6 +1,7 @@
 use std::sync::Mutex;
 
 use super::*;
+use crate::host::FfiTorrentProblem;
 
 #[derive(Default)]
 struct Quiet {
@@ -13,6 +14,9 @@ impl Host for Quiet {
     fn completed(&self, _download: FfiDownload) {}
     fn failed(&self, _download: FfiDownload) {}
     fn review_needed(&self, _download: FfiDownload, _missing: i32) {}
+    fn torrent_added(&self, _: FfiDownload) {}
+    fn seeding_done(&self, _: FfiDownload) {}
+    fn torrent_error(&self, _: FfiDownload, _: FfiTorrentProblem) {}
     fn cancel_notification(&self, _id: i64) {}
     fn resume_needed(&self, _timeout: bool) {}
     fn keep_alive(&self) -> bool {
