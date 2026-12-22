@@ -403,6 +403,7 @@ async fn a_download_moved_to_the_top_starts_next() {
         .map(|i| item(&server.url(), &format!("f{i}.bin"), &out))
         .collect();
     let ids: Vec<DownloadId> = app.service.enqueue(items).iter().map(|d| d.id).collect();
+    wait_status(&app, ids[0], Status::Downloading).await;
     app.service.move_in_queue(&[ids[2]], saganak_service::Move::Top);
     let mut finished = Vec::new();
     for id in [ids[0], ids[2], ids[1]] {
