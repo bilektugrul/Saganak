@@ -199,11 +199,23 @@ impl Storage for PathStorage {
 }
 
 /// Tells the person about downloads outside the app's window; every method does nothing by default.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TorrentProblem {
+    NoSpace,
+    DiskGone,
+    MissingFiles,
+}
+
 pub trait Notifier: Send + Sync {
     fn completed(&self, _download: &Download) {}
     fn failed(&self, _download: &Download) {}
     fn review_needed(&self, _download: &Download, _missing: usize) {}
     fn cancel(&self, _id: DownloadId) {}
+    fn torrent_added(&self, _download: &Download) {}
+    /// A torrent reached its share limit.
+    fn seeding_done(&self, _download: &Download) {}
+    /// A torrent can't go on because of its disk or files.
+    fn torrent_error(&self, _download: &Download, _problem: TorrentProblem) {}
     /// Downloads were paused by the system and need the person to resume them.
     fn resume_needed(&self, _timeout: bool) {}
 }

@@ -13,7 +13,9 @@ use saganak_domain::settings::{ConflictPolicy, Settings};
 use saganak_domain::torrent::{ContentLayout, RelPath, StopCondition, TorrentOrigin};
 use saganak_engine::Sink;
 use saganak_service::torrent::{AddTorrent, TorrentSource};
-use saganak_service::{DownloadService, NoNotifier, PathStorage, Platform, Prepared, ServiceConfig, Storage};
+use saganak_service::{
+    DownloadService, Notifier, PathStorage, Platform, Prepared, ServiceConfig, Storage, TorrentProblem,
+};
 use saganak_store::Database;
 use saganak_testkit::swarm::{Quota, Swarm};
 use saganak_torrent::storage::{FileBackend, OpenMode, PathBackend};
@@ -180,8 +182,37 @@ pub struct App {
     pub service: DownloadService,
     pub db: Arc<Database>,
     pub disk: Arc<Disk>,
+    pub told: Arc<Told>,
     pub out: PathBuf,
     _network: watch::Sender<NetworkState>,
+}
+
+/// The torrent notifications that were shown.
+#[derive(Default)]
+pub struct Told(std::sync::Mutex<Vec<String>>);
+
+impl Told {
+    pub fn all(&self) -> Vec<String> {
+        self.0.lock().unwrap().clone()
+    }
+
+    fn add(&self, text: String) {
+        self.0.lock().unwrap().push(text);
+    }
+}
+
+impl Notifier for Told {
+    fn torrent_added(&self, _: &Download) {
+        self.add("added".into());
+    }
+
+    fn seeding_done(&self, _: &Download) {
+        self.add("done".into());
+    }
+
+    fn torrent_error(&self, _: &Download, problem: TorrentProblem) {
+        self.add(format!("{problem:?}"));
+    }
 }
 
 /// Settings that keep every torrent on this computer.
@@ -206,13 +237,14 @@ pub fn open(dir: &Path, settings: Option<&Settings>, loopback: bool) -> App {
         kind: Some(NetType::Wired),
     });
     let disk = Disk::new();
+    let told = Arc::new(Told::default());
     let service = DownloadService::start(ServiceConfig {
         db: Arc::clone(&db),
         storage: Arc::new(TestStorage {
             files: PathStorage::new(dir.join("out")),
             disk: Arc::clone(&disk),
         }),
-        notifier: Arc::new(NoNotifier),
+        notifier: Arc::clone(&told) as Arc<dyn Notifier>,
         platform: Arc::new(TestPlatform {
             data: dir.join("data"),
             loopback,
@@ -225,6 +257,7 @@ pub fn open(dir: &Path, settings: Option<&Settings>, loopback: bool) -> App {
         service,
         db,
         disk,
+        told,
         out: dir.join("torrents"),
         _network: network,
     }

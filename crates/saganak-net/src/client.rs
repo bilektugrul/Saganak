@@ -52,6 +52,8 @@ pub struct ClientConfig {
     pub dns: DnsConfig,
     pub local_address: Option<IpAddr>,
     pub redirects: bool,
+    /// Refuse servers whose HTTPS certificate isn't valid.
+    pub check_certificates: bool,
     /// Addresses a host name resolves to are dropped at connect time unless this keeps them.
     pub resolve_filter: Option<fn(IpAddr) -> bool>,
 }
@@ -67,6 +69,7 @@ impl Default for ClientConfig {
             dns: DnsConfig::default(),
             local_address: None,
             redirects: true,
+            check_certificates: true,
             resolve_filter: None,
         }
     }
@@ -154,6 +157,9 @@ impl HttpClient {
         };
         if !config.redirects {
             builder = builder.redirect(reqwest::redirect::Policy::none());
+        }
+        if !config.check_certificates {
+            builder = builder.danger_accept_invalid_certs(true);
         }
         if !config.http2 {
             builder = builder.http1_only();

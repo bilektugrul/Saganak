@@ -320,18 +320,26 @@ impl Inner {
         {
             engine.pause_now(seeder.key);
         }
-        self.repo.update(id, |d| {
+        let failed = self.repo.update(id, |d| {
             d.status = Status::Failed;
             d.failure = Some(Failure {
                 kind,
                 message: Some(message),
             });
         });
+        if let Some(d) = failed.filter(|_| kind == ErrorKind::MissingFiles && self.settings().torrent_notify_errors) {
+            self.notifier
+                .torrent_error(&d, crate::ports::TorrentProblem::MissingFiles);
+        }
     }
 
     fn after_limit(self: &Arc<Self>, d: &Download) {
         let choice = d.torrent.as_ref().map_or_default(|t| t.share);
-        let global = self.settings().torrent_share_limits;
+        let settings = self.settings();
+        if settings.torrent_notify_seed_done {
+            self.notifier.seeding_done(d);
+        }
+        let global = settings.torrent_share_limits;
         let mode = match effective_limits(&choice, &global).map(|l| l.action) {
             Some(LimitAction::Remove) => DeleteMode::Record,
             Some(LimitAction::RemoveWithFiles) => DeleteMode::RecordAndFiles,

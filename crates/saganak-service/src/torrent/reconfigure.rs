@@ -55,6 +55,7 @@ impl Inner {
         if settings.torrent_proxy == TorrentProxy::Never {
             base.proxy = ProxyChoice::Direct;
         }
+        base.check_certificates = settings.torrent_validate_https;
         Relay::client_config(&base, settings.torrent_lan_peers)
     }
 

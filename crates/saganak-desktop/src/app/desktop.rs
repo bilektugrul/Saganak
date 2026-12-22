@@ -4,8 +4,9 @@
 use std::cell::{Cell, RefCell};
 use std::time::Duration;
 
-use saganak_domain::download::Status;
+use saganak_domain::download::{Download, Status};
 use saganak_domain::queues::WhenDone;
+use saganak_domain::settings::Settings;
 use slint::ComponentHandle;
 
 use super::Presenter;
@@ -177,7 +178,7 @@ impl Presenter {
                 found.then_some((done, total))
             };
             let running = sum(&[Status::Connecting, Status::Downloading, Status::Merging]);
-            let wanted = self.settings.borrow().prevent_sleep && running.is_some();
+            let wanted = keeps_awake(&s.items, &self.settings.borrow());
             if let Some(on) = awake_change(AWAKE.get(), wanted) {
                 AWAKE.set(on);
                 crate::os::power::stay_awake(on);
@@ -453,6 +454,18 @@ fn install_drop(w: &crate::AppWindow, hwnd: isize) {
 
 /// Whether the request to stay awake has to be turned on (`Some(true)`) or off (`Some(false)`); `None` when it already
 /// matches.
+/// Whether something runs that the computer should stay awake for; torrents have a setting of their own.
+fn keeps_awake(items: &[Download], settings: &Settings) -> bool {
+    items.iter().any(|d| {
+        let running = matches!(d.status, Status::Connecting | Status::Downloading | Status::Merging);
+        if d.torrent.is_some() {
+            settings.torrent_prevent_sleep && (running || d.status.is_seeding())
+        } else {
+            settings.prevent_sleep && running
+        }
+    })
+}
+
 fn awake_change(held: bool, wanted: bool) -> Option<bool> {
     (held != wanted).then_some(wanted)
 }
@@ -479,6 +492,22 @@ mod tests {
         assert_eq!(awake_change(true, true), None);
         assert_eq!(awake_change(true, false), Some(false));
         assert_eq!(awake_change(false, false), None);
+    }
+
+    #[test]
+    fn torrents_keep_the_computer_awake_by_their_own_setting() {
+        let mut d = Download::new("magnet:?", "x", 0);
+        let mut s = Settings::default();
+        d.status = Status::Seeding;
+        d.torrent = Some(saganak_domain::torrent::TorrentSpec::default());
+        assert!(keeps_awake(std::slice::from_ref(&d), &s));
+        s.torrent_prevent_sleep = false;
+        assert!(!keeps_awake(std::slice::from_ref(&d), &s));
+        d.torrent = None;
+        d.status = Status::Downloading;
+        assert!(keeps_awake(std::slice::from_ref(&d), &s));
+        s.prevent_sleep = false;
+        assert!(!keeps_awake(&[d], &s));
     }
 
     #[cfg(feature = "torrent")]

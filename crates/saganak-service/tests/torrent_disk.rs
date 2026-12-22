@@ -62,7 +62,11 @@ async fn a_torrent_pauses_before_the_disk_fills_and_goes_on_with_room() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_full_disk_pauses_without_an_error() {
     let dir = tempfile::tempdir().unwrap();
-    let app = open(dir.path(), Some(&quiet_settings()), true);
+    let settings = saganak_domain::settings::Settings {
+        torrent_notify_added: true,
+        ..quiet_settings()
+    };
+    let app = open(dir.path(), Some(&settings), true);
     let swarm = slow_swarm(1_500_000).await;
     app.disk.quota.limit.store(SIZE / 2, Ordering::SeqCst);
     let mut events = app.service.subscribe();
@@ -72,6 +76,7 @@ async fn a_full_disk_pauses_without_an_error() {
     assert!(held.failure.is_none());
     tokio::time::sleep(Duration::from_secs(2)).await;
     assert_eq!(app.get(id).unwrap().status, Status::Paused);
+    assert_eq!(app.told.all(), ["added", "NoSpace"]);
 
     app.disk.quota.lift();
     app.service.resume(&[id]);

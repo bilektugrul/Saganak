@@ -9,6 +9,7 @@ use saganak_domain::download::{Download, DownloadId, Status};
 use saganak_domain::log::{LogCategory, LogLevel};
 use saganak_domain::torrent::WaitReason;
 
+use crate::ports::TorrentProblem;
 use crate::run::StopReason;
 use crate::service::Inner;
 
@@ -37,6 +38,11 @@ fn volume(dir: &Path) -> PathBuf {
 impl Inner {
     /// Stops a torrent and keeps why, so its card says the same after a restart.
     pub(crate) fn hold_torrent(&self, id: DownloadId, reason: WaitReason) {
+        let known = self
+            .repo
+            .get(id)
+            .and_then(|d| d.torrent?.wait)
+            .is_some_and(|w| w == reason);
         let held = self.repo.update(id, |d| {
             if let Some(t) = d.torrent.as_mut() {
                 t.wait = Some(reason);
@@ -56,6 +62,14 @@ impl Inner {
             };
             self.log
                 .say(LogLevel::Warn, LogCategory::Storage, Some(&d), key, &[], None);
+            if !known && self.settings().torrent_notify_errors {
+                let problem = if reason == WaitReason::DiskGone {
+                    TorrentProblem::DiskGone
+                } else {
+                    TorrentProblem::NoSpace
+                };
+                self.notifier.torrent_error(&d, problem);
+            }
         }
     }
 

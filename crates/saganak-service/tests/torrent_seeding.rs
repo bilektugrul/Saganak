@@ -12,7 +12,7 @@ use saganak_domain::torrent::{
     ContentLayout, LimitAction, LimitHit, SeedStop, ShareAfter, ShareChoice, ShareLimits, StopCondition, TorrentOrigin,
 };
 use saganak_service::torrent::{AddTorrent, ShareAnswer, TorrentSource};
-use saganak_service::{DownloadService, NoNotifier, PathStorage, Platform, ServiceConfig, ServiceEvent};
+use saganak_service::{DownloadService, Notifier, PathStorage, Platform, ServiceConfig, ServiceEvent};
 use saganak_store::Database;
 use saganak_testkit::swarm::{Swarm, leech};
 use saganak_testkit::{Config, TestServer, sample_data};
@@ -40,7 +40,18 @@ impl Platform for TestPlatform {
 
 struct App {
     service: DownloadService,
+    done: Arc<Done>,
     network: watch::Sender<NetworkState>,
+}
+
+/// Counts the "done sharing" notifications.
+#[derive(Default)]
+struct Done(std::sync::atomic::AtomicUsize);
+
+impl Notifier for Done {
+    fn seeding_done(&self, _: &Download) {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    }
 }
 
 fn start(dir: &Path, change: impl FnOnce(&mut Settings)) -> App {
@@ -58,16 +69,17 @@ fn start(dir: &Path, change: impl FnOnce(&mut Settings)) -> App {
         unmetered: true,
         kind: Some(NetType::Wired),
     });
+    let done = Arc::new(Done::default());
     let service = DownloadService::start(ServiceConfig {
         db,
         storage: Arc::new(PathStorage::new(dir.join("out"))),
-        notifier: Arc::new(NoNotifier),
+        notifier: Arc::clone(&done) as Arc<dyn Notifier>,
         platform: Arc::new(TestPlatform(dir.join("data"))),
         network: rx,
         language: "en".into(),
     })
     .unwrap();
-    App { service, network }
+    App { service, done, network }
 }
 
 fn adding(swarm: &Swarm, out: &Path) -> AddTorrent {
@@ -127,7 +139,7 @@ fn stopped(d: &Download, why: SeedStop) -> bool {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_finished_torrent_is_shared_until_its_ratio() {
     let dir = tempfile::tempdir().unwrap();
-    let app = start(dir.path(), |_| {});
+    let app = start(dir.path(), |s| s.torrent_notify_seed_done = true);
     let swarm = Swarm::new(&[("a.bin", 400_000)], 1).await;
     let id = finish(&app, &swarm, &dir.path().join("t")).await;
     wait_for(&app, id, "sharing", |d| d.status == Status::Seeding).await;
@@ -138,6 +150,8 @@ async fn a_finished_torrent_is_shared_until_its_ratio() {
         stopped(d, SeedStop::Limit(LimitHit::Ratio))
     })
     .await;
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert_eq!(app.done.0.load(std::sync::atomic::Ordering::SeqCst), 1);
     let report = app
         .service
         .stats()

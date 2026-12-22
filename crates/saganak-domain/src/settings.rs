@@ -430,6 +430,19 @@ pub struct Settings {
     pub torrent_metered_upload_kib: u32,
     /// Read every piece again once a torrent finishes.
     pub torrent_recheck_on_finish: bool,
+    pub torrent_notify_added: bool,
+    /// Tell when a torrent reached its share limit.
+    pub torrent_notify_seed_done: bool,
+    pub torrent_notify_errors: bool,
+    /// Keep the computer awake while torrents download or are shared.
+    pub torrent_prevent_sleep: bool,
+    /// Save `.torrent` links as files instead of offering the torrent.
+    pub torrent_links_as_files: bool,
+    /// Leave magnet links to the browser.
+    pub torrent_leave_magnets: bool,
+    /// Folders remembered for the add window.
+    pub torrent_save_history_len: u8,
+    pub torrent_validate_https: bool,
 }
 
 impl Default for Settings {
@@ -563,6 +576,14 @@ impl Default for Settings {
             torrent_upload_limit: None,
             torrent_metered_upload_kib: 16,
             torrent_recheck_on_finish: false,
+            torrent_notify_added: false,
+            torrent_notify_seed_done: false,
+            torrent_notify_errors: true,
+            torrent_prevent_sleep: true,
+            torrent_links_as_files: false,
+            torrent_leave_magnets: false,
+            torrent_save_history_len: 8,
+            torrent_validate_https: true,
         }
     }
 }

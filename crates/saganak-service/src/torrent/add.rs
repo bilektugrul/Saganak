@@ -25,7 +25,6 @@ use crate::service::Inner;
 const LONG_PATH: usize = 260;
 
 const SAVE_HISTORY: &str = "torrent.save_history";
-const SAVE_HISTORY_LEN: usize = 8;
 
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum TorrentAddError {
@@ -278,6 +277,9 @@ impl Inner {
         };
         let _ = self.db.torrents().put_files(saved.id, &files);
         self.log_added(&saved, meta, selected, &warnings);
+        if settings.torrent_notify_added {
+            self.notifier.torrent_added(&saved);
+        }
         self.pump();
         Ok(saved)
     }
@@ -330,10 +332,16 @@ impl crate::DownloadService {
         let mut list = self.torrent_save_history();
         list.retain(|d| d != dir);
         list.insert(0, dir.to_owned());
-        list.truncate(SAVE_HISTORY_LEN);
+        list.truncate(usize::from(self.inner.settings().torrent_save_history_len));
         if let Ok(text) = serde_json::to_string(&list) {
             let _ = self.inner.db.values().set(SAVE_HISTORY, &text);
         }
+    }
+
+    /// Free bytes where new torrents go.
+    pub fn torrent_free_space(&self) -> Option<u64> {
+        let (_, dir) = self.inner.torrent_dir(&StorageTarget::default());
+        self.free_space(&dir?)
     }
 
     /// Free bytes where `dir` is, or on its nearest existing parent.

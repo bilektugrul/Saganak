@@ -381,7 +381,8 @@ impl DownloadService {
                 || identity(&before) != identity(&after)
                 || before.torrent_lan_peers != after.torrent_lan_peers
                 || before.torrent_allow_direct != after.torrent_allow_direct
-                || before.torrent_proxy != after.torrent_proxy,
+                || before.torrent_proxy != after.torrent_proxy
+                || before.torrent_validate_https != after.torrent_validate_https,
         );
         inner.pump();
         after
