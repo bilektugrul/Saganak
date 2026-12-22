@@ -4,6 +4,7 @@ mod add;
 mod checks;
 mod coalesce;
 mod disk;
+mod finished;
 mod gate;
 mod hub;
 mod lifecycle;

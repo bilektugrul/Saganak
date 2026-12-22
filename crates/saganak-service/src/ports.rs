@@ -60,6 +60,9 @@ pub trait Storage: Send + Sync {
             .ok_or_else(|| io::Error::new(io::ErrorKind::Unsupported, "torrents need a folder on this device"))
     }
 
+    /// Files that got their final name without [`Storage::finish`], as a torrent's do.
+    fn files_finished(&self, _files: &[PathBuf]) {}
+
     fn local_path(&self, file_ref: &str) -> Option<PathBuf> {
         let path = PathBuf::from(file_ref);
         path.is_absolute().then_some(path)

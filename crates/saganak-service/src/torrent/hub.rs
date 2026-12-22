@@ -45,6 +45,8 @@ pub(crate) struct TorrentHub {
     pub lookups: Mutex<HashMap<u64, tokio::task::AbortHandle>>,
     pub relay: tokio::sync::OnceCell<Arc<saganak_torrent::relay::Relay>>,
     pub pause_after_check: Mutex<std::collections::HashSet<HashKey>>,
+    /// Finished files the storage hasn't been told about yet.
+    pub finished: Mutex<Vec<(DownloadId, u32)>>,
     pub proxy_noted: std::sync::atomic::AtomicBool,
     /// What the engine was last told to run with.
     pub config: tokio::sync::Mutex<Option<EngineConfig>>,
@@ -66,6 +68,7 @@ impl TorrentHub {
             lookups: Mutex::default(),
             relay: tokio::sync::OnceCell::new(),
             pause_after_check: Mutex::default(),
+            finished: Mutex::default(),
             proxy_noted: std::sync::atomic::AtomicBool::new(false),
             config: tokio::sync::Mutex::default(),
         }
@@ -156,6 +159,8 @@ impl Inner {
             announce_changes(Arc::downgrade(self));
             save_counters(Arc::downgrade(self));
             super::disk::watch_disks(Arc::downgrade(self));
+            super::finished::watch_finished(Arc::downgrade(self));
+            super::multicast::watch_multicast(self, &engine);
             engine
         })
     }
@@ -196,7 +201,10 @@ impl Inner {
             let d = self.repo.get(id);
             match note {
                 StorageNote::Created(r) => receipts.entry(id).or_default().push(r),
-                StorageNote::Done(_) => finished.push(id),
+                StorageNote::Done(i) => {
+                    finished.push(id);
+                    lock(&self.torrent.finished).push((id, i));
+                }
                 StorageNote::NoSpace => self.hold_torrent(id, saganak_domain::torrent::WaitReason::DiskAlmostFull),
                 StorageNote::Gone => self.hold_torrent(id, saganak_domain::torrent::WaitReason::DiskGone),
                 StorageNote::NameTaken(i) => {

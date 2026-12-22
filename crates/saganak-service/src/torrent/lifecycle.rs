@@ -85,6 +85,7 @@ impl Inner {
             task.abort();
         }
         self.flush_torrent_counters();
+        self.report_finished_files();
         if let Some(relay) = self.torrent.relay.get() {
             let keys = self.torrent.bound_keys();
             let announces = keys.into_iter().map(|k| relay.announce_stopped(k, STOP_ANNOUNCES));
@@ -96,7 +97,7 @@ impl Inner {
         machine::set_flag(&self.db, machine::CLEAN_EXIT, true);
     }
 
-    fn torrent_paths(&self, d: &Download) -> Option<(PathBuf, Vec<Option<RelPath>>)> {
+    pub(super) fn torrent_paths(&self, d: &Download) -> Option<(PathBuf, Vec<Option<RelPath>>)> {
         let spec = d.torrent.as_ref()?;
         let hash = spec.hash?;
         let bytes = self.known_torrent(&hash.key())?;
