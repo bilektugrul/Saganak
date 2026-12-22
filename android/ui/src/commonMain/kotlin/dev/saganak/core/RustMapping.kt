@@ -7,6 +7,7 @@ import dev.saganak.core.ffi.FfiOutput
 import dev.saganak.core.ffi.FfiPageSource
 import dev.saganak.core.ffi.FfiProbe
 import dev.saganak.core.ffi.FfiRequestOptions
+import dev.saganak.core.ffi.FfiSource
 import dev.saganak.core.ffi.FfiSegment
 import dev.saganak.core.ffi.FfiStream
 import dev.saganak.core.ffi.FfiStreamChoice
@@ -166,7 +167,23 @@ private fun FfiThread.toThread() = ThreadStats(
     state = enumOf(state, ThreadState.IDLE),
     error = error,
     retryAt = if (retryInMs > 0) System.currentTimeMillis() + retryInMs else 0,
+    worker = worker,
+    source = source,
 )
+
+private fun List<FfiSource>.toSources() = mapIndexed { i, s ->
+    val same = { o: FfiSource -> !o.removed && o.host == s.host }
+    FileSource(
+        name = if (count(same) > 1) "${s.host} (${take(i + 1).count(same)})" else s.host,
+        connections = s.connections,
+        downloaded = s.downloaded,
+        speed = s.speed,
+        limit = s.limit,
+        unused = s.unused,
+        removed = s.removed,
+        error = s.error,
+    )
+}
 
 private fun FfiConnection.toConnection() = StreamConnection(
     track = track,
@@ -209,6 +226,7 @@ fun FfiLive.toLive() = LiveStats(
     average = average,
     streamConnections = streamConnections.map { it.toConnection() },
     trackParts = trackParts.map { it.done to it.segments },
+    sources = sources.toSources(),
 )
 
 fun FfiProbe.toProbe(requestUrl: String) = ProbeResult(

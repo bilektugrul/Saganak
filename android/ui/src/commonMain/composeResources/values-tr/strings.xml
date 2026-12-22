@@ -810,6 +810,10 @@
     <string name="settings_join_early_desc">Akışın parçalarını indikçe dosyasına ekler; böylece indirme, sonda her şeyi birleştirmek yerine son parçadan hemen sonra biter ve parçalar diskte iki kat yer kaplamaz. Kapatırsanız her parça sona kadar kendi dosyasında kalır.</string>
     <string name="parts_tracks">İzler</string>
     <string name="parts_connections">Bağlantılar</string>
+    <string name="parts_sources">Kaynaklar</string>
+    <string name="source_unused">Şimdilik kullanılmıyor</string>
+    <string name="source_waiting">Bekliyor</string>
+    <string name="source_limit">en fazla %1$d izin veriyor</string>
     <string name="parts_waiting_for_segment">Parça bekliyor</string>
     <string name="parts_segment">parça %1$d</string>
     <string name="parts_done_of">%1$d / %2$d parça</string>
