@@ -1,0 +1,259 @@
+//! A local SOCKS5 proxy between librqbit and the user's one. librqbit sends everything through a single proxy, but
+//! its tracker requests have to reach the relay on this computer, where the user's proxy can't connect.
+
+use std::net::{Ipv4Addr, SocketAddr};
+use std::sync::{Arc, PoisonError, RwLock};
+use std::time::Duration;
+
+use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+use tokio::net::{TcpListener, TcpStream};
+use tokio_socks::TargetAddr;
+use tokio_socks::tcp::Socks5Stream;
+
+const USER: &str = "saganak";
+const CONNECT_TIME: Duration = Duration::from_secs(30);
+const BUFFER: usize = 64 * 1024;
+
+const VERSION: u8 = 5;
+const WITH_PASSWORD: u8 = 2;
+const CONNECT: u8 = 1;
+const FAILED: u8 = 5;
+const UNSUPPORTED: u8 = 7;
+
+/// The user's proxy.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Upstream {
+    pub host: String,
+    pub port: u16,
+    pub login: Option<(String, String)>,
+}
+
+#[derive(Default)]
+struct Rules {
+    upstream: Option<Upstream>,
+    /// Keeps other programs on this computer from using the user's proxy through this one.
+    password: String,
+    relay: Option<SocketAddr>,
+}
+
+pub struct Splitter {
+    addr: SocketAddr,
+    rules: Arc<RwLock<Rules>>,
+    accept: tokio::task::AbortHandle,
+}
+
+impl Drop for Splitter {
+    fn drop(&mut self) {
+        self.accept.abort();
+    }
+}
+
+impl Splitter {
+    /// Has to be called on a runtime.
+    ///
+    /// # Errors
+    /// No local port could be opened.
+    pub fn start() -> std::io::Result<Self> {
+        let listener = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
+        listener.set_nonblocking(true)?;
+        let listener = TcpListener::from_std(listener)?;
+        let addr = listener.local_addr()?;
+        let rules = Arc::new(RwLock::new(Rules::default()));
+        let shared = Arc::clone(&rules);
+        let accept = tokio::spawn(async move {
+            loop {
+                match listener.accept().await {
+                    Ok((socket, _)) => {
+                        let rules = Arc::clone(&shared);
+                        tokio::spawn(async move {
+                            let _ = serve(socket, &rules).await;
+                        });
+                    }
+                    Err(_) => tokio::time::sleep(Duration::from_millis(100)).await,
+                }
+            }
+        })
+        .abort_handle();
+        Ok(Self { addr, rules, accept })
+    }
+
+    /// The address librqbit is given; it changes with the user's proxy, so the engine starts anew.
+    pub fn through(&self, upstream: &Upstream) -> String {
+        let mut rules = self.rules.write().unwrap_or_else(PoisonError::into_inner);
+        if rules.upstream.as_ref() != Some(upstream) {
+            let mut secret = [0; 16];
+            let _ = getrandom::fill(&mut secret);
+            rules.password = crate::bitv::hex_bytes(&secret);
+            rules.upstream = Some(upstream.clone());
+        }
+        format!("socks5h://{USER}:{}@{}", rules.password, self.addr)
+    }
+
+    pub fn reach_directly(&self, relay: SocketAddr) {
+        self.rules.write().unwrap_or_else(PoisonError::into_inner).relay = Some(relay);
+    }
+}
+
+async fn read_text(client: &mut TcpStream) -> std::io::Result<Vec<u8>> {
+    let len = client.read_u8().await?;
+    let mut text = vec![0; usize::from(len)];
+    client.read_exact(&mut text).await?;
+    Ok(text)
+}
+
+async fn sign_in(client: &mut TcpStream, password: &str) -> std::io::Result<bool> {
+    let _version = client.read_u8().await?;
+    let methods = read_text(client).await?;
+    if !methods.contains(&WITH_PASSWORD) {
+        client.write_all(&[VERSION, 0xff]).await?;
+        return Ok(false);
+    }
+    client.write_all(&[VERSION, WITH_PASSWORD]).await?;
+    let _version = client.read_u8().await?;
+    let user = read_text(client).await?;
+    let given = read_text(client).await?;
+    let ok = !password.is_empty() && user == USER.as_bytes() && given == password.as_bytes();
+    client.write_all(&[1, u8::from(!ok)]).await?;
+    Ok(ok)
+}
+
+/// `None` for anything but a connection to an address.
+async fn read_target(client: &mut TcpStream) -> std::io::Result<Option<TargetAddr<'static>>> {
+    let mut request = [0; 4];
+    client.read_exact(&mut request).await?;
+    let host = match request[3] {
+        1 => Ok(Ipv4Addr::from(client.read_u32().await?).into()),
+        4 => Ok(std::net::Ipv6Addr::from(client.read_u128().await?).into()),
+        3 => Err(String::from_utf8_lossy(&read_text(client).await?).into_owned()),
+        _ => return Ok(None),
+    };
+    let port = client.read_u16().await?;
+    if request[1] != CONNECT {
+        return Ok(None);
+    }
+    Ok(Some(match host {
+        Ok(ip) => TargetAddr::Ip(SocketAddr::new(ip, port)),
+        Err(name) => TargetAddr::Domain(name.into(), port),
+    }))
+}
+
+async fn answer(client: &mut TcpStream, code: u8) -> std::io::Result<()> {
+    client.write_all(&[VERSION, code, 0, 1, 0, 0, 0, 0, 0, 0]).await
+}
+
+async fn connect(target: TargetAddr<'static>, upstream: &Upstream, relay: Option<SocketAddr>) -> Option<TcpStream> {
+    if let (TargetAddr::Ip(addr), Some(relay)) = (&target, relay)
+        && *addr == relay
+    {
+        return TcpStream::connect(relay).await.ok();
+    }
+    let proxy = (upstream.host.as_str(), upstream.port);
+    let stream = match &upstream.login {
+        Some((user, password)) => Socks5Stream::connect_with_password(proxy, target, user, password).await,
+        None => Socks5Stream::connect(proxy, target).await,
+    };
+    stream.ok().map(Socks5Stream::into_inner)
+}
+
+async fn serve(mut client: TcpStream, rules: &RwLock<Rules>) -> std::io::Result<()> {
+    let (upstream, password, relay) = {
+        let rules = rules.read().unwrap_or_else(PoisonError::into_inner);
+        let Some(upstream) = rules.upstream.clone() else {
+            return Ok(());
+        };
+        (upstream, rules.password.clone(), rules.relay)
+    };
+    let opening = async {
+        if !sign_in(&mut client, &password).await? {
+            return Ok(None);
+        }
+        let Some(target) = read_target(&mut client).await? else {
+            answer(&mut client, UNSUPPORTED).await?;
+            return Ok(None);
+        };
+        connect_or_refuse(&mut client, target, &upstream, relay).await
+    };
+    let Some(mut server) = tokio::time::timeout(CONNECT_TIME, opening)
+        .await
+        .unwrap_or(Ok::<_, std::io::Error>(None))?
+    else {
+        return Ok(());
+    };
+    let _ = client.set_nodelay(true);
+    let _ = server.set_nodelay(true);
+    tokio::io::copy_bidirectional_with_sizes(&mut client, &mut server, BUFFER, BUFFER).await?;
+    Ok(())
+}
+
+async fn connect_or_refuse(
+    client: &mut TcpStream,
+    target: TargetAddr<'static>,
+    upstream: &Upstream,
+    relay: Option<SocketAddr>,
+) -> std::io::Result<Option<TcpStream>> {
+    let server = connect(target, upstream, relay).await;
+    answer(client, if server.is_some() { 0 } else { FAILED }).await?;
+    Ok(server)
+}
+
+#[cfg(test)]
+mod tests {
+    use saganak_testkit::swarm::socks5;
+
+    use super::*;
+
+    /// A server that sends back what it gets.
+    async fn echo() -> SocketAddr {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            while let Ok((mut socket, _)) = listener.accept().await {
+                tokio::spawn(async move {
+                    let (mut from, mut to) = socket.split();
+                    let _ = tokio::io::copy(&mut from, &mut to).await;
+                });
+            }
+        });
+        addr
+    }
+
+    async fn talk(url: &str, target: SocketAddr) -> Option<[u8; 4]> {
+        let url = url::Url::parse(url).unwrap();
+        let proxy = (url.host_str().unwrap(), url.port().unwrap());
+        let mut stream = Socks5Stream::connect_with_password(proxy, target, url.username(), url.password().unwrap())
+            .await
+            .ok()?;
+        stream.write_all(b"ping").await.ok()?;
+        let mut back = [0; 4];
+        stream.read_exact(&mut back).await.ok()?;
+        Some(back)
+    }
+
+    #[tokio::test]
+    async fn only_the_relay_is_reached_directly() {
+        let proxy = socks5().await;
+        let (peer, relay) = (echo().await, echo().await);
+        let splitter = Splitter::start().unwrap();
+        let upstream = Upstream {
+            host: proxy.addr.ip().to_string(),
+            port: proxy.addr.port(),
+            login: None,
+        };
+        let url = splitter.through(&upstream);
+        splitter.reach_directly(relay);
+        assert_eq!(talk(&url, peer).await, Some(*b"ping"));
+        assert_eq!(talk(&url, relay).await, Some(*b"ping"));
+        assert_eq!(proxy.seen(), [peer.to_string()]);
+        assert_eq!(splitter.through(&upstream), url, "the same proxy keeps its address");
+
+        let gone = Upstream { port: 1, ..upstream };
+        let other = splitter.through(&gone);
+        assert_ne!(other, url);
+        assert_eq!(talk(&url, peer).await, None, "the old password no longer works");
+        assert_eq!(
+            talk(&other, peer).await,
+            None,
+            "nothing goes around a proxy that is gone"
+        );
+    }
+}

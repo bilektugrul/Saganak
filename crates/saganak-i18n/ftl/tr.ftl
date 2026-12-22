@@ -240,6 +240,7 @@ log_torrent_disk_gone = İndirme klasörü yok; torrent geri gelmesini bekliyor
 log_torrent_system_proxy = Torrentler sistem vekil sunucusunu kullanmaz
 log_torrent_bind_wait = Torrentler bekliyor: seçilen ağ bağdaştırıcısına bağlanamıyorlar. Başlatmak için doğrudan bağlantıya izin verin
 log_torrent_proxy_wait = Torrentler bekliyor: bu vekil sunucuyu kullanamıyorlar. Başlatmak için doğrudan bağlantıya izin verin
+log_torrent_proxy_missing = Torrentler bekliyor: SOCKS5 vekil sunucu kullanmaları istendi ama ayarlı bir sunucu yok
 torrent_engine_idle = Torrent motoru bir torrent başlayınca çalışır
 torrent_listening = { $a1 } numaralı bağlantı noktasında dinliyor
 torrent_listening_mapped = { $a1 } numaralı bağlantı noktasında dinliyor · yönlendiricide açıldı

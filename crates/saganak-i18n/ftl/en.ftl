@@ -249,6 +249,7 @@ log_torrent_disk_gone = The download folder is gone; the torrent waits for it to
 log_torrent_system_proxy = Torrents don't use the system proxy
 log_torrent_bind_wait = Torrents wait: they can't be held to the chosen network adapter. Allow direct connections to start them
 log_torrent_proxy_wait = Torrents wait: they can't use this proxy. Allow direct connections to start them
+log_torrent_proxy_missing = Torrents wait: they are set to use a SOCKS5 proxy, but none is set
 torrent_engine_idle = The torrent engine starts when a torrent does
 torrent_listening = Listening on port { $a1 }
 torrent_listening_mapped = Listening on port { $a1 } · opened on the router

@@ -4,7 +4,8 @@ use std::sync::Arc;
 
 use saganak_domain::download::{DownloadId, Status};
 use saganak_domain::log::{LogCategory, LogLevel};
-use saganak_net::{ClientConfig, HttpClient};
+use saganak_domain::torrent::TorrentProxy;
+use saganak_net::{ClientConfig, HttpClient, ProxyChoice};
 use saganak_torrent::command::Command;
 use saganak_torrent::config::{ConfigChange, EngineConfig, NetFacts, classify, config_from};
 use saganak_torrent::relay::Relay;
@@ -20,11 +21,14 @@ impl Inner {
         let android = self.platform.name() == "Android";
         let firewall_answered = machine::flag(&self.db, machine::FIREWALL_ASKED);
         // Trying ports out would bring up the Windows firewall's question before the app has asked.
-        let listens = settings.torrent_incoming && (test || android || firewall_answered || !cfg!(windows));
+        let proxy = self.torrent_proxy_address();
+        let listens =
+            proxy.is_none() && settings.torrent_incoming && (test || android || firewall_answered || !cfg!(windows));
         let facts = NetFacts {
             port: listens.then(|| self.torrent_port()).flatten(),
             dht_port: machine::port(&self.db, machine::DHT_PORT),
             bind_device: super::gate::bind_device(&settings),
+            proxy,
             android,
             test,
             firewall_answered,
@@ -40,12 +44,15 @@ impl Inner {
     }
 
     /// How trackers are asked: with the app's connection settings, but from the same address as peers when torrents
-    /// may go around the chosen adapter.
+    /// may go around the chosen adapter, and without the proxy when torrents are never to use it.
     pub(crate) fn relay_config(&self) -> ClientConfig {
         let settings = self.settings();
         let mut base = client_config(&settings, self.platform.as_ref());
         if settings.torrent_allow_direct && super::gate::bind_device(&settings).is_none() {
             base.local_address = None;
+        }
+        if settings.torrent_proxy == TorrentProxy::Never {
+            base.proxy = ProxyChoice::Direct;
         }
         Relay::client_config(&base, settings.torrent_lan_peers)
     }

@@ -73,6 +73,9 @@ embed-resource = "3"
 librqbit = { version = "=9.1.0", default-features = false }
 librqbit-core = { version = "=9.1.0", default-features = false, features = ["sha1-ring"] }
 librqbit-sha1-wrapper = { version = "=9.1.0", default-features = false, features = ["sha1-ring"] }
+tokio-socks = "0.5"
+# librqbit's own HTTP client: built without TLS it refuses SOCKS proxies.
+librqbit-http = { package = "reqwest", version = "0.13", default-features = false, features = ["rustls"] }
 saganak-torrent = { path = "crates/saganak-torrent" }
 aws-lc-sys = { version = "0.48", features = ["prebuilt-nasm"] }
 anyhow = "1"

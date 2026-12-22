@@ -76,6 +76,7 @@ pub(crate) struct TorrentHub {
     pub blobs: Mutex<HashMap<String, Arc<Vec<u8>>>>,
     pub lookups: Mutex<HashMap<u64, tokio::task::AbortHandle>>,
     pub relay: tokio::sync::OnceCell<Arc<saganak_torrent::relay::Relay>>,
+    pub splitter: OnceLock<saganak_torrent::splitter::Splitter>,
     pub pause_after_check: Mutex<std::collections::HashSet<HashKey>>,
     /// Finished files the storage hasn't been told about yet.
     pub finished: Mutex<Vec<(DownloadId, u32)>>,
@@ -104,6 +105,7 @@ impl TorrentHub {
             blobs: Mutex::default(),
             lookups: Mutex::default(),
             relay: tokio::sync::OnceCell::new(),
+            splitter: OnceLock::new(),
             pause_after_check: Mutex::default(),
             finished: Mutex::default(),
             proxy_noted: std::sync::atomic::AtomicBool::new(false),

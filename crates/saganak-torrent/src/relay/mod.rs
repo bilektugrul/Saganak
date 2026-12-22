@@ -102,6 +102,10 @@ impl Relay {
         Ok(relay)
     }
 
+    pub fn addr(&self) -> SocketAddr {
+        self.addr
+    }
+
     pub fn host(&self) -> String {
         self.addr.to_string()
     }

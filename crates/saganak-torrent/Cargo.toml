@@ -28,6 +28,8 @@ fs4.workspace = true
 bitvec.workspace = true
 getrandom.workspace = true
 futures-util.workspace = true
+tokio-socks.workspace = true
+librqbit-http.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 aws-lc-sys.workspace = true

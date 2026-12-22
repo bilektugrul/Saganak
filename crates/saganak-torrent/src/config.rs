@@ -19,6 +19,7 @@ pub struct EngineConfig {
     pub dht: bool,
     pub lsd: bool,
     pub ipv4_only: bool,
+    /// The SOCKS5 proxy peers are reached through; nothing that can't use it runs beside it.
     pub proxy: Option<String>,
     pub bind_device: Option<String>,
     pub blocklist: PathBuf,
@@ -42,6 +43,7 @@ pub struct NetFacts {
     pub port: Option<u16>,
     pub dht_port: Option<u16>,
     pub bind_device: Option<String>,
+    pub proxy: Option<String>,
     pub android: bool,
     pub test: bool,
     /// The Windows firewall question was answered, so listening won't pop it up unexpectedly.
@@ -73,7 +75,9 @@ pub fn peer_id_prefix(version: &str) -> String {
 }
 
 pub fn config_from(s: &Settings, facts: &NetFacts, data_dir: &Path) -> EngineConfig {
-    let incoming = s.torrent_incoming && (facts.android || facts.firewall_answered || !cfg!(windows) || facts.test);
+    let direct = facts.proxy.is_none();
+    let incoming =
+        direct && s.torrent_incoming && (facts.android || facts.firewall_answered || !cfg!(windows) || facts.test);
     let port = if s.torrent_port != 0 {
         Some(s.torrent_port)
     } else {
@@ -95,16 +99,16 @@ pub fn config_from(s: &Settings, facts: &NetFacts, data_dir: &Path) -> EngineCon
         data_dir: data_dir.to_path_buf(),
         listen,
         dht_port: if facts.test { None } else { facts.dht_port },
-        protocol: if facts.bind_device.is_some() {
+        protocol: if facts.bind_device.is_some() || !direct {
             PeerProtocol::Tcp
         } else {
             s.torrent_protocol
         },
         upnp: s.torrent_upnp && !facts.test && listen.is_some(),
-        dht: s.torrent_dht && !facts.test,
-        lsd: s.torrent_lsd && !facts.test,
+        dht: s.torrent_dht && direct && !facts.test,
+        lsd: s.torrent_lsd && direct && !facts.test,
         ipv4_only: s.torrent_ipv4_only || facts.test,
-        proxy: None,
+        proxy: facts.proxy.clone(),
         bind_device: facts.bind_device.clone(),
         blocklist: data_dir.join("torrent").join("blocklist.p2p"),
         block_local: !s.torrent_lan_peers && !facts.test,

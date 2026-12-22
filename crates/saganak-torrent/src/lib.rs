@@ -3,6 +3,7 @@
 #[cfg(windows)]
 use aws_lc_sys as _;
 use librqbit as _;
+use librqbit_http as _;
 use librqbit_sha1_wrapper as _;
 
 mod bencode;
@@ -27,6 +28,7 @@ mod recheck;
 pub mod relay;
 pub mod scrape;
 pub mod snapshot;
+pub mod splitter;
 pub mod status;
 pub mod storage;
 

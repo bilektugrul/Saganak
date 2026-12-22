@@ -371,6 +371,7 @@ impl DownloadService {
             || before.proxy_mode != after.proxy_mode
             || before.proxy_url != after.proxy_url
             || before.torrent_allow_direct != after.torrent_allow_direct
+            || before.torrent_proxy != after.torrent_proxy
         {
             inner.recheck_torrent_gate();
         }
@@ -379,7 +380,8 @@ impl DownloadService {
             connection_settings(&before) != connection_settings(&after)
                 || identity(&before) != identity(&after)
                 || before.torrent_lan_peers != after.torrent_lan_peers
-                || before.torrent_allow_direct != after.torrent_allow_direct,
+                || before.torrent_allow_direct != after.torrent_allow_direct
+                || before.torrent_proxy != after.torrent_proxy,
         );
         inner.pump();
         after

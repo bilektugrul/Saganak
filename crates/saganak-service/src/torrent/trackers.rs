@@ -35,7 +35,9 @@ impl Inner {
         tiers: &[Vec<String>],
     ) -> (Vec<Vec<String>>, Vec<(String, DropReason)>) {
         let resolver = FallbackResolver::with_config(DnsConfig::from_settings(&self.settings()));
-        let lookups = udp_hosts(tiers).into_iter().map(|host| {
+        let proxied = self.torrents_proxied();
+        let names = if proxied { BTreeSet::new() } else { udp_hosts(tiers) };
+        let lookups = names.into_iter().map(|host| {
             let resolver = &resolver;
             async move {
                 let mut found = match tokio::time::timeout(RESOLVE_WAIT, resolver.lookup(&host)).await {
@@ -47,7 +49,7 @@ impl Inner {
             }
         });
         let found: HashMap<String, Vec<IpAddr>> = futures_util::future::join_all(lookups).await.into_iter().collect();
-        relay.plan_tiers(key, tiers, false, &|host| {
+        relay.plan_tiers(key, tiers, proxied, &|host| {
             found.get(&host.to_ascii_lowercase()).cloned().unwrap_or_default()
         })
     }

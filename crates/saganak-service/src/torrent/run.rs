@@ -108,7 +108,8 @@ impl Inner {
     pub(crate) async fn torrent_relay(&self) -> Option<Arc<Relay>> {
         let lan = self.settings().torrent_lan_peers;
         let config = self.relay_config();
-        self.torrent
+        let relay = self
+            .torrent
             .relay
             .get_or_try_init(|| async move {
                 let client = HttpClient::new(&config).map_err(|e| e.to_string())?;
@@ -116,7 +117,9 @@ impl Inner {
             })
             .await
             .ok()
-            .cloned()
+            .cloned();
+        self.link_relay();
+        relay
     }
 
     pub(crate) async fn relayed_bytes(

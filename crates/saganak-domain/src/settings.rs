@@ -4,7 +4,7 @@ use crate::agents::{ANDROID_USER_AGENT, WINDOWS_USER_AGENT};
 use crate::download::StorageKind;
 use crate::network::NetworkRule;
 use crate::site_rules::SiteRule;
-use crate::torrent::{ContentLayout, MergeTrackers, PeerProtocol, ShareAfter, ShareLimits};
+use crate::torrent::{ContentLayout, MergeTrackers, PeerProtocol, ShareAfter, ShareLimits, TorrentProxy};
 
 text_enum! {
     #[derive(Default)]
@@ -386,6 +386,8 @@ pub struct Settings {
     pub torrent_lan_peers: bool,
     /// Let torrents connect without the VPN or proxy the rest of the downloads use.
     pub torrent_allow_direct: bool,
+    #[serde(deserialize_with = "crate::lenient::or_default")]
+    pub torrent_proxy: TorrentProxy,
     /// The queue torrents go to; `None` for the main one.
     pub torrent_queue: Option<String>,
     pub torrent_max_downloads: u8,
@@ -531,6 +533,7 @@ impl Default for Settings {
             torrent_lsd: false,
             torrent_lan_peers: false,
             torrent_allow_direct: false,
+            torrent_proxy: TorrentProxy::IfSocks,
             torrent_queue: None,
             torrent_max_downloads: 3,
             torrent_merge_trackers: MergeTrackers::Ask,
