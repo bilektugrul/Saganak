@@ -12,6 +12,7 @@ pub mod keys {
     pub const TORRENT_LAST_LAYOUT: &str = "torrent.last_layout";
     pub const TORRENT_CLEAN_EXIT: &str = "torrent.clean_exit";
     pub const TORRENT_FIREWALL_ASKED: &str = "torrent.firewall_asked";
+    pub const TORRENT_SHARE_CONSENT: &str = "torrent.share_consent";
 }
 
 /// Small named values: the settings, learned server limits, the last clipboard link.

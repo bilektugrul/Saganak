@@ -80,6 +80,8 @@ pub(crate) struct TorrentHub {
     pub proxy_noted: std::sync::atomic::AtomicBool,
     pub seeding: Mutex<BTreeMap<DownloadId, super::seeding::Seeder>>,
     pub seed_timer: std::sync::atomic::AtomicBool,
+    /// A share question is about to be announced.
+    pub asking: std::sync::atomic::AtomicBool,
 }
 
 impl TorrentHub {
@@ -101,6 +103,7 @@ impl TorrentHub {
             proxy_noted: std::sync::atomic::AtomicBool::new(false),
             seeding: Mutex::default(),
             seed_timer: std::sync::atomic::AtomicBool::new(false),
+            asking: std::sync::atomic::AtomicBool::new(false),
         }
     }
 

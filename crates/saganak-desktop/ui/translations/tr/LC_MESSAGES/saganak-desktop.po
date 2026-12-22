@@ -4666,3 +4666,63 @@ msgstr "en fazla {} izin veriyor"
 msgctxt "PartsCard"
 msgid "Sources"
 msgstr "Kaynaklar"
+
+msgctxt "ShareAskDialog"
+msgid "Share this torrent back?"
+msgstr "Bu torrent paylaşılsın mı?"
+
+msgctxt "ShareAskDialog"
+msgid "{} torrents finished. Share them back?"
+msgstr "{} torrent bitti. Paylaşılsınlar mı?"
+
+msgctxt "ShareAskDialog"
+msgid "and {} more"
+msgstr "ve {} tane daha"
+
+msgctxt "ShareAskDialog"
+msgid "Sharing uploads the files to others who are downloading them. Your IP address stays visible to them meanwhile."
+msgstr "Paylaşınca dosyalar, onları indiren başkalarına yüklenir. Bu sırada IP adresinizi görebilirler."
+
+msgctxt "ShareAskDialog"
+msgid "Until the ratio is {} or {} pass"
+msgstr "Oran {} olana ya da {} geçene kadar"
+
+msgctxt "ShareAskDialog"
+msgid "Until the ratio is {}"
+msgstr "Oran {} olana kadar"
+
+msgctxt "ShareAskDialog"
+msgid "For {}"
+msgstr "{} boyunca"
+
+msgctxt "ShareAskDialog"
+msgid "Within the limits from the settings"
+msgstr "Ayarlardaki sınırlar içinde"
+
+msgctxt "ShareAskDialog"
+msgid "Share for a while"
+msgstr "Bir süre paylaş"
+
+msgctxt "ShareAskDialog"
+msgid "Always share"
+msgstr "Hep paylaş"
+
+msgctxt "ShareAskDialog"
+msgid "Until you stop it"
+msgstr "Siz durdurana kadar"
+
+msgctxt "ShareAskDialog"
+msgid "Don't share"
+msgstr "Paylaşma"
+
+msgctxt "ShareAskDialog"
+msgid "Nothing more is uploaded"
+msgstr "Artık hiçbir şey yüklenmez"
+
+msgctxt "ShareAskDialog"
+msgid "Remember my answer"
+msgstr "Yanıtımı hatırla"
+
+msgctxt "ShareAskDialog"
+msgid "Decide later"
+msgstr "Sonra karar ver"

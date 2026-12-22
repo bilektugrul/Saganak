@@ -9,10 +9,10 @@ use saganak_domain::download::{Download, DownloadId, Status, StorageKind, Storag
 use saganak_domain::network::{NetType, NetworkState};
 use saganak_domain::settings::Settings;
 use saganak_domain::torrent::{
-    ContentLayout, LimitAction, LimitHit, SeedStop, ShareAfter, ShareLimits, StopCondition, TorrentOrigin,
+    ContentLayout, LimitAction, LimitHit, SeedStop, ShareAfter, ShareChoice, ShareLimits, StopCondition, TorrentOrigin,
 };
-use saganak_service::torrent::{AddTorrent, TorrentSource};
-use saganak_service::{DownloadService, NoNotifier, PathStorage, Platform, ServiceConfig};
+use saganak_service::torrent::{AddTorrent, ShareAnswer, TorrentSource};
+use saganak_service::{DownloadService, NoNotifier, PathStorage, Platform, ServiceConfig, ServiceEvent};
 use saganak_store::Database;
 use saganak_testkit::swarm::{Swarm, leech};
 use tokio::sync::watch;
@@ -147,6 +147,55 @@ async fn nothing_is_shared_before_the_user_agreed() {
     assert_eq!(leech(&swarm.content, Duration::from_secs(8)).await, 0);
     app.service.resume(&[id]);
     wait_for(&app, id, "shared on request", |d| d.status == Status::Seeding).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn torrents_finishing_together_are_asked_about_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = start(dir.path(), |s| s.torrent_share_after = ShareAfter::Ask);
+    let mut events = app.service.subscribe();
+    let swarms = [
+        Swarm::new(&[("a.bin", 100_000)], 1).await,
+        Swarm::new(&[("b.bin", 110_000)], 1).await,
+        Swarm::new(&[("c.bin", 120_000)], 1).await,
+    ];
+    let out = |name: &str| dir.path().join(name);
+    let [a, b, c] = &swarms;
+    let (to_a, to_b, to_c) = (out("a"), out("b"), out("c"));
+    let (a, b, c) = tokio::join!(finish(&app, a, &to_a), finish(&app, b, &to_b), finish(&app, c, &to_c));
+    let mut ids = vec![a, b, c];
+    ids.sort_unstable();
+    let mut asked = Vec::new();
+    let until = tokio::time::Instant::now() + Duration::from_secs(4);
+    while let Ok(event) = tokio::time::timeout_at(until, events.recv()).await {
+        if let Ok(ServiceEvent::ShareAsk(mut waiting)) = event {
+            waiting.sort_unstable();
+            asked.push(waiting);
+        }
+    }
+    assert_eq!(asked, [ids.clone()]);
+
+    app.service.answer_share(&ids, ShareAnswer::Always, true);
+    for id in ids {
+        let d = wait_for(&app, id, "shared", |d| d.status == Status::Seeding).await;
+        assert_eq!(d.torrent.unwrap().share, ShareChoice::Unlimited);
+    }
+    assert_eq!(app.service.share_asks(), Vec::new());
+    let later = Swarm::new(&[("d.bin", 90_000)], 1).await;
+    let id = finish(&app, &later, &out("d")).await;
+    wait_for(&app, id, "remembered", |d| d.status == Status::Seeding).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_no_ends_the_question() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = start(dir.path(), |s| s.torrent_share_after = ShareAfter::Ask);
+    let swarm = Swarm::new(&[("a.bin", 100_000)], 1).await;
+    let id = finish(&app, &swarm, &dir.path().join("t")).await;
+    wait_for(&app, id, "asks", |d| stopped(d, SeedStop::AwaitingConsent)).await;
+    app.service.answer_share(&[id], ShareAnswer::Never, false);
+    wait_for(&app, id, "declined", |d| stopped(d, SeedStop::Declined)).await;
+    assert_eq!(app.service.share_asks(), Vec::new());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

@@ -1102,4 +1102,16 @@
     <string name="torrent_checking">Checking %1$d%%</string>
     <string name="torrent_stalled">Stalled</string>
     <string name="torrent_ratio">ratio %1$s</string>
+    <string name="torrent_share_ask_title">Share this torrent back?</string>
+    <string name="torrent_share_ask_title_many">%1$d torrents finished. Share them back?</string>
+    <string name="torrent_share_ask_more">and %1$d more</string>
+    <string name="torrent_share_ask_text">Sharing uploads the files to others who are downloading them. Your IP address stays visible to them meanwhile.</string>
+    <string name="torrent_share_ask_limits">Share for a while</string>
+    <string name="torrent_share_ask_limits_text">Until the share limits are reached</string>
+    <string name="torrent_share_ask_always">Always share</string>
+    <string name="torrent_share_ask_always_text">Until you stop it</string>
+    <string name="torrent_share_ask_never">Don't share</string>
+    <string name="torrent_share_ask_never_text">Nothing more is uploaded</string>
+    <string name="torrent_share_ask_remember">Remember my answer</string>
+    <string name="torrent_share_ask_later">Decide later</string>
 </resources>

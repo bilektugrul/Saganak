@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use saganak_domain::download::{StorageKind, StorageTarget};
 use saganak_domain::torrent::{ContentLayout, FilePriority, StopCondition, TorrentOrigin};
 use saganak_service::DownloadService;
-use saganak_service::torrent::{AddTorrent, TorrentAddError, TorrentSource};
+use saganak_service::torrent::{AddTorrent, ShareAnswer, TorrentAddError, TorrentSource};
 use tokio::sync::{oneshot, watch};
 
 use crate::Core;
@@ -151,6 +151,19 @@ impl Core {
 
     pub fn torrent_engine_status(&self) -> Option<FfiEngineStatus> {
         self.service.torrent_status().as_ref().map(Into::into)
+    }
+
+    /// Finished torrents waiting for the user to say whether they are shared.
+    pub fn share_asks(&self) -> Vec<i64> {
+        self.service.share_asks().iter().map(|i| i.0).collect()
+    }
+
+    /// `answer` is `LIMITS`, `ALWAYS` or `NEVER`; it counts for every torrent still waiting.
+    pub fn answer_share(&self, answer: String, remember: bool) {
+        if let Some(answer) = ShareAnswer::parse(&answer) {
+            let _in_runtime = self.rt.enter();
+            self.service.answer_share(&self.service.share_asks(), answer, remember);
+        }
     }
 
     pub fn torrent_save_history(&self) -> Vec<String> {

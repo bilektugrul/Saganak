@@ -15,6 +15,7 @@ use saganak_torrent::status::HashKey;
 use saganak_torrent::storage::FileBackend;
 use saganak_torrent::{Lease, LeaseKind};
 
+use super::asks::ShareAnswer;
 use super::run::{Placing, wanted_files};
 use crate::service::{DownloadService, Inner, lock};
 
@@ -103,7 +104,7 @@ impl Inner {
             } else {
                 settings.torrent_share_after
             },
-            consented: None,
+            consented: self.remembered_share().map(|a| a != ShareAnswer::Never),
             metered: !self.network.borrow().unmetered,
             metered_seed: settings.torrent_seed_metered,
             background_ok: settings.torrent_seed_in_background || !self.platform.in_background(),
@@ -137,6 +138,9 @@ impl Inner {
 
     /// What a torrent that just finished does next; it is still running in the engine.
     pub(crate) fn share_or_stop(self: &Arc<Self>, id: DownloadId, key: HashKey) {
+        if self.remembered_share() == Some(ShareAnswer::Always) {
+            self.share_without_end(id);
+        }
         let Some(d) = self.repo.get(id) else { return };
         let stop = self
             .share_stop(&d, false)
@@ -144,8 +148,10 @@ impl Inner {
         if let Some(stop) = stop {
             self.torrent_engine().pause_now(key);
             self.note_seed_stop(id, Some(stop));
-            if matches!(stop, SeedStop::Limit(_)) {
-                self.after_limit(&d);
+            match stop {
+                SeedStop::Limit(_) => self.after_limit(&d),
+                SeedStop::AwaitingConsent => self.ask_to_share(),
+                _ => {}
             }
         } else {
             self.mark_seeding(id, key);
@@ -153,7 +159,7 @@ impl Inner {
         self.watch_seeds();
     }
 
-    fn note_seed_stop(&self, id: DownloadId, stop: Option<SeedStop>) {
+    pub(super) fn note_seed_stop(&self, id: DownloadId, stop: Option<SeedStop>) {
         self.repo.update(id, |d| {
             if d.status == Status::Seeding {
                 d.status = Status::Completed;
@@ -415,14 +421,24 @@ impl Inner {
                 }
             });
         }
-        let Some(d) = self.repo.get(d.id) else { return true };
+        self.share_agreed(d.id);
+        true
+    }
+
+    /// Shares a finished torrent the user agreed to share, or notes what it waits for.
+    pub(super) fn share_agreed(self: &Arc<Self>, id: DownloadId) {
+        let Some(d) = self.repo.get(id) else { return };
         match self.share_stop(&d, true) {
-            None if self.room_to_seed(false) => self.start_seeding(d.id),
-            None => self.note_seed_stop(d.id, Some(SeedStop::Waiting)),
-            Some(stop) => self.note_seed_stop(d.id, Some(stop)),
+            None if self.room_to_seed(false) => self.start_seeding(id),
+            None => self.note_seed_stop(id, Some(SeedStop::Waiting)),
+            Some(stop) => {
+                self.note_seed_stop(id, Some(stop));
+                if matches!(stop, SeedStop::Limit(_)) {
+                    self.after_limit(&d);
+                }
+            }
         }
         self.watch_seeds();
-        true
     }
 
     pub(crate) fn resume_all_seeding(self: &Arc<Self>) {

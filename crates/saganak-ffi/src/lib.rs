@@ -88,6 +88,8 @@ pub trait Listener: Send + Sync {
     fn delete_failed(&self, paths: Vec<String>);
     /// Every download finished and the chosen finish action (a `WhenDone` name) is due.
     fn all_done(&self, action: String);
+    /// Finished torrents waiting for the user to say whether they are shared.
+    fn share_ask(&self, ids: Vec<i64>);
     /// The Deleted list changed; read it with `deleted`.
     fn deleted_changed(&self);
     /// Running downloads' progress, about twice a second.
@@ -610,6 +612,7 @@ fn forward(
                 Ok(ServiceEvent::DeleteFailed(paths)) => to.delete_failed(paths),
                 Ok(ServiceEvent::AllDone(action)) => to.all_done(action.as_str().to_owned()),
                 Ok(ServiceEvent::DeletedChanged) => to.deleted_changed(),
+                Ok(ServiceEvent::ShareAsk(ids)) => to.share_ask(ids.iter().map(|i| i.0).collect()),
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => to.reload(),
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
             }

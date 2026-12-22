@@ -39,6 +39,8 @@ pub mod site_rules_page;
 pub mod stats;
 pub mod streams;
 #[cfg(feature = "torrent")]
+mod torrent_asks;
+#[cfg(feature = "torrent")]
 mod torrent_live;
 pub mod torrent_settings;
 mod undo;
@@ -296,6 +298,8 @@ impl Presenter {
             p.check_update(true);
         }
         p.start_extension_watch();
+        #[cfg(feature = "torrent")]
+        p.ask_to_share(&p.service.share_asks());
         p
     }
 
@@ -325,6 +329,10 @@ impl Presenter {
                         Ok(ServiceEvent::DeleteFailed(_)) => {}
                         Ok(ServiceEvent::DeletedChanged) => later(Presenter::deleted_changed),
                         Ok(ServiceEvent::AllDone(action)) => later(move |p| p.all_done(action)),
+                        #[cfg(feature = "torrent")]
+                        Ok(ServiceEvent::ShareAsk(ids)) => later(move |p| p.ask_to_share(&ids)),
+                        #[cfg(not(feature = "torrent"))]
+                        Ok(ServiceEvent::ShareAsk(_)) => {}
                         Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => later(Presenter::reload),
                         Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
                     },
@@ -1237,6 +1245,8 @@ impl Presenter {
                 .adding
                 .torrent_rename(n, &s));
             bind!(t, on, on_pick_recent, |p, i: i32| p.adding.torrent_pick_recent(i));
+            bind!(w.global::<crate::ShareAskState>(), on, on_answer, |p, i: i32| p
+                .answer_share(i));
         }
         bind!(w.global::<crate::DiagnoseState>(), on, on_again, |p| p.run_diagnose());
         let ext = w.global::<crate::ExtensionState>();

@@ -1113,4 +1113,16 @@
     <string name="torrent_checking">Denetleniyor %%%1$d</string>
     <string name="torrent_stalled">Takıldı</string>
     <string name="torrent_ratio">oran %1$s</string>
+    <string name="torrent_share_ask_title">Bu torrent paylaşılsın mı?</string>
+    <string name="torrent_share_ask_title_many">%1$d torrent bitti. Paylaşılsınlar mı?</string>
+    <string name="torrent_share_ask_more">ve %1$d tane daha</string>
+    <string name="torrent_share_ask_text">Paylaşınca dosyalar, onları indiren başkalarına yüklenir. Bu sırada IP adresinizi görebilirler.</string>
+    <string name="torrent_share_ask_limits">Bir süre paylaş</string>
+    <string name="torrent_share_ask_limits_text">Paylaşım sınırlarına ulaşılana kadar</string>
+    <string name="torrent_share_ask_always">Hep paylaş</string>
+    <string name="torrent_share_ask_always_text">Siz durdurana kadar</string>
+    <string name="torrent_share_ask_never">Paylaşma</string>
+    <string name="torrent_share_ask_never_text">Artık hiçbir şey yüklenmez</string>
+    <string name="torrent_share_ask_remember">Yanıtımı hatırla</string>
+    <string name="torrent_share_ask_later">Sonra karar ver</string>
 </resources>

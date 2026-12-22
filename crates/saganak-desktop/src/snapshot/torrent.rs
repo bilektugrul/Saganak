@@ -5,13 +5,31 @@ use slint::{ComponentHandle, Global, Model, ModelRc, VecModel};
 
 use super::{save, settle};
 use crate::app::settings_page::cat;
-use crate::{AddState, AppWindow, SettingsState, TorrentAddState, TorrentFileRow};
+use crate::{AddState, AppWindow, SettingsState, ShareAskState, TorrentAddState, TorrentFileRow};
 
 pub(super) fn render_all(app: &AppWindow, window: &MinimalSoftwareWindow) {
     render_settings(app, window);
     render_add(app, window);
+    render_share_ask(app, window);
     #[cfg(feature = "torrent")]
     render_list(app, window);
+}
+
+fn render_share_ask(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    let st = app.global::<ShareAskState>();
+    let names = [
+        "ubuntu-26.04-desktop-amd64.iso",
+        "debian-13.2.0-amd64-DVD-1.iso",
+        "Big Buck Bunny",
+    ];
+    st.set_names(ModelRc::new(VecModel::from(names.map(Into::into).to_vec())));
+    st.set_count(4);
+    st.set_more(1);
+    st.set_ratio("1,00".into());
+    st.set_time("1g".into());
+    st.set_open(true);
+    save(window, "torrent-share-ask.png", 900, 700);
+    st.set_open(false);
 }
 
 #[cfg(feature = "torrent")]

@@ -15,6 +15,8 @@ pub enum ServiceEvent {
     DeletedChanged,
     /// Every download finished; the platform carries out what the user asked for then.
     AllDone(saganak_domain::queues::WhenDone),
+    /// Every finished torrent waiting for the user to say whether it is shared.
+    ShareAsk(Vec<DownloadId>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
