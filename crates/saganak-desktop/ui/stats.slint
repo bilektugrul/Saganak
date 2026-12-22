@@ -32,6 +32,9 @@ export global StatsState {
     in property <int> period: 2;
     in property <string> day-label;
     in property <string> bytes;
+    // Empty when nothing was uploaded.
+    in property <string> uploaded;
+    in property <string> ratio;
     in property <string> completed;
     in property <string> failed;
     in property <string> average;
@@ -52,6 +55,7 @@ export global StatsState {
     in property <string> fastest-domain;
     in property <string> fastest-value;
     in property <string> all-bytes;
+    in property <string> all-uploaded;
     in property <string> all-files;
     in property <string> since;
     in-out property <bool> confirm-clear;
@@ -365,6 +369,11 @@ export component StatsPane inherits Rectangle {
                         Tile { label: @tr("Download time"); value: StatsState.active; }
                         Tile { label: @tr("Busiest day"); value: StatsState.busiest; }
                     }
+                    if StatsState.uploaded != "": HorizontalLayout {
+                        spacing: 10px;
+                        Tile { label: @tr("Uploaded"); value: StatsState.uploaded; }
+                        Tile { label: @tr("Share ratio"); value: StatsState.ratio; }
+                    }
                     Card { title: @tr("Over time"); Chart { } }
                     Card {
                         title: @tr("Most downloaded domains");
@@ -396,6 +405,7 @@ export component StatsPane inherits Rectangle {
                     Card {
                         title: @tr("All time");
                         ValueRow { label: @tr("Total downloaded"); value: StatsState.all-bytes; }
+                        if StatsState.all-uploaded != "": ValueRow { label: @tr("Total uploaded"); value: StatsState.all-uploaded; }
                         ValueRow { label: @tr("Total files"); value: StatsState.all-files; }
                         ValueRow { label: @tr("First record"); value: StatsState.since; }
                     }

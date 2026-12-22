@@ -105,6 +105,8 @@ pub struct FfiStatsReport {
     pub unit: String,
     pub buckets: Vec<FfiBucket>,
     pub bytes: i64,
+    pub uploaded: i64,
+    pub ratio_percent: i64,
     pub completed: i32,
     pub failed: i32,
     pub average_speed: i64,
@@ -118,6 +120,8 @@ pub struct FfiStatsReport {
     pub largest: Option<FfiFileRow>,
     pub fastest: Option<FfiFileRow>,
     pub all_time_bytes: i64,
+    pub all_time_uploaded: i64,
+    pub all_time_ratio_percent: i64,
     pub all_time_files: i32,
     /// 0 when there are no records yet.
     pub first_record: i64,
@@ -147,6 +151,8 @@ pub(crate) fn stats(recorder: &StatsRecorder, period: &str, day: Option<&str>) -
             })
             .collect(),
         bytes: int(r.bytes),
+        uploaded: int(r.uploaded),
+        ratio_percent: int(r.ratio_percent),
         completed: small(r.completed),
         failed: small(r.failed),
         average_speed: int(r.average_speed),
@@ -175,6 +181,8 @@ pub(crate) fn stats(recorder: &StatsRecorder, period: &str, day: Option<&str>) -
         largest: r.largest.map(Into::into),
         fastest: r.fastest.map(Into::into),
         all_time_bytes: int(r.all_time_bytes),
+        all_time_uploaded: int(r.all_time_uploaded),
+        all_time_ratio_percent: int(r.all_time_ratio_percent),
         all_time_files: small(r.all_time_files),
         first_record: r.first_record.unwrap_or(0),
     }

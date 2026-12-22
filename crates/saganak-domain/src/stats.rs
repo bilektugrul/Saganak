@@ -2,6 +2,8 @@ use jiff::civil::Date;
 use jiff::{Span, Timestamp, ToSpan, Unit, Zoned};
 
 const TOP_DOMAINS: usize = 10;
+/// What torrents are counted under instead of a domain.
+const TORRENTS: &str = "bittorrent";
 /// Files smaller than this don't count for the fastest download.
 const MIN_FASTEST_SIZE: u64 = 1024 * 1024;
 
@@ -49,6 +51,7 @@ pub struct TrafficRow {
     pub hour: i64,
     pub domain: String,
     pub bytes: u64,
+    pub uploaded: u64,
     pub peak: u64,
 }
 
@@ -111,6 +114,9 @@ pub struct StatsReport {
     pub unit: BucketUnit,
     pub buckets: Vec<StatsBucket>,
     pub bytes: u64,
+    pub uploaded: u64,
+    /// Uploaded for each 100 bytes that torrents downloaded.
+    pub ratio_percent: u64,
     pub completed: usize,
     pub failed: usize,
     pub average_speed: u64,
@@ -122,6 +128,8 @@ pub struct StatsReport {
     pub largest: Option<FileRow>,
     pub fastest: Option<FileRow>,
     pub all_time_bytes: u64,
+    pub all_time_uploaded: u64,
+    pub all_time_ratio_percent: u64,
     pub all_time_files: usize,
     pub first_record: Option<i64>,
 }
@@ -129,7 +137,7 @@ pub struct StatsReport {
 /// The host without `www.`, lower-cased; `?` when there is none.
 pub fn domain_of(url: &str) -> String {
     if url.get(..7).is_some_and(|s| s.eq_ignore_ascii_case("magnet:")) {
-        return "bittorrent".to_owned();
+        return TORRENTS.to_owned();
     }
     url::Url::parse(url)
         .ok()
@@ -196,6 +204,13 @@ pub fn range(period: StatsPeriod, now: &Zoned, first_hour: Option<i64>, day: Opt
     StatsRange { unit, start, end }
 }
 
+/// The bytes uploaded and the share ratio in percent.
+fn uploads(traffic: &[TrafficRow]) -> (u64, u64) {
+    let uploaded: u64 = traffic.iter().map(|r| r.uploaded).sum();
+    let taken: u64 = traffic.iter().filter(|r| r.domain == TORRENTS).map(|r| r.bytes).sum();
+    (uploaded, uploaded.saturating_mul(100).checked_div(taken).unwrap_or(0))
+}
+
 pub fn build(period: StatsPeriod, day: Option<Date>, range: &StatsRange, input: StatsInput<'_>) -> StatsReport {
     let starts = bucket_starts(period, range);
     let mut sums = vec![0u64; starts.len()];
@@ -207,6 +222,8 @@ pub fn build(period: StatsPeriod, day: Option<Date>, range: &StatsRange, input: 
     }
     let completed: Vec<&FileRow> = input.files.iter().filter(|f| f.completed).collect();
     let active_ms: u64 = completed.iter().map(|f| f.active_ms).sum();
+    let (uploaded, ratio_percent) = uploads(input.traffic);
+    let (all_time_uploaded, all_time_ratio_percent) = uploads(input.all_traffic);
     let completed_bytes: u64 = completed.iter().map(|f| f.size).sum();
     StatsReport {
         period,
@@ -221,6 +238,8 @@ pub fn build(period: StatsPeriod, day: Option<Date>, range: &StatsRange, input: 
             })
             .collect(),
         bytes: input.traffic.iter().map(|r| r.bytes).sum(),
+        uploaded,
+        ratio_percent,
         completed: completed.len(),
         failed: input.files.iter().filter(|f| !f.completed).count(),
         average_speed: (completed_bytes * 1000).checked_div(active_ms).unwrap_or(0),
@@ -239,6 +258,8 @@ pub fn build(period: StatsPeriod, day: Option<Date>, range: &StatsRange, input: 
         )
         .cloned(),
         all_time_bytes: input.all_traffic.iter().map(|r| r.bytes).sum(),
+        all_time_uploaded,
+        all_time_ratio_percent,
         all_time_files: input.all_files.iter().filter(|f| f.completed).count(),
         first_record: input.first_hour.map(|h| h * 3_600_000),
     }
@@ -278,7 +299,7 @@ fn busiest_day(traffic: &[TrafficRow], reference: &Zoned) -> Option<(Date, u64)>
 
 fn domains(traffic: &[TrafficRow], files: &[FileRow]) -> Vec<DomainStat> {
     let mut stats: Vec<DomainStat> = Vec::new();
-    for row in traffic {
+    for row in traffic.iter().filter(|r| r.bytes > 0) {
         match stats.iter_mut().find(|s| s.domain == row.domain) {
             Some(stat) => stat.bytes += row.bytes,
             None => stats.push(DomainStat {
@@ -369,6 +390,7 @@ mod tests {
             hour,
             domain: "a.com".into(),
             bytes: 1000,
+            uploaded: 0,
             peak: 10,
         }];
         let file = FileRow {
@@ -436,6 +458,25 @@ mod tests {
         let all = range(StatsPeriod::All, &now, Some(three_years_ago), None);
         assert_eq!(all.unit, BucketUnit::Year);
         assert_eq!(all.start, date(2023, 1, 1).in_tz("Europe/Istanbul").unwrap());
+    }
+
+    #[test]
+    fn uploads_count_toward_the_torrents_ratio() {
+        let row = |domain: &str, bytes, uploaded| TrafficRow {
+            hour: 1,
+            domain: domain.into(),
+            bytes,
+            uploaded,
+            peak: 0,
+        };
+        let rows = [
+            row("a.com", 5000, 0),
+            row(TORRENTS, 1000, 700),
+            row(TORRENTS, 1000, 1800),
+        ];
+        assert_eq!(uploads(&rows), (2500, 125));
+        assert_eq!(uploads(&[row(TORRENTS, 0, 9)]), (9, 0));
+        assert_eq!(domains(&[row(TORRENTS, 0, 9)], &[]), [], "nothing was downloaded");
     }
 
     #[test]

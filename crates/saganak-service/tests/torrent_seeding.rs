@@ -138,6 +138,15 @@ async fn a_finished_torrent_is_shared_until_its_ratio() {
         stopped(d, SeedStop::Limit(LimitHit::Ratio))
     })
     .await;
+    let report = app
+        .service
+        .stats()
+        .report(saganak_domain::stats::StatsPeriod::All, None);
+    assert!(
+        report.uploaded >= 400_000,
+        "{} bytes in the statistics",
+        report.uploaded
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

@@ -52,6 +52,9 @@ pub struct Record {
 #[derive(Clone, Debug, PartialEq)]
 pub struct View {
     pub bytes: String,
+    /// Empty when nothing was uploaded.
+    pub uploaded: String,
+    pub ratio: String,
     pub completed: String,
     pub failed: String,
     pub average: String,
@@ -65,6 +68,8 @@ pub struct View {
     pub largest: Option<Record>,
     pub fastest: Option<Record>,
     pub all_bytes: String,
+    /// Empty when nothing was ever uploaded.
+    pub all_uploaded: String,
     pub all_files: String,
     pub since: String,
 }
@@ -133,10 +138,20 @@ pub fn build(r: &StatsReport, f: &Formats<'_>, names: &Names) -> View {
             DASH.to_owned()
         }
     };
+    let uploaded = |v: u64| if v > 0 { format::bytes(v, d) } else { String::new() };
+    let ratio = |percent: u64| {
+        if percent > 0 {
+            format!("{}{d}{:02}", percent / 100, percent % 100)
+        } else {
+            DASH.to_owned()
+        }
+    };
     let top = r.domains.iter().map(|x| x.bytes).max().unwrap_or(0).max(1);
     let top_category = r.categories.iter().map(|x| x.bytes).max().unwrap_or(0).max(1);
     View {
         bytes: format::bytes(r.bytes, d),
+        uploaded: uploaded(r.uploaded),
+        ratio: ratio(r.ratio_percent),
         completed: r.completed.to_string(),
         failed: r.failed.to_string(),
         average: speed(r.average_speed),
@@ -179,6 +194,7 @@ pub fn build(r: &StatsReport, f: &Formats<'_>, names: &Names) -> View {
             format::speed(row.size.saturating_mul(1000) / row.active_ms.max(1), f.bits, d)
         }),
         all_bytes: format::bytes(r.all_time_bytes, d),
+        all_uploaded: uploaded(r.all_time_uploaded),
         all_files: r.all_time_files.to_string(),
         since: r
             .first_record

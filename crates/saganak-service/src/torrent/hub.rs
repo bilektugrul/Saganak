@@ -70,7 +70,7 @@ pub(crate) struct TorrentHub {
     counters: Mutex<HashMap<DownloadId, Counters>>,
     keys: Mutex<HashMap<HashKey, DownloadId>>,
     saved: Mutex<HashMap<DownloadId, Instant>>,
-    traffic: Mutex<HashMap<HashKey, u64>>,
+    traffic: Mutex<HashMap<HashKey, (u64, u64)>>,
     pub live: watch::Sender<LiveMap>,
     pub dirty: Dirty,
     pub blobs: Mutex<HashMap<String, Arc<Vec<u8>>>>,
@@ -222,9 +222,10 @@ impl Inner {
     }
 
     fn on_snapshots(self: &Arc<Self>, snaps: &Snapshots) {
-        for (key, delta, speed) in traffic::deltas(&mut lock(&self.torrent.traffic), snaps) {
-            if self.torrent.id_of(&key).is_some() {
-                self.stats.add_bytes(traffic::DOMAIN_URL, delta, speed);
+        for moved in traffic::deltas(&mut lock(&self.torrent.traffic), snaps) {
+            if self.torrent.id_of(&moved.key).is_some() {
+                self.stats.add_bytes(traffic::DOMAIN_URL, moved.down, moved.speed);
+                self.stats.add_uploaded(traffic::DOMAIN_URL, moved.up);
             }
         }
         self.after_checks(snaps);

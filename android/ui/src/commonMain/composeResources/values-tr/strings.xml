@@ -272,6 +272,9 @@
     <string name="stats_fastest">En hızlı indirme</string>
     <string name="stats_all_time">Tüm zamanlar</string>
     <string name="stats_total_downloaded">Toplam indirilen</string>
+    <string name="stats_total_uploaded">Toplam yüklenen</string>
+    <string name="stats_uploaded">Yüklenen</string>
+    <string name="stats_ratio">Paylaşım oranı</string>
     <string name="stats_total_files">Toplam dosya</string>
     <string name="stats_since">İlk kayıt</string>
     <string name="stats_empty">Bu dönemde veri yok</string>

@@ -33,6 +33,8 @@ data class StatsReport(
     val unit: ChronoUnit,
     val buckets: List<StatsBucket>,
     val bytes: Long,
+    val uploaded: Long,
+    val ratioPercent: Long,
     val completed: Int,
     val failed: Int,
     val averageSpeed: Long,
@@ -44,6 +46,7 @@ data class StatsReport(
     val largest: FileRow?,
     val fastest: FileRow?,
     val allTimeBytes: Long,
+    val allTimeUploaded: Long,
     val allTimeFiles: Int,
     val firstRecord: Long?,
 )
@@ -61,6 +64,8 @@ fun FfiStatsReport.toReport(period: StatsPeriod, day: LocalDate?) = StatsReport(
     },
     buckets = buckets.map { StatsBucket(it.start, it.bytes) },
     bytes = bytes,
+    uploaded = uploaded,
+    ratioPercent = ratioPercent,
     completed = completed,
     failed = failed,
     averageSpeed = averageSpeed,
@@ -72,6 +77,7 @@ fun FfiStatsReport.toReport(period: StatsPeriod, day: LocalDate?) = StatsReport(
     largest = largest?.toRow(),
     fastest = fastest?.toRow(),
     allTimeBytes = allTimeBytes,
+    allTimeUploaded = allTimeUploaded,
     allTimeFiles = allTimeFiles,
     firstRecord = firstRecord.takeIf { it > 0 },
 )

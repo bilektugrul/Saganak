@@ -12,10 +12,17 @@ use tokio::sync::watch;
 
 const FLUSH_INTERVAL: Duration = Duration::from_secs(10);
 
+#[derive(Default)]
+struct Moved {
+    down: u64,
+    up: u64,
+    peak: u64,
+}
+
 struct Inner {
     db: Arc<Database>,
-    /// Bytes and top speed per (UTC hour, domain) not yet written.
-    pending: Mutex<HashMap<(i64, String), (u64, u64)>>,
+    /// What moved per (UTC hour, domain) and isn't written yet.
+    pending: Mutex<HashMap<(i64, String), Moved>>,
     version: watch::Sender<u64>,
 }
 
@@ -44,7 +51,7 @@ impl StatsRecorder {
         Self { inner }
     }
 
-    fn pending(&self) -> MutexGuard<'_, HashMap<(i64, String), (u64, u64)>> {
+    fn pending(&self) -> MutexGuard<'_, HashMap<(i64, String), Moved>> {
         self.inner.pending.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -52,11 +59,17 @@ impl StatsRecorder {
         if bytes == 0 && speed == 0 {
             return;
         }
-        let key = (now_ms() / 3_600_000, domain_of(url));
         let mut pending = self.pending();
-        let acc = pending.entry(key).or_default();
-        acc.0 += bytes;
-        acc.1 = acc.1.max(speed);
+        let moved = pending.entry(this_hour(url)).or_default();
+        moved.down += bytes;
+        moved.peak = moved.peak.max(speed);
+    }
+
+    #[cfg(feature = "torrent")]
+    pub fn add_uploaded(&self, url: &str, bytes: u64) {
+        if bytes > 0 {
+            self.pending().entry(this_hour(url)).or_default().up += bytes;
+        }
     }
 
     pub fn flush(&self) {
@@ -131,16 +144,21 @@ impl StatsRecorder {
     }
 }
 
+fn this_hour(url: &str) -> (i64, String) {
+    (now_ms() / 3_600_000, domain_of(url))
+}
+
 fn flush(inner: &Inner) {
     let rows: Vec<TrafficRow> = {
         let mut pending = inner.pending.lock().unwrap_or_else(PoisonError::into_inner);
         pending
             .drain()
-            .map(|((hour, domain), (bytes, peak))| TrafficRow {
+            .map(|((hour, domain), moved)| TrafficRow {
                 hour,
                 domain,
-                bytes,
-                peak,
+                bytes: moved.down,
+                uploaded: moved.up,
+                peak: moved.peak,
             })
             .collect()
     };

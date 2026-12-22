@@ -1519,6 +1519,18 @@ msgid "Total downloaded"
 msgstr "Toplam indirilen"
 
 msgctxt "StatsPane"
+msgid "Total uploaded"
+msgstr "Toplam yüklenen"
+
+msgctxt "StatsPane"
+msgid "Uploaded"
+msgstr "Yüklenen"
+
+msgctxt "StatsPane"
+msgid "Share ratio"
+msgstr "Paylaşım oranı"
+
+msgctxt "StatsPane"
 msgid "Total files"
 msgstr "Toplam dosya"
 

@@ -179,6 +179,8 @@ pub fn fill(s: &StatsState<'_>, r: &StatsReport, f: &Formats<'_>, names: &Names,
         s.set_day_label(day.into());
     }
     s.set_bytes(v.bytes.into());
+    s.set_uploaded(v.uploaded.into());
+    s.set_ratio(v.ratio.into());
     s.set_completed(v.completed.into());
     s.set_failed(v.failed.into());
     s.set_average(v.average.into());
@@ -211,6 +213,7 @@ pub fn fill(s: &StatsState<'_>, r: &StatsReport, f: &Formats<'_>, names: &Names,
         s.set_fastest_value(x.value.into());
     }
     s.set_all_bytes(v.all_bytes.into());
+    s.set_all_uploaded(v.all_uploaded.into());
     s.set_all_files(v.all_files.into());
     s.set_since(v.since.into());
 }

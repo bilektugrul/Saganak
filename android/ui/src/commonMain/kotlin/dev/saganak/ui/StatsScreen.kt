@@ -174,6 +174,17 @@ private fun StatsSection(vm: MainViewModel) {
         )
     }
 
+    if (r.uploaded > 0) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Tile(stringResource(Res.string.stats_uploaded), Format.bytes(r.uploaded), Modifier.weight(1f))
+            Tile(
+                stringResource(Res.string.stats_ratio),
+                if (r.ratioPercent > 0) String.format(locale(), "%.2f", r.ratioPercent / 100.0) else "—",
+                Modifier.weight(1f),
+            )
+        }
+    }
+
     StatsCard(stringResource(Res.string.stats_over_time)) {
         BytesBarChart(r.buckets, r.unit, period)
     }
@@ -213,6 +224,7 @@ private fun StatsSection(vm: MainViewModel) {
 
     StatsCard(stringResource(Res.string.stats_all_time)) {
         ValueRow(stringResource(Res.string.stats_total_downloaded), Format.bytes(r.allTimeBytes))
+        if (r.allTimeUploaded > 0) ValueRow(stringResource(Res.string.stats_total_uploaded), Format.bytes(r.allTimeUploaded))
         ValueRow(stringResource(Res.string.stats_total_files), r.allTimeFiles.toString())
         ValueRow(
             stringResource(Res.string.stats_since),

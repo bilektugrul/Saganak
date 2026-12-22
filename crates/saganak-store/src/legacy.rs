@@ -71,6 +71,7 @@ mod tests {
         let db = Database::open(dir.path().join("saganak.db")).unwrap();
         db.stats()
             .add_traffic(&[saganak_domain::stats::TrafficRow {
+                uploaded: 0,
                 hour: 10,
                 domain: "a.com".into(),
                 bytes: 1,

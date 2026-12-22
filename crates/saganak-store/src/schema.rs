@@ -115,6 +115,7 @@ CREATE TABLE torrent_receipts (
     PRIMARY KEY (download_id, file_index)
 ) WITHOUT ROWID;
 ",
+    "ALTER TABLE traffic ADD COLUMN up_bytes INTEGER NOT NULL DEFAULT 0;",
 ];
 
 pub fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {

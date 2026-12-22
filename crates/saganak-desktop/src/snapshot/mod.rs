@@ -1814,6 +1814,8 @@ fn render_stats(app: &AppWindow, window: &MinimalSoftwareWindow) {
             })
             .collect(),
         bytes: 72 << 28,
+        uploaded: 38 << 28,
+        ratio_percent: 142,
         completed: 34,
         failed: 3,
         average_speed: 18 << 20,
@@ -1852,6 +1854,8 @@ fn render_stats(app: &AppWindow, window: &MinimalSoftwareWindow) {
         largest: Some(file("ubuntu-26.04-desktop-amd64.iso", 4_200 << 20)),
         fastest: Some(file("ubuntu-26.04-live-server-amd64.iso", 2_900 << 20)),
         all_time_bytes: 1_370 << 28,
+        all_time_uploaded: 210 << 28,
+        all_time_ratio_percent: 131,
         all_time_files: 81,
         first_record: Some(start - 40 * day),
     };

@@ -18,11 +18,12 @@ impl<'a> Stats<'a> {
         let tx = conn.transaction()?;
         {
             let mut stmt = tx.prepare_cached(
-                "INSERT INTO traffic (hour, domain, bytes, peak) VALUES (?1, ?2, ?3, ?4) \
-                 ON CONFLICT (hour, domain) DO UPDATE SET bytes = bytes + excluded.bytes, peak = max(peak, excluded.peak)",
+                "INSERT INTO traffic (hour, domain, bytes, peak, up_bytes) VALUES (?1, ?2, ?3, ?4, ?5) \
+                 ON CONFLICT (hour, domain) DO UPDATE SET bytes = bytes + excluded.bytes, \
+                 peak = max(peak, excluded.peak), up_bytes = up_bytes + excluded.up_bytes",
             )?;
             for r in rows {
-                stmt.execute(params![r.hour, r.domain, r.bytes, r.peak])?;
+                stmt.execute(params![r.hour, r.domain, r.bytes, r.peak, r.uploaded])?;
             }
         }
         tx.commit()?;
@@ -51,14 +52,15 @@ impl<'a> Stats<'a> {
     /// Hours from `from_hour` on.
     pub fn traffic(&self, from_hour: i64) -> Result<Vec<TrafficRow>> {
         let conn = self.db.conn();
-        let mut stmt =
-            conn.prepare_cached("SELECT hour, domain, bytes, peak FROM traffic WHERE hour >= ?1 ORDER BY hour")?;
+        let mut stmt = conn
+            .prepare_cached("SELECT hour, domain, bytes, peak, up_bytes FROM traffic WHERE hour >= ?1 ORDER BY hour")?;
         let rows = stmt.query_map([from_hour], |row| {
             Ok(TrafficRow {
                 hour: row.get(0)?,
                 domain: row.get(1)?,
                 bytes: row.get(2)?,
                 peak: row.get(3)?,
+                uploaded: row.get(4)?,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -111,6 +113,7 @@ mod tests {
             hour,
             domain: domain.into(),
             bytes,
+            uploaded: bytes / 10,
             peak,
         }
     }
