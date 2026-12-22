@@ -132,7 +132,7 @@ impl Inner {
         let Some(relay) = self.torrent_relay().await else {
             return bytes.to_vec();
         };
-        let (planned, dropped) = relay.plan_tiers(key, &tiers, false, &|_| Vec::new());
+        let (planned, dropped) = self.plan_trackers(&relay, key, &tiers).await;
         for (url, reason) in dropped {
             self.log.say(
                 LogLevel::Info,

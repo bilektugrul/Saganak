@@ -13,6 +13,7 @@ mod pump;
 mod reconfigure;
 pub(crate) mod run;
 mod source;
+mod trackers;
 mod traffic;
 
 pub use add::{AddTorrent, Existing, TorrentAddError, TorrentPreview};

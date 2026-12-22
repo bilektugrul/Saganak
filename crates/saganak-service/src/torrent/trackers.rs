@@ -1,0 +1,97 @@
+//! Which trackers the engine is given: never the local network's, and HTTP ones only through the relay.
+
+use std::collections::{BTreeSet, HashMap};
+use std::net::IpAddr;
+use std::sync::Arc;
+use std::time::Duration;
+
+use saganak_domain::torrent::magnet::Magnet;
+use saganak_domain::torrent::trackers::{TrackerScheme, host, scheme};
+use saganak_net::{DnsConfig, FallbackResolver};
+use saganak_torrent::meta::{Rewrite, rewrite};
+use saganak_torrent::relay::{DropReason, Relay};
+use saganak_torrent::status::HashKey;
+
+use crate::service::Inner;
+
+const RESOLVE_WAIT: Duration = Duration::from_secs(5);
+
+/// The hosts of UDP trackers that have to be resolved before their address can be checked.
+fn udp_hosts(tiers: &[Vec<String>]) -> BTreeSet<String> {
+    tiers
+        .iter()
+        .flatten()
+        .filter(|url| scheme(url) == TrackerScheme::Udp)
+        .filter_map(|url| host(url))
+        .filter(|host| host.parse::<IpAddr>().is_err())
+        .collect()
+}
+
+impl Inner {
+    pub(super) async fn plan_trackers(
+        &self,
+        relay: &Relay,
+        key: HashKey,
+        tiers: &[Vec<String>],
+    ) -> (Vec<Vec<String>>, Vec<(String, DropReason)>) {
+        let resolver = FallbackResolver::with_config(DnsConfig::from_settings(&self.settings()));
+        let lookups = udp_hosts(tiers).into_iter().map(|host| {
+            let resolver = &resolver;
+            async move {
+                let mut found = match tokio::time::timeout(RESOLVE_WAIT, resolver.lookup(&host)).await {
+                    Ok(Ok(ips)) => ips,
+                    _ => Vec::new(),
+                };
+                found.sort_by_key(IpAddr::is_ipv6);
+                (host, found)
+            }
+        });
+        let found: HashMap<String, Vec<IpAddr>> = futures_util::future::join_all(lookups).await.into_iter().collect();
+        relay.plan_tiers(key, tiers, false, &|host| {
+            found.get(&host.to_ascii_lowercase()).cloned().unwrap_or_default()
+        })
+    }
+
+    /// The magnet with only trackers and peers that may be asked.
+    pub(super) async fn relayed_magnet(&self, mut magnet: Magnet) -> Magnet {
+        if !self.settings().torrent_lan_peers {
+            magnet.peers.retain(|p| saganak_net::addr::is_public(p.ip()));
+        }
+        let tiers: Vec<Vec<String>> = magnet.trackers.iter().map(|t| vec![t.clone()]).collect();
+        let trackers = match (magnet.hash.v1, self.torrent_relay().await) {
+            (Some(key), Some(relay)) if !tiers.is_empty() => self
+                .plan_trackers(&relay, key, &tiers)
+                .await
+                .0
+                .into_iter()
+                .flatten()
+                .collect(),
+            _ => Vec::new(),
+        };
+        Magnet { trackers, ..magnet }
+    }
+}
+
+/// A looked-up torrent file names the relay's addresses; it is kept with the magnet's own trackers instead.
+pub(super) fn with_trackers(bytes: &Arc<Vec<u8>>, trackers: &[String]) -> Arc<Vec<u8>> {
+    let tiers: Vec<Vec<String>> = trackers.iter().map(|t| vec![t.clone()]).collect();
+    let own = Rewrite {
+        trackers: &tiers,
+        web_seeds: &[],
+    };
+    rewrite(bytes, &own).map_or_else(|_| Arc::clone(bytes), Arc::new)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_named_udp_trackers_are_resolved() {
+        let tiers = vec![
+            vec!["udp://T.example:6969/announce".into(), "udp://1.2.3.4:80".into()],
+            vec!["https://web.example/a".into(), "udp://t.example:1337".into()],
+        ];
+        assert_eq!(udp_hosts(&tiers).into_iter().collect::<Vec<_>>(), ["t.example"]);
+    }
+}

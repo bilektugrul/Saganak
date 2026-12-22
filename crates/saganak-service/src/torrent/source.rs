@@ -109,6 +109,9 @@ impl Inner {
         let lease = engine.lease(LeaseKind::Lookup(request));
         let inner = Arc::clone(self);
         let task = tokio::spawn(async move {
+            let hash = magnet.hash.v1;
+            let trackers = magnet.trackers.clone();
+            let magnet = inner.relayed_magnet(magnet).await;
             let found = engine
                 .call(|reply| Command::Lookup {
                     request,
@@ -118,8 +121,13 @@ impl Inner {
                 })
                 .await;
             drop(lease);
+            if let (Some(hash), Some(relay)) = (hash, inner.torrent.relay.get()) {
+                relay.forget(hash);
+            }
             lock(&inner.torrent.lookups).remove(&request);
-            let answer = found.map_err(|e| TorrentAddError::Lookup(e.to_string()));
+            let answer = found
+                .map(|bytes| super::trackers::with_trackers(&bytes, &trackers))
+                .map_err(|e| TorrentAddError::Lookup(e.to_string()));
             if let Ok(bytes) = &answer {
                 inner.remember_torrent(key, Arc::clone(bytes));
             }
