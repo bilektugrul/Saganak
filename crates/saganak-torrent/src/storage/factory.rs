@@ -110,23 +110,22 @@ impl SaganakStorage {
         }
     }
 
-    /// The selected file's handle: read-only once it is finished.
+    fn finished(&self, file_id: usize) -> bool {
+        let files = self.placement.files.lock().unwrap_or_else(PoisonError::into_inner);
+        files.done.get(file_id) == Some(&FileDone::Done)
+    }
+
+    /// The selected file's handle: read-only once it is finished. A finished file is written again only when a check
+    /// found it damaged.
     fn handle(&self, file_id: usize, write: bool) -> io::Result<Arc<std::fs::File>> {
         let Some(path) = self.placement.paths.get(file_id).and_then(Option::as_ref) else {
             return Err(io::Error::other("no such file"));
         };
-        let done = self
-            .placement
-            .files
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .done
-            .get(file_id)
-            .copied()
-            .unwrap_or_default();
-        let finished = done == FileDone::Done;
+        let mut finished = self.finished(file_id);
         if finished && write {
-            return Err(io::Error::other("the file is finished"));
+            self.registry
+                .reopen_file(&self.key, &self.placement, Self::index(file_id))?;
+            finished = false;
         }
         let path = if self.placement.part_ext && !finished {
             super::part_name(path)
@@ -203,6 +202,9 @@ impl TorrentStorage for SaganakStorage {
             return Ok(());
         }
         self.check_alive()?;
+        if self.finished(file_id) && self.handle(file_id, false)?.metadata()?.len() >= length {
+            return Ok(());
+        }
         let file = self.handle(file_id, true)?;
         if file.metadata()?.len() < length {
             if self.placement.preallocate {

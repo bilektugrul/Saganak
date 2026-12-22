@@ -199,7 +199,7 @@ impl Inner {
             let d = self.repo.get(id);
             match note {
                 StorageNote::Created(r) => receipts.entry(id).or_default().push(r),
-                StorageNote::Done(_) => finished.push(id),
+                StorageNote::Done(_) | StorageNote::Reopened(_) => finished.push(id),
                 StorageNote::NoSpace => self.hold_torrent(id, saganak_domain::torrent::WaitReason::DiskAlmostFull),
                 StorageNote::Gone => self.hold_torrent(id, saganak_domain::torrent::WaitReason::DiskGone),
                 StorageNote::NameTaken(i) => {
