@@ -9,6 +9,7 @@ mod dns_wire;
 mod error;
 mod ftp;
 pub mod headers;
+pub mod iface;
 mod probe;
 pub mod sites;
 pub mod tunnel;
