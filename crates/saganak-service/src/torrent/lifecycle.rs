@@ -50,6 +50,7 @@ impl Inner {
                 &[],
                 None,
             );
+            self.accept_files_of_running_torrents();
         }
         machine::set_flag(&self.db, machine::CLEAN_EXIT, false);
         for id in self
@@ -60,6 +61,20 @@ impl Inner {
                 d.status = Status::Paused;
                 if let Some(t) = d.torrent.as_mut() {
                     t.pause_after_check = false;
+                }
+            });
+        }
+    }
+
+    /// The app closed before it could note every file it had made, so files there count as its own.
+    fn accept_files_of_running_torrents(&self) {
+        for id in self
+            .repo
+            .ids_where(|d| d.torrent.is_some() && matches!(d.status, Status::Checking | Status::Downloading))
+        {
+            self.repo.update(id, |d| {
+                if let Some(t) = d.torrent.as_mut() {
+                    t.use_existing = true;
                 }
             });
         }
