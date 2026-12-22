@@ -382,6 +382,34 @@ async fn the_queue_runs_no_more_than_allowed_at_once_in_order() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_download_moved_to_the_top_starts_next() {
+    let dir = tempfile::tempdir().unwrap();
+    let server = TestServer::start(
+        sample_data(300_000),
+        Config {
+            chunk_delay: Duration::from_millis(2),
+            ..Config::default()
+        },
+    )
+    .await;
+    let app = start(dir.path(), ONLINE, |s| s.max_concurrent = 1);
+    let out = dir.path().join("out");
+    let items = (0..3)
+        .map(|i| item(&server.url(), &format!("f{i}.bin"), &out))
+        .collect();
+    let ids: Vec<DownloadId> = app.service.enqueue(items).iter().map(|d| d.id).collect();
+    app.service.move_in_queue(&[ids[2]], saganak_service::Move::Top);
+    let mut finished = Vec::new();
+    for id in [ids[0], ids[2], ids[1]] {
+        finished.push(wait_status(&app, id, Status::Completed).await.finished_at.unwrap());
+    }
+    assert!(
+        finished.is_sorted(),
+        "the last one went before the second: {finished:?}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_temporary_server_error_is_retried() {
     let dir = tempfile::tempdir().unwrap();
     let data = sample_data(50_000);

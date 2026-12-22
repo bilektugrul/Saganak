@@ -376,7 +376,7 @@ impl Inner {
             .into_iter()
             .filter(|d| d.status == Status::Completed && waits(stop_of(d)))
             .collect();
-        waiting.sort_unstable_by_key(|d| (d.queue_pos.unwrap_or(0), d.finished_at, d.id));
+        waiting.sort_unstable_by_key(|d| (d.queue_pos.is_none(), d.queue_pos, d.finished_at, d.id));
         for d in waiting {
             match self.share_stop(&d, true) {
                 None if self.room_to_seed(is_forced(&d)) => self.start_seeding(d.id),

@@ -7,6 +7,7 @@ use saganak_domain::settings::Settings;
 use saganak_domain::torrent::queue::{TorrentCounts, may_start_download};
 
 use super::queue::caps;
+use crate::queue_order::start_order;
 use crate::service::Inner;
 
 /// Slow torrents don't count toward the limits, so this keeps a queue of dead ones from starting altogether.
@@ -27,7 +28,7 @@ pub fn pick(queued: &[Download], mut counts: TorrentCounts, active: usize, setti
             .any(|q| q.paused && d.queue.as_ref() == Some(&q.name))
     };
     let mut order: Vec<&Download> = queued.iter().filter(|d| forced(d) || !paused(d)).collect();
-    order.sort_unstable_by_key(|d| (d.queue_pos.unwrap_or(0), d.created_at, d.id));
+    order.sort_unstable_by_key(|d| start_order(d));
     let mut picked = Vec::new();
     for d in order {
         let force = forced(d);
