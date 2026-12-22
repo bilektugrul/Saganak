@@ -19,7 +19,8 @@ use saganak_stream::{Stream, VideoOption};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 #[cfg(feature = "torrent")]
-mod file_tree;
+pub mod file_rows;
+pub mod file_tree;
 mod output;
 mod playlist;
 #[cfg(feature = "torrent")]

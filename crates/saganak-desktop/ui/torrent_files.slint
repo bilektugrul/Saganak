@@ -1,0 +1,157 @@
+import { Theme, Type } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Icon, IconButton, CheckRow, LinearProgress } from "components.slint";
+
+export struct TorrentFileRow {
+    node: int,
+    depth: int,
+    name: string,
+    size: string,
+    folder: bool,
+    expanded: bool,
+    // 0 off, 1 on, 2 some.
+    check: int,
+    // -1 mixed, 0 skip, 1 normal, 2 high, 3 maximum.
+    priority: int,
+    // 0 to 1, below 0 when it isn't known.
+    progress: float,
+    selected: bool,
+    focused: bool,
+}
+
+/// One file or folder of a torrent's tree.
+export component FileLine inherits Rectangle {
+    in property <TorrentFileRow> item;
+    in property <bool> editing;
+    in property <bool> show-progress;
+    in property <bool> show-focus;
+    callback toggle(bool);
+    callback expand(bool);
+    callback clicked(/* ctrl */ bool, /* shift */ bool);
+    callback activated();
+    callback menu(length, length);
+    callback priority-clicked(length, length);
+    callback renamed(string);
+    callback rename-cancelled();
+    property <bool> ctrl;
+    property <bool> shift;
+    height: 36px;
+    background: root.item.selected ? Theme.secondary-container : touch.has-hover ? Theme.on-surface.with-alpha(0.05) : transparent;
+    border-width: root.show-focus ? 2px : 0;
+    border-color: Theme.primary;
+    touch := TouchArea {
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) {
+                root.ctrl = e.modifiers.control;
+                root.shift = e.modifiers.shift;
+                if (e.button == PointerEventButton.right) { root.menu(self.mouse-x, self.mouse-y); }
+            }
+        }
+        clicked => { root.clicked(root.ctrl, root.shift); }
+        double-clicked => { root.activated(); }
+    }
+    HorizontalLayout {
+        padding-left: 4px + root.item.depth * 20px;
+        padding-right: 8px;
+        spacing: 4px;
+        if root.item.folder: IconButton {
+            y: (parent.height - self.height) / 2;
+            icon: root.item.expanded ? Icons.expand-more : Icons.chevron-right;
+            tooltip: root.item.expanded ? @tr("Collapse") : @tr("Expand");
+            tab-stop: false;
+            clicked => { root.expand(!root.item.expanded); }
+        }
+        if !root.item.folder: Rectangle { width: 40px; }
+        CheckRow {
+            width: 40px;
+            y: (parent.height - self.height) / 2;
+            text: "";
+            checked: root.item.check == 1;
+            partial: root.item.check == 2;
+            tab-stop: false;
+            toggled(v) => { root.toggle(root.item.check != 1); }
+        }
+        Icon {
+            size: 20px;
+            y: (parent.height - self.height) / 2;
+            source: root.item.folder ? Icons.folder-o : Icons.insert-drive-file-o;
+            colorize: Theme.on-surface-variant;
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+            if !root.editing: Text {
+                width: parent.width;
+                height: parent.height;
+                text: root.item.name;
+                color: root.item.check == 0 ? Theme.on-surface-variant : Theme.on-surface;
+                font-size: Type.body-medium;
+                horizontal-alignment: left;
+                overflow: elide;
+                vertical-alignment: center;
+            }
+            if root.editing: Rectangle {
+                width: parent.width;
+                height: parent.height - 6px;
+                border-radius: 4px;
+                border-width: 1px;
+                border-color: Theme.primary;
+                input := TextInput {
+                    x: 6px;
+                    width: parent.width - 12px;
+                    text: root.item.name;
+                    color: Theme.on-surface;
+                    font-size: Type.body-medium;
+                    vertical-alignment: center;
+                    single-line: true;
+                    init => { self.focus(); self.select-all(); }
+                    accepted => { root.renamed(self.text); }
+                    key-pressed(e) => {
+                        if (e.text == Key.Escape) {
+                            root.rename-cancelled();
+                            return accept;
+                        }
+                        reject
+                    }
+                }
+            }
+        }
+        Text {
+            text: root.item.size;
+            color: Theme.on-surface-variant;
+            font-size: Type.body-small;
+            vertical-alignment: center;
+            horizontal-alignment: right;
+            min-width: 72px;
+        }
+        if root.show-progress: Rectangle {
+            width: 64px;
+            LinearProgress {
+                y: (parent.height - self.height) / 2;
+                width: parent.width;
+                progress: max(0, root.item.progress);
+            }
+        }
+        prio := Rectangle {
+            width: 112px;
+            height: 28px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 14px;
+            background: prio-touch.has-hover ? Theme.secondary-container : Theme.surface-container-highest;
+            accessible-role: button;
+            accessible-label: prio-text.text;
+            prio-text := Text {
+                text: root.item.priority == 0 ? @tr("Don't download") : root.item.priority == 1 ? @tr("Normal")
+                    : root.item.priority == 2 ? @tr("High") : root.item.priority == 3 ? @tr("Maximum") : @tr("Mixed");
+                color: root.item.priority == 0 ? Theme.on-surface-variant : Theme.on-surface;
+                font-size: Type.body-small;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            prio-touch := TouchArea {
+                clicked => {
+                    root.priority-clicked(prio-touch.absolute-position.x - root.absolute-position.x, prio-touch.absolute-position.y - root.absolute-position.y + prio.height);
+                }
+            }
+        }
+    }
+}

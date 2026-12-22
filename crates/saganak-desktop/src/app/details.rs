@@ -103,6 +103,8 @@ impl Presenter {
         let t = window.global::<crate::TorrentDetailState>();
         let Some(spec) = d.torrent.as_ref() else {
             t.set_torrent(false);
+            #[cfg(feature = "torrent")]
+            self.leave_torrent_tab();
             return;
         };
         t.set_torrent(true);
@@ -140,10 +142,12 @@ impl Presenter {
                 live.map_or_default(|l| format!("{}.{:02}", l.ratio_percent / 100, l.ratio_percent % 100))
                     .into(),
             );
+            drop(s);
+            self.show_torrent_tab(d);
         }
     }
 
-    fn location_of(&self, d: &Download) -> String {
+    pub(super) fn location_of(&self, d: &Download) -> String {
         let dir = match (d.storage.kind, &d.storage.dir_ref) {
             (StorageKind::Path, Some(dir)) => dir.clone(),
             _ => self.adding.default_dir().display().to_string(),

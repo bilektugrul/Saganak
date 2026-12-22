@@ -254,6 +254,7 @@ torrent_hint_no_incoming = Henüz hiçbir eş Sağanak'a ulaşamadı; bağlantı
 torrent_hint_blocked = DHT hiçbir düğüme ulaşamıyor; bir güvenlik duvarı ya da ağ BitTorrent'i engelliyor olabilir.
 torrent_facts = { $a1 } · { $a2 } dosya · { $a3 }
 torrent_selection = { $a2 } dosyadan { $a1 } tanesi seçili · { $a3 } · { $a4 } boş
+torrent_files_line = { $a2 } dosyadan { $a1 } tanesi seçili · { $a3 }
 torrent_bad_name = Bu ad bir dosya ya da klasör için kullanılamaz
 torrent_err_duplicate_listed = Bu torrent zaten listede
 torrent_err_duplicate_deleted = Bu torrent Silinenler'de

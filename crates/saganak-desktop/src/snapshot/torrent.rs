@@ -55,8 +55,67 @@ fn render_detail(app: &AppWindow, window: &MinimalSoftwareWindow) {
     save(window, "detail-torrent-general.png", 1180, 1900);
     detail.set_log_open(false);
     detail.set_log_rows(ModelRc::default());
+    render_files_tab(app, window);
+    t.set_tab(0);
     t.set_torrent(false);
     app.set_selected_id(-1);
+}
+
+#[cfg(feature = "torrent")]
+fn render_files_tab(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    use slint::platform::Key;
+
+    let t = crate::TorrentDetailState::get(app);
+    let with = |r: TorrentFileRow, progress: f32| TorrentFileRow { progress, ..r };
+    t.set_tab(1);
+    t.set_files_known(true);
+    t.set_file_summary("7 dosyadan 6 tanesi seçili · 18,1 GB".into());
+    t.set_file_rows(ModelRc::new(VecModel::from(vec![
+        with(row(0, 0, "Open Movie Pack", "18.4 GB", true, 2, -1), 0.62),
+        with(row(1, 1, "Extras", "1.2 GB", true, 2, 1), 0.4),
+        with(row(2, 2, "Behind the scenes.mkv", "900 MB", false, 1, 1), 0.53),
+        with(row(3, 2, "Trailer.mp4", "300 MB", false, 0, 0), 0.0),
+        TorrentFileRow {
+            selected: true,
+            focused: true,
+            ..with(row(4, 1, "Big Buck Bunny 2160p.mkv", "9.1 GB", false, 1, 3), 1.0)
+        },
+        with(row(5, 1, "Sintel 2160p.mkv", "8.1 GB", false, 1, 1), 0.21),
+    ])));
+    save(window, "detail-torrent-files.png", 1180, 1100);
+    save(window, "detail-torrent-files-wide.png", 1900, 1100);
+
+    let keys = std::rc::Rc::new(std::cell::RefCell::new(Vec::<(i32, bool)>::new()));
+    let log = std::rc::Rc::clone(&keys);
+    t.on_file_key(move |k, ctrl, _| log.borrow_mut().push((k, ctrl)));
+    let clicked = std::rc::Rc::new(std::cell::Cell::new(-1));
+    let at = std::rc::Rc::clone(&clicked);
+    t.on_file_clicked(move |n, _, _| at.set(n));
+    let (x, y) = (1500.0, first_file_row(app, window));
+    super::click(window, x, y + 72.0, 1);
+    assert_eq!(clicked.get(), 2, "the third row");
+    super::press(window, Key::DownArrow);
+    super::chord(window, &[], " ");
+    super::chord(window, &[Key::Control], "a");
+    assert_eq!(*keys.borrow(), [(1, false), (6, false), (10, true)]);
+    super::right_click(window, x, y + 36.0);
+    save(window, "detail-torrent-files-menu.png", 1900, 1100);
+    super::press(window, Key::Escape);
+}
+
+/// The middle of the first file row, found by clicking down the pane.
+#[cfg(feature = "torrent")]
+fn first_file_row(app: &AppWindow, window: &MinimalSoftwareWindow) -> f32 {
+    let t = crate::TorrentDetailState::get(app);
+    let hit = std::rc::Rc::new(std::cell::Cell::new(false));
+    let mark = std::rc::Rc::clone(&hit);
+    t.on_file_menu(move |n| mark.set(n == 0));
+    let found = (30..110u16).map(|i| f32::from(i) * 10.0).find(|y| {
+        super::right_click(window, 1500.0, *y);
+        super::press(window, slint::platform::Key::Escape);
+        hit.get()
+    });
+    found.expect("the file list is on screen") + 8.0
 }
 
 #[cfg(feature = "torrent")]
@@ -218,6 +277,8 @@ fn row(node: i32, depth: i32, name: &str, size: &str, folder: bool, check: i32, 
         expanded: true,
         check,
         priority,
+        progress: -1.0,
+        ..TorrentFileRow::default()
     }
 }
 

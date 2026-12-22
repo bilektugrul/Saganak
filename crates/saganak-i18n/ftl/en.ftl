@@ -263,6 +263,7 @@ torrent_hint_no_incoming = No peer has reached Sağanak yet; opening the port on
 torrent_hint_blocked = DHT can't reach any node; a firewall or the network may be blocking BitTorrent.
 torrent_facts = { $a1 } · { $a2 } files · { $a3 }
 torrent_selection = { $a1 } of { $a2 } files selected · { $a3 } · { $a4 } free
+torrent_files_line = { $a1 } of { $a2 } files selected · { $a3 }
 torrent_bad_name = This name can't be used for a file or folder
 torrent_err_duplicate_listed = This torrent is already in the list
 torrent_err_duplicate_deleted = This torrent is in Deleted

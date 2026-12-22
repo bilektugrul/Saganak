@@ -1,4 +1,10 @@
-// The General facts of a torrent in the details pane.
+import { Theme, Type } from "theme.slint";
+import { Icons } from "icons.slint";
+import { ListView } from "std-widgets.slint";
+import { KeyFocus, StateLayer, TextField, ContextMenu } from "components.slint";
+import { TorrentFileRow, FileLine } from "torrent_files.slint";
+
+/// The torrent in the details pane: its facts and the tab that is open.
 export global TorrentDetailState {
     in property <bool> torrent;
     in property <string> hash;
@@ -9,4 +15,178 @@ export global TorrentDetailState {
     in property <string> ratio;
     in property <string> files;
     in property <string> magnet;
+
+    // 0 general, 1 files.
+    in-out property <int> tab;
+    callback tab-picked(int);
+
+    in property <bool> files-known;
+    in property <[TorrentFileRow]> file-rows;
+    in property <string> file-summary;
+    in-out property <string> file-search;
+    /// The row with the keyboard focus, and a number that changes when it has to come into view.
+    in property <int> file-focus;
+    in property <int> file-reveal;
+    /// What the menu may do with the chosen files: one finished file can be opened.
+    in property <bool> file-openable;
+    callback file-search-edited();
+    callback file-toggle(int, bool);
+    callback file-expand(int, bool);
+    callback file-clicked(int, /* ctrl */ bool, /* shift */ bool);
+    callback file-menu(int);
+    callback file-activated(int);
+    callback file-priority(int);
+    callback file-action(string);
+    /// 0 up, 1 down, 2 page up, 3 page down, 4 home, 5 end, 6 space, 7 left, 8 right, 9 enter, 10 all.
+    callback file-key(int, /* ctrl */ bool, /* shift */ bool);
+}
+
+component TabItem inherits Rectangle {
+    in property <string> text;
+    in property <bool> current;
+    callback clicked();
+    horizontal-stretch: 1;
+    height: 40px;
+    min-width: label.preferred-width + 12px;
+    accessible-role: tab;
+    accessible-label: root.text;
+    accessible-item-selected: root.current;
+    accessible-action-default => { root.clicked(); }
+    StateLayer { border-radius: Theme.radius-small; hovered: touch.has-hover; pressed: touch.pressed; }
+    label := Text {
+        text: root.text;
+        color: root.current ? Theme.primary : Theme.on-surface-variant;
+        font-size: Type.label-large;
+        font-weight: Type.medium;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    Rectangle {
+        y: parent.height - self.height;
+        height: root.current ? 3px : 1px;
+        border-radius: self.height / 2;
+        background: root.current ? Theme.primary : Theme.outline-variant;
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+/// The tabs of a torrent's details, in two rows when the pane is narrow.
+export component TorrentTabs inherits Rectangle {
+    in property <bool> slim;
+    property <[string]> names: [@tr("General"), @tr("Files")];
+    property <int> per-row: root.slim ? 4 : root.names.length;
+    property <int> rows: ceil(root.names.length / root.per-row);
+    height: 40px * root.rows;
+    function pick(i: int) {
+        TorrentDetailState.tab = i;
+        TorrentDetailState.tab-picked(i);
+    }
+    KeyFocus {
+        radius: Theme.radius-small;
+        arrows: true;
+        stepped(d, vertical) => { root.pick(mod(TorrentDetailState.tab + d + root.names.length, root.names.length)); }
+    }
+    for row in root.rows: HorizontalLayout {
+        y: row * 40px;
+        width: root.width;
+        height: 40px;
+        for i in min(root.per-row, root.names.length - row * root.per-row): TabItem {
+            text: root.names[row * root.per-row + i];
+            current: TorrentDetailState.tab == row * root.per-row + i;
+            clicked => { root.pick(row * root.per-row + i); }
+        }
+    }
+}
+
+component FilesTab inherits VerticalLayout {
+    property <length> menu-x;
+    property <length> menu-y;
+    spacing: 8px;
+    function open-menu(node: int, x: length, y: length) {
+        keys.focus();
+        TorrentDetailState.file-menu(node);
+        root.menu-x = x;
+        root.menu-y = y;
+        menu.show();
+    }
+    TextField {
+        label: @tr("Search files");
+        text <=> TorrentDetailState.file-search;
+        edited => { TorrentDetailState.file-search-edited(); }
+    }
+    Rectangle {
+        height: clamp(TorrentDetailState.file-rows.length * 36px + 2px, 110px, 470px);
+        border-radius: Theme.radius-medium;
+        border-width: 1px;
+        border-color: Theme.outline-variant;
+        clip: true;
+        keys := FocusScope {
+            function key(k: int, e: KeyEvent) -> EventResult {
+                TorrentDetailState.file-key(k, e.modifiers.control, e.modifiers.shift);
+                EventResult.accept
+            }
+            key-pressed(e) => {
+                if (e.text == Key.UpArrow) { return self.key(0, e); }
+                if (e.text == Key.DownArrow) { return self.key(1, e); }
+                if (e.text == Key.PageUp) { return self.key(2, e); }
+                if (e.text == Key.PageDown) { return self.key(3, e); }
+                if (e.text == Key.Home) { return self.key(4, e); }
+                if (e.text == Key.End) { return self.key(5, e); }
+                if (e.text == " ") { return self.key(6, e); }
+                if (e.text == Key.LeftArrow) { return self.key(7, e); }
+                if (e.text == Key.RightArrow) { return self.key(8, e); }
+                if (e.text == Key.Return) { return self.key(9, e); }
+                if (e.modifiers.control && e.text == "a") { return self.key(10, e); }
+                EventResult.reject
+            }
+            list := ListView {
+                property <int> reveal: TorrentDetailState.file-reveal;
+                changed reveal => {
+                    self.ensure-row-visible(TorrentDetailState.file-focus, ScrollBehavior.instant);
+                }
+                for r in TorrentDetailState.file-rows: line := FileLine {
+                    item: r;
+                    show-progress: true;
+                    show-focus: r.focused && keys.has-focus;
+                    toggle(on) => { TorrentDetailState.file-toggle(r.node, on); }
+                    expand(open) => { TorrentDetailState.file-expand(r.node, open); }
+                    clicked(ctrl, shift) => {
+                        keys.focus();
+                        TorrentDetailState.file-clicked(r.node, ctrl, shift);
+                    }
+                    activated => { TorrentDetailState.file-activated(r.node); }
+                    menu(x, y) => { root.open-menu(r.node, line.absolute-position.x - root.absolute-position.x + x, line.absolute-position.y - root.absolute-position.y + y); }
+                    priority-clicked(x, y) => { root.open-menu(r.node, line.absolute-position.x - root.absolute-position.x + x, line.absolute-position.y - root.absolute-position.y + y); }
+                }
+            }
+        }
+    }
+    Text {
+        text: TorrentDetailState.files-known ? TorrentDetailState.file-summary : @tr("The file list isn't known yet.");
+        color: Theme.on-surface-variant;
+        font-size: Type.body-small;
+        wrap: word-wrap;
+    }
+    menu := ContextMenu {
+        x: min(root.menu-x, root.width - self.width);
+        y: root.menu-y;
+        entries: [
+            { id: "open", text: TorrentDetailState.file-openable ? @tr("Open") : "", icon: Icons.folder-open-o },
+            { id: "folder", text: @tr("Show in folder"), icon: Icons.folder-o },
+            { separator: true },
+            { id: "3", text: @tr("Maximum priority"), icon: Icons.keyboard-arrow-right },
+            { id: "2", text: @tr("High priority"), icon: Icons.expand-less },
+            { id: "1", text: @tr("Normal priority"), icon: Icons.check },
+            { id: "0", text: @tr("Don't download"), icon: Icons.close },
+        ];
+        pick(id) => {
+            if (id == "open" || id == "folder") { TorrentDetailState.file-action(id); }
+            else { TorrentDetailState.file-priority(id.to-float()); }
+        }
+    }
+}
+
+/// The open tab other than General.
+export component TorrentTab inherits VerticalLayout {
+    if TorrentDetailState.tab == 1: FilesTab { }
 }

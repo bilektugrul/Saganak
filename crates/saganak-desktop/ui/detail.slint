@@ -4,7 +4,8 @@ import { Icons } from "icons.slint";
 import { Icon, DialogFrame, IconButton, Button, ButtonKind, SegmentMap, SegmentBar, LinearProgress, Divider, TextField, Slider } from "components.slint";
 import { Labels } from "downloads.slint";
 import { LogRow, LogEntryItem } from "logs.slint";
-import { TorrentDetailState } from "torrent_detail.slint";
+import { TorrentDetailState, TorrentTabs, TorrentTab } from "torrent_detail.slint";
+import { Section, InfoRow, SpeedGraph } from "detail_parts.slint";
 
 export struct SelectionSummary {
     count: int,
@@ -229,30 +230,6 @@ component Stat inherits VerticalLayout {
     Text { text: root.value; color: Theme.on-surface; font-size: Type.title-small; font-weight: Type.medium; }
 }
 
-component SpeedGraph inherits Rectangle {
-    in property <string> commands;
-    in property <int> points;
-    height: 80px;
-    border-radius: Theme.radius-small;
-    background: Theme.surface-container;
-    clip: true;
-    if root.points > 1: Path {
-        width: parent.width;
-        height: parent.height;
-        stroke: Theme.primary;
-        stroke-width: 2px;
-        fill: Theme.primary.with-alpha(0.16);
-        viewbox-width: root.points - 1;
-        viewbox-height: 1.05;
-        commands: root.commands;
-    }
-}
-
-component Section inherits Rectangle {
-    border-radius: Theme.radius-large;
-    background: Theme.surface-container-low;
-}
-
 /// The download's latest log records, folded until opened, with a way to its whole log.
 component LogCard inherits Section {
     height: log-body.preferred-height;
@@ -281,45 +258,6 @@ component LogCard inherits Section {
             }
         }
     }
-}
-
-component InfoRow inherits VerticalLayout {
-    in property <string> label;
-    in property <string> value;
-    in property <bool> mono;
-    in property <bool> copyable;
-    callback copy();
-    padding-left: 16px;
-    padding-right: 16px;
-    padding-top: 6px;
-    spacing: 2px;
-    HorizontalLayout {
-        alignment: start;
-        Text { text: root.label; color: Theme.on-surface-variant; font-size: Type.label-medium; font-weight: Type.medium; }
-    }
-    ContextMenuArea {
-        height: value-text.preferred-height;
-        enabled: root.copyable;
-        Menu {
-            MenuItem {
-                title: @tr("Copy");
-                activated => { root.copy(); }
-            }
-        }
-        // Read-only text the mouse can select and Ctrl+C copies.
-        value-text := TextInput {
-            width: parent.width;
-            text: root.value;
-            read-only: true;
-            single-line: false;
-            wrap: char-wrap;
-            color: Theme.on-surface;
-            selection-background-color: Theme.primary.with-alpha(0.35);
-            font-size: root.mono ? Type.body-small : Type.body-medium;
-            font-family: root.mono ? Type.mono : "";
-        }
-    }
-    Divider { background: Theme.outline-variant.with-alpha(0.4); }
 }
 
 component PartLine inherits VerticalLayout {
@@ -759,6 +697,7 @@ export component DetailPane inherits Rectangle {
     background: Theme.surface;
     /// The secondary actions show only their icons in a narrow pane.
     property <bool> slim: root.width < 720px;
+    property <bool> general: !TorrentDetailState.torrent || TorrentDetailState.tab == 0;
     VerticalLayout {
         HorizontalLayout {
             height: 64px;
@@ -838,11 +777,11 @@ export component DetailPane inherits Rectangle {
                         if !DetailState.completed && DetailState.can-pause: ActionButton { kind: ButtonKind.filled; icon: DetailState.recording ? Icons.stop : Icons.pause; text: DetailState.recording ? @tr("Stop recording") : @tr("Pause"); action: "pause"; }
                         if !DetailState.completed && !DetailState.can-pause: ActionButton { kind: ButtonKind.filled; icon: Icons.play-arrow; text: @tr("Resume"); action: "resume"; }
                         if !DetailState.file-missing: ActionButton { slim: root.slim; icon: Icons.refresh; text: @tr("Restart"); action: "restart"; }
-                        if !DetailState.completed: ActionButton { slim: root.slim; icon: Icons.link; text: @tr("Refresh link"); action: "refresh"; }
+                        if !DetailState.completed && !TorrentDetailState.torrent: ActionButton { slim: root.slim; icon: Icons.link; text: @tr("Refresh link"); action: "refresh"; }
                         if !DetailState.completed && (DetailState.status == 9 || DetailState.error-kind >= 0): ActionButton { slim: root.slim; icon: Icons.wifi-o; text: @tr("Check connection"); action: "diagnose"; }
-                        if DetailState.completed && !DetailState.file-missing: ActionButton { slim: root.slim; icon: Icons.verified-user-o; text: @tr("Verify checksum"); action: "checksum"; }
+                        if DetailState.completed && !DetailState.file-missing && !TorrentDetailState.torrent: ActionButton { slim: root.slim; icon: Icons.verified-user-o; text: @tr("Verify checksum"); action: "checksum"; }
                     }
-                    if DetailState.is-stream || !DetailState.completed: HorizontalLayout {
+                    if !TorrentDetailState.torrent && (DetailState.is-stream || !DetailState.completed): HorizontalLayout {
                         spacing: 8px;
                         alignment: start;
                         if DetailState.is-stream: ActionButton {
@@ -853,13 +792,15 @@ export component DetailPane inherits Rectangle {
                             action: "stream";
                         }
                         if DetailState.is-stream: ActionButton { slim: root.slim; icon: Icons.dns-o; text: @tr("Mirror details"); action: "sources"; }
-                        if !DetailState.completed: ActionButton { slim: root.slim; icon: Icons.speed-o; text: @tr("Speed & connections"); action: "limits"; }
-                        if !DetailState.completed && !DetailState.is-stream: ActionButton { slim: root.slim; icon: Icons.dns-o; text: @tr("Sources"); action: "mirrors"; }
+                        if !DetailState.completed && !TorrentDetailState.torrent: ActionButton { slim: root.slim; icon: Icons.speed-o; text: @tr("Speed & connections"); action: "limits"; }
+                        if !DetailState.completed && !DetailState.is-stream && !TorrentDetailState.torrent: ActionButton { slim: root.slim; icon: Icons.dns-o; text: @tr("Sources"); action: "mirrors"; }
                     }
                 }
                 if DetailState.has-parts: PartsCard { }
                 if DetailState.error-kind >= 0 || DetailState.retrying: ErrorCard { }
-                if TorrentDetailState.torrent: Section {
+                if TorrentDetailState.torrent: TorrentTabs { slim: root.width < 640px; }
+                if TorrentDetailState.torrent && TorrentDetailState.tab != 0: TorrentTab { }
+                if TorrentDetailState.torrent && root.general: Section {
                     height: general.preferred-height;
                     general := VerticalLayout {
                         padding-top: 8px;
@@ -874,7 +815,7 @@ export component DetailPane inherits Rectangle {
                         InfoRow { label: @tr("Magnet link"); value: TorrentDetailState.magnet; mono: true; copyable: true; copy => { DetailState.copy(TorrentDetailState.magnet); } }
                     }
                 }
-                Section {
+                if root.general: Section {
                     height: info.preferred-height;
                     info := VerticalLayout {
                         padding-top: 8px;
@@ -916,7 +857,7 @@ export component DetailPane inherits Rectangle {
                         }
                     }
                 }
-                if DetailState.log-rows.length > 0: LogCard { }
+                if root.general && DetailState.log-rows.length > 0: LogCard { }
             }
         }
     }

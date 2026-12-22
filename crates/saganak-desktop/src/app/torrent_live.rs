@@ -31,6 +31,7 @@ impl Presenter {
             });
         }
         if !super::desktop::visible() {
+            self.leave_torrent_tab();
             self.paint_status_line();
             return;
         }

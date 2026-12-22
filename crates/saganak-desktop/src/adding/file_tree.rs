@@ -58,6 +58,8 @@ pub struct Tree {
     nodes: Vec<Node>,
     /// Each file's path, by its index in the torrent; padding files have none.
     paths: Vec<Option<RelPath>>,
+    /// Each file's size, likewise.
+    sizes: Vec<u64>,
     counts: RefCell<Counts>,
     shown: RefCell<Option<(Query, Vec<u32>)>>,
 }
@@ -155,6 +157,7 @@ impl Tree {
         Self {
             nodes,
             paths,
+            sizes: files.iter().map(|f| f.size).collect(),
             counts: RefCell::default(),
             shown: RefCell::new(None),
         }
@@ -174,7 +177,7 @@ impl Tree {
         node as usize..self.nodes.get(node as usize).map_or(node as usize, |n| n.end as usize)
     }
 
-    fn files_under(&self, node: u32) -> impl Iterator<Item = usize> + '_ {
+    pub fn files_under(&self, node: u32) -> impl Iterator<Item = usize> + '_ {
         self.nodes[self.subtree(node)]
             .iter()
             .filter_map(|n| n.file.map(|f| f as usize))
@@ -341,6 +344,38 @@ impl Tree {
             .filter(|&i| keep[i])
             .map(|i| u32::try_from(i).unwrap_or(u32::MAX))
             .collect()
+    }
+
+    pub fn shown(&self, filter: &Query) -> Vec<u32> {
+        self.shown_nodes(filter).to_vec()
+    }
+
+    /// The file a node stands for; a folder has none.
+    pub fn file_of(&self, node: u32) -> Option<u32> {
+        self.nodes.get(node as usize)?.file
+    }
+
+    pub fn sum_under(&self, node: u32, per_file: &[u64]) -> u64 {
+        self.files_under(node).filter_map(|f| per_file.get(f)).sum()
+    }
+
+    pub fn size_of_file(&self, file: usize) -> Option<u64> {
+        self.sizes.get(file).copied()
+    }
+
+    /// The priorities were changed from outside.
+    pub fn priorities_changed(&self, prio: &[FilePriority]) {
+        self.recount(prio);
+    }
+
+    pub fn is_open(&self, node: u32) -> bool {
+        self.nodes
+            .get(node as usize)
+            .is_some_and(|n| n.file.is_none() && n.expanded)
+    }
+
+    pub fn parent_of(&self, node: u32) -> Option<u32> {
+        self.nodes.get(node as usize)?.parent
     }
 
     /// The rows in `range` of the shown list, and how many rows there are in all.

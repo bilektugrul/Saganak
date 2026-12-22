@@ -1,6 +1,5 @@
 //! The add form's torrent mode: a .torrent file or link, a magnet or a bare hash, its file tree and its options.
 
-use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -14,10 +13,10 @@ use saganak_domain::torrent::names::{NameRules, check_component};
 use saganak_domain::torrent::{ContentLayout, FilePriority, StopCondition, TorrentOrigin, TorrentSpec, layout};
 use saganak_service::torrent::{AddTorrent, Existing, TorrentAddError, TorrentPreview, TorrentSource};
 use saganak_torrent::lookup::{HINT_AFTER, HintFacts, LookupHint, LookupProgress, lookup_hint};
-use slint::{ComponentHandle, Model, ModelNotify, ModelRc, ModelTracker, SharedString, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use super::AddView;
-use super::file_tree::{Check, Row, Tree};
+use super::file_rows::{Files, PRIORITIES};
 use super::shorten::{self, Shorter};
 use super::waiting::Same;
 use crate::app::later;
@@ -28,13 +27,6 @@ const LAYOUTS: [ContentLayout; 3] = [
     ContentLayout::Subfolder,
     ContentLayout::NoSubfolder,
 ];
-const PRIORITIES: [FilePriority; 4] = [
-    FilePriority::Skip,
-    FilePriority::Normal,
-    FilePriority::High,
-    FilePriority::Maximum,
-];
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Detected {
     Magnet(String),
@@ -68,64 +60,6 @@ pub fn source_of(text: &str) -> Option<Detected> {
         return Some(Detected::Path(PathBuf::from(t.strip_prefix("file:///").unwrap_or(t))));
     }
     None
-}
-
-/// The file tree as rows for the list; only the rows on screen are made.
-struct Files {
-    tree: RefCell<Tree>,
-    prio: RefCell<Vec<FilePriority>>,
-    filter: RefCell<Query>,
-    decimal: char,
-    notify: ModelNotify,
-}
-
-impl Files {
-    fn ui(&self, r: Row) -> TorrentFileRow {
-        TorrentFileRow {
-            node: i32::try_from(r.node).unwrap_or(-1),
-            depth: i32::from(r.depth),
-            name: r.name.into(),
-            size: format::bytes(r.size, self.decimal).into(),
-            folder: r.folder,
-            expanded: r.expanded,
-            check: match r.check {
-                Check::Off => 0,
-                Check::On => 1,
-                Check::Mixed => 2,
-            },
-            priority: r
-                .priority
-                .and_then(|p| PRIORITIES.iter().position(|x| *x == p))
-                .map_or(-1, |i| i32::try_from(i).unwrap_or(-1)),
-        }
-    }
-
-    fn changed(&self) {
-        self.notify.reset();
-    }
-}
-
-impl Model for Files {
-    type Data = TorrentFileRow;
-
-    fn row_count(&self) -> usize {
-        self.tree
-            .borrow()
-            .visible(&self.filter.borrow(), &self.prio.borrow(), 0..0)
-            .0
-    }
-
-    fn row_data(&self, row: usize) -> Option<TorrentFileRow> {
-        let (_, rows) = self
-            .tree
-            .borrow()
-            .visible(&self.filter.borrow(), &self.prio.borrow(), row..row + 1);
-        rows.into_iter().next().map(|r| self.ui(r))
-    }
-
-    fn model_tracker(&self) -> &dyn ModelTracker {
-        &self.notify
-    }
 }
 
 pub struct TorrentAdd {
@@ -391,13 +325,11 @@ impl AddView {
         let Some(w) = self.window.upgrade() else { return };
         let texts = self.texts();
         let meta = Arc::clone(&preview.meta);
-        let files = Rc::new(Files {
-            tree: RefCell::new(Tree::build(&meta.files)),
-            prio: RefCell::new(vec![FilePriority::Normal; meta.files.len()]),
-            filter: RefCell::new(Query::default()),
+        let files = Rc::new(Files::new(
+            &meta.files,
+            vec![FilePriority::Normal; meta.files.len()],
             decimal,
-            notify: ModelNotify::default(),
-        });
+        ));
         let st = w.global::<TorrentAddState>();
         st.set_name(meta.name.as_str().into());
         let count = meta.files.iter().filter(|f| !f.padding).count();

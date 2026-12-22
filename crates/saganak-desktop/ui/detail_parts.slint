@@ -1,0 +1,65 @@
+import { Theme, Type } from "theme.slint";
+import { Divider } from "components.slint";
+
+export component SpeedGraph inherits Rectangle {
+    in property <string> commands;
+    in property <int> points;
+    height: 80px;
+    border-radius: Theme.radius-small;
+    background: Theme.surface-container;
+    clip: true;
+    if root.points > 1: Path {
+        width: parent.width;
+        height: parent.height;
+        stroke: Theme.primary;
+        stroke-width: 2px;
+        fill: Theme.primary.with-alpha(0.16);
+        viewbox-width: root.points - 1;
+        viewbox-height: 1.05;
+        commands: root.commands;
+    }
+}
+
+export component Section inherits Rectangle {
+    border-radius: Theme.radius-large;
+    background: Theme.surface-container-low;
+}
+
+export component InfoRow inherits VerticalLayout {
+    in property <string> label;
+    in property <string> value;
+    in property <bool> mono;
+    in property <bool> copyable;
+    callback copy();
+    padding-left: 16px;
+    padding-right: 16px;
+    padding-top: 6px;
+    spacing: 2px;
+    HorizontalLayout {
+        alignment: start;
+        Text { text: root.label; color: Theme.on-surface-variant; font-size: Type.label-medium; font-weight: Type.medium; }
+    }
+    ContextMenuArea {
+        height: value-text.preferred-height;
+        enabled: root.copyable;
+        Menu {
+            MenuItem {
+                title: @tr("Copy");
+                activated => { root.copy(); }
+            }
+        }
+        // Read-only text the mouse can select and Ctrl+C copies.
+        value-text := TextInput {
+            width: parent.width;
+            text: root.value;
+            read-only: true;
+            single-line: false;
+            wrap: char-wrap;
+            color: Theme.on-surface;
+            selection-background-color: Theme.primary.with-alpha(0.35);
+            font-size: root.mono ? Type.body-small : Type.body-medium;
+            font-family: root.mono ? Type.mono : "";
+        }
+    }
+    Divider { background: Theme.outline-variant.with-alpha(0.4); }
+}

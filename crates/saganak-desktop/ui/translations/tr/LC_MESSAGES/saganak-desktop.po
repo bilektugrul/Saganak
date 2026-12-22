@@ -4750,3 +4750,43 @@ msgstr "Yanıtımı hatırla"
 msgctxt "ShareAskDialog"
 msgid "Decide later"
 msgstr "Sonra karar ver"
+
+msgctxt "TorrentTabs"
+msgid "General"
+msgstr "Genel"
+
+msgctxt "TorrentTabs"
+msgid "Files"
+msgstr "Dosyalar"
+
+msgctxt "FilesTab"
+msgid "Search files"
+msgstr "Dosyalarda ara"
+
+msgctxt "FilesTab"
+msgid "The file list isn't known yet."
+msgstr "Dosya listesi henüz bilinmiyor."
+
+msgctxt "FilesTab"
+msgid "Open"
+msgstr "Aç"
+
+msgctxt "FilesTab"
+msgid "Show in folder"
+msgstr "Klasörde göster"
+
+msgctxt "FilesTab"
+msgid "Maximum priority"
+msgstr "En yüksek öncelik"
+
+msgctxt "FilesTab"
+msgid "High priority"
+msgstr "Yüksek öncelik"
+
+msgctxt "FilesTab"
+msgid "Normal priority"
+msgstr "Normal öncelik"
+
+msgctxt "FilesTab"
+msgid "Don't download"
+msgstr "İndirilmesin"

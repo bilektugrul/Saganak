@@ -1,0 +1,58 @@
+//! The tabs of a torrent's details: what is open, and keeping its figures coming only while it is.
+
+use saganak_domain::download::{Download, DownloadId};
+use saganak_service::torrent::{DetailTab, TorrentSubscription};
+use slint::ComponentHandle;
+
+use super::Presenter;
+use super::torrent_files::FilesTab;
+use crate::TorrentDetailState;
+
+pub const FILES: i32 = 1;
+
+#[derive(Default)]
+pub struct Tabs {
+    /// The torrent and tab on screen.
+    open: Option<(DownloadId, i32)>,
+    _watching: Option<TorrentSubscription>,
+    pub files: Option<FilesTab>,
+}
+
+impl Presenter {
+    /// Fills the open tab, setting it up first when the torrent or the tab changed.
+    pub(super) fn show_torrent_tab(&self, d: &Download) {
+        let Some(w) = self.window() else { return };
+        let tab = w.global::<TorrentDetailState>().get_tab();
+        let now = Some((d.id, tab));
+        if self.tabs.borrow().open != now {
+            let watched = match tab {
+                FILES => Some(DetailTab::Files),
+                _ => None,
+            };
+            let _runtime = self.rt.enter();
+            let watching = watched.and_then(|t| self.service.subscribe_torrent(d.id, t));
+            *self.tabs.borrow_mut() = Tabs {
+                open: now,
+                _watching: watching,
+                ..Tabs::default()
+            };
+            if tab == FILES {
+                self.load_torrent_files(&w, d);
+            }
+        }
+        if tab == FILES {
+            self.update_torrent_files(&w, d);
+        }
+    }
+
+    /// Nothing asks for the figures any more, as when the window is hidden or another download is chosen.
+    pub(super) fn leave_torrent_tab(&self) {
+        if self.tabs.borrow().open.is_some() {
+            self.tabs.take();
+        }
+    }
+
+    pub(super) fn torrent_tab_picked(&self) {
+        self.show_detail();
+    }
+}

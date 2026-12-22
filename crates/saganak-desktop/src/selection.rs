@@ -4,11 +4,21 @@
 use saganak_domain::download::DownloadId;
 use std::collections::BTreeSet;
 
-#[derive(Default, Clone, PartialEq, Eq, Debug)]
-pub struct Selection {
-    pub selected: BTreeSet<DownloadId>,
-    pub anchor: Option<DownloadId>,
-    pub focus: Option<DownloadId>,
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Selection<T = DownloadId> {
+    pub selected: BTreeSet<T>,
+    pub anchor: Option<T>,
+    pub focus: Option<T>,
+}
+
+impl<T> Default for Selection<T> {
+    fn default() -> Self {
+        Self {
+            selected: BTreeSet::new(),
+            anchor: None,
+            focus: None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -44,12 +54,12 @@ impl Pick {
     }
 }
 
-fn at(order: &[DownloadId], id: Option<DownloadId>) -> Option<usize> {
+fn at<T: Copy + PartialEq>(order: &[T], id: Option<T>) -> Option<usize> {
     id.and_then(|id| order.iter().position(|&o| o == id))
 }
 
-impl Selection {
-    pub fn pick(&mut self, order: &[DownloadId], id: DownloadId, pick: Pick) {
+impl<T: Copy + Ord> Selection<T> {
+    pub fn pick(&mut self, order: &[T], id: T, pick: Pick) {
         self.focus = Some(id);
         let range = matches!(pick, Pick::Range | Pick::AddRange);
         if range && let (Some(from), Some(to)) = (at(order, self.anchor), at(order, Some(id))) {
@@ -77,7 +87,7 @@ impl Selection {
     }
 
     /// Moves the focus with a key; Shift (`extend`) takes the range, Ctrl (`keep`) moves only the focus.
-    pub fn step(&mut self, order: &[DownloadId], to: Move, extend: bool, keep: bool) -> Option<DownloadId> {
+    pub fn step(&mut self, order: &[T], to: Move, extend: bool, keep: bool) -> Option<T> {
         let last = order.len().checked_sub(1)?;
         let target = match at(order, self.focus) {
             None => match to {
@@ -112,7 +122,7 @@ impl Selection {
         }
     }
 
-    pub fn all(&mut self, order: &[DownloadId]) {
+    pub fn all(&mut self, order: &[T]) {
         self.selected.extend(order);
         if self.focus.is_none() {
             self.focus = order.first().copied();
@@ -125,7 +135,7 @@ impl Selection {
     }
 
     /// Keeps only what is still shown: a focus that went moves to the row now in its place.
-    pub fn prune(&mut self, old: &[DownloadId], new: &[DownloadId]) {
+    pub fn prune(&mut self, old: &[T], new: &[T]) {
         self.selected.retain(|id| new.contains(id));
         if self.focus.is_some() && at(new, self.focus).is_none() {
             let place = at(old, self.focus).unwrap_or(0);
@@ -137,11 +147,11 @@ impl Selection {
     }
 
     /// The chosen downloads in shown order.
-    pub fn targets(&self, order: &[DownloadId]) -> Vec<DownloadId> {
+    pub fn targets(&self, order: &[T]) -> Vec<T> {
         order.iter().copied().filter(|id| self.selected.contains(id)).collect()
     }
 
-    pub fn single(&self) -> Option<DownloadId> {
+    pub fn single(&self) -> Option<T> {
         (self.selected.len() == 1).then(|| *self.selected.iter().next().expect("one is chosen"))
     }
 }
@@ -172,7 +182,7 @@ mod tests {
     #[test]
     fn clicks_with_ctrl_and_shift() {
         let o = order(&[5, 1, 4, 2, 3]);
-        let mut s = Selection::default();
+        let mut s = Selection::<DownloadId>::default();
         s.pick(&o, DownloadId(1), Pick::Only);
         s.pick(&o, DownloadId(2), Pick::Range);
         assert_eq!(chosen(&s), [1, 2, 4]);
@@ -203,7 +213,7 @@ mod tests {
     #[test]
     fn keys_move_the_focus_and_extend() {
         let o = order(&[1, 2, 3, 4, 5, 6]);
-        let mut s = Selection::default();
+        let mut s = Selection::<DownloadId>::default();
         assert_eq!(s.step(&o, Move::Down, false, false), Some(DownloadId(1)));
         s.step(&o, Move::Down, false, false);
         s.step(&o, Move::Down, true, false);
@@ -218,12 +228,15 @@ mod tests {
         assert_eq!(chosen(&s), [4, 5, 6]);
         s.step(&o, Move::Home, false, false);
         assert_eq!(chosen(&s), [1]);
-        assert_eq!(Selection::default().step(&[], Move::End, false, false), None);
+        assert_eq!(
+            Selection::<DownloadId>::default().step(&[], Move::End, false, false),
+            None
+        );
     }
 
     #[test]
     fn prune_moves_the_focus_to_the_row_in_its_place() {
-        let mut s = Selection::default();
+        let mut s = Selection::<DownloadId>::default();
         let old = order(&[1, 2, 3, 4]);
         s.pick(&old, DownloadId(2), Pick::Only);
         s.pick(&old, DownloadId(3), Pick::Toggle);
@@ -253,7 +266,7 @@ mod tests {
     #[test]
     fn targets_follow_the_shown_order() {
         let o = order(&[3, 1, 2]);
-        let mut s = Selection::default();
+        let mut s = Selection::<DownloadId>::default();
         s.all(&o);
         assert_eq!(s.targets(&o), o);
         assert_eq!((s.focus, s.single()), (Some(DownloadId(3)), None));

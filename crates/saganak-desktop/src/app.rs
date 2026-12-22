@@ -41,8 +41,12 @@ pub mod streams;
 #[cfg(feature = "torrent")]
 mod torrent_asks;
 #[cfg(feature = "torrent")]
+mod torrent_files;
+#[cfg(feature = "torrent")]
 mod torrent_live;
 pub mod torrent_settings;
+#[cfg(feature = "torrent")]
+mod torrent_tabs;
 mod undo;
 pub mod update;
 pub mod ytdlp_page;
@@ -101,6 +105,8 @@ pub struct Presenter {
     rows: Rc<VecModel<DownloadRow>>,
     settings: RefCell<Settings>,
     adding: AddView,
+    #[cfg(feature = "torrent")]
+    tabs: RefCell<torrent_tabs::Tabs>,
 }
 
 fn list_row_with(d: &Download, s: &ListState, live: Option<&LiveStats>, f: &Formats<'_>) -> DownloadRow {
@@ -125,6 +131,12 @@ fn color(c: Rgb) -> slint::Color {
 
 fn id_of(i: i32) -> DownloadId {
     DownloadId(i64::from(i))
+}
+
+/// A tree node or row as the interface counts them.
+#[cfg(feature = "torrent")]
+fn int(n: u32) -> i32 {
+    i32::try_from(n).unwrap_or(-1)
 }
 
 fn ui_id(id: DownloadId) -> i32 {
@@ -278,6 +290,8 @@ impl Presenter {
             rows,
             settings: RefCell::new(settings),
             adding: AddView::new(window, service_for_add, rt_for_add, default_dir, language),
+            #[cfg(feature = "torrent")]
+            tabs: RefCell::default(),
         });
         PRESENTER.with(|cell| *cell.borrow_mut() = Some(Rc::clone(&p)));
         p.connect(window);
@@ -1224,6 +1238,8 @@ impl Presenter {
         Self::connect_add(&w.global::<AddState>(), on);
         #[cfg(feature = "torrent")]
         Self::connect_torrents(w, on);
+        #[cfg(feature = "torrent")]
+        Self::connect_torrent_tabs(w, on);
         bind!(w.global::<crate::DiagnoseState>(), on, on_again, |p| p.run_diagnose());
         let ext = w.global::<crate::ExtensionState>();
         bind!(ext, on, on_act, |p, i: i32| p.extension_act(i));
@@ -1235,6 +1251,23 @@ impl Presenter {
         bind!(ext, on, on_open_folder, |_p| Presenter::extension_open_folder());
         Self::connect_detail(w, &w.global::<DetailState>(), on);
         Self::connect_settings_tools(&w.global::<crate::SettingsState>(), on);
+    }
+
+    #[cfg(feature = "torrent")]
+    fn connect_torrent_tabs(w: &AppWindow, on: &On) {
+        let t = w.global::<crate::TorrentDetailState>();
+        bind!(t, on, on_tab_picked, |p, _i: i32| p.torrent_tab_picked());
+        bind!(t, on, on_file_search_edited, |p| p.torrent_files_search());
+        bind!(t, on, on_file_toggle, |p, n: i32, v: bool| p.torrent_file_toggle(n, v));
+        bind!(t, on, on_file_expand, |p, n: i32, v: bool| p.torrent_file_expand(n, v));
+        bind!(t, on, on_file_clicked, |p, n: i32, c: bool, s: bool| p
+            .torrent_file_clicked(n, c, s));
+        bind!(t, on, on_file_menu, |p, n: i32| p.torrent_file_menu(n));
+        bind!(t, on, on_file_activated, |p, n: i32| p.torrent_file_activated(n));
+        bind!(t, on, on_file_priority, |p, v: i32| p.torrent_file_priority(v));
+        bind!(t, on, on_file_action, |p, a: SharedString| p.torrent_file_action(&a));
+        bind!(t, on, on_file_key, |p, k: i32, c: bool, s: bool| p
+            .torrent_file_key(k, c, s));
     }
 
     #[cfg(feature = "torrent")]
