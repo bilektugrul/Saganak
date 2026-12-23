@@ -17,6 +17,8 @@ jobs:
       - name: Install the Rust toolchain
         run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
       - name: Install build tools
         run: |
           sudo apt-get update
@@ -26,6 +28,10 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Clippy without torrents
         run: cargo clippy -p saganak-service -p saganak-desktop -p saganak-ffi --no-default-features --all-targets -- -D warnings
+      - name: Extension tests
+        run: |
+          node browser/shared/test/group.test.js
+          node browser/shared/test/magnet.test.js
 
   test:
     strategy:
@@ -38,11 +44,13 @@ jobs:
       - name: Install the Rust toolchain
         run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
       - name: Install build tools
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y $LINUX_DEPS
+          sudo apt-get install -y $LINUX_DEPS ffmpeg
       - name: Point bindgen at LLVM
         if: runner.os == 'Windows'
         shell: bash
@@ -60,6 +68,8 @@ jobs:
           rustup toolchain install
           cargo install cargo-ndk --locked
       - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
       - name: Install build tools
         run: |
           sudo apt-get update
@@ -97,6 +107,8 @@ jobs:
       - name: Install the Rust toolchain
         run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
       - name: Install build tools
         if: runner.os == 'Linux'
         run: |
