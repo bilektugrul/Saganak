@@ -1486,8 +1486,9 @@ impl Shared {
                     st.revive_if_none(index);
                     None
                 } else if slot.strikes >= SOURCE_STRIKES || slot.breaks >= SOURCE_BREAKS {
-                    if refused && st.hosts[host_index].receiving == 0 {
-                        // It keeps refusing with nothing else open, so this never was a connection limit.
+                    if refused && (st.hosts[host_index].receiving == 0 || st.sources[index].delivered == 0) {
+                        // It keeps refusing with nothing else open, or never served at all, so this wasn't a
+                        // connection limit.
                         st.hosts[host_index].forget_limit();
                     }
                     let Some(rest) = st.set_aside(index) else {
