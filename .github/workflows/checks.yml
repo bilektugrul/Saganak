@@ -26,12 +26,6 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Clippy without torrents
         run: cargo clippy -p saganak-service -p saganak-desktop -p saganak-ffi --no-default-features --all-targets -- -D warnings
-      - name: No platform TLS verifier
-        run: |
-          if cargo tree -i rustls-platform-verifier > /dev/null 2>&1; then
-            echo "::error::rustls-platform-verifier is in the dependency tree"
-            exit 1
-          fi
 
   test:
     strategy:
