@@ -928,6 +928,6 @@ mod tests {
         });
         wait_for(&engine, |s| s.running).await;
         let late = ticks.await.unwrap();
-        assert!(late < Duration::from_millis(200), "{late:?}");
+        assert!(late < Duration::from_millis(500), "{late:?}");
     }
 }

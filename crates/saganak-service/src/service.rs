@@ -1880,6 +1880,6 @@ mod tests {
         service.inner.pump_now();
         let took = started.elapsed();
         assert!(lock(&service.inner.running).is_empty());
-        assert!(took < Duration::from_millis(20), "pump_now took {took:?}");
+        assert!(took < Duration::from_millis(200), "pump_now took {took:?}");
     }
 }

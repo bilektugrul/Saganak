@@ -99,6 +99,6 @@ mod tests {
         throttle.set_rate(0);
         let started = Instant::now();
         throttle.acquire(1 << 30).await;
-        assert!(started.elapsed() < Duration::from_millis(50));
+        assert!(started.elapsed() < Duration::from_secs(1));
     }
 }

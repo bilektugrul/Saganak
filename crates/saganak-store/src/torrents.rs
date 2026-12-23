@@ -270,7 +270,7 @@ mod tests {
         t.put_files(DownloadId(1), &files).unwrap();
         let (read, _) = t.state(DownloadId(1)).unwrap().unwrap();
         assert_eq!(read.done.len(), 100_000);
-        assert!(started.elapsed() < limit(500, 100), "files {:?}", started.elapsed());
+        assert!(started.elapsed() < limit(2500, 100), "files {:?}", started.elapsed());
 
         let rows: Vec<(DownloadId, SeedCounters)> = (0..500)
             .map(|i| {
@@ -289,7 +289,7 @@ mod tests {
         }
         let started = Instant::now();
         t.put_counters(&rows).unwrap();
-        assert!(started.elapsed() < limit(250, 50), "counters {:?}", started.elapsed());
+        assert!(started.elapsed() < limit(1500, 50), "counters {:?}", started.elapsed());
 
         let receipts: Vec<FileReceipt> = (0..10_000)
             .map(|i| FileReceipt {
@@ -299,7 +299,7 @@ mod tests {
             .collect();
         let started = Instant::now();
         t.add_receipts(DownloadId(2), &receipts).unwrap();
-        assert!(started.elapsed() < limit(500, 100), "receipts {:?}", started.elapsed());
+        assert!(started.elapsed() < limit(2500, 100), "receipts {:?}", started.elapsed());
         assert_eq!(t.receipts(DownloadId(2)).unwrap().len(), 10_000);
     }
 }

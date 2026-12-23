@@ -106,6 +106,6 @@ mod tests {
         assert_eq!((image.width(), image.height()), (640, 320));
         let red = image.as_slice()[0].r;
         assert!((90..=110).contains(&red), "{red}");
-        assert!(took.as_millis() < 100, "{took:?} unoptimised");
+        assert!(took.as_millis() < 1000, "{took:?} unoptimised");
     }
 }

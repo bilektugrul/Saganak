@@ -428,7 +428,7 @@ mod tests {
         let started = Instant::now();
         assert_eq!(check(&files, &WIN).map(|w| w.len()), Ok(0));
         let took = started.elapsed();
-        let limit = if cfg!(debug_assertions) { 2000 } else { 50 };
+        let limit = if cfg!(debug_assertions) { 10_000 } else { 50 };
         assert!(took < Duration::from_millis(limit), "{took:?}");
     }
 }

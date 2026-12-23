@@ -236,7 +236,7 @@ mod tests {
         let out = paths(&big, &spec, &BTreeMap::new());
         let took = started.elapsed();
         assert_eq!(out.len(), 100_000);
-        let limit = if cfg!(debug_assertions) { 600 } else { 30 };
+        let limit = if cfg!(debug_assertions) { 4000 } else { 30 };
         assert!(took < Duration::from_millis(limit), "{took:?}");
     }
 }

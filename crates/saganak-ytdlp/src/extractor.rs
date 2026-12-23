@@ -474,12 +474,14 @@ mod tests {
         let (a, b) = (dir.join("a.txt"), dir.join("b.txt"));
         std::fs::write(&a, first).unwrap();
         std::fs::write(&b, rest).unwrap();
+        let secs = if rest.is_empty() { 0 } else { 3 };
         let (path, script) = if cfg!(windows) {
             (
                 dir.join("yt-dlp.cmd"),
                 format!(
-                    "@echo off\r\ntype \"{}\"\r\nping -n 2 127.0.0.1 >NUL\r\ntype \"{}\"\r\necho ERROR: broke 1>&2\r\nexit /b {code}\r\n",
+                    "@echo off\r\ntype \"{}\"\r\nping -n {} 127.0.0.1 >NUL\r\ntype \"{}\"\r\necho ERROR: broke 1>&2\r\nexit /b {code}\r\n",
                     a.display(),
+                    secs + 1,
                     b.display()
                 ),
             )
@@ -487,7 +489,7 @@ mod tests {
             (
                 dir.join("yt-dlp.sh"),
                 format!(
-                    "#!/bin/sh\ncat '{}'\nsleep 1\ncat '{}'\necho 'ERROR: broke' >&2\nexit {code}\n",
+                    "#!/bin/sh\ncat '{}'\nsleep {secs}\ncat '{}'\necho 'ERROR: broke' >&2\nexit {code}\n",
                     a.display(),
                     b.display()
                 ),
@@ -531,7 +533,7 @@ mod tests {
         };
         assert_eq!((e.number, e.id.as_str()), (Some(1), "v1"));
         assert!(
-            started.elapsed() < Duration::from_millis(900),
+            started.elapsed() < Duration::from_millis(2500),
             "the first entries waited for the rest"
         );
         assert!(matches!(stream.next().await.unwrap(), Some(ListEvent::Entry(_))));

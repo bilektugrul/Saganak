@@ -469,6 +469,19 @@ async fn recovers_from_dropped_connections() {
     assert_eq!(sink.bytes(), data());
 }
 
+/// Runs the download until a checkpoint holds some of its bytes, then drops it.
+async fn run_until_saved(d: &SegmentedDownloader, saved: &Mutex<Vec<SegmentState>>) {
+    let some = async {
+        while saved.lock().unwrap().iter().all(|s| s.downloaded() == 0) {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    tokio::select! {
+        ended = d.run() => panic!("ended before a checkpoint: {ended:?}"),
+        waited = tokio::time::timeout(Duration::from_secs(20), some) => waited.unwrap(),
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn pauses_and_resumes_from_the_last_checkpoint() {
     let s = server(Config {
@@ -492,7 +505,7 @@ async fn pauses_and_resumes_from_the_last_checkpoint() {
         };
         let sink = Arc::new(FileSink::open(&path, p.content_length).unwrap());
         let d = SegmentedDownloader::new(client(), spec(&p, 4), &[], sink, options, hooks);
-        let _ = tokio::time::timeout(Duration::from_millis(400), d.run()).await;
+        run_until_saved(&d, &saved).await;
     }
     let saved = saved.lock().unwrap().clone();
     let partial: u64 = saved.iter().map(SegmentState::downloaded).sum();
@@ -578,7 +591,7 @@ async fn detects_a_file_changed_on_the_server() {
             options,
             hooks,
         );
-        let _ = tokio::time::timeout(Duration::from_millis(300), d.run()).await;
+        run_until_saved(&d, &saved).await;
     }
     s.set(|c| c.etag = Some("\"v2\"".into()));
     let saved = saved.lock().unwrap().clone();

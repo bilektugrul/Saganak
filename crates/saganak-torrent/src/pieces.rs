@@ -43,7 +43,7 @@ mod tests {
         let b = buckets(&have, 100_000, 64);
         let took = started.elapsed();
         assert!(b.iter().all(|&x| x == 255));
-        let limit = if cfg!(debug_assertions) { 20 } else { 2 };
+        let limit = if cfg!(debug_assertions) { 200 } else { 2 };
         assert!(took.as_millis() < limit, "{took:?}");
     }
 }

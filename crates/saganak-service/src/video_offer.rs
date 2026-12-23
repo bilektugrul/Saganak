@@ -217,8 +217,8 @@ mod tests {
         assert!(sound.label.starts_with("Yalnız ses · AAC 130 kbps"), "{}", sound.label);
         assert_eq!(sound.source.audio.len(), 0);
         assert_eq!(sound.ext, "m4a");
-        let labels: Vec<&str> = list.iter().map(|c| c.label.as_str()).collect();
-        assert_eq!(labels.len(), list.len());
+        let labels: std::collections::BTreeSet<&str> = list.iter().map(|c| c.label.as_str()).collect();
+        assert_eq!(labels.len(), list.len(), "every choice reads differently");
     }
 
     #[test]

@@ -305,17 +305,17 @@ mod tests {
                 "cmd",
                 vec![
                     "/C",
-                    "echo one & echo oops 1>&2 & ping -n 2 127.0.0.1 >NUL & echo two & exit 4",
+                    "echo one & echo oops 1>&2 & ping -n 4 127.0.0.1 >NUL & echo two & exit 4",
                 ],
             )
         } else {
-            ("sh", vec!["-c", "echo one; echo oops >&2; sleep 1; echo two; exit 4"])
+            ("sh", vec!["-c", "echo one; echo oops >&2; sleep 3; echo two; exit 4"])
         };
         let mut lines = spawn_lines(&which(shell), args, &[("X", "1")], Duration::from_secs(10)).unwrap();
         let started = std::time::Instant::now();
         assert_eq!(lines.next_line().await.unwrap().unwrap().trim(), "one");
         assert!(
-            started.elapsed() < Duration::from_millis(900),
+            started.elapsed() < Duration::from_millis(2500),
             "the first line waited for the rest"
         );
         assert_eq!(lines.next_line().await.unwrap().unwrap().trim(), "two");
