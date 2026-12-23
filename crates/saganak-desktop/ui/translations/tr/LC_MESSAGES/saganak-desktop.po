@@ -33,6 +33,10 @@ msgid "Version {}"
 msgstr "Sürüm {}"
 
 msgctxt "About"
+msgid "Development build {}"
+msgstr "Geliştirme sürümü {}"
+
+msgctxt "About"
 msgid "{} libraries and their licenses"
 msgstr "{} kitaplık ve lisansları"
 

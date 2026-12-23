@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# Builds the release macOS app for Apple silicon and Intel and packs it into target/Saganak-<version>.dmg.
+# Builds the optimised macOS app for Apple silicon and Intel and packs it into target/Saganak-<version>.dmg.
 # Needs rsvg-convert; run on macOS (the GitHub workflow does). The app is signed ad hoc only.
 # `macos.sh build <target>` builds one architecture into target/macos-bins/<target>; `macos.sh package` packs the
 # programs already there. With no argument it does both architectures and then packs them.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
-version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+number="$(SAGANAK_RELEASE=1 bash scripts/version.sh)"
+version="$(bash scripts/version.sh)"
+export SAGANAK_VERSION="$version"
+[ -n "${SAGANAK_RELEASE:-}" ] || version="dev-$version"
 out="target/macos"
 bins="target/macos-bins"
 
@@ -38,7 +41,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 for bin in saganak saganak-nmhost; do
     lipo -create -output "$app/Contents/MacOS/$bin" "$bins/aarch64-apple-darwin/$bin" "$bins/x86_64-apple-darwin/$bin"
 done
-sed "s/@VERSION@/$version/g" crates/saganak-desktop/packaging/Info.plist > "$app/Contents/Info.plist"
+sed "s/@VERSION@/$number/g" crates/saganak-desktop/packaging/Info.plist > "$app/Contents/Info.plist"
 icons="$out/saganak.iconset"
 mkdir -p "$icons"
 for size in 16 32 128 256 512; do

@@ -258,7 +258,7 @@ impl Presenter {
             search: PAGE.with_borrow(|p| p.search.clone()),
             ..LogFilter::default()
         };
-        let header = vec![format!("Sağanak {} · {}", env!("CARGO_PKG_VERSION"), os_name())];
+        let header = vec![format!("Sağanak {} · {}", crate::version::label(), os_name())];
         let name = format!("saganak-log-{}.txt", jiff::Zoned::now().strftime("%Y%m%d-%H%M%S"));
         let Some(target) = rfd::FileDialog::new()
             .set_file_name(&name)

@@ -3,6 +3,19 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+val releasedVersion = "0.7.0"
+
+fun git(vararg args: String) = runCatching {
+    providers.exec { commandLine("git", *args) }.standardOutput.asText.get().trim()
+}.getOrDefault("")
+
+/** The commit of a development build; empty for a release, which SAGANAK_RELEASE marks. */
+val commit = if (System.getenv("SAGANAK_RELEASE").isNullOrEmpty()) {
+    git("rev-parse", "--short", "HEAD").ifEmpty { "unknown" } + if (git("status", "--porcelain", "--untracked-files=no").isEmpty()) "" else "-dirty"
+} else {
+    ""
+}
+
 android {
     namespace = "dev.saganak"
     compileSdk = 37
@@ -12,7 +25,9 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 15
-        versionName = "0.7.0"
+        versionName = if (commit.isEmpty()) releasedVersion else "dev-$commit"
+        buildConfigField("String", "RELEASED_VERSION", "\"$releasedVersion\"")
+        buildConfigField("String", "COMMIT", "\"$commit\"")
         if (!providers.gradleProperty("saganak.release").isPresent) ndk { abiFilters += "arm64-v8a" }
     }
 

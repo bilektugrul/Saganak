@@ -7,9 +7,7 @@ use saganak_service::Release;
 use slint::{ComponentHandle, SharedString};
 
 use super::{Presenter, later};
-use crate::SettingsState;
-
-const VERSION: &str = env!("CARGO_PKG_VERSION");
+use crate::{SettingsState, version};
 
 thread_local! {
     static OFFER: RefCell<Option<Release>> = const { RefCell::new(None) };
@@ -20,11 +18,13 @@ impl Presenter {
     pub(super) fn check_update(self: &Rc<Self>, quiet: bool) {
         let service = self.service.clone();
         self.rt.spawn(async move {
-            let found = service.check_update(VERSION, crate::os::update::EXTENSION).await;
+            let found = service
+                .check_update(version::NUMBER, crate::os::update::EXTENSION)
+                .await;
             later(move |p| {
                 let status = match &found {
                     Ok(Some(r)) => p.texts.get("update_found", &[&r.version]),
-                    Ok(None) => p.texts.get("update_none", &[&VERSION]),
+                    Ok(None) => p.texts.get("update_none", &[&version::name()]),
                     Err(e) => p.texts.get("update_failed", &[&e.to_string()]),
                 };
                 if let Some(w) = p.window() {

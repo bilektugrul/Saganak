@@ -721,7 +721,7 @@ private fun GeneralSection(vm: MainViewModel, s: Settings) {
     }
     TextButton(onClick = {
         scope.launch {
-            updateStatus = vm.checkUpdate(platform.appVersion).fold(
+            updateStatus = vm.checkUpdate(platform.releasedVersion).fold(
                 onSuccess = { r -> if (r == null) getString(Res.string.update_none, platform.appVersion) else getString(Res.string.update_available, r.version) },
                 onFailure = { e -> getString(Res.string.update_failed, e.message ?: "") },
             )
@@ -2016,7 +2016,7 @@ private fun AboutSection() {
         Column(Modifier.padding(start = 16.dp)) {
             Text(stringResource(Res.string.app_name), style = MaterialTheme.typography.titleLarge)
             Text(
-                stringResource(Res.string.settings_version, platform.appVersion),
+                stringResource(if (platform.developmentBuild) Res.string.settings_version_development else Res.string.settings_version, platform.appVersion),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -2,11 +2,19 @@ name: Linux
 
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: Name the build after the version instead of the commit
+        type: boolean
+        default: false
   release:
     types: [published]
 
 permissions:
   contents: write
+
+env:
+  SAGANAK_RELEASE: ${{ (github.event_name == 'release' || inputs.release) && '1' || '' }}
 
 jobs:
   linux:

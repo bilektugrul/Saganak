@@ -452,7 +452,8 @@ pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location
 
 /// The window, tray and About values.
 fn fill_app(st: &SettingsState<'_>, s: &Settings) {
-    st.set_version(env!("CARGO_PKG_VERSION").into());
+    st.set_version(crate::version::name().into());
+    st.set_development(crate::version::is_development());
     st.set_platform(crate::platform::DesktopPlatform::NAME.into());
     st.set_close_to_tray(s.close_to_tray);
     st.set_prevent_sleep(s.prevent_sleep);

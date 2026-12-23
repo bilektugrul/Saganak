@@ -175,7 +175,7 @@ fun MainScreen(
     val deleteFailedText = stringResource(Res.string.delete_failed_toast)
     LaunchedEffect(Unit) {
         launch { vm.allDone.collect { if (it == "QUIT") platform.quitApp() } }
-        if (settings.checkUpdates) launch { vm.checkUpdate(platform.appVersion) }
+        if (settings.checkUpdates) launch { vm.checkUpdate(platform.releasedVersion) }
         vm.deleteFailures.collect {
             platform.toast(deleteFailedText)
             permissionsFor = PermissionsReason.DELETE

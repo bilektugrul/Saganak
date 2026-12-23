@@ -53,7 +53,9 @@ class AndroidPlatformUi(
     private val logger: Logger,
 ) : PlatformUi {
 
-    override val appVersion: String = BuildConfig.VERSION_NAME
+    override val developmentBuild: Boolean = BuildConfig.COMMIT.isNotEmpty()
+    override val appVersion: String = BuildConfig.COMMIT.ifEmpty { BuildConfig.RELEASED_VERSION }
+    override val releasedVersion: String = BuildConfig.RELEASED_VERSION
 
     override val updateDir: String
         get() = java.io.File(activity.cacheDir, "updates").apply { mkdirs() }.path

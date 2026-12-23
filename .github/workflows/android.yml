@@ -2,6 +2,11 @@ name: Android
 
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: Name the build after the version instead of the commit
+        type: boolean
+        default: false
   release:
     types: [published]
 
@@ -9,6 +14,7 @@ permissions:
   contents: write
 
 env:
+  SAGANAK_RELEASE: ${{ (github.event_name == 'release' || inputs.release) && '1' || '' }}
   NDK_VERSION: 25.2.9519653
 
 jobs:
@@ -59,7 +65,8 @@ jobs:
         run: bash ./gradlew :app:assembleRelease -Psaganak.release --console=plain
       - name: Name the APKs
         run: |
-          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          version=$(bash scripts/version.sh)
+          [ -n "$SAGANAK_RELEASE" ] || version="dev-$version"
           out=android/app/build/outputs/apk/release
           mkdir -p target/apk
           cp "$out/app-universal-release.apk" "target/apk/Saganak-$version.apk"

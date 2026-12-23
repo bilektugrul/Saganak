@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Builds the release Linux app and packs it into target/Saganak-<version>-x86_64.AppImage and a .tar.gz.
+# Builds the optimised Linux app and packs it into target/Saganak-<version>-x86_64.AppImage and a .tar.gz.
 # Needs rsvg-convert and network access for appimagetool; run on Linux (the GitHub workflow does).
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
-version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+version="$(bash scripts/version.sh)"
+export SAGANAK_VERSION="$version"
+[ -n "${SAGANAK_RELEASE:-}" ] || version="dev-$version"
 cargo build --release -p saganak-desktop -p saganak-nmhost
 pkg="crates/saganak-desktop/packaging"
 app="target/appimage/Saganak.AppDir"

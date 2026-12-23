@@ -16,7 +16,11 @@ class PermissionInfo(val title: StringResource, val description: StringResource,
 
 /** What the shared screens need from the operating system. */
 interface PlatformUi {
+    /** The version, or the commit of a development build. */
     val appVersion: String
+    val developmentBuild: Boolean
+    /** The last released version, which updates are compared with. */
+    val releasedVersion: String
     val dynamicColorAvailable: Boolean
     /** Whether the app language can be chosen separately from the system. */
     val languageSelectable: Boolean

@@ -177,6 +177,8 @@ export global SettingsState {
     in property <int> conflict;
     in property <bool> notify-each;
     in property <string> version;
+    // Built from a commit after the last release; `version` is that commit.
+    in property <bool> development;
     in property <bool> firefox-linked;
     in property <[LibraryItem]> libraries;
     in-out property <bool> showing-libraries;
@@ -2709,7 +2711,7 @@ component About inherits VerticalLayout {
         VerticalLayout {
             alignment: center;
             Text { text: "Sağanak"; color: Theme.on-surface; font-size: Type.title-large; }
-            Text { text: @tr("Version {}", SettingsState.version); color: Theme.on-surface-variant; font-size: Type.body-medium; }
+            Text { text: SettingsState.development ? @tr("Development build {}", SettingsState.version) : @tr("Version {}", SettingsState.version); color: Theme.on-surface-variant; font-size: Type.body-medium; }
         }
     }
     LinkRow {

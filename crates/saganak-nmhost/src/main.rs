@@ -146,7 +146,11 @@ fn main() {
     };
     note(&log, &format!("result: {}", reply.ok));
     let reply = Reply {
-        version: Some(env!("CARGO_PKG_VERSION").to_owned()),
+        version: Some(
+            option_env!("SAGANAK_VERSION")
+                .unwrap_or(env!("CARGO_PKG_VERSION"))
+                .to_owned(),
+        ),
         ..reply
     };
     if let Ok(json) = serde_json::to_string(&reply) {

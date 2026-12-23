@@ -32,6 +32,7 @@ mod theme;
 mod torrent_row;
 mod tray_menu;
 mod type_ahead;
+mod version;
 mod video_answer;
 mod window_state;
 
@@ -248,7 +249,7 @@ fn log_panics(data: &std::path::Path) {
     std::panic::set_hook(Box::new(move |info| {
         let text = format!(
             "Sağanak {} at {}\n{info}\n{}\n\n",
-            env!("CARGO_PKG_VERSION"),
+            version::label(),
             jiff::Zoned::now().strftime("%Y-%m-%d %H:%M:%S"),
             std::backtrace::Backtrace::force_capture()
         );

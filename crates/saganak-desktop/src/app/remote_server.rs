@@ -48,7 +48,7 @@ impl Presenter {
         let receiver = lan::Receiver {
             code: code.clone(),
             name: hostname(),
-            version: env!("CARGO_PKG_VERSION").to_owned(),
+            version: crate::version::name().to_owned(),
             on_message: Box::new(move |message| {
                 if let Some(reply) = saganak_service::remote::answer(&service, &message, &rt) {
                     return reply;

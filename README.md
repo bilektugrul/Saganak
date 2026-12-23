@@ -271,6 +271,10 @@ cargo fmt --all
 Packages: `scripts/msi.ps1` (Windows, needs WiX Toolset 3), `scripts/appimage.sh` (Linux) and `scripts/macos.sh`
 (macOS). Releases are built by the workflows in [.github/workflows](.github/workflows).
 
+Between releases every build is a **development build**: its files are named `Saganak-dev-<commit>` and the app shows
+the commit instead of a version. Only builds made with `SAGANAK_RELEASE=1` (the workflows' *release* option) carry the
+version, which changes when a release is made and not before.
+
 </details>
 
 <details>
