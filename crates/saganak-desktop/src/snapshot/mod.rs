@@ -782,7 +782,8 @@ fn check_offer_card(pixels: &[Rgb8Pixel], card: slint::Color) {
     let height = column(88 + 1000 - 12 - 16);
     assert!((49..=52).contains(&height), "a compact card's height, not {height} px");
     let top = pixels.iter().skip(1060).step_by(1500).position(same).unwrap();
-    let row = &pixels[(top + height / 2) * 1500..(top + height / 2 + 1) * 1500];
+    let middle = (top + height / 2) * 1500;
+    let row = &pixels[middle..middle + 88 + 1000];
     let left = row.iter().position(same).unwrap();
     let right = row.iter().rposition(same).unwrap();
     assert_eq!(

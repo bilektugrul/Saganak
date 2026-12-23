@@ -156,7 +156,8 @@ fn calls_that_start_work_run_outside_the_runtime() {
     for off in ["torrent_dht", "torrent_incoming", "torrent_upnp"] {
         settings[off] = false.into();
     }
-    core.update_settings_json(settings.to_string());
+    let saved = core.update_settings_json(settings.to_string()).unwrap_or_default();
+    assert!(saved.contains("\"Night\""), "{saved}");
     core.set_queue(vec![1], Some("Night".into()));
     core.rename_queue("Night".into(), "Day".into());
     core.delete_queue("Day".into());
