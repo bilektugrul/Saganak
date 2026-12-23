@@ -115,6 +115,7 @@ impl Core {
     /// # Errors
     /// Torrents are off or the magnet can't be read.
     pub fn torrent_lookup(&self, magnet: String) -> Result<Arc<FfiLookupHandle>, FfiTorrentAddError> {
+        let _guard = self.rt.enter();
         let handle = self.service.torrent_lookup(&magnet)?;
         Ok(Arc::new(FfiLookupHandle {
             rt: self.rt.handle().clone(),

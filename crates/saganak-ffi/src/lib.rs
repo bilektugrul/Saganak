@@ -401,6 +401,7 @@ impl Core {
 
     /// Forgets what was learned about `host`, or about every server when it is `None`.
     pub fn forget_server(&self, host: Option<String>) {
+        let _guard = self.rt.enter();
         self.service.forget_server(host.as_deref());
     }
 
@@ -411,6 +412,7 @@ impl Core {
 
     /// Restores a backup; the number of downloads added, or the reason it was refused.
     pub fn import_backup(&self, text: String) -> Result<u32, HostError> {
+        let _guard = self.rt.enter();
         self.service
             .import_backup(&text, true, true)
             .map(|n| u32::try_from(n).unwrap_or(u32::MAX))
@@ -418,6 +420,7 @@ impl Core {
     }
 
     pub fn set_when_done(&self, action: String) {
+        let _guard = self.rt.enter();
         self.service
             .set_when_done(action.parse().unwrap_or(saganak_domain::queues::WhenDone::Nothing));
     }
@@ -427,15 +430,18 @@ impl Core {
     }
 
     pub fn set_queue(&self, ids: Vec<i64>, queue: Option<String>) {
+        let _guard = self.rt.enter();
         let ids: Vec<DownloadId> = ids.into_iter().map(DownloadId).collect();
         self.service.set_queue(&ids, queue.as_deref());
     }
 
     pub fn rename_queue(&self, from: String, to: String) {
+        let _guard = self.rt.enter();
         self.service.rename_queue(&from, &to);
     }
 
     pub fn delete_queue(&self, name: String) {
+        let _guard = self.rt.enter();
         self.service.delete_queue(&name);
     }
 
@@ -445,6 +451,7 @@ impl Core {
 
     /// Answers a remote control message (`{"type":"list"}`, `{"type":"control",…}`) with the reply as JSON.
     pub fn remote_answer(&self, message: String) -> String {
+        let _guard = self.rt.enter();
         let reply = serde_json::from_str::<saganak_ipc::Message>(&message)
             .ok()
             .and_then(|m| saganak_service::remote::answer(&self.service, &m, self.rt.handle()))
@@ -523,6 +530,7 @@ impl Core {
 
     /// Points a finished download at the file the user picked; `saf` for a document picked through the system.
     pub fn relocate(&self, id: i64, file_ref: String, saf: bool) -> bool {
+        let _guard = self.rt.enter();
         let target = saf.then(|| saganak_domain::download::StorageTarget {
             kind: saganak_domain::download::StorageKind::Saf,
             ..saganak_domain::download::StorageTarget::default()
@@ -550,10 +558,12 @@ impl Core {
     }
 
     pub fn purge(&self, ids_: Vec<i64>) {
+        let _guard = self.rt.enter();
         self.service.purge(&ids(&ids_));
     }
 
     pub fn empty_deleted(&self) -> u32 {
+        let _guard = self.rt.enter();
         u32::try_from(self.service.empty_deleted()).unwrap_or(u32::MAX)
     }
 

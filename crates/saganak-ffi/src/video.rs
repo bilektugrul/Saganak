@@ -236,6 +236,7 @@ impl Core {
     }
 
     pub fn uninstall_ytdlp(&self) -> Result<(), CoreError> {
+        let _guard = self.rt.enter();
         self.service
             .uninstall_helper(saganak_helpers::Helper::YtDlp)
             .map_err(|e| CoreError::Failed { reason: e.to_string() })

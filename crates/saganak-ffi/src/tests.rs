@@ -145,6 +145,33 @@ fn the_core_starts_and_keeps_settings() {
     core.rt.block_on(core.service.shutdown());
 }
 
+/// Kotlin calls from its own threads, where no runtime is entered.
+#[test]
+fn calls_that_start_work_run_outside_the_runtime() {
+    let dir = saganak_tempdir::tempdir().unwrap_or_else(|e| panic!("{e}"));
+    let quiet = Arc::new(Quiet::default());
+    let core = Core::start(config(dir.path()), quiet.clone(), quiet).unwrap_or_else(|e| panic!("{e}"));
+    let mut settings: serde_json::Value = serde_json::from_str(&core.settings_json()).unwrap_or_default();
+    settings["queues"] = serde_json::json!([{ "name": "Night" }]);
+    for off in ["torrent_dht", "torrent_incoming", "torrent_upnp"] {
+        settings[off] = false.into();
+    }
+    core.update_settings_json(settings.to_string());
+    core.set_queue(vec![1], Some("Night".into()));
+    core.rename_queue("Night".into(), "Day".into());
+    core.delete_queue("Day".into());
+    assert!(!core.settings_json().contains("\"Day\""));
+    core.remote_answer(r#"{"type":"list"}"#.into());
+    core.empty_deleted();
+    #[cfg(feature = "torrent")]
+    {
+        let magnet = format!("magnet:?xt=urn:btih:{}", "ab".repeat(20));
+        let lookup = core.torrent_lookup(magnet).unwrap_or_else(|e| panic!("{e}"));
+        lookup.cancel();
+    }
+    core.rt.block_on(core.service.shutdown());
+}
+
 #[test]
 fn a_torrent_summary_carries_its_fixed_facts() {
     use saganak_domain::torrent::{InfoHash, TorrentSpec};
