@@ -362,6 +362,8 @@ fn check_settings_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
         saganak_domain::agents::WINDOWS_USER_AGENT,
         r"C:\Users\User\Downloads\Sağanak",
     );
+    // Some settings aren't there on every system.
+    st.set_platform("Windows".into());
     crate::app::site_rules_page::fill(&st, &s, comma());
     crate::app::queues_page::fill(&st, &s, &queue_downloads(), "Ana kuyruk".into());
     app.set_section(3);
