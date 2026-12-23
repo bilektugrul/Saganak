@@ -535,15 +535,16 @@ impl DownloadService {
     pub fn pause(&self, ids: &[DownloadId]) {
         let inner = &self.inner;
         for &id in ids {
+            // Asked first: a run that just finished may not be gone yet.
+            #[cfg(feature = "torrent")]
+            if inner.pause_seeding(id, saganak_domain::torrent::SeedStop::User) {
+                continue;
+            }
             if let Some(run) = inner.running(id) {
                 match run.active() {
                     Some(crate::run::Active::Live(live)) => live.stop(),
                     _ => run.stop(StopReason::UserPause),
                 }
-                continue;
-            }
-            #[cfg(feature = "torrent")]
-            if inner.pause_seeding(id, saganak_domain::torrent::SeedStop::User) {
                 continue;
             }
             let Some(d) = inner.repo.get(id) else { continue };
@@ -584,12 +585,12 @@ impl DownloadService {
         let inner = &self.inner;
         let mut restart = Vec::new();
         for &id in ids {
-            if inner.running(id).is_some() {
-                continue;
-            }
             let Some(d) = inner.repo.get(id) else { continue };
             #[cfg(feature = "torrent")]
             if inner.resume_seeding(&d) {
+                continue;
+            }
+            if inner.running(id).is_some() {
                 continue;
             }
             if !d.status.can_resume() && d.status != Status::Scheduled {
