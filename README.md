@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  Segmented downloads that resume after anything · HLS and DASH streams · video sites and playlists through yt-dlp<br>
+  Segmented downloads that resume after anything · torrents and magnet links · HLS and DASH streams · video sites and playlists through yt-dlp<br>
   One Rust core · Slint on the desktop · Jetpack Compose on Android · extensions for Firefox, Chrome, Edge and Brave
 </p>
 
@@ -28,7 +28,7 @@
 
 > [!NOTE]
 > This README describes the code on `master`; the latest release is
-> [0.6.0](https://github.com/bilektugrul/Saganak/releases/tag/v0.6.0).
+> [0.7.0](https://github.com/bilektugrul/Saganak/releases/tag/v0.7.0).
 
 ## Features
 
@@ -44,7 +44,8 @@
   wait as long as `Retry-After` asks, and servers that refuse range requests fall back to a single stream. Each
   download's segment table shows what every connection is doing and why a segment is waiting.
 - **Sources (mirrors).** A file can have other addresses. Segments are taken from all of them once each is
-  confirmed to serve the same bytes, and a source that starts refusing is set aside.
+  confirmed to serve the same bytes. Limits, errors and speed are followed per source, so a slow or failing one doesn't
+  hold up the rest, and each connection shows the source it downloads from.
 - **Expired links.** A fresh link to the same file (pasted or sent from the browser) is recognised and the download
   continues from where it stopped.
 - **Connecting like a browser.** When a server turns the client away (a bot check, `403`, a closed connection), the
@@ -59,6 +60,21 @@
   fetched, unpacked and checked.
 - **Connection check.** When a server can't be reached, the name lookup, the connection and the request are tried
   one by one, and the step that fails says what to do.
+
+### Torrents
+
+- **Adding.** Magnet links, `.torrent` files and links to them. A magnet's file list is looked up first; pick the
+  files, their priority, the folder, the content layout and the queue. Files you already have are checked and used
+  where they are.
+- **In the same list.** Torrents share the list and the queues with other downloads, with columns for seeds, peers,
+  ratio and upload speed. One that barely moves gives up its place in the queue.
+- **Details.** Files, trackers, peers, pieces, sharing and speed; edit trackers, add or ban peers, check the files
+  again or save the `.torrent` file.
+- **Sharing on your terms.** Nothing is shared until you say so. Stop at a ratio, after a time or when nobody needs
+  the files; the upload limit can be found automatically.
+- **Privacy.** A SOCKS5 proxy for torrent traffic; when the chosen network adapter or proxy can't be used, torrents
+  wait instead of connecting directly. Devices on the local network are left alone unless allowed.
+- **Opening.** Sağanak can take over `.torrent` files and magnet links, and asks before it does.
 
 ### Streams
 
@@ -311,6 +327,7 @@ Storage, notifications and platform features are small traits each app implement
                              saganak-service
         ┌────────────┬─────────────┼─────────────┬──────────────┬──────────────┐
      engine        stream        ytdlp         media          store          i18n
+     torrent
         └─────── net ──┘           helpers     (ffmpeg)      (SQLite)
                    └──────────────── domain (plain data and rules) ──────────────┘
 ```
@@ -321,6 +338,7 @@ Storage, notifications and platform features are small traits each app implement
 | `crates/saganak-net` | HTTP and FTP: the client (plain and browser-like), proxies, DNS, error kinds, the link probe, site handlers, ZIP listing and the connection check. |
 | `crates/saganak-engine` | One file over many connections: segments, work stealing, sources, sparse files, throttling. |
 | `crates/saganak-stream` | HLS and DASH: playlists, track choice and downloading segments. |
+| `crates/saganak-torrent` | Torrents on librqbit: the engine, storage, the tracker relay, the SOCKS5 bridge and the peer blocklist. |
 | `crates/saganak-ytdlp` | Reading video pages and playlists with yt-dlp: formats, subtitles and chapters. |
 | `crates/saganak-helpers` | Finding, checking and installing the helper programs videos need (yt-dlp, Node.js), and running them. |
 | `crates/saganak-media` | Merging and converting tracks with ffmpeg, and moving an MP4's index to the front. |
@@ -331,7 +349,7 @@ Storage, notifications and platform features are small traits each app implement
 | `crates/saganak-nmhost` | The small native messaging host browsers start; it passes messages to the app. |
 | `crates/saganak-desktop` | The desktop app: Slint interface (`ui/`), presenters, and the Windows (`src/win`) and Linux/macOS (`src/unix`) integration. |
 | `crates/saganak-ffi` | The service for Android, exposed to Kotlin through UniFFI. |
-| `crates/saganak-testkit` | A local HTTP server with ranges and injectable faults, for tests. |
+| `crates/saganak-testkit` | Local HTTP, FTP and BitTorrent servers with injectable faults, for tests. |
 | `crates/saganak-tempdir` | Temporary folders for tests, cleaned up even after a killed run. |
 | `android/app` | The Android app: activity, foreground service, notifications, storage, the in-app browser. |
 | `android/ui` | The Android interface in Compose and the Kotlin side of the core. |
