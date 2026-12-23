@@ -428,6 +428,8 @@ async fn no_more_torrents_run_than_allowed_and_other_downloads_go_on() {
     let service = start(dir.path());
     service.update_settings(|s| {
         s.torrent_max_downloads = 3;
+        // Counts the ones still being checked too.
+        s.torrent_max_active = 3;
         s.max_concurrent = 1;
     });
     let mut ids = Vec::new();
