@@ -279,7 +279,7 @@ async fn the_plain_first_request_keeps_segmenting_on_normal_servers() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_limited_server_keeps_allowed_connections_and_grows_their_parts() {
     let s = server(Config {
-        chunk_delay: Duration::from_millis(2),
+        chunk_delay: Duration::from_millis(10),
         max_concurrent: Some(2),
         limit_retry_after_secs: Some(1860),
         ..Config::default()
@@ -298,7 +298,8 @@ async fn a_limited_server_keeps_allowed_connections_and_grows_their_parts() {
     .unwrap();
     assert_eq!(sink.bytes(), data());
     assert!(s.peak_concurrent() <= 2);
-    assert!(s.refused() <= 10, "refused: {}", s.refused());
+    // Six connections too many, each refused twice at most.
+    assert!(s.refused() <= 12, "refused: {}", s.refused());
     assert!(s.range_requests() <= 6, "ranged: {}", s.range_requests());
 }
 
