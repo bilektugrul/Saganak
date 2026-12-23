@@ -6816,7 +6816,7 @@ checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
 
 [[package]]
 name = "saganak-desktop"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "arboard",
  "base64 0.22.1",
@@ -6852,7 +6852,7 @@ dependencies = [
 
 [[package]]
 name = "saganak-domain"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "encoding_rs",
  "jiff 0.2.46",
@@ -6867,7 +6867,7 @@ dependencies = [
 
 [[package]]
 name = "saganak-engine"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bytes",
  "fs4",
@@ -6883,7 +6883,7 @@ dependencies = [
 
 [[package]]
 name = "saganak-ffi"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "jiff 0.2.46",
  "saganak-domain",
@@ -6905,7 +6905,7 @@ dependencies = [
 
 [[package]]
 name = "saganak-helpers"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "flate2",
  "pgp",
@@ -6920,7 +6920,7 @@ dependencies = [
 
 [[package]]
 name = "saganak-i18n"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "fluent-bundle",
  "unic-langid",
@@ -6928,7 +6928,7 @@ dependencies = [
 
 [[package]]
 name = "saganak-ipc"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "saganak-domain",
  "saganak-tempdir",
@@ -6941,7 +6941,7 @@ dependencies = [
 
 [[package]]
 name = "saganak-media"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "saganak-domain",
  "saganak-tempdir",
@@ -6952,7 +6952,7 @@ dependencies = [
 
 [[package]]
 name = "saganak-net"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "brotli-decompressor",
  "bytes",
@@ -6976,7 +6976,7 @@ dependencies = [
 
 [[package]]
 name = "saganak-nmhost"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "saganak-ipc",
  "saganak-tempdir",
@@ -6987,7 +6987,7 @@ dependencies = [
 
 [[package]]
 name = "saganak-service"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "base64 0.22.1",
  "crc32fast",
@@ -7021,7 +7021,7 @@ dependencies = [
 
 [[package]]
 name = "saganak-store"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "rusqlite",
  "saganak-domain",
@@ -7033,7 +7033,7 @@ dependencies = [
 
 [[package]]
 name = "saganak-stream"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "aes",
  "cbc",
@@ -7053,11 +7053,11 @@ dependencies = [
 
 [[package]]
 name = "saganak-tempdir"
-version = "0.6.0"
+version = "0.7.0"
 
 [[package]]
 name = "saganak-testkit"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "aws-lc-sys",
@@ -7071,7 +7071,7 @@ dependencies = [
 
 [[package]]
 name = "saganak-torrent"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "aws-lc-sys",
@@ -7102,7 +7102,7 @@ dependencies = [
 
 [[package]]
 name = "saganak-ytdlp"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "saganak-domain",
  "saganak-helpers",
