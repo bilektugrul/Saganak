@@ -260,7 +260,7 @@ impl Inner {
     }
 
     /// What the storage noticed since the last look: files we made, finished files and disk trouble.
-    fn take_storage_notes(self: &Arc<Self>) {
+    pub(super) fn take_storage_notes(&self) {
         use saganak_domain::log::{LogCategory, LogLevel};
         use saganak_torrent::storage::StorageNote;
         let mut receipts: HashMap<DownloadId, Vec<saganak_domain::torrent::FileReceipt>> = HashMap::new();

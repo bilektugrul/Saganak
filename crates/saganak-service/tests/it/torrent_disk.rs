@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use crate::common::{open, quiet_settings, resume_limit};
 use saganak_domain::download::Status;
+use saganak_domain::settings::DeleteMode;
 use saganak_domain::torrent::WaitReason;
 use saganak_testkit::swarm::{SeederOptions, Swarm};
 
@@ -66,6 +67,8 @@ async fn a_full_disk_pauses_without_an_error() {
     };
     let app = open(dir.path(), Some(&settings), true);
     let swarm = slow_swarm(1_500_000).await;
+    // Enough room to keep running, too little for the guard to let it go on by itself.
+    app.disk.free.store(700 * 1024 * 1024, Ordering::SeqCst);
     app.disk.quota.limit.store(SIZE / 2, Ordering::SeqCst);
     let mut events = app.service.subscribe();
     let id = app.run(&swarm).await;
@@ -91,5 +94,24 @@ async fn a_full_disk_pauses_without_an_error() {
         std::fs::read(app.out.join("content/a.bin")).unwrap(),
         swarm.content.bytes_of(0)
     );
+    swarm.stop();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn deleting_right_away_leaves_no_files() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let app = open(dir.path(), Some(&quiet_settings()), true);
+    let swarm = slow_swarm(150_000).await;
+    let id = app.run(&swarm).await;
+    let content = app.out.join("content");
+    let files = || std::fs::read_dir(&content).map_or(0, Iterator::count);
+    let appeared = async {
+        while files() == 0 {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(30), appeared).await.unwrap();
+    app.service.delete(&[id], DeleteMode::RecordAndFiles).await;
+    assert_eq!(files(), 0);
     swarm.stop();
 }

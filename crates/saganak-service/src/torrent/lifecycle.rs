@@ -94,6 +94,7 @@ impl Inner {
         if let Some(engine) = self.torrent.engine() {
             let _ = tokio::time::timeout(ENGINE_STOP, engine.call(Command::Stop)).await;
         }
+        self.take_storage_notes();
         machine::set_flag(&self.db, machine::CLEAN_EXIT, true);
     }
 
@@ -121,6 +122,7 @@ impl Inner {
                 .is_ok(),
             _ => true,
         };
+        self.take_storage_notes();
         if let Some(k) = hash.v1 {
             self.torrent.unbind(d.id);
             if let Some(relay) = self.torrent.relay.get() {
