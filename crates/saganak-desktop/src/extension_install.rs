@@ -122,7 +122,7 @@ mod tests {
 
     #[test]
     fn replaces_the_folder_and_keeps_the_old_one_on_failure() {
-        let d = tempfile::tempdir().unwrap();
+        let d = saganak_tempdir::tempdir().unwrap();
         let target = d.path().join("chromium");
         std::fs::create_dir_all(&target).unwrap();
         std::fs::write(target.join("v"), "old").unwrap();

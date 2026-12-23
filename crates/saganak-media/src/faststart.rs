@@ -326,7 +326,7 @@ mod tests {
 
     #[test]
     fn moves_the_index_in_front_and_shifts_offsets() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let (input, chunks) = sample(dir.path());
         let output = dir.path().join("out.mp4");
         let mut last = 0;
@@ -345,7 +345,7 @@ mod tests {
 
     #[test]
     fn switches_to_long_offsets_when_short_ones_overflow() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let (input, chunks) = sample(dir.path());
         let output = dir.path().join("out64.mp4");
         assert_eq!(
@@ -365,7 +365,7 @@ mod tests {
 
     #[test]
     fn leaves_files_that_already_start_with_the_index() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let (input, _) = sample(dir.path());
         let once = dir.path().join("once.mp4");
         assert_eq!(rewrite(&input, &once, |_| {}).unwrap(), Faststart::Rewritten);

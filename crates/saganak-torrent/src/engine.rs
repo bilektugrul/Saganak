@@ -851,7 +851,7 @@ mod tests {
 
     #[tokio::test]
     async fn starts_with_a_lease_and_stops_when_idle() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let engine = spawn(test_config(dir.path()));
         let mut events = engine.subscribe();
         tokio::time::sleep(Duration::from_millis(300)).await;
@@ -869,7 +869,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_busy_port_is_reported() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let held = TcpListener::bind((Ipv4Addr::UNSPECIFIED, 0)).unwrap();
         let port = held.local_addr().unwrap().port();
         let config = EngineConfig {
@@ -885,7 +885,7 @@ mod tests {
 
     #[tokio::test]
     async fn commands_and_pauses_are_never_lost() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let config = test_config(dir.path());
         let engine = spawn(config.clone());
         let lease = engine.lease(LeaseKind::Lookup(1));
@@ -914,7 +914,7 @@ mod tests {
 
     #[tokio::test]
     async fn the_app_runtime_is_never_blocked() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let engine = spawn(test_config(dir.path()));
         let _lease = engine.lease(LeaseKind::Lookup(1));
         let ticks = tokio::spawn(async {

@@ -22,7 +22,7 @@ unicode-normalization = "0.1"
 encoding_rs = "0.8"
 regex = "1"
 rusqlite = { version = "0.37", features = ["bundled"] }
-tempfile = "3"
+saganak-tempdir = { path = "crates/saganak-tempdir" }
 saganak-net = { path = "crates/saganak-net" }
 saganak-testkit = { path = "crates/saganak-testkit" }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "net", "io-util", "process", "fs"] }

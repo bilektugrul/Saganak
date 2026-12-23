@@ -106,7 +106,7 @@ mod tests {
 
     #[test]
     fn unwritten_bytes_read_as_zeros_and_adopt_moves_them() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let parts = Parts::new(dir.path().join("parts"));
         let mut buf = [9; 8];
         parts.read(3, 0, &mut buf);

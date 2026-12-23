@@ -510,7 +510,7 @@ mod tests {
 
     #[tokio::test]
     async fn streams_list_entries_as_they_come() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let first = format!("{}{}", line(1), line(2));
         let program = fake_list(dir.path(), &first, &line(3), 0);
         let extractor = Extractor::new(&program);
@@ -543,7 +543,7 @@ mod tests {
 
     #[tokio::test]
     async fn an_empty_list_is_no_error_and_a_failure_is_classified() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let ok = Extractor::new(fake_list(dir.path(), "", "", 0));
         let mut stream = ok
             .stream_list("https://y/list", &ProbeOptions::default(), 1, 10)
@@ -551,7 +551,7 @@ mod tests {
         assert_eq!(stream.next().await.unwrap(), None);
         stream.finish().await.unwrap();
 
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let bad = Extractor::new(fake_list(dir.path(), "", "", 1));
         let mut stream = bad
             .stream_list("https://y/list", &ProbeOptions::default(), 1, 10)
@@ -562,7 +562,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_single_video_comes_whole() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let video = "{\"id\":\"abc\",\"title\":\"One\",\"formats\":[]}\n";
         let extractor = Extractor::new(fake_list(dir.path(), video, "", 0));
         let mut stream = extractor
@@ -659,7 +659,7 @@ mod tests {
 
     #[tokio::test]
     async fn reads_a_page_and_remembers_it() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let json = dir.path().join("out.json");
         std::fs::write(&json, include_str!("../tests/data/youtube.json")).unwrap();
         let program = fake(dir.path(), &json, "", 0);
@@ -679,7 +679,7 @@ mod tests {
 
     #[tokio::test]
     async fn reports_what_went_wrong() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let json = dir.path().join("empty.json");
         std::fs::write(&json, "").unwrap();
         let program = fake(dir.path(), &json, "ERROR: [youtube] x: Video unavailable", 1);

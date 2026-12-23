@@ -50,7 +50,7 @@ mod tests {
 
     #[test]
     fn imports_old_statistics_once() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let old = dir.path().join("stats.db");
         let legacy = Connection::open(&old).unwrap();
         legacy
@@ -99,7 +99,7 @@ mod tests {
     #[ignore = "needs a copy of real 0.4.0 data"]
     fn imports_a_real_database() {
         let source = std::path::PathBuf::from(std::env::var("SAGANAK_LEGACY_STATS").unwrap());
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let old = dir.path().join("stats.db");
         std::fs::copy(&source, &old).unwrap();
         let wal = source.with_extension("db-wal");

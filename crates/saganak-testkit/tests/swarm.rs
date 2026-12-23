@@ -44,7 +44,7 @@ async fn tracker_records_announces() {
 async fn two_librqbit_sessions_transfer_a_torrent() {
     let started = Instant::now();
     let swarm = Swarm::new(&[("one.bin", 300_000), ("two/three.bin", 70_000)], 1).await;
-    let out = tempfile::tempdir().expect("a folder");
+    let out = saganak_tempdir::tempdir().expect("a folder");
     let session = local_session(out.path(), None).await;
     let handle = session
         .add_torrent(

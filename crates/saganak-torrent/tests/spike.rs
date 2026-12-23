@@ -18,8 +18,8 @@ const MB: u64 = 1024 * 1024;
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn s01_reset_session_restores_nothing() {
     let swarm = Swarm::new(&[("a.bin", 200_000)], 1).await;
-    let out = tempfile::tempdir().expect("a folder");
-    let state = tempfile::tempdir().expect("a folder");
+    let out = saganak_tempdir::tempdir().expect("a folder");
+    let state = saganak_tempdir::tempdir().expect("a folder");
     let s = persistent(out.path(), state.path()).await;
     let h = add(&s, &swarm.content.torrent, from_peer(swarm.seeders[0].addr)).await;
     done(&h, 10).await;
@@ -40,7 +40,7 @@ async fn s01_reset_session_restores_nothing() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn s04_session_limits_change_live() {
     let swarm = Swarm::new(&[("big.bin", 16 * MB)], 1).await;
-    let out = tempfile::tempdir().expect("a folder");
+    let out = saganak_tempdir::tempdir().expect("a folder");
     let s = session(out.path(), |o| {
         o.ratelimits = LimitsConfig {
             upload_bps: None,
@@ -88,7 +88,7 @@ async fn s06_peer_stats_fields() {
         },
     )
     .await;
-    let out = tempfile::tempdir().expect("a folder");
+    let out = saganak_tempdir::tempdir().expect("a folder");
     let s = session(out.path(), |_| {}).await;
     let h = add(&s, &swarm.content.torrent, from_peer(swarm.seeders[0].addr)).await;
     live(&h, 10).await;
@@ -134,9 +134,9 @@ fn block_url(folder: &std::path::Path, line: &str) -> String {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn s09_blocklist_file_and_initial_peers() {
     let swarm = Swarm::new(&[("a.bin", 200_000)], 1).await;
-    let lists = tempfile::tempdir().expect("a folder");
+    let lists = saganak_tempdir::tempdir().expect("a folder");
     let url = block_url(lists.path(), "local:127.0.0.1-127.0.0.1");
-    let out = tempfile::tempdir().expect("a folder");
+    let out = saganak_tempdir::tempdir().expect("a folder");
     let s = session(out.path(), |o| o.blocklist_url = Some(url.clone())).await;
     let h = add(&s, &swarm.content.torrent, from_peer(swarm.seeders[0].addr)).await;
     tokio::time::sleep(Duration::from_secs(3)).await;
@@ -147,7 +147,7 @@ async fn s09_blocklist_file_and_initial_peers() {
     );
     s.stop().await;
 
-    let out2 = tempfile::tempdir().expect("a folder");
+    let out2 = saganak_tempdir::tempdir().expect("a folder");
     let mapped = std::net::SocketAddr::new(
         std::net::Ipv4Addr::LOCALHOST.to_ipv6_mapped().into(),
         swarm.seeders[0].addr.port(),
@@ -162,7 +162,7 @@ async fn s09_blocklist_file_and_initial_peers() {
         .await
         .is_ok();
     s2.stop().await;
-    let out3 = tempfile::tempdir().expect("a folder");
+    let out3 = saganak_tempdir::tempdir().expect("a folder");
     let s3 = session(out3.path(), |o| o.ipv4_only = false).await;
     let h3 = add(&s3, &swarm.content.torrent, from_peer(mapped)).await;
     let control = tokio::time::timeout(Duration::from_secs(8), h3.wait_until_completed())
@@ -176,7 +176,7 @@ async fn s09_blocklist_file_and_initial_peers() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn s10_list_only_magnet() {
     let swarm = Swarm::new(&[("a.bin", 100_000), ("b.bin", 5_000)], 1).await;
-    let out = tempfile::tempdir().expect("a folder");
+    let out = saganak_tempdir::tempdir().expect("a folder");
     let s = session(out.path(), |_| {}).await;
     let magnet = format!("magnet:?xt=urn:btih:{}", hex(&swarm.content.info_hash));
     let mut failures = Vec::new();
@@ -260,7 +260,7 @@ fn hybrid_and_v2(content_torrent: &[u8]) -> (Vec<u8>, Vec<u8>) {
 async fn s11_hybrid_and_v2_only() {
     let content = make_content(&[("a.bin", 100_000)], PIECE, &[]);
     let (hybrid, v2) = hybrid_and_v2(&content.torrent);
-    let out = tempfile::tempdir().expect("a folder");
+    let out = saganak_tempdir::tempdir().expect("a folder");
     let s = session(out.path(), |_| {}).await;
     let ok = s
         .add_torrent(
@@ -280,7 +280,7 @@ async fn s11_hybrid_and_v2_only() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn s13_dht_persistence_path_and_corrupt_file() {
-    let folder = tempfile::tempdir().expect("a folder");
+    let folder = saganak_tempdir::tempdir().expect("a folder");
     let file = folder.path().join("dht.json");
     let dht = |port| DhtSessionConfig {
         bootstrap_addrs: Some(Vec::new()),
@@ -290,7 +290,7 @@ async fn s13_dht_persistence_path_and_corrupt_file() {
             config_filename: Some(file.clone()),
         }),
     };
-    let out = tempfile::tempdir().expect("a folder");
+    let out = saganak_tempdir::tempdir().expect("a folder");
     let s = session(out.path(), |o| o.dht = Some(dht(None))).await;
     let port = s.get_dht().expect("dht on").listen_addr().port();
     let listen = s.listen_addr().expect("listening").port();
@@ -326,7 +326,7 @@ async fn s13_dht_persistence_path_and_corrupt_file() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn s18_empty_only_files_and_paused_add() {
     let swarm = Swarm::new(&[("a.bin", 100_000), ("b.bin", 50_000)], 1).await;
-    let out = tempfile::tempdir().expect("a folder");
+    let out = saganak_tempdir::tempdir().expect("a folder");
     let s = session(out.path(), |_| {}).await;
     let h = add(&s, &swarm.content.torrent, from_peer(swarm.seeders[0].addr)).await;
     live(&h, 10).await;
@@ -338,7 +338,7 @@ async fn s18_empty_only_files_and_paused_add() {
     );
     s.stop().await;
 
-    let seeded = tempfile::tempdir().expect("a folder");
+    let seeded = saganak_tempdir::tempdir().expect("a folder");
     let s = session(swarm.content.dir.path(), |_| {}).await;
     let h = add(
         &s,
@@ -369,7 +369,7 @@ async fn s23_http_tracker_events_and_query() {
     let content = make_content(&[("a.bin", 300_000)], PIECE, &[url]);
     let seeder = saganak_testkit::swarm::Seeder::start(&content, SeederOptions::default()).await;
     tracker.add_peer(content.info_hash, seeder.addr);
-    let out = tempfile::tempdir().expect("a folder");
+    let out = saganak_tempdir::tempdir().expect("a folder");
     let s = session(out.path(), |_| {}).await;
     let h = add(
         &s,
@@ -416,7 +416,7 @@ async fn s23_http_tracker_events_and_query() {
 async fn s24_socks_and_local_tracker() {
     let swarm = Swarm::new(&[("a.bin", 100_000)], 1).await;
     let proxy = socks5().await;
-    let out = tempfile::tempdir().expect("a folder");
+    let out = saganak_tempdir::tempdir().expect("a folder");
     let s = session(out.path(), |o| {
         o.connect = Some(ConnectionOptions {
             proxy_url: Some(proxy.url()),
@@ -451,7 +451,7 @@ async fn s24_socks_and_local_tracker() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[ignore = "slow: adds a torrent of 100 000 files"]
 async fn s20_stats_cost() {
-    let out = tempfile::tempdir().expect("a folder");
+    let out = saganak_tempdir::tempdir().expect("a folder");
     let s = session(out.path(), |_| {}).await;
     let mut info = b"d".to_vec();
     bytes(&mut info, b"files");
@@ -495,7 +495,7 @@ async fn s20_stats_cost() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn s26_light_snapshot_and_haves() {
-    let out = tempfile::tempdir().expect("a folder");
+    let out = saganak_tempdir::tempdir().expect("a folder");
     let s = session(out.path(), |_| {}).await;
     let mut handles = Vec::new();
     for i in 0..100 {

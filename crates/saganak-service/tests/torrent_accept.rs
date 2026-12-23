@@ -32,7 +32,7 @@ fn ours(swarm: &Swarm) -> Vec<Announce> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn files_links_and_magnets_all_finish() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let app = open(dir.path(), Some(&quiet_settings()), true);
     let server = FileServer::start().await;
     for (i, name) in ["file.bin", "link.bin", "magnet.bin"].into_iter().enumerate() {
@@ -71,7 +71,7 @@ async fn files_links_and_magnets_all_finish() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn pausing_silences_the_engine() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let app = open(dir.path(), Some(&quiet_settings()), true);
     let swarm = Swarm::with(&[("a.bin", 4_000_000)], 1, limited(200_000)).await;
     let id = app.run(&swarm).await;
@@ -89,7 +89,7 @@ async fn pausing_silences_the_engine() {
 }
 
 async fn resumed_reads(files: &[(&str, u64)]) -> u64 {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let swarm = Swarm::with(files, 1, limited(1_000_000)).await;
     let total: u64 = files.iter().map(|(_, len)| len).sum();
     let id = {
@@ -138,7 +138,7 @@ async fn many_files_resume_with_a_bounded_check() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn local_trackers_and_peers_are_skipped() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let settings = Settings {
         torrent_lan_peers: false,
         ..quiet_settings()
@@ -165,7 +165,7 @@ async fn local_trackers_and_peers_are_skipped() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_engine_stops_after_the_last_torrent() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let app = open(dir.path(), Some(&quiet_settings()), true);
     let swarm = Swarm::new(&[("a.bin", 100_000)], 1).await;
     let id = app.run(&swarm).await;
@@ -181,7 +181,7 @@ async fn the_engine_stops_after_the_last_torrent() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_privacy_change_restarts_the_engine_and_the_torrent_goes_on() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let app = open(dir.path(), Some(&quiet_settings()), true);
     let swarm = Swarm::with(&[("a.bin", 4_000_000)], 1, limited(400_000)).await;
     let id = app.run(&swarm).await;
@@ -205,7 +205,7 @@ async fn a_privacy_change_restarts_the_engine_and_the_torrent_goes_on() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn commands_answer_at_once_on_a_slow_disk() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let app = open(dir.path(), Some(&quiet_settings()), true);
     app.disk.delay.store(2_000, Ordering::SeqCst);
     let swarm = Swarm::new(&[("a.bin", 2_000_000)], 1).await;
@@ -225,7 +225,7 @@ async fn commands_answer_at_once_on_a_slow_disk() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn an_adapter_holds_lookups_too() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let settings = Settings {
         bind_address: "10.8.0.2".into(),
         ..quiet_settings()
@@ -265,7 +265,7 @@ fn killed_app() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_kill_after_the_last_piece_leaves_no_part_file() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let swarm = Swarm::new(&[("a.bin", 3_000_000)], 1).await;
     std::fs::write(dir.path().join("t.torrent"), &swarm.content.torrent).unwrap();
     let mut child = run_child("killed_app", &[("APP_DIR", dir.path().to_str().unwrap())]);
@@ -290,7 +290,7 @@ async fn a_kill_after_the_last_piece_leaves_no_part_file() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn an_unclean_exit_is_noticed_once() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let swarm = Swarm::with(&[("a.bin", 4_000_000)], 1, limited(100_000)).await;
     std::fs::write(dir.path().join("t.torrent"), &swarm.content.torrent).unwrap();
     let mut child = run_child("killed_app", &[("APP_DIR", dir.path().to_str().unwrap())]);
@@ -331,7 +331,7 @@ fn files_with(dir: &std::path::Path, text: &[u8]) -> Vec<std::path::PathBuf> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_passkey_reaches_its_tracker_but_no_engine_file() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let app = open(dir.path(), Some(&quiet_settings()), true);
     let swarm = Swarm::new(&[("a.bin", 200_000)], 1).await;
     let tiers = [vec![format!("{}?passkey=SECRETKEY", swarm.tracker.url())]];

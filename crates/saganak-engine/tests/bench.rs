@@ -17,7 +17,7 @@ async fn downloads_a_large_file_from_a_local_server() {
         .probe(&url, &RequestOptions::default())
         .await
         .unwrap();
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let path = dir.path().join("bench.part");
     for round in 1..=3 {
         let _ = std::fs::remove_file(&path);

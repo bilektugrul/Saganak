@@ -149,7 +149,7 @@ fn stopped(d: &Download, why: SeedStop) -> bool {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_finished_torrent_is_shared_until_its_ratio() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let app = start(dir.path(), |s| s.torrent_notify_seed_done = true);
     let swarm = Swarm::new(&[("a.bin", 400_000)], 1).await;
     let id = finish(&app, &swarm, &dir.path().join("t")).await;
@@ -176,7 +176,7 @@ async fn a_finished_torrent_is_shared_until_its_ratio() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn nothing_is_shared_before_the_user_agreed() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let app = start(dir.path(), |s| s.torrent_share_after = ShareAfter::Ask);
     let swarm = Swarm::new(&[("a.bin", 200_000)], 1).await;
     let id = finish(&app, &swarm, &dir.path().join("t")).await;
@@ -189,7 +189,7 @@ async fn nothing_is_shared_before_the_user_agreed() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn torrents_finishing_together_are_asked_about_once() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let app = start(dir.path(), |s| s.torrent_share_after = ShareAfter::Ask);
     let mut events = app.service.subscribe();
     let swarms = [
@@ -226,7 +226,7 @@ async fn torrents_finishing_together_are_asked_about_once() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_no_ends_the_question() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let app = start(dir.path(), |s| s.torrent_share_after = ShareAfter::Ask);
     let swarm = Swarm::new(&[("a.bin", 100_000)], 1).await;
     let id = finish(&app, &swarm, &dir.path().join("t")).await;
@@ -238,7 +238,7 @@ async fn a_no_ends_the_question() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_slow_torrent_gives_up_its_place() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let app = start(dir.path(), |s| {
         s.torrent_max_downloads = 1;
         s.torrent_slow_secs = 1;
@@ -266,7 +266,7 @@ async fn a_slow_torrent_gives_up_its_place() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_forced_torrent_ignores_the_limit() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let app = start(dir.path(), |s| {
         s.torrent_max_downloads = 1;
         s.torrent_ignore_slow = false;
@@ -296,7 +296,7 @@ async fn a_forced_torrent_ignores_the_limit() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn sharing_pauses_and_goes_on() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let app = start(dir.path(), |_| {});
     let swarm = Swarm::new(&[("a.bin", 100_000)], 1).await;
     let id = finish(&app, &swarm, &dir.path().join("t")).await;
@@ -330,7 +330,7 @@ async fn sharing_pauses_and_goes_on() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn after_a_restart_only_untouched_files_are_shared() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let out = dir.path().join("t");
     let swarm = Swarm::new(&[("a.bin", 100_000)], 1).await;
     let id = {
@@ -359,7 +359,7 @@ async fn after_a_restart_only_untouched_files_are_shared() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_reached_limit_can_remove_the_torrent_with_its_files() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let out = dir.path().join("t");
     let app = start(dir.path(), |s| {
         s.torrent_recheck_on_finish = true;
@@ -382,7 +382,7 @@ async fn a_reached_limit_can_remove_the_torrent_with_its_files() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn files_and_torrents_stay_within_one_limit() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let app = start(dir.path(), |s| {
         s.global_speed_limit = 1_000_000;
         s.torrent_share_after = ShareAfter::Never;
@@ -409,7 +409,7 @@ async fn files_and_torrents_stay_within_one_limit() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn little_is_uploaded_on_metered_networks() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let app = start(dir.path(), |s| s.torrent_seed_metered = true);
     let swarm = Swarm::new(&[("pack.bin", 1_000_000)], 1).await;
     let id = finish(&app, &swarm, &dir.path().join("out")).await;
@@ -423,7 +423,7 @@ async fn little_is_uploaded_on_metered_networks() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn sharing_waits_while_the_app_is_in_the_background() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let app = start(dir.path(), |_| {});
     let swarm = Swarm::new(&[("a.bin", 100_000)], 1).await;
     let id = finish(&app, &swarm, &dir.path().join("t")).await;

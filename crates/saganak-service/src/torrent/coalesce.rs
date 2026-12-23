@@ -52,7 +52,7 @@ mod tests {
 
     #[tokio::test]
     async fn many_torrent_changes_make_few_events() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let db = Arc::new(saganak_store::Database::open_in_memory().unwrap());
         let (_network, rx) = watch::channel(NetworkState {
             connected: false,

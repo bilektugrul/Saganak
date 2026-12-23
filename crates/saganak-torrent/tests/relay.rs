@@ -45,8 +45,8 @@ async fn trackers_are_reached_through_the_relay() {
     )
     .expect("rewritten");
 
-    let data = tempfile::tempdir().expect("ok");
-    let root = tempfile::tempdir().expect("ok");
+    let data = saganak_tempdir::tempdir().expect("ok");
+    let root = saganak_tempdir::tempdir().expect("ok");
     let facts = NetFacts {
         test: true,
         ..NetFacts::default()

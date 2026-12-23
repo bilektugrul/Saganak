@@ -93,7 +93,7 @@ fn add(source: TorrentSource, out: &Path) -> AddTorrent {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn torrents_join_the_list_after_their_checks() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let out = dir.path().join("torrents");
     let service = start(dir.path());
     let content = make_content(
@@ -164,7 +164,7 @@ async fn torrents_join_the_list_after_their_checks() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn magnets_and_links_bring_their_torrent() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let out = dir.path().join("torrents");
     let service = start(dir.path());
     let swarm = Swarm::new(&[("a.bin", 40_000)], 1).await;
@@ -223,7 +223,7 @@ async fn wait_for(service: &DownloadService, id: DownloadId, what: &str, done: i
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_torrent_downloads_pauses_resumes_and_finishes_once() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let out = dir.path().join("torrents");
     let service = start(dir.path());
     let swarm = Swarm::new(&[("a.bin", 600_000), ("b.bin", 200_000)], 1).await;
@@ -267,7 +267,7 @@ async fn a_torrent_downloads_pauses_resumes_and_finishes_once() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn files_someone_else_put_there_wait_for_the_user() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let out = dir.path().join("torrents");
     let service = start(dir.path());
     let swarm = Swarm::new(&[("a.bin", 100_000)], 1).await;
@@ -292,7 +292,7 @@ async fn files_someone_else_put_there_wait_for_the_user() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn pausing_stops_the_torrent_and_resuming_needs_no_check() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let out = dir.path().join("torrents");
     let service = start(dir.path());
     let swarm = Swarm::with(
@@ -324,7 +324,7 @@ async fn pausing_stops_the_torrent_and_resuming_needs_no_check() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn deleting_removes_only_what_sağanak_made() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let out = dir.path().join("torrents");
     let service = start(dir.path());
     let swarm = Swarm::new(&[("a.bin", 100_000)], 1).await;
@@ -357,7 +357,7 @@ async fn deleting_removes_only_what_sağanak_made() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_deleted_torrent_is_offered_back_instead_of_added_twice() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let service = start(dir.path());
     service.update_settings(|s| s.keep_deleted = true);
     let content = make_content(&[("a.bin", 1_000)], PIECE, &[]);
@@ -384,7 +384,7 @@ async fn a_deleted_torrent_is_offered_back_instead_of_added_twice() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn closing_stops_the_engine_and_opening_again_queues_or_pauses() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let out = dir.path().join("torrents");
     let swarm = Swarm::with(
         &[("a.bin", 4_000_000)],
@@ -424,7 +424,7 @@ async fn closing_stops_the_engine_and_opening_again_queues_or_pauses() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn no_more_torrents_run_than_allowed_and_other_downloads_go_on() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let service = start(dir.path());
     service.update_settings(|s| {
         s.torrent_max_downloads = 3;
@@ -465,7 +465,7 @@ async fn no_more_torrents_run_than_allowed_and_other_downloads_go_on() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_vpn_adapter_holds_torrents_until_direct_connections_are_allowed() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let out = dir.path().join("torrents");
     let service = start(dir.path());
     let swarm = Swarm::with(
@@ -497,7 +497,7 @@ async fn a_vpn_adapter_holds_torrents_until_direct_connections_are_allowed() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn trackers_hear_again_when_the_network_changes() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let out = dir.path().join("torrents");
     let (service, network) = start_online(dir.path());
     let slow = SeederOptions {

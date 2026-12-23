@@ -172,7 +172,7 @@ mod tests {
 
     #[test]
     fn the_name_on_disk_wins() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let b = PathBackend::new(dir.path());
         let rel = RelPath::from_parts(&["a.bin"]);
         assert_eq!(current_name(&rel, FileDone::NotDone, true, &b).as_str(), "a.bin.part");

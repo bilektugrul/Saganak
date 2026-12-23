@@ -97,7 +97,7 @@ async fn cuts_and_converts_with_a_real_ffmpeg() {
     if !encoders.mp3 || !encoders.h264 || !encoders.aac {
         return;
     }
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let (video, cover) = samples(&ffmpeg, dir.path());
 
     let quick = dir.path().join("part.mp4");

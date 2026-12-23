@@ -133,9 +133,9 @@ fn a_download_crosses_both_ways_unchanged() {
 
 #[test]
 fn the_core_starts_and_keeps_settings() {
-    let dir = std::env::temp_dir().join(format!("saganak-ffi-{}", std::process::id()));
+    let dir = saganak_tempdir::tempdir().unwrap_or_else(|e| panic!("{e}"));
     let quiet = Arc::new(Quiet::default());
-    let core = Core::start(config(&dir), quiet.clone(), quiet).unwrap_or_else(|e| panic!("{e}"));
+    let core = Core::start(config(dir.path()), quiet.clone(), quiet).unwrap_or_else(|e| panic!("{e}"));
     assert!(core.downloads().is_empty());
     let mut settings: serde_json::Value = serde_json::from_str(&core.settings_json()).unwrap_or_default();
     settings["max_concurrent"] = 5.into();
@@ -143,8 +143,6 @@ fn the_core_starts_and_keeps_settings() {
     assert!(saved.contains("\"max_concurrent\":5"), "{saved}");
     assert_eq!(core.stats("ALL".into(), None).all_time_files, 0);
     core.rt.block_on(core.service.shutdown());
-    drop(core);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]

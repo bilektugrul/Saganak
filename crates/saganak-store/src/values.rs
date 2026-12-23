@@ -130,7 +130,7 @@ mod tests {
 
     #[test]
     fn values_and_settings_survive_reopening() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let path = dir.path().join("saganak.db");
         {
             let db = Database::open(&path).unwrap();

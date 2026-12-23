@@ -43,4 +43,4 @@ saganak-testkit.workspace = true
 flate2.workspace = true
 zstd.workspace = true
 crc32fast.workspace = true
-tempfile.workspace = true
+saganak-tempdir.workspace = true

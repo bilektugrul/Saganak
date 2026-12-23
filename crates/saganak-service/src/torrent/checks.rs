@@ -164,7 +164,7 @@ mod tests {
 
     #[test]
     fn existing_files_are_listed() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         std::fs::create_dir_all(dir.path().join("Pack")).unwrap();
         std::fs::write(dir.path().join("Pack/a.bin"), b"x").unwrap();
         let paths = [

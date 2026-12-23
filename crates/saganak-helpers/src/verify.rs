@@ -141,7 +141,7 @@ mod tests {
 
     #[test]
     fn checks_a_file_against_the_list() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let file = dir.path().join("tool");
         std::fs::write(&file, b"hello").unwrap();
         let list = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824 *tool\n";

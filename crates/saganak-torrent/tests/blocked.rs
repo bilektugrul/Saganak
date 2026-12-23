@@ -21,8 +21,8 @@ async fn finishes_from_mapped_peer(block_local: bool) -> bool {
     let seeder = swarm.seeders[0].addr;
     let mapped = SocketAddr::from((Ipv4Addr::LOCALHOST.to_ipv6_mapped(), seeder.port()));
     let key = swarm.content.info_hash;
-    let data = tempfile::tempdir().expect("ok");
-    let root = tempfile::tempdir().expect("ok");
+    let data = saganak_tempdir::tempdir().expect("ok");
+    let root = saganak_tempdir::tempdir().expect("ok");
     let facts = NetFacts {
         test: true,
         ..NetFacts::default()

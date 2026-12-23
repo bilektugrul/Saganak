@@ -477,7 +477,7 @@ async fn pauses_and_resumes_from_the_last_checkpoint() {
     })
     .await;
     let p = probe(&s).await;
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let path = dir.path().join("a.part");
     let saved: Arc<Mutex<Vec<SegmentState>>> = Arc::default();
     {

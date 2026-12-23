@@ -10,7 +10,7 @@ use super::bencode::{bytes, int};
 pub const NAME: &str = "content";
 
 pub struct Content {
-    pub dir: tempfile::TempDir,
+    pub dir: saganak_tempdir::TempDir,
     pub files: Vec<(String, u64)>,
     pub piece_length: u32,
     pub torrent: Vec<u8>,
@@ -44,7 +44,7 @@ pub fn file_bytes(index: usize, len: u64) -> Vec<u8> {
 
 /// Writes the files to a new temporary folder and builds a multi-file torrent of them.
 pub fn make_content(files: &[(&str, u64)], piece_length: u32, trackers: &[String]) -> Content {
-    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = saganak_tempdir::tempdir().expect("a temporary folder");
     let root = layout(dir.path(), files.len());
     let mut all = Vec::new();
     for (i, (name, len)) in files.iter().enumerate() {

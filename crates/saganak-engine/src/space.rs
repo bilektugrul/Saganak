@@ -24,7 +24,7 @@ mod tests {
 
     #[test]
     fn reports_free_space() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         assert!(available_space(dir.path()).unwrap() > 0);
         assert!(ensure_space(dir.path(), 1).is_ok());
         assert!(matches!(

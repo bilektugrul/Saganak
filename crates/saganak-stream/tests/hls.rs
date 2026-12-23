@@ -187,7 +187,7 @@ async fn a_disguised_encrypted_stream_is_joined_byte_exact() {
         .unwrap()
         .unwrap();
     assert_eq!(url, format!("{}/high/list.txt", f.base));
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let sink = Arc::new(MemorySink::default());
     let (hooks, saved) = saving();
     let options = StreamOptions {
@@ -215,7 +215,7 @@ async fn segments_join_while_downloading_up_to_the_first_gap() {
     let f = Fixture::new().await;
     f.publish_with_missing("gap", &[3]);
     let media = f.media("/gap/list.txt").await;
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let segments = dir.path().join("s");
     let sink = Arc::new(MemorySink::default());
     let (hooks, _) = saving();
@@ -240,7 +240,7 @@ async fn failed_segments_wait_in_their_files_until_merge_skips_them() {
     let f = Fixture::new().await;
     f.publish_with_missing("tail", &[1, 4, 5]);
     let media = f.media("/tail/list.txt").await;
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let segments = dir.path().join("s");
     let sink = Arc::new(MemorySink::default());
     let (hooks, saved) = saving();
@@ -298,7 +298,7 @@ async fn a_retry_fetches_only_the_chosen_failed_segment() {
     let f = Fixture::new().await;
     f.publish_with_missing("middle", &[2, 3]);
     let media = f.media("/middle/list.txt").await;
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let segments = dir.path().join("s");
     let sink = Arc::new(MemorySink::default());
     let (hooks, saved) = saving();
@@ -343,7 +343,7 @@ async fn merging_resumes_after_an_interruption() {
     let f = Fixture::new().await;
     f.publish_with_missing("merge", &[]);
     let media = f.media("/merge/list.txt").await;
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let segments = dir.path().join("s");
     downloader(
         media.clone(),
@@ -387,7 +387,7 @@ async fn failed_segments_that_fail_again_keep_waiting_for_review() {
     let f = Fixture::new().await;
     f.publish_with_missing("again", &[1, 2, 3, 4]);
     let media = f.media("/again/list.txt").await;
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let segments = dir.path().join("s");
     let sink = Arc::new(MemorySink::default());
     let (hooks, saved) = saving();
@@ -417,7 +417,7 @@ async fn every_segment_failing_means_an_expired_link() {
     let f = Fixture::new().await;
     f.publish_with_missing("expired", &[0, 1, 2, 3, 4, 5]);
     let media = f.media("/expired/list.txt").await;
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let error = downloader(
         media,
         &Arc::new(MemorySink::default()),
@@ -440,7 +440,7 @@ async fn resumes_after_joined_segments() {
     leftover.extend([0u8; 1234]);
     let sink = Arc::new(MemorySink::with_bytes(leftover));
     f.server.reset_hits();
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let resume = StreamProgress {
         segments: 2,
         bytes: first_two.len() as u64,
@@ -515,7 +515,7 @@ async fn backs_off_when_the_server_limits_requests() {
         Box::new(move |l| log.lock().unwrap().push(*l)),
     ));
     let (hooks, events) = recording();
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let options = StreamOptions {
         max_retries: 2,
         gate_for: Arc::new(move |_| Arc::clone(&gate)),
@@ -587,7 +587,7 @@ async fn a_banned_mirror_is_replaced_by_another() {
         )
     });
     let (hooks, events) = recording();
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let sink = Arc::new(MemorySink::default());
     downloader(
         media,
@@ -625,7 +625,7 @@ async fn a_known_limited_server_gets_one_connection_from_the_start() {
     });
     f.server.reset_peak();
     let gate = Arc::new(RateGate::new(8, HostLimits::decode("1:0")));
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let options = StreamOptions {
         gate_for: Arc::new(move |_| Arc::clone(&gate)),
         ..StreamOptions::new(8, dir.path().join("s"))
@@ -727,7 +727,7 @@ async fn live_streams_are_rejected() {
     let Playlist::Media(media) = hls::parse("#EXTM3U\n#EXTINF:4,\na.ts\n", "http://127.0.0.1:1/live.m3u8") else {
         panic!()
     };
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let error = downloader(
         media,
         &Arc::new(MemorySink::default()),

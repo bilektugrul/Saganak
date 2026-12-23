@@ -17,7 +17,7 @@ use saganak_testkit::swarm::{PIECE, Swarm, make_content};
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn ten_thousand_torrents_open_quickly_without_an_engine() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     {
         let db = Database::open(dir.path().join("saganak.db")).unwrap();
         let rows: Vec<Download> = (0..10_000_u32)
@@ -56,7 +56,7 @@ async fn ten_thousand_torrents_open_quickly_without_an_engine() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn ten_thousand_files_change_the_list_rarely() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let app = open(dir.path(), Some(&quiet_settings()), true);
     let names: Vec<String> = (0..10_000).map(|i| format!("d{}/f{i}.bin", i / 100)).collect();
     let files: Vec<(&str, u64)> = names.iter().map(|n| (n.as_str(), 1_000)).collect();
@@ -101,7 +101,7 @@ fn memory() -> Option<u64> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_thousand_paused_torrents_stay_light() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let settings = Settings {
         torrent_max_downloads: 50,
         torrent_max_active: 0,

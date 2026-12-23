@@ -47,9 +47,9 @@ async fn ours(
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn only_registered_torrents_get_storage() {
     let swarm = Swarm::new(&[("a.bin", 100_000), ("b.bin", 40_000)], 1).await;
-    let out = tempfile::tempdir().expect("ok");
-    let state = tempfile::tempdir().expect("ok");
-    let root = tempfile::tempdir().expect("ok");
+    let out = saganak_tempdir::tempdir().expect("ok");
+    let state = saganak_tempdir::tempdir().expect("ok");
+    let root = saganak_tempdir::tempdir().expect("ok");
     let registry = StorageRegistry::new(HandleBudget::new(8));
     let s = ours(out.path(), state.path(), &registry).await;
     let refused = s
@@ -89,9 +89,9 @@ async fn many_files_fit_a_small_handle_budget() {
     let names: Vec<String> = (0..300).map(|i| format!("f{i:03}.bin")).collect();
     let files: Vec<(&str, u64)> = names.iter().map(|n| (n.as_str(), 3_000)).collect();
     let swarm = Swarm::new(&files, 1).await;
-    let out = tempfile::tempdir().expect("ok");
-    let state = tempfile::tempdir().expect("ok");
-    let root = tempfile::tempdir().expect("ok");
+    let out = saganak_tempdir::tempdir().expect("ok");
+    let state = saganak_tempdir::tempdir().expect("ok");
+    let root = saganak_tempdir::tempdir().expect("ok");
     let registry = StorageRegistry::new(HandleBudget::new(16));
     let refs: Vec<&str> = names.iter().map(String::as_str).collect();
     registry.register(
@@ -114,9 +114,9 @@ async fn new_files_are_sparse_on_windows() {
     use std::os::windows::fs::MetadataExt as _;
     const SPARSE: u32 = 0x200;
     let swarm = Swarm::new(&[("a.bin", 200_000)], 1).await;
-    let out = tempfile::tempdir().expect("ok");
-    let state = tempfile::tempdir().expect("ok");
-    let root = tempfile::tempdir().expect("ok");
+    let out = saganak_tempdir::tempdir().expect("ok");
+    let state = saganak_tempdir::tempdir().expect("ok");
+    let root = saganak_tempdir::tempdir().expect("ok");
     let registry = StorageRegistry::new(HandleBudget::new(8));
     registry.register(
         swarm.content.info_hash,
@@ -134,9 +134,9 @@ async fn new_files_are_sparse_on_windows() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn unselected_files_stay_out_of_the_folder_until_selected() {
     let swarm = Swarm::new(&[("a.bin", 20_000), ("b.bin", 20_000)], 1).await;
-    let out = tempfile::tempdir().expect("ok");
-    let state = tempfile::tempdir().expect("ok");
-    let root = tempfile::tempdir().expect("ok");
+    let out = saganak_tempdir::tempdir().expect("ok");
+    let state = saganak_tempdir::tempdir().expect("ok");
+    let root = saganak_tempdir::tempdir().expect("ok");
     let registry = StorageRegistry::new(HandleBudget::new(8));
     let parts_dir = root.path().join(".parts");
     let mut p = placement(root.path(), &parts_dir, &["a.bin", "b.bin"], false);
@@ -201,9 +201,9 @@ fn progress(h: &common::Handle) -> (Vec<u64>, Vec<u64>) {
 async fn finished_files_get_their_names() {
     use saganak_torrent::storage::StorageNote;
     let swarm = Swarm::new(&[("a.bin", 50_000), ("b.bin", 30_000), ("c.bin", 10_000)], 1).await;
-    let out = tempfile::tempdir().expect("ok");
-    let state = tempfile::tempdir().expect("ok");
-    let root = tempfile::tempdir().expect("ok");
+    let out = saganak_tempdir::tempdir().expect("ok");
+    let state = saganak_tempdir::tempdir().expect("ok");
+    let root = saganak_tempdir::tempdir().expect("ok");
     let registry = StorageRegistry::new(HandleBudget::new(8));
     let key = swarm.content.info_hash;
     registry.register(

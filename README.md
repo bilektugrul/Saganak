@@ -332,6 +332,7 @@ Storage, notifications and platform features are small traits each app implement
 | `crates/saganak-desktop` | The desktop app: Slint interface (`ui/`), presenters, and the Windows (`src/win`) and Linux/macOS (`src/unix`) integration. |
 | `crates/saganak-ffi` | The service for Android, exposed to Kotlin through UniFFI. |
 | `crates/saganak-testkit` | A local HTTP server with ranges and injectable faults, for tests. |
+| `crates/saganak-tempdir` | Temporary folders for tests, cleaned up even after a killed run. |
 | `android/app` | The Android app: activity, foreground service, notifications, storage, the in-app browser. |
 | `android/ui` | The Android interface in Compose and the Kotlin side of the core. |
 | `android/model` | Small Kotlin helpers the interface uses. |

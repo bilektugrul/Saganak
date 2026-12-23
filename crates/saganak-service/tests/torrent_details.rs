@@ -45,7 +45,7 @@ async fn until(what: &str, mut done: impl FnMut() -> bool) {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn files_can_be_left_out_and_fetched_later() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let app = open(dir.path(), Some(&never_sharing()), true);
     let swarm = Swarm::with(&[("a.bin", 600_000), ("b.bin", 900_000)], 1, slow(400_000)).await;
     let id = app.run(&swarm).await;
@@ -85,7 +85,7 @@ async fn files_can_be_left_out_and_fetched_later() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_torrent_without_files_waits_for_a_choice() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let app = open(dir.path(), Some(&never_sharing()), true);
     let swarm = Swarm::with(&[("a.bin", 900_000)], 1, slow(300_000)).await;
     let id = app.run(&swarm).await;
@@ -105,7 +105,7 @@ async fn a_torrent_without_files_waits_for_a_choice() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn trackers_tell_their_state_and_can_be_edited() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let app = open(dir.path(), Some(&never_sharing()), true);
     let swarm = Swarm::with(&[("a.bin", 2_000_000)], 1, slow(200_000)).await;
     let id = app.run(&swarm).await;
@@ -143,7 +143,7 @@ async fn trackers_tell_their_state_and_can_be_edited() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn checking_again_repairs_a_finished_torrent() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let app = open(dir.path(), Some(&never_sharing()), true);
     let swarm = Swarm::new(&[("a.bin", 500_000)], 1).await;
     let id = app.run(&swarm).await;
@@ -173,7 +173,7 @@ async fn checking_again_repairs_a_finished_torrent() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_paused_torrent_is_paused_again_after_its_check() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let app = open(dir.path(), Some(&never_sharing()), true);
     let swarm = Swarm::with(&[("a.bin", 8_000_000)], 1, slow(300_000)).await;
     let id = app.run(&swarm).await;
@@ -189,7 +189,7 @@ async fn a_paused_torrent_is_paused_again_after_its_check() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn peers_are_added_by_hand_and_banned() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let app = open(dir.path(), Some(&never_sharing()), true);
     let swarm = Swarm::with(&[("a.bin", 3_000_000)], 1, slow(200_000)).await;
     let own = Rewrite {
@@ -228,7 +228,7 @@ async fn peers_are_added_by_hand_and_banned() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_torrent_can_pause_itself_early() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let app = open(dir.path(), Some(&never_sharing()), true);
     let swarm = Swarm::with(&[("a.bin", 2_000_000)], 1, slow(300_000)).await;
     let mut add = item(TorrentSource::File(swarm.content.torrent.clone()), &app.out);
@@ -254,7 +254,7 @@ async fn a_torrent_can_pause_itself_early() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn sharing_tells_why_it_stopped() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let app = open(dir.path(), Some(&never_sharing()), true);
     let swarm = Swarm::with(&[("a.bin", 200_000)], 1, SeederOptions::default()).await;
     let id = app.run(&swarm).await;
@@ -271,7 +271,7 @@ async fn sharing_tells_why_it_stopped() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn files_from_before_are_spared_when_deleting() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let app = open(dir.path(), Some(&never_sharing()), true);
     let swarm = Swarm::with(&[("a.bin", 200_000), ("b.bin", 100_000)], 1, SeederOptions::default()).await;
     let old = app.out.join("content").join("a.bin");

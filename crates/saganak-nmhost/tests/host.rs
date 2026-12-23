@@ -28,8 +28,8 @@ fn run_host(data: &std::path::Path, message: &str) -> Reply {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn forwards_the_extensions_messages() {
-    let data = std::env::temp_dir().join(format!("saganak-nmhost-{}", std::process::id()));
-    std::fs::create_dir_all(&data).unwrap_or_default();
+    let dir = saganak_tempdir::tempdir().unwrap_or_else(|e| panic!("{e}"));
+    let data = dir.path().to_path_buf();
 
     let alone = tokio::task::spawn_blocking({
         let data = data.clone();
@@ -65,5 +65,4 @@ async fn forwards_the_extensions_messages() {
     assert_eq!(got.items[0].cookies.as_deref(), Some("k=v"));
     assert_eq!(got.user_agent.as_deref(), Some("UA"));
     serving.abort();
-    let _ = std::fs::remove_dir_all(&data);
 }

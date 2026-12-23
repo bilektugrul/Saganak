@@ -11,7 +11,7 @@ use saganak_testkit::swarm::Swarm;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn no_port_opens_before_the_firewall_answer() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let settings = Settings {
         torrent_incoming: true,
         torrent_lan_peers: false,

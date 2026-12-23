@@ -274,11 +274,10 @@ mod tests {
 
     #[test]
     fn takes_links_from_url_and_text_files_only() {
-        let dir = std::env::temp_dir().join(format!("saganak-drop-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let url = dir.join("a.url");
-        let txt = dir.join("list.txt");
-        let bin = dir.join("x.bin");
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let url = dir.path().join("a.url");
+        let txt = dir.path().join("list.txt");
+        let bin = dir.path().join("x.bin");
         std::fs::write(&url, "[InternetShortcut]\nURL=https://a.test/1\n").unwrap();
         std::fs::write(&txt, "https://b.test/2\nhttps://b.test/3\n").unwrap();
         std::fs::write(&bin, "https://c.test/4").unwrap();
@@ -287,7 +286,6 @@ mod tests {
         assert!(!droppable_files(&[bin]));
         let links = crate::add::links(&files_text(&paths));
         assert_eq!(links, vec!["https://a.test/1", "https://b.test/2", "https://b.test/3"]);
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[cfg(feature = "torrent")]

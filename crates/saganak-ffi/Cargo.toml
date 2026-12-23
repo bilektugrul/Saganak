@@ -38,6 +38,7 @@ uniffi.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+saganak-tempdir.workspace = true
 tokio = { workspace = true, features = ["macros"] }
 
 [lints]

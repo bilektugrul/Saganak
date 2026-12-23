@@ -17,7 +17,7 @@ thiserror.workspace = true
 tokio.workspace = true
 
 [dev-dependencies]
-tempfile.workspace = true
+saganak-tempdir.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
 
 [lints]

@@ -80,7 +80,7 @@ mod tests {
 
     #[test]
     fn least_recently_used_goes_first() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let path = dir.path().join("f");
         std::fs::write(&path, b"x").unwrap();
         let budget = HandleBudget::new(2);

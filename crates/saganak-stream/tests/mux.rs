@@ -145,7 +145,7 @@ async fn a_chosen_dub_and_the_streams_own_subtitles_are_merged() {
         eprintln!("ffmpeg isn't on PATH; skipped");
         return;
     };
-    let media = tempfile::tempdir().unwrap();
+    let media = saganak_tempdir::tempdir().unwrap();
     let m = media.path();
     hls_track(
         &ffmpeg,
@@ -213,7 +213,7 @@ async fn a_chosen_dub_and_the_streams_own_subtitles_are_merged() {
         .await
         .unwrap()
         .unwrap();
-    let work = tempfile::tempdir().unwrap();
+    let work = saganak_tempdir::tempdir().unwrap();
     let output = download_and_merge(&ffmpeg, &stream, work.path()).await;
 
     let list = streams(&ffmpeg, &output);
@@ -248,7 +248,7 @@ async fn dash_tracks_are_merged() {
         eprintln!("ffmpeg isn't on PATH; skipped");
         return;
     };
-    let media = tempfile::tempdir().unwrap();
+    let media = saganak_tempdir::tempdir().unwrap();
     let m = media.path();
     let mut args = vec!["-hide_banner", "-loglevel", "error"];
     args.extend_from_slice(&[
@@ -293,7 +293,7 @@ async fn dash_tracks_are_merged() {
     .unwrap()
     .unwrap();
     assert!(stream.dash && stream.audio.len() == 1);
-    let work = tempfile::tempdir().unwrap();
+    let work = saganak_tempdir::tempdir().unwrap();
     let output = download_and_merge(&ffmpeg, &stream, work.path()).await;
     let list = streams(&ffmpeg, &output);
     let kinds: Vec<&str> = list.iter().map(|s| s["codec_type"].as_str().unwrap()).collect();

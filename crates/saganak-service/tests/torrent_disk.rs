@@ -29,7 +29,7 @@ async fn slow_swarm(upload_bps: u32) -> Swarm {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_torrent_pauses_before_the_disk_fills_and_goes_on_with_room() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let app = open(dir.path(), Some(&quiet_settings()), true);
     let swarm = slow_swarm(150_000).await;
     app.disk.free.store(100_000_000, Ordering::SeqCst);
@@ -61,7 +61,7 @@ async fn a_torrent_pauses_before_the_disk_fills_and_goes_on_with_room() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_full_disk_pauses_without_an_error() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let settings = saganak_domain::settings::Settings {
         torrent_notify_added: true,
         ..quiet_settings()

@@ -57,7 +57,7 @@ pub async fn local_session(folder: &Path, storage: Option<BoxStorageFactory>) ->
 
 /// A peer with nothing downloads from whoever its tracker names; returns the bytes it got within `most`.
 pub async fn leech(content: &Content, most: Duration) -> u64 {
-    let folder = tempfile::tempdir().expect("a folder");
+    let folder = saganak_tempdir::tempdir().expect("a folder");
     let session = local_session(folder.path(), None).await;
     let handle = session
         .add_torrent(AddTorrent::from_bytes(content.torrent.clone()), None)

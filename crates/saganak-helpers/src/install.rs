@@ -185,7 +185,7 @@ mod tests {
 
     #[test]
     fn keeps_the_copy_in_use_and_the_one_before() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let helpers = dir.path().join("helpers");
         install(&helpers, Helper::YtDlp, "2026.11.01", &staged(dir.path(), "a")).unwrap();
         install(&helpers, Helper::YtDlp, "2026.12.01", &staged(dir.path(), "b")).unwrap();
@@ -211,7 +211,7 @@ mod tests {
 
     #[test]
     fn notes_the_channel_and_removes_everything() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let helpers = dir.path().join("helpers");
         install(&helpers, Helper::YtDlp, "2026.12.12", &staged(dir.path(), "a")).unwrap();
         assert_eq!(current_channel(&helpers, Helper::YtDlp), None);
@@ -232,7 +232,7 @@ mod tests {
 
     #[test]
     fn refuses_a_version_that_would_leave_the_folder() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let file = staged(dir.path(), "x");
         assert!(install(dir.path(), Helper::Node, "../evil", &file).is_err());
         assert!(install(dir.path(), Helper::Node, "..", &file).is_err());

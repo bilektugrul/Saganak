@@ -52,8 +52,8 @@ async fn wait(engine: &EngineHandle, key: HashKey, what: impl Fn(&TorrentSnapsho
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn add_pause_leave_and_come_back_without_a_check() {
     let swarm = Swarm::new(&[("a.bin", 120_000), ("b.bin", 40_000)], 1).await;
-    let data = tempfile::tempdir().expect("ok");
-    let root = tempfile::tempdir().expect("ok");
+    let data = saganak_tempdir::tempdir().expect("ok");
+    let root = saganak_tempdir::tempdir().expect("ok");
     let facts = NetFacts {
         test: true,
         ..NetFacts::default()
@@ -115,7 +115,7 @@ async fn add_pause_leave_and_come_back_without_a_check() {
 async fn a_magnet_brings_its_metadata_and_can_be_cancelled() {
     use saganak_torrent::lookup::LookupProgress;
     let swarm = Swarm::new(&[("a.bin", 60_000)], 1).await;
-    let data = tempfile::tempdir().expect("ok");
+    let data = saganak_tempdir::tempdir().expect("ok");
     let facts = NetFacts {
         test: true,
         ..NetFacts::default()

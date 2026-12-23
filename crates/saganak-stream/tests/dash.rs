@@ -186,7 +186,7 @@ async fn download(
     sink: &Arc<MemorySink>,
     resume: Option<StreamProgress>,
 ) {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let options = StreamOptions {
         resume,
         ..StreamOptions::new(connections, dir.path().join("s"))

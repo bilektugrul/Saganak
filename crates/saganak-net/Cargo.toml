@@ -33,4 +33,4 @@ browser-tls = ["dep:wreq", "dep:wreq-util"]
 
 [dev-dependencies]
 saganak-testkit.workspace = true
-tempfile.workspace = true
+saganak-tempdir.workspace = true

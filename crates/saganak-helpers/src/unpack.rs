@@ -147,7 +147,7 @@ mod tests {
 
     #[test]
     fn takes_a_file_out_of_a_tar_gz_with_a_long_name() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let mut tar = Vec::new();
         tar.extend(tar_header("a/readme", 3, b'0'));
         tar.extend(b"hi\n");
@@ -173,7 +173,7 @@ mod tests {
 
     #[test]
     fn takes_a_file_out_of_a_zip() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let body = b"hello zip hello zip hello zip";
         let mut packed = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::default());
         packed.write_all(body).unwrap();

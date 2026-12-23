@@ -6835,6 +6835,7 @@ dependencies = [
  "saganak-service",
  "saganak-store",
  "saganak-stream",
+ "saganak-tempdir",
  "saganak-torrent",
  "saganak-ytdlp",
  "serde",
@@ -6843,7 +6844,6 @@ dependencies = [
  "slint",
  "slint-build",
  "sys-locale",
- "tempfile",
  "tokio",
  "windows",
  "windows-core",
@@ -6874,8 +6874,8 @@ dependencies = [
  "reqwest 0.12.28",
  "saganak-domain",
  "saganak-net",
+ "saganak-tempdir",
  "saganak-testkit",
- "tempfile",
  "tokio",
  "url",
  "windows-sys 0.60.2",
@@ -6894,6 +6894,7 @@ dependencies = [
  "saganak-service",
  "saganak-store",
  "saganak-stream",
+ "saganak-tempdir",
  "saganak-torrent",
  "saganak-ytdlp",
  "serde_json",
@@ -6908,10 +6909,10 @@ version = "0.6.0"
 dependencies = [
  "flate2",
  "pgp",
+ "saganak-tempdir",
  "serde",
  "serde_json",
  "sha2",
- "tempfile",
  "thiserror 2.0.21",
  "tokio",
  "windows-sys 0.60.2",
@@ -6930,9 +6931,9 @@ name = "saganak-ipc"
 version = "0.6.0"
 dependencies = [
  "saganak-domain",
+ "saganak-tempdir",
  "serde",
  "serde_json",
- "tempfile",
  "tokio",
  "url",
  "windows-sys 0.60.2",
@@ -6943,8 +6944,8 @@ name = "saganak-media"
 version = "0.6.0"
 dependencies = [
  "saganak-domain",
+ "saganak-tempdir",
  "serde_json",
- "tempfile",
  "thiserror 2.0.21",
  "tokio",
 ]
@@ -6961,8 +6962,8 @@ dependencies = [
  "httpdate",
  "reqwest 0.12.28",
  "saganak-domain",
+ "saganak-tempdir",
  "saganak-testkit",
- "tempfile",
  "thiserror 2.0.21",
  "tokio",
  "tokio-rustls",
@@ -6978,6 +6979,7 @@ name = "saganak-nmhost"
 version = "0.6.0"
 dependencies = [
  "saganak-ipc",
+ "saganak-tempdir",
  "serde_json",
  "tokio",
  "windows-sys 0.60.2",
@@ -7003,6 +7005,7 @@ dependencies = [
  "saganak-net",
  "saganak-store",
  "saganak-stream",
+ "saganak-tempdir",
  "saganak-testkit",
  "saganak-torrent",
  "saganak-ytdlp",
@@ -7010,7 +7013,6 @@ dependencies = [
  "serde_json",
  "sha1",
  "sha2",
- "tempfile",
  "thiserror 2.0.21",
  "tokio",
  "url",
@@ -7023,9 +7025,9 @@ version = "0.6.0"
 dependencies = [
  "rusqlite",
  "saganak-domain",
+ "saganak-tempdir",
  "serde",
  "serde_json",
- "tempfile",
  "thiserror 2.0.21",
 ]
 
@@ -7042,12 +7044,16 @@ dependencies = [
  "saganak-engine",
  "saganak-media",
  "saganak-net",
+ "saganak-tempdir",
  "saganak-testkit",
  "serde_json",
- "tempfile",
  "tokio",
  "url",
 ]
+
+[[package]]
+name = "saganak-tempdir"
+version = "0.6.0"
 
 [[package]]
 name = "saganak-testkit"
@@ -7058,8 +7064,8 @@ dependencies = [
  "librqbit",
  "librqbit-core",
  "librqbit-sha1-wrapper",
+ "saganak-tempdir",
  "sha1",
- "tempfile",
  "tokio",
 ]
 
@@ -7081,12 +7087,12 @@ dependencies = [
  "saganak-domain",
  "saganak-engine",
  "saganak-net",
+ "saganak-tempdir",
  "saganak-testkit",
  "serde",
  "serde_json",
  "sha1",
  "sha2",
- "tempfile",
  "thiserror 2.0.21",
  "tokio",
  "tokio-socks",
@@ -7102,9 +7108,9 @@ dependencies = [
  "saganak-helpers",
  "saganak-net",
  "saganak-stream",
+ "saganak-tempdir",
  "serde",
  "serde_json",
- "tempfile",
  "thiserror 2.0.21",
  "tokio",
 ]

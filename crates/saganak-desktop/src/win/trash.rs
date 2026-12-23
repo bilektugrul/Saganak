@@ -55,13 +55,11 @@ mod tests {
 
     #[test]
     fn a_file_leaves_its_folder() {
-        let dir = std::env::temp_dir().join(format!("saganak-trash-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap_or_default();
-        let file = dir.join("deleted.txt");
+        let dir = saganak_tempdir::tempdir().unwrap_or_else(|e| panic!("{e}"));
+        let file = dir.path().join("deleted.txt");
         std::fs::write(&file, b"x").unwrap_or_default();
         assert!(remove(&file).is_ok());
         assert!(!file.exists());
         assert!(remove(&file).is_ok());
-        let _ = std::fs::remove_dir(&dir);
     }
 }

@@ -88,7 +88,10 @@ const fn limits(down: Option<NonZeroU32>) -> Change {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_new_limit_applies_without_a_check() {
     let swarm = Swarm::new(&[("a.bin", 2_000_000)], 1).await;
-    let (data, root) = (tempfile::tempdir().expect("ok"), tempfile::tempdir().expect("ok"));
+    let (data, root) = (
+        saganak_tempdir::tempdir().expect("ok"),
+        saganak_tempdir::tempdir().expect("ok"),
+    );
     let engine = engine(data.path());
     let _lease = engine.lease(LeaseKind::Lookup(1));
     let key = swarm.content.info_hash;
@@ -127,7 +130,10 @@ async fn a_new_limit_applies_without_a_check() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn peers_and_trackers_join_a_running_torrent() {
     let swarm = Swarm::new(&[("a.bin", 300_000), ("b.bin", 90_000)], 1).await;
-    let (data, root) = (tempfile::tempdir().expect("ok"), tempfile::tempdir().expect("ok"));
+    let (data, root) = (
+        saganak_tempdir::tempdir().expect("ok"),
+        saganak_tempdir::tempdir().expect("ok"),
+    );
     let engine = engine(data.path());
     let _lease = engine.lease(LeaseKind::Lookup(1));
     let key = swarm.content.info_hash;
@@ -171,7 +177,10 @@ async fn peers_and_trackers_join_a_running_torrent() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_paused_torrent_takes_changes_along() {
     let swarm = Swarm::new(&[("a.bin", 1_000_000)], 1).await;
-    let (data, root) = (tempfile::tempdir().expect("ok"), tempfile::tempdir().expect("ok"));
+    let (data, root) = (
+        saganak_tempdir::tempdir().expect("ok"),
+        saganak_tempdir::tempdir().expect("ok"),
+    );
     let engine = engine(data.path());
     let _lease = engine.lease(LeaseKind::Lookup(1));
     let key = swarm.content.info_hash;
@@ -203,7 +212,10 @@ async fn a_paused_torrent_takes_changes_along() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn rechecking_fetches_only_damaged_pieces() {
     let swarm = Swarm::new(&[("a.bin", 400_000), ("b.bin", 200_000)], 1).await;
-    let (data, root) = (tempfile::tempdir().expect("ok"), tempfile::tempdir().expect("ok"));
+    let (data, root) = (
+        saganak_tempdir::tempdir().expect("ok"),
+        saganak_tempdir::tempdir().expect("ok"),
+    );
     let engine = engine(data.path());
     let _lease = engine.lease(LeaseKind::Lookup(1));
     let key = swarm.content.info_hash;
@@ -238,7 +250,10 @@ async fn rechecking_fetches_only_damaged_pieces() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn announcing_again_reaches_the_tracker_once_a_minute() {
     let swarm = Swarm::new(&[("a.bin", 100_000)], 1).await;
-    let (data, root) = (tempfile::tempdir().expect("ok"), tempfile::tempdir().expect("ok"));
+    let (data, root) = (
+        saganak_tempdir::tempdir().expect("ok"),
+        saganak_tempdir::tempdir().expect("ok"),
+    );
     let engine = engine(data.path());
     let _lease = engine.lease(LeaseKind::Lookup(1));
     let key = swarm.content.info_hash;

@@ -23,4 +23,4 @@ windows-sys.workspace = true
 
 [dev-dependencies]
 saganak-testkit.workspace = true
-tempfile.workspace = true
+saganak-tempdir.workspace = true

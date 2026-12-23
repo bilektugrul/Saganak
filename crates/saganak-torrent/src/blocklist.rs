@@ -153,7 +153,7 @@ mod tests {
 
     #[test]
     fn written_atomically() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let path = dir.path().join("blocklist.p2p");
         write(&path, &build(true, &[], None)).unwrap();
         let text = std::fs::read_to_string(&path).unwrap();

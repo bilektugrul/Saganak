@@ -1,0 +1,11 @@
+[package]
+name = "saganak-tempdir"
+description = "Temporary folders for tests that don't pile up when a run is killed."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

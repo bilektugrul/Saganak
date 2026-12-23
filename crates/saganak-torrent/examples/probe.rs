@@ -75,7 +75,7 @@ async fn utp_crash(minutes: u64) {
     let until = Instant::now() + Duration::from_secs(minutes * 60);
     let mut rounds = 0;
     while Instant::now() < until {
-        let out = tempfile::tempdir().expect("a folder");
+        let out = saganak_tempdir::tempdir().expect("a folder");
         let s = session(out.path(), ListenerMode::UtpOnly, "127.0.0.1:0", |o| {
             o.connect = Some(librqbit::ConnectionOptions {
                 enable_tcp: false,
@@ -113,7 +113,7 @@ async fn utp_v4() {
     let content = make_content(&[("a.bin", 4 * 1024 * 1024)], PIECE, &[]);
     let seeder = seed(content.dir.path(), &content.torrent, ListenerMode::UtpOnly, "0.0.0.0:0").await;
     let port = seeder.listen_addr().expect("listening").port();
-    let out = tempfile::tempdir().expect("a folder");
+    let out = saganak_tempdir::tempdir().expect("a folder");
     let s = session(out.path(), ListenerMode::UtpOnly, "127.0.0.1:0", |o| {
         o.connect = Some(librqbit::ConnectionOptions {
             enable_tcp: false,
@@ -143,7 +143,7 @@ async fn utp_v4() {
 
 /// S-7: binding to a network interface by name (librqbit has no option for a source address).
 async fn bind(interface: &str) {
-    let out = tempfile::tempdir().expect("a folder");
+    let out = saganak_tempdir::tempdir().expect("a folder");
     let result = Session::new_with_opts(
         out.path().to_owned(),
         SessionOptions {
@@ -165,7 +165,7 @@ async fn bind(interface: &str) {
 
 /// S-19: turns on router port forwarding for a minute; watch the router and the log.
 async fn upnp() {
-    let out = tempfile::tempdir().expect("a folder");
+    let out = saganak_tempdir::tempdir().expect("a folder");
     let s = session(out.path(), ListenerMode::TcpOnly, "0.0.0.0:0", |o| {
         if let Some(l) = o.listen.as_mut() {
             l.enable_upnp_port_forwarding = true;

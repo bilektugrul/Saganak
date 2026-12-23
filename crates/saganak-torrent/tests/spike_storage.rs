@@ -45,7 +45,7 @@ fn ones(bits: &[u8]) -> usize {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn s02_unselected_file_writes_and_reads() {
     let swarm = Swarm::new(&[("a.bin", 20_000), ("b.bin", 20_000)], 1).await;
-    let out = tempfile::tempdir().expect("a folder");
+    let out = saganak_tempdir::tempdir().expect("a folder");
     let storage = Counting::default();
     let s = session(out.path(), persistent_with(&storage)).await;
     let h = add(
@@ -77,7 +77,7 @@ async fn s02_unselected_file_writes_and_reads() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn s03_piece_completed_only_from_network() {
     let swarm = Swarm::new(&[("a.bin", 5 * u64::from(PIECE))], 1).await;
-    let out = tempfile::tempdir().expect("a folder");
+    let out = saganak_tempdir::tempdir().expect("a folder");
     let mut data = swarm.content.bytes_of(0);
     let last = 4 * PIECE as usize;
     data[last] ^= 0xFF;
@@ -96,7 +96,7 @@ async fn s03_piece_completed_only_from_network() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn s12_pause_takes_files() {
     let swarm = Swarm::new(&[("a.bin", 100_000)], 1).await;
-    let out = tempfile::tempdir().expect("a folder");
+    let out = saganak_tempdir::tempdir().expect("a folder");
     let storage = Counting::default();
     let s = session(out.path(), persistent_with(&storage)).await;
     let h = add(&s, &swarm.content.torrent, from_peer(swarm.seeders[0].addr)).await;
@@ -112,8 +112,8 @@ async fn s12_pause_takes_files() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn s15a_custom_storage_with_persistence() {
     let swarm = Swarm::new(&[("a.bin", 100_000)], 1).await;
-    let out = tempfile::tempdir().expect("a folder");
-    let state = tempfile::tempdir().expect("a folder");
+    let out = saganak_tempdir::tempdir().expect("a folder");
+    let state = saganak_tempdir::tempdir().expect("a folder");
     let plain = Counting::default();
     let s = persistent_session(out.path(), state.path(), &plain).await;
     let refused = s
@@ -129,7 +129,7 @@ async fn s15a_custom_storage_with_persistence() {
     assert!(refused.is_err(), "persistence refuses a storage that isn't librqbit's");
     s.stop().await;
 
-    let state2 = tempfile::tempdir().expect("a folder");
+    let state2 = saganak_tempdir::tempdir().expect("a folder");
     let posing = Counting {
         pose_as_files: true,
         ..Counting::default()
@@ -148,8 +148,8 @@ async fn s15a_custom_storage_with_persistence() {
 
 async fn fast_resume_reads(files: &[(&str, u64)]) -> (u64, Duration, usize) {
     let swarm = Swarm::new(files, 1).await;
-    let out = tempfile::tempdir().expect("a folder");
-    let state = tempfile::tempdir().expect("a folder");
+    let out = saganak_tempdir::tempdir().expect("a folder");
+    let state = saganak_tempdir::tempdir().expect("a folder");
     let storage = Counting {
         pose_as_files: true,
         ..Counting::default()
@@ -190,7 +190,7 @@ async fn s15b_fast_resume_reads_little() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn s15c_unregistered_writes_nothing() {
     let swarm = Swarm::new(&[("a.bin", 100_000)], 1).await;
-    let out = tempfile::tempdir().expect("a folder");
+    let out = saganak_tempdir::tempdir().expect("a folder");
     let storage = Counting {
         registry: Some(Arc::new(Mutex::new(HashSet::new()))),
         ..Counting::default()
@@ -232,8 +232,8 @@ fn rename_with_retry(from: &Path, to: &Path) -> Duration {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn s16_keep_bitv_across_delete() {
     let swarm = Swarm::new(&[("a.bin", 2 * 1024 * 1024)], 1).await;
-    let out = tempfile::tempdir().expect("a folder");
-    let state = tempfile::tempdir().expect("a folder");
+    let out = saganak_tempdir::tempdir().expect("a folder");
+    let state = saganak_tempdir::tempdir().expect("a folder");
     let storage = Counting {
         pose_as_files: true,
         ..Counting::default()
@@ -266,7 +266,7 @@ async fn s16_keep_bitv_across_delete() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn s20_pause_while_initializing() {
     let swarm = Swarm::new(&[("a.bin", 64 * u64::from(PIECE))], 1).await;
-    let out = tempfile::tempdir().expect("a folder");
+    let out = saganak_tempdir::tempdir().expect("a folder");
     std::fs::write(out.path().join("a.bin"), swarm.content.bytes_of(0)).expect("a full file");
     let storage = Counting {
         read_delay: Duration::from_millis(20),
@@ -307,8 +307,8 @@ async fn s22_shutdown_keeps_bitv() {
         },
     )
     .await;
-    let out = tempfile::tempdir().expect("a folder");
-    let state = tempfile::tempdir().expect("a folder");
+    let out = saganak_tempdir::tempdir().expect("a folder");
+    let state = saganak_tempdir::tempdir().expect("a folder");
     let storage = Counting {
         pose_as_files: true,
         ..Counting::default()
@@ -335,8 +335,8 @@ async fn s22_shutdown_keeps_bitv() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn s25_disk_full_wait_then_pause() {
     let swarm = Swarm::new(&[("a.bin", 2 * 1024 * 1024)], 1).await;
-    let out = tempfile::tempdir().expect("a folder");
-    let state = tempfile::tempdir().expect("a folder");
+    let out = saganak_tempdir::tempdir().expect("a folder");
+    let state = saganak_tempdir::tempdir().expect("a folder");
     let quota = Arc::new(Quota::new(512 * 1024));
     let storage = Counting {
         pose_as_files: true,
@@ -368,8 +368,8 @@ async fn s28_prewritten_bitv_assumes_complete() {
     let swarm = Swarm::new(&[("a.bin", 64 * u64::from(PIECE)), ("b.bin", 64 * u64::from(PIECE))], 1).await;
     let pieces = 128usize;
     for corrupt in [false, true] {
-        let out = tempfile::tempdir().expect("a folder");
-        let state = tempfile::tempdir().expect("a folder");
+        let out = saganak_tempdir::tempdir().expect("a folder");
+        let state = saganak_tempdir::tempdir().expect("a folder");
         let root = layout(out.path(), 2);
         std::fs::create_dir_all(&root).expect("a folder");
         for (i, (name, _)) in swarm.content.files.iter().enumerate() {
@@ -415,7 +415,7 @@ async fn s29_rate_limit_below_chunk() {
         .session
         .ratelimits
         .set_upload_bps(NonZeroU32::new(8 * 1024));
-    let out = tempfile::tempdir().expect("a folder");
+    let out = saganak_tempdir::tempdir().expect("a folder");
     let s = session(out.path(), |_| {}).await;
     let h = add(
         &s,

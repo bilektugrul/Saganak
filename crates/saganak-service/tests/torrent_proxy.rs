@@ -23,7 +23,7 @@ fn through(proxy: String) -> Settings {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn peers_and_trackers_go_through_a_socks5_proxy() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let proxy = socks5().await;
     let app = open(dir.path(), Some(&through(proxy.url())), true);
     let swarm = Swarm::new(&[("a.bin", 200_000)], 1).await;
@@ -53,7 +53,7 @@ async fn peers_and_trackers_go_through_a_socks5_proxy() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_magnet_is_looked_up_through_the_proxy() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let proxy = socks5().await;
     let app = open(dir.path(), Some(&through(proxy.url())), true);
     let swarm = Swarm::new(&[("a.bin", 200_000)], 1).await;
@@ -67,7 +67,7 @@ async fn a_magnet_is_looked_up_through_the_proxy() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn torrents_wait_for_a_proxy_that_can_carry_them() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let proxy = socks5().await;
     let app = open(dir.path(), Some(&through("http://127.0.0.1:1".into())), true);
     let swarm = Swarm::new(&[("a.bin", 200_000)], 1).await;

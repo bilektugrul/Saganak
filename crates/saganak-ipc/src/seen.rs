@@ -135,8 +135,8 @@ mod tests {
         }
     }
 
-    fn dir() -> tempfile::TempDir {
-        tempfile::tempdir().unwrap()
+    fn dir() -> saganak_tempdir::TempDir {
+        saganak_tempdir::tempdir().unwrap()
     }
 
     #[test]

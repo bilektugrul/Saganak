@@ -59,7 +59,7 @@ mod tests {
 
     #[test]
     fn prefers_the_chosen_program_then_the_own_copy() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let chosen = dir.path().join("mine");
         std::fs::write(&chosen, b"x").unwrap();
         let helpers = dir.path().join("helpers");

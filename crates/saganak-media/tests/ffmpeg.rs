@@ -44,7 +44,7 @@ fn probe(ffmpeg: &Path, file: &Path) -> serde_json::Value {
 #[test]
 fn faststart_keeps_the_same_frames() {
     let Some(ffmpeg) = ffmpeg() else { return };
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let input = dir.path().join("in.mp4");
     run(
         &ffmpeg,
@@ -93,7 +93,7 @@ fn faststart_keeps_the_same_frames() {
 #[tokio::test]
 async fn dubs_and_subtitles_are_merged_with_names_and_languages() {
     let Some(ffmpeg) = ffmpeg() else { return };
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let d = dir.path();
     let make = |name: &str, args: &[&str]| {
         let file = d.join(name);
@@ -192,7 +192,7 @@ async fn dubs_and_subtitles_are_merged_with_names_and_languages() {
 #[tokio::test]
 async fn a_failed_merge_reports_ffmpegs_error() {
     let Some(ffmpeg) = ffmpeg() else { return };
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let missing = dir.path().join("missing.ts");
     let error = mux(&ffmpeg, &missing, &[], &dir.path().join("o.mp4"), &[], &[], |_| {})
         .await

@@ -213,7 +213,7 @@ mod tests {
 
     #[test]
     fn writing_near_the_end_of_a_large_file_is_quick() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let path = dir.path().join("big.part");
         let size = 16u64 * 1024 * 1024 * 1024;
         let sink = FileSink::open(&path, Some(size)).unwrap();
@@ -228,7 +228,7 @@ mod tests {
 
     #[test]
     fn positional_writes_and_truncation() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let path = dir.path().join("a.part");
         let sink = FileSink::open(&path, None).unwrap();
         sink.write_at(4, b"world").unwrap();

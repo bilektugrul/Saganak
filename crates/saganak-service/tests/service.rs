@@ -144,7 +144,7 @@ async fn log_text(app: &App) -> String {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn downloads_pauses_and_resumes_after_a_restart() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let data = sample_data(6 << 20);
     let server = TestServer::start(
         data.clone(),
@@ -215,7 +215,7 @@ fn publish_stream(server: &FileServer, dir: &str, count: usize, missing: &[usize
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_stream_pauses_and_resumes_after_a_restart() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let server = FileServer::start().await;
     let segments = publish_stream(&server, "film", 40, &[], Duration::from_millis(40));
     let out = dir.path().join("out");
@@ -252,7 +252,7 @@ async fn a_stream_pauses_and_resumes_after_a_restart() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn failed_stream_segments_wait_for_review_then_retry_and_merge() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let server = FileServer::start().await;
     let segments = publish_stream(&server, "show", 40, &[20, 37], Duration::ZERO);
     let app = start(dir.path(), ONLINE, |_| {});
@@ -312,7 +312,7 @@ async fn failed_stream_segments_wait_for_review_then_retry_and_merge() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_merge_ordered_as_review_starts_is_not_lost() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let server = FileServer::start().await;
     let segments = publish_stream(&server, "race", 12, &[3], Duration::ZERO);
     let app = start(dir.path(), ONLINE, |_| {});
@@ -344,7 +344,7 @@ async fn a_merge_ordered_as_review_starts_is_not_lost() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_queue_runs_no_more_than_allowed_at_once_in_order() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let server = TestServer::start(
         sample_data(300_000),
         Config {
@@ -388,7 +388,7 @@ async fn the_queue_runs_no_more_than_allowed_at_once_in_order() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_download_moved_to_the_top_starts_next() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let server = TestServer::start(
         sample_data(300_000),
         Config {
@@ -417,7 +417,7 @@ async fn a_download_moved_to_the_top_starts_next() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_temporary_server_error_is_retried() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let data = sample_data(50_000);
     let server = Arc::new(
         TestServer::start(
@@ -444,7 +444,7 @@ async fn a_temporary_server_error_is_retried() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn failures_name_their_cause() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let busy = TestServer::start(
         sample_data(10),
         Config {
@@ -476,7 +476,7 @@ async fn failures_name_their_cause() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn waits_for_an_allowed_network() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let data = sample_data(80_000);
     let server = TestServer::start(data.clone(), Config::default()).await;
     let app = start(dir.path(), OFFLINE, |_| {});
@@ -498,7 +498,7 @@ async fn waits_for_an_allowed_network() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn delete_modes() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let server = TestServer::start(sample_data(20_000), Config::default()).await;
     let app = start(dir.path(), ONLINE, |_| {});
     let out = dir.path().join("out");
@@ -528,7 +528,7 @@ async fn delete_modes() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_scheduled_download_waits_for_its_time() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let server = TestServer::start(sample_data(10_000), Config::default()).await;
     let app = start(dir.path(), ONLINE, |_| {});
     let mut d = item(&server.url(), "s.bin", &dir.path().join("out"));
@@ -543,7 +543,7 @@ async fn a_scheduled_download_waits_for_its_time() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn checksums_are_verified_when_finishing() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let data = sample_data(30_000);
     let server = TestServer::start(data.clone(), Config::default()).await;
     let app = start(dir.path(), ONLINE, |_| {});
@@ -571,7 +571,7 @@ async fn checksums_are_verified_when_finishing() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn restart_downloads_again_from_nothing() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let data = sample_data(40_000);
     let server = TestServer::start(data.clone(), Config::default()).await;
     let app = start(dir.path(), ONLINE, |_| {});
@@ -603,7 +603,7 @@ impl<T> Single<T> for Vec<T> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn downloads_of_the_same_name_get_their_own_files() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let data = sample_data(100_000);
     let server = TestServer::start(data.clone(), Config::default()).await;
     let app = start(dir.path(), ONLINE, |s| s.max_concurrent = 4);
@@ -622,7 +622,7 @@ async fn downloads_of_the_same_name_get_their_own_files() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn site_rules_fill_in_what_was_left_at_its_default() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let data = sample_data(50_000);
     let server = TestServer::start(
         data.clone(),
@@ -658,7 +658,7 @@ async fn site_rules_fill_in_what_was_left_at_its_default() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn finished_files_moved_away_are_noticed_and_can_be_found_again() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let data = sample_data(20_000);
     let server = TestServer::start(data.clone(), Config::default()).await;
     let app = start(dir.path(), ONLINE, |_| {});
@@ -692,7 +692,7 @@ fn slow_source() -> Config {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn extra_sources_serving_the_same_file_share_the_download() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let data = sample_data(4 << 20);
     let main = TestServer::start(data.clone(), slow_source()).await;
     let mirror = TestServer::start(data.clone(), slow_source()).await;
@@ -715,7 +715,7 @@ async fn extra_sources_serving_the_same_file_share_the_download() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn sources_change_without_stopping_the_download() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let data = sample_data(16 << 20);
     let main = TestServer::start(data.clone(), slow_source()).await;
     let limited = TestServer::start(
@@ -758,7 +758,7 @@ async fn sources_change_without_stopping_the_download() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_source_finishes_a_download_whose_link_died() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let data = sample_data(8 << 20);
     let main = TestServer::start(data.clone(), slow_source()).await;
     let mirror = TestServer::start(data.clone(), slow_source()).await;
@@ -778,7 +778,7 @@ async fn a_source_finishes_a_download_whose_link_died() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_source_joins_while_the_links_server_is_full() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let data = sample_data(12 << 20);
     let config = Config {
         max_concurrent: Some(2),
@@ -800,7 +800,7 @@ async fn a_source_joins_while_the_links_server_is_full() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_source_on_the_server_a_link_redirects_to_gets_no_cookies() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let data = sample_data(4 << 20);
     let target = TestServer::start(data.clone(), slow_source()).await;
     let config = Config {
@@ -826,7 +826,7 @@ async fn a_source_on_the_server_a_link_redirects_to_gets_no_cookies() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_fresh_link_is_matched_to_the_download_it_belongs_to() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let data = sample_data(30_000);
     let server = TestServer::start(
         data.clone(),
@@ -858,7 +858,7 @@ async fn a_fresh_link_is_matched_to_the_download_it_belongs_to() {
 #[tokio::test(flavor = "multi_thread")]
 async fn named_queues_run_on_their_own_and_the_end_action_fires_once() {
     use saganak_domain::queues::{Queue, WhenDone};
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let server = TestServer::start(sample_data(20_000), Config::default()).await;
     let app = start(dir.path(), ONLINE, |s| {
         s.queues = vec![Queue {
@@ -901,7 +901,7 @@ async fn named_queues_run_on_their_own_and_the_end_action_fires_once() {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_main_and_a_named_queue_run_side_by_side_each_within_its_limit() {
     use saganak_domain::queues::Queue;
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let server = TestServer::start(
         sample_data(300_000),
         Config {
@@ -958,7 +958,7 @@ async fn the_main_and_a_named_queue_run_side_by_side_each_within_its_limit() {
 #[tokio::test(flavor = "multi_thread")]
 async fn renaming_a_queue_keeps_its_downloads_and_deleting_it_frees_them() {
     use saganak_domain::queues::Queue;
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let server = TestServer::start(sample_data(20_000), Config::default()).await;
     let app = start(dir.path(), ONLINE, |s| {
         s.queues = vec![Queue {
@@ -987,7 +987,7 @@ async fn renaming_a_queue_keeps_its_downloads_and_deleting_it_frees_them() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_download_can_get_a_folder_named_after_it() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let data = sample_data(10_000);
     let server = TestServer::start(data.clone(), Config::default()).await;
     let app = start(dir.path(), ONLINE, |_| {});
@@ -1005,7 +1005,7 @@ async fn a_download_can_get_a_folder_named_after_it() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_backup_carries_settings_and_the_list_to_another_install() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let server = TestServer::start(sample_data(10_000), Config::default()).await;
     let app = start(dir.path(), ONLINE, |s| s.max_concurrent = 7);
     let out = dir.path().join("out");
@@ -1017,7 +1017,7 @@ async fn a_backup_carries_settings_and_the_list_to_another_install() {
     app.service.enqueue(vec![waiting]);
     let text = app.service.export_backup(true, true);
 
-    let other_dir = tempfile::tempdir().unwrap();
+    let other_dir = saganak_tempdir::tempdir().unwrap();
     let other = start(other_dir.path(), ONLINE, |_| {});
     assert!(other.service.import_backup("{\"hello\":1}", true, true).is_err());
     assert_eq!(other.service.import_backup(&text, true, true).unwrap(), 2);
@@ -1038,7 +1038,7 @@ async fn a_backup_carries_settings_and_the_list_to_another_install() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_update_installer_is_saved_whole() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let data = sample_data(50_000);
     let server = TestServer::start(data.clone(), Config::default()).await;
     let app = start(dir.path(), ONLINE, |_| {});
@@ -1096,7 +1096,7 @@ async fn output_settings_cut_streams_and_convert_files() {
     if !encoders.mp3 || !encoders.h264 {
         return;
     }
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let media = dir.path().join("media");
     std::fs::create_dir_all(&media).unwrap();
     run_ffmpeg(
@@ -1195,7 +1195,7 @@ async fn output_settings_cut_streams_and_convert_files() {
 #[tokio::test(flavor = "multi_thread")]
 async fn undoes_compressed_replies_but_keeps_archives() {
     use std::io::Write;
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let plain: Vec<u8> = (0..300_000u32).flat_map(|i| (i % 97).to_le_bytes()).collect();
     let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
     gz.write_all(&plain).unwrap();
@@ -1246,7 +1246,7 @@ async fn undoes_compressed_replies_but_keeps_archives() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn downloads_an_ftp_link() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let data = sample_data(1_500_000);
     let server = saganak_testkit::FtpServer::start("/pub/disk.img", data.clone(), None, Duration::ZERO).await;
     let out = dir.path().join("out");
@@ -1317,7 +1317,7 @@ fn make_zip(entries: &[(&str, &[u8], bool)]) -> Vec<u8> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn lists_a_zip_and_unpacks_only_the_chosen_files() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let big = sample_data(400_000);
     let text = b"hello from inside the archive".repeat(500);
     let archive = make_zip(&[
@@ -1353,7 +1353,7 @@ async fn lists_a_zip_and_unpacks_only_the_chosen_files() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn records_a_live_broadcast_until_paused_and_keeps_it() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let server = FileServer::start().await;
     let reads = Arc::new(std::sync::atomic::AtomicU64::new(0));
     server.route("/live/", move |path, _| {
@@ -1409,7 +1409,7 @@ async fn records_a_live_broadcast_until_paused_and_keeps_it() {
 async fn downloads_a_youtube_video_from_its_page() {
     let program = std::env::var("SAGANAK_YTDLP").expect("SAGANAK_YTDLP");
     let ffmpeg = saganak_helpers::locate::on_path("ffmpeg").expect("ffmpeg on PATH");
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let app = start_with(dir.path(), ONLINE, Some(ffmpeg), |s| s.ytdlp_path = Some(program));
     let url = "https://www.youtube.com/watch?v=jNQXAC9IVRw";
     let saganak_ytdlp::Page::Video(info) = app.service.probe_page(url, false).await.unwrap() else {
@@ -1443,7 +1443,7 @@ async fn downloads_a_youtube_video_from_its_page() {
 async fn downloads_a_youtube_page_as_sound() {
     let program = std::env::var("SAGANAK_YTDLP").expect("SAGANAK_YTDLP");
     let ffmpeg = saganak_helpers::locate::on_path("ffmpeg").expect("ffmpeg on PATH");
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let app = start_with(dir.path(), ONLINE, Some(ffmpeg), |s| s.ytdlp_path = Some(program));
     let url = "https://www.youtube.com/watch?v=jNQXAC9IVRw";
     let saganak_ytdlp::Page::Video(info) = app.service.probe_page(url, false).await.unwrap() else {
@@ -1469,7 +1469,7 @@ async fn downloads_a_youtube_page_as_sound() {
 async fn a_list_entry_picks_its_quality_when_it_starts() {
     let program = std::env::var("SAGANAK_YTDLP").expect("SAGANAK_YTDLP");
     let ffmpeg = saganak_helpers::locate::on_path("ffmpeg").expect("ffmpeg on PATH");
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let app = start_with(dir.path(), ONLINE, Some(ffmpeg), |s| s.ytdlp_path = Some(program));
     let url = "https://www.youtube.com/watch?v=jNQXAC9IVRw";
     let mut d = item(url, "Me at the zoo.mp4", &dir.path().join("out"));
@@ -1521,7 +1521,7 @@ async fn a_list_entry_picks_its_quality_when_it_starts() {
 async fn downloads_facebook_and_tiktok_pages() {
     let program = std::env::var("SAGANAK_YTDLP").expect("SAGANAK_YTDLP");
     let ffmpeg = saganak_helpers::locate::on_path("ffmpeg").expect("ffmpeg on PATH");
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let app = start_with(dir.path(), ONLINE, Some(ffmpeg), |s| s.ytdlp_path = Some(program));
     for (url, name) in [
         ("https://www.facebook.com/reel/1505923941489821", "reel.mp4"),
@@ -1588,7 +1588,7 @@ fn list_lines(range: std::ops::RangeInclusive<u64>) -> String {
 
 #[tokio::test]
 async fn reads_a_list_in_batches_and_tells_when_it_goes_on() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let program = fake_ytdlp(dir.path(), &list_lines(1..=1001), false);
     let app = start(dir.path(), ONLINE, |s| s.ytdlp_path = Some(program));
     let mut read = app.service.read_list("https://y/list", 1, None);
@@ -1619,7 +1619,7 @@ async fn reads_a_list_in_batches_and_tells_when_it_goes_on() {
 
 #[tokio::test]
 async fn cancelling_a_list_read_ends_it() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let program = fake_ytdlp(dir.path(), &list_lines(1..=3), true);
     let app = start(dir.path(), ONLINE, |s| s.ytdlp_path = Some(program));
     let mut read = app.service.read_list("https://y/list", 1, None);
@@ -1645,7 +1645,7 @@ fn keep(s: &mut Settings) {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn deleted_records_are_forgotten_unless_kept() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let server = TestServer::start(sample_data(20_000), Config::default()).await;
     let app = start(dir.path(), ONLINE, |_| {});
     let out = dir.path().join("out");
@@ -1676,7 +1676,7 @@ async fn deleted_records_are_forgotten_unless_kept() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn deleted_downloads_never_start_or_count() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let server = TestServer::start(
         sample_data(3_000_000),
         Config {
@@ -1716,7 +1716,7 @@ async fn deleted_downloads_never_start_or_count() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn restoring_brings_records_back_fresh() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let data = sample_data(40_000);
     let server = TestServer::start(data.clone(), Config::default()).await;
     let app = start(dir.path(), ONLINE, keep);
@@ -1753,7 +1753,7 @@ async fn restoring_brings_records_back_fresh() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn deleted_records_can_be_purged_survive_a_restart_and_age_out() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let server = TestServer::start(sample_data(10_000), Config::default()).await;
     let out = dir.path().join("out");
     let mut kept_file = PathBuf::new();

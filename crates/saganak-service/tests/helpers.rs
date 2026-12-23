@@ -24,7 +24,7 @@ async fn refuses_a_program_that_isnt_the_signed_one() {
     server.put("/sig", SIG.to_vec());
     server.put("/yt-dlp.exe", b"fake!".to_vec());
     let client = HttpClient::new(&ClientConfig::default()).unwrap();
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let res = install_ytdlp(
         &client,
         &release(&server.base()),
@@ -52,7 +52,7 @@ async fn refuses_a_checksum_list_with_a_bad_signature() {
     server.put("/sig", SIG.to_vec());
     server.put("/yt-dlp.exe", b"fake!".to_vec());
     let client = HttpClient::new(&ClientConfig::default()).unwrap();
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let res = install_ytdlp(
         &client,
         &release(&server.base()),
@@ -75,7 +75,7 @@ async fn refuses_a_checksum_list_with_a_bad_signature() {
 #[ignore = "downloads yt-dlp from GitHub"]
 async fn installs_the_real_ytdlp() {
     let client = HttpClient::new(&ClientConfig::default()).unwrap();
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let release = saganak_service::helpers::latest_ytdlp(&client, saganak_service::helpers::YTDLP_RELEASE_URL)
         .await
         .unwrap();
@@ -90,7 +90,7 @@ async fn installs_the_real_ytdlp() {
 #[ignore = "downloads Node.js from nodejs.org"]
 async fn installs_the_real_node() {
     let client = HttpClient::new(&ClientConfig::default()).unwrap();
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let release = saganak_service::helpers::latest_node(&client, saganak_service::helpers::NODE_DIST_URL)
         .await
         .unwrap();

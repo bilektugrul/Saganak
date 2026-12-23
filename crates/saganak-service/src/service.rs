@@ -1846,7 +1846,7 @@ mod tests {
 
     #[tokio::test]
     async fn the_queue_reads_ten_thousand_downloads_quickly() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let db = Arc::new(Database::open(dir.path().join("saganak.db")).unwrap());
         let mut settings = db.values().settings().unwrap();
         settings.queues.push(Queue {

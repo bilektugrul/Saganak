@@ -384,7 +384,7 @@ mod tests {
 
     #[test]
     fn unpacks_a_whole_archive_with_either_slash() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let bytes = zip(&[
             ("manifest.json", b"{}"),
             ("icons\\a.png", b"png"),
@@ -397,7 +397,7 @@ mod tests {
 
     #[test]
     fn refuses_entries_that_leave_the_folder() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         assert!(unpack_to(&zip(&[("../evil.txt", b"x")]), dir.path()).is_err());
         assert!(!dir.path().parent().unwrap().join("evil.txt").exists());
         assert_eq!(safe_path("C:/Windows/x"), None);
@@ -407,7 +407,7 @@ mod tests {
 
     #[test]
     fn a_damaged_entry_fails() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let mut bytes = zip(&[("a.txt", b"hello")]);
         let at = bytes.windows(5).position(|w| w == b"hello").unwrap();
         bytes[at] = b'j';

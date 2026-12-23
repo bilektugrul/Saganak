@@ -114,7 +114,7 @@ fn files_under(dir: &Path) -> Vec<String> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn an_unselected_file_is_absent_and_no_part_file_is_left() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let out = dir.path().join("torrents");
     let (service, _db) = start(dir.path());
     let swarm = Swarm::new(&[("a.bin", 600_000), ("b.bin", 200_000)], 1).await;
@@ -140,7 +140,7 @@ async fn an_unselected_file_is_absent_and_no_part_file_is_left() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn damaged_and_unsafe_torrents_are_refused() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let out = dir.path().join("torrents");
     let (service, _db) = start(dir.path());
     let damaged = service
@@ -158,7 +158,7 @@ async fn damaged_and_unsafe_torrents_are_refused() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_engine_waits_for_the_first_torrent() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let (service, _db) = start(dir.path());
     tokio::time::sleep(Duration::from_millis(500)).await;
     assert!(
@@ -169,7 +169,7 @@ async fn the_engine_waits_for_the_first_torrent() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_private_passkey_stays_out_of_the_list_and_the_log() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = saganak_tempdir::tempdir().unwrap();
     let out = dir.path().join("torrents");
     let (service, db) = start(dir.path());
     let secret = "SECRETPASSKEY123";

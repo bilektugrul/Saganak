@@ -104,7 +104,7 @@ mod tests {
 
     #[tokio::test]
     async fn resume_data_survives_leaving_the_session() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = saganak_tempdir::tempdir().unwrap();
         let key = [7; 20];
         std::fs::write(bitv(dir.path(), &key), b"bits").unwrap();
         reset_session(dir.path()).unwrap();
