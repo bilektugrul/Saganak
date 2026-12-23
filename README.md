@@ -27,7 +27,7 @@
 | [**Where things are kept**](#where-things-are-kept) | [**Building**](#building-from-source) | [**Architecture**](#architecture) | [**Translations**](#translations) | [**License**](#license) |
 
 > [!NOTE]
-> This README describes the code on `master`; the latest release is
+> This README describes the latest release,
 > [0.7.0](https://github.com/bilektugrul/Saganak/releases/tag/v0.7.0).
 
 ## Features
