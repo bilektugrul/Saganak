@@ -105,7 +105,7 @@ async fn utp_crash(minutes: u64) {
         s.stop().await;
     }
     println!("S-8: {rounds} µTP rounds in {minutes} min without a crash");
-    seeder.stop();
+    seeder.stop().await;
 }
 
 /// S-17: does a uTP listener on 0.0.0.0 accept IPv4 peers.
@@ -138,7 +138,7 @@ async fn utp_v4() {
         .is_ok();
     println!("S-17: µTP listener on 0.0.0.0 -> IPv4 peer finished: {ok}");
     s.stop().await;
-    seeder.stop();
+    seeder.stop().await;
 }
 
 /// S-7: binding to a network interface by name (librqbit has no option for a source address).
