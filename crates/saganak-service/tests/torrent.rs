@@ -205,7 +205,7 @@ async fn magnets_and_links_bring_their_torrent() {
         .await
         .unwrap();
     assert_eq!(by_link.file_name, "content");
-    swarm.stop().await;
+    swarm.stop();
 }
 
 async fn wait_for(service: &DownloadService, id: DownloadId, what: &str, done: impl Fn(&Download) -> bool) -> Download {
@@ -262,7 +262,7 @@ async fn a_torrent_downloads_pauses_resumes_and_finishes_once() {
         .filter(|a| a.event.as_deref() == Some("completed"))
         .count();
     assert!(finished <= 1, "completed is announced at most once");
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -287,39 +287,7 @@ async fn files_someone_else_put_there_wait_for_the_user() {
         Some(saganak_domain::torrent::WaitReason::ForeignFiles)
     );
     assert_eq!(std::fs::read(out.join("content/a.bin")).unwrap(), b"mine");
-    swarm.stop().await;
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn pausing_stops_the_torrent_and_resuming_needs_no_check() {
-    let dir = saganak_tempdir::tempdir().unwrap();
-    let out = dir.path().join("torrents");
-    let service = start(dir.path());
-    let swarm = Swarm::with(
-        &[("a.bin", 4_000_000)],
-        1,
-        saganak_testkit::swarm::SeederOptions {
-            upload_bps: Some(400_000),
-            ..Default::default()
-        },
-    )
-    .await;
-    let mut item = add(TorrentSource::File(swarm.content.torrent.clone()), &out);
-    item.start = true;
-    let id = service.add_torrent(item).await.unwrap().id;
-    wait_for(&service, id, "downloading", |d| {
-        d.status == Status::Downloading && d.downloaded_bytes > 0
-    })
-    .await;
-    service.pause(&[id]);
-    let paused = wait_for(&service, id, "paused", |d| d.status == Status::Paused).await;
-    tokio::time::sleep(Duration::from_secs(1)).await;
-    let live = service.torrent_live().borrow().get(&id).cloned();
-    assert!(live.as_ref().is_none_or(|l| l.peers == 0), "{live:?}");
-    service.resume(&[id]);
-    let done = wait_for(&service, id, "finished", |d| d.status == Status::Completed).await;
-    assert!(done.downloaded_bytes >= paused.downloaded_bytes);
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -352,7 +320,7 @@ async fn deleting_removes_only_what_sağanak_made() {
         std::fs::read(out.join("content/a.bin")).unwrap(),
         swarm.content.bytes_of(0)
     );
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -380,46 +348,6 @@ async fn a_deleted_torrent_is_offered_back_instead_of_added_twice() {
     assert!(matches!(again, Err(TorrentAddError::Duplicate(Existing::Deleted(id))) if id == first.id));
     assert_eq!(service.restore(&[first.id]).await, vec![first.id]);
     assert_eq!(service.restore(&[first.id]).await.len(), 0);
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn closing_stops_the_engine_and_opening_again_queues_or_pauses() {
-    let dir = saganak_tempdir::tempdir().unwrap();
-    let out = dir.path().join("torrents");
-    let swarm = Swarm::with(
-        &[("a.bin", 4_000_000)],
-        1,
-        saganak_testkit::swarm::SeederOptions {
-            upload_bps: Some(300_000),
-            ..Default::default()
-        },
-    )
-    .await;
-    let id = {
-        let service = start(dir.path());
-        let mut item = add(TorrentSource::File(swarm.content.torrent.clone()), &out);
-        item.start = true;
-        let id = service.add_torrent(item).await.unwrap().id;
-        wait_for(&service, id, "downloading", |d| {
-            d.status == Status::Downloading && d.downloaded_bytes > 0
-        })
-        .await;
-        let started = std::time::Instant::now();
-        service.shutdown().await;
-        assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
-        id
-    };
-    let service = start(dir.path());
-    let d = service.downloads().into_iter().find(|d| d.id == id).unwrap();
-    assert!(
-        matches!(
-            d.status,
-            Status::Queued | Status::Paused | Status::Connecting | Status::Downloading
-        ),
-        "{d:?}"
-    );
-    service.shutdown().await;
-    swarm.stop().await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -451,13 +379,19 @@ async fn no_more_torrents_run_than_allowed_and_other_downloads_go_on() {
         ..StorageTarget::default()
     };
     let file_id = service.enqueue(vec![file])[0].id;
+    let running = || {
+        let all = service.downloads().into_iter();
+        all.filter(|d| ids.contains(&d.id) && d.status != Status::Queued)
+            .count()
+    };
+    let started = async {
+        while running() < 3 {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(30), started).await.unwrap();
     tokio::time::sleep(Duration::from_millis(500)).await;
-    let running = service
-        .downloads()
-        .into_iter()
-        .filter(|d| ids.contains(&d.id) && d.status != Status::Queued)
-        .count();
-    assert_eq!(running, 3);
+    assert_eq!(running(), 3);
     wait_for(&service, file_id, "the file finishes", |d| {
         d.status == Status::Completed
     })
@@ -492,9 +426,10 @@ async fn a_vpn_adapter_holds_torrents_until_direct_connections_are_allowed() {
     tokio::time::sleep(Duration::from_secs(1)).await;
     let live = service.torrent_live().borrow().get(&id).cloned();
     assert!(live.as_ref().is_none_or(|l| l.peers == 0), "{live:?}");
+    swarm.limit(None);
     service.update_settings(|s| s.torrent_allow_direct = true);
     wait_for(&service, id, "finished", |d| d.status == Status::Completed).await;
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -530,5 +465,5 @@ async fn trackers_hear_again_when_the_network_changes() {
         .await
         .unwrap();
     assert_eq!(service.download(id).unwrap().status, Status::Downloading);
-    swarm.stop().await;
+    swarm.stop();
 }

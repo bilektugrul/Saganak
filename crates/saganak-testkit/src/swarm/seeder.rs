@@ -8,7 +8,6 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use librqbit::limits::LimitsConfig;
 use librqbit::storage::filesystem::FilesystemStorageFactory;
 use librqbit::storage::{BoxStorageFactory, StorageFactory, StorageFactoryExt, TorrentStorage};
 use librqbit::{
@@ -67,7 +66,7 @@ pub async fn leech(content: &Content, most: Duration) -> u64 {
         .expect("a torrent handle");
     let _ = tokio::time::timeout(most, handle.wait_until_completed()).await;
     let got = handle.stats().progress_bytes;
-    session.stop().await;
+    session.cancellation_token().cancel();
     got
 }
 
@@ -84,17 +83,15 @@ impl Seeder {
         });
         let session = local_session(content.dir.path(), storage).await;
         let addr = session.listen_addr().expect("the seeder listens");
-        let ratelimits = LimitsConfig {
-            upload_bps: opts.upload_bps.and_then(NonZeroU32::new),
-            download_bps: None,
-        };
+        session
+            .ratelimits
+            .set_upload_bps(opts.upload_bps.and_then(NonZeroU32::new));
         let handle = session
             .add_torrent(
                 AddTorrent::from_bytes(content.torrent.clone()),
                 Some(AddTorrentOptions {
                     overwrite: true,
                     paused: opts.refuse,
-                    ratelimits,
                     ..AddTorrentOptions::default()
                 }),
             )
@@ -109,8 +106,16 @@ impl Seeder {
         Self { addr, session }
     }
 
-    pub async fn stop(self) {
-        self.session.stop().await;
+    /// Changes the upload limit of a running seeder; `None` lifts it.
+    pub fn limit(&self, upload_bps: Option<u32>) {
+        self.session
+            .ratelimits
+            .set_upload_bps(upload_bps.and_then(NonZeroU32::new));
+    }
+
+    /// Ends the session without the second librqbit's own `stop` always waits.
+    pub fn stop(self) {
+        self.session.cancellation_token().cancel();
     }
 }
 

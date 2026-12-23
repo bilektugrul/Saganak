@@ -97,6 +97,9 @@ pub(super) fn save(window: &MinimalSoftwareWindow, name: &str, width: u32, heigh
     window.set_size(slint::PhysicalSize::new(width, height));
     settle(window, 400);
     let pixels = render(window, width, height);
+    if std::env::var_os("CI").is_some() {
+        return pixels;
+    }
     std::fs::create_dir_all(out_dir()).unwrap();
     let file = std::fs::File::create(out_dir().join(name)).unwrap();
     let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), width, height);
@@ -109,15 +112,21 @@ pub(super) fn save(window: &MinimalSoftwareWindow, name: &str, width: u32, heigh
 
 /// Draws the window as it is now, without letting time pass.
 fn render(window: &MinimalSoftwareWindow, width: u32, height: u32) -> Vec<Rgb8Pixel> {
+    let mut pixels = Vec::new();
+    for _ in 0..3 {
+        pixels = render_once(window, width, height);
+    }
+    pixels
+}
+
+fn render_once(window: &MinimalSoftwareWindow, width: u32, height: u32) -> Vec<Rgb8Pixel> {
     let w = width as usize;
     let mut pixels = vec![Rgb8Pixel::default(); w * height as usize];
-    for _ in 0..3 {
-        slint::platform::update_timers_and_animations();
-        window.request_redraw();
-        window.draw_if_needed(|r| {
-            r.render(&mut pixels, w);
-        });
-    }
+    slint::platform::update_timers_and_animations();
+    window.request_redraw();
+    window.draw_if_needed(|r| {
+        r.render(&mut pixels, w);
+    });
     pixels
 }
 
@@ -331,7 +340,7 @@ fn settings_tab_stops(app: &AppWindow, window: &MinimalSoftwareWindow) -> Vec<i3
         let mut n = 0;
         loop {
             press(window, slint::platform::Key::Tab);
-            if ring_in_categories(&render(window, 1180, 760)) {
+            if ring_in_categories(&render_once(window, 1180, 760)) {
                 break;
             }
             n += 1;

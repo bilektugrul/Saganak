@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Weak};
+use std::sync::Arc;
 use std::time::Duration;
 
 use saganak_domain::download::{Download, DownloadId, Status};
@@ -14,6 +14,7 @@ use crate::run::StopReason;
 use crate::service::Inner;
 
 const EVERY: Duration = Duration::from_secs(10);
+const EVERY_IN_TESTS: Duration = Duration::from_secs(1);
 const RESERVE: u64 = 512 * 1024 * 1024;
 const ROOM_AGAIN: u64 = 1024 * 1024 * 1024;
 
@@ -139,10 +140,16 @@ impl Inner {
     }
 }
 
-pub(crate) fn watch_disks(inner: Weak<Inner>) {
+pub(crate) fn watch_disks(inner: &Arc<Inner>) {
+    let every = if inner.platform.loopback_torrents() {
+        EVERY_IN_TESTS
+    } else {
+        EVERY
+    };
+    let inner = Arc::downgrade(inner);
     tokio::spawn(async move {
         loop {
-            tokio::time::sleep(EVERY).await;
+            tokio::time::sleep(every).await;
             let Some(inner) = inner.upgrade() else { break };
             inner.check_disks();
         }

@@ -182,7 +182,7 @@ async fn nothing_is_shared_before_the_user_agreed() {
     let id = finish(&app, &swarm, &dir.path().join("t")).await;
     wait_for(&app, id, "asks", |d| stopped(d, SeedStop::AwaitingConsent)).await;
     swarm.seeders[0].session.stop().await;
-    assert_eq!(leech(&swarm.content, Duration::from_secs(8)).await, 0);
+    assert_eq!(leech(&swarm.content, Duration::from_secs(5)).await, 0);
     app.service.resume(&[id]);
     wait_for(&app, id, "shared on request", |d| d.status == Status::Seeding).await;
 }
@@ -441,7 +441,8 @@ async fn sharing_waits_while_the_app_is_in_the_background() {
     app.service.update_settings(|s| s.torrent_seed_in_background = true);
     app.service.on_system_timeout();
     wait_for(&app, id, "stopped by the system", |d| stopped(d, SeedStop::Background)).await;
-    tokio::time::sleep(Duration::from_secs(12)).await;
+    // Sharing is looked at every second in tests.
+    tokio::time::sleep(Duration::from_secs(3)).await;
     assert!(stopped(&app.service.download(id).unwrap(), SeedStop::Background));
     app.service.on_shown();
     wait_for(&app, id, "sharing after coming back", sharing).await;

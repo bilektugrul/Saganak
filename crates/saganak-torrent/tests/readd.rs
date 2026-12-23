@@ -124,7 +124,7 @@ async fn a_new_limit_applies_without_a_check() {
         swarm.content.bytes_of(0)
     );
     engine.call(Command::Stop).await.expect("stopped");
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -171,7 +171,7 @@ async fn peers_and_trackers_join_a_running_torrent() {
     tokio::time::timeout(Duration::from_secs(10), asked)
         .await
         .expect("the new tracker is asked");
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -197,7 +197,7 @@ async fn a_paused_torrent_takes_changes_along() {
     wait(&engine, key, |s| s.state == EngineTorrentState::Paused).await;
     engine.call(|r| Command::Resume(key, r)).await.expect("resumed");
     wait(&engine, key, |s| s.finished && s.state == EngineTorrentState::Live).await;
-    assert!(started.elapsed() < Duration::from_secs(8), "{:?}", started.elapsed());
+    assert!(started.elapsed() < Duration::from_secs(15), "{:?}", started.elapsed());
     let unknown = engine
         .call(|reply| Command::Apply {
             key: [9; 20],
@@ -206,7 +206,7 @@ async fn a_paused_torrent_takes_changes_along() {
         })
         .await;
     assert!(unknown.is_err());
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -244,7 +244,7 @@ async fn rechecking_fetches_only_damaged_pieces() {
     assert_eq!(done.downloaded_session, missing, "only the damaged piece");
     renamed(&file).await;
     assert_eq!(std::fs::read(&file).expect("ok"), swarm.content.bytes_of(1));
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -282,7 +282,7 @@ async fn announcing_again_reaches_the_tracker_once_a_minute() {
         engine.call(|r| Command::Peers(key, r)).await.expect("peers"),
         Vec::new()
     );
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[test]

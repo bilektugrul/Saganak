@@ -61,14 +61,15 @@ async fn finishes_from_mapped_peer(block_local: bool) -> bool {
     let finished = tokio::time::timeout(limit, rx.wait_for(|s| s.get(&key).is_some_and(|t| t.finished)))
         .await
         .is_ok();
-    swarm.stop().await;
+    swarm.stop();
     finished
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn mapped_local_peers_are_blocked() {
-    assert!(finishes_from_mapped_peer(false).await, "reachable when allowed");
-    assert!(!finishes_from_mapped_peer(true).await);
+    let (allowed, blocked) = tokio::join!(finishes_from_mapped_peer(false), finishes_from_mapped_peer(true));
+    assert!(allowed, "reachable when allowed");
+    assert!(!blocked);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

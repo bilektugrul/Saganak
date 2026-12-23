@@ -54,6 +54,7 @@ async fn files_can_be_left_out_and_fetched_later() {
     let watching = app.service.subscribe_torrent(id, DetailTab::Files).unwrap();
     until("file progress", || app.service.torrent_file_progress(id).is_some()).await;
     app.service.set_file_priorities(id, &[(1, SKIP)]).await.unwrap();
+    swarm.limit(None);
     finished(&app, id).await;
     drop(watching);
     assert_eq!(app.get(id).unwrap().total_bytes, Some(600_000));
@@ -66,8 +67,10 @@ async fn files_can_be_left_out_and_fetched_later() {
 
     let mut events = app.service.subscribe();
     app.service.set_open_when_done(id, 1, true);
+    swarm.limit(Some(400_000));
     app.service.set_file_priorities(id, &[(1, NORMAL)]).await.unwrap();
     assert_ne!(app.get(id).unwrap().status, Status::Completed);
+    swarm.limit(None);
     finished(&app, id).await;
     assert_eq!(std::fs::read(content.join("b.bin")).unwrap(), swarm.content.bytes_of(1));
     let opened = tokio::time::timeout(Duration::from_secs(20), async {
@@ -80,7 +83,7 @@ async fn files_can_be_left_out_and_fetched_later() {
     assert_eq!(opened.await.unwrap(), content.join("b.bin"));
     assert!(!app.service.opens_when_done(id, 1));
     app.service.shutdown().await;
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -97,10 +100,11 @@ async fn a_torrent_without_files_waits_for_a_choice() {
     assert_eq!(d.torrent.unwrap().wait, Some(WaitReason::NoFilesSelected));
     app.service.set_file_priorities(id, &[(0, NORMAL)]).await.unwrap();
     assert_eq!(app.get(id).unwrap().torrent.unwrap().wait, None);
+    swarm.limit(None);
     app.service.resume(&[id]);
     finished(&app, id).await;
     app.service.shutdown().await;
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -138,7 +142,7 @@ async fn trackers_tell_their_state_and_can_be_edited() {
     assert!(text_of(true).contains("SECRET"));
     assert!(!text_of(false).contains("announce"));
     app.service.shutdown().await;
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -168,7 +172,7 @@ async fn checking_again_repairs_a_finished_torrent() {
     assert_eq!(d.finished_at, whole, "an intact one didn't finish anew");
     assert_eq!(d.torrent.unwrap().seed_stop, Some(SeedStop::Declined));
     app.service.shutdown().await;
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -184,7 +188,7 @@ async fn a_paused_torrent_is_paused_again_after_its_check() {
     let d = app.wait_for(id, "paused again", |d| d.status == Status::Paused).await;
     assert!(d.downloaded_bytes > 0);
     app.service.shutdown().await;
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -223,7 +227,7 @@ async fn peers_are_added_by_hand_and_banned() {
     let had = app.get(id).unwrap().downloaded_bytes;
     app.wait_for(id, "more data", |d| d.downloaded_bytes > had).await;
     app.service.shutdown().await;
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -246,10 +250,11 @@ async fn a_torrent_can_pause_itself_early() {
                 .is_some_and(|t| t.stop_after == StopCondition::Nothing)
     })
     .await;
+    swarm.limit(None);
     app.service.resume(&[added.id]);
     finished(&app, added.id).await;
     app.service.shutdown().await;
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -266,7 +271,7 @@ async fn sharing_tells_why_it_stopped() {
     let state = app.service.torrent_sharing(id).unwrap();
     assert_eq!((state.uploaded, state.ratio_percent, state.time_left_ms), (0, 0, None));
     app.service.shutdown().await;
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -288,5 +293,5 @@ async fn files_from_before_are_spared_when_deleting() {
     assert!(old.exists());
     assert!(!app.out.join("content").join("b.bin").exists());
     app.service.shutdown().await;
-    swarm.stop().await;
+    swarm.stop();
 }

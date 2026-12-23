@@ -392,7 +392,7 @@ async fn a_download_moved_to_the_top_starts_next() {
     let server = TestServer::start(
         sample_data(300_000),
         Config {
-            chunk_delay: Duration::from_millis(2),
+            chunk_delay: Duration::from_millis(200),
             ..Config::default()
         },
     )
@@ -405,6 +405,7 @@ async fn a_download_moved_to_the_top_starts_next() {
     let ids: Vec<DownloadId> = app.service.enqueue(items).iter().map(|d| d.id).collect();
     wait_status(&app, ids[0], Status::Downloading).await;
     app.service.move_in_queue(&[ids[2]], saganak_service::Move::Top);
+    server.set(|c| c.chunk_delay = Duration::ZERO);
     let mut finished = Vec::new();
     for id in [ids[0], ids[2], ids[1]] {
         finished.push(wait_status(&app, id, Status::Completed).await.finished_at.unwrap());
@@ -533,7 +534,7 @@ async fn a_scheduled_download_waits_for_its_time() {
     let app = start(dir.path(), ONLINE, |_| {});
     let mut d = item(&server.url(), "s.bin", &dir.path().join("out"));
     d.status = Status::Scheduled;
-    d.scheduled_at = Some(now_ms() + 600);
+    d.scheduled_at = Some(now_ms() + 1500);
     let id = app.service.enqueue(vec![d])[0].id;
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert_eq!(app.service.download(id).unwrap().status, Status::Scheduled);
@@ -757,6 +758,7 @@ async fn sources_change_without_stopping_the_download() {
     let waited = tokio::time::timeout(std::time::Duration::from_secs(20), served).await;
     assert!(waited.is_ok(), "{}", log_text(&app).await);
     app.service.set_mirrors(id, Vec::new());
+    main.set(|c| c.chunk_delay = Duration::ZERO);
     let done = wait_status(&app, id, Status::Completed).await;
     assert_eq!(std::fs::read(done.file_ref.unwrap()).unwrap(), data);
     let log = log_text(&app).await;
@@ -799,6 +801,16 @@ async fn a_source_joins_while_the_links_server_is_full() {
     let id = app.service.enqueue(vec![d])[0].id;
     wait_live(&app, id, 2 << 20).await;
     app.service.set_mirrors(id, vec![mirror.url()]);
+    let joined = async {
+        while !log_text(&app).await.contains("serves the same file") {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    };
+    let waited = tokio::time::timeout(Duration::from_secs(20), joined).await;
+    assert!(waited.is_ok(), "{}", log_text(&app).await);
+    for server in [&main, &mirror] {
+        server.set(|c| c.chunk_delay = Duration::ZERO);
+    }
     let done = wait_status(&app, id, Status::Completed).await;
     assert_eq!(std::fs::read(done.file_ref.unwrap()).unwrap(), data);
     let log = log_text(&app).await;
@@ -912,7 +924,7 @@ async fn the_main_and_a_named_queue_run_side_by_side_each_within_its_limit() {
     let server = TestServer::start(
         sample_data(300_000),
         Config {
-            chunk_delay: Duration::from_millis(2),
+            chunk_delay: Duration::from_millis(20),
             ..Config::default()
         },
     )
@@ -1713,6 +1725,7 @@ async fn deleted_downloads_never_start_or_count() {
     );
     app.service.resume(&[id]);
     app.service.resume_all();
+    server.set(|c| c.chunk_delay = Duration::ZERO);
     let other = app.service.enqueue(vec![item(&server.url(), "other.bin", &out)])[0].id;
     wait_status(&app, other, Status::Completed).await;
     assert!(!app.service.active_ids().borrow().contains(&id));

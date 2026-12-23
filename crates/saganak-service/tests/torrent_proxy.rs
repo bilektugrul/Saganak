@@ -48,7 +48,7 @@ async fn peers_and_trackers_go_through_a_socks5_proxy() {
     );
     assert!(app.log_text().await.contains("UdpBehindProxy"));
     app.service.shutdown().await;
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -62,7 +62,7 @@ async fn a_magnet_is_looked_up_through_the_proxy() {
     assert!(found.unwrap().unwrap().is_ok());
     assert!(proxy.seen().contains(&swarm.seeders[0].addr.to_string()));
     app.service.shutdown().await;
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -86,5 +86,5 @@ async fn torrents_wait_for_a_proxy_that_can_carry_them() {
     app.wait_for(id, "finished", |d| d.status == Status::Completed).await;
     assert!(proxy.seen().contains(&swarm.seeders[0].addr.to_string()));
     app.service.shutdown().await;
-    swarm.stop().await;
+    swarm.stop();
 }

@@ -237,7 +237,8 @@ pub trait Platform: Send + Sync {
         self.cache_dir()
     }
 
-    /// Keeps torrent traffic on this machine with no DHT or fixed ports; for tests.
+    /// Keeps torrent traffic on this machine with no DHT or fixed ports, and looks at disks and
+    /// sharing more often; for tests.
     fn loopback_torrents(&self) -> bool {
         false
     }

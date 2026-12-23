@@ -126,7 +126,7 @@ async fn trackers_are_reached_through_the_relay() {
     assert_eq!(events.iter().filter(|e| e.as_deref() == Some("completed")).count(), 1);
     assert_eq!(events.last().cloned().flatten().as_deref(), Some("stopped"));
 
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

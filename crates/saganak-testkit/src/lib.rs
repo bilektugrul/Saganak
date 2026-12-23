@@ -29,7 +29,7 @@ pub struct Config {
     /// Cuts the connection after this many body bytes, in the first `cut_responses` replies.
     pub cut_after_bytes: Option<usize>,
     pub cut_responses: usize,
-    /// A wait after each 16 KB.
+    /// A wait after each 16 KB; a change also applies to replies already on their way.
     pub chunk_delay: Duration,
     /// A wait after each 16 KB of a ranged reply, like servers that slow download managers down.
     pub ranged_chunk_delay: Duration,
@@ -352,11 +352,6 @@ async fn handle(inner: &Inner, socket: TcpStream, refuse: bool) -> std::io::Resu
     let cut = config
         .cut_after_bytes
         .filter(|_| inner.counters.cuts.fetch_add(1, Ordering::SeqCst) < config.cut_responses);
-    let delay = if partial && !config.ranged_chunk_delay.is_zero() {
-        config.ranged_chunk_delay
-    } else {
-        config.chunk_delay
-    };
     let (mut pos, mut sent) = (usize::try_from(from).unwrap_or(0), 0usize);
     let end = usize::try_from(to).unwrap_or(0);
     while pos <= end && !data.is_empty() {
@@ -369,6 +364,14 @@ async fn handle(inner: &Inner, socket: TcpStream, refuse: bool) -> std::io::Resu
         out.write_all(&data[pos..pos + len]).await?;
         pos += len;
         sent += len;
+        let delay = {
+            let now = inner.config.lock().unwrap_or_else(PoisonError::into_inner);
+            if partial && !now.ranged_chunk_delay.is_zero() {
+                now.ranged_chunk_delay
+            } else {
+                now.chunk_delay
+            }
+        };
         if !delay.is_zero() {
             out.flush().await?;
             tokio::time::sleep(delay).await;

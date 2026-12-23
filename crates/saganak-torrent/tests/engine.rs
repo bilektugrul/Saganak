@@ -108,7 +108,7 @@ async fn add_pause_leave_and_come_back_without_a_check() {
 
     engine.call(|r| Command::Remove(key, r)).await.expect("removed");
     assert!(!bitv.exists(), "removing forgets the resume data");
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -165,5 +165,5 @@ async fn a_magnet_brings_its_metadata_and_can_be_cancelled() {
         .expect("ended")
         .expect("joined");
     assert!(cancelled.is_err());
-    swarm.stop().await;
+    swarm.stop();
 }

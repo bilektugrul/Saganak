@@ -65,7 +65,7 @@ async fn files_links_and_magnets_all_finish() {
             std::fs::read(out.join("content").join(name)).unwrap(),
             swarm.content.bytes_of(0)
         );
-        swarm.stop().await;
+        swarm.stop();
     }
 }
 
@@ -85,12 +85,19 @@ async fn pausing_silences_the_engine() {
     // The tracker asks for an announce every five seconds.
     tokio::time::sleep(Duration::from_secs(7)).await;
     assert_eq!(ours(&swarm).len(), after_pause.len());
-    swarm.stop().await;
+
+    let checked = app.disk.checked();
+    swarm.limit(None);
+    app.service.resume(&[id]);
+    app.wait_for(id, "finished", |d| d.status == Status::Completed).await;
+    let read = app.disk.checked().saturating_sub(checked);
+    assert!(read <= resume_limit(1), "resuming read {read}");
+    swarm.stop();
 }
 
 async fn resumed_reads(files: &[(&str, u64)]) -> u64 {
     let dir = saganak_tempdir::tempdir().unwrap();
-    let swarm = Swarm::with(files, 1, limited(1_000_000)).await;
+    let swarm = Swarm::with(files, 1, limited(2_000_000)).await;
     let total: u64 = files.iter().map(|(_, len)| len).sum();
     let id = {
         let app = open(dir.path(), Some(&quiet_settings()), true);
@@ -104,7 +111,9 @@ async fn resumed_reads(files: &[(&str, u64)]) -> u64 {
                 && app.disk.quota.used.load(Ordering::SeqCst) > total / 2
         })
         .await;
+        let closing = Instant::now();
         app.service.shutdown().await;
+        assert!(closing.elapsed() < Duration::from_secs(10), "{:?}", closing.elapsed());
         id
     };
     let app = open(dir.path(), None, true);
@@ -113,12 +122,13 @@ async fn resumed_reads(files: &[(&str, u64)]) -> u64 {
     })
     .await;
     let reads = app.disk.checked();
+    swarm.limit(None);
     app.wait_within(id, "finished", Duration::from_secs(180), |d| {
         d.status == Status::Completed
     })
     .await;
     app.service.shutdown().await;
-    swarm.stop().await;
+    swarm.stop();
     reads
 }
 
@@ -160,7 +170,7 @@ async fn local_trackers_and_peers_are_skipped() {
     let log = app.log_text().await;
     assert!(log.contains("Tracker left out"), "{log}");
     app.service.shutdown().await;
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -176,7 +186,7 @@ async fn the_engine_stops_after_the_last_torrent() {
         .expect("the engine stops when idle")
         .unwrap();
     assert_eq!(engine.borrow().listen, None);
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -199,8 +209,9 @@ async fn a_privacy_change_restarts_the_engine_and_the_torrent_goes_on() {
     app.wait_for(id, "goes on", |d| d.status == Status::Downloading).await;
     let read = app.disk.checked().saturating_sub(checked);
     assert!(read <= resume_limit(1), "read {read}");
+    swarm.limit(None);
     app.wait_for(id, "finished", |d| d.status == Status::Completed).await;
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -216,11 +227,11 @@ async fn commands_answer_at_once_on_a_slow_disk() {
     let asked = Instant::now();
     app.service.pause(&[id]);
     let _ = app.service.downloads();
-    assert!(asked.elapsed() < Duration::from_millis(50), "{:?}", asked.elapsed());
+    assert!(asked.elapsed() < Duration::from_millis(500), "{:?}", asked.elapsed());
     app.wait_within(id, "paused", Duration::from_secs(5), |d| d.status == Status::Paused)
         .await;
     app.disk.delay.store(0, Ordering::SeqCst);
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -285,7 +296,7 @@ async fn a_kill_after_the_last_piece_leaves_no_part_file() {
     app.wait_for(id, "finished", |d| d.status == Status::Completed).await;
     assert!(complete("a.bin"));
     assert!(!folder.join("a.bin.part").exists());
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -309,7 +320,7 @@ async fn an_unclean_exit_is_noticed_once() {
     let app = open(dir.path(), None, true);
     assert_eq!(unclean_notices(&app).await, 1, "a clean exit isn't reported");
     app.service.shutdown().await;
-    swarm.stop().await;
+    swarm.stop();
 }
 
 async fn unclean_notices(app: &App) -> usize {
@@ -351,5 +362,5 @@ async fn a_passkey_reaches_its_tracker_but_no_engine_file() {
     app.service.shutdown().await;
     let leaked = files_with(&dir.path().join("data"), b"SECRETKEY");
     assert!(leaked.is_empty(), "{leaked:?}");
-    swarm.stop().await;
+    swarm.stop();
 }

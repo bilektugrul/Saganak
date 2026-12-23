@@ -12,7 +12,7 @@ use saganak_domain::torrent::WaitReason;
 use saganak_testkit::swarm::{SeederOptions, Swarm};
 
 const SIZE: u64 = 4_000_000;
-/// The guard looks every ten seconds.
+/// The guard looks every second in tests.
 const NEXT_LOOK: Duration = Duration::from_secs(30);
 
 async fn slow_swarm(upload_bps: u32) -> Swarm {
@@ -44,6 +44,7 @@ async fn a_torrent_pauses_before_the_disk_fills_and_goes_on_with_room() {
 
     let checked = app.disk.checked();
     app.disk.free.store(10_000_000_000, Ordering::SeqCst);
+    swarm.limit(None);
     let done = app
         .wait_within(id, "goes on by itself", Duration::from_secs(90), |d| {
             d.status == Status::Completed
@@ -56,7 +57,7 @@ async fn a_torrent_pauses_before_the_disk_fills_and_goes_on_with_room() {
         std::fs::read(app.out.join("content/a.bin")).unwrap(),
         swarm.content.bytes_of(0)
     );
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -93,5 +94,5 @@ async fn a_full_disk_pauses_without_an_error() {
         std::fs::read(app.out.join("content/a.bin")).unwrap(),
         swarm.content.bytes_of(0)
     );
-    swarm.stop().await;
+    swarm.stop();
 }

@@ -69,7 +69,7 @@ async fn s02_unselected_file_writes_and_reads() {
     );
     assert!(!c.ensured().contains(&0), "only selected files get their length set");
     s.stop().await;
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -89,7 +89,7 @@ async fn s03_piece_completed_only_from_network() {
     eprintln!("S-3: on_piece_completed for {completed:?}");
     assert_eq!(completed, vec![4], "pieces found by the check don't count as completed");
     s.stop().await;
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -106,7 +106,7 @@ async fn s12_pause_takes_files() {
     eprintln!("S-12: pausing called take() {takes} times");
     assert!(takes >= 1, "pausing calls take()");
     s.stop().await;
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -144,7 +144,7 @@ async fn s15a_custom_storage_with_persistence() {
         .await;
     assert!(ok.is_ok(), "overriding is_type_id lets it in: {:?}", ok.err());
     s.stop().await;
-    swarm.stop().await;
+    swarm.stop();
 }
 
 async fn fast_resume_reads(files: &[(&str, u64)]) -> (u64, Duration, usize) {
@@ -171,7 +171,7 @@ async fn fast_resume_reads(files: &[(&str, u64)]) -> (u64, Duration, usize) {
     assert!(finished, "the resumed torrent is complete");
     let reads = storage.counters.reads();
     s.stop().await;
-    swarm.stop().await;
+    swarm.stop();
     (reads, took, files.len())
 }
 
@@ -232,7 +232,7 @@ async fn s16_keep_bitv_across_delete() {
     );
     assert!(reads <= limit);
     s.stop().await;
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -266,7 +266,7 @@ async fn s20_pause_while_initializing() {
     let took = live(&h, 30).await;
     eprintln!("S-20: live {took:?} after unpause; finished {}", h.stats().finished);
     s.stop().await;
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -303,7 +303,7 @@ async fn s22_shutdown_keeps_bitv() {
     eprintln!("S-22: {have} pieces before pausing, {on} bits in the .bitv, shutdown took {took:?}");
     assert!(on as u64 * 10 >= have * 9, "{on} of {have}");
     assert!(took <= Duration::from_secs(3));
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -335,7 +335,7 @@ async fn s25_disk_full_wait_then_pause() {
     assert!(!error);
     assert!(bitv);
     s.stop().await;
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -381,5 +381,5 @@ async fn s28_prewritten_bitv_assumes_complete() {
         }
         s.stop().await;
     }
-    swarm.stop().await;
+    swarm.stop();
 }

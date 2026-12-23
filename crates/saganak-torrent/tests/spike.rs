@@ -36,7 +36,7 @@ async fn s01_reset_session_restores_nothing() {
     assert_eq!(s.with_torrents(|t| t.count()), 0);
     assert!(bitv.exists(), "an emptied session.json leaves the .bitv alone");
     s.stop().await;
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -65,7 +65,7 @@ async fn s04_session_limits_change_live() {
         "the new limit applies within a second ({gained} bytes)"
     );
     s.stop().await;
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -101,7 +101,7 @@ async fn s06_peer_stats_fields() {
     );
     assert!(peer.counters.fetched_bytes > 0);
     s.stop().await;
-    swarm.stop().await;
+    swarm.stop();
 }
 
 fn block_url(folder: &std::path::Path, line: &str) -> String {
@@ -129,7 +129,7 @@ async fn s09_blocklist_file_and_initial_peers() {
         "a blocked address given by hand gets no connection"
     );
     s.stop().await;
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -167,7 +167,7 @@ async fn s10_list_only_magnet() {
     assert!(!list.torrent_bytes.is_empty());
     assert_eq!(s.with_torrents(|t| t.count()), 0, "list_only adds nothing");
     s.stop().await;
-    swarm.stop().await;
+    swarm.stop();
 }
 
 fn hybrid_and_v2(content_torrent: &[u8]) -> (Vec<u8>, Vec<u8>) {
@@ -308,7 +308,7 @@ async fn s23_http_tracker_events_and_query() {
         "the tracker's own query comes last"
     );
     s.stop().await;
-    seeder.stop().await;
+    seeder.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

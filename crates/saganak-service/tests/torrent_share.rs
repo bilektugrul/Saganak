@@ -29,5 +29,5 @@ async fn no_port_opens_before_the_firewall_answer() {
         "no port was tried"
     );
     app.service.shutdown().await;
-    swarm.stop().await;
+    swarm.stop();
 }

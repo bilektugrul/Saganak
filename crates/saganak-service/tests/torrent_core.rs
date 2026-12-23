@@ -135,7 +135,7 @@ async fn an_unselected_file_is_absent_and_no_part_file_is_left() {
             .any(|f| Path::new(f).extension().is_some_and(|e| e.eq_ignore_ascii_case("part"))),
         "a .part file stayed: {left:?}"
     );
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

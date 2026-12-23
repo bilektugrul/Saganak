@@ -81,7 +81,7 @@ async fn only_registered_torrents_get_storage() {
     assert!(registry.handles.is_empty(), "pausing closes the files");
     std::fs::rename(root.path().join("Pack/a.bin.part"), root.path().join("Pack/a.bin")).expect("ok");
     s.stop().await;
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -105,7 +105,7 @@ async fn many_files_fit_a_small_handle_budget() {
     let last = std::fs::read(root.path().join("Pack").join("f299.bin")).expect("ok");
     assert_eq!(last, swarm.content.bytes_of(299));
     s.stop().await;
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[cfg(windows)]
@@ -128,7 +128,7 @@ async fn new_files_are_sparse_on_windows() {
     let meta = std::fs::metadata(root.path().join("Pack").join("a.bin")).expect("ok");
     assert_ne!(meta.file_attributes() & SPARSE, 0);
     s.stop().await;
-    swarm.stop().await;
+    swarm.stop();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -186,7 +186,7 @@ async fn unselected_files_stay_out_of_the_folder_until_selected() {
     );
     assert!(!parts_dir.join("0").exists());
     s.stop().await;
-    swarm.stop().await;
+    swarm.stop();
 }
 
 fn progress(h: &common::Handle) -> (Vec<u64>, Vec<u64>) {
@@ -267,5 +267,5 @@ async fn finished_files_get_their_names() {
     }
     assert!(root.path().join("Pack/c.bin").exists());
     s.stop().await;
-    swarm.stop().await;
+    swarm.stop();
 }

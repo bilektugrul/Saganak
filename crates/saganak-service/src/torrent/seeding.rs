@@ -22,6 +22,7 @@ use super::run::{Placing, wanted_files};
 use crate::service::{DownloadService, Inner, lock};
 
 const TICK: Duration = Duration::from_secs(5);
+const TICK_IN_TESTS: Duration = Duration::from_secs(1);
 /// Longer gaps are sleep, which isn't sharing time.
 const LONGEST_TICK: Duration = Duration::from_secs(30);
 /// Ticks without a trace in the engine before a torrent is put back into it.
@@ -508,9 +509,14 @@ impl Inner {
         if self.torrent.seed_timer.swap(true, Ordering::AcqRel) {
             return;
         }
+        let tick = if self.platform.loopback_torrents() {
+            TICK_IN_TESTS
+        } else {
+            TICK
+        };
         let inner: Weak<Self> = Arc::downgrade(self);
         tokio::spawn(async move {
-            let mut timer = tokio::time::interval(TICK);
+            let mut timer = tokio::time::interval(tick);
             timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
             loop {
                 timer.tick().await;

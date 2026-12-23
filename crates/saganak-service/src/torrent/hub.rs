@@ -224,7 +224,7 @@ impl Inner {
             watch_snapshots(Arc::downgrade(self), engine.snapshots());
             announce_changes(Arc::downgrade(self));
             save_counters(Arc::downgrade(self));
-            super::disk::watch_disks(Arc::downgrade(self));
+            super::disk::watch_disks(self);
             super::finished::watch_finished(Arc::downgrade(self));
             super::multicast::watch_multicast(self, &engine);
             super::network::watch_network(Arc::downgrade(self), self.network.clone());

@@ -470,6 +470,9 @@ async fn a_new_source_is_used_before_the_running_parts_end() {
     tokio::time::sleep(Duration::from_millis(400)).await;
     downloader.add_source(mirror(&b));
     until(|| downloader.sources().iter().all(|s| s.receiving == 3)).await;
+    for server in [&a, &b] {
+        server.set(|c| c.chunk_delay = Duration::ZERO);
+    }
     running.await.unwrap().unwrap();
     assert_eq!(sink.bytes(), sample_data(SIZE));
 }

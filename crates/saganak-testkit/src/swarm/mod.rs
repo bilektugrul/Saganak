@@ -59,9 +59,16 @@ impl Swarm {
         )
     }
 
-    pub async fn stop(self) {
+    /// Changes every seeder's upload limit; `None` lifts it.
+    pub fn limit(&self, upload_bps: Option<u32>) {
+        for s in &self.seeders {
+            s.limit(upload_bps);
+        }
+    }
+
+    pub fn stop(self) {
         for s in self.seeders {
-            s.stop().await;
+            s.stop();
         }
     }
 }
