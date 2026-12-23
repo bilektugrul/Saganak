@@ -19,7 +19,7 @@ use saganak_torrent::meta::ReadLimits;
 pub use super::checks::Existing;
 use super::checks::{claimed, duplicate, existing_files, space_needed, writable};
 use super::source::TorrentSource;
-use crate::service::Inner;
+use crate::service::{Inner, lock};
 
 /// Longest full path the target system takes without trouble.
 const LONG_PATH: usize = 260;
@@ -262,11 +262,6 @@ impl Inner {
             download.queue_pos = Some(first - 1);
         }
         download.torrent = Some(spec);
-        let saved = self
-            .repo
-            .insert(vec![download])
-            .pop()
-            .ok_or_else(|| TorrentAddError::Fetch("not saved".into()))?;
         let hash = meta.hash;
         let v2 = hash.v2.map(|_| hash.key());
         let _ = self.db.torrents().put_blob(&hash.key(), v2.as_deref(), &bytes, now);
@@ -275,7 +270,17 @@ impl Inner {
             renamed: add.renamed.clone(),
             done: Vec::new(),
         };
-        let _ = self.db.torrents().put_files(saved.id, &files);
+        let saved = {
+            // Held so the torrent can't start before its file choices are saved.
+            let _guard = lock(&self.pump_lock);
+            let saved = self
+                .repo
+                .insert(vec![download])
+                .pop()
+                .ok_or_else(|| TorrentAddError::Fetch("not saved".into()))?;
+            let _ = self.db.torrents().put_files(saved.id, &files);
+            saved
+        };
         self.log_added(&saved, meta, selected, &warnings);
         if settings.torrent_notify_added {
             self.notifier.torrent_added(&saved);

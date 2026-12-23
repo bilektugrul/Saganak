@@ -80,7 +80,7 @@ pub(crate) struct Inner {
     client: RwLock<HttpClient>,
     pub global_throttle: Arc<Throttle>,
     pub(crate) running: Mutex<HashMap<DownloadId, Arc<Run>>>,
-    pump_lock: Mutex<()>,
+    pub(crate) pump_lock: Mutex<()>,
     pub live: watch::Sender<BTreeMap<DownloadId, LiveStats>>,
     active_ids: watch::Sender<BTreeSet<DownloadId>>,
     pub events: broadcast::Sender<ServiceEvent>,
