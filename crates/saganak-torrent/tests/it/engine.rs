@@ -167,3 +167,52 @@ async fn a_magnet_brings_its_metadata_and_can_be_cancelled() {
     assert!(cancelled.is_err());
     swarm.stop();
 }
+
+/// A peer that hangs up on the first connection and passes the others on to `to`.
+async fn hangs_up_once(to: std::net::SocketAddr) -> std::net::SocketAddr {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("a port");
+    let addr = listener.local_addr().expect("an address");
+    tokio::spawn(async move {
+        drop(listener.accept().await);
+        while let Ok((mut from, _)) = listener.accept().await {
+            tokio::spawn(async move {
+                let mut peer = tokio::net::TcpStream::connect(to).await?;
+                tokio::io::copy_bidirectional(&mut from, &mut peer).await
+            });
+        }
+    });
+    addr
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_magnet_asks_a_peer_again_that_hung_up() {
+    let swarm = Swarm::new(&[("a.bin", 60_000)], 1).await;
+    let nobody_else = saganak_testkit::swarm::Tracker::start().await;
+    let data = saganak_tempdir::tempdir().expect("ok");
+    let facts = NetFacts {
+        test: true,
+        ..NetFacts::default()
+    };
+    let engine = EngineHandle::spawn(
+        config_from(&Settings::default(), &facts, data.path()),
+        StorageRegistry::new(HandleBudget::new(8)),
+    );
+    let _lease = engine.lease(LeaseKind::Lookup(1));
+    let mut magnet = saganak_domain::torrent::magnet::parse(&swarm.magnet()).expect("a magnet");
+    magnet.trackers = vec![nobody_else.url()];
+    magnet.peers = vec![hangs_up_once(swarm.seeders[0].addr).await];
+    let (progress, _seen) = tokio::sync::watch::channel(saganak_torrent::lookup::LookupProgress::default());
+    let lookup = engine.call(|r| Command::Lookup {
+        request: 1,
+        magnet: Box::new(magnet),
+        progress,
+        reply: r,
+    });
+    let bytes = tokio::time::timeout(Duration::from_secs(60), lookup)
+        .await
+        .expect("in time")
+        .expect("metadata");
+    let meta = saganak_torrent::meta::read(&bytes, &saganak_torrent::meta::ReadLimits::default()).expect("valid");
+    assert_eq!(meta.hash.v1, Some(swarm.content.info_hash));
+    swarm.stop();
+}

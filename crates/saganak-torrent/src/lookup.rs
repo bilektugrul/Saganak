@@ -40,6 +40,12 @@ pub const HINT_AFTER: Duration = Duration::from_secs(30);
 pub const DHT_AFTER: Duration = Duration::from_secs(10);
 pub const GIVE_UP_AFTER: Duration = Duration::from_secs(600);
 
+/// How long the `n`th attempt runs. librqbit asks each peer only once in an attempt, so one that didn't answer
+/// at first gets another chance in the next.
+pub fn attempt_time(n: u32) -> Duration {
+    Duration::from_secs(10 << n.min(4))
+}
+
 /// Why a lookup may be slow, once it has run for `after`.
 pub fn lookup_hint(p: &LookupProgress, facts: &HintFacts, after: Duration) -> Option<LookupHint> {
     if u128::from(p.elapsed_ms) < after.as_millis() {
@@ -64,6 +70,12 @@ pub fn lookup_hint(p: &LookupProgress, facts: &HintFacts, after: Duration) -> Op
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn attempts_grow_up_to_a_limit() {
+        let seconds: Vec<u64> = (0..7).map(|n| attempt_time(n).as_secs()).collect();
+        assert_eq!(seconds, [10, 20, 40, 80, 160, 160, 160]);
+    }
 
     #[test]
     fn hints_by_what_is_missing() {

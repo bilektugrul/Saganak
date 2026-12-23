@@ -382,17 +382,12 @@ impl Actor {
         let dht_on = self.config.dht;
         let url = saganak_domain::torrent::magnet::build(&magnet.hash, magnet.name.as_deref(), &magnet.trackers);
         let trackers = u32::try_from(magnet.trackers.len()).unwrap_or(u32::MAX);
-        let options = AddTorrentOptions {
+        let folder = self.config.data_dir.join("torrent").join("unused");
+        let folder = folder.to_string_lossy().into_owned();
+        let options = move || AddTorrentOptions {
             list_only: true,
-            output_folder: Some(
-                self.config
-                    .data_dir
-                    .join("torrent")
-                    .join("unused")
-                    .to_string_lossy()
-                    .into_owned(),
-            ),
-            initial_peers: (!magnet.peers.is_empty()).then_some(magnet.peers),
+            output_folder: Some(folder.clone()),
+            initial_peers: (!magnet.peers.is_empty()).then(|| magnet.peers.clone()),
             ..AddTorrentOptions::default()
         };
         let task = tokio::spawn(async move {
@@ -420,10 +415,17 @@ impl Actor {
                     }
                 }
             };
-            let fetch = tokio::time::timeout(
-                crate::lookup::GIVE_UP_AFTER,
-                session.add_torrent(AddTorrent::from_url(url), Some(options)),
-            );
+            let attempts = async {
+                let mut n = 0;
+                loop {
+                    let attempt = session.add_torrent(AddTorrent::from_url(url.as_str()), Some(options()));
+                    if let Ok(got) = tokio::time::timeout(crate::lookup::attempt_time(n), attempt).await {
+                        return got;
+                    }
+                    n += 1;
+                }
+            };
+            let fetch = tokio::time::timeout(crate::lookup::GIVE_UP_AFTER, attempts);
             let result = tokio::select! {
                 () = ticker => unreachable!(),
                 () = reply.closed() => return,
