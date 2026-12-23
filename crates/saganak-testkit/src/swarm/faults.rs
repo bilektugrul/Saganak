@@ -1,32 +1,13 @@
-//! Trackers that misbehave, and counters for storage and lookups that tests wrap around real ones.
+//! A tracker that misbehaves, and a byte budget that tests wrap around real storage.
 
 use std::io;
-use std::net::SocketAddr;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::time::Duration;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::tracker::{Mode, Tracker};
 
 /// A tracker that answers every request with a 302 to `location`.
 pub async fn redirecting_tracker(location: &str) -> Tracker {
     Tracker::serve(Mode::Redirect(location.to_owned())).await
-}
-
-/// A tracker that lists `peer` (IPv4) as `::ffff:a.b.c.d` in `peers6`.
-pub async fn mapped_address_tracker(peer: SocketAddr) -> Tracker {
-    Tracker::serve(Mode::Mapped(peer)).await
-}
-
-/// A wait to put before every write of a storage wrapper.
-#[derive(Clone, Copy, Debug)]
-pub struct SlowFile {
-    pub delay: Duration,
-}
-
-impl SlowFile {
-    pub fn wait(&self) {
-        std::thread::sleep(self.delay);
-    }
 }
 
 /// A byte budget for writes; past it writes fail like a full disk.
@@ -74,22 +55,5 @@ pub fn disk_full() -> io::Error {
         io::Error::from_raw_os_error(112)
     } else {
         io::Error::from(io::ErrorKind::StorageFull)
-    }
-}
-
-/// A name resolver that counts its lookups.
-#[derive(Debug, Default)]
-pub struct CountingResolver {
-    pub lookups: AtomicUsize,
-}
-
-impl CountingResolver {
-    pub async fn resolve(&self, host: &str, port: u16) -> io::Result<Vec<SocketAddr>> {
-        self.lookups.fetch_add(1, Ordering::SeqCst);
-        Ok(tokio::net::lookup_host((host, port)).await?.collect())
-    }
-
-    pub fn count(&self) -> usize {
-        self.lookups.load(Ordering::SeqCst)
     }
 }

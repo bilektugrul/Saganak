@@ -1,7 +1,6 @@
 //! A storage for lock tests: wraps librqbit's file storage and counts what librqbit asks of it.
 
 use std::any::TypeId;
-use std::collections::HashSet;
 use std::io::IoSlice;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
@@ -54,29 +53,16 @@ pub struct Counting {
     pub counters: Arc<Counters>,
     /// Claims to be librqbit's file storage, so session persistence accepts it.
     pub pose_as_files: bool,
-    /// Only these info hashes get a storage; the rest fail to start. `None` lets every torrent in.
-    pub registry: Option<Arc<Mutex<HashSet<[u8; 20]>>>>,
     /// A wait before every read, to stretch the initial check.
     pub read_delay: Duration,
     /// Writes wait while this budget is spent, and give up once the storage is taken.
     pub quota: Option<Arc<Quota>>,
 }
 
-impl Counting {
-    pub fn register(&self, hash: [u8; 20]) {
-        if let Some(r) = &self.registry {
-            lock(r).insert(hash);
-        }
-    }
-}
-
 impl StorageFactory for Counting {
     type Storage = CountingStorage;
 
     fn create(&self, shared: &ManagedTorrentShared, metadata: &TorrentMetadata) -> anyhow::Result<CountingStorage> {
-        if let Some(r) = &self.registry {
-            anyhow::ensure!(lock(r).contains(&shared.info_hash.0), "this torrent isn't registered");
-        }
         self.counters.created.fetch_add(1, Ordering::SeqCst);
         Ok(CountingStorage {
             inner: Box::new(FilesystemStorageFactory::default().create(shared, metadata)?),

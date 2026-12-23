@@ -1,9 +1,6 @@
 use std::sync::atomic::Ordering;
-use std::time::{Duration, Instant};
 
-use saganak_testkit::swarm::{
-    CountingResolver, Quota, SlowFile, Tracker, mapped_address_tracker, redirecting_tracker, socks5,
-};
+use saganak_testkit::swarm::{Quota, Tracker, redirecting_tracker, socks5};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 
@@ -30,19 +27,6 @@ async fn redirecting_tracker_answers_302() {
 }
 
 #[tokio::test]
-async fn mapped_tracker_lists_a_mapped_peer() {
-    let tracker = mapped_address_tracker("127.0.0.1:6881".parse().expect("an address")).await;
-    let hash = "%07".repeat(20);
-    let body = fetch(&tracker.addr.to_string(), &format!("/announce?info_hash={hash}&port=1")).await;
-    let mapped = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF, 127, 0, 0, 1, 0x1A, 0xE1];
-    assert!(
-        body.windows(mapped.len()).any(|w| w == mapped),
-        "{}",
-        String::from_utf8_lossy(&body)
-    );
-}
-
-#[tokio::test]
 async fn plain_tracker_still_lists_ipv4_peers() {
     let tracker = Tracker::start().await;
     tracker.add_peer([7; 20], "127.0.0.1:6881".parse().expect("an address"));
@@ -64,25 +48,6 @@ fn quota_fails_like_a_full_disk_and_lifts() {
     assert_eq!(quota.used.load(Ordering::SeqCst), 6);
     quota.lift();
     quota.charge(1000).expect("lifted");
-}
-
-#[test]
-fn slow_file_waits() {
-    let started = Instant::now();
-    SlowFile {
-        delay: Duration::from_millis(30),
-    }
-    .wait();
-    assert!(started.elapsed() >= Duration::from_millis(30));
-}
-
-#[tokio::test]
-async fn resolver_counts_lookups() {
-    let resolver = CountingResolver::default();
-    let found = resolver.resolve("127.0.0.1", 80).await.expect("a lookup");
-    resolver.resolve("localhost", 80).await.expect("a lookup");
-    assert_eq!(found[0].port(), 80);
-    assert_eq!(resolver.count(), 2);
 }
 
 #[tokio::test]

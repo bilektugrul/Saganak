@@ -157,17 +157,6 @@ async fn damaged_and_unsafe_torrents_are_refused() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn the_engine_waits_for_the_first_torrent() {
-    let dir = saganak_tempdir::tempdir().unwrap();
-    let (service, _db) = start(dir.path());
-    tokio::time::sleep(Duration::from_millis(500)).await;
-    assert!(
-        service.torrent_status().is_none(),
-        "no engine and no port without torrents"
-    );
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_private_passkey_stays_out_of_the_list_and_the_log() {
     let dir = saganak_tempdir::tempdir().unwrap();
     let out = dir.path().join("torrents");

@@ -34,8 +34,6 @@ pub(super) enum Mode {
     Normal,
     /// Every request gets a 302 to this address.
     Redirect(String),
-    /// Every announce lists this IPv4 peer as an IPv4-mapped IPv6 address in `peers6`.
-    Mapped(SocketAddr),
 }
 
 pub struct Tracker {
@@ -120,7 +118,7 @@ async fn handle(state: &Mutex<State>, socket: TcpStream, peer: SocketAddr, mode:
     let body = if path.ends_with("/scrape") {
         scrape(state, query)
     } else {
-        announce(state, query, peer, mode)
+        announce(state, query, peer)
     };
     let head = format!(
         "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
@@ -130,7 +128,7 @@ async fn handle(state: &Mutex<State>, socket: TcpStream, peer: SocketAddr, mode:
     out.write_all(&body).await
 }
 
-fn announce(state: &Mutex<State>, query: &str, peer: SocketAddr, mode: &Mode) -> Vec<u8> {
+fn announce(state: &Mutex<State>, query: &str, peer: SocketAddr) -> Vec<u8> {
     let params: HashMap<&str, Vec<u8>> = query
         .split('&')
         .filter_map(|pair| pair.split_once('='))
@@ -163,9 +161,6 @@ fn announce(state: &Mutex<State>, query: &str, peer: SocketAddr, mode: &Mode) ->
     } else if port != 0 && !peers.contains(&me) {
         peers.push(me);
     }
-    if let Mode::Mapped(peer) = mode {
-        return mapped_reply(*peer);
-    }
     reply(&others)
 }
 
@@ -195,26 +190,6 @@ fn scrape(state: &Mutex<State>, query: &str) -> Vec<u8> {
         out.push(b'e');
     }
     out.extend_from_slice(b"ee");
-    out
-}
-
-fn mapped_reply(peer: SocketAddr) -> Vec<u8> {
-    let IpAddr::V4(ip) = peer.ip() else {
-        return failure("mapped peers must be IPv4");
-    };
-    let entry = [
-        ip.to_ipv6_mapped().octets().as_slice(),
-        peer.port().to_be_bytes().as_slice(),
-    ]
-    .concat();
-    let mut out = b"d".to_vec();
-    bytes(&mut out, b"interval");
-    int(&mut out, 5);
-    bytes(&mut out, b"peers");
-    bytes(&mut out, b"");
-    bytes(&mut out, b"peers6");
-    bytes(&mut out, &entry);
-    out.push(b'e');
     out
 }
 
