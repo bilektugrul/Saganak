@@ -653,6 +653,70 @@ component ChipRow inherits Rectangle {
     }
 }
 
+/// An offer shaped like a download card, shown above the first one.
+component OfferCard inherits HorizontalLayout {
+    in property <image> icon;
+    in property <color> fill;
+    in property <color> ink;
+    in property <string> title;
+    in property <string> text;
+    in property <string> dismiss-text;
+    in property <string> accept-text;
+    /// Hides the buttons while the accepted offer is at work.
+    in property <bool> busy;
+    callback dismiss();
+    callback accept();
+    padding-left: 12px;
+    padding-right: 12px;
+    padding-top: 8px;
+    padding-bottom: Theme.compact ? 0 : 2px;
+    Rectangle {
+        height: row.preferred-height;
+        border-radius: Theme.radius-large;
+        background: root.fill;
+        row := HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 14px;
+            padding-top: Theme.compact ? 8px : 14px;
+            padding-bottom: Theme.compact ? 8px : 14px;
+            spacing: 12px;
+            Rectangle {
+                width: Theme.compact ? 34px : 42px;
+                height: self.width;
+                y: (parent.height - self.height) / 2;
+                border-radius: self.width / 2;
+                background: root.ink.with-alpha(0.12);
+                Icon {
+                    size: Theme.compact ? 18px : 22px;
+                    source: root.icon;
+                    colorize: root.ink;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                min-width: 120px;
+                horizontal-stretch: 1;
+                Text {
+                    text: root.title;
+                    color: root.ink;
+                    font-size: Theme.compact ? Type.body-medium : Type.title-small;
+                    font-weight: Theme.compact ? 400 : Type.medium;
+                    overflow: elide;
+                }
+                Text {
+                    text: root.text;
+                    color: root.ink;
+                    font-size: Type.body-small;
+                    overflow: elide;
+                }
+            }
+            if !root.busy: Button { y: (parent.height - self.height) / 2; text: root.dismiss-text; clicked => { root.dismiss(); } }
+            if !root.busy: Button { y: (parent.height - self.height) / 2; text: root.accept-text; clicked => { root.accept(); } }
+        }
+    }
+}
+
 export component DownloadsPane inherits Rectangle {
     in property <[DownloadRow]> rows;
     /// The row with the keyboard focus, or -1; screen readers follow it.
@@ -837,39 +901,6 @@ export component DownloadsPane inherits Rectangle {
             IconButton { y: (parent.height - self.height) / 2; icon: Icons.select-all; tooltip: @tr("Select all"); enabled: root.rows.length > 0; clicked => { root.select-all(); } }
             if root.selected-count > 0: IconButton { y: (parent.height - self.height) / 2; icon: Icons.close; tooltip: @tr("Clear selection"); clicked => { root.clear-selection(); } }
         }
-        if root.update-version != "": Rectangle {
-            height: 72px;
-            Rectangle {
-                x: 12px;
-                y: 4px;
-                width: parent.width - 24px;
-                height: parent.height - 8px;
-                border-radius: Theme.radius-medium;
-                background: Theme.primary-container;
-                HorizontalLayout {
-                    padding-left: 16px;
-                    padding-right: 8px;
-                    spacing: 12px;
-                    Icon { y: (parent.height - self.height) / 2; source: Icons.cloud-download-o; colorize: Theme.on-primary-container; }
-                    VerticalLayout {
-                        alignment: center;
-                        Text {
-                            text: @tr("Sağanak {} is available", root.update-version);
-                            color: Theme.on-primary-container;
-                            font-size: Type.label-large;
-                            font-weight: Type.medium;
-                        }
-                        Text {
-                            text: root.update-progress < 0 ? @tr("It downloads and installs; Sağanak closes while it does.") : @tr("Downloading… {}%", Math.round(root.update-progress * 100));
-                            color: Theme.on-primary-container;
-                            font-size: Type.body-small;
-                        }
-                    }
-                    if root.update-progress < 0: Button { y: 12px; text: @tr("Later"); clicked => { root.update-later(); } }
-                    if root.update-progress < 0: Button { y: 12px; text: @tr("Update"); clicked => { root.update-install(); } }
-                }
-            }
-        }
         HorizontalLayout {
             vertical-stretch: 1;
             if root.wide: FilterSidebar {
@@ -995,57 +1026,28 @@ export component DownloadsPane inherits Rectangle {
                         background: Theme.outline-variant.with-alpha(0.5);
                     }
                 }
-                // Shaped like a download card, above the first one.
-                if root.clipboard-url != "": HorizontalLayout {
-                    padding-left: 12px;
-                    padding-right: 12px;
-                    padding-top: 8px;
-                    padding-bottom: Theme.compact ? 0 : 2px;
-                    Rectangle {
-                        height: clip-row.preferred-height;
-                        border-radius: Theme.radius-large;
-                        background: Theme.tertiary-container;
-                        clip-row := HorizontalLayout {
-                            padding-left: 14px;
-                            padding-right: 14px;
-                            padding-top: Theme.compact ? 8px : 14px;
-                            padding-bottom: Theme.compact ? 8px : 14px;
-                            spacing: 12px;
-                            Rectangle {
-                                width: Theme.compact ? 34px : 42px;
-                                height: self.width;
-                                y: (parent.height - self.height) / 2;
-                                border-radius: self.width / 2;
-                                background: Theme.on-tertiary-container.with-alpha(0.12);
-                                Icon {
-                                    size: Theme.compact ? 18px : 22px;
-                                    source: Icons.content-paste;
-                                    colorize: Theme.on-tertiary-container;
-                                }
-                            }
-                            VerticalLayout {
-                                alignment: center;
-                                spacing: 2px;
-                                min-width: 120px;
-                                horizontal-stretch: 1;
-                                Text {
-                                    text: @tr("There is a link on the clipboard");
-                                    color: Theme.on-tertiary-container;
-                                    font-size: Theme.compact ? Type.body-medium : Type.title-small;
-                                    font-weight: Theme.compact ? 400 : Type.medium;
-                                    overflow: elide;
-                                }
-                                Text {
-                                    text: root.clipboard-url;
-                                    color: Theme.on-tertiary-container;
-                                    font-size: Type.body-small;
-                                    overflow: elide;
-                                }
-                            }
-                            Button { y: (parent.height - self.height) / 2; text: @tr("Ignore"); clicked => { root.clipboard-ignore(); } }
-                            Button { y: (parent.height - self.height) / 2; text: @tr("Download"); clicked => { root.clipboard-download(); } }
-                        }
-                    }
+                if root.update-version != "": OfferCard {
+                    icon: Icons.cloud-download-o;
+                    fill: Theme.primary-container;
+                    ink: Theme.on-primary-container;
+                    title: @tr("Sağanak {} is available", root.update-version);
+                    text: root.update-progress < 0 ? @tr("It downloads and installs; Sağanak closes while it does.") : @tr("Downloading… {}%", Math.round(root.update-progress * 100));
+                    busy: root.update-progress >= 0;
+                    dismiss-text: @tr("Later");
+                    accept-text: @tr("Update");
+                    dismiss => { root.update-later(); }
+                    accept => { root.update-install(); }
+                }
+                if root.clipboard-url != "": OfferCard {
+                    icon: Icons.content-paste;
+                    fill: Theme.tertiary-container;
+                    ink: Theme.on-tertiary-container;
+                    title: @tr("There is a link on the clipboard");
+                    text: root.clipboard-url;
+                    dismiss-text: @tr("Ignore");
+                    accept-text: @tr("Download");
+                    dismiss => { root.clipboard-ignore(); }
+                    accept => { root.clipboard-download(); }
                 }
                 if root.rows.length == 0: VerticalLayout {
                     vertical-stretch: 1;
