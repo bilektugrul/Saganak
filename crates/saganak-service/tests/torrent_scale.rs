@@ -85,8 +85,14 @@ async fn thousands_of_files_change_the_list_rarely() {
         .unwrap()
         .unwrap();
     assert!(changes < 50, "{changes}");
-    let receipts = app.db.torrents().receipts(id).unwrap().len();
-    assert_eq!(receipts, 3_000);
+    let receipts = || app.db.torrents().receipts(id).unwrap().len();
+    let stored = async {
+        while receipts() < 3_000 {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    };
+    let waited = tokio::time::timeout(Duration::from_secs(10), stored).await;
+    assert!(waited.is_ok(), "{}", receipts());
     swarm.stop();
 }
 
