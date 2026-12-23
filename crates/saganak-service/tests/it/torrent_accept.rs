@@ -1,12 +1,9 @@
-#![cfg(feature = "torrent")]
 #![allow(clippy::unwrap_used)]
-
-mod common;
 
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use common::{App, item, open, quiet_settings, resume_limit};
+use crate::common::{App, item, open, quiet_settings, resume_limit};
 use saganak_domain::download::Status;
 use saganak_domain::request::RequestOptions;
 use saganak_domain::settings::Settings;
@@ -257,7 +254,7 @@ async fn an_adapter_holds_lookups_too() {
 
 #[test]
 fn killed_app() {
-    if !is_child("killed_app") {
+    if !is_child("torrent_accept::killed_app") {
         return;
     }
     let dir = std::path::PathBuf::from(std::env::var("APP_DIR").unwrap());
@@ -279,7 +276,10 @@ async fn a_kill_after_the_last_piece_leaves_no_part_file() {
     let dir = saganak_tempdir::tempdir().unwrap();
     let swarm = Swarm::new(&[("a.bin", 3_000_000)], 1).await;
     std::fs::write(dir.path().join("t.torrent"), &swarm.content.torrent).unwrap();
-    let mut child = run_child("killed_app", &[("APP_DIR", dir.path().to_str().unwrap())]);
+    let mut child = run_child(
+        "torrent_accept::killed_app",
+        &[("APP_DIR", dir.path().to_str().unwrap())],
+    );
     let whole = swarm.content.bytes_of(0);
     let folder = dir.path().join("torrents/content");
     let started = Instant::now();
@@ -304,7 +304,10 @@ async fn an_unclean_exit_is_noticed_once() {
     let dir = saganak_tempdir::tempdir().unwrap();
     let swarm = Swarm::with(&[("a.bin", 4_000_000)], 1, limited(100_000)).await;
     std::fs::write(dir.path().join("t.torrent"), &swarm.content.torrent).unwrap();
-    let mut child = run_child("killed_app", &[("APP_DIR", dir.path().to_str().unwrap())]);
+    let mut child = run_child(
+        "torrent_accept::killed_app",
+        &[("APP_DIR", dir.path().to_str().unwrap())],
+    );
     let part = dir.path().join("torrents/content/a.bin.part");
     let started = Instant::now();
     while !part.exists() {

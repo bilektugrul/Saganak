@@ -2,12 +2,10 @@
 //! A test that fails here means librqbit changed under us; it pins what librqbit really does.
 //! They run on request, when librqbit is updated: `cargo test -p saganak-torrent spike -- --ignored`.
 
-mod common;
-
 use std::num::NonZeroU32;
 use std::time::{Duration, Instant};
 
-use common::{add, done, from_peer, hex, live, persistent, session, wrap, zero_torrent};
+use crate::common::{add, done, from_peer, hex, live, persistent, session, wrap, zero_torrent};
 use librqbit::dht::DhtPersistenceConfig;
 use librqbit::limits::LimitsConfig;
 use librqbit::{AddTorrent, AddTorrentOptions, AddTorrentResponse, DhtSessionConfig};
@@ -171,7 +169,7 @@ async fn s10_list_only_magnet() {
 }
 
 fn hybrid_and_v2(content_torrent: &[u8]) -> (Vec<u8>, Vec<u8>) {
-    let info = common::info_of(content_torrent);
+    let info = crate::common::info_of(content_torrent);
     let mut hybrid = info[..info.len() - 1].to_vec();
     bytes(&mut hybrid, b"meta version");
     int(&mut hybrid, 2);
@@ -246,7 +244,7 @@ async fn s13_dht_persistence_path_and_corrupt_file() {
 
     std::fs::write(&file, b"{ not json").expect("corrupt the file");
     let result = librqbit::Session::new_with_opts(out.path().to_owned(), {
-        let mut o = common::local_options();
+        let mut o = crate::common::local_options();
         o.dht = Some(dht(None));
         o
     })
@@ -343,7 +341,7 @@ async fn s26_light_snapshot_and_haves() {
     let h = add(&s, &big, AddTorrentOptions::default()).await;
     live(&h, 30).await;
     let api = librqbit::Api::new(s.clone(), None);
-    let id = common::hash_id(&h.info_hash().0);
+    let id = crate::common::hash_id(&h.info_hash().0);
     let started = Instant::now();
     let (_bits, pieces) = api.api_dump_haves(id).expect("haves");
     let haves = started.elapsed();

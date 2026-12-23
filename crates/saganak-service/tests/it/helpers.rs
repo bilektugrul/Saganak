@@ -3,8 +3,8 @@ use saganak_service::HelperError;
 use saganak_service::helpers::{HelperRelease, install_ytdlp};
 use saganak_testkit::FileServer;
 
-const SUMS: &[u8] = include_bytes!("../../saganak-helpers/tests/data/SHA2-256SUMS");
-const SIG: &[u8] = include_bytes!("../../saganak-helpers/tests/data/SHA2-256SUMS.sig");
+const SUMS: &[u8] = include_bytes!("../../../saganak-helpers/tests/data/SHA2-256SUMS");
+const SIG: &[u8] = include_bytes!("../../../saganak-helpers/tests/data/SHA2-256SUMS.sig");
 
 fn release(base: &str) -> HelperRelease {
     HelperRelease {

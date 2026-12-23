@@ -1,15 +1,13 @@
 //! Lock tests for storage, fast resume and shutdown (doc 25, §3.1), run against a counting storage of our own.
 //! They depend on librqbit's state folder layout: `session.json` and `<info hash>.bitv`.
 
-mod common;
-
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use common::storage::Counting;
-use common::{add, done, from_peer, hex, live, session};
+use crate::common::storage::Counting;
+use crate::common::{add, done, from_peer, hex, live, session};
 use librqbit::storage::StorageFactoryExt;
 use librqbit::{AddTorrent, AddTorrentOptions, ManagedTorrentState, SessionPersistenceConfig};
 use saganak_testkit::swarm::{PIECE, Quota, SeederOptions, Swarm, layout};
@@ -120,7 +118,7 @@ async fn s15a_custom_storage_with_persistence() {
     let refused = s
         .add_torrent(
             AddTorrent::from_bytes(swarm.content.torrent.clone()),
-            Some(common::reuse()),
+            Some(crate::common::reuse()),
         )
         .await;
     eprintln!(
@@ -139,7 +137,7 @@ async fn s15a_custom_storage_with_persistence() {
     let ok = s
         .add_torrent(
             AddTorrent::from_bytes(swarm.content.torrent.clone()),
-            Some(common::reuse()),
+            Some(crate::common::reuse()),
         )
         .await;
     assert!(ok.is_ok(), "overriding is_type_id lets it in: {:?}", ok.err());
@@ -165,7 +163,7 @@ async fn fast_resume_reads(files: &[(&str, u64)]) -> (u64, Duration, usize) {
     std::fs::write(state.path().join("session.json"), br#"{"torrents":{}}"#).expect("reset");
     storage.counters.reset_reads();
     let s = persistent_session(out.path(), state.path(), &storage).await;
-    let h = add(&s, &swarm.content.torrent, common::reuse()).await;
+    let h = add(&s, &swarm.content.torrent, crate::common::reuse()).await;
     let took = live(&h, 30).await;
     let finished = h.stats().finished;
     assert!(finished, "the resumed torrent is complete");
@@ -217,12 +215,12 @@ async fn s16_keep_bitv_across_delete() {
     let bitv = bitv_path(state.path(), &swarm.content.info_hash);
     let keep = bitv.with_extension("keep");
     let first = rename_with_retry(&bitv, &keep);
-    s.delete(common::hash_id(&swarm.content.info_hash), false)
+    s.delete(crate::common::hash_id(&swarm.content.info_hash), false)
         .await
         .expect("delete");
     let back = rename_with_retry(&keep, &bitv);
     storage.counters.reset_reads();
-    let h = add(&s, &swarm.content.torrent, common::reuse()).await;
+    let h = add(&s, &swarm.content.torrent, crate::common::reuse()).await;
     live(&h, 20).await;
     let reads = storage.counters.reads();
     let limit = 65 * u64::from(PIECE);
@@ -246,7 +244,7 @@ async fn s20_pause_while_initializing() {
         ..Counting::default()
     };
     let s = session(out.path(), persistent_with(&storage)).await;
-    let h = add(&s, &swarm.content.torrent, common::reuse()).await;
+    let h = add(&s, &swarm.content.torrent, crate::common::reuse()).await;
     tokio::time::sleep(Duration::from_millis(400)).await;
     let checked = || {
         h.with_state(|st| match st {
@@ -365,7 +363,7 @@ async fn s28_prewritten_bitv_assumes_complete() {
             ..Counting::default()
         };
         let s = persistent_session(out.path(), state.path(), &storage).await;
-        let h = add(&s, &swarm.content.torrent, common::reuse()).await;
+        let h = add(&s, &swarm.content.torrent, crate::common::reuse()).await;
         let took = live(&h, 20).await;
         let after = h.stats();
         eprintln!(

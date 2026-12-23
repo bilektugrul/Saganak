@@ -1,11 +1,8 @@
-#![cfg(feature = "torrent")]
 #![allow(clippy::unwrap_used)]
-
-mod common;
 
 use std::time::Duration;
 
-use common::{item, open, quiet_settings};
+use crate::common::{item, open, quiet_settings};
 use saganak_domain::download::Status;
 use saganak_domain::settings::{ProxyMode, Settings};
 use saganak_domain::torrent::{TorrentProxy, WaitReason};

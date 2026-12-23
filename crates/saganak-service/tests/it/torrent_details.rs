@@ -1,11 +1,8 @@
-#![cfg(feature = "torrent")]
 #![allow(clippy::unwrap_used)]
-
-mod common;
 
 use std::time::{Duration, Instant};
 
-use common::{App, item, open, quiet_settings};
+use crate::common::{App, item, open, quiet_settings};
 use saganak_domain::download::{DownloadId, Status};
 use saganak_domain::settings::Settings;
 use saganak_domain::torrent::{FilePriority, SeedStop, ShareAfter, StopCondition, WaitReason};

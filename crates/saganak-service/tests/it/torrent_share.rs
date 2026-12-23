@@ -1,9 +1,6 @@
-#![cfg(all(windows, feature = "torrent"))]
 #![allow(clippy::unwrap_used)]
 
-mod common;
-
-use common::{open, quiet_settings};
+use crate::common::{open, quiet_settings};
 use saganak_domain::download::Status;
 use saganak_domain::settings::Settings;
 use saganak_store::keys;

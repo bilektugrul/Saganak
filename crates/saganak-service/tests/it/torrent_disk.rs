@@ -1,12 +1,9 @@
-#![cfg(feature = "torrent")]
 #![allow(clippy::unwrap_used)]
-
-mod common;
 
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use common::{open, quiet_settings, resume_limit};
+use crate::common::{open, quiet_settings, resume_limit};
 use saganak_domain::download::Status;
 use saganak_domain::torrent::WaitReason;
 use saganak_testkit::swarm::{SeederOptions, Swarm};

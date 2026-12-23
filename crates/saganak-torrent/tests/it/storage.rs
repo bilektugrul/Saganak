@@ -1,10 +1,8 @@
-mod common;
-
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
-use common::{add, done, from_peer, session};
+use crate::common::{add, done, from_peer, session};
 use librqbit::storage::StorageFactoryExt as _;
 use librqbit::{AddTorrent, SessionPersistenceConfig};
 use saganak_domain::torrent::{RelPath, TorrentFiles};
@@ -189,7 +187,7 @@ async fn unselected_files_stay_out_of_the_folder_until_selected() {
     swarm.stop();
 }
 
-fn progress(h: &common::Handle) -> (Vec<u64>, Vec<u64>) {
+fn progress(h: &crate::common::Handle) -> (Vec<u64>, Vec<u64>) {
     let stats = h.stats();
     let sizes = h
         .with_metadata(|m| m.file_infos.iter().map(|f| f.len).collect::<Vec<_>>())
