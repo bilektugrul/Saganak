@@ -28,7 +28,7 @@
 
 > [!NOTE]
 > This README describes the latest release,
-> [0.7.0](https://github.com/bilektugrul/Saganak/releases/tag/v0.7.0).
+> [0.7.1](https://github.com/bilektugrul/Saganak/releases/tag/v0.7.1).
 
 ## Features
 
