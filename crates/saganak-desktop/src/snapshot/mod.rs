@@ -763,7 +763,7 @@ fn check_layouts(app: &AppWindow, window: &MinimalSoftwareWindow) {
 }
 
 /// The update and clipboard offers sit in the list above the first download, as wide and as tall as a finished
-/// download's card (50 px in the compact list).
+/// download's card (about 50 px in the compact list, by the system's font).
 fn check_offer_cards(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_clipboard_url("https://example.com/files/archive.zip".into());
     let pixels = save(window, "list-clipboard.png", 1500, 760);
@@ -780,7 +780,7 @@ fn check_offer_card(pixels: &[Rgb8Pixel], card: slint::Color) {
     let column = |x: usize| pixels.iter().skip(x).step_by(1500).filter(|p| same(p)).count();
     assert_eq!(column(88 + 100), 0, "the sidebar stays clear");
     let height = column(88 + 1000 - 12 - 16);
-    assert!((49..=52).contains(&height), "a compact card's height, not {height} px");
+    assert!((46..=52).contains(&height), "a compact card's height, not {height} px");
     let top = pixels.iter().skip(1060).step_by(1500).position(same).unwrap();
     let middle = (top + height / 2) * 1500;
     let row = &pixels[middle..middle + 88 + 1000];

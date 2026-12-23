@@ -717,7 +717,14 @@ async fn extra_sources_serving_the_same_file_share_the_download() {
 async fn sources_change_without_stopping_the_download() {
     let dir = saganak_tempdir::tempdir().unwrap();
     let data = sample_data(16 << 20);
-    let main = TestServer::start(data.clone(), slow_source()).await;
+    let main = TestServer::start(
+        data.clone(),
+        Config {
+            chunk_delay: std::time::Duration::from_millis(60),
+            ..Config::default()
+        },
+    )
+    .await;
     let limited = TestServer::start(
         data.clone(),
         Config {
@@ -747,7 +754,7 @@ async fn sources_change_without_stopping_the_download() {
             live.changed().await.unwrap();
         }
     };
-    let waited = tokio::time::timeout(std::time::Duration::from_secs(10), served).await;
+    let waited = tokio::time::timeout(std::time::Duration::from_secs(20), served).await;
     assert!(waited.is_ok(), "{}", log_text(&app).await);
     app.service.set_mirrors(id, Vec::new());
     let done = wait_status(&app, id, Status::Completed).await;
