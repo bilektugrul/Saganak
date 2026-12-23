@@ -198,21 +198,23 @@ async fn a_magnet_asks_a_peer_again_that_hung_up() {
         StorageRegistry::new(HandleBudget::new(8)),
     );
     let _lease = engine.lease(LeaseKind::Lookup(1));
-    let mut magnet = saganak_domain::torrent::magnet::parse(&swarm.magnet()).expect("a magnet");
-    magnet.trackers = vec![nobody_else.url()];
-    magnet.peers = vec![hangs_up_once(swarm.seeders[0].addr).await];
-    let (progress, _seen) = tokio::sync::watch::channel(saganak_torrent::lookup::LookupProgress::default());
-    let lookup = engine.call(|r| Command::Lookup {
-        request: 1,
-        magnet: Box::new(magnet),
-        progress,
-        reply: r,
-    });
-    let bytes = tokio::time::timeout(Duration::from_secs(60), lookup)
-        .await
-        .expect("in time")
-        .expect("metadata");
-    let meta = saganak_torrent::meta::read(&bytes, &saganak_torrent::meta::ReadLimits::default()).expect("valid");
-    assert_eq!(meta.hash.v1, Some(swarm.content.info_hash));
+    for (request, trackers) in [(1, vec![nobody_else.url()]), (2, Vec::new())] {
+        let mut magnet = saganak_domain::torrent::magnet::parse(&swarm.magnet()).expect("a magnet");
+        magnet.trackers = trackers;
+        magnet.peers = vec![hangs_up_once(swarm.seeders[0].addr).await];
+        let (progress, _seen) = tokio::sync::watch::channel(saganak_torrent::lookup::LookupProgress::default());
+        let lookup = engine.call(|r| Command::Lookup {
+            request,
+            magnet: Box::new(magnet),
+            progress,
+            reply: r,
+        });
+        let bytes = tokio::time::timeout(Duration::from_secs(60), lookup)
+            .await
+            .expect("in time")
+            .expect("metadata");
+        let meta = saganak_torrent::meta::read(&bytes, &saganak_torrent::meta::ReadLimits::default()).expect("valid");
+        assert_eq!(meta.hash.v1, Some(swarm.content.info_hash));
+    }
     swarm.stop();
 }

@@ -46,6 +46,9 @@ pub fn attempt_time(n: u32) -> Duration {
     Duration::from_secs(10 << n.min(4))
 }
 
+/// How often a magnet that names its peers is tried again when all of them failed at once.
+pub const PEER_RETRIES: u32 = 3;
+
 /// Why a lookup may be slow, once it has run for `after`.
 pub fn lookup_hint(p: &LookupProgress, facts: &HintFacts, after: Duration) -> Option<LookupHint> {
     if u128::from(p.elapsed_ms) < after.as_millis() {

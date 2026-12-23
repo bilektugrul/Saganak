@@ -384,10 +384,11 @@ impl Actor {
         let trackers = u32::try_from(magnet.trackers.len()).unwrap_or(u32::MAX);
         let folder = self.config.data_dir.join("torrent").join("unused");
         let folder = folder.to_string_lossy().into_owned();
+        let names_peers = !magnet.peers.is_empty();
         let options = move || AddTorrentOptions {
             list_only: true,
             output_folder: Some(folder.clone()),
-            initial_peers: (!magnet.peers.is_empty()).then(|| magnet.peers.clone()),
+            initial_peers: names_peers.then(|| magnet.peers.clone()),
             ..AddTorrentOptions::default()
         };
         let task = tokio::spawn(async move {
@@ -417,12 +418,17 @@ impl Actor {
             };
             let attempts = async {
                 let mut n = 0;
+                let mut failures = 0;
                 loop {
                     let attempt = session.add_torrent(AddTorrent::from_url(url.as_str()), Some(options()));
-                    if let Ok(got) = tokio::time::timeout(crate::lookup::attempt_time(n), attempt).await {
-                        return got;
+                    match tokio::time::timeout(crate::lookup::attempt_time(n), attempt).await {
+                        Ok(Err(_)) if names_peers && failures < crate::lookup::PEER_RETRIES => {
+                            tokio::time::sleep(Duration::from_secs(1 << failures)).await;
+                            failures += 1;
+                        }
+                        Ok(got) => return got,
+                        Err(_) => n += 1,
                     }
-                    n += 1;
                 }
             };
             let fetch = tokio::time::timeout(crate::lookup::GIVE_UP_AFTER, attempts);
