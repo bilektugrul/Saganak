@@ -10,11 +10,19 @@ FFMPEG = {"name": "FFmpeg", "version": "", "license": "LGPL-2.1-or-later", "url"
 
 ANDROID = [
     {"name": "AndroidX and Jetpack Compose", "version": "", "license": "Apache-2.0", "url": "https://developer.android.com/jetpack/androidx"},
+    {"name": "bzip2", "version": "1.0.8", "license": "bzip2-1.0.6", "url": "https://sourceware.org/bzip2/"},
     {"name": "Compose Multiplatform", "version": "", "license": "Apache-2.0", "url": "https://github.com/JetBrains/compose-multiplatform"},
     {"name": "JNA", "version": "5.17.0", "license": "Apache-2.0 OR LGPL-2.1-or-later", "url": "https://github.com/java-native-access/jna"},
     {"name": "Kotlin", "version": "", "license": "Apache-2.0", "url": "https://kotlinlang.org"},
     {"name": "kotlinx.coroutines", "version": "", "license": "Apache-2.0", "url": "https://github.com/Kotlin/kotlinx.coroutines"},
     {"name": "kotlinx.serialization", "version": "", "license": "Apache-2.0", "url": "https://github.com/Kotlin/kotlinx.serialization"},
+    {"name": "LAME", "version": "", "license": "LGPL-2.0-or-later", "url": "https://lame.sourceforge.io"},
+    {"name": "OpenSSL", "version": "3.5.10", "license": "Apache-2.0", "url": "https://openssl-library.org"},
+    {"name": "Opus", "version": "", "license": "BSD-3-Clause", "url": "https://opus-codec.org"},
+    {"name": "Python", "version": "3.15.3", "license": "PSF-2.0", "url": "https://www.python.org"},
+    {"name": "QuickJS-ng", "version": "0.19.0", "license": "MIT", "url": "https://github.com/quickjs-ng/quickjs"},
+    {"name": "XZ Utils", "version": "", "license": "0BSD, public domain", "url": "https://tukaani.org/xz/"},
+    {"name": "Zstandard", "version": "1.6.0", "license": "BSD-3-Clause", "url": "https://github.com/facebook/zstd"},
 ]
 
 

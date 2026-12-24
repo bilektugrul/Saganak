@@ -330,6 +330,12 @@
   "url": "https://github.com/tokio-rs/bytes"
  },
  {
+  "name": "bzip2",
+  "version": "1.0.8",
+  "license": "bzip2-1.0.6",
+  "url": "https://sourceware.org/bzip2/"
+ },
+ {
   "name": "camellia",
   "version": "0.1.0",
   "license": "MIT OR Apache-2.0",
@@ -1290,6 +1296,12 @@
   "url": "https://github.com/Kotlin/kotlinx.serialization"
  },
  {
+  "name": "LAME",
+  "version": "",
+  "license": "LGPL-2.0-or-later",
+  "url": "https://lame.sourceforge.io"
+ },
+ {
   "name": "lazy_static",
   "version": "1.5.1",
   "license": "MIT OR Apache-2.0",
@@ -1614,6 +1626,12 @@
   "url": "https://github.com/RustCrypto/utils"
  },
  {
+  "name": "OpenSSL",
+  "version": "3.5.10",
+  "license": "Apache-2.0",
+  "url": "https://openssl-library.org"
+ },
+ {
   "name": "openssl-macros",
   "version": "0.1.2",
   "license": "MIT OR Apache-2.0",
@@ -1624,6 +1642,12 @@
   "version": "0.2.0",
   "license": "MPL-2.0",
   "url": "https://github.com/soc/option-ext.git"
+ },
+ {
+  "name": "Opus",
+  "version": "",
+  "license": "BSD-3-Clause",
+  "url": "https://opus-codec.org"
  },
  {
   "name": "p256",
@@ -1770,6 +1794,12 @@
   "url": "https://github.com/dtolnay/proc-macro2"
  },
  {
+  "name": "Python",
+  "version": "3.15.3",
+  "license": "PSF-2.0",
+  "url": "https://www.python.org"
+ },
+ {
   "name": "quanta",
   "version": "0.12.6",
   "license": "MIT",
@@ -1780,6 +1810,12 @@
   "version": "0.41.0",
   "license": "MIT",
   "url": "https://github.com/tafia/quick-xml"
+ },
+ {
+  "name": "QuickJS-ng",
+  "version": "0.19.0",
+  "license": "MIT",
+  "url": "https://github.com/quickjs-ng/quickjs"
  },
  {
   "name": "quinn",
@@ -2802,6 +2838,12 @@
   "url": "https://github.com/dalek-cryptography/curve25519-dalek/tree/main/x25519-dalek"
  },
  {
+  "name": "XZ Utils",
+  "version": "",
+  "license": "0BSD, public domain",
+  "url": "https://tukaani.org/xz/"
+ },
+ {
   "name": "yoke",
   "version": "0.8.4",
   "license": "Unicode-3.0",
@@ -2878,6 +2920,12 @@
   "version": "1.0.23",
   "license": "MIT",
   "url": "https://github.com/dtolnay/zmij"
+ },
+ {
+  "name": "Zstandard",
+  "version": "1.6.0",
+  "license": "BSD-3-Clause",
+  "url": "https://github.com/facebook/zstd"
  },
  {
   "name": "zstd",
