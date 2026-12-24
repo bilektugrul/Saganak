@@ -89,6 +89,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.CheckCircle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -105,6 +107,7 @@ import androidx.compose.animation.animateContentSize
 import dev.saganak.core.RefreshResult
 import dev.saganak.core.ThreadState
 import dev.saganak.core.StreamConnection
+import dev.saganak.core.ffi.FfiTorrentLive
 import dev.saganak.core.FileSource
 import dev.saganak.core.ThreadStats
 import dev.saganak.data.DownloadItem
@@ -128,6 +131,7 @@ fun DetailScreen(
 ) {
     val all by vm.all.collectAsStateWithLifecycle()
     val liveMap by vm.live.collectAsStateWithLifecycle()
+    val torrentLive by remember(id) { vm.torrentLive.map { it[id] }.distinctUntilChanged() }.collectAsStateWithLifecycle(null)
     val item = all.firstOrNull { it.id == id }
     val platform = LocalPlatformUi.current
     var confirmDelete by remember { mutableStateOf(false) }
@@ -241,8 +245,8 @@ fun DetailScreen(
                         )
                     }
                     Spacer(Modifier.height(12.dp))
-                    val segments = live?.segments ?: item.segmentStates
-                    SegmentMap(segments, total, Modifier.fillMaxWidth().height(14.dp), done = item.status == DownloadStatus.COMPLETED)
+                    if (item.isTorrent) TorrentProgress(item, torrentLive, downloaded, total)
+                    else SegmentMap(live?.segments ?: item.segmentStates, total, Modifier.fillMaxWidth().height(14.dp), done = item.status == DownloadStatus.COMPLETED)
                     if (live != null) {
                         Spacer(Modifier.height(12.dp))
                         Row {
@@ -523,6 +527,33 @@ private fun mediaClock(seconds: Long): String {
     val m = seconds % 3600 / 60
     val s = seconds % 60
     return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
+}
+
+@Composable
+private fun TorrentProgress(item: DownloadItem, live: FfiTorrentLive?, downloaded: Long, total: Long) {
+    val done = if (total > 0) (downloaded.toFloat() / total).coerceIn(0f, 1f) else 0f
+    val checking = live?.checking ?: -1
+    LinearProgressIndicator(
+        progress = { if (checking >= 0) checking / 1000f else done },
+        modifier = Modifier.fillMaxWidth().height(8.dp),
+        drawStopIndicator = {},
+    )
+    if (live == null) return
+    Spacer(Modifier.height(12.dp))
+    if (checking >= 0) {
+        Text(stringResource(Res.string.torrent_checking, checking / 10), style = MaterialTheme.typography.titleSmall)
+        return
+    }
+    Row {
+        if (!item.status.isSeeding) {
+            val left = (total - downloaded).coerceAtLeast(0)
+            val speed = live.down.toLong()
+            Stat(stringResource(Res.string.detail_speed), speedText(speed), Modifier.weight(1f))
+            Stat(stringResource(Res.string.detail_eta), if (speed > 0 && left > 0) durationText(left / speed) else "—", Modifier.weight(1f))
+        }
+        Stat(stringResource(Res.string.detail_upload_speed), speedText(live.up.toLong()), Modifier.weight(1f))
+        Stat(stringResource(Res.string.torrent_tab_peers), live.peers.toString(), Modifier.weight(1f))
+    }
 }
 
 @Composable

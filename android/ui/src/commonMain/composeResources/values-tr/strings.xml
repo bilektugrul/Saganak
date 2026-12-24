@@ -156,6 +156,7 @@
     <string name="thread_connecting">Bağlanıyor</string>
     <string name="thread_done">Bitti</string>
     <string name="detail_speed">Hız</string>
+    <string name="detail_upload_speed">Yükleme</string>
     <string name="detail_average_speed">Ortalama</string>
     <string name="detail_eta">Kalan süre</string>
     <string name="detail_connections">Bağlantı</string>

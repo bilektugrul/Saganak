@@ -148,6 +148,7 @@
     <string name="thread_connecting">Connecting</string>
     <string name="thread_done">Done</string>
     <string name="detail_speed">Speed</string>
+    <string name="detail_upload_speed">Upload</string>
     <string name="detail_average_speed">Average</string>
     <string name="detail_eta">Time left</string>
     <string name="detail_connections">Connections</string>
