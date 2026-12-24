@@ -385,6 +385,12 @@ impl Core {
 
 #[uniffi::export(async_runtime = "tokio")]
 impl Core {
+    /// The containers a download can be turned into on this device (`"MP4"`, …).
+    pub async fn output_containers(&self) -> Vec<String> {
+        let containers = self.service.output_containers().await;
+        containers.iter().map(|c| c.as_str().to_owned()).collect()
+    }
+
     pub async fn probe(&self, url: String, options: FfiRequestOptions) -> Result<FfiProbe, CoreError> {
         self.service
             .probe(&url, &options.into())

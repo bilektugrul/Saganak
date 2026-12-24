@@ -240,6 +240,13 @@ class DownloadController private constructor() : Listener, SettingsSource {
     /** Starts reading the playlist or channel at [url]; [cookies] are used only when it needs them. */
     fun openList(url: String, cookies: String?): FfiListPicker = core.openList(url, cookies)
 
+    @Volatile
+    private var containers: List<String> = emptyList()
+
+    /** What the phone's ffmpeg can turn a download into. */
+    suspend fun outputContainers(): List<String> =
+        containers.ifEmpty { core.outputContainers().also { containers = it } }
+
     suspend fun ytdlpStatus(): HelperStatus = core.ytdlpStatus().toStatus()
 
     suspend fun checkYtdlp(): String? =

@@ -1211,6 +1211,25 @@ async fn output_settings_cut_streams_and_convert_files() {
     assert!(log_text(&app).await.contains("MP3"));
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn offers_only_what_ffmpeg_can_make() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let app = start(dir.path(), ONLINE, |_| {});
+    assert!(app.service.output_containers().await.is_empty(), "no ffmpeg");
+
+    let Some(ffmpeg) = saganak_media::find(None) else {
+        return;
+    };
+    let encoders = saganak_media::Encoders::of(&ffmpeg).await;
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let app = start_with(dir.path(), ONLINE, Some(ffmpeg), |_| {});
+    let offered = app.service.output_containers().await;
+    assert!(offered.contains(&Container::Mp4) && offered.contains(&Container::M4a));
+    assert_eq!(offered.contains(&Container::Mp3), encoders.mp3);
+    assert_eq!(offered.contains(&Container::Opus), encoders.opus);
+    assert_eq!(offered.contains(&Container::Flac), encoders.flac);
+}
+
 /// Runs only where an ffmpeg with Opus and AAC is installed.
 #[tokio::test(flavor = "multi_thread")]
 async fn opus_sound_becomes_an_m4a() {

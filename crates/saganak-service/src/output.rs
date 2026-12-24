@@ -13,7 +13,7 @@ use saganak_net::DownloadError;
 use crate::events::MergeStage;
 use crate::job::storage_error;
 use crate::run::MergeTracker;
-use crate::service::Inner;
+use crate::service::{DownloadService, Inner};
 
 /// The tracks to turn into the download's file.
 pub struct OutputJob {
@@ -219,5 +219,17 @@ impl Inner {
         std::fs::copy(&output, &part).map_err(|e| storage_error(&e))?;
         let _ = std::fs::remove_file(&output);
         Ok(std::fs::metadata(&part).map_err(|e| storage_error(&e))?.len())
+    }
+}
+
+impl DownloadService {
+    /// The containers this device's ffmpeg can turn a download into; none without ffmpeg.
+    pub async fn output_containers(&self) -> Vec<Container> {
+        let Some(ffmpeg) = self.inner.platform.ffmpeg() else {
+            return Vec::new();
+        };
+        let encoders = Encoders::of(&ffmpeg).await;
+        let all = Container::ALL.iter().copied();
+        all.filter(|c| encoders.can_make(*c, false)).collect()
     }
 }

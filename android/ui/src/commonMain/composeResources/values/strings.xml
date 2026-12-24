@@ -710,6 +710,7 @@
     <string name="add_output">Output</string>
     <string name="add_output_same">Same as the source</string>
     <string name="add_output_audio_only">Only the sound is kept.</string>
+    <string name="add_output_encodes">The phone encodes the sound again; this takes a while and uses battery.</string>
     <string name="add_clip">Download only a part</string>
     <string name="add_clip_from">From</string>
     <string name="add_clip_to">To</string>

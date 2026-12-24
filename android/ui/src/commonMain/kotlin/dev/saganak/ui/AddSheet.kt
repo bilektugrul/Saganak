@@ -88,6 +88,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -647,7 +648,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                             form.zipListing = false
                         }
                     }
-                } else OutputSection(form)
+                } else OutputSection(form, vm)
             }
 
             // Connection count
@@ -1146,22 +1147,26 @@ fun ScheduleDialog(onPicked: (Long) -> Unit, onClear: () -> Unit, onDismiss: () 
     }
 }
 
-/** Container, a part and subtitles; the phone's ffmpeg copies the tracks, so nothing here encodes again. */
+/** Container, a part and subtitles; the phone's ffmpeg copies video as it is and encodes only sound. */
 @Composable
-private fun OutputSection(form: AddForm) {
+private fun OutputSection(form: AddForm, vm: MainViewModel) {
+    val containers by produceState(emptyList<String>()) { value = vm.outputContainers() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(Res.string.add_output), style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(form.container == null, { form.container = null }, label = { Text(stringResource(Res.string.add_output_same)) })
-            OutputSpec.PHONE_CONTAINERS.forEach { c ->
+            OutputSpec.PHONE_CONTAINERS.filter { it in containers }.forEach { c ->
                 FilterChip(form.container == c, {
                     form.container = c
                     if (form.fileName.isNotBlank()) form.fileName = OutputSpec(container = c).fileName(form.fileName)
                 }, label = { Text(c) })
             }
         }
-        if (form.container == "M4A") {
+        if (form.container in OutputSpec.SOUND) {
             Text(stringResource(Res.string.add_output_audio_only), style = MaterialTheme.typography.bodySmall)
+        }
+        if (form.container in OutputSpec.ENCODED) {
+            Text(stringResource(Res.string.add_output_encodes), style = MaterialTheme.typography.bodySmall)
         }
         ToggleRow(stringResource(Res.string.add_clip), form.clipOn) { form.clipOn = it }
         if (form.clipOn) {
@@ -1193,7 +1198,7 @@ private fun OutputSection(form: AddForm) {
             )
             Text(stringResource(Res.string.add_clip_quick), style = MaterialTheme.typography.bodySmall)
         }
-        if (form.subtitleOptions.isNotEmpty() && form.container != "M4A") {
+        if (form.subtitleOptions.isNotEmpty() && form.container !in OutputSpec.SOUND) {
             ToggleRow(stringResource(Res.string.add_embed_subtitles), form.embedSubtitles) { form.embedSubtitles = it }
         }
         ToggleRow(stringResource(Res.string.add_drop_chapters), form.dropChapters) { form.dropChapters = it }

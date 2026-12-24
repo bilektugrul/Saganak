@@ -3,7 +3,7 @@ package dev.saganak.data
 /**
  * How the file comes out: [container] ("MP4", "MKV", "M4A"…; null keeps the source's), a part from
  * [clipStartMs] to [clipEndMs], subtitles beside the file, chapters left out, a cover picture.
- * The phone's ffmpeg only remuxes, so it offers containers and quick cuts that need no encoding.
+ * The phone's ffmpeg copies video as it is and encodes only sound, so it offers quick cuts but no precise ones.
  */
 data class OutputSpec(
     val container: String? = null,
@@ -24,8 +24,14 @@ data class OutputSpec(
     }
 
     companion object {
-        /** Containers the phone can make by copying the tracks. */
-        val PHONE_CONTAINERS = listOf("MP4", "MKV", "M4A")
+        /** Containers the phone offers, as far as its ffmpeg can make them. */
+        val PHONE_CONTAINERS = listOf("MP4", "MKV", "MP3", "M4A", "OPUS", "FLAC")
+
+        /** Containers that keep only the sound. */
+        val SOUND = setOf("MP3", "M4A", "OPUS", "FLAC")
+
+        /** Containers whose sound is always encoded again. */
+        val ENCODED = setOf("MP3", "OPUS", "FLAC")
 
         /** A time typed as `ss`, `mm:ss` or `h:mm:ss`, in milliseconds; null if it isn't one. */
         fun parseTime(text: String): Long? {

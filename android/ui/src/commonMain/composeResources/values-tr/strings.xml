@@ -721,6 +721,7 @@
     <string name="add_output">Çıktı</string>
     <string name="add_output_same">Kaynak gibi</string>
     <string name="add_output_audio_only">Yalnızca ses alınır.</string>
+    <string name="add_output_encodes">Telefon sesi yeniden kodlar; bu biraz sürer ve pil harcar.</string>
     <string name="add_clip">Yalnızca bir bölümü indir</string>
     <string name="add_clip_from">Başlangıç</string>
     <string name="add_clip_to">Bitiş</string>

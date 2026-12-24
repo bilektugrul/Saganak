@@ -210,6 +210,8 @@ class MainViewModel(
 
     fun openList(url: String, cookies: String?) = controller.openList(url, cookies)
 
+    suspend fun outputContainers() = controller.outputContainers()
+
     suspend fun ytdlpStatus() = controller.ytdlpStatus()
 
     suspend fun checkYtdlp() = controller.checkYtdlp()
