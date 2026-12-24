@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use saganak_domain::download::{Download, Status, StorageKind, StorageTarget};
+use saganak_domain::download::{Download, DownloadId, Status, StorageKind, StorageTarget};
 use saganak_domain::log::{LogCategory, LogLevel};
 
 use saganak_domain::torrent::magnet;
@@ -89,6 +89,15 @@ pub struct AddTorrent {
     pub scheduled_at: Option<i64>,
     pub origin: TorrentOrigin,
     pub stop_after: StopCondition,
+}
+
+/// The deleted record a new torrent takes the place of; one still in the list is refused.
+fn replaceable(existing: Option<Existing>) -> Result<Option<DownloadId>, TorrentAddError> {
+    match existing {
+        Some(listed @ Existing::Listed(_)) => Err(TorrentAddError::Duplicate(listed)),
+        Some(Existing::Deleted(id)) => Ok(Some(id)),
+        None => Ok(None),
+    }
 }
 
 impl Inner {
@@ -190,6 +199,14 @@ impl Inner {
         );
     }
 
+    fn drop_deleted(&self, id: Option<DownloadId>) {
+        let gone: Vec<Download> = self.repo.deleted().into_iter().filter(|d| Some(d.id) == id).collect();
+        for d in &gone {
+            self.repo.purge(&[d.id]);
+        }
+        self.forget_torrent_files(&gone);
+    }
+
     pub(crate) async fn add_torrent(self: &Arc<Self>, add: AddTorrent) -> Result<Download, TorrentAddError> {
         let settings = self.settings();
         if !settings.torrent_enabled {
@@ -197,11 +214,7 @@ impl Inner {
         }
         let bytes = self.torrent_bytes(&add.source).await?;
         let preview = self.preview_torrent(&bytes)?;
-        let replaced = match preview.existing {
-            Some(existing @ Existing::Listed(_)) => return Err(TorrentAddError::Duplicate(existing)),
-            Some(Existing::Deleted(id)) => Some(id),
-            None => None,
-        };
+        let replaced = replaceable(preview.existing)?;
         let meta = &preview.meta;
         let priorities = if add.priorities.len() == meta.files.len() {
             add.priorities.clone()
@@ -264,11 +277,7 @@ impl Inner {
             download.queue_pos = Some(first - 1);
         }
         download.torrent = Some(spec);
-        if let Some(id) = replaced {
-            let gone: Vec<Download> = self.repo.deleted().into_iter().filter(|d| d.id == id).collect();
-            self.repo.purge(&[id]);
-            self.forget_torrent_files(&gone);
-        }
+        self.drop_deleted(replaced);
         let hash = meta.hash;
         let v2 = hash.v2.map(|_| hash.key());
         let _ = self.db.torrents().put_blob(&hash.key(), v2.as_deref(), &bytes, now);
