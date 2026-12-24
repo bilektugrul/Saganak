@@ -1,6 +1,5 @@
 package dev.saganak.ui
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,15 +53,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.progressBarRangeInfo
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -322,10 +314,11 @@ private fun FigureRow(vararg figures: Pair<String, String>) {
 private fun TorrentProgress(status: DownloadStatus, live: FfiTorrentLive?, downloaded: Long, total: Long) {
     val done = if (total > 0) (downloaded.toFloat() / total).coerceIn(0f, 1f) else 0f
     val checking = live?.checking ?: -1
-    val buckets = live?.buckets?.takeIf { checking < 0 && it.isNotEmpty() }
-    val bar = Modifier.fillMaxWidth().height(8.dp)
-    if (buckets != null) PieceStrip(buckets, done, bar)
-    else LinearProgressIndicator(progress = { if (checking >= 0) checking / 1000f else done }, modifier = bar, drawStopIndicator = {})
+    LinearProgressIndicator(
+        progress = { if (checking >= 0) checking / 1000f else done },
+        modifier = Modifier.fillMaxWidth().height(8.dp),
+        drawStopIndicator = {},
+    )
     val style = MaterialTheme.typography.bodyMedium
     if (checking >= 0) return Text(stringResource(Res.string.torrent_checking, checking / 10), style = style)
     val down = live?.down?.toLong() ?: 0L
@@ -334,19 +327,6 @@ private fun TorrentProgress(status: DownloadStatus, live: FfiTorrentLive?, downl
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(if (status.isSeeding) up else "${speedText(down)} ↓  •  $up", Modifier.weight(1f), style = style)
         if (!status.isSeeding && down > 0 && left > 0) Text(durationText(left / down), style = style)
-    }
-}
-
-/** Where in the torrent the pieces already here are; each of [buckets] is 0 to 255 full. */
-@Composable
-private fun PieceStrip(buckets: ByteArray, done: Float, modifier: Modifier) {
-    val full = MaterialTheme.colorScheme.primary
-    val empty = MaterialTheme.colorScheme.surfaceContainerHighest
-    Canvas(modifier.clip(CircleShape).semantics { progressBarRangeInfo = ProgressBarRangeInfo(done, 0f..1f) }) {
-        val w = size.width / buckets.size
-        buckets.forEachIndexed { i, v ->
-            drawRect(lerp(empty, full, (v.toInt() and 0xff) / 255f), Offset(i * w, 0f), Size(w + 1f, size.height))
-        }
     }
 }
 
