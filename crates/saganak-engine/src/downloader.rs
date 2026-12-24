@@ -193,6 +193,7 @@ pub struct SourceInfo {
     pub limit: Option<usize>,
 }
 
+#[allow(clippy::struct_excessive_bools)]
 struct SourceSlot {
     source: Source,
     /// Its server in [`State::hosts`].
