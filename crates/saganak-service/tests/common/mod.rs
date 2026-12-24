@@ -4,7 +4,7 @@ use std::fs::File;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use saganak_domain::download::{Download, DownloadId, StorageKind, StorageTarget};
@@ -51,6 +51,8 @@ pub struct Disk {
     pub free: AtomicU64,
     /// Milliseconds every write takes.
     pub delay: AtomicU64,
+    /// The folder doesn't tell when files were created, as on Android.
+    pub dateless: AtomicBool,
     pub reads: AtomicU64,
 }
 
@@ -60,6 +62,7 @@ impl Disk {
             quota: Quota::new(u64::MAX),
             free: AtomicU64::new(u64::MAX),
             delay: AtomicU64::new(0),
+            dateless: AtomicBool::new(false),
             reads: AtomicU64::new(0),
         })
     }
@@ -104,6 +107,9 @@ impl FileBackend for TestBackend {
     }
 
     fn created(&self, rel: &RelPath) -> Option<i64> {
+        if self.disk.dateless.load(Ordering::SeqCst) {
+            return None;
+        }
         self.files.created(rel)
     }
 

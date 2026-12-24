@@ -9,7 +9,7 @@ use std::time::Duration;
 use saganak_domain::download::{Download, Status};
 use saganak_domain::log::{LogCategory, LogLevel};
 use saganak_domain::torrent::{
-    FilePriority, RelPath, StopCondition, TorrentFiles, TorrentMeta, TorrentSpec, WaitReason, layout,
+    FilePriority, FileReceipt, RelPath, StopCondition, TorrentFiles, TorrentMeta, TorrentSpec, WaitReason, layout,
 };
 use saganak_engine::now_ms;
 use saganak_net::{DownloadError, HttpClient};
@@ -231,6 +231,29 @@ impl Inner {
         });
     }
 
+    /// Whether files Sağanak didn't create are where the torrent's should go. A torrent that has already downloaded
+    /// passed this once, so files without any receipt are its own: older versions left none on some folders.
+    fn others_in_the_way(
+        &self,
+        d: &Download,
+        spec: &TorrentSpec,
+        paths: &[Option<RelPath>],
+        wanted: &BTreeSet<u32>,
+        backend: &dyn FileBackend,
+    ) -> bool {
+        let receipts = self.db.torrents().receipts(d.id).unwrap_or_default();
+        let foreign = foreign_files(paths, wanted, &receipts, &|p| on_disk(backend, p), spec.use_existing);
+        if foreign.is_empty() || !receipts.is_empty() || d.downloaded_bytes == 0 {
+            return !foreign.is_empty();
+        }
+        let ours: Vec<FileReceipt> = foreign
+            .into_iter()
+            .map(|index| FileReceipt { index, created_ms: 0 })
+            .collect();
+        let _ = self.db.torrents().add_receipts(d.id, &ours);
+        false
+    }
+
     pub(crate) async fn run_torrent(self: &Arc<Self>, run: &Arc<Run>, d: Download) -> Result<(), DownloadError> {
         let spec = d.torrent.clone().unwrap_or_default();
         let key = hash_key(&spec)?;
@@ -252,16 +275,7 @@ impl Inner {
             .storage
             .torrent_backend(&d.storage)
             .map_err(|e| DownloadError::Storage(e.to_string()))?;
-        let receipts = self.db.torrents().receipts(d.id).unwrap_or_default();
-        if !foreign_files(
-            &paths,
-            &wanted,
-            &receipts,
-            &|p| on_disk(&*backend, p),
-            spec.use_existing,
-        )
-        .is_empty()
-        {
+        if self.others_in_the_way(&d, &spec, &paths, &wanted, &*backend) {
             self.wait_torrent(&d, WaitReason::ForeignFiles);
             return Ok(());
         }

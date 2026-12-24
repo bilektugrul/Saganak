@@ -8,6 +8,7 @@ use super::FilePriority;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileReceipt {
     pub index: u32,
+    /// 0 where the folder doesn't tell when files were created.
     pub created_ms: i64,
 }
 

@@ -215,7 +215,8 @@ impl crate::DownloadService {
                 continue;
             };
             let receipts = self.inner.db.torrents().receipts(d.id).unwrap_or_default();
-            let ours: std::collections::HashSet<u32> = receipts.iter().map(|r| r.index).collect();
+            let ours: std::collections::HashSet<u32> =
+                receipts.iter().filter(|r| r.created_ms != 0).map(|r| r.index).collect();
             let files = (0u32..).zip(&paths).filter(|(i, _)| !ours.contains(i));
             spared.extend(
                 files

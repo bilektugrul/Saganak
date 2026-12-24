@@ -92,6 +92,32 @@ async fn pausing_silences_the_engine() {
     swarm.stop();
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_folder_without_creation_dates_doesnt_stop_a_torrent_from_going_on() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let app = open(dir.path(), Some(&quiet_settings()), true);
+    app.disk.dateless.store(true, Ordering::SeqCst);
+    let swarm = Swarm::with(&[("a.bin", 4_000_000)], 1, limited(400_000)).await;
+    let id = app.run(&swarm).await;
+    for lost in [false, true] {
+        app.wait_for(id, "downloading", |d| {
+            d.status == Status::Downloading && d.downloaded_bytes > 0
+        })
+        .await;
+        app.service.pause(&[id]);
+        app.wait_for(id, "paused", |d| d.status == Status::Paused).await;
+        assert_eq!(app.db.torrents().receipts(id).unwrap().len(), 1);
+        if lost {
+            app.db.torrents().clear_receipts(id).unwrap();
+            swarm.limit(None);
+        }
+        app.service.resume(&[id]);
+    }
+    let done = app.wait_for(id, "finished", |d| d.status == Status::Completed).await;
+    assert_eq!(done.torrent.unwrap().wait, None);
+    swarm.stop();
+}
+
 async fn resumed_reads(files: &[(&str, u64)]) -> u64 {
     let dir = saganak_tempdir::tempdir().unwrap();
     let swarm = Swarm::with(files, 1, limited(2_000_000)).await;

@@ -51,12 +51,10 @@ impl StorageRegistry {
         };
         let backend = p.backend.as_ref();
         let name = super::current_name(rel, FileDone::NotDone, p.part_ext, backend);
-        if p.parts.adopt(file, backend, &name)?
-            && let Some(created_ms) = backend.created(&name)
-        {
+        if p.parts.adopt(file, backend, &name)? {
             let receipt = FileReceipt {
                 index: file,
-                created_ms,
+                created_ms: backend.created(&name).unwrap_or(0),
             };
             self.notes.push(key, StorageNote::Created(receipt));
         }
@@ -162,13 +160,11 @@ impl SaganakStorage {
                 if !self.placement.preallocate {
                     saganak_engine::mark_sparse(&file);
                 }
-                if let Some(created_ms) = backend.created(&path) {
-                    let receipt = FileReceipt {
-                        index: Self::index(file_id),
-                        created_ms,
-                    };
-                    self.registry.notes.push(self.key, StorageNote::Created(receipt));
-                }
+                let receipt = FileReceipt {
+                    index: Self::index(file_id),
+                    created_ms: backend.created(&path).unwrap_or(0),
+                };
+                self.registry.notes.push(self.key, StorageNote::Created(receipt));
             }
             Ok(file)
         })
