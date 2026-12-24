@@ -272,23 +272,28 @@ async fn sharing_tells_why_it_stopped() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn files_from_before_are_spared_when_deleting() {
+async fn deleting_takes_the_used_files_and_spares_the_skipped_ones() {
     let dir = saganak_tempdir::tempdir().unwrap();
     let app = open(dir.path(), Some(&never_sharing()), true);
-    let swarm = Swarm::with(&[("a.bin", 200_000), ("b.bin", 100_000)], 1, SeederOptions::default()).await;
+    let files = [("a.bin", 200_000), ("b.bin", 100_000), ("c.bin", 100_000)];
+    let swarm = Swarm::with(&files, 1, SeederOptions::default()).await;
     let old = app.out.join("content").join("a.bin");
+    let skipped = app.out.join("content").join("c.bin");
     std::fs::create_dir_all(old.parent().unwrap()).unwrap();
     std::fs::write(&old, swarm.content.bytes_of(0)).unwrap();
+    std::fs::write(&skipped, b"mine").unwrap();
     let mut add = item(TorrentSource::File(swarm.content.torrent.clone()), &app.out);
     add.use_existing = true;
+    add.priorities = vec![NORMAL, NORMAL, SKIP];
     let id = app.service.add_torrent(add).await.unwrap().id;
     finished(&app, id).await;
-    assert_eq!(app.service.torrent_files_spared(&[id]), ["content/a.bin"]);
+    assert_eq!(app.service.torrent_files_spared(&[id]), ["content/c.bin"]);
     app.service
         .delete(&[id], saganak_domain::settings::DeleteMode::RecordAndFiles)
         .await;
-    assert!(old.exists());
+    assert!(!old.exists());
     assert!(!app.out.join("content").join("b.bin").exists());
+    assert_eq!(std::fs::read(&skipped).unwrap(), b"mine");
     app.service.shutdown().await;
     swarm.stop();
 }

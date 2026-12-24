@@ -113,7 +113,8 @@ impl Inner {
         ))
     }
 
-    /// The files Sağanak created. Older versions kept no receipts on folders that don't tell when files were created.
+    /// The files Sağanak created, and the ones the person told it to use. Older versions kept no receipts on folders
+    /// that don't tell when files were created.
     fn own_files(
         &self,
         d: &Download,
@@ -121,22 +122,25 @@ impl Inner {
         wanted: &BTreeSet<u32>,
         backend: &dyn FileBackend,
     ) -> Vec<FileReceipt> {
-        let receipts = self.db.torrents().receipts(d.id).unwrap_or_default();
+        let mut own = self.db.torrents().receipts(d.id).unwrap_or_default();
         let accepted = d.torrent.as_ref().is_some_and(|t| t.use_existing);
-        if !receipts.is_empty() || accepted || d.downloaded_bytes == 0 {
-            return receipts;
+        if !accepted && (!own.is_empty() || d.downloaded_bytes == 0) {
+            return own;
         }
-        (0u32..)
-            .zip(paths)
-            .filter(|(i, _)| wanted.contains(i))
-            .filter_map(|(index, path)| Some((index, path.as_ref()?)))
-            .filter(|(_, p)| {
-                [(*p).clone(), part_name(p)]
-                    .iter()
-                    .any(|p| backend.exists(p) && backend.created(p).is_none())
-            })
-            .map(|(index, _)| FileReceipt { index, created_ms: 0 })
-            .collect()
+        let noted: BTreeSet<u32> = own.iter().map(|r| r.index).collect();
+        own.extend(
+            (0u32..)
+                .zip(paths)
+                .filter(|(i, _)| wanted.contains(i) && !noted.contains(i))
+                .filter_map(|(index, path)| Some((index, path.as_ref()?)))
+                .filter(|(_, p)| {
+                    [(*p).clone(), part_name(p)]
+                        .iter()
+                        .any(|p| backend.exists(p) && (accepted || backend.created(p).is_none()))
+                })
+                .map(|(index, _)| FileReceipt { index, created_ms: 0 }),
+        );
+        own
     }
 
     /// Deletes the files Sağanak created and the folders that leaves empty. Returns the files it couldn't delete;
@@ -254,15 +258,21 @@ impl Inner {
 }
 
 impl crate::DownloadService {
-    /// The torrents' files on disk that deleting leaves, because Sağanak didn't create them.
+    /// The torrents' files on disk that deleting leaves, because Sağanak neither created nor used them.
     pub fn torrent_files_spared(&self, ids: &[saganak_domain::download::DownloadId]) -> Vec<String> {
         let mut spared = Vec::new();
         for d in ids.iter().filter_map(|id| self.inner.repo.get(*id)) {
-            let Some((dir, paths)) = self.inner.torrent_paths(&d) else {
+            let Some((paths, wanted)) = self.inner.torrent_layout(&d) else {
                 continue;
             };
-            let receipts = self.inner.db.torrents().receipts(d.id).unwrap_or_default();
-            let ours: std::collections::HashSet<u32> = receipts.iter().map(|r| r.index).collect();
+            let Some(dir) = self.inner.storage.local_dir(&d.storage) else {
+                continue;
+            };
+            let Ok(backend) = self.inner.storage.torrent_backend(&d.storage) else {
+                continue;
+            };
+            let own = self.inner.own_files(&d, &paths, &wanted, &*backend);
+            let ours: BTreeSet<u32> = own.iter().map(|r| r.index).collect();
             let files = (0u32..).zip(&paths).filter(|(i, _)| !ours.contains(i));
             spared.extend(
                 files
