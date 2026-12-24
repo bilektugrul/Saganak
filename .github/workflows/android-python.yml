@@ -1,0 +1,21 @@
+name: Android Python
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.15"
+      - name: Try it on this computer
+        run: bash android/python/test_host.sh
+      - name: Build
+        run: ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" bash android/python/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-android
+          path: android/python/out
