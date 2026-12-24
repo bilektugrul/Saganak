@@ -1262,6 +1262,9 @@
     <string name="torrent_wait_disk_gone">Depolama bağlı değil</string>
     <string name="torrent_wait_no_files">Hiçbir dosya seçili değil</string>
     <string name="torrent_wait_other_files">Başka dosyalar engel oluyor</string>
+    <string name="torrent_no_match">Eşleşen dosya yok</string>
+    <string name="torrent_change_priority">Önceliği değiştir</string>
+    <string name="torrent_tracker_heard">son yanıt %1$s</string>
     <string name="torrent_proxy_trackers">Yalnızca izleyiciler için</string>
     <plurals name="notif_sharing_count">
         <item quantity="one">%1$d torrent paylaşılıyor</item>

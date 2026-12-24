@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,6 +32,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -227,6 +229,7 @@ internal fun FilesPage(torrents: CoreInterface, id: Long, details: TorrentDetail
                 TextButton(onClick = { choose(shown.filter { it.priority != "SKIP" }, "SKIP") }) { Text(stringResource(Res.string.torrent_none)) }
             }
         }
+        if (shown.isEmpty() && files.isNotEmpty()) item { Note(Res.string.torrent_no_match) }
         items(shown, key = { it.index.toInt() }) { file -> FileRow(file, details) { choose(listOf(file), it) } }
     }
 }
@@ -238,14 +241,24 @@ private fun FileRow(file: FfiTorrentFileRow, details: TorrentDetails, onPriority
     val have = details.have.getOrNull(file.index.toInt())?.toLong()
     val got = if (file.done || have != null && have >= size) size else have
     Box {
-        Column(Modifier.fillMaxWidth().clickable { menu = true }.padding(horizontal = 16.dp, vertical = 6.dp)) {
-            Text(file.path, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Column(
+            Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(Res.string.torrent_change_priority)) { menu = true }
+                .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+        ) {
+            Text(file.path.substringAfterLast('/'), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val folder = file.path.substringBeforeLast('/', "")
+            if (folder.isNotEmpty()) Text(
+                folder, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.StartEllipsis,
+            )
+            if (file.priority != "SKIP") LinearProgressIndicator(
+                progress = { if (size > 0) ((got ?: 0L).toFloat() / size).coerceIn(0f, 1f) else 1f },
+                modifier = Modifier.fillMaxWidth().height(4.dp),
+                drawStopIndicator = {},
+            )
             Text(
-                buildString {
-                    append(Format.bytes(size))
-                    if (got != null && size > 0) append(" · ").append(got * 100 / size).append('%')
-                    append(" · ").append(stringResource(priorityLabel(file.priority)))
-                },
+                (if (got != null) "${Format.bytes(got)} / " else "") + Format.bytes(size) + " · " + stringResource(priorityLabel(file.priority)),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -295,7 +308,7 @@ internal fun TrackersPage(torrents: CoreInterface, id: Long, asks: Boolean, deta
 
 @Composable
 private fun TrackerRow(t: FfiTracker) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Column(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.Center) {
         Text(t.url, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         val state = stringResource(
             when (t.state) {
@@ -309,8 +322,9 @@ private fun TrackerRow(t: FfiTracker) {
         val counts = if (t.seeds >= 0 || t.leechers >= 0) {
             stringResource(Res.string.torrent_tracker_counts, t.seeds.coerceAtLeast(0).toInt(), t.leechers.coerceAtLeast(0).toInt())
         } else null
+        val heard = if (t.heardAt > 0) stringResource(Res.string.torrent_tracker_heard, formatDate(t.heardAt)) else null
         Text(
-            listOfNotNull(state, t.detail, counts).joinToString(" · "),
+            listOfNotNull(state, t.detail, counts, heard).joinToString(" · "),
             style = MaterialTheme.typography.bodySmall,
             color = if (t.state == "FAILED") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -381,7 +395,11 @@ private fun PeerRow(peer: FfiPeer, onBan: () -> Unit) {
     val platform = LocalPlatformUi.current
     var menu by remember { mutableStateOf(false) }
     Box {
-        Column(Modifier.fillMaxWidth().clickable { menu = true }.padding(horizontal = 16.dp, vertical = 6.dp)) {
+        Column(
+            Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(Res.string.action_more)) { menu = true }
+                .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
             Text(listOfNotNull(peer.addr, peer.client).joinToString(" · "), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 "↓ ${speedText(peer.downBps.toLong())} · ↑ ${speedText(peer.upBps.toLong())} · " +
