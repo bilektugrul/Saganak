@@ -8,6 +8,7 @@ import dev.saganak.core.ListHeights
 import dev.saganak.core.RefreshResult
 import dev.saganak.core.VideoPage
 import dev.saganak.core.VideoSubtitle
+import dev.saganak.core.YtdlpInstall
 import dev.saganak.core.ffi.FfiListPicker
 import dev.saganak.core.ffi.FfiListView
 import dev.saganak.core.ffi.isListUrl
@@ -80,6 +81,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -200,8 +202,10 @@ class AddForm(private val settings: Settings, initial: AddRequest) {
     var listQuality by mutableIntStateOf(0)
     var listTemplate by mutableStateOf(DefaultListTemplate)
     var needsYtdlp by mutableStateOf(false)
-    var installingYtdlp by mutableStateOf(false)
-    var ytdlpError by mutableStateOf<String?>(null)
+    var ytdlpMetered by mutableStateOf(false)
+    var ytdlpSupported by mutableStateOf(true)
+    /** The link the user didn't want to install yt-dlp for. */
+    var ytdlpSkippedFor by mutableStateOf<String?>(null)
 
     fun visibleSubtitles(): List<VideoSubtitle> =
         video?.subtitles.orEmpty().filter { !it.automatic || settings.videoAutoSubtitles }
@@ -328,8 +332,11 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
         form.refreshFor = vm.expiredMatch(url)
         try {
             var pageError: Exception? = null
-            if (isVideoSite(url)) {
-                if (!vm.ytdlpStatus().installed) {
+            if (isVideoSite(url) && form.ytdlpSkippedFor != url) {
+                val status = vm.ytdlpStatus()
+                if (!status.installed) {
+                    form.ytdlpSupported = status.supported
+                    form.ytdlpMetered = status.metered
                     form.needsYtdlp = true
                     return@LaunchedEffect
                 }
@@ -392,6 +399,15 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
             form.probeError = e.message ?: e.javaClass.simpleName
         } finally {
             form.probing = false
+        }
+    }
+
+    val ytdlpInstall by vm.ytdlpInstall.collectAsState()
+    val ytdlpChanges by vm.ytdlpChanges.collectAsState()
+    LaunchedEffect(ytdlpChanges) {
+        if (form.needsYtdlp || form.ytdlpSkippedFor != null) {
+            form.ytdlpSkippedFor = null
+            probeKey++
         }
     }
 
@@ -583,22 +599,26 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                 }
             }
 
-            if (single) ProbeCard(form, onRetry = { probeKey++ }, onVerify = { verifying = true }, onInstall = {
-                scope.launch {
-                    form.installingYtdlp = true
-                    form.ytdlpError = null
-                    try {
-                        vm.installYtdlp()
+            if (single) {
+                ProbeCard(
+                    form, ytdlpInstall,
+                    onRetry = { probeKey++ },
+                    onVerify = { verifying = true },
+                    onInstall = vm::startYtdlpInstall,
+                    onCancelInstall = vm::cancelYtdlpInstall,
+                    onSkip = {
+                        form.ytdlpSkippedFor = urls.singleOrNull()
                         probeKey++
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        form.ytdlpError = e.message ?: e.javaClass.simpleName
-                    } finally {
-                        form.installingYtdlp = false
+                    },
+                )
+                if (form.ytdlpSupported && !form.probing && form.ytdlpSkippedFor == link && (form.probe != null || form.probeError != null)) {
+                    YtdlpSkippedNote {
+                        vm.startYtdlpInstall()
+                        form.ytdlpSkippedFor = null
+                        probeKey++
                     }
                 }
-            })
+            }
 
             if (single) {
                 OutlinedTextField(
@@ -820,7 +840,15 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
 }
 
 @Composable
-private fun ProbeCard(form: AddForm, onRetry: () -> Unit, onVerify: () -> Unit, onInstall: () -> Unit) {
+private fun ProbeCard(
+    form: AddForm,
+    install: YtdlpInstall,
+    onRetry: () -> Unit,
+    onVerify: () -> Unit,
+    onInstall: () -> Unit,
+    onCancelInstall: () -> Unit,
+    onSkip: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     val p = form.probe
     when {
@@ -836,7 +864,7 @@ private fun ProbeCard(form: AddForm, onRetry: () -> Unit, onVerify: () -> Unit, 
                 else TextButton(onClick = onRetry) { Text(stringResource(Res.string.action_retry)) }
             }
         }
-        form.needsYtdlp -> HelperCard(form, onInstall)
+        form.needsYtdlp -> HelperCard(form, install, onInstall, onCancelInstall, onSkip)
         form.list != null -> ListCard(form)
         form.video != null -> VideoCard(form.video!!, form)
         form.stream != null -> StreamCard(form.stream!!, form)

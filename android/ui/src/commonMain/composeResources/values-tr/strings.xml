@@ -943,7 +943,13 @@
     <string name="add_list_add_now">Şimdi ekle</string>
     <string name="add_list_wait">Kalanını bekle</string>
     <string name="add_ytdlp_needed">Bu bir video sayfası</string>
-    <string name="add_ytdlp_needed_desc">Sağanak video sayfalarını yt-dlp ile okur; yt-dlp bu cihazda henüz yok.</string>
+    <string name="add_ytdlp_needed_desc">Sağanak video sayfalarını ücretsiz bir program olan yt-dlp ile okur. Kabul ederseniz resmî sürümünden indirilir (yaklaşık 3 MB), çalışmadan önce imzası denetlenir. Yeni sürümleri sonra kendiliğinden kurulur; bunu ayarlardan kapatabilirsiniz.</string>
+    <string name="add_ytdlp_metered">Bu bağlantı sayaçlı.</string>
+    <string name="add_ytdlp_not_now">Şimdi değil</string>
+    <string name="add_ytdlp_skipped">yt-dlp olmadan video değil, yalnızca sayfanın kendisi indirilebilir.</string>
+    <string name="ytdlp_downloading">yt-dlp indiriliyor… %1$s / %2$s</string>
+    <string name="ytdlp_preparing">Denetleniyor ve ilk kullanıma hazırlanıyor…</string>
+    <string name="ytdlp_unsupported">Sağanak'ın bu yapısı yt-dlp'yi bu cihazda çalıştıramıyor.</string>
     <string name="ytdlp_installing">yt-dlp kuruluyor…</string>
     <string name="ytdlp_install">yt-dlp'yi kur</string>
     <string name="settings_section_video">Video</string>

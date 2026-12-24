@@ -25,7 +25,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
@@ -43,8 +42,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
@@ -52,6 +53,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.saganak.core.ListHeights
 import dev.saganak.core.VideoPage
+import dev.saganak.core.YtdlpInstall
+import dev.saganak.engine.Format
 import dev.saganak.resources.*
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -319,24 +322,67 @@ fun ListCard(form: AddForm) {
     )
 }
 
-/** A video page, but yt-dlp, which reads video pages, isn't on the device. */
+/** A video page, but yt-dlp, which reads video pages, isn't on the device: asks before it is installed. */
 @Composable
-fun HelperCard(form: AddForm, onInstall: () -> Unit) {
+fun HelperCard(form: AddForm, install: YtdlpInstall, onInstall: () -> Unit, onCancel: () -> Unit, onSkip: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Card(colors = CardDefaults.cardColors(containerColor = colors.tertiaryContainer, contentColor = colors.onTertiaryContainer)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(Res.string.add_ytdlp_needed), style = MaterialTheme.typography.titleSmall)
+            if (!form.ytdlpSupported) {
+                Text(stringResource(Res.string.ytdlp_unsupported), style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = onSkip) { Text(stringResource(Res.string.add_ytdlp_not_now)) }
+                return@Column
+            }
+            if (install is YtdlpInstall.Running) {
+                YtdlpProgress(install, onCancel)
+                return@Column
+            }
             Text(stringResource(Res.string.add_ytdlp_needed_desc), style = MaterialTheme.typography.bodySmall)
-            form.ytdlpError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.error) }
-            if (form.installingYtdlp) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Text(stringResource(Res.string.ytdlp_installing), style = MaterialTheme.typography.bodyMedium)
+            if (form.ytdlpMetered) Text(stringResource(Res.string.add_ytdlp_metered), style = MaterialTheme.typography.bodySmall)
+            val failed = install as? YtdlpInstall.Failed
+            failed?.let { Text(it.message, style = MaterialTheme.typography.bodySmall, color = colors.error) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onInstall) {
+                    Text(stringResource(if (failed == null) Res.string.ytdlp_install else Res.string.action_retry))
                 }
-            } else {
-                Button(onClick = onInstall) { Text(stringResource(Res.string.ytdlp_install)) }
+                TextButton(onClick = onSkip) { Text(stringResource(Res.string.add_ytdlp_not_now)) }
             }
         }
+    }
+}
+
+/** How far installing yt-dlp is; it can't be cancelled once the file is in. */
+@Composable
+fun YtdlpProgress(install: YtdlpInstall.Running, onCancel: () -> Unit) {
+    if (install.total > 0 && !install.preparing) {
+        LinearProgressIndicator({ install.done.toFloat() / install.total }, Modifier.fillMaxWidth())
+    } else {
+        LinearProgressIndicator(Modifier.fillMaxWidth())
+    }
+    Text(
+        if (install.preparing) stringResource(Res.string.ytdlp_preparing)
+        else stringResource(
+            Res.string.ytdlp_downloading,
+            Format.bytes(install.done),
+            if (install.total > 0) Format.bytes(install.total) else "?",
+        ),
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
+    if (!install.preparing) TextButton(onClick = onCancel) { Text(stringResource(Res.string.action_cancel)) }
+}
+
+/** Under a video page's own result, when the user didn't want yt-dlp for it. */
+@Composable
+fun YtdlpSkippedNote(onInstall: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(Res.string.add_ytdlp_skipped),
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(onClick = onInstall) { Text(stringResource(Res.string.ytdlp_install)) }
     }
 }

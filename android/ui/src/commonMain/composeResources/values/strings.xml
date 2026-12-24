@@ -932,7 +932,13 @@
     <string name="add_list_add_now">Add now</string>
     <string name="add_list_wait">Wait for the rest</string>
     <string name="add_ytdlp_needed">This is a video page</string>
-    <string name="add_ytdlp_needed_desc">Sağanak reads video pages with yt-dlp, which is not on this device yet.</string>
+    <string name="add_ytdlp_needed_desc">Sağanak reads video pages with yt-dlp, a free program. If you agree, it is downloaded from its official release (about 3 MB) and its signature is checked before it runs. Newer versions are then installed automatically; you can turn that off in the settings.</string>
+    <string name="add_ytdlp_metered">This connection is metered.</string>
+    <string name="add_ytdlp_not_now">Not now</string>
+    <string name="add_ytdlp_skipped">Without yt-dlp only the page itself can be downloaded, not the video.</string>
+    <string name="ytdlp_downloading">Downloading yt-dlp… %1$s / %2$s</string>
+    <string name="ytdlp_preparing">Checking and preparing for first use…</string>
+    <string name="ytdlp_unsupported">This build of Sağanak can't run yt-dlp on this device.</string>
     <string name="ytdlp_installing">Installing yt-dlp…</string>
     <string name="ytdlp_install">Install yt-dlp</string>
     <string name="settings_section_video">Video</string>
