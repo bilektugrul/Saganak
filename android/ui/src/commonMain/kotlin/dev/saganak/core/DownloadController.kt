@@ -29,8 +29,10 @@ import dev.saganak.engine.DownloadError
 import dev.saganak.engine.ProbeResult
 import dev.saganak.engine.RequestOptions
 import dev.saganak.engine.StreamChoice
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -257,7 +259,52 @@ class DownloadController private constructor() : Listener, SettingsSource {
             throw e.toError()
         }
 
-    fun uninstallYtdlp() = runCatching { core.uninstallYtdlp() }.isSuccess
+    private val _ytdlpInstall = MutableStateFlow<YtdlpInstall>(YtdlpInstall.Idle)
+    val ytdlpInstall: StateFlow<YtdlpInstall> = _ytdlpInstall.asStateFlow()
+    private val _ytdlpChanges = MutableStateFlow(0)
+    /** Grows each time yt-dlp was installed or removed. */
+    val ytdlpChanges: StateFlow<Int> = _ytdlpChanges.asStateFlow()
+    private var ytdlpJob: Job? = null
+
+    /** Installs or updates Sağanak's own yt-dlp; [ytdlpInstall] tells how it goes. */
+    @Synchronized
+    fun startYtdlpInstall() {
+        if (ytdlpJob?.isActive == true) return
+        _ytdlpInstall.value = YtdlpInstall.Running(0, 0)
+        val progress = object : InstallProgress {
+            override fun progress(done: ULong, total: ULong) = _ytdlpInstall.update {
+                if (it is YtdlpInstall.Running) YtdlpInstall.Running(done.toLong(), total.toLong()) else it
+            }
+        }
+        ytdlpJob = scope.launch {
+            _ytdlpInstall.value = try {
+                core.installYtdlp(progress)
+                _ytdlpChanges.update { it + 1 }
+                YtdlpInstall.Idle
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val shown = if (e is CoreException) e.toError() else e
+                YtdlpInstall.Failed(shown.message ?: e.javaClass.simpleName)
+            }
+        }
+    }
+
+    @Synchronized
+    fun cancelYtdlpInstall() {
+        ytdlpJob?.cancel()
+        _ytdlpInstall.value = YtdlpInstall.Idle
+    }
+
+    /** Fails with a reason while yt-dlp is being installed or updated. */
+    suspend fun uninstallYtdlp() = withContext(Dispatchers.IO) {
+        try {
+            core.uninstallYtdlp()
+        } catch (e: CoreException) {
+            throw e.toError()
+        }
+        _ytdlpChanges.update { it + 1 }
+    }
 
     suspend fun probe(url: String, item: DownloadItem): ProbeResult =
         try {

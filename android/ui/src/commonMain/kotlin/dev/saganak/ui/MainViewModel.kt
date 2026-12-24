@@ -216,7 +216,12 @@ class MainViewModel(
 
     suspend fun checkYtdlp() = controller.checkYtdlp()
 
-    fun uninstallYtdlp() = controller.uninstallYtdlp()
+    val ytdlpInstall get() = controller.ytdlpInstall
+    val ytdlpChanges get() = controller.ytdlpChanges
+    fun startYtdlpInstall() = controller.startYtdlpInstall()
+    fun cancelYtdlpInstall() = controller.cancelYtdlpInstall()
+
+    suspend fun uninstallYtdlp() = controller.uninstallYtdlp()
 
     suspend fun collectLinks(url: String): List<PageLink> = controller.collectLinks(url)
 

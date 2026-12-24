@@ -42,6 +42,16 @@ data class HelperStatus(
     val updateAvailable: Boolean get() = own && latest != null && version != null && latest != version
 }
 
+/** Installing yt-dlp, which goes on when the screen that asked for it closes. */
+sealed interface YtdlpInstall {
+    data object Idle : YtdlpInstall
+    data class Running(val done: Long, val total: Long) : YtdlpInstall {
+        /** The file is in; it is being checked and readied for its first use. */
+        val preparing: Boolean get() = total > 0 && done >= total
+    }
+    data class Failed(val message: String) : YtdlpInstall
+}
+
 internal fun FfiVideoPage.toPage() = VideoPage(
     isList = kind == "list",
     title = title,

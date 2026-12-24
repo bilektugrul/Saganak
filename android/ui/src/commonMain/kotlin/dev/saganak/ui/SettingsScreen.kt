@@ -878,7 +878,7 @@ private fun YtdlpSection(vm: MainViewModel, s: Settings) {
                     val installText = if (st?.installed == true) Res.string.ytdlp_update else Res.string.ytdlp_install
                     Button(onClick = { run { vm.installYtdlp(); null } }) { Text(stringResource(installText)) }
                     OutlinedButton(onClick = { run { vm.checkYtdlp(); null } }, enabled = st?.own == true) { Text(stringResource(Res.string.ytdlp_check_now)) }
-                    if (st?.own == true) TextButton(onClick = { vm.uninstallYtdlp(); reload++ }) { Text(stringResource(Res.string.ytdlp_remove)) }
+                    if (st?.own == true) TextButton(onClick = { run { vm.uninstallYtdlp(); null } }) { Text(stringResource(Res.string.ytdlp_remove)) }
                 }
             }
         }
