@@ -14,6 +14,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -21,6 +23,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.toMutableStateList
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
@@ -69,7 +73,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings by vm.settings.collectAsStateWithLifecycle()
             val addRequest by vm.addRequest.collectAsStateWithLifecycle()
-            val stack = remember { mutableStateListOf<Screen>(Screen.Main) }
+            val stack = rememberSaveable(
+                saver = listSaver<SnapshotStateList<Screen>, Screen>(save = { it.toList() }, restore = { it.toMutableStateList() }),
+            ) { mutableStateListOf<Screen>(Screen.Main) }
             val saved = rememberSaveableStateHolder()
             val kept = remember { mutableSetOf<String>() }
             LaunchedEffect(Unit) {
@@ -234,7 +240,7 @@ class MainActivity : ComponentActivity() {
         }.getOrNull()
     }
 
-    private sealed interface Screen {
+    private sealed interface Screen : java.io.Serializable {
         data object Main : Screen
         data class Detail(val id: Long) : Screen
         data object Settings : Screen
