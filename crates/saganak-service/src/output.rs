@@ -69,7 +69,7 @@ impl Inner {
         } else {
             (job.subtitles, Vec::new())
         };
-        let conversion = Conversion {
+        let mut conversion = Conversion {
             main: job.main,
             audio: job.audio,
             subtitles,
@@ -98,12 +98,26 @@ impl Inner {
         );
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         tracker.enter(MergeStage::Muxing, (conversion.length(job.length) * 1000.0) as u64);
-        let progress = Arc::clone(tracker);
-        let result = saganak_media::convert(&ffmpeg, &conversion, move |p| {
-            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-            progress.muxed((p.seconds * 1000.0) as u64, p.bytes, p.speed);
-        })
-        .await;
+        let run = |conversion: Conversion| {
+            let (ffmpeg, progress) = (ffmpeg.clone(), Arc::clone(tracker));
+            async move {
+                saganak_media::convert(&ffmpeg, &conversion, move |p| {
+                    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+                    progress.muxed((p.seconds * 1000.0) as u64, p.bytes, p.speed);
+                })
+                .await
+            }
+        };
+        let mut result = run(conversion.clone()).await;
+        // An M4A takes AAC as it is, but not Opus.
+        if result.is_err()
+            && container == Container::M4a
+            && conversion.audio_bitrate.is_none()
+            && Encoders::of(&ffmpeg).await.aac
+        {
+            conversion.audio_bitrate = Some(192);
+            result = run(conversion).await;
+        }
         if let Some(cover) = cover {
             let _ = std::fs::remove_file(cover);
         }

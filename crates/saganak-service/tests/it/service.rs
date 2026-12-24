@@ -1211,6 +1211,57 @@ async fn output_settings_cut_streams_and_convert_files() {
     assert!(log_text(&app).await.contains("MP3"));
 }
 
+/// Runs only where an ffmpeg with Opus and AAC is installed.
+#[tokio::test(flavor = "multi_thread")]
+async fn opus_sound_becomes_an_m4a() {
+    let Some(ffmpeg) = saganak_media::find(None) else {
+        return;
+    };
+    let encoders = saganak_media::Encoders::of(&ffmpeg).await;
+    if !encoders.opus || !encoders.aac {
+        return;
+    }
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let media = dir.path().join("media");
+    std::fs::create_dir_all(&media).unwrap();
+    run_ffmpeg(
+        &ffmpeg,
+        &media,
+        &[
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:duration=6",
+            "-c:a",
+            "libopus",
+            "song.webm",
+        ],
+    );
+    let server = FileServer::start().await;
+    server.put("/m/song.webm", std::fs::read(media.join("song.webm")).unwrap());
+    let app = start_with(dir.path(), ONLINE, Some(ffmpeg.clone()), |_| {});
+
+    let mut song = item(
+        &format!("{}/m/song.webm", server.base()),
+        "Song.webm",
+        &dir.path().join("out"),
+    );
+    song.output.container = Some(Container::M4a);
+    song.file_name = song.output.file_name(&song.file_name);
+    let id = app.service.enqueue(vec![song])[0].id;
+
+    let song = wait_status(&app, id, Status::Completed).await;
+    let file = PathBuf::from(song.file_ref.unwrap());
+    assert_eq!(file.extension().unwrap(), "m4a");
+    let (text, length) = describe(&ffmpeg, &file);
+    assert!(text.contains("Audio: aac"), "{text}");
+    assert!((length - 6.0).abs() < 0.5, "{length}");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn undoes_compressed_replies_but_keeps_archives() {
     use std::io::Write;
