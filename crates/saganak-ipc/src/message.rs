@@ -275,6 +275,21 @@ fn host(url: &str) -> Option<String> {
     url::Url::parse(url).ok()?.host_str().map(str::to_owned)
 }
 
+pub const MAX_URL: usize = 16 * 1024;
+
+/// Whether it is a web, FTP or magnet link; a path or a `file:` address could make the app read this computer's or a
+/// share's files.
+pub fn web_link(url: &str) -> bool {
+    let url = url.trim();
+    if url.len() > MAX_URL || url.chars().any(char::is_control) {
+        return false;
+    }
+    if url.get(..8).is_some_and(|s| s.eq_ignore_ascii_case("magnet:?")) {
+        return true;
+    }
+    url::Url::parse(url).is_ok_and(|u| matches!(u.scheme(), "http" | "https" | "ftp") && u.host_str().is_some())
+}
+
 /// Media servers of video sites, each with the hosts of the pages they play on. Their links are swapped for the
 /// video page: `YouTube`'s answer in its own streaming format rather than with a file, and `TikTok`'s only with the
 /// page's cookies, while yt-dlp reads the page.
@@ -292,17 +307,19 @@ fn on(host: &str, sites: &[&str]) -> bool {
         .any(|site| host == *site || host.ends_with(&format!(".{site}")))
 }
 
-/// The link to download for an item: a video site's media link is swapped for the page it was played on.
-fn link_of(item: &Item) -> &str {
-    let url = item.url.trim();
-    let (Some(url_host), Some(page)) = (host(url), item.referer.as_deref().map(str::trim)) else {
-        return url;
-    };
-    let Some(page_host) = host(page) else { return url };
-    let swapped = MEDIA_SERVERS
-        .iter()
-        .any(|(media, pages)| on(&url_host, media) && !pages.contains(&url_host.as_str()) && on(&page_host, pages));
-    if swapped { page } else { url }
+impl Item {
+    /// The link to download: a video site's media link is swapped for the page it was played on.
+    pub fn link(&self) -> &str {
+        let url = self.url.trim();
+        let (Some(url_host), Some(page)) = (host(url), self.referer.as_deref().map(str::trim)) else {
+            return url;
+        };
+        let Some(page_host) = host(page) else { return url };
+        let swapped = MEDIA_SERVERS
+            .iter()
+            .any(|(media, pages)| on(&url_host, media) && !pages.contains(&url_host.as_str()) && on(&page_host, pages));
+        if swapped { page } else { url }
+    }
 }
 
 fn nonblank(s: Option<&String>) -> Option<String> {
@@ -339,7 +356,7 @@ impl AddMessage {
         Some(AddRequest {
             text: {
                 let mut urls: Vec<&str> = Vec::new();
-                for url in items.iter().map(|i| link_of(i)) {
+                for url in items.iter().map(|i| i.link()) {
                     if !urls.contains(&url) {
                         urls.push(url);
                     }
@@ -403,6 +420,32 @@ impl PageMessage {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_web_links_come_from_the_network() {
+        for link in [
+            "https://example.com/a.iso",
+            " HTTP://example.com/x.torrent ",
+            "ftp://example.com/a",
+            "Magnet:?xt=urn:btih:abc",
+        ] {
+            assert!(web_link(link), "{link}");
+        }
+        let long = format!("https://example.com/{}", "a".repeat(MAX_URL));
+        for other in [
+            "",
+            r"\\host\x.torrent",
+            r"C:\a.torrent",
+            "file:///C:/a.torrent",
+            "file://host/x.torrent",
+            "javascript:alert(1)",
+            "/home/x.torrent",
+            "https://example.com/a\nC:\\a.torrent",
+            &long,
+        ] {
+            assert!(!web_link(other), "{other}");
+        }
+    }
 
     #[test]
     fn swaps_a_youtube_media_link_for_its_video_page() {

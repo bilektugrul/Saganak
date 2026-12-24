@@ -10,6 +10,7 @@ pub mod seen;
 
 pub use message::{
     AddMessage, AddRequest, Capabilities, DownloadInfo, Item, Message, PageMessage, Reply, VideoOffer, VideoQuality,
+    web_link,
 };
 
 use std::path::PathBuf;

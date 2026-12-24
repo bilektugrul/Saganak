@@ -19,7 +19,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
-use crate::{Message, Reply};
+use crate::{Message, Reply, web_link};
 
 /// The remote control page.
 pub const PAGE: &str = include_str!("remote.html");
@@ -330,7 +330,10 @@ fn message_for(path: &str, body: &[u8]) -> Option<Message> {
         });
     }
     match serde_json::from_slice::<Message>(body).ok()? {
-        Message::Add(add) if add.request().is_some() => Some(Message::Add(add)),
+        Message::Add(mut add) => {
+            add.items.retain(|i| web_link(i.link()));
+            (!add.items.is_empty()).then_some(Message::Add(add))
+        }
         _ => None,
     }
 }
@@ -401,6 +404,21 @@ mod tests {
         assert_eq!(g.addresses.len(), MAX_ADDRESSES);
         assert!(g.addresses.contains_key(&IpAddr::from(299_u32.to_be_bytes())));
         assert!(g.check(other, 100_000 * 299), "slow failures lock nobody else out");
+    }
+
+    #[test]
+    fn files_are_not_taken_from_the_network() {
+        let mixed =
+            br#"{"type":"add","items":[{"url":"\\\\host\\x.torrent"},{"url":"https://example.com/x.torrent"}]}"#;
+        let Some(Message::Add(add)) = message_for("/add", mixed) else {
+            panic!("no add message")
+        };
+        assert_eq!(add.items.len(), 1);
+        assert_eq!(add.items[0].url, "https://example.com/x.torrent");
+        let file = br#"{"type":"add","items":[{"url":"file:///C:/x.torrent"}]}"#;
+        assert_eq!(message_for("/add", file), None);
+        let swapped = br#"{"type":"add","items":[{"url":"https://r1.googlevideo.com/a","referer":"file://youtube.com/x.torrent"}]}"#;
+        assert_eq!(message_for("/add", swapped), None);
     }
 
     #[tokio::test]
