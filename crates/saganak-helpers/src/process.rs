@@ -377,7 +377,7 @@ mod tests {
         } else {
             ("sh", vec!["-c", "echo one; echo oops >&2; sleep 3; echo two; exit 4"])
         };
-        let mut lines = spawn_lines(&which(shell), args, &[("X", "1")], Duration::from_secs(10)).unwrap();
+        let mut lines = spawn_lines(which(shell), args, &[("X", "1")], Duration::from_secs(10)).unwrap();
         let started = std::time::Instant::now();
         assert_eq!(lines.next_line().await.unwrap().unwrap().trim(), "one");
         assert!(
@@ -401,7 +401,7 @@ mod tests {
         } else {
             ("sh", vec!["-c", "for i in $(seq 1 3000); do echo line $i >&2; done"])
         };
-        let mut lines = spawn_lines(&which(shell), args, &[], Duration::from_secs(30)).unwrap();
+        let mut lines = spawn_lines(which(shell), args, &[], Duration::from_secs(30)).unwrap();
         assert_eq!(lines.next_line().await.unwrap(), None);
         let out = lines.finish().await.unwrap();
         let text = out.stderr_text();
@@ -415,7 +415,7 @@ mod tests {
         } else {
             ("sh", vec!["-c", "sleep 30"])
         };
-        let mut lines = spawn_lines(&which(shell), args, &[], Duration::from_millis(500)).unwrap();
+        let mut lines = spawn_lines(which(shell), args, &[], Duration::from_millis(500)).unwrap();
         assert!(matches!(lines.next_line().await, Err(RunError::Timeout(..))));
     }
 
