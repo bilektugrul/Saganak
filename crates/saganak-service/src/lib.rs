@@ -44,7 +44,9 @@ pub use list_read::{LIST_STEP, ListRead, ListUpdate};
 pub use logger::{Logger, mask, mask_url};
 pub use page::PageLink;
 pub use pages::page_source;
-pub use ports::{NoNotifier, Notifier, PathStorage, Platform, Prepared, Storage, TorrentProblem};
+pub use ports::{
+    HelperKind, NoNotifier, Notifier, PathStorage, Platform, Prepared, ScriptRunner, Storage, TorrentProblem,
+};
 pub use queue_order::Move;
 pub use run::StreamTrackView;
 pub use service::{DownloadService, RefreshResult, ServiceConfig, StartError};

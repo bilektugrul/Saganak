@@ -9,6 +9,8 @@ use saganak_net::{DownloadError, HttpClient};
 use serde::Deserialize;
 
 pub const YTDLP_RELEASE_URL: &str = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest";
+/// The release file any Python can run.
+pub const YTDLP_SCRIPT: &str = "yt-dlp";
 pub const NODE_DIST_URL: &str = "https://nodejs.org/dist";
 
 #[derive(Debug, thiserror::Error)]
@@ -99,6 +101,11 @@ async fn fetch(client: &HttpClient, url: &str, accept: Option<&str>) -> Result<V
 /// The newest yt-dlp release for this computer, read from `api_url`.
 pub async fn latest_ytdlp(client: &HttpClient, api_url: &str) -> Result<HelperRelease, HelperError> {
     let asset = saganak_helpers::asset::own_ytdlp_asset().ok_or(HelperError::Unsupported)?;
+    ytdlp_release(client, api_url, asset).await
+}
+
+/// The yt-dlp release at `api_url`, with the file `asset`.
+pub async fn ytdlp_release(client: &HttpClient, api_url: &str, asset: &str) -> Result<HelperRelease, HelperError> {
     let json = fetch(client, api_url, Some("application/vnd.github+json")).await?;
     parse_ytdlp_release(&String::from_utf8_lossy(&json), asset)
 }

@@ -12,13 +12,14 @@ use saganak_domain::log::{LogCategory, LogLevel};
 use saganak_domain::request::{PageSource, RequestOptions};
 use saganak_domain::settings::ProxyMode;
 use saganak_engine::now_ms;
-use saganak_helpers::{Found, Helper, Program, locate};
+use saganak_helpers::{Found, Helper, Program, Source, install, locate};
 use saganak_net::DownloadError;
 use saganak_net::tunnel::Tunnel;
 use saganak_stream::{Stream, Subtitle};
 use saganak_ytdlp::choose::{Preference, Selection, find_again};
 use saganak_ytdlp::{ExtractError, Extractor, JsRuntime, Page, ProbeOptions, VideoInfo};
 
+use crate::ports::HelperKind;
 use crate::service::{DownloadService, Inner, lock, proxy_for};
 
 /// How long a page read before adding stays good for starting the download.
@@ -113,6 +114,16 @@ impl Inner {
     }
 
     pub(crate) fn find_helper(&self, helper: Helper) -> Option<Found> {
+        match self.platform.helper_kind() {
+            HelperKind::Program => {}
+            HelperKind::Script if helper == Helper::YtDlp => {
+                return install::current(&self.helpers_dir(), helper).map(|path| Found {
+                    path,
+                    source: Source::Own,
+                });
+            }
+            HelperKind::Script | HelperKind::Unsupported => return None,
+        }
         let settings = self.settings();
         let chosen = match helper {
             Helper::YtDlp => settings.ytdlp_path.clone(),
@@ -121,12 +132,33 @@ impl Inner {
         locate::find(helper, chosen.as_deref().map(std::path::Path::new), &self.helpers_dir())
     }
 
+    fn ytdlp_program(&self, file: PathBuf) -> Result<Program, ExtractError> {
+        match self.platform.helper_kind() {
+            HelperKind::Program => Ok(file.into()),
+            HelperKind::Script => self
+                .platform
+                .script_runner()
+                .map(|r| Program::run_by(r.python, file))
+                .map_err(ExtractError::Program),
+            HelperKind::Unsupported => Err(ExtractError::Program("this build can't run yt-dlp".into())),
+        }
+    }
+
+    /// The version the user stays on. It can't be chosen where helpers run as scripts, so one from another
+    /// computer's backup doesn't count there.
+    pub(crate) fn ytdlp_pinned(&self) -> Option<String> {
+        match self.platform.helper_kind() {
+            HelperKind::Script => None,
+            HelperKind::Program | HelperKind::Unsupported => self.settings().ytdlp_pinned.clone(),
+        }
+    }
+
     pub(crate) fn extractor(&self) -> Result<Arc<Extractor>, ExtractError> {
         let found = self
             .find_helper(Helper::YtDlp)
             .ok_or_else(|| ExtractError::Program("yt-dlp is not installed".into()))?;
         let cache_for = std::time::Duration::from_secs(u64::from(self.settings().ytdlp_cache_minutes) * 60);
-        let program = Program::from(found.path);
+        let program = self.ytdlp_program(found.path)?;
         let mut slot = lock(&self.extractor);
         match slot.as_ref() {
             Some(e) if *e.program() == program && e.cache_for() == cache_for => Ok(Arc::clone(e)),
@@ -152,6 +184,15 @@ impl Inner {
             ))),
             ..ProbeOptions::default()
         };
+        if self.platform.helper_kind() == HelperKind::Script {
+            options.js_runtime = self
+                .platform
+                .script_runner()
+                .ok()
+                .map(|r| JsRuntime::QuickJs(r.quickjs));
+            options.use_config = false;
+            options.extra_args.clear();
+        }
         let user_proxy = match settings.proxy_mode {
             ProxyMode::Direct => None,
             _ => match proxy_for(&settings, self.platform.as_ref()) {
@@ -208,6 +249,7 @@ impl Inner {
         fresh: bool,
         cookies: Option<&str>,
     ) -> Result<Page, ExtractError> {
+        let _slot = self.page_slots.acquire().await;
         let extractor = self.extractor()?;
         if fresh {
             extractor.forget(url);
@@ -262,11 +304,9 @@ impl Inner {
     pub(crate) fn may_update_ytdlp(&self) -> bool {
         let settings = self.settings();
         settings.ytdlp_update_on_failure
-            && settings.ytdlp_pinned.is_none()
+            && self.ytdlp_pinned().is_none()
             && (self.network.borrow().unmetered || settings.ytdlp_check_metered)
-            && self
-                .find_helper(Helper::YtDlp)
-                .is_some_and(|f| f.source == saganak_helpers::Source::Own)
+            && self.find_helper(Helper::YtDlp).is_some_and(|f| f.source == Source::Own)
     }
 
     /// What to pick for a list entry whose formats weren't read when it was added: `source.height` caps the height,
@@ -409,7 +449,7 @@ impl DownloadService {
     /// Makes the yt-dlp used before the last update the one in use again; its version.
     pub fn roll_back_ytdlp(&self) -> std::io::Result<Option<String>> {
         let dir = self.inner.helpers_dir();
-        let back = saganak_helpers::install::roll_back(&dir, Helper::YtDlp)?;
+        let back = install::roll_back(&dir, Helper::YtDlp)?;
         *lock(&self.inner.extractor) = None;
         Ok(back)
     }

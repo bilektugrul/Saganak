@@ -224,6 +224,25 @@ pub struct NoNotifier;
 
 impl Notifier for NoNotifier {}
 
+/// What a downloaded helper can be on this device.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum HelperKind {
+    /// A program of its own.
+    #[default]
+    Program,
+    /// A script the app's own interpreter runs.
+    Script,
+    /// Neither; this build has no interpreter.
+    Unsupported,
+}
+
+/// The app's own interpreters for helper scripts.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ScriptRunner {
+    pub python: saganak_helpers::Runner,
+    pub quickjs: PathBuf,
+}
+
 /// Facts about the device and ways to keep the process alive.
 pub trait Platform: Send + Sync {
     /// ffmpeg, for streams whose audio comes separately.
@@ -246,6 +265,23 @@ pub trait Platform: Send + Sync {
     /// Where Sağanak keeps its own helper programs (yt-dlp, Node.js); under the cache folder when `None`.
     fn helpers_dir(&self) -> Option<PathBuf> {
         None
+    }
+
+    fn helper_kind(&self) -> HelperKind {
+        HelperKind::Program
+    }
+
+    /// Gets the interpreters ready; only called once the user has agreed to install a helper.
+    fn script_runner(&self) -> Result<ScriptRunner, String> {
+        Err("no interpreter".into())
+    }
+
+    /// Removes what [`Self::script_runner`] unpacked.
+    fn remove_script_runner(&self) {}
+
+    /// How many video pages may be read at once.
+    fn page_readers(&self) -> usize {
+        tokio::sync::Semaphore::MAX_PERMITS
     }
 
     /// The platform's name ("Windows", "Android"); picks the default browser identity.

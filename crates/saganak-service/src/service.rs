@@ -90,6 +90,7 @@ pub(crate) struct Inner {
     closing: AtomicBool,
     when_done: Mutex<WhenDone>,
     pub(crate) extractor: Mutex<Option<Arc<saganak_ytdlp::Extractor>>>,
+    pub(crate) page_slots: tokio::sync::Semaphore,
     #[cfg(feature = "torrent")]
     pub(crate) torrent: crate::torrent::TorrentHub,
 }
@@ -225,6 +226,7 @@ impl DownloadService {
         let (events, _) = broadcast::channel(1024);
         let repo = Repo::load(Arc::clone(&config.db), events.clone(), log.clone())?;
         let client = client_for(&settings, config.platform.as_ref())?;
+        let page_slots = tokio::sync::Semaphore::new(config.platform.page_readers());
         let inner = Arc::new(Inner {
             repo,
             stats: StatsRecorder::start(Arc::clone(&config.db)),
@@ -248,6 +250,7 @@ impl DownloadService {
             timers: Mutex::default(),
             closing: AtomicBool::new(false),
             extractor: Mutex::default(),
+            page_slots,
             #[cfg(feature = "torrent")]
             torrent: crate::torrent::TorrentHub::new(),
             log,

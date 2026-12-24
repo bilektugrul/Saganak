@@ -10,6 +10,7 @@ use saganak_helpers::{Channel, Found, Helper, Source, channel, install, process}
 use serde::Deserialize;
 
 use crate::helpers::{HelperError, HelperRelease};
+use crate::ports::HelperKind;
 use crate::service::{DownloadService, Inner, lock};
 
 const CHECKED_AT: &str = "helpers.ytdlp.checked_at";
@@ -50,6 +51,9 @@ pub struct HelperStatus {
     pub failures: u8,
     /// What Sağanak's own copies of yt-dlp and Node.js take on disk.
     pub disk_bytes: u64,
+    pub kind: HelperKind,
+    /// The connection in use is metered.
+    pub metered: bool,
 }
 
 impl HelperStatus {
@@ -137,7 +141,12 @@ impl Inner {
         tag: Option<&str>,
     ) -> Result<HelperRelease, HelperError> {
         let url = tag.map_or_else(|| channel.latest_url(), |t| channel.tag_url(t));
-        crate::helpers::latest_ytdlp(&self.client(), &url).await
+        let client = self.client();
+        match self.platform.helper_kind() {
+            HelperKind::Program => crate::helpers::latest_ytdlp(&client, &url).await,
+            HelperKind::Script => crate::helpers::ytdlp_release(&client, &url, crate::helpers::YTDLP_SCRIPT).await,
+            HelperKind::Unsupported => Err(HelperError::Unsupported),
+        }
     }
 
     pub(crate) async fn install_ytdlp_release(
@@ -163,7 +172,7 @@ impl Inner {
     /// Installs the chosen channel's newest yt-dlp when it is newer than Sağanak's own copy (or the copy came from
     /// another channel); the new version, or `None` when there was nothing to do or a version is pinned.
     pub(crate) async fn update_ytdlp(&self) -> Result<Option<String>, HelperError> {
-        if self.settings().ytdlp_pinned.is_some() {
+        if self.ytdlp_pinned().is_some() {
             return Ok(None);
         }
         let channel = self.ytdlp_channel();
@@ -273,7 +282,6 @@ impl DownloadService {
             Some(f) => process::version(&f.path).await,
             None => None,
         };
-        let settings = inner.settings();
         HelperStatus {
             channel: found
                 .as_ref()
@@ -281,12 +289,14 @@ impl DownloadService {
                 .map(|_| install::current_channel(&dir, Helper::YtDlp).map_or(HelperChannel::Stable, setting_of)),
             found,
             version,
-            pinned: settings.ytdlp_pinned.clone(),
+            pinned: inner.ytdlp_pinned(),
             latest: inner.value(LATEST),
             checked_at: inner.value(CHECKED_AT).and_then(|v| v.parse().ok()),
             previous: install::previous(&dir, Helper::YtDlp).map(|(v, _)| v),
             failures: inner.value(FAILURES).and_then(|v| v.parse().ok()).unwrap_or(0),
             disk_bytes: install::disk_usage(&dir),
+            kind: inner.platform.helper_kind(),
+            metered: !inner.network.borrow().unmetered,
         }
     }
 

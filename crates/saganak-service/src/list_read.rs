@@ -4,11 +4,13 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use saganak_domain::log::{LogCategory, LogLevel};
 use saganak_ytdlp::{ExtractError, ListEvent, PlaylistEntry, VideoInfo};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
 use crate::pages::{CookieFile, write_cookie_file};
+use crate::ports::HelperKind;
 use crate::service::{DownloadService, Inner};
 
 /// How many entries one read asks for; one more is asked to tell whether the list goes on.
@@ -123,6 +125,7 @@ async fn read_once(
     cookies: Option<&str>,
     tx: &mpsc::Sender<ListUpdate>,
 ) -> Attempt {
+    let _slot = inner.page_slots.acquire().await;
     let extractor = match inner.extractor() {
         Ok(e) => e,
         Err(e) => return Attempt::Failed(e),
@@ -132,6 +135,7 @@ async fn read_once(
     options.cookies.clone_from(&cookie_file);
     let _cleanup = CookieFile(cookie_file);
     let last = first + LIST_STEP;
+    let started = Instant::now();
     let mut stream = match extractor.stream_list(url, &options, first, last) {
         Ok(s) => s,
         Err(e) => return Attempt::Failed(e),
@@ -144,6 +148,18 @@ async fn read_once(
         match stream.next().await {
             Ok(Some(ListEvent::List { title, channel, count })) => {
                 gave = true;
+                if inner.platform.helper_kind() == HelperKind::Script {
+                    inner.log.log(
+                        LogLevel::Info,
+                        LogCategory::Probe,
+                        None,
+                        &format!(
+                            "yt-dlp's first list entry came after {:.1} s",
+                            started.elapsed().as_secs_f64()
+                        ),
+                        None,
+                    );
+                }
                 if tx.send(ListUpdate::List { title, channel, count }).await.is_err() {
                     return Attempt::Finished;
                 }

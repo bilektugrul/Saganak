@@ -4,6 +4,8 @@
 #[path = "../common/mod.rs"]
 mod common;
 mod helpers;
+#[cfg(unix)]
+mod script_helpers;
 mod service;
 #[cfg(feature = "torrent")]
 mod torrent;
