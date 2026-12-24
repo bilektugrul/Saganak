@@ -202,9 +202,10 @@ private fun priorityLabel(priority: String) = when (priority) {
 }
 
 @Composable
-internal fun FilesPage(torrents: CoreInterface, id: Long, details: TorrentDetails, side: Dp) {
+internal fun FilesPage(torrents: CoreInterface, id: Long, details: TorrentDetails, side: Dp, open: Boolean) {
     val scope = rememberCoroutineScope()
     var search by rememberSaveable { mutableStateOf("") }
+    BackHandler(open && search.isNotEmpty()) { search = "" }
     if (TorrentTab.FILES !in details.loaded) return Loading()
     val files = details.files
     val shown = remember(files, search) { if (search.isBlank()) files else files.filter { it.path.contains(search.trim(), ignoreCase = true) } }

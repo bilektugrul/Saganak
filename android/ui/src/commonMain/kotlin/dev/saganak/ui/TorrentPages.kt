@@ -125,7 +125,7 @@ fun TorrentDetailScreen(
                             vm, item, missing, details, side,
                             onFind = onFindFile, onRestart = { confirmRestart = true }, onRemove = { confirmDelete = true },
                         )
-                        TorrentTab.FILES -> FilesPage(torrents, id, details, side)
+                        TorrentTab.FILES -> FilesPage(torrents, id, details, side, open = pager.settledPage == page)
                         TorrentTab.TRACKERS -> TrackersPage(torrents, id, item.status.canPause, details, side)
                         TorrentTab.PEERS -> PeersPage(torrents, id, details, side)
                         TorrentTab.PIECES -> PiecesPage(details, side)

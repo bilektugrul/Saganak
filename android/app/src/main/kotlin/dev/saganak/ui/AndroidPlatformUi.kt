@@ -3,7 +3,9 @@ package dev.saganak.ui
 import android.graphics.ImageDecoder
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import android.Manifest
 import android.annotation.SuppressLint
@@ -21,12 +23,15 @@ import android.provider.DocumentsContract
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -276,6 +281,24 @@ class AndroidPlatformUi(
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
         ) {
             VerifyPage(logger, url, null, onResult = onResult, onBack = onDismiss)
+        }
+    }
+
+    @Composable
+    override fun BackGesture(enabled: Boolean, onProgress: suspend (Float) -> Unit, onCancel: suspend () -> Unit, onBack: () -> Unit) {
+        val progress by rememberUpdatedState(onProgress)
+        val cancel by rememberUpdatedState(onCancel)
+        val back by rememberUpdatedState(onBack)
+        val scope = rememberCoroutineScope()
+        PredictiveBackHandler(enabled) { events ->
+            val motion = motionOn()
+            try {
+                events.collect { if (motion) progress(it.progress.coerceIn(0f, 1f)) }
+                back()
+            } catch (cancelled: CancellationException) {
+                scope.launch { cancel() }
+                throw cancelled
+            }
         }
     }
 }

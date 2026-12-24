@@ -11,7 +11,12 @@ import dev.saganak.resources.*
 import dev.saganak.resources.Res
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -130,6 +135,10 @@ import dev.saganak.ui.theme.LocalSettings
 import java.text.DateFormat
 import java.util.Date
 
+private enum class MainBar { TITLE, SEARCH, SELECTION }
+
+private const val BAR_FADE_MS = 150
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(
@@ -216,13 +225,26 @@ fun MainScreen(
         }
     }
 
+    fun closeSearch() {
+        searching = false
+        vm.filter.value = filter.copy(query = "")
+    }
+    val unselected = if (searching) MainBar.SEARCH else MainBar.TITLE
+    val bar = rememberBackTransition(
+        state = if (selecting) MainBar.SELECTION else unselected,
+        previous = if (selecting) unselected else MainBar.TITLE.takeIf { searching },
+    ) { if (selecting) vm.clearSelection() else closeSearch() }
+    var selectedCount by remember { mutableIntStateOf(selection.size) }
+    if (selecting) selectedCount = selection.size
+
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            if (selecting) {
+            bar.AnimatedContent(transitionSpec = { fadeIn(tween(BAR_FADE_MS)) togetherWith fadeOut(tween(BAR_FADE_MS)) }) { shown ->
+            if (shown == MainBar.SELECTION) {
                 TopAppBar(
-                    title = { Text(pluralStringResource(Res.plurals.selected_count, selection.size, selection.size)) },
+                    title = { Text(pluralStringResource(Res.plurals.selected_count, selectedCount, selectedCount)) },
                     navigationIcon = { IconButton(onClick = vm::clearSelection) { Icon(Icons.Default.Close, stringResource(Res.string.action_close)) } },
                     actions = {
                         IconButton(onClick = vm::selectAll) { Icon(Icons.Default.SelectAll, stringResource(Res.string.action_select_all)) }
@@ -265,9 +287,10 @@ fun MainScreen(
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
                 )
             } else {
+                val search = shown == MainBar.SEARCH
                 TopAppBar(
                     title = {
-                        if (searching) {
+                        if (search) {
                             TextField(
                                 value = filter.query,
                                 onValueChange = { q -> vm.filter.value = filter.copy(query = q) },
@@ -284,12 +307,12 @@ fun MainScreen(
                         }
                     },
                     navigationIcon = {
-                        if (searching) IconButton(onClick = { searching = false; vm.filter.value = filter.copy(query = "") }) {
+                        if (search) IconButton(onClick = ::closeSearch) {
                             Icon(Icons.Default.Close, stringResource(Res.string.action_close))
                         }
                     },
                     actions = {
-                        if (!searching) IconButton(onClick = { searching = true }) { Icon(Icons.Default.Search, stringResource(Res.string.action_search)) }
+                        if (!search) IconButton(onClick = { searching = true }) { Icon(Icons.Default.Search, stringResource(Res.string.action_search)) }
                         Box {
                             IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Filled.Sort, stringResource(Res.string.action_sort)) }
                             DropdownMenu(sortMenu, onDismissRequest = { sortMenu = false }) {
@@ -362,6 +385,7 @@ fun MainScreen(
                     },
                     scrollBehavior = scroll,
                 )
+            }
             }
         },
         floatingActionButton = {

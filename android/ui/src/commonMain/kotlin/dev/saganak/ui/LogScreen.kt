@@ -1,6 +1,11 @@
 package dev.saganak.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.ui.draw.rotate
@@ -100,6 +105,11 @@ fun LogScreen(vm: MainViewModel, downloadId: Long?, onBack: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     val filter = LogFilter(downloadId = downloadId, minLevel = minLevel, search = search)
+    fun closeSearch() {
+        searching = false
+        search = ""
+    }
+    val searchField = rememberBackTransition(searching, previous = if (searching) false else null, onBack = ::closeSearch)
 
     LaunchedEffect(version, minLevel, search, downloadId) {
         if (search.isNotEmpty()) delay(250)
@@ -119,7 +129,7 @@ fun LogScreen(vm: MainViewModel, downloadId: Long?, onBack: () -> Unit) {
                 },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.action_back)) } },
                 actions = {
-                    IconButton(onClick = { searching = !searching; if (!searching) search = "" }) {
+                    IconButton(onClick = { if (searching) closeSearch() else searching = true }) {
                         Icon(Icons.Default.Search, stringResource(Res.string.logs_search))
                     }
                     IconButton(onClick = {
@@ -146,7 +156,7 @@ fun LogScreen(vm: MainViewModel, downloadId: Long?, onBack: () -> Unit) {
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            if (searching) {
+            searchField.AnimatedVisibility({ it }, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                 OutlinedTextField(
                     search, { search = it },
                     placeholder = { Text(stringResource(Res.string.logs_search)) },

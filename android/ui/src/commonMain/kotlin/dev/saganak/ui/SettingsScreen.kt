@@ -394,6 +394,7 @@ fun SettingsHomeScreen(onBack: () -> Unit, onCategory: (SettingsCategory) -> Uni
     ) { padding ->
         val visible = SettingsCategory.entries.filter { shown(it) }
         var query by rememberSaveable { mutableStateOf("") }
+        BackHandler(query.isNotEmpty()) { query = "" }
         val titles = SETTINGS_INDEX.associateWith { stringResource(it.title) }
         val descriptions = SETTINGS_INDEX.associateWith { e -> e.description?.let { stringResource(it) }.orEmpty() }
         val pages = visible.associateWith { stringResource(it.titleRes()) }

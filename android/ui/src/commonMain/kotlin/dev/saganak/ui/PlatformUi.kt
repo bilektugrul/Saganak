@@ -75,6 +75,13 @@ interface PlatformUi {
     @Composable
     fun VerifyDialog(url: String, onResult: (VerifyResult) -> Unit, onDismiss: () -> Unit)
 
+    /**
+     * Takes over the system's back while [enabled]. [onProgress] follows a back gesture from 0 to 1, unless animations are
+     * off; [onBack] or [onCancel] ends it.
+     */
+    @Composable
+    fun BackGesture(enabled: Boolean, onProgress: suspend (Float) -> Unit, onCancel: suspend () -> Unit, onBack: () -> Unit)
+
     /** Whether links can be received from the extension on the computer over the local network. */
     val linkReceiverSupported: Boolean get() = false
 
