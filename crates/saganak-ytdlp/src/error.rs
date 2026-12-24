@@ -27,6 +27,9 @@ pub enum ExtractError {
     Network(String),
     #[error("yt-dlp didn't answer in time")]
     Timeout,
+    /// The system ended a yt-dlp that an interpreter runs, most likely for memory.
+    #[error("the system stopped yt-dlp")]
+    Stopped,
     #[error("yt-dlp is missing or won't start: {0}")]
     Program(String),
     #[error("{0}")]

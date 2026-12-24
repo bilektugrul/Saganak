@@ -181,6 +181,7 @@ pub fn error_text(e: &ExtractError, turkish: bool) -> String {
         ExtractError::Outdated(_) => "yt-dlp sayfayı okuyamadı; güncellemek düzeltebilir".into(),
         ExtractError::Network(m) => format!("Ağ hatası: {m}"),
         ExtractError::Timeout => "yt-dlp zamanında yanıt vermedi".into(),
+        ExtractError::Stopped => "Sistem yt-dlp'yi durdurdu; yeniden deneyin".into(),
         ExtractError::Program(m) => format!("yt-dlp çalıştırılamadı: {m}"),
         ExtractError::Other(m) => m.clone(),
     }

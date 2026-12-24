@@ -2,10 +2,11 @@
 
 use std::collections::HashMap;
 use std::ffi::OsString;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use saganak_helpers::Program;
 use saganak_helpers::process::{self, RunError};
 
 use crate::error::{ExtractError, classify};
@@ -109,6 +110,31 @@ fn split_words(line: &str) -> Vec<String> {
     words
 }
 
+/// What the Android runner's line about the time and memory yt-dlp took starts with.
+const USAGE: &str = "saganak-usage: ";
+
+/// yt-dlp's error output without the line the Android runner adds about the time and memory it took, and that line.
+pub fn without_usage(stderr: &str) -> (String, Option<String>) {
+    let usage = stderr
+        .lines()
+        .rev()
+        .find_map(|l| l.strip_prefix(USAGE))
+        .map(str::to_owned);
+    let rest = stderr
+        .lines()
+        .filter(|l| !l.starts_with(USAGE))
+        .collect::<Vec<_>>()
+        .join("\n");
+    (rest, usage)
+}
+
+/// The program yt-dlp runs site scripts with.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum JsRuntime {
+    Node(PathBuf),
+    QuickJs(PathBuf),
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ProbeOptions {
     /// List a playlist or channel's entries instead of the one video the address also names.
@@ -119,8 +145,8 @@ pub struct ProbeOptions {
     pub user_agent: Option<String>,
     /// A Netscape cookie file for the site.
     pub cookies: Option<PathBuf>,
-    /// Node.js for sites that hide their addresses behind scripts.
-    pub js_runtime: Option<PathBuf>,
+    /// For sites that hide their addresses behind scripts.
+    pub js_runtime: Option<JsRuntime>,
     /// Let yt-dlp read the user's own config files.
     pub use_config: bool,
     pub extra_args: Vec<String>,
@@ -163,9 +189,16 @@ pub fn probe_args(url: &str, options: &ProbeOptions) -> Vec<OsString> {
         args.push("--cookies".into());
         args.push(cookies.into());
     }
-    if let Some(node) = &options.js_runtime {
-        let mut value = OsString::from("node:");
-        value.push(node);
+    if let Some(runtime) = &options.js_runtime {
+        let (name, path) = match runtime {
+            JsRuntime::Node(path) => ("node:", path),
+            JsRuntime::QuickJs(path) => {
+                args.push("--no-js-runtimes".into());
+                ("quickjs:", path)
+            }
+        };
+        let mut value = OsString::from(name);
+        value.push(path);
         args.push("--js-runtimes".into());
         args.push(value);
     }
@@ -221,6 +254,7 @@ pub enum ListEvent {
 /// A list being read by a running yt-dlp. Dropping it ends yt-dlp.
 pub struct ListStream {
     lines: process::Lines,
+    run_by: bool,
     started: bool,
     pending: Option<PlaylistEntry>,
     entries: u64,
@@ -278,12 +312,12 @@ impl ListStream {
 
     /// Waits for yt-dlp to end; an error when it failed before giving anything.
     pub async fn finish(self) -> Result<(), ExtractError> {
-        let read_anything = self.started;
+        let (read_anything, run_by) = (self.started, self.run_by);
         let out = self.lines.finish().await.map_err(run_error)?;
         if out.success() || read_anything {
             Ok(())
         } else {
-            Err(classify(&out.stderr_text()))
+            Err(failure(&out, run_by, &without_usage(&out.stderr_text()).0))
         }
     }
 
@@ -301,19 +335,30 @@ fn run_error(e: RunError) -> ExtractError {
     }
 }
 
+/// Why yt-dlp gave nothing; `stderr` is its error output without the usage line.
+fn failure(out: &process::Output, run_by: bool, stderr: &str) -> ExtractError {
+    if run_by && out.code.is_none() {
+        ExtractError::Stopped
+    } else {
+        classify(stderr)
+    }
+}
+
 /// Reads pages with one yt-dlp program, remembering answers for ten minutes.
 pub struct Extractor {
-    program: PathBuf,
+    program: Program,
     cache_for: Duration,
     cache: Mutex<HashMap<(String, bool), (Instant, Page)>>,
+    usage: Mutex<HashMap<String, String>>,
 }
 
 impl Extractor {
-    pub fn new(program: impl Into<PathBuf>) -> Self {
+    pub fn new(program: impl Into<Program>) -> Self {
         Self {
             program: program.into(),
             cache_for: CACHE_FOR,
             cache: Mutex::new(HashMap::new()),
+            usage: Mutex::new(HashMap::new()),
         }
     }
 
@@ -324,7 +369,7 @@ impl Extractor {
         self
     }
 
-    pub fn program(&self) -> &Path {
+    pub fn program(&self) -> &Program {
         &self.program
     }
 
@@ -344,23 +389,38 @@ impl Extractor {
         cache.retain(|(u, _), _| u != url);
     }
 
+    /// The time and memory the last read of `url` took, when the program's runner reports them.
+    pub fn take_usage(&self, url: &str) -> Option<String> {
+        self.usage
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(url)
+    }
+
     /// What `url` holds.
     pub async fn probe(&self, url: &str, options: &ProbeOptions) -> Result<Page, ExtractError> {
         let key = (url.to_owned(), options.playlist);
         if let Some(page) = self.cached(&key) {
             return Ok(page);
         }
-        let out = process::run(
+        let out = process::run_program(
             &self.program,
             probe_args(url, options),
             options.timeout.unwrap_or(PROBE_TIMEOUT),
         )
         .await
         .map_err(run_error)?;
+        let (stderr, usage) = without_usage(&out.stderr_text());
+        if let Some(usage) = usage {
+            self.usage
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .insert(url.to_owned(), usage);
+        }
         let stdout = String::from_utf8_lossy(&out.stdout);
         let mut page = match parse(stdout.trim()) {
             Ok(page) if out.success() || !stdout.trim().is_empty() => page,
-            _ => return Err(classify(&out.stderr_text())),
+            _ => return Err(failure(&out, self.program.is_run_by(), &stderr)),
         };
         if let (Page::Video(v), Some(jar)) = (&mut page, &options.cookies)
             && let Ok(text) = std::fs::read_to_string(jar)
@@ -413,6 +473,7 @@ impl Extractor {
         .map_err(run_error)?;
         Ok(ListStream {
             lines,
+            run_by: self.program.is_run_by(),
             started: false,
             pending: None,
             entries: 0,
@@ -447,6 +508,8 @@ pub fn jar_cookies(text: &str, url: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
     use super::*;
 
     #[test]
@@ -636,7 +699,7 @@ mod tests {
                 playlist: true,
                 playlist_limit: Some(50),
                 cookies: Some("c.txt".into()),
-                js_runtime: Some("n/node".into()),
+                js_runtime: Some(JsRuntime::Node("n/node".into())),
                 ..ProbeOptions::default()
             },
         );
@@ -645,7 +708,66 @@ mod tests {
         assert!(args.contains(&"--flat-playlist".into()));
         assert!(args.windows(2).any(|w| w == ["--playlist-items", "1:50"]));
         assert!(args.windows(2).any(|w| w == ["--js-runtimes", "node:n/node"]));
+        assert!(!args.contains(&"--no-js-runtimes".into()));
         assert_eq!(&args[args.len() - 2..], ["--", "https://x/-y"]);
+    }
+
+    #[test]
+    fn quickjs_replaces_the_default_runtimes() {
+        let options = ProbeOptions {
+            js_runtime: Some(JsRuntime::QuickJs("lib/qjs".into())),
+            ..ProbeOptions::default()
+        };
+        let args: Vec<String> = probe_args("https://x/y", &options)
+            .into_iter()
+            .map(|a| a.into_string().unwrap())
+            .collect();
+        assert!(
+            args.windows(3)
+                .any(|w| w == ["--no-js-runtimes", "--js-runtimes", "quickjs:lib/qjs"])
+        );
+    }
+
+    #[tokio::test]
+    async fn the_usage_line_is_not_an_error() {
+        let usage = "python 4.1 s 95 MB, js 5.0 s 140 MB";
+        let text = format!("ERROR: [youtube] x: Video unavailable\n{USAGE}{usage}\n");
+        assert_eq!(
+            without_usage(&text),
+            ("ERROR: [youtube] x: Video unavailable".into(), Some(usage.into()))
+        );
+        assert_eq!(without_usage("one\ntwo"), ("one\ntwo".into(), None));
+
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let json = dir.path().join("empty.json");
+        std::fs::write(&json, "").unwrap();
+        let ex = Extractor::new(fake(dir.path(), &json, &format!("{USAGE}{usage}"), 1));
+        let res = ex.probe("https://y/4", &ProbeOptions::default()).await;
+        assert_eq!(
+            res,
+            Err(ExtractError::Other("yt-dlp stopped without saying why".into()))
+        );
+        assert_eq!(ex.take_usage("https://y/4").as_deref().map(str::trim), Some(usage));
+        assert_eq!(ex.take_usage("https://y/4"), None);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_killed_run_helper_was_stopped() {
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let file = dir.path().join("yt-dlp");
+        std::fs::write(&file, "kill -9 $$\n").unwrap();
+        let runner = saganak_helpers::Runner {
+            exe: "/bin/sh".into(),
+            args: Vec::new(),
+            env: Vec::new(),
+        };
+        let ex = Extractor::new(Program::run_by(runner, file));
+        let options = ProbeOptions::default();
+        assert_eq!(ex.probe("https://y/5", &options).await, Err(ExtractError::Stopped));
+        let mut stream = ex.stream_list("https://y/list", &options, 1, 10).unwrap();
+        assert_eq!(stream.next().await.unwrap(), None);
+        assert_eq!(stream.finish().await, Err(ExtractError::Stopped));
     }
 
     fn fake(dir: &Path, stdout_file: &Path, stderr: &str, code: i32) -> PathBuf {

@@ -83,7 +83,10 @@ impl DownloadService {
                             && cookies.is_some()
                             && !matches!(
                                 e,
-                                ExtractError::Timeout | ExtractError::Network(_) | ExtractError::Outdated(_)
+                                ExtractError::Timeout
+                                    | ExtractError::Stopped
+                                    | ExtractError::Network(_)
+                                    | ExtractError::Outdated(_)
                             );
                         if retry_cookies {
                             with_cookies = true;

@@ -5,17 +5,19 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Instant;
 
 use saganak_domain::download::Download;
+use saganak_domain::log::{LogCategory, LogLevel};
 use saganak_domain::request::{PageSource, RequestOptions};
 use saganak_domain::settings::ProxyMode;
 use saganak_engine::now_ms;
-use saganak_helpers::{Found, Helper, locate};
+use saganak_helpers::{Found, Helper, Program, locate};
 use saganak_net::DownloadError;
 use saganak_net::tunnel::Tunnel;
 use saganak_stream::{Stream, Subtitle};
 use saganak_ytdlp::choose::{Preference, Selection, find_again};
-use saganak_ytdlp::{ExtractError, Extractor, Page, ProbeOptions, VideoInfo};
+use saganak_ytdlp::{ExtractError, Extractor, JsRuntime, Page, ProbeOptions, VideoInfo};
 
 use crate::service::{DownloadService, Inner, lock, proxy_for};
 
@@ -93,7 +95,7 @@ pub(crate) fn write_cookie_file(cache: &std::path::Path, url: &str, cookies: &st
 
 fn to_download_error(e: ExtractError) -> DownloadError {
     match e {
-        ExtractError::Network(_) | ExtractError::Timeout | ExtractError::RateLimited => {
+        ExtractError::Network(_) | ExtractError::Timeout | ExtractError::Stopped | ExtractError::RateLimited => {
             DownloadError::network(e.to_string(), saganak_net::NetCause::Other)
         }
         other => DownloadError::Http {
@@ -124,11 +126,12 @@ impl Inner {
             .find_helper(Helper::YtDlp)
             .ok_or_else(|| ExtractError::Program("yt-dlp is not installed".into()))?;
         let cache_for = std::time::Duration::from_secs(u64::from(self.settings().ytdlp_cache_minutes) * 60);
+        let program = Program::from(found.path);
         let mut slot = lock(&self.extractor);
         match slot.as_ref() {
-            Some(e) if e.program() == found.path && e.cache_for() == cache_for => Ok(Arc::clone(e)),
+            Some(e) if *e.program() == program && e.cache_for() == cache_for => Ok(Arc::clone(e)),
             _ => {
-                let e = Arc::new(Extractor::new(found.path).caching_for(cache_for));
+                let e = Arc::new(Extractor::new(program).caching_for(cache_for));
                 *slot = Some(Arc::clone(&e));
                 Ok(e)
             }
@@ -141,7 +144,7 @@ impl Inner {
         let mut options = ProbeOptions {
             playlist,
             playlist_limit: playlist.then_some(1000),
-            js_runtime: self.find_helper(Helper::Node).map(|n| n.path),
+            js_runtime: self.find_helper(Helper::Node).map(|n| JsRuntime::Node(n.path)),
             use_config: settings.ytdlp_use_config,
             extra_args: saganak_ytdlp::extra_args(&settings.ytdlp_extra_args).unwrap_or_default(),
             timeout: Some(std::time::Duration::from_secs(u64::from(
@@ -183,7 +186,12 @@ impl Inner {
         let plain = self.read_page(url, playlist, fresh, None).await;
         let cookies = cookies.filter(|c| !c.trim().is_empty());
         match (plain, cookies) {
-            (Err(e), Some(c)) if !matches!(e, ExtractError::Timeout | ExtractError::Network(_)) => {
+            (Err(e), Some(c))
+                if !matches!(
+                    e,
+                    ExtractError::Timeout | ExtractError::Stopped | ExtractError::Network(_)
+                ) =>
+            {
                 self.read_page(url, playlist, true, Some(c)).await
             }
             (Ok(Page::Video(info)), Some(c)) if !info.formats.iter().any(saganak_ytdlp::choose::usable) => {
@@ -208,17 +216,45 @@ impl Inner {
         let cookie_file = write_cookie_file(&self.platform.cache_dir(), url, cookies.unwrap_or_default());
         options.cookies.clone_from(&cookie_file);
         let _cleanup = CookieFile(cookie_file);
-        match extractor.probe(url, &options).await {
+        match self.timed_probe(&extractor, url, &options).await {
             Err(ExtractError::Outdated(why)) if self.may_update_ytdlp() => {
                 if matches!(self.update_ytdlp().await, Ok(Some(_))) {
                     let extractor = self.extractor()?;
-                    extractor.probe(url, &options).await
+                    self.timed_probe(&extractor, url, &options).await
                 } else {
                     Err(ExtractError::Outdated(why))
                 }
             }
             other => other,
         }
+    }
+
+    /// Reads the page and notes what it took, where yt-dlp's runner reports it (Android).
+    async fn timed_probe(
+        &self,
+        extractor: &Extractor,
+        url: &str,
+        options: &ProbeOptions,
+    ) -> Result<Page, ExtractError> {
+        let started = Instant::now();
+        let page = extractor.probe(url, options).await;
+        if let Some(usage) = extractor.take_usage(url) {
+            let host = url::Url::parse(url)
+                .ok()
+                .and_then(|u| u.host_str().map(str::to_owned))
+                .unwrap_or_default();
+            self.log.log(
+                LogLevel::Info,
+                LogCategory::Probe,
+                None,
+                &format!(
+                    "yt-dlp read a page of {host} in {:.1} s ({usage})",
+                    started.elapsed().as_secs_f64()
+                ),
+                None,
+            );
+        }
+        page
     }
 
     /// Whether Sağanak may update its own yt-dlp now: it is the one in use, updates are on and the connection
