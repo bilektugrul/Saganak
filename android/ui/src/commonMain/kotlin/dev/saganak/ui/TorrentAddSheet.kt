@@ -9,6 +9,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateMapOf
 import dev.saganak.core.ffi.FfiRename
 import dev.saganak.core.ffi.torrentNameAllowed
+import dev.saganak.core.str
 import dev.saganak.data.StorageKind
 import dev.saganak.engine.UrlPatterns
 import kotlinx.coroutines.Job
@@ -113,7 +114,22 @@ private const val MANY_SAF_FILES = 2000
 private fun renamedPath(path: String, name: String) = path.substringBeforeLast('/', "").let { if (it.isEmpty()) name else "$it/$name" }
 
 private fun addErrorText(e: FfiTorrentAddException): String = when (e) {
-    is FfiTorrentAddException.Failed -> e.detail
+    is FfiTorrentAddException.Failed -> {
+        val subject = e.detail.substringAfter(": ")
+        when (e.kind) {
+            "DUPLICATE" -> str(Res.string.torrent_error_duplicate)
+            "EXISTING_FILES" -> str(Res.string.torrent_error_existing, e.count.toInt())
+            "FOLDER_MISSING" -> str(Res.string.torrent_error_folder_missing, subject)
+            "NO_SPACE" -> str(Res.string.torrent_error_no_space, Format.bytes(e.count.toLong()), Format.bytes(e.free.toLong()))
+            "DISABLED" -> str(Res.string.torrent_error_disabled)
+            "TOO_LARGE" -> str(Res.string.torrent_error_too_large)
+            "V2_ONLY" -> str(Res.string.torrent_error_v2_only)
+            "UNSAFE_NAME" -> str(Res.string.torrent_error_unsafe_name, subject)
+            "DESTINATION_CLAIMED" -> str(Res.string.torrent_error_claimed, e.detail.removePrefix("another torrent uses "))
+            "NOT_WRITABLE" -> str(Res.string.torrent_error_not_writable, subject)
+            else -> e.detail
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -124,6 +140,7 @@ fun TorrentAddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Uni
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var preview by remember { mutableStateOf<FfiTorrentPreview?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var filesExist by remember { mutableStateOf(false) }
     var lookup by remember { mutableStateOf<FfiLookupHandle?>(null) }
     var progress by remember { mutableStateOf<FfiLookup?>(null) }
     val selected = remember { mutableStateListOf<Boolean>() }
@@ -180,9 +197,11 @@ fun TorrentAddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Uni
         onDismiss()
     }
 
-    fun add(withoutWaiting: Boolean, withWaiting: Boolean = false) {
+    fun add(withoutWaiting: Boolean, withWaiting: Boolean = false, useExisting: Boolean = false) {
         val p = preview
         adding = true
+        error = null
+        filesExist = false
         scope.launch {
             try {
                 val priorities = if (p == null) emptyList() else {
@@ -201,7 +220,7 @@ fun TorrentAddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Uni
                     dirRef = platform.resolveDirRef(kind, dirRef, settings.hideDefaultFolder),
                     queue = settings.torrentQueue,
                     start = startNow,
-                    useExisting = false,
+                    useExisting = useExisting,
                     createFolder = kind != StorageKind.SAF,
                     scheduledAt = 0,
                     origin = TorrentText.origin(request),
@@ -212,6 +231,7 @@ fun TorrentAddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Uni
                 onDismiss()
             } catch (e: FfiTorrentAddException) {
                 error = addErrorText(e)
+                filesExist = e is FfiTorrentAddException.Failed && e.kind == "EXISTING_FILES"
             } finally {
                 adding = false
             }
@@ -260,6 +280,10 @@ fun TorrentAddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Uni
                 }
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            if (filesExist) TextButton(
+                onClick = { withStorage(kind) { add(withoutWaiting = false, useExisting = true) } },
+                enabled = !adding,
+            ) { Text(stringResource(Res.string.torrent_error_use_existing)) }
             if (p != null) {
                 Text(p.meta.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(

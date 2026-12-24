@@ -1111,6 +1111,17 @@
     <string name="torrent_ratio">ratio %1$s</string>
     <string name="torrent_folder_name">Folder name</string>
     <string name="torrent_bad_name">This name can't be used here</string>
+    <string name="torrent_error_duplicate">This torrent is already in the list</string>
+    <string name="torrent_error_existing">%1$d of its files are already in the folder</string>
+    <string name="torrent_error_use_existing">Use the existing files</string>
+    <string name="torrent_error_folder_missing">The folder doesn't exist: %1$s</string>
+    <string name="torrent_error_no_space">Not enough free space: %1$s needed, %2$s free</string>
+    <string name="torrent_error_disabled">Torrent support is turned off in settings</string>
+    <string name="torrent_error_too_large">The torrent file is too large</string>
+    <string name="torrent_error_v2_only">BitTorrent v2-only torrents aren't supported yet</string>
+    <string name="torrent_error_unsafe_name">The torrent has an unsafe file name: %1$s</string>
+    <string name="torrent_error_claimed">Another torrent already uses %1$s</string>
+    <string name="torrent_error_not_writable">The folder can't be written: %1$s</string>
     <string name="torrent_rename_file">Rename file</string>
     <string name="torrent_add_all">Add all with these settings</string>
     <string name="torrent_many_saf_files">This torrent has %1$d files, and saving that many to a folder picked in Android is slow. A folder in the phone's own storage is faster.</string>
