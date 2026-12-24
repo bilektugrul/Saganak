@@ -846,7 +846,11 @@ impl DownloadService {
 
     /// The settings and/or the download list as a backup file's text.
     pub fn export_backup(&self, settings: bool, downloads: bool) -> String {
-        let s = settings.then(|| self.inner.settings());
+        let s = settings.then(|| {
+            let mut s = self.inner.settings();
+            s.remote_code.clear();
+            s
+        });
         let list = if downloads { self.inner.repo.all() } else { Vec::new() };
         let mut torrents: Vec<(String, Vec<u8>)> = Vec::new();
         for key in list.iter().filter_map(|d| {
@@ -866,11 +870,19 @@ impl DownloadService {
     }
 
     /// Restores what the backup holds of what was asked for: the settings replace the current ones, and downloads
-    /// not already in the list are added (unfinished ones paused). Returns how many downloads were added.
+    /// not already in the list are added (unfinished ones paused). Whether and with which code this device takes links
+    /// stays as it is. Returns how many downloads were added.
     pub fn import_backup(&self, text: &str, settings: bool, downloads: bool) -> Result<usize, crate::BackupError> {
         let contents = crate::backup::read(text, jiff::Timestamp::now().as_millisecond())?;
         if settings && let Some(s) = contents.settings {
-            self.update_settings(|current| *current = s);
+            self.update_settings(|current| {
+                *current = saganak_domain::settings::Settings {
+                    receive_links: current.receive_links,
+                    remote_control: current.remote_control,
+                    remote_code: std::mem::take(&mut current.remote_code),
+                    ..s
+                };
+            });
         }
         let mut added = 0;
         if downloads {

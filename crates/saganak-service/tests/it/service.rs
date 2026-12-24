@@ -1059,6 +1059,31 @@ async fn a_backup_carries_settings_and_the_list_to_another_install() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_backup_leaves_the_pairing_code_alone() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let app = start(dir.path(), ONLINE, |s| {
+        s.remote_control = true;
+        s.remote_code = "482913".into();
+    });
+    let text = app.service.export_backup(true, false);
+    assert!(!text.contains("482913"), "{text}");
+
+    let other_dir = saganak_tempdir::tempdir().unwrap();
+    let other = start(other_dir.path(), ONLINE, |s| {
+        s.receive_links = true;
+        s.remote_code = "111222".into();
+    });
+    let older = text.replace(r#""remote_code": """#, r#""remote_code": "482913""#);
+    assert_ne!(older, text);
+    for backup in [&text, &older] {
+        other.service.import_backup(backup, true, false).unwrap();
+        let s = other.service.settings();
+        assert!(s.receive_links && !s.remote_control);
+        assert_eq!(s.remote_code, "111222");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn an_update_installer_is_saved_whole() {
     let dir = saganak_tempdir::tempdir().unwrap();
     let data = sample_data(50_000);
