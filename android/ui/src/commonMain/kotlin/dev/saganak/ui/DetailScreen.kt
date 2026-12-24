@@ -204,29 +204,7 @@ fun DetailScreen(
                     }
                 }
             }
-            if (missing) {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Outlined.WarningAmber, null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(Res.string.file_missing_title), style = MaterialTheme.typography.titleSmall)
-                        }
-                        Text(stringResource(Res.string.file_missing_desc), style = MaterialTheme.typography.bodyMedium)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = pickFile) {
-                                Icon(Icons.Default.Search, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_find_file))
-                            }
-                            FilledTonalButton(onClick = { confirmRestart = true }) {
-                                Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_download_again))
-                            }
-                            FilledTonalButton(onClick = { confirmDelete = true }) {
-                                Icon(Icons.Default.Delete, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_remove_from_list))
-                            }
-                        }
-                    }
-                }
-            }
+            if (missing) MissingCard(pickFile, onRestart = { confirmRestart = true }, onRemove = { confirmDelete = true })
 
             // Progress and segment map
             val merge = live?.merge
@@ -404,6 +382,32 @@ fun DetailScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun MissingCard(onFind: () -> Unit, onRestart: () -> Unit, onRemove: () -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.WarningAmber, null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(Res.string.file_missing_title), style = MaterialTheme.typography.titleSmall)
+            }
+            Text(stringResource(Res.string.file_missing_desc), style = MaterialTheme.typography.bodyMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onFind) {
+                    Icon(Icons.Default.Search, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_find_file))
+                }
+                FilledTonalButton(onClick = onRestart) {
+                    Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_download_again))
+                }
+                FilledTonalButton(onClick = onRemove) {
+                    Icon(Icons.Default.Delete, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_remove_from_list))
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun MirrorsDialog(vm: MainViewModel, item: DownloadItem, onDismiss: () -> Unit) {
     var text by remember { mutableStateOf(item.mirrors.joinToString("\n")) }
@@ -427,7 +431,7 @@ private fun MirrorsDialog(vm: MainViewModel, item: DownloadItem, onDismiss: () -
     )
 }
 
-private fun formatDate(ms: Long): String = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(ms))
+internal fun formatDate(ms: Long): String = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(ms))
 
 /** Merging a finished stream: the steps, the current step's progress, speed and times. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -557,7 +561,7 @@ private fun TorrentProgress(item: DownloadItem, live: FfiTorrentLive?, downloade
 }
 
 @Composable
-private fun Stat(label: String, value: String, modifier: Modifier) {
+internal fun Stat(label: String, value: String, modifier: Modifier) {
     Column(modifier) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.titleSmall)
@@ -566,7 +570,7 @@ private fun Stat(label: String, value: String, modifier: Modifier) {
 
 /** Long values (signed links etc.) are shortened to two lines; "Show all" expands and collapses them. */
 @Composable
-private fun InfoRow(label: String, value: String, mono: Boolean = false, onLongClick: (() -> Unit)? = null) {
+internal fun InfoRow(label: String, value: String, mono: Boolean = false, onLongClick: (() -> Unit)? = null) {
     var expanded by remember(value) { mutableStateOf(false) }
     var overflows by remember(value) { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
@@ -1105,7 +1109,7 @@ private fun ThreadRow(index: Int, t: ThreadStats, running: Boolean, source: Stri
 
 /** Explains the error in plain words, together with the server's own response. */
 @Composable
-private fun ErrorCard(item: DownloadItem, verified: Boolean, onVerify: () -> Unit) {
+internal fun ErrorCard(item: DownloadItem, verified: Boolean, onVerify: () -> Unit) {
     val retrying = item.status == DownloadStatus.CONNECTING && item.errorMessage != null
     if (item.errorKind == null && !retrying) return
     val code = httpCodeOf(item.errorMessage)
