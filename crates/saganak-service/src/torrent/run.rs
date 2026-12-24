@@ -346,15 +346,20 @@ impl Inner {
                 let status = status_for(&snap);
                 if status.is_some() && status != shown {
                     self.log_check(d, shown, status, &snap);
+                    let checked = shown == Some(Status::Checking);
                     shown = status;
                     if let Some(status) = status {
                         self.set_status(d, status);
                     }
                     if status == Some(Status::Downloading)
-                        && self.pauses_after_check(d)
                         && let Some(run) = self.running(d.id)
                     {
-                        run.stop(StopReason::UserPause);
+                        if self.pauses_after_check(d) {
+                            run.stop(StopReason::UserPause);
+                        } else if checked && !self.goes_on_after_check(d.id) {
+                            self.set_status(d, Status::Queued);
+                            run.stop(StopReason::Discard);
+                        }
                     }
                 }
             }

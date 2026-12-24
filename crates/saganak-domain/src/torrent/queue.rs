@@ -27,6 +27,12 @@ pub const fn may_start_download(counts: &TorrentCounts, caps: &TorrentCaps, forc
             && below(counts.downloading + counts.seeding + counts.checking, caps.max_active))
 }
 
+/// Whether a torrent whose check just ended may go on; `counts` includes it. Another may have started meanwhile, as
+/// checking doesn't count toward the download limit.
+pub const fn may_go_on_after_check(counts: &TorrentCounts, caps: &TorrentCaps, force: bool) -> bool {
+    force || caps.max_downloads == 0 || counts.downloading <= caps.max_downloads
+}
+
 pub const fn may_start_seeding(counts: &TorrentCounts, caps: &TorrentCaps, force: bool) -> bool {
     force
         || (below(counts.seeding, caps.max_seeds)
@@ -106,6 +112,9 @@ mod tests {
             assert_eq!(may_start_download(&c, &caps, force), download, "{c:?}");
             assert_eq!(may_start_seeding(&c, &caps, force), seed, "{c:?}");
         }
+        assert!(may_go_on_after_check(&counts(3, 0, 0), &caps, false));
+        assert!(!may_go_on_after_check(&counts(4, 0, 0), &caps, false));
+        assert!(may_go_on_after_check(&counts(4, 0, 0), &caps, true));
         let open = TorrentCaps {
             max_downloads: 0,
             max_seeds: 0,

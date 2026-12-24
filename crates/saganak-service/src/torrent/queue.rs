@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use saganak_domain::download::{DownloadId, Status};
 use saganak_domain::settings::Settings;
-use saganak_domain::torrent::queue::{SlowRule, TorrentCaps, TorrentCounts, is_slow};
+use saganak_domain::torrent::queue::{SlowRule, TorrentCaps, TorrentCounts, is_slow, may_go_on_after_check};
 
 use super::live::TorrentLive;
 use crate::service::{DownloadService, Inner, lock};
@@ -81,6 +81,14 @@ impl Inner {
             }
         }
         counts
+    }
+
+    pub(super) fn goes_on_after_check(&self, id: DownloadId) -> bool {
+        let force = self
+            .repo
+            .with(id, |d| d.torrent.as_ref().is_some_and(|t| t.force_start))
+            .unwrap_or(true);
+        may_go_on_after_check(&self.torrent_counts(), &caps(&self.settings()), force)
     }
 
     /// Every torrent in the engine, whether it counts or not.
