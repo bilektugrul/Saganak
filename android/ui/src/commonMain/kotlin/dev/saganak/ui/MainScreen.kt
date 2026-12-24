@@ -151,6 +151,7 @@ fun MainScreen(
     LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { vm.checkMissing() } }
     val settings = LocalSettings.current
     val platform = LocalPlatformUi.current
+    val onTop = LocalPageOnTop.current
     var locating by remember { mutableStateOf<Long?>(null) }
     val pickFile = platform.rememberFilePicker { ref, saf -> locating?.let { vm.relocate(it, ref, saf) }; locating = null }
     val locate = { id: Long -> locating = id; pickFile() }
@@ -169,11 +170,12 @@ fun MainScreen(
 
     var permissionsFor by remember { mutableStateOf<PermissionsReason?>(null) }
     val missingPermissions = rememberMissingPermissions()
-    LaunchedEffect(missingPermissions.isNotEmpty()) {
-        if (missingPermissions.isNotEmpty() && !settings.permissionsPromptSeen) permissionsFor = PermissionsReason.STARTUP
+    LaunchedEffect(missingPermissions.isNotEmpty(), onTop) {
+        if (onTop && missingPermissions.isNotEmpty() && !settings.permissionsPromptSeen) permissionsFor = PermissionsReason.STARTUP
     }
     val deleteFailedText = stringResource(Res.string.delete_failed_toast)
-    LaunchedEffect(Unit) {
+    LaunchedEffect(onTop) {
+        if (!onTop) return@LaunchedEffect
         launch { vm.allDone.collect { if (it == "QUIT") platform.quitApp() } }
         if (settings.checkUpdates) launch { vm.checkUpdate(platform.releasedVersion) }
         vm.deleteFailures.collect {
@@ -182,7 +184,7 @@ fun MainScreen(
         }
     }
     val shareAsks by vm.shareAsks.collectAsStateWithLifecycle()
-    if (shareAsks.isNotEmpty() && missingPermissions.isEmpty()) ShareAskSheet(vm, shareAsks)
+    if (onTop && shareAsks.isNotEmpty() && missingPermissions.isEmpty()) ShareAskSheet(vm, shareAsks)
     permissionsFor?.let { reason ->
         PermissionsDialog(missingPermissions, reason) {
             permissionsFor = null
@@ -204,8 +206,8 @@ fun MainScreen(
     }
 
     val windowInfo = LocalWindowInfo.current
-    LaunchedEffect(settings.clipboardDetection) {
-        if (!settings.clipboardDetection) return@LaunchedEffect
+    LaunchedEffect(settings.clipboardDetection, onTop) {
+        if (!onTop || !settings.clipboardDetection) return@LaunchedEffect
         snapshotFlow { windowInfo.isWindowFocused }.collect { focused ->
             if (!focused) return@collect
             val text = runCatching { platform.clipboardText() }.getOrNull().orEmpty()

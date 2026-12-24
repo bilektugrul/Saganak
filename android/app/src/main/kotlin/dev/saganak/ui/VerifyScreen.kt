@@ -20,6 +20,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -49,6 +50,10 @@ private fun cookieNames(cookies: String): String =
 /** Checking an existing download: the result is passed to the download and it continues. */
 @Composable
 fun VerifyScreen(vm: MainViewModel, id: Long, onBack: () -> Unit) {
+    val onTop = LocalPageOnTop.current
+    var opened by remember { mutableStateOf(onTop) }
+    LaunchedEffect(onTop) { if (onTop) opened = true }
+    if (!opened) return Surface(Modifier.fillMaxSize()) {}
     val all by vm.all.collectAsStateWithLifecycle()
     val item = all.firstOrNull { it.id == id }
     if (item == null) {

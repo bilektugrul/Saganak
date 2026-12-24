@@ -13,6 +13,7 @@ import dev.saganak.core.StatsPeriod
 import dev.saganak.core.StatsReport
 import dev.saganak.data.DownloadItem
 import dev.saganak.data.DownloadStatus
+import dev.saganak.data.LogEntry
 import dev.saganak.data.OutputSpec
 import dev.saganak.data.ZipItem
 import dev.saganak.data.PageLink
@@ -158,6 +159,13 @@ class MainViewModel(
     fun resume(ids: Collection<Long>) { controller.start(); controller.resume(ids) }
     /** Downloads whose check was passed in this session. */
     val verified = MutableStateFlow<Set<Long>>(emptySet())
+
+    /** What the detail pages last read, so that they are complete at once when shown again. */
+    internal val shownLogs = mutableMapOf<Long, List<LogEntry>>()
+    private var shownTorrent: Pair<Long, TorrentDetails>? = null
+
+    internal fun torrentDetails(id: Long): TorrentDetails =
+        (shownTorrent?.takeIf { it.first == id } ?: Pair(id, TorrentDetails()).also { shownTorrent = it }).second
 
     fun applyVerification(id: Long, cookies: String, userAgent: String) {
         verified.value += id

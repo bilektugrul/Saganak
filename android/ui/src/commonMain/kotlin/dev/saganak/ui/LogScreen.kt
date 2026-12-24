@@ -224,9 +224,10 @@ fun LogScreen(vm: MainViewModel, downloadId: Long?, onBack: () -> Unit) {
 @Composable
 fun LogCard(vm: MainViewModel, downloadId: Long, onOpen: () -> Unit) {
     val version by vm.logger.version.collectAsStateWithLifecycle()
-    var entries by remember { mutableStateOf<List<LogEntry>>(emptyList()) }
+    var entries by remember { mutableStateOf(vm.shownLogs[downloadId].orEmpty()) }
     LaunchedEffect(version, downloadId) {
         entries = vm.logger.query(LogFilter(downloadId = downloadId, minLevel = LogLevel.INFO, limit = 5))
+        vm.shownLogs[downloadId] = entries
     }
     if (entries.isEmpty()) return
     var open by rememberSaveable(downloadId) { mutableStateOf(false) }

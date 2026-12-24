@@ -5,23 +5,16 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.key
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
@@ -51,6 +44,7 @@ import dev.saganak.ui.SourcesScreen
 import dev.saganak.ui.VerifyScreen
 import dev.saganak.ui.MainScreen
 import dev.saganak.ui.MainViewModel
+import dev.saganak.ui.Pages
 import dev.saganak.ui.PauseConfirmDialog
 import dev.saganak.ui.SettingsCategory
 import dev.saganak.ui.SettingsCategoryScreen
@@ -76,14 +70,6 @@ class MainActivity : ComponentActivity() {
             val stack = rememberSaveable(
                 saver = listSaver<SnapshotStateList<Screen>, Screen>(save = { it.toList() }, restore = { it.toMutableStateList() }),
             ) { mutableStateListOf<Screen>(Screen.Main) }
-            val saved = rememberSaveableStateHolder()
-            val kept = remember { mutableSetOf<String>() }
-            LaunchedEffect(Unit) {
-                snapshotFlow { stack.map { it.toString() }.toSet() }.collect { open ->
-                    (kept - open).forEach(saved::removeState)
-                    kept.retainAll(open)
-                }
-            }
             // Links from the computer are shown if no add screen is open.
             LaunchedEffect(Unit) {
                 lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -106,40 +92,40 @@ class MainActivity : ComponentActivity() {
 
             CompositionLocalProvider(LocalPlatformUi provides platformUi) {
             SaganakTheme(settings) {
-                BackHandler(stack.size > 1) { stack.removeAt(stack.lastIndex) }
-                AnimatedContent(stack.last(), transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "nav") { screen ->
-                    kept += screen.toString()
-                    saved.SaveableStateProvider(screen.toString()) {
+                Pages(stack) { screen ->
+                    val open: (Screen) -> Unit = { if (stack.last() == screen) stack.add(it) }
+                    val back: () -> Unit = { if (stack.size > 1 && stack.last() == screen) stack.removeAt(stack.lastIndex) }
                     when (screen) {
                         Screen.Main -> MainScreen(
                             vm = vm,
-                            onOpenDetail = { stack.add(Screen.Detail(it)) },
-                            onOpenSettings = { stack.add(Screen.Settings) },
-                            onOpenStats = { stack.add(Screen.Stats) },
+                            onOpenDetail = { open(Screen.Detail(it)) },
+                            onOpenSettings = { open(Screen.Settings) },
+                            onOpenStats = { open(Screen.Stats) },
                             onAdd = { vm.addRequest.value = AddRequest(it.orEmpty()) },
                         )
                         is Screen.Detail -> DetailScreen(
                             vm, screen.id,
-                            onOpenLog = { stack.add(Screen.Logs(screen.id)) },
-                            onVerify = { stack.add(Screen.Verify(screen.id)) },
-                            onOpenStream = { stack.add(Screen.Stream(screen.id)) },
-                            onOpenSources = { stack.add(Screen.Sources(screen.id)) },
-                        ) { stack.removeAt(stack.lastIndex) }
-                        is Screen.Stream -> StreamScreen(vm, screen.id) { stack.removeAt(stack.lastIndex) }
-                        is Screen.Sources -> SourcesScreen(vm, screen.id) { stack.removeAt(stack.lastIndex) }
+                            onOpenLog = { open(Screen.Logs(screen.id)) },
+                            onVerify = { open(Screen.Verify(screen.id)) },
+                            onOpenStream = { open(Screen.Stream(screen.id)) },
+                            onOpenSources = { open(Screen.Sources(screen.id)) },
+                            onBack = back,
+                        )
+                        is Screen.Stream -> StreamScreen(vm, screen.id, back)
+                        is Screen.Sources -> SourcesScreen(vm, screen.id, back)
                         Screen.Settings -> SettingsHomeScreen(
-                            onBack = { stack.removeAt(stack.lastIndex) },
-                            onCategory = { stack.add(if (it == SettingsCategory.LOGS) Screen.Logs(null) else Screen.SettingsPage(it)) },
-                            onResult = { category, anchor -> stack.add(Screen.SettingsPage(category, anchor)) },
+                            onBack = back,
+                            onCategory = { open(if (it == SettingsCategory.LOGS) Screen.Logs(null) else Screen.SettingsPage(it)) },
+                            onResult = { category, anchor -> open(Screen.SettingsPage(category, anchor)) },
                         )
                         is Screen.SettingsPage -> SettingsCategoryScreen(
                             vm, screen.category, screen.anchor,
-                            onOpen = { stack.add(Screen.SettingsPage(it)) },
-                        ) { stack.removeAt(stack.lastIndex) }
-                        Screen.Stats -> StatsScreen(vm) { stack.removeAt(stack.lastIndex) }
-                        is Screen.Logs -> LogScreen(vm, screen.downloadId) { stack.removeAt(stack.lastIndex) }
-                        is Screen.Verify -> VerifyScreen(vm, screen.id) { stack.removeAt(stack.lastIndex) }
-                    }
+                            onOpen = { open(Screen.SettingsPage(it)) },
+                            onBack = back,
+                        )
+                        Screen.Stats -> StatsScreen(vm, back)
+                        is Screen.Logs -> LogScreen(vm, screen.downloadId, back)
+                        is Screen.Verify -> VerifyScreen(vm, screen.id, back)
                     }
                 }
                 vm.collecting.collectAsState().value?.let { page ->

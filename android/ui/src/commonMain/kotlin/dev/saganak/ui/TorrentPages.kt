@@ -91,7 +91,7 @@ fun TorrentDetailScreen(
 ) {
     val torrents = vm.controller.torrents
     val id = item.id
-    val details = remember(id) { TorrentDetails() }
+    val details = remember(id) { vm.torrentDetails(id) }
     val pager = rememberPagerState { TorrentTab.entries.size }
     val scope = rememberCoroutineScope()
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
