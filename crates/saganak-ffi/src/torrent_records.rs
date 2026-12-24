@@ -14,6 +14,9 @@ pub struct FfiTorrentSummary {
     pub root_name: Option<String>,
     pub layout: String,
     pub magnet: Option<String>,
+    /// Why it waits, as in `WaitReason`: `Network`, `DiskAlmostFull`…
+    pub wait: Option<String>,
+    pub comment: Option<String>,
 }
 
 impl From<&TorrentSpec> for FfiTorrentSummary {
@@ -31,6 +34,8 @@ impl From<&TorrentSpec> for FfiTorrentSummary {
                 .hash
                 .as_ref()
                 .map(|h| saganak_domain::torrent::magnet::bare(h, Some(&t.name))),
+            wait: t.wait.map(|w| format!("{w:?}")),
+            comment: t.comment.clone(),
         }
     }
 }

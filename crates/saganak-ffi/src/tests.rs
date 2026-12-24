@@ -175,7 +175,7 @@ fn calls_that_start_work_run_outside_the_runtime() {
 
 #[test]
 fn a_torrent_summary_carries_its_fixed_facts() {
-    use saganak_domain::torrent::{InfoHash, TorrentSpec};
+    use saganak_domain::torrent::{InfoHash, TorrentSpec, WaitReason};
 
     let spec = TorrentSpec {
         hash: Some(InfoHash::v1([0xab; 20])),
@@ -184,6 +184,8 @@ fn a_torrent_summary_carries_its_fixed_facts() {
         pieces: 10,
         piece_length: 1 << 20,
         files: 3,
+        wait: Some(WaitReason::DiskGone),
+        comment: Some("Made for a test".into()),
         ..TorrentSpec::default()
     };
     let s = crate::torrent_records::FfiTorrentSummary::from(&spec);
@@ -192,6 +194,8 @@ fn a_torrent_summary_carries_its_fixed_facts() {
         (s.private, s.pieces, s.files, s.layout.as_str()),
         (true, 10, 3, "SUBFOLDER")
     );
+    assert_eq!(s.wait.as_deref(), Some("DiskGone"));
+    assert_eq!(s.comment.as_deref(), Some("Made for a test"));
     assert!(s.magnet.is_some_and(|m| m.starts_with("magnet:?xt=urn:btih:abab")));
 }
 
