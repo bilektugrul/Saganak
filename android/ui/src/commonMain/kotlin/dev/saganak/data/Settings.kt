@@ -157,6 +157,7 @@ data class Settings(
     val videoSubtitlesBeside: Boolean = false,
     val ytdlpChannel: YtdlpChannel = YtdlpChannel.STABLE,
     val ytdlpCheck: UpdateCheck = UpdateCheck.DAILY,
+    val ytdlpAutoUpdate: Boolean = true,
     val ytdlpUpdateOnFailure: Boolean = true,
     val ytdlpCheckMetered: Boolean = false,
     /** Torrents: accepted at all, started at once, how files are laid out, where they go, `.part` endings. */

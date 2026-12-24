@@ -111,6 +111,7 @@ val SETTINGS_INDEX = listOf(
     SettingsEntry(SettingsCategory.APPEARANCE, Res.string.settings_dynamic, "dynamic material you wallpaper dinamik duvar kağıdı renk"),
     SettingsEntry(SettingsCategory.VIDEO, Res.string.settings_video_auto_subtitles, "subtitle auto generated altyazı otomatik"),
     SettingsEntry(SettingsCategory.VIDEO, Res.string.settings_video_subtitles_beside, "subtitle srt separate altyazı ayrı dosya"),
+    SettingsEntry(SettingsCategory.YTDLP, Res.string.ytdlp_auto_update, "yt-dlp auto update otomatik kendiliğinden güncelle"),
     SettingsEntry(SettingsCategory.YTDLP, Res.string.ytdlp_update_on_failure, "yt-dlp retry fail güncelle okunamıyor yeniden dene"),
     SettingsEntry(SettingsCategory.YTDLP, Res.string.ytdlp_check_metered, "yt-dlp metered tarifeli mobil veri güncelleme"),
     SettingsEntry(SettingsCategory.PROXY, Res.string.settings_proxy_system, "proxy system sistem vekil"),

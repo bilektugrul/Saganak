@@ -149,6 +149,8 @@ import org.jetbrains.compose.resources.StringResource
 import dev.saganak.core.DnsProtocol
 import dev.saganak.core.DnsProvider
 import dev.saganak.core.HelperStatus
+import dev.saganak.core.YtdlpInstall
+import dev.saganak.engine.Format
 import dev.saganak.data.ConflictPolicy
 import dev.saganak.data.UpdateCheck
 import dev.saganak.data.YtdlpChannel
@@ -231,8 +233,8 @@ enum class SettingsCategory(val section: SettingsSection) {
                 videoSubtitlesBeside = d.videoSubtitlesBeside,
             )
             YTDLP -> settings.copy(
-                ytdlpChannel = d.ytdlpChannel, ytdlpCheck = d.ytdlpCheck, ytdlpUpdateOnFailure = d.ytdlpUpdateOnFailure,
-                ytdlpCheckMetered = d.ytdlpCheckMetered,
+                ytdlpChannel = d.ytdlpChannel, ytdlpCheck = d.ytdlpCheck, ytdlpAutoUpdate = d.ytdlpAutoUpdate,
+                ytdlpUpdateOnFailure = d.ytdlpUpdateOnFailure, ytdlpCheckMetered = d.ytdlpCheckMetered,
             )
             CONNECTION -> settings.copy(
                 defaultConnections = d.defaultConnections, useHttp2 = d.useHttp2,
@@ -833,12 +835,16 @@ private fun YtdlpSection(vm: MainViewModel, s: Settings) {
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
-    LaunchedEffect(reload) { status = vm.ytdlpStatus() }
-    fun run(work: suspend () -> String?) {
+    var confirmRemove by remember { mutableStateOf(false) }
+    val install by vm.ytdlpInstall.collectAsState()
+    val changes by vm.ytdlpChanges.collectAsState()
+    LaunchedEffect(reload, changes) { status = vm.ytdlpStatus() }
+    fun run(work: suspend () -> Unit) {
         scope.launch {
             busy = true
             message = try {
                 work()
+                null
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -853,6 +859,10 @@ private fun YtdlpSection(vm: MainViewModel, s: Settings) {
     val colors = MaterialTheme.colorScheme
     Card(colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerHigh)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (st?.supported == false) {
+                Text(stringResource(Res.string.ytdlp_unsupported), style = MaterialTheme.typography.bodyMedium)
+                return@Column
+            }
             Text(
                 when {
                     st == null -> stringResource(Res.string.ytdlp_reading)
@@ -861,28 +871,56 @@ private fun YtdlpSection(vm: MainViewModel, s: Settings) {
                 },
                 style = MaterialTheme.typography.titleSmall,
             )
-            if (st?.updateAvailable == true) Text(stringResource(Res.string.ytdlp_update_available, st.latest.orEmpty()), style = MaterialTheme.typography.bodyMedium)
-            if (st != null && st.checkedAt > 0) {
+            if (st == null) return@Column
+            if (st.updateAvailable && st.channel == s.ytdlpChannel.name) {
+                Text(stringResource(Res.string.ytdlp_update_available, st.latest.orEmpty()), style = MaterialTheme.typography.bodyMedium)
+            }
+            YtdlpChannel.entries.find { it.name == st.channel && it != s.ytdlpChannel }?.let {
+                Text(stringResource(Res.string.ytdlp_from_channel, stringResource(channelTitle(it))), style = MaterialTheme.typography.bodySmall)
+            }
+            if (st.installed) Text(stringResource(Res.string.ytdlp_disk, Format.bytes(st.diskBytes)), style = MaterialTheme.typography.bodySmall)
+            if (st.checkedAt > 0) {
                 Text(stringResource(Res.string.ytdlp_checked, java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(st.checkedAt))), style = MaterialTheme.typography.bodySmall)
             }
-            Text(stringResource(Res.string.ytdlp_android_note), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-            message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.error) }
-            if (busy) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Text(stringResource(Res.string.ytdlp_installing), style = MaterialTheme.typography.bodyMedium)
+            if (!st.installed) Text(stringResource(Res.string.add_ytdlp_needed_desc), style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(Res.string.ytdlp_about), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            val running = install as? YtdlpInstall.Running
+            val error = (install as? YtdlpInstall.Failed)?.message ?: message
+            error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.error) }
+            running?.let { YtdlpProgress(it, vm::cancelYtdlpInstall) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (running == null) {
+                    Button(
+                        onClick = {
+                            message = null
+                            vm.startYtdlpInstall()
+                        },
+                        enabled = !busy,
+                    ) { Text(stringResource(if (st.installed) Res.string.ytdlp_update else Res.string.ytdlp_install)) }
                 }
-            } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val installText = if (st?.installed == true) Res.string.ytdlp_update else Res.string.ytdlp_install
-                    Button(onClick = { run { vm.installYtdlp(); null } }) { Text(stringResource(installText)) }
-                    OutlinedButton(onClick = { run { vm.checkYtdlp(); null } }, enabled = st?.own == true) { Text(stringResource(Res.string.ytdlp_check_now)) }
-                    if (st?.own == true) TextButton(onClick = { run { vm.uninstallYtdlp(); null } }) { Text(stringResource(Res.string.ytdlp_remove)) }
+                if (st.own) {
+                    val idle = running == null && !busy
+                    OutlinedButton(onClick = { run { vm.checkYtdlp() } }, enabled = idle) { Text(stringResource(Res.string.ytdlp_check_now)) }
+                    TextButton(onClick = { confirmRemove = true }, enabled = idle) { Text(stringResource(Res.string.ytdlp_remove)) }
                 }
             }
         }
     }
+    if (confirmRemove) {
+        AlertDialog(
+            onDismissRequest = { confirmRemove = false },
+            title = { Text(stringResource(Res.string.ytdlp_remove_title)) },
+            text = { Text(stringResource(Res.string.ytdlp_remove_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmRemove = false
+                    run { vm.uninstallYtdlp() }
+                }) { Text(stringResource(Res.string.ytdlp_remove)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text(stringResource(Res.string.action_cancel)) } },
+        )
+    }
+    if (st?.supported == false) return
     Column {
         Label(stringResource(Res.string.ytdlp_channel))
         for (c in YtdlpChannel.entries) {
@@ -896,6 +934,9 @@ private fun YtdlpSection(vm: MainViewModel, s: Settings) {
         for (c in UpdateCheck.entries) {
             ChoiceRow(stringResource(checkTitle(c)), "", s.ytdlpCheck == c) { vm.updateSettings { it.copy(ytdlpCheck = c) } }
         }
+    }
+    ToggleRow(stringResource(Res.string.ytdlp_auto_update), s.ytdlpAutoUpdate, stringResource(Res.string.ytdlp_auto_update_desc)) { v ->
+        vm.updateSettings { it.copy(ytdlpAutoUpdate = v) }
     }
     ToggleRow(stringResource(Res.string.ytdlp_update_on_failure), s.ytdlpUpdateOnFailure, stringResource(Res.string.ytdlp_update_on_failure_desc)) { v ->
         vm.updateSettings { it.copy(ytdlpUpdateOnFailure = v) }

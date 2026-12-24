@@ -242,16 +242,6 @@ class DownloadController private constructor() : Listener, SettingsSource {
 
     suspend fun ytdlpStatus(): HelperStatus = core.ytdlpStatus().toStatus()
 
-    /** Installs or updates Sağanak's own yt-dlp; the version installed. */
-    suspend fun installYtdlp(): String? =
-        try {
-            core.installYtdlp(object : InstallProgress {
-                override fun progress(done: ULong, total: ULong) = Unit
-            })
-        } catch (e: CoreException) {
-            throw e.toError()
-        }
-
     suspend fun checkYtdlp(): String? =
         try {
             core.checkYtdlp()

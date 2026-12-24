@@ -939,7 +939,6 @@
     <string name="ytdlp_downloading">Downloading yt-dlp… %1$s / %2$s</string>
     <string name="ytdlp_preparing">Checking and preparing for first use…</string>
     <string name="ytdlp_unsupported">This build of Sağanak can't run yt-dlp on this device.</string>
-    <string name="ytdlp_installing">Installing yt-dlp…</string>
     <string name="ytdlp_install">Install yt-dlp</string>
     <string name="settings_section_video">Video</string>
     <string name="settings_video">Video Preferences</string>
@@ -963,7 +962,13 @@
     <string name="ytdlp_version">yt-dlp %1$s</string>
     <string name="ytdlp_update_available">Version %1$s is available</string>
     <string name="ytdlp_checked">Last checked: %1$s</string>
-    <string name="ytdlp_android_note">yt-dlp needs a Python runtime on Android; installing may not be possible on every device yet.</string>
+    <string name="ytdlp_about">Only yt-dlp is downloaded when you install it. Python and QuickJS, which run it, come inside the app and stay unused until then.</string>
+    <string name="ytdlp_disk">Storage used: %1$s</string>
+    <string name="ytdlp_from_channel">Installed from: %1$s</string>
+    <string name="ytdlp_auto_update">Update automatically</string>
+    <string name="ytdlp_auto_update_desc">Installs a newer yt-dlp from the chosen channel when one is found</string>
+    <string name="ytdlp_remove_title">Remove yt-dlp?</string>
+    <string name="ytdlp_remove_text">Finished videos stay. Video downloads that aren't finished need yt-dlp again to go on.</string>
     <string name="ytdlp_update">Update</string>
     <string name="ytdlp_check_now">Check now</string>
     <string name="ytdlp_remove">Remove</string>

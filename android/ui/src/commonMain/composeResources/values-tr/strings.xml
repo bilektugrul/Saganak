@@ -950,7 +950,6 @@
     <string name="ytdlp_downloading">yt-dlp indiriliyor… %1$s / %2$s</string>
     <string name="ytdlp_preparing">Denetleniyor ve ilk kullanıma hazırlanıyor…</string>
     <string name="ytdlp_unsupported">Sağanak'ın bu yapısı yt-dlp'yi bu cihazda çalıştıramıyor.</string>
-    <string name="ytdlp_installing">yt-dlp kuruluyor…</string>
     <string name="ytdlp_install">yt-dlp'yi kur</string>
     <string name="settings_section_video">Video</string>
     <string name="settings_video">Video Tercihleri</string>
@@ -974,7 +973,13 @@
     <string name="ytdlp_version">yt-dlp %1$s</string>
     <string name="ytdlp_update_available">%1$s sürümü çıktı</string>
     <string name="ytdlp_checked">Son denetim: %1$s</string>
-    <string name="ytdlp_android_note">yt-dlp Android'de Python çalışma ortamı ister; kurulum henüz her cihazda mümkün olmayabilir.</string>
+    <string name="ytdlp_about">Kurduğunuzda yalnızca yt-dlp indirilir. Onu çalıştıran Python ve QuickJS uygulamanın içinde gelir, o zamana kadar kullanılmaz.</string>
+    <string name="ytdlp_disk">Kapladığı yer: %1$s</string>
+    <string name="ytdlp_from_channel">Kurulduğu kanal: %1$s</string>
+    <string name="ytdlp_auto_update">Kendiliğinden güncelle</string>
+    <string name="ytdlp_auto_update_desc">Seçilen kanalda yeni bir yt-dlp bulununca kurar</string>
+    <string name="ytdlp_remove_title">yt-dlp kaldırılsın mı?</string>
+    <string name="ytdlp_remove_text">Biten videolar kalır. Bitmemiş video indirmelerinin sürmesi için yt-dlp yeniden gerekir.</string>
     <string name="ytdlp_update">Güncelle</string>
     <string name="ytdlp_check_now">Şimdi denetle</string>
     <string name="ytdlp_remove">Kaldır</string>

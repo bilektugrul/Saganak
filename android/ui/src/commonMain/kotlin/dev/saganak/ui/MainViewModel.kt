@@ -212,8 +212,6 @@ class MainViewModel(
 
     suspend fun ytdlpStatus() = controller.ytdlpStatus()
 
-    suspend fun installYtdlp() = controller.installYtdlp()
-
     suspend fun checkYtdlp() = controller.checkYtdlp()
 
     val ytdlpInstall get() = controller.ytdlpInstall

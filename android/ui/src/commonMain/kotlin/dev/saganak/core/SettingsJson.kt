@@ -107,6 +107,7 @@ object SettingsJson {
             videoSubtitlesBeside = o.bool("video_subtitles_beside", d.videoSubtitlesBeside),
             ytdlpChannel = o.enum("ytdlp_channel", d.ytdlpChannel),
             ytdlpCheck = o.enum("ytdlp_check", d.ytdlpCheck),
+            ytdlpAutoUpdate = o.bool("ytdlp_auto_update", d.ytdlpAutoUpdate),
             ytdlpUpdateOnFailure = o.bool("ytdlp_update_on_failure", d.ytdlpUpdateOnFailure),
             ytdlpCheckMetered = o.bool("ytdlp_check_metered", d.ytdlpCheckMetered),
             siteRules = (o["site_rules"] as? JsonArray)?.mapNotNull { e ->
@@ -271,6 +272,7 @@ object SettingsJson {
         o["video_subtitles_beside"] = JsonPrimitive(s.videoSubtitlesBeside)
         o["ytdlp_channel"] = JsonPrimitive(s.ytdlpChannel.name)
         o["ytdlp_check"] = JsonPrimitive(s.ytdlpCheck.name)
+        o["ytdlp_auto_update"] = JsonPrimitive(s.ytdlpAutoUpdate)
         o["ytdlp_update_on_failure"] = JsonPrimitive(s.ytdlpUpdateOnFailure)
         o["ytdlp_check_metered"] = JsonPrimitive(s.ytdlpCheckMetered)
         o["site_rules"] = JsonArray(s.siteRules.map(::ruleJson))
