@@ -1658,10 +1658,7 @@ fn fake_ytdlp(dir: &Path, text: &str, wait: bool) -> String {
         let pause = if wait { "sleep 30\n" } else { "" };
         std::fs::write(&path, format!("#!/bin/sh\ncat '{}'\n{pause}exit 0\n", out.display())).unwrap();
         #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
-        }
+        saganak_tempdir::make_runnable(&path).unwrap();
         path.to_string_lossy().into_owned()
     }
 }

@@ -570,10 +570,7 @@ mod tests {
         };
         std::fs::write(&path, script).unwrap();
         #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
-        }
+        saganak_tempdir::make_runnable(&path).unwrap();
         path
     }
 
@@ -793,10 +790,7 @@ mod tests {
             )
             .unwrap();
             #[cfg(unix)]
-            {
-                use std::os::unix::fs::PermissionsExt;
-                std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
-            }
+            saganak_tempdir::make_runnable(&p).unwrap();
             p
         }
     }

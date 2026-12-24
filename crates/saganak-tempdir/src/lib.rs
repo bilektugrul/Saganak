@@ -65,6 +65,28 @@ impl Drop for Late {
     }
 }
 
+/// Marks a script just written as runnable, through a copy this process never had open for writing: another thread
+/// starting a program meanwhile would keep the original "busy".
+///
+/// # Errors
+/// When the copy can't be made.
+#[cfg(unix)]
+pub fn make_runnable(script: &Path) -> io::Result<()> {
+    let made = std::process::Command::new("sh")
+        .args([
+            "-c",
+            r#"cp "$1" "$1.new" && chmod 755 "$1.new" && mv -f "$1.new" "$1""#,
+            "sh",
+        ])
+        .arg(script)
+        .status()?;
+    if made.success() {
+        Ok(())
+    } else {
+        Err(io::Error::other("the script couldn't be copied"))
+    }
+}
+
 /// A new empty folder.
 ///
 /// # Errors
