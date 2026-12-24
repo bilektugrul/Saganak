@@ -5116,6 +5116,10 @@ msgid "Move in the queue…"
 msgstr "Sırada taşı…"
 
 msgctxt "DownloadsPane"
+msgid "Use the existing files"
+msgstr "Var olan dosyaları kullan"
+
+msgctxt "DownloadsPane"
 msgid "Start past the limits"
 msgstr "Sınırlara takılmadan başlat"
 

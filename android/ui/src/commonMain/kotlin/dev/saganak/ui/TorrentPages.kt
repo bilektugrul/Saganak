@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -237,7 +238,7 @@ private fun StatusPage(
         Column(Modifier.padding(top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (missing) MissingCard(onFind, onRestart, onRemove)
             ErrorCard(item, verified = true, onVerify = {})
-            SummaryCard(item, live, wait)
+            SummaryCard(item, live, wait) { vm.controller.torrents.useExistingFiles(listOf(id)) }
         }
         FigureRow(
             stringResource(Res.string.torrent_downloaded) to
@@ -268,7 +269,7 @@ private fun StatusPage(
 
 /** The torrent's name, state, progress and speeds. */
 @Composable
-private fun SummaryCard(item: DownloadItem, live: FfiTorrentLive?, wait: String?) {
+private fun SummaryCard(item: DownloadItem, live: FfiTorrentLive?, wait: String?, onUseExisting: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val downloaded = item.downloadedBytes
     val total = item.totalBytes
@@ -288,6 +289,7 @@ private fun SummaryCard(item: DownloadItem, live: FfiTorrentLive?, wait: String?
             }
             TorrentProgress(item.status, live, downloaded, total)
             wait?.let { Text(stringResource(waitLabel(it)), style = MaterialTheme.typography.bodyMedium, color = colors.error) }
+            if (wait == "ForeignFiles") FilledTonalButton(onClick = onUseExisting) { Text(stringResource(Res.string.torrent_error_use_existing)) }
         }
     }
 }

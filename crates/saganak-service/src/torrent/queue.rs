@@ -6,6 +6,7 @@ use std::time::Instant;
 
 use saganak_domain::download::{DownloadId, Status};
 use saganak_domain::settings::Settings;
+use saganak_domain::torrent::WaitReason;
 use saganak_domain::torrent::queue::{SlowRule, TorrentCaps, TorrentCounts, is_slow, may_go_on_after_check};
 
 use super::live::TorrentLive;
@@ -146,6 +147,20 @@ impl DownloadService {
         }
         self.resume(ids);
         self.inner.pump();
+    }
+
+    /// Starts torrents that wait because of files already in their place, checking and keeping what fits.
+    pub fn use_existing_files(&self, ids: &[DownloadId]) {
+        let mut accepted = Vec::new();
+        for id in ids {
+            self.inner.repo.update(*id, |d| {
+                if let Some(t) = d.torrent.as_mut().filter(|t| t.wait == Some(WaitReason::ForeignFiles)) {
+                    t.use_existing = true;
+                    accepted.push(*id);
+                }
+            });
+        }
+        self.resume(&accepted);
     }
 }
 

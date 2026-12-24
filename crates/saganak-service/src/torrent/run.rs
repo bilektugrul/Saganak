@@ -74,7 +74,7 @@ fn full_path(dir: &Path, path: &RelPath) -> PathBuf {
     path.parts().fold(dir.to_owned(), |p, part| p.join(part))
 }
 
-fn on_disk(backend: &dyn FileBackend, path: &RelPath) -> bool {
+pub(super) fn on_disk(backend: &dyn FileBackend, path: &RelPath) -> bool {
     backend.exists(path) || backend.exists(&saganak_torrent::storage::part_name(path))
 }
 

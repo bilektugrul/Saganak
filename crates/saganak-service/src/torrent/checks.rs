@@ -53,15 +53,18 @@ pub const fn space_needed(selected: u64, running_left: u64) -> u64 {
 }
 
 /// Selected files that already exist in the folder: up to ten names, and how many in all.
-pub fn existing_files(dir: &Path, paths: &[Option<RelPath>], wanted: &dyn Fn(usize) -> bool) -> (Vec<String>, usize) {
+pub fn existing_files(
+    paths: &[Option<RelPath>],
+    wanted: &dyn Fn(usize) -> bool,
+    exists: &dyn Fn(&RelPath) -> bool,
+) -> (Vec<String>, usize) {
     let mut found = Vec::new();
     let mut total = 0;
     for (i, path) in paths.iter().enumerate() {
         let Some(path) = path.as_ref().filter(|_| wanted(i)) else {
             continue;
         };
-        let full = path.parts().fold(dir.to_owned(), |p, part| p.join(part));
-        if full.exists() {
+        if exists(path) {
             total += 1;
             if found.len() < 10 {
                 found.push(path.as_str().to_owned());
@@ -171,11 +174,12 @@ mod tests {
             Some(RelPath::from_parts(&["Pack", "a.bin"])),
             Some(RelPath::from_parts(&["Pack", "b.bin"])),
         ];
+        let exists = |p: &RelPath| dir.path().join(p.as_str()).exists();
         assert_eq!(
-            existing_files(dir.path(), &paths, &|_| true),
+            existing_files(&paths, &|_| true, &exists),
             (vec!["Pack/a.bin".into()], 1)
         );
-        assert_eq!(existing_files(dir.path(), &paths, &|i| i == 1).1, 0);
+        assert_eq!(existing_files(&paths, &|i| i == 1, &exists).1, 0);
         assert!(writable(dir.path()));
     }
 }

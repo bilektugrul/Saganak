@@ -52,6 +52,7 @@ impl Presenter {
         let service = self.service.clone();
         match action {
             "force" => service.force_torrents(&ids),
+            "use-existing" => service.use_existing_files(&ids),
             "announce" => {
                 self.rt.spawn(async move { service.reannounce(&ids).await });
             }

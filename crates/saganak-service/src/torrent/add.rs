@@ -18,6 +18,7 @@ use saganak_torrent::meta::ReadLimits;
 
 pub use super::checks::Existing;
 use super::checks::{claimed, duplicate, existing_files, space_needed, writable};
+use super::run::on_disk;
 use super::source::TorrentSource;
 use crate::service::{Inner, lock};
 
@@ -168,11 +169,21 @@ impl Inner {
         {
             return Err(TorrentAddError::NoSpace { needed, free });
         }
-        if !add.use_existing {
-            let (found, total) = existing_files(dir, paths, wanted);
-            if total > 0 {
-                return Err(TorrentAddError::ExistingFiles { found, total });
-            }
+        Ok(())
+    }
+
+    fn check_existing(
+        &self,
+        storage: &StorageTarget,
+        paths: &[Option<saganak_domain::torrent::RelPath>],
+        wanted: &dyn Fn(usize) -> bool,
+    ) -> Result<(), TorrentAddError> {
+        let Ok(backend) = self.storage.torrent_backend(storage) else {
+            return Ok(());
+        };
+        let (found, total) = existing_files(paths, wanted, &|p| on_disk(&*backend, p));
+        if total > 0 {
+            return Err(TorrentAddError::ExistingFiles { found, total });
         }
         Ok(())
     }
@@ -245,6 +256,9 @@ impl Inner {
         let (storage, dir) = self.torrent_dir(&add.storage);
         if let Some(dir) = &dir {
             self.check_folder(dir, &add, &paths, &wanted, meta)?;
+        }
+        if !add.use_existing {
+            self.check_existing(&storage, &paths, &wanted)?;
         }
         let mut warnings = preview.warnings.clone();
         if let Some(dir) = &dir {

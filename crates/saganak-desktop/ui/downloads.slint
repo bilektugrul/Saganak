@@ -804,6 +804,7 @@ export component DownloadsPane inherits Rectangle {
     property <bool> menu-waiting;
     // The menu acts on all chosen downloads, not one row.
     property <bool> menu-multi;
+    property <bool> menu-blocked;
     callback row-right-clicked(int);
     callback paste();
     callback search-closed();
@@ -1181,6 +1182,7 @@ export component DownloadsPane inherits Rectangle {
                                     root.row-right-clicked(row.id);
                                     root.menu-multi = root.selected-count > 1;
                                     root.menu-row = row.id;
+                                    root.menu-blocked = row.wait == 9;
                                     root.menu-finished = row.status == S.completed;
                                     root.menu-missing = row.file-missing;
                                     root.menu-can-pause = row.status <= 6;
@@ -1331,6 +1333,7 @@ export component DownloadsPane inherits Rectangle {
         y: root.menu-y;
         width: 300px;
         entries: [
+            { id: "t-use-existing", text: root.menu-blocked && !root.menu-multi ? @tr("Use the existing files") : "", icon: Icons.play-arrow },
             { id: "t-force", text: @tr("Start past the limits"), icon: Icons.play-arrow },
             { id: "t-announce", text: @tr("Ask trackers now"), icon: Icons.refresh },
             { id: "t-recheck", text: @tr("Check files again…"), icon: Icons.verified-user-o },

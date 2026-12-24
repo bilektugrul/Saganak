@@ -119,6 +119,44 @@ async fn a_folder_without_creation_dates_doesnt_stop_a_torrent_from_going_on() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn files_already_in_place_are_noticed_and_can_be_used_later() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let app = open(dir.path(), Some(&quiet_settings()), true);
+    app.disk.dateless.store(true, Ordering::SeqCst);
+    let swarm = Swarm::new(&[("a.bin", 100_000)], 1).await;
+    let add = || item(TorrentSource::File(swarm.content.torrent.clone()), &app.out);
+    let file = app.out.join("content/a.bin");
+    let part = app.out.join("content/a.bin.part");
+    std::fs::create_dir_all(app.out.join("content")).unwrap();
+    std::fs::write(&part, b"old").unwrap();
+    let refused = app.service.add_torrent(add()).await;
+    assert!(
+        matches!(&refused, Err(TorrentAddError::ExistingFiles { total: 1, .. })),
+        "{refused:?}"
+    );
+    std::fs::remove_file(&part).unwrap();
+
+    let mut paused = add();
+    paused.start = false;
+    let id = app.service.add_torrent(paused).await.unwrap().id;
+    app.service.use_existing_files(&[id]);
+    assert!(
+        !app.get(id).unwrap().torrent.unwrap().use_existing,
+        "it wasn't waiting for that"
+    );
+    std::fs::write(&file, b"old").unwrap();
+    app.service.resume(&[id]);
+    app.wait_for(id, "waiting", |d| {
+        d.torrent.as_ref().unwrap().wait == Some(WaitReason::ForeignFiles)
+    })
+    .await;
+    app.service.use_existing_files(&[id]);
+    app.wait_for(id, "finished", |d| d.status == Status::Completed).await;
+    assert_eq!(std::fs::read(&file).unwrap(), swarm.content.bytes_of(0));
+    swarm.stop();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_torrents_own_files_are_deleted_where_no_creation_date_is_told() {
     for lost in [false, true] {
         let dir = saganak_tempdir::tempdir().unwrap();

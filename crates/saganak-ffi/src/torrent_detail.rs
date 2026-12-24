@@ -382,6 +382,12 @@ impl Core {
         self.service.force_torrents(&ids(&list));
     }
 
+    /// Starts torrents that wait because of files already in their place, using those files.
+    pub fn use_existing_files(&self, list: Vec<i64>) {
+        let _in_runtime = self.rt.enter();
+        self.service.use_existing_files(&ids(&list));
+    }
+
     /// Moves waiting downloads: `to` is `TOP`, `UP`, `DOWN` or `BOTTOM`.
     pub fn move_in_queue(&self, list: Vec<i64>, to: String) {
         use saganak_service::Move;
