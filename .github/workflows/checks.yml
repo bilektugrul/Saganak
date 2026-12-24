@@ -2,6 +2,11 @@ name: Checks
 
 on:
   workflow_dispatch:
+    inputs:
+      macos:
+        description: Test on macOS too
+        type: boolean
+        default: false
 
 env:
   NDK_VERSION: 25.2.9519653
@@ -37,7 +42,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, ubuntu-22.04, macos-latest]
+        os: ${{ fromJSON(inputs.macos && '["windows-2025", "ubuntu-22.04", "macos-latest"]' || '["windows-2025", "ubuntu-22.04"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
