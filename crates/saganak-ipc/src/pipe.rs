@@ -36,17 +36,27 @@ pub fn name(data: &Path) -> String {
         .into_owned()
 }
 
+/// Whether the app may have acted on a message although `send` failed, so it must not be sent again.
+pub fn delivered(e: &io::Error) -> bool {
+    matches!(e.kind(), io::ErrorKind::TimedOut | io::ErrorKind::BrokenPipe)
+}
+
 /// Writes `message` and reads the reply on a connected stream.
 async fn exchange(stream: impl AsyncRead + AsyncWrite + Unpin, message: &Message) -> io::Result<Reply> {
     let mut line = serde_json::to_string(message).map_err(io::Error::other)?;
     line.push('\n');
     let mut stream = BufReader::new(stream);
-    stream.get_mut().write_all(line.as_bytes()).await?;
-    let mut reply = String::new();
-    tokio::time::timeout(Duration::from_secs(10), stream.read_line(&mut reply))
+    stream
+        .get_mut()
+        .write_all(line.as_bytes())
         .await
-        .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "no reply"))??;
-    serde_json::from_str(reply.trim()).map_err(io::Error::other)
+        .map_err(|e| io::Error::new(io::ErrorKind::ConnectionAborted, e))?;
+    let mut reply = String::new();
+    tokio::time::timeout(message.wait(), stream.read_line(&mut reply))
+        .await
+        .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "no reply"))?
+        .map_err(|e| io::Error::new(io::ErrorKind::BrokenPipe, e))?;
+    serde_json::from_str(reply.trim()).map_err(|e| io::Error::new(io::ErrorKind::BrokenPipe, e))
 }
 
 type Handler = Arc<dyn Fn(Message) -> Reply + Send + Sync>;
@@ -162,6 +172,23 @@ mod tests {
     #[test]
     fn names_follow_the_folder() {
         assert_ne!(name(Path::new("C:/a")), name(Path::new("C:/b")));
+    }
+
+    #[tokio::test]
+    async fn a_lost_reply_is_told_from_a_closed_app() {
+        let (near, far) = tokio::io::duplex(1024);
+        let app = tokio::spawn(async move {
+            let mut line = String::new();
+            let _ = BufReader::new(far).read_line(&mut line).await;
+            line
+        });
+        let lost = exchange(near, &Message::Show).await.unwrap_err();
+        assert!(delivered(&lost), "{lost}");
+        assert_eq!(app.await.unwrap().trim(), r#"{"type":"show"}"#);
+        let closed = send(&name(Path::new("saganak-closed-app")), &Message::Show)
+            .await
+            .unwrap_err();
+        assert!(!delivered(&closed), "{closed}");
     }
 
     #[tokio::test]

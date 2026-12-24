@@ -43,9 +43,19 @@ fn start_app(data: &Path, target_app: Option<&Path>) -> bool {
         .is_ok()
 }
 
+/// The app's reply, or `reply` as the error when it may have the message but didn't answer; `None` when it wasn't
+/// reached.
+async fn send(pipe: &str, message: &Message) -> Option<Reply> {
+    match saganak_ipc::pipe::send(pipe, message).await {
+        Ok(reply) => Some(reply),
+        Err(e) if saganak_ipc::pipe::delivered(&e) => Some(Reply::error("reply")),
+        Err(_) => None,
+    }
+}
+
 async fn deliver(data: &Path, app: Option<&Path>, message: &Message, log: &Path) -> Reply {
     let pipe = saganak_ipc::pipe::name(data);
-    if let Ok(reply) = saganak_ipc::pipe::send(&pipe, message).await {
+    if let Some(reply) = send(&pipe, message).await {
         return reply;
     }
     if matches!(message, Message::Ping | Message::Verified { .. }) {
@@ -58,7 +68,7 @@ async fn deliver(data: &Path, app: Option<&Path>, message: &Message, log: &Path)
     let until = Instant::now() + Duration::from_secs(30);
     while Instant::now() < until {
         tokio::time::sleep(Duration::from_millis(300)).await;
-        if let Ok(reply) = saganak_ipc::pipe::send(&pipe, message).await {
+        if let Some(reply) = send(&pipe, message).await {
             return reply;
         }
     }

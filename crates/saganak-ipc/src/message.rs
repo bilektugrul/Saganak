@@ -1,5 +1,7 @@
 //! The messages, as the Firefox extension sends them.
 
+use std::time::Duration;
+
 use saganak_domain::output::OutputSpec;
 use saganak_domain::request::{RequestOptions, StreamChoice, Subtitle};
 use serde::{Deserialize, Deserializer, Serialize};
@@ -47,6 +49,16 @@ pub enum Message {
         #[serde(default)]
         cookies: Option<String>,
     },
+}
+
+impl Message {
+    /// How long the app may take to answer; the video messages wait for yt-dlp to read the page.
+    pub fn wait(&self) -> Duration {
+        Duration::from_secs(match self {
+            Self::VideoFormats { .. } | Self::VideoDownload { .. } => 60,
+            _ => 10,
+        })
+    }
 }
 
 /// A video page as the extension's menu shows it.

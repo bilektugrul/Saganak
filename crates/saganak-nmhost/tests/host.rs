@@ -66,3 +66,37 @@ async fn forwards_the_extensions_messages() {
     assert_eq!(got.user_agent.as_deref(), Some("UA"));
     serving.abort();
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_message_without_an_answer_is_sent_once() {
+    use tokio::io::AsyncBufReadExt;
+
+    let dir = saganak_tempdir::tempdir().unwrap_or_else(|e| panic!("{e}"));
+    let data = dir.path().to_path_buf();
+    let name = pipe::name(&data);
+    let mut server = pipe::claim(&name)
+        .ok()
+        .flatten()
+        .unwrap_or_else(|| panic!("pipe taken"));
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    let serving = tokio::spawn(async move {
+        while server.connect().await.is_ok() {
+            let next = tokio::net::windows::named_pipe::ServerOptions::new()
+                .create(&name)
+                .unwrap_or_else(|e| panic!("{e}"));
+            let mut line = String::new();
+            let _ = tokio::io::BufReader::new(std::mem::replace(&mut server, next))
+                .read_line(&mut line)
+                .await;
+            let _ = tx.send(line);
+        }
+    });
+    let add = r#"{"type":"add","items":[{"url":"https://example.com/a.iso"}]}"#;
+    let reply = tokio::task::spawn_blocking(move || run_host(&data, add))
+        .await
+        .unwrap_or_default();
+    assert_eq!(reply.error.as_deref(), Some("reply"));
+    assert!(rx.recv().await.is_some_and(|l| l.contains("a.iso")));
+    assert!(rx.try_recv().is_err());
+    serving.abort();
+}
