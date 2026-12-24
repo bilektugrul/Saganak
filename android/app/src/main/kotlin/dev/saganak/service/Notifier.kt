@@ -291,7 +291,7 @@ class Notifier(
         const val CH_DONE = "done"
         const val CH_ALERT = "alert"
         const val CH_LINKS = "links"
-        const val ID_LINK_RECEIVER = 2
+        const val ID_LINK_RECEIVER = 4
         const val ID_LINKS = 3
         const val GROUP_ACTIVE = "dev.saganak.ACTIVE"
         const val ID_FOREGROUND = 1
