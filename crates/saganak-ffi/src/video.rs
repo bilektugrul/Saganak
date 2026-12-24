@@ -1,8 +1,12 @@
 //! Video pages read with yt-dlp, and the state of yt-dlp itself, for the Android add sheet and settings.
 
+use std::cell::Cell;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
 use saganak_domain::request::PageSource;
-use saganak_service::HelperKind;
-use saganak_service::video_offer::{choices, error_text};
+use saganak_service::video_offer::{choices, error_text, helper_error_text};
+use saganak_service::{HelperError, HelperKind};
 use saganak_ytdlp::{LiveStatus, Page, Playlist, VideoInfo};
 
 use crate::{Core, CoreError};
@@ -176,6 +180,15 @@ pub struct FfiHelperStatus {
     pub metered: bool,
 }
 
+/// Told how far a yt-dlp download is; implemented in Kotlin.
+#[uniffi::export(with_foreign)]
+pub trait InstallProgress: Send + Sync {
+    /// Bytes; `total` is 0 while unknown. Both are equal once the file is in and being checked.
+    fn progress(&self, done: u64, total: u64);
+}
+
+const PROGRESS_EVERY: Duration = Duration::from_millis(100);
+
 #[uniffi::export]
 pub fn is_video_site(url: String) -> bool {
     saganak_ytdlp::is_video_site(&url)
@@ -225,27 +238,38 @@ impl Core {
 
     /// Installs or updates Sağanak's own yt-dlp from the chosen channel; the version installed. Fails with a reason
     /// on devices yt-dlp has no build for.
-    pub async fn install_ytdlp(&self) -> Result<Option<String>, CoreError> {
+    pub async fn install_ytdlp(&self, progress: Arc<dyn InstallProgress>) -> Result<Option<String>, CoreError> {
         let channel = self.service.settings().ytdlp_channel;
+        let told: Cell<Option<Instant>> = Cell::new(None);
         self.service
-            .install_ytdlp_from(channel, None, true, |_, _| {})
+            .install_ytdlp_from(channel, None, true, move |done, total| {
+                if done == total || told.get().is_none_or(|at| at.elapsed() >= PROGRESS_EVERY) {
+                    told.set(Some(Instant::now()));
+                    progress.progress(done, total);
+                }
+            })
             .await
-            .map_err(|e| CoreError::Failed { reason: e.to_string() })?;
+            .map_err(|e| self.helper_error(&e))?;
         Ok(self.service.ytdlp_status().await.version)
     }
 
     /// Looks for a newer yt-dlp now; the newest version of the chosen channel.
     pub async fn check_ytdlp(&self) -> Result<Option<String>, CoreError> {
-        self.service
-            .check_ytdlp()
-            .await
-            .map_err(|e| CoreError::Failed { reason: e.to_string() })
+        self.service.check_ytdlp().await.map_err(|e| self.helper_error(&e))
     }
 
     pub fn uninstall_ytdlp(&self) -> Result<(), CoreError> {
         let _guard = self.rt.enter();
         self.service
             .uninstall_helper(saganak_helpers::Helper::YtDlp)
-            .map_err(|e| CoreError::Failed { reason: e.to_string() })
+            .map_err(|e| self.helper_error(&e))
+    }
+}
+
+impl Core {
+    fn helper_error(&self, e: &HelperError) -> CoreError {
+        CoreError::Failed {
+            reason: helper_error_text(e, self.turkish),
+        }
     }
 }

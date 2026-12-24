@@ -14,6 +14,7 @@ import dev.saganak.core.ffi.FfiLive
 import dev.saganak.core.ffi.FfiLogFilter
 import dev.saganak.core.ffi.FfiStatsReport
 import dev.saganak.core.ffi.Host
+import dev.saganak.core.ffi.InstallProgress
 import dev.saganak.core.ffi.Listener
 import dev.saganak.data.DownloadItem
 import dev.saganak.data.ZipItem
@@ -242,7 +243,9 @@ class DownloadController private constructor() : Listener, SettingsSource {
     /** Installs or updates Sağanak's own yt-dlp; the version installed. */
     suspend fun installYtdlp(): String? =
         try {
-            core.installYtdlp()
+            core.installYtdlp(object : InstallProgress {
+                override fun progress(done: ULong, total: ULong) = Unit
+            })
         } catch (e: CoreException) {
             throw e.toError()
         }

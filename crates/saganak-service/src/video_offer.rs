@@ -2,9 +2,11 @@
 
 use saganak_domain::format;
 use saganak_domain::request::PageSource;
+use saganak_net::DownloadError;
 use saganak_ytdlp::choose::{Preference, Selection, choose, usable};
 use saganak_ytdlp::{ExtractError, Format, VideoInfo};
 
+use crate::helpers::HelperError;
 use crate::pages::page_source;
 
 /// One line of the quality list.
@@ -187,9 +189,71 @@ pub fn error_text(e: &ExtractError, turkish: bool) -> String {
     }
 }
 
+/// Why yt-dlp couldn't be installed, updated or removed.
+pub fn helper_error_text(e: &HelperError, turkish: bool) -> String {
+    let pick = |en: &str, tr: &str| if turkish { tr.to_owned() } else { en.to_owned() };
+    match e {
+        HelperError::Unsupported => pick(
+            "This build can't run yt-dlp on this device",
+            "Bu yapı yt-dlp'yi bu cihazda çalıştıramıyor",
+        ),
+        HelperError::NoSpace => pick(
+            "Not enough free space; about 60 MB is needed",
+            "Yeterli boş yer yok; yaklaşık 60 MB gerekiyor",
+        ),
+        HelperError::Busy => pick(
+            "yt-dlp is being updated; try again in a moment",
+            "yt-dlp şu anda güncelleniyor; birazdan yeniden deneyin",
+        ),
+        HelperError::WontStart(m) if turkish => format!("yt-dlp indirildi ama çalışmıyor: {m}"),
+        HelperError::WontStart(m) => format!("yt-dlp was downloaded but doesn't start: {m}"),
+        HelperError::Interrupted => pick(
+            "yt-dlp couldn't be prepared in time; try again",
+            "yt-dlp zamanında hazırlanamadı; yeniden deneyin",
+        ),
+        HelperError::Verify(_) => pick(
+            "The download doesn't match its signature, so it was thrown away",
+            "İnen dosya imzasıyla uyuşmuyor, bu yüzden atıldı",
+        ),
+        HelperError::Net(DownloadError::Http { code: 403 | 429, .. }) => pick(
+            "GitHub is refusing requests for now; try again later",
+            "GitHub şu anda istekleri geri çeviriyor; sonra yeniden deneyin",
+        ),
+        HelperError::Net(e) if turkish => format!("yt-dlp indirilemedi: {e}"),
+        HelperError::Net(e) => format!("Couldn't download yt-dlp: {e}"),
+        HelperError::MissingAsset(_) | HelperError::Storage(_) => e.to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn install_errors_read_in_both_languages() {
+        let http = |code| {
+            HelperError::Net(DownloadError::Http {
+                code,
+                message: "HTTP".into(),
+            })
+        };
+        assert!(helper_error_text(&http(403), false).starts_with("GitHub is refusing"));
+        assert!(helper_error_text(&http(429), true).starts_with("GitHub şu anda"));
+        assert!(helper_error_text(&http(500), false).starts_with("Couldn't download yt-dlp: "));
+        assert!(helper_error_text(&http(500), true).starts_with("yt-dlp indirilemedi: "));
+        let broken = HelperError::WontStart("no such module".into());
+        assert!(helper_error_text(&broken, false).ends_with("doesn't start: no such module"));
+        assert!(helper_error_text(&broken, true).ends_with("çalışmıyor: no such module"));
+        for e in [
+            HelperError::Unsupported,
+            HelperError::NoSpace,
+            HelperError::Busy,
+            HelperError::Interrupted,
+        ] {
+            assert_ne!(helper_error_text(&e, false), helper_error_text(&e, true));
+        }
+        assert_eq!(helper_error_text(&HelperError::Storage("disk".into()), true), "disk");
+    }
 
     fn youtube() -> VideoInfo {
         let json = include_str!("../../saganak-ytdlp/tests/data/youtube.json");

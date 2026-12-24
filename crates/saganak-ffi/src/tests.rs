@@ -93,6 +93,10 @@ impl Host for Quiet {
     }
 }
 
+impl crate::video::InstallProgress for Quiet {
+    fn progress(&self, _done: u64, _total: u64) {}
+}
+
 impl Listener for Quiet {
     fn changed(&self, download: FfiDownload) {
         self.changed
@@ -177,9 +181,11 @@ fn a_build_without_python_says_so() {
         has_python: false,
         ..config(dir.path())
     };
-    let core = Core::start(without, quiet.clone(), quiet).unwrap_or_else(|e| panic!("{e}"));
+    let core = Core::start(without, quiet.clone(), quiet.clone()).unwrap_or_else(|e| panic!("{e}"));
     let status = core.rt.block_on(core.ytdlp_status());
     assert!(!status.supported && !status.installed);
+    let refused = core.rt.block_on(core.install_ytdlp(quiet));
+    assert!(matches!(&refused, Err(CoreError::Failed { reason }) if reason.starts_with("This build can't")));
     core.rt.block_on(core.service.shutdown());
 }
 
