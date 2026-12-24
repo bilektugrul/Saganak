@@ -1080,6 +1080,7 @@ private fun ErrorCard(item: DownloadItem, verified: Boolean, onVerify: () -> Uni
     val code = httpCodeOf(item.errorMessage)
     val explanation = when {
         item.errorKind == ErrorKind.CHALLENGE -> stringResource(Res.string.detail_challenge_hint)
+        item.errorKind == ErrorKind.QUOTA -> stringResource(Res.string.detail_quota_hint)
         code != null -> httpExplanation(code)
         item.errorKind == ErrorKind.LINK_EXPIRED -> stringResource(Res.string.detail_link_expired_hint)
         else -> null

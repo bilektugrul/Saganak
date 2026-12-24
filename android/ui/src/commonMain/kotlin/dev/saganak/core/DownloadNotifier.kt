@@ -24,6 +24,7 @@ fun errorText(kind: ErrorKind?): StringResource = when (kind) {
     ErrorKind.LINK_EXPIRED -> Res.string.error_link_expired
     ErrorKind.HTTP -> Res.string.error_http
     ErrorKind.CHALLENGE -> Res.string.error_challenge
+    ErrorKind.QUOTA -> Res.string.error_quota
     ErrorKind.FILE_CHANGED -> Res.string.error_file_changed
     ErrorKind.RESUME_UNSUPPORTED -> Res.string.error_resume_unsupported
     ErrorKind.STORAGE -> Res.string.error_storage

@@ -40,6 +40,9 @@ pub enum CoreError {
     /// A bot check that wants a person in a browser.
     #[error("{text}")]
     Challenge { code: i32, text: String },
+    /// The file's download quota on the server is used up for now.
+    #[error("{text}")]
+    Quota { code: i32, text: String },
     #[error("{reason}")]
     Failed { reason: String },
 }
@@ -52,6 +55,10 @@ impl From<saganak_net::DownloadError> for CoreError {
                 text: saganak_service::mask(&message),
             },
             saganak_net::DownloadError::Challenge { code, message } => Self::Challenge {
+                code: i32::from(code),
+                text: saganak_service::mask(&message),
+            },
+            saganak_net::DownloadError::Quota { code, message } => Self::Quota {
                 code: i32::from(code),
                 text: saganak_service::mask(&message),
             },

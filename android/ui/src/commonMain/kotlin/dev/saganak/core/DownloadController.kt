@@ -222,6 +222,7 @@ class DownloadController private constructor() : Listener, SettingsSource {
     private fun CoreException.toError(): Exception = when (this) {
         is CoreException.Challenge -> DownloadError.Challenge(code, text)
         is CoreException.Http -> DownloadError.Http(code, text)
+        is CoreException.Quota -> DownloadError.Quota(code, text)
         is CoreException.Failed -> DownloadError.Network(reason)
     }
 

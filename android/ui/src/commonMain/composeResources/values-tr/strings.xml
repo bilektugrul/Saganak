@@ -136,6 +136,8 @@
     <string name="error_network">Ağ hatası; yeniden deneme sınırı aşıldı</string>
     <string name="error_link_expired">Bağlantının süresi dolmuş olabilir; bağlantıyı yenileyin</string>
     <string name="error_http">Sunucu hata döndürdü</string>
+    <string name="error_quota">Dosyanın sunucudaki indirme kotası dolmuş; daha sonra yeniden deneyin</string>
+    <string name="detail_quota_hint">Bağlantı hâlâ geçerli, yenilemeniz gerekmez. Sunucu bu dosyanın ne kadar indirilebileceğini sınırlıyor; Google Drive genellikle 24 saat içinde yeniden izin verir. Daha sonra sürdürün; indirme kaldığı yerden devam eder.</string>
     <string name="error_file_changed">Sunucudaki dosya değişmiş; baştan indirilecek</string>
     <string name="error_resume_unsupported">Sunucu devam ettirmeyi desteklemiyor</string>
     <string name="error_storage">Depolama hatası (yer veya izin)</string>

@@ -224,6 +224,7 @@ pub const fn error_index(kind: ErrorKind) -> i32 {
         ErrorKind::Unknown => 10,
         ErrorKind::MissingFiles => 11,
         ErrorKind::Torrent => 12,
+        ErrorKind::Quota => 13,
     }
 }
 

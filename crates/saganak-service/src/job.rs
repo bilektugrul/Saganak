@@ -51,6 +51,7 @@ const fn error_key(kind: ErrorKind) -> &'static str {
         ErrorKind::LinkExpired => "error_link_expired",
         ErrorKind::Http => "error_http",
         ErrorKind::Challenge => "error_challenge",
+        ErrorKind::Quota => "error_quota",
         ErrorKind::FileChanged => "error_file_changed",
         ErrorKind::ResumeUnsupported => "error_resume_unsupported",
         ErrorKind::Storage => "error_storage",
@@ -66,7 +67,7 @@ const fn error_key(kind: ErrorKind) -> &'static str {
 const fn category_of(kind: ErrorKind) -> LogCategory {
     match kind {
         ErrorKind::Network => LogCategory::Network,
-        ErrorKind::Http | ErrorKind::LinkExpired | ErrorKind::Challenge => LogCategory::Http,
+        ErrorKind::Http | ErrorKind::LinkExpired | ErrorKind::Challenge | ErrorKind::Quota => LogCategory::Http,
         ErrorKind::Storage | ErrorKind::ChecksumMismatch => LogCategory::Storage,
         ErrorKind::SystemTimeout | ErrorKind::BackgroundRestricted => LogCategory::System,
         ErrorKind::MissingFiles | ErrorKind::Torrent => LogCategory::Torrent,
@@ -261,6 +262,7 @@ impl Inner {
             else {
                 let kind = match &error {
                     DownloadError::Challenge { .. } => ErrorKind::Challenge,
+                    DownloadError::Quota { .. } => ErrorKind::Quota,
                     DownloadError::Http {
                         code: 401 | 403 | 404 | 410,
                         ..

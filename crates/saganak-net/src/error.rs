@@ -32,6 +32,9 @@ pub enum DownloadError {
     /// A bot check (Cloudflare) that wants a person in a browser.
     #[error("{message}")]
     Challenge { code: u16, message: String },
+    /// The file was downloaded too often lately, so the server refuses it for a while; the link still works.
+    #[error("{message}")]
+    Quota { code: u16, message: String },
     /// The file on the server changed while it was downloading.
     #[error("{0}")]
     FileChanged(String),
@@ -69,7 +72,7 @@ impl DownloadError {
     pub const fn http_code(&self) -> u16 {
         match self {
             Self::Network { http_code, .. } => *http_code,
-            Self::Http { code, .. } | Self::Challenge { code, .. } => *code,
+            Self::Http { code, .. } | Self::Challenge { code, .. } | Self::Quota { code, .. } => *code,
             _ => 0,
         }
     }
@@ -90,6 +93,7 @@ impl DownloadError {
             Self::Http { .. } if self.is_link_expired() => ErrorKind::LinkExpired,
             Self::Http { .. } => ErrorKind::Http,
             Self::Challenge { .. } => ErrorKind::Challenge,
+            Self::Quota { .. } => ErrorKind::Quota,
             Self::FileChanged(_) => ErrorKind::FileChanged,
             Self::ResumeUnsupported(_) => ErrorKind::ResumeUnsupported,
             Self::Storage(_) => ErrorKind::Storage,
@@ -172,6 +176,12 @@ mod tests {
             .kind(),
             ErrorKind::Http
         );
+        let used_up = DownloadError::Quota {
+            code: 403,
+            message: String::new(),
+        };
+        assert!(!used_up.is_link_expired() && !used_up.is_retryable());
+        assert_eq!((used_up.kind(), used_up.http_code()), (ErrorKind::Quota, 403));
         let busy = DownloadError::Network {
             message: "HTTP 429".into(),
             cause: NetCause::Status,

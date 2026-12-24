@@ -84,6 +84,8 @@ text_enum! {
         SystemTimeout = "SYSTEM_TIMEOUT",
         BackgroundRestricted = "BACKGROUND_RESTRICTED",
         Challenge = "CHALLENGE",
+        /// The server's download quota for the file is used up for now; the link itself still works.
+        Quota = "QUOTA",
         /// A torrent's files are no longer where they were saved.
         MissingFiles = "MISSING_FILES",
         /// The torrent itself is damaged or the torrent engine failed.

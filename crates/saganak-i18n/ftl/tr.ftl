@@ -4,6 +4,7 @@ size_unknown = Boyut bilinmiyor
 error_network = Ağ hatası; yeniden deneme sınırı aşıldı
 error_link_expired = Bağlantının süresi dolmuş olabilir; bağlantıyı yenileyin
 error_http = Sunucu hata döndürdü
+error_quota = Dosyanın sunucudaki indirme kotası dolmuş; daha sonra yeniden deneyin
 error_file_changed = Sunucudaki dosya değişmiş; baştan indirilecek
 error_resume_unsupported = Sunucu devam ettirmeyi desteklemiyor
 error_storage = Depolama hatası (yer veya izin)

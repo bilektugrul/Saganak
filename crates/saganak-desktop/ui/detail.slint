@@ -621,9 +621,10 @@ component ErrorCard inherits Rectangle {
             font-weight: Type.medium;
             wrap: word-wrap;
         }
-        if DetailState.error-kind == 1 || DetailState.error-kind == 3 || DetailState.http-code > 0: Text {
+        if DetailState.error-kind == 1 || DetailState.error-kind == 3 || DetailState.error-kind == 13 || DetailState.http-code > 0: Text {
             text: DetailState.error-kind == 3
                 ? @tr("The server (Cloudflare) wants you to confirm you are human before continuing. Open the check page and confirm; the download continues on its own.")
+                : DetailState.error-kind == 13 ? @tr("The link still works, so it needs no refresh. The server limits how much this file can be downloaded; Google Drive usually allows it again within 24 hours. Resume it later; the download continues where it stopped.")
                 : DetailState.http-code > 0 ? HttpText.explain(DetailState.http-code)
                 : @tr("The server denied access. If this is a signed or expiring link, open the page again and paste the new link with “Refresh link”; the download continues where it stopped.");
             wrap: word-wrap;

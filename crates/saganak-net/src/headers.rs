@@ -70,6 +70,12 @@ pub const fn is_temporary(code: u16) -> bool {
 }
 
 const CHALLENGE_MARKERS: [&str; 4] = ["challenge-platform", "cf-chl-", "cf_chl_", "Just a moment..."];
+const QUOTA_MARKERS: [&str; 4] = [
+    "quotaexceeded",
+    "quota exceeded",
+    "download quota",
+    "quota for this file",
+];
 const BODY_PEEK: usize = 32 * 1024;
 const DESCRIBE_MAX_LENGTH: u64 = 4096;
 
@@ -96,6 +102,9 @@ pub async fn error_from_response(mut response: Response) -> DownloadError {
         };
     }
     let message = describe(&head, &headers, response.content_length(), &body);
+    if is_quota(code, &body) {
+        return DownloadError::Quota { code, message };
+    }
     if is_temporary(code) {
         DownloadError::Network {
             message,
@@ -112,6 +121,12 @@ fn wants_body(headers: &HeaderMap, code: u16, length: Option<u64>) -> bool {
     let content_type = text(headers, CONTENT_TYPE).unwrap_or_default().to_ascii_lowercase();
     let textual = content_type.starts_with("text/") || content_type.contains("json") || content_type.contains("xml");
     (textual && length.is_none_or(|l| l <= DESCRIBE_MAX_LENGTH)) || is_cloudflare_check_candidate(headers, code)
+}
+
+/// Google Drive and similar services refuse a file for a while once it was downloaded too often.
+fn is_quota(code: u16, body: &[u8]) -> bool {
+    let text = String::from_utf8_lossy(body).to_ascii_lowercase();
+    code == 403 && QUOTA_MARKERS.iter().any(|marker| text.contains(marker))
 }
 
 fn is_cloudflare_check_candidate(headers: &HeaderMap, code: u16) -> bool {
@@ -189,6 +204,18 @@ mod tests {
         assert_eq!(retry_after(&headers), Some(Duration::ZERO));
         headers.insert(RETRY_AFTER, HeaderValue::from_static("soon"));
         assert_eq!(retry_after(&headers), None);
+    }
+
+    #[test]
+    fn a_used_up_quota_is_told_from_an_expired_link() {
+        let drive = br#"{"error":{"code":403,"message":"The download quota for this file has been exceeded.",
+            "errors":[{"domain":"usageLimits","reason":"downloadQuotaExceeded"}]}}"#;
+        assert!(is_quota(403, drive));
+        assert!(!is_quota(404, drive));
+        assert!(!is_quota(
+            403,
+            b"<Error><Code>AccessDenied</Code><Message>Request has expired</Message></Error>"
+        ));
     }
 
     #[test]

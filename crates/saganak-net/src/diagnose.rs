@@ -212,6 +212,7 @@ fn list(addresses: &[SocketAddr]) -> String {
 pub fn advice_for(error: &DownloadError, proxy: bool) -> Advice {
     match error {
         DownloadError::Challenge { .. } => Advice::BotCheck,
+        DownloadError::Quota { .. } => Advice::TooMany,
         e => match e.http_code() {
             401 | 403 => Advice::Forbidden,
             404 | 410 => Advice::Gone,

@@ -4,6 +4,7 @@ size_unknown = Size unknown
 error_network = Network error; retry limit reached
 error_link_expired = The link may have expired; refresh the link
 error_http = The server returned an error
+error_quota = The file's download quota on the server is used up; try again later
 error_file_changed = The file changed on the server; it will be downloaded again
 error_resume_unsupported = The server does not support resuming
 error_storage = Storage error (space or permission)

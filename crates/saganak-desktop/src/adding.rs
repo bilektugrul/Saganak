@@ -523,6 +523,7 @@ impl AddView {
                         ..
                     } => (2, *code),
                     DownloadError::Http { code, .. } => (3, *code),
+                    DownloadError::Quota { code, .. } => (4, *code),
                     _ => (0, 0),
                 };
                 a.set_probe_error_kind(kind);

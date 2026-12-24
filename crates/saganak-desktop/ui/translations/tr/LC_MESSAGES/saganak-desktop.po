@@ -123,6 +123,10 @@ msgid "Starts: {}"
 msgstr "Başlangıç: {}"
 
 msgctxt "AddDialog"
+msgid "The file's download quota on the server is used up; try again later"
+msgstr "Dosyanın sunucudaki indirme kotası dolmuş; daha sonra yeniden deneyin"
+
+msgctxt "AddDialog"
 msgid "The link may have expired; refresh the link"
 msgstr "Bağlantının süresi dolmuş olabilir; bağlantıyı yenileyin"
 
@@ -773,6 +777,10 @@ msgid "The server (Cloudflare) wants you to confirm you are human before continu
 msgstr "Sunucu (Cloudflare) devam etmeden önce insan olduğunu doğrulamanı istiyor. Doğrulama sayfasını aç ve onayla; indirme kendiliğinden sürer."
 
 msgctxt "ErrorCard"
+msgid "The link still works, so it needs no refresh. The server limits how much this file can be downloaded; Google Drive usually allows it again within 24 hours. Resume it later; the download continues where it stopped."
+msgstr "Bağlantı hâlâ geçerli, yenilemeniz gerekmez. Sunucu bu dosyanın ne kadar indirilebileceğini sınırlıyor; Google Drive genellikle 24 saat içinde yeniden izin verir. Daha sonra sürdürün; indirme kaldığı yerden devam eder."
+
+msgctxt "ErrorCard"
 msgid "The server denied access. If this is a signed or expiring link, open the page again and paste the new link with “Refresh link”; the download continues where it stopped."
 msgstr "Sunucu erişimi reddetti. İmzalı/süreli bir bağlantıysa sayfayı yeniden açıp yeni bağlantıyı “Bağlantıyı yenile” ile verin; indirme kaldığı yerden sürer."
 
@@ -919,6 +927,10 @@ msgstr "Depolama hatası (yer veya izin)"
 msgctxt "Labels"
 msgid "The file changed on the server; it will be downloaded again"
 msgstr "Sunucudaki dosya değişmiş; baştan indirilecek"
+
+msgctxt "Labels"
+msgid "The file's download quota on the server is used up; try again later"
+msgstr "Dosyanın sunucudaki indirme kotası dolmuş; daha sonra yeniden deneyin"
 
 msgctxt "Labels"
 msgid "The link may have expired; refresh the link"

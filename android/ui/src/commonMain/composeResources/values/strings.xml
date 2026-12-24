@@ -129,6 +129,8 @@
     <string name="error_network">Network error; retry limit reached</string>
     <string name="error_link_expired">The link may have expired; refresh the link</string>
     <string name="error_http">The server returned an error</string>
+    <string name="error_quota">The file's download quota on the server is used up; try again later</string>
+    <string name="detail_quota_hint">The link still works, so it needs no refresh. The server limits how much this file can be downloaded; Google Drive usually allows it again within 24 hours. Resume it later; the download continues where it stopped.</string>
     <string name="error_file_changed">The file changed on the server; it will be downloaded again</string>
     <string name="error_resume_unsupported">The server does not support resuming</string>
     <string name="error_storage">Storage error (space or permission)</string>

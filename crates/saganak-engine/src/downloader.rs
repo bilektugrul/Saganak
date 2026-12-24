@@ -1333,7 +1333,10 @@ impl Shared {
             host.receiving > 0 || host.in_flight > 0 || st.last_data.is_some_and(|t| t.elapsed() < REFUSAL_GRACE)
         };
         limited
-            && matches!(error, DownloadError::Http { .. } | DownloadError::Network { .. })
+            && matches!(
+                error,
+                DownloadError::Http { .. } | DownloadError::Quota { .. } | DownloadError::Network { .. }
+            )
             && REFUSAL_CODES.contains(&error.http_code())
     }
 
@@ -1478,7 +1481,8 @@ impl Shared {
                 if !several {
                     return StreamError::Failed(error);
                 }
-                let refused = REFUSAL_CODES.contains(&error.http_code());
+                let refused =
+                    REFUSAL_CODES.contains(&error.http_code()) && !matches!(error, DownloadError::Quota { .. });
                 let wrong = !error.is_retryable() && !refused || matches!(error.http_code(), 404 | 410);
                 let host = slot.source.host();
                 let rest = if wrong {

@@ -1039,6 +1039,7 @@ export component AddDialog inherits DialogFrame {
                             text: AddState.probe-error-kind == 1 ? @tr("Bot check required")
                                 : AddState.probe-error-kind == 2 ? @tr("The link may have expired; refresh the link") + " (HTTP " + AddState.probe-code + ")"
                                 : AddState.probe-error-kind == 3 ? @tr("The server returned an error") + " (HTTP " + AddState.probe-code + ")"
+                                : AddState.probe-error-kind == 4 ? @tr("The file's download quota on the server is used up; try again later")
                                 : AddState.probe-error;
                             color: Theme.on-error-container;
                             wrap: char-wrap;

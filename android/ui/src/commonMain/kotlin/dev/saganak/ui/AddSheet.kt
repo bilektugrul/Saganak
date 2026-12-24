@@ -384,6 +384,8 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
             form.probeError = str(Res.string.error_challenge)
             form.challenge = true
             verifying = true
+        } catch (e: DownloadError.Quota) {
+            form.probeError = str(Res.string.error_quota)
         } catch (e: DownloadError.Http) {
             form.probeError = str(if (e.linkExpired) Res.string.error_link_expired else Res.string.error_http) + " (HTTP ${e.code})"
         } catch (e: Exception) {

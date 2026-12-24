@@ -98,6 +98,9 @@ sealed class DownloadError(message: String, cause: Throwable? = null) : Exceptio
     /** A protection such as Cloudflare wants human verification (bot check). */
     class Challenge(val code: Int, message: String) : DownloadError(message)
 
+    /** The file's download quota on the server is used up for now; the link still works. */
+    class Quota(val code: Int, message: String) : DownloadError(message)
+
     /** The file on the server changed during the download (ETag/Last-Modified mismatch). */
     class FileChanged(message: String) : DownloadError(message)
 
