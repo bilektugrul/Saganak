@@ -43,10 +43,11 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -62,9 +63,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import dev.saganak.core.DownloadController
+import dev.saganak.core.ffi.CoreInterface
 import dev.saganak.core.ffi.FfiPeer
 import dev.saganak.core.ffi.FfiPieces
 import dev.saganak.core.ffi.FfiShareLimits
@@ -84,15 +87,84 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-private enum class TorrentTab(val title: StringResource) {
-    FILES(Res.string.torrent_tab_files),
-    TRACKERS(Res.string.torrent_tab_trackers),
-    PEERS(Res.string.torrent_tab_peers),
-    PIECES(Res.string.torrent_tab_pieces),
-    SHARING(Res.string.torrent_tab_sharing),
+/** [watch]: the figures the core has to be asked to keep coming while the tab is open. */
+internal enum class TorrentTab(val title: StringResource, val watch: String?) {
+    FILES(Res.string.torrent_tab_files, "FILES"),
+    TRACKERS(Res.string.torrent_tab_trackers, "TRACKERS"),
+    PEERS(Res.string.torrent_tab_peers, null),
+    PIECES(Res.string.torrent_tab_pieces, "PIECES"),
+    SHARING(Res.string.torrent_tab_sharing, null),
 }
 
 private const val REFRESH_MS = 2_000L
+private const val TRACKER_REFRESH_MS = 10_000L
+
+/** How full each of the map's [cells] is, 0 to 1. */
+internal data class PieceGrid(val done: Int, val total: Int, val cells: List<Float>)
+
+/** What the tabs show; kept while another tab is open. */
+@Stable
+internal class TorrentDetails {
+    var loaded by mutableStateOf(emptySet<TorrentTab>())
+    var files by mutableStateOf(emptyList<FfiTorrentFileRow>())
+    var have by mutableStateOf(emptyList<ULong>())
+    var trackers by mutableStateOf(emptyList<FfiTracker>())
+    var peers by mutableStateOf(emptyList<FfiPeer>())
+    var pieces by mutableStateOf<PieceGrid?>(null)
+    var sharing by mutableStateOf<FfiSharing?>(null)
+
+    /** Raised after a change by the user, to read again at once. */
+    var changes by mutableIntStateOf(0)
+}
+
+/** Reads [tab] while the app is on screen: again and again while the torrent runs, otherwise once. */
+@Composable
+internal fun LoadDetails(torrents: CoreInterface, item: DownloadItem, tab: TorrentTab, details: TorrentDetails) {
+    val id = item.id
+    val running = item.status.isRunning || item.status.isSeeding
+    LifecycleStartEffect(id, tab.watch) {
+        val watching = tab.watch?.let { torrents.subscribeTorrent(id, it) }
+        onStopOrDispose {
+            watching?.end()
+            watching?.close()
+        }
+    }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(id, tab, item.status, item.torrent?.pieces, details.changes, lifecycle) {
+        suspend fun <T> io(read: () -> T): T = withContext(Dispatchers.IO) { read() }
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            if (tab == TorrentTab.FILES) {
+                details.files = io { runCatching { torrents.torrentFiles(id) }.getOrDefault(emptyList()) }
+            }
+            var ordered = false
+            do {
+                when (tab) {
+                    TorrentTab.FILES -> {
+                        val have = io { torrents.torrentFileProgress(id) }
+                        if (have.isNotEmpty()) details.have = have
+                    }
+                    TorrentTab.TRACKERS -> details.trackers = io { torrents.torrentTrackers(id) }
+                    TorrentTab.PEERS -> {
+                        val now = io { torrents.torrentPeers(id) }
+                        details.peers = if (ordered) steadyOrder(details.peers, now) else now
+                        // The first answer has no speeds to sort by yet.
+                        ordered = ordered || now.any { it.downBps + it.upBps > 0uL }
+                    }
+                    TorrentTab.PIECES -> details.pieces = io { torrents.torrentPieces(id)?.let(::pieceGrid) }
+                    TorrentTab.SHARING -> details.sharing = io { torrents.torrentSharing(id) }
+                }
+                details.loaded += tab
+                if (running) delay(if (tab == TorrentTab.TRACKERS) TRACKER_REFRESH_MS else REFRESH_MS)
+            } while (running)
+        }
+    }
+}
+
+/** [now] in the order already shown, newcomers last, so that rows don't move under the finger. */
+internal fun steadyOrder(shown: List<FfiPeer>, now: List<FfiPeer>): List<FfiPeer> {
+    val place = shown.withIndex().associate { (i, p) -> p.addr to i }
+    return now.sortedBy { place[it.addr] ?: Int.MAX_VALUE }
+}
 
 /** What [read] gives, read again every two seconds while the screen is visible. [again] reads it at once. */
 @Composable
@@ -108,18 +180,6 @@ private fun <T> refreshed(initial: T, vararg keys: Any?, read: suspend () -> T):
         }
     }
     return state
-}
-
-/** Keeps the open tab's figures coming from the core. */
-@Composable
-private fun Watched(controller: DownloadController, id: Long, tab: String) {
-    DisposableEffect(id, tab) {
-        val watching = controller.torrents.subscribeTorrent(id, tab)
-        onDispose {
-            watching.end()
-            watching.close()
-        }
-    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -154,7 +214,10 @@ fun TorrentActions(vm: MainViewModel, item: DownloadItem) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TorrentCard(vm: MainViewModel, item: DownloadItem) {
+    val torrents = vm.controller.torrents
     var tab by rememberSaveable { mutableStateOf(TorrentTab.FILES) }
+    val details = remember(item.id) { TorrentDetails() }
+    LoadDetails(torrents, item, tab, details)
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -163,11 +226,11 @@ fun TorrentCard(vm: MainViewModel, item: DownloadItem) {
                 }
             }
             when (tab) {
-                TorrentTab.FILES -> FilesTab(vm.controller, item)
-                TorrentTab.TRACKERS -> TrackersTab(vm.controller, item)
-                TorrentTab.PEERS -> PeersTab(vm.controller, item)
-                TorrentTab.PIECES -> PiecesTab(vm.controller, item)
-                TorrentTab.SHARING -> SharingTab(vm.controller, item)
+                TorrentTab.FILES -> FilesTab(torrents, item.id, details)
+                TorrentTab.TRACKERS -> TrackersTab(torrents, item.id, details)
+                TorrentTab.PEERS -> PeersTab(torrents, item.id, details)
+                TorrentTab.PIECES -> PiecesTab(details)
+                TorrentTab.SHARING -> SharingTab(details)
             }
         }
     }
@@ -185,22 +248,16 @@ private fun priorityLabel(priority: String) = when (priority) {
 }
 
 @Composable
-private fun FilesTab(controller: DownloadController, item: DownloadItem) {
-    val torrents = controller.torrents
+private fun FilesTab(torrents: CoreInterface, id: Long, details: TorrentDetails) {
     val scope = rememberCoroutineScope()
-    var changes by remember { mutableStateOf(0) }
     var search by remember { mutableStateOf("") }
-    Watched(controller, item.id, "FILES")
-    val files by refreshed(emptyList<FfiTorrentFileRow>(), item.id, item.status, changes) {
-        runCatching { torrents.torrentFiles(item.id) }.getOrDefault(emptyList())
-    }
-    val have by refreshed(emptyList<ULong>(), item.id) { torrents.torrentFileProgress(item.id) }
+    val files = details.files
     val shown = remember(files, search) { if (search.isBlank()) files else files.filter { it.path.contains(search.trim(), ignoreCase = true) } }
 
     fun choose(rows: List<FfiTorrentFileRow>, priority: String) {
         scope.launch(Dispatchers.IO) {
-            runCatching { torrents.setTorrentPriorities(item.id, rows.map { it.index }, priority) }
-            changes++
+            runCatching { torrents.setTorrentPriorities(id, rows.map { it.index }, priority) }
+            details.changes++
         }
     }
     if (files.isEmpty()) return Note(Res.string.torrent_no_file_list)
@@ -219,7 +276,7 @@ private fun FilesTab(controller: DownloadController, item: DownloadItem) {
                 Column(Modifier.fillMaxWidth().clickable { menu = true }.padding(vertical = 6.dp)) {
                     Text(file.path, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val size = file.size.toLong()
-                    val got = if (file.done) size else have.getOrNull(file.index.toInt())?.toLong()
+                    val got = if (file.done) size else details.have.getOrNull(file.index.toInt())?.toLong()
                     Text(
                         buildString {
                             append(Format.bytes(size))
@@ -244,12 +301,9 @@ private fun FilesTab(controller: DownloadController, item: DownloadItem) {
 }
 
 @Composable
-private fun TrackersTab(controller: DownloadController, item: DownloadItem) {
-    val torrents = controller.torrents
-    var changes by remember { mutableStateOf(0) }
+private fun TrackersTab(torrents: CoreInterface, id: Long, details: TorrentDetails) {
     var editing by remember { mutableStateOf(false) }
-    Watched(controller, item.id, "TRACKERS")
-    val trackers by refreshed(emptyList<FfiTracker>(), item.id, changes) { torrents.torrentTrackers(item.id) }
+    val trackers = details.trackers
     if (trackers.isEmpty()) Note(Res.string.torrent_no_trackers)
     trackers.forEach { t ->
         Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
@@ -277,16 +331,16 @@ private fun TrackersTab(controller: DownloadController, item: DownloadItem) {
     if (editing) LinesDialog(
         title = Res.string.torrent_edit_trackers,
         hint = Res.string.torrent_edit_trackers_hint,
-        read = { torrents.trackerText(item.id) },
+        read = { torrents.trackerText(id) },
         save = { text ->
             try {
-                torrents.setTrackers(item.id, text)
+                torrents.setTrackers(id, text)
                 null
             } catch (e: FfiTorrentCallException) {
                 Res.string.torrent_bad_trackers
             }
         },
-    ) { editing = false; changes++ }
+    ) { editing = false; details.changes++ }
 }
 
 /** Text with one entry per line; [save] gives what is wrong with it, or null once it is saved. */
@@ -318,12 +372,11 @@ private fun LinesDialog(title: StringResource, hint: StringResource, read: () ->
 }
 
 @Composable
-private fun PeersTab(controller: DownloadController, item: DownloadItem) {
-    val torrents = controller.torrents
+private fun PeersTab(torrents: CoreInterface, id: Long, details: TorrentDetails) {
     val platform = LocalPlatformUi.current
     val scope = rememberCoroutineScope()
     var adding by remember { mutableStateOf(false) }
-    val peers by refreshed(emptyList<FfiPeer>(), item.id) { torrents.torrentPeers(item.id).sortedByDescending { it.downBps + it.upBps } }
+    val peers = details.peers
     if (peers.isEmpty()) Note(Res.string.torrent_no_peers)
     LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
         items(peers, key = { it.addr }) { peer ->
@@ -344,7 +397,13 @@ private fun PeersTab(controller: DownloadController, item: DownloadItem) {
                     )
                     DropdownMenuItem(
                         text = { Text(stringResource(Res.string.torrent_ban_peer)) },
-                        onClick = { scope.launch(Dispatchers.IO) { torrents.banTorrentPeers(listOf(peer.addr)) }; menu = false },
+                        onClick = {
+                            scope.launch(Dispatchers.IO) {
+                                torrents.banTorrentPeers(listOf(peer.addr))
+                                details.changes++
+                            }
+                            menu = false
+                        },
                     )
                 }
             }
@@ -356,14 +415,14 @@ private fun PeersTab(controller: DownloadController, item: DownloadItem) {
         hint = Res.string.torrent_add_peers_hint,
         read = { "" },
         save = { text ->
-            val report = runCatching { torrents.addTorrentPeers(item.id, text.lines()) }.getOrNull()
+            val report = runCatching { torrents.addTorrentPeers(id, text.lines()) }.getOrNull()
             if (report != null && report.bad.isEmpty() && report.refused.isEmpty()) null else Res.string.torrent_bad_peers
         },
-    ) { adding = false }
+    ) { adding = false; details.changes++ }
 }
 
 private const val PIECE_COLUMNS = 40
-private const val PIECE_ROWS = 10
+private const val PIECE_ROWS = 25
 
 /** How full each of the grid's cells is, 0 to 1; a cell stands for one or more pieces. */
 internal fun pieceCells(have: ByteArray, total: Int, cells: Int): List<Float> {
@@ -376,15 +435,16 @@ internal fun pieceCells(have: ByteArray, total: Int, cells: Int): List<Float> {
     }
 }
 
-@Composable
-private fun PiecesTab(controller: DownloadController, item: DownloadItem) {
-    Watched(controller, item.id, "PIECES")
-    val pieces by refreshed<FfiPieces?>(null, item.id) { controller.torrents.torrentPieces(item.id) }
-    val map = pieces ?: return Note(Res.string.torrent_no_pieces)
+private fun pieceGrid(map: FfiPieces): PieceGrid {
     val total = map.total.toInt()
-    val cells = remember(map) { pieceCells(map.have, total, PIECE_COLUMNS * PIECE_ROWS) }
-    val done = remember(map) { map.have.sumOf { (it.toInt() and 0xff).countOneBits() } }
-    Text(stringResource(Res.string.torrent_pieces_line, done, total), style = MaterialTheme.typography.bodyMedium)
+    return PieceGrid(map.have.sumOf { (it.toInt() and 0xff).countOneBits() }, total, pieceCells(map.have, total, PIECE_COLUMNS * PIECE_ROWS))
+}
+
+@Composable
+private fun PiecesTab(details: TorrentDetails) {
+    val grid = details.pieces ?: return Note(Res.string.torrent_no_pieces)
+    val cells = grid.cells
+    Text(stringResource(Res.string.torrent_pieces_line, grid.done, grid.total), style = MaterialTheme.typography.bodyMedium)
     val full = MaterialTheme.colorScheme.primary
     val empty = MaterialTheme.colorScheme.surfaceContainerHighest
     val rows = (cells.size + PIECE_COLUMNS - 1) / PIECE_COLUMNS
@@ -410,9 +470,8 @@ private fun stopLabel(stop: String) = when (stop) {
 private fun ratioText(percent: UInt) = "${percent / 100u}.${(percent % 100u).toString().padStart(2, '0')}"
 
 @Composable
-private fun SharingTab(controller: DownloadController, item: DownloadItem) {
-    val sharing by refreshed<FfiSharing?>(null, item.id, item.status) { controller.torrents.torrentSharing(item.id) }
-    val s = sharing ?: return
+private fun SharingTab(details: TorrentDetails) {
+    val s = details.sharing ?: return
     @Composable
     fun line(label: StringResource, value: String) = Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
