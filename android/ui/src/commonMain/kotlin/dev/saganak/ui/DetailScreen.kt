@@ -89,8 +89,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.CheckCircle
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -107,7 +105,6 @@ import androidx.compose.animation.animateContentSize
 import dev.saganak.core.RefreshResult
 import dev.saganak.core.ThreadState
 import dev.saganak.core.StreamConnection
-import dev.saganak.core.ffi.FfiTorrentLive
 import dev.saganak.core.FileSource
 import dev.saganak.core.ThreadStats
 import dev.saganak.data.DownloadItem
@@ -131,7 +128,6 @@ fun DetailScreen(
 ) {
     val all by vm.all.collectAsStateWithLifecycle()
     val liveMap by vm.live.collectAsStateWithLifecycle()
-    val torrentLive by remember(id) { vm.torrentLive.map { it[id] }.distinctUntilChanged() }.collectAsStateWithLifecycle(null)
     val item = all.firstOrNull { it.id == id }
     val platform = LocalPlatformUi.current
     var confirmDelete by remember { mutableStateOf(false) }
@@ -145,6 +141,11 @@ fun DetailScreen(
     val missing = item != null && item.status == DownloadStatus.COMPLETED && item.id in missingIds
     val pickFile = platform.rememberFilePicker { ref, saf -> vm.relocate(id, ref, saf) }
     LaunchedEffect(id) { vm.checkMissing() }
+
+    if (item?.isTorrent == true) {
+        TorrentDetailScreen(vm, item, missing, pickFile, onOpenLog, onBack)
+        return
+    }
 
     Scaffold(
         topBar = {
@@ -223,8 +224,7 @@ fun DetailScreen(
                         )
                     }
                     Spacer(Modifier.height(12.dp))
-                    if (item.isTorrent) TorrentProgress(item, torrentLive, downloaded, total)
-                    else SegmentMap(live?.segments ?: item.segmentStates, total, Modifier.fillMaxWidth().height(14.dp), done = item.status == DownloadStatus.COMPLETED)
+                    SegmentMap(live?.segments ?: item.segmentStates, total, Modifier.fillMaxWidth().height(14.dp), done = item.status == DownloadStatus.COMPLETED)
                     if (live != null) {
                         Spacer(Modifier.height(12.dp))
                         Row {
@@ -251,7 +251,7 @@ fun DetailScreen(
                         Icon(Icons.Default.Stop, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.live_stop))
                     }
                     item.status.canPause -> Button(onClick = { vm.pause(listOf(item.id)) }) {
-                        Icon(Icons.Default.Pause, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(if (item.status.isSeeding) Res.string.torrent_stop_sharing else Res.string.action_pause))
+                        Icon(Icons.Default.Pause, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_pause))
                     }
                     else -> Button(onClick = { vm.resume(listOf(item.id)) }) {
                         Icon(Icons.Default.PlayArrow, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_resume))
@@ -267,16 +267,15 @@ fun DetailScreen(
                         Icon(Icons.Outlined.Dns, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.stream_sources))
                     }
                 }
-                if (!missing && !item.isTorrent) FilledTonalButton(onClick = { confirmRestart = true }) {
+                if (!missing) FilledTonalButton(onClick = { confirmRestart = true }) {
                     Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_restart))
                 }
-                if (item.status == DownloadStatus.FAILED && !item.isTorrent) {
+                if (item.status == DownloadStatus.FAILED) {
                     FilledTonalButton(onClick = { diagnosing = true }) {
                         Icon(Icons.Default.Search, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.diag_check))
                     }
                 }
-                if (item.isTorrent) Unit
-                else if (item.status != DownloadStatus.COMPLETED) {
+                if (item.status != DownloadStatus.COMPLETED) {
                     FilledTonalButton(onClick = { refresh = true }) {
                         Icon(Icons.Default.Link, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(Res.string.action_refresh_link))
                     }
@@ -293,10 +292,7 @@ fun DetailScreen(
                 }
             }
 
-            if (item.isTorrent) {
-                TorrentActions(vm, item)
-                TorrentCard(vm, item)
-            } else if (item.status != DownloadStatus.COMPLETED) {
+            if (item.status != DownloadStatus.COMPLETED) {
                 val threads = live?.threads?.takeIf { it.isNotEmpty() }
                     ?: item.segmentStates.sortedBy { it.start }.map {
                         ThreadStats(it, 0, if (it.done) ThreadState.DONE else ThreadState.IDLE)
@@ -324,12 +320,7 @@ fun DetailScreen(
                     if (item.mirrors.isNotEmpty()) InfoRow(stringResource(Res.string.info_mirrors), item.mirrors.joinToString("\n"), mono = true)
                     InfoRow(stringResource(Res.string.info_size), if (item.totalBytes >= 0) "${Format.bytes(item.totalBytes)} (${item.totalBytes} B)" else stringResource(Res.string.size_unknown))
                     InfoRow(stringResource(Res.string.info_type), item.mimeType ?: "—")
-                    item.torrent?.hash?.let { InfoRow(stringResource(Res.string.torrent_hash), it, mono = true, onLongClick = { platform.copy(it) }) }
-                    item.torrent?.takeIf { it.pieces > 0u }?.let {
-                        InfoRow(stringResource(Res.string.torrent_tab_pieces), "${it.pieces} × ${Format.bytes(it.pieceLength.toLong())}")
-                        if (it.private) InfoRow(stringResource(Res.string.torrent_private), stringResource(Res.string.torrent_private_yes))
-                    }
-                    if (!item.isTorrent) InfoRow(
+                    InfoRow(
                         stringResource(Res.string.info_resume), stringResource(
                             when (item.resumeSupport) {
                                 ResumeSupport.SUPPORTED -> Res.string.resume_supported
@@ -338,14 +329,14 @@ fun DetailScreen(
                             }
                         )
                     )
-                    if (item.probed && !item.isTorrent) {
+                    if (item.probed) {
                         InfoRow(
                             stringResource(Res.string.info_multi),
                             item.singleReason()?.let { stringResource(Res.string.single_title) + ". " + singleReasonText(it) }
                                 ?: stringResource(Res.string.multi_supported),
                         )
                     }
-                    if (!item.isTorrent) InfoRow(stringResource(Res.string.info_connections), pluralStringResource(Res.plurals.connections, item.connections, item.connections))
+                    InfoRow(stringResource(Res.string.info_connections), pluralStringResource(Res.plurals.connections, item.connections, item.connections))
                     InfoRow(stringResource(Res.string.info_speed_limit), if (item.speedLimit > 0) speedText(item.speedLimit) else stringResource(Res.string.unlimited))
                     InfoRow(stringResource(Res.string.info_location), platform.describeLocation(item.storageKind, item.dirRef) + (item.subDir?.let { "/$it" } ?: ""))
                     item.etag?.let { InfoRow("ETag", it, mono = true) }
@@ -531,33 +522,6 @@ private fun mediaClock(seconds: Long): String {
     val m = seconds % 3600 / 60
     val s = seconds % 60
     return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
-}
-
-@Composable
-private fun TorrentProgress(item: DownloadItem, live: FfiTorrentLive?, downloaded: Long, total: Long) {
-    val done = if (total > 0) (downloaded.toFloat() / total).coerceIn(0f, 1f) else 0f
-    val checking = live?.checking ?: -1
-    LinearProgressIndicator(
-        progress = { if (checking >= 0) checking / 1000f else done },
-        modifier = Modifier.fillMaxWidth().height(8.dp),
-        drawStopIndicator = {},
-    )
-    if (live == null) return
-    Spacer(Modifier.height(12.dp))
-    if (checking >= 0) {
-        Text(stringResource(Res.string.torrent_checking, checking / 10), style = MaterialTheme.typography.titleSmall)
-        return
-    }
-    Row {
-        if (!item.status.isSeeding) {
-            val left = (total - downloaded).coerceAtLeast(0)
-            val speed = live.down.toLong()
-            Stat(stringResource(Res.string.detail_speed), speedText(speed), Modifier.weight(1f))
-            Stat(stringResource(Res.string.detail_eta), if (speed > 0 && left > 0) durationText(left / speed) else "—", Modifier.weight(1f))
-        }
-        Stat(stringResource(Res.string.detail_upload_speed), speedText(live.up.toLong()), Modifier.weight(1f))
-        Stat(stringResource(Res.string.torrent_tab_peers), live.peers.toString(), Modifier.weight(1f))
-    }
 }
 
 @Composable

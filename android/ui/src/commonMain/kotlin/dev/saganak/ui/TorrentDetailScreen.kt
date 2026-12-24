@@ -7,35 +7,29 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.Dns
-import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.Speed
-import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -58,9 +52,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -76,7 +70,6 @@ import dev.saganak.core.ffi.FfiTorrentCallException
 import dev.saganak.core.ffi.FfiTorrentFileRow
 import dev.saganak.core.ffi.FfiTracker
 import dev.saganak.data.DownloadItem
-import dev.saganak.data.DownloadStatus
 import dev.saganak.engine.Format
 import dev.saganak.resources.*
 import dev.saganak.resources.Res
@@ -89,11 +82,13 @@ import org.jetbrains.compose.resources.stringResource
 
 /** [watch]: the figures the core has to be asked to keep coming while the tab is open. */
 internal enum class TorrentTab(val title: StringResource, val watch: String?) {
+    STATUS(Res.string.torrent_tab_status, "PIECES"),
     FILES(Res.string.torrent_tab_files, "FILES"),
     TRACKERS(Res.string.torrent_tab_trackers, "TRACKERS"),
     PEERS(Res.string.torrent_tab_peers, null),
     PIECES(Res.string.torrent_tab_pieces, "PIECES"),
     SHARING(Res.string.torrent_tab_sharing, null),
+    INFO(Res.string.torrent_tab_info, null),
 }
 
 private const val REFRESH_MS = 2_000L
@@ -136,6 +131,8 @@ internal fun LoadDetails(torrents: CoreInterface, item: DownloadItem, tab: Torre
             if (tab == TorrentTab.FILES) {
                 details.files = io { runCatching { torrents.torrentFiles(id) }.getOrDefault(emptyList()) }
             }
+            if (tab == TorrentTab.STATUS) details.sharing = io { torrents.torrentSharing(id) }
+            val again = running && tab != TorrentTab.STATUS && tab != TorrentTab.INFO
             var ordered = false
             do {
                 when (tab) {
@@ -152,10 +149,11 @@ internal fun LoadDetails(torrents: CoreInterface, item: DownloadItem, tab: Torre
                     }
                     TorrentTab.PIECES -> details.pieces = io { torrents.torrentPieces(id)?.let(::pieceGrid) }
                     TorrentTab.SHARING -> details.sharing = io { torrents.torrentSharing(id) }
+                    TorrentTab.STATUS, TorrentTab.INFO -> Unit
                 }
                 details.loaded += tab
-                if (running) delay(if (tab == TorrentTab.TRACKERS) TRACKER_REFRESH_MS else REFRESH_MS)
-            } while (running)
+                if (again) delay(if (tab == TorrentTab.TRACKERS) TRACKER_REFRESH_MS else REFRESH_MS)
+            } while (again)
         }
     }
 }
@@ -182,63 +180,17 @@ private fun <T> refreshed(initial: T, vararg keys: Any?, read: suspend () -> T):
     return state
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun TorrentActions(vm: MainViewModel, item: DownloadItem) {
-    val platform = LocalPlatformUi.current
-    val torrents = vm.controller.torrents
-    var limits by remember { mutableStateOf(false) }
-    var sharing by remember { mutableStateOf(false) }
-
-    @Composable
-    fun action(text: StringResource, icon: ImageVector, run: () -> Unit) = FilledTonalButton(onClick = run) {
-        Icon(icon, null, Modifier.size(18.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(stringResource(text))
-    }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (item.status != DownloadStatus.SEEDING) {
-            action(Res.string.torrent_force_start, Icons.Default.PlayArrow) { torrents.forceTorrents(listOf(item.id)) }
-        }
-        action(Res.string.torrent_recheck, Icons.Outlined.VerifiedUser) { torrents.recheckTorrents(listOf(item.id)) }
-        action(Res.string.torrent_reannounce, Icons.Default.Refresh) { torrents.reannounceTorrents(listOf(item.id)) }
-        action(Res.string.torrent_share_limits, Icons.Default.Share) { sharing = true }
-        action(Res.string.torrent_limits, Icons.Outlined.Speed) { limits = true }
-        action(Res.string.torrent_copy_magnet, Icons.Outlined.Link) { torrents.torrentMagnet(item.id, false)?.let(platform::copy) }
-    }
-    if (limits) TorrentLimitsDialog(vm, item) { limits = false }
-    if (sharing) ShareLimitsDialog(vm, listOf(item.id)) { sharing = false }
-}
-
-/** A torrent's files, trackers, peers, pieces and sharing; only the open tab is read. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun TorrentCard(vm: MainViewModel, item: DownloadItem) {
-    val torrents = vm.controller.torrents
-    var tab by rememberSaveable { mutableStateOf(TorrentTab.FILES) }
-    val details = remember(item.id) { TorrentDetails() }
-    LoadDetails(torrents, item, tab, details)
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TorrentTab.entries.forEach { t ->
-                    FilterChip(tab == t, { tab = t }, { Text(stringResource(t.title), maxLines = 1) })
-                }
-            }
-            when (tab) {
-                TorrentTab.FILES -> FilesTab(torrents, item.id, details)
-                TorrentTab.TRACKERS -> TrackersTab(torrents, item.id, details)
-                TorrentTab.PEERS -> PeersTab(torrents, item.id, details)
-                TorrentTab.PIECES -> PiecesTab(details)
-                TorrentTab.SHARING -> SharingTab(details)
-            }
-        }
-    }
-}
+/** The space around a page's content: on wide screens it stays in the middle. */
+internal fun pagePadding(side: Dp) = PaddingValues(start = side, end = side, top = 8.dp, bottom = 24.dp)
 
 @Composable
-private fun Note(text: StringResource) =
-    Text(stringResource(text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Note(text: StringResource) = Text(
+    stringResource(text), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+)
+
+@Composable
+private fun Loading() = Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
 
 private fun priorityLabel(priority: String) = when (priority) {
     "SKIP" -> Res.string.torrent_priority_skip
@@ -248,9 +200,10 @@ private fun priorityLabel(priority: String) = when (priority) {
 }
 
 @Composable
-private fun FilesTab(torrents: CoreInterface, id: Long, details: TorrentDetails) {
+internal fun FilesPage(torrents: CoreInterface, id: Long, details: TorrentDetails, side: Dp) {
     val scope = rememberCoroutineScope()
-    var search by remember { mutableStateOf("") }
+    var search by rememberSaveable { mutableStateOf("") }
+    if (TorrentTab.FILES !in details.loaded) return Loading()
     val files = details.files
     val shown = remember(files, search) { if (search.isBlank()) files else files.filter { it.path.contains(search.trim(), ignoreCase = true) } }
 
@@ -260,74 +213,71 @@ private fun FilesTab(torrents: CoreInterface, id: Long, details: TorrentDetails)
             details.changes++
         }
     }
-    if (files.isEmpty()) return Note(Res.string.torrent_no_file_list)
-    if (files.size > 10) OutlinedTextField(
-        search, { search = it }, label = { Text(stringResource(Res.string.torrent_search_files)) },
-        singleLine = true, modifier = Modifier.fillMaxWidth(),
-    )
-    if (files.size > 1) Row {
-        TextButton(onClick = { choose(shown.filter { it.priority == "SKIP" }, "NORMAL") }) { Text(stringResource(Res.string.torrent_all)) }
-        TextButton(onClick = { choose(shown.filter { it.priority != "SKIP" }, "SKIP") }) { Text(stringResource(Res.string.torrent_none)) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding(side)) {
+        if (files.isEmpty()) item { Note(Res.string.torrent_no_file_list) }
+        if (files.size > 10) item {
+            OutlinedTextField(
+                search, { search = it }, label = { Text(stringResource(Res.string.torrent_search_files)) },
+                singleLine = true, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            )
+        }
+        if (files.size > 1) item {
+            Row(Modifier.padding(horizontal = 4.dp)) {
+                TextButton(onClick = { choose(shown.filter { it.priority == "SKIP" }, "NORMAL") }) { Text(stringResource(Res.string.torrent_all)) }
+                TextButton(onClick = { choose(shown.filter { it.priority != "SKIP" }, "SKIP") }) { Text(stringResource(Res.string.torrent_none)) }
+            }
+        }
+        items(shown, key = { it.index.toInt() }) { file -> FileRow(file, details) { choose(listOf(file), it) } }
     }
-    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
-        items(shown, key = { it.index.toInt() }) { file ->
-            var menu by remember { mutableStateOf(false) }
-            Box {
-                Column(Modifier.fillMaxWidth().clickable { menu = true }.padding(vertical = 6.dp)) {
-                    Text(file.path, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    val size = file.size.toLong()
-                    val got = if (file.done) size else details.have.getOrNull(file.index.toInt())?.toLong()
-                    Text(
-                        buildString {
-                            append(Format.bytes(size))
-                            if (got != null && size > 0) append(" · ").append(got * 100 / size).append('%')
-                            append(" · ").append(stringResource(priorityLabel(file.priority)))
-                        },
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                    listOf("MAXIMUM", "HIGH", "NORMAL", "SKIP").forEach { p ->
-                        DropdownMenuItem(
-                            text = { Text(stringResource(priorityLabel(p))) },
-                            leadingIcon = { if (file.priority == p) Icon(Icons.Default.Check, null) },
-                            onClick = { choose(listOf(file), p); menu = false },
-                        )
-                    }
-                }
+}
+
+@Composable
+private fun FileRow(file: FfiTorrentFileRow, details: TorrentDetails, onPriority: (String) -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    val size = file.size.toLong()
+    val have = details.have.getOrNull(file.index.toInt())?.toLong()
+    val got = if (file.done || have != null && have >= size) size else have
+    Box {
+        Column(Modifier.fillMaxWidth().clickable { menu = true }.padding(horizontal = 16.dp, vertical = 6.dp)) {
+            Text(file.path, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                buildString {
+                    append(Format.bytes(size))
+                    if (got != null && size > 0) append(" · ").append(got * 100 / size).append('%')
+                    append(" · ").append(stringResource(priorityLabel(file.priority)))
+                },
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        DropdownMenu(menu, onDismissRequest = { menu = false }) {
+            listOf("MAXIMUM", "HIGH", "NORMAL", "SKIP").forEach { p ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(priorityLabel(p))) },
+                    leadingIcon = { if (file.priority == p) Icon(Icons.Default.Check, null) },
+                    onClick = { onPriority(p); menu = false },
+                )
             }
         }
     }
 }
 
+/** [asks]: whether the torrent runs, so that its trackers can be asked. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TrackersTab(torrents: CoreInterface, id: Long, details: TorrentDetails) {
-    var editing by remember { mutableStateOf(false) }
+internal fun TrackersPage(torrents: CoreInterface, id: Long, asks: Boolean, details: TorrentDetails, side: Dp) {
+    var editing by rememberSaveable { mutableStateOf(false) }
+    if (TorrentTab.TRACKERS !in details.loaded) return Loading()
     val trackers = details.trackers
-    if (trackers.isEmpty()) Note(Res.string.torrent_no_trackers)
-    trackers.forEach { t ->
-        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-            Text(t.url, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val state = stringResource(
-                when (t.state) {
-                    "WORKING" -> Res.string.torrent_tracker_working
-                    "FAILED" -> Res.string.torrent_tracker_failed
-                    "UDP" -> Res.string.torrent_tracker_udp
-                    "DROPPED" -> Res.string.torrent_tracker_dropped
-                    else -> Res.string.torrent_tracker_waiting
-                }
-            )
-            val counts = if (t.seeds >= 0 || t.leechers >= 0) {
-                stringResource(Res.string.torrent_tracker_counts, t.seeds.coerceAtLeast(0).toInt(), t.leechers.coerceAtLeast(0).toInt())
-            } else null
-            Text(
-                listOfNotNull(state, t.detail, counts).joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall,
-                color = if (t.state == "FAILED") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding(side)) {
+        item {
+            FlowRow(Modifier.padding(horizontal = 4.dp)) {
+                TextButton(onClick = { editing = true }) { Text(stringResource(Res.string.torrent_edit_trackers)) }
+                if (asks) TextButton(onClick = { torrents.reannounceTorrents(listOf(id)) }) { Text(stringResource(Res.string.torrent_reannounce)) }
+            }
         }
+        if (trackers.isEmpty()) item { Note(Res.string.torrent_no_trackers) }
+        itemsIndexed(trackers) { _, t -> TrackerRow(t) }
     }
-    TextButton(onClick = { editing = true }) { Text(stringResource(Res.string.torrent_edit_trackers)) }
     if (editing) LinesDialog(
         title = Res.string.torrent_edit_trackers,
         hint = Res.string.torrent_edit_trackers_hint,
@@ -341,6 +291,30 @@ private fun TrackersTab(torrents: CoreInterface, id: Long, details: TorrentDetai
             }
         },
     ) { editing = false; details.changes++ }
+}
+
+@Composable
+private fun TrackerRow(t: FfiTracker) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Text(t.url, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        val state = stringResource(
+            when (t.state) {
+                "WORKING" -> Res.string.torrent_tracker_working
+                "FAILED" -> Res.string.torrent_tracker_failed
+                "UDP" -> Res.string.torrent_tracker_udp
+                "DROPPED" -> Res.string.torrent_tracker_dropped
+                else -> Res.string.torrent_tracker_waiting
+            }
+        )
+        val counts = if (t.seeds >= 0 || t.leechers >= 0) {
+            stringResource(Res.string.torrent_tracker_counts, t.seeds.coerceAtLeast(0).toInt(), t.leechers.coerceAtLeast(0).toInt())
+        } else null
+        Text(
+            listOfNotNull(state, t.detail, counts).joinToString(" · "),
+            style = MaterialTheme.typography.bodySmall,
+            color = if (t.state == "FAILED") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
 
 /** Text with one entry per line; [save] gives what is wrong with it, or null once it is saved. */
@@ -372,44 +346,25 @@ private fun LinesDialog(title: StringResource, hint: StringResource, read: () ->
 }
 
 @Composable
-private fun PeersTab(torrents: CoreInterface, id: Long, details: TorrentDetails) {
-    val platform = LocalPlatformUi.current
+internal fun PeersPage(torrents: CoreInterface, id: Long, details: TorrentDetails, side: Dp) {
     val scope = rememberCoroutineScope()
-    var adding by remember { mutableStateOf(false) }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    if (TorrentTab.PEERS !in details.loaded) return Loading()
     val peers = details.peers
-    if (peers.isEmpty()) Note(Res.string.torrent_no_peers)
-    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding(side)) {
+        item {
+            TextButton(onClick = { adding = true }, Modifier.padding(horizontal = 4.dp)) { Text(stringResource(Res.string.torrent_add_peers)) }
+        }
+        if (peers.isEmpty()) item { Note(Res.string.torrent_no_peers) }
         items(peers, key = { it.addr }) { peer ->
-            var menu by remember { mutableStateOf(false) }
-            Box {
-                Column(Modifier.fillMaxWidth().clickable { menu = true }.padding(vertical = 6.dp)) {
-                    Text(listOfNotNull(peer.addr, peer.client).joinToString(" · "), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        "↓ ${speedText(peer.downBps.toLong())} · ↑ ${speedText(peer.upBps.toLong())} · " +
-                            "${Format.bytes(peer.downloaded.toLong())} / ${Format.bytes(peer.uploaded.toLong())}",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(Res.string.torrent_copy_address)) },
-                        onClick = { platform.copy(peer.addr); menu = false },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(Res.string.torrent_ban_peer)) },
-                        onClick = {
-                            scope.launch(Dispatchers.IO) {
-                                torrents.banTorrentPeers(listOf(peer.addr))
-                                details.changes++
-                            }
-                            menu = false
-                        },
-                    )
+            PeerRow(peer) {
+                scope.launch(Dispatchers.IO) {
+                    torrents.banTorrentPeers(listOf(peer.addr))
+                    details.changes++
                 }
             }
         }
     }
-    TextButton(onClick = { adding = true }) { Text(stringResource(Res.string.torrent_add_peers)) }
     if (adding) LinesDialog(
         title = Res.string.torrent_add_peers,
         hint = Res.string.torrent_add_peers_hint,
@@ -419,6 +374,32 @@ private fun PeersTab(torrents: CoreInterface, id: Long, details: TorrentDetails)
             if (report != null && report.bad.isEmpty() && report.refused.isEmpty()) null else Res.string.torrent_bad_peers
         },
     ) { adding = false; details.changes++ }
+}
+
+@Composable
+private fun PeerRow(peer: FfiPeer, onBan: () -> Unit) {
+    val platform = LocalPlatformUi.current
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        Column(Modifier.fillMaxWidth().clickable { menu = true }.padding(horizontal = 16.dp, vertical = 6.dp)) {
+            Text(listOfNotNull(peer.addr, peer.client).joinToString(" · "), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                "↓ ${speedText(peer.downBps.toLong())} · ↑ ${speedText(peer.upBps.toLong())} · " +
+                    "${Format.bytes(peer.downloaded.toLong())} / ${Format.bytes(peer.uploaded.toLong())}",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        DropdownMenu(menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.torrent_copy_address)) },
+                onClick = { platform.copy(peer.addr); menu = false },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.torrent_ban_peer)) },
+                onClick = { onBan(); menu = false },
+            )
+        }
+    }
 }
 
 private const val PIECE_COLUMNS = 40
@@ -441,14 +422,25 @@ private fun pieceGrid(map: FfiPieces): PieceGrid {
 }
 
 @Composable
-private fun PiecesTab(details: TorrentDetails) {
-    val grid = details.pieces ?: return Note(Res.string.torrent_no_pieces)
+internal fun PiecesPage(details: TorrentDetails, side: Dp) {
+    if (TorrentTab.PIECES !in details.loaded) return Loading()
+    val grid = details.pieces
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pagePadding(side))) {
+        if (grid == null) Note(Res.string.torrent_no_pieces) else PieceMap(grid)
+    }
+}
+
+@Composable
+private fun PieceMap(grid: PieceGrid) {
     val cells = grid.cells
-    Text(stringResource(Res.string.torrent_pieces_line, grid.done, grid.total), style = MaterialTheme.typography.bodyMedium)
+    Text(
+        stringResource(Res.string.torrent_pieces_line, grid.done, grid.total), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        style = MaterialTheme.typography.bodyMedium,
+    )
     val full = MaterialTheme.colorScheme.primary
     val empty = MaterialTheme.colorScheme.surfaceContainerHighest
     val rows = (cells.size + PIECE_COLUMNS - 1) / PIECE_COLUMNS
-    Canvas(Modifier.fillMaxWidth().height(10.dp * rows)) {
+    Canvas(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(10.dp * rows)) {
         val w = size.width / PIECE_COLUMNS
         val h = size.height / rows
         cells.forEachIndexed { i, part ->
@@ -467,21 +459,34 @@ private fun stopLabel(stop: String) = when (stop) {
     else -> Res.string.torrent_stop_user
 }
 
-private fun ratioText(percent: UInt) = "${percent / 100u}.${(percent % 100u).toString().padStart(2, '0')}"
+internal fun ratioText(percent: UInt) = "${percent / 100u}.${(percent % 100u).toString().padStart(2, '0')}"
+
+private fun shareLabel(choice: String) = when (choice) {
+    "UNLIMITED" -> Res.string.torrent_share_unlimited
+    "OWN" -> Res.string.torrent_share_own
+    else -> Res.string.torrent_share_global
+}
 
 @Composable
-private fun SharingTab(details: TorrentDetails) {
+internal fun SharingPage(details: TorrentDetails, side: Dp, onLimits: () -> Unit) {
+    if (TorrentTab.SHARING !in details.loaded) return Loading()
     val s = details.sharing ?: return
     @Composable
-    fun line(label: StringResource, value: String) = Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+    fun line(label: StringResource, value: String) = Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.bodyMedium)
     }
-    line(Res.string.torrent_uploaded, Format.bytes(s.uploaded.toLong()))
-    line(Res.string.torrent_ratio_label, ratioText(s.ratioPercent))
-    line(Res.string.torrent_shared_for, durationText(s.seedingMs.toLong() / 1000))
-    if (s.timeLeftMs >= 0) line(Res.string.torrent_share_left, durationText(s.timeLeftMs / 1000))
-    s.stopped?.let { Text(stringResource(stopLabel(it)), style = MaterialTheme.typography.bodyMedium) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pagePadding(side))) {
+        line(Res.string.torrent_uploaded, Format.bytes(s.uploaded.toLong()))
+        line(Res.string.torrent_ratio_label, ratioText(s.ratioPercent))
+        line(Res.string.torrent_shared_for, durationText(s.seedingMs.toLong() / 1000))
+        if (s.timeLeftMs >= 0) line(Res.string.torrent_share_left, durationText(s.timeLeftMs / 1000))
+        line(Res.string.torrent_share_limits, stringResource(shareLabel(s.choice)))
+        s.stopped?.let { Text(stringResource(stopLabel(it)), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium) }
+        FilledTonalButton(onClick = onLimits, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Text(stringResource(Res.string.torrent_share_limits))
+        }
+    }
 }
 
 @Composable
@@ -492,7 +497,7 @@ private fun NumberField(value: String, label: StringResource, onChange: (String)
 )
 
 @Composable
-private fun TorrentLimitsDialog(vm: MainViewModel, item: DownloadItem, onDone: () -> Unit) {
+internal fun TorrentLimitsDialog(vm: MainViewModel, item: DownloadItem, onDone: () -> Unit) {
     val torrents = vm.controller.torrents
     var down by remember { mutableStateOf((item.speedLimit / 1024).toString()) }
     var up by remember { mutableStateOf("0") }
