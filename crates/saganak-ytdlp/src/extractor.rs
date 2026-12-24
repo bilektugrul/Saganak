@@ -48,7 +48,20 @@ const REFUSED: &[&str] = &[
     "--write-info-json",
     "--download-archive",
     "--alias",
+    "--netrc-cmd",
 ];
+
+/// Allowed options that are also the beginning of a refused one.
+const NOT_REFUSED: &[&str] = &["--cookies", "--netrc", "--print"];
+
+/// yt-dlp also takes long options cut short (`--exe`) and values written right after short ones (`-Pfolder`).
+fn is_refused(name: &str) -> bool {
+    if name.starts_with("--") {
+        name.len() > 2 && !NOT_REFUSED.contains(&name) && REFUSED.iter().any(|r| r.starts_with(name))
+    } else {
+        REFUSED.iter().any(|r| !r.starts_with("--") && name.starts_with(r))
+    }
+}
 
 /// Splits the user's extra options into words, refusing the ones in [`REFUSED`]; the refused lines are returned
 /// as errors with the option that caused them.
@@ -61,10 +74,7 @@ pub fn extra_args(text: &str) -> Result<Vec<String>, Vec<String>> {
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
     {
         let line_words = split_words(line);
-        match line_words.iter().find(|w| {
-            let name = w.split('=').next().unwrap_or(w);
-            REFUSED.contains(&name) || (name.starts_with("-o") && name.len() > 2 && !name.starts_with("--"))
-        }) {
+        match line_words.iter().find(|w| is_refused(w.split('=').next().unwrap_or(w))) {
             Some(bad) => refused.push(bad.split('=').next().unwrap_or(bad).to_owned()),
             None => words.extend(line_words),
         }
@@ -606,6 +616,16 @@ mod tests {
                 "-otemplate".into()
             ])
         );
+        assert_eq!(
+            extra_args("--netrc-cmd x\n--exe rm\n-Pout\n--cookies-from b"),
+            Err(vec![
+                "--netrc-cmd".into(),
+                "--exe".into(),
+                "-Pout".into(),
+                "--cookies-from".into()
+            ])
+        );
+        assert!(extra_args("--cookies c.txt\n--netrc\n--print title\n-4").is_ok());
     }
 
     #[test]
