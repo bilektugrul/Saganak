@@ -13,6 +13,7 @@ import dev.saganak.core.AlarmScheduler
 import dev.saganak.core.AndroidNetworkMonitor
 import dev.saganak.core.AndroidPlatform
 import dev.saganak.core.AndroidHost
+import dev.saganak.core.PythonFiles
 import dev.saganak.core.ffi.CoreConfig
 import dev.saganak.data.Prefs
 import dev.saganak.data.SharedPrefsStore
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import dev.saganak.storage.StorageManager
+import java.io.File
 
 class SaganakApp : Application() {
 
@@ -56,6 +58,7 @@ class SaganakApp : Application() {
 
 
     val platform by lazy { AndroidPlatform(this) }
+    val python by lazy { PythonFiles(this) }
     val prefs by lazy { Prefs(SharedPrefsStore(getSharedPreferences("settings", MODE_PRIVATE)), controller) }
     val storage by lazy { StorageManager(this) }
     val network by lazy { AndroidNetworkMonitor(this) }
@@ -63,6 +66,8 @@ class SaganakApp : Application() {
     val notifier by lazy { Notifier(this, storage, prefs) }
     val logger by lazy { Logger(platform, controller) }
     val controller: DownloadController by lazy {
+        // Where yt-dlp was kept before 0.8.0, and what page reads ended by the system left behind.
+        for (old in listOf("helpers", "ytdlp")) File(cacheDir, old).deleteRecursively()
         DownloadController.start(
             CoreConfig(
                 dataDir = filesDir.path,
@@ -71,10 +76,12 @@ class SaganakApp : Application() {
                 hiddenDownloadDir = storage.defaultDir(true).path,
                 vaultDir = storage.vaultDir().path,
                 ffmpeg = platform.ffmpeg?.path,
+                helpersDir = File(noBackupFilesDir, "helpers").path,
+                hasPython = python.available,
                 legacyStats = getDatabasePath("stats.db").takeIf { it.isFile }?.path,
                 language = resources.configuration.locales[0].language,
             ),
-            AndroidHost(this, { notifier }, scheduler),
+            AndroidHost(this, { notifier }, scheduler, python),
         ).also { c ->
             MainScope().launch { network.state.collect { c.setNetwork(it.connected, it.unmetered, it.type) } }
         }

@@ -84,6 +84,10 @@ pub struct CoreConfig {
     pub hidden_download_dir: String,
     pub vault_dir: String,
     pub ffmpeg: Option<String>,
+    /// Where yt-dlp is kept once installed.
+    pub helpers_dir: String,
+    /// Whether this build comes with the Python and QuickJS yt-dlp needs.
+    pub has_python: bool,
     /// The 0.4.0 statistics database, imported once.
     pub legacy_stats: Option<String>,
     pub language: String,
@@ -186,6 +190,8 @@ impl Core {
                 host,
                 ffmpeg: config.ffmpeg.map(PathBuf::from),
                 cache: PathBuf::from(&config.cache_dir),
+                helpers: PathBuf::from(&config.helpers_dir),
+                has_python: config.has_python,
                 visible: Arc::clone(&visible),
             }),
             network: network_rx,

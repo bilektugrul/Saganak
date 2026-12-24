@@ -72,9 +72,12 @@ android {
     }
 
     sourceSets["main"].jniLibs.directories.add(rootProject.layout.buildDirectory.dir("rust/jniLibs").get().asFile.path)
+    val python = rootProject.layout.projectDirectory.dir("python/out")
+    sourceSets["main"].jniLibs.directories.add(python.dir("jniLibs").asFile.path)
+    sourceSets["main"].assets.directories.add(python.dir("assets").asFile.path)
 
     packaging {
-        // ffmpeg runs as a separate process, so it has to be unpacked from the APK.
+        // ffmpeg and Python run as separate processes, so they have to be unpacked from the APK.
         jniLibs.useLegacyPackaging = true
     }
 

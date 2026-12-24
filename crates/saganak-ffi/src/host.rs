@@ -1,6 +1,7 @@
 //! What Android does for the service: notifications, keeping the process alive, alarms, and folders the person
 //! picked through the Storage Access Framework.
 
+use std::ffi::OsString;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -9,7 +10,8 @@ use saganak_domain::download::{Download, DownloadId, StorageKind, StorageTarget}
 use saganak_domain::files;
 use saganak_domain::settings::ConflictPolicy;
 use saganak_engine::{FileSink, Sink};
-use saganak_service::{Notifier, PathStorage, Platform, Prepared, Storage, TorrentProblem};
+use saganak_helpers::Runner;
+use saganak_service::{HelperKind, Notifier, PathStorage, Platform, Prepared, ScriptRunner, Storage, TorrentProblem};
 
 use crate::records::FfiDownload;
 
@@ -69,6 +71,22 @@ pub trait Host: Send + Sync {
     /// Whether files in the folder can be written at any position, as torrents need.
     fn saf_probe_seekable(&self, tree: String) -> bool;
     fn saf_free_space(&self, tree: String) -> Option<u64>;
+
+    /// Unpacks Python if needed; only called once the person agreed to install yt-dlp.
+    fn prepare_python(&self) -> Result<FfiPython, HostError>;
+    fn remove_python(&self);
+}
+
+/// Python and QuickJS unpacked and ready to run.
+#[derive(uniffi::Record, Clone, Debug, PartialEq, Eq)]
+pub struct FfiPython {
+    pub launcher: String,
+    pub stdlib: String,
+    pub modules: String,
+    pub script: String,
+    pub quickjs: String,
+    pub library_dir: String,
+    pub certificates: String,
 }
 
 #[derive(uniffi::Record, Clone, Debug, PartialEq, Eq)]
@@ -141,6 +159,9 @@ pub(crate) struct AndroidPlatform {
     pub host: Arc<dyn Host>,
     pub ffmpeg: Option<PathBuf>,
     pub cache: PathBuf,
+    pub helpers: PathBuf,
+    /// Whether this build comes with Python and QuickJS.
+    pub has_python: bool,
     pub visible: Arc<crate::Visible>,
 }
 
@@ -151,6 +172,49 @@ impl Platform for AndroidPlatform {
 
     fn cache_dir(&self) -> PathBuf {
         self.cache.clone()
+    }
+
+    fn helpers_dir(&self) -> Option<PathBuf> {
+        Some(self.helpers.clone())
+    }
+
+    fn helper_kind(&self) -> HelperKind {
+        if self.has_python {
+            HelperKind::Script
+        } else {
+            HelperKind::Unsupported
+        }
+    }
+
+    fn script_runner(&self) -> Result<ScriptRunner, String> {
+        let p = self.host.prepare_python().map_err(|e| e.to_string())?;
+        let (home, temp) = (self.cache.join("ytdlp-home"), self.cache.join("ytdlp"));
+        for dir in [&home, &temp] {
+            std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        }
+        let env: [(&str, OsString); 5] = [
+            ("LD_LIBRARY_PATH", p.library_dir.into()),
+            ("SSL_CERT_FILE", p.certificates.into()),
+            ("HOME", home.clone().into()),
+            ("XDG_CACHE_HOME", home.into()),
+            ("TMPDIR", temp.into()),
+        ];
+        Ok(ScriptRunner {
+            python: Runner {
+                exe: p.launcher.into(),
+                args: vec![p.stdlib.into(), p.modules.into(), p.script.into()],
+                env: env.into_iter().map(|(k, v)| (k.into(), v)).collect(),
+            },
+            quickjs: p.quickjs.into(),
+        })
+    }
+
+    fn remove_script_runner(&self) {
+        self.host.remove_python();
+    }
+
+    fn page_readers(&self) -> usize {
+        2
     }
 
     fn name(&self) -> &'static str {

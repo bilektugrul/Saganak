@@ -1,13 +1,15 @@
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::*;
-use crate::host::FfiTorrentProblem;
+use crate::host::{FfiPython, FfiTorrentProblem};
 
 #[derive(Default)]
 struct Quiet {
     changed: Mutex<Vec<FfiDownload>>,
     scanned: Mutex<Vec<String>>,
     multicast: Mutex<Vec<bool>>,
+    python_calls: AtomicUsize,
 }
 
 impl Host for Quiet {
@@ -82,6 +84,13 @@ impl Host for Quiet {
     fn saf_free_space(&self, _tree: String) -> Option<u64> {
         Some(1)
     }
+    fn prepare_python(&self) -> Result<FfiPython, HostError> {
+        self.python_calls.fetch_add(1, Ordering::Relaxed);
+        Err(HostError::Failed { reason: "none".into() })
+    }
+    fn remove_python(&self) {
+        self.python_calls.fetch_add(1, Ordering::Relaxed);
+    }
 }
 
 impl Listener for Quiet {
@@ -112,6 +121,8 @@ fn config(dir: &std::path::Path) -> CoreConfig {
         hidden_download_dir: at(".Download"),
         vault_dir: at("vault"),
         ffmpeg: None,
+        helpers_dir: at("helpers"),
+        has_python: true,
         legacy_stats: None,
         language: "en".into(),
     }
@@ -142,6 +153,33 @@ fn the_core_starts_and_keeps_settings() {
     let saved = core.update_settings_json(settings.to_string()).unwrap_or_default();
     assert!(saved.contains("\"max_concurrent\":5"), "{saved}");
     assert_eq!(core.stats("ALL".into(), None).all_time_files, 0);
+    core.rt.block_on(core.service.shutdown());
+}
+
+#[test]
+fn python_is_not_prepared_before_ytdlp_is_installed() {
+    let dir = saganak_tempdir::tempdir().unwrap_or_else(|e| panic!("{e}"));
+    let quiet = Arc::new(Quiet::default());
+    let core = Core::start(config(dir.path()), quiet.clone(), quiet.clone()).unwrap_or_else(|e| panic!("{e}"));
+    let status = core.rt.block_on(core.ytdlp_status());
+    assert!(status.supported && !status.installed);
+    let page = core.rt.block_on(core.video_page("https://youtu.be/x".into(), false));
+    assert!(page.is_err());
+    assert_eq!(quiet.python_calls.load(Ordering::Relaxed), 0);
+    core.rt.block_on(core.service.shutdown());
+}
+
+#[test]
+fn a_build_without_python_says_so() {
+    let dir = saganak_tempdir::tempdir().unwrap_or_else(|e| panic!("{e}"));
+    let quiet = Arc::new(Quiet::default());
+    let without = CoreConfig {
+        has_python: false,
+        ..config(dir.path())
+    };
+    let core = Core::start(without, quiet.clone(), quiet).unwrap_or_else(|e| panic!("{e}"));
+    let status = core.rt.block_on(core.ytdlp_status());
+    assert!(!status.supported && !status.installed);
     core.rt.block_on(core.service.shutdown());
 }
 

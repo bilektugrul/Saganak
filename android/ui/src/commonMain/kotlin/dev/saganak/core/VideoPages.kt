@@ -35,6 +35,9 @@ data class HelperStatus(
     val checkedAt: Long,
     val previous: String?,
     val diskBytes: Long,
+    /** Whether this build can run yt-dlp here. */
+    val supported: Boolean,
+    val metered: Boolean,
 ) {
     val updateAvailable: Boolean get() = own && latest != null && version != null && latest != version
 }
@@ -66,6 +69,8 @@ internal fun FfiHelperStatus.toStatus() = HelperStatus(
     checkedAt = checkedAt,
     previous = previous,
     diskBytes = diskBytes.toLong(),
+    supported = supported,
+    metered = metered,
 )
 
 /** Heights the list mode offers after "Best"; then comes "Sound only". */

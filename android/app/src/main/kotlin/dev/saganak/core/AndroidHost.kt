@@ -10,6 +10,7 @@ import android.system.OsConstants
 import androidx.documentfile.provider.DocumentFile
 import dev.saganak.core.ffi.FfiCreated
 import dev.saganak.core.ffi.FfiDownload
+import dev.saganak.core.ffi.FfiPython
 import dev.saganak.core.ffi.FfiTorrentProblem
 import dev.saganak.core.ffi.FfiTreeEntry
 import dev.saganak.core.ffi.Host
@@ -22,6 +23,7 @@ class AndroidHost(
     private val context: Context,
     private val notifier: () -> Notifier,
     private val scheduler: AlarmScheduler,
+    private val python: PythonFiles,
 ) : Host {
 
     private fun fail(reason: String): Nothing = throw HostException.Failed(reason)
@@ -171,4 +173,12 @@ class AndroidHost(
             Os.fstatvfs(pfd.fileDescriptor).let { (it.f_bavail * it.f_frsize).toULong() }
         }
     }.getOrNull()
+
+    override fun preparePython(): FfiPython = try {
+        python.prepare()
+    } catch (e: Exception) {
+        fail(e.message ?: e.javaClass.simpleName)
+    }
+
+    override fun removePython() = python.remove()
 }

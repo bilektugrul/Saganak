@@ -1,6 +1,7 @@
 //! Video pages read with yt-dlp, and the state of yt-dlp itself, for the Android add sheet and settings.
 
 use saganak_domain::request::PageSource;
+use saganak_service::HelperKind;
 use saganak_service::video_offer::{choices, error_text};
 use saganak_ytdlp::{LiveStatus, Page, Playlist, VideoInfo};
 
@@ -169,6 +170,10 @@ pub struct FfiHelperStatus {
     pub checked_at: i64,
     pub previous: Option<String>,
     pub disk_bytes: u64,
+    /// Whether this build can run yt-dlp on this device.
+    pub supported: bool,
+    /// The connection in use is metered.
+    pub metered: bool,
 }
 
 #[uniffi::export]
@@ -213,6 +218,8 @@ impl Core {
             checked_at: s.checked_at.unwrap_or(0),
             previous: s.previous,
             disk_bytes: s.disk_bytes,
+            supported: s.kind != HelperKind::Unsupported,
+            metered: s.metered,
         }
     }
 
