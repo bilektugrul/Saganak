@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -59,6 +60,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import dev.saganak.resources.*
 import dev.saganak.resources.Res
@@ -261,7 +263,7 @@ fun TorrentAddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Uni
             if (p != null) {
                 Text(p.meta.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
-                    "${Format.bytes(p.meta.total.toLong())} · ${p.meta.files.size} · ${p.meta.hash.take(12)}",
+                    "${Format.bytes(p.meta.total.toLong())} · ${pluralStringResource(Res.plurals.stats_files, p.meta.files.size, p.meta.files.size)} · ${p.meta.hash.take(12)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -280,18 +282,18 @@ fun TorrentAddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Uni
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
-                OutlinedTextField(
+                if (p.meta.files.size > 10) OutlinedTextField(
                     search, { search = it },
                     label = { Text(stringResource(Res.string.torrent_search_files)) },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
                 val shown = p.meta.files.indices.filter { search.isBlank() || p.meta.files[it].path.contains(search, ignoreCase = true) }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (p.meta.files.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(onClick = { shown.forEach { selected[it] = true } }) { Text(stringResource(Res.string.torrent_all)) }
                     TextButton(onClick = { shown.forEach { selected[it] = false } }) { Text(stringResource(Res.string.torrent_none)) }
                     TextButton(onClick = { shown.forEach { selected[it] = !selected[it] } }) { Text(stringResource(Res.string.torrent_invert)) }
                 }
-                LazyColumn(Modifier.fillMaxWidth().height(280.dp)) {
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 280.dp)) {
                     items(shown, key = { it }) { i ->
                         val f = p.meta.files[i]
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
