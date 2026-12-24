@@ -1,5 +1,6 @@
 //! Torrents at the edges of the app's life: opening, closing, deleting and bringing back.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -9,23 +10,20 @@ use saganak_domain::settings::DeleteMode;
 use saganak_domain::torrent::{FileReceipt, RelPath, layout};
 use saganak_torrent::command::Command;
 use saganak_torrent::meta::ReadLimits;
+use saganak_torrent::storage::{FileBackend, part_name};
 
 use super::machine;
+use super::run::wanted_files;
 use crate::service::{Inner, lock};
 
 const STOP_ANNOUNCES: Duration = Duration::from_secs(2);
 const ENGINE_STOP: Duration = Duration::from_secs(3);
 const REMOVE_WAIT: Duration = Duration::from_secs(5);
 
-/// A file may be deleted only if it is still the one Sağanak created: same creation time, give or take 2 s.
+/// A file may be deleted only if it is still the one Sağanak created: same creation time, give or take 2 s, where the
+/// folder told one.
 pub fn deletable(receipt: &FileReceipt, created_now: Option<i64>) -> bool {
-    created_now.is_some_and(|now| (now - receipt.created_ms).abs() <= 2000)
-}
-
-fn created_ms(path: &Path) -> Option<i64> {
-    let created = std::fs::metadata(path).ok()?.created().ok()?;
-    let ms = created.duration_since(std::time::UNIX_EPOCH).ok()?.as_millis();
-    i64::try_from(ms).ok()
+    receipt.created_ms == 0 || created_now.is_some_and(|now| (now - receipt.created_ms).abs() <= 2000)
 }
 
 fn full_path(dir: &Path, path: &RelPath) -> PathBuf {
@@ -99,13 +97,96 @@ impl Inner {
     }
 
     pub(super) fn torrent_paths(&self, d: &Download) -> Option<(PathBuf, Vec<Option<RelPath>>)> {
+        Some((self.storage.local_dir(&d.storage)?, self.torrent_layout(d)?.0))
+    }
+
+    /// Every file's path in the torrent's folder, and which of them are wanted.
+    fn torrent_layout(&self, d: &Download) -> Option<(Vec<Option<RelPath>>, BTreeSet<u32>)> {
         let spec = d.torrent.as_ref()?;
         let hash = spec.hash?;
         let bytes = self.known_torrent(&hash.key())?;
         let meta = saganak_torrent::meta::read(&bytes, &ReadLimits::default()).ok()?;
         let (files, _) = self.db.torrents().state(d.id).ok().flatten().unwrap_or_default();
-        let dir = self.storage.local_dir(&d.storage)?;
-        Some((dir, layout::paths(&meta, spec, &files.renamed)))
+        Some((
+            layout::paths(&meta, spec, &files.renamed),
+            wanted_files(&meta, &files.priorities),
+        ))
+    }
+
+    /// The files Sağanak created. Older versions kept no receipts on folders that don't tell when files were created.
+    fn own_files(
+        &self,
+        d: &Download,
+        paths: &[Option<RelPath>],
+        wanted: &BTreeSet<u32>,
+        backend: &dyn FileBackend,
+    ) -> Vec<FileReceipt> {
+        let receipts = self.db.torrents().receipts(d.id).unwrap_or_default();
+        let accepted = d.torrent.as_ref().is_some_and(|t| t.use_existing);
+        if !receipts.is_empty() || accepted || d.downloaded_bytes == 0 {
+            return receipts;
+        }
+        (0u32..)
+            .zip(paths)
+            .filter(|(i, _)| wanted.contains(i))
+            .filter_map(|(index, path)| Some((index, path.as_ref()?)))
+            .filter(|(_, p)| {
+                [(*p).clone(), part_name(p)]
+                    .iter()
+                    .any(|p| backend.exists(p) && backend.created(p).is_none())
+            })
+            .map(|(index, _)| FileReceipt { index, created_ms: 0 })
+            .collect()
+    }
+
+    /// Deletes the files Sağanak created and the folders that leaves empty. Returns the files it couldn't delete;
+    /// all of them while the engine still holds them.
+    fn delete_own_files(&self, d: &Download, released: bool) -> Vec<String> {
+        let mut left = Vec::new();
+        let Some((paths, wanted)) = self.torrent_layout(d) else {
+            return left;
+        };
+        let Ok(backend) = self.storage.torrent_backend(&d.storage) else {
+            return left;
+        };
+        let dir = self.storage.local_dir(&d.storage);
+        let mut folders = BTreeSet::new();
+        for r in self.own_files(d, &paths, &wanted, &*backend) {
+            let Some(rel) = usize::try_from(r.index)
+                .ok()
+                .and_then(|i| paths.get(i))
+                .and_then(Option::as_ref)
+            else {
+                continue;
+            };
+            for path in [rel.clone(), part_name(rel)] {
+                if !backend.exists(&path) {
+                    continue;
+                }
+                let local = dir
+                    .as_ref()
+                    .map(|dir| full_path(dir, &path).to_string_lossy().into_owned());
+                let deleted = released
+                    && deletable(&r, backend.created(&path))
+                    && match &local {
+                        Some(file) => self.storage.delete(&d.storage, file).is_ok(),
+                        None => backend.remove(&path).is_ok(),
+                    };
+                if !deleted {
+                    left.push(local.unwrap_or_else(|| path.as_str().to_owned()));
+                }
+            }
+            let mut parent = rel.as_str();
+            while let Some((up, _)) = parent.rsplit_once('/') {
+                folders.insert(up.to_owned());
+                parent = up;
+            }
+        }
+        // A folder comes before what is in it, so the other way round empties the inner ones first.
+        for folder in folders.iter().rev() {
+            let _ = backend.remove_dir_if_empty(folder);
+        }
+        left
     }
 
     /// Takes the torrent out of the engine and deletes what it may: its working data always, its files only when
@@ -137,45 +218,11 @@ impl Inner {
                 .join(format!("{key}.bitv")),
         );
         let _ = std::fs::remove_dir_all(self.torrent_parts_dir(&key));
-        let mut left = Vec::new();
-        if mode != DeleteMode::Record
-            && let Some((dir, paths)) = self.torrent_paths(d)
-        {
-            let receipts = self.db.torrents().receipts(d.id).unwrap_or_default();
-            let mut folders = Vec::new();
-            for r in &receipts {
-                let Some(rel) = usize::try_from(r.index)
-                    .ok()
-                    .and_then(|i| paths.get(i))
-                    .and_then(Option::as_ref)
-                else {
-                    continue;
-                };
-                let file = full_path(&dir, rel);
-                let part = file.with_file_name(format!("{}.part", rel.file_name()));
-                for path in [file, part] {
-                    if !path.exists() {
-                        continue;
-                    }
-                    if !removed || !deletable(r, created_ms(&path)) {
-                        left.push(path.to_string_lossy().into_owned());
-                        continue;
-                    }
-                    if self.storage.delete(&d.storage, &path.to_string_lossy()).is_err() {
-                        left.push(path.to_string_lossy().into_owned());
-                    }
-                }
-                let mut parent = full_path(&dir, rel);
-                while parent.pop() && parent.starts_with(&dir) && parent != dir {
-                    folders.push(parent.clone());
-                }
-            }
-            folders.sort_by_key(|f| std::cmp::Reverse(f.components().count()));
-            folders.dedup();
-            for folder in folders {
-                let _ = std::fs::remove_dir(folder);
-            }
-        }
+        let left = if mode == DeleteMode::Record {
+            Vec::new()
+        } else {
+            self.delete_own_files(d, removed)
+        };
         let _ = self.db.torrents().clear_receipts(d.id);
         if let Ok(Some((mut files, _))) = self.db.torrents().state(d.id) {
             files.done.clear();
@@ -215,8 +262,7 @@ impl crate::DownloadService {
                 continue;
             };
             let receipts = self.inner.db.torrents().receipts(d.id).unwrap_or_default();
-            let ours: std::collections::HashSet<u32> =
-                receipts.iter().filter(|r| r.created_ms != 0).map(|r| r.index).collect();
+            let ours: std::collections::HashSet<u32> = receipts.iter().map(|r| r.index).collect();
             let files = (0u32..).zip(&paths).filter(|(i, _)| !ours.contains(i));
             spared.extend(
                 files
@@ -243,5 +289,10 @@ mod tests {
         assert!(deletable(&r, Some(8_000)));
         assert!(!deletable(&r, Some(12_500)));
         assert!(!deletable(&r, None));
+        let undated = FileReceipt {
+            index: 0,
+            created_ms: 0,
+        };
+        assert!(deletable(&undated, None));
     }
 }

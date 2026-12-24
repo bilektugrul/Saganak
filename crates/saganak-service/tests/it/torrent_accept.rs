@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use crate::common::{App, item, open, quiet_settings, resume_limit};
 use saganak_domain::download::Status;
 use saganak_domain::request::RequestOptions;
-use saganak_domain::settings::Settings;
+use saganak_domain::settings::{DeleteMode, Settings};
 use saganak_domain::torrent::WaitReason;
 use saganak_service::torrent::{TorrentAddError, TorrentSource};
 use saganak_testkit::FileServer;
@@ -116,6 +116,27 @@ async fn a_folder_without_creation_dates_doesnt_stop_a_torrent_from_going_on() {
     let done = app.wait_for(id, "finished", |d| d.status == Status::Completed).await;
     assert_eq!(done.torrent.unwrap().wait, None);
     swarm.stop();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_torrents_own_files_are_deleted_where_no_creation_date_is_told() {
+    for lost in [false, true] {
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let app = open(dir.path(), Some(&quiet_settings()), true);
+        app.disk.dateless.store(true, Ordering::SeqCst);
+        let swarm = Swarm::new(&[("a.bin", 100_000), ("sub/b.bin", 100_000)], 1).await;
+        let id = app.run(&swarm).await;
+        app.wait_for(id, "finished", |d| d.status == Status::Completed).await;
+        std::fs::write(app.out.join("content/notes.txt"), b"mine").unwrap();
+        if lost {
+            app.db.torrents().clear_receipts(id).unwrap();
+        }
+        app.service.delete(&[id], DeleteMode::RecordAndFiles).await;
+        assert!(!app.out.join("content/a.bin").exists());
+        assert!(!app.out.join("content/sub").exists());
+        assert_eq!(std::fs::read(app.out.join("content/notes.txt")).unwrap(), b"mine");
+        swarm.stop();
+    }
 }
 
 async fn resumed_reads(files: &[(&str, u64)]) -> u64 {
