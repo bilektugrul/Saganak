@@ -57,8 +57,10 @@ armv7_python() {
   # The script downloads its dependencies unchecked unless they are already there. Its xz has no published checksum;
   # the one here is what the next Python version uses.
   sed -i -e '/"libffi-3\.4\.4-3",/d' -e '/"sqlite-3\.53\.4-0",/d' -e 's/"xz-5\.4\.6-1"/"xz-5.8.5-0"/' "$script"
-  if grep -qE '"(libffi|sqlite|xz-5\.4)' "$script" || ! grep -q '"xz-5\.8\.5-0"' "$script"; then
-    echo "The dependency list in Platforms/Android changed" >&2
+  local pinned
+  pinned="$(grep -oE '"[a-z0-9]+-[0-9.]+-[0-9]+"' "$script" | tr -d '"' | xargs)"
+  if [ "$pinned" != "bzip2-1.0.8-3 openssl-3.5.10-0 xz-5.8.5-0 zstd-1.6.0-0" ]; then
+    echo "The dependency list in Platforms/Android changed: $pinned" >&2
     exit 1
   fi
   dependency() { fetch "$deps/$1/$1-$host.tar.gz" "$downloads/$1-$host.tar.gz" "$2"; }
