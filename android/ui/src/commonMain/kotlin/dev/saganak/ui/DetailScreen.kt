@@ -83,6 +83,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -532,9 +533,14 @@ internal fun Stat(label: String, value: String, modifier: Modifier) {
     }
 }
 
+@Composable
+internal fun FigureLabel(text: String) = Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+
 /** Long values (signed links etc.) are shortened to two lines; "Show all" expands and collapses them. */
 @Composable
-internal fun InfoRow(label: String, value: String, mono: Boolean = false, onLongClick: (() -> Unit)? = null) {
+internal fun InfoRow(
+    label: String, value: String, mono: Boolean = false, strong: Boolean = false, onLongClick: (() -> Unit)? = null,
+) {
     var expanded by remember(value) { mutableStateOf(false) }
     var overflows by remember(value) { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
@@ -542,9 +548,13 @@ internal fun InfoRow(label: String, value: String, mono: Boolean = false, onLong
         onClick = {},
         onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onLongClick() },
     )
-    Column(rowModifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+    Column(
+        rowModifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (strong) 14.dp else 6.dp),
+        verticalArrangement = Arrangement.spacedBy(if (strong) 4.dp else 0.dp),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (strong) FigureLabel(label)
+            else Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (onLongClick != null) {
                 Text(
                     " · " + stringResource(Res.string.hold_to_copy),

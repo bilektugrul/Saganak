@@ -85,12 +85,12 @@ import org.jetbrains.compose.resources.stringResource
 /** [watch]: the figures the core has to be asked to keep coming while the tab is open. */
 internal enum class TorrentTab(val title: StringResource, val watch: String?) {
     STATUS(Res.string.torrent_tab_status, "PIECES"),
+    INFO(Res.string.torrent_tab_info, null),
     FILES(Res.string.torrent_tab_files, "FILES"),
     TRACKERS(Res.string.torrent_tab_trackers, "TRACKERS"),
     PEERS(Res.string.torrent_tab_peers, null),
     PIECES(Res.string.torrent_tab_pieces, "PIECES"),
     SHARING(Res.string.torrent_tab_sharing, null),
-    INFO(Res.string.torrent_tab_info, null),
 }
 
 private const val REFRESH_MS = 2_000L
@@ -133,7 +133,7 @@ internal fun LoadDetails(torrents: CoreInterface, item: DownloadItem, tab: Torre
             if (tab == TorrentTab.FILES) {
                 details.files = io { runCatching { torrents.torrentFiles(id) }.getOrDefault(emptyList()) }
             }
-            if (tab == TorrentTab.STATUS) details.sharing = io { torrents.torrentSharing(id) }
+            if (tab == TorrentTab.STATUS || tab == TorrentTab.INFO) details.sharing = io { torrents.torrentSharing(id) }
             val again = running && tab != TorrentTab.STATUS && tab != TorrentTab.INFO
             var ordered = false
             do {
@@ -479,7 +479,7 @@ private fun stopLabel(stop: String) = when (stop) {
 
 internal fun ratioText(percent: UInt) = "${percent / 100u}.${(percent % 100u).toString().padStart(2, '0')}"
 
-private fun shareLabel(choice: String) = when (choice) {
+internal fun shareLabel(choice: String) = when (choice) {
     "UNLIMITED" -> Res.string.torrent_share_unlimited
     "OWN" -> Res.string.torrent_share_own
     else -> Res.string.torrent_share_global
