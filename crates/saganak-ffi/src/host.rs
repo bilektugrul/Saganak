@@ -77,7 +77,7 @@ pub trait Host: Send + Sync {
     fn remove_python(&self);
 }
 
-/// Python and QuickJS unpacked and ready to run.
+/// Python and `QuickJS` unpacked and ready to run.
 #[derive(uniffi::Record, Clone, Debug, PartialEq, Eq)]
 pub struct FfiPython {
     pub launcher: String,
@@ -160,7 +160,7 @@ pub(crate) struct AndroidPlatform {
     pub ffmpeg: Option<PathBuf>,
     pub cache: PathBuf,
     pub helpers: PathBuf,
-    /// Whether this build comes with Python and QuickJS.
+    /// Whether this build comes with Python and `QuickJS`.
     pub has_python: bool,
     pub visible: Arc<crate::Visible>,
 }

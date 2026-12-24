@@ -86,7 +86,7 @@ pub struct CoreConfig {
     pub ffmpeg: Option<String>,
     /// Where yt-dlp is kept once installed.
     pub helpers_dir: String,
-    /// Whether this build comes with the Python and QuickJS yt-dlp needs.
+    /// Whether this build comes with the Python and `QuickJS` yt-dlp needs.
     pub has_python: bool,
     /// The 0.4.0 statistics database, imported once.
     pub legacy_stats: Option<String>,
