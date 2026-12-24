@@ -56,6 +56,26 @@ jobs:
           else
             echo "::warning::No ANDROID_KEYSTORE secret; the APKs are signed with a throwaway key and won't update an installed Sağanak."
           fi
+      - uses: actions/cache@v4
+        id: python
+        with:
+          path: android/python/out
+          key: android-python-${{ hashFiles('android/python/**') }}
+      - uses: actions/setup-python@v5
+        if: steps.python.outputs.cache-hit != 'true'
+        with:
+          python-version: "3.15"
+      - name: Build Python and QuickJS
+        if: steps.python.outputs.cache-hit != 'true'
+        run: ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" bash android/python/build.sh
+      - name: Check that Python and QuickJS are there
+        run: |
+          test -s android/python/out/assets/python/stdlib.bin
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            for file in python qjs; do
+              test -s "android/python/out/jniLibs/$abi/libsaganak_$file.so"
+            done
+          done
       - name: Build
         working-directory: android
         env:
@@ -73,6 +93,11 @@ jobs:
           cp "$out/app-arm64-v8a-release.apk" "target/apk/Saganak-$version-arm64.apk"
           cp "$out/app-armeabi-v7a-release.apk" "target/apk/Saganak-$version-armv7.apk"
           cp "$out/app-x86_64-release.apk" "target/apk/Saganak-$version-x86_64.apk"
+          {
+            echo '```'
+            ls -l target/apk
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: android
