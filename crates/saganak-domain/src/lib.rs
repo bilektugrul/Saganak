@@ -15,6 +15,7 @@ pub mod patterns;
 pub mod proxy;
 pub mod queues;
 pub mod request;
+pub mod requests;
 pub mod segments;
 pub mod settings;
 pub mod site_rules;

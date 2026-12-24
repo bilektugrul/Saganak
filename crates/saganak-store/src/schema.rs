@@ -116,6 +116,28 @@ CREATE TABLE torrent_receipts (
 ) WITHOUT ROWID;
 ",
     "ALTER TABLE traffic ADD COLUMN up_bytes INTEGER NOT NULL DEFAULT 0;",
+    r"
+CREATE TABLE requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sender_kind TEXT NOT NULL,
+    sender_key TEXT NOT NULL,
+    sender_name TEXT NOT NULL,
+    uid TEXT,
+    received_at INTEGER NOT NULL,
+    answered_at INTEGER,
+    state TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    title TEXT NOT NULL,
+    hosts TEXT NOT NULL,
+    items INTEGER NOT NULL,
+    cookies INTEGER NOT NULL,
+    choose INTEGER NOT NULL,
+    link_key TEXT NOT NULL,
+    payload TEXT,
+    answer_due INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX requests_uid ON requests (sender_key, uid) WHERE uid IS NOT NULL;
+",
 ];
 
 pub fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
