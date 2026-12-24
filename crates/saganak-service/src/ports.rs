@@ -47,6 +47,15 @@ pub trait Storage: Send + Sync {
         saganak_engine::available_space(existing).ok()
     }
 
+    /// Removes the target's subfolder when nothing is left in it.
+    fn remove_empty_sub_dir(&self, target: &StorageTarget) {
+        if target.sub_dir.as_ref().is_some_and(|s| !s.is_empty())
+            && let Some(dir) = self.local_dir(target)
+        {
+            let _ = fs::remove_dir(dir);
+        }
+    }
+
     /// Where a torrent's files are read and written: a local folder, or a document folder on Android.
     /// # Errors
     /// The target can't hold torrent files.

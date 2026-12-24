@@ -406,6 +406,17 @@ impl Storage for AndroidStorage {
         Ok(Prepared { name, file_ref: uri })
     }
 
+    fn remove_empty_sub_dir(&self, target: &StorageTarget) {
+        let Some(sub) = target.sub_dir.clone().filter(|s| !s.is_empty()) else {
+            return;
+        };
+        if target.kind != StorageKind::Saf {
+            self.files.remove_empty_sub_dir(&as_path(target));
+        } else if let Ok(tree) = Self::saf_tree(target) {
+            let _ = self.host.saf_delete_dir_if_empty(tree, sub);
+        }
+    }
+
     fn files_finished(&self, files: &[PathBuf]) {
         let shown: Vec<String> = files
             .iter()

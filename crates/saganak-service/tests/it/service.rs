@@ -1020,6 +1020,9 @@ async fn a_download_can_get_a_folder_named_after_it() {
         out.join("test file").join("test file.bin"),
         "the folder follows the name the server gave"
     );
+    app.service.delete(&[id], DeleteMode::RecordAndFiles).await;
+    assert!(!out.join("test file").exists());
+    assert!(out.exists());
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -1086,6 +1086,9 @@ impl DownloadService {
             };
             if d.torrent.is_none() {
                 inner.delete_working_files(&d);
+                if d.storage.own_folder {
+                    inner.storage.remove_empty_sub_dir(&d.storage);
+                }
             }
             if !left.is_empty() {
                 inner.log.say(
