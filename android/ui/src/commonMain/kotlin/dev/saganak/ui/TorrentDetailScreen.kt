@@ -292,7 +292,7 @@ internal fun TrackersPage(torrents: CoreInterface, id: Long, asks: Boolean, deta
         if (trackers.isEmpty()) item { Note(Res.string.torrent_no_trackers) }
         itemsIndexed(trackers) { _, t -> TrackerRow(t) }
     }
-    if (editing) LinesDialog(
+    if (editing && LocalPageOnTop.current) LinesDialog(
         title = Res.string.torrent_edit_trackers,
         hint = Res.string.torrent_edit_trackers_hint,
         read = { torrents.trackerText(id) },
@@ -380,7 +380,7 @@ internal fun PeersPage(torrents: CoreInterface, id: Long, details: TorrentDetail
             }
         }
     }
-    if (adding) LinesDialog(
+    if (adding && LocalPageOnTop.current) LinesDialog(
         title = Res.string.torrent_add_peers,
         hint = Res.string.torrent_add_peers_hint,
         read = { "" },

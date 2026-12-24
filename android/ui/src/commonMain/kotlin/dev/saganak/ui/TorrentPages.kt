@@ -94,6 +94,7 @@ fun TorrentDetailScreen(
     val details = remember(id) { vm.torrentDetails(id) }
     val pager = rememberPagerState { TorrentTab.entries.size }
     val scope = rememberCoroutineScope()
+    val onTop = LocalPageOnTop.current
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var confirmRestart by rememberSaveable { mutableStateOf(false) }
     var limits by rememberSaveable { mutableStateOf(false) }
@@ -137,6 +138,7 @@ fun TorrentDetailScreen(
         }
     }
 
+    if (!onTop) return
     if (limits) TorrentLimitsDialog(vm, item) { limits = false; details.changes++ }
     if (shareLimits) ShareLimitsDialog(vm, listOf(id)) { shareLimits = false; details.changes++ }
     if (confirmRestart) {
