@@ -7,6 +7,7 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.SeekableTransitionState
@@ -27,9 +28,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -152,6 +155,43 @@ internal fun <T : Any> Pages(stack: SnapshotStateList<T>, content: @Composable (
             }
         }
     }
+}
+
+/** The content of a full-screen dialog; a back gesture shrinks it over what the dialog covers. */
+@Composable
+internal fun BackPeek(onBack: () -> Unit, content: @Composable () -> Unit) {
+    val back by rememberUpdatedState(onBack)
+    val scope = rememberCoroutineScope()
+    val progress = remember { Animatable(0f) }
+    val alpha = remember { Animatable(1f) }
+    var direction by remember { mutableIntStateOf(1) }
+    PredictiveBackHandler { events ->
+        val motion = motionOn()
+        try {
+            events.collect {
+                if (!motion) return@collect
+                direction = direction(it.swipeEdge)
+                progress.snapTo(BackEasing.transform(it.progress.coerceIn(0f, 1f)))
+            }
+            if (progress.value > 0f) alpha.animateTo(0f, tween(LEAVE_MILLIS))
+            back()
+        } catch (cancelled: CancellationException) {
+            scope.launch {
+                alpha.snapTo(1f)
+                progress.animateTo(0f)
+            }
+            throw cancelled
+        }
+    }
+    Box(
+        Modifier.fillMaxSize().graphicsLayer {
+            val scale = 1f - (1f - SCALE) * progress.value
+            scaleX = scale
+            scaleY = scale
+            translationX = direction * SHIFT * size.width * progress.value
+            this.alpha = alpha.value
+        }.corners { Corner * progress.value },
+    ) { content() }
 }
 
 @Composable

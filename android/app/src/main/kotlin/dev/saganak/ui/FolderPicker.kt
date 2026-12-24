@@ -48,6 +48,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -122,25 +123,34 @@ private fun LocationOption(icon: androidx.compose.ui.graphics.vector.ImageVector
     )
 }
 
-/** A full-screen folder picker that also shows hidden (dot-prefixed) folders. */
+/** A full-screen folder picker that also shows hidden (dot-prefixed) folders. Back returns to the folder shown before. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FolderPickerDialog(storage: StorageManager, onPick: (File) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val fullAccess = storage.hasAllFilesAccess()
     val root = if (fullAccess) storage.externalRoot() else storage.downloadsDir()
-    var dir by remember { mutableStateOf(if (fullAccess) storage.downloadsDir() else root) }
+    val folders = remember { mutableStateListOf(if (fullAccess) storage.downloadsDir() else root) }
     var showHidden by remember { mutableStateOf(true) }
     var newFolder by remember { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
 
-    val children = remember(dir, showHidden, refresh) {
-        (dir.listFiles()?.filter { it.isDirectory } ?: emptyList())
-            .filter { showHidden || !it.name.startsWith(".") }
-            .sortedWith(compareBy({ it.name.startsWith(".") }, { it.name.lowercase() }))
+    fun open(folder: File) {
+        if (folder != folders.last()) folders.add(folder)
+    }
+    fun openParent() {
+        val parent = folders.last().parentFile ?: return
+        if (folders.getOrNull(folders.lastIndex - 1) == parent) folders.removeAt(folders.lastIndex) else folders.add(parent)
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        BackPeek(onDismiss) {
+        Pages(folders) { dir ->
+        val children = remember(dir, showHidden, refresh) {
+            (dir.listFiles()?.filter { it.isDirectory } ?: emptyList())
+                .filter { showHidden || !it.name.startsWith(".") }
+                .sortedWith(compareBy({ it.name.startsWith(".") }, { it.name.lowercase() }))
+        }
         Scaffold(
             topBar = {
                 TopAppBar(
@@ -179,7 +189,7 @@ fun FolderPickerDialog(storage: StorageManager, onPick: (File) -> Unit, onDismis
                 ListItem(
                     headlineContent = { Text(storage.describe(StorageKind.PATH, dir.absolutePath), maxLines = 2, overflow = TextOverflow.Ellipsis) },
                     leadingContent = {
-                        IconButton(enabled = dir.absolutePath != root.absolutePath, onClick = { dir.parentFile?.let { dir = it } }) {
+                        IconButton(enabled = dir.absolutePath != root.absolutePath, onClick = ::openParent) {
                             Icon(Icons.Default.ArrowUpward, stringResource(Res.string.picker_up))
                         }
                     },
@@ -204,11 +214,13 @@ fun FolderPickerDialog(storage: StorageManager, onPick: (File) -> Unit, onDismis
                                     tint = if (hidden) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
                                 )
                             },
-                            modifier = Modifier.clickable { dir = child },
+                            modifier = Modifier.clickable { open(child) },
                         )
                     }
                 }
             }
+        }
+        }
         }
     }
 
@@ -232,7 +244,7 @@ fun FolderPickerDialog(storage: StorageManager, onPick: (File) -> Unit, onDismis
             },
             confirmButton = {
                 TextButton(enabled = name.isNotBlank(), onClick = {
-                    Folders.createFolder(dir, name, hidden)?.let { dir = it }
+                    Folders.createFolder(folders.last(), name, hidden)?.let(::open)
                     refresh++
                     newFolder = false
                 }) { Text(stringResource(Res.string.action_create)) }

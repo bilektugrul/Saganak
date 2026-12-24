@@ -280,7 +280,7 @@ class AndroidPlatformUi(
             onDismissRequest = onDismiss,
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
         ) {
-            VerifyPage(logger, url, null, onResult = onResult, onBack = onDismiss)
+            BackPeek(onDismiss) { VerifyPage(logger, url, null, onResult = onResult, onBack = onDismiss) }
         }
     }
 
