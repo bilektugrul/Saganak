@@ -7,6 +7,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+getrandom.workspace = true
 saganak-domain.workspace = true
 serde.workspace = true
 serde_json.workspace = true

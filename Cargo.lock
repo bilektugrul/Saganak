@@ -6931,6 +6931,7 @@ dependencies = [
 name = "saganak-ipc"
 version = "0.7.1"
 dependencies = [
+ "getrandom 0.3.4",
  "saganak-domain",
  "saganak-tempdir",
  "serde",

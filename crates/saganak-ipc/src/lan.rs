@@ -9,7 +9,7 @@
 //! - `POST /control` → `{"action":"pause"|"resume"|"retry"|"remove","ids":[…]}`; no ids: all downloads
 
 use std::collections::{BTreeMap, HashMap};
-use std::hash::{BuildHasher, Hasher};
+use std::hash::{BuildHasher, Hasher, RandomState};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -17,6 +17,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde_json::json;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 use crate::{Message, Reply};
 
@@ -31,17 +32,13 @@ const MAX_FAILURES_A_MINUTE: u32 = 30;
 const MAX_ADDRESSES: usize = 256;
 const MAX_BODY: usize = 4 * 1024 * 1024;
 const MAX_HEAD: usize = 16 * 1024;
+const MAX_CONNECTIONS: usize = 32;
+const MAX_CONNECTIONS_EACH: usize = 8;
 
 /// A six-digit pairing code.
 pub fn new_code() -> String {
-    let mut h = std::collections::hash_map::RandomState::new().build_hasher();
-    h.write_u128(
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_nanos(),
-    );
-    format!("{}", 100_000 + h.finish() % 900_000)
+    let random = getrandom::u64().unwrap_or_else(|_| RandomState::new().build_hasher().finish());
+    format!("{}", 100_000 + random % 900_000)
 }
 
 /// The address other devices on the network reach this one at; no packet is sent to find it.
@@ -112,6 +109,55 @@ impl Guard {
     }
 }
 
+/// The connections being answered, counted per address.
+struct Places {
+    all: Arc<Semaphore>,
+    each: Mutex<HashMap<IpAddr, usize>>,
+}
+
+struct Place {
+    places: Arc<Places>,
+    ip: IpAddr,
+    _permit: OwnedSemaphorePermit,
+}
+
+impl Places {
+    fn new() -> Arc<Self> {
+        Arc::new(Self {
+            all: Arc::new(Semaphore::new(MAX_CONNECTIONS)),
+            each: Mutex::default(),
+        })
+    }
+
+    /// Room for one more connection from `ip`, held until it is dropped.
+    fn take(self: &Arc<Self>, ip: IpAddr) -> Option<Place> {
+        let permit = Arc::clone(&self.all).try_acquire_owned().ok()?;
+        let mut each = lock(&self.each);
+        let open = each.entry(ip).or_default();
+        if *open >= MAX_CONNECTIONS_EACH {
+            return None;
+        }
+        *open += 1;
+        Some(Place {
+            places: Arc::clone(self),
+            ip,
+            _permit: permit,
+        })
+    }
+}
+
+impl Drop for Place {
+    fn drop(&mut self) {
+        let mut each = lock(&self.places.each);
+        if let Some(open) = each.get_mut(&self.ip) {
+            *open -= 1;
+            if *open == 0 {
+                each.remove(&self.ip);
+            }
+        }
+    }
+}
+
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -142,10 +188,19 @@ pub async fn start(receiver: Receiver, port: u16) -> std::io::Result<(u16, tokio
     let bound = listener.local_addr()?.port();
     let receiver = Arc::new(receiver);
     let guard = Arc::new(Mutex::new(Guard::default()));
+    let places = Places::new();
     let task = tokio::spawn(async move {
-        while let Ok((socket, from)) = listener.accept().await {
+        loop {
+            let Ok((socket, from)) = listener.accept().await else {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                continue;
+            };
+            let Some(place) = places.take(from.ip()) else {
+                continue;
+            };
             let (receiver, guard) = (Arc::clone(&receiver), Arc::clone(&guard));
             tokio::spawn(async move {
+                let _place = place;
                 let _ =
                     tokio::time::timeout(Duration::from_secs(10), handle(socket, from.ip(), &receiver, &guard)).await;
             });
@@ -253,9 +308,9 @@ async fn read_body(input: &mut BufReader<TcpStream>, headers: &BTreeMap<String, 
         None => Err(411),
         Some(n) if n == 0 || n > MAX_BODY => Err(413),
         Some(n) => {
-            let mut body = vec![0; n];
-            input.read_exact(&mut body).await.map_err(|_| 400_u16)?;
-            Ok(body)
+            let mut body = Vec::new();
+            input.take(n as u64).read_to_end(&mut body).await.map_err(|_| 400_u16)?;
+            if body.len() == n { Ok(body) } else { Err(400) }
         }
     }
 }
@@ -346,6 +401,45 @@ mod tests {
         assert_eq!(g.addresses.len(), MAX_ADDRESSES);
         assert!(g.addresses.contains_key(&IpAddr::from(299_u32.to_be_bytes())));
         assert!(g.check(other, 100_000 * 299), "slow failures lock nobody else out");
+    }
+
+    #[tokio::test]
+    async fn an_address_has_only_so_many_connections() {
+        let receiver = Receiver {
+            code: "123456".into(),
+            name: "Phone".into(),
+            version: "0.5.0".into(),
+            on_message: Box::new(|_| Reply::ok()),
+        };
+        let (port, task) = start(receiver, 0).await.unwrap_or_else(|e| panic!("{e}"));
+        let mut idle = Vec::new();
+        for _ in 0..MAX_CONNECTIONS_EACH {
+            idle.push(TcpStream::connect((Ipv4Addr::LOCALHOST, port)).await.unwrap());
+        }
+        let ping = "GET /ping HTTP/1.1\r\nX-Saganak-Code: 123456\r\n\r\n";
+        assert_eq!(request(port, ping.into()).await, "");
+        drop(idle);
+        let mut answered = false;
+        for _ in 0..50 {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            answered = request(port, ping.into()).await.starts_with("HTTP/1.1 200");
+            if answered {
+                break;
+            }
+        }
+        assert!(answered);
+        task.abort();
+    }
+
+    #[test]
+    fn places_come_back() {
+        let places = Places::new();
+        let of = |n: u8| IpAddr::from([10, 0, 0, n]);
+        let held: Vec<Place> = (0..32).map(|n| places.take(of(n / 8)).unwrap()).collect();
+        assert!(places.take(of(9)).is_none());
+        drop(held);
+        assert!(lock(&places.each).is_empty());
+        assert!(places.take(of(0)).is_some());
     }
 
     async fn request(port: u16, raw: String) -> String {
