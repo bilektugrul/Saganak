@@ -100,7 +100,8 @@ class AndroidHost(
     }
 
     override fun safDelete(uri: String) {
-        runCatching { DocumentsContract.deleteDocument(context.contentResolver, Uri.parse(uri)) }
+        val deleted = runCatching { DocumentsContract.deleteDocument(context.contentResolver, Uri.parse(uri)) }.getOrDefault(false)
+        if (!deleted && safExists(uri)) fail("Could not delete the file")
     }
 
     private fun walk(tree: String, path: String, make: Boolean): DocumentFile {
