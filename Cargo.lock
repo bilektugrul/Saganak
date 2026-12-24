@@ -6909,6 +6909,7 @@ version = "0.7.1"
 dependencies = [
  "flate2",
  "pgp",
+ "rustix 1.1.6",
  "saganak-tempdir",
  "serde",
  "serde_json",

@@ -5,12 +5,14 @@ pub mod channel;
 pub mod install;
 pub mod locate;
 pub mod process;
+pub mod program;
 pub mod unpack;
 pub mod verify;
 
 pub use asset::Helper;
 pub use channel::Channel;
 pub use locate::{Found, Source};
+pub use program::{Program, Runner};
 
 /// yt-dlp's release signing key, from its repository's `public.key`.
 pub const YTDLP_KEY: &str = include_str!("../keys/yt-dlp.asc");

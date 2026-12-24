@@ -10,8 +10,10 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
-use tokio::process::{Child, ChildStdout, Command};
+use tokio::process::{Child, ChildStdout};
 use tokio::task::JoinHandle;
+
+use crate::program::Program;
 
 #[derive(Debug, thiserror::Error)]
 pub enum RunError {
@@ -47,10 +49,17 @@ where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,
 {
-    let name = program
-        .file_name()
-        .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-    let mut command = Command::new(program);
+    run_program(&Program::from(program), args, timeout).await
+}
+
+/// [`run`] for a helper that an interpreter may run.
+pub async fn run_program<I, S>(program: &Program, args: I, timeout: Duration) -> Result<Output, RunError>
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<OsStr>,
+{
+    let name = program.name();
+    let mut command = program.command();
     command
         .args(args)
         .stdin(Stdio::null())
@@ -59,9 +68,15 @@ where
         .kill_on_drop(true);
     #[cfg(windows)]
     command.creation_flags(0x0800_0000);
+    #[cfg(unix)]
+    if program.is_run_by() {
+        command.process_group(0);
+    }
     let mut child = command.spawn().map_err(|e| RunError::Start(name.clone(), e))?;
     #[cfg(windows)]
     let _job = child.raw_handle().map(job::Job::holding);
+    #[cfg(unix)]
+    let mut group = Group::of(program, &child);
     let mut out = child.stdout.take();
     let mut err = child.stderr.take();
     let work = async {
@@ -81,6 +96,8 @@ where
         };
         tokio::try_join!(read_out, read_err)?;
         let status = child.wait().await?;
+        #[cfg(unix)]
+        group.done();
         Ok::<_, std::io::Error>(Output {
             code: status.code(),
             stdout,
@@ -93,16 +110,48 @@ where
     }
 }
 
+/// The process group of a helper an interpreter runs; dropping it ends the helper and what it started.
+#[cfg(unix)]
+struct Group(Option<rustix::process::Pid>);
+
+#[cfg(unix)]
+impl Group {
+    fn of(program: &Program, child: &Child) -> Self {
+        let id = child.id().filter(|_| program.is_run_by());
+        Self(id.and_then(|id| rustix::process::Pid::from_raw(i32::try_from(id).ok()?)))
+    }
+
+    /// The helper ended and was waited for; its number may belong to another process from now on.
+    fn done(&mut self) {
+        self.0 = None;
+    }
+
+    fn end(&mut self) {
+        if let Some(group) = self.0.take() {
+            let _ = rustix::process::kill_process_group(group, rustix::process::Signal::KILL);
+        }
+    }
+}
+
+#[cfg(unix)]
+impl Drop for Group {
+    fn drop(&mut self) {
+        self.end();
+    }
+}
+
 /// How much of a running program's error output [`Lines`] keeps (its end).
 const STDERR_TAIL: usize = 16 * 1024;
 
 /// A running program read line by line: the standard output as it comes, the end of the error output on the side.
-/// Dropping it ends the program and, on Windows, everything it started.
+/// Dropping it ends the program and, on Windows or when an interpreter runs it, everything it started.
 pub struct Lines {
     name: String,
     child: Child,
     #[cfg(windows)]
     _job: Option<job::Job>,
+    #[cfg(unix)]
+    group: Group,
     out: tokio::io::Lines<BufReader<ChildStdout>>,
     stderr: Arc<Mutex<VecDeque<u8>>>,
     err_task: JoinHandle<()>,
@@ -111,15 +160,19 @@ pub struct Lines {
 
 /// Starts `program` with `args` and the extra environment `env`, to be read line by line; a line that doesn't come
 /// within `idle` ends the read with [`RunError::Timeout`].
-pub fn spawn_lines<I, S>(program: &Path, args: I, env: &[(&str, &str)], idle: Duration) -> Result<Lines, RunError>
+pub fn spawn_lines<I, S>(
+    program: impl Into<Program>,
+    args: I,
+    env: &[(&str, &str)],
+    idle: Duration,
+) -> Result<Lines, RunError>
 where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,
 {
-    let name = program
-        .file_name()
-        .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-    let mut command = Command::new(program);
+    let program = program.into();
+    let name = program.name();
+    let mut command = program.command();
     command
         .args(args)
         .envs(env.iter().copied())
@@ -129,9 +182,15 @@ where
         .kill_on_drop(true);
     #[cfg(windows)]
     command.creation_flags(0x0800_0000);
+    #[cfg(unix)]
+    if program.is_run_by() {
+        command.process_group(0);
+    }
     let mut child = command.spawn().map_err(|e| RunError::Start(name.clone(), e))?;
     #[cfg(windows)]
     let job = child.raw_handle().and_then(job::Job::holding);
+    #[cfg(unix)]
+    let group = Group::of(&program, &child);
     let out = child
         .stdout
         .take()
@@ -157,6 +216,8 @@ where
         child,
         #[cfg(windows)]
         _job: job,
+        #[cfg(unix)]
+        group,
         out: BufReader::new(out).lines(),
         stderr,
         err_task,
@@ -190,6 +251,8 @@ impl Lines {
             Ok(status) => status?,
             Err(_) => return Err(RunError::Timeout(self.name.clone(), self.idle.as_secs())),
         };
+        #[cfg(unix)]
+        self.group.done();
         let _ = tokio::time::timeout(Duration::from_secs(2), &mut self.err_task).await;
         Ok(Output {
             code: status.code(),
@@ -202,6 +265,8 @@ impl Lines {
 impl Drop for Lines {
     fn drop(&mut self) {
         self.err_task.abort();
+        #[cfg(unix)]
+        self.group.end();
         let _ = self.child.start_kill();
     }
 }
@@ -270,6 +335,7 @@ mod job {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::program::Runner;
 
     #[tokio::test]
     async fn reads_both_outputs_and_the_exit_code() {
@@ -351,6 +417,78 @@ mod tests {
         };
         let mut lines = spawn_lines(&which(shell), args, &[], Duration::from_millis(500)).unwrap();
         assert!(matches!(lines.next_line().await, Err(RunError::Timeout(..))));
+    }
+
+    #[tokio::test]
+    async fn a_runner_comes_before_the_file() {
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let (shell, args, name, text) = if cfg!(windows) {
+            ("cmd", vec!["/C".into()], "helper.cmd", "@echo %1 %X%\r\n")
+        } else {
+            ("sh", Vec::new(), "helper", "echo \"$1 $X\"\n")
+        };
+        let file = dir.path().join(name);
+        std::fs::write(&file, text).unwrap();
+        let runner = Runner {
+            exe: which(shell),
+            args,
+            env: vec![("X".into(), "from-the-runner".into())],
+        };
+        let program = Program::run_by(runner, &file);
+        assert!(program.is_run_by() && program.file() == file);
+        let out = run_program(&program, ["hello"], Duration::from_secs(10)).await.unwrap();
+        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "hello from-the-runner");
+        let mut lines = spawn_lines(&program, ["again"], &[], Duration::from_secs(10)).unwrap();
+        assert_eq!(
+            lines.next_line().await.unwrap().unwrap().trim(),
+            "again from-the-runner"
+        );
+    }
+
+    #[cfg(unix)]
+    fn shell_script(dir: &Path, text: &str) -> Program {
+        let file = dir.join("helper");
+        std::fs::write(&file, text).unwrap();
+        let runner = Runner {
+            exe: which("sh"),
+            args: Vec::new(),
+            env: Vec::new(),
+        };
+        Program::run_by(runner, file)
+    }
+
+    #[cfg(unix)]
+    async fn ends_soon(id: &str) -> bool {
+        let id = rustix::process::Pid::from_raw(id.trim().parse().unwrap()).unwrap();
+        for _ in 0..100 {
+            if rustix::process::test_kill_process(id).is_err() {
+                return true;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        false
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn ending_a_run_helper_ends_what_it_started() {
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let program = shell_script(dir.path(), "sleep 30 &\necho $!\nwait\n");
+        let mut lines = spawn_lines(&program, [""; 0], &[], Duration::from_secs(10)).unwrap();
+        let id = lines.next_line().await.unwrap().unwrap();
+        drop(lines);
+        assert!(ends_soon(&id).await);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_run_helper_that_takes_too_long_ends_with_what_it_started() {
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let program = shell_script(dir.path(), "sleep 30 &\necho $! > \"$1\"\nwait\n");
+        let note = dir.path().join("id");
+        let res = run_program(&program, [&note], Duration::from_secs(1)).await;
+        assert!(matches!(res, Err(RunError::Timeout(..))));
+        assert!(ends_soon(&std::fs::read_to_string(note).unwrap()).await);
     }
 
     fn which(name: &str) -> std::path::PathBuf {
