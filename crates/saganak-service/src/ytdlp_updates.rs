@@ -1,21 +1,25 @@
 //! Keeping Sağanak's own yt-dlp current: the channel it comes from, a pinned version and update checks.
 
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use saganak_domain::log::{LogCategory, LogLevel};
 use saganak_domain::settings::{HelperChannel, UpdateCheck};
 use saganak_engine::now_ms;
-use saganak_helpers::{Channel, Found, Helper, Source, channel, install, process};
+use saganak_helpers::{Channel, Found, Helper, Program, Source, channel, install, process};
 use serde::Deserialize;
 
 use crate::helpers::{HelperError, HelperRelease};
-use crate::ports::HelperKind;
+use crate::ports::{HelperKind, ScriptRunner};
 use crate::service::{DownloadService, Inner, lock};
 
 const CHECKED_AT: &str = "helpers.ytdlp.checked_at";
 const LATEST: &str = "helpers.ytdlp.latest";
 const FAILURES: &str = "helpers.ytdlp.failures";
+/// A version that didn't start on this device; it isn't installed again by itself.
+const REFUSED: &str = "helpers.ytdlp.refused";
+/// What yt-dlp, its compiled copy and the unpacked Python need.
+const SCRIPT_SPACE: u64 = 60 << 20;
 const HOUR_MS: i64 = 3_600_000;
 
 pub fn channel_of(c: HelperChannel) -> Channel {
@@ -149,35 +153,93 @@ impl Inner {
         }
     }
 
+    fn runs_scripts(&self) -> bool {
+        self.platform.helper_kind() == HelperKind::Script
+    }
+
+    async fn ready_script_runner(&self, helpers: &std::path::Path) -> Result<ScriptRunner, HelperError> {
+        std::fs::create_dir_all(helpers)?;
+        if saganak_engine::available_space(helpers).is_ok_and(|free| free < SCRIPT_SPACE) {
+            return Err(HelperError::NoSpace);
+        }
+        let platform = Arc::clone(&self.platform);
+        tokio::task::spawn_blocking(move || platform.script_runner())
+            .await
+            .map_err(|e| HelperError::Storage(e.to_string()))?
+            .map_err(HelperError::Storage)
+    }
+
+    /// Runs the yt-dlp just installed once; a version that doesn't start is remembered so that it isn't installed
+    /// again by itself.
+    async fn prove_ytdlp(&self, program: &Program, version: &str) -> Result<(), HelperError> {
+        let started = Instant::now();
+        let proof = crate::helpers::prove_ytdlp(program, &self.helpers_dir()).await;
+        *lock(&self.extractor) = None;
+        match &proof {
+            Ok(()) => {
+                self.set_value(REFUSED, "");
+                self.log.log(
+                    LogLevel::Info,
+                    LogCategory::System,
+                    None,
+                    &format!("yt-dlp got ready in {:.1} s", started.elapsed().as_secs_f64()),
+                    None,
+                );
+            }
+            Err(HelperError::WontStart(_)) => self.set_value(REFUSED, version),
+            Err(_) => {}
+        }
+        proof
+    }
+
+    /// The caller holds `installing`.
     pub(crate) async fn install_ytdlp_release(
         &self,
         release: &HelperRelease,
         channel: Channel,
         progress: impl Fn(u64, u64),
     ) -> Result<std::path::PathBuf, HelperError> {
+        let dir = self.helpers_dir();
+        let runner = if self.runs_scripts() {
+            Some(self.ready_script_runner(&dir).await?)
+        } else {
+            None
+        };
         let path = crate::helpers::install_ytdlp_from(
             &self.client(),
             release,
             saganak_helpers::YTDLP_KEY,
-            &self.helpers_dir(),
+            &dir,
             Some(channel),
             progress,
         )
         .await?;
         *lock(&self.extractor) = None;
         self.set_value(LATEST, &release.version);
+        if let Some(runner) = runner {
+            self.prove_ytdlp(&Program::run_by(runner.python, &path), &release.version)
+                .await?;
+        }
         Ok(path)
     }
 
     /// Installs the chosen channel's newest yt-dlp when it is newer than Sağanak's own copy (or the copy came from
-    /// another channel); the new version, or `None` when there was nothing to do or a version is pinned.
+    /// another channel); the new version, or `None` when there was nothing to do or a version is pinned. Where helpers
+    /// run as scripts it never brings back a yt-dlp the user removed.
     pub(crate) async fn update_ytdlp(&self) -> Result<Option<String>, HelperError> {
         if self.ytdlp_pinned().is_some() {
             return Ok(None);
         }
+        let _installing = self.installing.lock().await;
+        let dir = self.helpers_dir();
+        if self.runs_scripts() && install::current(&dir, Helper::YtDlp).is_none() {
+            return Ok(None);
+        }
         let channel = self.ytdlp_channel();
         let release = self.ytdlp_release(channel, None).await?;
-        let dir = self.helpers_dir();
+        if self.value(REFUSED).as_deref() == Some(release.version.as_str()) {
+            return Ok(None);
+        }
         let current = install::current_version(&dir, Helper::YtDlp);
         let same_channel = install::current_channel(&dir, Helper::YtDlp).unwrap_or_default() == channel;
         if current
@@ -336,6 +398,7 @@ impl DownloadService {
     ) -> Result<ChannelChange, HelperError> {
         let inner = &self.inner;
         let channel = channel_of(channel);
+        let _installing = inner.installing.lock().await;
         let release = inner.ytdlp_release(channel, tag).await?;
         let dir = inner.helpers_dir();
         let current = install::current_version(&dir, Helper::YtDlp);
@@ -354,10 +417,20 @@ impl DownloadService {
         Ok(ChannelChange::Installed(release.version))
     }
 
-    /// Removes Sağanak's own copies of `helper`.
-    pub fn uninstall_helper(&self, helper: Helper) -> std::io::Result<()> {
-        install::uninstall(&self.inner.helpers_dir(), helper)?;
-        *lock(&self.inner.extractor) = None;
+    /// Removes Sağanak's own copies of `helper`; where helpers run as scripts, [`HelperError::Busy`] while one is
+    /// being installed.
+    pub fn uninstall_helper(&self, helper: Helper) -> Result<(), HelperError> {
+        let inner = &self.inner;
+        let _installing = if inner.runs_scripts() {
+            Some(inner.installing.try_lock().map_err(|_| HelperError::Busy)?)
+        } else {
+            None
+        };
+        install::uninstall(&inner.helpers_dir(), helper)?;
+        *lock(&inner.extractor) = None;
+        if inner.runs_scripts() {
+            inner.platform.remove_script_runner();
+        }
         Ok(())
     }
 }
@@ -386,6 +459,69 @@ mod tests {
         assert_eq!(list[0].tag, "2026.12.17.232812");
         assert_eq!(list[0].published, "2026-12-17");
         assert_eq!(list[1].published, "");
+    }
+
+    struct Scripts(std::path::PathBuf);
+
+    impl crate::Platform for Scripts {
+        fn ffmpeg(&self) -> Option<std::path::PathBuf> {
+            None
+        }
+
+        fn cache_dir(&self) -> std::path::PathBuf {
+            self.0.clone()
+        }
+
+        fn helper_kind(&self) -> HelperKind {
+            HelperKind::Script
+        }
+
+        fn name(&self) -> &'static str {
+            "Android"
+        }
+    }
+
+    fn service(dir: &std::path::Path) -> DownloadService {
+        let (_, network) = tokio::sync::watch::channel(saganak_domain::network::NetworkState {
+            connected: false,
+            unmetered: false,
+            kind: None,
+        });
+        DownloadService::start(crate::ServiceConfig {
+            db: Arc::new(saganak_store::Database::open(dir.join("saganak.db")).unwrap()),
+            storage: Arc::new(crate::PathStorage::new(dir)),
+            notifier: Arc::new(crate::NoNotifier),
+            platform: Arc::new(Scripts(dir.to_owned())),
+            network,
+            language: "en".into(),
+        })
+        .unwrap()
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_update_doesnt_bring_a_removed_ytdlp_back() {
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let service = service(dir.path());
+        assert!(matches!(service.update_ytdlp().await, Ok(None)));
+        assert!(install::current(&service.helpers_dir(), Helper::YtDlp).is_none());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn removing_waits_its_turn() {
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let service = service(dir.path());
+        let staged = dir.path().join("staged");
+        std::fs::write(&staged, "x").unwrap();
+        install::install(&service.helpers_dir(), Helper::YtDlp, "2026.12.12", &staged).unwrap();
+        let installing = service.inner.installing.lock().await;
+        assert!(matches!(
+            service.uninstall_helper(Helper::YtDlp),
+            Err(HelperError::Busy)
+        ));
+        assert!(service.ytdlp().is_some());
+        drop(installing);
+        service.uninstall_helper(Helper::YtDlp).unwrap();
+        assert!(service.ytdlp().is_none());
     }
 
     #[test]

@@ -3,8 +3,11 @@ use std::sync::Arc;
 
 use saganak_domain::network::NetworkState;
 use saganak_domain::settings::Settings;
-use saganak_helpers::{Helper, Runner, install};
-use saganak_service::{DownloadService, HelperKind, NoNotifier, PathStorage, Platform, ScriptRunner, ServiceConfig};
+use saganak_helpers::{Helper, Program, Runner, install};
+use saganak_service::helpers::prove_ytdlp;
+use saganak_service::{
+    DownloadService, HelperError, HelperKind, NoNotifier, PathStorage, Platform, ScriptRunner, ServiceConfig,
+};
 use saganak_store::Database;
 
 /// A device that runs helpers as scripts, like Android; `sh` stands in for Python.
@@ -146,4 +149,45 @@ async fn settings_from_another_computer_are_ignored() {
     );
     assert!(!args.contains("--geo-bypass"), "{args}");
     assert_eq!(service.ytdlp_status().await.pinned, None);
+}
+
+fn shell(script: std::path::PathBuf) -> Program {
+    let runner = Runner {
+        exe: "/bin/sh".into(),
+        args: Vec::new(),
+        env: Vec::new(),
+    };
+    Program::run_by(runner, script)
+}
+
+const BROKEN: &str = "echo 'no such module' >&2\necho 'saganak-usage: python 0.1 s 9 MB' >&2\nexit 1\n";
+
+#[tokio::test]
+async fn a_version_that_doesnt_start_gives_way_to_the_one_before() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let helpers = dir.path().join("helpers");
+    let good = shell(install_script(dir.path(), "2026.12.06", "echo 2026.12.06\n"));
+    prove_ytdlp(&good, &helpers).await.unwrap();
+    let bad = shell(install_script(dir.path(), "2026.12.12", BROKEN));
+    let res = prove_ytdlp(&bad, &helpers).await;
+    assert!(
+        matches!(&res, Err(HelperError::WontStart(why)) if why == "no such module"),
+        "{res:?}"
+    );
+    assert_eq!(
+        install::current_version(&helpers, Helper::YtDlp).as_deref(),
+        Some("2026.12.06")
+    );
+}
+
+#[tokio::test]
+async fn a_first_version_that_doesnt_start_is_removed() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let helpers = dir.path().join("helpers");
+    let bad = shell(install_script(dir.path(), "2026.12.12", BROKEN));
+    assert!(matches!(
+        prove_ytdlp(&bad, &helpers).await,
+        Err(HelperError::WontStart(_))
+    ));
+    assert!(install::current(&helpers, Helper::YtDlp).is_none());
 }

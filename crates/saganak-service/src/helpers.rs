@@ -2,9 +2,10 @@
 //! against the project's signing key, the program against the list.
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use saganak_domain::request::RequestOptions;
-use saganak_helpers::{Helper, install, verify};
+use saganak_helpers::{Helper, Program, install, process, verify};
 use saganak_net::{DownloadError, HttpClient};
 use serde::Deserialize;
 
@@ -25,6 +26,15 @@ pub enum HelperError {
     Verify(#[from] verify::VerifyError),
     #[error("{0}")]
     Storage(String),
+    #[error("not enough free space")]
+    NoSpace,
+    #[error("yt-dlp is being updated")]
+    Busy,
+    /// It was downloaded and checked, but ends with an error on this device.
+    #[error("yt-dlp doesn't start: {0}")]
+    WontStart(String),
+    #[error("yt-dlp didn't get ready in time")]
+    Interrupted,
 }
 
 impl From<std::io::Error> for HelperError {
@@ -274,6 +284,25 @@ pub async fn install_ytdlp_from(
     let program = install::install_from(helpers, Helper::YtDlp, channel, &release.version, &part)?;
     let _ = std::fs::remove_dir(&staging);
     Ok(program)
+}
+
+/// Runs the yt-dlp just installed once, which also readies it for quick starts; one that doesn't start gives way to
+/// the version before it.
+pub async fn prove_ytdlp(program: &Program, helpers: &Path) -> Result<(), HelperError> {
+    let failure = match process::run_program(program, ["--ignore-config", "--version"], Duration::from_secs(120)).await
+    {
+        Ok(out) if out.success() => return Ok(()),
+        Ok(out) if out.code.is_some() => {
+            let (text, _) = saganak_ytdlp::without_usage(&out.stderr_text());
+            HelperError::WontStart(text.lines().last().unwrap_or_default().to_owned())
+        }
+        Ok(_) | Err(process::RunError::Timeout(..)) => HelperError::Interrupted,
+        Err(e) => HelperError::Storage(e.to_string()),
+    };
+    if install::roll_back(helpers, Helper::YtDlp)?.is_none() {
+        install::uninstall(helpers, Helper::YtDlp)?;
+    }
+    Err(failure)
 }
 
 #[cfg(test)]

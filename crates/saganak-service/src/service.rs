@@ -91,6 +91,8 @@ pub(crate) struct Inner {
     when_done: Mutex<WhenDone>,
     pub(crate) extractor: Mutex<Option<Arc<saganak_ytdlp::Extractor>>>,
     pub(crate) page_slots: tokio::sync::Semaphore,
+    /// Held while yt-dlp is installed, updated or removed.
+    pub(crate) installing: tokio::sync::Mutex<()>,
     #[cfg(feature = "torrent")]
     pub(crate) torrent: crate::torrent::TorrentHub,
 }
@@ -251,6 +253,7 @@ impl DownloadService {
             closing: AtomicBool::new(false),
             extractor: Mutex::default(),
             page_slots,
+            installing: tokio::sync::Mutex::new(()),
             #[cfg(feature = "torrent")]
             torrent: crate::torrent::TorrentHub::new(),
             log,
