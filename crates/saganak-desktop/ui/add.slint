@@ -928,7 +928,7 @@ export component AddDialog inherits DialogFrame {
     accept => { AddState.submit(); }
     width: 100%;
     height: 100%;
-    property <bool> blocked: AddState.torrent-mode ? (TorrentAddState.phase != 2 || TorrentAddState.nothing-selected || TorrentAddState.name-problem != "" || TorrentAddState.duplicate > 0)
+    property <bool> blocked: AddState.torrent-mode ? (TorrentAddState.phase != 2 || TorrentAddState.nothing-selected || TorrentAddState.name-problem != "" || TorrentAddState.duplicate == 1)
         : AddState.link-count == 1 && ((AddState.probe-state == 3 && AddState.resume == 1 && !AddState.accept-no-resume) || AddState.probe-state == 6
         || (AddState.video-link && AddState.probe-state <= 1));
     panel := Rectangle {

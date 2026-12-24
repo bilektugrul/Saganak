@@ -323,7 +323,7 @@ async fn deleting_removes_only_what_sağanak_made() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_deleted_torrent_is_offered_back_instead_of_added_twice() {
+async fn adding_a_deleted_torrent_again_replaces_its_record() {
     let dir = saganak_tempdir::tempdir().unwrap();
     let service = start(dir.path());
     service.update_settings(|s| s.keep_deleted = true);
@@ -338,15 +338,24 @@ async fn a_deleted_torrent_is_offered_back_instead_of_added_twice() {
     service
         .delete(&[first.id], saganak_domain::settings::DeleteMode::Record)
         .await;
+    let preview = service.preview_torrent(&content.torrent).unwrap();
+    assert!(matches!(preview.existing, Some(Existing::Deleted(id)) if id == first.id));
     let again = service
         .add_torrent(add(
             TorrentSource::File(content.torrent.clone()),
             &dir.path().join("two"),
         ))
+        .await
+        .unwrap();
+    assert_ne!(again.id, first.id);
+    assert!(service.restore(&[first.id]).await.is_empty(), "the old record is gone");
+    let next = service
+        .add_torrent(add(
+            TorrentSource::File(content.torrent.clone()),
+            &dir.path().join("three"),
+        ))
         .await;
-    assert!(matches!(again, Err(TorrentAddError::Duplicate(Existing::Deleted(id))) if id == first.id));
-    assert_eq!(service.restore(&[first.id]).await, vec![first.id]);
-    assert_eq!(service.restore(&[first.id]).await.len(), 0);
+    assert!(matches!(next, Err(TorrentAddError::Duplicate(Existing::Listed(id))) if id == again.id));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

@@ -197,9 +197,11 @@ impl Inner {
         }
         let bytes = self.torrent_bytes(&add.source).await?;
         let preview = self.preview_torrent(&bytes)?;
-        if let Some(existing) = preview.existing {
-            return Err(TorrentAddError::Duplicate(existing));
-        }
+        let replaced = match preview.existing {
+            Some(existing @ Existing::Listed(_)) => return Err(TorrentAddError::Duplicate(existing)),
+            Some(Existing::Deleted(id)) => Some(id),
+            None => None,
+        };
         let meta = &preview.meta;
         let priorities = if add.priorities.len() == meta.files.len() {
             add.priorities.clone()
@@ -262,6 +264,11 @@ impl Inner {
             download.queue_pos = Some(first - 1);
         }
         download.torrent = Some(spec);
+        if let Some(id) = replaced {
+            let gone: Vec<Download> = self.repo.deleted().into_iter().filter(|d| d.id == id).collect();
+            self.repo.purge(&[id]);
+            self.forget_torrent_files(&gone);
+        }
         let hash = meta.hash;
         let v2 = hash.v2.map(|_| hash.key());
         let _ = self.db.torrents().put_blob(&hash.key(), v2.as_deref(), &bytes, now);
