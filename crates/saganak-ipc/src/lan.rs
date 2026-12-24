@@ -1,6 +1,6 @@
 //! A small HTTP server for the local network: the browser extension on another computer sends links to it, and a
 //! browser can list and control the downloads. Each request carries the pairing code in `X-Saganak-Code`; after
-//! repeated wrong codes nothing is accepted for a while.
+//! repeated wrong codes from an address nothing is accepted from it for a while.
 //!
 //! - `GET /` → the remote control page (it asks for the code itself)
 //! - `GET /ping` → `{"ok":true,"name":…,"version":…}`
@@ -8,11 +8,10 @@
 //! - `GET /downloads` → `{"ok":true,"downloads":[…]}`
 //! - `POST /control` → `{"action":"pause"|"resume"|"retry"|"remove","ids":[…]}`; no ids: all downloads
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::hash::{BuildHasher, Hasher};
-use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::json;
@@ -27,6 +26,9 @@ pub const PAGE: &str = include_str!("remote.html");
 pub const DEFAULT_PORT: u16 = 48733;
 const MAX_FAILURES: u32 = 10;
 const LOCK_MS: u64 = 60_000;
+/// Wrong codes from all addresses together in a minute before no code is accepted.
+const MAX_FAILURES_A_MINUTE: u32 = 30;
+const MAX_ADDRESSES: usize = 256;
 const MAX_BODY: usize = 4 * 1024 * 1024;
 const MAX_HEAD: usize = 16 * 1024;
 
@@ -60,9 +62,58 @@ pub struct Receiver {
     pub on_message: Box<dyn Fn(Message) -> Reply + Send + Sync>,
 }
 
+#[derive(Clone, Copy, Default)]
+struct Failures {
+    count: u32,
+    last: u64,
+    locked_until: u64,
+}
+
+/// Slows down guessing the code: counts the wrong ones per address, and all of them together.
+#[derive(Default)]
 struct Guard {
-    failures: AtomicU32,
-    locked_until: AtomicU64,
+    addresses: HashMap<IpAddr, Failures>,
+    minute: u64,
+    in_minute: u32,
+    locked_until: u64,
+}
+
+impl Guard {
+    /// Whether a code from `ip` is looked at now.
+    fn check(&self, ip: IpAddr, now: u64) -> bool {
+        now >= self.locked_until && self.addresses.get(&ip).is_none_or(|f| now >= f.locked_until)
+    }
+
+    fn wrong(&mut self, ip: IpAddr, now: u64) {
+        if now.saturating_sub(self.minute) >= LOCK_MS {
+            (self.minute, self.in_minute) = (now, 0);
+        }
+        self.in_minute += 1;
+        if self.in_minute > MAX_FAILURES_A_MINUTE {
+            self.locked_until = now + LOCK_MS;
+        }
+        if !self.addresses.contains_key(&ip)
+            && self.addresses.len() >= MAX_ADDRESSES
+            && let Some(oldest) = self.addresses.iter().min_by_key(|(_, f)| f.last).map(|(ip, _)| *ip)
+        {
+            self.addresses.remove(&oldest);
+        }
+        let f = self.addresses.entry(ip).or_default();
+        f.count += 1;
+        f.last = now;
+        if f.count >= MAX_FAILURES {
+            f.count = 0;
+            f.locked_until = now + LOCK_MS;
+        }
+    }
+
+    fn right(&mut self, ip: IpAddr) {
+        self.addresses.remove(&ip);
+    }
+}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 fn now_ms() -> u64 {
@@ -90,15 +141,13 @@ pub async fn start(receiver: Receiver, port: u16) -> std::io::Result<(u16, tokio
     };
     let bound = listener.local_addr()?.port();
     let receiver = Arc::new(receiver);
-    let guard = Arc::new(Guard {
-        failures: AtomicU32::new(0),
-        locked_until: AtomicU64::new(0),
-    });
+    let guard = Arc::new(Mutex::new(Guard::default()));
     let task = tokio::spawn(async move {
-        while let Ok((socket, _)) = listener.accept().await {
+        while let Ok((socket, from)) = listener.accept().await {
             let (receiver, guard) = (Arc::clone(&receiver), Arc::clone(&guard));
             tokio::spawn(async move {
-                let _ = tokio::time::timeout(Duration::from_secs(10), handle(socket, &receiver, &guard)).await;
+                let _ =
+                    tokio::time::timeout(Duration::from_secs(10), handle(socket, from.ip(), &receiver, &guard)).await;
             });
         }
     });
@@ -141,7 +190,22 @@ fn same(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0_u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
-async fn handle(socket: TcpStream, r: &Receiver, guard: &Guard) {
+/// Whether the code is right, or the status and error to answer.
+fn admit(code: &[u8], r: &Receiver, from: IpAddr, guard: &Mutex<Guard>) -> Result<(), (u16, &'static str)> {
+    let now = now_ms();
+    let mut guard = lock(guard);
+    if !guard.check(from, now) {
+        return Err((429, "locked"));
+    }
+    if !same(code, r.code.as_bytes()) {
+        guard.wrong(from, now);
+        return Err((401, "code"));
+    }
+    guard.right(from);
+    Ok(())
+}
+
+async fn handle(socket: TcpStream, from: IpAddr, r: &Receiver, guard: &Mutex<Guard>) {
     let mut input = BufReader::new(socket);
     let Some((first, headers)) = read_head(&mut input).await else {
         return;
@@ -154,19 +218,14 @@ async fn handle(socket: TcpStream, r: &Receiver, guard: &Guard) {
     }
     let (status, body) = if method == "OPTIONS" {
         (204, None)
-    } else if now_ms() < guard.locked_until.load(Ordering::Relaxed) {
-        (429, Some(json!({"ok": false, "error": "locked"})))
-    } else if !same(
+    } else if let Err((status, error)) = admit(
         headers.get("x-saganak-code").map_or(&[][..], |c| c.as_bytes()),
-        r.code.as_bytes(),
+        r,
+        from,
+        guard,
     ) {
-        if guard.failures.fetch_add(1, Ordering::Relaxed) + 1 >= MAX_FAILURES {
-            guard.locked_until.store(now_ms() + LOCK_MS, Ordering::Relaxed);
-            guard.failures.store(0, Ordering::Relaxed);
-        }
-        (401, Some(json!({"ok": false, "error": "code"})))
+        (status, Some(json!({"ok": false, "error": error})))
     } else {
-        guard.failures.store(0, Ordering::Relaxed);
         match (method, path) {
             ("GET", "/ping") => (200, Some(json!({"ok": true, "name": r.name, "version": r.version}))),
             ("GET", "/downloads") => (200, serde_json::to_value((r.on_message)(Message::List)).ok()),
@@ -253,6 +312,41 @@ async fn respond(socket: &mut TcpStream, status: u16, content_type: &str, bytes:
 mod tests {
     use super::*;
     use tokio::sync::mpsc;
+
+    #[test]
+    fn wrong_codes_lock_out_their_own_address() {
+        let (a, b) = (IpAddr::from([192, 168, 1, 5]), IpAddr::from([192, 168, 1, 6]));
+        let mut g = Guard::default();
+        for _ in 0..MAX_FAILURES {
+            assert!(g.check(a, 1000));
+            g.wrong(a, 1000);
+        }
+        assert!(!g.check(a, 1000) && g.check(b, 1000));
+        assert!(g.check(a, 1000 + LOCK_MS));
+        g.wrong(b, 1000);
+        g.right(b);
+        assert!(!g.addresses.contains_key(&b) && g.addresses.contains_key(&a));
+    }
+
+    #[test]
+    fn too_many_wrong_codes_in_a_minute_lock_out_everyone() {
+        let other = IpAddr::from([192, 168, 1, 200]);
+        let mut g = Guard::default();
+        for n in 0..MAX_FAILURES_A_MINUTE {
+            g.wrong(IpAddr::from([10, 0, 0, u8::try_from(n).unwrap()]), 5000);
+        }
+        assert!(g.check(other, 5000));
+        g.wrong(IpAddr::from([10, 0, 1, 1]), 6000);
+        assert!(!g.check(other, 6000) && g.check(other, 6000 + LOCK_MS));
+
+        let mut g = Guard::default();
+        for n in 0..300_u32 {
+            g.wrong(IpAddr::from(n.to_be_bytes()), 100_000 * u64::from(n));
+        }
+        assert_eq!(g.addresses.len(), MAX_ADDRESSES);
+        assert!(g.addresses.contains_key(&IpAddr::from(299_u32.to_be_bytes())));
+        assert!(g.check(other, 100_000 * 299), "slow failures lock nobody else out");
+    }
 
     async fn request(port: u16, raw: String) -> String {
         let mut s = TcpStream::connect((Ipv4Addr::LOCALHOST, port))
