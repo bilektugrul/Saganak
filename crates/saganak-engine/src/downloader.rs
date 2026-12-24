@@ -206,6 +206,8 @@ struct SourceSlot {
     breaks: u32,
     /// Requests waiting for their reply.
     in_flight: usize,
+    /// Its server refused it a connection.
+    refused: bool,
     /// Its last failure.
     failure: Option<DownloadError>,
     dropped: bool,
@@ -232,6 +234,7 @@ impl SourceSlot {
             strikes: 0,
             breaks: 0,
             in_flight: 0,
+            refused: false,
             failure: None,
             dropped: false,
             removed: false,
@@ -551,10 +554,15 @@ impl State {
         usable.peek().is_some() && usable.all(|s| self.hosts[s.host].full())
     }
 
-    /// Limits that stayed the same for a while, or at the end all of them.
+    /// Limits that stayed the same for a while, or at the end all of them. Refusals of an address that never served
+    /// say nothing about its server.
     fn settled_limits(&mut self, finished: bool) -> Vec<EngineEvent> {
+        let sources = &self.sources;
         self.hosts
             .iter_mut()
+            .enumerate()
+            .filter(|(i, _)| sources.iter().any(|s| s.host == *i && s.refused && s.delivered > 0))
+            .map(|(_, h)| h)
             .filter(|h| h.limit() > 0 && h.limit() != h.reported)
             .filter(|h| {
                 let settled = |t: Option<Instant>| t.is_some_and(|t| t.elapsed() >= LIMIT_SETTLES);
@@ -1527,6 +1535,7 @@ impl Shared {
             let several = st.several();
             let open = st.receiving;
             st.sources[index].last_error = Some(error.to_string());
+            st.sources[index].refused = true;
             let host = st.sources[index].host;
             let host = &mut st.hosts[host];
             host.refused = true;
