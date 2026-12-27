@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use jiff::civil::{Date, date};
 use jiff::{Span, Timestamp, ToSpan, Zoned};
+use serde::{Deserialize, Serialize};
 
 const TOP_DOMAINS: usize = 10;
 /// More daily bars than this are too thin to tap on a phone.
@@ -76,7 +77,7 @@ impl BucketUnit {
 }
 
 /// Bytes moved for a domain in one UTC epoch hour, and the app's top speed while they moved.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct TrafficRow {
     pub hour: i64,
     pub domain: String,
@@ -86,9 +87,10 @@ pub struct TrafficRow {
 }
 
 /// A finished or failed download, kept even after it leaves the list.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileRow {
     /// 0 until it is saved.
+    #[serde(skip)]
     pub id: i64,
     pub name: String,
     pub domain: String,
@@ -98,6 +100,7 @@ pub struct FileRow {
     pub completed: bool,
     pub finished_at: i64,
     /// The download it is from; `None` for rows older than this field.
+    #[serde(skip)]
     pub download_id: Option<i64>,
 }
 

@@ -13,8 +13,12 @@ use saganak_engine::now_ms;
 use saganak_store::Database;
 use tokio::sync::watch;
 
+use crate::backup::StatsRows;
 use crate::logger::Logger;
 use crate::service::lock;
+
+/// More than any row of a backup can really hold.
+const MOST: u64 = 1 << 50;
 
 const FLUSH_INTERVAL: Duration = Duration::from_secs(10);
 
@@ -166,6 +170,29 @@ impl StatsRecorder {
         self.flush();
     }
 
+    pub(crate) fn export(&self) -> StatsRows {
+        flush(&self.inner);
+        let db = self.inner.db.stats();
+        StatsRows {
+            traffic: db.traffic(i64::MIN, i64::MAX).unwrap_or_default(),
+            files: db.files(i64::MIN, i64::MAX).unwrap_or_default(),
+        }
+    }
+
+    /// Adds what a backup holds to what is here, leaving out rows with an impossible time or size.
+    pub(crate) fn import(&self, rows: StatsRows) {
+        let StatsRows { mut traffic, mut files } = rows;
+        let hours = stats::EARLIEST_HOUR..=now_ms() / 3_600_000 + 24;
+        let fits = |n: u64| n <= MOST;
+        traffic.retain(|r| hours.contains(&r.hour) && fits(r.bytes) && fits(r.uploaded) && fits(r.peak));
+        files.retain(|f| hours.contains(&f.finished_at.div_euclid(3_600_000)) && fits(f.size) && fits(f.active_ms));
+        let _writing = lock(&self.inner.writing);
+        if let Err(e) = self.inner.db.stats().merge(&traffic, &files) {
+            say_failed(&self.inner.log, &e.to_string());
+        }
+        announce(&self.inner);
+    }
+
     /// Takes one finished file out; its traffic stays.
     pub fn delete_file(&self, id: i64) {
         let _ = self.inner.db.stats().delete_file(id);
@@ -230,6 +257,17 @@ fn announce(inner: &Inner) {
     inner.version.send_modify(|v| *v += 1);
 }
 
+fn say_failed(log: &Logger, error: &str) {
+    log.say(
+        LogLevel::Error,
+        LogCategory::Storage,
+        None,
+        "log_stats_failed",
+        &[],
+        Some(error),
+    );
+}
+
 /// Writes what is pending and tells whether there was anything; what can't be written is kept for the next time.
 fn flush(inner: &Inner) -> bool {
     let _writing = lock(&inner.writing);
@@ -268,14 +306,7 @@ fn flush(inner: &Inner) -> bool {
     files.drain(..written);
     lock(&inner.files).splice(0..0, files);
     match error {
-        Some(e) if !inner.failing.swap(true, Ordering::Relaxed) => inner.log.say(
-            LogLevel::Error,
-            LogCategory::Storage,
-            None,
-            "log_stats_failed",
-            &[],
-            Some(&e.to_string()),
-        ),
+        Some(e) if !inner.failing.swap(true, Ordering::Relaxed) => say_failed(&inner.log, &e.to_string()),
         Some(_) => {}
         None => inner.failing.store(false, Ordering::Relaxed),
     }
@@ -365,6 +396,43 @@ mod tests {
         stats.delete_file(largest.id);
         let report = stats.report(StatsPeriod::Today);
         assert_eq!((report.largest.unwrap().name.as_str(), report.bytes), ("5.bin", 10));
+    }
+
+    #[tokio::test]
+    async fn impossible_rows_of_a_backup_are_left_out() {
+        let (stats, _db) = recorder();
+        let now = now_ms();
+        let hour = |hour, bytes| TrafficRow {
+            hour,
+            domain: "a.com".into(),
+            bytes,
+            uploaded: 0,
+            peak: 0,
+        };
+        let file = |finished_at, size| FileRow {
+            id: 0,
+            name: "f".into(),
+            domain: "a.com".into(),
+            category: "OTHER".into(),
+            size,
+            active_ms: 0,
+            completed: true,
+            finished_at,
+            download_id: None,
+        };
+        let this = now / 3_600_000;
+        stats.import(StatsRows {
+            traffic: vec![
+                hour(this, 7),
+                hour(this - 1, u64::MAX),
+                hour(0, 1),
+                hour(i64::MAX, 1),
+                hour(i64::MIN, 1),
+            ],
+            files: vec![file(now, 3), file(now, u64::MAX), file(0, 1), file(i64::MAX, 1)],
+        });
+        let report = stats.report(StatsPeriod::All);
+        assert_eq!((report.bytes, report.all_time_bytes, report.all_time_files), (7, 7, 1));
     }
 
     #[test]

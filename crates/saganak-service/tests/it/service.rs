@@ -1148,12 +1148,15 @@ async fn a_backup_carries_settings_and_the_list_to_another_install() {
     waiting.status = Status::Paused;
     waiting.queue = Some("Night".into());
     app.service.enqueue(vec![waiting]);
-    let text = app.service.export_backup(true, true);
+    let text = app.service.export_backup(true, true, true);
 
     let other_dir = saganak_tempdir::tempdir().unwrap();
     let other = start(other_dir.path(), ONLINE, |_| {});
-    assert!(other.service.import_backup("{\"hello\":1}", true, true).is_err());
-    assert_eq!(other.service.import_backup(&text, true, true).unwrap(), 2);
+    assert!(other.service.import_backup("{\"hello\":1}", true, true, true).is_err());
+    assert_eq!(other.service.import_backup(&text, true, true, true).unwrap(), 2);
+    let (here, there) = (report(&app), report(&other));
+    assert_eq!((here.bytes, here.all_time_files), (10_000, 1));
+    assert_eq!((there.bytes, there.all_time_files), (10_000, 1));
     assert_eq!(other.service.settings().max_concurrent, 7);
     let list = other.service.downloads();
     let finished = list.iter().find(|d| d.file_name == "test file.bin").unwrap();
@@ -1163,10 +1166,15 @@ async fn a_backup_carries_settings_and_the_list_to_another_install() {
     assert_eq!(paused.status, Status::Paused);
     assert_eq!(paused.queue.as_deref(), Some("Night"));
     assert_eq!(
-        other.service.import_backup(&text, false, true).unwrap(),
+        other.service.import_backup(&text, false, true, true).unwrap(),
         0,
         "nothing is added twice"
     );
+    let older = app.service.export_backup(false, true, false);
+    assert!(!older.contains("\"stats\""), "{older}");
+    other.service.import_backup(&older, true, true, true).unwrap();
+    let again = report(&other);
+    assert_eq!((again.bytes, again.all_time_files), (10_000, 1));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1177,7 +1185,7 @@ async fn a_backup_leaves_the_pairing_code_alone() {
         s.remote_code = "482913".into();
         s.accept_requests = true;
     });
-    let text = app.service.export_backup(true, false);
+    let text = app.service.export_backup(true, false, true);
     assert!(!text.contains("482913"), "{text}");
 
     let other_dir = saganak_tempdir::tempdir().unwrap();
@@ -1185,10 +1193,10 @@ async fn a_backup_leaves_the_pairing_code_alone() {
         s.receive_links = true;
         s.remote_code = "111222".into();
     });
-    let older = text.replace(r#""remote_code": """#, r#""remote_code": "482913""#);
+    let older = text.replace(r#""remote_code":"""#, r#""remote_code":"482913""#);
     assert_ne!(older, text);
     for backup in [&text, &older] {
-        other.service.import_backup(backup, true, false).unwrap();
+        other.service.import_backup(backup, true, false, false).unwrap();
         let s = other.service.settings();
         assert!(s.receive_links && !s.remote_control && !s.accept_requests);
         assert_eq!(s.remote_code, "111222");
@@ -1940,7 +1948,7 @@ async fn deleted_downloads_never_start_or_count() {
     assert!(!app.service.active_ids().borrow().contains(&id));
     assert_eq!(app.service.deleted()[0].status, Status::Paused);
     assert!(app.service.expired_match(&server.url()).is_none_or(|d| d.id != id));
-    assert!(!app.service.export_backup(false, true).contains("slow.bin"));
+    assert!(!app.service.export_backup(false, true, false).contains("slow.bin"));
 }
 
 #[tokio::test(flavor = "multi_thread")]

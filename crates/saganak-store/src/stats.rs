@@ -68,6 +68,40 @@ impl<'a> Stats<'a> {
         Ok(())
     }
 
+    /// Adds rows from a backup. The higher figure of an hour and domain stays, so the same backup can be loaded twice.
+    pub fn merge(&self, traffic: &[TrafficRow], files: &[FileRow]) -> Result<()> {
+        let mut conn = self.db.conn();
+        let tx = conn.transaction()?;
+        {
+            let mut hours = tx.prepare_cached(
+                "INSERT INTO traffic (hour, domain, bytes, peak, up_bytes) VALUES (?1, ?2, ?3, ?4, ?5) \
+                 ON CONFLICT (hour, domain) DO UPDATE SET bytes = max(bytes, excluded.bytes), \
+                 peak = max(peak, excluded.peak), up_bytes = max(up_bytes, excluded.up_bytes)",
+            )?;
+            for r in traffic {
+                hours.execute(params![r.hour, r.domain, r.bytes, r.peak, r.uploaded])?;
+            }
+            let mut ended = tx.prepare_cached(
+                "INSERT INTO files (name, domain, category, size, active_ms, completed, finished_at) \
+                 SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7 WHERE NOT EXISTS \
+                 (SELECT 1 FROM files WHERE finished_at = ?7 AND name = ?1 AND completed = ?6)",
+            )?;
+            for f in files {
+                ended.execute(params![
+                    f.name,
+                    f.domain,
+                    f.category,
+                    f.size,
+                    f.active_ms,
+                    f.completed,
+                    f.finished_at
+                ])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
     /// Hours from `from` up to but not including `to`.
     pub fn traffic(&self, from: i64, to: i64) -> Result<Vec<TrafficRow>> {
         let conn = self.db.conn();
@@ -224,6 +258,34 @@ mod tests {
 
         stats.clear().unwrap();
         assert_eq!(stats.first_hour().unwrap(), None);
+    }
+
+    #[test]
+    fn merging_keeps_the_higher_figure_and_adds_no_file_twice() {
+        let db = Database::open_in_memory().unwrap();
+        let stats = db.stats();
+        stats
+            .add_traffic(&[traffic(1, "a.com", 100, 9), traffic(2, "a.com", 10, 1)])
+            .unwrap();
+        let here = file(Some(1), "a.com", 5, true, 1);
+        stats.record_file(&here).unwrap();
+        let hours = [
+            traffic(1, "a.com", 50, 20),
+            traffic(2, "a.com", 30, 0),
+            traffic(3, "b.com", 7, 1),
+        ];
+        let new = file(None, "b.com", 8, true, 2);
+        for _ in 0..2 {
+            stats.merge(&hours, &[here.clone(), new.clone()]).unwrap();
+        }
+        let kept: Vec<_> = stats
+            .traffic(0, 9)
+            .unwrap()
+            .iter()
+            .map(|r| (r.hour, r.bytes, r.uploaded, r.peak))
+            .collect();
+        assert_eq!(kept, [(1, 100, 10, 20), (2, 30, 3, 1), (3, 7, 0, 1)]);
+        assert_eq!(files(&stats, 0, 9).unwrap(), [here, new]);
     }
 
     #[test]

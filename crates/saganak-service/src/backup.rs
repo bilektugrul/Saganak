@@ -1,4 +1,4 @@
-//! A backup file: the settings and the download list, so both can be carried to another install.
+//! A backup file: the settings, the download list and the statistics, to be carried to another install.
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -6,6 +6,7 @@ use saganak_domain::download::{Download, Status, StorageKind, StorageTarget};
 use saganak_domain::output::OutputSpec;
 use saganak_domain::request::{RequestOptions, StreamChoice};
 use saganak_domain::settings::Settings;
+use saganak_domain::stats::{FileRow, TrafficRow};
 use saganak_domain::torrent::{SeedStop, TorrentSpec};
 use serde::{Deserialize, Serialize};
 
@@ -20,6 +21,13 @@ struct Blob {
     bytes: String,
 }
 
+/// Everything the statistics are made of.
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub struct StatsRows {
+    pub traffic: Vec<TrafficRow>,
+    pub files: Vec<FileRow>,
+}
+
 #[derive(Serialize, Deserialize)]
 struct File {
     app: String,
@@ -29,6 +37,8 @@ struct File {
     downloads: Vec<Item>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     torrents: Vec<Blob>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    stats: Option<StatsRows>,
 }
 
 /// What is kept of a download: enough to list a finished one and to start an unfinished one again.
@@ -166,7 +176,12 @@ impl Item {
 }
 
 /// `torrents` holds each torrent file by its hash key.
-pub fn write(settings: Option<&Settings>, downloads: &[Download], torrents: &[(String, Vec<u8>)]) -> String {
+pub fn write(
+    settings: Option<&Settings>,
+    downloads: &[Download],
+    torrents: &[(String, Vec<u8>)],
+    stats: Option<StatsRows>,
+) -> String {
     let mut total = 0;
     let blobs = torrents
         .iter()
@@ -185,8 +200,9 @@ pub fn write(settings: Option<&Settings>, downloads: &[Download], torrents: &[(S
         settings: settings.cloned(),
         downloads: downloads.iter().map(Item::from).collect(),
         torrents: blobs,
+        stats,
     };
-    serde_json::to_string_pretty(&file).unwrap_or_default()
+    serde_json::to_string(&file).unwrap_or_default()
 }
 
 /// What a backup holds, read without changing anything.
@@ -195,6 +211,8 @@ pub struct Contents {
     pub downloads: Vec<Download>,
     /// Torrent files by hash key.
     pub torrents: Vec<(String, Vec<u8>)>,
+    /// `None` in a backup made before it carried them.
+    pub stats: Option<StatsRows>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -226,6 +244,7 @@ pub fn read(text: &str, now: i64) -> Result<Contents, BackupError> {
             .into_iter()
             .filter_map(|b| STANDARD.decode(b.bytes).ok().map(|bytes| (b.hash, bytes)))
             .collect(),
+        stats: file.stats,
     })
 }
 
@@ -252,7 +271,7 @@ mod tests {
             ..TorrentSpec::default()
         });
         let blobs = vec![("01".repeat(20), b"d4:infoe".to_vec())];
-        let text = write(None, &[done, half], &blobs);
+        let text = write(None, &[done, half], &blobs, None);
         let back = read(&text, 10).unwrap();
         assert_eq!(back.torrents, blobs);
         let (done, half) = (&back.downloads[0], &back.downloads[1]);
@@ -270,7 +289,7 @@ mod tests {
     fn large_torrent_files_are_left_out() {
         let big = vec![0_u8; MAX_TORRENT_BYTES - 10];
         let blobs = vec![("a".into(), big), ("b".into(), vec![1; 100])];
-        let back = read(&write(None, &[], &blobs), 0).unwrap();
+        let back = read(&write(None, &[], &blobs, None), 0).unwrap();
         assert_eq!(back.torrents.len(), 1);
     }
 }

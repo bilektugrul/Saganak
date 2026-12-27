@@ -868,8 +868,8 @@ impl DownloadService {
         Ok(path)
     }
 
-    /// The settings and/or the download list as a backup file's text.
-    pub fn export_backup(&self, settings: bool, downloads: bool) -> String {
+    /// The settings, the download list and the statistics, those asked for, as a backup file's text.
+    pub fn export_backup(&self, settings: bool, downloads: bool, stats: bool) -> String {
         let s = settings.then(|| {
             let mut s = self.inner.settings();
             s.remote_code.clear();
@@ -890,13 +890,20 @@ impl DownloadService {
                 torrents.push((key, bytes));
             }
         }
-        crate::backup::write(s.as_ref(), &list, &torrents)
+        let stats = stats.then(|| self.inner.stats.export());
+        crate::backup::write(s.as_ref(), &list, &torrents, stats)
     }
 
     /// Restores what the backup holds of what was asked for: the settings replace the current ones, and downloads
-    /// not already in the list are added (unfinished ones paused). Whether this device takes links, with which
+    /// not already in the list are added (unfinished ones paused), and so are statistics. Whether this device takes links, with which
     /// code, and whether it asks first stay as they are. Returns how many downloads were added.
-    pub fn import_backup(&self, text: &str, settings: bool, downloads: bool) -> Result<usize, crate::BackupError> {
+    pub fn import_backup(
+        &self,
+        text: &str,
+        settings: bool,
+        downloads: bool,
+        stats: bool,
+    ) -> Result<usize, crate::BackupError> {
         let contents = crate::backup::read(text, jiff::Timestamp::now().as_millisecond())?;
         if settings && let Some(s) = contents.settings {
             self.update_settings(|current| {
@@ -923,6 +930,9 @@ impl DownloadService {
                 let _ = self.inner.db.torrents().put_blob(hash, None, bytes, now);
             }
             self.inner.repo.insert(fresh);
+        }
+        if stats && let Some(rows) = contents.stats {
+            self.inner.stats.import(rows);
         }
         self.inner.log.say(
             LogLevel::Info,

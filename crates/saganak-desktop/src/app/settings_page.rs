@@ -831,7 +831,7 @@ impl Presenter {
         else {
             return;
         };
-        let text = self.service.export_backup(true, true);
+        let text = self.service.export_backup(true, true, true);
         let message = match std::fs::write(&path, text) {
             Ok(()) => self.texts.get("backup_saved", &[&path.display()]),
             Err(e) => e.to_string(),
@@ -846,7 +846,7 @@ impl Presenter {
         };
         let message = match std::fs::read_to_string(&path) {
             Err(e) => e.to_string(),
-            Ok(text) => match self.service.import_backup(&text, true, true) {
+            Ok(text) => match self.service.import_backup(&text, true, true, true) {
                 Ok(added) => self.texts.get("backup_restored", &[&added]),
                 Err(e) => e.to_string(),
             },

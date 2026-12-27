@@ -447,14 +447,14 @@ impl Core {
 
     /// The settings and the download list as a backup file's text.
     pub fn export_backup(&self) -> String {
-        self.service.export_backup(true, true)
+        self.service.export_backup(true, true, true)
     }
 
     /// Restores a backup; the number of downloads added, or the reason it was refused.
     pub fn import_backup(&self, text: String) -> Result<u32, HostError> {
         let _guard = self.rt.enter();
         self.service
-            .import_backup(&text, true, true)
+            .import_backup(&text, true, true, true)
             .map(|n| u32::try_from(n).unwrap_or(u32::MAX))
             .map_err(|e| HostError::Failed { reason: e.to_string() })
     }
