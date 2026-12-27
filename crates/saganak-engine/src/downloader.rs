@@ -30,7 +30,8 @@ const PLAIN_TRIAL: Duration = Duration::from_secs(4);
 const PLAIN_MIN_SAMPLE: Duration = Duration::from_millis(200);
 const PLAIN_MIN_SAMPLE_BYTES: u64 = 512 * 1024;
 const PLAIN_RATE_MIN: Duration = Duration::from_millis(100);
-const PLAIN_FACTOR: u64 = 2;
+/// The plain stream must beat this many average ranged connections before it replaces them all.
+const PLAIN_FACTOR: u64 = 4;
 const MAX_WORKERS: u16 = 64;
 /// Failed tries in a row, without data, before a mirror is dropped.
 const SOURCE_STRIKES: u32 = 3;
@@ -761,7 +762,7 @@ impl State {
             return None;
         }
         let ranged_rate = rates.iter().sum::<u64>() / rates.len() as u64;
-        (plain_rate > ranged_rate * PLAIN_FACTOR).then(|| {
+        plain_wins(plain_rate, &rates).then(|| {
             self.range_penalty = true;
             let mirrors: u64 = self
                 .plan
@@ -777,6 +778,17 @@ impl State {
             }
         })
     }
+}
+
+/// Whether one plain stream is worth more than every ranged connection together. Speeds differ between connections by
+/// chance, so it has to win clearly.
+fn plain_wins(plain: u64, ranged: &[u64]) -> bool {
+    let count = ranged.len() as u64;
+    ranged
+        .iter()
+        .sum::<u64>()
+        .checked_div(count)
+        .is_some_and(|average| plain > average.saturating_mul(PLAIN_FACTOR.max(count + 2)))
 }
 
 fn millis(d: Duration) -> u64 {
@@ -1381,10 +1393,10 @@ impl Shared {
             .is_some_and(|s| s.reply_last.is_some_and(|last| s.pos == last + 1))
     }
 
-    /// The plain stream broke, so with other addresses around ranged connections go on in its place.
+    /// The plain stream broke, so ranged connections go on in its place.
     fn plain_ended(&self) {
         let mut st = self.lock();
-        if st.plain_only && st.several() {
+        if st.plain_only {
             st.plain_only = false;
             drop(st);
             self.grown.notify_one();
@@ -1710,6 +1722,9 @@ impl Shared {
             }
             Ok(done) => {
                 self.lock().sources[index].breaks = 0;
+                if plain && !self.seg_done(start) {
+                    self.plain_ended();
+                }
                 Ok(done)
             }
         }
@@ -2131,5 +2146,24 @@ fn backoff(attempt: u32) -> Duration {
         Duration::from_millis(300)
     } else {
         Duration::from_secs(30).min(Duration::from_secs(1) * (1 << (attempt - 1).min(5)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_plain_stream_has_to_beat_all_ranged_connections_together() {
+        for (plain, ranged, wins) in [
+            (3000, vec![1000; 7], false),
+            (8000, vec![1000; 7], false),
+            (9500, vec![1000; 7], true),
+            (3900, vec![1000], false),
+            (4100, vec![1000], true),
+            (4100, Vec::new(), false),
+        ] {
+            assert_eq!(plain_wins(plain, &ranged), wins, "{plain} against {ranged:?}");
+        }
     }
 }

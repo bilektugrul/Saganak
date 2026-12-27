@@ -209,8 +209,8 @@ async fn connection_limit_answered_with_a_redirect_to_a_locked_page() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_server_slowing_ranges_is_downloaded_over_the_plain_stream() {
     let s = server(Config {
-        chunk_delay: Duration::from_millis(4),
-        ranged_chunk_delay: Duration::from_millis(60),
+        chunk_delay: Duration::from_millis(5),
+        ranged_chunk_delay: Duration::from_millis(150),
         ..Config::default()
     })
     .await;

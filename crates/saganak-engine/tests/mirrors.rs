@@ -432,7 +432,7 @@ async fn a_dropped_plain_stream_goes_on_with_few_requests() {
         sample_data(SIZE),
         Config {
             chunk_delay: Duration::from_millis(20),
-            ranged_chunk_delay: Duration::from_millis(100),
+            ranged_chunk_delay: Duration::from_millis(250),
             cut_after_bytes: Some(1_500_000),
             cut_responses: 1,
             ..Config::default()
