@@ -154,6 +154,8 @@ CREATE TABLE sent_requests (
     payload TEXT
 );
 ",
+    // Older versions left the last run out of a finished torrent's time.
+    "UPDATE files SET active_ms = 0 WHERE domain = 'bittorrent' AND completed = 1;",
 ];
 
 pub fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {

@@ -149,4 +149,40 @@ mod tests {
         stats.clear().unwrap();
         assert_eq!(stats.first_hour().unwrap(), None);
     }
+
+    #[test]
+    fn only_finished_torrents_lose_their_wrong_time() {
+        let update = crate::schema::MIGRATIONS
+            .iter()
+            .position(|sql| sql.starts_with("UPDATE files SET active_ms = 0"))
+            .unwrap();
+        let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+        for sql in &crate::schema::MIGRATIONS[..update] {
+            conn.execute_batch(sql).unwrap();
+        }
+        conn.pragma_update(None, "user_version", update).unwrap();
+        conn.execute_batch(
+            "INSERT INTO files (name, domain, category, size, active_ms, completed, finished_at) VALUES \
+             ('done', 'bittorrent', 'OTHER', 700, 2000, 1, 10), \
+             ('failed', 'bittorrent', 'OTHER', 800, 3000, 0, 20), \
+             ('film.mkv', 'a.com', 'VIDEO', 900, 4000, 1, 30);",
+        )
+        .unwrap();
+        crate::schema::migrate(&mut conn).unwrap();
+        let rows: Vec<(String, u64, u64, bool, i64)> = conn
+            .prepare("SELECT name, size, active_ms, completed, finished_at FROM files ORDER BY id")
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap();
+        assert_eq!(
+            rows,
+            [
+                ("done".into(), 700, 0, true, 10),
+                ("failed".into(), 800, 3000, false, 20),
+                ("film.mkv".into(), 900, 4000, true, 30),
+            ]
+        );
+    }
 }
