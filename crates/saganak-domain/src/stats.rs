@@ -1,9 +1,14 @@
 use std::collections::BTreeMap;
 
-use jiff::civil::Date;
-use jiff::{Span, Timestamp, ToSpan, Unit, Zoned};
+use jiff::civil::{Date, date};
+use jiff::{Span, Timestamp, ToSpan, Zoned};
 
 const TOP_DOMAINS: usize = 10;
+/// More daily bars than this are too thin to tap on a phone.
+const MAX_DAY_BARS: i32 = 62;
+const MAX_MONTH_BARS: i32 = 24;
+/// A picked day before this is moved to it.
+const FIRST_DAY: Date = date(1970, 1, 1);
 /// What torrents are counted under instead of a domain.
 pub const TORRENTS: &str = "bittorrent";
 /// 2024-01-01 in UTC epoch hours. Anything earlier was written while the device's clock was wrong.
@@ -11,22 +16,19 @@ pub const EARLIEST_HOUR: i64 = 473_352;
 /// Files smaller than this don't count for the fastest download.
 const MIN_FASTEST_SIZE: u64 = 1024 * 1024;
 
-/// `Day` is a day the user picks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum StatsPeriod {
     Today,
     Yesterday,
-    Day,
     Week,
     Month,
     Year,
     All,
-}
-
-impl StatsPeriod {
-    const fn is_single_day(self) -> bool {
-        matches!(self, Self::Yesterday | Self::Day)
-    }
+    /// From one day to another the user picks, both included; the same day twice for a single one.
+    Days {
+        from: Date,
+        to: Date,
+    },
 }
 
 /// The time a chart bar covers.
@@ -39,13 +41,37 @@ pub enum BucketUnit {
 }
 
 impl BucketUnit {
-    fn span(self) -> Span {
-        match self {
-            Self::Hour => 1.hour(),
-            Self::Day => 1.day(),
-            Self::Month => 1.month(),
-            Self::Year => 1.year(),
+    /// What keeps the bars of whole days readable.
+    fn for_days(from: Date, to: Date) -> Self {
+        let days = from.until(to).map_or(0, |s| s.get_days()) + 1;
+        if days == 1 {
+            Self::Hour
+        } else if days <= MAX_DAY_BARS {
+            Self::Day
+        } else {
+            Self::for_months(from, to)
         }
+    }
+
+    fn for_months(from: Date, to: Date) -> Self {
+        let month = |d: Date| i32::from(d.year()) * 12 + i32::from(d.month());
+        if month(to) - month(from) < MAX_MONTH_BARS {
+            Self::Month
+        } else {
+            Self::Year
+        }
+    }
+
+    /// Where the bar after the one starting at `at` starts: the next whole hour, day, month or year.
+    fn next_start(self, at: &Zoned) -> Zoned {
+        let day = at.date();
+        let next = match self {
+            Self::Hour => return at.checked_add(1.hour()).expect("date within range"),
+            Self::Day => day.tomorrow(),
+            Self::Month => day.first_of_month().checked_add(1.month()),
+            Self::Year => day.first_of_year().checked_add(1.year()),
+        };
+        start_of(next.expect("date within range"), at)
     }
 }
 
@@ -94,12 +120,14 @@ pub struct CategoryStat {
     pub files: usize,
 }
 
-/// The time a report covers: bars of `unit` from `start` (inclusive) to `end` (exclusive).
+/// The time a report covers, from `start` (inclusive) to `end` (exclusive), and its chart: bars of `unit` from `start`
+/// up to `chart_end`, the midnight after its last day.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StatsRange {
     pub unit: BucketUnit,
     pub start: Zoned,
     pub end: Zoned,
+    pub chart_end: Zoned,
 }
 
 /// What everything ever recorded adds up to.
@@ -125,8 +153,6 @@ pub struct StatsInput<'a> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StatsReport {
     pub period: StatsPeriod,
-    /// The picked day for [`StatsPeriod::Day`].
-    pub day: Option<Date>,
     pub unit: BucketUnit,
     pub buckets: Vec<StatsBucket>,
     pub bytes: u64,
@@ -169,55 +195,49 @@ fn hour_start(hour: i64, now: &Zoned) -> Zoned {
         .to_zoned(now.time_zone().clone())
 }
 
-/// The bars and the time a period covers. Single past days end at midnight; every other period ends now.
-pub fn range(period: StatsPeriod, now: &Zoned, first_hour: Option<i64>, day: Option<Date>) -> StatsRange {
-    let today = now.start_of_day().expect("start of day exists");
+/// The start of `day` in the time zone of `now`.
+fn start_of(day: Date, now: &Zoned) -> Zoned {
+    day.to_zoned(now.time_zone().clone()).expect("date within range")
+}
+
+/// The bars and the time a period covers. Picked days are put in order, and those still to come left out.
+pub fn range(period: StatsPeriod, now: &Zoned, first_hour: Option<i64>) -> StatsRange {
+    let today = now.date();
     let back = |span: Span| today.checked_sub(span).expect("date within range");
-    let (unit, start) = match period {
-        StatsPeriod::Today => (BucketUnit::Hour, today.clone()),
-        StatsPeriod::Yesterday => (BucketUnit::Hour, back(1.day())),
-        StatsPeriod::Day => (
-            BucketUnit::Hour,
-            day.map_or_else(
-                || today.clone(),
-                |d| d.to_zoned(now.time_zone().clone()).expect("date within range"),
-            ),
-        ),
+    let mut last = today;
+    let (unit, first) = match period {
+        StatsPeriod::Today => (BucketUnit::Hour, today),
+        StatsPeriod::Yesterday => {
+            last = back(1.day());
+            (BucketUnit::Hour, last)
+        }
         StatsPeriod::Week => (BucketUnit::Day, back(6.days())),
         StatsPeriod::Month => (BucketUnit::Day, back(29.days())),
-        StatsPeriod::Year => (
-            BucketUnit::Month,
-            today
-                .first_of_month()
-                .expect("month start exists")
-                .checked_sub(11.months())
-                .expect("date within range"),
-        ),
+        StatsPeriod::Year => (BucketUnit::Month, back(11.months()).first_of_month()),
         StatsPeriod::All => {
-            let first = first_hour.map_or_else(|| now.clone(), |h| hour_start(h, now));
-            let month_start = first
-                .start_of_day()
-                .expect("start of day exists")
-                .first_of_month()
-                .expect("month start exists");
-            let months = now.since((Unit::Month, &month_start)).map_or(0, |s| s.get_months());
-            if months > 24 {
-                (
-                    BucketUnit::Year,
-                    month_start.first_of_year().expect("year start exists"),
-                )
-            } else {
-                (BucketUnit::Month, month_start)
+            let first = first_hour.map_or(today, |h| hour_start(h, now).date().min(today));
+            match BucketUnit::for_months(first, today) {
+                BucketUnit::Year => (BucketUnit::Year, first.first_of_year()),
+                unit => (unit, first.first_of_month()),
             }
         }
+        StatsPeriod::Days { from, to } => {
+            last = from.max(to).clamp(FIRST_DAY, today);
+            let first = from.min(to).clamp(FIRST_DAY, last);
+            (BucketUnit::for_days(first, last), first)
+        }
     };
-    let end = if period.is_single_day() {
-        let next = start.checked_add(1.day()).expect("date within range");
-        if next < *now { next } else { now.clone() }
-    } else {
-        now.clone()
-    };
-    StatsRange { unit, start, end }
+    let chart_end = start_of(last.tomorrow().expect("date within range"), now);
+    StatsRange {
+        unit,
+        start: start_of(first, now),
+        end: if chart_end < *now {
+            chart_end.clone()
+        } else {
+            now.clone()
+        },
+        chart_end,
+    }
 }
 
 /// Uploaded for each 100 bytes that torrents downloaded.
@@ -231,8 +251,8 @@ fn uploads(traffic: &[TrafficRow]) -> (u64, u64) {
     (uploaded, ratio(uploaded, taken))
 }
 
-pub fn build(period: StatsPeriod, day: Option<Date>, range: &StatsRange, input: StatsInput<'_>) -> StatsReport {
-    let starts = bucket_starts(period, range);
+pub fn build(period: StatsPeriod, range: &StatsRange, input: StatsInput<'_>) -> StatsReport {
+    let starts = bucket_starts(range);
     let mut sums = vec![0u64; starts.len()];
     for row in input.traffic {
         let time = hour_start(row.hour, &range.end);
@@ -246,7 +266,6 @@ pub fn build(period: StatsPeriod, day: Option<Date>, range: &StatsRange, input: 
     let timed_bytes: u64 = completed.iter().filter(|f| f.active_ms > 0).map(|f| f.size).sum();
     StatsReport {
         period,
-        day: if period == StatsPeriod::Day { day } else { None },
         unit: range.unit,
         buckets: starts
             .iter()
@@ -284,20 +303,11 @@ pub fn build(period: StatsPeriod, day: Option<Date>, range: &StatsRange, input: 
     }
 }
 
-fn bucket_starts(period: StatsPeriod, range: &StatsRange) -> Vec<Zoned> {
-    let limit = if period.is_single_day() {
-        range.start.checked_add(1.day()).expect("date within range")
-    } else {
-        range.end.clone()
-    };
+fn bucket_starts(range: &StatsRange) -> Vec<Zoned> {
     let mut starts = Vec::new();
     let mut current = range.start.clone();
-    while if period.is_single_day() {
-        current < limit
-    } else {
-        current <= limit
-    } {
-        let next = current.checked_add(range.unit.span()).expect("date within range");
+    while current < range.chart_end {
+        let next = range.unit.next_start(&current);
         starts.push(current);
         current = next;
     }
@@ -369,8 +379,6 @@ fn first_max_by<T, K: Ord>(items: impl Iterator<Item = T>, key: impl Fn(&T) -> K
 
 #[cfg(test)]
 mod tests {
-    use jiff::civil::date;
-
     use super::*;
 
     fn now() -> Zoned {
@@ -386,21 +394,33 @@ mod tests {
         }
     }
 
+    fn single(day: Date) -> StatsPeriod {
+        StatsPeriod::Days { from: day, to: day }
+    }
+
+    fn days(from: Date, to: Date) -> StatsPeriod {
+        StatsPeriod::Days { from, to }
+    }
+
+    fn bars(period: StatsPeriod) -> Vec<Zoned> {
+        bucket_starts(&range(period, &now(), None))
+    }
+
     #[test]
     fn yesterday_covers_the_whole_previous_day() {
         let now = now();
-        let range = range(StatsPeriod::Yesterday, &now, None, None);
+        let range = range(StatsPeriod::Yesterday, &now, None);
         assert_eq!(range.unit, BucketUnit::Hour);
         assert_eq!(range.start, date(2026, 12, 14).in_tz("Europe/Istanbul").unwrap());
         assert_eq!(range.end, date(2026, 12, 15).in_tz("Europe/Istanbul").unwrap());
-        assert_eq!(build(StatsPeriod::Yesterday, None, &range, empty()).buckets.len(), 24);
+        assert_eq!(build(StatsPeriod::Yesterday, &range, empty()).buckets.len(), 24);
     }
 
     #[test]
     fn picked_day_counts_only_that_day() {
         let now = now();
-        let day = date(2026, 12, 3);
-        let range = range(StatsPeriod::Day, &now, None, Some(day));
+        let period = single(date(2026, 12, 3));
+        let range = range(period, &now, None);
         let at_five = range.start.checked_add(5.hours()).unwrap();
         let hour = at_five.timestamp().as_second() / 3600;
         let traffic = [TrafficRow {
@@ -431,8 +451,8 @@ mod tests {
             totals: Totals::default(),
             first_hour: Some(hour),
         };
-        let report = build(StatsPeriod::Day, Some(day), &range, input);
-        assert_eq!(report.day, Some(day));
+        let report = build(period, &range, input);
+        assert_eq!(report.period, period);
         assert_eq!(report.buckets.len(), 24);
         assert_eq!(report.buckets[5].bytes, 1000);
         assert_eq!((report.completed, report.failed), (1, 1));
@@ -460,10 +480,9 @@ mod tests {
             download_id: None,
         };
         let files = [file(40 << 30, 0), file(1 << 30, 100_000)];
-        let range = range(StatsPeriod::Today, &now(), None, None);
+        let range = range(StatsPeriod::Today, &now(), None);
         let report = build(
             StatsPeriod::Today,
-            None,
             &range,
             StatsInput {
                 files: &files,
@@ -478,35 +497,122 @@ mod tests {
     #[test]
     fn picked_today_ends_now() {
         let now = now();
-        assert_eq!(range(StatsPeriod::Day, &now, None, Some(now.date())).end, now);
+        let picked = range(single(now.date()), &now, None);
+        assert_eq!(picked.end, now);
+        assert_eq!(picked, range(StatsPeriod::Today, &now, None));
+        assert_eq!(bars(StatsPeriod::Today).len(), 24, "the hours to come are shown empty");
     }
 
     #[test]
     fn longer_periods_and_all_time() {
         let now = now();
-        assert_eq!(
-            build(
-                StatsPeriod::Week,
-                None,
-                &range(StatsPeriod::Week, &now, None, None),
-                empty()
-            )
-            .buckets
-            .len(),
-            7
-        );
-        let year = range(StatsPeriod::Year, &now, None, None);
+        assert_eq!(bars(StatsPeriod::Week).len(), 7);
+        let year = range(StatsPeriod::Year, &now, None);
         assert_eq!(year.start, date(2026, 1, 1).in_tz("Europe/Istanbul").unwrap());
-        assert_eq!(build(StatsPeriod::Year, None, &year, empty()).buckets.len(), 12);
+        assert_eq!(bars(StatsPeriod::Year).len(), 12);
         let three_years_ago = date(2023, 6, 10)
             .in_tz("Europe/Istanbul")
             .unwrap()
             .timestamp()
             .as_second()
             / 3600;
-        let all = range(StatsPeriod::All, &now, Some(three_years_ago), None);
+        let all = range(StatsPeriod::All, &now, Some(three_years_ago));
         assert_eq!(all.unit, BucketUnit::Year);
         assert_eq!(all.start, date(2023, 1, 1).in_tz("Europe/Istanbul").unwrap());
+    }
+
+    #[test]
+    fn the_length_of_a_range_decides_its_bars() {
+        let end = date(2026, 12, 10);
+        for (from, unit, count) in [
+            (end, BucketUnit::Hour, 24),
+            (date(2026, 12, 9), BucketUnit::Day, 2),
+            (date(2026, 10, 10), BucketUnit::Day, 62),
+            (date(2026, 10, 9), BucketUnit::Month, 3),
+            (date(2025, 1, 31), BucketUnit::Month, 24),
+            (date(2024, 12, 31), BucketUnit::Year, 3),
+        ] {
+            let period = days(from, end);
+            assert_eq!(range(period, &now(), None).unit, unit, "from {from}");
+            assert_eq!(bars(period).len(), count, "from {from}");
+        }
+    }
+
+    #[test]
+    fn picked_days_are_put_in_order_and_end_today() {
+        let today = now().date();
+        let (a, b) = (date(2026, 11, 28), date(2026, 12, 3));
+        assert_eq!(range(days(b, a), &now(), None), range(days(a, b), &now(), None));
+        assert_eq!(
+            range(days(a, date(2027, 3, 1)), &now(), None),
+            range(days(a, today), &now(), None)
+        );
+        assert_eq!(
+            range(days(date(2027, 1, 1), date(2027, 3, 1)), &now(), None),
+            range(single(today), &now(), None)
+        );
+        let forever = range(days(Date::MIN, Date::MAX), &now(), None);
+        assert_eq!(forever.start.date(), FIRST_DAY);
+    }
+
+    #[test]
+    fn bars_after_the_first_start_with_their_month() {
+        let period = days(date(2026, 3, 15), date(2026, 6, 10));
+        let range = range(period, &now(), None);
+        let row = |day: Date, hour: i8, bytes| TrafficRow {
+            hour: day
+                .at(hour, 0, 0, 0)
+                .in_tz("Europe/Istanbul")
+                .unwrap()
+                .timestamp()
+                .as_second()
+                / 3600,
+            domain: "a.com".into(),
+            bytes,
+            uploaded: 0,
+            peak: 0,
+        };
+        let traffic = [
+            row(date(2026, 3, 31), 23, 5),
+            row(date(2026, 4, 1), 0, 7),
+            row(date(2026, 6, 10), 23, 11),
+        ];
+        let report = build(
+            period,
+            &range,
+            StatsInput {
+                traffic: &traffic,
+                ..empty()
+            },
+        );
+        let starts: Vec<Date> = bars(period).iter().map(Zoned::date).collect();
+        assert_eq!(
+            starts,
+            [date(2026, 3, 15), date(2026, 4, 1), date(2026, 5, 1), date(2026, 6, 1)]
+        );
+        assert_eq!(
+            report.buckets.iter().map(|b| b.bytes).collect::<Vec<_>>(),
+            [5, 7, 0, 11]
+        );
+        assert_eq!(range.end, date(2026, 6, 11).in_tz("Europe/Istanbul").unwrap());
+        assert_eq!(report.busiest_day, Some((date(2026, 6, 10), 11)));
+    }
+
+    #[test]
+    fn days_with_a_clock_change_have_their_own_length() {
+        let now = date(2026, 12, 15).at(13, 0, 0, 0).in_tz("Europe/Berlin").unwrap();
+        for (day, hours) in [(date(2026, 10, 25), 25), (date(2026, 3, 29), 23)] {
+            assert_eq!(bucket_starts(&range(single(day), &now, None)).len(), hours);
+        }
+    }
+
+    #[test]
+    fn days_without_data_are_empty_bars() {
+        let period = days(date(2026, 12, 1), date(2026, 12, 5));
+        let report = build(period, &range(period, &now(), None), empty());
+        assert_eq!(report.buckets.len(), 5);
+        assert!(report.buckets.iter().all(|b| b.bytes == 0));
+        assert_eq!((report.busiest_day, report.ratio_percent), (None, 0));
     }
 
     #[test]
@@ -531,8 +637,8 @@ mod tests {
             torrent_bytes: 200,
             ..Totals::default()
         };
-        let range = range(StatsPeriod::Week, &now(), None, None);
-        let report = build(StatsPeriod::Week, None, &range, StatsInput { totals, ..empty() });
+        let range = range(StatsPeriod::Week, &now(), None);
+        let report = build(StatsPeriod::Week, &range, StatsInput { totals, ..empty() });
         assert_eq!((report.all_time_ratio_percent, report.ratio_percent), (131, 0));
     }
 

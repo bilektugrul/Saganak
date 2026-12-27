@@ -16,8 +16,8 @@ data class FileRow(
     val finishedAt: Long,
 )
 
-/** [DAY] is a day the user picks. */
-enum class StatsPeriod { TODAY, YESTERDAY, DAY, WEEK, MONTH, YEAR, ALL }
+/** [DAYS] runs from one day the user picks to another, both included. */
+enum class StatsPeriod { TODAY, YESTERDAY, WEEK, MONTH, YEAR, ALL, DAYS }
 
 /** A bar in the chart: [start] is the local start time (epoch ms), inclusive. */
 data class StatsBucket(val start: Long, val bytes: Long)
@@ -27,8 +27,9 @@ data class CategoryStat(val category: String, val bytes: Long, val files: Int)
 
 data class StatsReport(
     val period: StatsPeriod,
-    /** The picked day for [StatsPeriod.DAY]; null otherwise. */
-    val day: LocalDate?,
+    /** The first and last picked day for [StatsPeriod.DAYS]; null otherwise. */
+    val from: LocalDate?,
+    val to: LocalDate?,
     /** The bars' time unit; labels are formatted by it. */
     val unit: ChronoUnit,
     val buckets: List<StatsBucket>,
@@ -53,9 +54,10 @@ data class StatsReport(
 
 private fun FfiFileRow.toRow() = FileRow(name, domain, category, size, activeMs, true, finishedAt)
 
-fun FfiStatsReport.toReport(period: StatsPeriod, day: LocalDate?) = StatsReport(
+fun FfiStatsReport.toReport(period: StatsPeriod, from: LocalDate?, to: LocalDate?) = StatsReport(
     period = period,
-    day = day,
+    from = from,
+    to = to,
     unit = when (unit) {
         "HOUR" -> ChronoUnit.HOURS
         "MONTH" -> ChronoUnit.MONTHS

@@ -107,16 +107,16 @@ private fun StatsSection(vm: MainViewModel) {
     val version by vm.statsVersion.collectAsStateWithLifecycle()
     var report by remember { mutableStateOf<StatsReport?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
-    LaunchedEffect(period, day, version) { report = vm.stats(period, day) }
+    LaunchedEffect(period, day, version) { report = vm.stats(period, day, day) }
 
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        StatsPeriod.entries.filter { it != StatsPeriod.DAY }.forEach { p ->
+        StatsPeriod.entries.filter { it != StatsPeriod.DAYS }.forEach { p ->
             FilterChip(period == p, { period = p }, { Text(periodLabel(p), maxLines = 1) })
         }
         FilterChip(
-            selected = period == StatsPeriod.DAY,
+            selected = period == StatsPeriod.DAYS,
             onClick = { pickDay = true },
-            label = { Text(if (period == StatsPeriod.DAY && day != null) dayLabel(day) else stringResource(Res.string.period_pick_day), maxLines = 1) },
+            label = { Text(if (period == StatsPeriod.DAYS && day != null) dayLabel(day) else stringResource(Res.string.period_pick_day), maxLines = 1) },
             leadingIcon = { Icon(Icons.Outlined.CalendarMonth, null, Modifier.size(18.dp)) },
         )
     }
@@ -136,7 +136,7 @@ private fun StatsSection(vm: MainViewModel) {
                 TextButton(onClick = {
                     state.selectedDateMillis?.let {
                         pickedEpochDay = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()
-                        period = StatsPeriod.DAY
+                        period = StatsPeriod.DAYS
                     }
                     pickDay = false
                 }) { Text(stringResource(Res.string.action_ok)) }
@@ -146,7 +146,7 @@ private fun StatsSection(vm: MainViewModel) {
     }
 
     val r = report
-    if (r == null || r.period != period || (period == StatsPeriod.DAY && r.day != day)) {
+    if (r == null || r.period != period || (period == StatsPeriod.DAYS && r.from != day)) {
         Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
     }
@@ -154,7 +154,7 @@ private fun StatsSection(vm: MainViewModel) {
     // Title count
     Column {
         Text(Format.bytes(r.bytes), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
-        Text(stringResource(Res.string.stats_downloaded_in, if (period == StatsPeriod.DAY && day != null) dayLabel(day) else periodLabel(period).lowercase()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(Res.string.stats_downloaded_in, if (period == StatsPeriod.DAYS && day != null) dayLabel(day) else periodLabel(period).lowercase()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -257,7 +257,7 @@ private fun periodLabel(p: StatsPeriod) = stringResource(
     when (p) {
         StatsPeriod.TODAY -> Res.string.period_today
         StatsPeriod.YESTERDAY -> Res.string.period_yesterday
-        StatsPeriod.DAY -> Res.string.period_pick_day
+        StatsPeriod.DAYS -> Res.string.period_pick_day
         StatsPeriod.WEEK -> Res.string.period_week
         StatsPeriod.MONTH -> Res.string.period_month
         StatsPeriod.YEAR -> Res.string.period_year

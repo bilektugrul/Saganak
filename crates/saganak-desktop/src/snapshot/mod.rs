@@ -1842,7 +1842,6 @@ fn render_stats(app: &AppWindow, window: &MinimalSoftwareWindow) {
     };
     let report = StatsReport {
         period: StatsPeriod::Week,
-        day: None,
         unit: BucketUnit::Day,
         buckets: [3u64, 0, 12, 7, 26, 9, 15]
             .iter()

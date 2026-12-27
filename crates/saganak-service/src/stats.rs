@@ -4,7 +4,6 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use jiff::Zoned;
-use jiff::civil::Date;
 use saganak_domain::download::Download;
 use saganak_domain::files::FileCategory;
 use saganak_domain::log::{LogCategory, LogLevel};
@@ -169,13 +168,13 @@ impl StatsRecorder {
         self.inner.version.subscribe()
     }
 
-    pub fn report(&self, period: StatsPeriod, day: Option<Date>) -> StatsReport {
+    pub fn report(&self, period: StatsPeriod) -> StatsReport {
         // Not announced, or every report would ask for the next one.
         flush(&self.inner);
         let db = self.inner.db.stats();
         // A clock that was ahead may have left hours still to come.
         let first = db.first_hour().ok().flatten().map(|h| h.min(now_ms() / 3_600_000));
-        let range = stats::range(period, &Zoned::now(), first, day);
+        let range = stats::range(period, &Zoned::now(), first);
         let (start, end) = (
             range.start.timestamp().as_millisecond(),
             range.end.timestamp().as_millisecond(),
@@ -185,7 +184,6 @@ impl StatsRecorder {
         let files = db.files(start, end).unwrap_or_default();
         stats::build(
             period,
-            day.filter(|_| period == StatsPeriod::Day),
             &range,
             StatsInput {
                 traffic: &traffic,
@@ -311,12 +309,12 @@ mod tests {
         let (stats, _db) = recorder();
         let version = stats.version();
         stats.add_bytes("https://a.com/f", 10, 0);
-        assert_eq!(stats.report(StatsPeriod::Today, None).bytes, 10);
+        assert_eq!(stats.report(StatsPeriod::Today).bytes, 10);
         assert!(!version.has_changed().unwrap());
         stats.add_bytes("https://a.com/f", 5, 0);
         stats.flush();
         assert!(version.has_changed().unwrap());
-        assert_eq!(stats.report(StatsPeriod::Today, None).bytes, 15);
+        assert_eq!(stats.report(StatsPeriod::Today).bytes, 15);
     }
 
     #[tokio::test]
@@ -330,7 +328,7 @@ mod tests {
             peak: 0,
         };
         db.stats().add_traffic(&[ahead]).unwrap();
-        let report = stats.report(StatsPeriod::All, None);
+        let report = stats.report(StatsPeriod::All);
         assert_eq!(report.buckets.len(), 1);
     }
 

@@ -577,7 +577,7 @@ class DownloadController private constructor() : Listener, SettingsSource {
         scope.launch { core.clearLogs(downloadId) }
     }
 
-    fun stats(period: String, day: String?): FfiStatsReport = core.stats(period, day)
+    fun stats(period: String, from: String?, to: String?): FfiStatsReport = core.stats(period, from, to)
     fun clearStats() = core.clearStats()
 
     companion object {

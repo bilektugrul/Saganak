@@ -7,14 +7,14 @@ use saganak_domain::stats::{BucketUnit, FileRow, StatsPeriod, StatsReport};
 use crate::calendar::{Names, local};
 use crate::list::{self, Formats};
 
-pub const PERIODS: [StatsPeriod; 7] = [
+/// The fixed periods in the order of their buttons; picked days come after them.
+pub const PERIODS: [StatsPeriod; 6] = [
     StatsPeriod::Today,
     StatsPeriod::Yesterday,
     StatsPeriod::Week,
     StatsPeriod::Month,
     StatsPeriod::Year,
     StatsPeriod::All,
-    StatsPeriod::Day,
 ];
 
 pub fn period_index(p: StatsPeriod) -> i32 {
@@ -22,7 +22,7 @@ pub fn period_index(p: StatsPeriod) -> i32 {
         .iter()
         .position(|x| *x == p)
         .and_then(|i| i32::try_from(i).ok())
-        .unwrap_or(2)
+        .unwrap_or(6)
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -105,10 +105,10 @@ fn bars(r: &StatsReport, names: &Names, decimal: char) -> Vec<Bar> {
             let (short, long) = match (r.unit, at.as_ref(), date) {
                 (BucketUnit::Hour, Some(z), _) => (format!("{:02}", z.hour()), format!("{:02}:00", z.hour())),
                 (BucketUnit::Day, _, Some(d)) => (
-                    if r.period == StatsPeriod::Week {
-                        names.weekday_short_of(d)
-                    } else {
-                        d.day().to_string()
+                    match r.period {
+                        StatsPeriod::Week => names.weekday_short_of(d),
+                        StatsPeriod::Days { .. } => names.day_month(d),
+                        _ => d.day().to_string(),
                     },
                     names.day_long(d),
                 ),

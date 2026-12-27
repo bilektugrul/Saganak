@@ -127,19 +127,22 @@ pub struct FfiStatsReport {
     pub first_record: i64,
 }
 
-/// `period`: TODAY, YESTERDAY, DAY (with `day` as `YYYY-MM-DD`), WEEK, MONTH, YEAR or ALL.
-pub(crate) fn stats(recorder: &StatsRecorder, period: &str, day: Option<&str>) -> FfiStatsReport {
+/// `period`: TODAY, YESTERDAY, WEEK, MONTH, YEAR, ALL or DAYS; the last with its first and last day as `YYYY-MM-DD`.
+pub(crate) fn stats(recorder: &StatsRecorder, period: &str, from: Option<&str>, to: Option<&str>) -> FfiStatsReport {
+    let date = |d: Option<&str>| d.and_then(|d| d.parse::<jiff::civil::Date>().ok());
     let period = match period {
         "YESTERDAY" => StatsPeriod::Yesterday,
-        "DAY" => StatsPeriod::Day,
         "WEEK" => StatsPeriod::Week,
         "MONTH" => StatsPeriod::Month,
         "YEAR" => StatsPeriod::Year,
         "ALL" => StatsPeriod::All,
+        "DAYS" => match (date(from), date(to)) {
+            (Some(from), Some(to)) => StatsPeriod::Days { from, to },
+            _ => StatsPeriod::Today,
+        },
         _ => StatsPeriod::Today,
     };
-    let day = day.and_then(|d| d.parse::<jiff::civil::Date>().ok());
-    let r = recorder.report(period, day);
+    let r = recorder.report(period);
     FfiStatsReport {
         unit: format!("{:?}", r.unit).to_uppercase(),
         buckets: r

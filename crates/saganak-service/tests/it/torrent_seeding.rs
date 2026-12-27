@@ -162,10 +162,7 @@ async fn a_finished_torrent_is_shared_until_its_ratio() {
     .await;
     tokio::time::sleep(Duration::from_secs(1)).await;
     assert_eq!(app.done.0.load(std::sync::atomic::Ordering::SeqCst), 1);
-    let report = app
-        .service
-        .stats()
-        .report(saganak_domain::stats::StatsPeriod::All, None);
+    let report = app.service.stats().report(saganak_domain::stats::StatsPeriod::All);
     assert!(
         report.uploaded >= 400_000,
         "{} bytes in the statistics",

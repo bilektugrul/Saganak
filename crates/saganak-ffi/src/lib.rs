@@ -389,8 +389,8 @@ impl Core {
             .map_err(failed)
     }
 
-    pub fn stats(&self, period: String, day: Option<String>) -> FfiStatsReport {
-        reports::stats(self.service.stats(), &period, day.as_deref())
+    pub fn stats(&self, period: String, from: Option<String>, to: Option<String>) -> FfiStatsReport {
+        reports::stats(self.service.stats(), &period, from.as_deref(), to.as_deref())
     }
 
     pub fn clear_stats(&self) {

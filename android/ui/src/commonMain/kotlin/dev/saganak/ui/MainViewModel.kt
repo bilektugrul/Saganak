@@ -275,8 +275,8 @@ class MainViewModel(
         controller.verifyChecksum(id, type, expected)
 
     val statsVersion: StateFlow<Long> = controller.statsVersion
-    suspend fun stats(period: StatsPeriod, day: java.time.LocalDate? = null): StatsReport =
-        withContext(Dispatchers.IO) { controller.stats(period.name, day?.toString()).toReport(period, day) }
+    suspend fun stats(period: StatsPeriod, from: java.time.LocalDate?, to: java.time.LocalDate?): StatsReport =
+        withContext(Dispatchers.IO) { controller.stats(period.name, from?.toString(), to?.toString()).toReport(period, from, to) }
     fun clearStats() {
         viewModelScope.launch(Dispatchers.IO) { controller.clearStats() }
     }

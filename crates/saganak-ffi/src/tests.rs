@@ -170,7 +170,14 @@ fn the_core_starts_and_keeps_settings() {
     settings["max_concurrent"] = 5.into();
     let saved = core.update_settings_json(settings.to_string()).unwrap_or_default();
     assert!(saved.contains("\"max_concurrent\":5"), "{saved}");
-    assert_eq!(core.stats("ALL".into(), None).all_time_files, 0);
+    assert_eq!(core.stats("ALL".into(), None, None).all_time_files, 0);
+    let bars = |from: &str, to: &str| {
+        let report = core.stats("DAYS".into(), Some(from.into()), Some(to.into()));
+        (report.unit, report.buckets.len())
+    };
+    assert_eq!(bars("2025-03-01", "2025-03-10"), ("DAY".to_owned(), 10));
+    assert_eq!(bars("2025-01-01", "2025-12-31"), ("MONTH".to_owned(), 12));
+    assert_eq!(bars("2025-03-01", "tomorrow").0, "HOUR", "today instead");
     core.rt.block_on(core.service.shutdown());
 }
 

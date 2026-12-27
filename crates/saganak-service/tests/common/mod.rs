@@ -333,7 +333,7 @@ impl App {
     }
 
     pub fn report(&self) -> StatsReport {
-        self.service.stats().report(StatsPeriod::All, None)
+        self.service.stats().report(StatsPeriod::All)
     }
 
     pub fn peers(&self, id: DownloadId) -> u32 {

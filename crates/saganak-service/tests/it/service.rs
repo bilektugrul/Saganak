@@ -211,7 +211,7 @@ async fn downloads_pauses_and_resumes_after_a_restart() {
 }
 
 fn report(app: &App) -> StatsReport {
-    app.service.stats().report(StatsPeriod::All, None)
+    app.service.stats().report(StatsPeriod::All)
 }
 
 fn ts_segment(index: usize) -> Vec<u8> {

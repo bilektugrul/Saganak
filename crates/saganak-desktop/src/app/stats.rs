@@ -16,7 +16,6 @@ use crate::{ChartBar, DayCell, RankRow, StatsState};
 
 struct Page {
     period: StatsPeriod,
-    day: Option<Date>,
     month: Date,
     grid: Vec<calendar::Cell>,
 }
@@ -24,7 +23,6 @@ struct Page {
 thread_local! {
     static PAGE: RefCell<Page> = RefCell::new(Page {
         period: StatsPeriod::Week,
-        day: None,
         month: calendar::today(),
         grid: Vec::new(),
     });
@@ -49,6 +47,13 @@ fn ranks(items: Vec<stats_view::Rank>) -> ModelRc<RankRow> {
     )
 }
 
+fn picked(period: StatsPeriod) -> Option<Date> {
+    match period {
+        StatsPeriod::Days { from, .. } => Some(from),
+        _ => None,
+    }
+}
+
 impl Presenter {
     /// Reloads the report when the statistics screen is open and the window isn't hidden.
     pub(super) fn refresh_stats(&self) {
@@ -56,18 +61,17 @@ impl Presenter {
         if w.get_section() != 1 || !super::desktop::visible() {
             return;
         }
-        let (period, day) = PAGE.with_borrow(|p| (p.period, p.day));
+        let period = PAGE.with_borrow(|p| p.period);
         let service = self.service.clone();
         self.rt.spawn_blocking(move || {
-            let report = service.stats().report(period, day);
+            let report = service.stats().report(period);
             later(move |p| p.stats_loaded(&report));
         });
     }
 
     fn stats_loaded(&self, report: &StatsReport) {
         let Some(w) = self.window() else { return };
-        let (period, day) = PAGE.with_borrow(|p| (p.period, p.day));
-        if report.period != period || (period == StatsPeriod::Day && report.day != day) {
+        if report.period != PAGE.with_borrow(|p| p.period) {
             return;
         }
         let (decimal, bits, u) = self.formats();
@@ -87,7 +91,7 @@ impl Presenter {
             report,
             &formats,
             &names,
-            day.map(|d| names.medium(d)),
+            picked(report.period).map(|d| names.medium(d)),
         );
     }
 
@@ -106,7 +110,7 @@ impl Presenter {
     }
 
     pub(super) fn stats_pick_day(&self) {
-        PAGE.with_borrow_mut(|p| p.month = p.day.unwrap_or_else(calendar::today));
+        PAGE.with_borrow_mut(|p| p.month = picked(p.period).unwrap_or_else(calendar::today));
         self.show_calendar();
         if let Some(w) = self.window() {
             w.global::<StatsState>().set_picking(true);
@@ -136,7 +140,7 @@ impl Presenter {
                         day: i32::from(c.day),
                         in_month: c.in_month,
                         enabled: c.enabled,
-                        selected: p.day == Some(c.date),
+                        selected: picked(p.period) == Some(c.date),
                         today: c.date == today,
                     })
                     .collect(),
@@ -149,14 +153,12 @@ impl Presenter {
         else {
             return;
         };
-        PAGE.with_borrow_mut(|p| {
-            p.day = Some(date);
-            p.period = StatsPeriod::Day;
-        });
+        let period = StatsPeriod::Days { from: date, to: date };
+        PAGE.with_borrow_mut(|p| p.period = period);
         if let Some(w) = self.window() {
             let s = w.global::<StatsState>();
             s.set_picking(false);
-            s.set_period(stats_view::period_index(StatsPeriod::Day));
+            s.set_period(stats_view::period_index(period));
             s.set_day_label(Names::new(&self.texts).medium(date).into());
             s.set_selected_bar(-1);
             s.set_loaded(false);
