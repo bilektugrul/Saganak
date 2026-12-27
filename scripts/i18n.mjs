@@ -16,7 +16,7 @@ import { categoriesOf, readLanguages } from "./i18n/languages.mjs";
 import { merge } from "./i18n/merge.mjs";
 import { MACHINE, isMachine, isTranslated, keyOf, parsePo, writePo } from "./i18n/po.mjs";
 import { readSlint } from "./i18n/slint.mjs";
-import { readWebext, writeList, writeWebext } from "./i18n/webext.mjs";
+import { isolate, readWebext, writeList, writeWebext } from "./i18n/webext.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const COMPOSE = "android/ui/src/commonMain/composeResources";
@@ -80,12 +80,13 @@ function outputs(code, po) {
   const files = new Map();
   if (l.hidden || statsOf(po).share < OFFERED) return files;
   const texts = (prefix) => po.entries.filter((e) => isTranslated(e) && e.ctx.startsWith(prefix)).map((e) => ({ ...e, name: e.ctx.slice(prefix.length) }));
+  const forAndroid = (prefix) => (l.dir === "rtl" ? texts(prefix).map((e) => ({ ...e, str: e.str.map((s) => isolate(s, /%\d*\$?[sd]/g)) })) : texts(prefix));
   const categories = categoriesOf(l);
   for (const folder of l.android) {
-    files.set(`${COMPOSE}/values-${folder}/strings.xml`, writeAndroid(texts("android:").filter((t) => !t.name.includes("/")), { code, categories }));
-    files.set(`${APP}/values-${folder}/strings.xml`, writeAndroid(texts("android:app/"), { code, categories, android: true }));
+    files.set(`${COMPOSE}/values-${folder}/strings.xml`, writeAndroid(forAndroid("android:").filter((t) => !t.name.includes("/")), { code, categories }));
+    files.set(`${APP}/values-${folder}/strings.xml`, writeAndroid(forAndroid("android:app/"), { code, categories, android: true }));
   }
-  files.set(`${LOCALES}/${l.chrome}/messages.json`, writeWebext(texts("ext:")));
+  files.set(`${LOCALES}/${l.chrome}/messages.json`, writeWebext(texts("ext:"), l.dir === "rtl"));
   return files;
 }
 

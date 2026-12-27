@@ -37,11 +37,17 @@ pub struct Catalog {
     ui: HashMap<Box<str>, HashMap<Box<str>, Forms>>,
 }
 
+/// Puts invisible marks around the placeholders, so a name or an address keeps its own direction inside a sentence
+/// written from right to left.
+fn isolate(text: &str) -> String {
+    text.replace('{', "\u{2068}{").replace('}', "}\u{2069}")
+}
+
 impl Catalog {
     /// The person's own translations of the language, from [`crate::own`].
     pub fn own(language: &Language) -> Option<Self> {
         let rule = Rule::parse(language.plural_forms)?;
-        crate::own::with_texts(language, |texts| Self::read(texts, rule))
+        crate::own::with_texts(language, |texts| Self::read(texts, rule, language.rtl))
     }
 
     pub fn load(language: &Language) -> Option<Self> {
@@ -49,16 +55,16 @@ impl Catalog {
         flate2::read::DeflateDecoder::new(packed(language.code)?.texts)
             .read_to_string(&mut texts)
             .ok()?;
-        Self::read(&texts, Rule::parse(language.plural_forms)?)
+        Self::read(&texts, Rule::parse(language.plural_forms)?, language.rtl)
     }
 
-    fn read(texts: &str, rule: Rule) -> Option<Self> {
+    fn read(texts: &str, rule: Rule, rtl: bool) -> Option<Self> {
         let mut core = HashMap::new();
         let mut ui: HashMap<Box<str>, HashMap<Box<str>, Forms>> = HashMap::new();
         for record in texts.split_terminator(RECORD) {
             let mut fields = record.split(FIELD);
             let (context, id) = (fields.next()?, fields.next()?);
-            let forms = fields.map(Into::into).collect();
+            let forms = fields.map(|f| if rtl { isolate(f).into() } else { f.into() }).collect();
             if let Some(key) = context.strip_prefix("core:") {
                 core.insert(key.into(), forms);
             } else if let Some(context) = context.strip_prefix("desktop:") {
@@ -91,13 +97,22 @@ mod tests {
     fn finds_texts_and_their_forms() {
         let texts = "core:n\u{1f}one\u{1f}eins\u{1f}viele\u{1e}desktop:Add\u{1f}Open\u{1f}Öffnen\u{1e}";
         let rule = Rule::parse("nplurals=2; plural=(n != 1);").unwrap();
-        let catalog = Catalog::read(texts, rule).unwrap();
+        let catalog = Catalog::read(texts, rule, false).unwrap();
         assert_eq!(catalog.core("n", Some(1)), Some("eins"));
         assert_eq!(catalog.core("n", Some(3)), Some("viele"));
         assert_eq!(catalog.core("n", None), Some("viele"));
         assert_eq!(catalog.ui("Add", "Open", None), Some("Öffnen"));
         assert_eq!(catalog.ui("Edit", "Open", None), None);
         assert_eq!(catalog.core("Open", None), None);
+    }
+
+    #[test]
+    fn right_to_left_texts_keep_the_direction_of_what_they_name() {
+        let texts = "core:n\u{1f}x\u{1f}{ $a1 } abc\u{1e}desktop:Add\u{1f}Open {}\u{1f}abc {}\u{1e}";
+        let rule = Rule::parse("nplurals=1; plural=0;").unwrap();
+        let catalog = Catalog::read(texts, rule, true).unwrap();
+        assert_eq!(catalog.core("n", None), Some("\u{2068}{ $a1 }\u{2069} abc"));
+        assert_eq!(catalog.ui("Add", "Open {}", None), Some("abc \u{2068}{}\u{2069}"));
     }
 
     #[test]

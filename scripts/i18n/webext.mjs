@@ -13,6 +13,12 @@ export function writeList(languages) {
   return JSON.stringify(rows.map((l) => ({ code: l.code, name: l.native, folder: l.chrome, ...(l.dir === "rtl" && { rtl: true }) })), null, 2) + "\n";
 }
 
-export function writeWebext(texts) {
-  return JSON.stringify(Object.fromEntries(texts.map(({ name, str }) => [name, { message: str[0] }])), null, 2) + "\n";
+const FIRST = "\u2068";
+const LAST = "\u2069";
+
+/** Marks around the placeholders, so a name keeps its own direction inside a sentence written from right to left. */
+export const isolate = (text, placeholder) => text.replace(placeholder, (p) => FIRST + p + LAST);
+
+export function writeWebext(texts, rtl) {
+  return JSON.stringify(Object.fromEntries(texts.map(({ name, str }) => [name, { message: rtl ? isolate(str[0], /\$\d/g) : str[0] }])), null, 2) + "\n";
 }

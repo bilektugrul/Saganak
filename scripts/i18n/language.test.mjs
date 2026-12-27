@@ -48,6 +48,8 @@ try {
     assert.equal(Object.keys(JSON.parse(read(`${LOCALES}/${l.chrome}/messages.json`))).length, Object.keys(JSON.parse(read(`${LOCALES}/en/messages.json`))).length);
     const listed = JSON.parse(read("browser/shared/languages.json")).find((x) => x.code === code);
     assert.deepEqual(listed, { code, name: l.native, folder: l.chrome, ...(l.dir === "rtl" && { rtl: true }) });
+    const marks = [`${COMPOSE}/values-${l.android[0]}/strings.xml`, `${LOCALES}/${l.chrome}/messages.json`].filter((f) => existsSync(join(copy, f)));
+    for (const f of marks) assert.equal(read(f).includes("\u2068"), l.dir === "rtl", f);
     assert.match(run("stats"), new RegExp(`\\(\`${code}\`\\) \\| 100% .* \\| in progress \\|`), `${code}: never complete with a machine's texts`);
   }
   assert.match(run("check"), /languages are fine/);
