@@ -746,6 +746,22 @@ impl State {
         usize::from(asked.clamp(1, MAX_WORKERS)).min(allowed.max(1))
     }
 
+    /// How many closed connections may come back because there's work for them again: a part they left alone may have
+    /// slowed down since.
+    fn wanted_back(&self, can_segment: bool, min_split: u64) -> usize {
+        let fastest = self.worker_rates.values().copied().max().unwrap_or(0);
+        if self.plain_only || self.several() || !self.plan.has_unclaimed_work(can_segment, min_split, fastest) {
+            return 0;
+        }
+        let host = &self.hosts[self.sources[0].host];
+        if !host.refused {
+            return usize::MAX;
+        }
+        // A server that refused gets one try now and then, and only below what it allowed.
+        let rested = host.refused_at.is_none_or(|t| t.elapsed() >= LIMIT_PROBE);
+        usize::from(rested && host.busy < host.peak)
+    }
+
     /// When the server's limit is reached, waiting parts join the reading connection right before them instead of
     /// waiting their turn.
     fn absorb_idle(&mut self) {
@@ -1093,23 +1109,7 @@ impl SegmentedDownloader {
         };
         let mut workers = JoinSet::new();
         let mut places: Vec<bool> = Vec::new();
-        let fill = |workers: &mut JoinSet<_>, places: &mut Vec<bool>| {
-            let count = if shared.spec.can_segment() {
-                shared.lock().wanted_connections(shared.spec.connections)
-            } else {
-                1
-            };
-            if places.len() < count {
-                places.resize(count, false);
-            }
-            for (index, taken) in places.iter_mut().enumerate() {
-                if !std::mem::replace(taken, true) {
-                    let shared = Arc::clone(shared);
-                    workers.spawn(async move { (index, worker(shared, index).await) });
-                }
-            }
-        };
-        fill(&mut workers, &mut places);
+        shared.fill(&mut workers, &mut places, usize::MAX);
         let mut ticker = tokio::time::interval(shared.options.checkpoint_interval);
         ticker.tick().await;
         let mut balance = tokio::time::interval(BALANCE_EVERY);
@@ -1122,15 +1122,10 @@ impl SegmentedDownloader {
                     Some(Ok((_, Err(error)))) => return Err(error),
                     Some(Err(error)) => return Err(DownloadError::Unknown(format!("A connection stopped: {error}"))),
                 },
-                () = shared.grown.notified() => fill(&mut workers, &mut places),
-                // Under a speed limit every address is slowed alike, so moving gains nothing.
+                () = shared.grown.notified() => shared.fill(&mut workers, &mut places, usize::MAX),
                 _ = balance.tick() => {
-                    if shared.options.throttles.iter().all(|t| t.rate() == 0) {
-                        shared.lock().rebalance();
-                    }
-                    if shared.raise_limits() {
-                        fill(&mut workers, &mut places);
-                    }
+                    let more = shared.balance();
+                    shared.fill(&mut workers, &mut places, more);
                 }
                 _ = ticker.tick() => {
                     if saving.as_ref().is_none_or(JoinHandle::is_finished) {
@@ -1217,6 +1212,8 @@ impl Drop for Receiving<'_> {
         }
     }
 }
+
+type Workers = JoinSet<(usize, Result<(), DownloadError>)>;
 
 async fn worker(shared: Arc<Shared>, index: usize) -> Result<(), DownloadError> {
     let mut refusals = 0u32;
@@ -1345,6 +1342,39 @@ impl Shared {
         }
     }
 
+    /// Starts connections in free places, at most `most` of them.
+    fn fill(self: &Arc<Self>, workers: &mut Workers, places: &mut Vec<bool>, most: usize) {
+        if most == 0 {
+            return;
+        }
+        let count = if self.spec.can_segment() {
+            self.lock().wanted_connections(self.spec.connections)
+        } else {
+            1
+        };
+        if places.len() < count {
+            places.resize(count, false);
+        }
+        for (index, taken) in places.iter_mut().enumerate().filter(|(_, taken)| !**taken).take(most) {
+            *taken = true;
+            let shared = Arc::clone(self);
+            workers.spawn(async move { (index, worker(shared, index).await) });
+        }
+    }
+
+    /// Evens the work out between addresses and connections; returns how many more connections may start.
+    fn balance(&self) -> usize {
+        let back = {
+            let mut st = self.lock();
+            // Under a speed limit every address is slowed alike, so moving gains nothing.
+            if self.options.throttles.iter().all(|t| t.rate() == 0) {
+                st.rebalance();
+            }
+            st.wanted_back(self.spec.can_segment(), self.spec.min_split)
+        };
+        if self.raise_limits() { usize::MAX } else { back }
+    }
+
     fn raise_limits(&self) -> bool {
         if !self.spec.can_segment() {
             return false;
@@ -1451,7 +1481,7 @@ impl Shared {
     fn has_unclaimed_work(&self) -> bool {
         self.lock()
             .plan
-            .has_unclaimed_work(self.spec.can_segment(), self.spec.min_split)
+            .has_unclaimed_work(self.spec.can_segment(), self.spec.min_split, 0)
     }
 
     /// A refusal status while its server serves or answers other requests means a connection limit. When it's the only

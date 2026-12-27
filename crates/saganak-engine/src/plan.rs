@@ -129,6 +129,20 @@ impl Seg {
         self.end.is_some() && self.remaining() >= 2 * min_split && self.takes_long()
     }
 
+    fn can_give(&self, min_split: u64, thief_rate: u64) -> bool {
+        self.active && !self.is_done() && self.worth_splitting(self.smallest_split(min_split, thief_rate))
+    }
+
+    /// The smallest piece worth cutting off for a connection as fast as `thief_rate`.
+    fn smallest_split(&self, min_split: u64, thief_rate: u64) -> u64 {
+        let rate = self.live_rate();
+        if rate > 0 && thief_rate / rate >= MUCH_FASTER {
+            min_split.min(SMALL_SPLIT)
+        } else {
+            min_split
+        }
+    }
+
     fn takes_long(&self) -> bool {
         let rate = self.live_rate();
         rate == 0 || self.remaining() / rate >= SPLIT_SECONDS
@@ -277,18 +291,10 @@ impl Plan {
     /// takes most of a slow one's work; otherwise the part is halved. A much faster connection also takes from a small
     /// slow part. With `choosy`, one too slow to help takes nothing. Returns the split part and the new one.
     pub fn split_slowest(&mut self, min_split: u64, thief_rate: u64, choosy: bool) -> Option<(u64, Seg)> {
-        let smallest = |s: &Seg| {
-            let rate = s.live_rate();
-            if rate > 0 && thief_rate / rate >= MUCH_FASTER {
-                min_split.min(SMALL_SPLIT)
-            } else {
-                min_split
-            }
-        };
         let victim = self
             .segs
             .iter_mut()
-            .filter(|s| s.active && !s.is_done() && s.worth_splitting(smallest(s)))
+            .filter(|s| s.can_give(min_split, thief_rate))
             .max_by_key(|s| {
                 let eta = s
                     .remaining()
@@ -297,7 +303,7 @@ impl Plan {
                     .unwrap_or(u64::MAX);
                 (eta, s.remaining())
             })?;
-        let least = smallest(victim);
+        let least = victim.smallest_split(min_split, thief_rate);
         let remaining = victim.remaining();
         let rate = victim.live_rate();
         let kept = if rate > 0 && thief_rate > 0 {
@@ -319,13 +325,10 @@ impl Plan {
         Some((split, fresh))
     }
 
-    pub fn has_unclaimed_work(&self, can_split: bool, min_split: u64) -> bool {
+    /// Whether a part waits, or a busy one is worth splitting for a connection as fast as `thief_rate`.
+    pub fn has_unclaimed_work(&self, can_split: bool, min_split: u64, thief_rate: u64) -> bool {
         self.segs.iter().any(|s| !s.active && !s.is_done())
-            || (can_split
-                && self
-                    .segs
-                    .iter()
-                    .any(|s| s.active && !s.is_done() && s.worth_splitting(min_split)))
+            || (can_split && self.segs.iter().any(|s| s.can_give(min_split, thief_rate)))
     }
 
     /// Lets the part at `start` take over the idle part right behind it. `take_done` also takes one that already has

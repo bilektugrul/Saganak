@@ -11,7 +11,7 @@ use saganak_engine::{
     Throttle,
 };
 use saganak_net::{ClientConfig, DownloadError, HttpClient, ProbeResult, Prober};
-use saganak_testkit::{Config, TestServer, sample_data};
+use saganak_testkit::{Config, Fault, TestServer, sample_data};
 
 const SIZE: usize = 3 * 1024 * 1024 + 123;
 const KB: u64 = 1024;
@@ -243,6 +243,25 @@ async fn an_old_limit_rises_while_the_server_allows_it() {
     let fresh = server(slow).await;
     assert_eq!(run_past_a_known_limit(&fresh, false).await, Vec::new());
     assert_eq!(fresh.peak_concurrent(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn others_take_the_work_of_a_connection_that_slows_down() {
+    let s = server(Config {
+        chunk_delay: Duration::from_millis(30),
+        ..Config::default()
+    })
+    .await;
+    let p = probe(&s).await;
+    s.wait_idle().await;
+    s.restart_replies();
+    // Alone, the slow reply would need over half a minute for its part.
+    s.set(|c| c.faults = vec![(2, Fault::SlowAfter(200 * 1024, Duration::from_secs(1)))]);
+    let sink = Arc::new(MemorySink::default());
+    let started = Instant::now();
+    downloader(spec(&p, 4), &[], sink.clone()).run().await.unwrap();
+    assert_eq!(sink.bytes(), data());
+    assert!(started.elapsed() < Duration::from_secs(15), "{:?}", started.elapsed());
 }
 
 #[tokio::test(flavor = "multi_thread")]
