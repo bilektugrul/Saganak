@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use std::net::Ipv4Addr;
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
