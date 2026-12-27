@@ -1409,7 +1409,8 @@ impl Shared {
 
     fn release(&self, start: u64, worker: usize) {
         let mut st = self.lock();
-        let rate = st.plan.get(start).map_or(0, Seg::rate);
+        // A part that isn't finished stopped for some reason, so its last speed says little about the connection.
+        let rate = st.plan.get(start).filter(|s| s.is_done()).map_or(0, Seg::live_rate);
         if rate > 0 {
             st.worker_rates.insert(worker, rate);
         }
@@ -2230,9 +2231,7 @@ impl Shared {
         st.fruitless_since = None;
         let plain = {
             let seg = st.plan.get_mut(start)?;
-            seg.first_data.get_or_insert(now);
-            seg.last_data = Some(now);
-            seg.measured += len;
+            seg.got(now, len);
             seg.plain
         };
         if st.plain_decided {

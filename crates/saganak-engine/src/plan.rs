@@ -33,6 +33,52 @@ pub struct Seg {
     pub first_data: Option<Instant>,
     pub last_data: Option<Instant>,
     pub measured: u64,
+    recent: Recent,
+}
+
+/// How long one mark of [`Recent`] counts before the next begins.
+const MARK: Duration = Duration::from_millis(1500);
+
+/// The speed of the last few seconds, counted in two marks.
+#[derive(Clone, Copy, Debug, Default)]
+struct Recent {
+    since: Option<Instant>,
+    bytes: u64,
+    /// The mark before: how long it was and what came in it.
+    before: (Duration, u64),
+}
+
+impl Recent {
+    const NONE: Self = Self {
+        since: None,
+        bytes: 0,
+        before: (Duration::ZERO, 0),
+    };
+
+    fn add(&mut self, now: Instant, len: u64) {
+        let age = now.saturating_duration_since(*self.since.get_or_insert(now));
+        if age >= MARK {
+            self.before = (age, self.bytes);
+            self.since = Some(now);
+            self.bytes = 0;
+        }
+        self.bytes += len;
+    }
+
+    fn window(&self, now: Instant) -> Duration {
+        self.since.map_or(Duration::ZERO, |since| {
+            self.before.0 + now.saturating_duration_since(since)
+        })
+    }
+
+    /// Bytes per second; 0 until there's enough to tell. Falls while nothing arrives.
+    fn rate(&self, now: Instant) -> u64 {
+        let window = self.window(now);
+        if window < MIN_RATE_WINDOW {
+            return 0;
+        }
+        (self.before.1 + self.bytes) * 1000 / u64::try_from(window.as_millis()).unwrap_or(u64::MAX)
+    }
 }
 
 impl Seg {
@@ -55,6 +101,7 @@ impl Seg {
             first_data: None,
             last_data: None,
             measured: 0,
+            recent: Recent::NONE,
         }
     }
 
@@ -87,7 +134,7 @@ impl Seg {
         rate == 0 || self.remaining() / rate >= SPLIT_SECONDS
     }
 
-    /// Notes which address is asked now; the speed measured at another one no longer counts.
+    /// Notes which address is asked now with a new request; the speed measured at another one no longer counts.
     pub const fn read_from(&mut self, source: usize) {
         if !matches!(self.source, Some(s) if s == source) {
             self.source = Some(source);
@@ -95,38 +142,44 @@ impl Seg {
             self.last_data = None;
             self.measured = 0;
         }
+        self.recent = Recent::NONE;
     }
 
-    /// This connection's own speed while it was measured; 0 until there's enough to tell.
+    /// Counts data that arrived.
+    pub fn got(&mut self, now: Instant, len: u64) {
+        self.first_data.get_or_insert(now);
+        self.last_data = Some(now);
+        self.measured += len;
+        self.recent.add(now, len);
+    }
+
+    /// This address's speed over the whole part; 0 until there's enough to tell.
     pub fn rate(&self) -> u64 {
-        self.last_data.map_or(0, |last| self.rate_until(last))
+        let (Some(first), Some(last)) = (self.first_data, self.last_data) else {
+            return 0;
+        };
+        let window = last.duration_since(first);
+        if window < MIN_RATE_WINDOW {
+            return 0;
+        }
+        self.measured * 1000 / u64::try_from(window.as_millis()).unwrap_or(u64::MAX)
     }
 
-    /// Like [`Self::rate`], but falls while no data arrives.
+    /// This connection's speed over the last seconds; falls while no data arrives.
     pub fn live_rate(&self) -> u64 {
         self.last_data
-            .map_or(0, |last| self.rate_until(last.max(Instant::now())))
+            .map_or(0, |last| self.recent.rate(last.max(Instant::now())))
     }
 
-    /// How long its speed has been measured.
+    /// How long this connection's speed has been measured.
     pub fn measured_for(&self) -> Duration {
-        self.first_data.map_or(Duration::ZERO, |first| first.elapsed())
+        self.recent.window(Instant::now())
     }
 
     /// The seconds it still needs, when its connection may be moved to another address and that's worth a new request.
     pub fn movable(&self) -> Option<u64> {
         let left = self.remaining().checked_div(self.live_rate()).unwrap_or(u64::MAX);
         (self.connected && !self.plain && self.measured_for() >= FAIR_MEASURE && left >= 2).then_some(left)
-    }
-
-    fn rate_until(&self, end: Instant) -> u64 {
-        let window = self
-            .first_data
-            .map_or(Duration::ZERO, |first| end.duration_since(first));
-        if window < MIN_RATE_WINDOW {
-            return 0;
-        }
-        self.measured * 1000 / u64::try_from(window.as_millis()).unwrap_or(u64::MAX)
     }
 }
 
@@ -299,9 +352,8 @@ mod tests {
         let mut p = plan(200 * 1024 * 1024, 2);
         let now = Instant::now();
         let measure = |seg: &mut super::Seg, bytes: u64| {
-            seg.first_data = Some(now);
-            seg.last_data = Some(now + Duration::from_secs(1));
-            seg.measured = bytes;
+            seg.got(now, 0);
+            seg.got(now + Duration::from_secs(1), bytes);
         };
         let (fast, slow) = (p.segs[0].start, p.segs[1].start);
         let seg = p.get_mut(fast).unwrap();
@@ -333,14 +385,12 @@ mod tests {
         let (fast, slow) = (p.segs[0].start, p.segs[1].start);
         let seg = p.get_mut(fast).unwrap();
         seg.pos = seg.end.unwrap() - 2 * 1024 * 1024;
-        seg.first_data = Some(now);
-        seg.last_data = Some(now + Duration::from_secs(1));
-        seg.measured = 10 * 1024 * 1024;
+        seg.got(now, 0);
+        seg.got(now + Duration::from_secs(1), 10 * 1024 * 1024);
         let seg = p.get_mut(slow).unwrap();
         seg.pos = seg.end.unwrap() - 2 * 1024 * 1024;
-        seg.first_data = Some(now);
-        seg.last_data = Some(now + Duration::from_secs(1));
-        seg.measured = 100 * 1024;
+        seg.got(now, 0);
+        seg.got(now + Duration::from_secs(1), 100 * 1024);
         let (split, _) = p.split_slowest(512 * 1024, 0, false).unwrap();
         assert_eq!(split, slow, "only the slow part has seconds left");
         for seg in p.segs.iter_mut().filter(|s| s.start != fast) {
@@ -350,6 +400,26 @@ mod tests {
             p.split_slowest(512 * 1024, 0, false).is_none(),
             "a 2 MB tail at 10 MB/s is not split"
         );
+    }
+
+    #[test]
+    fn the_recent_speed_follows_a_slowdown_and_silence() {
+        let start = Instant::now();
+        let at = |ms: u64| start + Duration::from_millis(ms);
+        let mut recent = Recent::default();
+        recent.add(at(0), 1000);
+        assert_eq!(recent.rate(at(50)), 0, "too short to tell");
+        for i in 1..1000 {
+            recent.add(at(i * 100), 1024 * KB);
+        }
+        let fast = recent.rate(at(99_900));
+        assert!(fast > 9 * 1024 * KB, "{fast}");
+        assert!(recent.rate(at(110_000)) < fast * 3 / 10, "silence shows");
+        for i in 0..40 {
+            recent.add(at(100_000 + i * 100), 5 * KB);
+        }
+        let slow = recent.rate(at(104_000));
+        assert!(slow < 200 * KB, "{slow}");
     }
 
     use super::*;
