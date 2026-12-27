@@ -56,9 +56,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.saganak.core.DownloadController
 import dev.saganak.core.ffi.FfiAcceptHow
 import dev.saganak.core.ffi.FfiRequest
 import dev.saganak.core.ffi.FfiRequestLinks
+import dev.saganak.core.ffi.FfiSent
 import dev.saganak.data.StorageKind
 import dev.saganak.engine.FileCategory
 import dev.saganak.engine.FileNames
@@ -66,6 +68,7 @@ import dev.saganak.resources.*
 import dev.saganak.resources.Res
 import dev.saganak.ui.theme.LocalSettings
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
@@ -97,6 +100,9 @@ fun RequestsScreen(vm: MainViewModel, focus: Long?, onBack: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     var confirmRejectAll by remember { mutableStateOf(false) }
     var folderFor by remember { mutableStateOf<Long?>(null) }
+
+    val sent by vm.controller.sent.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.controller.refreshSent() }
 
     var shown by rememberSaveable(focus) { mutableStateOf(false) }
     LaunchedEffect(focus, waiting.isEmpty()) {
@@ -184,14 +190,9 @@ fun RequestsScreen(vm: MainViewModel, focus: Long?, onBack: () -> Unit) {
                 )
             }
             if (waiting.isEmpty()) item(key = "empty") { NoRequests() }
-            if (answered.isNotEmpty()) item(key = "history") {
-                Text(
-                    stringResource(Res.string.requests_history),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 8.dp, top = 12.dp),
-                )
-            }
+            if (sent.isNotEmpty()) item(key = "sent") { Heading(Res.string.requests_sent) }
+            items(sent, key = { "sent ${it.id}" }) { SentRow(vm.controller, it, Modifier.animateItem()) }
+            if (answered.isNotEmpty()) item(key = "history") { Heading(Res.string.requests_history) }
             items(answered, key = { it.id }) { r ->
                 AnsweredRow(r, onUndo = { scope.launch { vm.controller.restoreRequest(r.id) } }, modifier = Modifier.animateItem())
             }
@@ -339,6 +340,44 @@ private fun AnsweredRow(request: FfiRequest, onUndo: () -> Unit, modifier: Modif
             Secondary("${stringResource(state)} · ${request.sender} · ${formatDate(answeredAt)}")
         }
         if (undo) TextButton(onClick = onUndo) { Text(stringResource(Res.string.request_undo)) }
+    }
+}
+
+@Composable
+private fun Heading(text: StringResource) = Text(
+    stringResource(text),
+    style = MaterialTheme.typography.titleSmall,
+    color = MaterialTheme.colorScheme.primary,
+    modifier = Modifier.padding(start = 8.dp, top = 12.dp),
+)
+
+@Composable
+private fun SentRow(controller: DownloadController, sent: FfiSent, modifier: Modifier = Modifier) {
+    val late = sent.state == "QUEUED" && sent.tries > 0u
+    val state = when (sent.state) {
+        "QUEUED" -> if (late) Res.string.sent_late else Res.string.sent_sending
+        "DELIVERED" -> Res.string.sent_delivered
+        "ACCEPTED" -> Res.string.request_state_accepted
+        "REJECTED" -> Res.string.request_state_rejected
+        "EXPIRED" -> Res.string.sent_expired
+        else -> when (sent.error) {
+            "unpaired" -> Res.string.sent_unpaired
+            "timeout" -> Res.string.sent_timeout
+            "version" -> Res.string.sent_version
+            else -> Res.string.sent_failed
+        }
+    }
+    Column(modifier.fillMaxWidth().padding(start = 8.dp, top = 4.dp, bottom = 4.dp)) {
+        Text(sent.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            "${sent.device} · ${stringResource(state)} · ${formatDate(sent.createdAt)}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (late) Row(Modifier.align(Alignment.End)) {
+            TextButton(onClick = { controller.cancelSent(sent.id) }) { Text(stringResource(Res.string.action_cancel)) }
+            TextButton(onClick = { controller.retrySent(sent.id) }) { Text(stringResource(Res.string.sent_retry)) }
+        }
     }
 }
 

@@ -427,12 +427,12 @@ fn a_devices_page_opens_and_nothing_is_sent_to_strangers() {
     assert!(opened.is_ok() && core.findable() && core.receiver_port().is_some());
     let failed = core.rt.block_on(core.pair_with("example.com".into()));
     assert_eq!(failed.as_deref(), Some("address"));
-    let message = r#"{"items": [{"url": "https://example.com/a.zip"}]}"#;
+    let magnet = "magnet:?xt=urn:btih:0123456789012345678901234567890123456789";
     assert_eq!(
-        core.send_to_device("aa".into(), message.into()).as_deref(),
+        core.send_torrent("aa".into(), magnet.into(), None).as_deref(),
         Some("device")
     );
-    assert_eq!(core.send_to_device("aa".into(), "{".into()).as_deref(), Some("items"));
+    assert_eq!(core.send_downloads("aa".into(), vec![1]).as_deref(), Some("device"));
     let closed = core.rt.block_on(core.set_findable(false, "1".into()));
     assert!(closed.is_ok() && !core.findable() && core.receiver_port().is_none());
     assert_eq!((core.devices().len(), core.sent().len()), (0, 0));

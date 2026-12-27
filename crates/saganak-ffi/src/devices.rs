@@ -4,9 +4,10 @@ use std::sync::Arc;
 
 use saganak_domain::download::DownloadId;
 use saganak_domain::requests::SentRequest;
-use saganak_ipc::AddMessage;
-use saganak_service::{Device, DeviceKind, Found, PairView, RefusedRequest};
+use saganak_ipc::{AddMessage, Item};
+use saganak_service::{Device, DeviceKind, Found, PairView, sendable_item, sendable_torrent};
 
+use crate::records::FfiDownload;
 use crate::{Core, CoreError, failed};
 
 #[derive(uniffi::Record, Clone, Debug, PartialEq, Eq)]
@@ -163,15 +164,28 @@ impl Core {
         self.service.cancel_pairing();
     }
 
-    /// Sends an `add` message to a paired device; the reason when it wasn't taken: `device`, `full`, `items` or
-    /// `store`.
-    pub fn send_to_device(&self, device: String, message: String) -> Option<String> {
-        let _guard = self.rt.enter();
-        let sent = match serde_json::from_str::<AddMessage>(&message) {
-            Ok(add) => self.service.send_to_device(&device, add),
-            Err(_) => Err(RefusedRequest::Items),
+    /// Sends new links to a paired device, which picks the folder, the queue and unknown names itself. The reason when
+    /// they weren't taken: `device`, `full`, `items` or `store`.
+    pub fn send_new(&self, device: String, downloads: Vec<FfiDownload>) -> Option<String> {
+        let items = downloads.into_iter().map(|d| {
+            let named = d.user_named || d.probed || d.page.is_some();
+            let item = sendable_item(d.into());
+            Item {
+                file_name: item.file_name.filter(|_| named),
+                ..item
+            }
+        });
+        self.send_items(&device, items.collect())
+    }
+
+    /// Sends a torrent: its magnet or web link, and its file when there is one.
+    pub fn send_torrent(&self, device: String, url: String, file: Option<Vec<u8>>) -> Option<String> {
+        let item = Item {
+            url,
+            torrent: file.as_deref().and_then(sendable_torrent),
+            ..Item::default()
         };
-        sent.err().map(|e| e.to_string())
+        self.send_items(&device, vec![item])
     }
 
     /// Sends downloads in the list to a paired device, with all their options.
@@ -202,6 +216,17 @@ impl Core {
     pub fn refresh_sent(&self) {
         let _guard = self.rt.enter();
         self.service.refresh_sent();
+    }
+}
+
+impl Core {
+    fn send_items(&self, device: &str, items: Vec<Item>) -> Option<String> {
+        let _guard = self.rt.enter();
+        let add = AddMessage {
+            items,
+            ..AddMessage::default()
+        };
+        self.service.send_to_device(device, add).err().map(|e| e.to_string())
     }
 }
 

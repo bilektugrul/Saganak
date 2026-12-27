@@ -57,6 +57,7 @@ import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.LinearScale
@@ -183,6 +184,8 @@ fun MainScreen(
     var confirmDelete by remember { mutableStateOf<Set<Long>?>(null) }
     var confirmRestart by remember { mutableStateOf<Set<Long>?>(null) }
     var confirmPurge by remember { mutableStateOf<Set<Long>?>(null) }
+    val sendTo = rememberDeviceSender(vm.controller, vm::clearSelection)
+    val sendLabel = sendLabel(vm.controller)
     var confirmEmpty by remember { mutableStateOf(false) }
     var clipUrl by remember { mutableStateOf<String?>(null) }
 
@@ -291,6 +294,21 @@ fun MainScreen(
                             IconButton(onClick = { vm.pause(selection); vm.clearSelection() }) { Icon(Icons.Default.Pause, stringResource(Res.string.action_pause)) }
                             IconButton(onClick = { confirmRestart = selection }) { Icon(Icons.Default.Refresh, stringResource(Res.string.action_restart)) }
                             IconButton(onClick = { confirmDelete = selection }) { Icon(Icons.Default.Delete, stringResource(Res.string.action_delete)) }
+                            var more by remember { mutableStateOf(false) }
+                            if (sendLabel != null) Box {
+                                IconButton(onClick = { more = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.action_more)) }
+                                DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text(sendLabel) },
+                                        leadingIcon = { Icon(Icons.Outlined.Devices, null) },
+                                        onClick = {
+                                            val ids = selection
+                                            more = false
+                                            sendTo { device -> vm.controller.sendDownloads(device, ids) }
+                                        },
+                                    )
+                                }
+                            }
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
@@ -499,6 +517,7 @@ fun MainScreen(
                                     onSelect = { vm.toggleSelection(item.id) },
                                     onRestart = { confirmRestart = setOf(item.id) },
                                     onDelete = { confirmDelete = setOf(item.id) },
+                                    onSend = { sendTo { device -> vm.controller.sendDownloads(device, listOf(item.id)) } },
                                     close = close,
                                 )
                             },
@@ -865,15 +884,18 @@ private fun ColumnScope.RowMenu(
     onSelect: () -> Unit,
     onRestart: () -> Unit,
     onDelete: () -> Unit,
+    onSend: () -> Unit,
     close: () -> Unit,
 ) {
     val platform = LocalPlatformUi.current
     @Composable
-    fun entry(text: StringResource, icon: ImageVector, action: () -> Unit) = DropdownMenuItem(
-        text = { Text(stringResource(text)) },
+    fun entry(text: String, icon: ImageVector, action: () -> Unit) = DropdownMenuItem(
+        text = { Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { Icon(icon, null) },
         onClick = { close(); action() },
     )
+    @Composable
+    fun entry(text: StringResource, icon: ImageVector, action: () -> Unit) = entry(stringResource(text), icon, action)
     if (missing) {
         entry(Res.string.action_find_file, Icons.Default.Search, onLocate)
     } else if (item.status == DownloadStatus.COMPLETED) {
@@ -894,6 +916,7 @@ private fun ColumnScope.RowMenu(
         entry(if (missing) Res.string.action_download_again else Res.string.action_restart, Icons.Default.Refresh, onRestart)
         entry(Res.string.action_copy_link, Icons.Outlined.Link) { platform.copy(item.url) }
     }
+    sendLabel(vm.controller)?.let { entry(it, Icons.Outlined.Devices, onSend) }
     if (item.status == DownloadStatus.QUEUED) {
         entry(Res.string.queue_move_top, Icons.Default.KeyboardArrowUp) { torrents.moveInQueue(listOf(item.id), "TOP") }
         entry(Res.string.queue_move_bottom, Icons.Default.KeyboardArrowDown) { torrents.moveInQueue(listOf(item.id), "BOTTOM") }

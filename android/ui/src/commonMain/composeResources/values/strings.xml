@@ -1369,4 +1369,19 @@
     <string name="device_full">One of the devices has no room for another device. Remove one first.</string>
     <string name="device_store">The device couldn't be saved.</string>
     <string name="device_refused">The pairing was cancelled. Nothing was saved.</string>
+    <string name="device_send">Send to device</string>
+    <string name="device_send_to">Send to %1$s</string>
+    <string name="device_sent">Sent to %1$s; if it's off, it gets this later</string>
+    <string name="device_send_full">Too much already waits for %1$s</string>
+    <string name="device_send_failed">Couldn't be sent to %1$s</string>
+    <string name="requests_sent">Sent to your devices</string>
+    <string name="sent_sending">Sending</string>
+    <string name="sent_late">Waits until the device can be reached</string>
+    <string name="sent_delivered">Waiting to be accepted there</string>
+    <string name="sent_expired">Nobody answered it</string>
+    <string name="sent_unpaired">Not sent: the devices are no longer paired</string>
+    <string name="sent_timeout">Not sent: the device couldn't be reached for a week</string>
+    <string name="sent_version">Not sent: the device has another version of Sağanak</string>
+    <string name="sent_failed">Not sent: the device didn't take it</string>
+    <string name="sent_retry">Try now</string>
 </resources>

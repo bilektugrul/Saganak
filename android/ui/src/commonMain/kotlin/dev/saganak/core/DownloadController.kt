@@ -260,6 +260,26 @@ class DownloadController private constructor() : Listener, SettingsSource {
     /** The reason when it failed; meanwhile [pairing] has the number to compare. */
     suspend fun pairWith(address: String): String? = core.pairWith(address)
 
+    /** The reason when a device didn't take new links; the other senders too. */
+    suspend fun sendNew(device: String, items: List<DownloadItem>): String? =
+        withContext(Dispatchers.IO) { core.sendNew(device, items.map { it.toFfi() }) }
+
+    suspend fun sendTorrent(device: String, url: String, file: ByteArray?): String? =
+        withContext(Dispatchers.IO) { core.sendTorrent(device, url, file) }
+
+    suspend fun sendDownloads(device: String, ids: Collection<Long>): String? =
+        withContext(Dispatchers.IO) { core.sendDownloads(device, ids.toList()) }
+
+    fun retrySent(id: Long) = core.retrySent(id)
+
+    /** Takes back something not sent yet. */
+    fun cancelSent(id: Long) = core.cancelSent(id)
+
+    /** Asks the devices whose answers are missing. */
+    fun refreshSent() {
+        scope.launch { core.refreshSent() }
+    }
+
     fun answerPairing(same: Boolean) = core.answerPairing(same)
 
     fun cancelPairing() = core.cancelPairing()

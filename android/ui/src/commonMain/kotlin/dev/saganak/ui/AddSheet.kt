@@ -433,11 +433,20 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
     }
     DisposableEffect(Unit) { onDispose { form.closeList() } }
 
-    fun submit() {
+    val sendTo = rememberDeviceSender(vm.controller, onDismiss)
+    val download = { items: List<DownloadItem> ->
+        vm.enqueue(items, request.requestId)
+        onDismiss()
+    }
+    val send = { items: List<DownloadItem> -> sendTo { device -> vm.controller.sendNew(device, items) } }
+    var confirmed by remember { mutableStateOf(download) }
+
+    fun submit(use: (List<DownloadItem>) -> Unit) {
         val listView = form.listView
         if (single && form.list != null && listView != null && !form.listConfirmed &&
             (listView.reading || listView.checked > 100u)
         ) {
+            confirmed = use
             form.listConfirm = true
             return
         }
@@ -494,8 +503,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                 base.copy(fileName = form.output().fileName(FileNames.sanitize(form.fileName)), userNamed = true)
             } else base
         }
-        vm.enqueue(items, request.requestId)
-        onDismiss()
+        use(items)
     }
 
     val storageAccess = platform.rememberStorageAccess()
@@ -515,7 +523,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                 TextButton(onClick = {
                     form.listConfirm = false
                     form.listConfirmed = true
-                    submit()
+                    submit(confirmed)
                 }) { Text(stringResource(Res.string.add_list_add_now)) }
             },
             dismissButton = {
@@ -783,6 +791,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                     form.video == null && form.list == null && form.probe == null && urls.singleOrNull()?.let(::isVideoSite) == true ||
                     form.video == null && form.stream == null && form.probe?.resumeSupport == ResumeSupport.NOT_SUPPORTED && !form.acceptNoResume
                 )
+            SendButton(vm.controller, enabled = urls.isNotEmpty() && !blocked, Modifier.align(Alignment.End)) { submit(send) }
             Row(Modifier.fillMaxWidth().padding(bottom = if (compact) 4.dp else 16.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 if (compact) {
                     // Desktop: scheduling and advanced options left of the button row, as in Windows dialogs.
@@ -802,7 +811,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                 Button(
                     enabled = urls.isNotEmpty() && !blocked,
                     onClick = {
-                        storageAccess(form.kind) { submit() }
+                        storageAccess(form.kind) { submit(download) }
                     },
                 ) {
                     Text(

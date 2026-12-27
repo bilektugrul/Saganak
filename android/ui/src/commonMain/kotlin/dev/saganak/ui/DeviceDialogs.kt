@@ -58,7 +58,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-private fun deviceIcon(phone: Boolean): ImageVector = if (phone) Icons.Outlined.PhoneAndroid else Icons.Outlined.Computer
+internal fun deviceIcon(phone: Boolean): ImageVector = if (phone) Icons.Outlined.PhoneAndroid else Icons.Outlined.Computer
 
 /**
  * Other devices can find this one from when the person opens the page until they leave it. Coming back to it, or the screen

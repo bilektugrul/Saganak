@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Link
@@ -154,6 +155,8 @@ private fun TorrentTopBar(
     val platform = LocalPlatformUi.current
     val torrents = vm.controller.torrents
     val ids = listOf(item.id)
+    val sendTo = rememberDeviceSender(vm.controller) {}
+    val sendLabel = sendLabel(vm.controller)
     var menu by remember { mutableStateOf(false) }
 
     @Composable
@@ -161,11 +164,15 @@ private fun TorrentTopBar(
         IconButton(onClick = run) { Icon(icon, stringResource(text)) }
 
     @Composable
-    fun entry(text: StringResource, icon: ImageVector, run: () -> Unit) = DropdownMenuItem(
-        text = { Text(stringResource(text)) },
+    fun entry(text: String, icon: ImageVector, run: () -> Unit) = DropdownMenuItem(
+        text = { Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { Icon(icon, null) },
         onClick = { menu = false; run() },
     )
+
+    @Composable
+    fun entry(text: StringResource, icon: ImageVector, run: () -> Unit) = entry(stringResource(text), icon, run)
+
     TopAppBar(
         title = { Text(item.fileName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         navigationIcon = { action(Res.string.action_back, Icons.AutoMirrored.Filled.ArrowBack, onBack) },
@@ -194,6 +201,7 @@ private fun TorrentTopBar(
                     HorizontalDivider()
                     entry(Res.string.torrent_copy_magnet, Icons.Outlined.Link) { torrents.torrentMagnet(item.id, false)?.let(platform::copy) }
                     entry(Res.string.torrent_send, Icons.Default.Share) { platform.share(item) }
+                    if (sendLabel != null) entry(sendLabel, Icons.Outlined.Devices) { sendTo { device -> vm.controller.sendDownloads(device, ids) } }
                     HorizontalDivider()
                     entry(Res.string.action_delete, Icons.Default.Delete, onDelete)
                 }

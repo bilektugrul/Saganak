@@ -192,6 +192,17 @@ fun TorrentAddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Uni
         }
     }
 
+    val sendTo = rememberDeviceSender(vm.controller) {
+        lookup?.cancel()
+        onDismiss()
+    }
+
+    fun send() {
+        val url = magnet ?: TorrentText.fileLink(request.text) ?: preview?.magnet ?: return
+        val file = preview?.bytes
+        sendTo { device -> vm.controller.sendTorrent(device, url, file) }
+    }
+
     fun close() {
         lookup?.cancel()
         onDismiss()
@@ -278,6 +289,7 @@ fun TorrentAddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Uni
                             Text(stringResource(Res.string.torrent_add_without_waiting))
                         }
                     }
+                    SendButton(vm.controller, enabled = !adding, onClick = ::send)
                 }
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -354,6 +366,7 @@ fun TorrentAddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Uni
                 )
                 ToggleRow(stringResource(Res.string.settings_torrent_start_now), startNow) { startNow = it }
                 Spacer(Modifier.height(4.dp))
+                SendButton(vm.controller, enabled = !adding, Modifier.align(Alignment.End), ::send)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = ::close) { Text(stringResource(Res.string.action_cancel)) }
                     Button(

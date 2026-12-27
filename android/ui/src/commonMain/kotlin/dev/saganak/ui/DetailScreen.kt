@@ -8,6 +8,7 @@ import dev.saganak.engine.FileNames
 import dev.saganak.engine.FileCategory
 import dev.saganak.core.errorText
 import dev.saganak.core.str
+import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material3.LinearProgressIndicator
@@ -132,6 +133,8 @@ fun DetailScreen(
     val item = all.firstOrNull { it.id == id }
     val platform = LocalPlatformUi.current
     var confirmDelete by remember { mutableStateOf(false) }
+    val sendTo = rememberDeviceSender(vm.controller) {}
+    val sendLabel = sendLabel(vm.controller)
     var refresh by remember { mutableStateOf(false) }
     var checksum by remember { mutableStateOf(false) }
     var limit by remember { mutableStateOf(false) }
@@ -155,6 +158,9 @@ fun DetailScreen(
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.action_back)) } },
                 actions = {
                     if (item != null) {
+                        if (sendLabel != null) IconButton(onClick = { sendTo { device -> vm.controller.sendDownloads(device, listOf(id)) } }) {
+                            Icon(Icons.Outlined.Devices, sendLabel)
+                        }
                         IconButton(onClick = { platform.share(item) }) { Icon(Icons.Default.Share, stringResource(Res.string.action_share)) }
                         IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, stringResource(Res.string.action_delete)) }
                     }
