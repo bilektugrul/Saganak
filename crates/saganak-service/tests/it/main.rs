@@ -22,6 +22,8 @@ mod torrent_disk;
 #[cfg(feature = "torrent")]
 mod torrent_filter;
 #[cfg(feature = "torrent")]
+mod torrent_port;
+#[cfg(feature = "torrent")]
 mod torrent_proxy;
 #[cfg(feature = "torrent")]
 mod torrent_seeding;

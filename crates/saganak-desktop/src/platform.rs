@@ -74,6 +74,10 @@ impl Platform for DesktopPlatform {
         device_name()
     }
 
+    fn router(&self) -> saganak_service::Router {
+        crate::os::network::router()
+    }
+
     fn proxy_lookup(&self, pac: Option<&str>) -> Option<saganak_net::ProxyLookup> {
         crate::os::proxy::lookup(pac)
     }

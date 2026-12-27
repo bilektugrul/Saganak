@@ -10,6 +10,7 @@ mod error;
 mod ftp;
 pub mod headers;
 pub mod iface;
+pub mod natpmp;
 mod probe;
 pub mod sites;
 mod slice;

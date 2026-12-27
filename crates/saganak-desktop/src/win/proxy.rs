@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 
 use windows_sys::Win32::Foundation::{GlobalFree, HGLOBAL};
 use windows_sys::Win32::NetworkManagement::IpHelper::{
-    GAA_FLAG_SKIP_ANYCAST, GAA_FLAG_SKIP_DNS_SERVER, GAA_FLAG_SKIP_MULTICAST, GetAdaptersAddresses,
-    IF_TYPE_SOFTWARE_LOOPBACK, IP_ADAPTER_ADDRESSES_LH,
+    GAA_FLAG_INCLUDE_GATEWAYS, GAA_FLAG_SKIP_ANYCAST, GAA_FLAG_SKIP_DNS_SERVER, GAA_FLAG_SKIP_MULTICAST,
+    GetAdaptersAddresses, IF_TYPE_SOFTWARE_LOOPBACK, IP_ADAPTER_ADDRESSES_LH,
 };
 use windows_sys::Win32::NetworkManagement::Ndis::IfOperStatusUp;
 use windows_sys::Win32::Networking::WinHttp::{
@@ -236,9 +236,59 @@ pub struct Adapter {
     pub address: IpAddr,
 }
 
+/// A connected adapter that leads to a router.
+pub struct WithRouter {
+    /// The adapter's GUID, in braces.
+    pub id: String,
+    pub router: Ipv4Addr,
+    pub metric: u32,
+}
+
+/// Connected adapters that have an IPv4 router.
+pub fn adapters_with_router() -> Vec<WithRouter> {
+    let mut out = Vec::new();
+    each_adapter(GAA_FLAG_INCLUDE_GATEWAYS, |a| {
+        let gateway = unsafe { a.FirstGatewayAddress.as_ref() };
+        if let Some(IpAddr::V4(router)) = gateway.and_then(|g| socket_ip(g.Address.lpSockaddr.cast()))
+            && !a.AdapterName.is_null()
+        {
+            let id = unsafe { std::ffi::CStr::from_ptr(a.AdapterName.cast()) };
+            out.push(WithRouter {
+                id: id.to_string_lossy().into_owned(),
+                router,
+                metric: a.Ipv4Metric,
+            });
+        }
+    });
+    out
+}
+
 /// Connected adapters with their addresses, IPv4 first.
 pub fn adapters() -> Vec<Adapter> {
-    let flags = GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER;
+    let mut out = Vec::new();
+    each_adapter(0, |a| {
+        let name = read_wide(a.FriendlyName);
+        let mut unicast = a.FirstUnicastAddress;
+        while !unicast.is_null() {
+            let u = unsafe { &*unicast };
+            if let Some(address) = socket_ip(u.Address.lpSockaddr.cast())
+                && !matches!(address, IpAddr::V6(v6) if v6.segments()[0] & 0xffc0 == 0xfe80)
+            {
+                out.push(Adapter {
+                    name: name.clone(),
+                    address,
+                });
+            }
+            unicast = u.Next;
+        }
+    });
+    out.sort_by_key(|a| (a.address.is_ipv6(), a.name.clone()));
+    out
+}
+
+/// Looks at every connected adapter but the loopback one.
+fn each_adapter(extra: u32, mut look: impl FnMut(&IP_ADAPTER_ADDRESSES_LH)) {
+    let flags = extra | GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER;
     let mut size = 16 * 1024_u32;
     let mut buf: Vec<u64> = Vec::new();
     for _ in 0..3 {
@@ -256,33 +306,17 @@ pub fn adapters() -> Vec<Adapter> {
             break;
         }
         if status != 111 {
-            return Vec::new();
+            return;
         }
     }
-    let mut out = Vec::new();
     let mut adapter = buf.as_ptr().cast::<IP_ADAPTER_ADDRESSES_LH>();
     while !adapter.is_null() {
         let a = unsafe { &*adapter };
         if a.OperStatus == IfOperStatusUp && a.IfType != IF_TYPE_SOFTWARE_LOOPBACK {
-            let name = read_wide(a.FriendlyName);
-            let mut unicast = a.FirstUnicastAddress;
-            while !unicast.is_null() {
-                let u = unsafe { &*unicast };
-                if let Some(address) = socket_ip(u.Address.lpSockaddr.cast())
-                    && !matches!(address, IpAddr::V6(v6) if v6.segments()[0] & 0xffc0 == 0xfe80)
-                {
-                    out.push(Adapter {
-                        name: name.clone(),
-                        address,
-                    });
-                }
-                unicast = u.Next;
-            }
+            look(a);
         }
         adapter = a.Next;
     }
-    out.sort_by_key(|a| (a.address.is_ipv6(), a.name.clone()));
-    out
 }
 
 #[allow(clippy::cast_ptr_alignment)]

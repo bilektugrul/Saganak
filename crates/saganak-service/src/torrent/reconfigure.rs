@@ -32,6 +32,7 @@ impl Inner {
             proxy,
             proxied,
             banned: machine::banned(&self.db),
+            no_mapping: !settings.torrent_map_public_networks && self.platform.router().public,
             filter: self.ip_filter(),
             android,
             test,

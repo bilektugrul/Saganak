@@ -15,6 +15,7 @@ use tokio::sync::watch;
 
 use super::coalesce::{self, Dirty};
 use super::live::{TorrentLive, from_snapshot};
+use super::mapping::PortMapping;
 use super::traffic;
 use crate::service::{Inner, lock};
 
@@ -96,6 +97,7 @@ pub(crate) struct TorrentHub {
     /// A share question is about to be announced.
     pub asking: std::sync::atomic::AtomicBool,
     pub ip_filter: super::ipfilter::IpFilter,
+    pub opened: super::mapping::Opened,
 }
 
 impl TorrentHub {
@@ -126,6 +128,7 @@ impl TorrentHub {
             pace: Mutex::default(),
             asking: std::sync::atomic::AtomicBool::new(false),
             ip_filter: super::ipfilter::IpFilter::default(),
+            opened: super::mapping::Opened::default(),
         }
     }
 
@@ -231,6 +234,7 @@ impl Inner {
             super::multicast::watch_multicast(self, &engine);
             super::network::watch_network(Arc::downgrade(self), self.network.clone());
             super::speed::watch_speed(Arc::downgrade(self), &engine);
+            super::mapping::watch_mapping(Arc::downgrade(self));
             super::lists::watch_lists(Arc::downgrade(self));
             engine
         })
@@ -374,7 +378,13 @@ impl crate::DownloadService {
 
     /// The engine's state without starting it; `None` while it hasn't been needed yet.
     pub fn torrent_status(&self) -> Option<EngineStatus> {
-        self.inner.torrent.engine().map(|e| e.status().borrow().clone())
+        let mut status = self.inner.torrent.engine()?.status().borrow().clone();
+        status.port_mapped = match self.port_mapping() {
+            PortMapping::Open => Some(true),
+            PortMapping::Failed => Some(false),
+            PortMapping::Off | PortMapping::Trying | PortMapping::PublicNetwork => None,
+        };
+        Some(status)
     }
 
     /// Whether a system proxy was found, which torrents don't use.

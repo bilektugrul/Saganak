@@ -64,6 +64,8 @@ pub struct NetFacts {
     pub filter: Option<Arc<Ranges>>,
     pub android: bool,
     pub test: bool,
+    /// The network is a public one, whose router isn't asked for anything.
+    pub no_mapping: bool,
     /// The Windows firewall question was answered, so listening won't pop it up unexpectedly.
     pub firewall_answered: bool,
 }
@@ -122,7 +124,7 @@ pub fn config_from(s: &Settings, facts: &NetFacts, data_dir: &Path) -> EngineCon
         } else {
             s.torrent_protocol
         },
-        upnp: s.torrent_upnp && !facts.test && listen.is_some() && facts.bind_device.is_none(),
+        upnp: s.torrent_upnp && !facts.test && listen.is_some() && facts.bind_device.is_none() && !facts.no_mapping,
         dht: s.torrent_dht && direct && !facts.test,
         lsd: s.torrent_lsd && direct && !facts.test,
         ipv4_only: s.torrent_ipv4_only || facts.test,
@@ -206,7 +208,17 @@ mod tests {
         let s = Settings::default();
         let c = config_from(&s, &facts(), dir);
         assert_eq!(c.listen, Some(SocketAddr::new(Ipv6Addr::UNSPECIFIED.into(), 30_000)));
-        assert!(c.dht && !c.lsd && c.upnp && !c.ipv4_only && c.block_local);
+        assert!(c.dht && !c.lsd && !c.upnp && !c.ipv4_only && c.block_local);
+        let asks = Settings {
+            torrent_upnp: true,
+            ..Settings::default()
+        };
+        assert!(config_from(&asks, &facts(), dir).upnp);
+        let public = NetFacts {
+            no_mapping: true,
+            ..facts()
+        };
+        assert!(!config_from(&asks, &public, dir).upnp);
         assert_eq!(c.blocklist, dir.join("torrent").join("blocklist.p2p"));
         assert_eq!(c.idle, Duration::from_secs(60));
 
@@ -224,6 +236,7 @@ mod tests {
 
         let closed = Settings {
             torrent_incoming: false,
+            torrent_upnp: true,
             ..Settings::default()
         };
         let c = config_from(&closed, &facts(), dir);
@@ -300,7 +313,7 @@ mod tests {
                 ..base.clone()
             },
             EngineConfig {
-                upnp: false,
+                upnp: true,
                 ..base.clone()
             },
             EngineConfig {

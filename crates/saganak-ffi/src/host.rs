@@ -15,7 +15,7 @@ use saganak_domain::settings::ConflictPolicy;
 use saganak_engine::{FileSink, Sink};
 use saganak_helpers::Runner;
 use saganak_service::{
-    DeviceKind, HelperKind, Notifier, PathStorage, Platform, Prepared, ScriptRunner, Storage, TorrentProblem,
+    DeviceKind, HelperKind, Notifier, PathStorage, Platform, Prepared, Router, ScriptRunner, Storage, TorrentProblem,
 };
 
 use crate::records::FfiDownload;
@@ -60,6 +60,8 @@ pub trait Host: Send + Sync {
     fn scan_all(&self, paths: Vec<String>);
     /// This device's IPv4 address on the local network, the Wi-Fi one first.
     fn local_address(&self) -> Option<String>;
+    /// The router's IPv4 address on the network in use.
+    fn default_gateway(&self) -> Option<String>;
     /// Holds or releases the lock that lets multicast through on Wi-Fi.
     fn multicast(&self, on: bool);
 
@@ -210,6 +212,11 @@ impl Platform for AndroidPlatform {
 
     fn local_address(&self) -> Option<Ipv4Addr> {
         self.host.local_address()?.parse().ok()
+    }
+
+    fn router(&self) -> Router {
+        let gateway = self.host.default_gateway().and_then(|g| g.parse().ok());
+        gateway.map_or_else(Router::default, Router::at)
     }
 
     fn device_kind(&self) -> DeviceKind {

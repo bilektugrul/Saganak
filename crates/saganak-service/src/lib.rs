@@ -49,7 +49,7 @@ pub use logger::{Logger, mask, mask_url};
 pub use page::PageLink;
 pub use pages::page_source;
 pub use ports::{
-    HelperKind, NoNotifier, Notifier, PathStorage, Platform, Prepared, ScriptRunner, Storage, TorrentProblem,
+    HelperKind, NoNotifier, Notifier, PathStorage, Platform, Prepared, Router, ScriptRunner, Storage, TorrentProblem,
 };
 pub use queue_order::Move;
 pub use requests::{AcceptHow, AcceptQueue, Accepted, RefusedRequest, RequestPayload};

@@ -15,7 +15,7 @@ use saganak_domain::torrent::{ContentLayout, RelPath, StopCondition, TorrentOrig
 use saganak_engine::Sink;
 use saganak_service::torrent::{AddTorrent, TorrentSource};
 use saganak_service::{
-    DownloadService, Notifier, PathStorage, Platform, Prepared, ServiceConfig, Storage, TorrentProblem,
+    DownloadService, Notifier, PathStorage, Platform, Prepared, Router, ServiceConfig, Storage, TorrentProblem,
 };
 use saganak_store::Database;
 use saganak_testkit::swarm::{Quota, Swarm};
@@ -25,6 +25,7 @@ use tokio::sync::watch;
 struct TestPlatform {
     data: PathBuf,
     loopback: bool,
+    router: Router,
 }
 
 impl Platform for TestPlatform {
@@ -42,6 +43,10 @@ impl Platform for TestPlatform {
 
     fn loopback_torrents(&self) -> bool {
         self.loopback
+    }
+
+    fn router(&self) -> Router {
+        self.router
     }
 }
 
@@ -234,6 +239,10 @@ pub fn quiet_settings() -> Settings {
 
 /// Opens the app on `dir`; without `loopback` the engine treats this computer's own addresses as in real use.
 pub fn open(dir: &Path, settings: Option<&Settings>, loopback: bool) -> App {
+    open_behind(dir, settings, loopback, Router::default())
+}
+
+pub fn open_behind(dir: &Path, settings: Option<&Settings>, loopback: bool, router: Router) -> App {
     let db = Arc::new(Database::open(dir.join("saganak.db")).unwrap());
     if let Some(s) = settings {
         db.values().save_settings(s).unwrap();
@@ -255,6 +264,7 @@ pub fn open(dir: &Path, settings: Option<&Settings>, loopback: bool) -> App {
         platform: Arc::new(TestPlatform {
             data: dir.join("data"),
             loopback,
+            router,
         }),
         network: rx,
     })

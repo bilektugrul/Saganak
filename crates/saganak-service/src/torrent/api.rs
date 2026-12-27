@@ -303,8 +303,7 @@ impl Inner {
     }
 
     fn tracker_rows(&self, parts: &Parts) -> Vec<TrackerRow> {
-        let settings = self.settings();
-        let lan = settings.torrent_lan_peers;
+        let reach = self.relay_reach();
         let proxied = self.udp_trackers_left_out();
         let heard = self.torrent.relay.get().map_or_default(|relay| relay.heard(parts.key));
         // Names are looked up when the torrent starts; here they count as reachable.
@@ -312,7 +311,7 @@ impl Inner {
         let mut rows = Vec::new();
         for (tier, urls) in (0u32..).zip(tiers_of(&parts.meta, &parts.spec)) {
             for url in urls {
-                let dropped = match plan(&url, lan, proxied, &anywhere) {
+                let dropped = match plan(&url, &reach, proxied, &anywhere) {
                     TrackerPlan::Drop(reason) => Some(reason),
                     TrackerPlan::Relay(_) | TrackerPlan::UdpLiteral(_) => None,
                 };

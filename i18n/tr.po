@@ -8720,6 +8720,16 @@ msgid "Torrents wait: they are set to always use a proxy, but none is set"
 msgstr "Torrentler bekliyor: hep vekil sunucu kullanmaları istendi ama ayarlı bir sunucu yok"
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_port_open"
+msgid "The router opened port { $a1 } for torrents"
+msgstr "Yönlendirici torrentler için { $a1 } numaralı portu açtı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_port_not_open"
+msgid "The router didn't open port { $a1 } for torrents"
+msgstr "Yönlendirici torrentler için { $a1 } numaralı portu açmadı"
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_torrent_blocked"
 msgid "Blocked { $a1 } connections to or from addresses in the block list in the last hour"
 msgstr "Son bir saatte engel listesindeki adreslerle { $a1 } bağlantı engellendi"

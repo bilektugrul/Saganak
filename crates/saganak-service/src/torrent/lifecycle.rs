@@ -89,6 +89,7 @@ impl Inner {
             let announces = keys.into_iter().map(|k| relay.announce_stopped(k, STOP_ANNOUNCES));
             let _ = tokio::time::timeout(STOP_ANNOUNCES, futures_util::future::join_all(announces)).await;
         }
+        let _ = tokio::time::timeout(STOP_ANNOUNCES, self.close_port()).await;
         if let Some(engine) = self.torrent.engine() {
             let _ = tokio::time::timeout(ENGINE_STOP, engine.call(Command::Stop)).await;
         }

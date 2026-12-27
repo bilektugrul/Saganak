@@ -407,6 +407,7 @@ pub struct Settings {
     pub torrent_incoming: bool,
     /// The listening port; 0 picks one at random once and keeps it.
     pub torrent_port: u16,
+    /// Off unless turned on: any device on the network can answer the engine's search for a router.
     pub torrent_upnp: bool,
     pub torrent_max_peers_per_torrent: u16,
     #[serde(deserialize_with = "crate::lenient::or_default")]
@@ -447,6 +448,10 @@ pub struct Settings {
     /// Folders remembered for the add window.
     pub torrent_save_history_len: u8,
     pub torrent_validate_https: bool,
+    /// Ask the router to open the port with NAT-PMP or PCP.
+    pub torrent_natpmp: bool,
+    /// Open the port on networks the system calls public too.
+    pub torrent_map_public_networks: bool,
     /// The network adapter torrents are held to, by name; they don't start where that can't be done.
     pub torrent_bind_adapter: Option<String>,
     /// A block list on this device; peers in it are never connected to.
@@ -458,6 +463,9 @@ pub struct Settings {
     /// Leave out trackers in the block list too.
     pub torrent_ip_filter_trackers: bool,
 }
+
+/// Whether the torrent port is opened on the router of a network Windows calls public.
+const MAP_ON_PUBLIC_NETWORKS: bool = false;
 
 impl Default for Settings {
     #[allow(clippy::too_many_lines)]
@@ -572,7 +580,7 @@ impl Default for Settings {
             torrent_protocol: PeerProtocol::Tcp,
             torrent_incoming: true,
             torrent_port: 0,
-            torrent_upnp: true,
+            torrent_upnp: false,
             torrent_max_peers_per_torrent: 100,
             torrent_share_after: ShareAfter::Ask,
             torrent_share_limits: ShareLimits {
@@ -600,6 +608,8 @@ impl Default for Settings {
             torrent_leave_magnets: false,
             torrent_save_history_len: 8,
             torrent_validate_https: true,
+            torrent_natpmp: true,
+            torrent_map_public_networks: MAP_ON_PUBLIC_NETWORKS,
             torrent_bind_adapter: None,
             torrent_ip_filter_path: None,
             torrent_ip_filter_url: String::new(),

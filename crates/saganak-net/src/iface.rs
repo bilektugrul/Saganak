@@ -157,6 +157,30 @@ fn read_tables() -> Tables {
     }
 }
 
+/// The router of the default route with the lowest metric.
+fn default_gateway(route: &str) -> Option<Ipv4Addr> {
+    route
+        .lines()
+        .skip(1)
+        .filter_map(|line| {
+            let fields: Vec<&str> = line.split_whitespace().collect();
+            let gateway = u32::from_str_radix(fields.get(2)?, 16).ok().filter(|g| *g != 0)?;
+            let metric: u32 = fields.get(6)?.parse().ok()?;
+            (*fields.get(1)? == "00000000" && *fields.get(7)? == "00000000")
+                .then(|| (metric, Ipv4Addr::from(gateway.to_le_bytes())))
+        })
+        .min_by_key(|(metric, _)| *metric)
+        .map(|(_, gateway)| gateway)
+}
+
+/// This computer's router; known on Linux only.
+pub fn gateway() -> Option<Ipv4Addr> {
+    if !cfg!(target_os = "linux") {
+        return None;
+    }
+    default_gateway(&std::fs::read_to_string("/proc/net/route").ok()?)
+}
+
 /// The names of the network devices there are; always empty outside Linux.
 pub fn devices() -> Vec<String> {
     let mut names: Vec<String> = std::fs::read_dir("/sys/class/net")
@@ -275,6 +299,12 @@ fe800000000000000000000000000001 07 40 20 80  docker0
 
     fn found(ip: &str, tables: &Tables) -> Option<String> {
         find(ip.parse().unwrap(), tables)
+    }
+
+    #[test]
+    fn the_router_is_the_default_routes() {
+        assert_eq!(default_gateway(ROUTE), Some(Ipv4Addr::new(192, 168, 1, 1)));
+        assert_eq!(default_gateway("Iface\n"), None);
     }
 
     #[test]

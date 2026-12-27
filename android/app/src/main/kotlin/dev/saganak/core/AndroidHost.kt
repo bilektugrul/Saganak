@@ -2,6 +2,7 @@ package dev.saganak.core
 
 import android.content.Context
 import android.media.MediaScannerConnection
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.net.wifi.WifiManager
 import android.provider.DocumentsContract
@@ -62,6 +63,14 @@ class AndroidHost(
     }
 
     override fun localAddress(): String? = dev.saganak.core.localAddress()
+
+    override fun defaultGateway(): String? = runCatching {
+        val connectivity = context.getSystemService(ConnectivityManager::class.java)
+        connectivity.getLinkProperties(connectivity.activeNetwork)?.routes.orEmpty()
+            .filter { it.isDefaultRoute }
+            .firstNotNullOfOrNull { route -> (route.gateway as? Inet4Address)?.takeUnless { it.isAnyLocalAddress } }
+            ?.hostAddress
+    }.getOrNull()
 
     override fun multicast(on: Boolean) {
         runCatching { if (on) multicastLock?.acquire() else multicastLock?.release() }
