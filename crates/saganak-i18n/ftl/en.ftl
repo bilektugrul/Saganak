@@ -116,6 +116,18 @@ months = January, February, March, April, May, June, July, August, September, Oc
 months_short = Jan, Feb, Mar, Apr, May, Jun, Jul, Aug, Sep, Oct, Nov, Dec
 weekdays = Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday
 weekdays_short = Mon, Tue, Wed, Thu, Fri, Sat, Sun
+# TRANSLATORS: A date: { $a1 } day, { $a2 } short month, { $a3 } year.
+date_medium = { $a2 } { $a1 }, { $a3 }
+# TRANSLATORS: Days of one month: { $a1 } first day, { $a2 } last day, { $a3 } short month, { $a4 } year.
+date_span_month = { $a3 } { $a1 }–{ $a2 }, { $a4 }
+# TRANSLATORS: Days of one year: { $a1 } first day, { $a2 } its short month, { $a3 } last day, { $a4 } its short month, { $a5 } year.
+date_span_year = { $a2 } { $a1 } – { $a4 } { $a3 }, { $a5 }
+# TRANSLATORS: { $a1 } day, { $a2 } short month.
+date_day_month = { $a1 } { $a2 }
+# TRANSLATORS: { $a1 } day, { $a2 } month, { $a3 } weekday.
+date_day_long = { $a1 } { $a2 }, { $a3 }
+# TRANSLATORS: { $a1 } month, { $a2 } year.
+date_month_year = { $a1 } { $a2 }
 tray_show = Show
 tray_quit = Quit
 notify_completed = { $a1 } downloaded

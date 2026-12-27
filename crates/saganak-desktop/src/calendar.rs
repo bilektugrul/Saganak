@@ -1,5 +1,7 @@
 //! Month and weekday names, date labels and the day picker's month grid.
 
+use std::sync::Arc;
+
 use jiff::civil::Date;
 use jiff::{Timestamp, ToSpan, Zoned, tz::TimeZone};
 use saganak_i18n::Texts;
@@ -10,7 +12,7 @@ pub struct Names {
     months_short: Vec<String>,
     weekdays: Vec<String>,
     weekdays_short: Vec<String>,
-    day_first: bool,
+    texts: Arc<Texts>,
 }
 
 fn split(text: &str) -> Vec<String> {
@@ -18,13 +20,13 @@ fn split(text: &str) -> Vec<String> {
 }
 
 impl Names {
-    pub fn new(texts: &Texts) -> Self {
+    pub fn new(texts: &Arc<Texts>) -> Self {
         Self {
             months: split(&texts.get("months", &[])),
             months_short: split(&texts.get("months_short", &[])),
             weekdays: split(&texts.get("weekdays", &[])),
             weekdays_short: split(&texts.get("weekdays_short", &[])),
-            day_first: texts.language() != "en",
+            texts: Arc::clone(texts),
         }
     }
 
@@ -54,11 +56,8 @@ impl Names {
 
     /// "16 Ara 2026" or "Dec 16, 2026".
     pub fn medium(&self, d: Date) -> String {
-        if self.day_first {
-            format!("{} {} {}", d.day(), self.month_short(d), d.year())
-        } else {
-            format!("{} {}, {}", self.month_short(d), d.day(), d.year())
-        }
+        self.texts
+            .get("date_medium", &[&d.day(), &self.month_short(d), &d.year()])
     }
 
     /// "3–12 Ara 2026", "28 Kas – 12 Ara 2026", or both dates whole across years.
@@ -71,27 +70,27 @@ impl Names {
         }
         let (a, b) = (self.month_short(from), self.month_short(to));
         let (first, last, year) = (from.day(), to.day(), to.year());
-        match (from.month() == to.month(), self.day_first) {
-            (true, true) => format!("{first}–{last} {b} {year}"),
-            (true, false) => format!("{b} {first}–{last}, {year}"),
-            (false, true) => format!("{first} {a} – {last} {b} {year}"),
-            (false, false) => format!("{a} {first} – {b} {last}, {year}"),
+        if from.month() == to.month() {
+            self.texts.get("date_span_month", &[&first, &last, &b, &year])
+        } else {
+            self.texts.get("date_span_year", &[&first, &a, &last, &b, &year])
         }
     }
 
     /// "16 Ara".
     pub fn day_month(&self, d: Date) -> String {
-        format!("{} {}", d.day(), self.month_short(d))
+        self.texts.get("date_day_month", &[&d.day(), &self.month_short(d)])
     }
 
     /// "16 Aralık, Çarşamba".
     pub fn day_long(&self, d: Date) -> String {
-        format!("{} {}, {}", d.day(), self.month(d), self.weekday(d))
+        self.texts
+            .get("date_day_long", &[&d.day(), &self.month(d), &self.weekday(d)])
     }
 
     /// "Aralık 2026".
     pub fn month_year(&self, d: Date) -> String {
-        format!("{} {}", self.month(d), d.year())
+        self.texts.get("date_month_year", &[&self.month(d), &d.year()])
     }
 
     pub fn month_short_of(&self, d: Date) -> String {
