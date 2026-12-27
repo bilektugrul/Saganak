@@ -146,7 +146,7 @@ mod tests {
         std::fs::write(dir.path().join("notes.txt"), "").unwrap();
 
         let before = Texts::new("tr");
-        assert_eq!(load(dir.path()), [("fi.po".to_owned(), vec![7])]);
+        assert_eq!(load(dir.path()), [("fi.po".to_owned(), vec![9])]);
         assert_eq!(before.get("unit_hour", &[]), "sa");
         let tr = Texts::new("tr");
         assert_eq!(tr.get("unit_hour", &[]), "saat");

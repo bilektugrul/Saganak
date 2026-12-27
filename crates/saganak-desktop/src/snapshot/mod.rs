@@ -387,6 +387,9 @@ fn check_settings_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let log = Rc::clone(&calls);
     st.on_update_check(move || log.borrow_mut().push("update-check".into()));
     let log = Rc::clone(&calls);
+    app.global::<crate::LanguageState>()
+        .on_show(move || log.borrow_mut().push("language".into()));
+    let log = Rc::clone(&calls);
     st.on_backup_export(move || log.borrow_mut().push("export".into()));
     let log = Rc::clone(&calls);
     st.on_backup_import(move || log.borrow_mut().push("import".into()));
@@ -400,7 +403,7 @@ fn check_settings_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
     assert_eq!(
         settings_tab_stops(app, window),
         [
-            14, 30, 3, 3, 6, 10, 6, 8, 8, 4, 25, 10, 22, 36, 22, 8, 8, 8, 1, 10, 8, 5
+            12, 30, 3, 3, 6, 10, 6, 8, 8, 4, 25, 10, 22, 36, 22, 8, 8, 8, 1, 10, 8, 5
         ],
         "Tab stops from the window to the category list: the search and each page's settings"
     );
@@ -409,14 +412,14 @@ fn check_settings_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
     settle(window, 100);
     calls.borrow_mut().clear();
     focus_search();
-    for _ in 0..12 {
+    for _ in 0..10 {
         press(window, Key::Tab);
         press(window, Key::Space);
     }
     press(window, Key::Tab);
     press(window, Key::Tab);
     press(window, Key::Space);
-    let mut expected: Vec<String> = (0..3).map(|i| format!("language={i}")).collect();
+    let mut expected = vec!["language".to_owned()];
     for k in [
         "autostart",
         "close-to-tray",

@@ -382,9 +382,10 @@ fn every_android_index_entry_has_a_row_to_scroll_to() {
         env!("CARGO_MANIFEST_DIR"),
         "/../../android/ui/src/commonMain/kotlin/dev/saganak/ui/"
     );
-    let (Ok(index), Ok(screen)) = (
+    let (Ok(index), Ok(screen), Ok(language)) = (
         std::fs::read_to_string(format!("{ui}SettingsIndex.kt")),
         std::fs::read_to_string(format!("{ui}SettingsScreen.kt")),
+        std::fs::read_to_string(format!("{ui}LanguagePicker.kt")),
     ) else {
         eprintln!("no Android sources, skipped");
         return;
@@ -396,6 +397,7 @@ fn every_android_index_entry_has_a_row_to_scroll_to() {
     .unwrap();
     let mut rows: HashSet<&str> = row
         .captures_iter(&screen)
+        .chain(row.captures_iter(&language))
         .filter_map(|c| c.get(1).or_else(|| c.get(2)).map(|m| m.as_str()))
         .collect();
     rows.extend(ANDROID_RUNTIME_ROWS);
