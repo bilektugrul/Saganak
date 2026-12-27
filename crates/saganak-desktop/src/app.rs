@@ -29,6 +29,7 @@ pub mod devices;
 mod diagnose;
 mod extension_offer;
 mod language;
+pub use language::{load_translations, log_unread};
 pub mod logs;
 mod queue_filter;
 pub mod queues_page;
@@ -1483,6 +1484,8 @@ impl Presenter {
         bind!(la, on, on_show, |p| p.open_languages());
         bind!(la, on, on_search, |p, t: SharedString| p.search_languages(&t));
         bind!(la, on, on_pick, |p, c: SharedString| p.pick_language(&c));
+        bind!(la, on, on_mark, |p, v: bool| p.mark_untranslated(v));
+        bind!(la, on, on_reload, |p| p.reload_translations());
         bind!(la, on, on_help, |_p| Presenter::open_translation_guide());
     }
 

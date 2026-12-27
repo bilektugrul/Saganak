@@ -3325,6 +3325,16 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/language_picker.slint
 msgctxt "desktop:LanguageDialog"
+msgid "Mark untranslated texts"
+msgstr ""
+
+#: crates/saganak-desktop/ui/language_picker.slint
+msgctxt "desktop:LanguageDialog"
+msgid "Reload translations"
+msgstr ""
+
+#: crates/saganak-desktop/ui/language_picker.slint
+msgctxt "desktop:LanguageDialog"
 msgid "Help translate"
 msgstr ""
 
@@ -7496,6 +7506,11 @@ msgstr ""
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_started"
 msgid "Started"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_translation_lines"
+msgid "Some lines of the translation { $a1 } can't be read"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl

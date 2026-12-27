@@ -28,6 +28,29 @@ pub struct File {
     pub errors: Vec<usize>,
 }
 
+/// Between a text's context, English and translated forms.
+pub const FIELD: char = '\u{1f}';
+/// After each text.
+pub const RECORD: char = '\u{1e}';
+
+impl File {
+    /// The translated texts of the core, and with `ui` of the interface, in the form a `Catalog` reads.
+    pub fn packed(&self, ui: bool) -> String {
+        let mut out = String::new();
+        for e in self.entries.iter().filter(|e| e.translated()) {
+            if e.context.starts_with("core:") || (ui && e.context.starts_with("desktop:")) {
+                for field in [&e.context, &e.id].into_iter().chain(&e.forms) {
+                    out.push_str(field);
+                    out.push(FIELD);
+                }
+                out.pop();
+                out.push(RECORD);
+            }
+        }
+        out
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Field {
     Context,
@@ -162,7 +185,7 @@ fn unquote(text: &str) -> Option<String> {
 mod tests {
     use super::*;
 
-    const SAMPLE: &str = r##"# German.
+    const SAMPLE: &str = r#"# German.
 # Ada <ada@example.com>, 2027.
 # Grace Hopper, 2027-2028.
 msgid ""
@@ -191,7 +214,7 @@ msgstr[1] "{ $a1 } "
 #~ msgctxt "desktop:Add"
 #~ msgid "Gone"
 #~ msgstr "Weg"
-"##;
+"#;
 
     #[test]
     fn reads_what_translation_programs_write() {

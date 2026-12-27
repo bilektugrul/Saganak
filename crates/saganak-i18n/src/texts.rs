@@ -1,9 +1,11 @@
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Display;
 use std::sync::{Arc, LazyLock, Mutex, PoisonError, RwLock};
 
 use crate::catalog::Catalog;
 use crate::languages::{Language, find, negotiate};
+use crate::own::missing;
 use crate::source::{self, Text};
 use crate::tiers::{Tier, tier};
 
@@ -20,6 +22,11 @@ static CURRENT: RwLock<Option<Arc<Texts>>> = RwLock::new(None);
 /// Writes everything from now on in the language of `tag`.
 pub fn set_language(tag: &str) {
     *CURRENT.write().unwrap_or_else(PoisonError::into_inner) = Some(Texts::new(tag));
+}
+
+/// Has every language read again the next time it is asked for.
+pub(crate) fn forget() {
+    LOADED.lock().unwrap_or_else(PoisonError::into_inner).clear();
 }
 
 /// The texts of the app's language; English until one is set.
@@ -41,10 +48,14 @@ impl Texts {
         let language = negotiate([tag], |l| tier(l) != Tier::Hidden);
         let mut loaded = LOADED.lock().unwrap_or_else(PoisonError::into_inner);
         let texts = loaded.entry(language.code).or_insert_with(|| {
-            let chain = [Some(language), language.parent.and_then(find)];
+            let languages = [Some(language), language.parent.and_then(find)];
+            let chain = languages.into_iter().flatten();
             Arc::new(Self {
                 language,
-                chain: chain.into_iter().flatten().filter_map(Catalog::load).collect(),
+                chain: chain
+                    .flat_map(|l| [Catalog::own(l), Catalog::load(l)])
+                    .flatten()
+                    .collect(),
             })
         });
         Arc::clone(texts)
@@ -82,7 +93,8 @@ impl Texts {
             }
         };
         let translated = self.chain.iter().find_map(|c| c.core(key, count));
-        source::fill(translated.unwrap_or(original), &args)
+        let text = translated.map_or_else(|| missing(self.language.code, original), Cow::Borrowed);
+        source::fill(&text, &args)
     }
 
     /// The desktop interface's text `english` of `context`; `count` picks the plural form.

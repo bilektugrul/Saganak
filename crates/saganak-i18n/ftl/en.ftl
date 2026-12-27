@@ -40,6 +40,7 @@ log_request_answered = { $a1 } accepted: { $a2 }
 log_request_refused = { $a1 } rejected: { $a2 }
 log_scheduled = Scheduled for { $a1 }
 log_started = Started
+log_translation_lines = Some lines of the translation { $a1 } can't be read
 log_resumed_at = Continuing · { $a1 } downloaded
 log_probe = Probe: HTTP { $a1 } · { $a2 } · { $a3 }
 log_probe_redirect = Redirected to: { $a1 }

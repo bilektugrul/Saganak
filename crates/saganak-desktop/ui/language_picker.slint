@@ -1,6 +1,6 @@
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, KeyFocus, Button, SearchField, StateLayer, DialogFrame } from "components.slint";
+import { Icon, KeyFocus, Button, CheckRow, SearchField, StateLayer, DialogFrame } from "components.slint";
 import { ListView } from "std-widgets.slint";
 
 export struct LanguageRow {
@@ -22,6 +22,11 @@ export global LanguageState {
     in property <bool> automatic;
     in-out property <bool> open;
     in property <[LanguageRow]> rows;
+    /// Whether translation files of the person's own are in use.
+    in property <bool> own;
+    in property <bool> marking;
+    callback mark(bool);
+    callback reload();
     callback show();
     callback search(string);
     callback pick(string);
@@ -103,8 +108,14 @@ export component LanguageDialog inherits DialogFrame {
                 font-size: Type.body-small;
                 wrap: word-wrap;
             }
+            if LanguageState.own: CheckRow {
+                text: @tr("Mark untranslated texts");
+                checked: LanguageState.marking;
+                toggled(v) => { LanguageState.mark(v); }
+            }
             HorizontalLayout {
                 spacing: 8px;
+                if LanguageState.own: Button { text: @tr("Reload translations"); clicked => { LanguageState.reload(); } }
                 Button { text: @tr("Help translate"); clicked => { LanguageState.help(); } }
                 Rectangle { horizontal-stretch: 1; }
                 Button { text: @tr("Close"); clicked => { LanguageState.open = false; } }

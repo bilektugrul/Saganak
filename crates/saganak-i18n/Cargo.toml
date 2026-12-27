@@ -21,3 +21,4 @@ workspace = true
 
 [dev-dependencies]
 regex.workspace = true
+saganak-tempdir.workspace = true

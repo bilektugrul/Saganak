@@ -5,6 +5,7 @@ use std::io::Read as _;
 
 use crate::Language;
 use crate::plural::Rule;
+use crate::po::{FIELD, RECORD};
 
 /// One language's translations as the build script leaves them.
 #[derive(Debug)]
@@ -25,11 +26,6 @@ pub fn packed(code: &str) -> Option<&'static Packed> {
     PACKED.iter().find(|p| p.code == code)
 }
 
-/// Between a text's context, English and translated forms.
-pub const FIELD: char = '\u{1f}';
-/// After each text.
-pub const RECORD: char = '\u{1e}';
-
 type Forms = Box<[Box<str>]>;
 
 #[derive(Debug)]
@@ -42,6 +38,12 @@ pub struct Catalog {
 }
 
 impl Catalog {
+    /// The person's own translations of the language, from [`crate::own`].
+    pub fn own(language: &Language) -> Option<Self> {
+        let rule = Rule::parse(language.plural_forms)?;
+        crate::own::with_texts(language, |texts| Self::read(texts, rule))
+    }
+
     pub fn load(language: &Language) -> Option<Self> {
         let mut texts = String::new();
         flate2::read::DeflateDecoder::new(packed(language.code)?.texts)

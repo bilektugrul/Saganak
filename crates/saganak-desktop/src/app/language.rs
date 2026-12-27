@@ -1,7 +1,10 @@
 //! Choosing the app's language and changing it while the app runs.
 
+use saganak_domain::log::{LogCategory, LogLevel};
+use saganak_i18n::own::{self, Missing};
 use saganak_i18n::tiers::{self, Tier};
 use saganak_i18n::{Language, Texts, texts};
+use saganak_service::Logger;
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 use super::Presenter;
@@ -9,6 +12,25 @@ use super::settings_search::fold;
 use crate::{LanguageRow, LanguageState};
 
 const GUIDE: &str = "https://github.com/bilektugrul/Saganak/blob/master/TRANSLATING.md";
+
+/// Reads the translators' own files, `translations/<code>.po` in the data folder; returns the lines that can't be read.
+pub fn load_translations() -> Vec<(String, Vec<usize>)> {
+    own::load(&crate::platform::data_dir().join("translations"))
+}
+
+pub fn log_unread(log: &Logger, unread: Vec<(String, Vec<usize>)>) {
+    for (file, lines) in unread {
+        let lines: Vec<String> = lines.iter().map(ToString::to_string).collect();
+        let message = texts().get("log_translation_lines", &[&file]);
+        log.log(
+            LogLevel::Warn,
+            LogCategory::System,
+            None,
+            &message,
+            Some(&lines.join(", ")),
+        );
+    }
+}
 
 fn row(language: &Language, selected: bool) -> LanguageRow {
     LanguageRow {
@@ -48,6 +70,8 @@ impl Presenter {
         let st = w.global::<LanguageState>();
         st.set_automatic(self.chosen_language().is_none());
         st.set_name(texts().name().into());
+        st.set_own(own::any());
+        st.set_marking(own::marking());
     }
 
     pub(super) fn open_languages(&self) {
@@ -75,6 +99,19 @@ impl Presenter {
         crate::platform::open_url(GUIDE);
     }
 
+    pub(super) fn mark_untranslated(&self, on: bool) {
+        own::show_missing(if on { Missing::Marked } else { Missing::English });
+        self.use_language(&crate::language(&self.settings.borrow()));
+        self.refresh();
+    }
+
+    pub(super) fn reload_translations(&self) {
+        log_unread(self.service.logger(), load_translations());
+        self.use_language(&crate::language(&self.settings.borrow()));
+        self.refresh();
+        self.search_languages("");
+    }
+
     /// Switches to the language in the settings. The interface's own texts follow by themselves; what is written here
     /// is what new settings don't paint again anyway.
     pub(super) fn follow_language(&self) {
@@ -82,7 +119,13 @@ impl Presenter {
         if Texts::new(&tag).language() == texts().language() {
             return;
         }
-        crate::locale::select(&tag);
+        self.use_language(&tag);
+    }
+
+    /// Writes everything on screen again from the translations as they are now.
+    fn use_language(&self, tag: &str) {
+        crate::locale::select(tag);
+        self.show_language();
         self.requests_changed();
         self.devices_changed();
         self.refresh_extension_rows();

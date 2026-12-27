@@ -31,21 +31,9 @@ fn write_catalogs(dir: &Path, codes: &[String]) {
         assert!(file.errors.is_empty(), "{path}: can't read lines {:?}", file.errors);
         let live = file.entries.iter().filter(|e| !e.obsolete);
         let done: Vec<&po::Entry> = file.entries.iter().filter(|e| e.translated()).collect();
-        let mut texts = String::new();
-        for e in &done {
-            if e.context.starts_with("core:") || (ui && e.context.starts_with("desktop:")) {
-                let _ = write!(
-                    texts,
-                    "{}\u{1f}{}\u{1f}{}\u{1e}",
-                    e.context,
-                    e.id,
-                    e.forms.join("\u{1f}")
-                );
-            }
-        }
         let packed = dir.join(format!("{code}.texts"));
         let mut deflate = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::best());
-        deflate.write_all(texts.as_bytes()).expect("the texts pack");
+        deflate.write_all(file.packed(ui).as_bytes()).expect("the texts pack");
         std::fs::write(&packed, deflate.finish().expect("the texts pack")).expect("the packed texts are writable");
         let _ = writeln!(
             out,

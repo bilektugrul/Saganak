@@ -3350,6 +3350,16 @@ msgstr "Çevrilmemiş metinler İngilizce görünür. Her dildeki düzeltmelerin
 
 #: crates/saganak-desktop/ui/language_picker.slint
 msgctxt "desktop:LanguageDialog"
+msgid "Mark untranslated texts"
+msgstr "Çevrilmemiş metinleri işaretle"
+
+#: crates/saganak-desktop/ui/language_picker.slint
+msgctxt "desktop:LanguageDialog"
+msgid "Reload translations"
+msgstr "Çevirileri yeniden yükle"
+
+#: crates/saganak-desktop/ui/language_picker.slint
+msgctxt "desktop:LanguageDialog"
 msgid "Help translate"
 msgstr "Çeviriye yardım edin"
 
@@ -7532,6 +7542,11 @@ msgstr "{ $a1 } için zamanlandı"
 msgctxt "core:log_started"
 msgid "Started"
 msgstr "Başladı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_translation_lines"
+msgid "Some lines of the translation { $a1 } can't be read"
+msgstr "{ $a1 } çevirisinin bazı satırları okunamıyor"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_resumed_at"

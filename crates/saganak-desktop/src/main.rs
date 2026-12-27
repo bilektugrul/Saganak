@@ -162,6 +162,10 @@ fn run(
         kind: Some(NetType::Wired),
     });
     let _network_watch = os::network::watch(network);
+    let unread = app::load_translations();
+    if std::env::var_os("SAGANAK_PSEUDO").is_some() {
+        saganak_i18n::own::show_missing(saganak_i18n::own::Missing::Pseudo);
+    }
     let lang = language(&settings);
     saganak_i18n::set_language(&lang);
     let service = DownloadService::start(ServiceConfig {
@@ -171,6 +175,7 @@ fn run(
         platform: Arc::new(platform::DesktopPlatform::new(data.to_path_buf())),
         network: network_rx,
     })?;
+    app::log_unread(service.logger(), unread);
 
     if std::env::var_os("SLINT_BACKEND").is_none() {
         let _ = slint::BackendSelector::new()

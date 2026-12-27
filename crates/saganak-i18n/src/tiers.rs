@@ -22,7 +22,7 @@ pub fn percent(language: &Language) -> u32 {
     if language == english() {
         return 100;
     }
-    packed(language.code).map_or(0, share)
+    crate::own::percent(language).unwrap_or_else(|| packed(language.code).map_or(0, share))
 }
 
 fn share(p: &Packed) -> u32 {
@@ -35,7 +35,11 @@ pub fn by_machine(language: &Language) -> bool {
 }
 
 pub fn tier(language: &Language) -> Tier {
-    rate(percent(language), by_machine(language), language.hidden)
+    let percent = percent(language);
+    if crate::own::percent(language).is_some() {
+        return rate(percent.max(OFFERED), false, false);
+    }
+    rate(percent, by_machine(language), language.hidden)
 }
 
 const fn rate(percent: u32, machine: bool, hidden: bool) -> Tier {
