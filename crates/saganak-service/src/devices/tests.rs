@@ -444,7 +444,7 @@ async fn what_is_sent_waits_there_and_its_answer_comes_back() {
     sent_is(&b, second, SentState::Rejected).await;
     assert!(a.restore_request(there[0]));
     sent_is(&b, second, SentState::Delivered).await;
-    assert!(a.downloads().is_empty());
+    assert_eq!(a.downloads().len(), 0);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -529,7 +529,7 @@ async fn sending_to_a_device_that_forgot_this_one_fails() {
     let sent = a.send_to_device(&id(&b), link("https://example.com/a.zip")).unwrap()[0];
     sent_is(&a, sent, SentState::Failed).await;
     assert_eq!(a.sent()[0].error.as_deref(), Some("unpaired"));
-    assert!(b.requests().is_empty());
+    assert_eq!(b.requests().len(), 0);
     a.remove_device(&id(&b));
     assert_eq!(
         a.send_to_device(&id(&b), link("https://example.com/a.zip")),
@@ -545,7 +545,7 @@ async fn a_paired_device_starts_nothing_unless_the_setting_is_on() {
     let send = |add: AddMessage| a.send_to_device(&id(&b), add).unwrap()[0];
     let off = send(link("https://example.com/off.zip"));
     sent_is(&a, off, SentState::Delivered).await;
-    assert!(b.downloads().is_empty());
+    assert_eq!(b.downloads().len(), 0);
 
     b.update_settings(|s| s.accept_requests = true);
     let on = send(link("https://example.com/on.zip"));

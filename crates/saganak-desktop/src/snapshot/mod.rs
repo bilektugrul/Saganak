@@ -274,7 +274,6 @@ fn renders_the_main_window() {
     render_logs(&app, &window);
     requests::render(&app, &window);
     render_settings(&app, &window);
-    devices::render(&app, &window);
     render_collector(&app, &window);
     render_diagnose(&app, &window);
     render_extension_offer(&app, &window);
@@ -2149,6 +2148,7 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
     render_settings_search(app, window);
     st.set_category(cat::GENERAL);
     app.set_section(0);
+    devices::render(app, window);
 }
 
 /// A search whose first result was opened: the query and the results stay, the opened one selected.
