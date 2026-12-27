@@ -267,10 +267,8 @@ mod tests {
     #[test]
     fn an_unreadable_list_says_what_happens_now() {
         let t = saganak_i18n::Texts::new("en");
-        let mut filter = saganak_service::torrent::IpFilterStatus {
-            error: Some("HTTP 404".into()),
-            ..Default::default()
-        };
+        let mut filter = saganak_service::torrent::IpFilterStatus::default();
+        filter.error = Some("HTTP 404".into());
         let shown = status::lists(&t, Some(&filter), 0, None);
         assert!(shown.filter_error.contains("run without"), "{}", shown.filter_error);
         assert!(shown.filter_line.is_empty() && !shown.trackers_set);
