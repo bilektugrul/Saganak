@@ -1919,6 +1919,38 @@ fn render_stats(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_section(0);
 }
 
+/// In light and English, with the longest range at the narrowest width that still shows it on the button.
+fn render_stats_light(
+    app: &AppWindow,
+    window: &MinimalSoftwareWindow,
+    report: &saganak_domain::stats::StatsReport,
+    f: &Formats<'_>,
+) {
+    let theme = |theme_mode| {
+        apply_settings(
+            app,
+            &Settings {
+                theme_mode,
+                ..Settings::default()
+            },
+        );
+    };
+    theme(ThemeMode::Light);
+    language("en");
+    let names = crate::calendar::Names::new(&saganak_i18n::Texts::new("en"));
+    let (from, to) = (jiff::civil::date(2025, 11, 28), jiff::civil::date(2026, 12, 12));
+    let st = app.global::<crate::StatsState>();
+    crate::app::stats::fill(&st, report, f, &names, Some(names.span(from, to)));
+    save(window, "stats-days-light.png", 848, 760);
+    let grid = crate::calendar::grid(to, Some(jiff::civil::date(2026, 12, 20)));
+    crate::app::stats::fill_calendar(&st, &names, &grid, Some((from, Some(to))), to);
+    st.set_picking(true);
+    save(window, "stats-calendar-light.png", 848, 760);
+    st.set_picking(false);
+    language("tr");
+    theme(ThemeMode::Dark);
+}
+
 fn render_stats_days(
     app: &AppWindow,
     window: &MinimalSoftwareWindow,
@@ -1947,6 +1979,8 @@ fn render_stats_days(
     crate::app::stats::fill(&st, &report, f, names, Some(names.span(from, to)));
     save(window, "stats-days.png", 1180, 900);
     save(window, "stats-days-narrow.png", 720, 560);
+    render_stats_light(app, window, &report, f);
+    crate::app::stats::fill(&st, &report, f, names, Some(names.span(from, to)));
 
     let grid = crate::calendar::grid(to, Some(jiff::civil::date(2026, 12, 20)));
     crate::app::stats::fill_calendar(&st, names, &grid, None, to);
