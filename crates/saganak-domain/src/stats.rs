@@ -45,7 +45,7 @@ impl BucketUnit {
     }
 }
 
-/// Bytes moved for a domain in one UTC epoch hour, and the top speed in it.
+/// Bytes moved for a domain in one UTC epoch hour, and the app's top speed while they moved.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TrafficRow {
     pub hour: i64,

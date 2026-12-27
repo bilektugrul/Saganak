@@ -1,6 +1,6 @@
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
 
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -10,7 +10,38 @@ use saganak_engine::now_ms;
 use saganak_store::Database;
 use tokio::sync::watch;
 
+use crate::service::lock;
+
 const FLUSH_INTERVAL: Duration = Duration::from_secs(10);
+
+/// How long the speed of all downloads together is measured before it can become the peak.
+const SPEED_WINDOW: Duration = Duration::from_secs(2);
+
+/// The speed of everything together, measured over a window at a time.
+struct Overall {
+    since: Instant,
+    bytes: u64,
+}
+
+impl Overall {
+    /// The speed when this ends a window, 0 otherwise. The first bytes after a gap only open a window: how long they
+    /// took isn't known.
+    fn add(&mut self, bytes: u64, now: Instant) -> u64 {
+        let took = now.duration_since(self.since);
+        if took > SPEED_WINDOW * 2 {
+            *self = Self { since: now, bytes: 0 };
+            return 0;
+        }
+        self.bytes += bytes;
+        if took < SPEED_WINDOW {
+            return 0;
+        }
+        let ms = u64::try_from(took.as_millis()).unwrap_or(u64::MAX).max(1);
+        let speed = self.bytes.saturating_mul(1000) / ms;
+        *self = Self { since: now, bytes: 0 };
+        speed
+    }
+}
 
 #[derive(Default)]
 struct Moved {
@@ -23,6 +54,7 @@ struct Inner {
     db: Arc<Database>,
     /// What moved per (UTC hour, domain) and isn't written yet.
     pending: Mutex<HashMap<(i64, String), Moved>>,
+    overall: Mutex<Overall>,
     version: watch::Sender<u64>,
 }
 
@@ -38,6 +70,10 @@ impl StatsRecorder {
         let inner = Arc::new(Inner {
             db,
             pending: Mutex::default(),
+            overall: Mutex::new(Overall {
+                since: Instant::now(),
+                bytes: 0,
+            }),
             version: watch::Sender::new(0),
         });
         let weak = Arc::downgrade(&inner);
@@ -52,17 +88,19 @@ impl StatsRecorder {
     }
 
     fn pending(&self) -> MutexGuard<'_, HashMap<(i64, String), Moved>> {
-        self.inner.pending.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.inner.pending)
     }
 
+    /// `speed` is this download's own; the peak is the higher of it and the speed of all together.
     pub fn add_bytes(&self, url: &str, bytes: u64, speed: u64) {
         if bytes == 0 && speed == 0 {
             return;
         }
+        let overall = lock(&self.inner.overall).add(bytes, Instant::now());
         let mut pending = self.pending();
         let moved = pending.entry(this_hour(url)).or_default();
         moved.down += bytes;
-        moved.peak = moved.peak.max(speed);
+        moved.peak = moved.peak.max(speed).max(overall);
     }
 
     #[cfg(feature = "torrent")]
@@ -151,7 +189,7 @@ fn this_hour(url: &str) -> (i64, String) {
 
 fn flush(inner: &Inner) {
     let rows: Vec<TrafficRow> = {
-        let mut pending = inner.pending.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut pending = lock(&inner.pending);
         pending
             .drain()
             .map(|((hour, domain), moved)| TrafficRow {
@@ -168,4 +206,47 @@ fn flush(inner: &Inner) {
     }
     let _ = inner.db.stats().add_traffic(&rows);
     inner.version.send_modify(|v| *v += 1);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const MB: u64 = 1_000_000;
+
+    fn overall() -> (Overall, Instant) {
+        let start = Instant::now();
+        (Overall { since: start, bytes: 0 }, start)
+    }
+
+    #[test]
+    fn downloads_running_together_add_up_to_the_peak() {
+        let (mut all, start) = overall();
+        let mut speeds = Vec::new();
+        for tick in 1..20u64 {
+            for source in 0..5 {
+                let at = start + Duration::from_millis(tick * 500 + source * 7);
+                speeds.push(all.add(10 * MB, at));
+            }
+        }
+        let peak = speeds.into_iter().max().unwrap();
+        assert!((90 * MB..=110 * MB).contains(&peak), "{peak}");
+    }
+
+    #[test]
+    fn bytes_close_together_make_no_peak() {
+        let (mut all, start) = overall();
+        assert_eq!(all.add(50 * MB, start + Duration::from_millis(500)), 0);
+        assert_eq!(all.add(50 * MB, start + Duration::from_millis(501)), 0);
+        assert_eq!(all.add(0, start + Duration::from_secs(2)), 50 * MB);
+    }
+
+    #[test]
+    fn a_long_gap_starts_over() {
+        let (mut all, start) = overall();
+        all.add(MB, start);
+        let later = start + Duration::from_mins(10);
+        assert_eq!(all.add(900 * MB, later), 0);
+        assert_eq!(all.add(4 * MB, later + Duration::from_secs(2)), 2 * MB);
+    }
 }
