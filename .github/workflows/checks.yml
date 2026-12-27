@@ -61,6 +61,8 @@ jobs:
           node browser/shared/test/menu.test.js
       - name: Translation tool tests
         run: node scripts/i18n/test.mjs
+      - name: Check the translations
+        run: node scripts/i18n.mjs check
 
   test:
     strategy:
