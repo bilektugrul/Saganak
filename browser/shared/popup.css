@@ -89,7 +89,7 @@ button.icon-btn.small { width: 30px; height: 30px; }
 .logo { width: 26px; height: 26px; }
 .title { flex: 1; min-width: 0; }
 h1 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.2; }
-.app-state { display: inline-flex; align-items: center; gap: 5px; margin-left: 6px; font-size: 11.5px; font-weight: 500; color: var(--muted); vertical-align: 2px; }
+.app-state { display: inline-flex; align-items: center; gap: 5px; margin-inline-start: 6px; font-size: 11.5px; font-weight: 500; color: var(--muted); vertical-align: 2px; }
 .app-state .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
 .app-state.running .dot { background: #2e9d5b; }
 .app-state.closed .dot { background: var(--warn); }
@@ -99,7 +99,7 @@ h1 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.2; }
 .menu-wrap { position: relative; }
 .menu {
   position: absolute;
-  right: 0;
+  inset-inline-end: 0;
   top: 40px;
   z-index: 10;
   min-width: 250px;
@@ -112,7 +112,7 @@ h1 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.2; }
   display: flex;
   flex-direction: column;
 }
-.menu button { border-radius: 0; padding: 9px 16px; gap: 12px; justify-content: flex-start; text-align: left; }
+.menu button { border-radius: 0; padding: 9px 16px; gap: 12px; justify-content: flex-start; text-align: start; }
 .menu button:hover, .menu button:focus-visible { background: var(--surface-3); outline: none; }
 .menu hr { border: 0; border-top: 1px solid var(--outline-soft); margin: 4px 0; width: 100%; }
 .menu .tick { width: 20px; height: 20px; display: grid; place-items: center; }
@@ -159,8 +159,8 @@ nav button[aria-pressed="true"] .n { color: inherit; opacity: 0.8; }
 /* Search and filters */
 .searchrow { display: flex; gap: 8px; padding: 0 14px 8px; }
 .search { flex: 1; min-width: 0; position: relative; display: flex; align-items: center; color: var(--muted); }
-.search .ic { position: absolute; left: 10px; pointer-events: none; }
-.search input { width: 100%; padding-left: 34px; border-radius: 999px; }
+.search .ic { position: absolute; inset-inline-start: 10px; pointer-events: none; }
+.search input { width: 100%; padding-inline-start: 34px; border-radius: 999px; }
 #filterBtn { padding: 6px 12px; }
 .count { background: var(--primary); color: var(--on-primary); border-radius: 999px; font-size: 11px; font-weight: 600; min-width: 18px; padding: 0 5px; text-align: center; }
 
@@ -229,7 +229,7 @@ select.variant { margin-top: 4px; padding: 3px 6px; font-size: 12px; max-width: 
 .empty .row { display: flex; gap: 8px; margin-top: 10px; }
 
 .banner { margin: 4px 14px; padding: 8px 12px; border-radius: 12px; background: var(--error-container); color: var(--on-error-container); font-size: 12px; }
-.banner a { color: inherit; font-weight: 600; margin-left: 4px; }
+.banner a { color: inherit; font-weight: 600; margin-inline-start: 4px; }
 
 .status { margin: 0; padding: 0 16px; font-size: 12px; color: var(--muted); min-height: 0; overflow-wrap: anywhere; }
 .status:not(:empty) { padding: 4px 16px; }

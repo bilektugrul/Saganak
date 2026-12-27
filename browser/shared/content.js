@@ -371,7 +371,7 @@
       color: #eef1f8;
       width: max-content;
     }
-    button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; text-align: left; }
+    button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; text-align: start; }
     .bar {
       display: flex;
       align-items: stretch;
@@ -387,7 +387,7 @@
     }
     .bar:hover { opacity: 1; box-shadow: 0 6px 20px rgba(10, 20, 60, 0.45), 0 1px 0 rgba(255, 255, 255, 0.2) inset; }
     .bar > * { display: flex; align-items: center; }
-    .bar > * + * { border-left: 1px solid rgba(255, 255, 255, 0.18); }
+    .bar > * + * { border-inline-start: 1px solid rgba(255, 255, 255, 0.18); }
     .bar button:hover { background: rgba(255, 255, 255, 0.12); }
     .handle { width: 16px; justify-content: center; cursor: grab; color: rgba(255, 255, 255, 0.7); }
     .handle:active { cursor: grabbing; }
@@ -435,7 +435,7 @@
     .title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 230px; }
     .sub { color: #8d96ad; font-size: 12px; margin-top: 2px; }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 8px 6px; align-items: center; }
-    .chips .label { color: #8d96ad; font-size: 11px; margin-right: 2px; }
+    .chips .label { color: #8d96ad; font-size: 11px; margin-inline-end: 2px; }
     .chip {
       padding: 4px 10px;
       border-radius: 999px;
@@ -481,8 +481,8 @@
     .sep { height: 1px; background: rgba(255, 255, 255, 0.08); margin: 6px 4px; }
     .action { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border-radius: 8px; box-sizing: border-box; color: #d5dae6; }
     .action:hover, .action.focus { background: rgba(255, 255, 255, 0.07); }
-    .action .k { margin-left: auto; font-size: 11px; color: #8d96ad; border: 1px solid rgba(255,255,255,.15); border-radius: 4px; padding: 0 5px; }
-    .action .tick { margin-left: auto; color: #6f8dff; }
+    .action .k { margin-inline-start: auto; font-size: 11px; color: #8d96ad; border: 1px solid rgba(255,255,255,.15); border-radius: 4px; padding: 0 5px; }
+    .action .tick { margin-inline-start: auto; color: #6f8dff; }
     .empty { padding: 14px 10px; color: #8d96ad; text-align: center; }
     .status { padding: 0 12px; display: flex; align-items: center; white-space: nowrap; font-weight: 600; }
   `;
@@ -1038,6 +1038,7 @@
 
   function overlayBox() {
     const box = { el: node("div", "box"), members: [], options: null, view: null };
+    box.el.dir = texts && texts.rtl ? "rtl" : "ltr";
     const bar = node("div", "bar");
     const handle = node("div", "handle");
     handle.title = i18n("ovDrag");
