@@ -1580,6 +1580,30 @@ msgctxt "StatsPane"
 msgid "downloaded ({})"
 msgstr "indirildi ({})"
 
+msgctxt "StatsPane"
+msgid "downloaded (today)"
+msgstr "indirildi (bugün)"
+
+msgctxt "StatsPane"
+msgid "downloaded (yesterday)"
+msgstr "indirildi (dün)"
+
+msgctxt "StatsPane"
+msgid "downloaded (7 days)"
+msgstr "indirildi (7 gün)"
+
+msgctxt "StatsPane"
+msgid "downloaded (30 days)"
+msgstr "indirildi (30 gün)"
+
+msgctxt "StatsPane"
+msgid "downloaded (12 months)"
+msgstr "indirildi (12 ay)"
+
+msgctxt "StatsPane"
+msgid "downloaded (all)"
+msgstr "indirildi (tümü)"
+
 msgctxt "StreamCard"
 msgid "Audio tracks"
 msgstr "Ses izleri"

@@ -410,6 +410,15 @@ export component StatsPane inherits Rectangle {
         if (i == 4) { return @tr("12 months"); }
         return @tr("All");
     }
+    pure function downloaded-in(i: int) -> string {
+        if (i == 0) { return @tr("downloaded (today)"); }
+        if (i == 1) { return @tr("downloaded (yesterday)"); }
+        if (i == 2) { return @tr("downloaded (7 days)"); }
+        if (i == 3) { return @tr("downloaded (30 days)"); }
+        if (i == 4) { return @tr("downloaded (12 months)"); }
+        if (i == 6) { return @tr("downloaded ({})", StatsState.day-label); }
+        return @tr("downloaded (all)");
+    }
     VerticalLayout {
         HorizontalLayout {
             height: 64px;
@@ -458,7 +467,7 @@ export component StatsPane inherits Rectangle {
                     VerticalLayout {
                         Text { text: StatsState.bytes; color: Theme.primary; font-size: 36px; }
                         Text {
-                            text: @tr("downloaded ({})", StatsState.period == 6 ? StatsState.day-label : root.period-name(StatsState.period).to-lowercase());
+                            text: root.downloaded-in(StatsState.period);
                             color: Theme.on-surface-variant;
                             font-size: Type.body-medium;
                         }
