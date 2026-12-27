@@ -246,7 +246,12 @@ impl Inner {
     fn join_in_background(self: &Arc<Self>, id: DownloadId, key: HashKey) {
         let inner = Arc::clone(self);
         tokio::spawn(async move {
-            match inner.join_as_seed(id, key).await {
+            let joined = inner.join_as_seed(id, key).await;
+            // The next start shares it again.
+            if inner.closing.load(Ordering::Relaxed) {
+                return;
+            }
+            match joined {
                 Ok(()) if lock(&inner.torrent.seeding).contains_key(&id) => {}
                 // Stopped while it was joining.
                 Ok(()) => inner.torrent_engine().pause_now(key),

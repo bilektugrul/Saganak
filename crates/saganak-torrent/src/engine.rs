@@ -55,6 +55,7 @@ impl EngineHandle {
             tick: 0,
             budget: PausedBudget::default(),
             lookups: HashMap::new(),
+            stopped: false,
             session: None,
             rx,
             pauses: Arc::clone(&pauses),
@@ -146,6 +147,8 @@ pub(crate) struct Actor {
     pub(crate) tick: u64,
     budget: PausedBudget,
     lookups: HashMap<u64, tokio::task::AbortHandle>,
+    /// The app is closing; leases still held don't bring the session back.
+    stopped: bool,
 }
 
 /// What the actor remembers of a torrent in the session.
@@ -221,6 +224,7 @@ impl Actor {
                 let _ = reply.send(Ok(done));
             }
             Command::Stop(reply) => {
+                self.stopped = true;
                 self.stop().await;
                 let _ = reply.send(Ok(()));
             }
@@ -668,6 +672,9 @@ impl Actor {
     }
 
     async fn start(&mut self) {
+        if self.stopped {
+            return;
+        }
         match self.try_start().await {
             Ok(session) => {
                 session.ratelimits.set_download_bps(self.limits.download_bps);
@@ -918,6 +925,22 @@ mod tests {
         engine.call(Command::Stop).await.unwrap();
         drop(lease);
         wait_for(&engine, |s| !s.running).await;
+    }
+
+    #[tokio::test]
+    async fn a_stopped_engine_leaves_its_port_even_while_a_lease_is_held() {
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let engine = spawn(test_config(dir.path()));
+        let mut events = engine.subscribe();
+        let _lease = engine.lease(LeaseKind::Lookup(1));
+        wait_for(&engine, |s| s.running).await;
+        engine.call(Command::Stop).await.unwrap();
+        let _another = engine.lease(LeaseKind::Lookup(2));
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert!(!engine.status().borrow().running);
+        assert_eq!(events.recv().await.unwrap(), EngineEvent::Started);
+        assert_eq!(events.recv().await.unwrap(), EngineEvent::Stopped);
+        assert!(events.try_recv().is_err(), "it doesn't start again");
     }
 
     #[tokio::test]

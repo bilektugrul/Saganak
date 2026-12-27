@@ -88,7 +88,7 @@ pub(crate) struct Inner {
     pub stream_orders: Mutex<HashMap<DownloadId, StreamOrder>>,
     pub stream_views: Mutex<HashMap<DownloadId, Arc<StreamTracks>>>,
     timers: Mutex<HashMap<DownloadId, AbortHandle>>,
-    closing: AtomicBool,
+    pub(crate) closing: AtomicBool,
     when_done: Mutex<WhenDone>,
     pub(crate) extractor: Mutex<Option<Arc<saganak_ytdlp::Extractor>>>,
     pub(crate) page_slots: tokio::sync::Semaphore,
