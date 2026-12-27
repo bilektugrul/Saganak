@@ -4,6 +4,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Duration;
 
 use saganak_domain::download::{Download, DownloadId, Status};
@@ -121,7 +122,7 @@ pub struct Presenter {
     window: slint::Weak<AppWindow>,
     service: DownloadService,
     rt: tokio::runtime::Handle,
-    texts: saganak_i18n::Texts,
+    texts: Arc<saganak_i18n::Texts>,
     state: RefCell<ListState>,
     rows: Rc<VecModel<DownloadRow>>,
     settings: RefCell<Settings>,
@@ -478,7 +479,7 @@ impl Presenter {
 
     fn formats(&self) -> (char, bool, [String; 4]) {
         let units = ["unit_day", "unit_hour", "unit_minute", "unit_second"].map(|k| self.texts.get(k, &[]));
-        let decimal = if self.texts.language() == "tr" { ',' } else { '.' };
+        let decimal = self.texts.decimal();
         (decimal, self.settings.borrow().speed_in_bits, units)
     }
 

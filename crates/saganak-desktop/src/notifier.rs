@@ -51,7 +51,7 @@ impl TrayNotifier {
     }
 
     /// The texts of the chosen language when notifications per download are on.
-    fn texts(&self) -> Option<Texts> {
+    fn texts(&self) -> Option<Arc<Texts>> {
         let s = self.db.values().settings().ok()?;
         s.notify_per_download.then(|| Texts::new(&crate::language(&s)))
     }

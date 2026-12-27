@@ -153,7 +153,7 @@ log_live_broken = The recording broke off after { $a1 }; what was recorded is ke
 collector_none = No downloadable links were found on this page
 collector_found = { $a1 } links found, { $a2 } shown, { $a3 } picked
 mini_summary = { $a1 ->
-    [one] 1 download running
+    [one] { $a1 } download running
    *[other] { $a1 } downloads running
 }
 log_site_handler = The { $a1 } link was turned into the file's own address
@@ -215,7 +215,7 @@ log_restored = Restored from Deleted
 log_deleted_emptied = Emptied Deleted · { $a1 }
 
 snack_deleted = { $a1 ->
-    [1] Deleted 1 download
+    [one] Deleted { $a1 } download
    *[other] Deleted { $a1 } downloads
 }
 snack_undo = Undo
@@ -227,17 +227,17 @@ req_sending = Sent to { $a1 }; if it's off, it gets this later
 req_send_full = Too much already waits for { $a1 }
 req_send_failed = Couldn't be sent to { $a1 }
 req_accepted = { $a1 ->
-    [1] Request accepted
+    [one] Request accepted
    *[other] { $a1 } requests accepted
 }
 req_accepted_choose = { $a1 } accepted, { $a2 } need your choice
 req_rejected = { $a1 ->
-    [1] Request rejected
+    [one] Request rejected
    *[other] { $a1 } requests rejected
 }
 
 status_downloads = { $a1 ->
-    [1] 1 download
+    [one] { $a1 } download
    *[other] { $a1 } downloads
 }
 status_active = { $a1 } active

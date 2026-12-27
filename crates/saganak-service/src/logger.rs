@@ -32,7 +32,7 @@ enum Message {
 struct Inner {
     tx: mpsc::UnboundedSender<Message>,
     verbose: AtomicBool,
-    texts: Texts,
+    texts: Arc<Texts>,
     decimal: char,
     version: watch::Sender<u64>,
     db: Arc<Database>,
@@ -52,9 +52,9 @@ struct Seen {
 
 impl Logger {
     /// Must be called inside a Tokio runtime.
-    pub fn start(db: Arc<Database>, texts: Texts, verbose: bool) -> Self {
+    pub fn start(db: Arc<Database>, texts: Arc<Texts>, verbose: bool) -> Self {
         let (tx, rx) = mpsc::unbounded_channel();
-        let decimal = if texts.language() == "tr" { ',' } else { '.' };
+        let decimal = texts.decimal();
         let inner = Arc::new(Inner {
             tx,
             verbose: AtomicBool::new(verbose),

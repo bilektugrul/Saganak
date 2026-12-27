@@ -906,24 +906,6 @@
   "url": "https://github.com/mikedilger/float-cmp"
  },
  {
-  "name": "fluent-bundle",
-  "version": "0.16.0",
-  "license": "Apache-2.0 OR MIT",
-  "url": "https://github.com/projectfluent/fluent-rs"
- },
- {
-  "name": "fluent-langneg",
-  "version": "0.13.1",
-  "license": "Apache-2.0 OR MIT",
-  "url": "https://github.com/projectfluent/fluent-langneg-rs"
- },
- {
-  "name": "fluent-syntax",
-  "version": "0.12.0",
-  "license": "Apache-2.0 OR MIT",
-  "url": "https://github.com/projectfluent/fluent-rs"
- },
- {
   "name": "fnv",
   "version": "1.0.7",
   "license": "Apache-2.0 / MIT",
@@ -1504,18 +1486,6 @@
   "version": "0.2.7",
   "license": "MIT",
   "url": "https://github.com/main--/rust-intervaltree"
- },
- {
-  "name": "intl-memoizer",
-  "version": "0.5.3",
-  "license": "Apache-2.0 OR MIT",
-  "url": "https://github.com/projectfluent/fluent-rs"
- },
- {
-  "name": "intl_pluralrules",
-  "version": "7.0.2",
-  "license": "Apache-2.0/MIT",
-  "url": "https://github.com/zbraniecki/pluralrules"
  },
  {
   "name": "ipnet",
@@ -2628,12 +2598,6 @@
   "url": "https://github.com/RustCrypto/formats/tree/master/sec1"
  },
  {
-  "name": "self_cell",
-  "version": "1.3.0",
-  "license": "Apache-2.0 OR GPL-2.0-only",
-  "url": "https://github.com/Voultapher/self_cell"
- },
- {
   "name": "serde",
   "version": "1.0.230",
   "license": "MIT OR Apache-2.0",
@@ -3186,12 +3150,6 @@
   "url": "https://github.com/RustCrypto/block-ciphers"
  },
  {
-  "name": "type-map",
-  "version": "0.5.1",
-  "license": "MIT/Apache-2.0",
-  "url": "https://github.com/kardeiz/type-map"
- },
- {
   "name": "typed-builder",
   "version": "0.23.2",
   "license": "MIT OR Apache-2.0",
@@ -3220,18 +3178,6 @@
   "version": "1.15.2",
   "license": "Zlib",
   "url": "https://github.com/rodrimati1992/typewit/"
- },
- {
-  "name": "unic-langid",
-  "version": "0.9.6",
-  "license": "MIT OR Apache-2.0",
-  "url": "https://github.com/zbraniecki/unic-locale"
- },
- {
-  "name": "unic-langid-impl",
-  "version": "0.9.6",
-  "license": "MIT OR Apache-2.0",
-  "url": "https://github.com/zbraniecki/unic-locale"
  },
  {
   "name": "unicase",

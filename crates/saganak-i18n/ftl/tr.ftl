@@ -221,12 +221,12 @@ req_sending = { $a1 } cihazına gönderildi; kapalıysa daha sonra alır
 req_send_full = { $a1 } cihazını bekleyen çok fazla gönderim var
 req_send_failed = { $a1 } cihazına gönderilemedi
 req_accepted = { $a1 ->
-    [1] İstek kabul edildi
+    [one] İstek kabul edildi
    *[other] { $a1 } istek kabul edildi
 }
 req_accepted_choose = { $a1 } istek kabul edildi, { $a2 } istek seçiminizi bekliyor
 req_rejected = { $a1 ->
-    [1] İstek reddedildi
+    [one] İstek reddedildi
    *[other] { $a1 } istek reddedildi
 }
 
