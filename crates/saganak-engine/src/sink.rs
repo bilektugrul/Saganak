@@ -22,20 +22,24 @@ pub struct FileSink {
 }
 
 impl FileSink {
-    /// Opens or creates the file, sparse where the file system allows, and sizes it to `preallocate` so a full disk
-    /// shows up at the start rather than midway.
+    /// Opens or creates the file and sizes it to `preallocate`. An empty file is made sparse where the file system
+    /// allows, so far writes don't fill the gap with zeros; that takes no space on the disk yet.
     pub fn open(path: &Path, preallocate: Option<u64>) -> io::Result<Self> {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        if !path.exists()
-            && let Ok(file) = OpenOptions::new().write(true).create_new(true).open(path)
-        {
+        let file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(path)?;
+        let len = file.metadata()?.len();
+        if len == 0 {
             sparse::mark(&file);
         }
-        let file = OpenOptions::new().read(true).write(true).open(path)?;
         if let Some(size) = preallocate
-            && file.metadata()?.len() < size
+            && len < size
         {
             file.set_len(size)?;
         }
@@ -224,6 +228,20 @@ mod tests {
         let took = started.elapsed();
         assert!(took.as_secs() < 2, "writing at a far position took {took:?}");
         assert_eq!(std::fs::metadata(&path).unwrap().len(), size);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_file_made_empty_beforehand_becomes_sparse() {
+        use std::os::windows::fs::MetadataExt;
+        const SPARSE: u32 = 0x200;
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let path = dir.path().join("made.part");
+        File::create(&path).unwrap();
+        drop(FileSink::open(&path, Some(1 << 20)).unwrap());
+        let meta = std::fs::metadata(&path).unwrap();
+        assert_ne!(meta.file_attributes() & SPARSE, 0);
+        assert_eq!(meta.len(), 1 << 20);
     }
 
     #[test]
