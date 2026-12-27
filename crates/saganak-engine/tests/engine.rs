@@ -662,11 +662,11 @@ async fn saving_goes_on_beside_writing_and_never_gets_ahead_of_the_disk() {
     }
     task.abort();
     assert!(task.await.unwrap_err().is_cancelled());
-    let saved = saves.load(Ordering::SeqCst);
+    let at_stop = saves.load(Ordering::SeqCst);
     tokio::time::sleep(Duration::from_millis(700)).await;
     assert_eq!(
         saves.load(Ordering::SeqCst),
-        saved,
+        at_stop,
         "nothing is saved after the download stopped"
     );
     SegmentedDownloader::new(client(), spec(&p, 4), &[], sink.clone(), options(), hooks())
