@@ -956,9 +956,9 @@ async fn cancelling_stops_quickly() {
     assert!(started.elapsed() < Duration::from_secs(2));
 }
 
-async fn until_connections(d: &SegmentedDownloader, wanted: impl Fn(usize) -> bool) {
+async fn until_connections(d: &SegmentedDownloader, reached: impl Fn(usize) -> bool) {
     let waited = tokio::time::timeout(Duration::from_secs(10), async {
-        while !wanted(d.connection_count()) {
+        while !reached(d.connection_count()) {
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
     })
