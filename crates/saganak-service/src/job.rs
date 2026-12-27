@@ -372,12 +372,12 @@ impl Inner {
             return self.run_zip(run, d).await;
         }
         let (d, stream) = self.detect_stream(d).await?;
-        let d = self.prepare_part(d)?;
-        let part = d.part_ref.clone().unwrap_or_default();
         let preallocate = (stream.is_none() && self.settings().preallocate)
             .then_some(d.total_bytes)
             .flatten()
             .filter(|t| *t > 0);
+        let d = self.prepare_part(d, preallocate)?;
+        let part = d.part_ref.clone().unwrap_or_default();
         let sink = self
             .storage
             .open_sink(&d.storage, &part, preallocate)
@@ -570,8 +570,8 @@ impl Inner {
         Ok((d, Some(stream)))
     }
 
-    /// Makes the partial file unless it is already there.
-    fn prepare_part(&self, d: Download) -> Result<Download, DownloadError> {
+    /// Makes the partial file unless it is already there. Fails when the folder can't hold the `reserve` bytes it needs.
+    fn prepare_part(&self, d: Download, reserve: Option<u64>) -> Result<Download, DownloadError> {
         if d.part_ref
             .as_deref()
             .is_some_and(|p| self.storage.exists(&d.storage, p))
@@ -590,6 +590,15 @@ impl Inner {
                 (Some(c), Some(o)) => Some(format!("{c}/{o}")),
                 (c, o) => c.or(o),
             };
+        }
+        if let (Some(needed), Some(free)) = (reserve, self.storage.free_space(&target))
+            && free < needed
+        {
+            return Err(DownloadError::Storage(format!(
+                "Not enough free space: {} needed, {} free",
+                self.log.bytes(needed),
+                self.log.bytes(free)
+            )));
         }
         let prepared = self
             .storage

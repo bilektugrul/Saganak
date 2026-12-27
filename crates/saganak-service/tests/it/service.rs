@@ -1929,3 +1929,27 @@ async fn deleted_records_can_be_purged_survive_a_restart_and_age_out() {
     assert_eq!(app.service.deleted(), Vec::new());
     assert!(kept_file.exists(), "files are not touched");
 }
+
+#[cfg(feature = "torrent")]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_download_that_doesnt_fit_fails_before_it_starts() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let data = sample_data(100_000);
+    let server = TestServer::start(data.clone(), Config::default()).await;
+    let app = crate::common::open(dir.path(), Some(&crate::common::quiet_settings()), true);
+    app.disk.free.store(1000, std::sync::atomic::Ordering::SeqCst);
+    let out = dir.path().join("files");
+    let id = app.service.enqueue(vec![item(&server.url(), "big.bin", &out)])[0].id;
+    let failed = app.wait_for(id, "failed", |d| d.status == Status::Failed).await;
+    let failure = failed.failure.unwrap();
+    assert_eq!(failure.kind, ErrorKind::Storage);
+    assert!(failure.message.unwrap().contains("Not enough free space"));
+    assert!(!out.exists(), "no partial file was made");
+    app.service.update_settings(|s| s.preallocate = false);
+    while app.get(id).unwrap().status == Status::Failed {
+        app.service.resume(&[id]);
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let done = app.wait_for(id, "completed", |d| d.status == Status::Completed).await;
+    assert_eq!(std::fs::read(done.file_ref.unwrap()).unwrap(), data);
+}
