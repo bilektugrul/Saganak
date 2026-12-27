@@ -166,7 +166,7 @@ export component TorrentOptions inherits VerticalLayout {
     }
     Card {
         Text { text: @tr("Torrent information"); color: Theme.on-surface; font-size: Type.title-small; font-weight: Type.medium; }
-        Fact { label: @tr("Size"); value: TorrentAddState.info-free != "" ? @tr("{} ({} free on disk)", TorrentAddState.info-size, TorrentAddState.info-free) : TorrentAddState.info-size; }
+        Fact { label: @tr("Size"); value: TorrentAddState.info-free != "" ? @tr("{0} ({1} free on disk)", TorrentAddState.info-size, TorrentAddState.info-free) : TorrentAddState.info-size; }
         Fact { label: @tr("Files"); value: TorrentAddState.info-files; }
         Fact { label: @tr("Info hash"); value: TorrentAddState.info-hash; }
         if TorrentAddState.info-private: Fact { label: @tr("Private"); value: @tr("Yes: only its trackers find peers"); }

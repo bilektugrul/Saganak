@@ -87,7 +87,7 @@ export component ShareAskDialog inherits DialogFrame {
             }
             AnswerCard {
                 title: @tr("Share for a while");
-                detail: ShareAskState.ratio != "" && ShareAskState.time != "" ? @tr("Until the ratio is {} or {} pass", ShareAskState.ratio, ShareAskState.time)
+                detail: ShareAskState.ratio != "" && ShareAskState.time != "" ? @tr("Until the ratio is {0} or {1} pass", ShareAskState.ratio, ShareAskState.time)
                     : ShareAskState.ratio != "" ? @tr("Until the ratio is {}", ShareAskState.ratio)
                     : ShareAskState.time != "" ? @tr("For {}", ShareAskState.time)
                     : @tr("Within the limits from the settings");

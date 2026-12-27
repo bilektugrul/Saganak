@@ -393,7 +393,7 @@ component SourceView inherits Rectangle {
         }
         Text {
             text: root.s.interval != ""
-                ? @tr("Learned limit: {} connections · at least {} s between requests", root.s.limit, root.s.interval)
+                ? @tr("Learned limit: {0} connections · at least {1} s between requests", root.s.limit, root.s.interval)
                 : @tr("Learned limit: {} connections", root.s.limit);
             color: Theme.on-surface-variant;
             font-size: Type.body-small;
@@ -453,7 +453,7 @@ export component StreamDialogs inherits Rectangle {
                 spacing: 16px;
                 Text { text: @tr("Merge with missing segments?"); color: Theme.on-surface; font-size: 24px; wrap: word-wrap; }
                 Text {
-                    text: @tr("{} failed segments ({}) will be skipped. They cannot be added after merging.", StreamState.failed, StreamState.failed-duration);
+                    text: @tr("{0} failed segments ({1}) will be skipped. They cannot be added after merging.", StreamState.failed, StreamState.failed-duration);
                     wrap: word-wrap;
                     color: Theme.on-surface-variant;
                 }

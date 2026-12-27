@@ -33,7 +33,7 @@ component RailItem inherits Rectangle {
     width: 88px;
     height: 56px;
     accessible-role: tab;
-    accessible-label: root.badge > 0 ? @tr("{}, {} waiting", root.text, root.badge) : root.text;
+    accessible-label: root.badge > 0 ? @tr("{0}, {1} waiting", root.text, root.badge) : root.text;
     VerticalLayout {
         padding-top: 4px;
         spacing: 4px;
@@ -901,7 +901,7 @@ export component AppWindow inherits Window {
         Text {
             text: root.pause-confirm-count == 1
                 ? @tr("This server does not support resuming. If you stop, the {} downloaded so far is lost and the download starts over later.", root.pause-confirm-lost)
-                : @tr("The servers of these {} downloads do not support resuming. If you stop, the {} downloaded so far is lost and the downloads start over later.", root.pause-confirm-count, root.pause-confirm-lost);
+                : @tr("The servers of these {0} downloads do not support resuming. If you stop, the {1} downloaded so far is lost and the downloads start over later.", root.pause-confirm-count, root.pause-confirm-lost);
             wrap: word-wrap;
             color: Theme.on-surface-variant;
             font-size: Type.body-medium;

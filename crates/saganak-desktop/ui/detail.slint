@@ -276,7 +276,7 @@ component PartLine inherits VerticalLayout {
         : root.part.of-track == 2 ? " · " + @tr("Audio {}", root.part.audio)
         : "";
     property <string> segment-text: root.part.segment > 0 ? " · " + @tr("part {}", root.part.segment) : "";
-    property <string> track-parts: (root.part.segments > 0 ? " · " + @tr("{} / {} parts", root.part.segment, root.part.segments) : "")
+    property <string> track-parts: (root.part.segments > 0 ? " · " + @tr("{0} / {1} parts", root.part.segment, root.part.segments) : "")
         + (root.part.conns > 0 ? " · " + @tr("{n} connection" | "{n} connections" % root.part.conns) : "");
     property <string> title: root.part.track == 1 ? @tr("Video") + root.track-parts
         : root.part.track == 2 ? @tr("Audio {}", root.part.index - 1) + root.track-parts
@@ -310,7 +310,7 @@ component PartLine inherits VerticalLayout {
         spacing: 8px;
         Text {
             horizontal-stretch: 1;
-            text: root.part.track != 3 && root.part.worker > 0 && root.part.state <= 1 ? @tr("Connection {} · {}", root.part.worker, root.state-text) : root.state-text + root.downloaded-text;
+            text: root.part.track != 3 && root.part.worker > 0 && root.part.state <= 1 ? @tr("Connection {0} · {1}", root.part.worker, root.state-text) : root.state-text + root.downloaded-text;
             color: root.part.state == 0 ? Theme.primary : root.part.state == 1 ? Theme.tertiary : root.part.state == 2 || root.part.state == 8 ? Theme.error : Theme.on-surface-variant;
             font-size: Type.label-medium;
             overflow: elide;
@@ -374,7 +374,7 @@ component PartsCard inherits Section {
                 vertical-alignment: center;
             }
             Text {
-                text: @tr("{} / {} connections working", DetailState.parts-receiving, DetailState.parts-connections);
+                text: @tr("{0} / {1} connections working", DetailState.parts-receiving, DetailState.parts-connections);
                 color: Theme.on-surface-variant;
                 font-size: Type.label-medium;
                 vertical-alignment: center;
@@ -508,7 +508,7 @@ component MergeCard inherits Section {
             VerticalLayout {
                 Text { text: @tr("Merging the file"); color: Theme.on-surface; font-size: Type.title-medium; font-weight: Type.medium; }
                 Text {
-                    text: @tr("Step {} of {} · {}", DetailState.merge-step, DetailState.merge-stages.length, root.step-name(DetailState.merge-stage));
+                    text: @tr("Step {0} of {1} · {2}", DetailState.merge-step, DetailState.merge-stages.length, root.step-name(DetailState.merge-stage));
                     color: Theme.on-surface-variant;
                     font-size: Type.body-small;
                 }
