@@ -103,8 +103,8 @@ object TorrentText {
         val (torrents, rest) = request.text.lines().map { it.trim() }.filter { it.isNotEmpty() }.partition(::isTorrent)
         if (torrents.isEmpty()) return null
         val links = UrlPatterns.extractUrls(rest.joinToString("\n"))
-        return torrents.distinct().map { request.copy(text = it) } +
-            listOfNotNull(links.takeIf { it.isNotEmpty() }?.let { request.copy(text = it.joinToString("\n")) })
+        val texts = torrents.distinct() + listOfNotNull(links.takeIf { it.isNotEmpty() }?.joinToString("\n"))
+        return texts.mapIndexed { i, text -> request.copy(text = text, requestId = request.requestId.takeIf { i == 0 }) }
     }
 }
 
@@ -226,6 +226,7 @@ fun TorrentAddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Uni
                     origin = TorrentText.origin(request),
                 )
                 withContext(Dispatchers.IO) { vm.controller.addTorrent(add) }
+                vm.finishRequest(request.requestId)
                 if (withWaiting) vm.torrentQueue.addWaiting(add)
                 lookup?.cancel()
                 onDismiss()

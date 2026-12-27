@@ -1282,4 +1282,48 @@
         <item quantity="one">Sharing %1$d torrent</item>
         <item quantity="other">Sharing %1$d torrents</item>
     </plurals>
+    <string name="requests_title">Incoming download requests</string>
+    <string name="requests_open">Requests, %1$d waiting</string>
+    <plurals name="requests_banner">
+        <item quantity="one">%1$d download request is waiting</item>
+        <item quantity="other">%1$d download requests are waiting</item>
+    </plurals>
+    <string name="requests_review">Review</string>
+    <string name="requests_empty">No requests waiting</string>
+    <string name="requests_empty_desc">What you send from the browser extension and your devices arrives here first.</string>
+    <string name="request_accept">Accept</string>
+    <string name="request_reject">Reject</string>
+    <string name="request_options">Options</string>
+    <string name="request_choose_files">Choose files</string>
+    <string name="request_choose_quality">Choose quality</string>
+    <string name="request_accept_paused">Add paused</string>
+    <string name="request_accept_queue">Add to queue</string>
+    <string name="requests_accept_all">Accept all</string>
+    <string name="requests_reject_all">Reject all</string>
+    <string name="requests_reject_all_title">Reject all requests?</string>
+    <plurals name="requests_reject_all_desc">
+        <item quantity="one">%1$d request will be rejected. Nothing is downloaded.</item>
+        <item quantity="other">%1$d requests will be rejected. Nothing is downloaded.</item>
+    </plurals>
+    <string name="request_cookies">Came with sign-in details</string>
+    <string name="request_listed">Already in your list</string>
+    <string name="request_local">Local address</string>
+    <plurals name="request_more_links">
+        <item quantity="one">and %1$d more link</item>
+        <item quantity="other">and %1$d more links</item>
+    </plurals>
+    <plurals name="requests_rejected">
+        <item quantity="one">Request rejected</item>
+        <item quantity="other">%1$d requests rejected</item>
+    </plurals>
+    <string name="request_undo">Undo</string>
+    <plurals name="requests_accepted">
+        <item quantity="one">Request accepted</item>
+        <item quantity="other">%1$d requests accepted</item>
+    </plurals>
+    <string name="requests_accepted_choose">%1$d accepted, %2$d need your choice</string>
+    <string name="requests_history">History</string>
+    <string name="request_state_accepted">Accepted</string>
+    <string name="request_state_rejected">Rejected</string>
+    <string name="request_state_expired">Expired</string>
 </resources>

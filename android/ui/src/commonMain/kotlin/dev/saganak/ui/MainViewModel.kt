@@ -1,9 +1,11 @@
 package dev.saganak.ui
 
+import dev.saganak.core.ffi.FfiRequest
 import dev.saganak.core.ffi.FfiTorrentLive
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.saganak.core.DownloadController
+import dev.saganak.core.addRequestOf
 import dev.saganak.core.Logger
 import dev.saganak.data.Prefs
 import dev.saganak.core.DeleteMode
@@ -38,6 +40,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 
 /** Links to open in the add sheet; those from the browser come with request options and a file name. */
 /** [source]: title of the page the links came from (from the browser extension). */
@@ -57,6 +61,8 @@ data class AddRequest(
     val durationMs: Long? = null,
     /** A .torrent file opened or shared from another app. */
     val torrentBytes: ByteArray? = null,
+    /** The incoming request these are from; it is accepted once they are added. */
+    val requestId: Long? = null,
 )
 
 enum class StatusFilter { ALL, ACTIVE, COMPLETED, PAUSED, FAILED, TORRENTS, DELETED }
@@ -78,6 +84,7 @@ class MainViewModel(
     val torrentLive: StateFlow<Map<Long, FfiTorrentLive>> = controller.torrentLive
     val all: StateFlow<List<DownloadItem>> = controller.items
     val deleted: StateFlow<List<DownloadItem>> = controller.deleted
+    val requests: StateFlow<List<FfiRequest>> = controller.requests
 
     val filter = MutableStateFlow(ListFilter())
     val selection = MutableStateFlow<Set<Long>>(emptySet())
@@ -240,8 +247,26 @@ class MainViewModel(
     /** The link collector's page while it is open. */
     val collecting = MutableStateFlow<String?>(null)
 
-    fun enqueue(items: List<DownloadItem>) {
-        viewModelScope.launch { controller.enqueue(items) }
+    /** [requestId] is the incoming request the items are from. */
+    fun enqueue(items: List<DownloadItem>, requestId: Long? = null) {
+        viewModelScope.launch {
+            controller.enqueue(items)
+            requestId?.let { controller.finishRequest(it) }
+        }
+    }
+
+    fun finishRequest(id: Long?) {
+        if (id != null) viewModelScope.launch { controller.finishRequest(id) }
+    }
+
+    /** Opens the add sheet with what an incoming request carries. */
+    fun openRequest(id: Long) {
+        viewModelScope.launch {
+            if (torrentQueue.holds(id)) return@launch
+            val message = controller.requestMessage(id) ?: return@launch
+            val request = addRequestOf(Json.parseToJsonElement(message).jsonObject)?.copy(requestId = id) ?: return@launch
+            torrentQueue.open(TorrentText.split(request) ?: listOf(request))
+        }
     }
 
     suspend fun refreshLink(id: Long, url: String, force: Boolean): RefreshResult = controller.refreshLink(id, url, force)

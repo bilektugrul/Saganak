@@ -71,6 +71,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -116,6 +118,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.outlined.CheckBox
+import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Link
 import org.jetbrains.compose.resources.StringResource
@@ -146,6 +149,7 @@ fun MainScreen(
     onOpenDetail: (Long) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenStats: () -> Unit,
+    onOpenRequests: () -> Unit,
     onAdd: (String?) -> Unit,
 ) {
     val items by vm.visible.collectAsStateWithLifecycle()
@@ -156,6 +160,11 @@ fun MainScreen(
     val filter by vm.filter.collectAsStateWithLifecycle()
     val selection by vm.selection.collectAsStateWithLifecycle()
     val missing by vm.missing.collectAsStateWithLifecycle()
+    val requests by vm.requests.collectAsStateWithLifecycle()
+    val waiting = requests.count { it.waiting }
+    // How many waited when the card was put off; it comes back once there are more.
+    var putOff by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(waiting) { putOff = minOf(putOff, waiting) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { vm.checkMissing() } }
     val settings = LocalSettings.current
@@ -312,6 +321,7 @@ fun MainScreen(
                         }
                     },
                     actions = {
+                        if (!search) RequestsButton(waiting, onOpenRequests)
                         if (!search) IconButton(onClick = { searching = true }) { Icon(Icons.Default.Search, stringResource(Res.string.action_search)) }
                         Box {
                             IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Filled.Sort, stringResource(Res.string.action_sort)) }
@@ -416,6 +426,9 @@ fun MainScreen(
                     },
                     onLater = { vm.dismissUpdate() },
                 )
+            }
+            AnimatedVisibility(waiting > putOff) {
+                RequestsBanner(waiting, onReview = onOpenRequests, onLater = { putOff = waiting })
             }
             AnimatedVisibility(clipUrl != null) {
                 ClipboardBanner(
@@ -585,6 +598,33 @@ private fun UpdateBanner(version: String, busy: Boolean, onUpdate: () -> Unit, o
                 TextButton(onClick = onLater) { Text(stringResource(Res.string.update_later)) }
                 TextButton(onClick = onUpdate) { Text(stringResource(Res.string.update_install)) }
             }
+        }
+    }
+}
+
+@Composable
+private fun RequestsButton(waiting: Int, onClick: () -> Unit) {
+    val label = if (waiting > 0) stringResource(Res.string.requests_open, waiting) else stringResource(Res.string.requests_title)
+    IconButton(onClick = onClick) {
+        BadgedBox(badge = { if (waiting > 0) Badge { Text("$waiting") } }) { Icon(Icons.Outlined.Inbox, label) }
+    }
+}
+
+@Composable
+private fun RequestsBanner(waiting: Int, onReview: () -> Unit, onLater: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+    ) {
+        Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Inbox, null)
+            Text(
+                pluralStringResource(Res.plurals.requests_banner, waiting, waiting),
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+            )
+            TextButton(onClick = onLater) { Text(stringResource(Res.string.update_later)) }
+            TextButton(onClick = onReview) { Text(stringResource(Res.string.requests_review)) }
         }
     }
 }

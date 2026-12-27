@@ -494,7 +494,7 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                 base.copy(fileName = form.output().fileName(FileNames.sanitize(form.fileName)), userNamed = true)
             } else base
         }
-        vm.enqueue(items)
+        vm.enqueue(items, request.requestId)
         onDismiss()
     }
 
@@ -593,7 +593,10 @@ fun AddSheet(vm: MainViewModel, request: AddRequest, dialog: Boolean = false, on
                                         is RefreshResult.Error -> r.message
                                     },
                                 )
-                                if (r == RefreshResult.Ok) onDismiss()
+                                if (r == RefreshResult.Ok) {
+                                    vm.finishRequest(request.requestId)
+                                    onDismiss()
+                                }
                             }
                         }) { Text(stringResource(Res.string.add_refresh_action)) }
                     }

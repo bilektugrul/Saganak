@@ -1293,4 +1293,48 @@
         <item quantity="one">%1$d torrent paylaşılıyor</item>
         <item quantity="other">%1$d torrent paylaşılıyor</item>
     </plurals>
+    <string name="requests_title">Gelen İndirme İstekleri</string>
+    <string name="requests_open">İstekler, %1$d bekliyor</string>
+    <plurals name="requests_banner">
+        <item quantity="one">%1$d indirme isteği bekliyor</item>
+        <item quantity="other">%1$d indirme isteği bekliyor</item>
+    </plurals>
+    <string name="requests_review">İncele</string>
+    <string name="requests_empty">Bekleyen istek yok</string>
+    <string name="requests_empty_desc">Tarayıcı eklentisinden ve cihazlarınızdan gönderilenler önce buraya gelir.</string>
+    <string name="request_accept">Kabul et</string>
+    <string name="request_reject">Reddet</string>
+    <string name="request_options">Seçenekler</string>
+    <string name="request_choose_files">Dosyaları seç</string>
+    <string name="request_choose_quality">Kaliteyi seç</string>
+    <string name="request_accept_paused">Duraklatılmış ekle</string>
+    <string name="request_accept_queue">Kuyruğa ekle</string>
+    <string name="requests_accept_all">Tümünü kabul et</string>
+    <string name="requests_reject_all">Tümünü reddet</string>
+    <string name="requests_reject_all_title">Tüm istekler reddedilsin mi?</string>
+    <plurals name="requests_reject_all_desc">
+        <item quantity="one">%1$d istek reddedilecek. Hiçbir şey indirilmez.</item>
+        <item quantity="other">%1$d istek reddedilecek. Hiçbir şey indirilmez.</item>
+    </plurals>
+    <string name="request_cookies">Oturum bilgisiyle geldi</string>
+    <string name="request_listed">Zaten listenizde</string>
+    <string name="request_local">Yerel adres</string>
+    <plurals name="request_more_links">
+        <item quantity="one">ve %1$d bağlantı daha</item>
+        <item quantity="other">ve %1$d bağlantı daha</item>
+    </plurals>
+    <plurals name="requests_rejected">
+        <item quantity="one">İstek reddedildi</item>
+        <item quantity="other">%1$d istek reddedildi</item>
+    </plurals>
+    <string name="request_undo">Geri al</string>
+    <plurals name="requests_accepted">
+        <item quantity="one">İstek kabul edildi</item>
+        <item quantity="other">%1$d istek kabul edildi</item>
+    </plurals>
+    <string name="requests_accepted_choose">%1$d istek kabul edildi, %2$d istek seçiminizi bekliyor</string>
+    <string name="requests_history">Geçmiş</string>
+    <string name="request_state_accepted">Kabul edildi</string>
+    <string name="request_state_rejected">Reddedildi</string>
+    <string name="request_state_expired">Süresi doldu</string>
 </resources>

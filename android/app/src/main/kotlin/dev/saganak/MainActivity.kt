@@ -46,6 +46,7 @@ import dev.saganak.ui.MainScreen
 import dev.saganak.ui.MainViewModel
 import dev.saganak.ui.Pages
 import dev.saganak.ui.PauseConfirmDialog
+import dev.saganak.ui.RequestsScreen
 import dev.saganak.ui.SettingsCategory
 import dev.saganak.ui.SettingsCategoryScreen
 import dev.saganak.ui.SettingsHomeScreen
@@ -101,6 +102,7 @@ class MainActivity : ComponentActivity() {
                             onOpenDetail = { open(Screen.Detail(it)) },
                             onOpenSettings = { open(Screen.Settings) },
                             onOpenStats = { open(Screen.Stats) },
+                            onOpenRequests = { open(Screen.Requests()) },
                             onAdd = { vm.addRequest.value = AddRequest(it.orEmpty()) },
                         )
                         is Screen.Detail -> DetailScreen(
@@ -124,6 +126,7 @@ class MainActivity : ComponentActivity() {
                             onBack = back,
                         )
                         Screen.Stats -> StatsScreen(vm, back)
+                        is Screen.Requests -> RequestsScreen(vm, screen.focus, back)
                         is Screen.Logs -> LogScreen(vm, screen.downloadId, back)
                         is Screen.Verify -> VerifyScreen(vm, screen.id, back)
                     }
@@ -231,6 +234,7 @@ class MainActivity : ComponentActivity() {
         data class Detail(val id: Long) : Screen
         data object Settings : Screen
         data object Stats : Screen
+        data class Requests(val focus: Long? = null) : Screen
         data class SettingsPage(val category: SettingsCategory, val anchor: String? = null) : Screen
         data class Logs(val downloadId: Long?) : Screen
         data class Verify(val id: Long) : Screen

@@ -41,6 +41,9 @@ class TorrentQueue(
     private val _place = MutableStateFlow(Place())
     val place: StateFlow<Place> = _place.asStateFlow()
 
+    /** Whether the incoming request [id] is shown or waits here. */
+    fun holds(id: Long): Boolean = current.value?.requestId == id || _place.value.waiting.any { it.requestId == id }
+
     fun open(requests: List<AddRequest>) {
         if (requests.isEmpty()) return
         val shown = current.value
@@ -78,6 +81,7 @@ class TorrentQueue(
                             useExisting = false, origin = TorrentText.origin(request),
                         )
                     )
+                    request.requestId?.let { controller.finishRequest(it) }
                 }
             } catch (e: FfiTorrentAddException) {
                 open(listOf(request))
