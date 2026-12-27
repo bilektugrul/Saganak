@@ -41,6 +41,18 @@
   "errAppRefused": {
     "message": "the app didn't accept the request"
   },
+  "errFull": {
+    "message": "Too many requests are waiting in Sağanak; answer them first"
+  },
+  "errItems": {
+    "message": "Sağanak can't download this"
+  },
+  "errStore": {
+    "message": "Sağanak couldn't save the request"
+  },
+  "errReply": {
+    "message": "Sağanak didn't answer; check Requests in Sağanak"
+  },
   "errCodeNeeded": {
     "message": "code needed"
   },

@@ -547,7 +547,7 @@ async function sendDownload(items) {
   const res = await browser.runtime.sendMessage({ type: "download", items: items.map(target), folder: state.title, tabId: state.tabId });
   const head = res.via === "saganak" ? i18n("sentN", res.started)
     : res.via === "firefox" ? i18n("firefoxStarted", res.error, res.started)
-    : i18n("nothingToDownload");
+    : res.error ? i18n("downloadFailedReason", res.error) : i18n("nothingToDownload");
   if (res.via === "firefox") {
     $("installText").textContent = i18n("noAppBanner");
     $("install").hidden = false;

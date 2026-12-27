@@ -41,6 +41,18 @@
   "errAppRefused": {
     "message": "uygulama isteği kabul etmedi"
   },
+  "errFull": {
+    "message": "Sağanak'ta çok fazla istek bekliyor; önce onları yanıtlayın"
+  },
+  "errItems": {
+    "message": "Sağanak bunu indiremez"
+  },
+  "errStore": {
+    "message": "Sağanak isteği kaydedemedi"
+  },
+  "errReply": {
+    "message": "Sağanak yanıt vermedi; Sağanak'ta İstekler'e bakın"
+  },
   "errCodeNeeded": {
     "message": "kod gerekli"
   },

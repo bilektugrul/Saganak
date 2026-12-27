@@ -648,7 +648,7 @@ function streamRequest(item) {
   return { url, fileName: item.name ? `${item.name}.${merged ? "mp4" : "ts"}` : null };
 }
 
-/** Sends the selection to Sağanak; falls back to Firefox's downloader if Sağanak isn't installed or doesn't respond. */
+/** Sends the selection to Sağanak; falls back to Firefox's downloader if Sağanak can't be reached, not if it refuses. */
 async function download(items, folder, tabId) {
   const files = items.filter((i) => !i.url.startsWith("blob:") && (i.kind !== "stream" || streamRequest(i)));
   const skipped = items.length - files.length;
@@ -656,10 +656,11 @@ async function download(items, folder, tabId) {
   let tabUrl = null;
   try { tabUrl = tabId != null ? (await browser.tabs.get(tabId)).url : null; } catch (e) { /* tab closed */ }
   const payload = await payloadOf(files, tabUrl, tabId);
-  const error = await sendToApp(payload, folder);
-  if (!error) return { via: "saganak", started: files.length, skipped };
+  const sent = await sendToApp(payload, folder);
+  if (!sent.error) return { via: "saganak", started: files.length, skipped };
+  if (sent.refused) return { via: "none", started: 0, skipped, error: sent.error };
   const res = await downloadWithFirefox(files, folder);
-  return { via: "firefox", started: res.started, skipped, error };
+  return { via: "firefox", started: res.started, skipped, error: sent.error };
 }
 
 /** Sends a pasted link to the app with the cookies Firefox has stored for that address. */
@@ -668,8 +669,8 @@ async function sendLink(url) {
   try { parsed = new URL(url); } catch (e) { return { ok: false, error: i18n("errInvalidLink") }; }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return { ok: false, error: i18n("errHttpOnly") };
   const cookies = await cookieHeader(parsed.href, parsed.href);
-  const error = await sendToApp([{ url: parsed.href, fileName: null, referer: null, cookies }], null);
-  if (error) return { ok: false, error, unreachable: true };
+  const sent = await sendToApp([{ url: parsed.href, fileName: null, referer: null, cookies }], null);
+  if (sent.error) return { ok: false, error: sent.error, unreachable: !sent.refused };
   return { ok: true, cookies: cookies ? cookies.split("; ").length : 0 };
 }
 
@@ -738,24 +739,36 @@ async function sendToPhone(items, folder, tabId) {
   let tabUrl = null;
   try { tabUrl = tabId != null ? (await browser.tabs.get(tabId)).url : null; } catch (e) { /* tab closed */ }
   const res = await phoneRequest(target, "/add", { type: "add", items: await payloadOf(files, tabUrl, tabId), userAgent: navigator.userAgent, title: folder || null });
-  return { ok: res.ok, error: res.error, sent: res.ok ? files.length : 0, skipped };
+  return { ok: res.ok, error: res.ok ? null : appError(res.error), sent: res.ok ? files.length : 0, skipped };
 }
 
-/** Forwards items to the app; null on success, otherwise an error message. */
+/** An error from the app in the user's language, when it is one of its codes. */
+function appError(error) {
+  const key = refusalKey(error);
+  return key ? i18n(key) : error;
+}
+
+/**
+ * Forwards items to the app: an empty object on success, otherwise the error message and whether the app refused them
+ * or may have them, rather than not being reached.
+ */
 async function sendToApp(items, title) {
   if (await onAndroid) {
     const target = localTarget(await loadSettings());
-    if (!target) return i18n("errEnterCode");
+    if (!target) return { error: i18n("errEnterCode") };
     const res = await phoneRequest(target, "/add", { type: "add", items, userAgent: navigator.userAgent, title: title || null });
-    if (res.ok) return null;
-    return res.error === i18n("errWrongCode") ? res.error : i18n("errEnableReceiving");
+    if (res.ok) return {};
+    if (refusalKey(res.error)) return { error: appError(res.error), refused: true };
+    return { error: res.error === i18n("errWrongCode") ? res.error : i18n("errEnableReceiving") };
   }
   try {
     const res = await nativeSend({ type: "add", items, userAgent: navigator.userAgent, title: title || null });
-    return res && res.ok ? null : i18n("errAppRefused");
+    if (res && res.ok) return {};
+    const code = res && res.error;
+    return { error: i18n(refusalKey(code) || "errAppRefused"), refused: reachedApp(code), delivered: code === "reply" };
   } catch (e) {
     console.warn("Sağanak: could not reach the app", e);
-    return (e && e.message) || String(e);
+    return { error: (e && e.message) || String(e) };
   }
 }
 
@@ -881,15 +894,15 @@ async function overlayOpenPage(tabId, msg) {
   try { tabUrl = (await browser.tabs.get(tabId)).url; } catch (e) { /* tab closed */ }
   const payload = await payloadOf(items, tabUrl, tabId);
   if (await onAndroid) {
-    const error = await sendToApp(payload, t.title || msg.title);
-    return { ok: !error, error };
+    const sent = await sendToApp(payload, t.title || msg.title);
+    return { ok: !sent.error, error: sent.error };
   }
   try {
     const res = await nativeSend({
       type: "openPage", page: msg.page, title: t.title || msg.title || null, userAgent: navigator.userAgent,
       items: payload, focus: msg.focus || null,
     });
-    return { ok: !!(res && res.ok), error: res && res.ok ? null : i18n("errAppRefused") };
+    return { ok: !!(res && res.ok), error: res && res.ok ? null : i18n(refusalKey(res && res.error) || "errAppRefused") };
   } catch (e) {
     return { ok: false, error: (e && e.message) || String(e) };
   }
@@ -929,7 +942,8 @@ async function knownCapabilities() {
 async function takeMagnet(url) {
   if (Date.now() < bypassUntil || !/^magnet:\?/i.test(url)) return false;
   if (!takesMagnets(await loadSettings(), await knownCapabilities())) return false;
-  return (await sendToApp([{ url, fileName: null, referer: null, cookies: null }], null)) === null;
+  const sent = await sendToApp([{ url, fileName: null, referer: null, cookies: null }], null);
+  return !sent.error || !!sent.delivered;
 }
 
 /**
@@ -1161,7 +1175,7 @@ async function ytdlpDownload(page, quality) {
   try {
     const cookies = await cookieHeader(page, page);
     const res = await nativeSend({ type: "videoDownload", url: page, quality, cookies });
-    return res && res.ok ? { via: "saganak" } : { via: "none", error: (res && res.error) || i18n("downloadFailed") };
+    return res && res.ok ? { via: "saganak" } : { via: "none", error: appError(res && res.error) || i18n("downloadFailed") };
   } catch (e) {
     return { via: "none", error: String(e.message || e) };
   }
@@ -1316,8 +1330,8 @@ async function takeOver(d) {
   const url = d.finalUrl || d.url;
   const name = (d.filename || "").split(/[\\/]/).pop() || null;
   const referer = d.referrer || null;
-  const error = await sendToApp([{ url, fileName: name, referer, cookies: await cookieHeader(url, referer) }], null);
-  if (error) {
+  const sent = await sendToApp([{ url, fileName: name, referer, cookies: await cookieHeader(url, referer) }], null);
+  if (sent.error) {
     browser.downloads.resume(d.id).catch(() => {});
     return;
   }

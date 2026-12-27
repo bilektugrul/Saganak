@@ -7,4 +7,18 @@ function keepsInBrowser(url) {
   return (url || "").endsWith(KEEP_MARK);
 }
 
-if (typeof module !== "undefined") module.exports = { keepsInBrowser };
+/** Errors that mean nothing reached the app. */
+const UNREACHED = ["app", "start", "timeout"];
+const REFUSALS = { full: "errFull", items: "errItems", store: "errStore", reply: "errReply" };
+
+/** The message key for why the app itself didn't take a download, or null for other errors. */
+function refusalKey(error) {
+  return Object.hasOwn(REFUSALS, error || "") ? REFUSALS[error] : null;
+}
+
+/** Whether the app has the download or refused it, so the browser shouldn't start it either. */
+function reachedApp(error) {
+  return !!error && !UNREACHED.includes(error);
+}
+
+if (typeof module !== "undefined") module.exports = { keepsInBrowser, refusalKey, reachedApp };
