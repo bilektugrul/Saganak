@@ -39,14 +39,11 @@ fn spec(swarm: &Swarm, root: &std::path::Path, paused: bool) -> AddSpec {
 
 async fn wait(engine: &EngineHandle, key: HashKey, what: impl Fn(&TorrentSnapshot) -> bool) -> TorrentSnapshot {
     let mut rx = engine.snapshots();
-    let found = tokio::time::timeout(Duration::from_secs(30), rx.wait_for(|s| s.get(&key).is_some_and(&what))).await;
-    let last = engine.snapshots().borrow().get(&key).cloned();
-    found
-        .unwrap_or_else(|_| panic!("in time: {last:?}"))
-        .expect("engine alive")
-        .get(&key)
-        .cloned()
-        .expect("there")
+    let found = tokio::time::timeout(Duration::from_secs(30), rx.wait_for(|s| s.get(&key).is_some_and(&what)));
+    let Ok(found) = found.await else {
+        panic!("in time: {:?}", engine.snapshots().borrow().get(&key));
+    };
+    found.expect("engine alive").get(&key).cloned().expect("there")
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

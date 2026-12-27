@@ -856,12 +856,10 @@ mod tests {
 
     async fn wait_for(handle: &EngineHandle, what: impl Fn(&EngineStatus) -> bool) -> EngineStatus {
         let mut status = handle.status();
-        let found = tokio::time::timeout(Duration::from_secs(20), status.wait_for(|s| what(s))).await;
-        let last = handle.status().borrow().clone();
-        found
-            .unwrap_or_else(|_| panic!("in time: {last:?}"))
-            .expect("engine alive")
-            .clone()
+        let Ok(found) = tokio::time::timeout(Duration::from_secs(20), status.wait_for(|s| what(s))).await else {
+            panic!("in time: {:?}", *handle.status().borrow());
+        };
+        found.expect("engine alive").clone()
     }
 
     #[tokio::test]
