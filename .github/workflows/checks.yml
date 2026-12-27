@@ -15,6 +15,10 @@ on:
         description: Run only these tests, e.g. "-p saganak-engine quiet"
         type: string
         default: ""
+      snapshots:
+        description: Keep the pictures the snapshot tests draw on Windows; use with "-p saganak-desktop snapshot"
+        type: boolean
+        default: false
 
 concurrency:
   group: checks-${{ github.ref }}-${{ inputs.tests }}
@@ -99,7 +103,16 @@ jobs:
         shell: bash
         env:
           TESTS: ${{ inputs.tests || '--workspace' }}
-        run: cargo nextest run $TESTS
+          SNAPSHOTS: ${{ inputs.snapshots }}
+        run: |
+          if [ "$SNAPSHOTS" = true ]; then unset CI; fi
+          cargo nextest run $TESTS
+      - uses: actions/upload-artifact@v4
+        if: always() && inputs.snapshots && runner.os == 'Windows'
+        with:
+          name: snapshots
+          path: target/snapshots
+          retention-days: 3
 
   android-check:
     if: inputs.tests == ''
