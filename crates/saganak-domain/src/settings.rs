@@ -280,6 +280,8 @@ pub struct Settings {
     pub bind_address: String,
     /// Take links from the browser extension on another computer over the local network.
     pub receive_links: bool,
+    /// Start what the browser extension and other devices send without asking.
+    pub accept_requests: bool,
     /// Serve the remote control page and API on the local network.
     pub remote_control: bool,
     /// The remote control's pairing code; made when it is first turned on.
@@ -485,6 +487,7 @@ impl Default for Settings {
             dns_fallback: true,
             bind_address: String::new(),
             receive_links: false,
+            accept_requests: false,
             remote_control: false,
             remote_code: String::new(),
             auto_resume: true,

@@ -64,6 +64,12 @@ pub enum RefusedRequest {
     Store,
 }
 
+struct Received {
+    ids: Vec<RequestId>,
+    /// The sender's number was seen before, so nothing changed.
+    known: bool,
+}
+
 struct Fresh {
     request: IncomingRequest,
     link_key: String,
@@ -101,8 +107,16 @@ impl DownloadService {
         uid: Option<&str>,
         payload: RequestPayload,
     ) -> Result<Vec<RequestId>, RefusedRequest> {
-        let ids = self.inner.receive_request(sender, uid, payload)?;
+        let Received { ids, known } = self.inner.receive_request(sender, uid, payload)?;
         self.inner.requests_due.notify_one();
+        if !known && self.inner.settings().accept_requests {
+            let plain: Vec<RequestId> = ids
+                .iter()
+                .copied()
+                .filter(|id| self.request(*id).is_some_and(|r| !r.choose && !r.local()))
+                .collect();
+            self.accept_requests(&plain, &AcceptHow::default());
+        }
         Ok(ids)
     }
 
@@ -193,7 +207,7 @@ impl Inner {
         mut sender: Sender,
         uid: Option<&str>,
         payload: RequestPayload,
-    ) -> Result<Vec<RequestId>, RefusedRequest> {
+    ) -> Result<Received, RefusedRequest> {
         sender.name = intake::clean_text(&sender.name, MAX_NAME);
         let now = now_ms();
         self.tidy_requests(now);
@@ -201,7 +215,10 @@ impl Inner {
         if let Some(uid) = uid {
             let known = self.known_parts(&sender.key, uid)?;
             if !known.is_empty() {
-                return Ok(known);
+                return Ok(Received {
+                    ids: known,
+                    known: true,
+                });
             }
         }
         let settings = self.settings();
@@ -247,7 +264,7 @@ impl Inner {
             self.say_request("log_request_received", &[&r.sender.name, &r.items, &r.hosts]);
         }
         self.reload_requests(&mut list);
-        Ok(ids)
+        Ok(Received { ids, known: false })
     }
 
     /// Tells the parts that already wait from the new ones.

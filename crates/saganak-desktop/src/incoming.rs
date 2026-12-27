@@ -1,7 +1,7 @@
 //! Answers what comes through the app's pipe: from the browser extension and from a later copy of the app. What the
 //! extension sends to download is kept as a request until the person accepts it.
 
-use saganak_domain::requests::{Sender, SenderKind};
+use saganak_domain::requests::{RequestState, Sender, SenderKind};
 use saganak_ipc::message::PageMessage;
 use saganak_ipc::{AddMessage, Message, Reply};
 use saganak_service::{DownloadService, RequestPayload};
@@ -82,11 +82,16 @@ fn extension_sender(add: &AddMessage, turkish: bool) -> Sender {
     }
 }
 
-/// Keeps the request and shows it; nothing is downloaded before it is accepted.
+/// Keeps the request and shows it while it waits; nothing is downloaded before it is accepted, unless the settings
+/// accept it at once.
 fn ask(service: &DownloadService, payload: RequestPayload, turkish: bool) -> Reply {
     let sender = extension_sender(&payload.add, turkish);
     match service.receive_request(sender, None, payload) {
-        Ok(ids) => {
+        Ok(mut ids) => {
+            ids.retain(|id| service.request(*id).is_some_and(|r| r.state == RequestState::Waiting));
+            if ids.is_empty() {
+                return Reply::ok();
+            }
             app::later(move |p| p.request_arrived(&ids));
             Reply {
                 pending: true,
@@ -102,7 +107,7 @@ mod tests {
     use std::sync::Arc;
 
     use saganak_domain::network::NetworkState;
-    use saganak_domain::requests::{RequestKind, RequestState};
+    use saganak_domain::requests::RequestKind;
     use saganak_service::{PathStorage, ServiceConfig};
     use saganak_store::Database;
 
@@ -148,6 +153,22 @@ mod tests {
             assert_eq!((list.len(), list[0].state), (1, RequestState::Waiting));
             assert_eq!(list[0].sender.key, "ext:firefox");
             assert_eq!(list[0].sender.name, "Firefox");
+        });
+    }
+
+    #[test]
+    fn the_setting_leaves_nothing_waiting() {
+        with_service(|service, rt| {
+            service.update_settings(|s| s.accept_requests = true);
+            let send = |url: &str| {
+                let add = AddMessage::of_urls([url.to_owned()]);
+                answer(service, rt, Message::Add(add), false)
+            };
+            let reply = send("https://example.com/a.zip");
+            assert!(reply.ok && !reply.pending);
+            assert_eq!(service.downloads().len(), 1);
+            assert!(send("http://192.168.1.1/a.zip").pending);
+            assert_eq!(service.downloads().len(), 1);
         });
     }
 

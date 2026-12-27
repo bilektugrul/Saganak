@@ -343,3 +343,45 @@ async fn accepting_follows_the_settings_and_what_was_chosen() {
     );
     assert_eq!(main.queue, None);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_setting_starts_what_needs_no_choice_and_stays_off_the_local_network() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let app = start(dir.path(), OFFLINE, |_| {});
+    let send = |uid: Option<&str>, urls: &[&str]| app.service.receive_request(firefox(), uid, links(urls)).unwrap();
+    let state = |id| app.service.request(id).unwrap().state;
+    let earlier = send(Some("u1"), &["https://example.com/early.zip"])[0];
+    app.service.update_settings(|s| s.accept_requests = true);
+    assert_eq!(state(earlier), RequestState::Waiting);
+    assert_eq!(send(Some("u1"), &["https://example.com/early.zip"]), [earlier]);
+    assert_eq!(
+        state(earlier),
+        RequestState::Waiting,
+        "a repeated number changes nothing"
+    );
+
+    let plain = send(None, &["https://example.com/a.zip"])[0];
+    assert_eq!(state(plain), RequestState::Accepted);
+    assert_eq!(app.service.request_payload(plain), None);
+    assert_eq!(app.service.downloads().len(), 1);
+
+    let page = send(None, &["https://www.youtube.com/watch?v=1"])[0];
+    let local = send(None, &["https://example.com/b.zip", "http://192.168.1.1/reboot"])[0];
+    assert_eq!(
+        (state(page), state(local)),
+        (RequestState::Waiting, RequestState::Waiting)
+    );
+    assert_eq!(app.service.downloads().len(), 1);
+    assert_eq!(
+        app.service
+            .receive_request(firefox(), None, links(&["file:///C:/a.zip"])),
+        Err(RefusedRequest::Items)
+    );
+    let mut with_mirror = links(&["https://example.com/c.zip"]);
+    with_mirror.add.items[0].mirrors = vec!["http://nas/c.zip".into()];
+    let mirrored = app.service.receive_request(firefox(), None, with_mirror).unwrap()[0];
+    assert_eq!(state(mirrored), RequestState::Waiting);
+
+    assert_eq!(send(None, &["https://example.com/early.zip"]), [earlier]);
+    assert_eq!(state(earlier), RequestState::Accepted, "sent again, it counts as new");
+}

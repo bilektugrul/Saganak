@@ -1064,6 +1064,7 @@ async fn a_backup_leaves_the_pairing_code_alone() {
     let app = start(dir.path(), ONLINE, |s| {
         s.remote_control = true;
         s.remote_code = "482913".into();
+        s.accept_requests = true;
     });
     let text = app.service.export_backup(true, false);
     assert!(!text.contains("482913"), "{text}");
@@ -1078,7 +1079,7 @@ async fn a_backup_leaves_the_pairing_code_alone() {
     for backup in [&text, &older] {
         other.service.import_backup(backup, true, false).unwrap();
         let s = other.service.settings();
-        assert!(s.receive_links && !s.remote_control);
+        assert!(s.receive_links && !s.remote_control && !s.accept_requests);
         assert_eq!(s.remote_code, "111222");
     }
 }

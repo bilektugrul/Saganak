@@ -189,7 +189,10 @@ pub fn reset(category: i32, mut s: Settings) -> Settings {
         cat::BITTORRENT => super::torrent_settings::reset_bittorrent(&mut s, &d),
         cat::YTDLP => super::ytdlp_page::reset_ytdlp(&mut s, &d),
         cat::BROWSER => s.extension_offer_at_start = d.extension_offer_at_start,
-        cat::REMOTE => s.remote_control = d.remote_control,
+        cat::REMOTE => {
+            s.remote_control = d.remote_control;
+            s.accept_requests = d.accept_requests;
+        }
         _ => {}
     }
     s
@@ -228,6 +231,7 @@ fn set_bool(s: &mut Settings, key: &str, v: bool) {
                 s.remote_code = saganak_ipc::lan::new_code();
             }
         }
+        "accept-requests" => s.accept_requests = v,
         "avoid-metered" => s.network.avoid_metered = v,
         "http2" => s.use_http2 = v,
         "proxy-remote-dns" => s.proxy_remote_dns = v,
@@ -384,6 +388,7 @@ pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location
     st.set_join_early(s.join_while_downloading);
     st.set_clipboard(s.clipboard_detection);
     st.set_remote_control(s.remote_control);
+    st.set_accept_requests(s.accept_requests);
     st.set_remote_code(s.remote_code.clone().into());
     fill_deleting(st, s);
     st.set_speed_limit(
@@ -861,6 +866,8 @@ mod tests {
         let back = reset(cat::APPEARANCE, reset(cat::GENERAL, s.clone()));
         assert_eq!((back.theme_mode, back.language), (ThemeMode::System, None));
         assert_eq!(back.delete_mode, DeleteMode::Files);
+        set_bool(&mut s, "accept-requests", true);
+        assert!(s.accept_requests && !reset(cat::REMOTE, s.clone()).accept_requests);
         let deleting = reset(cat::DELETING, s);
         assert_eq!(
             (deleting.delete_mode, deleting.keep_deleted, deleting.deleted_keep_days),

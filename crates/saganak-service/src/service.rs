@@ -883,14 +883,15 @@ impl DownloadService {
     }
 
     /// Restores what the backup holds of what was asked for: the settings replace the current ones, and downloads
-    /// not already in the list are added (unfinished ones paused). Whether and with which code this device takes links
-    /// stays as it is. Returns how many downloads were added.
+    /// not already in the list are added (unfinished ones paused). Whether this device takes links, with which
+    /// code, and whether it asks first stay as they are. Returns how many downloads were added.
     pub fn import_backup(&self, text: &str, settings: bool, downloads: bool) -> Result<usize, crate::BackupError> {
         let contents = crate::backup::read(text, jiff::Timestamp::now().as_millisecond())?;
         if settings && let Some(s) = contents.settings {
             self.update_settings(|current| {
                 *current = saganak_domain::settings::Settings {
                     receive_links: current.receive_links,
+                    accept_requests: current.accept_requests,
                     remote_control: current.remote_control,
                     remote_code: std::mem::take(&mut current.remote_code),
                     ..s

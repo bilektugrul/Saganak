@@ -225,6 +225,7 @@ export global SettingsState {
     in-out property <bool> rule-browser;
 
     in property <bool> remote-control;
+    in property <bool> accept-requests;
     in property <string> remote-address;
     in property <string> remote-code;
     callback remote-new-code();
@@ -793,6 +794,7 @@ export global SettingsIndex {
         { category: Cat.browser, anchor: "browser-scan-again", reveal: "", title: @tr("Browser" => "Scan again"), description: "", keywords: "browser scan tarayıcı tara yeniden" },
         { category: Cat.remote, anchor: "remote-remote-control", reveal: "", title: @tr("Remote" => "Remote Control"), description: @tr("Remote" => "Control downloads from a phone or another computer on the same network: open the address in a browser and enter the code. Programs can use the same address as an API."), keywords: "remote api phone uzaktan telefon kontrol" },
         { category: Cat.remote, anchor: "remote-remote-control", reveal: "", title: @tr("Remote" => "New code"), description: "", keywords: "pairing code new eşleştirme kod yeni" },
+        { category: Cat.remote, anchor: "remote-accept-requests", reveal: "", title: @tr("Remote" => "Start incoming requests right away"), description: @tr("Remote" => "Downloads sent by the browser extension and paired devices start without asking. Those that need a choice, or lead to a local address, still wait in Requests."), keywords: "accept requests approve automatic istek onay kabul otomatik" },
         { category: Cat.about, anchor: "about-source-code", reveal: "", title: @tr("About" => "Source code"), description: "", keywords: "about github version hakkında sürüm kaynak" },
         { category: Cat.about, anchor: "about-report-problem", reveal: "", title: @tr("About" => "Report a problem"), description: @tr("About" => "Open an issue on GitHub"), keywords: "bug issue report hata sorun bildir" },
         { category: Cat.about, anchor: "about-open-source-libraries", reveal: "", title: @tr("About" => "Open-source libraries"), description: "", keywords: "license libraries lisans kütüphane" },
@@ -2437,6 +2439,13 @@ component Remote inherits VerticalLayout {
         description: @tr("Control downloads from a phone or another computer on the same network: open the address in a browser and enter the code. Programs can use the same address as an API.");
         checked: SettingsState.remote-control;
         toggled(v) => { SettingsState.set-bool("remote-control", v); }
+    }
+    ToggleRow {
+        anchor: "remote-accept-requests";
+        title: @tr("Start incoming requests right away");
+        description: @tr("Downloads sent by the browser extension and paired devices start without asking. Those that need a choice, or lead to a local address, still wait in Requests.");
+        checked: SettingsState.accept-requests;
+        toggled(v) => { SettingsState.set-bool("accept-requests", v); }
     }
     if SettingsState.remote-control: Rectangle {
         border-radius: Theme.radius-medium;

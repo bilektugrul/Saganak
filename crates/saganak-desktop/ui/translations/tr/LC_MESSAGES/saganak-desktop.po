@@ -5684,3 +5684,11 @@ msgstr "Kuyruğa ekle"
 msgctxt "RequestsPane"
 msgid "Choose folder…"
 msgstr "Klasör seç…"
+
+msgctxt "Remote"
+msgid "Start incoming requests right away"
+msgstr "Gelen istekleri doğrudan başlat"
+
+msgctxt "Remote"
+msgid "Downloads sent by the browser extension and paired devices start without asking. Those that need a choice, or lead to a local address, still wait in Requests."
+msgstr "Tarayıcı eklentisinden ve eşleştirilmiş cihazlardan gönderilen indirmeler sorulmadan başlar. Seçim gerektirenler ve yerel adrese gidenler yine İstekler'de bekler."
