@@ -226,7 +226,7 @@ impl DownloadService {
     /// Loads the downloads and starts what was queued. Must be called inside a Tokio runtime.
     pub fn start(config: ServiceConfig) -> Result<Self, StartError> {
         let settings = config.db.values().settings()?;
-        let log = Logger::start(Arc::clone(&config.db), saganak_i18n::texts(), settings.verbose_log);
+        let log = Logger::start(Arc::clone(&config.db), settings.verbose_log);
         let (events, _) = broadcast::channel(1024);
         let repo = Repo::load(Arc::clone(&config.db), events.clone(), log.clone())?;
         let client = client_for(&settings, config.platform.as_ref())?;

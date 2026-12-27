@@ -33,7 +33,7 @@ pub fn receive(service: &DownloadService, add: AddMessage, peer: &Peer) -> Reply
         kind: SenderKind::Lan,
         key: format!("lan:{}", peer.ip),
         name: browser.map_or_else(
-            || service.inner.log.texts().get("req_from_network", &[&peer.ip]),
+            || saganak_i18n::texts().get("req_from_network", &[&peer.ip]),
             |b| format!("{b} · {}", peer.ip),
         ),
     };

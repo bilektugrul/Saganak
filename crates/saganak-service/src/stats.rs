@@ -350,7 +350,7 @@ mod tests {
 
     fn recorder() -> (StatsRecorder, Arc<Database>) {
         let db = Arc::new(Database::open_in_memory().unwrap());
-        let log = Logger::start(Arc::clone(&db), saganak_i18n::Texts::new("en"), false);
+        let log = Logger::start(Arc::clone(&db), false);
         let settings = watch::Sender::new(Settings::default()).subscribe();
         (StatsRecorder::start(Arc::clone(&db), log, settings), db)
     }

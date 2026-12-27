@@ -11,7 +11,7 @@ use saganak_domain::download::{Download, DownloadId};
 use saganak_domain::format::{self, DurationUnits};
 use saganak_domain::log::{LogCategory, LogEntry, LogFilter, LogLevel};
 use saganak_engine::now_ms;
-use saganak_i18n::Texts;
+use saganak_i18n::texts;
 use saganak_store::Database;
 use tokio::sync::{mpsc, oneshot, watch};
 
@@ -32,8 +32,6 @@ enum Message {
 struct Inner {
     tx: mpsc::UnboundedSender<Message>,
     verbose: AtomicBool,
-    texts: Arc<Texts>,
-    decimal: char,
     version: watch::Sender<u64>,
     db: Arc<Database>,
 }
@@ -52,14 +50,11 @@ struct Seen {
 
 impl Logger {
     /// Must be called inside a Tokio runtime.
-    pub fn start(db: Arc<Database>, texts: Arc<Texts>, verbose: bool) -> Self {
+    pub fn start(db: Arc<Database>, verbose: bool) -> Self {
         let (tx, rx) = mpsc::unbounded_channel();
-        let decimal = texts.decimal();
         let inner = Arc::new(Inner {
             tx,
             verbose: AtomicBool::new(verbose),
-            texts,
-            decimal,
             version: watch::Sender::new(0),
             db,
         });
@@ -71,24 +66,16 @@ impl Logger {
         self.inner.verbose.store(verbose, Ordering::Relaxed);
     }
 
-    pub fn texts(&self) -> &Texts {
-        &self.inner.texts
-    }
-
     pub fn text(&self, key: &str, args: &[&dyn Display]) -> String {
-        self.inner.texts.get(key, args)
-    }
-
-    pub fn decimal(&self) -> char {
-        self.inner.decimal
+        texts().get(key, args)
     }
 
     pub fn bytes(&self, value: u64) -> String {
-        format::bytes(value, self.inner.decimal)
+        format::bytes(value, texts().decimal())
     }
 
     pub fn duration(&self, seconds: u64) -> String {
-        let t = &self.inner.texts;
+        let t = texts();
         let (day, hour, minute, second) = (
             t.get("unit_day", &[]),
             t.get("unit_hour", &[]),
@@ -110,10 +97,10 @@ impl Logger {
     #[allow(clippy::cast_precision_loss)]
     pub fn seconds(&self, ms: u64) -> String {
         let text = format!("{:.1}", ms as f64 / 1000.0);
-        if self.inner.decimal == '.' {
+        if texts().decimal() == '.' {
             text
         } else {
-            text.replace('.', &self.inner.decimal.to_string())
+            text.replace('.', &texts().decimal().to_string())
         }
     }
 
