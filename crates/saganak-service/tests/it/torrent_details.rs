@@ -346,6 +346,8 @@ async fn files_and_folders_are_renamed_while_downloading_and_afterwards() {
         there("a.bin.part") && (there("b.bin.part") || there("b.bin"))
     })
     .await;
+    app.wait_for(id, "downloading", |d| d.status == Status::Downloading)
+        .await;
     app.service
         .rename_in_torrent(id, Some("content/one"), "two")
         .await
@@ -399,6 +401,8 @@ async fn files_move_to_another_folder_and_the_torrent_goes_on() {
     let swarm = Swarm::with(&[("a.bin", 1_000_000), ("b.bin", 1_000_000)], 1, slow(500_000)).await;
     let id = app.run(&swarm).await;
     until("something is there", || app.out.join("content/a.bin.part").exists()).await;
+    app.wait_for(id, "downloading", |d| d.status == Status::Downloading)
+        .await;
     let other = dir.path().join("other");
     std::fs::create_dir_all(other.join("content")).unwrap();
     std::fs::write(other.join("content/a.bin.part"), b"mine").unwrap();
