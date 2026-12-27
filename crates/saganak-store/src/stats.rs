@@ -1,5 +1,5 @@
 use rusqlite::{Row, params};
-use saganak_domain::stats::{FileRow, TORRENTS, TrafficRow};
+use saganak_domain::stats::{EARLIEST_HOUR, FileRow, TORRENTS, TrafficRow};
 
 use crate::{Database, Result};
 
@@ -96,11 +96,13 @@ impl<'a> Stats<'a> {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// The first hour with traffic, leaving out what a wrong clock wrote.
     pub fn first_hour(&self) -> Result<Option<i64>> {
-        Ok(self
-            .db
-            .conn()
-            .query_row("SELECT min(hour) FROM traffic", [], |row| row.get(0))?)
+        Ok(self.db.conn().query_row(
+            "SELECT min(hour) FROM traffic WHERE hour >= ?1",
+            [EARLIEST_HOUR],
+            |row| row.get(0),
+        )?)
     }
 
     pub fn clear(&self) -> Result<()> {
@@ -151,7 +153,9 @@ mod tests {
             [traffic(10, "a.com", 150, 9), traffic(11, "b.com", 1, 1)]
         );
         assert_eq!(stats.traffic(11).unwrap().len(), 1);
-        assert_eq!(stats.first_hour().unwrap(), Some(10));
+        assert_eq!(stats.first_hour().unwrap(), None, "that was in 1970");
+        stats.add_traffic(&[traffic(EARLIEST_HOUR + 5, "a.com", 1, 1)]).unwrap();
+        assert_eq!(stats.first_hour().unwrap(), Some(EARLIEST_HOUR + 5));
 
         let file = FileRow {
             name: "a.mkv".into(),

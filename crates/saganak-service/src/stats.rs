@@ -93,10 +93,16 @@ impl StatsRecorder {
         });
         let weak = Arc::downgrade(&inner);
         tokio::spawn(async move {
+            let mut day = Zoned::now().date();
             loop {
                 tokio::time::sleep(FLUSH_INTERVAL).await;
                 let Some(inner) = weak.upgrade() else { return };
                 flush(&inner);
+                let today = Zoned::now().date();
+                if today != day {
+                    day = today;
+                    inner.version.send_modify(|v| *v += 1);
+                }
             }
         });
         Self { inner }
@@ -156,7 +162,7 @@ impl StatsRecorder {
         self.inner.version.send_modify(|v| *v += 1);
     }
 
-    /// Goes up with every write; the statistics screen refreshes when it changes.
+    /// Goes up with every write and at midnight; the statistics screen refreshes when it changes.
     pub fn version(&self) -> watch::Receiver<u64> {
         self.inner.version.subscribe()
     }
@@ -164,7 +170,8 @@ impl StatsRecorder {
     pub fn report(&self, period: StatsPeriod, day: Option<Date>) -> StatsReport {
         flush(&self.inner);
         let db = self.inner.db.stats();
-        let first = db.first_hour().ok().flatten();
+        // A clock that was ahead may have left hours still to come.
+        let first = db.first_hour().ok().flatten().map(|h| h.min(now_ms() / 3_600_000));
         let range = stats::range(period, &Zoned::now(), first, day);
         let (start, end) = (
             range.start.timestamp().as_millisecond(),
@@ -296,6 +303,22 @@ mod tests {
         assert_eq!(all.add(50 * MB, start + Duration::from_millis(500)), 0);
         assert_eq!(all.add(50 * MB, start + Duration::from_millis(501)), 0);
         assert_eq!(all.add(0, start + Duration::from_secs(2)), 50 * MB);
+    }
+
+    #[tokio::test]
+    async fn hours_still_to_come_leave_the_chart_a_bar() {
+        let db = Arc::new(Database::open_in_memory().unwrap());
+        let log = Logger::start(Arc::clone(&db), saganak_i18n::Texts::new("en"), false);
+        let ahead = TrafficRow {
+            hour: now_ms() / 3_600_000 + 24 * 90,
+            domain: "a.com".into(),
+            bytes: 1,
+            uploaded: 0,
+            peak: 0,
+        };
+        db.stats().add_traffic(&[ahead]).unwrap();
+        let report = StatsRecorder::start(db, log).report(StatsPeriod::All, None);
+        assert_eq!(report.buckets.len(), 1);
     }
 
     #[test]

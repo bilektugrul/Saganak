@@ -165,8 +165,11 @@ impl Presenter {
     }
 
     pub(super) fn stats_clear(&self) {
-        self.service.stats().clear();
-        self.refresh_stats();
+        let service = self.service.clone();
+        self.rt.spawn_blocking(move || {
+            service.stats().clear();
+            later(|p| p.refresh_stats());
+        });
     }
 }
 

@@ -4,6 +4,8 @@ use jiff::{Span, Timestamp, ToSpan, Unit, Zoned};
 const TOP_DOMAINS: usize = 10;
 /// What torrents are counted under instead of a domain.
 pub const TORRENTS: &str = "bittorrent";
+/// 2024-01-01 in UTC epoch hours. Anything earlier was written while the device's clock was wrong.
+pub const EARLIEST_HOUR: i64 = 473_352;
 /// Files smaller than this don't count for the fastest download.
 const MIN_FASTEST_SIZE: u64 = 1024 * 1024;
 

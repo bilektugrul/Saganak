@@ -277,7 +277,9 @@ class MainViewModel(
     val statsVersion: StateFlow<Long> = controller.statsVersion
     suspend fun stats(period: StatsPeriod, day: java.time.LocalDate? = null): StatsReport =
         withContext(Dispatchers.IO) { controller.stats(period.name, day?.toString()).toReport(period, day) }
-    fun clearStats() = controller.clearStats()
+    fun clearStats() {
+        viewModelScope.launch(Dispatchers.IO) { controller.clearStats() }
+    }
 
     /** Renames the queue [from] to [to] with its downloads, then sets its limit. */
     fun renameQueue(from: String, to: String, limit: Int) {
