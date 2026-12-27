@@ -17,7 +17,7 @@ jobs:
       - name: Install the server and the network emulator
         run: |
           sudo apt-get update
-          sudo apt-get install -y nginx openssl ethtool cmake clang libclang-dev "linux-modules-extra-$(uname -r)"
+          sudo apt-get install -y nginx openssl ethtool "linux-modules-extra-$(uname -r)"
           sudo modprobe sch_netem
       - name: Serve test files over TLS with HTTP/2
         run: |
@@ -83,10 +83,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: bench
-      - name: Install build tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y cmake clang libclang-dev
       - name: Measure
         run: |
           cargo test -q -p saganak-engine --release --test split_bench -- --ignored --nocapture | tee out.txt
