@@ -188,6 +188,7 @@ impl Inner {
                     let was = *tx.borrow();
                     if allowed != was {
                         tx.send_replace(allowed);
+                        run.count_time(allowed);
                         if allowed {
                             inner.log.say(
                                 LogLevel::Info,
@@ -254,6 +255,8 @@ impl Inner {
                 Ok(()) => return,
                 Err(e) => e,
             };
+            self.publish_live(run);
+            run.end_session();
             let DownloadError::Network {
                 message,
                 http_code,
@@ -768,7 +771,7 @@ impl Inner {
                 None,
             );
         }
-        let (network, _gate) = self.network_gate(run);
+        let (network, gate) = self.network_gate(run);
         let options = DownloaderOptions {
             restart_if_not_resumable: self.settings().restart_non_resumable,
             throttles: vec![Arc::clone(&run.throttle), Arc::clone(&self.global_throttle)],
@@ -825,11 +828,14 @@ impl Inner {
         self.set_status(&d, Status::Downloading);
         let ticker = self.live_ticker(run);
         if let Err(e) = downloader.run().await {
+            self.publish_live(run);
             run.lock().active = None;
             return Err(e);
         }
         drop(ticker);
         self.publish_live(run);
+        drop(gate);
+        run.end_session();
         let total = downloader
             .total_bytes()
             .unwrap_or_else(|| downloader.downloaded_bytes());

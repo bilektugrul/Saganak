@@ -13,6 +13,7 @@ use saganak_domain::output::{Clip, Container};
 use saganak_domain::request::RequestOptions;
 use saganak_domain::settings::{DeleteMode, Settings};
 use saganak_domain::site_rules::{RuleFolder, SiteRule};
+use saganak_domain::stats::{StatsPeriod, StatsReport};
 use saganak_engine::now_ms;
 use saganak_service::{
     DownloadService, ListUpdate, NoNotifier, Notifier, PathStorage, Platform, ServiceConfig, ServiceEvent,
@@ -202,6 +203,15 @@ async fn downloads_pauses_and_resumes_after_a_restart() {
     assert_eq!(std::fs::read(&file).unwrap(), data);
     assert_eq!(done.total_bytes, Some(data.len() as u64));
     assert!(log_text(&second).await.contains("Continuing"));
+    let (counted, size) = (report(&second).bytes, data.len() as u64);
+    assert!(
+        (size * 9 / 10..=size * 5 / 4).contains(&counted),
+        "{counted} counted of {size}"
+    );
+}
+
+fn report(app: &App) -> StatsReport {
+    app.service.stats().report(StatsPeriod::All, None)
 }
 
 fn ts_segment(index: usize) -> Vec<u8> {
@@ -518,6 +528,29 @@ async fn waits_for_an_allowed_network() {
     assert!(
         log.contains("Waiting for network") && log.contains("Network is back"),
         "{log}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn waiting_for_the_network_is_not_download_time() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let server = TestServer::start(sample_data(4 << 20), slow_source()).await;
+    let app = start(dir.path(), ONLINE, |_| {});
+    let mut d = item(&server.url(), "w.bin", &dir.path().join("out"));
+    d.connections = 1;
+    let started = Instant::now();
+    let id = app.service.enqueue(vec![d])[0].id;
+    wait_live(&app, id, 500_000).await;
+    app.network.send_replace(OFFLINE);
+    wait_status(&app, id, Status::WaitingNetwork).await;
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    app.network.send_replace(ONLINE);
+    let done = wait_status(&app, id, Status::Completed).await;
+    let took = u64::try_from(started.elapsed().as_millis()).unwrap();
+    assert!(
+        done.active_ms > 0 && done.active_ms + 2500 <= took,
+        "{} ms of {took} ms",
+        done.active_ms
     );
 }
 

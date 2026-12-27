@@ -117,6 +117,7 @@ impl Inner {
         }
         drop(ticker);
         self.publish_live(run);
+        run.end_session();
         let recorded = live.bytes();
         if recorded == 0 {
             return Err(error.unwrap_or_else(|| DownloadError::Unknown("Nothing was recorded".into())));

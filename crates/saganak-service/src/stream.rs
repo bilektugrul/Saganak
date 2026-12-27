@@ -88,6 +88,7 @@ impl Inner {
         self.set_status(&d, Status::Downloading);
         let ticker = self.live_ticker_for(run);
         let missing = Self::download_tracks(&downloaders).await?;
+        run.end_session();
         if missing > 0 && !order.as_ref().is_some_and(|o| o.merge) {
             lock(&self.stream_views).insert(d.id, views);
             self.to_review(run, &d, missing);
@@ -297,7 +298,6 @@ impl Inner {
 
     fn to_review(&self, run: &Run, d: &Download, missing: usize) {
         self.publish_live(run);
-        run.lock().network_gate = None;
         let active = run.active_ms();
         let Some(waiting) = self.repo.update(d.id, |d| {
             d.status = Status::Review;
