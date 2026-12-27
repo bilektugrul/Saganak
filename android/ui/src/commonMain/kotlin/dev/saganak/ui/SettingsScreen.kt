@@ -1350,13 +1350,13 @@ private fun TorrentTraffic(s: Settings, update: Update) {
         ChoiceRow(stringResource(Res.string.torrent_proxy_if_socks), "", s.torrentProxy == TorrentProxy.IF_SOCKS) {
             update { it.copy(torrentProxy = TorrentProxy.IF_SOCKS) }
         }
-        ChoiceRow(stringResource(Res.string.torrent_proxy_required), "", s.torrentProxy == TorrentProxy.REQUIRED) {
+        ChoiceRow(stringResource(Res.string.torrent_proxy_required), stringResource(Res.string.torrent_proxy_http_note), s.torrentProxy == TorrentProxy.REQUIRED) {
             update { it.copy(torrentProxy = TorrentProxy.REQUIRED) }
         }
-        ChoiceRow(stringResource(Res.string.torrent_proxy_trackers), "", s.torrentProxy == TorrentProxy.TRACKERS_ONLY) {
+        ChoiceRow(stringResource(Res.string.torrent_proxy_trackers), stringResource(Res.string.torrent_proxy_real_ip), s.torrentProxy == TorrentProxy.TRACKERS_ONLY) {
             update { it.copy(torrentProxy = TorrentProxy.TRACKERS_ONLY) }
         }
-        ChoiceRow(stringResource(Res.string.torrent_proxy_never), "", s.torrentProxy == TorrentProxy.NEVER) {
+        ChoiceRow(stringResource(Res.string.torrent_proxy_never), stringResource(Res.string.torrent_proxy_real_ip), s.torrentProxy == TorrentProxy.NEVER) {
             update { it.copy(torrentProxy = TorrentProxy.NEVER) }
         }
     }

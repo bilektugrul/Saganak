@@ -5504,12 +5504,12 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Proxy"
-msgid "Use the proxy when it is SOCKS5"
+msgid "Use the proxy when it can carry them"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Proxy"
-msgid "Always; wait without a SOCKS5 proxy"
+msgid "Always; wait without a proxy"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -5520,6 +5520,16 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Proxy"
 msgid "Never use the proxy"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Proxy"
+msgid "Many HTTP proxies refuse everything but web pages; peers can't be reached through those"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Proxy"
+msgid "Peers will see your real IP address"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -8656,12 +8666,12 @@ msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_torrent_proxy_wait"
-msgid "Torrents wait: they can't use this proxy. Allow direct connections to start them"
+msgid "Torrents wait: they can't use an HTTPS proxy. Allow direct connections to start them"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_torrent_proxy_missing"
-msgid "Torrents wait: they are set to use a SOCKS5 proxy, but none is set"
+msgid "Torrents wait: they are set to always use a proxy, but none is set"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
@@ -15018,8 +15028,18 @@ msgid "Proxy for torrents"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_proxy_http_note"
+msgid "Many HTTP proxies refuse everything but web pages; peers can't be reached through those"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_proxy_real_ip"
+msgid "Peers will see your real IP address"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_proxy_if_socks"
-msgid "When it is a SOCKS5 proxy"
+msgid "When it can carry them"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml

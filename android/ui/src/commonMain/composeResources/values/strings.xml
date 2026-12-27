@@ -1201,7 +1201,9 @@
     <string name="settings_torrent_upload_auto_desc">Keeps uploads from slowing down the connection</string>
     <string name="settings_torrent_upload_limit">Torrent upload limit</string>
     <string name="settings_torrent_proxy">Proxy for torrents</string>
-    <string name="torrent_proxy_if_socks">When it is a SOCKS5 proxy</string>
+    <string name="torrent_proxy_http_note">Many HTTP proxies refuse everything but web pages; peers can't be reached through those</string>
+    <string name="torrent_proxy_real_ip">Peers will see your real IP address</string>
+    <string name="torrent_proxy_if_socks">When it can carry them</string>
     <string name="torrent_proxy_required">Always; wait without one</string>
     <string name="torrent_proxy_never">Never</string>
     <string name="settings_torrent_validate_https">Check HTTPS trackers' certificates</string>

@@ -7031,6 +7031,7 @@ version = "0.7.1"
 dependencies = [
  "anyhow",
  "aws-lc-sys",
+ "base64 0.22.1",
  "bitvec",
  "bytes",
  "flate2",

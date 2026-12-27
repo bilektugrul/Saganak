@@ -22,7 +22,7 @@ pub struct EngineConfig {
     pub dht: bool,
     pub lsd: bool,
     pub ipv4_only: bool,
-    /// The SOCKS5 proxy peers are reached through; nothing that can't use it runs beside it.
+    /// The local SOCKS5 proxy peers are reached through; nothing that can't use it runs beside it.
     pub proxy: Option<String>,
     pub bind_device: Option<String>,
     pub blocklist: PathBuf,

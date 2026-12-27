@@ -42,7 +42,7 @@ impl Inner {
         tiers: &[Vec<String>],
     ) -> (Vec<Vec<String>>, Vec<(String, DropReason)>) {
         let resolver = FallbackResolver::with_config(DnsConfig::from_settings(&self.settings()));
-        let proxied = self.torrents_proxied();
+        let proxied = self.udp_trackers_left_out();
         let names = if proxied { BTreeSet::new() } else { udp_hosts(tiers) };
         let lookups = names.into_iter().map(|host| {
             let resolver = &resolver;

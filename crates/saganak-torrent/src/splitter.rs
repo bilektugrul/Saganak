@@ -1,18 +1,22 @@
 //! A local SOCKS5 proxy between librqbit and the user's one. librqbit sends everything through a single proxy, but
-//! its tracker requests have to reach the relay on this computer, where the user's proxy can't connect.
+//! its tracker requests have to reach the relay on this computer, where the user's proxy can't connect. It also
+//! speaks SOCKS4 and HTTP to the user's proxy, which librqbit doesn't.
 
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::{Arc, PoisonError, RwLock};
 use std::time::Duration;
 
+use base64::Engine as _;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::{TcpListener, TcpStream};
 use tokio_socks::TargetAddr;
-use tokio_socks::tcp::Socks5Stream;
+use tokio_socks::tcp::{Socks4Stream, Socks5Stream};
 
 const USER: &str = "saganak";
 const CONNECT_TIME: Duration = Duration::from_secs(30);
 const BUFFER: usize = 64 * 1024;
+/// An HTTP proxy's answer may not be longer.
+const HEAD_LIMIT: usize = 16 * 1024;
 
 const VERSION: u8 = 5;
 const WITH_PASSWORD: u8 = 2;
@@ -20,9 +24,17 @@ const CONNECT: u8 = 1;
 const FAILED: u8 = 5;
 const UNSUPPORTED: u8 = 7;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UpstreamKind {
+    Http,
+    Socks4,
+    Socks5,
+}
+
 /// The user's proxy.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Upstream {
+    pub kind: UpstreamKind,
     pub host: String,
     pub port: u16,
     pub login: Option<(String, String)>,
@@ -147,12 +159,53 @@ async fn connect(target: TargetAddr<'static>, upstream: &Upstream, relay: Option
     {
         return TcpStream::connect(relay).await.ok();
     }
-    let proxy = (upstream.host.as_str(), upstream.port);
-    let stream = match &upstream.login {
-        Some((user, password)) => Socks5Stream::connect_with_password(proxy, target, user, password).await,
-        None => Socks5Stream::connect(proxy, target).await,
+    let proxy = TcpStream::connect((upstream.host.as_str(), upstream.port)).await.ok()?;
+    let login = upstream.login.as_ref();
+    match upstream.kind {
+        UpstreamKind::Socks5 => {
+            let stream = match login {
+                Some((user, password)) => {
+                    Socks5Stream::connect_with_password_and_socket(proxy, target, user, password).await
+                }
+                None => Socks5Stream::connect_with_socket(proxy, target).await,
+            };
+            stream.ok().map(Socks5Stream::into_inner)
+        }
+        UpstreamKind::Socks4 => {
+            let stream = match login {
+                Some((user, _)) => Socks4Stream::connect_with_userid_and_socket(proxy, target, user).await,
+                None => Socks4Stream::connect_with_socket(proxy, target).await,
+            };
+            stream.ok().map(Socks4Stream::into_inner)
+        }
+        UpstreamKind::Http => connect_http(proxy, &target, login).await.ok().flatten(),
+    }
+}
+
+async fn connect_http(
+    mut proxy: TcpStream,
+    target: &TargetAddr<'_>,
+    login: Option<&(String, String)>,
+) -> std::io::Result<Option<TcpStream>> {
+    let host = match target {
+        TargetAddr::Ip(addr) => addr.to_string(),
+        TargetAddr::Domain(name, port) => format!("{name}:{port}"),
     };
-    stream.ok().map(Socks5Stream::into_inner)
+    let login = login.map_or_else(String::new, |(user, password)| {
+        let both = base64::engine::general_purpose::STANDARD.encode(format!("{user}:{password}"));
+        format!("Proxy-Authorization: Basic {both}\r\n")
+    });
+    let request = format!("CONNECT {host} HTTP/1.1\r\nHost: {host}\r\n{login}\r\n");
+    proxy.write_all(request.as_bytes()).await?;
+    let mut head = Vec::with_capacity(256);
+    while !head.ends_with(b"\r\n\r\n") {
+        if head.len() >= HEAD_LIMIT {
+            return Ok(None);
+        }
+        head.push(proxy.read_u8().await?);
+    }
+    let status = head.split(|b| *b == b' ').nth(1).unwrap_or_default();
+    Ok((head.starts_with(b"HTTP/1.") && status.starts_with(b"2")).then_some(proxy))
 }
 
 async fn serve(mut client: TcpStream, rules: &RwLock<Rules>) -> std::io::Result<()> {
@@ -198,7 +251,7 @@ async fn connect_or_refuse(
 
 #[cfg(test)]
 mod tests {
-    use saganak_testkit::swarm::socks5;
+    use saganak_testkit::swarm::{TestProxy, http_connect, socks4, socks5};
 
     use super::*;
 
@@ -229,16 +282,42 @@ mod tests {
         Some(back)
     }
 
+    fn through(proxy: &TestProxy, kind: UpstreamKind) -> Upstream {
+        Upstream {
+            kind,
+            host: proxy.addr.ip().to_string(),
+            port: proxy.addr.port(),
+            login: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn every_kind_of_proxy_carries_connections() {
+        let peer = echo().await;
+        for (proxy, kind) in [
+            (http_connect().await, UpstreamKind::Http),
+            (socks4().await, UpstreamKind::Socks4),
+        ] {
+            let splitter = Splitter::start().unwrap();
+            let plain = through(&proxy, kind);
+            assert_eq!(talk(&splitter.through(&plain), peer).await, Some(*b"ping"), "{kind:?}");
+            let signed = Upstream {
+                login: Some(("me".into(), "secret".into())),
+                ..plain
+            };
+            assert_eq!(talk(&splitter.through(&signed), peer).await, Some(*b"ping"), "{kind:?}");
+            assert_eq!(proxy.seen(), [peer.to_string(), peer.to_string()]);
+            let nobody = SocketAddr::from((Ipv4Addr::LOCALHOST, 1));
+            assert_eq!(talk(&splitter.through(&signed), nobody).await, None, "{kind:?}");
+        }
+    }
+
     #[tokio::test]
     async fn only_the_relay_is_reached_directly() {
         let proxy = socks5().await;
         let (peer, relay) = (echo().await, echo().await);
         let splitter = Splitter::start().unwrap();
-        let upstream = Upstream {
-            host: proxy.addr.ip().to_string(),
-            port: proxy.addr.port(),
-            login: None,
-        };
+        let upstream = through(&proxy, UpstreamKind::Socks5);
         let url = splitter.through(&upstream);
         splitter.reach_directly(relay);
         assert_eq!(talk(&url, peer).await, Some(*b"ping"));

@@ -305,7 +305,7 @@ impl Inner {
     fn tracker_rows(&self, parts: &Parts) -> Vec<TrackerRow> {
         let settings = self.settings();
         let lan = settings.torrent_lan_peers;
-        let proxied = self.torrents_proxied();
+        let proxied = self.udp_trackers_left_out();
         let heard = self.torrent.relay.get().map_or_default(|relay| relay.heard(parts.key));
         // Names are looked up when the torrent starts; here they count as reachable.
         let anywhere = |_: &str| vec![IpAddr::from([1, 1, 1, 1])];

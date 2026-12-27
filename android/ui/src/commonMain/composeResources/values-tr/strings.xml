@@ -1190,7 +1190,9 @@
     <string name="settings_torrent_upload_auto_desc">Yüklemenin bağlantıyı yavaşlatmasını önler</string>
     <string name="settings_torrent_upload_limit">Torrent yükleme sınırı</string>
     <string name="settings_torrent_proxy">Torrentler için vekil sunucu</string>
-    <string name="torrent_proxy_if_socks">SOCKS5 ise kullan</string>
+    <string name="torrent_proxy_http_note">Birçok HTTP proxy web sayfaları dışında her şeyi reddeder; eşlere bunlar üzerinden ulaşılamaz</string>
+    <string name="torrent_proxy_real_ip">Eşler gerçek IP adresinizi görür</string>
+    <string name="torrent_proxy_if_socks">Taşıyabiliyorsa</string>
     <string name="torrent_proxy_required">Her zaman; yoksa bekle</string>
     <string name="torrent_proxy_never">Hiçbir zaman</string>
     <string name="settings_torrent_validate_https">HTTPS izleyicilerin sertifikasını denetle</string>

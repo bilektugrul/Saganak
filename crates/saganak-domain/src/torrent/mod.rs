@@ -111,7 +111,7 @@ text_enum! {
 }
 
 text_enum! {
-    /// How torrents use the proxy: only when it is SOCKS, always (waiting when there is none), only for trackers,
+    /// How torrents use the proxy: when it can carry them, always (waiting when there is none), only for trackers,
     /// or never.
     #[derive(Default)]
     pub enum TorrentProxy {

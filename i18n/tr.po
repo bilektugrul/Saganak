@@ -5533,13 +5533,13 @@ msgstr "Vekil sunucu her adres için bu betikle seçilir"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Proxy"
-msgid "Use the proxy when it is SOCKS5"
-msgstr "SOCKS5 ise vekili kullan"
+msgid "Use the proxy when it can carry them"
+msgstr "Proxy taşıyabiliyorsa kullan"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Proxy"
-msgid "Always; wait without a SOCKS5 proxy"
-msgstr "Her zaman; SOCKS5 yoksa bekle"
+msgid "Always; wait without a proxy"
+msgstr "Her zaman; proxy yoksa bekle"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Proxy"
@@ -5550,6 +5550,16 @@ msgstr "Yalnızca izleyiciler için"
 msgctxt "desktop:Proxy"
 msgid "Never use the proxy"
 msgstr "Vekili hiç kullanma"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Proxy"
+msgid "Many HTTP proxies refuse everything but web pages; peers can't be reached through those"
+msgstr "Birçok HTTP proxy web sayfaları dışında her şeyi reddeder; eşlere bunlar üzerinden ulaşılamaz"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Proxy"
+msgid "Peers will see your real IP address"
+msgstr "Eşler gerçek IP adresinizi görür"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Dns"
@@ -8696,13 +8706,13 @@ msgstr "Torrentler bekliyor: seçilen ağ bağdaştırıcısına bağlanamıyorl
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_torrent_proxy_wait"
-msgid "Torrents wait: they can't use this proxy. Allow direct connections to start them"
-msgstr "Torrentler bekliyor: bu vekil sunucuyu kullanamıyorlar. Başlatmak için doğrudan bağlantıya izin verin"
+msgid "Torrents wait: they can't use an HTTPS proxy. Allow direct connections to start them"
+msgstr "Torrentler bekliyor: HTTPS vekil sunucu kullanamıyorlar. Başlatmak için doğrudan bağlantıya izin verin"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_torrent_proxy_missing"
-msgid "Torrents wait: they are set to use a SOCKS5 proxy, but none is set"
-msgstr "Torrentler bekliyor: SOCKS5 vekil sunucu kullanmaları istendi ama ayarlı bir sunucu yok"
+msgid "Torrents wait: they are set to always use a proxy, but none is set"
+msgstr "Torrentler bekliyor: hep vekil sunucu kullanmaları istendi ama ayarlı bir sunucu yok"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_torrent_blocked"
@@ -15089,9 +15099,19 @@ msgid "Proxy for torrents"
 msgstr "Torrentler için vekil sunucu"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_proxy_http_note"
+msgid "Many HTTP proxies refuse everything but web pages; peers can't be reached through those"
+msgstr "Birçok HTTP proxy web sayfaları dışında her şeyi reddeder; eşlere bunlar üzerinden ulaşılamaz"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_proxy_real_ip"
+msgid "Peers will see your real IP address"
+msgstr "Eşler gerçek IP adresinizi görür"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_proxy_if_socks"
-msgid "When it is a SOCKS5 proxy"
-msgstr "SOCKS5 ise kullan"
+msgid "When it can carry them"
+msgstr "Taşıyabiliyorsa"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_proxy_required"

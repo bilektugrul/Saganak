@@ -1,16 +1,16 @@
 //! Torrents connect to peers directly, so a VPN adapter or proxy set for downloads would be bypassed: they wait
-//! instead, unless the user allows direct connections. Through a SOCKS5 proxy they can be sent.
+//! instead, unless the user allows direct connections. An HTTP or SOCKS proxy can carry them.
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use saganak_domain::download::Status;
 use saganak_domain::log::{LogCategory, LogLevel};
-use saganak_domain::proxy::ProxyParts;
+use saganak_domain::proxy::{self as domain_proxy, ProxyParts};
 use saganak_domain::settings::{ProxyMode, Settings};
 use saganak_domain::torrent::{TorrentProxy, WaitReason};
 use saganak_net::ProxyChoice;
-use saganak_torrent::splitter::{Splitter, Upstream};
+use saganak_torrent::splitter::{Splitter, Upstream, UpstreamKind};
 
 use crate::run::StopReason;
 use crate::service::{Inner, proxy_for};
@@ -33,8 +33,10 @@ pub fn bind_device(s: &Settings) -> Option<String> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProxyKind {
     None,
-    Socks5,
-    Http,
+    /// It can carry connections to peers.
+    Carrier,
+    /// It is itself reached over TLS, which the splitter doesn't speak.
+    Tls,
     SystemDetected,
 }
 
@@ -46,10 +48,10 @@ pub enum GateNote {
 
 pub fn effective_proxy(s: &Settings, choice: &ProxyChoice) -> ProxyKind {
     let by_scheme = |url: &str| {
-        if url.trim().to_ascii_lowercase().starts_with("socks5") {
-            ProxyKind::Socks5
+        if ProxyParts::parse(url).kind == domain_proxy::ProxyKind::Https {
+            ProxyKind::Tls
         } else {
-            ProxyKind::Http
+            ProxyKind::Carrier
         }
     };
     match choice {
@@ -84,11 +86,11 @@ pub fn peers_use_proxy(s: &Settings, proxy: ProxyKind) -> Result<bool, WaitReaso
     }
     let required = s.torrent_proxy == TorrentProxy::Required;
     match proxy {
-        ProxyKind::Socks5 => Ok(true),
+        ProxyKind::Carrier => Ok(true),
         ProxyKind::None | ProxyKind::SystemDetected if required => Err(WaitReason::ProxyMissing),
         ProxyKind::None | ProxyKind::SystemDetected => Ok(false),
-        ProxyKind::Http if s.torrent_allow_direct && !required => Ok(false),
-        ProxyKind::Http => Err(WaitReason::ProxyUnsupported),
+        ProxyKind::Tls if s.torrent_allow_direct && !required => Ok(false),
+        ProxyKind::Tls => Err(WaitReason::ProxyUnsupported),
     }
 }
 
@@ -117,6 +119,15 @@ impl Inner {
         peers_use_proxy(&settings, proxy) == Ok(true)
     }
 
+    /// UDP can't go through the proxy, so while trackers are asked through it those over UDP aren't asked at all.
+    pub(crate) fn udp_trackers_left_out(&self) -> bool {
+        let settings = self.settings();
+        let proxy = effective_proxy(&settings, &proxy_for(&settings, self.platform.as_ref()));
+        let trackers_only = settings.torrent_proxy == TorrentProxy::TrackersOnly
+            && matches!(proxy, ProxyKind::Carrier | ProxyKind::Tls);
+        trackers_only || peers_use_proxy(&settings, proxy) == Ok(true)
+    }
+
     /// The address the engine sends everything through while torrents are proxied. Without the splitter it is one
     /// that leads nowhere, so nothing goes out directly.
     pub(super) fn torrent_proxy_address(&self) -> Option<String> {
@@ -124,8 +135,14 @@ impl Inner {
             return None;
         }
         let parts = ProxyParts::parse(&self.settings().proxy_url);
+        let (kind, port) = match parts.kind {
+            domain_proxy::ProxyKind::Socks5 => (UpstreamKind::Socks5, 1080),
+            domain_proxy::ProxyKind::Socks4 => (UpstreamKind::Socks4, 1080),
+            domain_proxy::ProxyKind::Http | domain_proxy::ProxyKind::Https => (UpstreamKind::Http, 8080),
+        };
         let upstream = Upstream {
-            port: parts.port.parse().unwrap_or(1080),
+            kind,
+            port: parts.port.parse().unwrap_or(port),
             login: (!parts.user.is_empty()).then_some((parts.user, parts.password)),
             host: parts.host.trim_matches(['[', ']']).to_owned(),
         };
@@ -240,10 +257,10 @@ mod tests {
             Ok(GateNote::SystemProxyIgnored)
         );
         assert_eq!(
-            privacy_gate(&s, ProxyKind::Http, open),
+            privacy_gate(&s, ProxyKind::Tls, open),
             Err(WaitReason::ProxyUnsupported)
         );
-        assert_eq!(privacy_gate(&s, ProxyKind::Socks5, CAPS), Ok(GateNote::Clear));
+        assert_eq!(privacy_gate(&s, ProxyKind::Carrier, CAPS), Ok(GateNote::Clear));
         let bound = Settings {
             bind_address: "10.8.0.2".into(),
             ..Settings::default()
@@ -257,24 +274,24 @@ mod tests {
             torrent_allow_direct: true,
             ..bound
         };
-        assert_eq!(privacy_gate(&direct, ProxyKind::Http, CAPS), Ok(GateNote::Clear));
+        assert_eq!(privacy_gate(&direct, ProxyKind::Tls, CAPS), Ok(GateNote::Clear));
     }
 
     #[test]
     fn peers_use_the_proxy_as_chosen() {
-        use ProxyKind::{Http, None, Socks5, SystemDetected};
+        use ProxyKind::{Carrier, None, SystemDetected, Tls};
         use WaitReason::{ProxyMissing, ProxyUnsupported};
         let table = [
-            (TorrentProxy::IfSocks, Socks5, Ok(true)),
+            (TorrentProxy::IfSocks, Carrier, Ok(true)),
             (TorrentProxy::IfSocks, None, Ok(false)),
             (TorrentProxy::IfSocks, SystemDetected, Ok(false)),
-            (TorrentProxy::IfSocks, Http, Err(ProxyUnsupported)),
-            (TorrentProxy::Required, Socks5, Ok(true)),
+            (TorrentProxy::IfSocks, Tls, Err(ProxyUnsupported)),
+            (TorrentProxy::Required, Carrier, Ok(true)),
             (TorrentProxy::Required, None, Err(ProxyMissing)),
             (TorrentProxy::Required, SystemDetected, Err(ProxyMissing)),
-            (TorrentProxy::Required, Http, Err(ProxyUnsupported)),
-            (TorrentProxy::TrackersOnly, Socks5, Ok(false)),
-            (TorrentProxy::Never, Http, Ok(false)),
+            (TorrentProxy::Required, Tls, Err(ProxyUnsupported)),
+            (TorrentProxy::TrackersOnly, Carrier, Ok(false)),
+            (TorrentProxy::Never, Tls, Ok(false)),
         ];
         for (choice, proxy, expected) in table {
             let mut s = Settings {
@@ -283,7 +300,7 @@ mod tests {
             };
             assert_eq!(peers_use_proxy(&s, proxy), expected, "{choice:?} {proxy:?}");
             s.torrent_allow_direct = true;
-            if choice == TorrentProxy::Required || proxy == Socks5 {
+            if choice == TorrentProxy::Required || proxy == Carrier {
                 assert_eq!(
                     peers_use_proxy(&s, proxy),
                     expected,
@@ -300,13 +317,22 @@ mod tests {
         let s = Settings::default();
         assert_eq!(effective_proxy(&s, &ProxyChoice::Direct), ProxyKind::None);
         assert_eq!(
-            effective_proxy(&s, &ProxyChoice::Fixed("socks5://h:1".into())),
-            ProxyKind::Socks5
+            effective_proxy(&s, &ProxyChoice::Fixed("https://h:1".into())),
+            ProxyKind::Tls
         );
-        assert_eq!(
-            effective_proxy(&s, &ProxyChoice::Fixed("http://h:1".into())),
-            ProxyKind::Http
-        );
+        for url in [
+            "http://h:1",
+            "socks4://h:1",
+            "socks4a://h:1",
+            "socks5://h:1",
+            "socks5h://h:1",
+        ] {
+            assert_eq!(
+                effective_proxy(&s, &ProxyChoice::Fixed(url.into())),
+                ProxyKind::Carrier,
+                "{url}"
+            );
+        }
         let lookup = ProxyChoice::Lookup(Arc::new(|_: &str| None));
         assert_eq!(effective_proxy(&s, &lookup), ProxyKind::SystemDetected);
         let manual = Settings {
@@ -314,6 +340,6 @@ mod tests {
             proxy_url: "socks5://h:1".into(),
             ..Settings::default()
         };
-        assert_eq!(effective_proxy(&manual, &lookup), ProxyKind::Socks5);
+        assert_eq!(effective_proxy(&manual, &lookup), ProxyKind::Carrier);
     }
 }

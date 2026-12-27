@@ -809,7 +809,7 @@ export global SettingsIndex {
         { category: Cat.proxy, anchor: "proxy-pac-script", reveal: "", title: @tr("Proxy" => "PAC script"), description: @tr("Proxy" => "A script that picks the proxy for each address"), keywords: "pac script betik wpad" },
         { category: Cat.proxy, anchor: "proxy-manual", reveal: "", title: @tr("Proxy" => "Look up site names through the proxy"), description: "", keywords: "remote dns socks5h uzak çözümle" },
         { category: Cat.proxy, anchor: "proxy-manual", reveal: "", title: @tr("Proxy" => "Use the proxy for"), description: "", keywords: "proxy http https protocol protokol" },
-        { category: Cat.proxy, anchor: "proxy-torrents", reveal: "", title: @tr("Proxy" => "Torrents"), description: "", keywords: "torrent proxy socks5 vekil izleyici tracker" },
+        { category: Cat.proxy, anchor: "proxy-torrents", reveal: "", title: @tr("Proxy" => "Torrents"), description: "", keywords: "torrent proxy socks5 socks4 http vekil izleyici tracker" },
         { category: Cat.dns, anchor: "dns-system-then-chosen-server", reveal: "", title: @tr("Dns" => "System, then the chosen server"), description: @tr("Dns" => "The system's DNS first; the server below when it can't find a site, as when a provider blocks it"), keywords: "dns mode system sistem fallback engel block önce sonra" },
         { category: Cat.dns, anchor: "dns-chosen-server-first", reveal: "", title: @tr("Dns" => "The chosen server first"), description: @tr("Dns" => "Every lookup goes to the server below, so the provider can't see or change it"), keywords: "dns mode chosen server first seçilen sunucu önce encrypted şifreli" },
         { category: Cat.dns, anchor: "dns-system-only", reveal: "", title: @tr("Dns" => "System only"), description: @tr("Dns" => "Never ask another server"), keywords: "dns mode system only yalnızca sistem kapalı off" },
@@ -2399,10 +2399,22 @@ component Proxy inherits VerticalLayout {
         anchor: "proxy-torrents";
         Dropdown {
             label: @tr("Torrents");
-            options: [@tr("Use the proxy when it is SOCKS5"), @tr("Always; wait without a SOCKS5 proxy"), @tr("Only for trackers"), @tr("Never use the proxy")];
+            options: [@tr("Use the proxy when it can carry them"), @tr("Always; wait without a proxy"), @tr("Only for trackers"), @tr("Never use the proxy")];
             current: SettingsState.torrent-more.proxy;
             picked(i) => { SettingsState.set-int("torrent-proxy", i); }
         }
+    }
+    if SettingsState.torrent-more.proxy < 2: Text {
+        text: @tr("Many HTTP proxies refuse everything but web pages; peers can't be reached through those");
+        color: Theme.on-surface-variant;
+        font-size: Type.body-small;
+        wrap: word-wrap;
+    }
+    if SettingsState.torrent-more.proxy >= 2: Text {
+        text: @tr("Peers will see your real IP address");
+        color: Theme.error;
+        font-size: Type.body-small;
+        wrap: word-wrap;
     }
 }
 
