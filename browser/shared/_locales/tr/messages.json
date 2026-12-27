@@ -36,7 +36,7 @@
     "message": "eklenti ayarlarına uygulamadaki kodu girin"
   },
   "errEnableReceiving": {
-    "message": "uygulamada Ayarlar → Ağ → bağlantı almayı açın"
+    "message": "uygulamada Ayarlar → Uzaktan Kontrol → \"İstek al\"ı açın"
   },
   "errAppRefused": {
     "message": "uygulama isteği kabul etmedi"
@@ -341,13 +341,13 @@
     "message": "Telefona gönderme"
   },
   "optPhoneHelp": {
-    "message": "Telefonda Sağanak → Ayarlar → Ağ → \"Bilgisayardan bağlantı al\" açılınca gösterilen adres ve kodu girin. Telefon ve bilgisayar aynı Wi-Fi ağında olmalıdır. Bağlantılar çerezleriyle birlikte yerel ağdan şifresiz gönderilir."
+    "message": "Telefonda Sağanak → Ayarlar → Uzaktan Kontrol → \"İstek al\" açılınca gösterilen adres ve kodu girin. Telefon ve bilgisayar aynı Wi-Fi ağında olmalıdır. Bağlantılar çerezleriyle birlikte yerel ağdan şifresiz gönderilir."
   },
   "optPhoneTitleAndroid": {
     "message": "Bu telefondaki Sağanak"
   },
   "optPhoneHelpAndroid": {
-    "message": "Sağanak → Ayarlar → Ağ → \"Bilgisayardan bağlantı al\" açılınca gösterilen kodu girin. Adres boş kalabilir; eklenti bu telefondaki uygulamaya bağlanır."
+    "message": "Sağanak → Ayarlar → Uzaktan Kontrol → \"İstek al\" açılınca gösterilen kodu girin. Adres boş kalabilir; eklenti bu telefondaki uygulamaya bağlanır."
   },
   "optAddress": {
     "message": "Adres"

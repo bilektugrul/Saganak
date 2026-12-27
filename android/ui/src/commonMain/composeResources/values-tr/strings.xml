@@ -229,8 +229,8 @@
     <string name="about_libraries">Açık kaynak kitaplıklar</string>
     <string name="about_libraries_desc">Sağanak'ın kullandığı kitaplıklar ve lisansları</string>
     <string name="about_close">Kapat</string>
-    <string name="settings_receive_links">Bilgisayardan bağlantı al</string>
-    <string name="settings_receive_links_desc">Aynı Wi-Fi ağındaki bilgisayardaki tarayıcı eklentisi bağlantıları bu telefona gönderebilir; adres orada bir tarayıcıda açılınca indirmeler listelenip yönetilebilir</string>
+    <string name="settings_receive_links">İstek al</string>
+    <string name="settings_receive_links_desc">Cihazlarınız ve tarayıcı eklentisi buraya indirme gönderebilir. Siz kabul etmeden hiçbir şey başlamaz.</string>
     <string name="link_pairing">Eklentiye girilecek bilgiler</string>
     <string name="link_pairing_value">Adres: %1$s · Kod: %2$s</string>
     <string name="link_pairing_no_network">Wi-Fi'ye bağlı değil · Kod: %1$s</string>
@@ -247,7 +247,7 @@
     <string name="browser_link_repaired">Firefox bağlantısı yenilendi; Firefox'u yeniden başlatın</string>
     <string name="browser_link_failed">Firefox bağlantısı yazılamadı</string>
     <string name="browser_android_intro">Sağanak eklentisi Android için Firefox'ta da çalışır ve bağlantıları bu uygulamaya gönderir:</string>
-    <string name="browser_android_step1">Tarayıcı ve cihazlar altında “Bilgisayardan bağlantı al”ı açın.</string>
+    <string name="browser_android_step1">Uzaktan Kontrol'de “İstek al”ı açın.</string>
     <string name="browser_android_step2">Android için Firefox'a Sağanak eklentisini kurun.</string>
     <string name="browser_android_step3">Eklentinin ayarlarına bu telefonun adresini ve eşleştirme kodunu girin.</string>
     <string name="browser_android_seen">Firefox uygulamaya en son şu zaman ulaştı: %1$s</string>
@@ -859,7 +859,7 @@
     <string name="settings_summary_connection">Dosya başına bağlantı, HTTP/2, tarayıcı kimlikleri</string>
     <string name="settings_summary_proxy">Sistem, yok ya da kendi proxy'niz</string>
     <string name="settings_summary_dns">Cloudflare, Google, Quad9 ve diğerleri; HTTPS, TLS ya da düz</string>
-    <string name="settings_summary_remote">Bilgisayardan bağlantı alma</string>
+    <string name="settings_summary_remote">Bilgisayarınızdan ve eklentiden gelen istekler</string>
     <string name="settings_summary_browser">Eklentinin uygulamayla bağlantısı</string>
     <string name="settings_corner_desc">Kartların, düğmelerin ve sayfaların köşelerinin ne kadar yuvarlak olacağı</string>
     <string name="settings_max_concurrent_desc">Ana kuyruktan aynı anda kaç indirme çalışacağı; diğerleri sırasını bekler. Diğer kuyrukların kendi sınırı var.</string>

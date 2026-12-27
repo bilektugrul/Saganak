@@ -36,7 +36,7 @@
     "message": "enter the code from the app in the extension settings"
   },
   "errEnableReceiving": {
-    "message": "turn on receiving links in the app under Settings → Network"
+    "message": "turn on \"Receive requests\" in the app under Settings → Remote Control"
   },
   "errAppRefused": {
     "message": "the app didn't accept the request"
@@ -341,13 +341,13 @@
     "message": "Sending to phone"
   },
   "optPhoneHelp": {
-    "message": "On the phone, enter the address and code shown when Sağanak → Settings → Network → \"Receive links from computer\" is on. The phone and the computer must be on the same Wi-Fi network. Links are sent with their cookies over the local network without encryption."
+    "message": "On the phone, enter the address and code shown when Sağanak → Settings → Remote Control → \"Receive requests\" is on. The phone and the computer must be on the same Wi-Fi network. Links are sent with their cookies over the local network without encryption."
   },
   "optPhoneTitleAndroid": {
     "message": "Sağanak on this phone"
   },
   "optPhoneHelpAndroid": {
-    "message": "Enter the code shown when Sağanak → Settings → Network → \"Receive links from computer\" is on. The address can stay empty; the extension connects to the app on this phone."
+    "message": "Enter the code shown when Sağanak → Settings → Remote Control → \"Receive requests\" is on. The address can stay empty; the extension connects to the app on this phone."
   },
   "optAddress": {
     "message": "Address"

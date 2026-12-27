@@ -219,8 +219,8 @@
     <string name="about_libraries">Open-source libraries</string>
     <string name="about_libraries_desc">Libraries Sağanak is built with and their licenses</string>
     <string name="about_close">Close</string>
-    <string name="settings_receive_links">Receive links from computer</string>
-    <string name="settings_receive_links_desc">The browser extension on a computer on the same Wi-Fi can send links to this phone; opening the address in a browser there lists and controls the downloads</string>
+    <string name="settings_receive_links">Receive requests</string>
+    <string name="settings_receive_links_desc">Your devices and the browser extension can send downloads here. Nothing starts until you accept it.</string>
     <string name="link_pairing">Details for the extension</string>
     <string name="link_pairing_value">Address: %1$s · Code: %2$s</string>
     <string name="link_pairing_no_network">Not on Wi-Fi · Code: %1$s</string>
@@ -237,7 +237,7 @@
     <string name="browser_link_repaired">Firefox connection renewed; restart Firefox</string>
     <string name="browser_link_failed">Could not write the Firefox connection</string>
     <string name="browser_android_intro">The Sağanak extension also runs in Firefox for Android and sends links to this app:</string>
-    <string name="browser_android_step1">Turn on “Receive links from computer” under Browser and devices.</string>
+    <string name="browser_android_step1">Turn on “Receive requests” under Remote Control.</string>
     <string name="browser_android_step2">Install the Sağanak extension in Firefox for Android.</string>
     <string name="browser_android_step3">In the extension's settings, enter this phone's address and the pairing code.</string>
     <string name="browser_android_seen">Firefox last reached the app: %1$s</string>
@@ -848,7 +848,7 @@
     <string name="settings_summary_connection">Connections per file, HTTP/2, user agents</string>
     <string name="settings_summary_proxy">System, none or your own proxy</string>
     <string name="settings_summary_dns">Cloudflare, Google, Quad9 and more; HTTPS, TLS or plain</string>
-    <string name="settings_summary_remote">Receive links from a computer</string>
+    <string name="settings_summary_remote">Requests from your computer and the extension</string>
     <string name="settings_summary_browser">The extension's connection to the app</string>
     <string name="settings_corner_desc">How round the corners of cards, buttons and sheets are</string>
     <string name="settings_max_concurrent_desc">How many downloads of the main queue run at the same time; the rest wait their turn. Other queues have their own limit.</string>
