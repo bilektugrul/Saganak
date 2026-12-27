@@ -34,6 +34,11 @@ pub fn by_machine(language: &Language) -> bool {
     packed(language.code).is_some_and(|p| p.machine > 0)
 }
 
+/// The people named in the language's file.
+pub fn translators(language: &Language) -> &'static [&'static str] {
+    packed(language.code).map_or(&[], |p| p.translators)
+}
+
 pub fn tier(language: &Language) -> Tier {
     let percent = percent(language);
     if crate::own::percent(language).is_some() {

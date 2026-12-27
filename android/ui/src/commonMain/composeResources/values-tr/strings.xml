@@ -300,6 +300,7 @@
     <string name="language_share">%%1$d tamam</string>
     <string name="language_note">Çevrilmemiş metinler İngilizce görünür. Her dildeki düzeltmeleriniz işimize yarar.</string>
     <string name="language_help">Çeviriye yardım edin</string>
+    <string name="about_translators">Çevirenler: %1$s</string>
     <string name="settings_downloads">İndirmeler</string>
     <string name="settings_max_concurrent">Aynı anda indirme</string>
     <string name="settings_default_connections">Varsayılan bağlantı sayısı</string>

@@ -5797,6 +5797,11 @@ msgstr "{} kitaplık ve lisansları"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:About"
+msgid "Translated by {}"
+msgstr "Çevirenler: {}"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:About"
 msgid "Licensed under CC BY-NC-SA 4.0: free to use, modify and share for non-commercial purposes."
 msgstr "CC BY-NC-SA 4.0 lisanslıdır: ticari olmayan amaçlarla ücretsiz kullanılabilir, değiştirilebilir ve paylaşılabilir."
 
@@ -10946,6 +10951,11 @@ msgstr "Çevrilmemiş metinler İngilizce görünür. Her dildeki düzeltmelerin
 msgctxt "android:language_help"
 msgid "Help translate"
 msgstr "Çeviriye yardım edin"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:about_translators"
+msgid "Translated by %1$s"
+msgstr "Çevirenler: %1$s"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_downloads"

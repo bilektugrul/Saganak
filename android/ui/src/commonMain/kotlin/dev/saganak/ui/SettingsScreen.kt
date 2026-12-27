@@ -2131,6 +2131,7 @@ private fun AboutSection() {
         uri.openUri("https://creativecommons.org/licenses/by-nc-sa/4.0/")
     }
     NavRow(stringResource(Res.string.about_libraries), stringResource(Res.string.about_libraries_desc)) { libraries = true }
+    Translators()
     if (libraries) LibrariesDialog(onOpen = uri::openUri, onDismiss = { libraries = false })
 }
 

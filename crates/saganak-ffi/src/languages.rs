@@ -13,6 +13,8 @@ pub struct FfiLanguage {
     pub complete: bool,
     /// Whether a machine wrote part of it and nobody has read that yet.
     pub machine: bool,
+    /// The people who translated it and want to be named.
+    pub translators: Vec<String>,
 }
 
 impl From<&Language> for FfiLanguage {
@@ -24,6 +26,7 @@ impl From<&Language> for FfiLanguage {
             share: tiers::percent(l),
             complete: tiers::tier(l) == Tier::Complete,
             machine: tiers::by_machine(l),
+            translators: tiers::translators(l).iter().map(ToString::to_string).collect(),
         }
     }
 }

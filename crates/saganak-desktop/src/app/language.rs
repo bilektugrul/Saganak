@@ -71,6 +71,8 @@ impl Presenter {
         let st = w.global::<LanguageState>();
         st.set_automatic(self.chosen_language().is_none());
         st.set_name(texts().name().into());
+        let people = saganak_i18n::languages::find(texts().language()).map_or(&[][..], tiers::translators);
+        st.set_translators(people.join(", ").into());
         st.set_own(own::any());
         st.set_marking(own::marking());
     }

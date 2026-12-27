@@ -5766,6 +5766,11 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:About"
+msgid "Translated by {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:About"
 msgid "Licensed under CC BY-NC-SA 4.0: free to use, modify and share for non-commercial purposes."
 msgstr ""
 
@@ -10902,6 +10907,11 @@ msgstr ""
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:language_help"
 msgid "Help translate"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:about_translators"
+msgid "Translated by %1$s"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml

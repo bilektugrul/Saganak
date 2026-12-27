@@ -23,6 +23,8 @@ export global LanguageState {
     in property <bool> automatic;
     in-out property <bool> open;
     in property <[LanguageRow]> rows;
+    /// Who translated the language in use, when they want to be named.
+    in property <string> translators;
     /// Whether translation files of the person's own are in use.
     in property <bool> own;
     in property <bool> marking;

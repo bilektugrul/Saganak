@@ -307,6 +307,7 @@
     <string name="language_share">%1$d% done</string>
     <string name="language_note">Missing texts show in English. Corrections to any translation are welcome.</string>
     <string name="language_help">Help translate</string>
+    <string name="about_translators">Translated by %1$s</string>
     <string name="settings_downloads">Downloads</string>
     <string name="settings_max_concurrent">Simultaneous downloads</string>
     <string name="settings_default_connections">Default connections</string>

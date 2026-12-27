@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.dp
 import dev.saganak.core.ffi.FfiLanguage
 import dev.saganak.core.ffi.languageOf
@@ -51,6 +52,19 @@ internal fun LanguagePicker() {
             platform.setLanguage(tag)
         }
     }
+}
+
+/** Who translated the language the app is in, when they want to be named. */
+@Composable
+internal fun Translators() {
+    val tag = Locale.current.toLanguageTag()
+    val people = remember(tag) { languageOf(tag).let { code -> languages().firstOrNull { it.tag == code } }?.translators.orEmpty() }
+    if (people.isEmpty()) return
+    Text(
+        stringResource(Res.string.about_translators, people.joinToString(", ")),
+        Modifier.padding(vertical = 8.dp),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable
