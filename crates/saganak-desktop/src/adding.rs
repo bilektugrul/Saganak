@@ -12,6 +12,7 @@ use saganak_domain::network::NetType;
 use saganak_domain::output::Container;
 use saganak_domain::output::OutputSpec;
 use saganak_domain::request::{RequestOptions, StreamChoice, Subtitle};
+use saganak_domain::requests::RequestId;
 use saganak_domain::settings::Settings;
 use saganak_net::{DownloadError, ProbeResult};
 use saganak_service::DownloadService;
@@ -69,6 +70,8 @@ pub struct Request {
     pub focus_clip: bool,
     pub thumbnail: Option<String>,
     pub duration_ms: Option<u64>,
+    /// The incoming request this answers once it is added.
+    pub from_request: Option<RequestId>,
 }
 
 impl From<saganak_ipc::AddRequest> for Request {
@@ -85,6 +88,7 @@ impl From<saganak_ipc::AddRequest> for Request {
             focus_clip: false,
             thumbnail: r.thumbnail,
             duration_ms: r.duration_ms,
+            from_request: None,
         }
     }
 }
@@ -119,6 +123,7 @@ struct State {
     video_pick: usize,
     /// A playlist or channel being read and picked from.
     list: Option<playlist::ListMode>,
+    from_request: Option<RequestId>,
 }
 
 impl Default for State {
@@ -149,6 +154,7 @@ impl Default for State {
             video_choices: Vec::new(),
             video_pick: 0,
             list: None,
+            from_request: None,
         }
     }
 }
@@ -224,6 +230,9 @@ impl AddView {
 
     pub fn open(&self, request: Request, decimal: char) {
         let Some(w) = self.window.upgrade() else { return };
+        if w.get_adding() && request.from_request.is_some_and(|id| self.answering(id)) {
+            return;
+        }
         let mut requests = self.split_request(request);
         if w.get_adding() {
             self.waiting
@@ -250,6 +259,7 @@ impl AddView {
             thumbnail: request.thumbnail.clone(),
             duration_ms: request.duration_ms,
             audio: None,
+            from_request: request.from_request,
             ..State::default()
         };
         let a = w.global::<AddState>();
@@ -301,6 +311,20 @@ impl AddView {
         self.text_edited(decimal);
         if empty && request.page.is_some() {
             self.search_page(decimal);
+        }
+    }
+
+    /// Whether the form shows this request or will after the one it shows.
+    fn answering(&self, id: RequestId) -> bool {
+        self.state.borrow().from_request == Some(id)
+            || self.waiting.borrow().iter().any(|(r, _)| r.from_request == Some(id))
+    }
+
+    /// The form's incoming request was taken care of.
+    fn answered(&self) {
+        let request = self.state.borrow_mut().from_request.take();
+        if let Some(id) = request {
+            self.service.finish_request(id);
         }
     }
 
@@ -915,6 +939,7 @@ impl AddView {
         }
         self.stop_list();
         self.service.enqueue(downloads);
+        self.answered();
         self.close();
     }
 
@@ -944,13 +969,16 @@ impl AddView {
         self.service.enqueue(downloads);
     }
 
-    /// The stopped download to give the single link to, if the user chose that over adding a new one.
-    pub fn take_refresh(&self) -> Option<(DownloadId, String)> {
-        let target = self.state.borrow_mut().refresh_for.take();
-        if target.is_some() {
-            self.close();
-        }
-        target
+    /// The stopped download to give the single link to, if the user chose that over adding a new one, and the incoming
+    /// request the link came with.
+    pub fn take_refresh(&self) -> Option<(DownloadId, String, Option<RequestId>)> {
+        let (target, request) = {
+            let mut s = self.state.borrow_mut();
+            (s.refresh_for.take(), s.from_request)
+        };
+        let (id, url) = target?;
+        self.close();
+        Some((id, url, request))
     }
 
     pub fn close(&self) {
@@ -958,7 +986,11 @@ impl AddView {
         self.torrent_close();
         self.generation.set(self.generation.get() + 1);
         self.debounce.stop();
-        self.state.borrow_mut().list = None;
+        {
+            let mut s = self.state.borrow_mut();
+            s.list = None;
+            s.from_request = None;
+        }
         if let Some(w) = self.window.upgrade() {
             w.global::<AddState>().set_torrent_mode(false);
             w.set_adding(false);

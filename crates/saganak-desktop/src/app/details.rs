@@ -178,6 +178,7 @@ impl Presenter {
             "verify" => crate::platform::open_url(&d.url),
             "diagnose" => self.open_diagnose(d.url.clone(), d.options.clone()),
             "refresh" => {
+                self.state.borrow_mut().refresh_request = None;
                 w.set_refresh_url(SharedString::new());
                 w.set_refresh_message(SharedString::new());
                 w.set_refresh_mismatch(false);
@@ -224,7 +225,7 @@ impl Presenter {
 
     /// Gives the add window's link to the stopped download it belongs to, through the usual refresh dialog.
     pub(super) fn refresh_existing(self: &Rc<Self>) {
-        let (Some((id, url)), Some(w)) = (self.adding.take_refresh(), self.window()) else {
+        let (Some((id, url, request)), Some(w)) = (self.adding.take_refresh(), self.window()) else {
             return;
         };
         w.set_selected_id(super::ui_id(id));
@@ -233,6 +234,7 @@ impl Presenter {
         w.set_refresh_message(SharedString::new());
         w.set_refresh_mismatch(false);
         w.set_refreshing(true);
+        self.state.borrow_mut().refresh_request = request;
         self.apply_refresh(false);
     }
 
@@ -245,8 +247,12 @@ impl Presenter {
         w.set_refresh_confirming(false);
         let service = self.service.clone();
         let decimal = self.formats().0;
+        let request = self.state.borrow().refresh_request;
         self.rt.spawn(async move {
             let result = service.refresh_link(id, &url, force).await;
+            if let (RefreshResult::Ok, Some(request)) = (&result, request) {
+                service.finish_request(request);
+            }
             later(move |p| {
                 let Some(w) = p.window() else { return };
                 w.set_refresh_busy(false);

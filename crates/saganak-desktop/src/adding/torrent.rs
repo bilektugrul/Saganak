@@ -582,6 +582,7 @@ impl AddView {
         let Some(existing) = self.torrent.borrow().as_ref().and_then(|t| t.duplicate) else {
             return;
         };
+        self.answered();
         self.close();
         match existing {
             Existing::Listed(id) => later(move |p| p.show_download(id)),
@@ -684,11 +685,15 @@ impl AddView {
         let generation = self.generation.get();
         let decimal = t.files.as_ref().map_or('.', |f| f.decimal);
         let dir = self.base_dir();
+        let request = s.from_request;
         drop(s);
         drop(tor);
         let service = self.service.clone();
         self.rt.spawn(async move {
             let result = service.add_torrent(add).await.map(|_| ());
+            if let (Ok(()), Some(id)) = (&result, request) {
+                service.finish_request(id);
+            }
             later(move |p| p.adding().torrent_added(generation, result, &dir, same, decimal));
         });
     }

@@ -9,6 +9,7 @@ use std::time::Duration;
 use saganak_domain::download::{Download, DownloadId, Status};
 use saganak_domain::format::{self, DurationUnits};
 use saganak_domain::queues::WhenDone;
+use saganak_domain::requests::RequestId;
 use saganak_domain::settings::{DeleteMode, Settings};
 use saganak_service::{DownloadService, LiveStats, ServiceEvent};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
@@ -108,6 +109,8 @@ struct ListState {
     /// Finished downloads whose file is gone from where it was saved.
     missing: BTreeSet<DownloadId>,
     undo: undo::Undo,
+    /// The incoming request whose link the refresh dialog gives to a stopped download.
+    refresh_request: Option<RequestId>,
     snack: undo::SnackAction,
     type_ahead: crate::type_ahead::TypeAhead,
 }

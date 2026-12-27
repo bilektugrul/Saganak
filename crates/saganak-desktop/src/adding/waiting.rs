@@ -237,6 +237,8 @@ mod torrents {
                     };
                     if added.is_err() {
                         later(move |p| p.adding().open(request, decimal));
+                    } else if let Some(id) = request.from_request {
+                        service.finish_request(id);
                     }
                 });
             }
