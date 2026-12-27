@@ -14,7 +14,7 @@ use aes::Aes128;
 use aes::cipher::block_padding::Pkcs7;
 use aes::cipher::{BlockEncryptMut, KeyIvInit};
 use saganak_domain::request::RequestOptions;
-use saganak_engine::{EngineEvent, HostLimits, MemorySink, Patience, RateGate};
+use saganak_engine::{EngineEvent, HostLimits, MemorySink, Patience, RateGate, Sink};
 use saganak_net::{ClientConfig, DownloadError, HttpClient};
 use saganak_stream::hls::{self, Playlist};
 use saganak_stream::{
@@ -250,6 +250,60 @@ async fn an_empty_segment_file_is_downloaded_again() {
         .await
         .unwrap();
     assert!(sink.bytes() == f.joined(|_| true));
+}
+
+/// A disk that takes 300 ms to sync.
+#[derive(Default)]
+struct SlowSink(MemorySink);
+
+impl Sink for SlowSink {
+    fn write_at(&self, position: u64, data: &[u8]) -> std::io::Result<()> {
+        self.0.write_at(position, data)
+    }
+
+    fn read_at(&self, position: u64, buf: &mut [u8]) -> std::io::Result<()> {
+        self.0.read_at(position, buf)
+    }
+
+    fn sync(&self) -> std::io::Result<()> {
+        std::thread::sleep(Duration::from_millis(300));
+        Ok(())
+    }
+
+    fn truncate(&self, size: u64) -> std::io::Result<()> {
+        self.0.truncate(size)
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn nothing_is_joined_or_saved_after_a_download_stopped() {
+    let f = Fixture::new().await;
+    f.publish_with_missing("stop", &[]);
+    let media = f.media("/stop/list.txt").await;
+    f.server.route("/stop/", |_, file| Reply {
+        delay: Duration::from_millis(200),
+        ..Reply::ok(file.unwrap())
+    });
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let sink = Arc::new(SlowSink::default());
+    let (hooks, saved) = saving();
+    let options = StreamOptions {
+        join_early: true,
+        checkpoint_interval: Duration::ZERO,
+        ..StreamOptions::new(2, dir.path().join("s"))
+    };
+    let d = StreamDownloader::new(client(), media, RequestOptions::default(), sink.clone(), options, hooks);
+    let task = tokio::spawn(async move { d.download().await });
+    while saved.lock().unwrap().iter().all(|p| p.segments == 0) {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    task.abort();
+    assert!(task.await.unwrap_err().is_cancelled());
+    let (saves, joined) = (saved.lock().unwrap().len(), sink.0.bytes().len() as u64);
+    assert_eq!(saved.lock().unwrap().last().unwrap().bytes, joined);
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert_eq!(saved.lock().unwrap().len(), saves);
+    assert_eq!(sink.0.bytes().len() as u64, joined);
 }
 
 #[tokio::test(flavor = "multi_thread")]

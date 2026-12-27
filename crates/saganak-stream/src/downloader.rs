@@ -189,8 +189,9 @@ struct Inner {
     merge_total: AtomicU64,
     merge_done: AtomicU64,
     keys: tokio::sync::Mutex<HashMap<String, [u8; 16]>>,
-    /// Held while segments go into the main file, and while a checkpoint reads how far that got.
-    joining: Mutex<()>,
+    /// Held while segments go into the main file, and while a checkpoint reads how far that got; `true` once a
+    /// download has made its last checkpoint, so work left over from it changes nothing.
+    joining: Mutex<bool>,
     pool: Arc<ConnectionPool>,
 }
 
@@ -311,7 +312,7 @@ impl StreamDownloader {
                 merge_total: AtomicU64::new(0),
                 merge_done: AtomicU64::new(0),
                 keys: tokio::sync::Mutex::default(),
-                joining: Mutex::new(()),
+                joining: Mutex::new(false),
                 pool,
             }),
         }
@@ -541,6 +542,7 @@ impl StreamDownloader {
             return Err(DownloadError::Unknown("The playlist has no segments".into()));
         }
         fs::create_dir_all(&inner.options.segment_dir).map_err(|e| storage(&e))?;
+        *inner.joining.lock().unwrap_or_else(PoisonError::into_inner) = false;
         if inner.lock().prefix == 0
             && let Some(init) = &inner.media.init
         {
@@ -613,7 +615,7 @@ struct CheckpointOnDrop(Arc<Inner>);
 
 impl Drop for CheckpointOnDrop {
     fn drop(&mut self) {
-        self.0.checkpoint();
+        self.0.checkpoint(true);
     }
 }
 
@@ -664,9 +666,12 @@ impl Inner {
         }
     }
 
-    fn checkpoint(&self) {
-        let _joining = self.joining.lock().unwrap_or_else(PoisonError::into_inner);
-        self.checkpoint_joined();
+    fn checkpoint(&self, last: bool) {
+        let mut closed = self.joining.lock().unwrap_or_else(PoisonError::into_inner);
+        if !*closed {
+            *closed = last;
+            self.checkpoint_joined();
+        }
     }
 
     /// A checkpoint while `joining` is held: the progress then matches the main file, and the segment files it
@@ -699,14 +704,10 @@ impl Inner {
             let Ok(joining) = self.joining.try_lock() else {
                 return Ok(());
             };
-            let init = self.options.segment_dir.join(INIT);
-            let first = {
-                let st = self.lock();
-                st.status.get(st.prefix) == Some(&SegmentStatus::Done)
-            };
-            if !first {
+            if *joining || !self.can_join() {
                 return Ok(());
             }
+            let init = self.options.segment_dir.join(INIT);
             if buffer.is_empty() {
                 buffer = vec![0; MERGE_BUFFER];
             }
@@ -731,14 +732,19 @@ impl Inner {
                 st.joined.push(file);
             }
             drop(joining);
-            let more = {
-                let st = self.lock();
-                st.status.get(st.prefix) == Some(&SegmentStatus::Done)
-            };
-            if !more {
+            if !self.can_join() {
                 return Ok(());
             }
         }
+    }
+
+    fn can_join(&self) -> bool {
+        let st = self.lock();
+        st.status.get(st.prefix) == Some(&SegmentStatus::Done)
+    }
+
+    fn checkpoint_due(&self) -> bool {
+        self.lock().last_checkpoint.elapsed() >= self.options.checkpoint_interval
     }
 
     fn maybe_checkpoint(&self) {
@@ -749,11 +755,29 @@ impl Inner {
             }
             st.last_checkpoint = Instant::now();
         }
-        self.checkpoint();
+        self.checkpoint(false);
+    }
+
+    /// Joins and saves what is ready, away from the download threads since it waits for the disk.
+    async fn tidy(self: &Arc<Self>) -> Result<(), DownloadError> {
+        let join = self.options.join_early && self.can_join();
+        if !join && !self.checkpoint_due() {
+            return Ok(());
+        }
+        let inner = Arc::clone(self);
+        tokio::task::spawn_blocking(move || {
+            if join {
+                inner.join_ready()?;
+            }
+            inner.maybe_checkpoint();
+            Ok(())
+        })
+        .await
+        .map_err(|e| DownloadError::Unknown(format!("Joining stopped: {e}")))?
     }
 
     /// One connection: takes segments until none are left. Returns how many failed and the first such error.
-    async fn work(&self) -> Result<(usize, Option<DownloadError>), DownloadError> {
+    async fn work(self: &Arc<Self>) -> Result<(usize, Option<DownloadError>), DownloadError> {
         let mut failed = 0;
         let mut first = None;
         loop {
@@ -764,10 +788,7 @@ impl Inner {
                 failed += 1;
                 first.get_or_insert(error);
             }
-            if self.options.join_early {
-                self.join_ready()?;
-            }
-            self.maybe_checkpoint();
+            self.tidy().await?;
         }
     }
 
