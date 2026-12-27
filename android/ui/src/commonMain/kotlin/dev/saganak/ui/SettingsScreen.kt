@@ -2139,7 +2139,7 @@ private fun LibrariesDialog(onOpen: (String) -> Unit, onDismiss: () -> Unit) {
 
 /** Refresh permission states after returning from system settings. */
 @Composable
-private fun rememberResumeTick(): Int {
+internal fun rememberResumeTick(): Int {
     var tick by remember { mutableIntStateOf(0) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { tick++ } }
@@ -2147,7 +2147,7 @@ private fun rememberResumeTick(): Int {
 }
 
 @Composable
-private fun PermissionRow(p: PermissionInfo) {
+internal fun PermissionRow(p: PermissionInfo) {
     NavRow(
         stringResource(p.title),
         stringResource(p.description) + " · " + stringResource(if (p.granted) Res.string.perm_granted else Res.string.perm_denied),

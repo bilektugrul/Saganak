@@ -236,10 +236,8 @@
     <string name="link_pairing_no_network">Wi-Fi'ye bağlı değil · Kod: %1$s</string>
     <string name="link_code_renew">Yeni kod oluştur</string>
     <string name="link_code_renew_desc">Eski kodu bilen bilgisayarlar artık bağlantı gönderemez</string>
-    <string name="link_receiver_running">Bilgisayardan bağlantı bekleniyor</string>
-    <string name="link_received">Bilgisayardan %1$d bağlantı geldi</string>
-    <string name="link_received_desc">Eklemek için dokunun</string>
-    <string name="channel_links">Bilgisayardan gelen bağlantılar</string>
+    <string name="link_receiver_running">İstek almaya hazır</string>
+    <string name="channel_links">Gelen indirme istekleri</string>
     <string name="add_source">Gönderen sayfa: %1$s</string>
     <string name="browser_link_repair">Firefox bağlantısını onar</string>
     <string name="browser_link_ok">Eklenti uygulamaya ulaşabiliyor</string>
@@ -1339,4 +1337,7 @@
     <string name="request_state_expired">Süresi doldu</string>
     <string name="settings_accept_requests">Gelen istekleri doğrudan başlat</string>
     <string name="settings_accept_requests_desc">Tarayıcı eklentisinden ve eşleştirilmiş cihazlardan gönderilen indirmeler sorulmadan başlar. Seçim gerektirenler ve yerel adrese gidenler yine İstekler'de bekler.</string>
+    <string name="notif_request_from">Gönderen: %1$s</string>
+    <string name="notif_request_hidden">Bir indirme isteği bekliyor</string>
+    <string name="request_choose">Seç…</string>
 </resources>

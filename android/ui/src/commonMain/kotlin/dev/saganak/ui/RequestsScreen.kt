@@ -93,6 +93,7 @@ fun RequestsScreen(vm: MainViewModel, focus: Long?, onBack: () -> Unit) {
     val answered = requests.filterNot { it.waiting }
     val snackbar = remember { SnackbarHostState() }
     val list = rememberLazyListState()
+    val notifications = platform.notificationPermission(rememberResumeTick())?.takeIf { !it.granted }
     var menu by remember { mutableStateOf(false) }
     var confirmRejectAll by remember { mutableStateOf(false) }
     var folderFor by remember { mutableStateOf<Long?>(null) }
@@ -102,7 +103,7 @@ fun RequestsScreen(vm: MainViewModel, focus: Long?, onBack: () -> Unit) {
         val index = waiting.indexOfFirst { it.id == focus }
         if (!shown && index >= 0) {
             shown = true
-            list.scrollToItem(index)
+            list.scrollToItem(if (notifications == null) index else index + 1)
         }
     }
 
@@ -168,6 +169,7 @@ fun RequestsScreen(vm: MainViewModel, focus: Long?, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) {
+            if (notifications != null) item(key = "notifications") { PermissionRow(notifications) }
             items(waiting, key = { it.id }) { r ->
                 RequestCard(
                     vm = vm,

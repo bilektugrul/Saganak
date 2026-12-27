@@ -5,12 +5,18 @@ import android.content.Context
 import android.content.Intent
 import dev.saganak.app
 import dev.saganak.core.DeleteMode
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class NotificationActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val controller = context.app.controller
         val id = intent.getLongExtra(EXTRA_ID, -1)
-        when (intent.action) {
+        val name = intent.action.orEmpty()
+        if (name.startsWith("$ACTION_ACCEPT_REQUEST.")) return inBackground { controller.acceptRequests(listOf(id)) }
+        if (name.startsWith("$ACTION_REJECT_REQUEST.")) return inBackground { controller.rejectRequests(listOf(id)) }
+        when (name) {
             ACTION_PAUSE -> controller.pause(listOf(id))
             ACTION_RESUME -> controller.resume(listOf(id))
             ACTION_CANCEL -> controller.delete(listOf(id), DeleteMode.RECORD_AND_FILES)
@@ -20,8 +26,21 @@ class NotificationActionReceiver : BroadcastReceiver() {
         }
     }
 
+    private fun inBackground(work: suspend () -> Unit) {
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                work()
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+
     companion object {
         const val EXTRA_ID = "id"
+        const val ACTION_ACCEPT_REQUEST = "dev.saganak.ACCEPT_REQUEST"
+        const val ACTION_REJECT_REQUEST = "dev.saganak.REJECT_REQUEST"
         const val ACTION_PAUSE = "dev.saganak.PAUSE"
         const val ACTION_RESUME = "dev.saganak.RESUME"
         const val ACTION_CANCEL = "dev.saganak.CANCEL"

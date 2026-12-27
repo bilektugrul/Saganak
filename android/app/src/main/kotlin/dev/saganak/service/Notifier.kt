@@ -46,7 +46,7 @@ class Notifier(
                     .apply { setShowBadge(false) },
                 NotificationChannel(CH_DONE, str(Res.string.channel_done), NotificationManager.IMPORTANCE_DEFAULT),
                 NotificationChannel(CH_ALERT, str(Res.string.channel_alert), NotificationManager.IMPORTANCE_DEFAULT),
-                NotificationChannel(CH_LINKS, str(Res.string.channel_links), NotificationManager.IMPORTANCE_HIGH),
+                NotificationChannel(CH_REQUESTS, str(Res.string.channel_links), NotificationManager.IMPORTANCE_HIGH),
             )
         )
     }
@@ -82,20 +82,66 @@ class Notifier(
             .setSilent(true)
             .build()
 
-    /** A notification to tap for adding links from the computer that arrived while the app was closed. */
-    fun linksReceived(count: Int) {
-        if (!canPost()) return
-        val n = NotificationCompat.Builder(context, CH_LINKS)
-            .setSmallIcon(R.drawable.ic_stat_download)
-            .setContentTitle(str(Res.string.link_received, count))
-            .setContentText(str(Res.string.link_received_desc))
-            .setContentIntent(openApp())
-            .setAutoCancel(true)
-            .build()
-        nm.notify(ID_LINKS, n)
+    override fun requestWaiting(request: FfiRequest, waiting: Int) {
+        if (!context.app.uiVisible) showRequests(request, waiting, alert = true)
     }
 
-    fun clearLinksReceived() = nm.cancel(ID_LINKS)
+    /** Brings the shown request notification up to date without a sound; one that was swiped away stays away. */
+    fun refreshRequests(waiting: List<FfiRequest>) {
+        if (waiting.isEmpty()) clearRequests()
+        else if (nm.activeNotifications.any { it.id == ID_REQUESTS }) showRequests(waiting.first(), waiting.size, alert = false)
+    }
+
+    fun clearRequests() = nm.cancel(ID_REQUESTS)
+
+    /** [request] can be answered from the notification while it is the only one of [waiting]. */
+    private fun showRequests(request: FfiRequest, waiting: Int, alert: Boolean) {
+        if (!canPost()) return
+        val hidden = NotificationCompat.Builder(context, CH_REQUESTS)
+            .setSmallIcon(R.drawable.ic_stat_download)
+            .setContentTitle(if (waiting == 1) str(Res.string.notif_request_hidden) else plural(Res.plurals.requests_banner, waiting, waiting))
+            .build()
+        val b = NotificationCompat.Builder(context, CH_REQUESTS)
+            .setSmallIcon(R.drawable.ic_stat_download)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(!alert)
+            .setSilent(!alert)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(hidden)
+        if (waiting == 1) {
+            val open = openRequests(request.id)
+            b.setContentTitle(request.title)
+                .setContentText(str(Res.string.notif_request_from, request.sender))
+                .setContentIntent(open)
+                .addAction(answer(Res.string.request_reject, requestAction(NotificationActionReceiver.ACTION_REJECT_REQUEST, request.id)))
+                .addAction(
+                    if (request.choose) answer(Res.string.request_choose, open)
+                    else answer(Res.string.request_accept, requestAction(NotificationActionReceiver.ACTION_ACCEPT_REQUEST, request.id))
+                )
+        } else {
+            b.setContentTitle(plural(Res.plurals.requests_banner, waiting, waiting)).setContentIntent(openRequests(0))
+        }
+        nm.notify(ID_REQUESTS, b.build())
+    }
+
+    private fun answer(title: StringResource, intent: PendingIntent) =
+        NotificationCompat.Action.Builder(0, str(title), intent).setAuthenticationRequired(true).build()
+
+    // Pending intents that differ only in their extras are the same one, so the action carries the request's number.
+    private fun requestAction(action: String, id: Long): PendingIntent {
+        val intent = Intent(context, NotificationActionReceiver::class.java)
+            .setAction("$action.$id")
+            .putExtra(NotificationActionReceiver.EXTRA_ID, id)
+        return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    private fun openRequests(id: Long): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java)
+            .setAction("dev.saganak.OPEN_REQUEST.$id")
+            .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra(MainActivity.EXTRA_OPEN_REQUEST, id)
+        return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
 
     /** The foreground service's summary notification. */
     fun foreground(items: List<DownloadItem>, live: Map<Long, LiveStats>): Notification {
@@ -281,10 +327,6 @@ class Notifier(
         nm.notify(ID_NOTICE, n)
     }
 
-    override fun requestWaiting(request: FfiRequest, waiting: Int) {
-        if (!context.app.uiVisible) linksReceived(waiting)
-    }
-
     override fun cancel(id: Long) {
         synchronized(posted) { posted.remove(id) }
         nm.cancel(notifId(id))
@@ -296,9 +338,9 @@ class Notifier(
         const val CH_ACTIVE = "active"
         const val CH_DONE = "done"
         const val CH_ALERT = "alert"
-        const val CH_LINKS = "links"
+        const val CH_REQUESTS = "links"
         const val ID_LINK_RECEIVER = 4
-        const val ID_LINKS = 3
+        const val ID_REQUESTS = 3
         const val GROUP_ACTIVE = "dev.saganak.ACTIVE"
         const val ID_FOREGROUND = 1
         const val ID_NOTICE = 2

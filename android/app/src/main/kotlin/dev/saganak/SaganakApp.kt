@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import dev.saganak.storage.StorageManager
+import dev.saganak.ui.waiting
 import java.io.File
 
 class SaganakApp : Application() {
@@ -38,6 +39,7 @@ class SaganakApp : Application() {
         MainScope().launch {
             prefs.settings.map { it.receiveLinks }.distinctUntilChanged().collect { LinkReceiverService.sync(this@SaganakApp) }
         }
+        MainScope().launch { controller.requests.collect { all -> notifier.refreshRequests(all.filter { it.waiting }) } }
     }
 
     /** Whether the app is in front. */

@@ -47,6 +47,8 @@ import dev.saganak.ui.SettingsCategory
 import dev.saganak.ui.SettingsCategoryScreen
 import dev.saganak.ui.SettingsHomeScreen
 import dev.saganak.ui.theme.SaganakTheme
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 
 class MainActivity : ComponentActivity() {
 
@@ -55,6 +57,8 @@ class MainActivity : ComponentActivity() {
     }
     private val platformUi by lazy { AndroidPlatformUi(this, app.storage, app.scheduler, app.logger) }
     private val openDetail = mutableStateListOf<Long>()
+    /** The request to show, 0 for just the list. */
+    private val openRequests = MutableStateFlow<Long?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -72,6 +76,13 @@ class MainActivity : ComponentActivity() {
                     if (ids.isEmpty()) return@collect
                     openDetail.clear()
                     ids.forEach { id -> if (stack.last() != Screen.Detail(id)) stack.add(Screen.Detail(id)) }
+                }
+            }
+            LaunchedEffect(Unit) {
+                openRequests.filterNotNull().collect { id ->
+                    openRequests.value = null
+                    if (stack.last() is Screen.Requests) stack.removeAt(stack.lastIndex)
+                    stack.add(Screen.Requests(id.takeIf { it > 0 }))
                 }
             }
 
@@ -142,7 +153,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         app.uiVisible = true
-        app.notifier.clearLinksReceived()
+        app.notifier.clearRequests()
         vm.controller.setVisible(true)
     }
 
@@ -162,6 +173,11 @@ class MainActivity : ComponentActivity() {
         val openId = intent.getLongExtra(EXTRA_OPEN_ID, -1)
         if (openId >= 0) {
             openDetail.add(openId)
+            return
+        }
+        val request = intent.getLongExtra(EXTRA_OPEN_REQUEST, -1)
+        if (request >= 0) {
+            openRequests.value = request
             return
         }
         val torrents = torrentFiles(intent)
@@ -229,6 +245,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_OPEN_ID = "open_id"
+        const val EXTRA_OPEN_REQUEST = "open_request"
         private const val MAX_TORRENT_BYTES = 32 * 1024 * 1024
     }
 }

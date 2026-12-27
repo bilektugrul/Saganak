@@ -226,10 +226,8 @@
     <string name="link_pairing_no_network">Not on Wi-Fi · Code: %1$s</string>
     <string name="link_code_renew">Create new code</string>
     <string name="link_code_renew_desc">Computers that know the old code can no longer send links</string>
-    <string name="link_receiver_running">Waiting for links from computer</string>
-    <string name="link_received">%1$d links arrived from computer</string>
-    <string name="link_received_desc">Tap to add them</string>
-    <string name="channel_links">Links from computer</string>
+    <string name="link_receiver_running">Ready to receive requests</string>
+    <string name="channel_links">Incoming download requests</string>
     <string name="add_source">Sent from: %1$s</string>
     <string name="browser_link_repair">Repair Firefox connection</string>
     <string name="browser_link_ok">The extension can reach the app</string>
@@ -1328,4 +1326,7 @@
     <string name="request_state_expired">Expired</string>
     <string name="settings_accept_requests">Start incoming requests right away</string>
     <string name="settings_accept_requests_desc">Downloads sent by the browser extension and paired devices start without asking. Those that need a choice, or lead to a local address, still wait in Requests.</string>
+    <string name="notif_request_from">From %1$s</string>
+    <string name="notif_request_hidden">A download request is waiting</string>
+    <string name="request_choose">Choose…</string>
 </resources>
