@@ -95,7 +95,7 @@ fn write_languages(dir: &Path) -> Vec<String> {
              plural_forms: {plural:?}, decimal: {decimal:?}, percent: {percent:?}, font: {font:?}, \
              aliases: &{aliases:?}, on_android: {}, hidden: {} }},",
             dir == "rtl",
-            !android.is_empty(),
+            android != "-",
             !hidden.is_empty(),
         );
     }
