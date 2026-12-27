@@ -39,8 +39,6 @@ pub struct ServiceConfig {
     pub notifier: Arc<dyn Notifier>,
     pub platform: Arc<dyn Platform>,
     pub network: watch::Receiver<NetworkState>,
-    /// The interface language's tag, for the log.
-    pub language: String,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -228,11 +226,7 @@ impl DownloadService {
     /// Loads the downloads and starts what was queued. Must be called inside a Tokio runtime.
     pub fn start(config: ServiceConfig) -> Result<Self, StartError> {
         let settings = config.db.values().settings()?;
-        let log = Logger::start(
-            Arc::clone(&config.db),
-            saganak_i18n::Texts::new(&config.language),
-            settings.verbose_log,
-        );
+        let log = Logger::start(Arc::clone(&config.db), saganak_i18n::texts(), settings.verbose_log);
         let (events, _) = broadcast::channel(1024);
         let repo = Repo::load(Arc::clone(&config.db), events.clone(), log.clone())?;
         let client = client_for(&settings, config.platform.as_ref())?;
@@ -1938,7 +1932,6 @@ mod tests {
             notifier: Arc::new(NoNotifier),
             platform: Arc::new(Quiet(dir.path().join("cache"))),
             network: rx,
-            language: "en".into(),
         })
         .unwrap();
         service.inner.pump_now();

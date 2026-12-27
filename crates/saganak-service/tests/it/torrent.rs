@@ -61,7 +61,6 @@ fn start_online(dir: &Path) -> (DownloadService, watch::Sender<NetworkState>) {
         notifier: Arc::new(NoNotifier),
         platform: Arc::new(TestPlatform(dir.join("data"))),
         network: rx,
-        language: "en".into(),
     })
     .unwrap();
     (service, network)

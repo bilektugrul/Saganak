@@ -96,7 +96,6 @@ pub fn start_telling(
             ffmpeg,
         }),
         network: rx,
-        language: "en".into(),
     })
     .unwrap();
     App { service, network }

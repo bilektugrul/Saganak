@@ -301,7 +301,6 @@ impl Presenter {
         window: &AppWindow,
         service: DownloadService,
         rt: tokio::runtime::Handle,
-        language: &str,
         default_dir: PathBuf,
     ) -> Rc<Self> {
         let rows = Rc::new(VecModel::default());
@@ -313,11 +312,11 @@ impl Presenter {
             window: window.as_weak(),
             service,
             rt,
-            texts: saganak_i18n::Texts::new(language),
+            texts: saganak_i18n::texts(),
             state: RefCell::default(),
             rows,
             settings: RefCell::new(settings),
-            adding: AddView::new(window, service_for_add, rt_for_add, default_dir, language),
+            adding: AddView::new(window, service_for_add, rt_for_add, default_dir),
             #[cfg(feature = "torrent")]
             tabs: RefCell::default(),
             #[cfg(feature = "torrent")]

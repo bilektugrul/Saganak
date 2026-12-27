@@ -1,5 +1,6 @@
 //! Answers the extension's questions about video pages: their qualities, and what one of them is downloaded with.
 
+use saganak_i18n::texts;
 use saganak_ipc::message::Item;
 use saganak_ipc::{AddMessage, Reply, VideoOffer, VideoQuality};
 use saganak_service::DownloadService;
@@ -37,19 +38,11 @@ fn offer(info: &VideoInfo, list: &[Choice]) -> VideoOffer {
     }
 }
 
-fn failed(e: &ExtractError, turkish: bool) -> String {
+fn failed(e: &ExtractError) -> String {
     if !matches!(e, ExtractError::Other(m) if m == "playlist") {
-        return error_text(e, turkish);
+        return error_text(e, &texts());
     }
-    if turkish {
-        "Bu bir oynatma listesi; Sağanak'ta açın".into()
-    } else {
-        "This is a playlist; open it in Sağanak".into()
-    }
-}
-
-fn decimal(turkish: bool) -> char {
-    if turkish { ',' } else { '.' }
+    texts().get("video_is_list", &[])
 }
 
 /// Waits for yt-dlp on the pipe's own task.
@@ -58,19 +51,19 @@ fn wait<T>(rt: &Handle, work: impl Future<Output = T>) -> T {
 }
 
 /// The qualities of the page at `url`, for the extension's menu.
-pub fn formats(service: &DownloadService, rt: &Handle, url: &str, cookies: Option<&str>, turkish: bool) -> Reply {
+pub fn formats(service: &DownloadService, rt: &Handle, url: &str, cookies: Option<&str>) -> Reply {
     if service.ytdlp().is_none() {
         return Reply::error("ytdlp");
     }
     match wait(rt, read(service, url, cookies)) {
         Ok(info) => {
-            let list = choices(&info, &service.video_preference(false), turkish, decimal(turkish));
+            let list = choices(&info, &service.video_preference(false), &texts());
             Reply {
                 video: Some(offer(&info, &list)),
                 ..Reply::ok()
             }
         }
-        Err(e) => Reply::error(&failed(&e, turkish)),
+        Err(e) => Reply::error(&failed(&e)),
     }
 }
 
@@ -81,10 +74,9 @@ pub fn choose(
     url: &str,
     quality: usize,
     cookies: Option<&str>,
-    turkish: bool,
 ) -> Result<AddMessage, String> {
-    let info = wait(rt, read(service, url, cookies)).map_err(|e| failed(&e, turkish))?;
-    let choice = choices(&info, &service.video_preference(false), turkish, decimal(turkish))
+    let info = wait(rt, read(service, url, cookies)).map_err(|e| failed(&e))?;
+    let choice = choices(&info, &service.video_preference(false), &texts())
         .into_iter()
         .nth(quality)
         .ok_or("quality")?;

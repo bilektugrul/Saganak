@@ -6834,6 +6834,7 @@ dependencies = [
  "saganak-domain",
  "saganak-engine",
  "saganak-helpers",
+ "saganak-i18n",
  "saganak-ipc",
  "saganak-net",
  "saganak-service",

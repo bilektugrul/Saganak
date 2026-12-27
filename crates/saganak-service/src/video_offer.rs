@@ -2,6 +2,7 @@
 
 use saganak_domain::format;
 use saganak_domain::request::PageSource;
+use saganak_i18n::Texts;
 use saganak_net::DownloadError;
 use saganak_ytdlp::choose::{Preference, Selection, choose, usable};
 use saganak_ytdlp::{ExtractError, Format, VideoInfo};
@@ -109,7 +110,8 @@ fn choice(s: &Selection<'_>, title: &str, decimal: char) -> Choice {
 
 /// The qualities to offer, the default (by the settings) first: then the most compatible, each height, and the
 /// sound alone.
-pub fn choices(info: &VideoInfo, pref: &Preference, turkish: bool, decimal: char) -> Vec<Choice> {
+pub fn choices(info: &VideoInfo, pref: &Preference, t: &Texts) -> Vec<Choice> {
+    let decimal = t.decimal();
     let mut out: Vec<Choice> = Vec::new();
     let push = |c: Choice, out: &mut Vec<Choice>| {
         if !out
@@ -120,10 +122,7 @@ pub fn choices(info: &VideoInfo, pref: &Preference, turkish: bool, decimal: char
         }
     };
     if let Some(s) = choose(info, pref) {
-        push(
-            choice(&s, if turkish { "Önerilen" } else { "Recommended" }, decimal),
-            &mut out,
-        );
+        push(choice(&s, &t.get("video_recommended", &[]), decimal), &mut out);
     }
     let compatible = Preference {
         compatible: true,
@@ -132,8 +131,7 @@ pub fn choices(info: &VideoInfo, pref: &Preference, turkish: bool, decimal: char
     if !pref.compatible
         && let Some(s) = choose(info, &compatible)
     {
-        let title = if turkish { "En uyumlu" } else { "Most compatible" };
-        push(choice(&s, title, decimal), &mut out);
+        push(choice(&s, &t.get("video_compatible", &[]), decimal), &mut out);
     }
     let mut heights: Vec<u32> = info
         .formats
@@ -157,72 +155,47 @@ pub fn choices(info: &VideoInfo, pref: &Preference, turkish: bool, decimal: char
         ..pref.clone()
     };
     if let Some(s) = choose(info, &audio).filter(|s| !s.main.has_video()) {
-        push(
-            choice(&s, if turkish { "Yalnız ses" } else { "Sound only" }, decimal),
-            &mut out,
-        );
+        push(choice(&s, &t.get("video_sound_only", &[]), decimal), &mut out);
     }
     out
 }
 
 /// The message for a page yt-dlp couldn't read.
-pub fn error_text(e: &ExtractError, turkish: bool) -> String {
-    if !turkish {
-        return e.to_string();
-    }
-    match e {
-        ExtractError::Unsupported => "yt-dlp bu siteyi tanımıyor".into(),
-        ExtractError::LoginRequired => "Site oturum açmanızı istiyor; videoyu tarayıcı eklentisiyle gönderin".into(),
-        ExtractError::Private => "Video gizli".into(),
-        ExtractError::Unavailable => "Video artık yok ya da erişilemiyor".into(),
-        ExtractError::GeoBlocked => "Video bulunduğunuz ülkede açık değil".into(),
-        ExtractError::AgeRestricted => "Video yaş sınırlı; tarayıcı eklentisiyle gönderin".into(),
-        ExtractError::RateLimited => "Site çok fazla istek aldığını söylüyor; biraz sonra deneyin".into(),
-        ExtractError::Drm => "Video kopya korumalı (DRM); indirilemez".into(),
-        ExtractError::NotStarted => "Canlı yayın henüz başlamadı".into(),
-        ExtractError::Outdated(_) => "yt-dlp sayfayı okuyamadı; güncellemek düzeltebilir".into(),
-        ExtractError::Network(m) => format!("Ağ hatası: {m}"),
-        ExtractError::Timeout => "yt-dlp zamanında yanıt vermedi".into(),
-        ExtractError::Stopped => "Sistem yt-dlp'yi durdurdu; yeniden deneyin".into(),
-        ExtractError::Program(m) => format!("yt-dlp çalıştırılamadı: {m}"),
-        ExtractError::Other(m) => m.clone(),
-    }
+pub fn error_text(e: &ExtractError, t: &Texts) -> String {
+    let key = match e {
+        ExtractError::Unsupported => "video_error_unsupported",
+        ExtractError::LoginRequired => "video_error_login",
+        ExtractError::Private => "video_error_private",
+        ExtractError::Unavailable => "video_error_unavailable",
+        ExtractError::GeoBlocked => "video_error_country",
+        ExtractError::AgeRestricted => "video_error_age",
+        ExtractError::RateLimited => "video_error_busy",
+        ExtractError::Drm => "video_error_drm",
+        ExtractError::NotStarted => "video_error_not_started",
+        ExtractError::Outdated(_) => "video_error_outdated",
+        ExtractError::Network(m) => return t.get("video_error_network", &[m]),
+        ExtractError::Timeout => "video_error_timeout",
+        ExtractError::Stopped => "video_error_stopped",
+        ExtractError::Program(m) => return t.get("video_error_program", &[m]),
+        ExtractError::Other(m) => return m.clone(),
+    };
+    t.get(key, &[])
 }
 
 /// Why yt-dlp couldn't be installed, updated or removed.
-pub fn helper_error_text(e: &HelperError, turkish: bool) -> String {
-    let pick = |en: &str, tr: &str| if turkish { tr.to_owned() } else { en.to_owned() };
-    match e {
-        HelperError::Unsupported => pick(
-            "This build can't run yt-dlp on this device",
-            "Bu yapı yt-dlp'yi bu cihazda çalıştıramıyor",
-        ),
-        HelperError::NoSpace => pick(
-            "Not enough free space; about 60 MB is needed",
-            "Yeterli boş yer yok; yaklaşık 60 MB gerekiyor",
-        ),
-        HelperError::Busy => pick(
-            "yt-dlp is being updated; try again in a moment",
-            "yt-dlp şu anda güncelleniyor; birazdan yeniden deneyin",
-        ),
-        HelperError::WontStart(m) if turkish => format!("yt-dlp indirildi ama çalışmıyor: {m}"),
-        HelperError::WontStart(m) => format!("yt-dlp was downloaded but doesn't start: {m}"),
-        HelperError::Interrupted => pick(
-            "yt-dlp couldn't be prepared in time; try again",
-            "yt-dlp zamanında hazırlanamadı; yeniden deneyin",
-        ),
-        HelperError::Verify(_) => pick(
-            "The download doesn't match its signature, so it was thrown away",
-            "İnen dosya imzasıyla uyuşmuyor, bu yüzden atıldı",
-        ),
-        HelperError::Net(DownloadError::Http { code: 403 | 429, .. }) => pick(
-            "GitHub is refusing requests for now; try again later",
-            "GitHub şu anda istekleri geri çeviriyor; sonra yeniden deneyin",
-        ),
-        HelperError::Net(e) if turkish => format!("yt-dlp indirilemedi: {e}"),
-        HelperError::Net(e) => format!("Couldn't download yt-dlp: {e}"),
-        HelperError::MissingAsset(_) | HelperError::Storage(_) => e.to_string(),
-    }
+pub fn helper_error_text(e: &HelperError, t: &Texts) -> String {
+    let key = match e {
+        HelperError::Unsupported => "helper_unsupported",
+        HelperError::NoSpace => "helper_no_space",
+        HelperError::Busy => "helper_busy",
+        HelperError::WontStart(m) => return t.get("helper_wont_start", &[m]),
+        HelperError::Interrupted => "helper_interrupted",
+        HelperError::Verify(_) => "helper_signature",
+        HelperError::Net(DownloadError::Http { code: 403 | 429, .. }) => "helper_refused",
+        HelperError::Net(e) => return t.get("helper_network", &[e]),
+        HelperError::MissingAsset(_) | HelperError::Storage(_) => return e.to_string(),
+    };
+    t.get(key, &[])
 }
 
 #[cfg(test)]
@@ -231,28 +204,53 @@ mod tests {
 
     #[test]
     fn install_errors_read_in_both_languages() {
+        let (en, tr) = (Texts::new("en"), Texts::new("tr"));
         let http = |code| {
             HelperError::Net(DownloadError::Http {
                 code,
                 message: "HTTP".into(),
             })
         };
-        assert!(helper_error_text(&http(403), false).starts_with("GitHub is refusing"));
-        assert!(helper_error_text(&http(429), true).starts_with("GitHub şu anda"));
-        assert!(helper_error_text(&http(500), false).starts_with("Couldn't download yt-dlp: "));
-        assert!(helper_error_text(&http(500), true).starts_with("yt-dlp indirilemedi: "));
+        assert!(helper_error_text(&http(403), &en).starts_with("GitHub is refusing"));
+        assert!(helper_error_text(&http(429), &tr).starts_with("GitHub şu anda"));
+        assert!(helper_error_text(&http(500), &en).starts_with("Couldn't download yt-dlp: "));
+        assert!(helper_error_text(&http(500), &tr).starts_with("yt-dlp indirilemedi: "));
         let broken = HelperError::WontStart("no such module".into());
-        assert!(helper_error_text(&broken, false).ends_with("doesn't start: no such module"));
-        assert!(helper_error_text(&broken, true).ends_with("çalışmıyor: no such module"));
+        assert!(helper_error_text(&broken, &en).ends_with("doesn't start: no such module"));
+        assert!(helper_error_text(&broken, &tr).ends_with("çalışmıyor: no such module"));
         for e in [
             HelperError::Unsupported,
             HelperError::NoSpace,
             HelperError::Busy,
             HelperError::Interrupted,
         ] {
-            assert_ne!(helper_error_text(&e, false), helper_error_text(&e, true));
+            assert_ne!(helper_error_text(&e, &en), helper_error_text(&e, &tr));
         }
-        assert_eq!(helper_error_text(&HelperError::Storage("disk".into()), true), "disk");
+        assert_eq!(helper_error_text(&HelperError::Storage("disk".into()), &tr), "disk");
+    }
+
+    #[test]
+    fn page_errors_say_what_the_program_says() {
+        let (en, tr) = (Texts::new("en"), Texts::new("tr"));
+        for e in [
+            ExtractError::Unsupported,
+            ExtractError::LoginRequired,
+            ExtractError::Private,
+            ExtractError::Unavailable,
+            ExtractError::GeoBlocked,
+            ExtractError::AgeRestricted,
+            ExtractError::RateLimited,
+            ExtractError::Drm,
+            ExtractError::NotStarted,
+            ExtractError::Outdated("x".into()),
+            ExtractError::Network("x".into()),
+            ExtractError::Timeout,
+            ExtractError::Stopped,
+            ExtractError::Program("x".into()),
+        ] {
+            assert_eq!(error_text(&e, &en), e.to_string());
+            assert_ne!(error_text(&e, &tr), e.to_string());
+        }
     }
 
     fn youtube() -> VideoInfo {
@@ -269,7 +267,7 @@ mod tests {
             can_mux: true,
             ..Preference::default()
         };
-        let list = choices(&youtube(), &pref, true, ',');
+        let list = choices(&youtube(), &pref, &Texts::new("tr"));
         assert!(list[0].label.starts_with("Önerilen · 240p"), "{}", list[0].label);
         assert_eq!(list[0].ext, "mp4");
         let compatible = list

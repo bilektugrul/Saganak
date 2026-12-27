@@ -56,7 +56,6 @@ fn start(dir: &Path) -> (DownloadService, Arc<Database>) {
         notifier: Arc::new(NoNotifier),
         platform: Arc::new(TestPlatform(dir.join("data"))),
         network: rx,
-        language: "en".into(),
     })
     .unwrap();
     (service, db)

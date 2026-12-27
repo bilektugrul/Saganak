@@ -74,7 +74,6 @@ fn script_service(dir: &Path, readers: usize, settings: impl FnOnce(&mut Setting
             readers,
         }),
         network,
-        language: "en".into(),
     })
     .unwrap()
 }

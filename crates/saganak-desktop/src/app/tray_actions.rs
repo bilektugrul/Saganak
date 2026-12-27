@@ -11,7 +11,7 @@ use crate::tray_menu::{self, Command, Item, LIMITS_KB, Labels, State};
 
 impl Presenter {
     fn tray_labels(&self) -> Labels {
-        let t = saganak_i18n::Texts::new(&crate::language(&self.settings.borrow()));
+        let t = saganak_i18n::texts();
         let (decimal, bits, _) = self.formats();
         let requests = super::requests::waiting_count();
         Labels {

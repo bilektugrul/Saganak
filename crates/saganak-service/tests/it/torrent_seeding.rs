@@ -81,7 +81,6 @@ fn start(dir: &Path, change: impl FnOnce(&mut Settings)) -> App {
         notifier: Arc::clone(&done) as Arc<dyn Notifier>,
         platform: Arc::new(TestPlatform(dir.join("data"), Arc::clone(&hidden))),
         network: rx,
-        language: "en".into(),
     })
     .unwrap();
     App {

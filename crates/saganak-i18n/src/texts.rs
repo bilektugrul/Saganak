@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Display;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
 use crate::languages::{Language, english, negotiate};
 use crate::plural::Rule;
@@ -10,6 +10,18 @@ const ENGLISH: &str = include_str!("../ftl/en.ftl");
 const TURKISH: &str = include_str!("../ftl/tr.ftl");
 
 static LOADED: Mutex<BTreeMap<&str, Arc<Texts>>> = Mutex::new(BTreeMap::new());
+static CURRENT: RwLock<Option<Arc<Texts>>> = RwLock::new(None);
+
+/// Writes everything from now on in the language of `tag`.
+pub fn set_language(tag: &str) {
+    *CURRENT.write().unwrap_or_else(PoisonError::into_inner) = Some(Texts::new(tag));
+}
+
+/// The texts of the app's language; English until one is set.
+pub fn texts() -> Arc<Texts> {
+    let current = CURRENT.read().unwrap_or_else(PoisonError::into_inner).clone();
+    current.unwrap_or_else(|| Texts::new("en"))
+}
 
 fn source_of(language: &Language) -> Option<&'static str> {
     match language.code {
@@ -127,6 +139,16 @@ mod tests {
     #[test]
     fn a_language_is_read_once() {
         assert!(Arc::ptr_eq(&Texts::new("tr"), &Texts::new("tr-TR")));
+    }
+
+    #[test]
+    fn the_language_changes_for_everyone() {
+        let before = texts();
+        set_language("tr");
+        assert_eq!(texts().get("unit_hour", &[]), "sa");
+        set_language("en");
+        assert_eq!(texts().get("unit_hour", &[]), "h");
+        assert_eq!(before.language(), "en");
     }
 
     #[test]

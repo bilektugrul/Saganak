@@ -297,7 +297,7 @@ pub fn engine_line(t: &saganak_i18n::Texts, status: Option<&EngineStatus>) -> St
 impl Presenter {
     pub(super) fn refresh_torrent_status(&self) {
         let Some(w) = self.window() else { return };
-        let t = saganak_i18n::Texts::new(&crate::language(&self.settings.borrow()));
+        let t = saganak_i18n::texts();
         let st = w.global::<SettingsState>();
         #[cfg(feature = "torrent")]
         {

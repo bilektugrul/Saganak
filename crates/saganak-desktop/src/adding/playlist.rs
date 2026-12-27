@@ -1,14 +1,15 @@
 //! The add window's list mode: the videos of a playlist or channel, read entry by entry and shown in pages of 50,
 //! each picked one added as its own download.
 
-use saganak_domain::format;
 use saganak_domain::request::PageSource;
+use saganak_i18n::texts;
 use saganak_service::ListUpdate;
 use saganak_service::list_picker::{DEFAULT_TEMPLATE, ListPicker, Nav, PageCheck, RangeError};
 use saganak_ytdlp::{ExtractError, Playlist};
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 use super::AddView;
+use super::video::{duration, video_error};
 use crate::app::later;
 use crate::{AddState, ListNav, ListRow};
 
@@ -56,6 +57,12 @@ impl Drop for ListMode {
     }
 }
 
+/// "12 videos", or "12+ videos" while there may be more.
+fn count_text(n: usize, more: bool) -> String {
+    let plus = if more { "+" } else { "" };
+    texts().get("list_videos", &[&format!("{n}{plus}")])
+}
+
 impl AddView {
     /// Starts reading the list at `url` into the window.
     pub(super) fn start_list(&self, a: &AddState<'_>, url: &str, cookies: Option<String>) {
@@ -97,10 +104,10 @@ impl AddView {
     }
 
     fn prepare_list_form(&self, a: &AddState<'_>) {
-        let turkish = self.turkish;
-        let mut qualities = vec![if turkish { "En iyi" } else { "Best" }.to_owned()];
+        let t = texts();
+        let mut qualities = vec![t.get("list_best", &[])];
         qualities.extend(HEIGHTS.iter().map(|h| format!("{h}p")));
-        qualities.push(if turkish { "Yalnız ses" } else { "Sound only" }.to_owned());
+        qualities.push(t.get("video_sound_only", &[]));
         a.set_list_qualities(super::strings(qualities));
         a.set_list_quality(0);
         if a.get_list_template().is_empty() {
@@ -157,7 +164,7 @@ impl AddView {
                         self.list_failed(&a, &e);
                         return;
                     }
-                    list.error = Some(self.video_error(&e));
+                    list.error = Some(video_error(&e));
                 }
                 ListUpdate::Video(info) => {
                     s.list = None;
@@ -181,38 +188,25 @@ impl AddView {
         self.state.borrow_mut().list = None;
         a.set_probe_error_kind(0);
         a.set_probe_code(0);
-        a.set_probe_error(self.video_error(e).into());
+        a.set_probe_error(video_error(e).into());
         a.set_challenge(false);
         a.set_probe_state(2);
-    }
-
-    fn count_text(&self, n: usize, more: bool) -> String {
-        let plus = if more { "+" } else { "" };
-        if self.turkish {
-            format!("{n}{plus} video")
-        } else if n == 1 && !more {
-            "1 video".to_owned()
-        } else {
-            format!("{n}{plus} videos")
-        }
     }
 
     fn refresh_list(&self, a: &AddState<'_>) {
         let s = self.state.borrow();
         let Some(list) = &s.list else { return };
         let p = &list.picker;
-        let turkish = self.turkish;
         let reading = list.reading.is_some();
         let known = p.count.and_then(|c| usize::try_from(c).ok());
         let total = known.unwrap_or(p.len());
-        let count = self.count_text(total, known.is_none() && (p.more || reading));
+        let count = count_text(total, known.is_none() && (p.more || reading));
         let info = match &p.channel {
             Some(c) => format!("{c} · {count}"),
             None => count,
         };
         a.set_list_info(info.into());
 
-        let units = self.duration_units();
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         let rows: Vec<ListRow> = p
             .page_rows()
@@ -224,7 +218,7 @@ impl AddView {
                 duration: r
                     .duration
                     .filter(|d| *d > 0.0)
-                    .map_or_default(|d| format::duration(d.round() as u64, units))
+                    .map_or_default(|d| duration(d.round() as u64))
                     .into(),
                 available: r.available,
                 checked: r.checked,
@@ -251,11 +245,9 @@ impl AddView {
         let (from, to) = p.page_span();
         let shown = p.visible().len();
         let of = if p.filter().is_empty() && !p.hides_unavailable() {
-            self.count_text(shown, p.more || reading)
-        } else if turkish {
-            format!("{shown} eşleşme")
+            count_text(shown, p.more || reading)
         } else {
-            format!("{shown} matches")
+            texts().get("list_matches", &[&shown])
         };
         a.set_list_page_label(
             if shown == 0 {
@@ -275,44 +267,28 @@ impl AddView {
 
     fn set_list_texts(&self, a: &AddState<'_>, list: &ListMode, shown: usize) {
         let p = &list.picker;
-        let turkish = self.turkish;
+        let t = texts();
         let reading = list.reading.is_some();
         let (chosen, spread) = p.summary();
-        let chosen_text = match (turkish, spread > 1) {
-            (true, true) => format!("{chosen} seçili ({spread} sayfada)"),
-            (true, false) => format!("{chosen} seçili"),
-            (false, true) => format!("{chosen} chosen (on {spread} pages)"),
-            (false, false) => format!("{chosen} chosen"),
+        let chosen_text = if spread > 1 {
+            t.get("list_chosen_pages", &[&chosen, &spread])
+        } else {
+            t.get("list_chosen", &[&chosen])
         };
         a.set_list_chosen_text(chosen_text.into());
         let filtering = !p.filter().is_empty() || p.hides_unavailable();
-        let all_label = match (turkish, filtering) {
-            (true, true) => format!("Eşleşen {shown}'ün tümü"),
-            (false, true) => format!("All {shown} matches"),
-            (true, false) if reading || p.more => format!("Yüklenenlerin tümü ({})", p.len()),
-            (false, false) if reading || p.more => format!("All loaded ({})", p.len()),
-            (true, false) => "Tümü".to_owned(),
-            (false, false) => "All".to_owned(),
+        let all_label = if filtering {
+            t.get("list_all_matches", &[&shown])
+        } else if reading || p.more {
+            t.get("list_all_loaded", &[&p.len()])
+        } else {
+            t.get("list_all", &[])
         };
         a.set_list_all_label(all_label.into());
         a.set_list_loading(reading);
-        a.set_list_loading_text(
-            if turkish {
-                format!("Okunuyor: {}", self.count_text(p.len(), true))
-            } else {
-                format!("Reading: {}", self.count_text(p.len(), true))
-            }
-            .into(),
-        );
+        a.set_list_loading_text(t.get("list_reading", &[&count_text(p.len(), true)]).into());
         a.set_list_more(p.more);
-        a.set_list_more_text(
-            if turkish {
-                format!("Listenin ilk {} videosu gösteriliyor.", p.len())
-            } else {
-                format!("The first {} videos of the list are shown.", p.len())
-            }
-            .into(),
-        );
+        a.set_list_more_text(t.get("list_first", &[&p.len()]).into());
         a.set_list_error(list.error.clone().unwrap_or_default().into());
         a.set_list_preview(p.preview(&a.get_list_template()).into());
         if !list.asking {
@@ -370,14 +346,11 @@ impl AddView {
         let text = a.get_list_range();
         let mut result = Ok(0);
         self.with_list(|l| result = l.picker.select_range(&text));
-        let turkish = self.turkish;
         a.set_list_range_error(
             match result {
                 Ok(_) => String::new(),
-                Err(RangeError::Empty) if turkish => "Numara ya da aralık yazın, örneğin 1-20, 45".to_owned(),
-                Err(RangeError::Empty) => "Type numbers or ranges, such as 1-20, 45".to_owned(),
-                Err(RangeError::Invalid(part)) if turkish => format!("“{part}” bir numara ya da aralık değil"),
-                Err(RangeError::Invalid(part)) => format!("“{part}” isn't a number or a range"),
+                Err(RangeError::Empty) => texts().get("list_range_empty", &[]),
+                Err(RangeError::Invalid(part)) => texts().get("list_range_invalid", &[&part]),
             }
             .into(),
         );
@@ -407,21 +380,19 @@ impl AddView {
 
     /// Whether the window should ask before adding `count` downloads; sets the question when so.
     pub(super) fn list_needs_confirm(&self, a: &AddState<'_>, count: usize) -> bool {
-        let turkish = self.turkish;
         let mut s = self.state.borrow_mut();
         let Some(list) = s.list.as_mut() else { return false };
         let reading = list.reading.is_some();
         if list.confirmed || !(reading || count > CONFIRM_ABOVE) {
             return false;
         }
-        let text = match (reading, turkish) {
-            (true, true) => format!("Liste hâlâ okunuyor. Şimdi seçili {count} video eklensin mi?"),
-            (true, false) => format!("The list is still being read. Add the {count} videos picked so far?"),
-            (false, true) => format!("{count} ayrı indirme eklenecek. Devam edilsin mi?"),
-            (false, false) => format!("This adds {count} separate downloads. Go on?"),
+        let key = if reading {
+            "list_confirm_reading"
+        } else {
+            "list_confirm_many"
         };
         list.asking = true;
-        a.set_list_confirm(text.into());
+        a.set_list_confirm(texts().get(key, &[&count]).into());
         a.set_list_confirm_waits(reading);
         true
     }

@@ -86,17 +86,11 @@ impl AddView {
             .collect();
         let (count, total) = (s.zip_entries.len(), picked.len());
         let size = format::bytes(picked.iter().map(|e| e.size).sum(), decimal);
-        let note = match (self.turkish, total) {
-            (true, 0) => "Hiçbir dosya seçilmedi; arşivin tamamı indirilir.".to_owned(),
-            (false, 0) => "Nothing is picked; the whole archive is downloaded.".to_owned(),
-            (true, t) if t == count => format!("{count} dosyanın hepsi seçili; arşivin tamamı indirilir."),
-            (false, t) if t == count => format!("All {count} files are picked; the whole archive is downloaded."),
-            (true, t) => {
-                format!("{count} dosyadan {t} tanesi seçili ({size}); bunlar arşivin adındaki klasöre açılır.")
-            }
-            (false, t) => {
-                format!("{t} of {count} files picked ({size}); they're unpacked into a folder named after the archive.")
-            }
+        let t = saganak_i18n::texts();
+        let note = match total {
+            0 => t.get("zip_none", &[]),
+            n if n == count => t.get("zip_all", &[&count]),
+            n => t.get("zip_some", &[&n, &count, &size]),
         };
         a.set_zip_note(note.into());
     }

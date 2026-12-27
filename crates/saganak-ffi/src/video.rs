@@ -96,9 +96,8 @@ pub(crate) fn seconds(d: Option<f64>) -> i64 {
     d.filter(|d| *d > 0.0).map_or(0, |d| d.round() as i64)
 }
 
-pub(crate) fn video_page(info: &VideoInfo, service: &saganak_service::DownloadService, turkish: bool) -> FfiVideoPage {
-    let decimal = if turkish { ',' } else { '.' };
-    let qualities = choices(info, &service.video_preference(false), turkish, decimal)
+pub(crate) fn video_page(info: &VideoInfo, service: &saganak_service::DownloadService) -> FfiVideoPage {
+    let qualities = choices(info, &service.video_preference(false), &saganak_i18n::texts())
         .into_iter()
         .map(|c| FfiVideoQuality {
             label: c.label,
@@ -208,10 +207,10 @@ impl Core {
             .probe_page(&url, playlist)
             .await
             .map_err(|e| CoreError::Failed {
-                reason: error_text(&e, self.turkish),
+                reason: error_text(&e, &saganak_i18n::texts()),
             })?;
         Ok(match page {
-            Page::Video(info) => video_page(&info, &self.service, self.turkish),
+            Page::Video(info) => video_page(&info, &self.service),
             Page::Playlist(list) => list_page(&list),
         })
     }
@@ -249,27 +248,25 @@ impl Core {
                 }
             })
             .await
-            .map_err(|e| self.helper_error(&e))?;
+            .map_err(|e| helper_error(&e))?;
         Ok(self.service.ytdlp_status().await.version)
     }
 
     /// Looks for a newer yt-dlp now; the newest version of the chosen channel.
     pub async fn check_ytdlp(&self) -> Result<Option<String>, CoreError> {
-        self.service.check_ytdlp().await.map_err(|e| self.helper_error(&e))
+        self.service.check_ytdlp().await.map_err(|e| helper_error(&e))
     }
 
     pub fn uninstall_ytdlp(&self) -> Result<(), CoreError> {
         let _guard = self.rt.enter();
         self.service
             .uninstall_helper(saganak_helpers::Helper::YtDlp)
-            .map_err(|e| self.helper_error(&e))
+            .map_err(|e| helper_error(&e))
     }
 }
 
-impl Core {
-    fn helper_error(&self, e: &HelperError) -> CoreError {
-        CoreError::Failed {
-            reason: helper_error_text(e, self.turkish),
-        }
+fn helper_error(e: &HelperError) -> CoreError {
+    CoreError::Failed {
+        reason: helper_error_text(e, &saganak_i18n::texts()),
     }
 }

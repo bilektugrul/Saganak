@@ -9,7 +9,7 @@ use tokio::runtime::Handle;
 
 use crate::{app, video_answer};
 
-pub fn answer(service: &DownloadService, rt: &Handle, message: Message, turkish: bool) -> Reply {
+pub fn answer(service: &DownloadService, rt: &Handle, message: Message) -> Reply {
     if let Some(reply) = saganak_service::remote::answer(service, &message, rt) {
         return reply;
     }
@@ -19,7 +19,7 @@ pub fn answer(service: &DownloadService, rt: &Handle, message: Message, turkish:
                 add: add.clone(),
                 ..RequestPayload::default()
             };
-            return ask(service, payload, turkish);
+            return ask(service, payload);
         }
         Message::SendTo { device, add } => {
             return match service.send_to_device(device, add.clone()) {
@@ -31,10 +31,10 @@ pub fn answer(service: &DownloadService, rt: &Handle, message: Message, turkish:
             };
         }
         Message::OpenPage(page) if page.focus.as_deref() != Some("links") => {
-            return ask(service, page_payload(page), turkish);
+            return ask(service, page_payload(page));
         }
         Message::VideoFormats { url, cookies } => {
-            return video_answer::formats(service, rt, url, cookies.as_deref(), turkish);
+            return video_answer::formats(service, rt, url, cookies.as_deref());
         }
         Message::VideoDownload {
             url,
@@ -42,14 +42,14 @@ pub fn answer(service: &DownloadService, rt: &Handle, message: Message, turkish:
             cookies,
             browser,
         } => {
-            return match video_answer::choose(service, rt, url, *quality, cookies.as_deref(), turkish) {
+            return match video_answer::choose(service, rt, url, *quality, cookies.as_deref()) {
                 Ok(mut add) => {
                     add.browser.clone_from(browser);
                     let payload = RequestPayload {
                         add,
                         ..RequestPayload::default()
                     };
-                    ask(service, payload, turkish)
+                    ask(service, payload)
                 }
                 Err(e) => Reply::error(&e),
             };
@@ -85,22 +85,19 @@ fn page_payload(page: &PageMessage) -> RequestPayload {
     }
 }
 
-fn extension_sender(add: &AddMessage, turkish: bool) -> Sender {
+fn extension_sender(add: &AddMessage) -> Sender {
     let browser = add.browser.as_deref().map(str::trim).filter(|b| !b.is_empty());
     Sender {
         kind: SenderKind::Extension,
         key: format!("ext:{}", browser.unwrap_or_default().to_lowercase()),
-        name: browser.map_or_else(
-            || saganak_i18n::Texts::new(if turkish { "tr" } else { "en" }).get("req_from_browser", &[]),
-            str::to_owned,
-        ),
+        name: browser.map_or_else(|| saganak_i18n::texts().get("req_from_browser", &[]), str::to_owned),
     }
 }
 
 /// Keeps the request and shows it while it waits; nothing is downloaded before it is accepted, unless the settings
 /// accept it at once.
-fn ask(service: &DownloadService, payload: RequestPayload, turkish: bool) -> Reply {
-    let sender = extension_sender(&payload.add, turkish);
+fn ask(service: &DownloadService, payload: RequestPayload) -> Reply {
+    let sender = extension_sender(&payload.add);
     match service.receive_request(sender, None, payload) {
         Ok(ids) => {
             let ids = service.still_waiting(ids);
@@ -148,7 +145,6 @@ mod tests {
             notifier: Arc::new(crate::notifier::TrayNotifier::new(db)),
             platform: Arc::new(crate::platform::DesktopPlatform::new(dir.path().to_path_buf())),
             network,
-            language: "en".into(),
         })
         .unwrap();
         test(&service, rt.handle());
@@ -161,7 +157,7 @@ mod tests {
             let mut add = AddMessage::of_urls(["https://example.com/a.zip".to_owned()]);
             add.browser = Some("Firefox".into());
             add.direct = true;
-            let reply = answer(service, rt, Message::Add(add), false);
+            let reply = answer(service, rt, Message::Add(add));
             assert!(reply.ok && reply.pending);
             assert_eq!(service.downloads().len(), 0);
             let list = service.requests();
@@ -177,7 +173,7 @@ mod tests {
             service.update_settings(|s| s.accept_requests = true);
             let send = |url: &str| {
                 let add = AddMessage::of_urls([url.to_owned()]);
-                answer(service, rt, Message::Add(add), false)
+                answer(service, rt, Message::Add(add))
             };
             let reply = send("https://example.com/a.zip");
             assert!(reply.ok && !reply.pending);
@@ -197,10 +193,10 @@ mod tests {
                     ..PageMessage::default()
                 })
             };
-            let reply = answer(service, rt, page("links"), false);
+            let reply = answer(service, rt, page("links"));
             assert!(reply.ok && !reply.pending);
             assert_eq!(service.requests().len(), 0);
-            assert!(answer(service, rt, page("clip"), false).pending);
+            assert!(answer(service, rt, page("clip")).pending);
             let list = service.requests();
             assert_eq!((list.len(), list[0].kind, list[0].choose), (1, RequestKind::Page, true));
             assert_eq!(list[0].sender.name, "Browser extension");
@@ -212,7 +208,7 @@ mod tests {
     fn a_file_path_is_refused() {
         with_service(|service, rt| {
             let add = AddMessage::of_urls([r"\\host\share\x.torrent".to_owned()]);
-            let reply = answer(service, rt, Message::Add(add), false);
+            let reply = answer(service, rt, Message::Add(add));
             assert_eq!((reply.ok, reply.error.as_deref()), (false, Some("items")));
             assert_eq!(service.requests().len(), 0);
         });
@@ -225,9 +221,9 @@ mod tests {
                 device: "ab12".into(),
                 add: AddMessage::of_urls(["https://example.com/a.zip".to_owned()]),
             };
-            let reply = answer(service, rt, message, false);
+            let reply = answer(service, rt, message);
             assert_eq!((reply.ok, reply.error.as_deref()), (false, Some("device")));
-            assert_eq!(answer(service, rt, Message::Ping, false).devices, None);
+            assert_eq!(answer(service, rt, Message::Ping).devices, None);
             assert_eq!(service.requests().len(), 0);
         });
     }

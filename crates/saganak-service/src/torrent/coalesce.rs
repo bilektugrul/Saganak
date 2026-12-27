@@ -65,7 +65,6 @@ mod tests {
             notifier: Arc::new(NoNotifier),
             platform: Arc::new(Quiet(dir.path().to_owned())),
             network: rx,
-            language: "en".into(),
         })
         .unwrap();
         let mut paused = Download::new("magnet:?xt=urn:btih:00", "x", 0);

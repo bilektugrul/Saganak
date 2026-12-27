@@ -257,7 +257,6 @@ pub fn open(dir: &Path, settings: Option<&Settings>, loopback: bool) -> App {
             loopback,
         }),
         network: rx,
-        language: "en".into(),
     })
     .unwrap();
     App {

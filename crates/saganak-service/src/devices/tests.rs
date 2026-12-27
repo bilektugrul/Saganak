@@ -61,7 +61,6 @@ fn app(dir: &Path, name: &str) -> DownloadService {
         notifier: Arc::new(NoNotifier),
         platform: Arc::new(TestPlatform(dir)),
         network,
-        language: "en".into(),
     })
     .unwrap()
 }

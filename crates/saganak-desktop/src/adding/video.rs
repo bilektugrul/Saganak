@@ -5,6 +5,7 @@ use saganak_domain::format::DurationUnits;
 use saganak_domain::output::Container;
 use saganak_domain::request::PageSource;
 use saganak_domain::request::Subtitle;
+use saganak_i18n::texts;
 pub use saganak_service::video_offer::{Choice, choices, error_text};
 use saganak_ytdlp::Page;
 use saganak_ytdlp::choose::usable;
@@ -48,61 +49,44 @@ pub(super) fn found(page: Result<Page, ExtractError>) -> Found {
     }
 }
 
+/// A video's length in words: "1 h 5 m".
+pub(super) fn duration(seconds: u64) -> String {
+    let t = texts();
+    let [day, hour, minute, second] =
+        ["unit_day", "unit_hour", "unit_minute_short", "unit_second"].map(|k| t.get(k, &[]));
+    let units = DurationUnits {
+        day: &day,
+        hour: &hour,
+        minute: &minute,
+        second: &second,
+    };
+    format::duration(seconds, units)
+}
+
+pub(super) fn video_error(e: &ExtractError) -> String {
+    match e {
+        ExtractError::Other(m) if m == "playlist" => texts().get("video_list_later", &[]),
+        other => error_text(other, &texts()),
+    }
+}
+
 impl AddView {
-    pub(super) fn duration_units(&self) -> DurationUnits<'static> {
-        if self.turkish {
-            DurationUnits {
-                day: "g",
-                hour: "sa",
-                minute: "dk",
-                second: "sn",
-            }
-        } else {
-            DurationUnits {
-                day: "d",
-                hour: "h",
-                minute: "m",
-                second: "s",
-            }
-        }
-    }
-
-    pub(super) fn video_error(&self, e: &ExtractError) -> String {
-        match e {
-            ExtractError::Other(m) if m == "playlist" => {
-                if self.turkish {
-                    "Bu bir oynatma listesi ya da kanal; listeler bir sonraki sürümde gelecek".into()
-                } else {
-                    "This is a playlist or channel; lists come in the next version".into()
-                }
-            }
-            other => error_text(other, self.turkish),
-        }
-    }
-
     pub(super) fn show_video(&self, a: &AddState<'_>, info: VideoInfo, decimal: char) {
         let pref = self.service.video_preference(false);
-        let list = choices(&info, &pref, self.turkish, decimal);
+        let list = choices(&info, &pref, &texts());
         a.set_video_title(info.title.as_str().into());
         a.set_video_channel(info.channel.clone().unwrap_or_default().into());
         a.set_video_site(info.extractor.as_str().into());
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         let secs = info.duration.map_or(0, |d| d.round() as u64);
-        a.set_video_duration(
-            if secs > 0 {
-                format::duration(secs, self.duration_units())
-            } else {
-                String::new()
-            }
-            .into(),
-        );
+        a.set_video_duration(if secs > 0 { duration(secs) } else { String::new() }.into());
         a.set_video_live(info.live == saganak_ytdlp::LiveStatus::Live);
         a.set_video_chapters(i32::try_from(info.chapters.len()).unwrap_or(0));
         a.set_can_mux(pref.can_mux);
         a.set_video_qualities(super::strings(list.iter().map(|c| c.label.clone())));
         a.set_video_quality(0);
         let settings = self.settings();
-        let automatic = if self.turkish { "otomatik" } else { "automatic" };
+        let automatic = texts().get("video_automatic", &[]);
         let mut subs: Vec<&saganak_ytdlp::SubtitleTrack> = info.subtitles.iter().collect();
         subs.sort_by_key(|t| t.automatic);
         let options: Vec<Subtitle> = subs
@@ -187,7 +171,6 @@ impl AddView {
         a.set_helper_busy(true);
         a.set_helper_progress(SharedString::new());
         let service = self.service.clone();
-        let turkish = self.turkish;
         self.rt.spawn(async move {
             let result = service
                 .install_own_ytdlp(move |done, total| {
@@ -213,8 +196,7 @@ impl AddView {
                         app.adding().options_edited(decimal);
                     }
                     Err(e) => {
-                        let prefix = if turkish { "Kurulamadı" } else { "Could not install" };
-                        a.set_helper_progress(format!("{prefix}: {e}").into());
+                        a.set_helper_progress(texts().get("video_install_failed", &[&e]).into());
                     }
                 }
             });

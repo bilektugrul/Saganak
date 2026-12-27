@@ -380,3 +380,62 @@ notify_seeding_done = Done sharing: { $a1 }
 notify_torrent_no_space = Disk almost full, torrent paused: { $a1 }
 notify_torrent_disk_gone = Its drive is gone, torrent paused: { $a1 }
 notify_torrent_missing = Its files are missing, sharing stopped: { $a1 }
+
+unit_minute_short = m
+add_queue_custom = Custom
+add_clip_length = The part is { $a1 } long
+add_clip_wrong = Type the start and end like 1:30 or 1:02:03; the end must come after the start.
+add_page_links = { $a1 ->
+    [one] { $a1 } link found on the page
+   *[other] { $a1 } links found on the page
+}
+add_page_no_video = No videos found in the page; the extension finds them once they play.
+zip_none = Nothing is picked; the whole archive is downloaded.
+zip_all = All { $a1 } files are picked; the whole archive is downloaded.
+zip_some = { $a1 } of { $a2 } files picked ({ $a3 }); they're unpacked into a folder named after the archive.
+list_best = Best
+list_videos = { $a1 ->
+    [one] { $a1 } video
+   *[other] { $a1 } videos
+}
+list_matches = { $a1 } matches
+list_chosen = { $a1 } chosen
+list_chosen_pages = { $a1 } chosen (on { $a2 } pages)
+list_all = All
+list_all_matches = All { $a1 } matches
+list_all_loaded = All loaded ({ $a1 })
+list_reading = Reading: { $a1 }
+list_first = The first { $a1 } videos of the list are shown.
+list_range_empty = Type numbers or ranges, such as 1-20, 45
+list_range_invalid = “{ $a1 }” isn't a number or a range
+list_confirm_reading = The list is still being read. Add the { $a1 } videos picked so far?
+list_confirm_many = This adds { $a1 } separate downloads. Go on?
+video_recommended = Recommended
+video_compatible = Most compatible
+video_sound_only = Sound only
+video_automatic = automatic
+video_install_failed = Could not install: { $a1 }
+video_list_later = This is a playlist or channel; lists come in the next version
+video_is_list = This is a playlist; open it in Sağanak
+video_error_unsupported = yt-dlp doesn't know this site
+video_error_login = the site wants you signed in
+video_error_private = the video is private
+video_error_unavailable = the video is not available
+video_error_country = the video is not available in your country
+video_error_age = the video is age-restricted
+video_error_busy = the site is refusing too many requests
+video_error_drm = the video is copy-protected
+video_error_not_started = the live stream hasn't started yet
+video_error_outdated = yt-dlp could not read the page; an update may fix it
+video_error_network = network error: { $a1 }
+video_error_timeout = yt-dlp didn't answer in time
+video_error_stopped = the system stopped yt-dlp
+video_error_program = yt-dlp is missing or won't start: { $a1 }
+helper_unsupported = This build can't run yt-dlp on this device
+helper_no_space = Not enough free space; about 60 MB is needed
+helper_busy = yt-dlp is being updated; try again in a moment
+helper_wont_start = yt-dlp was downloaded but doesn't start: { $a1 }
+helper_interrupted = yt-dlp couldn't be prepared in time; try again
+helper_signature = The download doesn't match its signature, so it was thrown away
+helper_refused = GitHub is refusing requests for now; try again later
+helper_network = Couldn't download yt-dlp: { $a1 }

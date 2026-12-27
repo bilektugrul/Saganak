@@ -2,6 +2,7 @@
 //! "download from a page" parts (the page's media links and the stream's qualities).
 
 use saganak_domain::output::{ChapterMode, Clip, Container, OutputSpec, format_time, parse_time};
+use saganak_i18n::texts;
 use saganak_stream::Stream;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -140,18 +141,10 @@ impl AddView {
         }
         if let Some(c) = self.clip(a) {
             a.set_clip_error(false);
-            a.set_clip_note(if self.turkish {
-                format!("Bölümün uzunluğu: {}", format_time(c.length_ms())).into()
-            } else {
-                format!("The part is {} long", format_time(c.length_ms())).into()
-            });
+            a.set_clip_note(texts().get("add_clip_length", &[&format_time(c.length_ms())]).into());
         } else {
             a.set_clip_error(true);
-            a.set_clip_note(if self.turkish {
-                "Başlangıç ve bitişi 1:30 ya da 1:02:03 gibi yazın; bitiş başlangıçtan sonra olmalı.".into()
-            } else {
-                "Type the start and end like 1:30 or 1:02:03; the end must come after the start.".into()
-            });
+            a.set_clip_note(texts().get("add_clip_wrong", &[]).into());
         }
     }
 
@@ -272,14 +265,7 @@ impl AddView {
         a.set_searching(false);
         match found {
             Ok(links) if !links.is_empty() => {
-                a.set_search_note(
-                    if self.turkish {
-                        format!("Sayfada {} bağlantı bulundu", links.len())
-                    } else {
-                        format!("{} links found on the page", links.len())
-                    }
-                    .into(),
-                );
+                a.set_search_note(texts().get("add_page_links", &[&links.len()]).into());
                 a.set_page_links(strings(links.clone()));
                 a.set_page_link(0);
                 let first = links[0].clone();
@@ -289,14 +275,7 @@ impl AddView {
                     self.text_edited(decimal);
                 }
             }
-            Ok(_) => a.set_search_note(
-                if self.turkish {
-                    "Sayfada video bulunamadı; videolar oynatılınca eklenti onları bulur."
-                } else {
-                    "No videos found in the page; the extension finds them once they play."
-                }
-                .into(),
-            ),
+            Ok(_) => a.set_search_note(texts().get("add_page_no_video", &[]).into()),
             Err(e) => a.set_search_note(saganak_service::mask(&e.to_string()).into()),
         }
     }

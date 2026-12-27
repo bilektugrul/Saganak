@@ -160,13 +160,13 @@ fn run(
     });
     let _network_watch = os::network::watch(network);
     let lang = language(&settings);
+    saganak_i18n::set_language(&lang);
     let service = DownloadService::start(ServiceConfig {
         db: Arc::clone(&db),
         storage: Arc::new(PathStorage::new(download_dir).with_remover(os::trash::delete)),
         notifier: Arc::new(notifier::TrayNotifier::new(Arc::clone(&db))),
         platform: Arc::new(platform::DesktopPlatform::new(data.to_path_buf())),
         network: network_rx,
-        language: lang.clone(),
     })?;
 
     if std::env::var_os("SLINT_BACKEND").is_none() {
@@ -179,7 +179,7 @@ fn run(
     // Slint knows its languages only once a component exists.
     let _ = slint::select_bundled_translation(&lang);
     let default_dir = platform::default_download_dir(settings.hide_default_folder);
-    let presenter = app::Presenter::install(&window, service.clone(), rt.handle().clone(), &lang, default_dir);
+    let presenter = app::Presenter::install(&window, service.clone(), rt.handle().clone(), default_dir);
     let placement = window_state::Placement::install(window.window(), Arc::clone(&db));
     hide_on_close(&window, placement.clone());
     window_state::install_layout(&window, Arc::clone(&db));
@@ -189,9 +189,8 @@ fn run(
     });
     let pipe_service = service.clone();
     let pipe_rt = rt.handle().clone();
-    let turkish = lang.starts_with("tr");
     rt.spawn(saganak_ipc::pipe::serve(server, pipe, move |message| {
-        incoming::answer(&pipe_service, &pipe_rt, message, turkish)
+        incoming::answer(&pipe_service, &pipe_rt, message)
     }));
     if !background {
         presenter.show_window();

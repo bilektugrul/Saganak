@@ -138,7 +138,7 @@ fn hint_text(t: &saganak_i18n::Texts, hint: &LookupHint) -> String {
 
 impl AddView {
     fn texts(&self) -> std::sync::Arc<saganak_i18n::Texts> {
-        saganak_i18n::Texts::new(&crate::language(&self.settings()))
+        saganak_i18n::texts()
     }
 
     fn base_dir(&self) -> String {

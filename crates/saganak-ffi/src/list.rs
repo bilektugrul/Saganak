@@ -81,7 +81,6 @@ pub struct FfiListPicker {
     url: String,
     cookies: Option<String>,
     service: DownloadService,
-    turkish: bool,
     handle: tokio::runtime::Handle,
     state: Mutex<State>,
     notify: Notify,
@@ -122,9 +121,9 @@ impl FfiListPicker {
     }
 
     fn apply(&self, update: ListUpdate) {
-        let turkish = self.turkish;
+        let t = saganak_i18n::texts();
         let video = match &update {
-            ListUpdate::Video(info) => Some(video_page(info, &self.service, turkish)),
+            ListUpdate::Video(info) => Some(video_page(info, &self.service)),
             _ => None,
         };
         self.change(|s| match update {
@@ -142,15 +141,15 @@ impl FfiListPicker {
                 s.picker.more = more;
                 s.reading = false;
                 if s.picker.is_empty() {
-                    s.failed = Some(error_text(&saganak_ytdlp::ExtractError::Unavailable, turkish));
+                    s.failed = Some(error_text(&saganak_ytdlp::ExtractError::Unavailable, &t));
                 }
             }
             ListUpdate::Failed(e) => {
                 s.reading = false;
                 if s.picker.is_empty() {
-                    s.failed = Some(error_text(&e, turkish));
+                    s.failed = Some(error_text(&e, &t));
                 } else {
-                    s.error = Some(error_text(&e, turkish));
+                    s.error = Some(error_text(&e, &t));
                 }
             }
             ListUpdate::Video(_) => {
@@ -264,15 +263,13 @@ impl FfiListPicker {
 
     /// Picks the entries `text` names ("1-20, 45, 60-"); the error to show when it can't be read.
     pub fn select_range(&self, text: String) -> Option<String> {
-        let turkish = self.turkish;
+        let t = saganak_i18n::texts();
         let mut error = None;
         self.change(|s| {
             error = match s.picker.select_range(&text) {
                 Ok(_) => None,
-                Err(RangeError::Empty) if turkish => Some("Numara ya da aralık yazın, örneğin 1-20, 45".to_owned()),
-                Err(RangeError::Empty) => Some("Type numbers or ranges, such as 1-20, 45".to_owned()),
-                Err(RangeError::Invalid(part)) if turkish => Some(format!("“{part}” bir numara ya da aralık değil")),
-                Err(RangeError::Invalid(part)) => Some(format!("“{part}” isn't a number or a range")),
+                Err(RangeError::Empty) => Some(t.get("list_range_empty", &[])),
+                Err(RangeError::Invalid(part)) => Some(t.get("list_range_invalid", &[&part])),
             };
         });
         error
@@ -337,7 +334,6 @@ impl Core {
             url,
             cookies: cookies.filter(|c| !c.trim().is_empty()),
             service: self.service.clone(),
-            turkish: self.turkish,
             handle: self.rt.handle().clone(),
             state: Mutex::new(State::default()),
             notify: Notify::new(),

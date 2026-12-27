@@ -493,7 +493,6 @@ mod tests {
             notifier: Arc::new(crate::NoNotifier),
             platform: Arc::new(Scripts(dir.to_owned())),
             network,
-            language: "en".into(),
         })
         .unwrap()
     }

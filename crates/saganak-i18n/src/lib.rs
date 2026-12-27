@@ -8,4 +8,4 @@ mod source;
 mod texts;
 
 pub use languages::Language;
-pub use texts::Texts;
+pub use texts::{Texts, set_language, texts};

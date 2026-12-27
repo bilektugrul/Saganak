@@ -7,7 +7,7 @@ use std::time::Duration;
 use saganak_domain::agents;
 use saganak_domain::checksum::ChecksumType;
 use saganak_domain::download::{DownloadId, StorageKind};
-use saganak_domain::format::{self, DurationUnits};
+use saganak_domain::format;
 use saganak_domain::network::NetType;
 use saganak_domain::output::Container;
 use saganak_domain::output::OutputSpec;
@@ -165,7 +165,6 @@ pub struct AddView {
     service: DownloadService,
     rt: tokio::runtime::Handle,
     default_dir: PathBuf,
-    turkish: bool,
     state: RefCell<State>,
     /// Each check gets a number; a result for an older one is dropped.
     generation: Cell<u64>,
@@ -196,19 +195,12 @@ fn picks(items: impl Iterator<Item = (String, bool)>) -> ModelRc<Pick> {
 }
 
 impl AddView {
-    pub fn new(
-        window: &AppWindow,
-        service: DownloadService,
-        rt: tokio::runtime::Handle,
-        default_dir: PathBuf,
-        language: &str,
-    ) -> Self {
+    pub fn new(window: &AppWindow, service: DownloadService, rt: tokio::runtime::Handle, default_dir: PathBuf) -> Self {
         Self {
             window: window.as_weak(),
             service,
             rt,
             default_dir,
-            turkish: language == "tr",
             state: RefCell::default(),
             generation: Cell::new(0),
             debounce: slint::Timer::default(),
@@ -329,15 +321,11 @@ impl AddView {
     }
 
     pub fn main_queue_label(&self) -> SharedString {
-        if self.turkish {
-            "Ana kuyruk".into()
-        } else {
-            "Main queue".into()
-        }
+        saganak_i18n::texts().get("queue_main", &[]).into()
     }
 
     fn custom_label(&self) -> SharedString {
-        if self.turkish { "Özel".into() } else { "Custom".into() }
+        saganak_i18n::texts().get("add_queue_custom", &[]).into()
     }
 
     fn show_location(&self, w: &AppWindow) {
@@ -590,7 +578,7 @@ impl AddView {
             Found::VideoFailed(e) => {
                 a.set_probe_error_kind(0);
                 a.set_probe_code(0);
-                a.set_probe_error(self.video_error(&e).into());
+                a.set_probe_error(video::video_error(&e).into());
                 a.set_challenge(false);
                 a.set_probe_state(2);
             }
@@ -650,21 +638,6 @@ impl AddView {
         }
         let video = &stream.video;
         let seconds = video.media.duration();
-        let units = if self.turkish {
-            DurationUnits {
-                day: "g",
-                hour: "sa",
-                minute: "dk",
-                second: "sn",
-            }
-        } else {
-            DurationUnits {
-                day: "d",
-                hour: "h",
-                minute: "m",
-                second: "s",
-            }
-        };
         a.set_dash(stream.dash);
         a.set_stream_live(stream.is_live());
         let audio = self.state.borrow().audio.clone();
@@ -684,14 +657,7 @@ impl AddView {
         );
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         let secs = seconds as u64;
-        a.set_stream_duration(
-            if secs > 0 {
-                format::duration(secs, units)
-            } else {
-                String::new()
-            }
-            .into(),
-        );
+        a.set_stream_duration(if secs > 0 { video::duration(secs) } else { String::new() }.into());
         a.set_stream_segments(i32::try_from(video.media.segments.len()).unwrap_or(i32::MAX));
         a.set_stream_format(stream.extension().to_uppercase().into());
         a.set_audio_count(i32::try_from(stream.audio.len()).unwrap_or(0));

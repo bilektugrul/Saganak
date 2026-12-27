@@ -142,7 +142,6 @@ pub struct Core {
     service: DownloadService,
     network: watch::Sender<NetworkState>,
     tasks: Mutex<Vec<tokio::task::JoinHandle<()>>>,
-    turkish: bool,
     visible: Arc<Visible>,
 }
 
@@ -193,6 +192,7 @@ impl Core {
             naming: Mutex::new(()),
         };
         let visible = Arc::new(Visible(std::sync::atomic::AtomicBool::new(true)));
+        saganak_i18n::set_language(&config.language);
         let service = DownloadService::start(ServiceConfig {
             db: Arc::clone(&db),
             storage: Arc::new(storage),
@@ -211,7 +211,6 @@ impl Core {
                 visible: Arc::clone(&visible),
             }),
             network: network_rx,
-            language: config.language.clone(),
         })
         .map_err(failed)?;
         #[allow(unused_mut)]
@@ -224,7 +223,6 @@ impl Core {
             service,
             network,
             tasks: Mutex::new(tasks),
-            turkish: config.language.starts_with("tr"),
             visible,
         }))
     }
