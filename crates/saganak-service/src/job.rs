@@ -320,7 +320,8 @@ impl Inner {
         let size = p
             .content_length
             .map_or_else(|| self.log.text("size_unknown", &[]), |l| self.log.bytes(l));
-        let multi = if p.supports_segmentation() {
+        let split = DownloadSpec::new(p.final_url.as_str(), p.content_length, p.resume_support).can_segment();
+        let multi = if split || p.supports_segmentation() {
             "log_multi"
         } else if p.resume_support != ResumeSupport::Supported {
             "log_single_range"
