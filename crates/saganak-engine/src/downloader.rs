@@ -2269,6 +2269,9 @@ impl Shared {
                 return Ok(true);
             }
             if !self.network_ok() {
+                if self.spec.resume_support == ResumeSupport::Supported {
+                    return Ok(true);
+                }
                 // Letting go would start the file over, so the reply is kept and just not read.
                 self.wait_for_network().await;
             }
