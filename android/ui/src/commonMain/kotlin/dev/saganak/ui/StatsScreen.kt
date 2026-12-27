@@ -70,10 +70,10 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.SelectableDates
-import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberDateRangePickerState
 import java.time.LocalDate
 import java.time.ZoneOffset
 
@@ -101,13 +101,16 @@ fun StatsScreen(vm: MainViewModel, onBack: () -> Unit) {
 @Composable
 private fun StatsSection(vm: MainViewModel) {
     var period by rememberSaveable { mutableStateOf(StatsPeriod.WEEK) }
-    var pickedEpochDay by rememberSaveable { mutableStateOf<Long?>(null) }
-    val day = pickedEpochDay?.let { LocalDate.ofEpochDay(it) }
-    var pickDay by remember { mutableStateOf(false) }
+    var fromDay by rememberSaveable { mutableStateOf<Long?>(null) }
+    var toDay by rememberSaveable { mutableStateOf<Long?>(null) }
+    val from = fromDay?.let { LocalDate.ofEpochDay(it) }
+    val to = toDay?.let { LocalDate.ofEpochDay(it) }
+    var pickDates by remember { mutableStateOf(false) }
     val version by vm.statsVersion.collectAsStateWithLifecycle()
     var report by remember { mutableStateOf<StatsReport?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
-    LaunchedEffect(period, day, version) { report = vm.stats(period, day, day) }
+    LaunchedEffect(period, from, to, version) { report = vm.stats(period, from, to) }
+    val picked = if (period == StatsPeriod.DAYS && from != null && to != null) spanLabel(from, to) else null
 
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         StatsPeriod.entries.filter { it != StatsPeriod.DAYS }.forEach { p ->
@@ -115,38 +118,22 @@ private fun StatsSection(vm: MainViewModel) {
         }
         FilterChip(
             selected = period == StatsPeriod.DAYS,
-            onClick = { pickDay = true },
-            label = { Text(if (period == StatsPeriod.DAYS && day != null) dayLabel(day) else stringResource(Res.string.period_pick_day), maxLines = 1) },
+            onClick = { pickDates = true },
+            label = { Text(picked ?: stringResource(Res.string.period_pick_dates), maxLines = 1) },
             leadingIcon = { Icon(Icons.Outlined.CalendarMonth, null, Modifier.size(18.dp)) },
         )
     }
-    if (pickDay) {
-        val zoneNow = LocalDate.now()
-        val state = rememberDatePickerState(
-            initialSelectedDateMillis = (day ?: zoneNow).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
-            selectableDates = object : SelectableDates {
-                override fun isSelectableDate(utcTimeMillis: Long) =
-                    !Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).toLocalDate().isAfter(zoneNow)
-                override fun isSelectableYear(year: Int) = year <= zoneNow.year
-            },
-        )
-        DatePickerDialog(
-            onDismissRequest = { pickDay = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    state.selectedDateMillis?.let {
-                        pickedEpochDay = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()
-                        period = StatsPeriod.DAYS
-                    }
-                    pickDay = false
-                }) { Text(stringResource(Res.string.action_ok)) }
-            },
-            dismissButton = { TextButton(onClick = { pickDay = false }) { Text(stringResource(Res.string.action_cancel)) } },
-        ) { DatePicker(state) }
+    if (pickDates) {
+        DatesDialog(from, to, onDismiss = { pickDates = false }) { first, last ->
+            fromDay = first.toEpochDay()
+            toDay = last.toEpochDay()
+            period = StatsPeriod.DAYS
+            pickDates = false
+        }
     }
 
     val r = report
-    if (r == null || r.period != period || (period == StatsPeriod.DAYS && r.from != day)) {
+    if (r == null || r.period != period || r.from != from || r.to != to) {
         Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
     }
@@ -154,7 +141,7 @@ private fun StatsSection(vm: MainViewModel) {
     // Title count
     Column {
         Text(Format.bytes(r.bytes), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
-        Text(stringResource(Res.string.stats_downloaded_in, if (period == StatsPeriod.DAYS && day != null) dayLabel(day) else periodLabel(period).lowercase()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(Res.string.stats_downloaded_in, picked ?: periodLabel(period).lowercase()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -246,8 +233,51 @@ private fun StatsSection(vm: MainViewModel) {
     }
 }
 
+/** Picks a day, or the first and last day of a range; days still to come can't be picked. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DatesDialog(from: LocalDate?, to: LocalDate?, onDismiss: () -> Unit, onPicked: (LocalDate, LocalDate) -> Unit) {
+    val today = LocalDate.now()
+    val state = rememberDateRangePickerState(
+        initialSelectedStartDateMillis = from?.toUtcMillis(),
+        initialSelectedEndDateMillis = to?.toUtcMillis(),
+        initialDisplayedMonthMillis = (to ?: today).toUtcMillis(),
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = !utcDate(utcTimeMillis).isAfter(today)
+            override fun isSelectableYear(year: Int) = year <= today.year
+        },
+    )
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                enabled = state.selectedStartDateMillis != null,
+                onClick = {
+                    state.selectedStartDateMillis?.let { start ->
+                        onPicked(utcDate(start), utcDate(state.selectedEndDateMillis ?: start))
+                    }
+                },
+            ) { Text(stringResource(Res.string.action_ok)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
+    ) {
+        DateRangePicker(
+            state,
+            Modifier.weight(1f),
+            title = { Text(stringResource(Res.string.period_pick_dates), Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp)) },
+        )
+    }
+}
+
+private fun LocalDate.toUtcMillis() = atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+
+private fun utcDate(millis: Long): LocalDate = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+
 @Composable
 private fun dayLabel(day: LocalDate): String = day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale()))
+
+@Composable
+private fun spanLabel(from: LocalDate, to: LocalDate): String = if (from == to) dayLabel(from) else "${dayLabel(from)} – ${dayLabel(to)}"
 
 @Composable
 private fun locale(): Locale = Locale.forLanguageTag(androidx.compose.ui.text.intl.Locale.current.toLanguageTag())
@@ -257,7 +287,7 @@ private fun periodLabel(p: StatsPeriod) = stringResource(
     when (p) {
         StatsPeriod.TODAY -> Res.string.period_today
         StatsPeriod.YESTERDAY -> Res.string.period_yesterday
-        StatsPeriod.DAYS -> Res.string.period_pick_day
+        StatsPeriod.DAYS -> Res.string.period_pick_dates
         StatsPeriod.WEEK -> Res.string.period_week
         StatsPeriod.MONTH -> Res.string.period_month
         StatsPeriod.YEAR -> Res.string.period_year
@@ -345,7 +375,11 @@ private fun BytesBarChart(buckets: List<StatsBucket>, unit: ChronoUnit, period: 
     val shortFmt = DateTimeFormatter.ofPattern(
         when (unit) {
             ChronoUnit.HOURS -> "HH"
-            ChronoUnit.DAYS -> if (period == StatsPeriod.WEEK) "EEE" else "d"
+            ChronoUnit.DAYS -> when (period) {
+                StatsPeriod.WEEK -> "EEE"
+                StatsPeriod.DAYS -> "d MMM"
+                else -> "d"
+            }
             ChronoUnit.MONTHS -> "MMM"
             else -> "yyyy"
         },
@@ -362,7 +396,7 @@ private fun BytesBarChart(buckets: List<StatsBucket>, unit: ChronoUnit, period: 
     )
     fun fmt(f: DateTimeFormatter, ms: Long) = f.format(Instant.ofEpochMilli(ms).atZone(zone))
 
-    var selected by remember(buckets.size, period) { mutableIntStateOf(-1) }
+    var selected by remember(buckets.firstOrNull()?.start, buckets.size) { mutableIntStateOf(-1) }
     val max = buckets.maxOfOrNull { it.bytes }?.coerceAtLeast(1) ?: 1
     val colors = MaterialTheme.colorScheme
 

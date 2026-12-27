@@ -243,7 +243,7 @@
     <string name="settings_stats">Statistics</string>
     <string name="period_today">Today</string>
     <string name="period_yesterday">Yesterday</string>
-    <string name="period_pick_day">Pick a day</string>
+    <string name="period_pick_dates">Pick dates</string>
     <string name="period_week">7 days</string>
     <string name="period_month">30 days</string>
     <string name="period_year">12 months</string>

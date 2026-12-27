@@ -253,7 +253,7 @@
     <string name="settings_stats">İstatistikler</string>
     <string name="period_today">Bugün</string>
     <string name="period_yesterday">Dün</string>
-    <string name="period_pick_day">Gün seç</string>
+    <string name="period_pick_dates">Tarih seç</string>
     <string name="period_week">7 gün</string>
     <string name="period_month">30 gün</string>
     <string name="period_year">12 ay</string>
