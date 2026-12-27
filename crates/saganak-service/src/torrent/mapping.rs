@@ -115,7 +115,7 @@ pub(super) fn watch_mapping(inner: Weak<Inner>) {
                 service.reconfigure_torrents(false);
             }
             let wanted = service.mapping_wanted(router);
-            if wanted != last || (wanted.is_some() && Instant::now() >= again) {
+            if wanted != last || wanted.is_none() || Instant::now() >= again {
                 if wanted != last {
                     service.close_port().await;
                 }
@@ -151,7 +151,9 @@ impl Inner {
     async fn open_port(&self, wanted: Option<Wanted>, router: Router) -> Duration {
         let settings = self.settings();
         let Some(wanted) = wanted else {
-            let asked = (settings.torrent_natpmp || settings.torrent_upnp) && !settings.torrent_anonymous;
+            let asked = (settings.torrent_natpmp || settings.torrent_upnp)
+                && !settings.torrent_anonymous
+                && self.torrent_device().is_none();
             let held_back = asked && router.public && !settings.torrent_map_public_networks;
             self.set_mapping(if held_back {
                 PortMapping::PublicNetwork

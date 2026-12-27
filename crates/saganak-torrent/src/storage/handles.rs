@@ -122,7 +122,6 @@ mod tests {
         assert_eq!(budget.len(), 40);
         budget.set_capacity(1);
         assert_eq!(budget.len(), 16, "fewer would make every read open a file");
-        assert_eq!(budget.len(), 2);
         budget.close(&[1; 20]);
         assert!(budget.is_empty());
     }
