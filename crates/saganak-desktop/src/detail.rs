@@ -513,20 +513,10 @@ fn clock(seconds: u64) -> String {
     }
 }
 
-#[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
-pub fn build(d: &Download, live: Option<&LiveStats>, f: &Formats<'_>, now: Instant) -> Detail {
-    let downloaded = live.map_or(d.downloaded_bytes, |l| l.downloaded);
-    let total = live
-        .and_then(|l| l.total)
-        .filter(|t| *t > 0)
-        .or(d.total_bytes)
-        .unwrap_or(0);
-    let states: Vec<SegmentState> = live.map_or_else(
-        || d.progress_state.as_deref().map_or_else(Vec::new, segments::decode_all),
-        |l| l.segments.clone(),
-    );
+/// The parts of the file already here, as shares of the whole; the last value tells whether more is coming there.
+fn bars(d: &Download, states: &[SegmentState], downloaded: u64, total: u64) -> Vec<(f32, f32, bool)> {
     let done = d.status == Status::Completed;
-    let segments = if total > 0 && !states.is_empty() {
+    if total > 0 && !states.is_empty() {
         states
             .iter()
             .map(|s| {
@@ -543,7 +533,21 @@ pub fn build(d: &Download, live: Option<&LiveStats>, f: &Formats<'_>, now: Insta
         vec![(0.0, fraction(downloaded.min(total), total), false)]
     } else {
         Vec::new()
-    };
+    }
+}
+
+#[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+pub fn build(d: &Download, live: Option<&LiveStats>, f: &Formats<'_>, now: Instant) -> Detail {
+    let downloaded = live.map_or(d.downloaded_bytes, |l| l.downloaded);
+    let total = live
+        .and_then(|l| l.total)
+        .filter(|t| *t > 0)
+        .or(d.total_bytes)
+        .unwrap_or(0);
+    let states: Vec<SegmentState> = live.map_or_else(
+        || d.progress_state.as_deref().map_or_else(Vec::new, segments::decode_all),
+        |l| l.segments.clone(),
+    );
     let peak = live.and_then(|l| l.history.iter().copied().max()).unwrap_or(0).max(1);
     let reply = d.failure.as_ref().and_then(|e| e.message.clone()).unwrap_or_default();
     let checksum = d.checksum.as_ref();
@@ -562,7 +566,7 @@ pub fn build(d: &Download, live: Option<&LiveStats>, f: &Formats<'_>, now: Insta
         } else {
             String::new()
         },
-        segments,
+        segments: bars(d, &states, downloaded, total),
         running: live.is_some(),
         recording: live.is_some_and(|l| l.recording_ms.is_some()),
         speed: live.map_or_else(String::new, |l| format::speed(l.speed, f.bits, f.decimal)),
