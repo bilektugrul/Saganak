@@ -58,6 +58,8 @@ pub struct Peer {
     pub user_agent: Option<String>,
 }
 
+pub type Answer = dyn Fn(Message, &Peer) -> Reply + Send + Sync;
+
 pub struct Receiver {
     pub code: String,
     pub name: String,
@@ -65,7 +67,7 @@ pub struct Receiver {
     /// Whether the remote control page, the list and commands are served.
     pub control: bool,
     /// Answers an `add`, `list` or `control` message.
-    pub on_message: Box<dyn Fn(Message, &Peer) -> Reply + Send + Sync>,
+    pub on_message: Box<Answer>,
 }
 
 #[derive(Clone, Copy, Default)]
