@@ -168,6 +168,8 @@ pub(crate) struct Known {
     pub(crate) peer_marks: PeerMarks,
     buckets: Option<Arc<[u8]>>,
     sizes: Arc<[u64]>,
+    /// The wanted files asked for now; `None` for all.
+    pub(crate) open: Option<BTreeSet<u32>>,
 }
 
 pub(crate) fn id(key: HashKey) -> TorrentIdOrHash {
@@ -271,6 +273,9 @@ impl Actor {
             Command::SetFiles { key, wanted, reply } => {
                 let _ = reply.send(self.set_files(key, wanted).await);
             }
+            Command::SetOpen { key, open, reply } => {
+                let _ = reply.send(self.set_open(key, open).await);
+            }
             Command::Lookup {
                 request,
                 magnet,
@@ -335,13 +340,18 @@ impl Actor {
             self.release(spec.key).await?;
         }
         self.registry.register(spec.key, spec.placement);
-        let handle = match self.join_session(&terms, &spec.wanted, spec.paused).await {
+        let asked = spec.open.as_ref().unwrap_or(&spec.wanted);
+        let was_here = self.torrents.get(&spec.key).is_some_and(|k| k.open != spec.open);
+        let handle = match self.join_session(&terms, asked, spec.paused).await {
             Ok(handle) => handle,
             Err(e) => {
                 self.registry.unregister(&spec.key);
                 return Err(e);
             }
         };
+        if was_here && let Some(session) = &self.session {
+            ask_for(session, &handle, asked).await?;
+        }
         let sizes: Arc<[u64]> = handle
             .with_metadata(|m| m.file_infos.iter().map(|f| f.len).collect::<Vec<_>>())
             .unwrap_or_default()
@@ -363,6 +373,7 @@ impl Actor {
                 peer_marks: PeerMarks::default(),
                 buckets: None,
                 sizes,
+                open: spec.open,
             },
         );
         Ok(())
@@ -523,8 +534,25 @@ impl Actor {
             }
             current.clone_from(&wanted);
         }
-        let only: std::collections::HashSet<usize> = wanted.iter().map(|&i| i as usize).collect();
-        session.update_only_files(&handle, &only).await?;
+        let open = self.torrents.get(&key).and_then(|k| k.open.as_ref());
+        let open: Option<BTreeSet<u32>> = open.map(|o| o & &wanted).filter(|o| !o.is_empty());
+        ask_for(session, &handle, open.as_ref().unwrap_or(&wanted)).await?;
+        if let Some(known) = self.torrents.get_mut(&key) {
+            known.open = open;
+        }
+        Ok(())
+    }
+
+    /// Only what librqbit asks peers for changes; files stay where they are.
+    async fn set_open(&mut self, key: HashKey, open: Option<BTreeSet<u32>>) -> Result<(), TorrentError> {
+        let (session, handle) = self.handle_of(key)?;
+        let wanted = self.registry.placement(&key).ok_or(TorrentError::NotLoaded)?;
+        let wanted = wanted.wanted.read().unwrap_or_else(PoisonError::into_inner).clone();
+        let open = open.map(|o| &o & &wanted).filter(|o| !o.is_empty() && *o != wanted);
+        ask_for(session, &handle, open.as_ref().unwrap_or(&wanted)).await?;
+        if let Some(known) = self.torrents.get_mut(&key) {
+            known.open = open;
+        }
         Ok(())
     }
 
@@ -557,6 +585,13 @@ impl Actor {
                 continue;
             }
             let mut snap = take_snapshot(&handle, known.total);
+            if known.open.is_some()
+                && snap.state != EngineTorrentState::Initializing
+                && let Some(p) = self.registry.placement(key)
+            {
+                let wanted = p.wanted.read().unwrap_or_else(PoisonError::into_inner);
+                count_all(&mut snap, &wanted, &handle.stats().file_progress, &known.sizes);
+            }
             if let Some(until) = known.settling {
                 if snap.state == EngineTorrentState::Initializing
                     && Instant::now() < until
@@ -763,6 +798,25 @@ impl Actor {
 const TICK: Duration = Duration::from_millis(500);
 const NETWORK_TICKS: u64 = 10;
 
+async fn ask_for(
+    session: &Arc<Session>,
+    handle: &Arc<ManagedTorrent>,
+    files: &BTreeSet<u32>,
+) -> Result<(), TorrentError> {
+    let only: std::collections::HashSet<usize> = files.iter().map(|&i| i as usize).collect();
+    session.update_only_files(handle, &only).await?;
+    Ok(())
+}
+
+/// librqbit counts only the files it was told to ask for; the app wants to know about all that are wanted.
+fn count_all(snap: &mut TorrentSnapshot, wanted: &BTreeSet<u32>, progress: &[u64], sizes: &[u64]) {
+    let sum = |of: &[u64]| wanted.iter().filter_map(|i| of.get(*i as usize)).sum();
+    snap.have = sum(progress);
+    snap.selected = sum(sizes);
+    snap.open_done = snap.finished;
+    snap.finished = false;
+}
+
 fn take_snapshot(handle: &Arc<ManagedTorrent>, total: u64) -> TorrentSnapshot {
     let (state, checked) = handle.with_state(|s| match s {
         ManagedTorrentState::Initializing(i) => (EngineTorrentState::Initializing, i.get_checked_bytes()),
@@ -782,6 +836,7 @@ fn take_snapshot(handle: &Arc<ManagedTorrent>, total: u64) -> TorrentSnapshot {
         downloaded_session: 0,
         peers: PeerCounts::default(),
         finished: false,
+        open_done: false,
         checked,
         pieces_done: 0,
         buckets: None,

@@ -32,7 +32,10 @@ pub struct TorrentSnapshot {
     pub uploaded_session: u64,
     pub downloaded_session: u64,
     pub peers: PeerCounts,
+    /// All wanted files are here.
     pub finished: bool,
+    /// The files asked for now are here, though others are wanted too.
+    pub open_done: bool,
     pub checked: u64,
     pub pieces_done: u64,
     pub buckets: Option<Arc<[u8]>>,

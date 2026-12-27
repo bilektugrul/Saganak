@@ -11,6 +11,7 @@ pub mod names;
 mod path;
 pub mod queue;
 pub mod share;
+pub mod tiers;
 pub mod trackers;
 pub mod transition;
 pub mod upload_cap;

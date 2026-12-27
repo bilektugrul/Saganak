@@ -71,6 +71,7 @@ async fn trackers_are_reached_through_the_relay() {
             preallocate: false,
         },
         wanted,
+        open: None,
         paused: false,
         peers: Vec::new(),
         down_bps: None,

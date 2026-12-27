@@ -419,6 +419,7 @@ mod tests {
             downloaded_session: have,
             peers: PeerCounts::default(),
             finished: false,
+            open_done: false,
             checked: 0,
             pieces_done: 0,
             buckets: None,

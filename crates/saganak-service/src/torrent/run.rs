@@ -5,9 +5,10 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 
-use saganak_domain::download::{Download, Status};
+use saganak_domain::download::{Download, DownloadId, Status};
 use saganak_domain::files;
 use saganak_domain::log::{LogCategory, LogLevel};
+use saganak_domain::torrent::tiers::Tiers;
 use saganak_domain::torrent::{
     FilePriority, FileReceipt, RelPath, StopCondition, TorrentFiles, TorrentMeta, TorrentSpec, WaitReason, layout,
 };
@@ -215,6 +216,7 @@ impl Inner {
                 preallocate: settings.torrent_preallocate,
             },
             wanted: placing.wanted,
+            open: None,
             paused: false,
             peers: spec.peers.iter().filter_map(|p| p.parse().ok()).collect(),
             down_bps: limit(d.speed_limit),
@@ -288,6 +290,8 @@ impl Inner {
             });
         }
         let spec = self.with_extra_trackers(&d, &meta, spec);
+        let mut tiers = Tiers::new(&wanted, &files.priorities, now_ms());
+        let open = tiers.open(&wanted);
         let engine = self.torrent_engine().clone();
         let relayed = self.relayed_bytes(&d, key, &bytes, &meta, &spec).await;
         let files = Arc::new(Mutex::new(files));
@@ -308,7 +312,10 @@ impl Inner {
             wanted,
             files: Arc::clone(&files),
         };
-        let add = self.add_spec(&d, &spec, key, relayed, placing);
+        let add = AddSpec {
+            open,
+            ..self.add_spec(&d, &spec, key, relayed, placing)
+        };
         lock(&self.torrent.pause_after_check).remove(&key);
         self.torrent.bind(d.id, key, files, counters);
         let mut guard = TorrentRunGuard {
@@ -324,13 +331,17 @@ impl Inner {
             .call(|reply| Command::Add(Box::new(add), reply))
             .await
             .map_err(|e| DownloadError::Torrent(e.to_string()))?;
-        let mut finished = self.follow_torrent(run, &d, &engine, &progress).await?;
+        let mut finished = self
+            .follow_torrent(run, &d, &engine, &progress, (&meta, &mut tiers))
+            .await?;
         if self.settings().torrent_recheck_on_finish {
             engine
                 .call(|reply| Command::Recheck(key, reply))
                 .await
                 .map_err(|e| DownloadError::Torrent(e.to_string()))?;
-            finished = self.follow_torrent(run, &d, &engine, &progress).await?;
+            finished = self
+                .follow_torrent(run, &d, &engine, &progress, (&meta, &mut tiers))
+                .await?;
         }
         guard.armed = false;
         drop(guard);
@@ -344,6 +355,7 @@ impl Inner {
         d: &Download,
         engine: &EngineHandle,
         progress: &TorrentProgress,
+        (meta, tiers): (&TorrentMeta, &mut Tiers),
     ) -> Result<Download, DownloadError> {
         let mut rx = engine.snapshots();
         let mut shown = None;
@@ -364,6 +376,10 @@ impl Inner {
                 }
                 if snap.finished && snap.state == EngineTorrentState::Live {
                     return Ok(self.repo.get(d.id).unwrap_or_else(|| d.clone()));
+                }
+                if snap.state == EngineTorrentState::Live {
+                    self.follow_tiers(d.id, engine, &snap, progress.key, (meta, tiers))
+                        .await;
                 }
                 let status = status_for(&snap);
                 run.count_time(status == Some(Status::Downloading) && self.network.borrow().connected);
@@ -387,6 +403,26 @@ impl Inner {
             if rx.changed().await.is_err() {
                 return Err(DownloadError::Torrent("the torrent engine stopped".into()));
             }
+        }
+    }
+
+    /// Asks for the next files once those with a higher priority are here.
+    async fn follow_tiers(
+        &self,
+        id: DownloadId,
+        engine: &EngineHandle,
+        snap: &TorrentSnapshot,
+        key: HashKey,
+        (meta, tiers): (&TorrentMeta, &mut Tiers),
+    ) {
+        let Some(files) = self.torrent.files_of(id) else { return };
+        let priorities = lock(&files).priorities.clone();
+        let wanted = wanted_files(meta, &priorities);
+        let moved = tiers.follow(&wanted, &priorities, snap.have, snap.open_done, now_ms());
+        let open = tiers.open(&wanted);
+        // The engine may have missed the last change while the torrent came back into it.
+        if moved || (snap.open_done && open.is_none()) {
+            let _ = engine.call(|reply| Command::SetOpen { key, open, reply }).await;
         }
     }
 

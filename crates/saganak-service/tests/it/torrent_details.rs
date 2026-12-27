@@ -307,6 +307,34 @@ async fn deleting_takes_the_used_files_and_spares_the_skipped_ones() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn files_with_a_higher_priority_come_first() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let app = open(dir.path(), Some(&never_sharing()), true);
+    let files = [("a.bin", 2_000_000), ("b.bin", 1_000_000), ("c.bin", 2_000_000)];
+    let swarm = Swarm::with(&files, 1, slow(700_000)).await;
+    let mut add = item(TorrentSource::File(swarm.content.torrent.clone()), &app.out);
+    add.priorities = vec![NORMAL, NORMAL, FilePriority::Maximum];
+    let id = app.service.add_torrent(add).await.unwrap().id;
+    let place = |name: &str| app.out.join("content").join(name);
+    until("the first file is there", || place("c.bin").exists()).await;
+    assert!(!place("a.bin").exists() && !place("b.bin").exists());
+    let d = app.service.download(id).unwrap();
+    assert_eq!((d.status, d.total_bytes), (Status::Downloading, Some(5_000_000)));
+
+    app.service
+        .set_file_priorities(id, &[(1, FilePriority::High)])
+        .await
+        .unwrap();
+    until("the second file is there", || place("b.bin").exists()).await;
+    assert!(!place("a.bin").exists());
+    swarm.limit(None);
+    finished(&app, id).await;
+    assert_eq!(std::fs::read(place("a.bin")).unwrap(), swarm.content.bytes_of(0));
+    app.service.shutdown().await;
+    swarm.stop();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_paused_torrent_is_counted_once() {
     let dir = saganak_tempdir::tempdir().unwrap();
     let app = open(dir.path(), Some(&never_sharing()), true);

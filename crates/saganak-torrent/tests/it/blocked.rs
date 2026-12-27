@@ -49,6 +49,7 @@ async fn finishes_from_mapped_peer(block_local: bool) -> bool {
             preallocate: false,
         },
         wanted,
+        open: None,
         paused: false,
         peers: vec![mapped],
         down_bps: None,

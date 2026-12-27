@@ -31,6 +31,8 @@ pub struct AddSpec {
     pub bytes: Arc<Vec<u8>>,
     pub placement: TorrentPlacement,
     pub wanted: BTreeSet<u32>,
+    /// The wanted files to ask for first; `None` for all.
+    pub open: Option<BTreeSet<u32>>,
     pub paused: bool,
     pub peers: Vec<SocketAddr>,
     pub down_bps: Option<NonZeroU32>,
@@ -69,6 +71,12 @@ pub enum Command {
     SetFiles {
         key: HashKey,
         wanted: BTreeSet<u32>,
+        reply: Reply<()>,
+    },
+    /// Which of the wanted files are asked for now; `None` for all.
+    SetOpen {
+        key: HashKey,
+        open: Option<BTreeSet<u32>>,
         reply: Reply<()>,
     },
     Watch {
