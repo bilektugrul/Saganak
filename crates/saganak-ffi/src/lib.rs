@@ -7,6 +7,7 @@ mod host;
 mod list;
 mod records;
 mod reports;
+mod requests;
 #[cfg(feature = "torrent")]
 mod saf_backend;
 #[cfg(feature = "torrent")]
@@ -30,6 +31,7 @@ use tokio::sync::watch;
 pub use host::{Host, HostError};
 pub use records::*;
 pub use reports::*;
+pub use requests::*;
 
 uniffi::setup_scaffolding!();
 
@@ -105,6 +107,8 @@ pub trait Listener: Send + Sync {
     fn share_ask(&self, ids: Vec<i64>);
     /// The Deleted list changed; read it with `deleted`.
     fn deleted_changed(&self);
+    /// The incoming requests changed; read them with `requests`.
+    fn requests_changed(&self);
     /// Running downloads' progress, about twice a second.
     fn live(&self, stats: Vec<FfiLive>);
     fn log_changed(&self);
@@ -651,7 +655,8 @@ fn forward(
                 Ok(ServiceEvent::DeleteFailed(paths)) => to.delete_failed(paths),
                 Ok(ServiceEvent::AllDone(action)) => to.all_done(action.as_str().to_owned()),
                 Ok(ServiceEvent::DeletedChanged) => to.deleted_changed(),
-                Ok(ServiceEvent::OpenFile(_) | ServiceEvent::RequestsChanged) => {}
+                Ok(ServiceEvent::RequestsChanged) => to.requests_changed(),
+                Ok(ServiceEvent::OpenFile(_)) => {}
                 Ok(ServiceEvent::ShareAsk(ids)) => to.share_ask(ids.iter().map(|i| i.0).collect()),
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => to.reload(),
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => break,

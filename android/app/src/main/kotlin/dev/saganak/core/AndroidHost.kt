@@ -11,6 +11,7 @@ import androidx.documentfile.provider.DocumentFile
 import dev.saganak.core.ffi.FfiCreated
 import dev.saganak.core.ffi.FfiDownload
 import dev.saganak.core.ffi.FfiPython
+import dev.saganak.core.ffi.FfiRequest
 import dev.saganak.core.ffi.FfiTorrentProblem
 import dev.saganak.core.ffi.FfiTreeEntry
 import dev.saganak.core.ffi.Host
@@ -37,6 +38,7 @@ class AndroidHost(
         notifier().torrentError(download.toItem(), problem)
     override fun cancelNotification(id: Long) = notifier().cancel(id)
     override fun resumeNeeded(timeout: Boolean) = notifier().resumeNeeded(timeout)
+    override fun requestWaiting(request: FfiRequest, waiting: UInt) = notifier().requestWaiting(request, waiting.toInt())
 
     override fun keepAlive(): Boolean = DownloadService.isRunning || DownloadService.start(context)
 

@@ -19,6 +19,7 @@ import dev.saganak.R
 import dev.saganak.core.DownloadNotifier
 import dev.saganak.core.LiveStats
 import dev.saganak.core.errorText
+import dev.saganak.core.ffi.FfiRequest
 import dev.saganak.core.ffi.FfiTorrentProblem
 import dev.saganak.data.DownloadItem
 import dev.saganak.data.DownloadStatus
@@ -278,6 +279,8 @@ class Notifier(
             .build()
         nm.notify(ID_NOTICE, n)
     }
+
+    override fun requestWaiting(request: FfiRequest, waiting: Int) = Unit
 
     override fun cancel(id: Long) {
         synchronized(posted) { posted.remove(id) }

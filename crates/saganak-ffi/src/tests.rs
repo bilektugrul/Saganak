@@ -10,6 +10,7 @@ struct Quiet {
     scanned: Mutex<Vec<String>>,
     multicast: Mutex<Vec<bool>>,
     python_calls: AtomicUsize,
+    told: Mutex<Vec<(String, u32)>>,
 }
 
 impl Host for Quiet {
@@ -21,6 +22,12 @@ impl Host for Quiet {
     fn torrent_error(&self, _: FfiDownload, _: FfiTorrentProblem) {}
     fn cancel_notification(&self, _id: i64) {}
     fn resume_needed(&self, _timeout: bool) {}
+    fn request_waiting(&self, request: FfiRequest, waiting: u32) {
+        self.told
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push((request.title, waiting));
+    }
     fn keep_alive(&self) -> bool {
         true
     }
@@ -109,6 +116,7 @@ impl Listener for Quiet {
     fn all_done(&self, _action: String) {}
     fn share_ask(&self, _ids: Vec<i64>) {}
     fn deleted_changed(&self) {}
+    fn requests_changed(&self) {}
     fn live(&self, _stats: Vec<FfiLive>) {}
     fn log_changed(&self) {}
     fn stats_changed(&self) {}
@@ -214,6 +222,62 @@ fn calls_that_start_work_run_outside_the_runtime() {
         let lookup = core.torrent_lookup(magnet).unwrap_or_else(|e| panic!("{e}"));
         lookup.cancel();
     }
+    core.rt.block_on(core.service.shutdown());
+}
+
+#[test]
+fn a_request_is_answered_from_outside_the_runtime() {
+    use saganak_domain::requests::{Sender, SenderKind};
+    use saganak_service::RequestPayload;
+
+    let dir = saganak_tempdir::tempdir().unwrap_or_else(|e| panic!("{e}"));
+    let quiet = Arc::new(Quiet::default());
+    let core = Core::start(config(dir.path()), quiet.clone(), quiet.clone()).unwrap_or_else(|e| panic!("{e}"));
+    core.set_network(false, false, None);
+    let send = |url: &str| {
+        let sender = Sender {
+            kind: SenderKind::Lan,
+            key: "lan:192.168.1.5".into(),
+            name: "Firefox".into(),
+        };
+        let payload = RequestPayload {
+            add: saganak_ipc::AddMessage::of_urls([url.to_owned()]),
+            ..RequestPayload::default()
+        };
+        core.service
+            .receive_request(sender, None, payload)
+            .unwrap_or_else(|e| panic!("{e}"))[0]
+            .0
+    };
+    let first = send("https://example.com/a.zip");
+    assert_eq!(*quiet.told.lock().unwrap(), [("a.zip".to_owned(), 1)]);
+    let list = core.requests();
+    assert_eq!(
+        (list[0].id, list[0].sender_kind.as_str(), list[0].state.as_str()),
+        (first, "LAN", "WAITING")
+    );
+    assert_eq!(core.request_links(first).names, ["a.zip"]);
+    let message = core.request_message(first).unwrap_or_default();
+    assert!(message.contains(r#""url":"https://example.com/a.zip""#), "{message}");
+    let how = |paused| FfiAcceptHow {
+        paused,
+        main_queue: false,
+        queue: None,
+        kind: None,
+        dir_ref: None,
+    };
+    assert_eq!(core.accept_requests(vec![first], how(true)).accepted, 1);
+    assert_eq!(core.downloads().len(), 1);
+    assert_eq!(core.request_message(first), None);
+
+    let second = send("https://example.com/b.zip");
+    assert_eq!(core.reject_requests(vec![second]), 1);
+    assert!(core.restore_request(second));
+    let magnet = send(&format!("magnet:?xt=urn:btih:{}", "ab".repeat(20)));
+    let done = core.accept_requests(vec![magnet], how(false));
+    assert_eq!((done.accepted, done.choose), (0, vec![magnet]));
+    assert!(core.finish_request(magnet));
+    assert_eq!(core.downloads().len(), 1);
     core.rt.block_on(core.service.shutdown());
 }
 

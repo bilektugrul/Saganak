@@ -4,6 +4,7 @@ import dev.saganak.data.DownloadItem
 import dev.saganak.data.ErrorKind
 import dev.saganak.resources.*
 import dev.saganak.resources.Res
+import dev.saganak.core.ffi.FfiRequest
 import dev.saganak.core.ffi.FfiTorrentProblem
 import org.jetbrains.compose.resources.StringResource
 
@@ -16,6 +17,8 @@ interface DownloadNotifier {
     fun seedingDone(item: DownloadItem)
     fun torrentError(item: DownloadItem, problem: FfiTorrentProblem)
     fun resumeNeeded(timeout: Boolean)
+    /** A request from another device waits for an answer, one of [waiting]. */
+    fun requestWaiting(request: FfiRequest, waiting: Int)
     fun cancel(id: Long)
 }
 

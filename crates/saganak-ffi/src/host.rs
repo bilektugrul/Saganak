@@ -9,12 +9,14 @@ use std::sync::{Arc, Mutex, PoisonError};
 use saganak_domain::download::{Download, DownloadId, StorageKind, StorageTarget};
 use saganak_domain::files;
 use saganak_domain::output::Container;
+use saganak_domain::requests::IncomingRequest;
 use saganak_domain::settings::ConflictPolicy;
 use saganak_engine::{FileSink, Sink};
 use saganak_helpers::Runner;
 use saganak_service::{HelperKind, Notifier, PathStorage, Platform, Prepared, ScriptRunner, Storage, TorrentProblem};
 
 use crate::records::FfiDownload;
+use crate::requests::FfiRequest;
 
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 pub enum HostError {
@@ -43,6 +45,8 @@ pub trait Host: Send + Sync {
     fn torrent_error(&self, download: FfiDownload, problem: FfiTorrentProblem);
     fn cancel_notification(&self, id: i64);
     fn resume_needed(&self, timeout: bool);
+    /// A request from another device waits for the person's answer, one of `waiting`.
+    fn request_waiting(&self, request: FfiRequest, waiting: u32);
     /// Starts the foreground service; `false` when the system refused.
     fn keep_alive(&self) -> bool;
     fn schedule(&self, id: i64, at: i64);
@@ -153,6 +157,11 @@ impl Notifier for AndroidNotifier {
 
     fn resume_needed(&self, timeout: bool) {
         self.0.resume_needed(timeout);
+    }
+
+    fn request_waiting(&self, request: &IncomingRequest, waiting: usize) {
+        self.0
+            .request_waiting(request.into(), u32::try_from(waiting).unwrap_or(u32::MAX));
     }
 }
 

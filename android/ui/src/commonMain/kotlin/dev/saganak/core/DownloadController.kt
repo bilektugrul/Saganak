@@ -1,6 +1,10 @@
 package dev.saganak.core
 
+import dev.saganak.core.ffi.FfiAccepted
+import dev.saganak.core.ffi.FfiAcceptHow
 import dev.saganak.core.ffi.FfiListPicker
+import dev.saganak.core.ffi.FfiRequest
+import dev.saganak.core.ffi.FfiRequestLinks
 import dev.saganak.core.ffi.FfiRelease
 import dev.saganak.core.ffi.FfiServerRecord
 import dev.saganak.core.ffi.FfiDiagnosis
@@ -58,6 +62,10 @@ class DownloadController private constructor() : Listener, SettingsSource {
     private val _deleted = MutableStateFlow<List<DownloadItem>>(emptyList())
     /** The downloads in Deleted, the most recently deleted first. */
     val deleted: StateFlow<List<DownloadItem>> = _deleted.asStateFlow()
+
+    private val _requests = MutableStateFlow<List<FfiRequest>>(emptyList())
+    /** The incoming requests, waiting and answered, newest first. */
+    val requests: StateFlow<List<FfiRequest>> = _requests.asStateFlow()
 
     private val _live = MutableStateFlow<Map<Long, LiveStats>>(emptyMap())
     val live: StateFlow<Map<Long, LiveStats>> = _live.asStateFlow()
@@ -180,6 +188,35 @@ class DownloadController private constructor() : Listener, SettingsSource {
         scope.launch { _deleted.value = core.deleted().map { it.toItem() } }
     }
 
+    override fun requestsChanged() {
+        if (::core.isInitialized) scope.launch { readRequests() }
+    }
+
+    @Synchronized
+    private fun readRequests() {
+        _requests.value = core.requests()
+    }
+
+    /** What a request's card shows of its links. */
+    suspend fun requestLinks(id: Long): FfiRequestLinks = withContext(Dispatchers.IO) { core.requestLinks(id) }
+
+    /** The request's `add` message as JSON; null once it no longer waits. */
+    suspend fun requestMessage(id: Long): String? = withContext(Dispatchers.IO) { core.requestMessage(id) }
+
+    suspend fun acceptRequests(ids: List<Long>, how: FfiAcceptHow = FfiAcceptHow(false, false, null, null, null)): FfiAccepted =
+        withContext(Dispatchers.IO) { core.acceptRequests(ids, how).also { readRequests() } }
+
+    /** Rejects the ones still waiting; how many there were. */
+    suspend fun rejectRequests(ids: List<Long>): Int =
+        withContext(Dispatchers.IO) { core.rejectRequests(ids).toInt().also { readRequests() } }
+
+    suspend fun restoreRequest(id: Long): Boolean =
+        withContext(Dispatchers.IO) { core.restoreRequest(id).also { readRequests() } }
+
+    /** Marks a request the add sheet took as accepted. */
+    suspend fun finishRequest(id: Long): Boolean =
+        withContext(Dispatchers.IO) { core.finishRequest(id).also { readRequests() } }
+
     override fun live(stats: List<FfiLive>) {
         _live.value = stats.associate { it.id to it.toLive() }
     }
@@ -192,6 +229,7 @@ class DownloadController private constructor() : Listener, SettingsSource {
         scope.launch {
             publish(core.downloads().map { it.toItem() })
             _deleted.value = core.deleted().map { it.toItem() }
+            readRequests()
         }
     }
 
@@ -450,6 +488,7 @@ class DownloadController private constructor() : Listener, SettingsSource {
             }
             controller._deleted.value = controller.core.deleted().map { it.toItem() }
             controller._shareAsks.value = controller.core.shareAsks().toSet()
+            controller.readRequests()
             return controller
         }
     }
