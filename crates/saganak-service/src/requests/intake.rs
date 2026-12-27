@@ -140,7 +140,7 @@ pub(super) fn parts(mut payload: RequestPayload, rules: Rules) -> Vec<RequestPay
 }
 
 /// `text` on one line without characters that hide or reorder it.
-pub(super) fn clean_text(text: &str, max: usize) -> String {
+pub(crate) fn clean_text(text: &str, max: usize) -> String {
     let shown: String = text
         .chars()
         .map(|c| if c.is_control() { ' ' } else { c })

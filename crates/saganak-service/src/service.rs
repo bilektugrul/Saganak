@@ -100,6 +100,7 @@ pub(crate) struct Inner {
     /// When the last notification about a request was shown.
     pub(crate) request_told: Mutex<Option<std::time::Instant>>,
     pub(crate) receiver: crate::receiver::ReceiverSlot,
+    pub(crate) devices: crate::devices::Hub,
     #[cfg(feature = "torrent")]
     pub(crate) torrent: crate::torrent::TorrentHub,
 }
@@ -236,6 +237,7 @@ impl DownloadService {
         let repo = Repo::load(Arc::clone(&config.db), events.clone(), log.clone())?;
         let client = client_for(&settings, config.platform.as_ref())?;
         let page_slots = tokio::sync::Semaphore::new(config.platform.page_readers());
+        let devices = crate::devices::Hub::open(config.platform.devices_file(), &log);
         let inner = Arc::new(Inner {
             repo,
             stats: StatsRecorder::start(Arc::clone(&config.db)),
@@ -265,6 +267,7 @@ impl DownloadService {
             requests_due: Arc::default(),
             request_told: Mutex::default(),
             receiver: crate::receiver::ReceiverSlot::default(),
+            devices,
             #[cfg(feature = "torrent")]
             torrent: crate::torrent::TorrentHub::new(),
             log,

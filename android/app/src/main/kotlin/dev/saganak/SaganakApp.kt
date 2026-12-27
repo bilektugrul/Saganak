@@ -69,6 +69,8 @@ class SaganakApp : Application() {
                 hasPython = python.available,
                 legacyStats = getDatabasePath("stats.db").takeIf { it.isFile }?.path,
                 language = resources.configuration.locales[0].language,
+                devicesFile = File(noBackupFilesDir, "devices.json").path,
+                deviceName = "${Build.MANUFACTURER} ${Build.MODEL}",
             ),
             AndroidHost(this, { notifier }, scheduler, python),
         ).also { c ->

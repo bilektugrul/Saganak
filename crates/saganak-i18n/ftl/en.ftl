@@ -34,6 +34,7 @@ log_site_rule = Site rule for { $a1 } applied
 log_request_received = Request from { $a1 }: { $a2 } links, { $a3 }
 log_request_rejected = Request rejected: { $a1 }
 log_request_expired = Request expired: { $a1 }
+log_device_paired = Paired with { $a1 }
 log_scheduled = Scheduled for { $a1 }
 log_started = Started
 log_resumed_at = Continuing · { $a1 } downloaded

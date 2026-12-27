@@ -11,7 +11,9 @@ impl Presenter {
     pub(super) fn apply_remote(&self) {
         let service = self.service.clone();
         self.rt.spawn(async move {
-            let _ = service.start_receiver(&hostname(), crate::version::name()).await;
+            let _ = service
+                .start_receiver(&crate::platform::device_name(), crate::version::name())
+                .await;
             later(|p| p.show_remote_address());
         });
     }
@@ -30,8 +32,4 @@ impl Presenter {
         };
         w.global::<SettingsState>().set_remote_address(address.into());
     }
-}
-
-fn hostname() -> String {
-    std::env::var("COMPUTERNAME").unwrap_or_else(|_| "Sağanak".to_owned())
 }

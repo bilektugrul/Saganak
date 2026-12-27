@@ -137,6 +137,8 @@ fn config(dir: &std::path::Path) -> CoreConfig {
         has_python: true,
         legacy_stats: None,
         language: "en".into(),
+        devices_file: at("devices.json"),
+        device_name: "Phone".into(),
     }
 }
 

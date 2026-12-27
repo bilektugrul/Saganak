@@ -94,6 +94,9 @@ pub struct CoreConfig {
     /// The 0.4.0 statistics database, imported once.
     pub legacy_stats: Option<String>,
     pub language: String,
+    /// This device's key and the devices it is paired with; kept out of the system's backups.
+    pub devices_file: String,
+    pub device_name: String,
 }
 
 /// Told about changes as they happen; implemented in Kotlin.
@@ -200,6 +203,8 @@ impl Core {
                 hidden_download_dir: config.hidden_download_dir.clone(),
                 vault_dir: config.vault_dir.clone(),
                 has_python: config.has_python,
+                devices: PathBuf::from(&config.devices_file),
+                device_name: config.device_name.clone(),
                 visible: Arc::clone(&visible),
             }),
             network: network_rx,
@@ -643,6 +648,7 @@ fn forward(
                 Ok(ServiceEvent::AllDone(action)) => to.all_done(action.as_str().to_owned()),
                 Ok(ServiceEvent::DeletedChanged) => to.deleted_changed(),
                 Ok(ServiceEvent::RequestsChanged) => to.requests_changed(),
+                Ok(ServiceEvent::DevicesChanged) => {}
                 Ok(ServiceEvent::OpenFile(_)) => {}
                 Ok(ServiceEvent::ShareAsk(ids)) => to.share_ask(ids.iter().map(|i| i.0).collect()),
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => to.reload(),

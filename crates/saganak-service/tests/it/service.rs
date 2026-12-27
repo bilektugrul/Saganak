@@ -39,6 +39,15 @@ impl Platform for TestPlatform {
     fn name(&self) -> &'static str {
         "Windows"
     }
+
+    fn devices_file(&self) -> Option<PathBuf> {
+        Some(self.cache.with_file_name("devices.json"))
+    }
+
+    fn device_name(&self) -> String {
+        let folder = self.cache.parent().and_then(Path::file_name).unwrap_or_default();
+        folder.to_string_lossy().into_owned()
+    }
 }
 
 pub const ONLINE: NetworkState = NetworkState {

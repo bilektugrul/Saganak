@@ -6,6 +6,7 @@ use saganak_torrent as _;
 
 mod backup;
 mod checksum;
+mod devices;
 mod events;
 pub mod helpers;
 mod hosts;
@@ -36,6 +37,7 @@ mod zip;
 
 pub use backup::BackupError;
 pub use checksum::compute as compute_checksum;
+pub use devices::{Device, DeviceKind, PairError, PairView};
 pub use events::{
     ConnectionStats, LiveStats, MergeProgress, MergeStage, ServiceEvent, SourceStats, ThreadState, ThreadStats,
     TrackParts,

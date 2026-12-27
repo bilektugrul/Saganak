@@ -6937,6 +6937,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
+ "tokio-rustls",
  "url",
  "windows-sys 0.60.2",
 ]
@@ -6998,6 +6999,7 @@ dependencies = [
  "jiff 0.2.46",
  "md-5",
  "regex",
+ "ring",
  "saganak-domain",
  "saganak-engine",
  "saganak-helpers",
@@ -7017,6 +7019,7 @@ dependencies = [
  "sha2",
  "thiserror 2.0.21",
  "tokio",
+ "tokio-rustls",
  "url",
  "zstd",
 ]

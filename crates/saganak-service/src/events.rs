@@ -21,6 +21,8 @@ pub enum ServiceEvent {
     OpenFile(std::path::PathBuf),
     /// The incoming requests changed; read them again with `requests()`.
     RequestsChanged,
+    /// The paired devices or a pairing under way changed; read them again with `devices()` and `pair_view()`.
+    DevicesChanged,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

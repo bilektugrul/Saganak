@@ -34,6 +34,7 @@ log_site_rule = { $a1 } site kuralı uygulandı
 log_request_received = { $a1 } istek gönderdi: { $a2 } bağlantı, { $a3 }
 log_request_rejected = İstek reddedildi: { $a1 }
 log_request_expired = İsteğin süresi doldu: { $a1 }
+log_device_paired = { $a1 } ile eşleştirildi
 log_scheduled = { $a1 } için zamanlandı
 log_started = Başladı
 log_resumed_at = Sürdürülüyor · { $a1 } indirilmiş

@@ -66,9 +66,34 @@ impl Platform for DesktopPlatform {
         Self::NAME
     }
 
+    fn devices_file(&self) -> Option<PathBuf> {
+        Some(self.data.join("devices.json"))
+    }
+
+    fn device_name(&self) -> String {
+        device_name()
+    }
+
     fn proxy_lookup(&self, pac: Option<&str>) -> Option<saganak_net::ProxyLookup> {
         crate::os::proxy::lookup(pac)
     }
+}
+
+/// What the person called this computer in the system.
+pub fn device_name() -> String {
+    #[cfg(windows)]
+    let name = std::env::var("COMPUTERNAME").ok();
+    #[cfg(target_os = "macos")]
+    let name = Command::new("scutil")
+        .args(["--get", "ComputerName"])
+        .output()
+        .ok()
+        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned());
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let name = std::fs::read_to_string("/etc/hostname").ok();
+    name.map(|n| n.trim().to_owned())
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| "Sağanak".to_owned())
 }
 
 /// Opens a file with the program the system uses for it.

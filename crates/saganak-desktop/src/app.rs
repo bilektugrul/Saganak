@@ -370,6 +370,7 @@ impl Presenter {
                         Ok(ServiceEvent::Removed(ids)) => later(move |p| p.removed(&ids)),
                         Ok(ServiceEvent::DeleteFailed(_)) => {}
                         Ok(ServiceEvent::RequestsChanged) => later(|p| p.requests_changed()),
+                        Ok(ServiceEvent::DevicesChanged) => {}
                         Ok(ServiceEvent::DeletedChanged) => later(Presenter::deleted_changed),
                         Ok(ServiceEvent::AllDone(action)) => later(move |p| p.all_done(action)),
                         #[cfg(feature = "torrent")]

@@ -12,6 +12,8 @@ use saganak_domain::requests::IncomingRequest;
 use saganak_domain::settings::ConflictPolicy;
 use saganak_engine::{FileSink, Sink};
 
+use crate::devices::DeviceKind;
+
 /// A file the service made: the name it got and the reference to reach it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Prepared {
@@ -267,6 +269,20 @@ pub trait Platform: Send + Sync {
     /// Where Sağanak keeps state that must survive, such as torrent resume data.
     fn data_dir(&self) -> PathBuf {
         self.cache_dir()
+    }
+
+    /// Where this device's key and the devices it is paired with are kept; `None` when it has no such thing.
+    fn devices_file(&self) -> Option<PathBuf> {
+        None
+    }
+
+    /// What other devices call this one, unless the person names it.
+    fn device_name(&self) -> String {
+        "Sağanak".to_owned()
+    }
+
+    fn device_kind(&self) -> DeviceKind {
+        DeviceKind::Computer
     }
 
     /// Keeps torrent traffic on this machine with no DHT or fixed ports, and looks at disks and

@@ -5,6 +5,7 @@ mod accept;
 mod intake;
 
 pub use accept::{AcceptHow, AcceptQueue, Accepted};
+pub(crate) use intake::clean_text;
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};

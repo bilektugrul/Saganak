@@ -2,6 +2,7 @@
 //! app through a named pipe or Unix socket, and the extension on another computer through the local network.
 
 pub mod browsers;
+pub mod device_server;
 pub mod frames;
 pub mod lan;
 pub mod message;

@@ -16,6 +16,8 @@ const SEEN_EVERY_MS: i64 = 10_000;
 struct Running {
     code: String,
     control: bool,
+    /// Whether paired devices are answered; they aren't before this device has a key.
+    devices: bool,
     name: String,
     version: String,
     port: u16,
@@ -31,19 +33,20 @@ pub(crate) struct ReceiverSlot {
 
 impl DownloadService {
     /// Listens for links on the local network as the settings say, starting anew when the code changed. Returns the
-    /// port, or `None` when the settings have it off.
+    /// port, or `None` when the settings have it off and no device is being paired.
     pub async fn start_receiver(&self, name: &str, version: &str) -> std::io::Result<Option<u16>> {
         let mut slot = self.inner.receiver.running.lock().await;
-        let s = self.settings();
-        if !s.receive_links && !s.remote_control {
+        if !self.receiver_wanted() {
             self.end_receiver(&mut slot).await;
             return Ok(None);
         }
         let code = self.receiver_code();
-        let control = s.remote_control || self.inner.platform.name() == "Android";
+        let devices = self.device_door();
+        let control = self.settings().remote_control || self.inner.platform.name() == "Android";
         if let Some(r) = slot.as_ref()
             && r.code == code
             && r.control == control
+            && r.devices == devices.is_some()
             && !r.task.is_finished()
         {
             return Ok(Some(r.port));
@@ -56,6 +59,7 @@ impl DownloadService {
             control,
             on_message: self.answer_from_network(),
             on_seen: self.note_extension(),
+            devices: devices.clone(),
         };
         let (port, task) = lan::start(receiver, port)
             .await
@@ -64,12 +68,30 @@ impl DownloadService {
         *slot = Some(Running {
             code,
             control,
+            devices: devices.is_some(),
             name: name.to_owned(),
             version: version.to_owned(),
             port,
             task,
         });
         Ok(Some(port))
+    }
+
+    /// Whether the settings or a pairing under way need the receiver.
+    pub(crate) fn receiver_wanted(&self) -> bool {
+        let s = self.settings();
+        s.receive_links || s.remote_control || self.pairing_active()
+    }
+
+    /// Starts anew or stops what runs, as is needed now.
+    pub(crate) async fn settle_receiver(&self) {
+        let running = {
+            let slot = self.inner.receiver.running.lock().await;
+            slot.as_ref().map(|r| (r.name.clone(), r.version.clone()))
+        };
+        if let Some((name, version)) = running {
+            let _ = self.start_receiver(&name, &version).await;
+        }
     }
 
     pub async fn stop_receiver(&self) {
@@ -98,13 +120,7 @@ impl DownloadService {
     /// A new pairing code; the old one stops working at once.
     pub async fn renew_receiver_code(&self) -> String {
         let code = self.update_settings(|s| s.remote_code = lan::new_code()).remote_code;
-        let running = {
-            let slot = self.inner.receiver.running.lock().await;
-            slot.as_ref().map(|r| (r.name.clone(), r.version.clone()))
-        };
-        if let Some((name, version)) = running {
-            let _ = self.start_receiver(&name, &version).await;
-        }
+        self.settle_receiver().await;
         code
     }
 

@@ -8,18 +8,21 @@
 //!   accepted
 //! - `GET /downloads` → `{"ok":true,"downloads":[…]}`
 //! - `POST /control` → `{"action":"pause"|"resume"|"retry"|"remove","ids":[…]}`; no ids: all downloads
+//!
+//! Paired devices use the same port, see [`crate::device_server`].
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::hash::{BuildHasher, Hasher, RandomState};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::json;
-use tokio::io::{AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
+use crate::device_server::{self, Devices, read_body, read_head};
 use crate::{Message, Reply, web_link};
 
 /// The remote control page.
@@ -32,7 +35,8 @@ const LOCK_MS: u64 = 60_000;
 const MAX_FAILURES_A_MINUTE: u32 = 30;
 const MAX_ADDRESSES: usize = 256;
 const MAX_BODY: usize = 4 * 1024 * 1024;
-const MAX_HEAD: usize = 16 * 1024;
+/// The first byte of a TLS connection, which no HTTP request starts with.
+const TLS_HANDSHAKE: u8 = 0x16;
 const MAX_CONNECTIONS: usize = 32;
 const MAX_CONNECTIONS_EACH: usize = 8;
 
@@ -71,6 +75,8 @@ pub struct Receiver {
     pub on_message: Box<Answer>,
     /// Told of every request with the right code.
     pub on_seen: Box<Seen>,
+    /// Answers paired devices, over TLS on the same port.
+    pub devices: Option<Arc<dyn Devices>>,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -203,6 +209,7 @@ pub async fn start(receiver: Receiver, port: u16) -> std::io::Result<(u16, tokio
     let receiver = Arc::new(receiver);
     let guard = Arc::new(Mutex::new(Guard::default()));
     let places = Places::new();
+    let large = Arc::new(Semaphore::new(device_server::LARGE_AT_ONCE));
     let task = tokio::spawn(async move {
         loop {
             let Ok((socket, from)) = listener.accept().await else {
@@ -212,47 +219,27 @@ pub async fn start(receiver: Receiver, port: u16) -> std::io::Result<(u16, tokio
             let Some(place) = places.take(from.ip()) else {
                 continue;
             };
-            let (receiver, guard) = (Arc::clone(&receiver), Arc::clone(&guard));
+            let (receiver, guard, large) = (Arc::clone(&receiver), Arc::clone(&guard), Arc::clone(&large));
             tokio::spawn(async move {
                 let _place = place;
-                let _ =
-                    tokio::time::timeout(Duration::from_secs(10), handle(socket, from.ip(), &receiver, &guard)).await;
+                serve(socket, from.ip(), &receiver, &guard, &large).await;
             });
         }
     });
     Ok((bound, task))
 }
 
-/// The request line and lowercase headers; `None` if the connection closes early or the head is too long.
-async fn read_head(input: &mut BufReader<TcpStream>) -> Option<(String, BTreeMap<String, String>)> {
-    let mut lines = Vec::new();
-    let mut line = Vec::new();
-    let mut size = 0;
-    loop {
-        let byte = input.read_u8().await.ok()?;
-        size += 1;
-        if size > MAX_HEAD {
-            return None;
-        }
-        if byte == b'\n' {
-            let text = String::from_utf8_lossy(&line).trim_end_matches('\r').to_owned();
-            line.clear();
-            if text.is_empty() {
-                break;
-            }
-            lines.push(text);
-        } else {
-            line.push(byte);
-        }
+async fn serve(socket: TcpStream, from: IpAddr, r: &Receiver, guard: &Mutex<Guard>, large: &Semaphore) {
+    const LIMIT: Duration = Duration::from_secs(10);
+    let mut first = [0];
+    if !matches!(tokio::time::timeout(LIMIT, socket.peek(&mut first)).await, Ok(Ok(1))) {
+        return;
     }
-    let first = lines.first()?.clone();
-    let headers = lines
-        .iter()
-        .skip(1)
-        .filter_map(|l| l.split_once(':'))
-        .map(|(k, v)| (k.trim().to_ascii_lowercase(), v.trim().to_owned()))
-        .collect();
-    Some((first, headers))
+    if first[0] != TLS_HANDSHAKE {
+        let _ = tokio::time::timeout(LIMIT, handle(socket, from, r, guard)).await;
+    } else if let Some(devices) = &r.devices {
+        device_server::serve(socket, from, devices.as_ref(), large).await;
+    }
 }
 
 fn same(a: &[u8], b: &[u8]) -> bool {
@@ -304,7 +291,7 @@ async fn handle(socket: TcpStream, from: IpAddr, r: &Receiver, guard: &Mutex<Gua
             (_, "/downloads" | "/control") if !r.control => (404, Some(json!({"ok": false, "error": "path"}))),
             ("GET", "/ping") => (200, Some(json!({"ok": true, "name": r.name, "version": r.version}))),
             ("GET", "/downloads") => (200, serde_json::to_value((r.on_message)(Message::List, &peer)).ok()),
-            ("POST", "/add" | "/control") => match read_body(&mut input, &headers).await {
+            ("POST", "/add" | "/control") => match read_body(&mut input, &headers, MAX_BODY).await {
                 Err(status) => (status, Some(json!({"ok": false, "error": "body"}))),
                 Ok(body) => match message_for(path, &body) {
                     Some(message) => {
@@ -320,19 +307,6 @@ async fn handle(socket: TcpStream, from: IpAddr, r: &Receiver, guard: &Mutex<Gua
     let bytes = body.map_or_else(String::new, |b| b.to_string());
     let content_type = if bytes.is_empty() { "" } else { "application/json" };
     respond(input.get_mut(), status, content_type, &bytes).await;
-}
-
-/// The body of a POST, or the status to answer when it is missing or too large.
-async fn read_body(input: &mut BufReader<TcpStream>, headers: &BTreeMap<String, String>) -> Result<Vec<u8>, u16> {
-    match headers.get("content-length").and_then(|l| l.parse::<usize>().ok()) {
-        None => Err(411),
-        Some(n) if n == 0 || n > MAX_BODY => Err(413),
-        Some(n) => {
-            let mut body = Vec::new();
-            input.take(n as u64).read_to_end(&mut body).await.map_err(|_| 400_u16)?;
-            if body.len() == n { Ok(body) } else { Err(400) }
-        }
-    }
 }
 
 fn message_for(path: &str, body: &[u8]) -> Option<Message> {
@@ -389,6 +363,7 @@ async fn respond(socket: &mut TcpStream, status: u16, content_type: &str, bytes:
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tokio::io::AsyncReadExt;
     use tokio::sync::mpsc;
 
     #[test]
@@ -450,6 +425,7 @@ mod tests {
             control: true,
             on_message: Box::new(|_, _| Reply::ok()),
             on_seen: Box::new(|_| {}),
+            devices: None,
         };
         let (port, task) = start(receiver, 0).await.unwrap_or_else(|e| panic!("{e}"));
         let mut idle = Vec::new();
@@ -501,6 +477,7 @@ mod tests {
             control: false,
             on_message: Box::new(|_, _| Reply::ok()),
             on_seen: Box::new(|_| {}),
+            devices: None,
         };
         let (port, task) = start(receiver, 0).await.unwrap_or_else(|e| panic!("{e}"));
         let send = |first: &str, body: &str| {
@@ -558,6 +535,7 @@ mod tests {
                 reply
             }),
             on_seen: Box::new(|_| {}),
+            devices: None,
         };
         let (port, task) = start(receiver, 0).await.unwrap_or_else(|e| panic!("{e}"));
         let ping = request(port, "GET /ping HTTP/1.1\r\nX-Saganak-Code: 123456\r\n\r\n".into()).await;

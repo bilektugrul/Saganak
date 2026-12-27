@@ -1,0 +1,334 @@
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use saganak_domain::network::NetworkState;
+use saganak_store::Database;
+use serde_json::json;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpStream;
+use tokio::sync::watch;
+
+use super::client::{Answered, ClientError};
+use super::*;
+use crate::{NoNotifier, PathStorage, Platform, ServiceConfig};
+
+const WAIT: Duration = Duration::from_secs(20);
+
+struct TestPlatform(PathBuf);
+
+impl Platform for TestPlatform {
+    fn ffmpeg(&self) -> Option<PathBuf> {
+        None
+    }
+
+    fn cache_dir(&self) -> PathBuf {
+        self.0.join("cache")
+    }
+
+    fn name(&self) -> &'static str {
+        "Windows"
+    }
+
+    fn devices_file(&self) -> Option<PathBuf> {
+        Some(self.0.join("devices.json"))
+    }
+
+    fn device_name(&self) -> String {
+        self.0
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    }
+}
+
+/// An app that is offline as far as downloads go; `name` is its folder and what it is called.
+fn app(dir: &Path, name: &str) -> DownloadService {
+    let dir = dir.join(name);
+    std::fs::create_dir_all(&dir).unwrap();
+    let (_, network) = watch::channel(NetworkState {
+        connected: false,
+        unmetered: false,
+        kind: None,
+    });
+    DownloadService::start(ServiceConfig {
+        db: Arc::new(Database::open(dir.join("saganak.db")).unwrap()),
+        storage: Arc::new(PathStorage::new(dir.join("downloads"))),
+        notifier: Arc::new(NoNotifier),
+        platform: Arc::new(TestPlatform(dir)),
+        network,
+        language: "en".into(),
+    })
+    .unwrap()
+}
+
+async fn until<T>(what: &str, mut found: impl FnMut() -> Option<T>) -> T {
+    let waited = tokio::time::timeout(WAIT, async {
+        loop {
+            if let Some(found) = found() {
+                return found;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    });
+    waited.await.unwrap_or_else(|_| panic!("waited too long for {what}"))
+}
+
+async fn open_page(app: &DownloadService) -> SocketAddrV4 {
+    let port = app.set_findable(true, "x", "1").await.unwrap().unwrap();
+    SocketAddrV4::new(std::net::Ipv4Addr::LOCALHOST, port)
+}
+
+async fn shown(app: &DownloadService) -> String {
+    until("the number", || match app.pair_view() {
+        PairView::Number { number, .. } => Some(number),
+        _ => None,
+    })
+    .await
+}
+
+fn start_pairing(from: &DownloadService, to: SocketAddrV4) -> tokio::task::JoinHandle<Result<(), PairError>> {
+    let from = from.clone();
+    tokio::spawn(async move {
+        tokio::time::timeout(WAIT, from.pair_with(&to.to_string()))
+            .await
+            .unwrap()
+    })
+}
+
+async fn pair(a: &DownloadService, b: &DownloadService) -> (SocketAddrV4, SocketAddrV4) {
+    let (at_a, at_b) = (open_page(a).await, open_page(b).await);
+    let pairing = start_pairing(a, at_b);
+    assert_eq!(shown(a).await, shown(b).await);
+    b.answer_pairing(true);
+    a.answer_pairing(true);
+    pairing.await.unwrap().unwrap();
+    (at_a, at_b)
+}
+
+fn id(app: &DownloadService) -> String {
+    app.device_key().unwrap().id
+}
+
+fn stranger() -> Identity {
+    Identity::load(&Identity::generate().unwrap()).unwrap()
+}
+
+async fn call(me: &Identity, to: SocketAddrV4, path: &str, body: Option<serde_json::Value>) -> (u16, String) {
+    let body = body.map(|b| serde_json::to_vec(&b).unwrap());
+    let Answered { status, body, .. } = client::send(me, to, None, path, body.as_deref(), WAIT).await.unwrap();
+    let told: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    (status, told["error"].as_str().unwrap_or_default().to_owned())
+}
+
+fn start_step() -> serde_json::Value {
+    json!({"step": "start", "v": 1, "name": "x", "kind": "phone", "port": 1, "commit": "00".repeat(32)})
+}
+
+async fn plain(port: u16, request: &str) -> String {
+    let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    s.write_all(request.as_bytes()).await.unwrap();
+    let mut out = String::new();
+    let _ = tokio::time::timeout(WAIT, s.read_to_string(&mut out)).await.unwrap();
+    out
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn two_devices_pair_once_both_people_agree() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let (a, b) = (app(dir.path(), "Desk"), app(dir.path(), "Pixel"));
+    let (at_a, at_b) = pair(&a, &b).await;
+    let (of_a, of_b) = (a.devices(), b.devices());
+    assert_eq!((of_a.len(), of_b.len()), (1, 1));
+    assert_eq!((of_a[0].name.as_str(), of_a[0].id.clone()), ("Pixel", id(&b)));
+    assert_eq!((of_b[0].name.as_str(), of_b[0].id.clone()), ("Desk", id(&a)));
+    assert_eq!((of_a[0].address, of_b[0].address), (Some(at_b), Some(at_a)));
+    assert_eq!(a.pair_view(), PairView::Done { name: "Pixel".into() });
+    assert_eq!(b.pair_view(), PairView::Done { name: "Desk".into() });
+    for app in [&a, &b] {
+        app.set_findable(false, "x", "1").await.unwrap();
+        assert!(app.settings().receive_links && app.receiver_port().is_some());
+    }
+    pair(&b, &a).await;
+    assert_eq!(
+        (a.devices().len(), b.devices().len()),
+        (1, 1),
+        "pairing again renews it"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn nothing_is_kept_unless_both_agree() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let (a, b) = (app(dir.path(), "Desk"), app(dir.path(), "Pixel"));
+    open_page(&a).await;
+    let at_b = open_page(&b).await;
+
+    let pairing = start_pairing(&a, at_b);
+    shown(&b).await;
+    shown(&a).await;
+    a.answer_pairing(true);
+    b.answer_pairing(false);
+    assert_eq!(pairing.await.unwrap(), Err(PairError::Refused));
+    assert_eq!(a.pair_view(), PairView::Failed(PairError::Refused));
+
+    let pairing = start_pairing(&a, at_b);
+    shown(&b).await;
+    shown(&a).await;
+    b.answer_pairing(true);
+    a.answer_pairing(false);
+    assert_eq!(pairing.await.unwrap(), Err(PairError::Refused));
+    until("the end at the other device", || {
+        matches!(b.pair_view(), PairView::Failed(PairError::Refused)).then_some(())
+    })
+    .await;
+    assert_eq!((a.devices().len(), b.devices().len()), (0, 0));
+    assert!(!a.settings().receive_links && !b.settings().receive_links);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn guessing_the_number_ends_after_a_few_tries() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let b = app(dir.path(), "Pixel");
+    let at_b = open_page(&b).await;
+    let me = stranger();
+    for _ in 0..5 {
+        let answer = client::send(&me, at_b, None, PAIR, Some(start_step().to_string().as_bytes()), WAIT)
+            .await
+            .unwrap();
+        let told: serde_json::Value = serde_json::from_slice(&answer.body).unwrap();
+        let session = told["session"].as_str().unwrap();
+        assert_eq!(call(&me, at_b, PAIR, Some(start_step())).await.1, "busy");
+        let open = json!({"step": "open", "session": session, "nonce": "11".repeat(32)});
+        assert_eq!(call(&stranger(), at_b, PAIR, Some(open.clone())).await.1, "refused");
+        assert_eq!(
+            call(&me, at_b, PAIR, Some(open.clone())).await.1,
+            "refused",
+            "it isn't what was committed to"
+        );
+        assert_eq!(call(&me, at_b, PAIR, Some(open)).await.1, "refused");
+        assert_eq!(b.pair_view(), PairView::Idle, "no number is shown for it");
+        let done = json!({"step": "done", "session": session});
+        assert_eq!(call(&me, at_b, PAIR, Some(done)).await.1, "refused");
+    }
+    assert_eq!(call(&me, at_b, PAIR, Some(start_step())).await.1, "closed");
+    assert!(!b.findable());
+    assert_eq!(b.devices().len(), 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_device_cant_finish_without_the_person() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let b = app(dir.path(), "Pixel");
+    let at_b = open_page(&b).await;
+    let answer = |me: Identity, body: serde_json::Value| async move {
+        let sent = client::send(&me, at_b, None, PAIR, Some(body.to_string().as_bytes()), WAIT).await;
+        serde_json::from_slice::<serde_json::Value>(&sent.unwrap().body).unwrap()
+    };
+    let me = stranger();
+    let (mine, theirs) = (from_hex(&me.id).unwrap(), from_hex(&id(&b)).unwrap());
+    let nonce = [7; 32];
+    let mut start = start_step();
+    start["commit"] = to_hex(&pair::commitment(&mine, &theirs, &nonce)).into();
+    let session = answer(me.clone(), start).await["session"].as_str().unwrap().to_owned();
+    let open = json!({"step": "open", "session": session, "nonce": to_hex(&nonce)});
+    let opening = tokio::spawn(answer(me.clone(), open.clone()));
+    shown(&b).await;
+    assert_eq!(answer(me.clone(), open).await["error"], "refused", "it is opened once");
+    let done = json!({"step": "done", "session": session});
+    assert_eq!(answer(me.clone(), done.clone()).await["error"], "refused");
+    assert_eq!(b.devices().len(), 0);
+    b.answer_pairing(true);
+    assert_eq!(opening.await.unwrap()["ok"], true);
+    assert_eq!(answer(stranger(), done.clone()).await["error"], "refused");
+    assert_eq!(answer(me.clone(), done.clone()).await["ok"], true);
+    assert_eq!(answer(me, done).await["ok"], true, "its last message may come twice");
+    assert_eq!(b.devices().len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stranger_gets_nothing_but_the_pairing() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let (a, b) = (app(dir.path(), "Desk"), app(dir.path(), "Pixel"));
+    let at_b = open_page(&b).await;
+    let me = stranger();
+    let hello = json!({"v": 1, "type": "hello", "name": "x", "kind": "phone", "port": 1});
+    assert_eq!(call(&me, at_b, HELLO, None).await, (200, String::new()));
+    assert_eq!(
+        call(&me, at_b, MESSAGE, Some(hello.clone())).await,
+        (403, "unpaired".into())
+    );
+    b.update_settings(|s| s.receive_links = true);
+    b.set_findable(false, "x", "1").await.unwrap();
+    assert_eq!(call(&me, at_b, HELLO, None).await, (403, "unpaired".into()));
+    assert_eq!(call(&me, at_b, PAIR, Some(start_step())).await, (403, "closed".into()));
+    for path in ["/downloads", "/ping", "/add", "/"] {
+        assert_eq!(call(&me, at_b, path, None).await.0, 404, "{path}");
+    }
+    assert_eq!(a.pair_with(&at_b.to_string()).await, Err(PairError::Closed));
+    assert_eq!(a.pair_view(), PairView::Failed(PairError::Closed));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_extensions_code_works_as_before() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let b = app(dir.path(), "Pixel");
+    b.update_settings(|s| s.receive_links = true);
+    let port = b.start_receiver("Phone", "1.0.0").await.unwrap().unwrap();
+    let code = b.receiver_code();
+    let ping = format!("GET /ping HTTP/1.1\r\nX-Saganak-Code: {code}\r\n\r\n");
+    assert!(plain(port, &ping).await.starts_with("HTTP/1.1 200"));
+    let at_b = open_page(&b).await;
+    assert_eq!(at_b.port(), port, "the port stays when the key is made");
+    assert_eq!(b.receiver_code(), code);
+    assert!(plain(port, &ping).await.starts_with("HTTP/1.1 200"));
+    let hello = format!("GET /device/hello HTTP/1.1\r\nX-Saganak-Code: {code}\r\n\r\n");
+    assert!(plain(port, &hello).await.starts_with("HTTP/1.1 404"));
+    assert!(
+        plain(port, "GET /ping HTTP/1.1\r\n\r\n")
+            .await
+            .starts_with("HTTP/1.1 401")
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_removed_device_is_a_stranger_again() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let (a, b) = (app(dir.path(), "Desk"), app(dir.path(), "Pixel"));
+    let (_, at_b) = pair(&a, &b).await;
+    let key_of_a = a.device_key().unwrap();
+    let hello = json!({"v": 1, "type": "hello", "name": "Desk 2", "kind": "computer", "port": 5});
+    assert_eq!(call(&key_of_a, at_b, MESSAGE, Some(hello.clone())).await.0, 200);
+    assert_eq!(b.devices()[0].name, "Desk 2");
+    b.rename_device(&id(&a), "My desk");
+    assert_eq!(call(&key_of_a, at_b, MESSAGE, Some(hello.clone())).await.0, 200);
+    assert_eq!(b.devices()[0].name, "My desk");
+    let newer = json!({"v": 2, "type": "other"});
+    assert_eq!(call(&key_of_a, at_b, MESSAGE, Some(newer)).await.1, "version");
+
+    b.set_findable(false, "x", "1").await.unwrap();
+    b.remove_device(&id(&a));
+    assert_eq!(
+        call(&key_of_a, at_b, MESSAGE, Some(hello)).await,
+        (403, "unpaired".into())
+    );
+    assert_eq!(call(&key_of_a, at_b, HELLO, None).await, (403, "unpaired".into()));
+
+    pair(&a, &b).await;
+    a.forget_device(&id(&b)).await;
+    assert_eq!((a.devices().len(), b.devices().len()), (0, 0), "both forget it");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_device_with_another_key_isnt_talked_to() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let (a, b) = (app(dir.path(), "Desk"), app(dir.path(), "Pixel"));
+    pair(&a, &b).await;
+    let old = id(&b);
+    b.shutdown().await;
+    drop(b);
+    let other = app(dir.path(), "Impostor");
+    let at_other = open_page(&other).await;
+    let me = a.device_key().unwrap();
+    let sent = client::send(&me, at_other, Some(&old), MESSAGE, Some(b"{}"), WAIT).await;
+    assert_eq!(sent.unwrap_err(), ClientError::Broken);
+}

@@ -12,6 +12,7 @@ saganak-domain.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
+tokio-rustls.workspace = true
 url.workspace = true
 
 [target.'cfg(windows)'.dependencies]

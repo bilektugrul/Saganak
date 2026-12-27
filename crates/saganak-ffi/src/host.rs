@@ -13,7 +13,9 @@ use saganak_domain::requests::IncomingRequest;
 use saganak_domain::settings::ConflictPolicy;
 use saganak_engine::{FileSink, Sink};
 use saganak_helpers::Runner;
-use saganak_service::{HelperKind, Notifier, PathStorage, Platform, Prepared, ScriptRunner, Storage, TorrentProblem};
+use saganak_service::{
+    DeviceKind, HelperKind, Notifier, PathStorage, Platform, Prepared, ScriptRunner, Storage, TorrentProblem,
+};
 
 use crate::records::FfiDownload;
 use crate::requests::FfiRequest;
@@ -176,6 +178,9 @@ pub(crate) struct AndroidPlatform {
     pub vault_dir: String,
     /// Whether this build comes with Python and `QuickJS`.
     pub has_python: bool,
+    /// The key and the paired devices.
+    pub devices: PathBuf,
+    pub device_name: String,
     pub visible: Arc<crate::Visible>,
 }
 
@@ -190,6 +195,18 @@ impl Platform for AndroidPlatform {
 
     fn helpers_dir(&self) -> Option<PathBuf> {
         Some(self.helpers.clone())
+    }
+
+    fn devices_file(&self) -> Option<PathBuf> {
+        Some(self.devices.clone())
+    }
+
+    fn device_name(&self) -> String {
+        self.device_name.clone()
+    }
+
+    fn device_kind(&self) -> DeviceKind {
+        DeviceKind::Phone
     }
 
     fn containers(&self) -> &'static [Container] {
