@@ -133,8 +133,7 @@ impl DownloadService {
     pub fn devices(&self) -> Vec<Device> {
         lock(&self.inner.devices.kept)
             .as_ref()
-            .map(|k| k.book.devices.clone())
-            .unwrap_or_default()
+            .map_or_default(|k| k.book.devices.clone())
     }
 
     /// What this device is called on the others.

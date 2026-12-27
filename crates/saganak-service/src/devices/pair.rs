@@ -24,7 +24,7 @@ use crate::requests::clean_text;
 use crate::service::{DownloadService, lock};
 
 /// How long this device can be found once its page is open.
-const WINDOW: Duration = Duration::from_secs(5 * 60);
+const WINDOW: Duration = Duration::from_mins(5);
 /// Pairings that may be started in that time. Without it, someone could start over until the digits match.
 const MAX_STARTS: u32 = 5;
 /// How long the other device gets to open its value.
@@ -219,7 +219,7 @@ fn random() -> Result<Value, PairError> {
 }
 
 /// What the starting device sends before it sees the other's random value.
-fn commitment(starting: &Value, asked: &Value, nonce: &Value) -> Value {
+pub(super) fn commitment(starting: &Value, asked: &Value, nonce: &Value) -> Value {
     Sha256::new()
         .chain_update(b"saganak-commit-1")
         .chain_update(starting)
@@ -454,7 +454,7 @@ impl DownloadService {
                 .filter(|t| !t.shown)
                 .ok_or(PairError::Refused)?;
             let opened = match (starting, asked, from_hex(nonce), talk.commit) {
-                (Some(a), Some(b), Some(n), Some(c)) if commitment(&a, &b, &n) == c => {
+                (Some(a), Some(b), Some(n), Some(commit)) if commitment(&a, &b, &n) == commit => {
                     Some(number(&a, &b, &n, &talk.nonce))
                 }
                 _ => None,
