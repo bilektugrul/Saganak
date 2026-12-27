@@ -7,6 +7,7 @@ use jiff::Zoned;
 use saganak_domain::download::Download;
 use saganak_domain::files::FileCategory;
 use saganak_domain::log::{LogCategory, LogLevel};
+use saganak_domain::settings::Settings;
 use saganak_domain::stats::{self, FileRow, StatsInput, StatsPeriod, StatsReport, TrafficRow, domain_of};
 use saganak_engine::now_ms;
 use saganak_store::Database;
@@ -65,6 +66,7 @@ struct Inner {
     /// The last write failed and was logged.
     failing: AtomicBool,
     log: Logger,
+    settings: watch::Receiver<Settings>,
     version: watch::Sender<u64>,
 }
 
@@ -76,7 +78,7 @@ pub struct StatsRecorder {
 
 impl StatsRecorder {
     /// Must be called inside a Tokio runtime.
-    pub fn start(db: Arc<Database>, log: Logger) -> Self {
+    pub fn start(db: Arc<Database>, log: Logger, settings: watch::Receiver<Settings>) -> Self {
         let inner = Arc::new(Inner {
             db,
             pending: Mutex::default(),
@@ -84,6 +86,7 @@ impl StatsRecorder {
             writing: Mutex::default(),
             failing: AtomicBool::new(false),
             log,
+            settings,
             overall: Mutex::new(Overall {
                 since: Instant::now(),
                 bytes: 0,
@@ -111,9 +114,13 @@ impl StatsRecorder {
         lock(&self.inner.pending)
     }
 
+    fn recording(&self) -> bool {
+        self.inner.settings.borrow().stats_record
+    }
+
     /// `speed` is this download's own; the peak is the higher of it and the speed of all together.
     pub fn add_bytes(&self, url: &str, bytes: u64, speed: u64) {
-        if bytes == 0 && speed == 0 {
+        if (bytes == 0 && speed == 0) || !self.recording() {
             return;
         }
         let overall = lock(&self.inner.overall).add(bytes, Instant::now());
@@ -125,7 +132,7 @@ impl StatsRecorder {
 
     #[cfg(feature = "torrent")]
     pub fn add_uploaded(&self, url: &str, bytes: u64) {
-        if bytes > 0 {
+        if bytes > 0 && self.recording() {
             self.pending().entry(this_hour(url)).or_default().up += bytes;
         }
     }
@@ -137,6 +144,9 @@ impl StatsRecorder {
     }
 
     pub fn file_finished(&self, download: &Download, category: FileCategory, completed: bool) {
+        if !self.recording() {
+            return;
+        }
         let row = FileRow {
             name: download.file_name.clone(),
             domain: domain_of(&download.url),
@@ -301,7 +311,8 @@ mod tests {
     fn recorder() -> (StatsRecorder, Arc<Database>) {
         let db = Arc::new(Database::open_in_memory().unwrap());
         let log = Logger::start(Arc::clone(&db), saganak_i18n::Texts::new("en"), false);
-        (StatsRecorder::start(Arc::clone(&db), log), db)
+        let settings = watch::Sender::new(Settings::default()).subscribe();
+        (StatsRecorder::start(Arc::clone(&db), log, settings), db)
     }
 
     #[tokio::test]

@@ -132,6 +132,11 @@ private fun StatsSection(vm: MainViewModel) {
         }
     }
 
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    if (!settings.statsRecord) {
+        Text(stringResource(Res.string.stats_off), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+
     val r = report
     if (r == null || r.period != period || r.from != from || r.to != to) {
         Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }

@@ -50,6 +50,7 @@ export global StatsState {
     in property <string> upload-peak;
     // The chart shows what was uploaded.
     in-out property <bool> show-uploads;
+    in property <bool> recording: true;
     in-out property <int> selected-bar: -1;
     in property <[RankRow]> domains;
     in property <[RankRow]> categories;
@@ -431,6 +432,12 @@ export component StatsPane inherits Rectangle {
                         icon: Icons.calendar-month-o;
                         clicked => { StatsState.pick-dates(); }
                     }
+                }
+                if !StatsState.recording: Text {
+                    text: @tr("Statistics are turned off in the settings; nothing new is recorded.");
+                    color: Theme.on-surface-variant;
+                    font-size: Type.body-medium;
+                    wrap: word-wrap;
                 }
                 if !StatsState.loaded: Rectangle { height: 96px; Spinner { } }
                 if StatsState.loaded: VerticalLayout {

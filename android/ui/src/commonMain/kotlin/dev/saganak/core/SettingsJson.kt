@@ -90,6 +90,7 @@ object SettingsJson {
             clipboardDetection = o.bool("clipboard_detection", d.clipboardDetection),
             notifyPerDownload = o.bool("notify_per_download", d.notifyPerDownload),
             verboseLog = o.bool("verbose_log", d.verboseLog),
+            statsRecord = o.bool("stats_record", d.statsRecord),
             deleteMode = o.enum("delete_mode", d.deleteMode),
             keepDeleted = o.bool("keep_deleted", d.keepDeleted),
             deletedKeepDays = o.int("deleted_keep_days", d.deletedKeepDays),
@@ -259,6 +260,7 @@ object SettingsJson {
         o["clipboard_detection"] = JsonPrimitive(s.clipboardDetection)
         o["notify_per_download"] = JsonPrimitive(s.notifyPerDownload)
         o["verbose_log"] = JsonPrimitive(s.verboseLog)
+        o["stats_record"] = JsonPrimitive(s.statsRecord)
         o["delete_mode"] = JsonPrimitive(s.deleteMode.name)
         o["keep_deleted"] = JsonPrimitive(s.keepDeleted)
         o["deleted_keep_days"] = JsonPrimitive(s.deletedKeepDays)

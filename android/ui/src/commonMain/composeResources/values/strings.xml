@@ -271,6 +271,11 @@
     <string name="stats_total_files">Total files</string>
     <string name="stats_since">First record</string>
     <string name="stats_empty">No data for this period</string>
+    <string name="settings_stats_record">Keep statistics</string>
+    <string name="settings_stats_record_desc">Records how much was downloaded, from which sites, and the names of finished files. They stay on this device.</string>
+    <string name="settings_stats_record_delete">Delete the statistics recorded so far?</string>
+    <string name="settings_stats_record_keep">Keep</string>
+    <string name="stats_off">Statistics are turned off in the settings; nothing new is recorded.</string>
     <string name="stats_clear">Reset statistics</string>
     <string name="stats_clear_confirm">Delete all statistics? Your downloads are not affected.</string>
     <string name="settings_appearance">Appearance</string>

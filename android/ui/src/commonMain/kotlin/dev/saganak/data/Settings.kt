@@ -135,6 +135,8 @@ data class Settings(
     val clipboardDetection: Boolean = true,
     val notifyPerDownload: Boolean = true,
     val verboseLog: Boolean = false,
+    /** Traffic and finished files go into the statistics. */
+    val statsRecord: Boolean = true,
     val deleteMode: DeleteMode = DeleteMode.RECORD,
     val keepDeleted: Boolean = false,
     /** Deleted records older than this many days are cleared; 0 keeps them until emptied. */

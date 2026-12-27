@@ -299,6 +299,10 @@ export global SettingsState {
     in property <bool> extension-offer;
     callback show-libraries();
     in property <bool> check-updates;
+    in property <bool> stats-record: true;
+    /// Asks whether to delete what was recorded, after recording is turned off.
+    in-out property <bool> confirm-stats;
+    callback stats-clear();
     in property <string> platform: "Windows";
     in property <string> update-status;
     callback update-check();
@@ -666,6 +670,7 @@ export global SettingsIndex {
         { category: Cat.general, anchor: "general-prevent-sleep", reveal: "", title: @tr("General" => "Keep the computer awake while downloading"), description: @tr("General" => "The computer doesn't go to sleep on its own while downloads are running; the screen can still turn off"), keywords: "sleep uyku awake uyanık power güç standby bekleme" },
         { category: Cat.general, anchor: "general-clipboard-detection", reveal: "", title: @tr("General" => "Clipboard detection"), description: @tr("General" => "Offer to download a link on the clipboard"), keywords: "clipboard pano copy kopyala link" },
         { category: Cat.general, anchor: "general-check-updates-at-start", reveal: "", title: @tr("General" => "Check for updates at start"), description: @tr("General" => "Looks for a newer Sağanak on GitHub"), keywords: "update güncelleme version sürüm" },
+        { category: Cat.general, anchor: "general-keep-statistics", reveal: "", title: @tr("General" => "Keep statistics"), description: @tr("General" => "Records how much was downloaded, from which sites, and the names of finished files. They stay on this device."), keywords: "statistics record privacy history istatistik kayıt gizlilik geçmiş" },
         { category: Cat.general, anchor: "general-backup", reveal: "", title: @tr("General" => "Backup"), description: @tr("General" => "Save the settings and the download list to a file, or bring them back from one. Downloads already in the list are skipped; unfinished ones come back paused and start over."), keywords: "backup yedek export import dışa aktar içe aktar" },
         { category: Cat.appearance, anchor: "appearance-theme", reveal: "", title: @tr("Appearance" => "Theme"), description: "", keywords: "theme tema dark light koyu açık amoled" },
         { category: Cat.appearance, anchor: "appearance-accent-color", reveal: "", title: @tr("Appearance" => "Accent color"), description: "", keywords: "accent color renk vurgu" },
@@ -861,6 +866,13 @@ component General inherits VerticalLayout {
     HorizontalLayout {
         alignment: start;
         Button { text: @tr("Check now"); clicked => { SettingsState.update-check(); } }
+    }
+    ToggleRow {
+        anchor: "general-keep-statistics";
+        title: @tr("Keep statistics");
+        description: @tr("Records how much was downloaded, from which sites, and the names of finished files. They stay on this device.");
+        checked: SettingsState.stats-record;
+        toggled(v) => { SettingsState.set-bool("stats-record", v); }
     }
     Group {
         anchor: "general-backup";
@@ -3202,6 +3214,28 @@ export component SettingsDialogs inherits Rectangle {
                     spacing: 8px;
                     Button { text: @tr("Cancel"); clicked => { SettingsState.deleting-queue = false; } }
                     Button { text: @tr("Delete"); clicked => { SettingsState.deleting-queue = false; SettingsState.queue-delete-confirmed(); } }
+                }
+            }
+        }
+    }
+
+    if SettingsState.confirm-stats: DialogFrame {
+        cancel => { SettingsState.confirm-stats = false; }
+        Rectangle {
+            width: 400px;
+            height: stats.preferred-height;
+            border-radius: 28px;
+            background: Theme.surface-container-high;
+            TouchArea { }
+            stats := VerticalLayout {
+                padding: 24px;
+                spacing: 16px;
+                Text { text: @tr("Delete the statistics recorded so far?"); wrap: word-wrap; color: Theme.on-surface; }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    Button { text: @tr("Keep"); clicked => { SettingsState.confirm-stats = false; } }
+                    Button { text: @tr("Delete"); clicked => { SettingsState.confirm-stats = false; SettingsState.stats-clear(); } }
                 }
             }
         }

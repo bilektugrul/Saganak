@@ -210,6 +210,26 @@ async fn downloads_pauses_and_resumes_after_a_restart() {
     );
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn nothing_is_recorded_while_statistics_are_off() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let server = TestServer::start(sample_data(10_000), Config::default()).await;
+    let app = start(dir.path(), ONLINE, |s| s.stats_record = false);
+    let out = dir.path().join("out");
+    let id = app.service.enqueue(vec![item(&server.url(), "a.bin", &out)])[0].id;
+    wait_status(&app, id, Status::Completed).await;
+    let off = report(&app);
+    assert_eq!((off.bytes, off.all_time_files, off.first_record), (0, 0, None));
+    app.service.update_settings(|s| s.stats_record = true);
+    let id = app
+        .service
+        .enqueue(vec![item(&format!("{}?b", server.url()), "b.bin", &out)])[0]
+        .id;
+    wait_status(&app, id, Status::Completed).await;
+    let on = report(&app);
+    assert_eq!((on.bytes, on.all_time_files), (10_000, 1));
+}
+
 fn report(app: &App) -> StatsReport {
     app.service.stats().report(StatsPeriod::All)
 }

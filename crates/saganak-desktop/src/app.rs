@@ -227,6 +227,7 @@ pub fn ui_row(d: &Download, live: Option<&LiveStats>, selected: bool, missing: b
 pub fn apply_settings(w: &AppWindow, s: &Settings) {
     crate::os::trash::set_enabled(s.recycle_deleted);
     w.global::<crate::LogState>().set_verbose(s.verbose_log);
+    w.global::<crate::StatsState>().set_recording(s.stats_record);
     let scheme = theme::scheme(s.theme_mode, s.accent, w.get_system_dark());
     let t = w.global::<Theme>();
     paint_theme(&t, &scheme, s);
@@ -1519,6 +1520,7 @@ impl Presenter {
     fn connect_settings(w: &AppWindow, on: &On) {
         let se = w.global::<crate::SettingsState>();
         bind!(se, on, on_set_bool, |p, k: SharedString, v: bool| p.setting_bool(&k, v));
+        bind!(se, on, on_stats_clear, |p| p.stats_clear());
         bind!(se, on, on_set_int, |p, k: SharedString, v: i32| p.setting_int(&k, v));
         bind!(se, on, on_set_text, |p, k: SharedString, v: SharedString| p
             .setting_text(&k, &v));

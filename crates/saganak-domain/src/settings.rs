@@ -305,6 +305,8 @@ pub struct Settings {
     pub clipboard_detection: bool,
     pub notify_per_download: bool,
     pub verbose_log: bool,
+    /// Traffic and finished files go into the statistics.
+    pub stats_record: bool,
     #[serde(deserialize_with = "crate::lenient::or_default")]
     pub delete_mode: DeleteMode,
     /// Deleted files go to the Recycle Bin instead of being removed for good (Windows).
@@ -504,6 +506,7 @@ impl Default for Settings {
             clipboard_detection: true,
             notify_per_download: true,
             verbose_log: false,
+            stats_record: true,
             delete_mode: DeleteMode::Record,
             recycle_deleted: false,
             keep_deleted: false,

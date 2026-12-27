@@ -393,7 +393,7 @@ fn check_settings_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
     assert_eq!(
         settings_tab_stops(app, window),
         [
-            13, 30, 3, 3, 6, 10, 6, 8, 8, 4, 25, 10, 22, 36, 22, 8, 8, 8, 1, 10, 8, 5
+            14, 30, 3, 3, 6, 10, 6, 8, 8, 4, 25, 10, 22, 36, 22, 8, 8, 8, 1, 10, 8, 5
         ],
         "Tab stops from the window to the category list: the search and each page's settings"
     );
@@ -402,7 +402,7 @@ fn check_settings_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
     settle(window, 100);
     calls.borrow_mut().clear();
     focus_search();
-    for _ in 0..11 {
+    for _ in 0..12 {
         press(window, Key::Tab);
         press(window, Key::Space);
     }
@@ -419,7 +419,7 @@ fn check_settings_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
     ] {
         expected.push(k.into());
     }
-    expected.extend(["update-check", "export", "import", "category 0"].map(String::from));
+    expected.extend(["update-check", "stats-record", "export", "import", "category 0"].map(String::from));
     assert_eq!(
         *calls.borrow(),
         expected,
@@ -1906,6 +1906,9 @@ fn render_stats(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.global::<crate::StatsState>().set_show_uploads(true);
     assert_ne!(downloads, save(window, "stats-uploads.png", 1180, 1500));
     app.global::<crate::StatsState>().set_show_uploads(false);
+    app.global::<crate::StatsState>().set_recording(false);
+    assert_ne!(downloads, save(window, "stats-off.png", 1180, 1500));
+    app.global::<crate::StatsState>().set_recording(true);
     render_stats_days(app, window, report, &f, &names);
     app.set_section(0);
 }

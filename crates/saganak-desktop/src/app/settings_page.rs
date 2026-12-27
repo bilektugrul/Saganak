@@ -114,6 +114,7 @@ pub fn reset(category: i32, mut s: Settings) -> Settings {
             s.language = d.language;
             s.clipboard_detection = d.clipboard_detection;
             s.check_updates = d.check_updates;
+            s.stats_record = d.stats_record;
             s.close_to_tray = d.close_to_tray;
             s.prevent_sleep = d.prevent_sleep;
         }
@@ -238,6 +239,7 @@ fn set_bool(s: &mut Settings, key: &str, v: bool) {
         "category-dirs" => s.category_subfolders = v,
         "own-dirs" => s.own_folders = v,
         "check-updates" => s.check_updates = v,
+        "stats-record" => s.stats_record = v,
         "extension-offer" => s.extension_offer_at_start = v,
         "notify-each" => s.notify_per_download = v,
         "wired" | "wifi" => {
@@ -447,6 +449,7 @@ pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location
     st.set_category_dirs(s.category_subfolders);
     st.set_own_dirs(s.own_folders);
     st.set_check_updates(s.check_updates);
+    st.set_stats_record(s.stats_record);
     st.set_extension_offer(s.extension_offer_at_start);
     st.set_conflict(i32::from(s.conflict_policy == ConflictPolicy::Overwrite));
     st.set_notify_each(s.notify_per_download);
@@ -519,6 +522,12 @@ impl Presenter {
             return;
         }
         self.service.update_settings(|s| set_bool(s, key, v));
+        if key == "stats-record"
+            && !v
+            && let Some(w) = self.window()
+        {
+            w.global::<SettingsState>().set_confirm_stats(true);
+        }
         #[cfg(windows)]
         if v && matches!(key, "receive-links" | "remote-control") {
             self.maybe_ask_device_firewall();
@@ -865,7 +874,9 @@ mod tests {
             (s.theme_mode, s.language.as_deref(), s.delete_mode),
             (ThemeMode::Dark, Some("tr"), DeleteMode::Files)
         );
+        set_bool(&mut s, "stats-record", false);
         let back = reset(cat::APPEARANCE, reset(cat::GENERAL, s.clone()));
+        assert_eq!((s.stats_record, back.stats_record), (false, true));
         assert_eq!((back.theme_mode, back.language), (ThemeMode::System, None));
         assert_eq!(back.delete_mode, DeleteMode::Files);
         set_bool(&mut s, "accept-requests", true);

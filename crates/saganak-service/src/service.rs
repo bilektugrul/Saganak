@@ -238,16 +238,18 @@ impl DownloadService {
         let client = client_for(&settings, config.platform.as_ref())?;
         let page_slots = tokio::sync::Semaphore::new(config.platform.page_readers());
         let devices = crate::devices::Hub::open(config.platform.devices_file(), &log);
+        let global_throttle = Arc::new(Throttle::new(settings.global_speed_limit));
+        let settings = watch::Sender::new(settings);
         let inner = Arc::new(Inner {
             repo,
-            stats: StatsRecorder::start(Arc::clone(&config.db), log.clone()),
+            stats: StatsRecorder::start(Arc::clone(&config.db), log.clone(), settings.subscribe()),
             hosts: Hosts::new(Arc::clone(&config.db)),
             storage: config.storage,
             notifier: config.notifier,
             platform: config.platform,
             network: config.network,
-            global_throttle: Arc::new(Throttle::new(settings.global_speed_limit)),
-            settings: watch::Sender::new(settings),
+            global_throttle,
+            settings,
             db: config.db,
             client: RwLock::new(client),
             running: Mutex::default(),

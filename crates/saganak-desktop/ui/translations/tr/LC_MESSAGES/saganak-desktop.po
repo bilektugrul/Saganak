@@ -5996,3 +5996,23 @@ msgstr "Şimdi dene"
 msgctxt "SentItem"
 msgid "Cancel"
 msgstr "İptal"
+
+msgctxt "General"
+msgid "Keep statistics"
+msgstr "İstatistik tut"
+
+msgctxt "General"
+msgid "Records how much was downloaded, from which sites, and the names of finished files. They stay on this device."
+msgstr "Ne kadar, hangi sitelerden indirildiğini ve biten dosyaların adlarını kaydeder. Kayıtlar bu cihazda kalır."
+
+msgctxt "SettingsDialogs"
+msgid "Delete the statistics recorded so far?"
+msgstr "Şimdiye kadar kaydedilen istatistikler silinsin mi?"
+
+msgctxt "SettingsDialogs"
+msgid "Keep"
+msgstr "Kalsın"
+
+msgctxt "StatsPane"
+msgid "Statistics are turned off in the settings; nothing new is recorded."
+msgstr "İstatistikler ayarlardan kapatıldı; yeni kayıt tutulmuyor."
