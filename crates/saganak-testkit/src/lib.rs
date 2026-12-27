@@ -71,6 +71,8 @@ pub struct Config {
     pub refuse_path: Option<String>,
     /// Ranged replies hold at most this many bytes.
     pub max_reply: Option<u64>,
+    /// A wait before a new connection's request is read, as over a long way.
+    pub accept_delay: Duration,
     /// Faults by reply: the n-th file reply since [`TestServer::restart_replies`], counted from 0.
     pub faults: Vec<(usize, Fault)>,
 }
@@ -102,6 +104,7 @@ impl Default for Config {
             redirect: None,
             refuse_path: None,
             max_reply: None,
+            accept_delay: Duration::ZERO,
             faults: Vec::new(),
         }
     }
@@ -240,6 +243,10 @@ pub(crate) async fn stall(out: &mut TcpStream) -> std::io::Result<()> {
 
 #[allow(clippy::too_many_lines)]
 async fn handle(inner: &Inner, socket: TcpStream, refuse: bool) -> std::io::Result<()> {
+    let wait = inner.config().accept_delay;
+    if !wait.is_zero() {
+        tokio::time::sleep(wait).await;
+    }
     let mut reader = BufReader::new(socket);
     let mut line = String::new();
     reader.read_line(&mut line).await?;
