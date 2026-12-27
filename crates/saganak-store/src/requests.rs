@@ -140,7 +140,7 @@ impl<'a> Requests<'a> {
         Ok(())
     }
 
-    /// Moves it from one state to another; false when it was in neither.
+    /// Moves it from one state to another; false when it was in another state.
     pub fn answer(&self, id: RequestId, from: RequestState, to: RequestState, at: Option<i64>) -> Result<bool> {
         let changed = self
             .db
@@ -252,7 +252,7 @@ mod tests {
         let first = &db.requests().all().unwrap()[0];
         assert_eq!((first.id, first.cookies), (ids[0], false));
         db.requests().delete(&ids).unwrap();
-        assert!(db.requests().all().unwrap().is_empty());
+        assert_eq!(db.requests().all().unwrap().len(), 0);
     }
 
     #[test]
@@ -272,7 +272,7 @@ mod tests {
         assert_eq!(r.unwiped(RequestState::Accepted).unwrap(), [id]);
         r.wipe(id).unwrap();
         assert_eq!(r.payload(id).unwrap(), None);
-        assert!(r.unwiped(RequestState::Accepted).unwrap().is_empty());
+        assert_eq!(r.unwiped(RequestState::Accepted).unwrap().len(), 0);
     }
 
     #[test]
