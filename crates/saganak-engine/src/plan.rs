@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use saganak_domain::download::ResumeSupport;
-use saganak_domain::segments::SegmentState;
+use saganak_domain::segments::{self, SegmentState};
 
 use crate::downloader::FAIR_MEASURE;
 
@@ -156,9 +156,14 @@ impl Plan {
         min_split: u64,
     ) -> Self {
         let usable: Vec<&SegmentState> = initial.iter().filter(|s| s.position >= s.start).collect();
-        let segs = if !usable.is_empty() && can_segment {
-            usable.iter().map(|s| Seg::new(s.start, s.end, s.position)).collect()
-        } else if usable.len() == 1 && resume != ResumeSupport::NotSupported {
+        let single = |s: &SegmentState| {
+            (!can_segment || s.end.is_none())
+                && resume != ResumeSupport::NotSupported
+                && total.is_none_or(|total| s.position <= total)
+        };
+        let segs = if can_segment && total.is_some_and(|total| segments::cover(initial, total)) {
+            initial.iter().map(|s| Seg::new(s.start, s.end, s.position)).collect()
+        } else if usable.len() == 1 && single(usable[0]) {
             vec![Seg::new(0, total.map(|t| t.saturating_sub(1)), usable[0].position)]
         } else {
             Self::fresh(total, can_segment, connections, min_split)
@@ -395,6 +400,8 @@ mod tests {
         ];
         let p = Plan::new(&saved, Some(200), ResumeSupport::Supported, true, 8, 1);
         assert_eq!(p.downloaded(), 50);
+        let gap = Plan::new(&saved[1..], Some(200), ResumeSupport::Supported, true, 4, 1);
+        assert_eq!((gap.segs.len(), gap.downloaded()), (4, 0));
         let one = [SegmentState {
             start: 0,
             end: None,
