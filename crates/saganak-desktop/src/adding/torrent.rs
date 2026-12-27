@@ -10,7 +10,7 @@ use saganak_domain::download::{DownloadId, StorageKind, StorageTarget};
 use saganak_domain::format;
 use saganak_domain::torrent::filter::{Query, with_type};
 use saganak_domain::torrent::names::{NameRules, check_component};
-use saganak_domain::torrent::{ContentLayout, FilePriority, StopCondition, TorrentOrigin, TorrentSpec, layout};
+use saganak_domain::torrent::{ContentLayout, StopCondition, TorrentOrigin, TorrentSpec, layout};
 use saganak_ipc::{AddMessage, Item};
 use saganak_service::sendable_torrent;
 use saganak_service::torrent::{AddTorrent, Existing, TorrentAddError, TorrentPreview, TorrentSource};
@@ -488,7 +488,7 @@ impl AddView {
         self.with_files(|f| {
             f.tree
                 .borrow()
-                .toggle(node, on, &f.filter.borrow(), &mut f.prio.borrow_mut())
+                .toggle(node, on, &f.filter.borrow(), &mut f.prio.borrow_mut());
         });
     }
 
@@ -502,7 +502,7 @@ impl AddView {
         self.with_files(|f| {
             f.tree
                 .borrow()
-                .set_priority(node, *p, &f.filter.borrow(), &mut f.prio.borrow_mut())
+                .set_priority(node, *p, &f.filter.borrow(), &mut f.prio.borrow_mut());
         });
     }
 

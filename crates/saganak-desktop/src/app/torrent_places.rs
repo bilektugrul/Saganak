@@ -2,7 +2,7 @@
 
 use saganak_domain::download::{DownloadId, StorageTarget};
 use saganak_domain::format;
-use saganak_domain::torrent::names::{NameProblemKind, NameRules};
+use saganak_domain::torrent::names::NameProblemKind;
 use saganak_i18n::texts;
 use saganak_service::torrent::TorrentCallError;
 use slint::ComponentHandle;
