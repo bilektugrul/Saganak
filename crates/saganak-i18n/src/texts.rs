@@ -98,6 +98,11 @@ impl Texts {
         self.language.decimal
     }
 
+    /// "75%", the way the language writes it.
+    pub fn percent(&self, n: u64) -> String {
+        self.language.percent.replace("{}", &n.to_string())
+    }
+
     /// The text for `key` with `args` filling `{ $a1 }`, `{ $a2 }`, … in order.
     pub fn get(&self, key: &str, args: &[&dyn Display]) -> String {
         let args: Vec<String> = args.iter().map(ToString::to_string).collect();
@@ -121,6 +126,7 @@ mod tests {
         let tr = Texts::new("tr_TR");
         assert_eq!((tr.language(), tr.decimal()), ("tr", ','));
         assert_eq!(tr.get("unit_hour", &[]), "sa");
+        assert_eq!((en.percent(75), tr.percent(75)), ("75%".into(), "%75".into()));
         assert_eq!(Texts::new("de").get("log_started", &[]), "Started");
         assert_eq!(en.get("no_such_text", &[]), "no_such_text");
     }

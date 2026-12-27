@@ -25,6 +25,7 @@
     <string name="action_select">Select</string>
     <string name="action_open">Open</string>
     <string name="action_paste">Paste</string>
+    <string name="percent">%1$d%</string>
     <string name="action_pause">Pause</string>
     <string name="action_pause_all">Pause all</string>
     <string name="action_refresh_link">Refresh link</string>

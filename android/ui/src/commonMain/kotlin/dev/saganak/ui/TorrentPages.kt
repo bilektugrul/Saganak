@@ -294,7 +294,7 @@ private fun SummaryCard(item: DownloadItem, live: FfiTorrentLive?, wait: String?
                     }
                 }
                 Text(
-                    if (total > 0) "${downloaded * 100 / total}%" else Format.bytes(downloaded),
+                    if (total > 0) stringResource(Res.string.percent, downloaded * 100 / total) else Format.bytes(downloaded),
                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
                 )
             }

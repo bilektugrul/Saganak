@@ -465,7 +465,7 @@ pub fn merge(m: &MergeProgress, f: &Formats<'_>) -> Merge {
     let frac = if m.total > 0 { fraction(m.done, m.total) } else { 0.0 };
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let percent = if m.total > 0 {
-        format!("{}%", (frac * 100.0) as u32)
+        saganak_i18n::texts().percent((frac * 100.0) as u64)
     } else {
         "…".to_owned()
     };
@@ -553,7 +553,7 @@ pub fn build(d: &Download, live: Option<&LiveStats>, f: &Formats<'_>, now: Insta
     let checksum = d.checksum.as_ref();
     Detail {
         percent: if total > 0 {
-            format!("{}%", (downloaded.min(total) * 100).checked_div(total).unwrap_or(0))
+            saganak_i18n::texts().percent((downloaded.min(total) * 100).checked_div(total).unwrap_or(0))
         } else {
             format::bytes(downloaded, f.decimal)
         },

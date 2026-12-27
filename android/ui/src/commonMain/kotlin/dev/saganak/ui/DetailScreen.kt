@@ -220,7 +220,7 @@ fun DetailScreen(
                 Column(Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
-                            if (total > 0) "${(downloaded * 100 / total)}%" else Format.bytes(downloaded),
+                            if (total > 0) stringResource(Res.string.percent, downloaded * 100 / total) else Format.bytes(downloaded),
                             style = MaterialTheme.typography.displaySmall,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -463,7 +463,7 @@ fun MergeCard(m: MergeProgress) {
                 }
             }
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(if (m.total > 0) "${(fraction * 100).toInt()}%" else "…", style = MaterialTheme.typography.displaySmall, color = colors.primary)
+                Text(if (m.total > 0) stringResource(Res.string.percent, (fraction * 100).toInt()) else "…", style = MaterialTheme.typography.displaySmall, color = colors.primary)
                 Spacer(Modifier.weight(1f))
                 Text(
                     when {
@@ -931,7 +931,7 @@ private fun StreamRow(label: String, fraction: Float, status: String, statusColo
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (showPercent) {
-                Text(if (fraction >= 0f) "${(fraction * 100).toInt().coerceIn(0, 100)}%" else "—", style = MaterialTheme.typography.labelMedium)
+                Text(if (fraction >= 0f) stringResource(Res.string.percent, (fraction * 100).toInt().coerceIn(0, 100)) else "—", style = MaterialTheme.typography.labelMedium)
             }
         }
         if (fraction >= 0f) {
@@ -1063,7 +1063,7 @@ private fun ThreadRow(index: Int, t: ThreadStats, running: Boolean, source: Stri
                 androidx.compose.material3.LinearProgressIndicator(Modifier.weight(1f))
             }
             Text(
-                if (len > 0) "${(s.downloaded * 100 / len).coerceIn(0, 100)}%" else "—",
+                if (len > 0) stringResource(Res.string.percent, (s.downloaded * 100 / len).coerceIn(0, 100)) else "—",
                 Modifier.width(48.dp).padding(start = 8.dp),
                 style = MaterialTheme.typography.labelMedium,
             )

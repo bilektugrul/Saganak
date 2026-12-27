@@ -27,6 +27,7 @@
     <string name="action_select">Seç</string>
     <string name="action_open">Aç</string>
     <string name="action_paste">Yapıştır</string>
+    <string name="percent">%%1$d</string>
     <string name="action_pause">Duraklat</string>
     <string name="action_pause_all">Tümünü duraklat</string>
     <string name="action_refresh_link">Bağlantıyı yenile</string>

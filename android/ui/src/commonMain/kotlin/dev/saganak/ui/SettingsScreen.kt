@@ -702,7 +702,7 @@ private fun AppearanceSection(s: Settings, update: Update) {
     Segmented(
         options = listOf(80, 90, 100, 110, 125, 150),
         selected = s.uiScale,
-        label = { "$it%" },
+        label = { stringResource(Res.string.percent, it) },
         onSelect = { v -> update { it.copy(uiScale = v) } },
     )
     ToggleRow(stringResource(Res.string.settings_segment_map), s.showSegmentMap, stringResource(Res.string.settings_segment_map_desc)) { v ->
@@ -1246,8 +1246,7 @@ private fun TorrentSharing(s: Settings, update: Update) {
         }
     }
     SliderRow(
-        stringResource(Res.string.settings_torrent_share_ratio), limits.ratioPercent ?: 0, 0..500, "%",
-        stringResource(Res.string.settings_torrent_zero_none),
+        stringResource(Res.string.settings_torrent_share_ratio), limits.ratioPercent ?: 0, 0..500, description = stringResource(Res.string.settings_torrent_zero_none), percent = true,
     ) { v -> change { it.copy(ratioPercent = v.takeIf { n -> n > 0 }) } }
     SliderRow(
         stringResource(Res.string.settings_torrent_share_hours), (limits.seedingMinutes ?: 0) / 60, 0..168, "",
@@ -2257,12 +2256,13 @@ private fun <T> Segmented(options: List<T>, selected: T, label: @Composable (T) 
 }
 
 @Composable
-private fun SliderRow(title: String, value: Int, range: IntRange, suffix: String = "", description: String? = null, onChange: (Int) -> Unit) {
+private fun SliderRow(title: String, value: Int, range: IntRange, suffix: String = "", description: String? = null, percent: Boolean = false, onChange: (Int) -> Unit) {
     var local by remember(value) { mutableFloatStateOf(value.toFloat()) }
     Column(Modifier.settingAnchor(title)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Text("${local.toInt()}$suffix", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            val shown = if (percent) stringResource(Res.string.percent, local.toInt()) else "${local.toInt()}$suffix"
+            Text(shown, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
         }
         if (description != null) {
             Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
