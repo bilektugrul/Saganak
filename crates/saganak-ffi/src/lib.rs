@@ -432,7 +432,7 @@ impl Core {
         self.service.forget_server(host.as_deref());
     }
 
-    /// Web addresses in `text` usable as other sources for the download of `url`.
+    /// The settings and the download list as a backup file's text.
     pub fn export_backup(&self) -> String {
         self.service.export_backup(true, true)
     }
@@ -472,23 +472,9 @@ impl Core {
         self.service.delete_queue(&name);
     }
 
+    /// Web addresses in `text` usable as other sources for the download of `url`.
     pub fn parse_mirrors(&self, url: String, text: String) -> Vec<String> {
         saganak_domain::download::Download::new(url, "", 0).parse_mirrors(&text)
-    }
-
-    /// Answers a remote control message (`{"type":"list"}`, `{"type":"control",…}`) with the reply as JSON.
-    pub fn remote_answer(&self, message: String) -> String {
-        let _guard = self.rt.enter();
-        let reply = serde_json::from_str::<saganak_ipc::Message>(&message)
-            .ok()
-            .and_then(|m| saganak_service::remote::answer(&self.service, &m, self.rt.handle()))
-            .unwrap_or_else(|| saganak_ipc::Reply::error("message"));
-        serde_json::to_string(&reply).unwrap_or_default()
-    }
-
-    /// The remote control page the local network server serves at `/`.
-    pub fn remote_page(&self) -> String {
-        saganak_ipc::lan::PAGE.to_owned()
     }
 
     /// Why `url` can't be reached; the download's own request options are used when `id` is given.

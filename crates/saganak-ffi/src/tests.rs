@@ -214,7 +214,8 @@ fn calls_that_start_work_run_outside_the_runtime() {
     core.rename_queue("Night".into(), "Day".into());
     core.delete_queue("Day".into());
     assert!(!core.settings_json().contains("\"Day\""));
-    core.remote_answer(r#"{"type":"list"}"#.into());
+    assert_eq!(core.requests(), []);
+    assert_eq!(core.reject_requests(vec![1]), 0);
     core.empty_deleted();
     #[cfg(feature = "torrent")]
     {

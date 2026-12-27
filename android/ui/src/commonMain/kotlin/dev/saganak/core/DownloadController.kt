@@ -406,10 +406,6 @@ class DownloadController private constructor() : Listener, SettingsSource {
     /** When the extension in Firefox for Android last reached the app; 0 when never. */
     fun extensionSeenAt(): Long = core.extensionSeenAt()
 
-    fun remoteAnswer(message: String): String = core.remoteAnswer(message)
-
-    fun remotePage(): String = core.remotePage()
-
     fun pause(ids: Collection<Long>) = core.pause(ids.toList())
     fun pauseAll(skipNonResumable: Boolean = false) = core.pauseAll(skipNonResumable)
     fun resume(ids: Collection<Long>) = core.resume(ids.toList())
