@@ -60,6 +60,12 @@ async function start(own, stored) {
   await ext.run("applyLanguage()");
   assert.strictEqual(ext.run('i18n("optRemove")'), read("_locales/en/messages.json").optRemove.message);
 
+  ext = await start("en", { settings: { language: "tr" } });
+  const first = ext.run("applyLanguage()");
+  ext.stored.settings = { language: "en" };
+  await Promise.all([first, ext.run("applyLanguage()")]);
+  assert.strictEqual(ext.stored.texts, undefined, "the last choice of two quick ones stays");
+
   ext = await start("en", { appLanguage: "xx" });
   await ext.run("applyLanguage()");
   assert.strictEqual(ext.stored.texts, undefined, "an unknown language leaves the browser's");

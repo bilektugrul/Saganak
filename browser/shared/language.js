@@ -15,8 +15,15 @@ function browserShows(messages) {
   return Object.entries(messages).every(([key, text]) => text.includes("$") || browser.i18n.getMessage(key) === text);
 }
 
-/** Puts the texts of the language in use where every page and content script finds them. */
-async function applyLanguage() {
+let applying = Promise.resolve();
+
+/** Puts the texts of the language in use where every page and content script finds them, one change after another. */
+function applyLanguage() {
+  applying = applying.catch(() => {}).then(storeTexts);
+  return applying;
+}
+
+async function storeTexts() {
   const { settings, appLanguage, texts: old } = await browser.storage.local.get(["settings", "appLanguage", "texts"]);
   const language = resolveLanguage((settings || {}).language, appLanguage, await packed("languages.json"));
   const version = browser.runtime.getManifest().version;
