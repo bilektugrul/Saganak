@@ -299,10 +299,10 @@ async fn nothing_is_joined_or_saved_after_a_download_stopped() {
     }
     task.abort();
     assert!(task.await.unwrap_err().is_cancelled());
-    let (saves, joined) = (saved.lock().unwrap().len(), sink.0.bytes().len() as u64);
+    let (count, joined) = (saved.lock().unwrap().len(), sink.0.bytes().len() as u64);
     assert_eq!(saved.lock().unwrap().last().unwrap().bytes, joined);
     tokio::time::sleep(Duration::from_secs(1)).await;
-    assert_eq!(saved.lock().unwrap().len(), saves);
+    assert_eq!(saved.lock().unwrap().len(), count);
     assert_eq!(sink.0.bytes().len() as u64, joined);
 }
 
