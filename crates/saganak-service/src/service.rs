@@ -271,6 +271,7 @@ impl DownloadService {
         #[cfg(feature = "torrent")]
         {
             inner.reconcile_torrents_at_start();
+            inner.go_on_renaming();
             inner.resume_seeds_at_start();
             inner.watch_torrent_adapter();
         }

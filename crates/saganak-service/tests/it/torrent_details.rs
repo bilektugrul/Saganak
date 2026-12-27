@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use crate::common::{App, item, open, quiet_settings};
 use saganak_domain::download::{DownloadId, Status, StorageKind, StorageTarget};
 use saganak_domain::settings::Settings;
-use saganak_domain::torrent::{FilePriority, SeedStop, ShareAfter, StopCondition, WaitReason};
+use saganak_domain::torrent::{FilePriority, Renaming, SeedStop, ShareAfter, StopCondition, WaitReason};
 use saganak_service::ServiceEvent;
 use saganak_service::torrent::{DetailTab, TorrentCallError, TorrentSource, TrackerState};
 use saganak_testkit::swarm::{SeederOptions, Swarm};
@@ -382,6 +382,39 @@ async fn files_and_folders_are_renamed_while_downloading_and_afterwards() {
         .rename_in_torrent(id, Some("Mine/two/first.bin"), "other")
         .await;
     assert!(matches!(taken, Err(TorrentCallError::Taken(_))), "{taken:?}");
+    app.service.shutdown().await;
+    swarm.stop();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_interrupted_rename_is_finished_at_the_next_start() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let app = open(dir.path(), Some(&never_sharing()), true);
+    let swarm = Swarm::new(&[("a.bin", 300_000), ("b.bin", 300_000)], 1).await;
+    let id = app.run(&swarm).await;
+    finished(&app, id).await;
+    app.service.shutdown().await;
+    let mut d = app.db.downloads().get(id).unwrap().unwrap();
+    d.torrent.as_mut().unwrap().renaming = Some(Renaming {
+        path: "content".into(),
+        name: "Mine".into(),
+    });
+    app.db.downloads().update(&d).unwrap();
+    let out = app.out.clone();
+    drop(app);
+    std::fs::create_dir_all(out.join("Mine")).unwrap();
+    std::fs::rename(out.join("content/a.bin"), out.join("Mine/a.bin")).unwrap();
+
+    let app = open(dir.path(), None, true);
+    app.wait_for(id, "renamed", |d| {
+        d.file_name == "Mine" && d.torrent.as_ref().unwrap().renaming.is_none()
+    })
+    .await;
+    assert!(out.join("Mine/a.bin").exists() && out.join("Mine/b.bin").exists());
+    assert!(!out.join("content").exists());
+    let d = app.service.download(id).unwrap();
+    assert_eq!(d.status, Status::Completed);
+    assert_eq!(d.file_ref.map(std::path::PathBuf::from), Some(out.join("Mine")));
     app.service.shutdown().await;
     swarm.stop();
 }

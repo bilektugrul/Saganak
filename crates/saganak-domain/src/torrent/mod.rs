@@ -238,6 +238,13 @@ pub struct Moving {
     pub finishing: bool,
 }
 
+/// A file or folder that is getting another name, kept so that a rename the app's end interrupts goes on.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Renaming {
+    pub path: String,
+    pub name: String,
+}
+
 /// What is kept about a torrent download: small and rarely changing. Per-file state lives in [`TorrentFiles`].
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -290,6 +297,8 @@ pub struct TorrentSpec {
     /// Its files are on the way to another folder.
     #[serde(deserialize_with = "crate::lenient::value_or_default")]
     pub moving: Option<Moving>,
+    #[serde(deserialize_with = "crate::lenient::value_or_default")]
+    pub renaming: Option<Renaming>,
     /// When the files last came to another folder, which may have dated them anew.
     pub moved_at: Option<i64>,
 }

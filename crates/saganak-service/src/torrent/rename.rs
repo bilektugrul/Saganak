@@ -7,11 +7,12 @@ use std::sync::Arc;
 use saganak_domain::download::DownloadId;
 use saganak_domain::log::{LogCategory, LogLevel};
 use saganak_domain::torrent::names::{NameRules, check_component};
-use saganak_domain::torrent::{RelPath, TorrentSpec, layout};
+use saganak_domain::torrent::{RelPath, Renaming, TorrentFiles, TorrentMeta, TorrentSpec, layout};
 use saganak_torrent::storage::{FileBackend, part_name};
 
 use super::api::TorrentCallError;
 use super::checks::claimed;
+use super::hold::Hold;
 use crate::service::{DownloadService, Inner};
 
 /// Every folder the paths are in, the inner ones last.
@@ -72,23 +73,81 @@ fn rename_files(backend: &dyn FileBackend, list: &[(RelPath, RelPath)]) -> io::R
     Ok(())
 }
 
-/// The folder that gets another name, when a folder does: its path before and its new name.
-fn renamed_folder(before: &[Option<RelPath>], path: &str, name: &str) -> Option<(String, String)> {
-    let is_file = before.iter().flatten().any(|p| p.as_str() == path);
-    (!is_file).then(|| (path.to_owned(), name.to_owned()))
+/// Everything a rename changes on the disk.
+struct OnDisk {
+    files: Vec<(RelPath, RelPath)>,
+    /// The path before and the new name, when a folder gets another one.
+    folder: Option<(String, String)>,
+    before: BTreeSet<String>,
+    after: BTreeSet<String>,
+}
+
+impl OnDisk {
+    fn back(&self) -> Self {
+        let folder = self.folder.as_ref().map(|(path, name)| match path.rsplit_once('/') {
+            Some((up, old)) => (format!("{up}/{name}"), old.to_owned()),
+            None => (name.clone(), path.clone()),
+        });
+        Self {
+            files: self.files.iter().map(|(from, to)| (to.clone(), from.clone())).collect(),
+            folder,
+            before: self.after.clone(),
+            after: self.before.clone(),
+        }
+    }
+
+    fn any_file(&self, backend: &dyn FileBackend) -> bool {
+        self.files.iter().any(|(a, b)| backend.exists(a) || backend.exists(b))
+    }
+
+    fn run(&self, backend: &dyn FileBackend) -> Result<(), TorrentCallError> {
+        if let Some((_, taken)) = self
+            .files
+            .iter()
+            .find(|(from, to)| !same_but_for_case(from, to) && backend.exists(from) && backend.exists(to))
+        {
+            return Err(TorrentCallError::Taken(taken.as_str().to_owned()));
+        }
+        let failed = |e: io::Error| TorrentCallError::Disk(e.to_string());
+        match &self.folder {
+            // Such folders can't move files between them, but take another name whole.
+            Some((path, name)) if backend.local_root().is_none() => {
+                if self.files.iter().any(|(from, _)| backend.exists(from)) {
+                    backend.rename_dir(path, name).map_err(failed)?;
+                }
+            }
+            _ => rename_files(backend, &self.files).map_err(failed)?,
+        }
+        for gone in self
+            .before
+            .difference(&self.after)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+        {
+            let _ = backend.remove_dir_if_empty(gone);
+        }
+        Ok(())
+    }
+}
+
+struct Plan {
+    renaming: Renaming,
+    meta: TorrentMeta,
+    spec: TorrentSpec,
+    names: layout::Names,
+    root: Option<RelPath>,
+    backend: Arc<dyn FileBackend>,
+    disk: OnDisk,
 }
 
 impl Inner {
-    async fn rename_in_torrent(
-        self: &Arc<Self>,
-        id: DownloadId,
-        path: Option<&str>,
-        name: &str,
-    ) -> Result<(), TorrentCallError> {
+    /// `None` when nothing changes.
+    fn plan_rename(&self, id: DownloadId, path: Option<&str>, name: &str) -> Result<Option<Plan>, TorrentCallError> {
         let name = name.trim();
         check_component(name, &NameRules::for_this_system()).map_err(|_| TorrentCallError::BadName)?;
         let parts = self.torrent_parts(id)?;
-        let mut files = self.stored_files(id);
+        let files = self.stored_files(id);
         let before = layout::paths(&parts.meta, &parts.spec, &files.renamed);
         let root = layout::content_root(&parts.meta, &parts.spec, &files.renamed);
         let path = path
@@ -99,11 +158,11 @@ impl Inner {
             layout::rename(&parts.meta, &parts.spec, &files.renamed, &path, name).ok_or(TorrentCallError::BadName)?;
         let spec = TorrentSpec {
             root_name: names.root_name.clone(),
-            ..parts.spec.clone()
+            ..parts.spec
         };
         let after = layout::paths(&parts.meta, &spec, &names.renamed);
         if after == before {
-            return Ok(());
+            return Ok(None);
         }
         if let Some(taken) = layout::clash(&after) {
             return Err(TorrentCallError::Taken(taken.as_str().to_owned()));
@@ -121,73 +180,127 @@ impl Inner {
             .storage
             .torrent_backend(&parts.d.storage)
             .map_err(|e| TorrentCallError::Disk(e.to_string()))?;
-        let list = changes(&before, &after);
-        let folder = renamed_folder(&before, &path, name);
+        let is_file = before.iter().flatten().any(|p| p.as_str() == path);
+        Ok(Some(Plan {
+            disk: OnDisk {
+                files: changes(&before, &after),
+                folder: (!is_file).then(|| (path.clone(), name.to_owned())),
+                before: folders(&before),
+                after: folders(&after),
+            },
+            renaming: Renaming {
+                path,
+                name: name.to_owned(),
+            },
+            meta: parts.meta,
+            spec,
+            names,
+            root: new_root,
+            backend,
+        }))
+    }
+
+    async fn rename_in_torrent(
+        self: &Arc<Self>,
+        id: DownloadId,
+        path: Option<&str>,
+        name: &str,
+    ) -> Result<(), TorrentCallError> {
+        let Some(plan) = self.plan_rename(id, path, name)? else {
+            return Ok(());
+        };
         let (d, hold) = self.take_out(id).await?;
-        let renamed = tokio::task::spawn_blocking(move || {
-            on_disk(&*backend, &list, folder.as_ref(), &folders(&before), &folders(&after))
-        });
-        let renamed = renamed
-            .await
-            .unwrap_or_else(|e| Err(TorrentCallError::Disk(e.to_string())));
-        if renamed.is_ok() {
-            files = self.stored_files(id);
-            files.renamed = names.renamed;
-            let _ = self.db.torrents().put_files(id, &files);
-            let place = self.content_ref(&d, &parts.meta, &spec, &files);
-            self.repo.update(id, |d| {
-                if let Some(root) = &new_root {
-                    root.as_str().clone_into(&mut d.file_name);
-                }
-                if d.file_ref.is_some() {
-                    d.file_ref = place;
-                }
-                if let Some(t) = d.torrent.as_mut() {
-                    t.root_name = names.root_name;
-                }
-            });
-            let now = self.repo.get(id);
-            self.log.say(
-                LogLevel::Info,
-                LogCategory::Storage,
-                now.as_ref(),
-                "log_torrent_renamed",
-                &[&path, &name],
-                None,
-            );
-        }
+        self.note_renaming(id, Some(plan.renaming.clone()));
+        let renamed = self.carry_out(id, plan).await;
+        self.note_renaming(id, None);
         hold.put_back(d.status);
         renamed
     }
-}
 
-fn on_disk(
-    backend: &dyn FileBackend,
-    list: &[(RelPath, RelPath)],
-    folder: Option<&(String, String)>,
-    before: &BTreeSet<String>,
-    after: &BTreeSet<String>,
-) -> Result<(), TorrentCallError> {
-    if let Some((_, taken)) = list
-        .iter()
-        .find(|(from, to)| !same_but_for_case(from, to) && backend.exists(from) && backend.exists(to))
-    {
-        return Err(TorrentCallError::Taken(taken.as_str().to_owned()));
-    }
-    let failed = |e: io::Error| TorrentCallError::Disk(e.to_string());
-    match folder {
-        // Such folders can't move files between them, but take another name whole.
-        Some((path, name)) if backend.local_root().is_none() => {
-            if list.iter().any(|(from, _)| backend.exists(from)) {
-                backend.rename_dir(path, name).map_err(failed)?;
+    fn note_renaming(&self, id: DownloadId, renaming: Option<Renaming>) {
+        self.repo.update(id, |d| {
+            if let Some(t) = d.torrent.as_mut() {
+                t.renaming = renaming;
             }
+        });
+    }
+
+    async fn carry_out(self: &Arc<Self>, id: DownloadId, plan: Plan) -> Result<(), TorrentCallError> {
+        let (backend, disk) = (Arc::clone(&plan.backend), plan.disk);
+        let inner = Arc::clone(self);
+        let renamed = plan.names.renamed.clone();
+        let work = tokio::task::spawn_blocking(move || {
+            disk.run(&*backend)?;
+            let files = TorrentFiles {
+                renamed,
+                ..inner.stored_files(id)
+            };
+            if let Err(e) = inner.db.torrents().put_files(id, &files) {
+                let _ = disk.back().run(&*backend);
+                return Err(TorrentCallError::Disk(e.to_string()));
+            }
+            Ok(files)
+        });
+        let files = work
+            .await
+            .unwrap_or_else(|e| Err(TorrentCallError::Disk(e.to_string())))?;
+        let Some(d) = self.repo.get(id) else { return Ok(()) };
+        let place = self.content_ref(&d, &plan.meta, &plan.spec, &files);
+        self.repo.update(id, |d| {
+            if let Some(root) = &plan.root {
+                root.as_str().clone_into(&mut d.file_name);
+            }
+            if d.file_ref.is_some() {
+                d.file_ref = place;
+            }
+            if let Some(t) = d.torrent.as_mut() {
+                t.root_name = plan.names.root_name;
+                t.renaming = None;
+            }
+        });
+        self.log.say(
+            LogLevel::Info,
+            LogCategory::Storage,
+            self.repo.get(id).as_ref(),
+            "log_torrent_renamed",
+            &[&plan.renaming.path, &plan.renaming.name],
+            None,
+        );
+        Ok(())
+    }
+
+    /// Goes on with the renames the app's end interrupted, before anything else touches those torrents.
+    pub(crate) fn go_on_renaming(self: &Arc<Self>) {
+        for id in self
+            .repo
+            .ids_where(|d| d.torrent.as_ref().is_some_and(|t| t.renaming.is_some()))
+        {
+            let Some(hold) = Hold::new(self, id) else { continue };
+            let inner = Arc::clone(self);
+            tokio::spawn(async move {
+                inner.finish_renaming(id).await;
+                if let Some(status) = inner.repo.with(id, |d| d.status) {
+                    hold.put_back(status);
+                }
+            });
         }
-        _ => rename_files(backend, list).map_err(failed)?,
     }
-    for gone in before.difference(after).collect::<Vec<_>>().into_iter().rev() {
-        let _ = backend.remove_dir_if_empty(gone);
+
+    async fn finish_renaming(self: &Arc<Self>, id: DownloadId) {
+        let renaming = self.repo.with(id, |d| d.torrent.as_ref()?.renaming.clone());
+        let Some(Some(Renaming { path, name })) = renaming else {
+            return;
+        };
+        // Without a plan the new name is noted already.
+        if let Ok(Some(plan)) = self.plan_rename(id, Some(&path), &name) {
+            if !plan.disk.any_file(&*plan.backend) {
+                // The disk may be missing; the next start tries again.
+                return;
+            }
+            let _ = self.carry_out(id, plan).await;
+        }
+        self.note_renaming(id, None);
     }
-    Ok(())
 }
 
 impl DownloadService {
@@ -245,6 +358,35 @@ mod tests {
             .map(|e| e.unwrap().file_name().into_string().unwrap())
             .collect();
         assert!(names.contains(&"A".to_owned()), "{names:?}");
+    }
+
+    #[test]
+    fn a_rename_can_be_taken_back_and_repeated() {
+        let dir = saganak_tempdir::tempdir().unwrap();
+        for name in ["p/q/a", "p/q/b.part"] {
+            std::fs::create_dir_all(dir.path().join("p/q")).unwrap();
+            std::fs::write(dir.path().join(name), name).unwrap();
+        }
+        let backend = PathBackend::new(dir.path());
+        let paths = |folder: &str| [Some(rel(&format!("p/{folder}/a"))), Some(rel(&format!("p/{folder}/b")))];
+        let disk = OnDisk {
+            files: changes(&paths("q"), &paths("r")),
+            folder: Some(("p/q".into(), "r".into())),
+            before: folders(&paths("q")),
+            after: folders(&paths("r")),
+        };
+        std::fs::create_dir_all(dir.path().join("p/r")).unwrap();
+        std::fs::rename(dir.path().join("p/q/a"), dir.path().join("p/r/a")).unwrap();
+        disk.run(&backend).unwrap();
+        disk.run(&backend).unwrap();
+        assert!(backend.exists(&rel("p/r/a")) && backend.exists(&rel("p/r/b.part")));
+        assert!(!dir.path().join("p/q").exists());
+
+        let back = disk.back();
+        assert_eq!(back.folder, Some(("p/r".to_owned(), "q".to_owned())));
+        back.run(&backend).unwrap();
+        assert!(backend.exists(&rel("p/q/a")) && backend.exists(&rel("p/q/b.part")));
+        assert!(!dir.path().join("p/r").exists());
     }
 
     #[test]
