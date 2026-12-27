@@ -1941,11 +1941,11 @@ fn render_stats_light(
     let (from, to) = (jiff::civil::date(2025, 11, 28), jiff::civil::date(2026, 12, 12));
     let st = app.global::<crate::StatsState>();
     crate::app::stats::fill(&st, report, f, &names, Some(names.span(from, to)));
-    save(window, "stats-days-light.png", 848, 760);
+    save(window, "stats-days-light.png", 878, 760);
     let grid = crate::calendar::grid(to, Some(jiff::civil::date(2026, 12, 20)));
     crate::app::stats::fill_calendar(&st, &names, &grid, Some((from, Some(to))), to);
     st.set_picking(true);
-    save(window, "stats-calendar-light.png", 848, 760);
+    save(window, "stats-calendar-light.png", 878, 760);
     st.set_picking(false);
     language("tr");
     theme(ThemeMode::Dark);
