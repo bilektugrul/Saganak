@@ -161,6 +161,8 @@ impl Item {
             t.force_start = false;
             t.seed_stop = self.finished.then_some(SeedStop::User);
             t.files_unverified = self.finished;
+            t.moving = None;
+            t.renaming = None;
             t
         });
         if self.finished {
