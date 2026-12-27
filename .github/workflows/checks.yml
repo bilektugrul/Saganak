@@ -205,4 +205,4 @@ jobs:
             echo "| Without torrents | $without |"
             echo "| With torrents | $with |"
             echo "| Difference | $((with - without)) |"
-          } >> "$GITHUB_STEP_SUMMARY"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
