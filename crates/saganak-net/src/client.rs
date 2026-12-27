@@ -14,6 +14,10 @@ use saganak_domain::request::RequestOptions;
 use crate::dns::{DnsConfig, FallbackResolver};
 use crate::error::{DownloadError, NetCause};
 
+/// How long an HTTP/2 connection with open requests may be silent before it's checked, and how long the server may
+/// take to answer. All requests share it, so when it dies none of them could tell the others.
+const HTTP2_CHECK: Duration = Duration::from_secs(10);
+
 /// The proxy for an address, or `None` to connect directly.
 pub type ProxyLookup = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 
@@ -161,9 +165,13 @@ impl HttpClient {
         if !config.check_certificates {
             builder = builder.danger_accept_invalid_certs(true);
         }
-        if !config.http2 {
-            builder = builder.http1_only();
-        }
+        builder = if config.http2 {
+            builder
+                .http2_keep_alive_interval(HTTP2_CHECK)
+                .http2_keep_alive_timeout(HTTP2_CHECK)
+        } else {
+            builder.http1_only()
+        };
         builder = match &config.proxy {
             ProxyChoice::System => builder,
             ProxyChoice::Direct => builder.no_proxy(),
