@@ -120,17 +120,7 @@ impl Inner {
         {
             self.recheck_torrent_gate();
         }
-        if super::ipfilter::source(before) != super::ipfilter::source(after) {
-            let inner = Arc::clone(self);
-            tokio::spawn(async move { inner.refresh_ip_filter().await });
-        }
-        if after.torrent_public_trackers
-            && (!before.torrent_public_trackers
-                || before.torrent_public_trackers_url != after.torrent_public_trackers_url)
-        {
-            let inner = Arc::clone(self);
-            tokio::spawn(async move { inner.refresh_public_trackers().await });
-        }
+        self.lists_changed(before, after);
         self.tune_relay();
         self.tune_storage();
         self.reconfigure_torrents(

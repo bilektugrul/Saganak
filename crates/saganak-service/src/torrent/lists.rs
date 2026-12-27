@@ -1,14 +1,17 @@
 //! Lists torrents use that are downloaded from an address the user gives, and when to look at them again.
 
-use std::sync::Weak;
+use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 use saganak_domain::log::{LogCategory, LogLevel};
 use saganak_domain::request::RequestOptions;
+use saganak_domain::settings::Settings;
 
 use crate::service::Inner;
 
 const LOOK_EVERY: Duration = Duration::from_secs(60);
+/// An address counts as typed once it hasn't changed for this long.
+const TYPED: Duration = Duration::from_millis(1500);
 const BLOCKED_EVERY: Duration = Duration::from_secs(60 * 60);
 pub const RETRY_MS: i64 = 60 * 60 * 1000;
 pub const DAY_MS: i64 = 24 * 60 * 60 * 1000;
@@ -36,6 +39,34 @@ pub(super) fn watch_lists(inner: Weak<Inner>) {
 }
 
 impl Inner {
+    /// The lists after their settings changed. An address is asked only once nobody types in it any more.
+    pub(super) fn lists_changed(self: &Arc<Self>, before: &Settings, after: &Settings) {
+        let filter = super::ipfilter::source(before) != super::ipfilter::source(after);
+        let turned_on = after.torrent_public_trackers && !before.torrent_public_trackers;
+        let retyped = before.torrent_public_trackers_url != after.torrent_public_trackers_url;
+        let trackers = turned_on || (after.torrent_public_trackers && retyped);
+        if !filter && !trackers {
+            return;
+        }
+        let typing = retyped || before.torrent_ip_filter_url != after.torrent_ip_filter_url;
+        let addresses = |s: &Settings| (s.torrent_ip_filter_url.clone(), s.torrent_public_trackers_url.clone());
+        let (inner, asked) = (Arc::clone(self), addresses(after));
+        tokio::spawn(async move {
+            if typing {
+                tokio::time::sleep(TYPED).await;
+                if addresses(&inner.settings()) != asked {
+                    return;
+                }
+            }
+            if filter {
+                inner.refresh_ip_filter().await;
+            }
+            if trackers {
+                inner.refresh_public_trackers().await;
+            }
+        });
+    }
+
     fn tell_blocked(&self, count: u64) {
         if count > 0 {
             self.log.say(

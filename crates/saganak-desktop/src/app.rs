@@ -60,6 +60,7 @@ mod torrent_list;
 mod torrent_live;
 #[cfg(feature = "torrent")]
 mod torrent_menu;
+mod torrent_network;
 pub mod torrent_settings;
 #[cfg(feature = "torrent")]
 mod torrent_tabs;
@@ -1542,6 +1543,8 @@ impl Presenter {
         bind!(se, on, on_torrent_change_dir, |p| p.torrent_change_dir());
         bind!(se, on, on_torrent_default_dir, |p| p.torrent_default_dir());
         bind!(se, on, on_torrent_random_port, |p| p.torrent_random_port());
+        bind!(se, on, on_torrent_filter_file, |p, pick: bool| p
+            .torrent_filter_file(pick));
         #[cfg(windows)]
         {
             bind!(w, on, on_firewall_answer, |p, allow: bool| p.answer_firewall(allow));
@@ -1554,6 +1557,9 @@ impl Presenter {
             } else if let Some(w) = p.window() {
                 w.set_links_ask(false);
             });
+            bind!(se, on, on_torrent_refresh, |p| p.refresh_torrent_network());
+            bind!(se, on, on_torrent_list_update, |p, trackers: bool| p
+                .torrent_list_update(trackers));
             bind!(se, on, on_torrent_links_change, |p, open: bool| p
                 .set_torrent_links(open));
         }

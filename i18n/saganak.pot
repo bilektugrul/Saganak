@@ -4230,6 +4230,96 @@ msgid "Banned peers"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Anonymous mode"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "IP address told to trackers"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Trackers added to every torrent (one per line)"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Add trackers from a list on the web"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Block peers from a list"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Address of a block list"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Block trackers in the list too"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Files open at once"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Pieces checked at once"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Free memory after a file finishes"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Largest .torrent file"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Most items in a .torrent file (millions)"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Deepest nesting in a .torrent file"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Tracker requests at once"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Wait for trackers when a torrent stops"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Connection"
+msgid "Torrents connect only through"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Connection"
+msgid "Open the port on the router (NAT-PMP, PCP)"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Connection"
+msgid "Open the port on public networks too"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Connection"
 msgid "Accept incoming connections"
 msgstr ""
@@ -5154,6 +5244,16 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Connection"
+msgid "Torrents wait while it is gone. The names of trackers may still be looked up outside it."
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Connection"
+msgid "This system can't hold torrents to an adapter yet, so they don't start while one is chosen."
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Connection"
 msgid "Other peers can connect to you, which finds more of them"
 msgstr ""
 
@@ -5180,6 +5280,21 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Connection"
 msgid "Random"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Connection"
+msgid "Lets peers behind other routers reach you. Newer routers understand this one, and it is safer than UPnP."
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Connection"
+msgid "Any device on the network can answer the request, so turn it on only at home"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Connection"
+msgid "Windows calls networks such as those in cafés public. When off, their routers aren't asked to open anything."
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -5333,6 +5448,16 @@ msgid "The browser extension won't catch them"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:ListState"
+msgid "Updating…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:ListState"
+msgid "Update now"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:BitTorrent"
 msgid "Everyone in a swarm can see your IP address. Use a VPN that allows BitTorrent if that matters to you."
 msgstr ""
@@ -5365,6 +5490,61 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:BitTorrent"
 msgid "Torrents can't use the chosen network adapter or proxy. When on they still start, and your real IP address is visible to everyone in the swarm."
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Hides which app you use, not your IP address. DHT, local peers and opening the port on the router are off, so magnet links need trackers."
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Not an IP address or host name, so it isn't sent"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Only for HTTP trackers. Leave it empty unless you know why; with a wrong one peers can't reach you."
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Trackers"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Private torrents never get them"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "The list is downloaded once a day. Private torrents never get its trackers."
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Address of the list"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Addresses in the list can't connect and aren't connected to. Lists in the eMule (.dat), PeerGuardian (.p2p, .p2b) and CIDR formats can be read, also zipped."
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Choose a file"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Remove"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Days between downloads of the block list"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -5425,6 +5605,31 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:BitTorrent"
 msgid "µTP is experimental and can be slower"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Disk and limits"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "0 lets Sağanak choose"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "More is faster on an SSD and slower on a hard disk; 0 lets Sağanak choose"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Large finished files leave the system's disk cache"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid " s"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -8747,6 +8952,56 @@ msgstr ""
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_listening_mapped"
 msgid "Listening on port { $a1 } · opened on the router"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_listening_unmapped"
+msgid "Listening on port { $a1 } · the router didn't open it"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_listening_public"
+msgid "Listening on port { $a1 } · not opened on the router, because Windows calls this network public"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_filter_read"
+msgid "{ $a1 } address ranges, read on { $a2 }"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_filter_bad"
+msgid "{ $a1 } lines couldn't be read"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_filter_blocked"
+msgid "{ $a1 } connections blocked"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_filter_without"
+msgid "Torrents run without it for now."
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_trackers_read"
+msgid "{ $a1 } trackers, read on { $a2 }"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_trackers_without"
+msgid "No trackers are added from it for now."
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_list_failed"
+msgid "The list couldn't be read: { $a1 }."
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_list_kept"
+msgid "The one read before is still used."
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl

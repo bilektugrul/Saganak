@@ -160,6 +160,7 @@ pub fn reset(category: i32, mut s: Settings) -> Settings {
             s.join_while_downloading = d.join_while_downloading;
         }
         cat::CONNECTION => {
+            super::torrent_network::reset_connection(&mut s, &d);
             s.default_connections = d.default_connections;
             s.use_http2 = d.use_http2;
             s.bind_address = d.bind_address;

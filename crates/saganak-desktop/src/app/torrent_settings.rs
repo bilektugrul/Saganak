@@ -3,11 +3,13 @@
 use saganak_domain::settings::Settings;
 use saganak_domain::torrent::{ContentLayout, LimitAction, PeerProtocol, ShareAfter, TorrentProxy};
 #[cfg(feature = "torrent")]
+use saganak_service::torrent::PortMapping;
+#[cfg(feature = "torrent")]
 use saganak_torrent::status::{EngineStatus, StartError};
 
 use slint::ComponentHandle;
 
-use super::Presenter;
+use super::{Presenter, torrent_network};
 use crate::{SettingsState, TorrentMore};
 
 const LAYOUTS: [ContentLayout; 3] = [
@@ -71,6 +73,7 @@ pub fn fill(st: &SettingsState<'_>, s: &Settings, decimal: char) {
     st.set_torrent_upnp(s.torrent_upnp);
     st.set_torrent_peers(i32::from(s.torrent_max_peers_per_torrent));
     st.set_torrent_more(more(s, decimal));
+    torrent_network::fill(st, s);
 }
 
 /// "1.5" or "1,5" as a percentage.
@@ -141,7 +144,7 @@ pub fn set_text(s: &mut Settings, key: &str, text: &str) -> bool {
         "torrent-download-limit" => s.torrent_download_limit = bytes,
         "torrent-upload-limit" => s.torrent_upload_limit = Some(bytes),
         "torrent-port" => set_port(s, text),
-        _ => return false,
+        _ => return torrent_network::set_text(s, key, text),
     }
     true
 }
@@ -172,7 +175,7 @@ pub fn set_bool(s: &mut Settings, key: &str, v: bool) -> bool {
         "torrent-ignore-slow" => s.torrent_ignore_slow = v,
         "torrent-upload-auto" => s.torrent_upload_limit = if v { None } else { Some(0) },
         "torrent-validate-https" => s.torrent_validate_https = v,
-        _ => return false,
+        _ => return torrent_network::set_bool(s, key, v),
     }
     true
 }
@@ -208,7 +211,7 @@ pub fn set_int(s: &mut Settings, key: &str, v: i32) -> bool {
         "torrent-slow-secs" => s.torrent_slow_secs = within(10, 600),
         "torrent-proxy" => s.torrent_proxy = at(PROXIES.len()).map_or(TorrentProxy::IfSocks, |i| PROXIES[i]),
         "torrent-peers" => s.torrent_max_peers_per_torrent = u16::try_from(clamped(10, 500)).unwrap_or(100),
-        _ => return false,
+        _ => return torrent_network::set_int(s, key, v),
     }
     true
 }
@@ -267,11 +270,12 @@ pub fn reset_bittorrent(s: &mut Settings, d: &Settings) {
     s.torrent_download_limit = d.torrent_download_limit;
     s.torrent_upload_limit = d.torrent_upload_limit;
     s.torrent_validate_https = d.torrent_validate_https;
+    torrent_network::reset_bittorrent(s, d);
 }
 
 /// The line under the port: whether the engine listens, where, and whether the router opened it.
 #[cfg(feature = "torrent")]
-pub fn engine_line(t: &saganak_i18n::Texts, status: Option<&EngineStatus>) -> String {
+pub fn engine_line(t: &saganak_i18n::Texts, status: Option<&EngineStatus>, mapping: PortMapping) -> String {
     match status {
         Some(EngineStatus {
             start_error: Some(StartError::PortBusy(port)),
@@ -280,13 +284,13 @@ pub fn engine_line(t: &saganak_i18n::Texts, status: Option<&EngineStatus>) -> St
         Some(EngineStatus {
             running: true,
             listen: Some(addr),
-            port_mapped,
             ..
         }) => {
-            let key = if *port_mapped == Some(true) {
-                "torrent_listening_mapped"
-            } else {
-                "torrent_listening"
+            let key = match mapping {
+                PortMapping::Open => "torrent_listening_mapped",
+                PortMapping::Failed => "torrent_listening_unmapped",
+                PortMapping::PublicNetwork => "torrent_listening_public",
+                PortMapping::Off | PortMapping::Trying => "torrent_listening",
             };
             t.get(key, &[&addr.port()])
         }
@@ -297,12 +301,10 @@ pub fn engine_line(t: &saganak_i18n::Texts, status: Option<&EngineStatus>) -> St
 impl Presenter {
     pub(super) fn refresh_torrent_status(&self) {
         let Some(w) = self.window() else { return };
-        let t = saganak_i18n::texts();
         let st = w.global::<SettingsState>();
         #[cfg(feature = "torrent")]
         {
-            let status = self.service.torrent_status();
-            st.set_torrent_engine(engine_line(&t, status.as_ref()).into());
+            self.refresh_torrent_network();
             st.set_torrent_links(crate::os::associations::enabled());
             st.set_torrent_links_taken(st.get_torrent_links() && crate::os::associations::taken());
             st.set_torrent_system_proxy(self.service.torrent_system_proxy());
@@ -315,7 +317,7 @@ impl Presenter {
             st.set_torrent_banned(slint::ModelRc::from(banned.as_slice()));
         }
         #[cfg(not(feature = "torrent"))]
-        st.set_torrent_engine(t.get("torrent_engine_idle", &[]).into());
+        st.set_torrent_engine(saganak_i18n::texts().get("torrent_engine_idle", &[]).into());
     }
 
     #[cfg_attr(not(feature = "torrent"), allow(clippy::unused_self))]

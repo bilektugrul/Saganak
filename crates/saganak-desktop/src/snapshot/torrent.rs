@@ -664,12 +664,45 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
     save(window, "settings-torrents.png", 1180, 2600);
     st.set_category(cat::BITTORRENT);
     st.set_torrent_banned([slint::SharedString::from("203.0.113.5")].as_slice().into());
-    save(window, "settings-bittorrent.png", 1180, 2400);
+    save(window, "settings-bittorrent.png", 1180, 3600);
+    let plain = st.get_torrent_network();
+    st.set_torrent_network(crate::TorrentNetwork {
+        anonymous: true,
+        announce_ip: "1.2.3".into(),
+        announce_ip_wrong: true,
+        public_trackers: true,
+        public_url: "https://lists.example/trackers.txt".into(),
+        extra_trackers: "udp://tracker.example:1337/announce\nhttps://other.example/announce".into(),
+        filter_path: r"C:\Users\User\Documents\ipfilter.dat".into(),
+        filter_url: "https://lists.example/blocklist.gz".into(),
+        ..plain.clone()
+    });
+    st.set_torrent_lists(crate::TorrentLists {
+        filter_set: true,
+        filter_line: "214000 address ranges, read on 26.12.2026 · 12 connections blocked".into(),
+        filter_error: "The list couldn't be read: HTTP 404. The one read before is still used.".into(),
+        filter_busy: false,
+        trackers_set: true,
+        trackers_line: "20 trackers, read on 27.12.2026".into(),
+        trackers_error: slint::SharedString::new(),
+        trackers_busy: true,
+    });
+    save(window, "settings-bittorrent-lists.png", 1180, 2200);
+    st.set_torrent_lists(crate::TorrentLists::default());
+    st.set_torrent_network(plain.clone());
     st.set_torrent_protocol(1);
     save(window, "settings-bittorrent-utp.png", 1180, 1100);
     st.set_category(cat::CONNECTION);
     st.set_firewall_rule(1);
-    save(window, "settings-connection-torrent.png", 1180, 1100);
+    let adapters = ["Any adapter", "Ethernet", "WireGuard"].map(slint::SharedString::from);
+    st.set_torrent_adapters(adapters.as_slice().into());
+    st.set_torrent_network(crate::TorrentNetwork {
+        adapter: 2,
+        adapter_works: false,
+        knows_public: true,
+        ..plain
+    });
+    save(window, "settings-connection-torrent.png", 1180, 1500);
     check_dht_search(app, window);
     app.set_section(0);
     settle(window, 50);

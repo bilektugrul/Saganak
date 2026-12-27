@@ -305,7 +305,9 @@ impl AddView {
                 settings.proxy_mode,
                 saganak_domain::settings::ProxyMode::Manual | saganak_domain::settings::ProxyMode::Pac
             ),
-            adapter_down: None,
+            adapter_down: settings
+                .torrent_bind_adapter
+                .filter(|name| cfg!(target_os = "linux") && saganak_net::iface::index_when_up(name).is_none()),
             incoming_seen: self.service.torrent_status().is_some_and(|s| s.incoming_seen),
         };
         st.set_lookup_hint(

@@ -236,6 +236,14 @@ pub struct Adapter {
     pub address: IpAddr,
 }
 
+/// The names of the connected adapters.
+pub fn adapter_names() -> Vec<String> {
+    let mut names: Vec<String> = adapters().into_iter().map(|a| a.name).collect();
+    names.sort_unstable();
+    names.dedup();
+    names
+}
+
 /// A connected adapter that leads to a router.
 pub struct WithRouter {
     /// The adapter's GUID, in braces.
