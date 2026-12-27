@@ -37,8 +37,7 @@ fn median(times: &mut [f64]) -> f64 {
     times[times.len() / 2]
 }
 
-/// Prints how long a download takes over one HTTP/2 connection, over one with wider windows, and over separate
-/// HTTP/1.1 ones, taking turns.
+/// Prints how long a download takes over one HTTP/2 connection and over separate HTTP/1.1 ones, taking turns.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs a server; measures speed"]
 async fn compares_http2_with_separate_connections() {
@@ -46,25 +45,20 @@ async fn compares_http2_with_separate_connections() {
     let rounds = std::env::var("SAGANAK_BENCH_ROUNDS").map_or(5, |r| r.parse().unwrap());
     let dir = saganak_tempdir::tempdir().unwrap();
     let path = dir.path().join("bench.part");
-    let kinds = [
-        ("http2", true, None),
-        ("wide", true, Some((4 << 20, 16 << 20))),
-        ("http1", false, None),
-    ];
+    let kinds = [("http2", true), ("http1", false)];
     let mut times = vec![Vec::new(); kinds.len()];
     for round in 0..rounds {
         for turn in 0..kinds.len() {
             let kind = (round + turn) % kinds.len();
             let config = ClientConfig {
                 http2: kinds[kind].1,
-                http2_windows: kinds[kind].2,
                 ..ClientConfig::default()
             };
             times[kind].push(time_download(&url, config, &path).await);
         }
     }
     let mut line = String::from("BENCH");
-    for ((name, ..), times) in kinds.iter().zip(&mut times) {
+    for ((name, _), times) in kinds.iter().zip(&mut times) {
         println!("{name} {times:.2?}");
         line += &format!(" {name}={:.2}", median(times));
     }
