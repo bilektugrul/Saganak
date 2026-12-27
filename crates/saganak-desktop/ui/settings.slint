@@ -930,7 +930,7 @@ component Appearance inherits VerticalLayout {
         title: @tr("Interface size");
         description: @tr("Makes every window larger or smaller than the display's own scale");
         Segmented {
-            options: ["80%", "90%", "100%", "110%", "125%", "150%"];
+            options: [@tr("Percent" => "{}%", 80), @tr("Percent" => "{}%", 90), @tr("Percent" => "{}%", 100), @tr("Percent" => "{}%", 110), @tr("Percent" => "{}%", 125), @tr("Percent" => "{}%", 150)];
             selected: SettingsState.ui-scale;
             picked(i) => { SettingsState.set-int("ui-scale", i); }
         }

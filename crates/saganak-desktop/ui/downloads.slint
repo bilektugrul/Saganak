@@ -376,7 +376,7 @@ component DownloadCard inherits Rectangle {
     accessible-label: root.item.name;
     accessible-description: root.gone ? root.gone-state
         : Labels.status(root.item.status)
-            + (root.item.indeterminate || root.finished ? "" : " · " + round(root.item.progress * 100) + "%")
+            + (root.item.indeterminate || root.finished ? "" : " · " + @tr("Percent" => "{}%", round(root.item.progress * 100)))
             + (root.item.speed != "" ? " · " + root.item.speed : "")
             + (root.item.eta != "" ? " · " + root.item.eta : "");
     accessible-item-selectable: true;

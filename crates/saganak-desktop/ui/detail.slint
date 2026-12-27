@@ -40,7 +40,7 @@ export component SelectionSummaryPane inherits Rectangle {
                 spacing: 12px;
                 HorizontalLayout {
                     Text {
-                        text: Math.round(root.summary.progress * 100) + "%";
+                        text: @tr("Percent" => "{}%", Math.round(root.summary.progress * 100));
                         color: Theme.primary;
                         font-size: 32px;
                     }
@@ -297,7 +297,7 @@ component PartLine inherits VerticalLayout {
             overflow: elide;
         }
         Text {
-            text: root.part.state == 7 ? "" : root.part.known ? Math.round(root.part.fraction * 100) + "%" : "—";
+            text: root.part.state == 7 ? "" : root.part.known ? @tr("Percent" => "{}%", Math.round(root.part.fraction * 100)) : "—";
             color: Theme.on-surface;
             font-size: Type.label-medium;
         }

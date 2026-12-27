@@ -6028,3 +6028,7 @@ msgstr "“{}” istatistiklerden silinsin mi? Dosyanın kendisi ve trafiği kal
 msgctxt "StatsDialogs"
 msgid "Remove"
 msgstr "Sil"
+
+msgctxt "Percent"
+msgid "{}%"
+msgstr "%{}"
