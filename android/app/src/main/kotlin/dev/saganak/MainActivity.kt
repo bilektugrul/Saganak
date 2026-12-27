@@ -1,5 +1,6 @@
 package dev.saganak
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -59,6 +60,10 @@ class MainActivity : ComponentActivity() {
     private val openDetail = mutableStateListOf<Long>()
     /** What a notification asked to show. */
     private val openScreen = MutableStateFlow<Screen?>(null)
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()

@@ -83,7 +83,8 @@ android {
 
     androidResources {
         generateLocaleConfig = true
-        localeFilters += listOf("en", "tr")
+        val translated = file("src/main/res").listFiles { f -> f.resolve("strings.xml").isFile }.orEmpty().map { it.name.removePrefix("values").removePrefix("-") }
+        localeFilters += translated.map { it.ifEmpty { "en" } }
     }
 }
 

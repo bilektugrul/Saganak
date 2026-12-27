@@ -663,7 +663,7 @@ fun SettingsCategoryScreen(
                 TextButton(onClick = {
                     confirmReset = false
                     vm.updateSettings { category.reset(it) ?: it }
-                    if (category == SettingsCategory.GENERAL && platform.languageSelectable) platform.setLanguage("")
+                    if (category == SettingsCategory.GENERAL) platform.setLanguage("")
                 }) { Text(stringResource(Res.string.settings_reset_category)) }
             },
             dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(stringResource(Res.string.action_cancel)) } },
@@ -718,7 +718,7 @@ private fun GeneralSection(vm: MainViewModel, s: Settings) {
     val platform = LocalPlatformUi.current
     val scope = rememberCoroutineScope()
     var updateStatus by remember { mutableStateOf<String?>(null) }
-    if (platform.languageSelectable) LanguagePicker()
+    LanguagePicker()
     ToggleRow(stringResource(Res.string.settings_clipboard), s.clipboardDetection, stringResource(Res.string.settings_clipboard_desc)) { v ->
         vm.updateSettings { it.copy(clipboardDetection = v) }
     }
@@ -2214,28 +2214,6 @@ internal fun PermissionRow(p: PermissionInfo) {
 }
 
 @Composable
-private fun LanguagePicker() {
-    val platform = LocalPlatformUi.current
-    var current by remember { mutableStateOf(platform.currentLanguage()) }
-    Label(stringResource(Res.string.settings_language))
-    Segmented(
-        options = listOf("", "tr", "en"),
-        selected = current,
-        label = {
-            when (it) {
-                "tr" -> "Türkçe"
-                "en" -> "English"
-                else -> stringResource(Res.string.theme_system)
-            }
-        },
-        onSelect = { tag ->
-            current = tag
-            platform.setLanguage(tag)
-        },
-    )
-}
-
-@Composable
 private fun Label(text: String) {
     Text(text, Modifier.fillMaxWidth().settingAnchor(text), style = MaterialTheme.typography.bodyLarge)
 }
@@ -2278,7 +2256,7 @@ private fun SliderRow(title: String, value: Int, range: IntRange, suffix: String
 }
 
 @Composable
-private fun NavRow(title: String, subtitle: String, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun NavRow(title: String, subtitle: String, enabled: Boolean = true, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().settingAnchor(title).clip(MaterialTheme.shapes.small).clickable(enabled = enabled, onClick = onClick).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,

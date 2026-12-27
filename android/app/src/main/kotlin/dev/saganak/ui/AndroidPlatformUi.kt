@@ -9,7 +9,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.LocaleManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -17,7 +16,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.os.LocaleList
 import android.os.PowerManager
 import android.provider.DocumentsContract
 import android.provider.Settings
@@ -37,6 +35,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import dev.saganak.AppLanguage
 import dev.saganak.BuildConfig
 import dev.saganak.core.AlarmScheduler
 import dev.saganak.app
@@ -84,7 +83,6 @@ class AndroidPlatformUi(
         activity.finishAndRemoveTask()
     }
     override val dynamicColorAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    override val languageSelectable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
     override val hasSystemPermissions = true
     override val linkReceiverSupported = true
 
@@ -99,15 +97,12 @@ class AndroidPlatformUi(
 
     override suspend fun renewLinkReceiverCode(): String = activity.app.controller.renewReceiverCode()
 
-    override fun currentLanguage(): String {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return ""
-        return activity.getSystemService(LocaleManager::class.java).applicationLocales.toLanguageTags().substringBefore('-')
-    }
+    override fun currentLanguage(): String = AppLanguage.chosen(activity)
 
     override fun setLanguage(tag: String) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-        activity.getSystemService(LocaleManager::class.java).applicationLocales =
-            if (tag.isEmpty()) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(tag)
+        if (!AppLanguage.choose(activity, tag)) return
+        activity.app.followLanguage()
+        activity.recreate()
     }
 
     override suspend fun previewImage(item: DownloadItem, maxSide: Int): ImageBitmap? = withContext(Dispatchers.IO) {

@@ -300,6 +300,13 @@
     <string name="settings_bits">Show speed in bit/s</string>
     <string name="settings_bits_desc">E.g. 80 Mbit/s instead of 10 MB/s</string>
     <string name="settings_language">Language</string>
+    <string name="language_choose">Choose a language</string>
+    <string name="language_search">Search languages</string>
+    <string name="language_none">No language matches</string>
+    <string name="language_machine">machine translation, %1$d% done</string>
+    <string name="language_share">%1$d% done</string>
+    <string name="language_note">Missing texts show in English. Corrections to any translation are welcome.</string>
+    <string name="language_help">Help translate</string>
     <string name="settings_downloads">Downloads</string>
     <string name="settings_max_concurrent">Simultaneous downloads</string>
     <string name="settings_default_connections">Default connections</string>

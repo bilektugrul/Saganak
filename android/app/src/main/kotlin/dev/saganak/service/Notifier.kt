@@ -41,6 +41,10 @@ class Notifier(
     private val posted = HashSet<Long>()
 
     init {
+        nameChannels()
+    }
+
+    private fun nameChannels() {
         nm.createNotificationChannels(
             listOf(
                 NotificationChannel(CH_ACTIVE, str(Res.string.channel_active), NotificationManager.IMPORTANCE_LOW)
@@ -50,6 +54,11 @@ class Notifier(
                 NotificationChannel(CH_REQUESTS, str(Res.string.channel_links), NotificationManager.IMPORTANCE_HIGH),
             )
         )
+    }
+
+    fun languageChanged() {
+        nameChannels()
+        refreshLinkReceiver()
     }
 
     private fun canPost(): Boolean =

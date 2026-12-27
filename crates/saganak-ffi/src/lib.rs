@@ -5,6 +5,7 @@
 
 mod devices;
 mod host;
+mod languages;
 mod list;
 mod receiver;
 mod records;
@@ -31,6 +32,7 @@ use saganak_store::Database;
 use tokio::sync::watch;
 
 pub use host::{Host, HostError};
+pub use languages::*;
 pub use records::*;
 pub use reports::*;
 pub use requests::*;
@@ -94,6 +96,7 @@ pub struct CoreConfig {
     pub has_python: bool,
     /// The 0.4.0 statistics database, imported once.
     pub legacy_stats: Option<String>,
+    /// The language to write in, as a tag such as "tr-TR".
     pub language: String,
     /// This device's key and the devices it is paired with; kept out of the system's backups.
     pub devices_file: String,

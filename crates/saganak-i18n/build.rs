@@ -77,7 +77,7 @@ fn write_languages(dir: &Path) -> Vec<String> {
             decimal,
             percent,
             font,
-            _android,
+            android,
             _chrome,
             aliases,
             hidden,
@@ -93,8 +93,9 @@ fn write_languages(dir: &Path) -> Vec<String> {
             out,
             "Language {{ code: {code:?}, english: {english:?}, native: {native:?}, rtl: {}, parent: {parent:?}, \
              plural_forms: {plural:?}, decimal: {decimal:?}, percent: {percent:?}, font: {font:?}, \
-             aliases: &{aliases:?}, hidden: {} }},",
+             aliases: &{aliases:?}, on_android: {}, hidden: {} }},",
             dir == "rtl",
+            !android.is_empty(),
             !hidden.is_empty(),
         );
     }

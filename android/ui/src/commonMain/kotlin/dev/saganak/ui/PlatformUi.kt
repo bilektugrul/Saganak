@@ -22,15 +22,13 @@ interface PlatformUi {
     /** The last released version, which updates are compared with. */
     val releasedVersion: String
     val dynamicColorAvailable: Boolean
-    /** Whether the app language can be chosen separately from the system. */
-    val languageSelectable: Boolean
     /** Whether to show the "Permissions" section in settings. */
     val hasSystemPermissions: Boolean
 
     /** Desktop with a mouse: a right click opens a context menu and doesn't stand in for a long press. */
     val desktop: Boolean get() = false
 
-    /** The chosen language tag ("tr", "en"); empty when the system language is used. */
+    /** The chosen language tag ("tr", "pt-BR"); empty when the system language is used. */
     fun currentLanguage(): String
     fun setLanguage(tag: String)
 

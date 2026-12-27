@@ -18,6 +18,8 @@ pub struct Language {
     pub font: &'static str,
     /// Other tags systems use for it.
     pub aliases: &'static [&'static str],
+    /// Whether Android has a resource folder name for it.
+    pub on_android: bool,
     pub hidden: bool,
 }
 

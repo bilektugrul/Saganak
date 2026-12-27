@@ -293,6 +293,13 @@
     <string name="settings_bits">Hızı bit/s olarak göster</string>
     <string name="settings_bits_desc">Örn. 10 MB/s yerine 80 Mbit/s</string>
     <string name="settings_language">Dil</string>
+    <string name="language_choose">Dil seçin</string>
+    <string name="language_search">Dil arayın</string>
+    <string name="language_none">Eşleşen dil yok</string>
+    <string name="language_machine">makine çevirisi, %%1$d tamam</string>
+    <string name="language_share">%%1$d tamam</string>
+    <string name="language_note">Çevrilmemiş metinler İngilizce görünür. Her dildeki düzeltmeleriniz işimize yarar.</string>
+    <string name="language_help">Çeviriye yardım edin</string>
     <string name="settings_downloads">İndirmeler</string>
     <string name="settings_max_concurrent">Aynı anda indirme</string>
     <string name="settings_default_connections">Varsayılan bağlantı sayısı</string>

@@ -10898,6 +10898,41 @@ msgid "Language"
 msgstr "Dil"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:language_choose"
+msgid "Choose a language"
+msgstr "Dil seçin"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:language_search"
+msgid "Search languages"
+msgstr "Dil arayın"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:language_none"
+msgid "No language matches"
+msgstr "Eşleşen dil yok"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:language_machine"
+msgid "machine translation, %1$d% done"
+msgstr "makine çevirisi, %%1$d tamam"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:language_share"
+msgid "%1$d% done"
+msgstr "%%1$d tamam"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:language_note"
+msgid "Missing texts show in English. Corrections to any translation are welcome."
+msgstr "Çevrilmemiş metinler İngilizce görünür. Her dildeki düzeltmeleriniz işimize yarar."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:language_help"
+msgid "Help translate"
+msgstr "Çeviriye yardım edin"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_downloads"
 msgid "Downloads"
 msgstr "İndirmeler"
