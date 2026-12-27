@@ -14,6 +14,10 @@ pub enum Message {
     Show,
     Ping,
     Add(AddMessage),
+    /// Links the person opened on this computer: the command line, a clicked magnet link or a `.torrent` file.
+    Open {
+        links: Vec<String>,
+    },
     /// The person passed a bot check in the browser; its cookies and identity go back with the check's token.
     Verified {
         token: String,
@@ -55,6 +59,16 @@ pub enum Message {
 }
 
 impl Message {
+    /// Says which browser it came from.
+    pub fn set_browser(&mut self, name: String) {
+        match self {
+            Self::Add(AddMessage { browser, .. })
+            | Self::OpenPage(PageMessage { browser, .. })
+            | Self::VideoDownload { browser, .. } => *browser = Some(name),
+            _ => {}
+        }
+    }
+
     /// How long the app may take to answer; the video messages wait for yt-dlp to read the page.
     pub fn wait(&self) -> Duration {
         Duration::from_secs(match self {
@@ -242,6 +256,9 @@ fn number_or_text<'de, D: Deserializer<'de>>(d: D) -> Result<u64, D::Error> {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Reply {
     pub ok: bool,
+    /// It was taken and waits for the person's answer.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pending: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
     /// What the app can make, so the extension offers only that.
@@ -496,6 +513,25 @@ mod tests {
         let text = r#"{"type":"videoDownload","url":"https://example.com/v","quality":1,"cookies":null}"#;
         let message: Message = serde_json::from_str(text).unwrap();
         assert_eq!(serde_json::to_string(&message).unwrap(), text);
+    }
+
+    #[test]
+    fn opened_links_and_the_browsers_name() {
+        let text = r#"{"type":"open","links":["magnet:?xt=urn:btih:abc"]}"#;
+        let mut open: Message = serde_json::from_str(text).unwrap();
+        open.set_browser("Firefox".into());
+        assert_eq!(serde_json::to_string(&open).unwrap(), text);
+        let mut add: Message = serde_json::from_str(r#"{"type":"add","items":[],"browser":"Else"}"#).unwrap();
+        add.set_browser("Firefox".into());
+        assert!(matches!(add, Message::Add(a) if a.browser.as_deref() == Some("Firefox")));
+        let waiting = Reply {
+            pending: true,
+            ..Reply::ok()
+        };
+        assert_eq!(
+            serde_json::to_string(&waiting).unwrap(),
+            r#"{"ok":true,"pending":true}"#
+        );
     }
 
     #[test]

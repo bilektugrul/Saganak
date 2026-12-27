@@ -121,7 +121,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let launch = if links.is_empty() {
         Message::Show
     } else {
-        Message::Add(saganak_ipc::AddMessage::of_urls(links))
+        Message::Open { links }
     };
 
     apply_scale(&data);
@@ -129,7 +129,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let _guard = rt.enter();
     let pipe = saganak_ipc::pipe::name(&data);
     let Some(server) = saganak_ipc::pipe::claim(&pipe)? else {
-        rt.block_on(saganak_ipc::pipe::send(&pipe, &launch))?;
+        let reply = rt.block_on(saganak_ipc::pipe::send(&pipe, &launch))?;
+        // An older copy still running doesn't know the message.
+        if let (Some("message"), Message::Open { links }) = (reply.error.as_deref(), launch) {
+            let add = Message::Add(saganak_ipc::AddMessage::of_urls(links));
+            rt.block_on(saganak_ipc::pipe::send(&pipe, &add))?;
+        }
         return Ok(());
     };
     if saganak_ipc::default_data_dir() && !os::firefox::registered(&data) {
@@ -211,7 +216,7 @@ fn run(
         presenter.show_window();
         placement.maximize(window.window());
     }
-    if matches!(launch, Message::Add(_)) {
+    if matches!(launch, Message::Open { .. }) {
         presenter.handle_message(launch);
     }
     slint::run_event_loop_until_quit()?;

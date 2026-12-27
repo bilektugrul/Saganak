@@ -117,6 +117,13 @@ impl Presenter {
         self.tray_hint_once();
     }
 
+    fn open_added(&self, add: &saganak_ipc::AddMessage) {
+        if let Some(request) = add.request() {
+            self.show_window();
+            self.adding.open(request.into(), self.decimal());
+        }
+    }
+
     pub fn handle_message(&self, message: Message) {
         match message {
             Message::Ping
@@ -125,12 +132,8 @@ impl Presenter {
             | Message::VideoFormats { .. }
             | Message::VideoDownload { .. } => {}
             Message::Show => self.show_window(),
-            Message::Add(add) => {
-                if let Some(request) = add.request() {
-                    self.show_window();
-                    self.adding.open(request.into(), self.decimal());
-                }
-            }
+            Message::Open { links } => self.open_added(&saganak_ipc::AddMessage::of_urls(links)),
+            Message::Add(add) => self.open_added(&add),
             Message::OpenPage(page) => {
                 self.show_window();
                 if page.focus.as_deref() == Some("links") {

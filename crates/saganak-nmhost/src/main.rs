@@ -75,6 +75,11 @@ async fn deliver(data: &Path, app: Option<&Path>, message: &Message, log: &Path)
     Reply::error("timeout")
 }
 
+/// Messages only the app's own copies send; from an extension they would get around the person's answer.
+fn refused(message: &Message) -> bool {
+    matches!(message, Message::Open { .. })
+}
+
 /// The browser and extension version a message came with: from the process above, else the name the extension
 /// sent, else the family the arguments show (Firefox passes the extension's id, Chromium its origin).
 fn who(
@@ -133,7 +138,8 @@ fn main() {
         }
     };
     let reply = match serde_json::from_str::<Message>(&text) {
-        Ok(message) => {
+        Ok(message) if refused(&message) => Reply::error("message"),
+        Ok(mut message) => {
             let args: Vec<String> = std::env::args().skip(1).collect();
             let raw = serde_json::from_str(&text).unwrap_or(serde_json::Value::Null);
             let at = std::time::SystemTime::now()
@@ -142,6 +148,7 @@ fn main() {
                 .as_secs();
             if let Some(seen) = who(&raw, &args, parent::parent_browser(&args), at) {
                 let _ = seen::record(&data, &seen);
+                message.set_browser(seen.name);
             }
             let rt = tokio::runtime::Builder::new_current_thread().enable_all().build();
             match rt {
@@ -197,6 +204,13 @@ mod tests {
         let s = who(&raw, &args(&["m.json", "saganak@dev.saganak"]), None, 5).unwrap();
         assert_eq!(s.key, "firefox");
         assert_eq!(who(&raw, &[], None, 5), None);
+    }
+
+    #[test]
+    fn an_extension_cannot_open_links_as_the_person_does() {
+        let open: Message = serde_json::from_str(r#"{"type":"open","links":["https://example.com/a"]}"#).unwrap();
+        let add: Message = serde_json::from_str(r#"{"type":"add","items":[]}"#).unwrap();
+        assert!(refused(&open) && !refused(&add));
     }
 
     #[test]
