@@ -1087,6 +1087,11 @@
     <string name="torrent_layout_original">Torrentteki gibi</string>
     <string name="torrent_layout_subfolder">Bir klasörde</string>
     <string name="torrent_layout_none">Klasörsüz</string>
+    <string name="settings_torrent_folder">Torrent klasörü</string>
+    <string name="settings_torrent_folder_default">Diğer indirmelerle aynı</string>
+    <string name="settings_torrent_incomplete">Bitmemiş torrentlerin klasörü</string>
+    <string name="settings_torrent_incomplete_desc">Yeni torrentler başka bir klasörde bekleyip bitince kendi klasörlerine taşınabilir</string>
+    <string name="torrent_apart">Bitene kadar başka bir klasörde tut</string>
     <string name="settings_torrent_part">Bitmemiş dosyalara .part ekle</string>
     <string name="settings_torrent_part_desc">Oynatıcılar ve galeri dosya bitene kadar onu atlar</string>
     <string name="settings_torrent_preallocate">Başlarken disk alanı ayır</string>

@@ -53,6 +53,8 @@ export struct TorrentMore {
     share-ratio: string,
     share-time: string,
     share-idle: string,
+    // Empty while unfinished torrents stay in their own folder.
+    incomplete-dir: string,
     download-limit: string,
     upload-limit: string,
 }
@@ -317,6 +319,8 @@ export global SettingsState {
     callback torrent-unban(string);
     callback torrent-change-dir();
     callback torrent-default-dir();
+    // Pick a folder for unfinished torrents, or use none.
+    callback torrent-incomplete-dir(bool);
     callback torrent-random-port();
     callback set-bool(string, bool);
     callback set-int(string, int);
@@ -778,6 +782,7 @@ export global SettingsIndex {
         { category: Cat.torrents, anchor: "torrents-start-now", reveal: "", title: @tr("Torrents" => "Start right away"), description: "", keywords: "torrent start hemen başlat" },
         { category: Cat.torrents, anchor: "torrents-layout", reveal: "", title: @tr("Torrents" => "Content layout"), description: "", keywords: "torrent folder subfolder klasör alt düzen" },
         { category: Cat.torrents, anchor: "torrents-folder", reveal: "", title: @tr("Torrents" => "Torrent folder"), description: "", keywords: "torrent folder location klasör konum" },
+        { category: Cat.torrents, anchor: "torrents-incomplete", reveal: "", title: @tr("Torrents" => "Folder for unfinished torrents"), description: "", keywords: "incomplete unfinished folder move klasör bitmemiş yarım taşı" },
         { category: Cat.torrents, anchor: "torrents-part", reveal: "", title: @tr("Torrents" => "Add .part to unfinished files"), description: "", keywords: "torrent part unfinished bitmemiş uzantı" },
         { category: Cat.torrents, anchor: "torrents-preallocate", reveal: "", title: @tr("Torrents" => "Preallocate space"), description: "", keywords: "torrent preallocate disk yer ayır" },
         { category: Cat.torrents, anchor: "torrents-recent-folders", reveal: "", title: @tr("Torrents" => "Remembered folders"), description: "", keywords: "recent folders history son klasörler geçmiş hatırla" },
@@ -1985,6 +1990,22 @@ component Torrents inherits VerticalLayout {
             alignment: start;
             Button { kind: ButtonKind.tonal; has-icon: true; icon: Icons.folder-open-o; text: @tr("Change"); clicked => { SettingsState.torrent-change-dir(); } }
             if SettingsState.torrent-custom-dir: Button { text: @tr("Use the default folder"); clicked => { SettingsState.torrent-default-dir(); } }
+        }
+    }
+    Group {
+        anchor: "torrents-incomplete";
+        title: @tr("Folder for unfinished torrents");
+        Text {
+            text: SettingsState.torrent-more.incomplete-dir != "" ? SettingsState.torrent-more.incomplete-dir : @tr("New torrents can wait in another folder and move to their own once they are finished");
+            color: Theme.on-surface-variant;
+            font-size: Type.body-medium;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            Button { kind: ButtonKind.tonal; has-icon: true; icon: Icons.folder-open-o; text: @tr("Choose a folder"); clicked => { SettingsState.torrent-incomplete-dir(true); } }
+            if SettingsState.torrent-more.incomplete-dir != "": Button { text: @tr("Don't use one"); clicked => { SettingsState.torrent-incomplete-dir(false); } }
         }
     }
     ToggleRow {

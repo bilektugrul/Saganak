@@ -2,7 +2,7 @@ import { Text } from "locale.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
 import { ListView } from "std-widgets.slint";
-import { Button, ButtonKind, TextField, Dropdown, Spinner } from "components.slint";
+import { Button, ButtonKind, CheckRow, TextField, Dropdown, Spinner } from "components.slint";
 import { TorrentFileRow, FileLine } from "torrent_files.slint";
 
 export global TorrentAddState {
@@ -33,6 +33,9 @@ export global TorrentAddState {
     in property <bool> nothing-selected;
     in-out property <int> layout: 1;
     in-out property <string> root-name;
+    // Where unfinished torrents wait; empty when none is set.
+    in property <string> apart-dir;
+    in-out property <bool> apart;
     in property <string> name-problem;
     in property <string> goes-to;
     in property <[string]> recent;
@@ -151,6 +154,7 @@ export component TorrentOptions inherits VerticalLayout {
         current <=> TorrentAddState.layout;
         picked(i) => { TorrentAddState.layout-picked(); }
     }
+    if TorrentAddState.apart-dir != "": CheckRow { text: @tr("Keep it in {} until it is finished", TorrentAddState.apart-dir); checked <=> TorrentAddState.apart; }
     if TorrentAddState.warning != "": Text { text: TorrentAddState.warning; color: Theme.error; font-size: Type.body-small; wrap: word-wrap; }
     if TorrentAddState.long-paths: Card {
         tint: Theme.tertiary-container;

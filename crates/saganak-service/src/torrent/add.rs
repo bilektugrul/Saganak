@@ -81,6 +81,8 @@ pub struct AddTorrent {
     pub root_name: Option<String>,
     pub layout: ContentLayout,
     pub storage: StorageTarget,
+    /// The folder it stays in until it is finished.
+    pub incomplete_dir: Option<String>,
     pub queue: Option<String>,
     pub start: bool,
     pub top_of_queue: bool,
@@ -122,8 +124,7 @@ impl Inner {
         if target.kind == StorageKind::Default
             && let Some(dir) = self.settings().torrent_dir.filter(|d| !d.trim().is_empty())
         {
-            target.kind = StorageKind::Path;
-            target.dir_ref = Some(dir);
+            target = StorageTarget::folder(&dir);
         }
         let dir = self.storage.local_dir(&target);
         (target, dir)
@@ -141,14 +142,14 @@ impl Inner {
     fn check_folder(
         &self,
         dir: &std::path::Path,
-        add: &AddTorrent,
+        create: bool,
         paths: &[Option<saganak_domain::torrent::RelPath>],
         wanted: &dyn Fn(usize) -> bool,
         meta: &TorrentMeta,
     ) -> Result<(), TorrentAddError> {
         let shown = dir.to_string_lossy().into_owned();
         if !dir.is_dir() {
-            if !add.create_folder {
+            if !create {
                 return Err(TorrentAddError::FolderMissing(shown));
             }
             std::fs::create_dir_all(dir).map_err(|_| TorrentAddError::NotWritable(shown.clone()))?;
@@ -189,6 +190,34 @@ impl Inner {
             return Err(TorrentAddError::ExistingFiles { found, total });
         }
         Ok(())
+    }
+
+    /// Where the torrent is until it is finished, when that is another folder and its files can be there.
+    fn apart(
+        &self,
+        add: &AddTorrent,
+        storage: &StorageTarget,
+        paths: &[Option<saganak_domain::torrent::RelPath>],
+        wanted: &dyn Fn(usize) -> bool,
+        meta: &TorrentMeta,
+    ) -> Result<Option<StorageTarget>, TorrentAddError> {
+        let dir = add.incomplete_dir.as_deref().map(str::trim).filter(|d| !d.is_empty());
+        let Some(dir) = dir.filter(|_| !add.use_existing) else {
+            return Ok(None);
+        };
+        let apart = StorageTarget::folder(dir);
+        let local = self.storage.local_dir(&apart);
+        if apart.dir_ref == storage.dir_ref || (local.is_some() && local == self.storage.local_dir(storage)) {
+            return Ok(None);
+        }
+        let taken = claimed(&self.repo.all(), dir, paths).is_some();
+        if taken || self.check_existing(&apart, paths, wanted).is_err() {
+            return Ok(None);
+        }
+        if let Some(local) = local {
+            self.check_folder(&local, true, paths, wanted, meta)?;
+        }
+        Ok(Some(apart))
     }
 
     fn log_added(&self, saved: &Download, meta: &TorrentMeta, selected: u64, warnings: &[NameWarning]) {
@@ -258,11 +287,12 @@ impl Inner {
         let wanted = |i: usize| priorities.get(i).is_none_or(|p| *p != FilePriority::Skip);
         let (storage, dir) = self.torrent_dir(&add.storage);
         if let Some(dir) = &dir {
-            self.check_folder(dir, &add, &paths, &wanted, meta)?;
+            self.check_folder(dir, add.create_folder, &paths, &wanted, meta)?;
         }
         if !add.use_existing {
             self.check_existing(&storage, &paths, &wanted)?;
         }
+        let apart = self.apart(&add, &storage, &paths, &wanted, meta)?;
         let mut warnings = preview.warnings.clone();
         if let Some(dir) = &dir {
             warnings.extend(names::long_paths(&dir.to_string_lossy(), &paths, LONG_PATH));
@@ -282,7 +312,8 @@ impl Inner {
         let mut download = Download::new(magnet::bare(&meta.hash, Some(&meta.name)), root, now);
         download.mime_type = Some("application/x-bittorrent".into());
         download.total_bytes = Some(selected);
-        download.storage = storage;
+        let move_to = apart.is_some().then(|| storage.clone());
+        download.storage = apart.unwrap_or(storage);
         download.queue = add.queue.clone().or_else(|| settings.torrent_queue.clone());
         download.scheduled_at = add.scheduled_at;
         download.status = match (add.scheduled_at, start) {
@@ -294,7 +325,7 @@ impl Inner {
             let first = self.repo.all().iter().filter_map(|d| d.queue_pos).min().unwrap_or(0);
             download.queue_pos = Some(first - 1);
         }
-        download.torrent = Some(spec);
+        download.torrent = Some(TorrentSpec { move_to, ..spec });
         self.drop_deleted(replaced);
         let hash = meta.hash;
         let v2 = hash.v2.map(|_| hash.key());

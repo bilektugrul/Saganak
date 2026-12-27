@@ -499,7 +499,10 @@ impl Inner {
             self.torrent_engine().pause_now(key);
             return;
         };
-        self.share_or_stop(d.id, key);
+        let moves = self.move_finished(d.id);
+        if !moves {
+            self.share_or_stop(d.id, key, true);
+        }
         if checked_again {
             return;
         }
@@ -517,7 +520,9 @@ impl Inner {
             ],
             None,
         );
-        self.notifier.completed(&completed);
+        if !moves {
+            self.notifier.completed(&completed);
+        }
         if progress.fetched.load(Ordering::Relaxed) || active > 0 {
             if spec.use_existing {
                 // Part of it may have been here already, so its time says nothing about its speed.

@@ -4031,6 +4031,11 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Torrents"
+msgid "Folder for unfinished torrents"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Torrents"
 msgid "Add .part to unfinished files"
 msgstr ""
 
@@ -5335,6 +5340,21 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Torrents"
 msgid "Use the default folder"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Torrents"
+msgid "New torrents can wait in another folder and move to their own once they are finished"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Torrents"
+msgid "Choose a folder"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Torrents"
+msgid "Don't use one"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -6926,6 +6946,11 @@ msgstr ""
 #: crates/saganak-desktop/ui/torrent_add.slint
 msgctxt "desktop:TorrentOptions"
 msgid "Not in a folder"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_add.slint
+msgctxt "desktop:TorrentOptions"
+msgid "Keep it in {} until it is finished"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_add.slint
@@ -14815,6 +14840,31 @@ msgstr ""
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_layout_none"
 msgid "Not in a folder"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_folder"
+msgid "Torrent folder"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_folder_default"
+msgid "Same as other downloads"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_incomplete"
+msgid "Folder for unfinished torrents"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_incomplete_desc"
+msgid "New torrents can wait in another folder and move to their own once they are finished"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_apart"
+msgid "Keep it in another folder until it is finished"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml

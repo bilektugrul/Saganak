@@ -128,6 +128,7 @@ fn more(s: &Settings, decimal: char) -> TorrentMore {
             .into(),
         share_time: number(limits.seeding_minutes.map(u64::from)),
         share_idle: number(limits.inactive_minutes.map(u64::from)),
+        incomplete_dir: s.torrent_incomplete_dir.as_deref().unwrap_or_default().into(),
         download_limit: number(Some(s.torrent_download_limit / 1024)),
         upload_limit: number(s.torrent_upload_limit.map(|n| n / 1024)),
     }
@@ -234,6 +235,7 @@ pub fn reset_torrents(s: &mut Settings, d: &Settings) {
     s.torrent_start_now = d.torrent_start_now;
     s.torrent_content_layout = d.torrent_content_layout;
     s.torrent_dir.clone_from(&d.torrent_dir);
+    s.torrent_incomplete_dir.clone_from(&d.torrent_incomplete_dir);
     s.torrent_part_extension = d.torrent_part_extension;
     s.torrent_preallocate = d.torrent_preallocate;
     s.torrent_save_history_len = d.torrent_save_history_len;
@@ -367,6 +369,18 @@ impl Presenter {
 
     pub(super) fn torrent_default_dir(&self) {
         self.service.update_settings(|s| s.torrent_dir = None);
+    }
+
+    pub(super) fn torrent_incomplete_dir(&self, pick: bool) {
+        let dir = if pick {
+            let Some(dir) = rfd::FileDialog::new().pick_folder() else {
+                return;
+            };
+            Some(dir.display().to_string())
+        } else {
+            None
+        };
+        self.service.update_settings(|s| s.torrent_incomplete_dir = dir);
     }
 
     pub(super) fn torrent_random_port(&self) {

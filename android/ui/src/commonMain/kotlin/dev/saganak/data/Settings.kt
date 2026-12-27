@@ -168,7 +168,9 @@ data class Settings(
     val torrentEnabled: Boolean = true,
     val torrentStartNow: Boolean = true,
     val torrentContentLayout: ContentLayout = ContentLayout.SUBFOLDER,
+    /** A path, or the address of a folder picked with the system's chooser. */
     val torrentDir: String? = null,
+    val torrentIncompleteDir: String? = null,
     val torrentPartExtension: Boolean = true,
     val torrentPreallocate: Boolean = false,
     val torrentExcludedNames: List<String> = listOf("*.lnk", "*.scr", "*.url"),

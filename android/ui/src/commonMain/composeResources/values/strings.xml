@@ -1098,6 +1098,11 @@
     <string name="torrent_layout_original">As in the torrent</string>
     <string name="torrent_layout_subfolder">In a folder</string>
     <string name="torrent_layout_none">Not in a folder</string>
+    <string name="settings_torrent_folder">Torrent folder</string>
+    <string name="settings_torrent_folder_default">Same as other downloads</string>
+    <string name="settings_torrent_incomplete">Folder for unfinished torrents</string>
+    <string name="settings_torrent_incomplete_desc">New torrents can wait in another folder and move to their own once they are finished</string>
+    <string name="torrent_apart">Keep it in another folder until it is finished</string>
     <string name="settings_torrent_part">Add .part to unfinished files</string>
     <string name="settings_torrent_part_desc">Players and the gallery skip a file until it is complete</string>
     <string name="settings_torrent_preallocate">Reserve disk space when starting</string>

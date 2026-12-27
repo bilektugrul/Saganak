@@ -155,8 +155,8 @@ impl Inner {
         may_start_seeding(&self.torrent_counts(), &caps(&self.settings()), force)
     }
 
-    /// What a torrent that just finished does next; it is still running in the engine.
-    pub(crate) fn share_or_stop(self: &Arc<Self>, id: DownloadId, key: HashKey) {
+    /// What a torrent that just finished does next; with `running` it is still in the engine.
+    pub(crate) fn share_or_stop(self: &Arc<Self>, id: DownloadId, key: HashKey, running: bool) {
         if self.remembered_share() == Some(ShareAnswer::Always) {
             self.share_without_end(id);
         }
@@ -165,15 +165,19 @@ impl Inner {
             .share_stop(&d, false)
             .or_else(|| (!self.room_to_seed(false)).then_some(SeedStop::Waiting));
         if let Some(stop) = stop {
-            self.torrent_engine().pause_now(key);
+            if running {
+                self.torrent_engine().pause_now(key);
+            }
             self.note_seed_stop(id, Some(stop));
             match stop {
                 SeedStop::Limit(_) => self.after_limit(&d),
                 SeedStop::AwaitingConsent => self.ask_to_share(),
                 _ => {}
             }
-        } else {
+        } else if running {
             self.mark_seeding(id, key);
+        } else {
+            self.start_seeding(id);
         }
         self.watch_torrents();
     }

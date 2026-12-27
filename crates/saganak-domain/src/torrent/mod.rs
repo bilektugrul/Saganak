@@ -233,6 +233,9 @@ pub enum WaitReason {
 pub struct Moving {
     pub to: StorageTarget,
     pub before: Status,
+    /// The download is only told as finished once its files are there.
+    #[serde(default)]
+    pub finishing: bool,
 }
 
 /// What is kept about a torrent download: small and rarely changing. Per-file state lives in [`TorrentFiles`].
@@ -270,7 +273,6 @@ pub struct TorrentSpec {
     pub wait: Option<WaitReason>,
     pub force_start: bool,
     pub pause_after_check: bool,
-    pub incomplete_dir: bool,
     pub files_unverified: bool,
     #[serde(deserialize_with = "crate::lenient::or_default")]
     pub origin: TorrentOrigin,
@@ -282,6 +284,9 @@ pub struct TorrentSpec {
     /// Added with "Skip hash check".
     pub assume_complete: bool,
     pub super_seed: bool,
+    /// Where its files go once they are all here; until then they are in the folder for unfinished torrents.
+    #[serde(deserialize_with = "crate::lenient::value_or_default")]
+    pub move_to: Option<StorageTarget>,
     /// Its files are on the way to another folder.
     #[serde(deserialize_with = "crate::lenient::value_or_default")]
     pub moving: Option<Moving>,

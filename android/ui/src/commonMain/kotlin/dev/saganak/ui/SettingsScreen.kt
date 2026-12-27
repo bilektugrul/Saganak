@@ -245,7 +245,7 @@ enum class SettingsCategory(val section: SettingsSection) {
             )
             TORRENTS -> settings.copy(
                 torrentEnabled = d.torrentEnabled, torrentStartNow = d.torrentStartNow, torrentContentLayout = d.torrentContentLayout,
-                torrentDir = d.torrentDir, torrentPartExtension = d.torrentPartExtension, torrentPreallocate = d.torrentPreallocate,
+                torrentDir = d.torrentDir, torrentIncompleteDir = d.torrentIncompleteDir, torrentPartExtension = d.torrentPartExtension, torrentPreallocate = d.torrentPreallocate,
                 torrentQueue = d.torrentQueue, torrentMaxDownloads = d.torrentMaxDownloads, torrentMaxChecking = d.torrentMaxChecking,
                 torrentShareAfter = d.torrentShareAfter, torrentShareLimits = d.torrentShareLimits,
                 torrentSeedMetered = d.torrentSeedMetered, torrentSeedInBackground = d.torrentSeedInBackground,
@@ -1211,6 +1211,7 @@ private fun TorrentsSection(s: Settings, update: Update) {
             update { it.copy(torrentContentLayout = ContentLayout.NO_SUBFOLDER) }
         }
     }
+    TorrentFolderRows(s, update)
     ToggleRow(stringResource(Res.string.settings_torrent_part), s.torrentPartExtension, stringResource(Res.string.settings_torrent_part_desc)) { v ->
         update { it.copy(torrentPartExtension = v) }
     }

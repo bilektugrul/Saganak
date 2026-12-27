@@ -438,6 +438,41 @@ async fn files_move_to_another_folder_and_the_torrent_goes_on() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_unfinished_torrent_waits_in_its_own_folder() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let settings = Settings {
+        torrent_share_after: ShareAfter::Always,
+        ..quiet_settings()
+    };
+    let app = open(dir.path(), Some(&settings), true);
+    let swarm = Swarm::with(&[("a.bin", 1_000_000)], 1, slow(500_000)).await;
+    let apart = dir.path().join("apart");
+    let mut add = item(TorrentSource::File(swarm.content.torrent.clone()), &app.out);
+    add.incomplete_dir = Some(apart.to_string_lossy().into_owned());
+    let id = app.service.add_torrent(add).await.unwrap().id;
+    until("it is begun apart", || apart.join("content/a.bin.part").exists()).await;
+    assert!(!app.out.join("content").exists());
+    let later = dir.path().join("later");
+    app.service.move_torrent(id, &folder(&later)).await.unwrap();
+    assert!(
+        apart.join("content/a.bin.part").exists(),
+        "it waits there until it is finished"
+    );
+    swarm.limit(None);
+    app.wait_for(id, "shared from its own folder", |d| {
+        d.status == Status::Seeding && d.storage.dir_ref.as_deref() == later.to_str()
+    })
+    .await;
+    assert_eq!(
+        std::fs::read(later.join("content/a.bin")).unwrap(),
+        swarm.content.bytes_of(0)
+    );
+    assert!(!apart.join("content").exists());
+    app.service.shutdown().await;
+    swarm.stop();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_paused_torrent_is_counted_once() {
     let dir = saganak_tempdir::tempdir().unwrap();
     let app = open(dir.path(), Some(&never_sharing()), true);

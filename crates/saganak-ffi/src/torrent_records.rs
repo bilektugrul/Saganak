@@ -134,6 +134,8 @@ pub struct FfiAddTorrent {
     pub layout: String,
     pub storage_kind: String,
     pub dir_ref: Option<String>,
+    /// The folder it stays in until it is finished.
+    pub incomplete_dir: Option<String>,
     pub queue: Option<String>,
     pub start: bool,
     pub use_existing: bool,

@@ -292,19 +292,95 @@ impl Inner {
             self.repo.update(id, |d| d.storage = to);
             return Ok(());
         }
-        let (inner, target) = (Arc::clone(self), to.clone());
-        tokio::task::spawn_blocking(move || inner.check_move(id, &target))
-            .await
-            .map_err(|e| TorrentCallError::Disk(e.to_string()))??;
+        if d.torrent.as_ref().is_some_and(|t| t.move_to.is_some()) {
+            // It stays with the unfinished ones until it is finished.
+            let paths = self.torrent_layout(&d).ok_or(TorrentCallError::NoMetadata)?.0;
+            let others: Vec<_> = self.repo.all().into_iter().filter(|d| d.id != id).collect();
+            if let Some(taken) = to.dir_ref.as_deref().and_then(|dir| claimed(&others, dir, &paths)) {
+                return Err(TorrentCallError::Taken(taken));
+            }
+            self.repo.update(id, |d| {
+                if let Some(t) = d.torrent.as_mut() {
+                    t.move_to = Some(to);
+                }
+            });
+            return Ok(());
+        }
+        self.check_move_apart(id, &to).await?;
         let (d, hold) = self.take_out(id).await?;
         self.repo.update(id, |now| {
             now.status = Status::Moving;
             if let Some(t) = now.torrent.as_mut() {
-                t.moving = Some(Moving { to, before: d.status });
+                t.moving = Some(Moving {
+                    to,
+                    before: d.status,
+                    finishing: false,
+                });
             }
         });
         self.start_move(id, hold);
         Ok(())
+    }
+
+    async fn check_move_apart(self: &Arc<Self>, id: DownloadId, to: &StorageTarget) -> Result<(), TorrentCallError> {
+        let (inner, target) = (Arc::clone(self), to.clone());
+        tokio::task::spawn_blocking(move || inner.check_move(id, &target))
+            .await
+            .map_err(|e| TorrentCallError::Disk(e.to_string()))?
+    }
+
+    /// Moves a torrent that just finished out of the folder for unfinished ones; `false` when it isn't there.
+    pub(super) fn move_finished(self: &Arc<Self>, id: DownloadId) -> bool {
+        let to = self.repo.with(id, |d| {
+            let to = d.torrent.as_ref().and_then(|t| t.move_to.clone());
+            to.filter(|_| d.status == Status::Completed)
+        });
+        let Some(Some(to)) = to else { return false };
+        // Whoever has it calls this again when done.
+        let Some(hold) = Hold::new(self, id) else { return true };
+        let moving = Moving {
+            to: to.clone(),
+            before: Status::Completed,
+            finishing: true,
+        };
+        let d = self.repo.update(id, |d| {
+            d.status = Status::Moving;
+            if let Some(t) = d.torrent.as_mut() {
+                t.move_to = None;
+                t.moving = Some(moving.clone());
+            }
+        });
+        let Some(d) = d else { return false };
+        let inner = Arc::clone(self);
+        tokio::spawn(async move {
+            if let Some(run) = inner.running(id) {
+                run.wait_finished().await;
+            }
+            inner.release_torrent(&d).await;
+            match inner.check_move_apart(id, &to).await {
+                Ok(()) => inner.start_move(id, hold),
+                Err(e) => inner.end_move(id, &moving, &Err(MoveError::Failed(e.to_string())), hold),
+            }
+        });
+        true
+    }
+
+    fn end_move(self: &Arc<Self>, id: DownloadId, moving: &Moving, moved: &Result<(), MoveError>, hold: Hold) {
+        self.repo.update(id, |d| {
+            if let Some(t) = d.torrent.as_mut() {
+                t.moving = None;
+            }
+        });
+        self.tell_moved(id, moving, moved);
+        hold.put_back(moving.before);
+        if !moving.finishing {
+            return;
+        }
+        let Some(d) = self.repo.get(id) else { return };
+        if let Some(key) = d.torrent.as_ref().and_then(|t| t.hash).and_then(|h| h.v1) {
+            self.share_or_stop(id, key, false);
+        }
+        self.notifier.completed(&d);
     }
 
     fn start_move(self: &Arc<Self>, id: DownloadId, hold: Hold) {
@@ -322,13 +398,7 @@ impl Inner {
             if matches!(moved, Err(MoveError::Closing)) {
                 return;
             }
-            inner.repo.update(id, |d| {
-                if let Some(t) = d.torrent.as_mut() {
-                    t.moving = None;
-                }
-            });
-            inner.tell_moved(id, &moving, &moved);
-            hold.put_back(moving.before);
+            inner.end_move(id, &moving, &moved, hold);
         });
     }
 
@@ -381,6 +451,8 @@ impl Inner {
             }
             if let Some(t) = d.torrent.as_mut() {
                 t.moved_at = Some(now_ms());
+                // The old files may be gone from here on, so an interrupted move doesn't start over.
+                t.moving = None;
             }
         });
     }

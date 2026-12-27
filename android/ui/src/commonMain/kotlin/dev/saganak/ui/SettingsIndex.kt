@@ -50,6 +50,8 @@ val SETTINGS_INDEX = listOf(
     SettingsEntry(SettingsCategory.TORRENTS, Res.string.settings_torrent_enabled, "torrent magnet bittorrent indir download"),
     SettingsEntry(SettingsCategory.TORRENTS, Res.string.settings_torrent_start_now, "torrent start başlat paused duraklatılmış"),
     SettingsEntry(SettingsCategory.TORRENTS, Res.string.settings_torrent_layout, "torrent folder klasör layout düzen subfolder alt"),
+    SettingsEntry(SettingsCategory.TORRENTS, Res.string.settings_torrent_folder, "torrent folder location klasör konum"),
+    SettingsEntry(SettingsCategory.TORRENTS, Res.string.settings_torrent_incomplete, "incomplete unfinished folder move klasör bitmemiş yarım taşı"),
     SettingsEntry(SettingsCategory.TORRENTS, Res.string.settings_torrent_part, "part unfinished bitmemiş extension uzantı"),
     SettingsEntry(SettingsCategory.TORRENTS, Res.string.settings_torrent_preallocate, "preallocate reserve ayır disk space alan"),
     SettingsEntry(SettingsCategory.TORRENTS, Res.string.settings_torrent_max, "torrent at once aynı anda limit sınır queue sıra"),

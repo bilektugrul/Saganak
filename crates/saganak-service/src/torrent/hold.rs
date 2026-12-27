@@ -52,9 +52,14 @@ impl Hold {
     /// Lets the torrent go on with what it was doing.
     pub fn put_back(self, status: Status) {
         let (inner, id) = (Arc::clone(&self.inner), self.id);
-        inner.repo.update(id, |d| d.status = status);
+        inner.repo.update(id, |d| {
+            if d.status == Status::Moving {
+                d.status = status;
+            }
+        });
         inner.torrent.live.send_if_modified(|m| m.remove(&id).is_some());
         drop(self);
+        inner.move_finished(id);
         inner.pump();
         inner.watch_torrents();
     }
@@ -104,6 +109,12 @@ impl Inner {
             }
         });
         let d = self.repo.get(id).ok_or(TorrentCallError::NotTorrent)?;
+        self.release_torrent(&d).await;
+        Ok((d, hold))
+    }
+
+    /// The engine closes the torrent's files.
+    pub(super) async fn release_torrent(&self, d: &Download) {
         let key = d.torrent.as_ref().and_then(|t| t.hash).and_then(|h| h.v1);
         if let (Some(key), Some(engine)) = (key, self.torrent.engine()) {
             let released = engine.call(|reply| Command::Release(key, reply));
@@ -111,7 +122,6 @@ impl Inner {
         }
         self.flush_torrent_counters();
         self.take_storage_notes();
-        self.torrent.unbind(id);
-        Ok((d, hold))
+        self.torrent.unbind(d.id);
     }
 }

@@ -152,9 +152,10 @@ fun TorrentAddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Uni
     val platform = LocalPlatformUi.current
     val withStorage = platform.rememberStorageAccess()
     val place by vm.torrentQueue.place.collectAsState()
-    var kind by remember { mutableStateOf(if (settings.torrentDir != null) StorageKind.PATH else settings.storageKind) }
+    var kind by remember { mutableStateOf(settings.torrentDir?.let(::folderKind) ?: settings.storageKind) }
     var dirRef by remember { mutableStateOf(settings.torrentDir ?: settings.storageDir) }
     var chooseLocation by remember { mutableStateOf(false) }
+    var apart by remember { mutableStateOf(settings.torrentIncompleteDir != null) }
     var folderName by remember { mutableStateOf("") }
     val renamed = remember { mutableStateMapOf<Int, String>() }
     var renaming by remember { mutableStateOf<Int?>(null) }
@@ -229,6 +230,7 @@ fun TorrentAddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Uni
                     layout = layout.name,
                     storageKind = kind.name,
                     dirRef = platform.resolveDirRef(kind, dirRef, settings.hideDefaultFolder),
+                    incompleteDir = settings.torrentIncompleteDir.takeIf { apart },
                     queue = settings.torrentQueue,
                     start = startNow,
                     useExisting = useExisting,
@@ -313,6 +315,9 @@ fun TorrentAddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Uni
                         modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
                     )
                     TextButton(onClick = { chooseLocation = true }) { Text(stringResource(Res.string.action_change)) }
+                }
+                settings.torrentIncompleteDir?.let { dir ->
+                    ToggleRow(stringResource(Res.string.torrent_apart), apart, platform.describeLocation(folderKind(dir), dir)) { apart = it }
                 }
                 if (kind == StorageKind.SAF && p.meta.files.size > MANY_SAF_FILES) Text(
                     stringResource(Res.string.torrent_many_saf_files, p.meta.files.size),

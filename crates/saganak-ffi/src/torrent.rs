@@ -82,6 +82,7 @@ impl Core {
                 category_subfolder: false,
                 own_folder: false,
             },
+            incomplete_dir: f.incomplete_dir,
             queue: f.queue,
             start: f.start,
             top_of_queue: false,

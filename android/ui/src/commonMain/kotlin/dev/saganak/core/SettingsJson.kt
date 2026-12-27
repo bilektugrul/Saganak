@@ -136,6 +136,7 @@ object SettingsJson {
             torrentStartNow = o.bool("torrent_start_now", d.torrentStartNow),
             torrentContentLayout = o.enum("torrent_content_layout", d.torrentContentLayout),
             torrentDir = o.text("torrent_dir"),
+            torrentIncompleteDir = o.text("torrent_incomplete_dir"),
             torrentPartExtension = o.bool("torrent_part_extension", d.torrentPartExtension),
             torrentPreallocate = o.bool("torrent_preallocate", d.torrentPreallocate),
             torrentExcludedNames = (o["torrent_excluded_names"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
@@ -302,6 +303,7 @@ object SettingsJson {
         o["torrent_start_now"] = JsonPrimitive(s.torrentStartNow)
         o["torrent_content_layout"] = JsonPrimitive(s.torrentContentLayout.name)
         o["torrent_dir"] = text(s.torrentDir)
+        o["torrent_incomplete_dir"] = text(s.torrentIncompleteDir)
         o["torrent_part_extension"] = JsonPrimitive(s.torrentPartExtension)
         o["torrent_preallocate"] = JsonPrimitive(s.torrentPreallocate)
         o["torrent_excluded_names"] = JsonArray(s.torrentExcludedNames.map(::JsonPrimitive))

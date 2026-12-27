@@ -194,6 +194,9 @@ impl AddView {
         t.set_search(SharedString::new());
         t.set_renaming(-1);
         t.set_root_name(SharedString::new());
+        let apart = settings.torrent_incomplete_dir.clone().unwrap_or_default();
+        t.set_apart(!apart.is_empty());
+        t.set_apart_dir(apart.into());
         t.set_rows(ModelRc::default());
         t.set_layout(
             LAYOUTS
@@ -686,6 +689,7 @@ impl AddView {
                 category_subfolder: false,
                 own_folder: false,
             },
+            incomplete_dir: settings.torrent_incomplete_dir.clone().filter(|_| st.get_apart()),
             queue: usize::try_from(a.get_queue())
                 .ok()
                 .and_then(|i| i.checked_sub(1))

@@ -1542,6 +1542,8 @@ impl Presenter {
         bind!(se, on, on_default_location, |p| p.settings_default_location());
         bind!(se, on, on_torrent_change_dir, |p| p.torrent_change_dir());
         bind!(se, on, on_torrent_default_dir, |p| p.torrent_default_dir());
+        bind!(se, on, on_torrent_incomplete_dir, |p, pick: bool| p
+            .torrent_incomplete_dir(pick));
         bind!(se, on, on_torrent_random_port, |p| p.torrent_random_port());
         bind!(se, on, on_torrent_filter_file, |p, pick: bool| p
             .torrent_filter_file(pick));

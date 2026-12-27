@@ -378,6 +378,8 @@ pub struct Settings {
     pub torrent_content_layout: ContentLayout,
     /// Where torrents go; `None` for the downloads folder.
     pub torrent_dir: Option<String>,
+    /// Where torrents are until they are finished; `None` keeps them in their own folder.
+    pub torrent_incomplete_dir: Option<String>,
     /// Unfinished files carry a `.part` ending.
     pub torrent_part_extension: bool,
     pub torrent_preallocate: bool,
@@ -586,6 +588,7 @@ impl Default for Settings {
             torrent_start_now: true,
             torrent_content_layout: ContentLayout::Subfolder,
             torrent_dir: None,
+            torrent_incomplete_dir: None,
             torrent_part_extension: true,
             torrent_preallocate: false,
             torrent_excluded_names: vec!["*.lnk".into(), "*.scr".into(), "*.url".into()],

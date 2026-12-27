@@ -630,6 +630,8 @@ fn render_add(app: &AppWindow, window: &MinimalSoftwareWindow) {
     save(window, "torrent-add-tree.png", 1180, 900);
     t.set_long_paths(true);
     t.set_can_shorten(true);
+    t.set_apart(true);
+    t.set_apart_dir(r"D:\Unfinished".into());
     save(window, "torrent-add-longpath.png", 1180, 900);
     t.set_long_paths(false);
     a.set_queue_place("1 / 4".into());
@@ -654,7 +656,10 @@ fn render_add(app: &AppWindow, window: &MinimalSoftwareWindow) {
 
 fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let st = SettingsState::get(app);
-    let s = saganak_domain::settings::Settings::default();
+    let s = saganak_domain::settings::Settings {
+        torrent_incomplete_dir: Some(r"D:\Unfinished".into()),
+        ..Default::default()
+    };
     crate::app::torrent_settings::fill(&st, &s, ',');
     st.set_torrent_dir(r"C:\Users\User\Downloads\Sağanak".into());
     st.set_torrent_engine("Listening on port 51413 · opened on the router".into());
