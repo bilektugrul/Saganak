@@ -487,6 +487,11 @@ impl DownloadService {
                 }
             }
         }
+        for d in downloads.iter_mut().filter(|d| d.storage.dir_ref.is_none()) {
+            d.storage.dir_ref = inner
+                .platform
+                .default_folder(d.storage.kind, settings.hide_default_folder);
+        }
         let saved = inner.repo.insert(downloads);
         for (i, site) in handled {
             if let Some(d) = saved.get(i) {

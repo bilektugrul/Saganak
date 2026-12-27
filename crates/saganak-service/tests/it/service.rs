@@ -44,7 +44,7 @@ pub const ONLINE: NetworkState = NetworkState {
     unmetered: true,
     kind: Some(NetType::Wired),
 };
-const OFFLINE: NetworkState = NetworkState {
+pub const OFFLINE: NetworkState = NetworkState {
     connected: false,
     unmetered: false,
     kind: None,

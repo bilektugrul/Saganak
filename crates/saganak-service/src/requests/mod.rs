@@ -1,7 +1,10 @@
 //! Download requests from the browser extension, the network and other devices. They are kept until the person answers
 //! them, and nothing is fetched for them before that.
 
+mod accept;
 mod intake;
+
+pub use accept::{AcceptHow, AcceptQueue, Accepted};
 
 use std::sync::Arc;
 use std::time::Duration;

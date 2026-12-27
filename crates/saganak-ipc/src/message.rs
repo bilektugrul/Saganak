@@ -374,6 +374,22 @@ impl ItemSubtitle {
     }
 }
 
+impl ItemStream {
+    pub fn choice(&self) -> StreamChoice {
+        StreamChoice {
+            video: nonblank(self.video.as_ref()),
+            video_bandwidth: self.bandwidth,
+            audio: self.audio.clone(),
+            subtitles: self
+                .subtitles
+                .iter()
+                .filter(|t| t.selected)
+                .map(ItemSubtitle::subtitle)
+                .collect(),
+        }
+    }
+}
+
 impl AddMessage {
     /// The add window's request; `None` without any address. Cookies go along only when every item is from the same
     /// server, so one server's cookies never reach another.
@@ -414,17 +430,7 @@ impl AddMessage {
             },
             file_name: single.and_then(|i| nonblank(i.file_name.as_ref())),
             source: nonblank(self.title.as_ref()),
-            stream: stream.map(|s| StreamChoice {
-                video: nonblank(s.video.as_ref()),
-                video_bandwidth: s.bandwidth,
-                audio: s.audio.clone(),
-                subtitles: s
-                    .subtitles
-                    .iter()
-                    .filter(|t| t.selected)
-                    .map(ItemSubtitle::subtitle)
-                    .collect(),
-            }),
+            stream: stream.map(ItemStream::choice),
             subtitle_options: stream
                 .map_or_else(Vec::new, |s| s.subtitles.iter().map(ItemSubtitle::subtitle).collect()),
             output: single.and_then(|i| i.output.clone()).filter(|o| !o.is_default()),

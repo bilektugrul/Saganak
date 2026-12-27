@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use saganak_domain::download::{Download, DownloadId, StorageKind, StorageTarget};
 use saganak_domain::files::{self, FileCategory};
+use saganak_domain::output::Container;
 use saganak_domain::settings::ConflictPolicy;
 use saganak_engine::{FileSink, Sink};
 
@@ -295,6 +296,16 @@ pub trait Platform: Send + Sync {
 
     /// The platform's name ("Windows", "Android"); picks the default browser identity.
     fn name(&self) -> &str;
+
+    /// The containers a finished file can be put into, when there is ffmpeg.
+    fn containers(&self) -> &'static [Container] {
+        Container::ALL
+    }
+
+    /// The folder for a target that names none, where the storage doesn't pick it itself.
+    fn default_folder(&self, _kind: StorageKind, _hide_default: bool) -> Option<String> {
+        None
+    }
 
     /// Keeps downloads running while the app is in the background; `false` when the system refused.
     fn keep_alive(&self) -> bool {

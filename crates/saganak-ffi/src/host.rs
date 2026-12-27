@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use saganak_domain::download::{Download, DownloadId, StorageKind, StorageTarget};
 use saganak_domain::files;
+use saganak_domain::output::Container;
 use saganak_domain::settings::ConflictPolicy;
 use saganak_engine::{FileSink, Sink};
 use saganak_helpers::Runner;
@@ -160,6 +161,10 @@ pub(crate) struct AndroidPlatform {
     pub ffmpeg: Option<PathBuf>,
     pub cache: PathBuf,
     pub helpers: PathBuf,
+    /// The default download folder, the one used instead when it is hidden, and the vault.
+    pub download_dir: String,
+    pub hidden_download_dir: String,
+    pub vault_dir: String,
     /// Whether this build comes with Python and `QuickJS`.
     pub has_python: bool,
     pub visible: Arc<crate::Visible>,
@@ -176,6 +181,26 @@ impl Platform for AndroidPlatform {
 
     fn helpers_dir(&self) -> Option<PathBuf> {
         Some(self.helpers.clone())
+    }
+
+    fn containers(&self) -> &'static [Container] {
+        &[
+            Container::Mp4,
+            Container::Mkv,
+            Container::Mp3,
+            Container::M4a,
+            Container::Opus,
+            Container::Flac,
+        ]
+    }
+
+    fn default_folder(&self, kind: StorageKind, hide_default: bool) -> Option<String> {
+        match kind {
+            StorageKind::Saf => None,
+            StorageKind::Vault => Some(self.vault_dir.clone()),
+            StorageKind::Default | StorageKind::Path if hide_default => Some(self.hidden_download_dir.clone()),
+            StorageKind::Default | StorageKind::Path => Some(self.download_dir.clone()),
+        }
     }
 
     fn helper_kind(&self) -> HelperKind {

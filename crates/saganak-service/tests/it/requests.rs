@@ -1,14 +1,20 @@
 use std::path::Path;
+use std::time::Duration;
 
+use saganak_domain::download::{Status, StorageKind};
 use saganak_domain::log::LogFilter;
+use saganak_domain::output::{Container, OutputSpec};
+use saganak_domain::queues::Queue;
+use saganak_domain::request::PageSource;
 use saganak_domain::requests::{IncomingRequest, RequestId, RequestKind, RequestState, Sender, SenderKind};
 use saganak_engine::now_ms;
 use saganak_ipc::AddMessage;
 use saganak_ipc::message::{Item, ItemStream};
-use saganak_service::{RefusedRequest, RequestPayload};
+use saganak_service::{AcceptHow, AcceptQueue, RefusedRequest, RequestPayload};
 use saganak_store::{Database, NewRequest};
+use saganak_testkit::{Config, TestServer, sample_data};
 
-use crate::service::{ONLINE, start};
+use crate::service::{OFFLINE, ONLINE, start, wait_for};
 
 fn firefox() -> Sender {
     Sender {
@@ -207,10 +213,10 @@ async fn old_requests_expire_without_their_cookies_and_can_come_back() {
     assert!(app.service.restore_request(expired));
     assert_eq!(app.service.requests()[0].state, RequestState::Waiting);
 
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
     while app.service.request_payload(rejected).is_some() || app.service.request(gone).is_some() {
         assert!(std::time::Instant::now() < deadline);
-        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        tokio::time::sleep(Duration::from_millis(50)).await;
     }
     assert!(!app.service.restore_request(rejected));
 }
@@ -222,4 +228,116 @@ async fn a_half_accepted_request_waits_again() {
     let app = start(dir.path(), ONLINE, |_| {});
     let r = app.service.request(id).unwrap();
     assert_eq!((r.state, r.answered_at), (RequestState::Waiting, None));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_accepted_request_downloads_each_link_with_its_own_cookies() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let app = start(dir.path(), ONLINE, |s| s.max_concurrent = 2);
+    let data = sample_data(20_000);
+    let first = TestServer::start(data.clone(), Config::default()).await;
+    let second = TestServer::start(data.clone(), Config::default()).await;
+    let mut p = links(&[&first.url(), &second.url()]);
+    for (item, (name, cookies)) in p.add.items.iter_mut().zip([("one.bin", "a=1"), ("two.bin", "b=2")]) {
+        item.cookies = Some(cookies.into());
+        item.file_name = Some(name.into());
+    }
+    let ids = app.service.receive_request(firefox(), None, p).unwrap();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(first.requests().len() + second.requests().len(), 0);
+
+    let done = app.service.accept_requests(&ids, &AcceptHow::default());
+    assert_eq!((done.accepted, done.choose.len()), (1, 0));
+    assert_eq!(app.service.accept_requests(&ids, &AcceptHow::default()).accepted, 0);
+    assert_eq!(app.service.request(ids[0]).unwrap().state, RequestState::Accepted);
+    assert_eq!(app.service.request_payload(ids[0]), None);
+    let downloads = app.service.downloads();
+    assert_eq!(downloads.len(), 2);
+    for d in downloads {
+        let d = wait_for(&app, d.id, "download", |d| d.status == Status::Completed).await;
+        assert_eq!(std::fs::read(d.file_ref.unwrap()).unwrap(), data);
+    }
+    for (server, own) in [(&first, "a=1"), (&second, "b=2")] {
+        let seen = server.requests();
+        assert!(seen.iter().all(|r| r.headers.get("cookie").is_some_and(|c| c == own)));
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_needs_a_choice_keeps_waiting() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let app = start(dir.path(), ONLINE, |_| {});
+    let page = links(&["https://www.youtube.com/watch?v=1"]);
+    let mut chosen = page.clone();
+    chosen.add.items[0].page = Some(PageSource::default());
+    let mut ids = app.service.receive_request(firefox(), None, page).unwrap();
+    if app.service.ytdlp().is_none() {
+        ids.extend(app.service.receive_request(firefox(), None, chosen).unwrap());
+    }
+    let done = app.service.accept_requests(&ids, &AcceptHow::default());
+    assert_eq!((done.accepted, &done.choose), (0, &ids));
+    assert_eq!(app.service.downloads().len(), 0);
+    assert!(app.service.requests().iter().all(|r| r.state == RequestState::Waiting));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn accepting_follows_the_settings_and_what_was_chosen() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let folder = dir.path().join("elsewhere").to_string_lossy().into_owned();
+    let app = start(dir.path(), OFFLINE, |s| {
+        s.queues = vec![Queue::new("Night"), Queue::new("Day")];
+        s.default_queue = Some("Night".into());
+        s.default_connections = 3;
+    });
+    let accept = |url: &str, change: &dyn Fn(&mut Item), how: AcceptHow| {
+        let mut p = links(&[url]);
+        change(&mut p.add.items[0]);
+        let ids = app.service.receive_request(firefox(), None, p).unwrap();
+        app.service.accept_requests(&ids, &how);
+        app.service.downloads().into_iter().max_by_key(|d| d.id).unwrap()
+    };
+    let plain = accept(
+        "https://example.com/a[1-3].jpg?token=1",
+        &|i| {
+            i.mirrors = vec!["https://mirror.example/a.jpg".into()];
+            i.checksum = Some("a".repeat(64));
+            i.output = Some(OutputSpec {
+                container: Some(Container::Mp3),
+                ..OutputSpec::default()
+            });
+        },
+        AcceptHow::default(),
+    );
+    assert_eq!(app.service.downloads().len(), 1, "a pattern isn't expanded");
+    assert_eq!(plain.queue.as_deref(), Some("Night"));
+    assert_eq!((plain.connections, plain.user_named), (3, false));
+    assert_eq!(plain.mirrors, ["https://mirror.example/a.jpg"]);
+    assert!(plain.checksum.is_some());
+    assert_eq!(plain.output.container, None, "there is no ffmpeg");
+
+    let changed = accept(
+        "https://example.com/b.zip",
+        &|i| i.file_name = Some("named.zip".into()),
+        AcceptHow {
+            paused: true,
+            queue: AcceptQueue::Named("Day".into()),
+            folder: Some((StorageKind::Path, Some(folder.clone()))),
+        },
+    );
+    assert_eq!((changed.file_name.as_str(), changed.user_named), ("named.zip", true));
+    assert_eq!(
+        (changed.status, changed.queue.as_deref()),
+        (Status::Paused, Some("Day"))
+    );
+    assert_eq!(changed.storage.dir_ref, Some(folder));
+
+    let main = accept(
+        "https://example.com/c.zip",
+        &|_| {},
+        AcceptHow {
+            queue: AcceptQueue::Main,
+            ..AcceptHow::default()
+        },
+    );
+    assert_eq!(main.queue, None);
 }
