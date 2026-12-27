@@ -1,7 +1,11 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use saganak_domain::download::{Download, Status};
 use saganak_domain::network::NetworkState;
+use saganak_domain::request::RequestOptions;
+use saganak_domain::requests::{RequestId, RequestState, SenderKind};
+use saganak_ipc::AddMessage;
 use saganak_store::Database;
 use serde_json::json;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -10,7 +14,7 @@ use tokio::sync::watch;
 
 use super::client::{Answered, ClientError};
 use super::*;
-use crate::{NoNotifier, PathStorage, Platform, ServiceConfig};
+use crate::{AcceptHow, NoNotifier, PathStorage, Platform, ServiceConfig};
 
 const WAIT: Duration = Duration::from_secs(20);
 
@@ -31,6 +35,10 @@ impl Platform for TestPlatform {
 
     fn devices_file(&self) -> Option<PathBuf> {
         Some(self.0.join("devices.json"))
+    }
+
+    fn local_address(&self) -> Option<std::net::Ipv4Addr> {
+        None
     }
 
     fn device_name(&self) -> String {
@@ -379,5 +387,213 @@ async fn a_cut_or_endless_answer_is_an_error() {
         let at = answering(stranger(), answer).await;
         let sent = client::send(&me, at, None, HELLO, None, WAIT).await;
         assert_eq!(sent.unwrap_err(), ClientError::Broken);
+    }
+}
+
+fn link(url: &str) -> AddMessage {
+    AddMessage::of_urls([url.to_owned()])
+}
+
+async fn sent_is(app: &DownloadService, id: i64, state: SentState) {
+    until(state.as_str(), || {
+        app.sent().iter().any(|s| s.id == id && s.state == state).then_some(())
+    })
+    .await;
+}
+
+fn waiting(app: &DownloadService) -> Vec<RequestId> {
+    let waits = |r: &saganak_domain::requests::IncomingRequest| r.state == RequestState::Waiting;
+    app.requests().iter().filter(|r| waits(r)).map(|r| r.id).collect()
+}
+
+fn paused() -> AcceptHow {
+    AcceptHow {
+        paused: true,
+        ..AcceptHow::default()
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_is_sent_waits_there_and_its_answer_comes_back() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let (a, b) = (app(dir.path(), "Desk"), app(dir.path(), "Pixel"));
+    pair(&a, &b).await;
+    let first = a.send_to_device(&id(&b), link("https://example.com/a.zip")).unwrap()[0];
+    sent_is(&a, first, SentState::Delivered).await;
+    let request = b.requests().remove(0);
+    assert_eq!(
+        (request.sender.kind, request.sender.name.as_str()),
+        (SenderKind::Device, "Desk")
+    );
+    assert_eq!((request.state, b.downloads().len()), (RequestState::Waiting, 0));
+    assert_eq!(
+        a.inner.db.sent().payload(first).unwrap(),
+        None,
+        "it isn't kept after it arrived"
+    );
+
+    assert_eq!(b.accept_requests(&[request.id], &paused()).accepted, 1);
+    sent_is(&a, first, SentState::Accepted).await;
+    assert_eq!(b.downloads()[0].url, "https://example.com/a.zip");
+    until("the answer to be confirmed", || {
+        b.due_answers(&id(&a)).is_empty().then_some(())
+    })
+    .await;
+
+    let second = b.send_to_device(&id(&a), link("https://example.com/b.zip")).unwrap()[0];
+    sent_is(&b, second, SentState::Delivered).await;
+    let there = waiting(&a);
+    a.reject_requests(&there);
+    sent_is(&b, second, SentState::Rejected).await;
+    assert!(a.restore_request(there[0]));
+    sent_is(&b, second, SentState::Delivered).await;
+    assert!(a.downloads().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_repeated_message_makes_one_request() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let (a, b) = (app(dir.path(), "Desk"), app(dir.path(), "Pixel"));
+    let (_, at_b) = pair(&a, &b).await;
+    let me = a.device_key().unwrap();
+    let note = json!({"v": 1, "type": "request", "uid": "abc1", "add": {"items": [
+        {"url": "https://example.com/a.zip"},
+        {"url": "magnet:?xt=urn:btih:c12fe1c06bba254a9dc9f519b335aa7c1367a88a"},
+    ]}});
+    let count = b.requests().len();
+    for _ in 0..3 {
+        assert_eq!(call(&me, at_b, MESSAGE, Some(note.clone())).await.0, 200);
+    }
+    assert_eq!(
+        b.requests().len() - count,
+        if cfg!(feature = "torrent") { 2 } else { 1 }
+    );
+    b.accept_requests(&waiting(&b), &paused());
+    b.reject_requests(&waiting(&b));
+    let after = b.requests().len();
+    let sent = client::send(&me, at_b, None, MESSAGE, Some(note.to_string().as_bytes()), WAIT)
+        .await
+        .unwrap();
+    let told: serde_json::Value = serde_json::from_slice(&sent.body).unwrap();
+    assert_eq!(told["state"], "ACCEPTED", "one answer for the parts it was split into");
+    assert_eq!((b.requests().len(), waiting(&b).len()), (after, 0));
+
+    for bad in ["", "a#1", "a b"] {
+        let mut other = note.clone();
+        other["uid"] = bad.into();
+        assert_eq!(call(&me, at_b, MESSAGE, Some(other)).await, (400, "message".into()));
+    }
+    let file = json!({"v": 1, "type": "request", "uid": "abc2", "add": {"items": [{"url": "file:///C:/a.torrent"}]}});
+    assert_eq!(call(&me, at_b, MESSAGE, Some(file)).await, (400, "items".into()));
+    if cfg!(feature = "torrent") {
+        let torrent = json!({"v": 1, "type": "request", "uid": "abc3", "add": {"items": [
+            {"url": "magnet:?xt=urn:btih:c12fe1c06bba254a9dc9f519b335aa7c1367a88a", "torrent": "AAAA"},
+        ]}});
+        assert_eq!(call(&me, at_b, MESSAGE, Some(torrent)).await, (400, "items".into()));
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_device_that_is_off_gets_it_once_later() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let (a, b) = (app(dir.path(), "Desk"), app(dir.path(), "Pixel"));
+    let (_, at_b) = pair(&a, &b).await;
+    let id_of_b = id(&b);
+    b.shutdown().await;
+    drop(b);
+    let kept = a.send_to_device(&id_of_b, link("https://example.com/a.zip")).unwrap()[0];
+    let dropped = a.send_to_device(&id_of_b, link("https://example.com/b.zip")).unwrap()[0];
+    until("a failed try", || {
+        a.sent().iter().any(|s| s.id == kept && s.tries > 0).then_some(())
+    })
+    .await;
+    until("taking it back", || a.cancel_sent(dropped).then_some(())).await;
+    assert_eq!(a.sent().len(), 1);
+
+    let b = app(dir.path(), "Pixel");
+    let port = b.start_receiver("x", "1").await.unwrap().unwrap();
+    assert_eq!(id(&b), id_of_b);
+    if port != at_b.port() {
+        // Another program took its port; the device says where it is now.
+        b.refresh_from(&id(&a)).await;
+    }
+    a.retry_sent(kept);
+    sent_is(&a, kept, SentState::Delivered).await;
+    assert_eq!(b.requests().len(), 1);
+    assert!(!a.cancel_sent(kept), "it already arrived");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn sending_to_a_device_that_forgot_this_one_fails() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let (a, b) = (app(dir.path(), "Desk"), app(dir.path(), "Pixel"));
+    pair(&a, &b).await;
+    b.remove_device(&id(&a));
+    let sent = a.send_to_device(&id(&b), link("https://example.com/a.zip")).unwrap()[0];
+    sent_is(&a, sent, SentState::Failed).await;
+    assert_eq!(a.sent()[0].error.as_deref(), Some("unpaired"));
+    assert!(b.requests().is_empty());
+    a.remove_device(&id(&b));
+    assert_eq!(
+        a.send_to_device(&id(&b), link("https://example.com/a.zip")),
+        Err(crate::RefusedRequest::Device)
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_paired_device_starts_nothing_unless_the_setting_is_on() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let (a, b) = (app(dir.path(), "Desk"), app(dir.path(), "Pixel"));
+    pair(&a, &b).await;
+    let send = |add: AddMessage| a.send_to_device(&id(&b), add).unwrap()[0];
+    let off = send(link("https://example.com/off.zip"));
+    sent_is(&a, off, SentState::Delivered).await;
+    assert!(b.downloads().is_empty());
+
+    b.update_settings(|s| s.accept_requests = true);
+    let on = send(link("https://example.com/on.zip"));
+    sent_is(&a, on, SentState::Accepted).await;
+    let local = send(link("http://192.168.1.1/a.zip"));
+    let page = send(link("https://www.youtube.com/watch?v=1"));
+    sent_is(&a, local, SentState::Delivered).await;
+    sent_is(&a, page, SentState::Delivered).await;
+    let started: Vec<String> = b.downloads().into_iter().map(|d| d.url).collect();
+    assert_eq!(started, ["https://example.com/on.zip"]);
+    assert_eq!(waiting(&b).len(), 3);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_download_arrives_with_all_its_options() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let (a, b) = (app(dir.path(), "Desk"), app(dir.path(), "Pixel"));
+    pair(&a, &b).await;
+    let mut d = Download::new("https://example.com/a.zip", "named.zip", 1);
+    d.status = Status::Paused;
+    d.options = RequestOptions {
+        user_agent: Some("Agent".into()),
+        referer: Some("https://example.com/".into()),
+        cookies: Some("a=1".into()),
+        basic_auth: Some("u:p".into()),
+        headers: [("X-A".to_owned(), "1".to_owned())].into(),
+        browser_tls: false,
+    };
+    d.mirrors = vec!["https://mirror.example/a.zip".into()];
+    a.enqueue(vec![d.clone()]);
+    let ids: Vec<_> = a.downloads().iter().map(|d| d.id).collect();
+    let sent = a.send_to_device(&id(&b), a.sendable(&ids)).unwrap()[0];
+    sent_is(&a, sent, SentState::Delivered).await;
+    b.accept_requests(&waiting(&b), &paused());
+    let got = b.downloads().remove(0);
+    assert_eq!(
+        (got.url, got.file_name, got.options, got.mirrors),
+        (d.url, d.file_name, d.options, d.mirrors)
+    );
+}
+
+impl DownloadService {
+    /// Tells a device where this one is now, as opening the list of sent requests does.
+    async fn refresh_from(&self, id: &str) {
+        let device = self.devices().into_iter().find(|d| d.id == id).unwrap();
+        assert!(self.write(&device, self.hello()).await.is_ok());
     }
 }

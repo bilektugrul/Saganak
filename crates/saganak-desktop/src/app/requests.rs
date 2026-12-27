@@ -409,11 +409,7 @@ impl Presenter {
 
     /// Opens the add window with what the request carries; it is accepted once that is added.
     pub(super) fn request_options(&self, id: RequestId) {
-        let waits = self
-            .service
-            .request(id)
-            .is_some_and(|r| r.state == RequestState::Waiting);
-        let Some(payload) = self.service.request_payload(id).filter(|_| waits) else {
+        let Some(payload) = self.service.open_request(id) else {
             return;
         };
         let mut request: Request = payload.add.request().unwrap_or_default().into();

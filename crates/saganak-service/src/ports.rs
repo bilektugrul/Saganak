@@ -2,6 +2,7 @@
 
 use std::fs;
 use std::io::{self, Read};
+use std::net::Ipv4Addr;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -283,6 +284,11 @@ pub trait Platform: Send + Sync {
 
     fn device_kind(&self) -> DeviceKind {
         DeviceKind::Computer
+    }
+
+    /// This device's address on the local network.
+    fn local_address(&self) -> Option<Ipv4Addr> {
+        saganak_ipc::lan::local_address()
     }
 
     /// Keeps torrent traffic on this machine with no DHT or fixed ports, and looks at disks and

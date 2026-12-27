@@ -40,6 +40,9 @@ impl Host for Quiet {
             .unwrap_or_else(PoisonError::into_inner)
             .extend(paths);
     }
+    fn local_address(&self) -> Option<String> {
+        None
+    }
     fn multicast(&self, on: bool) {
         self.multicast.lock().unwrap_or_else(PoisonError::into_inner).push(on);
     }

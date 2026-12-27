@@ -48,10 +48,30 @@ pub struct RequestPayload {
 }
 
 impl RequestPayload {
+    pub(crate) fn title_and_count(&self) -> (String, u32) {
+        let s = intake::summary(self, SENDING);
+        (s.title, s.items)
+    }
+
     /// The names of its first `max` links, for a request with several.
     pub fn names(&self, max: usize) -> Vec<String> {
         self.add.items.iter().take(max).map(intake::shown_name).collect()
     }
+}
+
+/// What a device sends is sorted further where it arrives, by the settings there.
+const SENDING: intake::Rules = intake::Rules {
+    torrents: true,
+    as_files: true,
+};
+
+/// What links to send to another device become there: one request per torrent and per video page, and one for the rest.
+pub(crate) fn sent_parts(add: AddMessage) -> Vec<AddMessage> {
+    let whole = RequestPayload {
+        add,
+        ..RequestPayload::default()
+    };
+    intake::parts(whole, SENDING).into_iter().map(|p| p.add).collect()
 }
 
 /// Why nothing was kept; the text is what the sender gets.
@@ -64,6 +84,9 @@ pub enum RefusedRequest {
     Full,
     #[error("store")]
     Store,
+    /// Not a paired device.
+    #[error("device")]
+    Device,
 }
 
 struct Received {
@@ -82,6 +105,12 @@ struct Sorted {
     /// Those that already wait: the request, its new content and whether it has cookies.
     again: Vec<(RequestId, String, bool)>,
     new: Vec<Fresh>,
+}
+
+#[cfg(feature = "torrent")]
+fn decoded(file: &str) -> Option<Vec<u8>> {
+    use base64::Engine as _;
+    base64::engine::general_purpose::STANDARD.decode(file).ok()
 }
 
 /// When the request is next due for something: its end while it waits, its removal once answered.
@@ -168,6 +197,35 @@ impl DownloadService {
 
     pub fn request_payload(&self, id: RequestId) -> Option<RequestPayload> {
         self.inner.request_payload(id)
+    }
+
+    /// What a waiting request carries, for the add window. A torrent file in it is ready when its magnet is looked up.
+    pub fn open_request(&self, id: RequestId) -> Option<RequestPayload> {
+        if self.still_waiting(vec![id]).is_empty() {
+            return None;
+        }
+        let payload = self.request_payload(id)?;
+        #[cfg(feature = "torrent")]
+        for item in &payload.add.items {
+            if let Some(file) = item.torrent.as_deref().and_then(decoded)
+                && let Ok(p) = self.preview_torrent(&file)
+            {
+                self.inner.remember_torrent(p.meta.hash.key(), Arc::new(file));
+            }
+        }
+        Some(payload)
+    }
+
+    /// Makes the magnets of the torrent files that came along from the files, so that a request can't show one torrent
+    /// and add another; `None` when a file can't be read.
+    #[cfg(feature = "torrent")]
+    pub(crate) fn with_magnets(&self, mut add: AddMessage) -> Option<AddMessage> {
+        for item in &mut add.items {
+            if let Some(file) = &item.torrent {
+                item.url = self.preview_torrent(&decoded(file)?).ok()?.magnet;
+            }
+        }
+        Some(add)
     }
 
     /// Rejects the ones still waiting and returns how many there were.
@@ -315,11 +373,15 @@ impl Inner {
             }
             let text = serde_json::to_string(part).map_err(|_| RefusedRequest::Store)?;
             let s = intake::summary(part, rules);
-            let waiting = self
-                .db
-                .requests()
-                .waiting_with(&sender.key, &link_key)
-                .map_err(|e| self.requests_failed(&e))?;
+            // Each request of a device is answered to it by its number.
+            let waiting = if sender.kind == SenderKind::Device {
+                None
+            } else {
+                self.db
+                    .requests()
+                    .waiting_with(&sender.key, &link_key)
+                    .map_err(|e| self.requests_failed(&e))?
+            };
             if let Some(id) = waiting {
                 again.push((id, text, s.cookies));
                 continue;
@@ -392,6 +454,7 @@ impl Inner {
             }
         }
         let _ = self.events.send(ServiceEvent::RequestsChanged);
+        self.devices.answers_changed();
     }
 
     fn requests_failed(&self, e: &saganak_store::Error) -> RefusedRequest {

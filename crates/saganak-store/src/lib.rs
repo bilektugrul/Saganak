@@ -5,6 +5,7 @@ mod legacy;
 mod logs;
 mod requests;
 mod schema;
+mod sent;
 mod stats;
 mod torrents;
 mod values;
@@ -17,6 +18,7 @@ use rusqlite::Connection;
 pub use downloads::Downloads;
 pub use logs::Logs;
 pub use requests::{NewRequest, Requests};
+pub use sent::Sent;
 pub use stats::Stats;
 pub use torrents::Torrents;
 pub use values::{Values, keys};
@@ -68,6 +70,10 @@ impl Database {
 
     pub fn requests(&self) -> Requests<'_> {
         Requests::new(self)
+    }
+
+    pub fn sent(&self) -> Sent<'_> {
+        Sent::new(self)
     }
 
     pub fn stats(&self) -> Stats<'_> {

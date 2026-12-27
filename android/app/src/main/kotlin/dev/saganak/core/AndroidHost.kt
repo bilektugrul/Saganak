@@ -18,6 +18,8 @@ import dev.saganak.core.ffi.Host
 import dev.saganak.core.ffi.HostException
 import dev.saganak.service.DownloadService
 import dev.saganak.service.Notifier
+import java.net.Inet4Address
+import java.net.NetworkInterface
 
 /** What the Rust core asks of Android: notifications, staying alive, alarms and picked folders. */
 class AndroidHost(
@@ -58,6 +60,8 @@ class AndroidHost(
             ?.createMulticastLock("saganak-local-peers")
             ?.apply { setReferenceCounted(false) }
     }
+
+    override fun localAddress(): String? = dev.saganak.core.localAddress()
 
     override fun multicast(on: Boolean) {
         runCatching { if (on) multicastLock?.acquire() else multicastLock?.release() }
@@ -185,3 +189,12 @@ class AndroidHost(
 
     override fun removePython() = python.remove()
 }
+
+/** The device's IPv4 address on the local network; the Wi-Fi interface first, as a VPN may be the default one. */
+fun localAddress(): String? = runCatching {
+    NetworkInterface.getNetworkInterfaces().toList()
+        .filter { it.isUp && !it.isLoopback && !it.isVirtual }
+        .flatMap { i -> i.inetAddresses.toList().filterIsInstance<Inet4Address>().filter { it.isSiteLocalAddress }.map { i.name to it } }
+        .sortedBy { (name, _) -> if (name.startsWith("wlan")) 0 else 1 }
+        .firstOrNull()?.second?.hostAddress
+}.getOrNull()

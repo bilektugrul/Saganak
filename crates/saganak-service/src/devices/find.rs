@@ -29,7 +29,7 @@ pub struct Found {
     pub kind: Option<DeviceKind>,
 }
 
-fn neighbours(of: Ipv4Addr) -> impl Iterator<Item = SocketAddrV4> {
+pub(super) fn neighbours(of: Ipv4Addr) -> impl Iterator<Item = SocketAddrV4> {
     let [a, b, c, own] = of.octets();
     (1..=254)
         .filter(move |d| *d != own)
@@ -77,14 +77,9 @@ pub(super) async fn scan(
 }
 
 impl DownloadService {
-    /// Reports the devices with Sağanak on this network as they answer. `from` is this device's address when the
-    /// platform knows it better.
-    pub async fn find_devices(
-        &self,
-        from: Option<Ipv4Addr>,
-        on_found: impl FnMut(Found) + Send,
-    ) -> Result<(), PairError> {
-        let own = from.or_else(lan::local_address).ok_or(PairError::NoNetwork)?;
+    /// Reports the devices with Sağanak on this network as they answer.
+    pub async fn find_devices(&self, on_found: impl FnMut(Found) + Send) -> Result<(), PairError> {
+        let own = self.inner.platform.local_address().ok_or(PairError::NoNetwork)?;
         let me = self.device_key().ok_or(PairError::Store)?;
         scan(&me, neighbours(own), on_found).await;
         Ok(())

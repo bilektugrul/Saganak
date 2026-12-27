@@ -138,6 +138,22 @@ CREATE TABLE requests (
 );
 CREATE UNIQUE INDEX requests_uid ON requests (sender_key, uid) WHERE uid IS NOT NULL;
 ",
+    r"
+CREATE TABLE sent_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    uid TEXT NOT NULL UNIQUE,
+    device_id TEXT NOT NULL,
+    device_name TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    items INTEGER NOT NULL,
+    state TEXT NOT NULL,
+    tries INTEGER NOT NULL DEFAULT 0,
+    next_try INTEGER,
+    error TEXT,
+    payload TEXT
+);
+",
 ];
 
 pub fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {

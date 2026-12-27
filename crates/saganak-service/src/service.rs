@@ -289,6 +289,7 @@ impl DownloadService {
         inner.watch_network();
         inner.watch_ytdlp_updates();
         let service = Self { inner };
+        service.watch_outbox();
         service.reschedule();
         service.inner.pump();
         Ok(service)
@@ -1501,6 +1502,7 @@ impl DownloadService {
         let inner = &self.inner;
         inner.closing.store(true, Ordering::SeqCst);
         self.stop_receiver().await;
+        self.close_outbox();
         let runs: Vec<Arc<Run>> = lock(&inner.running).values().cloned().collect();
         for run in &runs {
             run.stop(StopReason::Shutdown);

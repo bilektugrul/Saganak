@@ -34,10 +34,41 @@ text_enum! {
     }
 }
 
+text_enum! {
+    /// What became of a request sent to a paired device.
+    pub enum SentState {
+        Queued = "QUEUED",
+        /// It waits there for the person's answer.
+        Delivered = "DELIVERED",
+        Accepted = "ACCEPTED",
+        Rejected = "REJECTED",
+        Expired = "EXPIRED",
+        Failed = "FAILED",
+    }
+}
+
+/// A request sent to a paired device. Times are epoch milliseconds.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SentRequest {
+    pub id: i64,
+    /// Its number, the same each time it is sent.
+    pub uid: String,
+    pub device_id: String,
+    pub device_name: String,
+    pub created_at: i64,
+    pub title: String,
+    pub items: u32,
+    pub state: SentState,
+    pub tries: u32,
+    pub next_try: Option<i64>,
+    /// Why it failed: `unpaired`, `version`, `timeout` or what the device answered.
+    pub error: Option<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Sender {
     pub kind: SenderKind,
-    /// What tells senders apart: `ext:firefox`, `lan:192.168.1.5`.
+    /// What tells senders apart: `ext:firefox`, `lan:192.168.1.5`, `dev:<id>`.
     pub key: String,
     pub name: String,
 }

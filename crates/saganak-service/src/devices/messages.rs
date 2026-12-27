@@ -2,12 +2,15 @@
 
 use std::net::IpAddr;
 
+use saganak_domain::requests::{RequestState, Sender, SenderKind};
+use saganak_ipc::AddMessage;
 use serde::{Deserialize, Serialize};
 
-use super::book::DeviceKind;
+use super::book::{Device, DeviceKind};
 use super::client::Answered;
 use super::pair::{PairError, Step};
 use super::{HELLO, PAIR};
+use crate::requests::{RefusedRequest, RequestPayload};
 use crate::service::DownloadService;
 
 /// Raised when an older version could no longer understand the messages.
@@ -34,6 +37,19 @@ pub(super) struct Told {
     pub session: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub nonce: Option<String>,
+    /// What became of the request that was sent: a [`RequestState`] name.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub state: Option<String>,
+    /// What became of earlier ones.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub answers: Vec<Outcome>,
+}
+
+/// What the person did with a request, by the number its sender gave it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct Outcome {
+    pub uid: String,
+    pub state: String,
 }
 
 impl Told {
@@ -69,6 +85,8 @@ pub(super) enum Note {
     Hello { name: String, kind: DeviceKind, port: u16 },
     /// The sender no longer knows this device.
     Forget,
+    /// Links to download here, once the person accepts them.
+    Request { uid: String, add: Box<AddMessage> },
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -76,6 +94,29 @@ pub(super) struct Letter {
     pub v: u32,
     #[serde(flatten)]
     pub note: Note,
+    /// What became of the requests the receiver sent earlier.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub answers: Vec<Outcome>,
+    /// The answers the sender got, so they needn't be told again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub seen: Vec<Outcome>,
+}
+
+/// A sender's number without the part a split request got.
+fn base(uid: &str) -> &str {
+    uid.split('#').next().unwrap_or(uid)
+}
+
+/// One answer for all requests a sent one was split into.
+fn together(states: &[RequestState]) -> RequestState {
+    [RequestState::Waiting, RequestState::Accepted, RequestState::Rejected]
+        .into_iter()
+        .find(|s| states.contains(s))
+        .unwrap_or(RequestState::Expired)
+}
+
+fn sender_key(device: &str) -> String {
+    format!("dev:{device}")
 }
 
 impl DownloadService {
@@ -120,9 +161,19 @@ impl DownloadService {
         let Ok(letter) = serde_json::from_slice::<Letter>(body) else {
             return (400, Told::failed("message"));
         };
-        match letter.note {
-            Note::Hello { name, kind, port } => {
-                self.note_device(from, ip, Some((&name, kind, port)));
+        if let Note::Hello { name, kind, port } = &letter.note {
+            self.note_device(from, ip, Some((name.as_str(), *kind, *port)));
+        } else {
+            self.note_device(from, ip, None);
+        }
+        let Some(device) = self.devices().into_iter().find(|d| d.id == from) else {
+            return (403, Told::failed("unpaired"));
+        };
+        self.answers_seen(from, &letter.seen);
+        self.take_answers(&device, &letter.answers);
+        self.hurry_sent(from);
+        let (status, mut told) = match letter.note {
+            Note::Hello { .. } => {
                 let (name, kind) = self.introduce();
                 let told = Told {
                     name: Some(name),
@@ -134,7 +185,107 @@ impl DownloadService {
             }
             Note::Forget => {
                 self.remove_device(from);
-                (200, Told::ok())
+                return (200, Told::ok());
+            }
+            Note::Request { uid, add } => self.receive_from_device(&device, &uid, *add),
+        };
+        // It has just been told what became of this one; the rest goes along.
+        told.answers = self.due_answers(from);
+        (status, told)
+    }
+
+    fn receive_from_device(&self, device: &Device, uid: &str, add: AddMessage) -> (u16, Told) {
+        let numbered = (1..=64).contains(&uid.len()) && uid.bytes().all(|b| b.is_ascii_alphanumeric());
+        if !numbered {
+            return (400, Told::failed("message"));
+        }
+        #[cfg(feature = "torrent")]
+        let Some(add) = self.with_magnets(add) else {
+            return (400, Told::failed("items"));
+        };
+        let sender = Sender {
+            kind: SenderKind::Device,
+            key: sender_key(&device.id),
+            name: device.name.clone(),
+        };
+        let payload = RequestPayload {
+            add,
+            ..RequestPayload::default()
+        };
+        match self.receive_request(sender, Some(uid), payload) {
+            Ok(_) => {
+                let states: Vec<RequestState> = self
+                    .numbered(&device.id)
+                    .iter()
+                    .filter(|(u, _, _)| base(u) == uid)
+                    .map(|(_, state, _)| *state)
+                    .collect();
+                let told = Told {
+                    state: Some(together(&states).as_str().to_owned()),
+                    ..Told::ok()
+                };
+                (200, told)
+            }
+            Err(e) => (
+                if e == RefusedRequest::Items { 400 } else { 503 },
+                Told::failed(&e.to_string()),
+            ),
+        }
+    }
+
+    pub(super) fn hello(&self) -> Note {
+        let (name, kind) = self.introduce();
+        Note::Hello {
+            name,
+            kind,
+            port: self.receiver_port().unwrap_or(0),
+        }
+    }
+
+    /// The device's requests here: their numbers, states and whether the device is still to be told.
+    fn numbered(&self, device: &str) -> Vec<(String, RequestState, bool)> {
+        let read = self.inner.db.requests().numbered(&sender_key(device));
+        read.unwrap_or_else(|e| {
+            self.sent_failed(&e);
+            Vec::new()
+        })
+    }
+
+    /// What the device is still to be told about its requests.
+    pub(super) fn due_answers(&self, device: &str) -> Vec<Outcome> {
+        let all = self.numbered(device);
+        let mut due: Vec<&str> = all
+            .iter()
+            .filter(|(_, _, due)| *due)
+            .map(|(uid, _, _)| base(uid))
+            .collect();
+        due.sort_unstable();
+        due.dedup();
+        due.into_iter()
+            .map(|uid| {
+                let states: Vec<RequestState> = all
+                    .iter()
+                    .filter(|(u, _, _)| base(u) == uid)
+                    .map(|(_, s, _)| *s)
+                    .collect();
+                Outcome {
+                    uid: uid.to_owned(),
+                    state: together(&states).as_str().to_owned(),
+                }
+            })
+            .collect()
+    }
+
+    /// The device got these answers; one that changed meanwhile is told again.
+    pub(super) fn answers_seen(&self, device: &str, seen: &[Outcome]) {
+        if seen.is_empty() {
+            return;
+        }
+        for due in self.due_answers(device) {
+            if seen.contains(&due)
+                && let Err(e) = self.inner.db.requests().told(&sender_key(device), &due.uid)
+            {
+                self.sent_failed(&e);
             }
         }
     }

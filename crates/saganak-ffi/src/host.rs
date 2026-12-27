@@ -3,6 +3,7 @@
 
 use std::ffi::OsString;
 use std::io::{self, Read};
+use std::net::Ipv4Addr;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -57,6 +58,8 @@ pub trait Host: Send + Sync {
     fn scan(&self, path: String);
     /// The same for several files at once.
     fn scan_all(&self, paths: Vec<String>);
+    /// This device's IPv4 address on the local network, the Wi-Fi one first.
+    fn local_address(&self) -> Option<String>;
     /// Holds or releases the lock that lets multicast through on Wi-Fi.
     fn multicast(&self, on: bool);
 
@@ -203,6 +206,10 @@ impl Platform for AndroidPlatform {
 
     fn device_name(&self) -> String {
         self.device_name.clone()
+    }
+
+    fn local_address(&self) -> Option<Ipv4Addr> {
+        self.host.local_address()?.parse().ok()
     }
 
     fn device_kind(&self) -> DeviceKind {

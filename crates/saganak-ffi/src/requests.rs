@@ -117,11 +117,7 @@ impl Core {
 
     /// The `add` message the request carries as JSON, for the add sheet; `None` once it no longer waits.
     pub fn request_message(&self, id: i64) -> Option<String> {
-        let id = RequestId(id);
-        if self.service.still_waiting(vec![id]).is_empty() {
-            return None;
-        }
-        let mut payload = self.service.request_payload(id)?;
+        let mut payload = self.service.open_request(RequestId(id))?;
         if let Some(page) = payload.page {
             payload.add.items.truncate(1);
             let mut item = payload.add.items.pop().unwrap_or_default();

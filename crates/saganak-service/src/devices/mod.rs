@@ -5,6 +5,7 @@ mod book;
 mod client;
 mod find;
 mod messages;
+mod outbox;
 mod pair;
 mod tls;
 
@@ -12,16 +13,20 @@ pub use book::{Device, DeviceKind};
 pub use find::Found;
 pub use pair::{PairError, PairView};
 
+use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::net::{IpAddr, SocketAddrV4};
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, Weak};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use saganak_domain::log::{LogCategory, LogLevel};
+use saganak_domain::requests::SentState;
 use saganak_engine::now_ms;
 use saganak_ipc::device_server::{DeviceAnswer, Devices};
+use tokio::sync::Notify;
+use tokio::task::AbortHandle;
 use tokio_rustls::rustls::ServerConfig;
 use tokio_rustls::rustls::pki_types::CertificateDer;
 
@@ -29,7 +34,7 @@ use crate::events::ServiceEvent;
 use crate::requests::clean_text;
 use crate::service::{DownloadService, Inner, lock};
 use book::Book;
-use messages::{Letter, Note, VERSION};
+use messages::{Letter, Note, Outcome, VERSION};
 use pair::Pairing;
 use tls::Identity;
 
@@ -53,6 +58,17 @@ pub(crate) struct Hub {
     /// `None` until the person first opens the page of devices.
     kept: Mutex<Option<Kept>>,
     pairing: Mutex<Pairing>,
+    /// Woken when something has to be sent.
+    wake: Arc<Notify>,
+    outbox: Mutex<Option<AbortHandle>>,
+    /// The sent requests on their way now.
+    sending: Mutex<HashSet<i64>>,
+    /// Answers got from each device, confirmed with the next message to it.
+    acks: Mutex<HashMap<String, Vec<Outcome>>>,
+    /// Devices to ask for missing answers.
+    greet: Mutex<HashSet<String>>,
+    /// When a device was last looked for at a new address.
+    looked: Mutex<HashMap<String, Instant>>,
     rt: tokio::runtime::Handle,
 }
 
@@ -92,8 +108,19 @@ impl Hub {
             file: usable,
             kept: Mutex::new(kept),
             pairing: Mutex::default(),
+            wake: Arc::default(),
+            outbox: Mutex::default(),
+            sending: Mutex::default(),
+            acks: Mutex::default(),
+            greet: Mutex::default(),
+            looked: Mutex::default(),
             rt: tokio::runtime::Handle::current(),
         }
+    }
+
+    /// A request of a device may have been answered.
+    pub fn answers_changed(&self) {
+        self.wake.notify_one();
     }
 }
 
@@ -174,7 +201,13 @@ impl DownloadService {
 
     async fn write_to(&self, id: &str, address: SocketAddrV4, note: Note) -> Option<client::Answered> {
         let me = self.known_key()?;
-        let body = serde_json::to_vec(&Letter { v: VERSION, note }).ok()?;
+        let body = serde_json::to_vec(&Letter {
+            v: VERSION,
+            note,
+            answers: Vec::new(),
+            seen: Vec::new(),
+        })
+        .ok()?;
         client::send(&me, address, Some(id), MESSAGE, Some(&body), Duration::from_secs(10))
             .await
             .ok()
@@ -242,7 +275,11 @@ impl DownloadService {
     }
 
     fn remove_device(&self, id: &str) {
-        if self.knows_device(id) {
+        let known = self.devices().into_iter().find(|d| d.id == id);
+        if let Some(device) = known {
+            for row in self.inner.db.sent().queued(id).unwrap_or_default() {
+                self.settle_sent(&device, &row.uid, SentState::Failed, Some("unpaired"));
+            }
             self.change_book(|b| b.devices.retain(|d| d.id != id));
             lock(&self.inner.devices.pairing).forget(id);
             self.devices_changed();

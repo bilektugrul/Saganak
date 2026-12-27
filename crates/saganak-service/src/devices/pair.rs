@@ -212,7 +212,7 @@ impl Pairing {
     }
 }
 
-fn random() -> Result<Value, PairError> {
+pub(super) fn random() -> Result<Value, PairError> {
     let mut out = [0; 32];
     SystemRandom::new().fill(&mut out).map_err(|_| PairError::Store)?;
     Ok(out)

@@ -145,9 +145,40 @@ impl<'a> Requests<'a> {
         let changed = self
             .db
             .conn()
-            .prepare_cached("UPDATE requests SET state = ?3, answered_at = ?4 WHERE id = ?1 AND state = ?2")?
+            .prepare_cached(
+                "UPDATE requests SET state = ?3, answered_at = ?4, answer_due = (sender_kind = 'DEVICE')
+                 WHERE id = ?1 AND state = ?2",
+            )?
             .execute(params![id.0, from.as_str(), to.as_str(), at])?;
         Ok(changed == 1)
+    }
+
+    /// The sender's numbered requests: the number, the state and whether the sender is still to be told.
+    pub fn numbered(&self, sender_key: &str) -> Result<Vec<(String, RequestState, bool)>> {
+        let conn = self.db.conn();
+        let mut statement = conn.prepare_cached(
+            "SELECT uid, state, answer_due FROM requests WHERE sender_key = ?1 AND uid IS NOT NULL ORDER BY id",
+        )?;
+        let rows = statement.query_map([sender_key], |row| {
+            let (uid, due) = (row.get(0)?, row.get(2)?);
+            let state = row.get::<_, String>(1)?.parse().ok();
+            Ok(state.map(|state| (uid, state, due)))
+        })?;
+        Ok(rows
+            .filter_map(rusqlite::Result::transpose)
+            .collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// The sender knows what became of the request with this number, and of the parts it was split into.
+    pub fn told(&self, sender_key: &str, uid: &str) -> Result<()> {
+        self.db
+            .conn()
+            .prepare_cached(
+                "UPDATE requests SET answer_due = 0
+                 WHERE sender_key = ?1 AND (uid = ?2 OR substr(uid, 1, length(?2) + 1) = ?2 || '#')",
+            )?
+            .execute([sender_key, uid])?;
+        Ok(())
     }
 
     /// Forgets what it carries.

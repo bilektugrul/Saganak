@@ -410,6 +410,26 @@ impl ItemStream {
     }
 }
 
+impl From<&StreamChoice> for ItemStream {
+    fn from(c: &StreamChoice) -> Self {
+        Self {
+            video: c.video.clone(),
+            bandwidth: c.video_bandwidth,
+            audio: c.audio.clone(),
+            subtitles: c
+                .subtitles
+                .iter()
+                .map(|s| ItemSubtitle {
+                    url: s.url.clone(),
+                    label: s.label.clone(),
+                    language: s.language.clone(),
+                    selected: true,
+                })
+                .collect(),
+        }
+    }
+}
+
 impl AddMessage {
     /// The add window's request; `None` without any address. Cookies go along only when every item is from the same
     /// server, so one server's cookies never reach another.
