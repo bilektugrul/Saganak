@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 use std::time::{Duration, Instant};
 
+use bytes::Bytes;
 use reqwest::header::CONTENT_RANGE;
 use saganak_domain::download::ResumeSupport;
 use saganak_domain::request::RequestOptions;
@@ -13,6 +14,7 @@ use tokio::sync::{Notify, watch};
 use tokio::task::{JoinHandle, JoinSet};
 
 use crate::events::EngineEvent;
+use crate::patience::{LOOK_EVERY, Patience};
 use crate::plan::{Plan, Seg};
 use crate::sink::Sink;
 use crate::sources::{KnownLimit, LinkRefresher, SAMPLE_LEN, Sample, Source};
@@ -56,6 +58,8 @@ const MUCH_SLOWER: u64 = 2;
 /// A speed measured this long is worth acting on.
 pub(crate) const FAIR_MEASURE: Duration = Duration::from_secs(1);
 const BALANCE_EVERY: Duration = Duration::from_millis(500);
+/// A request that went on this long before going quiet shows the quiet spells before it are over.
+const QUIET_FORGOTTEN: Duration = Duration::from_mins(1);
 /// Connections an extra address may get before its speed is known.
 const UNKNOWN_SHARE: usize = 2;
 /// With several addresses, how long none of them may bring anything before the download fails.
@@ -135,6 +139,8 @@ pub struct DownloaderOptions {
     pub refresher: Option<LinkRefresher>,
     /// How long a server must serve as many connections as it once allowed before one more is tried.
     pub raise_after: Duration,
+    /// How long a quiet connection is waited for.
+    pub patience: Patience,
 }
 
 impl Default for DownloaderOptions {
@@ -146,6 +152,7 @@ impl Default for DownloaderOptions {
             network: None,
             refresher: None,
             raise_after: RAISE_AFTER,
+            patience: Patience::default(),
         }
     }
 }
@@ -328,6 +335,13 @@ enum Outcome {
     NoRoom,
 }
 
+enum Read {
+    Data(Bytes),
+    End,
+    /// The connection is wanted elsewhere.
+    LetGo,
+}
+
 enum StreamError {
     NoRoom,
     Refused(DownloadError),
@@ -349,6 +363,8 @@ struct State {
     failed: bool,
     retry_after: Option<Duration>,
     last_data: Option<Instant>,
+    /// When a connection was last let go although no other received anything either.
+    tried_alone_at: Option<Instant>,
     /// The link's server slows ranged requests, so it's only asked plainly.
     range_penalty: bool,
     /// The plain request beats everything else together, so only it goes on.
@@ -1830,10 +1846,13 @@ impl Shared {
                 return Err(StreamError::Failed(st.last_failure()));
             };
             let (source, host) = st.occupy(index);
+            let slowed = st.range_penalty;
             if let Some(seg) = st.plan.get_mut(start) {
                 seg.plain = plain;
                 seg.read_from(index);
                 seg.reply_last = None;
+                seg.asked_at = Some(Instant::now());
+                seg.asked_slowed = slowed;
             }
             if plain {
                 st.plain_worker = worker;
@@ -1911,7 +1930,15 @@ impl Shared {
                 host,
                 source: index,
             };
-            self.client.send(request).await?
+            let since = Instant::now();
+            let mut send = std::pin::pin!(self.client.send(request));
+            loop {
+                match tokio::time::timeout(LOOK_EVERY, send.as_mut()).await {
+                    Ok(response) => break response?,
+                    Err(_) if self.should_let_go(start, index) => return Ok(true),
+                    Err(_) => self.check_quiet(start, since, true)?,
+                }
+            }
         };
         self.handle_response(
             start,
@@ -2116,28 +2143,15 @@ impl Shared {
         response: &mut Response,
         to_end: bool,
     ) -> Result<bool, DownloadError> {
-        let slowed_before = self.lock().range_penalty;
         loop {
+            if self.should_let_go(start, source) {
+                return Ok(true);
+            }
             if !self.network_ok() {
-                if self.spec.resume_support == ResumeSupport::Supported {
-                    return Ok(true);
-                }
                 // Letting go would start the file over, so the reply is kept and just not read.
                 self.wait_for_network().await;
             }
-            let remaining = {
-                let st = self.lock();
-                let seg = st.plan.get(start);
-                let plain = seg.is_some_and(|s| s.plain);
-                let moving = seg.is_some_and(|s| s.moving);
-                if moving
-                    || st.sources[source].removed
-                    || (!plain && !slowed_before && (st.plain_only || (st.range_penalty && source == 0)))
-                {
-                    return Ok(true);
-                }
-                seg.map_or(0, Seg::remaining)
-            };
+            let remaining = self.lock().plan.get(start).map_or(0, Seg::remaining);
             if remaining == 0 {
                 self.decide_if_plain(start);
                 if to_end && (self.absorb_waiting(start).await || !self.seg_done(start)) {
@@ -2145,18 +2159,22 @@ impl Shared {
                 }
                 return Ok(true);
             }
-            let Some(chunk) = response.chunk().await? else {
-                let mut st = self.lock();
-                let Some(seg) = st.plan.get_mut(start) else {
-                    return Ok(true);
-                };
-                if seg.end.is_none() {
-                    let pos = seg.pos;
-                    seg.end = Some(pos.saturating_sub(1));
-                    st.known_total = Some(pos);
-                    return Ok(true);
+            let chunk = match self.next_chunk(start, source, response).await? {
+                Read::Data(chunk) => chunk,
+                Read::LetGo => return Ok(true),
+                Read::End => {
+                    let mut st = self.lock();
+                    let Some(seg) = st.plan.get_mut(start) else {
+                        return Ok(true);
+                    };
+                    if seg.end.is_none() {
+                        let pos = seg.pos;
+                        seg.end = Some(pos.saturating_sub(1));
+                        st.known_total = Some(pos);
+                        return Ok(true);
+                    }
+                    return Ok(seg.is_done());
                 }
-                return Ok(seg.is_done());
             };
             let mut offset = 0;
             while offset < chunk.len() {
@@ -2174,6 +2192,69 @@ impl Shared {
                 }
             }
         }
+    }
+
+    async fn next_chunk(&self, start: u64, source: usize, response: &mut Response) -> Result<Read, DownloadError> {
+        let since = Instant::now();
+        loop {
+            match tokio::time::timeout(LOOK_EVERY, response.chunk()).await {
+                Ok(chunk) => return Ok(chunk?.map_or(Read::End, Read::Data)),
+                Err(_) if self.should_let_go(start, source) => return Ok(Read::LetGo),
+                Err(_) => self.check_quiet(start, since, false)?,
+            }
+        }
+    }
+
+    /// Whether a connection should stop here, though nothing is wrong with it: its part goes on elsewhere, or the
+    /// network may not be used now.
+    fn should_let_go(&self, start: u64, source: usize) -> bool {
+        if self.spec.resume_support == ResumeSupport::Supported && !self.network_ok() {
+            return true;
+        }
+        let st = self.lock();
+        let Some(seg) = st.plan.get(start) else {
+            return st.sources[source].removed;
+        };
+        let slow = st.plain_only || (st.range_penalty && source == 0);
+        seg.moving || st.sources[source].removed || (slow && !seg.plain && !seg.asked_slowed)
+    }
+
+    /// Fails when a connection quiet since `since` seems stuck rather than waiting with everyone else.
+    fn check_quiet(&self, start: u64, since: Instant, waiting_reply: bool) -> Result<(), DownloadError> {
+        // Letting go of a file that can't resume would start it over; under a speed limit silence says nothing.
+        if self.spec.resume_support != ResumeSupport::Supported || self.options.throttles.iter().any(|t| t.rate() > 0) {
+            return Ok(());
+        }
+        let now = Instant::now();
+        let mut st = self.lock();
+        // This connection got nothing since then, so later data came to others.
+        let others = st
+            .last_data
+            .map_or(Duration::ZERO, |t| t.saturating_duration_since(since));
+        let alone = !waiting_reply
+            && st.in_flight == 0
+            && st
+                .tried_alone_at
+                .is_none_or(|t| now.duration_since(t) >= self.options.patience.alone);
+        let tries = st.plan.get(start).map_or(0, |s| s.attempts.max(s.quiets));
+        let quiet = now.duration_since(since);
+        if !self
+            .options
+            .patience
+            .is_over(quiet, others, alone, tries + u32::from(waiting_reply))
+        {
+            return Ok(());
+        }
+        if others.is_zero() {
+            st.tried_alone_at = Some(now);
+        }
+        if let Some(seg) = st.plan.get_mut(start) {
+            let went_well = seg
+                .asked_at
+                .is_some_and(|t| now.duration_since(t) >= quiet + QUIET_FORGOTTEN);
+            seg.quiets = if went_well { 1 } else { seg.quiets + 1 };
+        }
+        Err(DownloadError::network("The connection went quiet", NetCause::Timeout))
     }
 
     /// When the plain stream's part is full, it's time to compare it with the ranged connections.

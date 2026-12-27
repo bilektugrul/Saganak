@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 use saganak_domain::request::RequestOptions;
 use saganak_domain::segments::SegmentState;
 use saganak_engine::{
-    DownloadSpec, DownloaderOptions, EngineEvent, FileSink, Hooks, KnownLimit, MemorySink, SegmentedDownloader, Sink,
-    Throttle,
+    DownloadSpec, DownloaderOptions, EngineEvent, FileSink, Hooks, KnownLimit, MemorySink, Patience,
+    SegmentedDownloader, Sink, Throttle,
 };
 use saganak_net::{ClientConfig, DownloadError, HttpClient, ProbeResult, Prober};
 use saganak_testkit::{Config, Fault, TestServer, sample_data};
@@ -262,6 +262,96 @@ async fn others_take_the_work_of_a_connection_that_slows_down() {
     downloader(spec(&p, 4), &[], sink.clone()).run().await.unwrap();
     assert_eq!(sink.bytes(), data());
     assert!(started.elapsed() < Duration::from_secs(15), "{:?}", started.elapsed());
+}
+
+const IMPATIENT: Patience = Patience {
+    among_others: Duration::from_secs(1),
+    alone: Duration::from_secs(2),
+};
+
+/// Downloads while the replies in `quiet` stop sending after 128 KB, and returns how often a part was asked for again
+/// because of that. The connections' own timeout is 10 seconds.
+async fn run_with_quiet_replies(s: &TestServer, connections: u16, quiet: std::ops::Range<usize>) -> usize {
+    let p = probe(s).await;
+    s.wait_idle().await;
+    s.restart_replies();
+    s.set(|c| c.faults = quiet.map(|n| (n, Fault::StallAfter(128 * 1024))).collect());
+    let (hooks, events) = recording();
+    let options = DownloaderOptions {
+        patience: IMPATIENT,
+        ..DownloaderOptions::default()
+    };
+    let sink = Arc::new(MemorySink::default());
+    let started = Instant::now();
+    SegmentedDownloader::new(client(), spec(&p, connections), &[], sink.clone(), options, hooks)
+        .run()
+        .await
+        .unwrap();
+    assert_eq!(sink.bytes(), data());
+    let took = started.elapsed();
+    let events = events.lock().unwrap();
+    assert!(took < Duration::from_secs(9), "{took:?}: {events:?}");
+    events
+        .iter()
+        .filter(|e| matches!(e, EngineEvent::SegmentRetry { message, .. } if message.contains("quiet")))
+        .count()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_quiet_connection_is_asked_again() {
+    let slow = Config {
+        chunk_delay: Duration::from_millis(30),
+        ..Config::default()
+    };
+    let s = server(slow.clone()).await;
+    assert!(run_with_quiet_replies(&s, 4, 2..3).await >= 1);
+
+    let limited = server(Config {
+        max_concurrent: Some(4),
+        ..slow.clone()
+    })
+    .await;
+    assert!(run_with_quiet_replies(&limited, 4, 2..3).await >= 1);
+    assert!(limited.peak_concurrent() <= 4);
+
+    let all = server(slow).await;
+    assert!(run_with_quiet_replies(&all, 4, 0..4).await >= 1);
+
+    let alone = server(Config {
+        chunk_delay: Duration::from_millis(5),
+        ..Config::default()
+    })
+    .await;
+    assert!(run_with_quiet_replies(&alone, 1, 0..1).await >= 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_quiet_connection_is_kept_when_the_file_cant_resume() {
+    let s = server(Config {
+        support_range: false,
+        ..Config::default()
+    })
+    .await;
+    let p = probe(&s).await;
+    s.wait_idle().await;
+    s.restart_replies();
+    s.set(|c| c.faults = vec![(0, Fault::StallAfter(1 << 20))]);
+    let options = DownloaderOptions {
+        patience: IMPATIENT,
+        ..DownloaderOptions::default()
+    };
+    let before = s.requests().len();
+    let d = SegmentedDownloader::new(
+        client(),
+        spec(&p, 4),
+        &[],
+        Arc::new(MemorySink::default()),
+        options,
+        Hooks::default(),
+    );
+    let ended = tokio::time::timeout(Duration::from_secs(5), d.run()).await;
+    assert!(ended.is_err(), "{ended:?}");
+    assert_eq!(s.requests().len(), before + 1);
 }
 
 #[tokio::test(flavor = "multi_thread")]

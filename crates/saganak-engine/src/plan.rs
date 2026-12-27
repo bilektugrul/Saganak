@@ -28,6 +28,11 @@ pub struct Seg {
     pub reply_last: Option<u64>,
     /// Failed tries in a row.
     pub attempts: u32,
+    pub asked_at: Option<Instant>,
+    /// Its request went out after ranges turned out to be slow, so it isn't let go for that.
+    pub asked_slowed: bool,
+    /// Requests let go lately because they went quiet.
+    pub quiets: u32,
     /// Downloaded with a plain request from the start of the file, without a range.
     pub plain: bool,
     pub first_data: Option<Instant>,
@@ -97,6 +102,9 @@ impl Seg {
             moving: false,
             reply_last: None,
             attempts: 0,
+            asked_at: None,
+            asked_slowed: false,
+            quiets: 0,
             plain: false,
             first_data: None,
             last_data: None,
