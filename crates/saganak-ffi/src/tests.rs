@@ -182,7 +182,7 @@ fn the_core_starts_and_keeps_settings() {
     let category = saganak_domain::files::FileCategory::Other;
     core.service.stats().file_finished(&done, category, true);
     let largest = core.stats("ALL".into(), None, None).largest;
-    let id = largest.map(|f| f.id).unwrap_or_default();
+    let id = largest.map_or(0, |f| f.id);
     assert!(id > 0);
     core.delete_stats_file(id);
     assert!(core.stats("ALL".into(), None, None).largest.is_none());
