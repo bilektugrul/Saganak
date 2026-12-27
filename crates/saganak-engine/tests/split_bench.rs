@@ -41,16 +41,15 @@ async fn download(data: &[u8], accept_delay: Duration, max_concurrent: Option<us
     server.wait_idle().await;
     server.restart_replies();
     let before = server.requests().len();
-    let mut spec = DownloadSpec {
+    let spec = DownloadSpec {
         connections: 8,
         etag: p.etag.clone(),
         ..DownloadSpec::new(&p.final_url, p.content_length, p.resume_support)
     };
-    let mut options = DownloaderOptions::default();
-    if tail {
-        spec.min_split = 256 * 1024;
-        options.split_seconds = 1;
-    }
+    let options = DownloaderOptions {
+        quick_splits: tail,
+        ..DownloaderOptions::default()
+    };
     let sink = Arc::new(MemorySink::with_bytes(vec![0; data.len()]));
     let downloader = SegmentedDownloader::new(client, spec, &[], sink.clone(), options, Hooks::default());
     let started = Instant::now();

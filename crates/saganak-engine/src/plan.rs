@@ -133,15 +133,16 @@ impl Seg {
         }
     }
 
-    /// Whether handing half of it to another connection saves time: each half keeps at least `min_split` bytes, and
-    /// at its own measured speed it has at least `seconds` left, so a new request isn't spent on a tail that
+    /// Whether handing half of it to another connection saves time: each half keeps at least `smallest` bytes, and
+    /// at its own measured speed it has at least `after` left, so a new request isn't spent on a tail that
     /// would be done before the new connection gets going.
-    pub fn worth_splitting(&self, min_split: u64, seconds: u64) -> bool {
-        self.end.is_some() && self.remaining() >= 2 * min_split && self.takes_long(seconds)
+    fn worth_splitting(&self, smallest: u64, after: Duration) -> bool {
+        self.end.is_some() && self.remaining() >= 2 * smallest && self.takes_long(after)
     }
 
-    fn can_give(&self, min_split: u64, thief_rate: u64, seconds: u64) -> bool {
-        self.active && !self.is_done() && self.worth_splitting(self.smallest_split(min_split, thief_rate), seconds)
+    fn can_give(&self, rule: SplitRule, thief_rate: u64) -> bool {
+        let smallest = self.smallest_split(rule.smallest, thief_rate);
+        self.active && !self.is_done() && self.worth_splitting(smallest, rule.after)
     }
 
     /// The smallest piece worth cutting off for a connection as fast as `thief_rate`.
@@ -154,9 +155,11 @@ impl Seg {
         }
     }
 
-    fn takes_long(&self, seconds: u64) -> bool {
-        let rate = self.live_rate();
-        rate == 0 || self.remaining() / rate >= seconds
+    fn takes_long(&self, after: Duration) -> bool {
+        self.remaining()
+            .saturating_mul(1000)
+            .checked_div(self.live_rate())
+            .is_none_or(|millis| Duration::from_millis(millis) >= after)
     }
 
     /// Notes which address is asked now with a new request; the speed measured at another one no longer counts.
@@ -233,15 +236,41 @@ const CRAWL_FACTOR: u64 = 8;
 const CRAWL_MEASURE: Duration = Duration::from_secs(5);
 const MOST_CRAWLS: u32 = 2;
 
-/// A busy part is split only if it would still take this many seconds at its own speed.
-pub const SPLIT_SECONDS: u64 = 4;
+/// When a busy part is split.
+#[derive(Clone, Copy, Debug)]
+pub struct SplitRule {
+    /// Pieces aren't smaller than this.
+    pub smallest: u64,
+    /// At its own speed the part would still take this long.
+    pub after: Duration,
+}
+
+impl SplitRule {
+    /// For servers that limit connections, or when nothing is known about them yet.
+    pub const fn careful(smallest: u64) -> Self {
+        Self {
+            smallest,
+            after: MOST_SPLIT_AFTER,
+        }
+    }
+
+    /// Splits closer to the end the sooner new connections get going; `opening` is how long one takes.
+    pub fn quick(smallest: u64, opening: Duration) -> Self {
+        Self {
+            smallest: smallest / 2,
+            after: (opening * OPENINGS).clamp(LEAST_SPLIT_AFTER, MOST_SPLIT_AFTER),
+        }
+    }
+}
+
+const LEAST_SPLIT_AFTER: Duration = Duration::from_secs(1);
+const MOST_SPLIT_AFTER: Duration = Duration::from_secs(4);
+const OPENINGS: u32 = 6;
 
 /// The parts of a file. Pure bookkeeping: which part a connection takes, how parts split and join.
 #[derive(Debug, Default)]
 pub struct Plan {
     pub segs: Vec<Seg>,
-    /// Usually [`SPLIT_SECONDS`].
-    pub split_seconds: u64,
 }
 
 impl Plan {
@@ -267,10 +296,7 @@ impl Plan {
         } else {
             Self::fresh(total, can_segment, connections, min_split)
         };
-        Self {
-            segs,
-            split_seconds: SPLIT_SECONDS,
-        }
+        Self { segs }
     }
 
     fn fresh(total: Option<u64>, can_segment: bool, connections: u16, min_split: u64) -> Vec<Seg> {
@@ -322,14 +348,14 @@ impl Plan {
     }
 
     /// Splits the busy part that will finish last and claims its tail, unless that would leave pieces smaller than
-    /// `min_split`. When both speeds are known the tail is sized so the two finish together, so a fast connection
+    /// the `rule` allows. When both speeds are known the tail is sized so the two finish together, so a fast connection
     /// takes most of a slow one's work; otherwise the part is halved. A much faster connection also takes from a small
     /// slow part. With `choosy`, one too slow to help takes nothing. Returns the split part and the new one.
-    pub fn split_slowest(&mut self, min_split: u64, thief_rate: u64, choosy: bool) -> Option<(u64, Seg)> {
+    pub fn split_slowest(&mut self, rule: SplitRule, thief_rate: u64, choosy: bool) -> Option<(u64, Seg)> {
         let victim = self
             .segs
             .iter_mut()
-            .filter(|s| s.can_give(min_split, thief_rate, self.split_seconds))
+            .filter(|s| s.can_give(rule, thief_rate))
             .max_by_key(|s| {
                 let eta = s
                     .remaining()
@@ -338,7 +364,7 @@ impl Plan {
                     .unwrap_or(u64::MAX);
                 (eta, s.remaining())
             })?;
-        let least = victim.smallest_split(min_split, thief_rate);
+        let least = victim.smallest_split(rule.smallest, thief_rate);
         let remaining = victim.remaining();
         let rate = victim.live_rate();
         let kept = if rate > 0 && thief_rate > 0 {
@@ -361,13 +387,9 @@ impl Plan {
     }
 
     /// Whether a part waits, or a busy one is worth splitting for a connection as fast as `thief_rate`.
-    pub fn has_unclaimed_work(&self, can_split: bool, min_split: u64, thief_rate: u64) -> bool {
+    pub fn has_unclaimed_work(&self, can_split: bool, rule: SplitRule, thief_rate: u64) -> bool {
         self.segs.iter().any(|s| !s.active && !s.is_done())
-            || (can_split
-                && self
-                    .segs
-                    .iter()
-                    .any(|s| s.can_give(min_split, thief_rate, self.split_seconds)))
+            || (can_split && self.segs.iter().any(|s| s.can_give(rule, thief_rate)))
     }
 
     /// Lets the part at `start` take over the idle part right behind it. `take_done` also takes one that already has
@@ -409,7 +431,7 @@ mod tests {
         let remaining = p.get(slow).unwrap().remaining();
         let rate = p.get(fast).unwrap().rate();
         assert_eq!(rate, 9 * 1024 * 1024);
-        let (split, fresh) = p.split_slowest(512 * 1024, rate, false).unwrap();
+        let (split, fresh) = p.split_slowest(careful(512), rate, false).unwrap();
         assert_eq!(split, slow);
         let kept = p.get(slow).unwrap().remaining();
         assert_eq!(kept + fresh.remaining(), remaining);
@@ -433,15 +455,24 @@ mod tests {
         seg.pos = seg.end.unwrap() - 2 * 1024 * 1024;
         seg.got(now, 0);
         seg.got(now + Duration::from_secs(1), 100 * 1024);
-        let (split, _) = p.split_slowest(512 * 1024, 0, false).unwrap();
+        let (split, _) = p.split_slowest(careful(512), 0, false).unwrap();
         assert_eq!(split, slow, "only the slow part has seconds left");
         for seg in p.segs.iter_mut().filter(|s| s.start != fast) {
             seg.pos = seg.end.unwrap() + 1;
         }
         assert!(
-            p.split_slowest(512 * 1024, 0, false).is_none(),
+            p.split_slowest(careful(512), 0, false).is_none(),
             "a 2 MB tail at 10 MB/s is not split"
         );
+        p.get_mut(fast).unwrap().pos -= 13 * 1024 * 1024;
+        assert!(p.split_slowest(careful(512), 0, false).is_none(), "1.5 s are left");
+        let far = SplitRule::quick(512 * KB, Duration::from_millis(600));
+        assert!(
+            p.split_slowest(far, 0, false).is_none(),
+            "a new connection takes too long"
+        );
+        let near = SplitRule::quick(512 * KB, Duration::from_millis(10));
+        assert!(p.split_slowest(near, 0, false).is_some());
     }
 
     #[test]
@@ -491,6 +522,10 @@ mod tests {
     use super::*;
 
     const KB: u64 = 1024;
+
+    fn careful(kb: u64) -> SplitRule {
+        SplitRule::careful(kb * KB)
+    }
 
     fn plan(total: u64, connections: u16) -> Plan {
         Plan::new(&[], Some(total), ResumeSupport::Supported, true, connections, 64 * KB)
@@ -555,9 +590,9 @@ mod tests {
         p.segs[1].pos = p.segs[1].end.unwrap() - 10;
         assert_eq!(p.claim_idle(), Some(250 * KB));
         while p.claim_idle().is_some() {}
-        let (split, fresh) = p.split_slowest(64 * KB, 0, false).unwrap();
+        let (split, fresh) = p.split_slowest(careful(64), 0, false).unwrap();
         assert_eq!(fresh.start, split + 125 * KB);
-        while p.split_slowest(64 * KB, 0, false).is_some() {}
+        while p.split_slowest(careful(64), 0, false).is_some() {}
         assert!(covers_exactly(&p, 1000 * KB));
         assert!(
             p.segs.iter().all(|s| s.remaining() < 128 * KB),
@@ -594,7 +629,7 @@ mod tests {
                     p.claim_idle();
                 }
                 1 => {
-                    p.split_slowest(16 * KB, 0, false);
+                    p.split_slowest(careful(16), 0, false);
                 }
                 2 => {
                     let i = usize::try_from(state % p.segs.len() as u64).unwrap();

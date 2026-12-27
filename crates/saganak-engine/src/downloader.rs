@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 use std::time::{Duration, Instant};
 
@@ -15,7 +15,7 @@ use tokio::task::{JoinHandle, JoinSet};
 
 use crate::events::EngineEvent;
 use crate::patience::{LOOK_EVERY, Patience};
-use crate::plan::{Plan, SPLIT_SECONDS, Seg};
+use crate::plan::{Plan, Seg, SplitRule};
 use crate::sink::Sink;
 use crate::sources::{KnownLimit, LinkRefresher, SAMPLE_LEN, Sample, Source};
 use crate::throttle::Throttle;
@@ -64,6 +64,8 @@ const QUIET_FORGOTTEN: Duration = Duration::from_mins(1);
 const UNKNOWN_SHARE: usize = 2;
 /// With several addresses, how long none of them may bring anything before the download fails.
 const FRUITLESS: Duration = Duration::from_secs(20);
+/// How many of the last requests tell how long a new one takes to bring a reply.
+const OPENINGS_KEPT: usize = 9;
 /// About how many places of the file other addresses are compared at.
 const MAX_SAMPLES: usize = 6;
 /// The slice size for addresses that serve only slices.
@@ -141,8 +143,8 @@ pub struct DownloaderOptions {
     pub raise_after: Duration,
     /// How long a quiet connection is waited for.
     pub patience: Patience,
-    /// A busy part is split only if it would still take this many seconds.
-    pub split_seconds: u64,
+    /// Split parts closer to their end when new connections get going quickly.
+    pub quick_splits: bool,
 }
 
 impl Default for DownloaderOptions {
@@ -155,7 +157,7 @@ impl Default for DownloaderOptions {
             refresher: None,
             raise_after: RAISE_AFTER,
             patience: Patience::default(),
-            split_seconds: SPLIT_SECONDS,
+            quick_splits: false,
         }
     }
 }
@@ -366,6 +368,8 @@ struct State {
     failed: bool,
     retry_after: Option<Duration>,
     last_data: Option<Instant>,
+    /// How long the last requests took to bring a reply.
+    openings: VecDeque<Duration>,
     /// When a connection was last let go although no other received anything either.
     tried_alone_at: Option<Instant>,
     /// The link's server slows ranged requests, so it's only asked plainly.
@@ -765,6 +769,27 @@ impl State {
         usize::from(asked.clamp(1, MAX_WORKERS)).min(allowed.max(1))
     }
 
+    fn note_opening(&mut self, took: Duration) {
+        if self.openings.len() >= OPENINGS_KEPT {
+            self.openings.pop_front();
+        }
+        self.openings.push_back(took);
+    }
+
+    /// When busy parts are split now. Servers that limit connections and those with mirrors beside them get fewer
+    /// requests.
+    fn split_rule(&self, min_split: u64) -> SplitRule {
+        let host = &self.hosts[self.sources[0].host];
+        let mut openings: Vec<Duration> = self.openings.iter().copied().collect();
+        openings.sort_unstable();
+        match openings.get(openings.len() / 2) {
+            Some(opening) if !self.several() && !host.refused && host.known.is_none() => {
+                SplitRule::quick(min_split, *opening)
+            }
+            _ => SplitRule::careful(min_split),
+        }
+    }
+
     /// Asks again for small tails that crawl while other connections are far faster.
     fn move_crawlers(&mut self) {
         let fastest = self.fastest();
@@ -784,8 +809,8 @@ impl State {
 
     /// How many closed connections may come back because there's work for them again: a part they left alone may have
     /// slowed down since.
-    fn wanted_back(&self, can_segment: bool, min_split: u64) -> usize {
-        if self.plain_only || self.several() || !self.plan.has_unclaimed_work(can_segment, min_split, self.fastest()) {
+    fn wanted_back(&self, can_segment: bool, rule: SplitRule) -> usize {
+        if self.plain_only || self.several() || !self.plan.has_unclaimed_work(can_segment, rule, self.fastest()) {
             return 0;
         }
         let host = &self.hosts[self.sources[0].host];
@@ -947,7 +972,7 @@ impl SegmentedDownloader {
         options: DownloaderOptions,
         hooks: Hooks,
     ) -> Self {
-        let mut plan = Plan::new(
+        let plan = Plan::new(
             initial,
             spec.total,
             spec.resume_support,
@@ -960,7 +985,6 @@ impl SegmentedDownloader {
             },
             spec.min_split,
         );
-        plan.split_seconds = options.split_seconds;
         let primary = Source {
             url: spec.url.clone(),
             options: spec.options.clone(),
@@ -1409,7 +1433,8 @@ impl Shared {
                     st.move_crawlers();
                 }
             }
-            st.wanted_back(self.spec.can_segment(), self.spec.min_split)
+            let rule = self.split_rule(&st);
+            st.wanted_back(self.spec.can_segment(), rule)
         };
         if self.raise_limits() { usize::MAX } else { back }
     }
@@ -1456,7 +1481,8 @@ impl Shared {
                     Some(i) if several => Some(st.source_rate(i)).filter(|r| *r > 0).unwrap_or(own),
                     _ => own,
                 };
-                let Some((split, fresh)) = st.plan.split_slowest(self.spec.min_split, thief, several) else {
+                let rule = self.split_rule(&st);
+                let Some((split, fresh)) = st.plan.split_slowest(rule, thief, several) else {
                     return idle;
                 };
                 if let Some(seg) = st.plan.get_mut(fresh.start) {
@@ -1518,9 +1544,17 @@ impl Shared {
     }
 
     fn has_unclaimed_work(&self) -> bool {
-        self.lock()
-            .plan
-            .has_unclaimed_work(self.spec.can_segment(), self.spec.min_split, 0)
+        let st = self.lock();
+        st.plan
+            .has_unclaimed_work(self.spec.can_segment(), self.split_rule(&st), 0)
+    }
+
+    fn split_rule(&self, st: &State) -> SplitRule {
+        if self.options.quick_splits {
+            st.split_rule(self.spec.min_split)
+        } else {
+            SplitRule::careful(self.spec.min_split)
+        }
     }
 
     /// A refusal status while its server serves or answers other requests means a connection limit. When it's the only
@@ -1957,7 +1991,11 @@ impl Shared {
             let mut send = std::pin::pin!(self.client.send(request));
             loop {
                 match tokio::time::timeout(LOOK_EVERY, send.as_mut()).await {
-                    Ok(response) => break response?,
+                    Ok(response) => {
+                        let response = response?;
+                        self.lock().note_opening(since.elapsed());
+                        break response;
+                    }
                     Err(_) if self.should_let_go(start, index) => return Ok(true),
                     Err(_) => self.check_quiet(start, since, true)?,
                 }
