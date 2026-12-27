@@ -75,11 +75,7 @@ impl Presenter {
             "pause" if !deleted => self.pause(&targets),
             "resume" if !deleted => self.resume(&targets),
             "copy" => self.copy_links(&targets),
-            "undo" => {
-                if self.window().is_some_and(|w| w.get_snack_shown()) {
-                    self.undo_delete();
-                }
-            }
+            "undo" => self.undo_snack(),
             "open" | "folder" if !deleted => {
                 let Some(d) = focus.and_then(|id| self.download(id)) else {
                     return;

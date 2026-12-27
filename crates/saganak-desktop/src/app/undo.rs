@@ -1,5 +1,5 @@
-//! Deleting records from the list waits a few seconds behind a snackbar, so a slip can be undone. The downloads are
-//! only hidden until then; quitting carries the delete out at once.
+//! The snackbar at the bottom and what its Undo brings back. Deleting records from the list waits a few seconds behind
+//! it: the downloads are only hidden until then, and quitting carries the delete out at once.
 
 use std::cell::RefCell;
 use std::collections::BTreeSet;
@@ -11,6 +11,14 @@ use saganak_domain::settings::DeleteMode;
 use super::Presenter;
 
 const WAIT: Duration = Duration::from_secs(6);
+
+/// What the snackbar's Undo brings back.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SnackAction {
+    #[default]
+    None,
+    Delete,
+}
 
 #[derive(Default)]
 pub struct Undo {
@@ -79,22 +87,16 @@ impl Presenter {
             self.select(|s, order| s.pick(order, next, super::Pick::Only));
         }
         let text = self.texts.get("snack_deleted", &[&count]);
-        self.snack(&text, &self.texts.get("snack_undo", &[]));
-        TIMER.with_borrow_mut(|t| {
-            let timer = slint::Timer::default();
-            timer.start(slint::TimerMode::SingleShot, WAIT, || {
-                super::later(|p| p.finish_deletes());
-            });
-            *t = Some(timer);
-        });
+        self.snack(&text, SnackAction::Delete);
     }
 
     /// Carries out a waiting delete now: when its time is up, on quit, or before the computer shuts down.
     pub fn finish_deletes(&self) {
-        TIMER.with_borrow_mut(|t| *t = None);
         let ids = self.state.borrow_mut().undo.take();
         self.delete_now(ids);
-        self.hide_snack();
+        if self.state.borrow().snack == SnackAction::Delete {
+            self.hide_snack();
+        }
     }
 
     /// Waits for a waiting delete before the app exits, since the runtime stops right after.
@@ -105,8 +107,15 @@ impl Presenter {
         }
     }
 
-    pub(super) fn undo_delete(&self) {
-        TIMER.with_borrow_mut(|t| *t = None);
+    pub(super) fn undo_snack(&self) {
+        let action = self.state.borrow().snack;
+        match action {
+            SnackAction::None => {}
+            SnackAction::Delete => self.undo_delete(),
+        }
+    }
+
+    fn undo_delete(&self) {
         let resume = self.state.borrow_mut().undo.undo();
         self.resume(&resume);
         self.hide_snack();
@@ -122,16 +131,36 @@ impl Presenter {
             .spawn(async move { service.delete(&ids, DeleteMode::Record).await });
     }
 
-    /// Shows a short message at the bottom, with an action when `action` isn't empty.
-    pub(super) fn snack(&self, text: &str, action: &str) {
+    /// Shows a short message at the bottom for a few seconds, with Undo when `action` can be undone.
+    pub(super) fn snack(&self, text: &str, action: SnackAction) {
+        if action != SnackAction::Delete {
+            self.finish_deletes();
+        }
+        self.state.borrow_mut().snack = action;
         if let Some(w) = self.window() {
             w.set_snack_text(text.into());
-            w.set_snack_action(action.into());
+            w.set_snack_action(if action == SnackAction::None {
+                slint::SharedString::new()
+            } else {
+                self.texts.get("snack_undo", &[]).into()
+            });
             w.set_snack_shown(true);
         }
+        TIMER.with_borrow_mut(|t| {
+            let timer = slint::Timer::default();
+            timer.start(slint::TimerMode::SingleShot, WAIT, || super::later(|p| p.snack_over()));
+            *t = Some(timer);
+        });
+    }
+
+    fn snack_over(&self) {
+        self.finish_deletes();
+        self.hide_snack();
     }
 
     fn hide_snack(&self) {
+        TIMER.with_borrow_mut(|t| *t = None);
+        self.state.borrow_mut().snack = SnackAction::None;
         if let Some(w) = self.window() {
             w.set_snack_shown(false);
         }

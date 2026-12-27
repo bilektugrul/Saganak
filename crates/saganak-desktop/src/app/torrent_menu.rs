@@ -7,6 +7,7 @@ use saganak_torrent::bitv::hex_bytes;
 use slint::ComponentHandle;
 
 use super::Presenter;
+use super::undo::SnackAction;
 use crate::{TorrentDialogState, TorrentTabsState};
 
 /// The text a "Copy" entry puts on the clipboard, one line per torrent.
@@ -71,7 +72,7 @@ impl Presenter {
             what => {
                 let lines: Vec<String> = torrents.iter().filter_map(|d| copied(d, what)).collect();
                 if lines.is_empty() {
-                    self.snack(&self.texts.get("torrent_nothing_to_copy", &[]), "");
+                    self.snack(&self.texts.get("torrent_nothing_to_copy", &[]), SnackAction::None);
                 } else {
                     crate::clipboard::set_text(&lines.join("\n"));
                 }
@@ -83,7 +84,7 @@ impl Presenter {
         let bytes = match self.service.export_torrent(d.id, with_trackers) {
             Ok(bytes) => bytes,
             Err(e) => {
-                self.snack(&e.to_string(), "");
+                self.snack(&e.to_string(), SnackAction::None);
                 return;
             }
         };
@@ -96,7 +97,7 @@ impl Presenter {
             return;
         };
         if let Err(e) = std::fs::write(&path, bytes) {
-            self.snack(&e.to_string(), "");
+            self.snack(&e.to_string(), SnackAction::None);
         }
     }
 

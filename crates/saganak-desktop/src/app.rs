@@ -108,6 +108,7 @@ struct ListState {
     /// Finished downloads whose file is gone from where it was saved.
     missing: BTreeSet<DownloadId>,
     undo: undo::Undo,
+    snack: undo::SnackAction,
     type_ahead: crate::type_ahead::TypeAhead,
 }
 
@@ -1125,7 +1126,7 @@ impl Presenter {
         bind!(w, on, on_select_all, |p| p.select(Selection::all));
         bind!(w, on, on_row_activated, |p, id: i32| p.row_activated(id_of(id)));
         bind!(w, on, on_row_right_clicked, |p, id: i32| p.row_right_clicked(id_of(id)));
-        bind!(w, on, on_snack_clicked, |p| p.undo_delete());
+        bind!(w, on, on_snack_clicked, |p| p.undo_snack());
         bind!(w, on, on_list_key, |p, action: SharedString| p.list_key(&action));
         let typing = Rc::clone(on);
         w.on_list_type(move |text| {
