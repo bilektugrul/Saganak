@@ -87,7 +87,7 @@ jobs:
         run: |
           cargo test -q -p saganak-engine --release --test split_bench -- --ignored --nocapture | tee out.txt
           {
-            echo "### Splitting parts closer to their end"
+            echo "### Connections of uneven speed"
             echo '```'
             grep BENCH out.txt
             echo '```'

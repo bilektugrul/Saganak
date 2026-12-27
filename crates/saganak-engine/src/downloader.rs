@@ -143,8 +143,6 @@ pub struct DownloaderOptions {
     pub raise_after: Duration,
     /// How long a quiet connection is waited for.
     pub patience: Patience,
-    /// Split parts closer to their end when new connections get going quickly.
-    pub quick_splits: bool,
 }
 
 impl Default for DownloaderOptions {
@@ -157,7 +155,6 @@ impl Default for DownloaderOptions {
             refresher: None,
             raise_after: RAISE_AFTER,
             patience: Patience::default(),
-            quick_splits: false,
         }
     }
 }
@@ -1489,7 +1486,7 @@ impl Shared {
                     st.move_crawlers();
                 }
             }
-            let rule = self.split_rule(&st);
+            let rule = st.split_rule(self.spec.min_split);
             st.wanted_back(self.spec.can_segment(), rule)
         };
         if self.raise_limits() { usize::MAX } else { back }
@@ -1549,7 +1546,7 @@ impl Shared {
                     Some(i) if several => Some(st.source_rate(i)).filter(|r| *r > 0).unwrap_or(own),
                     _ => own,
                 };
-                let rule = self.split_rule(&st);
+                let rule = st.split_rule(self.spec.min_split);
                 let Some((split, fresh)) = st.plan.split_slowest(rule, thief, several) else {
                     return idle;
                 };
@@ -1614,15 +1611,7 @@ impl Shared {
     fn has_unclaimed_work(&self) -> bool {
         let st = self.lock();
         st.plan
-            .has_unclaimed_work(self.spec.can_segment(), self.split_rule(&st), 0)
-    }
-
-    fn split_rule(&self, st: &State) -> SplitRule {
-        if self.options.quick_splits {
-            st.split_rule(self.spec.min_split)
-        } else {
-            SplitRule::careful(self.spec.min_split)
-        }
+            .has_unclaimed_work(self.spec.can_segment(), st.split_rule(self.spec.min_split), 0)
     }
 
     /// A refusal status while its server serves or answers other requests means a connection limit. When it's the only

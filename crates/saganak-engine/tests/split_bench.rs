@@ -19,7 +19,7 @@ struct Took {
     refused: usize,
 }
 
-async fn download(data: &[u8], accept_delay: Duration, max_concurrent: Option<usize>, tail: bool) -> Took {
+async fn download(data: &[u8], accept_delay: Duration, max_concurrent: Option<usize>) -> Took {
     let faults = (0..1000)
         .map(|n| {
             let delay = Duration::from_millis(DELAYS_MS[n % DELAYS_MS.len()]);
@@ -46,10 +46,7 @@ async fn download(data: &[u8], accept_delay: Duration, max_concurrent: Option<us
         etag: p.etag.clone(),
         ..DownloadSpec::new(&p.final_url, p.content_length, p.resume_support)
     };
-    let options = DownloaderOptions {
-        quick_splits: tail,
-        ..DownloaderOptions::default()
-    };
+    let options = DownloaderOptions::default();
     let sink = Arc::new(MemorySink::with_bytes(vec![0; data.len()]));
     let downloader = SegmentedDownloader::new(client, spec, &[], sink.clone(), options, Hooks::default());
     let started = Instant::now();
@@ -69,27 +66,22 @@ fn median(took: &[Took], figure: impl Fn(&Took) -> f64) -> f64 {
     f64::midpoint(figures[(figures.len() - 1) / 2], figures[figures.len() / 2])
 }
 
-/// Prints how long downloads take when parts are split as usual and when they are split closer to their end.
+/// Prints how long downloads take over connections of very different speeds, and how many requests they send.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "measures speed"]
 #[allow(clippy::cast_precision_loss)]
-async fn compares_splitting_closer_to_the_end() {
+async fn measures_uneven_connections() {
     let data = sample_data(SIZE);
     for (delay, most) in [(20, None), (60, None), (450, None), (60, Some(2))] {
-        let mut took = [Vec::new(), Vec::new()];
-        for round in 0..ROUNDS {
-            for tail in [round % 2 == 0, round % 2 != 0] {
-                let one = download(&data, Duration::from_millis(delay), most, tail).await;
-                took[usize::from(tail)].push(one);
-            }
+        let mut took = Vec::new();
+        for _ in 0..ROUNDS {
+            took.push(download(&data, Duration::from_millis(delay), most).await);
         }
-        for (name, took) in ["usual", "tail"].iter().zip(&took) {
-            println!(
-                "BENCH open={delay}ms limit={most:?} {name}: {:.2} s, {} requests, {} refused",
-                median(took, |t| t.seconds),
-                median(took, |t| t.requests as f64),
-                median(took, |t| t.refused as f64),
-            );
-        }
+        println!(
+            "BENCH open={delay}ms limit={most:?}: {:.2} s, {} requests, {} refused",
+            median(&took, |t| t.seconds),
+            median(&took, |t| t.requests as f64),
+            median(&took, |t| t.refused as f64),
+        );
     }
 }
