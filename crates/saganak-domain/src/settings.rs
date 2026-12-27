@@ -450,6 +450,8 @@ pub struct Settings {
     pub torrent_validate_https: bool,
     /// Don't tell peers and trackers which app this is, and leave out what finds peers without trackers.
     pub torrent_anonymous: bool,
+    /// The address HTTP trackers are told instead of the one they see; empty for that one.
+    pub torrent_announce_ip: String,
     /// The user's own trackers, one per line, added to every torrent that isn't private.
     pub torrent_extra_trackers: String,
     /// Add the trackers listed at `torrent_public_trackers_url` too.
@@ -616,6 +618,7 @@ impl Default for Settings {
             torrent_save_history_len: 8,
             torrent_validate_https: true,
             torrent_anonymous: false,
+            torrent_announce_ip: String::new(),
             torrent_extra_trackers: String::new(),
             torrent_public_trackers: false,
             torrent_public_trackers_url: String::new(),

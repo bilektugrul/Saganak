@@ -6,6 +6,7 @@ use saganak_domain::download::{DownloadId, Status};
 use saganak_domain::log::{LogCategory, LogLevel};
 use saganak_domain::settings::Settings;
 use saganak_domain::torrent::TorrentProxy;
+use saganak_domain::torrent::trackers::announce_address;
 use saganak_net::{ClientConfig, HttpClient, ProxyChoice};
 use saganak_torrent::command::Command;
 use saganak_torrent::config::{ConfigChange, EngineConfig, NetFacts, classify, config_from};
@@ -75,6 +76,15 @@ impl Inner {
         }
     }
 
+    /// What the relay does without a new client.
+    pub(super) fn tune_relay(&self) {
+        let settings = self.settings();
+        if let Some(relay) = self.torrent.relay.get() {
+            let ip = announce_address(&settings.torrent_announce_ip).filter(|_| !settings.torrent_anonymous);
+            relay.set_announce_ip(ip);
+        }
+    }
+
     /// `connection` says the app's own connection settings have changed.
     pub(crate) fn torrent_settings_changed(self: &Arc<Self>, before: &Settings, after: &Settings, connection: bool) {
         if before.bind_address != after.bind_address
@@ -97,6 +107,7 @@ impl Inner {
             let inner = Arc::clone(self);
             tokio::spawn(async move { inner.refresh_public_trackers().await });
         }
+        self.tune_relay();
         self.reconfigure_torrents(
             connection
                 || before.torrent_lan_peers != after.torrent_lan_peers

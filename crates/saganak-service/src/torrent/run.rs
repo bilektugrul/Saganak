@@ -122,6 +122,7 @@ impl Inner {
             .await
             .ok()
             .cloned();
+        self.tune_relay();
         self.link_relay();
         relay
     }

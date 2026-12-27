@@ -68,6 +68,26 @@ async fn listed_trackers_hear_of_public_torrents_only() {
     app.service.shutdown().await;
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn trackers_are_told_the_chosen_address() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let settings = Settings {
+        torrent_announce_ip: "203.0.113.9".into(),
+        ..quiet_settings()
+    };
+    let app = open(dir.path(), Some(&settings), true);
+    let swarm = Swarm::new(&[("a.bin", 200_000)], 1).await;
+    let id = app.run(&swarm).await;
+    app.wait_for(id, "finished", |d| d.status == Status::Completed).await;
+    let seeder = swarm.seeders[0].addr.port();
+    let all = swarm.tracker.announces();
+    let mut mine = all.iter().filter(|a| a.port != seeder).peekable();
+    assert!(mine.peek().is_some());
+    assert!(mine.all(|a| a.query.contains("&ip=203.0.113.9")), "{all:?}");
+    app.service.shutdown().await;
+    swarm.stop();
+}
+
 /// What the tracker learned about the app: the user agent and the start of the peer id.
 async fn told(settings: Settings) -> (Option<String>, String) {
     let dir = saganak_tempdir::tempdir().unwrap();

@@ -63,6 +63,8 @@ pub struct Relay {
     client: RwLock<HttpClient>,
     reach: RwLock<Reach>,
     external_ip: Mutex<Option<IpAddr>>,
+    /// What trackers are told instead of the address they see.
+    announce_ip: Mutex<Option<String>>,
     busy: Arc<Semaphore>,
 }
 
@@ -92,6 +94,7 @@ impl Relay {
             client: RwLock::new(client),
             reach: RwLock::new(reach),
             external_ip: Mutex::default(),
+            announce_ip: Mutex::default(),
             busy: Arc::new(Semaphore::new(64)),
         });
         let weak = Arc::downgrade(&relay);
@@ -113,6 +116,14 @@ impl Relay {
     /// Our address as the last tracker that told it sees it.
     pub fn external_ip(&self) -> Option<IpAddr> {
         *self.external_ip.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub fn set_announce_ip(&self, ip: Option<String>) {
+        *self.announce_ip.lock().unwrap_or_else(PoisonError::into_inner) = ip;
+    }
+
+    fn announce_ip(&self) -> Option<String> {
+        self.announce_ip.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
     pub fn addr(&self) -> SocketAddr {
@@ -211,7 +222,12 @@ impl Relay {
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
                 .clone()?;
-            let url = forward_url(&route.target, &with_event(&query, "stopped"), None);
+            let url = forward_url(
+                &route.target,
+                &with_event(&query, "stopped"),
+                None,
+                self.announce_ip().as_deref(),
+            );
             Some(async move {
                 let _ = tokio::time::timeout(timeout, self.fetch(&url)).await;
             })
@@ -262,7 +278,7 @@ impl Relay {
     async fn forward(&self, route: &Route, query: &str) -> Option<(u16, Vec<u8>)> {
         let inject =
             (!has_event(query) && route.completed_pending.swap(false, Ordering::AcqRel)).then_some("event=completed");
-        let url = forward_url(&route.target, query, inject);
+        let url = forward_url(&route.target, query, inject, self.announce_ip().as_deref());
         let answer = self.fetch(&url).await;
         let mut heard = heard::read(answer.as_ref(), saganak_engine::now_ms());
         if heard.external_ip.is_some() {

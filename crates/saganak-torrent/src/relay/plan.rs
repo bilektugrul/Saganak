@@ -105,12 +105,21 @@ pub fn plan(url: &str, reach: &Reach, proxy: bool, resolve: &dyn Fn(&str) -> Vec
     }
 }
 
-/// librqbit's announce query appended to the tracker's own address, untouched so binary values stay as sent.
-pub fn forward_url(target: &str, incoming_query: &str, inject: Option<&str>) -> String {
+fn has_ip(target: &str, query: &str) -> bool {
+    let own = target.split_once('?').map_or("", |(_, q)| q);
+    own.split('&').chain(query.split('&')).any(|p| p.starts_with("ip="))
+}
+
+/// librqbit's announce query appended to the tracker's own address, untouched so binary values stay as sent. `ip` is
+/// told to the tracker unless its address already names one.
+pub fn forward_url(target: &str, incoming_query: &str, inject: Option<&str>, ip: Option<&str>) -> String {
+    let ip = ip
+        .filter(|_| !has_ip(target, incoming_query))
+        .map(|ip| format!("ip={ip}"));
     let target = target.split('#').next().unwrap_or(target);
     let mut out = target.to_owned();
     let mut sep = if target.contains('?') { '&' } else { '?' };
-    for part in [Some(incoming_query), inject]
+    for part in [Some(incoming_query), inject, ip.as_deref()]
         .into_iter()
         .flatten()
         .filter(|p| !p.is_empty())
@@ -210,19 +219,25 @@ mod tests {
     #[test]
     fn queries_are_appended_untouched() {
         let q = "info_hash=%12%AB&peer_id=-SG0600-x&left=0";
-        assert_eq!(forward_url("http://t/a", q, None), format!("http://t/a?{q}"));
+        assert_eq!(forward_url("http://t/a", q, None, None), format!("http://t/a?{q}"));
         assert_eq!(
-            forward_url("http://t/a?passkey=x", q, None),
+            forward_url("http://t/a?passkey=x", q, None, None),
             format!("http://t/a?passkey=x&{q}")
         );
         assert_eq!(
-            forward_url("http://t/a?passkey=x", q, Some("event=completed")),
+            forward_url("http://t/a?passkey=x", q, Some("event=completed"), None),
             format!("http://t/a?passkey=x&{q}&event=completed")
         );
-        assert_eq!(forward_url("http://t/a?", q, None), format!("http://t/a?{q}"));
+        assert_eq!(forward_url("http://t/a?", q, None, None), format!("http://t/a?{q}"));
         assert_eq!(
-            forward_url("http://t/a#frag", "", Some("event=stopped")),
+            forward_url("http://t/a#frag", "", Some("event=stopped"), None),
             "http://t/a?event=stopped"
+        );
+        let told = |target: &str| forward_url(target, "left=0", Some("event=completed"), Some("2001:db8::1"));
+        assert_eq!(told("http://t/a"), "http://t/a?left=0&event=completed&ip=2001:db8::1");
+        assert_eq!(
+            told("http://t/a?ip=9.9.9.9"),
+            "http://t/a?ip=9.9.9.9&left=0&event=completed"
         );
     }
 }
