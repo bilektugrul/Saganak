@@ -53,7 +53,7 @@ pub struct ClientConfig {
     pub connect_timeout: Duration,
     /// No bytes for this long counts as a dropped connection.
     pub read_timeout: Duration,
-    /// Sent when a request names no identity.
+    /// Sent when a request names no identity; none is sent when it is empty.
     pub default_user_agent: String,
     pub proxy: ProxyChoice,
     pub dns: DnsConfig,
@@ -367,7 +367,9 @@ fn request_headers(agent: &str, options: &RequestOptions, range: Option<&RangeRe
             map.insert(name, value);
         }
     };
-    put(USER_AGENT, agent);
+    if !agent.is_empty() {
+        put(USER_AGENT, agent);
+    }
     put(ACCEPT_ENCODING, "identity");
     put(ACCEPT, "*/*");
     if let Some(referer) = options.referer.as_deref().filter(|r| !r.trim().is_empty()) {

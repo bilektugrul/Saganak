@@ -61,6 +61,9 @@ impl Inner {
             base.proxy = ProxyChoice::Direct;
         }
         base.check_certificates = settings.torrent_validate_https;
+        if settings.torrent_anonymous {
+            base.default_user_agent.clear();
+        }
         Relay::client_config(&base, &self.relay_reach())
     }
 
@@ -100,6 +103,7 @@ impl Inner {
                 || before.torrent_allow_direct != after.torrent_allow_direct
                 || before.torrent_proxy != after.torrent_proxy
                 || before.torrent_bind_adapter != after.torrent_bind_adapter
+                || before.torrent_anonymous != after.torrent_anonymous
                 || before.torrent_validate_https != after.torrent_validate_https
                 || before.torrent_ip_filter_trackers != after.torrent_ip_filter_trackers,
         );

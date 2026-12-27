@@ -134,6 +134,7 @@ impl Inner {
         let status = self.torrent.engine()?.status().borrow().clone();
         let port = status.listen.filter(|_| status.running)?.port();
         if !settings.torrent_natpmp
+            || settings.torrent_anonymous
             || self.torrent_device().is_some()
             || (router.public && !settings.torrent_map_public_networks)
         {
@@ -150,7 +151,7 @@ impl Inner {
     async fn open_port(&self, wanted: Option<Wanted>, router: Router) -> Duration {
         let settings = self.settings();
         let Some(wanted) = wanted else {
-            let asked = settings.torrent_natpmp || settings.torrent_upnp;
+            let asked = (settings.torrent_natpmp || settings.torrent_upnp) && !settings.torrent_anonymous;
             let held_back = asked && router.public && !settings.torrent_map_public_networks;
             self.set_mapping(if held_back {
                 PortMapping::PublicNetwork

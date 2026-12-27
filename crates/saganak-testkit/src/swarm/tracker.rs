@@ -18,6 +18,7 @@ pub struct Announce {
     /// The query string as it arrived, without the leading `?`.
     pub query: String,
     pub peer: SocketAddr,
+    pub user_agent: Option<String>,
 }
 
 #[derive(Default)]
@@ -102,10 +103,14 @@ async fn handle(state: &Mutex<State>, socket: TcpStream, peer: SocketAddr, mode:
     let mut line = String::new();
     reader.read_line(&mut line).await?;
     let target = line.split(' ').nth(1).unwrap_or_default().to_owned();
+    let mut user_agent = None;
     loop {
         let mut header = String::new();
         if reader.read_line(&mut header).await? == 0 || header.trim().is_empty() {
             break;
+        }
+        if let Some(("user-agent", value)) = header.to_ascii_lowercase().split_once(':') {
+            user_agent = Some(value.trim().to_owned());
         }
     }
     let mut out = reader.into_inner();
@@ -118,7 +123,7 @@ async fn handle(state: &Mutex<State>, socket: TcpStream, peer: SocketAddr, mode:
     let body = if path.ends_with("/scrape") {
         scrape(state, query)
     } else {
-        announce(state, query, peer)
+        announce(state, query, peer, user_agent)
     };
     let head = format!(
         "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
@@ -128,7 +133,7 @@ async fn handle(state: &Mutex<State>, socket: TcpStream, peer: SocketAddr, mode:
     out.write_all(&body).await
 }
 
-fn announce(state: &Mutex<State>, query: &str, peer: SocketAddr) -> Vec<u8> {
+fn announce(state: &Mutex<State>, query: &str, peer: SocketAddr, user_agent: Option<String>) -> Vec<u8> {
     let params: HashMap<&str, Vec<u8>> = query
         .split('&')
         .filter_map(|pair| pair.split_once('='))
@@ -153,6 +158,7 @@ fn announce(state: &Mutex<State>, query: &str, peer: SocketAddr) -> Vec<u8> {
         port,
         query: query.to_owned(),
         peer,
+        user_agent,
     });
     let peers = state.peers.entry(info_hash).or_default();
     let others: Vec<SocketAddr> = peers.iter().copied().filter(|p| *p != me).collect();

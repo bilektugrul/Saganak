@@ -3,10 +3,11 @@
 use std::time::Duration;
 
 use crate::common::{item, open, quiet_settings};
+use saganak_domain::download::Status;
 use saganak_domain::settings::Settings;
 use saganak_service::torrent::TorrentSource;
 use saganak_testkit::FileServer;
-use saganak_testkit::swarm::{PIECE, Tracker, made_private, make_content};
+use saganak_testkit::swarm::{PIECE, Swarm, Tracker, made_private, make_content};
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn listed_trackers_hear_of_public_torrents_only() {
@@ -65,6 +66,41 @@ async fn listed_trackers_hear_of_public_torrents_only() {
     let text = app.service.tracker_text(public.id).unwrap();
     assert!(!text.contains(&listed.url()), "one taken out by hand stays out: {text}");
     app.service.shutdown().await;
+}
+
+/// What the tracker learned about the app: the user agent and the start of the peer id.
+async fn told(settings: Settings) -> (Option<String>, String) {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let app = open(dir.path(), Some(&settings), true);
+    let swarm = Swarm::new(&[("a.bin", 200_000)], 1).await;
+    let id = app.run(&swarm).await;
+    app.wait_for(id, "finished", |d| d.status == Status::Completed).await;
+    let seeder = swarm.seeders[0].addr.port();
+    let mine = swarm
+        .tracker
+        .announces()
+        .into_iter()
+        .find(|a| a.port != seeder)
+        .unwrap();
+    let peer_id = mine.query.split('&').find_map(|p| p.strip_prefix("peer_id="));
+    let told = (mine.user_agent, peer_id.unwrap().chars().take(3).collect());
+    app.service.shutdown().await;
+    swarm.stop();
+    told
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn anonymous_mode_does_not_name_the_app() {
+    let (agent, peer_id) = told(quiet_settings()).await;
+    assert!(agent.is_some());
+    assert_eq!(peer_id, "-SG");
+    let anonymous = Settings {
+        torrent_anonymous: true,
+        ..quiet_settings()
+    };
+    let (agent, peer_id) = told(anonymous).await;
+    assert_eq!(agent, None);
+    assert_ne!(peer_id, "-SG");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

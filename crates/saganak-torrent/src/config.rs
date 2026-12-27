@@ -35,7 +35,9 @@ pub struct EngineConfig {
     pub max_checking: u8,
     /// The engine's limit on blocking work at once, adding torrents included; not the runtime's thread count.
     pub blocking_permits: u8,
+    /// Told to peers; empty in anonymous mode.
     pub client: String,
+    /// Empty for a wholly random id.
     pub peer_id_prefix: String,
     pub workers: usize,
     /// How long the engine stays up with nothing to do.
@@ -96,6 +98,7 @@ pub fn peer_id_prefix(version: &str) -> String {
 
 pub fn config_from(s: &Settings, facts: &NetFacts, data_dir: &Path) -> EngineConfig {
     let direct = !facts.proxied;
+    let open = direct && !s.torrent_anonymous && !facts.test;
     let incoming =
         direct && s.torrent_incoming && (facts.android || facts.firewall_answered || !cfg!(windows) || facts.test);
     let port = if s.torrent_port != 0 {
@@ -124,9 +127,9 @@ pub fn config_from(s: &Settings, facts: &NetFacts, data_dir: &Path) -> EngineCon
         } else {
             s.torrent_protocol
         },
-        upnp: s.torrent_upnp && !facts.test && listen.is_some() && facts.bind_device.is_none() && !facts.no_mapping,
-        dht: s.torrent_dht && direct && !facts.test,
-        lsd: s.torrent_lsd && direct && !facts.test,
+        upnp: s.torrent_upnp && open && listen.is_some() && facts.bind_device.is_none() && !facts.no_mapping,
+        dht: s.torrent_dht && open,
+        lsd: s.torrent_lsd && open,
         ipv4_only: s.torrent_ipv4_only || facts.test,
         proxy: facts.proxy.clone(),
         bind_device: facts.bind_device.clone(),
@@ -137,8 +140,16 @@ pub fn config_from(s: &Settings, facts: &NetFacts, data_dir: &Path) -> EngineCon
         peer_limit: s.torrent_max_peers_per_torrent.max(1),
         max_checking: s.torrent_max_checking.max(1),
         blocking_permits: u8::try_from(workers).unwrap_or(2),
-        client: format!("Saganak/{version}"),
-        peer_id_prefix: peer_id_prefix(version),
+        client: if s.torrent_anonymous {
+            String::new()
+        } else {
+            format!("Saganak/{version}")
+        },
+        peer_id_prefix: if s.torrent_anonymous {
+            String::new()
+        } else {
+            peer_id_prefix(version)
+        },
         workers,
         idle: if facts.test {
             Duration::from_millis(200)
@@ -263,6 +274,21 @@ mod tests {
         let c = config_from(&s, &android, dir);
         assert!(c.listen.is_some());
         assert_eq!((c.workers, c.blocking_permits), (2, 2));
+    }
+
+    #[test]
+    fn an_anonymous_engine_names_nobody() {
+        let s = Settings {
+            torrent_anonymous: true,
+            torrent_lsd: true,
+            torrent_upnp: true,
+            ..Settings::default()
+        };
+        let c = config_from(&s, &facts(), Path::new("/d"));
+        assert!(!c.dht && !c.lsd && !c.upnp && c.listen.is_some());
+        assert_eq!((c.client.as_str(), c.peer_id_prefix.as_str()), ("", ""));
+        let named = config_from(&Settings::default(), &facts(), Path::new("/d"));
+        assert_eq!(classify(&named, &c), ConfigChange::RestartNow);
     }
 
     #[test]

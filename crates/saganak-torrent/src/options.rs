@@ -12,6 +12,11 @@ use saganak_domain::torrent::PeerProtocol;
 use crate::config::EngineConfig;
 
 fn peer_id(prefix: &str) -> librqbit::dht::Id20 {
+    if prefix.is_empty() {
+        let mut id = [0; 20];
+        let _ = getrandom::fill(&mut id);
+        return librqbit::dht::Id20::new(id);
+    }
     let mut fingerprint = [b'-'; 8];
     for (slot, byte) in fingerprint.iter_mut().zip(prefix.bytes()) {
         *slot = byte;
@@ -104,6 +109,8 @@ mod tests {
         assert!(o.blocklist_url.as_deref().is_some_and(|u| u.starts_with("file://")));
         assert_eq!(o.peer_id.unwrap().0[..4], *b"-SG0");
         assert!(o.disable_local_service_discovery);
+        let (one, other) = (peer_id(""), peer_id(""));
+        assert!(one.0 != other.0 && !one.0.starts_with(b"-SG"));
         let _ = Path::new("");
     }
 }

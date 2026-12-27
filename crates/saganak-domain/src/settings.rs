@@ -448,6 +448,8 @@ pub struct Settings {
     /// Folders remembered for the add window.
     pub torrent_save_history_len: u8,
     pub torrent_validate_https: bool,
+    /// Don't tell peers and trackers which app this is, and leave out what finds peers without trackers.
+    pub torrent_anonymous: bool,
     /// The user's own trackers, one per line, added to every torrent that isn't private.
     pub torrent_extra_trackers: String,
     /// Add the trackers listed at `torrent_public_trackers_url` too.
@@ -613,6 +615,7 @@ impl Default for Settings {
             torrent_leave_magnets: false,
             torrent_save_history_len: 8,
             torrent_validate_https: true,
+            torrent_anonymous: false,
             torrent_extra_trackers: String::new(),
             torrent_public_trackers: false,
             torrent_public_trackers_url: String::new(),
