@@ -280,8 +280,12 @@ async fn nothing_is_joined_or_saved_after_a_download_stopped() {
     let f = Fixture::new().await;
     f.publish_with_missing("stop", &[]);
     let media = f.media("/stop/list.txt").await;
-    f.server.route("/stop/", |_, file| Reply {
-        delay: Duration::from_millis(200),
+    f.server.route("/stop/", |path, file| Reply {
+        delay: match path {
+            "/stop/seg0.ts" => Duration::from_millis(300),
+            "/stop/seg5.ts" => Duration::from_secs(60),
+            _ => Duration::from_millis(200),
+        },
         ..Reply::ok(file.unwrap())
     });
     let dir = saganak_tempdir::tempdir().unwrap();
@@ -294,9 +298,13 @@ async fn nothing_is_joined_or_saved_after_a_download_stopped() {
     };
     let d = StreamDownloader::new(client(), media, RequestOptions::default(), sink.clone(), options, hooks);
     let task = tokio::spawn(async move { d.download().await });
-    while saved.lock().unwrap().iter().all(|p| p.segments == 0) {
-        tokio::time::sleep(Duration::from_millis(5)).await;
-    }
+    let waited = tokio::time::timeout(Duration::from_secs(20), async {
+        while saved.lock().unwrap().iter().all(|p| p.segments == 0) {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await;
+    assert!(waited.is_ok(), "nothing was joined: {:?}", saved.lock().unwrap());
     task.abort();
     assert!(task.await.unwrap_err().is_cancelled());
     let (count, joined) = (saved.lock().unwrap().len(), sink.0.bytes().len() as u64);

@@ -760,17 +760,18 @@ impl Inner {
 
     /// Joins and saves what is ready, away from the download threads since it waits for the disk.
     async fn tidy(self: &Arc<Self>) -> Result<(), DownloadError> {
-        let join = self.options.join_early && self.can_join();
-        if !join && !self.checkpoint_due() {
+        let early = self.options.join_early;
+        if !(early && self.can_join()) && !self.checkpoint_due() {
             return Ok(());
         }
         let inner = Arc::clone(self);
         tokio::task::spawn_blocking(move || {
-            if join {
+            if early {
                 inner.join_ready()?;
             }
             inner.maybe_checkpoint();
-            Ok(())
+            // Other connections couldn't join while the checkpoint was made.
+            if early { inner.join_ready() } else { Ok(()) }
         })
         .await
         .map_err(|e| DownloadError::Unknown(format!("Joining stopped: {e}")))?
