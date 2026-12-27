@@ -72,6 +72,7 @@ fn ping(service: &DownloadService) -> Reply {
     Reply {
         capabilities: crate::capabilities::for_settings(&settings),
         accent: Some(format!("#{accent:06x}")),
+        language: Some(saganak_i18n::texts().language().to_owned()),
         devices: Some(devices).filter(|d| !d.is_empty()),
         ..Reply::ok()
     }

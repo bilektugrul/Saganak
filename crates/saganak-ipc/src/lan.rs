@@ -3,7 +3,7 @@
 //! repeated wrong codes from an address nothing is accepted from it for a while.
 //!
 //! - `GET /` → the remote control page (it asks for the code itself)
-//! - `GET /ping` → `{"ok":true,"name":…,"version":…}`
+//! - `GET /ping` → `{"ok":true,"name":…,"version":…,"language":…}`
 //! - `POST /add` → the body is the same `add` message the extension sends to the desktop app; the links wait there to be
 //!   accepted
 //! - `GET /downloads` → `{"ok":true,"downloads":[…]}`
@@ -70,6 +70,8 @@ pub struct Receiver {
     pub code: String,
     pub name: String,
     pub version: String,
+    /// The code of the language the app is in now.
+    pub language: fn() -> &'static str,
     /// Whether the remote control page, the list and commands are served.
     pub control: bool,
     /// Answers an `add`, `list` or `control` message.
@@ -295,7 +297,10 @@ async fn handle(socket: TcpStream, from: IpAddr, r: &Receiver, guard: &Mutex<Gua
         (r.on_seen)(&peer);
         match (method, path) {
             (_, "/downloads" | "/control") if !r.control => (404, Some(json!({"ok": false, "error": "path"}))),
-            ("GET", "/ping") => (200, Some(json!({"ok": true, "name": r.name, "version": r.version}))),
+            ("GET", "/ping") => (
+                200,
+                Some(json!({"ok": true, "name": r.name, "version": r.version, "language": (r.language)()})),
+            ),
             ("GET", "/downloads") => (200, serde_json::to_value((r.on_message)(Message::List, &peer)).ok()),
             ("POST", "/add" | "/control") => match read_body(&mut input, &headers, MAX_BODY).await {
                 Err(status) => (status, Some(json!({"ok": false, "error": "body"}))),
@@ -428,6 +433,7 @@ mod tests {
             code: "123456".into(),
             name: "Phone".into(),
             version: "0.5.0".into(),
+            language: || "tr",
             control: true,
             on_message: Box::new(|_, _| Reply::ok()),
             on_seen: Box::new(|_| {}),
@@ -481,6 +487,7 @@ mod tests {
             code: "123456".into(),
             name: "Phone".into(),
             version: "0.5.0".into(),
+            language: || "tr",
             control: false,
             on_message: Box::new(|_, _| Reply::ok()),
             on_seen: Box::new(|_| {}),
@@ -521,6 +528,7 @@ mod tests {
             code: "123456".into(),
             name: "Phone".into(),
             version: "0.5.0".into(),
+            language: || "tr",
             control: true,
             on_message: Box::new(move |m, peer| {
                 assert_eq!(peer.ip, IpAddr::from(Ipv4Addr::LOCALHOST));
@@ -549,7 +557,9 @@ mod tests {
         let (port, task) = start(receiver, 0).await.unwrap_or_else(|e| panic!("{e}"));
         let ping = request(port, "GET /ping HTTP/1.1\r\nX-Saganak-Code: 123456\r\n\r\n".into()).await;
         assert!(
-            ping.starts_with("HTTP/1.1 200") && ping.contains(r#""name":"Phone""#),
+            ping.starts_with("HTTP/1.1 200")
+                && ping.contains(r#""name":"Phone""#)
+                && ping.contains(r#""language":"tr""#),
             "{ping}"
         );
         let wrong = request(port, "GET /ping HTTP/1.1\r\nX-Saganak-Code: 000000\r\n\r\n".into()).await;

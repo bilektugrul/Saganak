@@ -56,6 +56,7 @@ impl DownloadService {
             code: code.clone(),
             name: name.to_owned(),
             version: version.to_owned(),
+            language: || saganak_i18n::texts().language(),
             control,
             on_message: self.answer_from_network(),
             on_seen: self.note_extension(),

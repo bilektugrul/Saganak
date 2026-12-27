@@ -273,6 +273,9 @@ pub struct Reply {
     /// The app's accent colour (`#rrggbb`), so the extension matches it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accent: Option<String>,
+    /// With a ping: the code of the app's language, which the extension follows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
