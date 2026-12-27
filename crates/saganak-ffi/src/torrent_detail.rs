@@ -194,7 +194,7 @@ pub struct FfiAddPeers {
 pub enum FfiTorrentCallError {
     #[error("{detail}")]
     Failed {
-        /// `NOT_TORRENT`, `NO_METADATA`, `BAD_TRACKERS` or `ENGINE`.
+        /// `NOT_TORRENT`, `NO_METADATA`, `BAD_TRACKERS`, `BUSY`, `BAD_NAME`, `TAKEN`, `DISK` or `ENGINE`.
         kind: String,
         detail: String,
     },
@@ -206,6 +206,10 @@ impl From<TorrentCallError> for FfiTorrentCallError {
             TorrentCallError::NotTorrent => "NOT_TORRENT",
             TorrentCallError::NoMetadata => "NO_METADATA",
             TorrentCallError::BadTrackers(_) => "BAD_TRACKERS",
+            TorrentCallError::Busy => "BUSY",
+            TorrentCallError::BadName => "BAD_NAME",
+            TorrentCallError::Taken(_) => "TAKEN",
+            TorrentCallError::Disk(_) => "DISK",
             TorrentCallError::Engine(_) => "ENGINE",
         };
         Self::Failed {
@@ -269,6 +273,15 @@ impl Core {
         self.rt
             .block_on(self.service.set_file_priorities(DownloadId(id), &changes))
             .map_err(Into::into)
+    }
+
+    /// Renames a file or folder, `path` being where the file list shows it; without one the torrent itself. Blocks.
+    ///
+    /// # Errors
+    /// The name can't be used or is taken, the files are busy, or the disk refused.
+    pub fn rename_in_torrent(&self, id: i64, path: Option<String>, name: String) -> Result<(), FfiTorrentCallError> {
+        let renamed = self.service.rename_in_torrent(DownloadId(id), path.as_deref(), &name);
+        Ok(self.rt.block_on(renamed)?)
     }
 
     pub fn torrent_trackers(&self, id: i64) -> Vec<FfiTracker> {

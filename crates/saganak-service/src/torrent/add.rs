@@ -277,7 +277,8 @@ impl Inner {
             .map(|(_, f)| f.size)
             .sum();
         let now = now_ms();
-        let root = layout::content_root(meta, &spec).map_or_else(|| meta.name.clone(), |r| r.as_str().to_owned());
+        let root = layout::content_root(meta, &spec, &add.renamed)
+            .map_or_else(|| meta.name.clone(), |r| r.as_str().to_owned());
         let mut download = Download::new(magnet::bare(&meta.hash, Some(&meta.name)), root, now);
         download.mime_type = Some("application/x-bittorrent".into());
         download.total_bytes = Some(selected);

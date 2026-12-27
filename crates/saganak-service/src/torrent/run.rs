@@ -450,6 +450,19 @@ impl Inner {
             .say(LogLevel::Info, LogCategory::Torrent, Some(d), key, args, None);
     }
 
+    /// The torrent's folder or file on disk, where the folder has a path.
+    pub(super) fn content_ref(
+        &self,
+        d: &Download,
+        meta: &TorrentMeta,
+        spec: &TorrentSpec,
+        files: &TorrentFiles,
+    ) -> Option<String> {
+        let root = layout::content_root(meta, spec, &files.renamed)?;
+        let dir = self.storage.local_dir(&d.storage)?;
+        Some(full_path(&dir, &root).to_string_lossy().into_owned())
+    }
+
     fn finish_torrent(
         self: &Arc<Self>,
         d: &Download,
@@ -459,11 +472,7 @@ impl Inner {
         active: u64,
     ) {
         let key = progress.key;
-        let root = layout::content_root(meta, spec).and_then(|r| {
-            self.storage
-                .local_dir(&d.storage)
-                .map(|dir| full_path(&dir, &r).to_string_lossy().into_owned())
-        });
+        let root = self.content_ref(d, meta, spec, &self.stored_files(d.id));
         let now = now_ms();
         let checked_again = lock(&self.torrent.check_only).remove(&d.id) && d.finished_at.is_some();
         let mut first = false;

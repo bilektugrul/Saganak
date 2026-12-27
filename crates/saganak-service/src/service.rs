@@ -1780,6 +1780,8 @@ impl Inner {
     }
 
     pub async fn stop_and_wait(&self, id: DownloadId) {
+        #[cfg(feature = "torrent")]
+        self.wait_let_go(id).await;
         if let Some(run) = self.running(id) {
             run.stop(StopReason::Discard);
             run.wait_finished().await;

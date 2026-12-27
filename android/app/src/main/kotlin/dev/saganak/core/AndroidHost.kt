@@ -172,6 +172,11 @@ class AndroidHost(
         if (dir.listFiles().isEmpty()) dir.delete()
     }
 
+    override fun safRenameDir(tree: String, path: String, name: String) {
+        if (walk(tree, path.substringBeforeLast('/', ""), make = false).findFile(name) != null) fail("$name already exists")
+        safRename(walk(tree, path, make = false).uri.toString(), name)
+    }
+
     override fun safProbeSeekable(tree: String): Boolean = runCatching {
         val probe = folder(tree, null).createFile("application/octet-stream", ".saganak-probe") ?: return false
         try {

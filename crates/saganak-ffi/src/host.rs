@@ -80,6 +80,8 @@ pub trait Host: Send + Sync {
     /// Every file under the folder (or one of its sub-folders), with its path relative to the folder.
     fn saf_list_tree(&self, tree: String, sub_dir: Option<String>) -> Result<Vec<FfiTreeEntry>, HostError>;
     fn saf_delete_dir_if_empty(&self, tree: String, path: String) -> Result<(), HostError>;
+    /// Fails when the folder already has something with that name.
+    fn saf_rename_dir(&self, tree: String, path: String, name: String) -> Result<(), HostError>;
     /// Whether files in the folder can be written at any position, as torrents need.
     fn saf_probe_seekable(&self, tree: String) -> bool;
     fn saf_free_space(&self, tree: String) -> Option<u64>;

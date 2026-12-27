@@ -335,6 +335,56 @@ async fn files_with_a_higher_priority_come_first() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn files_and_folders_are_renamed_while_downloading_and_afterwards() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let app = open(dir.path(), Some(&never_sharing()), true);
+    let files = [("one/a.bin", 1_500_000), ("one/b.bin", 1_500_000)];
+    let swarm = Swarm::with(&files, 1, slow(600_000)).await;
+    let id = app.run(&swarm).await;
+    until("both files are begun", || {
+        let there = |n: &str| app.out.join("content/one").join(n).exists();
+        there("a.bin.part") && (there("b.bin.part") || there("b.bin"))
+    })
+    .await;
+    app.service
+        .rename_in_torrent(id, Some("content/one"), "two")
+        .await
+        .unwrap();
+    assert!(app.out.join("content/two").is_dir() && !app.out.join("content/one").exists());
+    let bad = app
+        .service
+        .rename_in_torrent(id, Some("content/two/a.bin"), "b.bin")
+        .await;
+    assert!(matches!(bad, Err(TorrentCallError::Taken(_))), "{bad:?}");
+    let bad = app.service.rename_in_torrent(id, None, "a/b").await;
+    assert_eq!(bad, Err(TorrentCallError::BadName));
+    let before = app.disk.checked();
+    swarm.limit(None);
+    finished(&app, id).await;
+    assert_eq!(app.disk.checked(), before, "nothing was read again");
+
+    app.service.rename_in_torrent(id, None, "Mine").await.unwrap();
+    app.service
+        .rename_in_torrent(id, Some("Mine/two/a.bin"), "first.bin")
+        .await
+        .unwrap();
+    let d = app.service.download(id).unwrap();
+    assert_eq!((d.status, d.file_name.as_str()), (Status::Completed, "Mine"));
+    assert_eq!(d.file_ref.map(std::path::PathBuf::from), Some(app.out.join("Mine")));
+    let there = std::fs::read(app.out.join("Mine/two/first.bin")).unwrap();
+    assert_eq!(there, swarm.content.bytes_of(0));
+    assert!(!app.out.join("content").exists());
+    std::fs::write(app.out.join("Mine/two/other"), b"x").unwrap();
+    let taken = app
+        .service
+        .rename_in_torrent(id, Some("Mine/two/first.bin"), "other")
+        .await;
+    assert!(matches!(taken, Err(TorrentCallError::Taken(_))), "{taken:?}");
+    app.service.shutdown().await;
+    swarm.stop();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_paused_torrent_is_counted_once() {
     let dir = saganak_tempdir::tempdir().unwrap();
     let app = open(dir.path(), Some(&never_sharing()), true);

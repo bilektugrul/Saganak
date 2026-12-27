@@ -220,7 +220,9 @@ impl Inner {
         let key = self
             .repo
             .with(id, |d| d.torrent.as_ref().and_then(|t| t.hash).and_then(|h| h.v1));
-        let Some(Some(key)) = key else { return };
+        let Some(Some(key)) = key.filter(|_| !self.is_held(id)) else {
+            return;
+        };
         if !self.platform.keep_alive() {
             if self.repo.get(id).as_ref().and_then(stop_of) != Some(SeedStop::Background) {
                 self.note_seed_stop(id, Some(SeedStop::Background));

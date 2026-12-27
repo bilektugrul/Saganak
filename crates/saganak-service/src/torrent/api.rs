@@ -35,6 +35,14 @@ pub enum TorrentCallError {
     NoMetadata,
     #[error("{} lines aren't tracker addresses", .0.len())]
     BadTrackers(Vec<BadLine>),
+    #[error("the torrent's files are being checked or changed")]
+    Busy,
+    #[error("this name can't be used")]
+    BadName,
+    #[error("{0} already exists")]
+    Taken(String),
+    #[error("{0}")]
+    Disk(String),
     #[error("{0}")]
     Engine(String),
 }
@@ -235,6 +243,9 @@ impl Inner {
         id: DownloadId,
         changes: &[(u32, FilePriority)],
     ) -> Result<(), TorrentCallError> {
+        if self.is_held(id) {
+            return Err(TorrentCallError::Busy);
+        }
         let parts = self.torrent_parts(id)?;
         let mut files = self.stored_files(id);
         files.priorities.resize(parts.meta.files.len(), FilePriority::Normal);
@@ -333,7 +344,9 @@ impl Inner {
     }
 
     async fn check_again(self: &Arc<Self>, id: DownloadId) {
-        let Some(key) = self.torrent_key(id) else { return };
+        let Some(key) = self.torrent_key(id).filter(|_| !self.is_held(id)) else {
+            return;
+        };
         if self.running(id).is_some() {
             if let Some(engine) = self.torrent.engine() {
                 let _ = engine.call(|reply| Command::Recheck(key, reply)).await;

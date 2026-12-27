@@ -8855,6 +8855,11 @@ msgid "Sağanak didn't close properly. Torrents that were running may have unsav
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_renamed"
+msgid "{ $a1 } renamed to { $a2 }"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_torrent_disk_gone"
 msgid "The download folder is gone; the torrent waits for it to come back"
 msgstr ""

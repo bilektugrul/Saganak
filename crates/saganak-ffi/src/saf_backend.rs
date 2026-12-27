@@ -116,6 +116,14 @@ impl FileBackend for SafBackend {
         Ok(())
     }
 
+    fn rename_dir(&self, path: &str, name: &str) -> io::Result<()> {
+        self.host
+            .saf_rename_dir(self.tree.clone(), path.to_owned(), name.to_owned())
+            .map_err(host_error)?;
+        *self.uris.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        Ok(())
+    }
+
     fn remove(&self, rel: &RelPath) -> io::Result<()> {
         if let Some(uri) = self.uri(rel) {
             self.host.saf_delete(uri).map_err(host_error)?;

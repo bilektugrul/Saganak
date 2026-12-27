@@ -35,6 +35,14 @@ pub trait FileBackend: Send + Sync {
     /// # Errors
     /// `to` exists, or the rename failed.
     fn rename(&self, from: &RelPath, to: &RelPath) -> io::Result<()>;
+    /// Gives a folder another name, for places where files can't be renamed into another folder.
+    ///
+    /// # Errors
+    /// The name is taken, the folder is missing, or it can't be done here.
+    fn rename_dir(&self, path: &str, name: &str) -> io::Result<()> {
+        let _ = (path, name);
+        Err(io::Error::from(io::ErrorKind::Unsupported))
+    }
     /// # Errors
     /// The file couldn't be removed.
     fn remove(&self, rel: &RelPath) -> io::Result<()>;

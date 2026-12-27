@@ -88,6 +88,9 @@ impl Host for Quiet {
             uri: "content://a".into(),
         }])
     }
+    fn saf_rename_dir(&self, _tree: String, _path: String, _name: String) -> Result<(), HostError> {
+        Ok(())
+    }
     fn saf_delete_dir_if_empty(&self, _tree: String, _path: String) -> Result<(), HostError> {
         Ok(())
     }
