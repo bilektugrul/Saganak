@@ -18,7 +18,7 @@ torrent = ["saganak-service/torrent", "dep:saganak-torrent"]
 saganak-torrent = { workspace = true, optional = true }
 saganak-domain.workspace = true
 saganak-helpers.workspace = true
-saganak-i18n.workspace = true
+saganak-i18n = { workspace = true, features = ["ui"] }
 saganak-media.workspace = true
 saganak-net.workspace = true
 saganak-service.workspace = true
@@ -27,6 +27,8 @@ saganak-ipc.workspace = true
 saganak-store.workspace = true
 saganak-stream.workspace = true
 slint.workspace = true
+i-slint-core.workspace = true
+tr.workspace = true
 tokio.workspace = true
 jiff.workspace = true
 arboard.workspace = true

@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/i18n.mjs from i18n/tr.po; change that file instead. -->
 <resources>
     <string name="action_download">İndir</string>
 </resources>

@@ -2,10 +2,13 @@
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 
+pub mod catalog;
 pub mod languages;
 pub mod plural;
+pub mod po;
 mod source;
 mod texts;
+pub mod tiers;
 
 pub use languages::Language;
 pub use texts::{Texts, set_language, texts};

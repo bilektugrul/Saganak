@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/i18n.mjs from i18n/tr.po; change that file instead. -->
 <resources>
     <string name="app_name">Sağanak</string>
-
-    <!-- Eylemler -->
     <string name="action_add">Ekle</string>
     <string name="action_apply">Uygula</string>
     <string name="action_back">Geri</string>
@@ -42,8 +41,6 @@
     <string name="action_share">Paylaş</string>
     <string name="action_sort">Sırala</string>
     <string name="action_verify">Özeti doğrula</string>
-
-    <!-- Ekle sayfası -->
     <string name="add_title">Yeni indirme</string>
     <string name="add_url_label">Bağlantı(lar)</string>
     <string name="add_url_hint">Her satıra bir bağlantı. Desen: dosya[001-120].jpg, [a-z]</string>
@@ -64,8 +61,6 @@
     <string name="add_headers">Ek başlıklar (Ad: değer)</string>
     <string name="add_checksum">Beklenen özet (MD5/SHA)</string>
     <string name="add_checksum_hint">Bitince dosya bu özetle doğrulanır</string>
-
-    <!-- Resume desteği -->
     <string name="resume_supported">Kaldığı yerden devam destekleniyor</string>
     <string name="resume_supported_desc">Duraklatıp sürdürebilir, çok bağlantıyla hızlandırabilirsiniz.</string>
     <string name="resume_not_supported">Kaldığı yerden devam DESTEKLENMİYOR</string>
@@ -96,8 +91,6 @@
         <item quantity="other">%1$d parça</item>
     </plurals>
     <string name="size_unknown">Boyut bilinmiyor</string>
-
-    <!-- Kategoriler ve filtreler -->
     <string name="cat_video">Video</string>
     <string name="cat_music">Müzik</string>
     <string name="cat_document">Belge</string>
@@ -121,8 +114,6 @@
     <string name="clipboard_found">Panoda bir bağlantı var</string>
     <string name="badge_no_resume">Devam yok</string>
     <string name="badge_checksum_bad">Özet uyuşmuyor</string>
-
-    <!-- Durumlar -->
     <string name="status_queued">Sırada</string>
     <string name="status_scheduled">Zamanlandı</string>
     <string name="status_connecting">Bağlanıyor</string>
@@ -132,8 +123,6 @@
     <string name="status_paused">Duraklatıldı</string>
     <string name="status_completed">Tamamlandı</string>
     <string name="status_failed">Başarısız</string>
-
-    <!-- Hatalar -->
     <string name="error_network">Ağ hatası; yeniden deneme sınırı aşıldı</string>
     <string name="error_link_expired">Bağlantının süresi dolmuş olabilir; bağlantıyı yenileyin</string>
     <string name="error_http">Sunucu hata döndürdü</string>
@@ -148,8 +137,6 @@
     <string name="error_unknown">Beklenmeyen hata</string>
     <string name="error_missing_files">Torrentin dosyaları kaydedildikleri yerde değil</string>
     <string name="error_torrent">Torrent hatası</string>
-
-    <!-- Detay -->
     <string name="detail_title">Ayrıntılar</string>
     <string name="detail_missing">İndirme bulunamadı.</string>
     <string name="detail_segments">Parçalar</string>
@@ -182,8 +169,6 @@
     <string name="refresh_size_mismatch">Boyut uyuşmuyor (%1$s yerine %2$s). Bu farklı bir dosya olabilir.</string>
     <string name="refresh_file_changed">ETag farklı; sunucudaki dosya değişmiş.</string>
     <string name="refresh_restart_anyway">Yeni bağlantıyla baştan başlat</string>
-
-    <!-- Konum ve klasör seçici -->
     <string name="location_title">İndirme konumu</string>
     <string name="location_default">Varsayılan klasör</string>
     <string name="location_browse">Klasör seç…</string>
@@ -203,8 +188,6 @@
     <string name="picker_make_hidden">Gizli klasör</string>
     <string name="picker_make_hidden_desc">Adın başına nokta eklenir ve .nomedia konur; galeri ve müzik uygulamaları göstermez.</string>
     <string name="picker_limited">Şu an yalnızca İndirilenler klasörüne yazılabilir. Her yere indirmek için tüm dosyalara erişim izni verin.</string>
-
-    <!-- Ayarlar -->
     <string name="settings">Ayarlar</string>
     <string name="settings_colors">Renkler</string>
     <string name="settings_notifications">Bildirimler</string>
@@ -368,8 +351,6 @@
     <string name="delete_failed_toast">Bazı dosyalar silinemedi</string>
     <string name="perm_granted">Verildi</string>
     <string name="perm_denied">Verilmedi</string>
-
-    <!-- Bildirimler -->
     <string name="channel_active">Süren indirmeler</string>
     <string name="channel_done">Tamamlanan indirmeler</string>
     <string name="channel_alert">Hatalar ve uyarılar</string>
@@ -379,15 +360,12 @@
     <string name="notif_paused_by_system">İndirmeler duraklatıldı</string>
     <string name="notif_timeout_text">Android arka plan indirme süresini doldurdu. Devam etmek için dokunun.</string>
     <string name="notif_background_text">Android arka planda başlatmaya izin vermedi. Devam etmek için dokunun.</string>
-
     <string name="toast_copied">Kopyalandı</string>
     <string name="toast_file_missing">Dosya bulunamadı</string>
     <string name="toast_no_app">Bu dosyayı açacak uygulama yok</string>
-
     <string name="unit_hour">sa</string>
     <string name="unit_minute">dk</string>
     <string name="unit_second">sn</string>
-
     <plurals name="notif_downloading_count">
         <item quantity="one">%1$d dosya indiriliyor</item>
         <item quantity="other">%1$d dosya indiriliyor</item>

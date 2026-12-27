@@ -470,9 +470,7 @@ fn fill_app(st: &SettingsState<'_>, s: &Settings) {
 
 /// Switches the interface and tray texts to the chosen language.
 fn apply_language(s: &Settings) {
-    let language = crate::language(s);
-    saganak_i18n::set_language(&language);
-    let _ = slint::select_bundled_translation(&language);
+    crate::locale::select(&crate::language(s));
 }
 
 #[derive(serde::Deserialize)]

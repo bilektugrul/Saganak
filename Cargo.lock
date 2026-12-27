@@ -3414,6 +3414,7 @@ dependencies = [
  "swash",
  "sys-locale",
  "taffy",
+ "tr",
  "unicode-linebreak",
  "unicode-script",
  "unicode-segmentation",
@@ -6727,7 +6728,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6767,6 +6768,7 @@ dependencies = [
  "arboard",
  "base64 0.22.1",
  "embed-resource",
+ "i-slint-core",
  "jiff 0.2.46",
  "png 0.17.16",
  "raw-window-handle",
@@ -6790,6 +6792,7 @@ dependencies = [
  "slint-build",
  "sys-locale",
  "tokio",
+ "tr",
  "windows",
  "windows-core",
  "windows-sys 0.60.2",
@@ -6869,6 +6872,7 @@ dependencies = [
 name = "saganak-i18n"
 version = "0.7.1"
 dependencies = [
+ "flate2",
  "regex",
 ]
 
@@ -8386,6 +8390,12 @@ name = "tower-service"
 version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8df9b6e13f2d32c91b9bd719c00d1958837bc7dec474d94952798cc8e69eeec3"
+
+[[package]]
+name = "tr"
+version = "0.1.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "79d30c7e79732253d80e9d619007002c8f3a362b0816e37340af648d4e2c6092"
 
 [[package]]
 name = "tracing"

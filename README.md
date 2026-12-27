@@ -365,10 +365,9 @@ Storage, notifications and platform features are small traits each app implement
 
 English is the default; Turkish follows the system language and can be picked in the settings.
 
-- Desktop interface: `crates/saganak-desktop/ui/translations/<language>/LC_MESSAGES/saganak-desktop.po`
-- Log and notification texts: `crates/saganak-i18n/ftl/<language>.ftl`
-- Android interface: `android/ui/src/commonMain/composeResources/values-<language>/strings.xml`
-- Extension: `browser/shared/_locales/<language>/messages.json`
+Every language has one file, `i18n/<language>.po`, with the texts of the desktop app, the Android app and the extension.
+After changing it, or an English text, run `node scripts/i18n.mjs update`; `node scripts/i18n.mjs check` says what is
+missing. Both need only Node.
 
 ## Contributing
 

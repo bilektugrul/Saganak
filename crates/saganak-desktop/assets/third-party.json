@@ -3120,6 +3120,12 @@
   "url": "https://github.com/tower-rs/tower"
  },
  {
+  "name": "tr",
+  "version": "0.1.11",
+  "license": "MIT",
+  "url": "https://github.com/woboq/tr"
+ },
+ {
   "name": "tracing",
   "version": "0.1.45",
   "license": "MIT",

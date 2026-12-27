@@ -333,11 +333,7 @@ fn every_setting_on_the_pages_has_an_anchor() {
 #[test]
 fn every_index_text_is_translated() {
     let ui = Ui::load();
-    let po = std::fs::read_to_string(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../saganak-desktop/ui/translations/tr/LC_MESSAGES/saganak-desktop.po"
-    ))
-    .unwrap();
+    let po = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../i18n/tr.po")).unwrap();
     let translated = po_entries(&po);
     for e in ui.entries() {
         for (context, text) in e.titles.iter().chain(&e.description) {
@@ -370,8 +366,11 @@ fn po_entries(po: &str) -> HashSet<(String, String)> {
                 _ => {}
             }
         }
-        if !id.is_empty() && !text.is_empty() {
-            out.insert((context, id));
+        if let Some(context) = context.strip_prefix("desktop:")
+            && !id.is_empty()
+            && !text.is_empty()
+        {
+            out.insert((context.to_owned(), id));
         }
     }
     out

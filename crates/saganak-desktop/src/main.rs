@@ -15,6 +15,7 @@ mod detail;
 mod extension_install;
 mod incoming;
 mod list;
+mod locale;
 mod notifier;
 #[cfg(windows)]
 #[path = "win/mod.rs"]
@@ -176,8 +177,7 @@ fn run(
             .select();
     }
     let window = AppWindow::new()?;
-    // Slint knows its languages only once a component exists.
-    let _ = slint::select_bundled_translation(&lang);
+    locale::select(&lang);
     let default_dir = platform::default_download_dir(settings.hide_default_folder);
     let presenter = app::Presenter::install(&window, service.clone(), rt.handle().clone(), default_dir);
     let placement = window_state::Placement::install(window.window(), Arc::clone(&db));
