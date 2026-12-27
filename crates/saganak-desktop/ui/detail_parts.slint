@@ -1,3 +1,4 @@
+import { Row, Text } from "locale.slint";
 import { Theme, Type } from "theme.slint";
 import { Divider } from "components.slint";
 
@@ -35,7 +36,7 @@ export component InfoRow inherits VerticalLayout {
     padding-right: 16px;
     padding-top: 6px;
     spacing: 2px;
-    HorizontalLayout {
+    Row {
         alignment: start;
         Text { text: root.label; color: Theme.on-surface-variant; font-size: Type.label-medium; font-weight: Type.medium; }
     }

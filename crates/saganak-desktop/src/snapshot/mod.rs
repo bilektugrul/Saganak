@@ -29,6 +29,8 @@ use crate::{AddState, AppWindow, DayCell, DetailState, Pick, SelectionSummary, S
 struct Headless(Rc<MinimalSoftwareWindow>);
 
 thread_local! {
+    /// Drawn from right to left with the pseudo language's long texts.
+    static MIRRORED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static CLOCK: std::cell::Cell<std::time::Duration> = const { std::cell::Cell::new(std::time::Duration::ZERO) };
 }
 
@@ -59,6 +61,9 @@ fn forced_language() -> Option<String> {
 }
 
 fn language(code: &str) {
+    if MIRRORED.get() {
+        return crate::locale::select("en");
+    }
     crate::locale::select(forced_language().as_deref().unwrap_or(code));
 }
 
@@ -91,6 +96,7 @@ fn comma() -> char {
 fn out_dir() -> PathBuf {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target");
     match forced_language() {
+        _ if MIRRORED.get() => dir.join("snapshots/mirrored"),
         Some(lang) => dir.join(format!("snapshots-{lang}")),
         None => dir.join("snapshots"),
     }

@@ -1,3 +1,4 @@
+import { Locale, Row, Text } from "locale.slint";
 import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
 
@@ -178,14 +179,14 @@ export component Button inherits Rectangle {
         pressed: touch.pressed && root.enabled;
         tint: root.content;
     }
-    HorizontalLayout {
-        padding-left: root.slim && root.has-icon ? 15px : root.kind == ButtonKind.text ? 12px : (root.has-icon ? 16px : 24px);
-        padding-right: root.slim && root.has-icon ? 15px : root.kind == ButtonKind.text ? 12px : 24px;
+    Row {
+        padding-left: Locale.rtl ? (root.slim && root.has-icon ? 15px : root.kind == ButtonKind.text ? 12px : 24px) : (root.slim && root.has-icon ? 15px : root.kind == ButtonKind.text ? 12px : (root.has-icon ? 16px : 24px));
+        padding-right: Locale.rtl ? (root.slim && root.has-icon ? 15px : root.kind == ButtonKind.text ? 12px : (root.has-icon ? 16px : 24px)) : (root.slim && root.has-icon ? 15px : root.kind == ButtonKind.text ? 12px : 24px);
         spacing: 8px;
         alignment: center;
         if root.has-icon: Icon {
             size: 18px;
-            y: (parent.height - self.height) / 2;
+            cross-axis-self-alignment: center;
             source: root.icon;
             colorize: root.content;
         }
@@ -198,7 +199,7 @@ export component Button inherits Rectangle {
         }
         if root.has-trailing: Icon {
             size: 18px;
-            y: (parent.height - self.height) / 2;
+            cross-axis-self-alignment: center;
             source: root.trailing-icon;
             colorize: root.content;
         }
@@ -237,12 +238,12 @@ export component ExtendedFab inherits Rectangle {
         pressed: touch.pressed;
         tint: Theme.on-primary-container;
     }
-    HorizontalLayout {
-        padding-left: 16px;
-        padding-right: 20px;
+    Row {
+        padding-left: Locale.rtl ? 20px : 16px;
+        padding-right: Locale.rtl ? 16px : 20px;
         spacing: 12px;
         Icon {
-            y: (parent.height - self.height) / 2;
+            cross-axis-self-alignment: center;
             source: root.icon;
             colorize: Theme.on-primary-container;
         }
@@ -280,13 +281,13 @@ export component FilterChip inherits Rectangle {
         pressed: touch.pressed;
         tint: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
     }
-    HorizontalLayout {
-        padding-left: root.has-icon ? 8px : 16px;
-        padding-right: 16px;
+    Row {
+        padding-left: Locale.rtl ? 16px : (root.has-icon ? 8px : 16px);
+        padding-right: Locale.rtl ? (root.has-icon ? 8px : 16px) : 16px;
         spacing: 8px;
         if root.has-icon: Icon {
             size: 18px;
-            y: (parent.height - self.height) / 2;
+            cross-axis-self-alignment: center;
             source: root.icon;
             colorize: root.selected ? Theme.on-secondary-container : Theme.primary;
         }
@@ -315,7 +316,7 @@ export component Pill inherits Rectangle {
     in property <color> content;
     border-radius: Theme.radius-small;
     background: root.container;
-    HorizontalLayout {
+    Row {
         padding-left: 8px;
         padding-right: 8px;
         padding-top: 2px;
@@ -323,7 +324,7 @@ export component Pill inherits Rectangle {
         spacing: 4px;
         Icon {
             size: 14px;
-            y: (parent.height - self.height) / 2;
+            cross-axis-self-alignment: center;
             source: root.icon;
             colorize: root.content;
         }
@@ -345,13 +346,13 @@ export component LinearProgress inherits Rectangle {
     property <length> filled: root.width * clamp(root.progress, 0, 1);
     property <length> gap: root.progress <= 0 || root.progress >= 1 ? 0 : 4px;
     if !root.indeterminate: Rectangle {
-        x: 0;
+        x: Locale.at(0px, self.width, parent.width);
         width: root.filled;
         border-radius: root.height / 2;
         background: Theme.primary;
     }
     if !root.indeterminate: Rectangle {
-        x: root.filled + root.gap;
+        x: Locale.at(root.filled + root.gap, self.width, parent.width);
         width: max(0, root.width - root.filled - root.gap);
         border-radius: root.height / 2;
         background: Theme.secondary-container;
@@ -385,13 +386,13 @@ export component SegmentMap inherits Rectangle {
     background: root.done ? Theme.primary : Theme.surface-container-highest;
     clip: true;
     for s in root.segments: Rectangle {
-        x: root.width * s.start;
+        x: Locale.at(root.width * s.start, self.width, parent.width);
         width: max(0, root.width * (s.end - s.start));
         background: Theme.primary;
     }
     for s in root.segments: Rectangle {
         visible: s.open;
-        x: root.width * s.end - 1px;
+        x: Locale.at(root.width * s.end - 1px, self.width, parent.width);
         width: 2px;
         background: Theme.tertiary;
     }
@@ -453,12 +454,12 @@ component MenuPanel inherits Rectangle {
                     hovered: item-touch.has-hover || (e.sub && root.unfolded == e.id);
                     pressed: item-touch.pressed;
                 }
-                HorizontalLayout {
+                Row {
                     padding-left: 12px;
                     padding-right: 12px;
                     spacing: 12px;
                     Icon {
-                        y: (parent.height - self.height) / 2;
+                        cross-axis-self-alignment: center;
                         source: e.check == 2 ? Icons.check-box : e.check == 1 ? Icons.check-box-outline-blank : e.icon;
                         colorize: Theme.on-surface-variant;
                     }
@@ -470,7 +471,7 @@ component MenuPanel inherits Rectangle {
                         vertical-alignment: center;
                     }
                     if e.sub: Icon {
-                        y: (parent.height - self.height) / 2;
+                        cross-axis-self-alignment: center;
                         source: Icons.chevron-right;
                         colorize: Theme.on-surface-variant;
                     }
@@ -530,7 +531,7 @@ export component ContextMenu inherits PopupWindow {
             root.unfolded-y = root.next-y;
         }
     }
-    HorizontalLayout {
+    Row {
         Rectangle { width: root.leftwards ? root.sub-width : 0; }
         column := VerticalLayout {
             alignment: LayoutAlignment.start;
@@ -594,9 +595,9 @@ export component Snackbar inherits Rectangle {
     drop-shadow-color: #00000040;
     accessible-role: AccessibleRole.text;
     accessible-label: root.text;
-    HorizontalLayout {
-        padding-left: 16px;
-        padding-right: 8px;
+    Row {
+        padding-left: Locale.rtl ? 8px : 16px;
+        padding-right: Locale.rtl ? 16px : 8px;
         spacing: 8px;
         Text {
             horizontal-stretch: 1;
@@ -608,7 +609,7 @@ export component Snackbar inherits Rectangle {
         }
         if root.action != "": Rectangle {
             width: label.preferred-width + 24px;
-            y: 6px;
+            cross-axis-self-alignment: center;
             height: 36px;
             border-radius: 18px;
             background: touch.has-hover ? Theme.inverse-primary.with-alpha(0.12) : transparent;
@@ -675,11 +676,11 @@ export component SearchField inherits Rectangle {
             }
             accept
         }
-        HorizontalLayout {
-            padding-left: 12px;
-            padding-right: 4px;
+        Row {
+            padding-left: Locale.rtl ? 4px : 12px;
+            padding-right: Locale.rtl ? 12px : 4px;
             spacing: 8px;
-            Icon { size: 20px; y: (parent.height - self.height) / 2; source: Icons.search; colorize: Theme.on-surface-variant; }
+            Icon { size: 20px; cross-axis-self-alignment: center; source: Icons.search; colorize: Theme.on-surface-variant; }
             Rectangle {
                 horizontal-stretch: 1;
                 input := TextInput {
@@ -796,7 +797,7 @@ export component TextField inherits Rectangle {
                 }
             }
             input := TextInput {
-                x: 16px;
+                x: Locale.at(16px, self.width, parent.width);
                 y: root.multiline ? 16px : (parent.height - self.height) / 2;
                 width: parent.width - 32px - (root.has-trailing ? 40px : 0);
                 height: root.multiline ? max(root.min-lines-height, self.preferred-height) : self.preferred-height;
@@ -822,14 +823,14 @@ export component TextField inherits Rectangle {
             font-size: Type.body-large;
         }
         if root.has-trailing: IconButton {
-            x: parent.width - self.width - 4px;
+            x: Locale.at(parent.width - self.width - 4px, self.width, parent.width);
             y: (parent.height - self.height) / 2;
             icon: root.trailing-icon;
             tooltip: root.trailing-tooltip;
             clicked => { root.trailing-clicked(); }
         }
         if root.label != "": Rectangle {
-            x: 12px;
+            x: Locale.at(12px, self.width, parent.width);
             y: root.floated ? -self.height / 2 : (root.multiline ? 16px : (parent.height - self.height) / 2);
             width: label-text.preferred-width + 8px;
             height: label-text.preferred-height;
@@ -844,7 +845,7 @@ export component TextField inherits Rectangle {
         }
     }
     if root.supporting != "": Text {
-        x: 16px;
+        x: Locale.at(16px, self.width, parent.width);
         y: box.height + 4px;
         width: parent.width - 32px;
         text: root.supporting;
@@ -872,9 +873,10 @@ export component CheckRow inherits Rectangle {
     accessible-role: checkbox;
     accessible-checked: root.checked;
     accessible-label: root.text;
-    row := HorizontalLayout {
+    row := Row {
         spacing: 4px;
-        padding-right: 8px;
+        padding-left: Locale.rtl ? 8px : 0px;
+        padding-right: Locale.rtl ? 0px : 8px;
         Rectangle {
             width: 40px;
             StateLayer {
@@ -1031,7 +1033,7 @@ export component Dropdown inherits Rectangle {
         border-width: 1px;
         border-color: touch.has-hover ? Theme.on-surface : Theme.outline;
         Text {
-            x: 16px;
+            x: Locale.at(16px, self.width, parent.width);
             width: parent.width - 56px;
             height: parent.height;
             text: root.options[root.current];
@@ -1041,12 +1043,12 @@ export component Dropdown inherits Rectangle {
             overflow: elide;
         }
         Icon {
-            x: parent.width - self.width - 12px;
+            x: Locale.at(parent.width - self.width - 12px, self.width, parent.width);
             source: Icons.arrow-drop-down;
             colorize: Theme.on-surface-variant;
         }
         Rectangle {
-            x: 12px;
+            x: Locale.at(12px, self.width, parent.width);
             y: -self.height / 2;
             width: label-text.preferred-width + 8px;
             height: label-text.preferred-height;
@@ -1082,7 +1084,7 @@ export component Dropdown inherits Rectangle {
                         pressed: option-touch.pressed;
                     }
                     Text {
-                        x: 12px;
+                        x: Locale.at(12px, self.width, parent.width);
                         text: option;
                         color: Theme.on-surface;
                         font-size: Type.label-large;
@@ -1117,7 +1119,7 @@ export component Spinner inherits Rectangle {
     }
 }
 
-export component Segmented inherits HorizontalLayout {
+export component Segmented inherits Row {
     in property <[string]> options;
     in property <int> selected;
     callback picked(int);
@@ -1131,10 +1133,10 @@ export component Segmented inherits HorizontalLayout {
         border-top-right-radius: i == root.options.length - 1 ? 20px : 0;
         border-bottom-right-radius: i == root.options.length - 1 ? 20px : 0;
         background: i == root.selected ? Theme.secondary-container : transparent;
-        HorizontalLayout {
+        Row {
             alignment: center;
             spacing: 6px;
-            if i == root.selected: Icon { size: 16px; y: (parent.height - self.height) / 2; source: Icons.check; colorize: Theme.on-secondary-container; }
+            if i == root.selected: Icon { size: 16px; cross-axis-self-alignment: center; source: Icons.check; colorize: Theme.on-secondary-container; }
             Text {
                 text: o;
                 color: i == root.selected ? Theme.on-secondary-container : Theme.on-surface;

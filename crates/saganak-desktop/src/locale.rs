@@ -24,6 +24,19 @@ impl tr::Translator for Interface {
     }
 }
 
+/// Whether to mirror the interface in a language written from left to right, to look at it before there is a
+/// translation: `SAGANAK_PSEUDO=rtl`.
+fn mirrored() -> bool {
+    std::env::var_os("SAGANAK_PSEUDO").is_some_and(|v| v == "rtl")
+}
+
+/// Gives a window the direction and the fonts of the language.
+pub fn dress(locale: &crate::Locale<'_>) {
+    let texts = saganak_i18n::texts();
+    locale.set_rtl(texts.rtl() || mirrored());
+    locale.set_font(texts.font().into());
+}
+
 /// Switches the interface and everything the core writes to the language of `tag`. The interface follows once a
 /// window exists.
 pub fn select(tag: &str) {

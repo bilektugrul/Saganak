@@ -67,6 +67,7 @@ impl Presenter {
 
     pub(super) fn show_language(&self) {
         let Some(w) = self.window() else { return };
+        crate::locale::dress(&w.global());
         let st = w.global::<LanguageState>();
         st.set_automatic(self.chosen_language().is_none());
         st.set_name(texts().name().into());
@@ -126,6 +127,7 @@ impl Presenter {
     fn use_language(&self, tag: &str) {
         crate::locale::select(tag);
         self.show_language();
+        self.paint_mini();
         self.requests_changed();
         self.devices_changed();
         self.refresh_extension_rows();

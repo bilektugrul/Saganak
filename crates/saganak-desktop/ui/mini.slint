@@ -1,3 +1,4 @@
+import { Locale, Row, Text } from "locale.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Icon, LinearProgress } from "components.slint";
@@ -13,6 +14,7 @@ export component MiniWindow inherits Window {
     callback turn-off();
     callback dragged(length, length);
     title: "Sağanak";
+    default-font-family: Locale.font;
     icon: @image-url("../assets/saganak.svg");
     always-on-top: true;
     no-frame: true;
@@ -39,9 +41,9 @@ export component MiniWindow inherits Window {
             }
             clicked => { if (!self.was-dragged) { root.open-main(); } }
         }
-        HorizontalLayout {
-            padding-left: 12px;
-            padding-right: 6px;
+        Row {
+            padding-left: Locale.rtl ? 6px : 12px;
+            padding-right: Locale.rtl ? 12px : 6px;
             padding-top: 10px;
             padding-bottom: 10px;
             spacing: 12px;
@@ -49,7 +51,7 @@ export component MiniWindow inherits Window {
                 source: @image-url("../assets/saganak.svg");
                 width: 40px;
                 height: 40px;
-                y: (parent.height - self.height) / 2;
+                cross-axis-self-alignment: center;
             }
             VerticalLayout {
                 horizontal-stretch: 1;
@@ -73,7 +75,7 @@ export component MiniWindow inherits Window {
             close-button := Rectangle {
                 width: 28px;
                 height: 28px;
-                y: 0;
+                cross-axis-self-alignment: start;
                 border-radius: 14px;
                 background: close-touch.has-hover ? Theme.on-surface.with-alpha(0.08) : transparent;
                 Icon { source: Icons.close; width: 16px; height: 16px; colorize: Theme.on-surface-variant; }

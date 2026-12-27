@@ -1,3 +1,4 @@
+import { Locale, Row, Text } from "locale.slint";
 import { ListView, LineEdit, ScrollView } from "std-widgets.slint";
 import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
@@ -169,7 +170,7 @@ global S {
 component Column inherits Text {
     color: Theme.on-surface-variant;
     font-size: Type.body-small;
-    horizontal-alignment: right;
+    horizontal-alignment: Locale.end;
     vertical-alignment: center;
     overflow: elide;
 }
@@ -195,13 +196,13 @@ component FilterItem inherits Rectangle {
     border-color: Theme.primary;
     background: drop.has-drag ? Theme.primary-container
         : root.selected ? Theme.secondary-container : touch.has-hover ? Theme.on-surface.with-alpha(0.06) : transparent;
-    HorizontalLayout {
-        padding-left: 16px;
-        padding-right: 12px;
+    Row {
+        padding-left: Locale.rtl ? 12px : 16px;
+        padding-right: Locale.rtl ? 16px : 12px;
         spacing: 12px;
         Icon {
             size: 18px;
-            y: (parent.height - self.height) / 2;
+            cross-axis-self-alignment: center;
             source: root.icon;
             colorize: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
         }
@@ -261,12 +262,12 @@ component FilterSidebar inherits Rectangle {
     VerticalLayout {
         width: 200px;
         padding-bottom: 8px;
-        padding-left: 12px;
-        padding-right: 4px;
+        padding-left: Locale.rtl ? 4px : 12px;
+        padding-right: Locale.rtl ? 12px : 4px;
         padding-top: 8px;
         spacing: 2px;
         alignment: start;
-        HorizontalLayout { padding-left: 16px; Text { text: @tr("Status"); color: Theme.on-surface-variant; font-size: Type.label-medium; height: 28px; vertical-alignment: center; } }
+        Row { padding-left: Locale.rtl ? 0px : 16px; padding-right: Locale.rtl ? 16px : 0px; Text { text: @tr("Status"); color: Theme.on-surface-variant; font-size: Type.label-medium; height: 28px; vertical-alignment: center; } }
         FilterItem { text: @tr("All"); icon: Icons.download-o; selected: root.status-filter == 0; clicked => { root.set-status(0); } }
         FilterItem { text: @tr("Active"); icon: Icons.play-arrow; selected: root.status-filter == 1; clicked => { root.set-status(1); } }
         FilterItem { text: @tr("Completed"); icon: Icons.check; selected: root.status-filter == 2; clicked => { root.set-status(2); } }
@@ -274,7 +275,7 @@ component FilterSidebar inherits Rectangle {
         FilterItem { text: @tr("Failed"); icon: Icons.refresh; selected: root.status-filter == 4; clicked => { root.set-status(4); } }
         if root.show-deleted: FilterItem { text: @tr("Deleted"); icon: Icons.delete-o; selected: root.status-filter == 5; clicked => { root.set-status(5); } }
         Rectangle { height: 12px; }
-        HorizontalLayout { padding-left: 16px; Text { text: @tr("Categories"); color: Theme.on-surface-variant; font-size: Type.label-medium; height: 28px; vertical-alignment: center; } }
+        Row { padding-left: Locale.rtl ? 0px : 16px; padding-right: Locale.rtl ? 16px : 0px; Text { text: @tr("Categories"); color: Theme.on-surface-variant; font-size: Type.label-medium; height: 28px; vertical-alignment: center; } }
         FilterItem { text: Labels.category(-1); icon: Icons.select-all; selected: root.category-filter == -1; clicked => { root.set-category(-1); } }
         for c in root.categories-present: FilterItem {
             text: Labels.category(c);
@@ -283,7 +284,7 @@ component FilterSidebar inherits Rectangle {
             clicked => { root.set-category(root.category-filter == c ? -1 : c); }
         }
         if root.queue-names.length > 0: Rectangle { height: 12px; }
-        if root.queue-names.length > 0: HorizontalLayout { padding-left: 16px; Text { text: @tr("Queues"); color: Theme.on-surface-variant; font-size: Type.label-medium; height: 28px; vertical-alignment: center; } }
+        if root.queue-names.length > 0: Row { padding-left: Locale.rtl ? 0px : 16px; padding-right: Locale.rtl ? 16px : 0px; Text { text: @tr("Queues"); color: Theme.on-surface-variant; font-size: Type.label-medium; height: 28px; vertical-alignment: center; } }
         if root.queue-names.length > 0: FilterItem {
             text: @tr("Main queue");
             icon: Icons.list;
@@ -301,7 +302,7 @@ component FilterSidebar inherits Rectangle {
             dropped => { root.drop-on-queue(i + 1); }
         }
         if root.torrent-filters.length > 0: Rectangle { height: 12px; }
-        if root.torrent-filters.length > 0: HorizontalLayout { padding-left: 16px; Text { text: @tr("Torrents"); color: Theme.on-surface-variant; font-size: Type.label-medium; height: 28px; vertical-alignment: center; } }
+        if root.torrent-filters.length > 0: Row { padding-left: Locale.rtl ? 0px : 16px; padding-right: Locale.rtl ? 16px : 0px; Text { text: @tr("Torrents"); color: Theme.on-surface-variant; font-size: Type.label-medium; height: 28px; vertical-alignment: center; } }
         for f in root.torrent-filters: FilterItem {
             text: f.text;
             icon: Icons.magnet-o;
@@ -310,7 +311,7 @@ component FilterSidebar inherits Rectangle {
             clicked => { root.set-torrent-filter(f.key); }
         }
         if root.tracker-filters.length > 0: Rectangle { height: 12px; }
-        if root.tracker-filters.length > 0: HorizontalLayout { padding-left: 16px; Text { text: @tr("Trackers"); color: Theme.on-surface-variant; font-size: Type.label-medium; height: 28px; vertical-alignment: center; } }
+        if root.tracker-filters.length > 0: Row { padding-left: Locale.rtl ? 0px : 16px; padding-right: Locale.rtl ? 16px : 0px; Text { text: @tr("Trackers"); color: Theme.on-surface-variant; font-size: Type.label-medium; height: 28px; vertical-alignment: center; } }
         for f in root.tracker-filters: FilterItem {
             text: f.text;
             icon: Icons.link-o;
@@ -330,7 +331,7 @@ component HeaderCell inherits Rectangle {
     in property <bool> sortable: true;
     in property <TextHorizontalAlignment> align: right;
     callback clicked();
-    HorizontalLayout {
+    Row {
         alignment: root.align == TextHorizontalAlignment.left ? start : end;
         spacing: 2px;
         Text {
@@ -343,7 +344,7 @@ component HeaderCell inherits Rectangle {
         }
         if root.sorted: Icon {
             size: 14px;
-            y: (parent.height - self.height) / 2;
+            cross-axis-self-alignment: center;
             source: root.up ? Icons.expand-less : Icons.expand-more;
             colorize: Theme.on-surface;
         }
@@ -483,12 +484,12 @@ component DownloadCard inherits Rectangle {
         padding-top: root.compact ? 8px : 14px;
         padding-bottom: root.compact ? 8px : 14px;
         spacing: 0;
-        HorizontalLayout {
+        Row {
             spacing: 12px;
             Rectangle {
                 width: root.compact ? 34px : 42px;
                 height: self.width;
-                y: (parent.height - self.height) / 2;
+                cross-axis-self-alignment: center;
                 border-radius: self.width / 2;
                 background: root.item.selected ? Theme.primary : Theme.primary-container;
                 TouchArea {
@@ -528,15 +529,15 @@ component DownloadCard inherits Rectangle {
             if root.show-eta: Column { width: 70px; text: root.item.status == S.downloading ? root.item.eta : ""; }
             if root.compact && Theme.col-added && root.width > 680px: Column { width: 90px; text: root.item.added; }
             if root.compact && Theme.col-site && root.width > 820px: Column { width: 130px; text: root.item.site; }
-            if root.compact && Theme.extra-columns.length > 0: HorizontalLayout {
+            if root.compact && Theme.extra-columns.length > 0: Row {
                 for c[i] in Theme.extra-columns: Rectangle {
                     width: root.width > c.from ? c.width + 12px : 0;
-                    if root.width > c.from: Column { x: 0; width: c.width; height: 100%; text: root.item.extras[i]; }
+                    if root.width > c.from: Column { x: Locale.at(0px, self.width, parent.width); width: c.width; height: 100%; text: root.item.extras[i]; }
                 }
             }
             IconButton {
                 tab-stop: false;
-                y: (parent.height - self.height) / 2;
+                cross-axis-self-alignment: center;
                 tint: Theme.on-surface-variant;
                 icon: root.gone ? Icons.restore-from-trash-o : root.item.file-missing ? Icons.search : root.finished ? Icons.folder-open-o : root.item.recording ? Icons.stop : root.can-pause ? Icons.pause : root.item.status == S.failed ? Icons.refresh : Icons.play-arrow;
                 tooltip: root.gone ? @tr("Restore") : root.item.file-missing ? @tr("Find the file") : root.finished ? @tr("Show in folder") : root.item.recording ? @tr("Stop recording") : root.can-pause ? @tr("Pause") : @tr("Resume");
@@ -552,7 +553,7 @@ component DownloadCard inherits Rectangle {
             indeterminate: root.item.indeterminate;
         }
         if root.badges: Rectangle { height: 8px; }
-        if root.badges: HorizontalLayout {
+        if root.badges: Row {
             spacing: 6px;
             alignment: start;
             if root.item.single && !root.finished: Pill {
@@ -606,8 +607,8 @@ component ChipRow inherits Rectangle {
             accept
         }
     }
-    row := HorizontalLayout {
-        x: -min(root.offset, root.overflow);
+    row := Row {
+        x: Locale.at(-min(root.offset, root.overflow), self.width, parent.width);
         width: max(root.width, self.preferred-width);
         padding-left: 12px;
         padding-right: 12px;
@@ -616,19 +617,19 @@ component ChipRow inherits Rectangle {
         @children
     }
     if root.offset < root.overflow: Rectangle {
-        x: root.width - self.width;
+        x: Locale.at(root.width - self.width, self.width, parent.width);
         width: 32px;
-        background: @linear-gradient(90deg, Theme.background.transparentize(1) 0%, Theme.background 100%);
+        background: @linear-gradient(Locale.rtl ? 270deg : 90deg, Theme.background.transparentize(1) 0%, Theme.background 100%);
     }
     if root.offset > 0: Rectangle {
-        x: 0;
+        x: Locale.at(0px, self.width, parent.width);
         width: 32px;
-        background: @linear-gradient(90deg, Theme.background 0%, Theme.background.transparentize(1) 100%);
+        background: @linear-gradient(Locale.rtl ? 270deg : 90deg, Theme.background 0%, Theme.background.transparentize(1) 100%);
     }
 }
 
 /// An offer shaped like a download card, shown above the first one.
-component OfferCard inherits HorizontalLayout {
+component OfferCard inherits Row {
     in property <image> icon;
     in property <color> fill;
     in property <color> ink;
@@ -648,7 +649,7 @@ component OfferCard inherits HorizontalLayout {
         height: row.preferred-height;
         border-radius: Theme.radius-large;
         background: root.fill;
-        row := HorizontalLayout {
+        row := Row {
             padding-left: 14px;
             padding-right: 14px;
             padding-top: Theme.compact ? 8px : 14px;
@@ -657,7 +658,7 @@ component OfferCard inherits HorizontalLayout {
             Rectangle {
                 width: Theme.compact ? 34px : 42px;
                 height: self.width;
-                y: (parent.height - self.height) / 2;
+                cross-axis-self-alignment: center;
                 border-radius: self.width / 2;
                 background: root.ink.with-alpha(0.12);
                 Icon {
@@ -685,8 +686,8 @@ component OfferCard inherits HorizontalLayout {
                     overflow: elide;
                 }
             }
-            if !root.busy: Button { y: (parent.height - self.height) / 2; text: root.dismiss-text; clicked => { root.dismiss(); } }
-            if !root.busy: Button { y: (parent.height - self.height) / 2; text: root.accept-text; clicked => { root.accept(); } }
+            if !root.busy: Button { cross-axis-self-alignment: center; text: root.dismiss-text; clicked => { root.dismiss(); } }
+            if !root.busy: Button { cross-axis-self-alignment: center; text: root.accept-text; clicked => { root.accept(); } }
         }
     }
 }
@@ -812,10 +813,10 @@ export component DownloadsPane inherits Rectangle {
     }
     VerticalLayout {
         // The title or how many are chosen, the search, sorting and more.
-        HorizontalLayout {
+        Row {
             height: 64px;
-            padding-left: 16px;
-            padding-right: 4px;
+            padding-left: Locale.rtl ? 4px : 16px;
+            padding-right: Locale.rtl ? 16px : 4px;
             spacing: 8px;
             Text {
                 min-width: 96px;
@@ -845,27 +846,28 @@ export component DownloadsPane inherits Rectangle {
                 }
             }
             sort-button := IconButton {
-                y: (parent.height - self.height) / 2;
+                cross-axis-self-alignment: center;
                 icon: Icons.sort;
                 tooltip: @tr("Sort");
                 clicked => { sort-menu.show(); }
             }
             IconButton {
-                y: (parent.height - self.height) / 2;
+                cross-axis-self-alignment: center;
                 icon: Icons.more-vert;
                 tooltip: @tr("More");
                 clicked => { more-menu.show(); }
             }
         }
         // Actions for the chosen downloads; always in place so nothing shifts when the choice changes.
-        HorizontalLayout {
+        Row {
             height: 48px;
-            padding-left: 12px;
-            padding-right: 4px;
+            padding-left: Locale.rtl ? 4px : 12px;
+            padding-right: Locale.rtl ? 12px : 4px;
             spacing: 0;
             if root.status-filter != 5: VerticalLayout {
                 alignment: center;
-                padding-right: 8px;
+                padding-left: Locale.rtl ? 8px : 0px;
+                padding-right: Locale.rtl ? 0px : 8px;
                 Button {
                     text: @tr("Add");
                     icon: Icons.add;
@@ -874,18 +876,18 @@ export component DownloadsPane inherits Rectangle {
                     clicked => { root.add(); }
                 }
             }
-            if root.status-filter != 5: IconButton { y: (parent.height - self.height) / 2; icon: Icons.magnet-o; tooltip: @tr("Open torrent file… (Ctrl+O)"); clicked => { root.open-torrent(); } }
-            if root.status-filter != 5: IconButton { y: (parent.height - self.height) / 2; icon: Icons.play-arrow; tooltip: @tr("Resume"); enabled: root.selected-count > 0; clicked => { root.selection-action("resume"); } }
-            if root.status-filter != 5: IconButton { y: (parent.height - self.height) / 2; icon: Icons.pause; tooltip: @tr("Pause"); enabled: root.selected-count > 0; clicked => { root.selection-action("pause"); } }
-            if root.status-filter != 5: IconButton { y: (parent.height - self.height) / 2; icon: Icons.refresh; tooltip: @tr("Restart"); enabled: root.selected-count > 0; clicked => { root.selection-action("restart"); } }
-            if root.status-filter != 5: IconButton { y: (parent.height - self.height) / 2; icon: Icons.delete; tooltip: @tr("Delete"); enabled: root.selected-count > 0; clicked => { root.selection-action("delete"); } }
-            if root.status-filter == 5: IconButton { y: (parent.height - self.height) / 2; icon: Icons.restore-from-trash-o; tooltip: @tr("Restore"); enabled: root.selected-count > 0; clicked => { root.selection-action("restore"); } }
-            if root.status-filter == 5: IconButton { y: (parent.height - self.height) / 2; icon: Icons.delete-forever-o; tooltip: @tr("Delete for good"); enabled: root.selected-count > 0; clicked => { root.selection-action("purge"); } }
+            if root.status-filter != 5: IconButton { cross-axis-self-alignment: center; icon: Icons.magnet-o; tooltip: @tr("Open torrent file… (Ctrl+O)"); clicked => { root.open-torrent(); } }
+            if root.status-filter != 5: IconButton { cross-axis-self-alignment: center; icon: Icons.play-arrow; tooltip: @tr("Resume"); enabled: root.selected-count > 0; clicked => { root.selection-action("resume"); } }
+            if root.status-filter != 5: IconButton { cross-axis-self-alignment: center; icon: Icons.pause; tooltip: @tr("Pause"); enabled: root.selected-count > 0; clicked => { root.selection-action("pause"); } }
+            if root.status-filter != 5: IconButton { cross-axis-self-alignment: center; icon: Icons.refresh; tooltip: @tr("Restart"); enabled: root.selected-count > 0; clicked => { root.selection-action("restart"); } }
+            if root.status-filter != 5: IconButton { cross-axis-self-alignment: center; icon: Icons.delete; tooltip: @tr("Delete"); enabled: root.selected-count > 0; clicked => { root.selection-action("delete"); } }
+            if root.status-filter == 5: IconButton { cross-axis-self-alignment: center; icon: Icons.restore-from-trash-o; tooltip: @tr("Restore"); enabled: root.selected-count > 0; clicked => { root.selection-action("restore"); } }
+            if root.status-filter == 5: IconButton { cross-axis-self-alignment: center; icon: Icons.delete-forever-o; tooltip: @tr("Delete for good"); enabled: root.selected-count > 0; clicked => { root.selection-action("purge"); } }
             Rectangle { horizontal-stretch: 1; }
-            IconButton { y: (parent.height - self.height) / 2; icon: Icons.select-all; tooltip: @tr("Select all"); enabled: root.rows.length > 0; clicked => { root.select-all(); } }
-            if root.selected-count > 0: IconButton { y: (parent.height - self.height) / 2; icon: Icons.close; tooltip: @tr("Clear selection"); clicked => { root.clear-selection(); } }
+            IconButton { cross-axis-self-alignment: center; icon: Icons.select-all; tooltip: @tr("Select all"); enabled: root.rows.length > 0; clicked => { root.select-all(); } }
+            if root.selected-count > 0: IconButton { cross-axis-self-alignment: center; icon: Icons.close; tooltip: @tr("Clear selection"); clicked => { root.clear-selection(); } }
         }
-        HorizontalLayout {
+        Row {
             vertical-stretch: 1;
             if root.wide: FilterSidebar {
                 status-filter: root.status-filter;
@@ -937,10 +939,10 @@ export component DownloadsPane inherits Rectangle {
                         clicked => { root.set-status(5); }
                     }
                 }
-                if root.status-filter == 5 && root.deleted-count > 0: HorizontalLayout {
+                if root.status-filter == 5 && root.deleted-count > 0: Row {
                     height: 48px;
-                    padding-left: 20px;
-                    padding-right: 12px;
+                    padding-left: Locale.rtl ? 12px : 20px;
+                    padding-right: Locale.rtl ? 20px : 12px;
                     spacing: 8px;
                     Text {
                         horizontal-stretch: 1;
@@ -951,7 +953,7 @@ export component DownloadsPane inherits Rectangle {
                         overflow: elide;
                     }
                     Button {
-                        y: (parent.height - self.height) / 2;
+                        cross-axis-self-alignment: center;
                         kind: ButtonKind.text;
                         text: @tr("Empty");
                         clicked => { root.empty-deleted(); }
@@ -959,9 +961,9 @@ export component DownloadsPane inherits Rectangle {
                 }
                 if Theme.compact && root.rows.length > 0: Rectangle {
                     height: 28px;
-                    HorizontalLayout {
-                        padding-left: 12px + 14px + 34px + 12px;
-                        padding-right: 12px + 14px + Metrics.icon-button + 12px;
+                    Row {
+                        padding-left: Locale.rtl ? 12px + 14px + Metrics.icon-button + 12px : 12px + 14px + 34px + 12px;
+                        padding-right: Locale.rtl ? 12px + 14px + 34px + 12px : 12px + 14px + Metrics.icon-button + 12px;
                         spacing: 12px;
                         HeaderCell {
                             horizontal-stretch: 1;
@@ -988,10 +990,10 @@ export component DownloadsPane inherits Rectangle {
                             clicked => { root.sort-header(2); }
                         }
                         if Theme.col-site && root.list-w - 24px > 820px: HeaderCell { width: 130px; text: @tr("Site"); sortable: false; }
-                        if Theme.extra-columns.length > 0: HorizontalLayout {
+                        if Theme.extra-columns.length > 0: Row {
                             for c in Theme.extra-columns: Rectangle {
                                 width: root.list-w - 24px > c.from ? c.width + 12px : 0;
-                                if root.list-w - 24px > c.from: HeaderCell { x: 0; width: c.width; text: c.title; sortable: false; }
+                                if root.list-w - 24px > c.from: HeaderCell { x: Locale.at(0px, self.width, parent.width); width: c.width; text: c.title; sortable: false; }
                             }
                         }
                     }
@@ -1146,7 +1148,7 @@ export component DownloadsPane inherits Rectangle {
                         for row[i] in root.rows: Rectangle {
                                 height: card.preferred-height + (Theme.compact ? 6px : 10px) + (i == 0 ? 8px : 0);
                             DragArea {
-                                x: 12px;
+                                x: Locale.at(12px, self.width, parent.width);
                                 y: i == 0 ? 8px : 0;
                                 width: parent.width - 24px;
                                 height: card.preferred-height;
@@ -1203,7 +1205,7 @@ export component DownloadsPane inherits Rectangle {
                 background: Theme.outline-variant.with-alpha(0.5);
             }
             Text {
-                x: 16px;
+                x: Locale.at(16px, self.width, parent.width);
                 width: parent.width - 48px - engine.preferred-width;
                 text: root.status-line;
                 color: Theme.on-surface-variant;
@@ -1212,7 +1214,7 @@ export component DownloadsPane inherits Rectangle {
                 overflow: elide;
             }
             engine := Text {
-                x: parent.width - self.width - 16px;
+                x: Locale.at(parent.width - self.width - 16px, self.width, parent.width);
                 width: min(self.preferred-width, parent.width * 0.6);
                 text: root.engine-line;
                 color: root.engine-warns ? Theme.error : Theme.on-surface-variant;
@@ -1382,7 +1384,7 @@ export component DownloadsPane inherits Rectangle {
         }
     }
     sort-menu := ContextMenu {
-        x: parent.width - self.width - 48px;
+        x: Locale.at(parent.width - self.width - 48px, self.width, parent.width);
         y: 56px;
         width: 200px;
         entries: [
@@ -1395,7 +1397,7 @@ export component DownloadsPane inherits Rectangle {
         pick(id) => { root.set-sort(id.to-float()); }
     }
     more-menu := ContextMenu {
-        x: parent.width - self.width - 8px;
+        x: Locale.at(parent.width - self.width - 8px, self.width, parent.width);
         y: 56px;
         width: 300px;
         entries: [

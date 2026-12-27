@@ -1,0 +1,25 @@
+/// What follows from the app's language; set from Rust.
+export global Locale {
+    /// The language is written from right to left, and the interface is mirrored.
+    in property <bool> rtl;
+    /// The fonts for the language's script; empty for the system's own.
+    in property <string> font;
+    out property <TextHorizontalAlignment> start: root.rtl ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
+    out property <TextHorizontalAlignment> end: root.rtl ? TextHorizontalAlignment.left : TextHorizontalAlignment.right;
+    /// Where something `width` wide goes that is at `x` in a left-to-right interface.
+    public pure function at(x: length, width: length, whole: length) -> length {
+        root.rtl ? whole - x - width : x
+    }
+}
+
+/// A HorizontalLayout that starts at the right in right-to-left languages.
+export component Row inherits FlexboxLayout {
+    flex-direction: Locale.rtl ? FlexboxLayoutDirection.row-reverse : FlexboxLayoutDirection.row;
+    flex-wrap: no-wrap;
+    alignment: stretch;
+}
+
+/// Slint's Text aligns `start` to the left in every language.
+export component Text inherits Text {
+    horizontal-alignment: Locale.start;
+}

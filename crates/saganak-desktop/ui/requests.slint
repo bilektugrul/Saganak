@@ -1,3 +1,4 @@
+import { Locale, Row, Text } from "locale.slint";
 import { ScrollView } from "std-widgets.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
@@ -95,7 +96,7 @@ component RequestCard inherits Rectangle {
     VerticalLayout {
         padding: Theme.compact ? 10px : 14px;
         spacing: Theme.compact ? 6px : 10px;
-        HorizontalLayout {
+        Row {
             spacing: 12px;
             VerticalLayout {
                 alignment: start;
@@ -143,7 +144,8 @@ component RequestCard inherits Rectangle {
                 }
             }
             links := VerticalLayout {
-                padding-left: Theme.compact ? 46px : 54px;
+                padding-left: Locale.rtl ? 0px : (Theme.compact ? 46px : 54px);
+                padding-right: Locale.rtl ? (Theme.compact ? 46px : 54px) : 0px;
                 spacing: 2px;
                 for link in root.item.links: Text {
                     text: link;
@@ -158,8 +160,9 @@ component RequestCard inherits Rectangle {
                 }
             }
         }
-        if root.item.cookies || root.item.listed || root.item.local: HorizontalLayout {
-            padding-left: Theme.compact ? 46px : 54px;
+        if root.item.cookies || root.item.listed || root.item.local: Row {
+            padding-left: Locale.rtl ? 0px : (Theme.compact ? 46px : 54px);
+            padding-right: Locale.rtl ? (Theme.compact ? 46px : 54px) : 0px;
             spacing: 6px;
             alignment: start;
             if root.item.local: Pill {
@@ -181,7 +184,7 @@ component RequestCard inherits Rectangle {
                 content: Theme.on-tertiary-container;
             }
         }
-        HorizontalLayout {
+        Row {
             alignment: end;
             spacing: 8px;
             Button {
@@ -201,7 +204,7 @@ component RequestCard inherits Rectangle {
                 clicked => { RequestsState.accept(root.item.id); }
             }
             if !root.item.choose: IconButton {
-                y: (parent.height - self.height) / 2;
+                cross-axis-self-alignment: center;
                 icon: Icons.arrow-drop-down;
                 tooltip: @tr("More ways to accept");
                 tab-stop: root.focused;
@@ -221,7 +224,7 @@ component AnsweredItem inherits Rectangle {
         return @tr("Expired");
     }
     height: Theme.compact ? 40px : 48px;
-    HorizontalLayout {
+    Row {
         padding-left: 14px;
         padding-right: 14px;
         spacing: 12px;
@@ -243,7 +246,7 @@ component AnsweredItem inherits Rectangle {
             }
         }
         if root.item.undo: Button {
-            y: (parent.height - self.height) / 2;
+            cross-axis-self-alignment: center;
             text: @tr("Undo");
             clicked => { RequestsState.restore(root.item.id); }
         }
@@ -265,7 +268,7 @@ component SentItem inherits Rectangle {
         return @tr("Not sent: the device didn't take it");
     }
     height: Theme.compact ? 40px : 48px;
-    HorizontalLayout {
+    Row {
         padding-left: 14px;
         padding-right: 14px;
         spacing: 12px;
@@ -287,12 +290,12 @@ component SentItem inherits Rectangle {
             }
         }
         if root.item.state == 1: Button {
-            y: (parent.height - self.height) / 2;
+            cross-axis-self-alignment: center;
             text: @tr("Try now");
             clicked => { RequestsState.retry-sent(root.item.id); }
         }
         if root.item.state == 1: Button {
-            y: (parent.height - self.height) / 2;
+            cross-axis-self-alignment: center;
             text: @tr("Cancel");
             clicked => { RequestsState.cancel-sent(root.item.id); }
         }
@@ -342,10 +345,10 @@ export component RequestsPane inherits Rectangle {
         accept-menu.show();
     }
     VerticalLayout {
-        HorizontalLayout {
+        Row {
             height: 64px;
-            padding-left: 24px;
-            padding-right: 12px;
+            padding-left: Locale.rtl ? 12px : 24px;
+            padding-right: Locale.rtl ? 24px : 12px;
             spacing: 4px;
             Text {
                 horizontal-stretch: 1;
@@ -356,18 +359,18 @@ export component RequestsPane inherits Rectangle {
                 overflow: elide;
             }
             if RequestsState.count > 0: Button {
-                y: (parent.height - self.height) / 2;
+                cross-axis-self-alignment: center;
                 text: @tr("Reject all");
                 clicked => { RequestsState.confirm-reject-all = true; }
             }
             if RequestsState.count > 0: Button {
-                y: (parent.height - self.height) / 2;
+                cross-axis-self-alignment: center;
                 kind: ButtonKind.tonal;
                 text: @tr("Accept all");
                 clicked => { RequestsState.accept-all(""); }
             }
             if RequestsState.count > 0: IconButton {
-                y: (parent.height - self.height) / 2;
+                cross-axis-self-alignment: center;
                 icon: Icons.arrow-drop-down;
                 tooltip: @tr("More ways to accept all");
                 clicked => {

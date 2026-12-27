@@ -1,3 +1,4 @@
+import { Locale, Row, Text } from "locale.slint";
 import { ScrollView } from "std-widgets.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
@@ -133,11 +134,11 @@ component Empty inherits Text {
 component Rank inherits VerticalLayout {
     in property <RankRow> item;
     spacing: 4px;
-    HorizontalLayout {
+    Row {
         spacing: 8px;
         if root.item.category >= 0: Icon {
             size: 18px;
-            y: (parent.height - self.height) / 2;
+            cross-axis-self-alignment: center;
             source: Labels.category-icon(root.item.category);
             colorize: Theme.on-surface-variant;
         }
@@ -154,7 +155,7 @@ component Rank inherits VerticalLayout {
         height: 6px;
         border-radius: 3px;
         background: Theme.surface-container-highest;
-        Rectangle { x: 0; width: parent.width * root.item.fraction; border-radius: 3px; background: Theme.primary; }
+        Rectangle { x: Locale.at(0px, self.width, parent.width); width: parent.width * root.item.fraction; border-radius: 3px; background: Theme.primary; }
     }
     Text {
         text: @tr("{n} file" | "{n} files" % root.item.files);
@@ -163,7 +164,7 @@ component Rank inherits VerticalLayout {
     }
 }
 
-component RecordView inherits HorizontalLayout {
+component RecordView inherits Row {
     in property <string> label;
     in property <bool> present;
     in property <string> name;
@@ -175,7 +176,7 @@ component RecordView inherits HorizontalLayout {
         horizontal-stretch: 1;
         Text { text: root.label; color: Theme.on-surface-variant; font-size: Type.label-medium; }
         if !root.present: Text { text: "—"; color: Theme.on-surface; font-size: Type.body-medium; }
-        if root.present: HorizontalLayout {
+        if root.present: Row {
             spacing: 8px;
             Text { horizontal-stretch: 1; text: root.name; color: Theme.on-surface; font-size: Type.body-medium; overflow: elide; }
             Text { text: root.value; color: Theme.on-surface; font-size: Type.label-large; font-weight: Type.medium; }
@@ -188,7 +189,7 @@ component RecordView inherits HorizontalLayout {
     }
 }
 
-component ValueRow inherits HorizontalLayout {
+component ValueRow inherits Row {
     in property <string> label;
     in property <string> value;
     Text { horizontal-stretch: 1; text: root.label; color: Theme.on-surface; font-size: Type.body-medium; }
@@ -198,7 +199,7 @@ component ValueRow inherits HorizontalLayout {
 component Chart inherits VerticalLayout {
     spacing: 6px;
     property <[ChartBar]> bars: StatsState.show-uploads ? StatsState.upload-bars : StatsState.bars;
-    if StatsState.uploaded != "": HorizontalLayout {
+    if StatsState.uploaded != "": Row {
         alignment: start;
         spacing: 8px;
         padding-bottom: 4px;
@@ -270,7 +271,7 @@ export component MonthGrid inherits VerticalLayout {
     callback moved(/* days */ int);
     public function focus-days() { keys.focus(); }
     spacing: 8px;
-    HorizontalLayout {
+    Row {
         IconButton { icon: Icons.chevron-left; tooltip: @tr("Previous month"); clicked => { root.shift(-1); } }
         Text {
             horizontal-stretch: 1;
@@ -282,7 +283,7 @@ export component MonthGrid inherits VerticalLayout {
         }
         IconButton { icon: Icons.chevron-right; tooltip: @tr("Next month"); clicked => { root.shift(1); } }
     }
-    HorizontalLayout {
+    Row {
         for w in root.weekdays: Text {
             horizontal-stretch: 1;
             text: w;
@@ -310,12 +311,12 @@ export component MonthGrid inherits VerticalLayout {
             }
         }
         for c[i] in root.cells: Rectangle {
-            x: Math.mod(i, 7) * grid.cell;
+            x: Locale.at(Math.mod(i, 7) * grid.cell, self.width, parent.width);
             y: Math.floor(i / 7) * 44px + 2px;
             width: grid.cell;
             height: 40px;
-            if c.band-left: Rectangle { x: 0; width: 50%; background: Theme.primary.with-alpha(0.14); }
-            if c.band-right: Rectangle { x: parent.width / 2; width: 50%; background: Theme.primary.with-alpha(0.14); }
+            if c.band-left: Rectangle { x: Locale.at(0px, self.width, parent.width); width: 50%; background: Theme.primary.with-alpha(0.14); }
+            if c.band-right: Rectangle { x: Locale.at(parent.width / 2, self.width, parent.width); width: 50%; background: Theme.primary.with-alpha(0.14); }
             Rectangle {
                 width: 40px;
                 height: 40px;
@@ -384,7 +385,7 @@ export component CalendarDialog inherits DialogFrame {
                 picked(i) => { StatsState.day-picked(i); }
                 moved(by) => { StatsState.move-cursor(by); }
             }
-            HorizontalLayout {
+            Row {
                 alignment: end;
                 spacing: 8px;
                 Button { text: @tr("Cancel"); clicked => { StatsState.picking = false; } }
@@ -420,9 +421,10 @@ export component StatsPane inherits Rectangle {
         return @tr("downloaded (all)");
     }
     VerticalLayout {
-        HorizontalLayout {
+        Row {
             height: 64px;
-            padding-left: 24px;
+            padding-left: Locale.rtl ? 0px : 24px;
+            padding-right: Locale.rtl ? 24px : 0px;
             Text { text: @tr("Statistics"); color: Theme.on-surface; font-size: Type.title-large; vertical-alignment: center; }
         }
         stats-scroll := ScrollView {
@@ -436,7 +438,7 @@ export component StatsPane inherits Rectangle {
                 padding-top: 4px;
                 padding-bottom: 24px;
                 spacing: 14px;
-                HorizontalLayout {
+                Row {
                     spacing: 8px;
                     alignment: start;
                     height: 32px;
@@ -472,22 +474,22 @@ export component StatsPane inherits Rectangle {
                             font-size: Type.body-medium;
                         }
                     }
-                    HorizontalLayout {
+                    Row {
                         spacing: 10px;
                         Tile { label: @tr("Completed"); value: StatsState.completed; }
                         Tile { label: @tr("Failed"); value: StatsState.failed; }
                     }
-                    HorizontalLayout {
+                    Row {
                         spacing: 10px;
                         Tile { label: @tr("Average speed"); value: StatsState.average; }
                         Tile { label: @tr("Peak speed"); value: StatsState.peak; }
                     }
-                    HorizontalLayout {
+                    Row {
                         spacing: 10px;
                         Tile { label: @tr("Download time"); value: StatsState.active; }
                         Tile { label: @tr("Busiest day"); value: StatsState.busiest; }
                     }
-                    if StatsState.uploaded != "": HorizontalLayout {
+                    if StatsState.uploaded != "": Row {
                         spacing: 10px;
                         Tile { label: @tr("Uploaded"); value: StatsState.uploaded; }
                         Tile { label: @tr("Share ratio"); value: StatsState.ratio; }
@@ -530,7 +532,7 @@ export component StatsPane inherits Rectangle {
                         ValueRow { label: @tr("Total files"); value: StatsState.all-files; }
                         ValueRow { label: @tr("First record"); value: StatsState.since; }
                     }
-                    HorizontalLayout {
+                    Row {
                         alignment: start;
                         Rectangle {
                             width: reset.preferred-width + 24px;
@@ -569,7 +571,7 @@ export component StatsDialogs inherits Rectangle {
                     wrap: word-wrap;
                     color: Theme.on-surface;
                 }
-                HorizontalLayout {
+                Row {
                     alignment: end;
                     spacing: 8px;
                     Button { text: @tr("Cancel"); clicked => { StatsState.confirm-remove = false; } }
@@ -595,7 +597,7 @@ export component StatsDialogs inherits Rectangle {
                     wrap: word-wrap;
                     color: Theme.on-surface;
                 }
-                HorizontalLayout {
+                Row {
                     alignment: end;
                     spacing: 8px;
                     Button { text: @tr("Cancel"); clicked => { StatsState.confirm-clear = false; } }

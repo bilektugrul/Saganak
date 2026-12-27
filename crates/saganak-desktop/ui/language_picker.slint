@@ -1,3 +1,4 @@
+import { Row, Text } from "locale.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Icon, KeyFocus, Button, CheckRow, SearchField, StateLayer, DialogFrame } from "components.slint";
@@ -76,7 +77,7 @@ export component LanguageDialog inherits DialogFrame {
                     StateLayer { border-radius: 8px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
                     KeyFocus { radius: 8px; pressed => { LanguageState.pick(row.code); } }
                     touch := TouchArea { mouse-cursor: pointer; clicked => { LanguageState.pick(row.code); } }
-                    HorizontalLayout {
+                    Row {
                         padding-left: 8px;
                         padding-right: 8px;
                         spacing: 12px;
@@ -98,7 +99,7 @@ export component LanguageDialog inherits DialogFrame {
                                 overflow: elide;
                             }
                         }
-                        if row.selected: Icon { y: (parent.height - self.height) / 2; source: Icons.check; colorize: Theme.primary; }
+                        if row.selected: Icon { cross-axis-self-alignment: center; source: Icons.check; colorize: Theme.primary; }
                     }
                 }
             }
@@ -113,7 +114,7 @@ export component LanguageDialog inherits DialogFrame {
                 checked: LanguageState.marking;
                 toggled(v) => { LanguageState.mark(v); }
             }
-            HorizontalLayout {
+            Row {
                 spacing: 8px;
                 if LanguageState.own: Button { text: @tr("Reload translations"); clicked => { LanguageState.reload(); } }
                 Button { text: @tr("Help translate"); clicked => { LanguageState.help(); } }

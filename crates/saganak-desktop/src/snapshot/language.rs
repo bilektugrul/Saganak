@@ -38,3 +38,91 @@ fn an_open_window_follows_the_language() {
     }
     assert_eq!(differing, 0, "a text kept its old language");
 }
+
+fn language_row(code: &str, name: &str, english: &str, share: i32, machine: bool) -> crate::LanguageRow {
+    crate::LanguageRow {
+        code: code.into(),
+        name: name.into(),
+        english: english.into(),
+        share,
+        complete: share >= 95 && !machine,
+        machine,
+        selected: code == "tr",
+    }
+}
+
+#[test]
+fn renders_the_language_list() {
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Headless(Rc::clone(&window)))).unwrap();
+    let app = AppWindow::new().unwrap();
+    app.show().unwrap();
+    app.set_section(3);
+    apply_settings(&app, &Settings::default());
+    language("tr");
+    let st = app.global::<crate::LanguageState>();
+    st.set_name("Türkçe".into());
+    save(&window, "settings-language.png", 1180, 760);
+    let rows = [
+        language_row("", "Türkçe", "Turkish", 100, false),
+        language_row("xa", "Made up", "Made up", 40, false),
+        language_row("xb", "Made up too", "Second", 100, true),
+        language_row("en", "English", "English", 100, false),
+        language_row("tr", "Türkçe", "Turkish", 100, false),
+    ];
+    st.set_rows(ModelRc::new(VecModel::from(rows.to_vec())));
+    st.set_open(true);
+    save(&window, "language-dialog.png", 1180, 760);
+    st.set_own(true);
+    st.set_marking(true);
+    save(&window, "language-dialog-translator.png", 720, 600);
+    st.set_rows(ModelRc::default());
+    save(&window, "language-dialog-none.png", 1180, 760);
+}
+
+/// The screens from right to left with long texts, to look at; the first is also checked.
+#[test]
+fn renders_mirrored_screens() {
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Headless(Rc::clone(&window)))).unwrap();
+    MIRRORED.set(true);
+    let app = AppWindow::new().unwrap();
+    app.show().unwrap();
+    language("en");
+    apply_settings(&app, &Settings::default());
+    app.set_section(3);
+    let left_to_right = save(&window, "settings-ltr.png", 1180, 760);
+    saganak_i18n::own::show_missing(saganak_i18n::own::Missing::Pseudo);
+    language("en");
+    app.global::<crate::Locale>().set_rtl(true);
+    let mirrored = save(&window, "settings.png", 1180, 760);
+    assert_ne!(left_to_right[0], left_to_right[1179], "the rail has its own colour");
+    assert_eq!(
+        (mirrored[1179], mirrored[0]),
+        (left_to_right[0], left_to_right[1179]),
+        "the rail is at the right"
+    );
+    if std::env::var_os("CI").is_some() {
+        return;
+    }
+    let st = app.global::<crate::SettingsState>();
+    for category in 0..i32::try_from(cat::COUNT).unwrap() {
+        st.set_category(category);
+        save(&window, &format!("settings-{category}.png"), 1180, 900);
+    }
+    app.set_section(0);
+    let units = tr_units();
+    let rows = [
+        (item(1, "file.bin", Status::Completed, 8 << 20, 8 << 20), None),
+        (item(2, "disk.iso", Status::Paused, 90 << 20, 40 << 20), None),
+        (item(3, "photos.7z", Status::Queued, 23 << 20, 0), None),
+    ];
+    show(&app, &rows, '.', units);
+    save(&window, "list.png", 1180, 760);
+    render_compact(&app, &window);
+    render_details(&app, &window);
+    render_logs(&app, &window);
+    render_collector(&app, &window);
+    render_extension_offer(&app, &window);
+    render_add(&app, &window);
+}

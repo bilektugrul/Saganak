@@ -1,3 +1,4 @@
+import { Locale, Row, Text } from "locale.slint";
 import { ScrollView } from "std-widgets.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
@@ -73,13 +74,13 @@ export component DeviceItem inherits Rectangle {
     height: max(56px, row.preferred-height);
     border-radius: Theme.radius-medium;
     background: Theme.surface-container-low;
-    row := HorizontalLayout {
-        padding-left: 14px;
-        padding-right: 6px;
+    row := Row {
+        padding-left: Locale.rtl ? 6px : 14px;
+        padding-right: Locale.rtl ? 14px : 6px;
         padding-top: 8px;
         padding-bottom: 8px;
         spacing: 12px;
-        DeviceIcon { y: (parent.height - self.height) / 2; system: root.device.system; colorize: Theme.primary; }
+        DeviceIcon { cross-axis-self-alignment: center; system: root.device.system; colorize: Theme.primary; }
         VerticalLayout {
             horizontal-stretch: 1;
             min-width: 0px;
@@ -87,8 +88,8 @@ export component DeviceItem inherits Rectangle {
             Text { text: root.device.name; color: Theme.on-surface; font-size: Type.body-large; overflow: elide; }
             Text { text: @tr("Last seen: {}", root.device.seen); color: Theme.on-surface-variant; font-size: Type.body-small; overflow: elide; }
         }
-        IconButton { y: (parent.height - self.height) / 2; icon: Icons.edit-o; tooltip: @tr("Rename"); clicked => { DevicesState.rename(root.device.id); } }
-        IconButton { y: (parent.height - self.height) / 2; icon: Icons.delete-o; tooltip: @tr("Remove"); clicked => { DevicesState.remove(root.device.id); } }
+        IconButton { cross-axis-self-alignment: center; icon: Icons.edit-o; tooltip: @tr("Rename"); clicked => { DevicesState.rename(root.device.id); } }
+        IconButton { cross-axis-self-alignment: center; icon: Icons.delete-o; tooltip: @tr("Remove"); clicked => { DevicesState.remove(root.device.id); } }
     }
 }
 
@@ -107,11 +108,11 @@ component FoundItem inherits Rectangle {
     StateLayer { border-radius: 8px; hovered: touch.has-hover && root.open; pressed: touch.pressed && root.open; tint: Theme.on-surface; }
     KeyFocus { enabled: root.open; radius: 8px; pressed => { root.picked(); } }
     touch := TouchArea { enabled: root.open; mouse-cursor: pointer; clicked => { root.picked(); } }
-    HorizontalLayout {
+    Row {
         padding-left: 8px;
         padding-right: 8px;
         spacing: 12px;
-        DeviceIcon { y: (parent.height - self.height) / 2; system: root.device.system; colorize: root.open ? Theme.primary : Theme.outline; }
+        DeviceIcon { cross-axis-self-alignment: center; system: root.device.system; colorize: root.open ? Theme.primary : Theme.outline; }
         VerticalLayout {
             horizontal-stretch: 1;
             min-width: 0px;
@@ -178,7 +179,7 @@ export component DeviceDialog inherits DialogFrame {
                     if DevicesState.found.length == 0: VerticalLayout {
                         alignment: center;
                         spacing: 8px;
-                        if DevicesState.searching: HorizontalLayout { alignment: center; Spinner { size: 28px; } }
+                        if DevicesState.searching: Row { alignment: center; Spinner { size: 28px; } }
                         Text {
                             text: DevicesState.searching ? @tr("Searching the network…")
                                 : DevicesState.no-network ? @tr("This computer isn't on a local network.")
@@ -210,7 +211,7 @@ export component DeviceDialog inherits DialogFrame {
                     accepted => { if (DevicesState.address != "") { DevicesState.pair(DevicesState.address); } }
                 }
             }
-            if root.stage == DeviceStage.waiting: HorizontalLayout {
+            if root.stage == DeviceStage.waiting: Row {
                 spacing: 16px;
                 Spinner { size: 28px; }
                 Text { text: @tr("Connecting to the other device…"); color: Theme.on-surface-variant; font-size: Type.body-medium; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
@@ -268,7 +269,7 @@ export component DeviceDialog inherits DialogFrame {
                 font-size: Type.body-medium;
                 wrap: word-wrap;
             }
-            HorizontalLayout {
+            Row {
                 alignment: end;
                 spacing: 8px;
                 if root.stage == DeviceStage.find && !DevicesState.searching: Button { text: @tr("Search again"); clicked => { DevicesState.find(); } }

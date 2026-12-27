@@ -275,6 +275,7 @@ impl Presenter {
         let scheme = crate::theme::scheme(s.theme_mode, s.accent, system_dark);
         DESKTOP.with_borrow(|d| {
             if let Some(mini) = &d.mini {
+                crate::locale::dress(&mini.global());
                 super::paint_theme(&mini.global::<crate::Theme>(), &scheme, &s);
             }
         });

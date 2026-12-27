@@ -1,3 +1,4 @@
+import { Locale, Row, Text } from "locale.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Icon, IconButton, KeyFocus, Button, ButtonKind, Slider, TextField, SearchField, StateLayer, Dropdown, Segmented, CheckRow, Spinner, LinearProgress, DialogFrame } from "components.slint";
@@ -382,7 +383,7 @@ component Switch inherits Rectangle {
         width: self.size;
         height: self.size;
         border-radius: self.size / 2;
-        x: root.checked ? root.width - self.size - 4px : 8px;
+        x: Locale.at(root.checked ? root.width - self.size - 4px : 8px, self.width, parent.width);
         y: (root.height - self.size) / 2;
         background: root.checked ? Theme.on-primary : Theme.outline;
         animate x, width, height { duration: Theme.reduce-motion ? 0ms : 150ms; easing: ease-out; }
@@ -459,7 +460,7 @@ component ToggleRow inherits Rectangle {
     accessible-checked: root.checked;
     accessible-enabled: root.enabled;
     accessible-action-default => { if (root.enabled) { root.toggled(!root.checked); } }
-    Glow { anchor: root.anchor; x: -8px; y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
+    Glow { anchor: root.anchor; x: Locale.at(-8px, self.width, parent.width); y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
     StateLayer { border-radius: 8px; hovered: touch.has-hover && root.enabled; pressed: touch.pressed; tint: Theme.on-surface; }
     KeyFocus {
         enabled: root.enabled;
@@ -471,7 +472,7 @@ component ToggleRow inherits Rectangle {
         mouse-cursor: pointer;
         clicked => { root.toggled(!root.checked); }
     }
-    row := HorizontalLayout {
+    row := Row {
         padding-top: 8px;
         padding-bottom: 8px;
         padding-left: 8px;
@@ -489,7 +490,7 @@ component ToggleRow inherits Rectangle {
             }
         }
         Switch {
-            y: (parent.height - self.height) / 2;
+            cross-axis-self-alignment: center;
             checked: root.checked;
             enabled: root.enabled;
             tab-stop: false;
@@ -514,9 +515,9 @@ component SliderRow inherits Rectangle {
     callback changed(int);
     property <int> local: root.value;
     height: lay.preferred-height;
-    Glow { anchor: root.anchor; x: -8px; y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
+    Glow { anchor: root.anchor; x: Locale.at(-8px, self.width, parent.width); y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
     lay := VerticalLayout {
-        HorizontalLayout {
+        Row {
             Label { horizontal-stretch: 1; text: root.title; }
             Text { text: slider.value + root.suffix; color: Theme.primary; font-size: Type.title-small; font-weight: Type.medium; }
         }
@@ -537,15 +538,15 @@ component RadioRow inherits Rectangle {
     in property <bool> selected;
     callback picked();
     height: max(48px, row.preferred-height);
-    Glow { anchor: root.anchor; x: -8px; y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
+    Glow { anchor: root.anchor; x: Locale.at(-8px, self.width, parent.width); y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
     StateLayer { border-radius: 8px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
     KeyFocus { radius: 8px; pressed => { root.picked(); } }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.picked(); } }
-    row := HorizontalLayout {
+    row := Row {
         padding: 6px;
         spacing: 12px;
         Icon {
-            y: (parent.height - self.height) / 2;
+            cross-axis-self-alignment: center;
             source: root.selected ? Icons.radio-button-checked : Icons.radio-button-unchecked;
             colorize: root.selected ? Theme.primary : Theme.on-surface-variant;
         }
@@ -567,11 +568,12 @@ component CheckLine inherits Rectangle {
     StateLayer { border-radius: 8px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
     KeyFocus { radius: 8px; pressed => { root.toggled(!root.checked); } }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.toggled(!root.checked); } }
-    HorizontalLayout {
-        padding-left: 6px;
+    Row {
+        padding-left: Locale.rtl ? 0px : 6px;
+        padding-right: Locale.rtl ? 6px : 0px;
         spacing: 12px;
         Icon {
-            y: (parent.height - self.height) / 2;
+            cross-axis-self-alignment: center;
             source: root.checked ? Icons.check-box : Icons.check-box-outline-blank;
             colorize: root.checked ? Theme.primary : Theme.on-surface-variant;
         }
@@ -584,7 +586,7 @@ component Group inherits Rectangle {
     in property <string> title;
     in property <string> description;
     height: lay.preferred-height;
-    Glow { anchor: root.anchor; x: -8px; y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
+    Glow { anchor: root.anchor; x: Locale.at(-8px, self.width, parent.width); y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
     lay := VerticalLayout {
         spacing: 4px;
         Label { text: root.title; }
@@ -600,7 +602,7 @@ component Anchored inherits Rectangle {
     height: lay.preferred-height;
     min-width: lay.min-width;
     preferred-width: lay.preferred-width;
-    Glow { anchor: root.anchor; x: -8px; y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
+    Glow { anchor: root.anchor; x: Locale.at(-8px, self.width, parent.width); y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
     lay := VerticalLayout {
         @children
     }
@@ -617,11 +619,12 @@ component CategoryItem inherits Rectangle {
     StateLayer { border-radius: 22px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
     KeyFocus { radius: root.border-radius; pressed => { root.clicked(); } }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
-    HorizontalLayout {
-        padding-left: 16px;
+    Row {
+        padding-left: Locale.rtl ? 0px : 16px;
+        padding-right: Locale.rtl ? 16px : 0px;
         spacing: 12px;
         Icon {
-            y: (parent.height - self.height) / 2;
+            cross-axis-self-alignment: center;
             source: root.icon;
             colorize: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
         }
@@ -824,21 +827,21 @@ component LinkRow inherits Rectangle {
     in property <bool> outward: true;
     callback clicked();
     height: max(56px, row.preferred-height);
-    Glow { anchor: root.anchor; x: -8px; y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
+    Glow { anchor: root.anchor; x: Locale.at(-8px, self.width, parent.width); y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
     StateLayer { border-radius: 8px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
     KeyFocus { radius: 8px; pressed => { root.clicked(); } }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
-    row := HorizontalLayout {
+    row := Row {
         padding: 8px;
         spacing: 16px;
-        Icon { y: (parent.height - self.height) / 2; source: root.icon; colorize: Theme.on-surface-variant; }
+        Icon { cross-axis-self-alignment: center; source: root.icon; colorize: Theme.on-surface-variant; }
         VerticalLayout {
             horizontal-stretch: 1;
             alignment: center;
             Text { text: root.title; color: Theme.on-surface; font-size: Type.body-large; }
             if root.description != "": Text { text: root.description; color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
         }
-        if root.outward: Icon { y: (parent.height - self.height) / 2; size: 18px; source: Icons.open-in-new; colorize: Theme.on-surface-variant; }
+        if root.outward: Icon { cross-axis-self-alignment: center; size: 18px; source: Icons.open-in-new; colorize: Theme.on-surface-variant; }
     }
 }
 
@@ -887,7 +890,7 @@ component General inherits VerticalLayout {
         checked: SettingsState.check-updates;
         toggled(v) => { SettingsState.set-bool("check-updates", v); }
     }
-    HorizontalLayout {
+    Row {
         alignment: start;
         Button { text: @tr("Check now"); clicked => { SettingsState.update-check(); } }
     }
@@ -902,7 +905,7 @@ component General inherits VerticalLayout {
         anchor: "general-backup";
         title: @tr("Backup");
         description: @tr("Save the settings, the download list and the statistics to a file, or bring them back from one. Downloads already in the list are skipped; unfinished ones come back paused and start over.");
-        HorizontalLayout {
+        Row {
             alignment: start;
             spacing: 8px;
             Button { text: @tr("Export backup…"); clicked => { SettingsState.backup-export(); } }
@@ -931,14 +934,14 @@ component Appearance inherits VerticalLayout {
     Group {
         anchor: "appearance-accent-color";
         title: @tr("Accent color");
-        HorizontalLayout {
+        Row {
             spacing: 10px;
             alignment: start;
             height: 48px;
             for c[i] in SettingsState.accents: Rectangle {
                 width: 40px;
                 height: 40px;
-                y: 4px;
+                cross-axis-self-alignment: center;
                 border-radius: 20px;
                 background: c;
                 border-width: SettingsState.accent == i ? 3px : 0;
@@ -971,7 +974,7 @@ component Appearance inherits VerticalLayout {
     Group {
         anchor: "appearance-columns-compact-list";
         title: @tr("Columns in the compact list");
-        HorizontalLayout {
+        Row {
             spacing: 4px;
             CheckRow { text: @tr("Size"); checked: SettingsState.col-size; toggled(v) => { SettingsState.set-bool("col-size", v); } }
             CheckRow { text: @tr("Speed"); checked: SettingsState.col-speed; toggled(v) => { SettingsState.set-bool("col-speed", v); } }
@@ -1040,10 +1043,10 @@ component Queues inherits VerticalLayout {
         anchor: "queues-main-queue";
         Rectangle {
             height: max(56px, main.preferred-height);
-            main := HorizontalLayout {
+            main := Row {
                 padding: 8px;
                 spacing: 12px;
-                Icon { y: (parent.height - self.height) / 2; source: Icons.format-list-numbered; colorize: Theme.primary; }
+                Icon { cross-axis-self-alignment: center; source: Icons.format-list-numbered; colorize: Theme.primary; }
                 VerticalLayout {
                     horizontal-stretch: 1;
                     alignment: center;
@@ -1051,7 +1054,7 @@ component Queues inherits VerticalLayout {
                     Text { text: @tr("{} at a time · set in Downloads", SettingsState.max-concurrent); color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
                 }
                 Button {
-                    y: (parent.height - self.height) / 2;
+                    cross-axis-self-alignment: center;
                     text: @tr("Change");
                     clicked => {
                         SettingsState.category = Cat.downloads;
@@ -1089,23 +1092,23 @@ component Queues inherits VerticalLayout {
         StateLayer { border-radius: 8px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
         KeyFocus { radius: 8px; pressed => { SettingsState.queue-edit(i); } }
         touch := TouchArea { mouse-cursor: pointer; clicked => { SettingsState.queue-edit(i); } }
-        row := HorizontalLayout {
+        row := Row {
             padding: 8px;
             spacing: 12px;
-            Icon { y: (parent.height - self.height) / 2; source: Icons.list; colorize: q.running ? Theme.primary : Theme.on-surface-variant; }
+            Icon { cross-axis-self-alignment: center; source: Icons.list; colorize: q.running ? Theme.primary : Theme.on-surface-variant; }
             VerticalLayout {
                 horizontal-stretch: 1;
                 alignment: center;
                 Text { text: q.name; color: q.running ? Theme.on-surface : Theme.on-surface-variant; font-size: Type.body-large; overflow: elide; }
                 Text { text: root.summary(q); color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
             }
-            Switch { y: (parent.height - self.height) / 2; checked: q.running; toggled(v) => { SettingsState.queue-toggle(i, v); } }
-            IconButton { y: (parent.height - self.height) / 2; icon: Icons.delete-o; tooltip: @tr("Delete"); clicked => { SettingsState.queue-delete(i); } }
+            Switch { cross-axis-self-alignment: center; checked: q.running; toggled(v) => { SettingsState.queue-toggle(i, v); } }
+            IconButton { cross-axis-self-alignment: center; icon: Icons.delete-o; tooltip: @tr("Delete"); clicked => { SettingsState.queue-delete(i); } }
         }
     }
     Anchored {
         anchor: "queues-add-queue";
-        HorizontalLayout {
+        Row {
             alignment: start;
             padding-top: 4px;
             Button { has-icon: true; icon: Icons.add; text: @tr("Add queue"); clicked => { SettingsState.queue-edit(-1); } }
@@ -1182,7 +1185,7 @@ component Files inherits VerticalLayout {
         anchor: "files-default-location";
         title: @tr("Default location");
         Text { text: SettingsState.location; color: Theme.on-surface-variant; font-size: Type.body-medium; wrap: word-wrap; }
-        HorizontalLayout {
+        Row {
             spacing: 8px;
             alignment: start;
             Button { kind: ButtonKind.tonal; has-icon: true; icon: Icons.folder-open-o; text: @tr("Change"); clicked => { SettingsState.change-location(); } }
@@ -1378,12 +1381,15 @@ component HelperStatusCard inherits Rectangle {
     col := VerticalLayout {
         padding: 16px;
         spacing: 6px;
-        HorizontalLayout {
+        Row {
             spacing: 10px;
-            Icon {
-                y: 2px;
-                source: SettingsState.ytdlp-source == 3 ? Icons.info-o : SettingsState.ytdlp-warning ? Icons.warning-amber-o : Icons.check-circle-o;
-                colorize: SettingsState.ytdlp-warning ? Theme.error : root.fg;
+            VerticalLayout {
+                alignment: start;
+                padding-top: 2px;
+                Icon {
+                    source: SettingsState.ytdlp-source == 3 ? Icons.info-o : SettingsState.ytdlp-warning ? Icons.warning-amber-o : Icons.check-circle-o;
+                    colorize: SettingsState.ytdlp-warning ? Theme.error : root.fg;
+                }
             }
             Text {
                 horizontal-stretch: 1;
@@ -1432,7 +1438,7 @@ component HelperStatusCard inherits Rectangle {
             font-size: Type.body-small;
             wrap: word-wrap;
         }
-        HorizontalLayout {
+        Row {
             padding-top: 6px;
             spacing: 8px;
             alignment: start;
@@ -1485,7 +1491,7 @@ component Ytdlp inherits VerticalLayout {
                 font-size: Type.body-medium;
                 wrap: word-wrap;
             }
-            HorizontalLayout {
+            Row {
                 spacing: 8px;
                 alignment: start;
                 Button { kind: ButtonKind.filled; text: @tr("Install the older version"); clicked => { SettingsState.ytdlp-action("confirm-downgrade"); } }
@@ -1515,7 +1521,7 @@ component Ytdlp inherits VerticalLayout {
             selected: SettingsState.ytdlp-channel == 2;
             picked => { SettingsState.set-int("ytdlp-channel", 2); }
         }
-        if SettingsState.ytdlp-pinned == "": HorizontalLayout {
+        if SettingsState.ytdlp-pinned == "": Row {
             alignment: start;
             Button {
                 text: SettingsState.ytdlp-versions.length > 0 ? @tr("Pick a version below") : @tr("Stay on a version…");
@@ -1529,7 +1535,7 @@ component Ytdlp inherits VerticalLayout {
             current: -1;
             picked(i) => { SettingsState.ytdlp-pin(i); }
         }
-        if SettingsState.ytdlp-pinned != "": HorizontalLayout {
+        if SettingsState.ytdlp-pinned != "": Row {
             spacing: 12px;
             Text {
                 horizontal-stretch: 1;
@@ -1622,7 +1628,7 @@ component Ytdlp inherits VerticalLayout {
             font-size: Type.body-small;
             wrap: word-wrap;
         }
-        HorizontalLayout {
+        Row {
             spacing: 8px;
             alignment: start;
             Button {
@@ -1644,11 +1650,12 @@ component Ytdlp inherits VerticalLayout {
             StateLayer { border-radius: 8px; hovered: adv.has-hover; pressed: adv.pressed; tint: Theme.on-surface; }
             KeyFocus { radius: 8px; pressed => { SettingsState.ytdlp-advanced = !SettingsState.ytdlp-advanced; } }
             adv := TouchArea { mouse-cursor: pointer; clicked => { SettingsState.ytdlp-advanced = !SettingsState.ytdlp-advanced; } }
-            HorizontalLayout {
-                padding-left: 8px;
+            Row {
+                padding-left: Locale.rtl ? 0px : 8px;
+                padding-right: Locale.rtl ? 8px : 0px;
                 spacing: 8px;
                 Text { text: @tr("Advanced"); color: Theme.on-surface; font-size: Type.title-small; font-weight: Type.medium; vertical-alignment: center; }
-                Icon { y: (parent.height - self.height) / 2; source: SettingsState.ytdlp-advanced ? Icons.expand-less : Icons.expand-more; colorize: Theme.on-surface-variant; }
+                Icon { cross-axis-self-alignment: center; source: SettingsState.ytdlp-advanced ? Icons.expand-less : Icons.expand-more; colorize: Theme.on-surface-variant; }
             }
         }
         // Kept in the tree while hidden, so a search can light up the settings in it.
@@ -1704,7 +1711,7 @@ component Ytdlp inherits VerticalLayout {
                     checked: SettingsState.ytdlp-verbose;
                     toggled(v) => { SettingsState.set-bool("ytdlp-verbose", v); }
                 }
-                HorizontalLayout {
+                Row {
                     spacing: 12px;
                     Text {
                         horizontal-stretch: 1;
@@ -1766,7 +1773,7 @@ component Connection inherits VerticalLayout {
             IconButton { y: (parent.height - self.height) / 2; icon: Icons.edit-o; tooltip: @tr("Edit user agent"); clicked => { SettingsState.agent-edit(i); } }
             IconButton { y: (parent.height - self.height) / 2; icon: Icons.delete-o; tooltip: @tr("Delete"); clicked => { SettingsState.agent-delete(i); } }
         }
-        HorizontalLayout {
+        Row {
             alignment: start;
             Button { has-icon: true; icon: Icons.add; text: @tr("Add user agent"); clicked => { SettingsState.agent-edit(-1); } }
         }
@@ -1783,7 +1790,7 @@ component Connection inherits VerticalLayout {
         title: @tr("Windows Firewall");
         description: SettingsState.firewall-rule == 2 ? @tr("A rule lets peers connect. It stays after uninstalling Sağanak unless you remove it here.")
             : @tr("No rule lets peers connect yet. Windows asks for permission to add it.");
-        HorizontalLayout {
+        Row {
             alignment: start;
             Button {
                 enabled: !SettingsState.firewall-working;
@@ -1792,7 +1799,7 @@ component Connection inherits VerticalLayout {
             }
         }
     }
-    HorizontalLayout {
+    Row {
         spacing: 8px;
         Anchored {
             anchor: "connection-torrent-port";
@@ -1858,7 +1865,7 @@ component Torrents inherits VerticalLayout {
         anchor: "torrents-folder";
         title: @tr("Torrent folder");
         Text { text: SettingsState.torrent-dir; color: Theme.on-surface-variant; font-size: Type.body-medium; wrap: word-wrap; }
-        HorizontalLayout {
+        Row {
             spacing: 8px;
             alignment: start;
             Button { kind: ButtonKind.tonal; has-icon: true; icon: Icons.folder-open-o; text: @tr("Change"); clicked => { SettingsState.torrent-change-dir(); } }
@@ -2024,7 +2031,7 @@ component BitTorrent inherits VerticalLayout {
         border-radius: 12px;
         background: Theme.secondary-container;
         note := Text {
-            x: 12px;
+            x: Locale.at(12px, self.width, parent.width);
             width: parent.width - 24px;
             text: @tr("Everyone in a swarm can see your IP address. Use a VPN that allows BitTorrent if that matters to you.");
             color: Theme.on-secondary-container;
@@ -2217,7 +2224,7 @@ component BitTorrent inherits VerticalLayout {
         anchor: "bittorrent-banned";
         title: @tr("Banned peers");
         if SettingsState.torrent-banned.length == 0: Text { text: @tr("Nobody is banned. Ban someone from a torrent's Peers tab."); color: Theme.on-surface-variant; font-size: Type.body-medium; wrap: word-wrap; }
-        for ip in SettingsState.torrent-banned: HorizontalLayout {
+        for ip in SettingsState.torrent-banned: Row {
             spacing: 8px;
             Text { horizontal-stretch: 1; text: ip; color: Theme.on-surface; font-size: Type.body-medium; vertical-alignment: center; overflow: elide; }
             Button { text: @tr("Allow again"); clicked => { SettingsState.torrent-unban(ip); } }
@@ -2225,7 +2232,7 @@ component BitTorrent inherits VerticalLayout {
     }
 }
 
-component ConnectionTest inherits HorizontalLayout {
+component ConnectionTest inherits Row {
     padding-top: 12px;
     spacing: 12px;
     alignment: start;
@@ -2272,7 +2279,8 @@ component Proxy inherits VerticalLayout {
         picked => { SettingsState.set-int("proxy-mode", 2); }
     }
     if SettingsState.proxy-mode == 2: VerticalLayout {
-        padding-left: 42px;
+        padding-left: Locale.rtl ? 0px : 42px;
+        padding-right: Locale.rtl ? 42px : 0px;
         padding-top: 4px;
         padding-bottom: 8px;
         spacing: 12px;
@@ -2282,7 +2290,7 @@ component Proxy inherits VerticalLayout {
             current: SettingsState.proxy-kind;
             picked(i) => { SettingsState.set-int("proxy-kind", i); }
         }
-        HorizontalLayout {
+        Row {
             spacing: 12px;
             TextField {
                 horizontal-stretch: 3;
@@ -2299,7 +2307,7 @@ component Proxy inherits VerticalLayout {
                 edited(t) => { SettingsState.set-text("proxy-port", t); }
             }
         }
-        HorizontalLayout {
+        Row {
             spacing: 12px;
             TextField {
                 label: @tr("User name");
@@ -2327,7 +2335,7 @@ component Proxy inherits VerticalLayout {
                 color: Theme.on-surface;
                 font-size: Type.body-large;
             }
-            HorizontalLayout {
+            Row {
                 alignment: start;
                 CheckRow {
                     text: @tr("HTTP addresses");
@@ -2341,7 +2349,7 @@ component Proxy inherits VerticalLayout {
                 }
             }
         }
-        HorizontalLayout {
+        Row {
             alignment: start;
             Button {
                 text: @tr("Fill in from the system");
@@ -2357,7 +2365,8 @@ component Proxy inherits VerticalLayout {
         picked => { SettingsState.set-int("proxy-mode", 3); }
     }
     if SettingsState.proxy-mode == 3: VerticalLayout {
-        padding-left: 42px;
+        padding-left: Locale.rtl ? 0px : 42px;
+        padding-right: Locale.rtl ? 42px : 0px;
         padding-top: 4px;
         TextField {
             label: @tr("PAC script address");
@@ -2400,7 +2409,8 @@ component Dns inherits VerticalLayout {
         picked => { SettingsState.set-int("dns-mode", 1); }
     }
     if SettingsState.dns-mode == 1: VerticalLayout {
-        padding-left: 42px;
+        padding-left: Locale.rtl ? 0px : 42px;
+        padding-right: Locale.rtl ? 42px : 0px;
         ToggleRow {
             title: @tr("Use the system's DNS when the server can't be reached");
             description: @tr("Off, lookups fail instead, so nothing ever goes unencrypted");
@@ -2418,7 +2428,7 @@ component Dns inherits VerticalLayout {
     if SettingsState.dns-mode != 2: VerticalLayout {
         spacing: 12px;
         SectionHeader { text: @tr("Server"); }
-        HorizontalLayout {
+        Row {
             spacing: 12px;
             Dropdown {
                 label: @tr("Provider");
@@ -2492,7 +2502,7 @@ component Remote inherits VerticalLayout {
     for device in DevicesState.devices: DeviceItem { device: device; }
     Anchored {
         anchor: "remote-add-device";
-        HorizontalLayout {
+        Row {
             alignment: start;
             spacing: 8px;
             Button { kind: ButtonKind.tonal; has-icon: true; icon: Icons.add; text: @tr("Add a device"); clicked => { DevicesState.find(); } }
@@ -2535,7 +2545,7 @@ component Remote inherits VerticalLayout {
             Text { text: @tr("Address"); color: Theme.on-surface-variant; font-size: Type.body-small; }
             Text { text: SettingsState.remote-address; color: Theme.on-surface; font-size: Type.title-small; font-weight: Type.medium; }
             Text { text: @tr("Pairing code"); color: Theme.on-surface-variant; font-size: Type.body-small; }
-            HorizontalLayout {
+            Row {
                 spacing: 12px;
                 Text { text: SettingsState.remote-code; color: Theme.on-surface; font-size: Type.title-medium; font-weight: Type.medium; letter-spacing: 2px; vertical-alignment: center; }
                 Button { kind: ButtonKind.text; text: @tr("New code"); clicked => { SettingsState.remote-new-code(); } }
@@ -2567,12 +2577,12 @@ component ServerCard inherits Rectangle {
     body := VerticalLayout {
         padding: 16px;
         spacing: 14px;
-        HorizontalLayout {
+        Row {
             spacing: 12px;
             Rectangle {
                 width: 40px;
                 height: 40px;
-                y: (parent.height - self.height) / 2;
+                cross-axis-self-alignment: center;
                 border-radius: 20px;
                 background: root.banned ? Theme.error-container : root.limited ? Theme.tertiary-container : Theme.secondary-container;
                 Icon {
@@ -2585,7 +2595,7 @@ component ServerCard inherits Rectangle {
                 alignment: center;
                 spacing: 4px;
                 Text { text: root.server.host; color: Theme.on-surface; font-size: Type.title-small; font-weight: Type.medium; overflow: elide; }
-                HorizontalLayout {
+                Row {
                     alignment: start;
                     Rectangle {
                         height: 20px;
@@ -2604,14 +2614,15 @@ component ServerCard inherits Rectangle {
                 }
             }
             IconButton {
-                y: (parent.height - self.height) / 2;
+                cross-axis-self-alignment: center;
                 icon: Icons.delete-o;
                 tooltip: @tr("Forget");
                 clicked => { SettingsState.server-forget(root.server.host); }
             }
         }
-        HorizontalLayout {
-            padding-left: 52px;
+        Row {
+            padding-left: Locale.rtl ? 0px : 52px;
+            padding-right: Locale.rtl ? 52px : 0px;
             spacing: 16px;
             ServerFact { label: @tr("Connections"); value: root.server.connections > 0 ? @tr("At most {}", root.server.connections) : @tr("No limit"); }
             ServerFact { label: @tr("Between requests"); value: root.server.pace != "" ? root.server.pace : @tr("No wait"); }
@@ -2634,14 +2645,14 @@ component ServerLimits inherits VerticalLayout {
         padding-bottom: 32px;
         spacing: 8px;
         alignment: center;
-        HorizontalLayout {
+        Row {
             alignment: center;
             Icon { source: Icons.dns-o; colorize: Theme.on-surface-variant; width: 40px; height: 40px; }
         }
         Text { text: @tr("No server has set a limit yet"); horizontal-alignment: center; color: Theme.on-surface; font-size: Type.title-small; }
         Text { text: @tr("Servers that slow Sağanak down show up here."); horizontal-alignment: center; color: Theme.on-surface-variant; font-size: Type.body-small; }
     }
-    if SettingsState.servers.length > 0: HorizontalLayout {
+    if SettingsState.servers.length > 0: Row {
         Text {
             horizontal-stretch: 1;
             text: @tr("{n} server" | "{n} servers" % SettingsState.servers.length);
@@ -2684,23 +2695,23 @@ component SiteRules inherits VerticalLayout {
         StateLayer { border-radius: 8px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
         KeyFocus { radius: 8px; pressed => { SettingsState.rule-edit(i); } }
         touch := TouchArea { mouse-cursor: pointer; clicked => { SettingsState.rule-edit(i); } }
-        row := HorizontalLayout {
+        row := Row {
             padding: 8px;
             spacing: 12px;
-            Icon { y: (parent.height - self.height) / 2; source: Icons.public-o; colorize: r.enabled ? Theme.primary : Theme.on-surface-variant; }
+            Icon { cross-axis-self-alignment: center; source: Icons.public-o; colorize: r.enabled ? Theme.primary : Theme.on-surface-variant; }
             VerticalLayout {
                 horizontal-stretch: 1;
                 alignment: center;
                 Text { text: r.site; color: r.enabled ? Theme.on-surface : Theme.on-surface-variant; font-size: Type.body-large; }
                 Text { text: root.summary(r); color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
             }
-            Switch { y: (parent.height - self.height) / 2; checked: r.enabled; toggled(v) => { SettingsState.rule-toggle(i, v); } }
-            IconButton { y: (parent.height - self.height) / 2; icon: Icons.delete-o; tooltip: @tr("Delete"); clicked => { SettingsState.rule-delete(i); } }
+            Switch { cross-axis-self-alignment: center; checked: r.enabled; toggled(v) => { SettingsState.rule-toggle(i, v); } }
+            IconButton { cross-axis-self-alignment: center; icon: Icons.delete-o; tooltip: @tr("Delete"); clicked => { SettingsState.rule-delete(i); } }
         }
     }
     Anchored {
         anchor: "sites-add-site-rule";
-        HorizontalLayout {
+        Row {
             alignment: start;
             Button { has-icon: true; icon: Icons.add; text: @tr("Add site rule"); clicked => { SettingsState.rule-edit(-1); } }
         }
@@ -2734,7 +2745,7 @@ component Browser inherits VerticalLayout {
     BrowserRows { }
     Anchored {
         anchor: "browser-scan-again";
-        HorizontalLayout {
+        Row {
             alignment: start;
             spacing: 8px;
             Button { text: @tr("Scan again"); clicked => { SettingsState.rescan-browsers(); } }
@@ -2766,7 +2777,7 @@ component Browser inherits VerticalLayout {
 
 component About inherits VerticalLayout {
     spacing: 8px;
-    HorizontalLayout {
+    Row {
         spacing: 16px;
         padding-bottom: 8px;
         Image { width: 56px; height: 56px; source: @image-url("../assets/saganak.svg"); }
@@ -2804,7 +2815,7 @@ component About inherits VerticalLayout {
         color: Theme.on-surface-variant;
         font-size: Type.body-small;
     }
-    HorizontalLayout {
+    Row {
         alignment: start;
         Text {
             text: @tr("Made with Slint");
@@ -2833,16 +2844,16 @@ component SearchResultItem inherits Rectangle {
     background: root.selected ? Theme.secondary-container : transparent;
     StateLayer { border-radius: root.border-radius; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
-    row := HorizontalLayout {
+    row := Row {
         padding-top: 8px;
         padding-bottom: 8px;
-        padding-left: 16px;
-        padding-right: 12px;
+        padding-left: Locale.rtl ? 12px : 16px;
+        padding-right: Locale.rtl ? 16px : 12px;
         spacing: 12px;
-        Icon { y: (parent.height - self.height) / 2; source: root.icon; colorize: root.soft; }
+        Icon { cross-axis-self-alignment: center; source: root.icon; colorize: root.soft; }
         VerticalLayout {
             alignment: center;
-            HorizontalLayout {
+            Row {
                 if root.hit == "": Text { horizontal-stretch: 1; text: root.before; color: root.ink; font-size: Type.label-large; font-weight: Type.medium; overflow: elide; }
                 if root.hit != "": Text { text: root.before; color: root.ink; font-size: Type.label-large; font-weight: 400; overflow: elide; }
                 if root.hit != "": Text { text: root.hit; color: root.ink; font-size: Type.label-large; font-weight: 700; }
@@ -2959,7 +2970,7 @@ export component SettingsPane inherits Rectangle {
     }
     // The categories come after the page in the tree, so Tab goes from the search through the page's settings to them.
     search-box := SearchField {
-        x: 12px;
+        x: Locale.at(12px, self.width, parent.width);
         y: 64px;
         width: 236px;
         placeholder: @tr("Search settings");
@@ -2979,14 +2990,15 @@ export component SettingsPane inherits Rectangle {
             }
         }
     }
-    HorizontalLayout {
+    Row {
         Rectangle { width: 260px; }
         Rectangle { width: 1px; background: Theme.outline-variant.with-alpha(0.5); }
         VerticalLayout {
             horizontal-stretch: 1;
-            HorizontalLayout {
+            Row {
                 height: 64px;
-                padding-left: 24px;
+                padding-left: Locale.rtl ? 0px : 24px;
+                padding-right: Locale.rtl ? 24px : 0px;
                 Text { text: root.title(SettingsState.category); color: Theme.on-surface; font-size: Type.title-large; vertical-alignment: center; }
             }
             flick := ScrollView {
@@ -3023,7 +3035,7 @@ export component SettingsPane inherits Rectangle {
                     if SettingsState.category == Cat.browser: Browser { }
                     if SettingsState.category == Cat.remote: Remote { }
                     if SettingsState.category == Cat.about: About { }
-                    if root.resettable(SettingsState.category): HorizontalLayout {
+                    if root.resettable(SettingsState.category): Row {
                         padding-top: 16px;
                         alignment: start;
                         Button {
@@ -3043,7 +3055,7 @@ export component SettingsPane inherits Rectangle {
         y: 0;
         width: 260px;
         height: parent.height;
-        HorizontalLayout { padding-left: 24px; height: 64px; Text { text: @tr("Settings"); color: Theme.on-surface; font-size: Type.title-large; vertical-alignment: center; } }
+        Row { padding-left: Locale.rtl ? 0px : 24px; padding-right: Locale.rtl ? 24px : 0px; height: 64px; Text { text: @tr("Settings"); color: Theme.on-surface; font-size: Type.title-large; vertical-alignment: center; } }
         Rectangle { height: 52px; }
         if SettingsState.search-text != "": results-scroll := ScrollView {
             vertical-stretch: 1;
@@ -3060,8 +3072,9 @@ export component SettingsPane inherits Rectangle {
                 padding-left: 12px;
                 padding-right: 12px;
                 spacing: 2px;
-                if SettingsState.search-results.length > 0: HorizontalLayout {
-                    padding-left: 16px;
+                if SettingsState.search-results.length > 0: Row {
+                    padding-left: Locale.rtl ? 0px : 16px;
+                    padding-right: Locale.rtl ? 16px : 0px;
                     height: 28px;
                     Text {
                         text: SettingsState.search-fuzzy ? @tr("Did you mean") : @tr("{n} result" | "{n} results" % SettingsState.search-results.length);
@@ -3121,8 +3134,9 @@ export component SettingsPane inherits Rectangle {
                 ]: VerticalLayout {
                     spacing: 2px;
                     padding-top: section.from == Cat.general ? 0 : 10px;
-                    if section.title != "": HorizontalLayout {
-                        padding-left: 16px;
+                    if section.title != "": Row {
+                        padding-left: Locale.rtl ? 0px : 16px;
+                        padding-right: Locale.rtl ? 16px : 0px;
                         height: 28px;
                         SectionHeader { text: section.title; vertical-alignment: center; }
                     }
@@ -3175,7 +3189,7 @@ export component SettingsDialogs inherits Rectangle {
                     value: SettingsState.queue-limit;
                     changed(v) => { SettingsState.queue-limit = v; }
                 }
-                HorizontalLayout {
+                Row {
                     alignment: end;
                     spacing: 8px;
                     Button { text: @tr("Cancel"); clicked => { SettingsState.editing-queue = false; } }
@@ -3207,7 +3221,7 @@ export component SettingsDialogs inherits Rectangle {
                     color: Theme.on-surface-variant;
                     font-size: Type.body-medium;
                 }
-                HorizontalLayout {
+                Row {
                     alignment: end;
                     spacing: 8px;
                     Button { text: @tr("Cancel"); clicked => { SettingsState.deleting-queue = false; } }
@@ -3229,7 +3243,7 @@ export component SettingsDialogs inherits Rectangle {
                 padding: 24px;
                 spacing: 16px;
                 Text { text: @tr("Delete the statistics recorded so far?"); wrap: word-wrap; color: Theme.on-surface; }
-                HorizontalLayout {
+                Row {
                     alignment: end;
                     spacing: 8px;
                     Button { text: @tr("Keep"); clicked => { SettingsState.confirm-stats = false; } }
@@ -3251,7 +3265,7 @@ export component SettingsDialogs inherits Rectangle {
                 padding: 24px;
                 spacing: 16px;
                 Text { text: @tr("Reset {} settings to their defaults?", SettingsState.category-title); wrap: word-wrap; color: Theme.on-surface; }
-                HorizontalLayout {
+                Row {
                     alignment: end;
                     spacing: 8px;
                     Button { text: @tr("Cancel"); clicked => { SettingsState.confirm-reset = false; } }
@@ -3285,7 +3299,7 @@ export component SettingsDialogs inherits Rectangle {
                         height: 48px;
                         StateLayer { border-radius: 8px; hovered: lib-touch.has-hover; pressed: lib-touch.pressed; tint: Theme.on-surface; }
                         lib-touch := TouchArea { mouse-cursor: pointer; clicked => { SettingsState.open-url(lib.url); } }
-                        HorizontalLayout {
+                        Row {
                             padding-left: 8px;
                             padding-right: 8px;
                             spacing: 12px;
@@ -3298,7 +3312,7 @@ export component SettingsDialogs inherits Rectangle {
                         }
                     }
                 }
-                HorizontalLayout {
+                Row {
                     alignment: end;
                     Button { text: @tr("Close"); clicked => { SettingsState.showing-libraries = false; } }
                 }
@@ -3326,7 +3340,7 @@ export component SettingsDialogs inherits Rectangle {
                     edited => { SettingsState.agent-name-edited(); }
                 }
                 TextField { label: "User-Agent"; text <=> SettingsState.agent-value; multiline: true; }
-                HorizontalLayout {
+                Row {
                     alignment: end;
                     spacing: 8px;
                     Button { text: @tr("Cancel"); clicked => { SettingsState.editing-agent = false; } }
@@ -3360,7 +3374,7 @@ export component SettingsDialogs inherits Rectangle {
                     supporting: SettingsState.rule-site-taken ? @tr("This site already has a rule") : @tr("Also covers its subdomains");
                     edited => { SettingsState.rule-site-edited(); }
                 }
-                HorizontalLayout {
+                Row {
                     spacing: 8px;
                     TextField { label: @tr("Connections"); text <=> SettingsState.rule-connections; supporting: @tr("Empty = default"); }
                     TextField { label: @tr("Speed limit (KB/s)"); text <=> SettingsState.rule-speed; supporting: @tr("Empty = unlimited"); }
@@ -3370,7 +3384,7 @@ export component SettingsDialogs inherits Rectangle {
                 Group {
                     title: @tr("Folder");
                     Text { text: SettingsState.rule-folder != "" ? SettingsState.rule-folder : @tr("The default location"); color: Theme.on-surface-variant; font-size: Type.body-medium; wrap: char-wrap; }
-                    HorizontalLayout {
+                    Row {
                         spacing: 8px;
                         alignment: start;
                         Button { kind: ButtonKind.tonal; has-icon: true; icon: Icons.folder-open-o; text: @tr("Change"); clicked => { SettingsState.rule-pick-folder(); } }
@@ -3383,7 +3397,7 @@ export component SettingsDialogs inherits Rectangle {
                     checked: SettingsState.rule-browser;
                     toggled(v) => { SettingsState.rule-browser = v; }
                 }
-                HorizontalLayout {
+                Row {
                     alignment: end;
                     spacing: 8px;
                     Button { text: @tr("Cancel"); clicked => { SettingsState.editing-rule = false; } }

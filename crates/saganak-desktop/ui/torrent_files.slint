@@ -1,3 +1,4 @@
+import { Locale, Row, Text } from "locale.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Icon, IconButton, CheckRow, LinearProgress } from "components.slint";
@@ -50,12 +51,12 @@ export component FileLine inherits Rectangle {
         clicked => { root.clicked(root.ctrl, root.shift); }
         double-clicked => { root.activated(); }
     }
-    HorizontalLayout {
-        padding-left: 4px + root.item.depth * 20px;
-        padding-right: 8px;
+    Row {
+        padding-left: Locale.rtl ? 8px : 4px + root.item.depth * 20px;
+        padding-right: Locale.rtl ? 4px + root.item.depth * 20px : 8px;
         spacing: 4px;
         if root.item.folder: IconButton {
-            y: (parent.height - self.height) / 2;
+            cross-axis-self-alignment: center;
             icon: root.item.expanded ? Icons.expand-more : Icons.chevron-right;
             tooltip: root.item.expanded ? @tr("Collapse") : @tr("Expand");
             tab-stop: false;
@@ -64,7 +65,7 @@ export component FileLine inherits Rectangle {
         if !root.item.folder: Rectangle { width: 40px; }
         CheckRow {
             width: 40px;
-            y: (parent.height - self.height) / 2;
+            cross-axis-self-alignment: center;
             text: "";
             checked: root.item.check == 1;
             partial: root.item.check == 2;
@@ -73,7 +74,7 @@ export component FileLine inherits Rectangle {
         }
         Icon {
             size: 20px;
-            y: (parent.height - self.height) / 2;
+            cross-axis-self-alignment: center;
             source: root.item.folder ? Icons.folder-o : Icons.insert-drive-file-o;
             colorize: Theme.on-surface-variant;
         }
@@ -85,7 +86,7 @@ export component FileLine inherits Rectangle {
                 text: root.item.name;
                 color: root.item.check == 0 ? Theme.on-surface-variant : Theme.on-surface;
                 font-size: Type.body-medium;
-                horizontal-alignment: left;
+                horizontal-alignment: Locale.start;
                 overflow: elide;
                 vertical-alignment: center;
             }
@@ -96,7 +97,7 @@ export component FileLine inherits Rectangle {
                 border-width: 1px;
                 border-color: Theme.primary;
                 input := TextInput {
-                    x: 6px;
+                    x: Locale.at(6px, self.width, parent.width);
                     width: parent.width - 12px;
                     text: root.item.name;
                     color: Theme.on-surface;
@@ -120,7 +121,7 @@ export component FileLine inherits Rectangle {
             color: Theme.on-surface-variant;
             font-size: Type.body-small;
             vertical-alignment: center;
-            horizontal-alignment: right;
+            horizontal-alignment: Locale.end;
             min-width: 72px;
         }
         if root.show-progress: Rectangle {
@@ -134,7 +135,7 @@ export component FileLine inherits Rectangle {
         prio := Rectangle {
             width: 112px;
             height: 28px;
-            y: (parent.height - self.height) / 2;
+            cross-axis-self-alignment: center;
             border-radius: 14px;
             background: prio-touch.has-hover ? Theme.secondary-container : Theme.surface-container-highest;
             accessible-role: button;

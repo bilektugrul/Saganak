@@ -70,6 +70,16 @@ impl Texts {
         self.language.native
     }
 
+    /// Whether the language is written from right to left.
+    pub const fn rtl(&self) -> bool {
+        self.language.rtl
+    }
+
+    /// The fonts for its script, best first; empty when the system's own font does.
+    pub const fn font(&self) -> &'static str {
+        self.language.font
+    }
+
     pub const fn decimal(&self) -> char {
         self.language.decimal
     }
