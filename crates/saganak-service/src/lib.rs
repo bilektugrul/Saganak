@@ -37,7 +37,7 @@ mod zip;
 
 pub use backup::BackupError;
 pub use checksum::compute as compute_checksum;
-pub use devices::{Device, DeviceKind, PairError, PairView};
+pub use devices::{Device, DeviceKind, Found, PairError, PairView};
 pub use events::{
     ConnectionStats, LiveStats, MergeProgress, MergeStage, ServiceEvent, SourceStats, ThreadState, ThreadStats,
     TrackParts,

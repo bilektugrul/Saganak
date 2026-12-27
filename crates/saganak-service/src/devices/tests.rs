@@ -332,3 +332,52 @@ async fn a_device_with_another_key_isnt_talked_to() {
     let sent = client::send(&me, at_other, Some(&old), MESSAGE, Some(b"{}"), WAIT).await;
     assert_eq!(sent.unwrap_err(), ClientError::Broken);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn other_devices_are_found_and_named_only_while_they_may_be() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let (a, b, c) = (
+        app(dir.path(), "Desk"),
+        app(dir.path(), "Pixel"),
+        app(dir.path(), "Tablet"),
+    );
+    let (at_a, at_b, at_c) = (open_page(&a).await, open_page(&b).await, open_page(&c).await);
+    c.update_settings(|s| s.receive_links = true);
+    c.set_findable(false, "x", "1").await.unwrap();
+    let silent = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let nobody = SocketAddrV4::new(std::net::Ipv4Addr::LOCALHOST, silent.local_addr().unwrap().port());
+    let mut found = Vec::new();
+    let me = a.device_key().unwrap();
+    find::scan(&me, [at_a, at_b, at_c, nobody].into_iter(), |f| found.push(f)).await;
+    found.sort_by_key(|f| f.name.is_none());
+    let seen: Vec<_> = found.iter().map(|f| (f.address, f.name.as_deref())).collect();
+    assert_eq!(seen, [(at_b, Some("Pixel")), (at_c, None)]);
+    assert_eq!((found[0].id.clone(), found[1].id.clone()), (id(&b), id(&c)));
+}
+
+/// Listens with TLS as `me` and answers whatever is asked with `answer`.
+async fn answering(me: Identity, answer: Vec<u8>) -> SocketAddrV4 {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        let (socket, _) = listener.accept().await.unwrap();
+        let tls = tokio_rustls::TlsAcceptor::from(me.server().unwrap());
+        let mut tls = tls.accept(socket).await.unwrap();
+        let _ = tls.write_all(&answer).await;
+        let _ = tls.shutdown().await;
+    });
+    SocketAddrV4::new(std::net::Ipv4Addr::LOCALHOST, port)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_cut_or_endless_answer_is_an_error() {
+    let me = stranger();
+    let half = b"HTTP/1.1 200 OK\r\nContent-Length: 50\r\n\r\n{".to_vec();
+    let huge = b"HTTP/1.1 200 OK\r\nContent-Length: 99999999\r\n\r\n{".to_vec();
+    let no_end = vec![b'x'; 64 * 1024];
+    for answer in [half, huge, no_end, Vec::new()] {
+        let at = answering(stranger(), answer).await;
+        let sent = client::send(&me, at, None, HELLO, None, WAIT).await;
+        assert_eq!(sent.unwrap_err(), ClientError::Broken);
+    }
+}

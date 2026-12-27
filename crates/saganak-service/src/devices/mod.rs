@@ -3,11 +3,13 @@
 
 mod book;
 mod client;
+mod find;
 mod messages;
 mod pair;
 mod tls;
 
 pub use book::{Device, DeviceKind};
+pub use find::Found;
 pub use pair::{PairError, PairView};
 
 use std::future::Future;
