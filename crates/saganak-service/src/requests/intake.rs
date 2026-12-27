@@ -379,7 +379,7 @@ mod tests {
         assert_eq!((file.kind, file.choose), (RequestKind::Links, false));
         assert_eq!(file.title, "x.zip");
         let named = sum(one("https://www.dropbox.com/s/1", |i| {
-            i.file_name = Some("a.pdf".into())
+            i.file_name = Some("a.pdf".into());
         }));
         assert!(!named.choose);
         let page = sum(sent(&["https://www.youtube.com/watch?v=1"]));

@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use std::path::Path;
 use std::time::Duration;
 
@@ -79,7 +81,7 @@ async fn a_request_waits_across_a_restart_and_starts_nothing() {
             limit: 100,
             ..LogFilter::default()
         });
-        let text: String = log.iter().map(|e| format!("{} {:?}\n", e.message, e.detail)).collect();
+        let text = format!("{log:?}");
         assert!(text.contains("Request from Firefox: 1 links, example.com"), "{text}");
         assert!(!text.contains("secret"), "{text}");
         app.service.shutdown().await;
