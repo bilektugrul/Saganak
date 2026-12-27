@@ -52,6 +52,7 @@ log_conn_opened = Connection opened · at { $a1 } · HTTP { $a2 }
 log_split = Part split · new connection from { $a1 }
 log_refused = Connection refused · retrying in { $a1 }
 log_server_limit = Server allows at most { $a1 } concurrent connections
+log_limit_raised = The server now allows { $a1 } connections
 log_segment_retry = Part error, retrying ({ $a1 }/{ $a2 })
 log_restart_zero = Server can't resume; download restarts from the beginning
 log_checkpoint_failed = Could not save progress to disk

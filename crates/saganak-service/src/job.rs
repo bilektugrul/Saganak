@@ -974,6 +974,18 @@ impl Inner {
                         .remember_host_limit(host, u16::try_from(*limit).unwrap_or(u16::MAX));
                 }
             }
+            EngineEvent::LimitRaised { host, limit, lifted } => {
+                log.say(
+                    LogLevel::Info,
+                    LogCategory::Connection,
+                    Some(d),
+                    "log_limit_raised",
+                    &[limit],
+                    Some(host),
+                );
+                let limit = u16::try_from(*limit).unwrap_or(u16::MAX);
+                self.hosts.raise_host_limit(host, (!lifted).then_some(limit));
+            }
             EngineEvent::RangeThrottled {
                 plain_rate,
                 ranged_rate,

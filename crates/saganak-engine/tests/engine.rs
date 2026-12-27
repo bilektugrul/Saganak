@@ -7,7 +7,8 @@ use std::time::{Duration, Instant};
 use saganak_domain::request::RequestOptions;
 use saganak_domain::segments::SegmentState;
 use saganak_engine::{
-    DownloadSpec, DownloaderOptions, EngineEvent, FileSink, Hooks, MemorySink, SegmentedDownloader, Sink, Throttle,
+    DownloadSpec, DownloaderOptions, EngineEvent, FileSink, Hooks, KnownLimit, MemorySink, SegmentedDownloader, Sink,
+    Throttle,
 };
 use saganak_net::{ClientConfig, DownloadError, HttpClient, ProbeResult, Prober};
 use saganak_testkit::{Config, TestServer, sample_data};
@@ -184,6 +185,64 @@ async fn connection_limits_are_detected_and_the_download_completes() {
         assert_eq!(last_limit, Some(2));
         assert!(s.peak_concurrent() <= 2);
     }
+}
+
+/// Downloads with four connections from a server known to allow one, and returns the events.
+async fn run_past_a_known_limit(s: &TestServer, old: bool) -> Vec<EngineEvent> {
+    let p = probe(s).await;
+    s.wait_idle().await;
+    let (hooks, events) = recording();
+    let options = DownloaderOptions {
+        raise_after: Duration::from_millis(300),
+        ..DownloaderOptions::default()
+    };
+    let limited = DownloadSpec {
+        max_connections: Some(KnownLimit { most: 1, old }),
+        ..spec(&p, 4)
+    };
+    let sink = Arc::new(MemorySink::default());
+    SegmentedDownloader::new(client(), limited, &[], sink.clone(), options, hooks)
+        .run()
+        .await
+        .unwrap();
+    assert_eq!(sink.bytes(), data());
+    let events = events.lock().unwrap();
+    events
+        .iter()
+        .filter(|e| matches!(e, EngineEvent::LimitRaised { .. } | EngineEvent::ServerLimit { .. }))
+        .cloned()
+        .collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_old_limit_rises_while_the_server_allows_it() {
+    let slow = Config {
+        chunk_delay: Duration::from_millis(60),
+        ..Config::default()
+    };
+    let open = server(slow.clone()).await;
+    let events = run_past_a_known_limit(&open, true).await;
+    assert!(open.peak_concurrent() >= 2, "{}", open.peak_concurrent());
+    assert!(
+        matches!(events[..], [EngineEvent::LimitRaised { limit: 2.., .. }]),
+        "{events:?}"
+    );
+
+    let two = server(Config {
+        max_concurrent: Some(2),
+        ..slow.clone()
+    })
+    .await;
+    let events = run_past_a_known_limit(&two, true).await;
+    assert!(
+        matches!(events[..], [EngineEvent::ServerLimit { limit: 2, .. }]),
+        "{events:?}"
+    );
+    assert!(two.refused() <= 4, "refused: {}", two.refused());
+
+    let fresh = server(slow).await;
+    assert_eq!(run_past_a_known_limit(&fresh, false).await, Vec::new());
+    assert_eq!(fresh.peak_concurrent(), 1);
 }
 
 #[tokio::test(flavor = "multi_thread")]

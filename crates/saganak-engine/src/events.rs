@@ -23,6 +23,13 @@ pub enum EngineEvent {
         host: String,
         limit: usize,
     },
+    /// A server whose limit was learned long ago served more connections than that; `lifted` when it served all that
+    /// were asked for.
+    LimitRaised {
+        host: String,
+        limit: usize,
+        lifted: bool,
+    },
     /// The server slows ranged requests down: one plain request got `plain_rate` bytes/s, each ranged one `ranged_rate`.
     RangeThrottled {
         plain_rate: u64,

@@ -45,6 +45,8 @@ const ASIDE: [Duration; 3] = [
 ];
 /// A connection limit is reported once it has stayed the same this long.
 const LIMIT_SETTLES: Duration = Duration::from_secs(5);
+/// How long a server must serve as many connections as it once allowed before one more is tried.
+const RAISE_AFTER: Duration = Duration::from_secs(5);
 /// With several addresses, one more connection than a limited server took is tried again after this long.
 const LIMIT_PROBE: Duration = Duration::from_secs(10);
 /// How often a connection without an address or a part looks again.
@@ -131,6 +133,8 @@ pub struct DownloaderOptions {
     pub network: Option<watch::Receiver<bool>>,
     /// Asked for a new address when the link stops working (401, 403, 404, 410).
     pub refresher: Option<LinkRefresher>,
+    /// How long a server must serve as many connections as it once allowed before one more is tried.
+    pub raise_after: Duration,
 }
 
 impl Default for DownloaderOptions {
@@ -141,6 +145,7 @@ impl Default for DownloaderOptions {
             throttles: Vec::new(),
             network: None,
             refresher: None,
+            raise_after: RAISE_AFTER,
         }
     }
 }
@@ -260,8 +265,12 @@ struct HostSlot {
     /// Host and port.
     key: String,
     name: String,
-    /// The most connections it allowed in earlier downloads.
+    /// The most connections it allowed in earlier downloads, and one more at a time while it serves them well when
+    /// that was learned long ago (`old`).
     known: Option<usize>,
+    known_at_start: usize,
+    old: bool,
+    at_cap_since: Option<Instant>,
     busy: usize,
     receiving: usize,
     in_flight: usize,
@@ -371,20 +380,23 @@ impl State {
     /// The server an address is on, noted when new.
     fn host_of(&mut self, source: &Source) -> usize {
         let key = source.origin();
-        let known = source.max_connections.map(|k| usize::from(k.most)).filter(|k| *k > 0);
-        if let Some(i) = self.hosts.iter().position(|h| h.key == key) {
-            let slot = &mut self.hosts[i];
-            slot.known = slot.known.into_iter().chain(known).min();
-            i
-        } else {
+        let index = self.hosts.iter().position(|h| h.key == key).unwrap_or_else(|| {
             self.hosts.push(HostSlot {
                 key,
                 name: source.server(),
-                known,
                 ..HostSlot::default()
             });
             self.hosts.len() - 1
+        });
+        let slot = &mut self.hosts[index];
+        if let Some(limit) = source.max_connections.filter(|k| k.most > 0)
+            && slot.known.is_none_or(|known| known > usize::from(limit.most))
+        {
+            slot.known = Some(usize::from(limit.most));
+            slot.known_at_start = usize::from(limit.most);
+            slot.old = limit.old;
         }
+        index
     }
 
     fn add_source(&mut self, source: Source) {
@@ -580,6 +592,56 @@ impl State {
             .collect()
     }
 
+    /// Lets servers whose limit was learned long ago serve one connection more at a time, up to `asked`. Returns
+    /// whether any may now.
+    fn raise_limits(&mut self, asked: usize, after: Duration) -> (bool, Vec<EngineEvent>) {
+        let now = Instant::now();
+        let (mut grew, mut events) = (false, Vec::new());
+        for host in self.hosts.iter_mut().filter(|h| h.old) {
+            let Some(known) = host.known.filter(|_| !host.refused) else {
+                host.old = false;
+                continue;
+            };
+            if host.receiving < known {
+                host.at_cap_since = None;
+                continue;
+            }
+            if now.duration_since(*host.at_cap_since.get_or_insert(now)) < after {
+                continue;
+            }
+            host.at_cap_since = None;
+            if known < asked {
+                host.known = Some(known + 1);
+                grew = true;
+                continue;
+            }
+            host.old = false;
+            if known > host.known_at_start {
+                events.push(EngineEvent::LimitRaised {
+                    host: host.name.clone(),
+                    limit: known,
+                    lifted: true,
+                });
+            }
+        }
+        (grew, events)
+    }
+
+    /// Servers that served more connections than they once allowed, though not yet all that were asked for.
+    fn raised_limits(&self) -> Vec<EngineEvent> {
+        self.hosts
+            .iter()
+            .filter(|h| h.old && !h.refused)
+            .filter_map(|h| Some((h, h.known?.min(h.peak))))
+            .filter(|(h, served)| *served > h.known_at_start)
+            .map(|(h, served)| EngineEvent::LimitRaised {
+                host: h.name.clone(),
+                limit: served,
+                lifted: false,
+            })
+            .collect()
+    }
+
     /// Leaves an address alone for a while and tells how long. Without another one to use it only waits a little, and
     /// the others get their chance again.
     fn set_aside(&mut self, index: usize) -> Option<Duration> {
@@ -725,7 +787,8 @@ impl State {
     /// one clearly faster, and gives it the whole speed once it's alone.
     fn decide_plain(&mut self, force: bool) -> Option<EngineEvent> {
         let now = Instant::now();
-        let Some(started) = self.plain_started else {
+        let trial = self.plain_base.map(|(since, _)| since);
+        let Some(started) = trial.or(self.plain_started) else {
             self.plain_decided |= force;
             return None;
         };
@@ -764,6 +827,8 @@ impl State {
         let ranged_rate = rates.iter().sum::<u64>() / rates.len() as u64;
         plain_wins(plain_rate, &rates).then(|| {
             self.range_penalty = true;
+            let link = self.sources[0].host;
+            self.hosts[link].old = false;
             let mirrors: u64 = self
                 .plan
                 .segs
@@ -1063,6 +1128,9 @@ impl SegmentedDownloader {
                     if shared.options.throttles.iter().all(|t| t.rate() == 0) {
                         shared.lock().rebalance();
                     }
+                    if shared.raise_limits() {
+                        fill(&mut workers, &mut places);
+                    }
                 }
                 _ = ticker.tick() => {
                     if saving.as_ref().is_none_or(JoinHandle::is_finished) {
@@ -1264,10 +1332,29 @@ impl Shared {
     }
 
     fn report_limits(&self, finished: bool) {
-        let events = self.lock().settled_limits(finished);
+        let events = {
+            let mut st = self.lock();
+            let mut events = st.settled_limits(finished);
+            if finished {
+                events.extend(st.raised_limits());
+            }
+            events
+        };
         for event in &events {
             self.emit(event);
         }
+    }
+
+    fn raise_limits(&self) -> bool {
+        if !self.spec.can_segment() {
+            return false;
+        }
+        let asked = usize::from(self.spec.connections.clamp(1, MAX_WORKERS));
+        let (grew, events) = self.lock().raise_limits(asked, self.options.raise_after);
+        for event in &events {
+            self.emit(event);
+        }
+        grew
     }
 
     fn next_work(&self, worker: usize) -> Next {
@@ -2129,8 +2216,12 @@ impl Shared {
             return None;
         }
         if plain {
-            let started = *st.plain_started.get_or_insert(now);
-            if now.duration_since(started) >= PLAIN_TRIAL {
+            st.plain_started.get_or_insert(now);
+            // Without a ranged connection there's nothing to compare with yet; one may come later.
+            if st
+                .plain_base
+                .is_some_and(|(since, _)| now.duration_since(since) >= PLAIN_TRIAL)
+            {
                 return st.decide_plain(false);
             }
         } else if st.plain_base.is_none()

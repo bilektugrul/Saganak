@@ -124,6 +124,20 @@ impl Hosts {
         self.write_limit(host, limit, now_ms());
     }
 
+    /// The server allowed more than an old limit said. `Some(n)` is still old, so the next download goes on from
+    /// there; `None` forgets the limit.
+    pub fn raise_host_limit(&self, host: &str, limit: Option<u16>) {
+        match limit {
+            Some(limit) => self.write_limit(host, limit, 0),
+            None => {
+                let _ = self
+                    .db
+                    .values()
+                    .remove(&format!("host_conns.{}", host.to_ascii_lowercase()));
+            }
+        }
+    }
+
     fn write_limit(&self, host: &str, limit: u16, at: i64) {
         let host = host.to_ascii_lowercase();
         if host.is_empty() || limit == 0 {
@@ -252,5 +266,12 @@ mod tests {
             );
             assert_eq!(hosts.records()[0].connections, known.map(|(most, _)| most), "{saved}");
         }
+        hosts.raise_host_limit("A.example", Some(5));
+        assert_eq!(
+            hosts.known_limit("https://a.example/f"),
+            Some(KnownLimit { most: 5, old: true })
+        );
+        hosts.raise_host_limit("a.example", None);
+        assert_eq!(hosts.known_limit("https://a.example/f"), None);
     }
 }
