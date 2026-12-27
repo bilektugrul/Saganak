@@ -49,16 +49,29 @@ impl Hold {
         })
     }
 
-    /// Lets the torrent go on with what it was doing.
+    /// Lets the torrent go on with what it was doing, unless the user stopped it meanwhile.
     pub fn put_back(self, status: Status) {
         let (inner, id) = (Arc::clone(&self.inner), self.id);
+        let stopped = self.state.cancelled.load(Ordering::Relaxed);
         inner.repo.update(id, |d| {
             if d.status == Status::Moving {
                 d.status = status;
             }
+            if !stopped {
+                return;
+            }
+            if d.status == Status::Queued {
+                d.status = Status::Paused;
+            }
+            if let Some(t) = d.torrent.as_mut().filter(|t| t.seed_stop == Some(SeedStop::Waiting)) {
+                t.seed_stop = Some(SeedStop::User);
+            }
         });
         inner.torrent.live.send_if_modified(|m| m.remove(&id).is_some());
         drop(self);
+        if stopped {
+            return;
+        }
         inner.move_finished(id);
         inner.pump();
         inner.watch_torrents();

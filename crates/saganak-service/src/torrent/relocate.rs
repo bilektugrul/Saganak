@@ -206,6 +206,7 @@ struct Work {
     to: Arc<dyn FileBackend>,
     paths: Vec<Option<RelPath>>,
     steps: Vec<Step>,
+    receipts: Vec<FileReceipt>,
 }
 
 fn on_disk_now(backend: &dyn FileBackend, path: &RelPath) -> impl Iterator<Item = RelPath> {
@@ -223,7 +224,8 @@ impl Inner {
         let from = self.storage.torrent_backend(&d.storage).map_err(disk)?;
         let to = self.storage.torrent_backend(to).map_err(disk)?;
         let mut steps = Vec::new();
-        for receipt in self.own_files(&d, &paths, &wanted, &*from) {
+        let receipts = self.own_files(&d, &paths, &wanted, &*from);
+        for receipt in &receipts {
             let Some(path) = paths.get(receipt.index as usize).and_then(Option::as_ref) else {
                 continue;
             };
@@ -235,12 +237,18 @@ impl Inner {
                 steps.push(Step {
                     index: receipt.index,
                     size: side.len_and_modified(&name).map_err(disk)?.0,
-                    ours: !is_here || deletable(&receipt, from.created(&name)),
+                    ours: !is_here || deletable(receipt, from.created(&name)),
                     name,
                 });
             }
         }
-        Ok(Work { from, to, paths, steps })
+        Ok(Work {
+            from,
+            to,
+            paths,
+            steps,
+            receipts,
+        })
     }
 
     /// Whether the files can go there: nothing in the way, and room for them.
@@ -373,7 +381,7 @@ impl Inner {
         });
         self.tell_moved(id, moving, moved);
         hold.put_back(moving.before);
-        if !moving.finishing {
+        if !moving.finishing || matches!(moved, Err(MoveError::Cancelled)) {
             return;
         }
         let Some(d) = self.repo.get(id) else { return };
@@ -408,6 +416,8 @@ impl Inner {
         state
             .total
             .store(work.steps.iter().map(|s| s.size).sum(), Ordering::Relaxed);
+        // An interrupted move has to know them all again.
+        let _ = self.db.torrents().add_receipts(id, &work.receipts);
         let mover = Mover {
             from: &*work.from,
             to: &*work.to,
