@@ -231,29 +231,38 @@ async fn an_old_limit_rises_while_the_server_allows_it() {
         chunk_delay: Duration::from_millis(60),
         ..Config::default()
     };
-    let open = server(slow.clone()).await;
-    let events = run_past_a_known_limit(&open, true).await;
-    assert!(open.peak_concurrent() >= 2, "{}", open.peak_concurrent());
-    assert!(
-        matches!(events[..], [EngineEvent::LimitRaised { limit: 2.., .. }]),
-        "{events:?}"
-    );
-
-    let two = server(Config {
-        max_concurrent: Some(2),
-        ..slow.clone()
-    })
-    .await;
-    let events = run_past_a_known_limit(&two, true).await;
-    assert!(
-        matches!(events[..], [EngineEvent::ServerLimit { limit: 2, .. }]),
-        "{events:?}"
-    );
-    assert!(two.refused() <= 4, "refused: {}", two.refused());
-
-    let fresh = server(slow).await;
-    assert_eq!(run_past_a_known_limit(&fresh, false).await, Vec::new());
-    assert_eq!(fresh.peak_concurrent(), 1);
+    let open = async {
+        let open = server(slow.clone()).await;
+        let events = run_past_a_known_limit(&open, true).await;
+        assert!(open.peak_concurrent() >= 2, "{}", open.peak_concurrent());
+        assert!(
+            matches!(events[..], [EngineEvent::LimitRaised { limit: 2.., .. }]),
+            "{events:?}"
+        );
+    };
+    let two = async {
+        let two = server(Config {
+            max_concurrent: Some(2),
+            ..slow.clone()
+        })
+        .await;
+        let events = run_past_a_known_limit(&two, true).await;
+        assert!(
+            matches!(events[..], [EngineEvent::ServerLimit { limit: 2, .. }]),
+            "{events:?}"
+        );
+        assert!(two.refused() <= 4, "refused: {}", two.refused());
+    };
+    let fresh = async {
+        let fresh = server(Config {
+            chunk_delay: Duration::from_millis(20),
+            ..Config::default()
+        })
+        .await;
+        assert_eq!(run_past_a_known_limit(&fresh, false).await, Vec::new());
+        assert_eq!(fresh.peak_concurrent(), 1);
+    };
+    tokio::join!(open, two, fresh);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -314,26 +323,32 @@ async fn a_quiet_connection_is_asked_again() {
         chunk_delay: Duration::from_millis(30),
         ..Config::default()
     };
-    let s = server(slow.clone()).await;
-    assert!(run_with_quiet_replies(&s, 4, 2..3).await >= 1);
-
-    let limited = server(Config {
-        max_concurrent: Some(4),
-        ..slow.clone()
-    })
-    .await;
-    assert!(run_with_quiet_replies(&limited, 4, 2..3).await >= 1);
-    assert!(limited.peak_concurrent() <= 4);
-
-    let all = server(slow).await;
-    assert!(run_with_quiet_replies(&all, 4, 0..4).await >= 1);
-
-    let alone = server(Config {
-        chunk_delay: Duration::from_millis(5),
-        ..Config::default()
-    })
-    .await;
-    assert!(run_with_quiet_replies(&alone, 1, 0..1).await >= 1);
+    let one = async {
+        let s = server(slow.clone()).await;
+        assert!(run_with_quiet_replies(&s, 4, 2..3).await >= 1);
+    };
+    let limited = async {
+        let s = server(Config {
+            max_concurrent: Some(4),
+            ..slow.clone()
+        })
+        .await;
+        assert!(run_with_quiet_replies(&s, 4, 2..3).await >= 1);
+        assert!(s.peak_concurrent() <= 4);
+    };
+    let all = async {
+        let s = server(slow.clone()).await;
+        assert!(run_with_quiet_replies(&s, 4, 0..4).await >= 1);
+    };
+    let alone = async {
+        let s = server(Config {
+            chunk_delay: Duration::from_millis(5),
+            ..Config::default()
+        })
+        .await;
+        assert!(run_with_quiet_replies(&s, 1, 0..1).await >= 1);
+    };
+    tokio::join!(one, limited, all, alone);
 }
 
 #[tokio::test(flavor = "multi_thread")]
