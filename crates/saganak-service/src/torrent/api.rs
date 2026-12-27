@@ -13,7 +13,6 @@ use saganak_domain::torrent::{
 };
 use saganak_torrent::command::Command;
 use saganak_torrent::details::{PeerRow, PieceMap};
-use saganak_torrent::meta::ReadLimits;
 use saganak_torrent::readd::Change;
 use saganak_torrent::relay::{DropReason, Heard, TrackerPlan, plan};
 use saganak_torrent::snapshot::Detail;
@@ -182,7 +181,7 @@ impl Inner {
         let hash = spec.hash.ok_or(TorrentCallError::NotTorrent)?;
         let key = hash.v1.ok_or(TorrentCallError::NotTorrent)?;
         let bytes = self.known_torrent(&hash.key()).ok_or(TorrentCallError::NoMetadata)?;
-        let meta = saganak_torrent::meta::read(&bytes, &ReadLimits::default()).map_err(engine_error)?;
+        let meta = saganak_torrent::meta::read(&bytes, &self.read_limits()).map_err(engine_error)?;
         Ok(Parts {
             d,
             spec,

@@ -65,10 +65,12 @@ pub struct Relay {
     external_ip: Mutex<Option<IpAddr>>,
     /// What trackers are told instead of the address they see.
     announce_ip: Mutex<Option<String>>,
-    busy: Arc<Semaphore>,
+    /// How many requests are served at once, and what counts them.
+    busy: Mutex<(usize, Arc<Semaphore>)>,
 }
 
 pub const MAX_REDIRECTS: usize = 3;
+const MOST_AT_ONCE: usize = 64;
 
 impl Relay {
     /// The client settings the relay needs on top of the app's: no automatic redirects and only addresses within
@@ -95,13 +97,13 @@ impl Relay {
             reach: RwLock::new(reach),
             external_ip: Mutex::default(),
             announce_ip: Mutex::default(),
-            busy: Arc::new(Semaphore::new(64)),
+            busy: Mutex::new((MOST_AT_ONCE, Arc::new(Semaphore::new(MOST_AT_ONCE)))),
         });
         let weak = Arc::downgrade(&relay);
         tokio::spawn(async move {
             while let Ok((socket, _)) = listener.accept().await {
                 let Some(relay) = weak.upgrade() else { break };
-                let Ok(permit) = Arc::clone(&relay.busy).try_acquire_owned() else {
+                let Ok(permit) = relay.permits().try_acquire_owned() else {
                     continue;
                 };
                 tokio::spawn(async move {
@@ -116,6 +118,17 @@ impl Relay {
     /// Our address as the last tracker that told it sees it.
     pub fn external_ip(&self) -> Option<IpAddr> {
         *self.external_ip.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub fn set_most_at_once(&self, most: usize) {
+        let mut busy = self.busy.lock().unwrap_or_else(PoisonError::into_inner);
+        if busy.0 != most.max(1) {
+            *busy = (most.max(1), Arc::new(Semaphore::new(most.max(1))));
+        }
+    }
+
+    fn permits(&self) -> Arc<Semaphore> {
+        Arc::clone(&self.busy.lock().unwrap_or_else(PoisonError::into_inner).1)
     }
 
     pub fn set_announce_ip(&self, ip: Option<String>) {

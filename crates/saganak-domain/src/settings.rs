@@ -452,6 +452,20 @@ pub struct Settings {
     pub torrent_anonymous: bool,
     /// The address HTTP trackers are told instead of the one they see; empty for that one.
     pub torrent_announce_ip: String,
+    /// Files torrents keep open at once; 0 lets the app pick.
+    pub torrent_open_files: u16,
+    /// Pieces read and checked at once; 0 lets the app pick.
+    pub torrent_hashing_threads: u8,
+    /// Take finished files out of the system's memory cache; Linux and Android only.
+    pub torrent_release_cache: bool,
+    /// The largest `.torrent` file that is read, and how deep and long its contents may be.
+    pub torrent_file_limit_mib: u16,
+    pub torrent_bdecode_depth: u16,
+    pub torrent_bdecode_tokens: u32,
+    /// Requests to HTTP trackers at once.
+    pub torrent_max_http_announces: u16,
+    /// How long a tracker may take to hear that a torrent stopped.
+    pub torrent_stop_tracker_timeout_secs: u8,
     /// The user's own trackers, one per line, added to every torrent that isn't private.
     pub torrent_extra_trackers: String,
     /// Add the trackers listed at `torrent_public_trackers_url` too.
@@ -619,6 +633,14 @@ impl Default for Settings {
             torrent_validate_https: true,
             torrent_anonymous: false,
             torrent_announce_ip: String::new(),
+            torrent_open_files: 0,
+            torrent_hashing_threads: 0,
+            torrent_release_cache: true,
+            torrent_file_limit_mib: 100,
+            torrent_bdecode_depth: 100,
+            torrent_bdecode_tokens: 10_000_000,
+            torrent_max_http_announces: 64,
+            torrent_stop_tracker_timeout_secs: 2,
             torrent_extra_trackers: String::new(),
             torrent_public_trackers: false,
             torrent_public_trackers_url: String::new(),

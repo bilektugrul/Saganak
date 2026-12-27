@@ -139,7 +139,10 @@ pub fn config_from(s: &Settings, facts: &NetFacts, data_dir: &Path) -> EngineCon
         filter: facts.filter.clone(),
         peer_limit: s.torrent_max_peers_per_torrent.max(1),
         max_checking: s.torrent_max_checking.max(1),
-        blocking_permits: u8::try_from(workers).unwrap_or(2),
+        blocking_permits: match s.torrent_hashing_threads {
+            0 => u8::try_from(workers).unwrap_or(2),
+            threads => threads.min(16),
+        },
         client: if s.torrent_anonymous {
             String::new()
         } else {
@@ -239,11 +242,13 @@ mod tests {
             torrent_lsd: true,
             torrent_dht: false,
             torrent_lan_peers: true,
+            torrent_hashing_threads: 40,
             ..Settings::default()
         };
         let c = config_from(&own, &facts(), dir);
         assert_eq!(c.listen, Some(SocketAddr::new(Ipv4Addr::UNSPECIFIED.into(), 41_000)));
         assert!(!c.dht && c.lsd && c.ipv4_only && !c.block_local);
+        assert_eq!(c.blocking_permits, 16);
 
         let closed = Settings {
             torrent_incoming: false,

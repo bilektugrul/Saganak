@@ -1,6 +1,7 @@
 //! Open files shared by every torrent, least recently used closed first.
 
 use std::fs::File;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::status::HashKey;
@@ -9,27 +10,44 @@ use crate::status::HashKey;
 pub type HandleKey = (HashKey, usize, bool);
 
 pub struct HandleBudget {
-    capacity: usize,
+    capacity: AtomicUsize,
     open: Mutex<Vec<(HandleKey, Arc<File>)>>,
 }
 
 impl HandleBudget {
     pub fn new(capacity: usize) -> Self {
         Self {
-            capacity: capacity.max(2),
+            capacity: AtomicUsize::new(capacity.max(2)),
             open: Mutex::new(Vec::new()),
         }
     }
 
     /// Fits the platform's open-file limits.
     pub fn for_this_system() -> Self {
-        Self::new(if cfg!(target_os = "android") {
+        Self::new(Self::fitting())
+    }
+
+    const fn fitting() -> usize {
+        if cfg!(target_os = "android") {
             64
         } else if cfg!(target_os = "macos") {
             128
         } else {
             256
-        })
+        }
+    }
+
+    /// 0 for as many as fit the platform. Files over a smaller limit are closed.
+    pub fn set_capacity(&self, wanted: usize) {
+        let capacity = if wanted == 0 {
+            Self::fitting()
+        } else {
+            wanted.clamp(16, 4096)
+        };
+        self.capacity.store(capacity, Ordering::Relaxed);
+        let mut list = self.open.lock().unwrap_or_else(PoisonError::into_inner);
+        let over = list.len().saturating_sub(capacity);
+        list.drain(..over);
     }
 
     /// The open handle, or a new one from `open`.
@@ -42,9 +60,8 @@ impl HandleBudget {
             return Ok(file);
         }
         let file = Arc::new(open()?);
-        if list.len() >= self.capacity {
-            list.remove(0);
-        }
+        let over = (list.len() + 1).saturating_sub(self.capacity.load(Ordering::Relaxed));
+        list.drain(..over);
         list.push((key, Arc::clone(&file)));
         Ok(file)
     }
@@ -98,6 +115,13 @@ mod tests {
             })
             .unwrap();
         assert!(!opened, "file 0 was used last, so file 1 was closed");
+        budget.set_capacity(40);
+        for i in 0..60 {
+            budget.get(key(i), open).unwrap();
+        }
+        assert_eq!(budget.len(), 40);
+        budget.set_capacity(1);
+        assert_eq!(budget.len(), 16, "fewer would make every read open a file");
         assert_eq!(budget.len(), 2);
         budget.close(&[1; 20]);
         assert!(budget.is_empty());

@@ -1,11 +1,12 @@
 //! Giving finished files their real name, and keeping the names on disk and the app's records in step.
 
 use std::io;
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, PoisonError};
 
 use saganak_domain::torrent::{FileDone, RelPath};
 
-use super::{FileBackend, StorageNote, StorageRegistry, TorrentPlacement};
+use super::{FileBackend, OpenMode, StorageNote, StorageRegistry, TorrentPlacement};
 use crate::status::HashKey;
 
 #[derive(Debug)]
@@ -63,6 +64,7 @@ impl StorageRegistry {
         if !p.part_ext {
             set_done(&p, file, FileDone::Done);
             self.notes.push(*key, StorageNote::Done(file));
+            self.release(p.backend.as_ref(), rel);
             return Ok(());
         }
         let part = part_name(rel);
@@ -87,6 +89,7 @@ impl StorageRegistry {
                     super::motw::mark_from_internet(&rel.parts().fold(root, |path, part| path.join(part)));
                 }
                 self.notes.push(*key, StorageNote::Done(file));
+                self.release(backend, rel);
                 Ok(())
             }
             Err(e) if sharing_violation(&e) => {
@@ -157,6 +160,16 @@ impl StorageRegistry {
                     set_done(&p, file, FileDone::NotDone);
                 }
             }
+        }
+    }
+
+    /// Writing out what is left takes a while on a slow disk, so nobody waits for it.
+    fn release(&self, backend: &dyn FileBackend, rel: &RelPath) {
+        if !self.release_cache.load(Ordering::Relaxed) || !super::cache::WORKS {
+            return;
+        }
+        if let Ok(file) = backend.open(rel, OpenMode::Read) {
+            std::thread::spawn(move || super::cache::release(&file));
         }
     }
 

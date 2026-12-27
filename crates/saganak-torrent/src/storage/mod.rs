@@ -17,6 +17,7 @@ pub use backend::{FileBackend, OpenMode, PathBackend};
 pub use factory::{SaganakStorage, SaganakStorageFactory, StorageRegistry};
 pub use finish::{FinishError, current_name, part_name};
 pub use handles::HandleBudget;
+mod cache;
 pub use motw::mark_from_internet;
 pub use notes::{Notes, StorageNote};
 pub use parts::Parts;

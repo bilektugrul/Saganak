@@ -7042,6 +7042,7 @@ dependencies = [
  "librqbit-core",
  "librqbit-sha1-wrapper",
  "reqwest 0.13.5",
+ "rustix 1.1.6",
  "saganak-domain",
  "saganak-engine",
  "saganak-net",

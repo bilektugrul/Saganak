@@ -4,7 +4,6 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
-use std::time::Duration;
 
 use saganak_domain::download::{Download, Status};
 use saganak_domain::files;
@@ -16,7 +15,7 @@ use saganak_engine::now_ms;
 use saganak_net::{DownloadError, HttpClient};
 use saganak_torrent::command::{AddSpec, Command};
 use saganak_torrent::limits::limit;
-use saganak_torrent::meta::{ReadLimits, Rewrite, rewrite};
+use saganak_torrent::meta::{Rewrite, rewrite};
 use saganak_torrent::relay::Relay;
 use saganak_torrent::snapshot::{EngineTorrentState, TorrentSnapshot};
 use saganak_torrent::status::HashKey;
@@ -27,8 +26,6 @@ use super::checks::foreign_files;
 use super::trackers::tiers_of;
 use crate::run::{Active, Run, StopReason};
 use crate::service::{Inner, lock};
-
-const STOPPED_ANNOUNCE: Duration = Duration::from_secs(2);
 
 pub(crate) struct TorrentProgress {
     pub have: AtomicU64,
@@ -266,7 +263,7 @@ impl Inner {
             return Ok(());
         }
         let bytes = self.ensure_metadata(run, &d, &hex).await?;
-        let meta = saganak_torrent::meta::read(&bytes, &ReadLimits::default())
+        let meta = saganak_torrent::meta::read(&bytes, &self.read_limits())
             .map_err(|e| DownloadError::Torrent(e.to_string()))?;
         let (files, counters) = self.db.torrents().state(d.id).ok().flatten().unwrap_or_default();
         let paths = layout::paths(&meta, &spec, &files.renamed);
@@ -514,7 +511,8 @@ impl Inner {
         if run.stop_reason() == Some(StopReason::UserPause)
             && let Some(relay) = self.torrent.relay.get().cloned()
         {
-            tokio::spawn(async move { relay.announce_stopped(key, STOPPED_ANNOUNCE).await });
+            let time = self.stop_time();
+            tokio::spawn(async move { relay.announce_stopped(key, time).await });
         }
         false
     }

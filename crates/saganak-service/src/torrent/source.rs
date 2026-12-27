@@ -8,7 +8,6 @@ use saganak_domain::torrent::magnet::{self, Magnet};
 use saganak_torrent::LeaseKind;
 use saganak_torrent::command::Command;
 use saganak_torrent::lookup::LookupProgress;
-use saganak_torrent::meta::ReadLimits;
 use tokio::sync::{oneshot, watch};
 
 use super::add::TorrentAddError;
@@ -56,6 +55,7 @@ impl Inner {
     }
 
     pub(crate) async fn fetch_torrent(&self, url: &str, options: &RequestOptions) -> Result<Vec<u8>, TorrentAddError> {
+        let most = self.read_limits().max_bytes;
         let client = self.client();
         let response = client
             .send(client.get(url, options, None))
@@ -64,17 +64,14 @@ impl Inner {
         if !response.status().is_success() {
             return Err(TorrentAddError::Fetch(format!("HTTP {}", response.status().as_u16())));
         }
-        if response
-            .content_length()
-            .is_some_and(|n| n > ReadLimits::default().max_bytes as u64)
-        {
+        if response.content_length().is_some_and(|n| n > most as u64) {
             return Err(TorrentAddError::TooLarge);
         }
         let bytes = response
             .bytes()
             .await
             .map_err(|e| TorrentAddError::Fetch(e.to_string()))?;
-        if bytes.len() > ReadLimits::default().max_bytes {
+        if bytes.len() > most {
             return Err(TorrentAddError::TooLarge);
         }
         if !bytes.starts_with(b"d") {

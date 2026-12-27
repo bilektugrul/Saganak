@@ -10,7 +10,6 @@ use saganak_domain::torrent::queue::may_start_seeding;
 use saganak_domain::torrent::share::{ShareFacts, SharePolicy, effective_limits, seed_decision};
 use saganak_domain::torrent::{LimitAction, SeedStop, ShareAfter, ShareChoice, TorrentSpec, layout};
 use saganak_torrent::command::Command;
-use saganak_torrent::meta::ReadLimits;
 use saganak_torrent::snapshot::EngineTorrentState;
 use saganak_torrent::status::HashKey;
 use saganak_torrent::storage::FileBackend;
@@ -27,7 +26,6 @@ const TICK_IN_TESTS: Duration = Duration::from_secs(1);
 const LONGEST_TICK: Duration = Duration::from_secs(30);
 /// Ticks without a trace in the engine before a torrent is put back into it.
 const LOST_AFTER: u8 = 3;
-const STOPPED_ANNOUNCE: Duration = Duration::from_secs(2);
 
 pub(crate) struct Seeder {
     key: HashKey,
@@ -268,7 +266,7 @@ impl Inner {
         let bytes = self
             .known_torrent(&hex)
             .ok_or_else(|| broken("the torrent file is gone"))?;
-        let meta = saganak_torrent::meta::read(&bytes, &ReadLimits::default()).map_err(broken)?;
+        let meta = saganak_torrent::meta::read(&bytes, &self.read_limits()).map_err(broken)?;
         let (stored, counters) = self.db.torrents().state(id).ok().flatten().unwrap_or_default();
         let paths = layout::paths(&meta, &spec, &stored.renamed);
         let wanted = wanted_files(&meta, &stored.priorities);
@@ -332,7 +330,8 @@ impl Inner {
         self.note_seed_stop(id, Some(why));
         self.flush_torrent_counters();
         if let Some(relay) = self.torrent.relay.get().cloned() {
-            tokio::spawn(async move { relay.announce_stopped(seeder.key, STOPPED_ANNOUNCE).await });
+            let time = self.stop_time();
+            tokio::spawn(async move { relay.announce_stopped(seeder.key, time).await });
         }
     }
 

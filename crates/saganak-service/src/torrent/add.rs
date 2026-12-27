@@ -14,7 +14,6 @@ use saganak_domain::torrent::{
 };
 use saganak_engine::now_ms;
 use saganak_torrent::TorrentError;
-use saganak_torrent::meta::ReadLimits;
 
 pub use super::checks::Existing;
 use super::checks::{claimed, duplicate, existing_files, space_needed, writable};
@@ -103,7 +102,11 @@ fn replaceable(existing: Option<Existing>) -> Result<Option<DownloadId>, Torrent
 
 impl Inner {
     pub(crate) fn preview_torrent(&self, bytes: &[u8]) -> Result<TorrentPreview, TorrentAddError> {
-        let meta = saganak_torrent::meta::read(bytes, &ReadLimits::default())?;
+        let limits = self.read_limits();
+        if bytes.len() > limits.max_bytes {
+            return Err(TorrentAddError::TooLarge);
+        }
+        let meta = saganak_torrent::meta::read(bytes, &limits)?;
         let warnings = names::check(&meta.files, &NameRules::for_this_system()).map_err(TorrentAddError::UnsafeName)?;
         let existing = duplicate(&self.repo.all(), &self.repo.deleted(), &meta.hash);
         Ok(TorrentPreview {

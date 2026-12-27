@@ -225,6 +225,7 @@ impl Inner {
     pub(crate) fn torrent_engine(self: &Arc<Self>) -> &EngineHandle {
         self.torrent.engine.get_or_init(|| {
             let config = self.torrent_config();
+            self.tune_storage();
             if let Ok(mut current) = self.torrent.config.try_lock() {
                 *current = Some(config.clone());
             }

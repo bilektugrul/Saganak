@@ -1,6 +1,8 @@
 //! Settings changes reach the torrent engine: at once when they change what others learn about the user.
 
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
+use std::time::Duration;
 
 use saganak_domain::download::{DownloadId, Status};
 use saganak_domain::log::{LogCategory, LogLevel};
@@ -10,6 +12,7 @@ use saganak_domain::torrent::trackers::announce_address;
 use saganak_net::{ClientConfig, HttpClient, ProxyChoice};
 use saganak_torrent::command::Command;
 use saganak_torrent::config::{ConfigChange, EngineConfig, NetFacts, classify, config_from};
+use saganak_torrent::meta::ReadLimits;
 use saganak_torrent::relay::{Reach, Relay};
 
 use super::machine;
@@ -76,12 +79,33 @@ impl Inner {
         }
     }
 
+    /// The limits a torrent file is read with.
+    pub(super) fn read_limits(&self) -> ReadLimits {
+        ReadLimits::from_settings(&self.settings())
+    }
+
+    /// How long a tracker may take to hear that a torrent stopped.
+    pub(super) fn stop_time(&self) -> Duration {
+        Duration::from_secs(self.settings().torrent_stop_tracker_timeout_secs.clamp(1, 30).into())
+    }
+
+    /// What the storage does while the engine runs on.
+    pub(super) fn tune_storage(&self) {
+        let settings = self.settings();
+        let registry = &self.torrent.registry;
+        registry.handles.set_capacity(usize::from(settings.torrent_open_files));
+        registry
+            .release_cache
+            .store(settings.torrent_release_cache, Ordering::Relaxed);
+    }
+
     /// What the relay does without a new client.
     pub(super) fn tune_relay(&self) {
         let settings = self.settings();
         if let Some(relay) = self.torrent.relay.get() {
             let ip = announce_address(&settings.torrent_announce_ip).filter(|_| !settings.torrent_anonymous);
             relay.set_announce_ip(ip);
+            relay.set_most_at_once(usize::from(settings.torrent_max_http_announces));
         }
     }
 
@@ -108,6 +132,7 @@ impl Inner {
             tokio::spawn(async move { inner.refresh_public_trackers().await });
         }
         self.tune_relay();
+        self.tune_storage();
         self.reconfigure_torrents(
             connection
                 || before.torrent_lan_peers != after.torrent_lan_peers

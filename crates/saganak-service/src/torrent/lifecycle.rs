@@ -9,14 +9,15 @@ use saganak_domain::log::{LogCategory, LogLevel};
 use saganak_domain::settings::DeleteMode;
 use saganak_domain::torrent::{FileReceipt, RelPath, layout};
 use saganak_torrent::command::Command;
-use saganak_torrent::meta::ReadLimits;
 use saganak_torrent::storage::{FileBackend, part_name};
 
 use super::machine;
 use super::run::wanted_files;
 use crate::service::{Inner, lock};
 
-const STOP_ANNOUNCES: Duration = Duration::from_secs(2);
+/// All stopped torrents together keep the app from closing this long.
+const LEAST_STOP: Duration = Duration::from_secs(2);
+const MOST_STOP: Duration = Duration::from_secs(5);
 const ENGINE_STOP: Duration = Duration::from_secs(3);
 const REMOVE_WAIT: Duration = Duration::from_secs(5);
 
@@ -84,12 +85,14 @@ impl Inner {
         }
         self.flush_torrent_counters();
         self.report_finished_files();
+        let each = self.stop_time();
+        let all = each.clamp(LEAST_STOP, MOST_STOP);
         if let Some(relay) = self.torrent.relay.get() {
             let keys = self.torrent.bound_keys();
-            let announces = keys.into_iter().map(|k| relay.announce_stopped(k, STOP_ANNOUNCES));
-            let _ = tokio::time::timeout(STOP_ANNOUNCES, futures_util::future::join_all(announces)).await;
+            let announces = keys.into_iter().map(|k| relay.announce_stopped(k, each));
+            let _ = tokio::time::timeout(all, futures_util::future::join_all(announces)).await;
         }
-        let _ = tokio::time::timeout(STOP_ANNOUNCES, self.close_port()).await;
+        let _ = tokio::time::timeout(LEAST_STOP, self.close_port()).await;
         if let Some(engine) = self.torrent.engine() {
             let _ = tokio::time::timeout(ENGINE_STOP, engine.call(Command::Stop)).await;
         }
@@ -106,7 +109,7 @@ impl Inner {
         let spec = d.torrent.as_ref()?;
         let hash = spec.hash?;
         let bytes = self.known_torrent(&hash.key())?;
-        let meta = saganak_torrent::meta::read(&bytes, &ReadLimits::default()).ok()?;
+        let meta = saganak_torrent::meta::read(&bytes, &self.read_limits()).ok()?;
         let (files, _) = self.db.torrents().state(d.id).ok().flatten().unwrap_or_default();
         Some((
             layout::paths(&meta, spec, &files.renamed),
