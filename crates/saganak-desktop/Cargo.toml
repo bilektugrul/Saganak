@@ -49,7 +49,6 @@ embed-resource.workspace = true
 
 [dev-dependencies]
 png.workspace = true
-regex.workspace = true
 saganak-tempdir.workspace = true
 
 [lints]

@@ -39,7 +39,11 @@ struct Ui {
 
 impl Ui {
     fn load() -> Self {
-        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/ui/settings.slint")).unwrap();
+        let text = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../saganak-desktop/ui/settings.slint"
+        ))
+        .unwrap();
         Self {
             lines: text.lines().map(str::to_owned).collect(),
         }
@@ -331,7 +335,7 @@ fn every_index_text_is_translated() {
     let ui = Ui::load();
     let po = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/ui/translations/tr/LC_MESSAGES/saganak-desktop.po"
+        "/../saganak-desktop/ui/translations/tr/LC_MESSAGES/saganak-desktop.po"
     ))
     .unwrap();
     let translated = po_entries(&po);

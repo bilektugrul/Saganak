@@ -6824,7 +6824,6 @@ dependencies = [
  "jiff 0.2.46",
  "png 0.17.16",
  "raw-window-handle",
- "regex",
  "rfd",
  "saganak-domain",
  "saganak-helpers",
@@ -6924,6 +6923,7 @@ name = "saganak-i18n"
 version = "0.7.1"
 dependencies = [
  "fluent-bundle",
+ "regex",
  "unic-langid",
 ]
 
