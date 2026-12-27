@@ -1,4 +1,4 @@
-import { Row, Text } from "locale.slint";
+import { Text } from "locale.slint";
 import { Theme, Type } from "theme.slint";
 import { DialogFrame, Button, ButtonKind, CheckRow, KeyFocus, StateLayer, TextField } from "components.slint";
 import { ScrollView } from "std-widgets.slint";
@@ -104,7 +104,7 @@ export component ShareAskDialog inherits DialogFrame {
                 detail: @tr("Nothing more is uploaded");
                 clicked => { ShareAskState.answer(2); }
             }
-            Row {
+            HorizontalLayout {
                 spacing: 8px;
                 CheckRow {
                     text: @tr("Remember my answer");
@@ -173,7 +173,7 @@ export component TorrentDialog inherits DialogFrame {
                 error: TorrentDialogState.message != "";
             }
             if TorrentDialogState.message != "": Text { text: TorrentDialogState.message; color: Theme.error; font-size: Type.body-small; wrap: word-wrap; }
-            Row {
+            HorizontalLayout {
                 alignment: end;
                 spacing: 8px;
                 Button { text: @tr("Cancel"); clicked => { TorrentDialogState.kind = 0; } }
@@ -212,7 +212,7 @@ export component TorrentLimitsDialog inherits DialogFrame {
                 content-height: fields.preferred-height;
                 fields := ShareLimitFields { width: scroll.visible-width; }
             }
-            Row {
+            HorizontalLayout {
                 alignment: end;
                 Button { text: @tr("Close"); clicked => { root.close(); } }
             }

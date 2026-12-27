@@ -1,4 +1,4 @@
-import { Row, Text } from "locale.slint";
+import { Text } from "locale.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
 import { ListView } from "std-widgets.slint";
@@ -71,17 +71,17 @@ component Card inherits Rectangle {
 /// Reading, magnet lookup and errors.
 export component TorrentStatus inherits VerticalLayout {
     spacing: 10px;
-    if TorrentAddState.phase == 0: Row {
+    if TorrentAddState.phase == 0: HorizontalLayout {
         spacing: 12px;
         alignment: start;
-        Spinner { cross-axis-self-alignment: center; }
+        Spinner { y: (parent.height - self.height) / 2; }
         Text { text: @tr("Reading the torrent…"); color: Theme.on-surface; font-size: Type.body-medium; vertical-alignment: center; }
     }
     if TorrentAddState.phase == 1: Card {
         tint: Theme.secondary-container;
-        Row {
+        HorizontalLayout {
             spacing: 12px;
-            Spinner { cross-axis-self-alignment: center; }
+            Spinner { y: (parent.height - self.height) / 2; }
             Text {
                 horizontal-stretch: 1;
                 text: @tr("Looking up the file list");
@@ -98,7 +98,7 @@ export component TorrentStatus inherits VerticalLayout {
             wrap: word-wrap;
         }
         if TorrentAddState.lookup-hint != "": Text { text: TorrentAddState.lookup-hint; color: Theme.on-secondary-container; font-size: Type.body-small; wrap: word-wrap; }
-        Row {
+        HorizontalLayout {
             spacing: 8px;
             alignment: start;
             Button { text: @tr("Stop"); clicked => { TorrentAddState.stop-lookup(); } }
@@ -108,7 +108,7 @@ export component TorrentStatus inherits VerticalLayout {
     if TorrentAddState.error != "": Card {
         tint: Theme.error-container;
         Text { text: TorrentAddState.error; color: Theme.on-error-container; font-size: Type.body-medium; wrap: word-wrap; }
-        if TorrentAddState.duplicate > 0: Row {
+        if TorrentAddState.duplicate > 0: HorizontalLayout {
             alignment: start;
             Button {
                 kind: ButtonKind.filled;
@@ -116,18 +116,18 @@ export component TorrentStatus inherits VerticalLayout {
                 clicked => { TorrentAddState.show-duplicate(); }
             }
         }
-        if TorrentAddState.existing-files > 0: Row {
+        if TorrentAddState.existing-files > 0: HorizontalLayout {
             alignment: start;
             Button { kind: ButtonKind.filled; text: @tr("Use them"); clicked => { TorrentAddState.use-existing(); } }
         }
-        if TorrentAddState.folder-missing: Row {
+        if TorrentAddState.folder-missing: HorizontalLayout {
             alignment: start;
             Button { kind: ButtonKind.filled; text: @tr("Create it"); clicked => { TorrentAddState.create-folder(); } }
         }
     }
 }
 
-component Fact inherits Row {
+component Fact inherits HorizontalLayout {
     in property <string> label;
     in property <string> value;
     spacing: 12px;
@@ -160,7 +160,7 @@ export component TorrentOptions inherits VerticalLayout {
             font-size: Type.body-small;
             wrap: word-wrap;
         }
-        if TorrentAddState.can-shorten: Row {
+        if TorrentAddState.can-shorten: HorizontalLayout {
             alignment: start;
             Button { kind: ButtonKind.tonal; text: @tr("Shorten"); clicked => { TorrentAddState.shorten(); } }
         }
@@ -179,7 +179,7 @@ export component TorrentOptions inherits VerticalLayout {
 /// The file tree with search and selection buttons; it takes all the height it is given.
 export component TorrentFilesPane inherits VerticalLayout {
     spacing: 8px;
-    Row {
+    HorizontalLayout {
         spacing: 8px;
         TextField {
             horizontal-stretch: 1;
@@ -189,7 +189,7 @@ export component TorrentFilesPane inherits VerticalLayout {
         }
         VerticalLayout {
             alignment: center;
-            Row {
+            HorizontalLayout {
                 spacing: 4px;
                 Button { text: @tr("All"); clicked => { TorrentAddState.select-shown(true); } }
                 Button { text: @tr("None"); clicked => { TorrentAddState.select-shown(false); } }

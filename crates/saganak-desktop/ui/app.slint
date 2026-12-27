@@ -1,4 +1,4 @@
-import { Locale, Row, Text } from "locale.slint";
+import { Locale, Text } from "locale.slint";
 import { Palette } from "std-widgets.slint";
 import { Theme, Type, ExtraColumn } from "theme.slint";
 import { Icons } from "icons.slint";
@@ -54,7 +54,7 @@ component RailItem inherits Rectangle {
                 colorize: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
             }
             if root.badge > 0: Rectangle {
-                x: Locale.at(parent.width / 2 + 2px, self.width, parent.width);
+                x: parent.width / 2 + 2px;
                 y: 1px;
                 width: max(16px, count.preferred-width + 8px);
                 height: 16px;
@@ -123,7 +123,7 @@ component Dialog inherits DialogFrame {
                 font-size: 24px;
             }
             @children
-            Row {
+            HorizontalLayout {
                 alignment: end;
                 spacing: 8px;
                 Button { text: root.dismiss-text; clicked => { root.dismiss(); } }
@@ -463,7 +463,7 @@ export component AppWindow inherits Window {
             if (e.text == Key.Escape && root.selected-count > 0) { root.clear-selection(); return accept; }
             reject
         }
-        Row {
+        HorizontalLayout {
             Rectangle {
                 width: 88px;
                 background: Theme.surface-container-low;
@@ -499,7 +499,7 @@ export component AppWindow inherits Window {
                 visible: root.section == 0;
                 width: parent.width;
                 height: parent.height;
-            Row {
+            HorizontalLayout {
                 x: 0;
                 y: 0;
                 width: parent.width;
@@ -612,7 +612,7 @@ export component AppWindow inherits Window {
                             }
                         }
                         moved => {
-                            root.list-width = clamp(self.start + (Locale.rtl ? self.grab - self.mouse-x : self.mouse-x - self.grab), 360px, max(360px, root.width - 88px - 360px));
+                            root.list-width = clamp(self.start + self.mouse-x - self.grab, 360px, max(360px, root.width - 88px - 360px));
                             self.start = root.list-width;
                         }
                         double-clicked => {
@@ -721,7 +721,7 @@ export component AppWindow inherits Window {
                     color: Theme.on-surface-variant;
                     wrap: word-wrap;
                 }
-                Row {
+                HorizontalLayout {
                     alignment: end;
                     spacing: 8px;
                     Button { text: @tr("Cancel"); clicked => { root.ending-cancel(); } }
@@ -787,11 +787,11 @@ export component AppWindow inherits Window {
                 mouse-cursor: pointer;
                 clicked => { root.delete-mode = i; }
             }
-            choice-row := Row {
+            choice-row := HorizontalLayout {
                 padding-top: 4px;
                 padding-bottom: 4px;
                 spacing: 4px;
-                Radio { checked: root.delete-mode == i; cross-axis-self-alignment: center; }
+                Radio { checked: root.delete-mode == i; y: (parent.height - self.height) / 2; }
                 VerticalLayout {
                     alignment: center;
                     Text { text: choice.title; color: Theme.on-surface; font-size: Type.body-large; }
@@ -967,7 +967,7 @@ export component AppWindow inherits Window {
         }
     }
     if root.snack-shown: Snackbar {
-        x: Locale.at(88px + (parent.width - 88px - self.width) / 2, self.width, parent.width);
+        x: 88px + (parent.width - 88px - self.width) / 2;
         y: parent.height - self.height - 16px;
         width: min(560px, parent.width - 88px - 32px);
         text: root.snack-text;
@@ -977,7 +977,7 @@ export component AppWindow inherits Window {
     if root.drop-hover: Rectangle {
         background: #00000052;
         Rectangle {
-            x: Locale.at(24px, self.width, parent.width);
+            x: 24px;
             y: 24px;
             width: parent.width - 48px;
             height: parent.height - 48px;
@@ -988,7 +988,7 @@ export component AppWindow inherits Window {
             VerticalLayout {
                 alignment: center;
                 spacing: 12px;
-                Row {
+                HorizontalLayout {
                     alignment: center;
                     Icon { size: 48px; source: Icons.link; colorize: Theme.on-primary-container; }
                 }

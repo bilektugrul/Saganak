@@ -1,4 +1,4 @@
-import { Locale, Row, Text } from "locale.slint";
+import { Locale, Text } from "locale.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
 import { ListView } from "std-widgets.slint";
@@ -120,7 +120,7 @@ component TrackerLine inherits Rectangle {
             font-size: Type.body-medium;
             overflow: elide;
         }
-        Row {
+        HorizontalLayout {
             spacing: 12px;
             Small { text: root.item.tier; }
             Text {
@@ -149,7 +149,7 @@ export component TrackersTab inherits VerticalLayout {
     property <length> menu-x;
     property <length> menu-y;
     spacing: 8px;
-    Row {
+    HorizontalLayout {
         spacing: 8px;
         alignment: start;
         Button { kind: ButtonKind.tonal; text: @tr("Announce now"); clicked => { TorrentTabsState.announce(); } }
@@ -164,7 +164,7 @@ export component TrackersTab inherits VerticalLayout {
             if TorrentTabsState.trackers.length == 0: Rectangle {
                 height: 48px;
                 Small {
-                    x: Locale.at(16px, self.width, parent.width);
+                    x: 16px;
                     width: parent.width - 32px;
                     text: TorrentTabsState.trackers-known ? @tr("This torrent has no trackers.") : @tr("The trackers aren't known yet.");
                 }
@@ -180,7 +180,7 @@ export component TrackersTab inherits VerticalLayout {
                 }
             }
             Divider { background: Theme.outline-variant.with-alpha(0.4); }
-            for s in TorrentTabsState.other-sources: Row {
+            for s in TorrentTabsState.other-sources: HorizontalLayout {
                 padding-left: 16px;
                 padding-right: 16px;
                 height: 32px;
@@ -213,7 +213,7 @@ component PeerLine inherits Rectangle {
             if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) { root.menu(self.mouse-x, self.mouse-y); }
         }
     }
-    Row {
+    HorizontalLayout {
         padding-left: 16px;
         padding-right: 16px;
         spacing: 12px;
@@ -222,7 +222,7 @@ component PeerLine inherits Rectangle {
             alignment: center;
             spacing: 2px;
             Text { text: root.item.addr; color: Theme.on-surface; font-size: Type.body-medium; overflow: elide; }
-            Row {
+            HorizontalLayout {
                 spacing: 8px;
                 Small { text: root.item.client != "" ? root.item.client : @tr("Unknown client"); }
                 Small { text: root.item.kind; }
@@ -253,7 +253,7 @@ export component PeersTab inherits VerticalLayout {
     property <length> menu-x;
     property <length> menu-y;
     spacing: 8px;
-    Row {
+    HorizontalLayout {
         spacing: 8px;
         Small { horizontal-stretch: 1; text: TorrentTabsState.peers-line; }
         Button { kind: ButtonKind.tonal; text: @tr("Add peers…"); clicked => { TorrentTabsState.add-peers(); } }
@@ -262,7 +262,7 @@ export component PeersTab inherits VerticalLayout {
         height: clamp(TorrentTabsState.peers.length * 56px + 8px, 64px, 512px);
         clip: true;
         if TorrentTabsState.peers.length == 0: Small {
-            x: Locale.at(16px, self.width, parent.width);
+            x: 16px;
             width: parent.width - 32px;
             text: @tr("No peer is connected.");
         }
@@ -293,11 +293,11 @@ export component PeersTab inherits VerticalLayout {
     }
 }
 
-component Legend inherits Row {
+component Legend inherits HorizontalLayout {
     in property <string> text;
     in property <color> tint;
     spacing: 6px;
-    Rectangle { width: 12px; height: 12px; cross-axis-self-alignment: center; border-radius: 2px; background: root.tint; }
+    Rectangle { width: 12px; height: 12px; y: (parent.height - self.height) / 2; border-radius: 2px; background: root.tint; }
     Small { text: root.text; }
 }
 
@@ -315,7 +315,7 @@ export component PiecesTab inherits VerticalLayout {
                 source: TorrentTabsState.pieces;
                 image-fit: fill;
             }
-            Row {
+            HorizontalLayout {
                 spacing: 16px;
                 alignment: start;
                 Legend { text: @tr("Here"); tint: Theme.primary; }
@@ -350,12 +350,12 @@ export component ShareLimitFields inherits VerticalLayout {
                     TorrentTabsState.choice-picked(i);
                 }
             }
-            if TorrentTabsState.choice == 2: Row {
+            if TorrentTabsState.choice == 2: HorizontalLayout {
                 spacing: 8px;
                 TextField { horizontal-stretch: 1; label: @tr("Ratio"); placeholder: "1.0"; text <=> TorrentTabsState.limit-ratio; }
                 TextField { horizontal-stretch: 1; label: @tr("Minutes"); text <=> TorrentTabsState.limit-minutes; }
             }
-            if TorrentTabsState.choice == 2: Row {
+            if TorrentTabsState.choice == 2: HorizontalLayout {
                 spacing: 8px;
                 TextField { horizontal-stretch: 1; label: @tr("Minutes without upload"); text <=> TorrentTabsState.limit-idle; }
                 TextField { horizontal-stretch: 1; label: @tr("Other seeds"); text <=> TorrentTabsState.limit-seeds; }
@@ -366,7 +366,7 @@ export component ShareLimitFields inherits VerticalLayout {
                 options: [@tr("Stop sharing"), @tr("Remove from the list"), @tr("Remove with its files")];
                 current <=> TorrentTabsState.limit-action;
             }
-            if TorrentTabsState.choice == 2: Row {
+            if TorrentTabsState.choice == 2: HorizontalLayout {
                 alignment: end;
                 Button { kind: ButtonKind.tonal; text: @tr("Apply"); clicked => { TorrentTabsState.apply-share(); } }
             }
@@ -379,14 +379,14 @@ export component ShareLimitFields inherits VerticalLayout {
             padding: 16px;
             spacing: 12px;
             Head { text: @tr("Limits of this torrent"); }
-            Row {
+            HorizontalLayout {
                 spacing: 8px;
                 TextField { horizontal-stretch: 1; label: @tr("Download (KB/s)"); text <=> TorrentTabsState.max-down; }
                 TextField { horizontal-stretch: 1; label: @tr("Upload (KB/s)"); text <=> TorrentTabsState.max-up; }
                 TextField { horizontal-stretch: 1; label: @tr("Peers"); text <=> TorrentTabsState.max-peers; }
             }
             Small { text: @tr("Empty follows the settings."); }
-            Row {
+            HorizontalLayout {
                 alignment: end;
                 Button { kind: ButtonKind.tonal; text: @tr("Apply"); clicked => { TorrentTabsState.apply-limits(); } }
             }
@@ -430,7 +430,7 @@ export component SpeedTab inherits VerticalLayout {
         body := VerticalLayout {
             padding: 16px;
             spacing: 12px;
-            Row {
+            HorizontalLayout {
                 spacing: 16px;
                 Legend { text: @tr("Download {}", TorrentTabsState.down-now); tint: Theme.primary; }
                 Legend { text: @tr("Upload {}", TorrentTabsState.up-now); tint: Theme.tertiary; }

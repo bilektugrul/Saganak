@@ -1,4 +1,4 @@
-import { Locale, Row, Text } from "locale.slint";
+import { Locale, Text } from "locale.slint";
 import { ListView, ScrollView } from "std-widgets.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
@@ -78,12 +78,12 @@ export global SegmentColors {
     }
 }
 
-component TopBar inherits Row {
+component TopBar inherits HorizontalLayout {
     in property <string> title;
     height: 64px;
-    padding-left: Locale.rtl ? 8px : 4px;
-    padding-right: Locale.rtl ? 4px : 8px;
-    IconButton { cross-axis-self-alignment: center; icon: Icons.arrow-back; tooltip: @tr("Back"); clicked => { StreamState.back(); } }
+    padding-left: 4px;
+    padding-right: 8px;
+    IconButton { y: (64px - self.height) / 2; icon: Icons.arrow-back; tooltip: @tr("Back"); clicked => { StreamState.back(); } }
     Text {
         horizontal-stretch: 1;
         text: root.title;
@@ -99,7 +99,7 @@ component Note inherits Rectangle {
     background: Theme.secondary-container;
     height: label.preferred-height + 32px;
     label := Text {
-        x: Locale.at(16px, self.width, parent.width);
+        x: 16px;
         width: parent.width - 32px;
         text: root.text;
         wrap: word-wrap;
@@ -108,12 +108,12 @@ component Note inherits Rectangle {
     }
 }
 
-component Legend inherits Row {
+component Legend inherits HorizontalLayout {
     in property <color> dot;
     in property <string> label;
     in property <int> count;
     spacing: 6px;
-    Rectangle { width: 10px; height: 10px; cross-axis-self-alignment: center; border-radius: 5px; background: root.dot; }
+    Rectangle { width: 10px; height: 10px; y: (parent.height - self.height) / 2; border-radius: 5px; background: root.dot; }
     Text { text: root.label; color: Theme.on-surface-variant; font-size: Type.body-small; vertical-alignment: center; }
     Text { text: root.count; color: Theme.on-surface; font-size: Type.body-small; font-weight: 600; vertical-alignment: center; }
 }
@@ -124,7 +124,7 @@ component Centered inherits Rectangle {
     vertical-stretch: 1;
     if root.loading: Spinner { }
     if !root.loading: Text {
-        x: Locale.at(24px, self.width, parent.width);
+        x: 24px;
         width: parent.width - 48px;
         text: root.text;
         wrap: word-wrap;
@@ -149,11 +149,11 @@ component Line inherits Rectangle {
         height: 50px;
         border-radius: 12px;
         background: root.failed ? Theme.error-container.with-alpha(0.45) : Theme.surface-container-low;
-        Row {
-            padding-left: Locale.rtl ? 4px : 12px;
-            padding-right: Locale.rtl ? 12px : 4px;
+        HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 4px;
             spacing: 12px;
-            Rectangle { width: 8px; height: 8px; cross-axis-self-alignment: center; border-radius: 4px; background: SegmentColors.of(root.item.status); }
+            Rectangle { width: 8px; height: 8px; y: (parent.height - self.height) / 2; border-radius: 4px; background: SegmentColors.of(root.item.status); }
             Text {
                 min-width: 52px;
                 text: "#" + (root.item.index + 1);
@@ -175,7 +175,7 @@ component Line inherits Rectangle {
             }
             if root.item.bytes != "": Text { text: root.item.bytes; color: Theme.on-surface-variant; font-size: Type.body-small; vertical-alignment: center; }
             if root.failed: IconButton {
-                cross-axis-self-alignment: center;
+                y: (parent.height - self.height) / 2;
                 icon: Icons.refresh;
                 tooltip: @tr("Retry");
                 enabled: root.can-retry;
@@ -193,7 +193,7 @@ component Summary inherits Rectangle {
     col := VerticalLayout {
         padding: 16px;
         spacing: 12px;
-        Row {
+        HorizontalLayout {
             Text { text: StreamState.done; color: Theme.primary; font-size: 36px; vertical-alignment: bottom; }
             Text { text: " / " + StreamState.total; color: Theme.on-surface-variant; font-size: 22px; vertical-alignment: bottom; horizontal-stretch: 1; }
             VerticalLayout {
@@ -217,7 +217,7 @@ component Summary inherits Rectangle {
                 clicked => { StreamState.timeline-picked(self.mouse-x / self.width); }
             }
         }
-        Row {
+        HorizontalLayout {
             spacing: 16px;
             alignment: start;
             Legend { dot: SegmentColors.of(3); label: @tr("Downloaded"); count: StreamState.done; }
@@ -235,9 +235,9 @@ component ReviewCard inherits Rectangle {
     col := VerticalLayout {
         padding: 16px;
         spacing: 8px;
-        Row {
+        HorizontalLayout {
             spacing: 10px;
-            Icon { cross-axis-self-alignment: center; source: Icons.error-outline-o; colorize: Theme.on-error-container; }
+            Icon { y: (parent.height - self.height) / 2; source: Icons.error-outline-o; colorize: Theme.on-error-container; }
             Text {
                 text: @tr("{} segments failed", StreamState.failed);
                 color: Theme.on-error-container;
@@ -251,7 +251,7 @@ component ReviewCard inherits Rectangle {
             color: Theme.on-error-container;
             font-size: Type.body-medium;
         }
-        Row {
+        HorizontalLayout {
             spacing: 8px;
             alignment: start;
             Button {
@@ -292,7 +292,7 @@ export component StreamPane inherits Rectangle {
             if !StreamState.review && StreamState.running && StreamState.failed > 0: Note {
                 text: @tr("{} segments failed for now. You will be asked to review them when the download finishes.", StreamState.failed);
             }
-            if StreamState.tracks.length > 1: Row {
+            if StreamState.tracks.length > 1: HorizontalLayout {
                 height: 40px;
                 for t[i] in StreamState.tracks: Rectangle {
                     horizontal-stretch: 1;
@@ -314,7 +314,7 @@ export component StreamPane inherits Rectangle {
                 }
             }
             Summary { }
-            Row {
+            HorizontalLayout {
                 spacing: 8px;
                 alignment: start;
                 height: 32px;
@@ -338,7 +338,7 @@ export component StreamPane inherits Rectangle {
                     font-size: Type.body-medium;
                 }
                 list := ListView {
-                    x: Locale.at(8px, self.width, parent.width);
+                    x: 8px;
                     y: 8px;
                     width: parent.width - 12px;
                     height: parent.height - 16px;
@@ -359,12 +359,12 @@ component SourceView inherits Rectangle {
     col := VerticalLayout {
         padding: 16px;
         spacing: 6px;
-        Row {
+        HorizontalLayout {
             spacing: 10px;
             Rectangle {
                 width: 10px;
                 height: 10px;
-                cross-axis-self-alignment: center;
+                y: (parent.height - self.height) / 2;
                 border-radius: 5px;
                 background: root.banned ? Theme.error : root.s.active > 0 ? Theme.tertiary : Theme.primary;
             }
@@ -384,7 +384,7 @@ component SourceView inherits Rectangle {
             color: root.banned ? Theme.error : Theme.on-surface-variant;
             font-size: Type.body-medium;
         }
-        Row {
+        HorizontalLayout {
             spacing: 16px;
             alignment: start;
             Legend { dot: Theme.primary; label: @tr("Segments"); count: root.s.segments; }
@@ -458,7 +458,7 @@ export component StreamDialogs inherits Rectangle {
                     wrap: word-wrap;
                     color: Theme.on-surface-variant;
                 }
-                Row {
+                HorizontalLayout {
                     alignment: end;
                     spacing: 8px;
                     Button { text: @tr("Cancel"); clicked => { StreamState.confirm-merge = false; } }

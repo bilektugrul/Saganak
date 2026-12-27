@@ -1,4 +1,4 @@
-import { Locale, Row, Text } from "locale.slint";
+import { Text } from "locale.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Icon, DialogFrame, Button, ButtonKind, CheckRow, Spinner } from "components.slint";
@@ -42,13 +42,13 @@ export component BrowserRows inherits VerticalLayout {
         border-radius: Theme.radius-medium;
         background: Theme.surface-container;
         height: line.preferred-height;
-        line := Row {
+        line := HorizontalLayout {
             padding: 12px;
             spacing: 12px;
             Rectangle {
                 width: 36px;
                 height: 36px;
-                cross-axis-self-alignment: center;
+                y: (parent.height - self.height) / 2 - 12px;
                 border-radius: 18px;
                 background: row.gecko ? Theme.tertiary-container : Theme.secondary-container;
                 Text {
@@ -71,15 +71,15 @@ export component BrowserRows inherits VerticalLayout {
                 if row.detail != "": Text { text: row.detail; color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
                 if row.error != "": Text { text: row.error; color: Theme.error; font-size: Type.body-small; wrap: word-wrap; }
             }
-            if row.busy: Spinner { size: 24px; cross-axis-self-alignment: center; }
+            if row.busy: Spinner { size: 24px; y: (parent.height - 24px) / 2 - 12px; }
             if !row.busy && row.state != 0 && !row.manual: Button {
-                cross-axis-self-alignment: center;
+                y: (parent.height - self.height) / 2 - 12px;
                 kind: row.state == 2 ? ButtonKind.filled : ButtonKind.tonal;
                 text: row.state == 1 ? @tr("Update") : row.state == 2 ? @tr("Install") : @tr("Repair");
                 clicked => { ExtensionState.act(i); }
             }
             if !row.busy && row.manual: Button {
-                cross-axis-self-alignment: center;
+                y: (parent.height - self.height) / 2 - 12px;
                 text: @tr("Download by hand");
                 clicked => { ExtensionState.manual(i); }
             }
@@ -92,9 +92,9 @@ component CopyLine inherits Rectangle {
     border-radius: 8px;
     background: Theme.surface-container;
     height: l.preferred-height;
-    l := Row {
-        padding-left: Locale.rtl ? 4px : 12px;
-        padding-right: Locale.rtl ? 12px : 4px;
+    l := HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 4px;
         spacing: 8px;
         Text {
             horizontal-stretch: 1;
@@ -108,7 +108,7 @@ component CopyLine inherits Rectangle {
     }
 }
 
-component Step inherits Row {
+component Step inherits HorizontalLayout {
     in property <int> number;
     in property <string> text;
     spacing: 12px;
@@ -147,9 +147,9 @@ export component ExtensionOffer inherits DialogFrame {
             spacing: 12px;
             if ExtensionState.page == 0: VerticalLayout {
                 spacing: 12px;
-                Row {
+                HorizontalLayout {
                     spacing: 12px;
-                    VerticalLayout { alignment: start; padding-top: 4px; Icon { source: Icons.extension-o; colorize: Theme.primary; } }
+                    Icon { source: Icons.extension-o; colorize: Theme.primary; y: 4px; }
                     Text { text: @tr("Add Sağanak to your browser"); color: Theme.on-surface; font-size: 24px; wrap: word-wrap; horizontal-stretch: 1; }
                 }
                 Text {
@@ -164,7 +164,7 @@ export component ExtensionOffer inherits DialogFrame {
                     color: Theme.primary;
                     font-size: Type.body-medium;
                 }
-                Row {
+                HorizontalLayout {
                     spacing: 8px;
                     CheckRow {
                         text: @tr("Don't ask at start");
@@ -188,7 +188,7 @@ export component ExtensionOffer inherits DialogFrame {
                 Step { number: 2; text: @tr("Turn on Developer mode in its corner."); }
                 Step { number: 3; text: @tr("Choose “Load unpacked” and pick this folder:"); }
                 CopyLine { value: ExtensionState.steps-folder; }
-                Row {
+                HorizontalLayout {
                     spacing: 8px;
                     alignment: end;
                     Button { text: @tr("Open the folder"); clicked => { ExtensionState.open-folder(); } }

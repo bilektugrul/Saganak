@@ -1,4 +1,4 @@
-import { Locale, Row, Text } from "locale.slint";
+import { Locale, Text } from "locale.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Icon, LinearProgress } from "components.slint";
@@ -41,9 +41,9 @@ export component MiniWindow inherits Window {
             }
             clicked => { if (!self.was-dragged) { root.open-main(); } }
         }
-        Row {
-            padding-left: Locale.rtl ? 6px : 12px;
-            padding-right: Locale.rtl ? 12px : 6px;
+        HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 6px;
             padding-top: 10px;
             padding-bottom: 10px;
             spacing: 12px;
@@ -51,7 +51,7 @@ export component MiniWindow inherits Window {
                 source: @image-url("../assets/saganak.svg");
                 width: 40px;
                 height: 40px;
-                cross-axis-self-alignment: center;
+                y: (parent.height - self.height) / 2;
             }
             VerticalLayout {
                 horizontal-stretch: 1;
@@ -75,7 +75,7 @@ export component MiniWindow inherits Window {
             close-button := Rectangle {
                 width: 28px;
                 height: 28px;
-                cross-axis-self-alignment: start;
+                y: 0;
                 border-radius: 14px;
                 background: close-touch.has-hover ? Theme.on-surface.with-alpha(0.08) : transparent;
                 Icon { source: Icons.close; width: 16px; height: 16px; colorize: Theme.on-surface-variant; }

@@ -1,4 +1,4 @@
-import { Locale, Row, Text } from "locale.slint";
+import { Locale, Text } from "locale.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
 import { ListView, ScrollView } from "std-widgets.slint";
@@ -213,7 +213,7 @@ component SectionLabel inherits Text {
     font-weight: Type.medium;
 }
 
-component PickRow inherits Row {
+component PickRow inherits HorizontalLayout {
     in property <[Pick]> picks;
     in property <color> content;
     callback toggled(int, bool);
@@ -236,7 +236,7 @@ component ProbeCard inherits Rectangle {
     VerticalLayout {
         padding: 16px;
         spacing: 6px;
-        Row {
+        HorizontalLayout {
             spacing: 10px;
             Icon {
                 source: AddState.resume == 0 ? Icons.check-circle-o : AddState.resume == 1 ? Icons.warning-amber-o : Icons.help-outline-o;
@@ -282,7 +282,7 @@ component StreamCard inherits Rectangle {
     VerticalLayout {
         padding: 16px;
         spacing: 6px;
-        Row {
+        HorizontalLayout {
             spacing: 10px;
             Icon { source: Icons.check-circle-o; colorize: Theme.on-primary-container; }
             Text {
@@ -350,9 +350,9 @@ component VideoCard inherits Rectangle {
     col := VerticalLayout {
         padding: 16px;
         spacing: 6px;
-        Row {
+        HorizontalLayout {
             spacing: 10px;
-            VerticalLayout { alignment: start; padding-top: 2px; Icon { source: Icons.movie-o; colorize: Theme.on-primary-container; } }
+            Icon { source: Icons.movie-o; colorize: Theme.on-primary-container; y: 2px; }
             Text {
                 horizontal-stretch: 1;
                 text: AddState.video-title != "" ? AddState.video-title : @tr("Video");
@@ -425,9 +425,9 @@ component ListCard inherits Rectangle {
         col := VerticalLayout {
             padding: 16px;
             spacing: 8px;
-            Row {
+            HorizontalLayout {
                 spacing: 10px;
-                VerticalLayout { alignment: start; padding-top: 2px; Icon { source: Icons.list; colorize: Theme.on-primary-container; } }
+                Icon { source: Icons.list; colorize: Theme.on-primary-container; y: 2px; }
                 Text {
                     horizontal-stretch: 1;
                     text: AddState.list-title != "" ? AddState.list-title : @tr("Playlist");
@@ -447,7 +447,7 @@ component ListCard inherits Rectangle {
                 text <=> AddState.list-filter;
                 edited => { AddState.list-filter-edited(); }
             }
-            Row {
+            HorizontalLayout {
                 spacing: 4px;
                 alignment: start;
                 CheckRow {
@@ -466,7 +466,7 @@ component ListCard inherits Rectangle {
                 checked <=> AddState.list-hide-unavailable;
                 toggled => { AddState.list-hide-edited(); }
             }
-            Row {
+            HorizontalLayout {
                 spacing: 8px;
                 TextField {
                     horizontal-stretch: 1;
@@ -478,7 +478,7 @@ component ListCard inherits Rectangle {
                     accepted => { AddState.list-range-applied(); }
                 }
                 Button {
-                    cross-axis-self-alignment: center;
+                    y: 4px;
                     text: @tr("Pick");
                     clicked => { AddState.list-range-applied(); }
                 }
@@ -489,10 +489,9 @@ component ListCard inherits Rectangle {
                 background: Theme.surface;
                 clip: true;
                 ListView {
-                    for r in AddState.list-rows: Row {
+                    for r in AddState.list-rows: HorizontalLayout {
                         height: 40px;
-                        padding-left: Locale.rtl ? 12px : 0px;
-                        padding-right: Locale.rtl ? 0px : 12px;
+                        padding-right: 12px;
                         spacing: 8px;
                         CheckRow {
                             width: 40px;
@@ -540,7 +539,7 @@ component ListCard inherits Rectangle {
                     vertical-alignment: center;
                 }
             }
-            Row {
+            HorizontalLayout {
                 spacing: 2px;
                 IconButton {
                     icon: Icons.chevron-left;
@@ -607,7 +606,7 @@ component ListCard inherits Rectangle {
                     font-size: Type.body-small;
                 }
             }
-            if !AddState.list-loading && AddState.list-more: Row {
+            if !AddState.list-loading && AddState.list-more: HorizontalLayout {
                 spacing: 8px;
                 Text {
                     horizontal-stretch: 1;
@@ -629,10 +628,9 @@ component ListCard inherits Rectangle {
                 border-radius: 8px;
                 background: Theme.surface;
                 height: confirm.preferred-height;
-                confirm := Row {
+                confirm := HorizontalLayout {
                     padding: 8px;
-                    padding-left: Locale.rtl ? 8px : 12px;
-                    padding-right: Locale.rtl ? 12px : 8px;
+                    padding-left: 12px;
                     spacing: 8px;
                     Text {
                         horizontal-stretch: 1;
@@ -671,9 +669,9 @@ component HelperCard inherits Rectangle {
     col := VerticalLayout {
         padding: 16px;
         spacing: 8px;
-        Row {
+        HorizontalLayout {
             spacing: 10px;
-            VerticalLayout { alignment: start; padding-top: 2px; Icon { source: Icons.movie-o; colorize: Theme.on-secondary-container; } }
+            Icon { source: Icons.movie-o; colorize: Theme.on-secondary-container; y: 2px; }
             Text {
                 horizontal-stretch: 1;
                 text: @tr("This is a video page");
@@ -688,7 +686,7 @@ component HelperCard inherits Rectangle {
             font-size: Type.body-medium;
             wrap: word-wrap;
         }
-        Row {
+        HorizontalLayout {
             spacing: 12px;
             alignment: start;
             Button {
@@ -699,7 +697,7 @@ component HelperCard inherits Rectangle {
                 enabled: !AddState.helper-busy;
                 clicked => { AddState.install-ytdlp(); }
             }
-            if AddState.helper-busy: Spinner { cross-axis-self-alignment: center; }
+            if AddState.helper-busy: Spinner { y: (parent.height - self.height) / 2; }
             Text {
                 text: AddState.helper-progress;
                 color: Theme.on-secondary-container;
@@ -720,9 +718,9 @@ component ZipCard inherits Rectangle {
     col := VerticalLayout {
         padding: 16px;
         spacing: 8px;
-        Row {
+        HorizontalLayout {
             spacing: 10px;
-            VerticalLayout { alignment: start; padding-top: 2px; Icon { source: Icons.archive-o; colorize: Theme.on-surface-variant; width: 20px; height: 20px; } }
+            Icon { source: Icons.archive-o; colorize: Theme.on-surface-variant; width: 20px; height: 20px; y: 2px; }
             Text {
                 text: @tr("Archive contents");
                 color: Theme.on-surface;
@@ -774,7 +772,7 @@ component OutputCard inherits Rectangle {
         padding: 16px;
         spacing: 10px;
         Text { text: @tr("Output"); color: Theme.on-surface; font-size: Type.title-small; font-weight: Type.medium; }
-        Row {
+        HorizontalLayout {
             spacing: 8px;
             Dropdown {
                 label: @tr("Format");
@@ -801,7 +799,7 @@ component OutputCard inherits Rectangle {
         }
         if AddState.clip-on: VerticalLayout {
             spacing: 8px;
-            Row {
+            HorizontalLayout {
                 spacing: 8px;
                 TextField {
                     label: @tr("From");
@@ -859,7 +857,7 @@ component Advanced inherits VerticalLayout {
             checked <=> AddState.avoid-metered;
             toggled => { AddState.network-edited(); }
         }
-        Row {
+        HorizontalLayout {
             alignment: start;
             CheckRow {
                 text: @tr("Wired");
@@ -897,7 +895,7 @@ component Advanced inherits VerticalLayout {
     }
     TextField { label: "Referer"; text <=> AddState.referer; edited => { AddState.options-edited(); } }
     TextField { label: "Cookie"; text <=> AddState.cookies; multiline: true; edited => { AddState.options-edited(); } }
-    Row {
+    HorizontalLayout {
         spacing: 8px;
         TextField { label: @tr("Username"); text <=> AddState.auth-user; edited => { AddState.options-edited(); } }
         TextField { label: @tr("Password"); text <=> AddState.auth-pass; password: true; edited => { AddState.options-edited(); } }
@@ -959,7 +957,7 @@ export component AddDialog inherits DialogFrame {
                 padding-left: 20px;
                 padding-right: 20px;
                 spacing: 8px;
-                Row {
+                HorizontalLayout {
                     spacing: 8px;
                     Text {
                         text: AddState.page != "" ? @tr("Download from a page") : @tr("New download");
@@ -1020,24 +1018,24 @@ export component AddDialog inherits DialogFrame {
                             font-size: Type.body-medium;
                             wrap: word-wrap;
                         }
-                        Row {
+                        HorizontalLayout {
                             alignment: start;
                             Button { kind: ButtonKind.filled; has-icon: true; icon: Icons.link; text: @tr("Refresh that download's link"); clicked => { AddState.refresh-existing(); } }
                         }
                     }
                 }
-                if !AddState.torrent-mode && AddState.link-count == 1 && AddState.probe-state == 1: Row {
+                if !AddState.torrent-mode && AddState.link-count == 1 && AddState.probe-state == 1: HorizontalLayout {
                     spacing: 12px;
                     alignment: start;
-                    Spinner { cross-axis-self-alignment: center; }
+                    Spinner { y: (parent.height - self.height) / 2; }
                     Text { text: @tr("Analyzing link…"); color: Theme.on-surface; font-size: Type.body-medium; vertical-alignment: center; }
                 }
                 if !AddState.torrent-mode && AddState.link-count == 1 && AddState.probe-state == 2: Rectangle {
                     border-radius: Theme.radius-medium;
                     background: Theme.error-container;
-                    Row {
-                        padding-left: Locale.rtl ? 8px : 16px;
-                        padding-right: Locale.rtl ? 16px : 8px;
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 8px;
                         padding-top: 8px;
                         padding-bottom: 8px;
                         Text {
@@ -1100,7 +1098,7 @@ export component AddDialog inherits DialogFrame {
                 if !AddState.torrent-mode && AddState.link-count == 1 && AddState.zip-available: ZipCard { }
                 if !AddState.torrent-mode && AddState.link-count == 1 && AddState.formats.length > 1 && !AddState.zip-available: OutputCard { }
                 if !AddState.torrent-mode: VerticalLayout {
-                    Row {
+                    HorizontalLayout {
                         spacing: 12px;
                         Text { text: @tr("Connections"); color: Theme.on-surface; font-size: Type.body-medium; vertical-alignment: center; }
                         Slider {
@@ -1129,9 +1127,9 @@ export component AddDialog inherits DialogFrame {
                         wrap: word-wrap;
                     }
                 }
-                Row {
+                HorizontalLayout {
                     spacing: 10px;
-                    Icon { size: 20px; cross-axis-self-alignment: center; source: Icons.folder-o; colorize: Theme.on-surface; }
+                    Icon { size: 20px; y: (parent.height - self.height) / 2; source: Icons.folder-o; colorize: Theme.on-surface; }
                     Text {
                         horizontal-stretch: 1;
                         text: AddState.location;
@@ -1158,7 +1156,7 @@ export component AddDialog inherits DialogFrame {
             padding-left: 20px;
             padding-right: 20px;
             spacing: 10px;
-            Row {
+            HorizontalLayout {
                 spacing: 8px;
                 Text { horizontal-stretch: 1; text: @tr("Add torrent"); color: Theme.on-surface; font-size: Type.title-medium; font-weight: Type.medium; }
                 if AddState.queue-place != "": Text {
@@ -1179,7 +1177,7 @@ export component AddDialog inherits DialogFrame {
                 trailing-clicked => { AddState.paste(); }
             }
             TorrentStatus { vertical-stretch: 0; }
-            Row {
+            HorizontalLayout {
                 vertical-stretch: 1;
                 spacing: 16px;
                 side := ScrollView {
@@ -1189,9 +1187,9 @@ export component AddDialog inherits DialogFrame {
                     side-col := VerticalLayout {
                         width: side.visible-width;
                         spacing: 10px;
-                        Row {
+                        HorizontalLayout {
                             spacing: 10px;
-                            Icon { size: 20px; cross-axis-self-alignment: center; source: Icons.folder-o; colorize: Theme.on-surface; }
+                            Icon { size: 20px; y: (parent.height - self.height) / 2; source: Icons.folder-o; colorize: Theme.on-surface; }
                             Text {
                                 horizontal-stretch: 1;
                                 text: AddState.location;
@@ -1220,8 +1218,8 @@ export component AddDialog inherits DialogFrame {
                 if TorrentAddState.phase == 2: TorrentFilesPane { horizontal-stretch: 1; }
             }
         }
-        footer := Row {
-            x: Locale.at(20px, self.width, parent.width);
+        footer := HorizontalLayout {
+            x: 20px;
             width: parent.width - 40px;
             height: self.preferred-height;
             y: parent.height - self.height - 16px;
@@ -1272,7 +1270,7 @@ export component AddDialog inherits DialogFrame {
         }
     }
     send-menu := ContextMenu {
-        x: Locale.at(panel.x + panel.width - self.width - 20px, self.width, parent.width);
+        x: panel.x + panel.width - self.width - 20px;
         y: panel.y + footer.y - 120px;
         entries: DevicesState.targets;
         pick(id) => { AddState.send(id); }
@@ -1315,12 +1313,12 @@ export component ScheduleDialog inherits DialogFrame {
                 shift(by) => { root.month-shift(by); }
                 picked(i) => { root.day-picked(i); }
             }
-            Row {
+            HorizontalLayout {
                 spacing: 8px;
                 TextField { label: @tr("Date (DD.MM.YYYY)"); text <=> root.date; error: root.invalid; }
                 TextField { width: 130px; label: @tr("Time (HH:MM)"); text <=> root.time; error: root.invalid; }
             }
-            Row {
+            HorizontalLayout {
                 alignment: end;
                 spacing: 8px;
                 Button { text: @tr("Clear"); clicked => { root.cleared(); } }

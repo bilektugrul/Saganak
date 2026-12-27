@@ -1,4 +1,4 @@
-import { Row, Text } from "locale.slint";
+import { Text } from "locale.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
 import { ListView } from "std-widgets.slint";
@@ -93,7 +93,7 @@ export component TorrentTabs inherits Rectangle {
         arrows: true;
         stepped(d, vertical) => { root.pick(mod(TorrentDetailState.tab + d + root.names.length, root.names.length)); }
     }
-    for row in root.rows: Row {
+    for row in root.rows: HorizontalLayout {
         y: row * 40px;
         width: root.width;
         height: 40px;
