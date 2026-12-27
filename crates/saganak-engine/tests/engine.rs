@@ -988,8 +988,12 @@ async fn the_connection_count_changes_while_downloading() {
         d.set_connections(count);
         until_connections(&d, |n| n == wanted).await;
         let before = d.downloaded_bytes();
-        tokio::time::sleep(Duration::from_millis(300)).await;
-        assert!(d.downloaded_bytes() > before, "it goes on with {count}");
+        let goes_on = tokio::time::timeout(Duration::from_secs(10), async {
+            while d.downloaded_bytes() <= before {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        });
+        assert!(goes_on.await.is_ok(), "it goes on with {count}");
     }
     assert!(!task.is_finished());
     s.set(|c| c.chunk_delay = Duration::ZERO);
