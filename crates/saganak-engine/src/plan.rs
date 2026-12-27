@@ -33,6 +33,8 @@ pub struct Seg {
     pub asked_slowed: bool,
     /// Requests let go lately because they went quiet.
     pub quiets: u32,
+    /// Times it was asked for again because it crawled.
+    pub crawls: u32,
     /// Downloaded with a plain request from the start of the file, without a range.
     pub plain: bool,
     pub first_data: Option<Instant>,
@@ -105,6 +107,7 @@ impl Seg {
             asked_at: None,
             asked_slowed: false,
             quiets: 0,
+            crawls: 0,
             plain: false,
             first_data: None,
             last_data: None,
@@ -198,6 +201,19 @@ impl Seg {
         self.recent.window(Instant::now())
     }
 
+    /// Whether it's too small to split but goes on far slower than `fastest` could, so a new request pays off.
+    pub fn crawls_beside(&self, fastest: u64) -> bool {
+        let rate = self.live_rate();
+        rate > 0
+            && self.connected
+            && !self.plain
+            && self.crawls < MOST_CRAWLS
+            && self.asked_at.is_some_and(|t| t.elapsed() >= CRAWL_MEASURE)
+            && self.remaining() < 2 * SMALL_SPLIT
+            && self.remaining() / rate >= CRAWL_SECONDS
+            && fastest / rate >= CRAWL_FACTOR
+    }
+
     /// The seconds it still needs, when its connection may be moved to another address and that's worth a new request.
     pub fn movable(&self) -> Option<u64> {
         let left = self.remaining().checked_div(self.live_rate()).unwrap_or(u64::MAX);
@@ -210,6 +226,12 @@ const MIN_RATE_WINDOW: Duration = Duration::from_millis(100);
 /// A part this much slower than the connection taking work from it may be cut into smaller pieces.
 const MUCH_FASTER: u64 = 3;
 const SMALL_SPLIT: u64 = 64 * 1024;
+/// A small tail is asked for again when it would still take this many seconds and another connection was this many
+/// times faster; only after its request had this long to get going, and not over and over.
+const CRAWL_SECONDS: u64 = 5;
+const CRAWL_FACTOR: u64 = 8;
+const CRAWL_MEASURE: Duration = Duration::from_secs(5);
+const MOST_CRAWLS: u32 = 2;
 
 /// A busy part is split only if it would still take this many seconds at its own speed.
 pub const SPLIT_SECONDS: u64 = 4;
@@ -411,6 +433,30 @@ mod tests {
             p.split_slowest(512 * 1024, 0, false).is_none(),
             "a 2 MB tail at 10 MB/s is not split"
         );
+    }
+
+    #[test]
+    fn only_small_tails_far_slower_than_the_rest_crawl() {
+        let now = Instant::now();
+        let tail = |left: u64, bytes: u64| {
+            let mut seg = Seg::new(0, Some(left - 1), 0);
+            seg.connected = true;
+            seg.asked_at = now.checked_sub(CRAWL_MEASURE);
+            seg.got(now, 0);
+            seg.got(now + Duration::from_secs(1), bytes);
+            seg
+        };
+        let crawling = tail(100 * KB, 5 * KB);
+        assert!(crawling.crawls_beside(40 * KB));
+        assert!(!crawling.crawls_beside(30 * KB), "nothing is much faster");
+        assert!(!tail(200 * KB, 5 * KB).crawls_beside(400 * KB), "it can be split");
+        assert!(!tail(20 * KB, 5 * KB).crawls_beside(400 * KB), "it ends soon");
+        let mut young = tail(100 * KB, 5 * KB);
+        young.asked_at = Some(now);
+        assert!(!young.crawls_beside(400 * KB));
+        let mut again = tail(100 * KB, 5 * KB);
+        again.crawls = MOST_CRAWLS;
+        assert!(!again.crawls_beside(400 * KB));
     }
 
     #[test]

@@ -762,11 +762,27 @@ impl State {
         usize::from(asked.clamp(1, MAX_WORKERS)).min(allowed.max(1))
     }
 
+    /// Asks again for small tails that crawl while other connections are far faster.
+    fn move_crawlers(&mut self) {
+        let fastest = self.fastest();
+        for seg in &mut self.plan.segs {
+            let refused = seg.source.is_some_and(|i| self.hosts[self.sources[i].host].refused);
+            if !seg.moving && !refused && seg.crawls_beside(fastest) {
+                seg.crawls += 1;
+                seg.moving = true;
+            }
+        }
+    }
+
+    /// The best speed a connection reached on its last part.
+    fn fastest(&self) -> u64 {
+        self.worker_rates.values().copied().max().unwrap_or(0)
+    }
+
     /// How many closed connections may come back because there's work for them again: a part they left alone may have
     /// slowed down since.
     fn wanted_back(&self, can_segment: bool, min_split: u64) -> usize {
-        let fastest = self.worker_rates.values().copied().max().unwrap_or(0);
-        if self.plain_only || self.several() || !self.plan.has_unclaimed_work(can_segment, min_split, fastest) {
+        if self.plain_only || self.several() || !self.plan.has_unclaimed_work(can_segment, min_split, self.fastest()) {
             return 0;
         }
         let host = &self.hosts[self.sources[0].host];
@@ -1385,6 +1401,9 @@ impl Shared {
             // Under a speed limit every address is slowed alike, so moving gains nothing.
             if self.options.throttles.iter().all(|t| t.rate() == 0) {
                 st.rebalance();
+                if self.spec.can_segment() {
+                    st.move_crawlers();
+                }
             }
             st.wanted_back(self.spec.can_segment(), self.spec.min_split)
         };
