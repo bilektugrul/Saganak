@@ -271,6 +271,9 @@ pub struct Reply {
     pub error: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub downloads: Option<Vec<DownloadInfo>>,
+    /// With the downloads: how many requests wait to be accepted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waiting: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub video: Option<VideoOffer>,
 }

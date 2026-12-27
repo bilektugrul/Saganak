@@ -1,7 +1,7 @@
 //! Answers what comes through the app's pipe: from the browser extension and from a later copy of the app. What the
 //! extension sends to download is kept as a request until the person accepts it.
 
-use saganak_domain::requests::{RequestState, Sender, SenderKind};
+use saganak_domain::requests::{Sender, SenderKind};
 use saganak_ipc::message::PageMessage;
 use saganak_ipc::{AddMessage, Message, Reply};
 use saganak_service::{DownloadService, RequestPayload};
@@ -87,8 +87,8 @@ fn extension_sender(add: &AddMessage, turkish: bool) -> Sender {
 fn ask(service: &DownloadService, payload: RequestPayload, turkish: bool) -> Reply {
     let sender = extension_sender(&payload.add, turkish);
     match service.receive_request(sender, None, payload) {
-        Ok(mut ids) => {
-            ids.retain(|id| service.request(*id).is_some_and(|r| r.state == RequestState::Waiting));
+        Ok(ids) => {
+            let ids = service.still_waiting(ids);
             if ids.is_empty() {
                 return Reply::ok();
             }
@@ -107,7 +107,7 @@ mod tests {
     use std::sync::Arc;
 
     use saganak_domain::network::NetworkState;
-    use saganak_domain::requests::RequestKind;
+    use saganak_domain::requests::{RequestKind, RequestState};
     use saganak_service::{PathStorage, ServiceConfig};
     use saganak_store::Database;
 

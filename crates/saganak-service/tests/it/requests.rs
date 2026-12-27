@@ -11,9 +11,10 @@ use saganak_domain::queues::Queue;
 use saganak_domain::request::PageSource;
 use saganak_domain::requests::{IncomingRequest, RequestId, RequestKind, RequestState, Sender, SenderKind};
 use saganak_engine::now_ms;
-use saganak_ipc::AddMessage;
+use saganak_ipc::lan::Peer;
 use saganak_ipc::message::{Item, ItemStream};
-use saganak_service::{AcceptHow, AcceptQueue, Notifier, RefusedRequest, RequestPayload};
+use saganak_ipc::{AddMessage, Message};
+use saganak_service::{AcceptHow, AcceptQueue, Notifier, RefusedRequest, RequestPayload, remote};
 use saganak_store::{Database, NewRequest};
 use saganak_testkit::{Config, TestServer, sample_data};
 
@@ -412,4 +413,28 @@ async fn only_what_another_device_sends_is_notified_and_not_too_often() {
     send(lan(), "https://example.com/b.zip");
     send(lan(), "https://example.com/c.zip");
     assert_eq!(*told.0.lock().unwrap(), [("b.zip".to_owned(), 2)]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn links_from_the_network_wait_and_show_in_the_list_reply() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let app = start(dir.path(), OFFLINE, |_| {});
+    let peer = Peer {
+        ip: "192.168.1.5".parse().unwrap(),
+        user_agent: None,
+    };
+    let mut add = AddMessage::of_urls(["https://example.com/a.zip".to_owned()]);
+    add.direct = true;
+    let reply = remote::receive(&app.service, add.clone(), &peer);
+    assert!(reply.ok && reply.pending);
+    assert_eq!(app.service.downloads().len(), 0);
+    let sender = &app.service.requests()[0].sender;
+    assert_eq!((sender.kind, sender.key.as_str()), (SenderKind::Lan, "lan:192.168.1.5"));
+    assert_eq!(sender.name, "Remote control · 192.168.1.5");
+    let list = remote::answer(&app.service, &Message::List, &tokio::runtime::Handle::current()).unwrap();
+    assert_eq!(list.waiting, Some(1));
+
+    app.service.update_settings(|s| s.accept_requests = true);
+    assert!(!remote::receive(&app.service, add, &peer).pending);
+    assert_eq!(app.service.downloads().len(), 1);
 }

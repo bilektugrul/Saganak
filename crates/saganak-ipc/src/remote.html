@@ -38,6 +38,7 @@
     <div class="card">
       <textarea id="links"></textarea>
       <div class="row" style="margin-top:8px"><button id="add" data-t="add"></button><button id="pause-all" class="tonal" data-t="pauseAll"></button><button id="resume-all" class="tonal" data-t="resumeAll"></button><span id="note" class="muted"></span></div>
+      <p id="waiting" class="muted" hidden></p>
     </div>
     <div id="list"></div>
   </section>
@@ -46,14 +47,16 @@
 const tr = navigator.language.toLowerCase().startsWith("tr");
 const T = tr ? {
   code: "Sağanak'ın Ayarlar → Uzaktan kontrol bölümündeki eşleştirme kodunu girin.", connect: "Bağlan", wrong: "Kod yanlış.",
-  locked: "Çok fazla yanlış deneme; biraz bekleyin.", add: "Ekle", pauseAll: "Tümünü duraklat", resumeAll: "Tümünü sürdür",
-  links: "Bağlantıları yapıştırın, her satıra bir tane", none: "İndirme yok.", added: "Eklendi.", offline: "Sağanak'a ulaşılamıyor.",
+  locked: "Çok fazla yanlış deneme; biraz bekleyin.", add: "Gönder", pauseAll: "Tümünü duraklat", resumeAll: "Tümünü sürdür",
+  links: "Bağlantıları yapıştırın, her satıra bir tane", none: "İndirme yok.", added: "Eklendi.", sent: "Gönderildi. Sağanak'ta onaylanınca iner.", waiting: n => `${n} istek onay bekliyor`,
+  full: "Sağanak'ta çok fazla istek bekliyor; önce onları yanıtlayın.", refused: "Sağanak bunu indiremez.", offline: "Sağanak'a ulaşılamıyor.",
   pause: "Duraklat", resume: "Sürdür", remove: "Kaldır", confirm: "Bu indirme listeden kaldırılsın mı? Dosya silinmez.",
   status: { DOWNLOADING: "İndiriliyor", CONNECTING: "Bağlanıyor", QUEUED: "Sırada", PAUSED: "Duraklatıldı", COMPLETED: "Tamamlandı", FAILED: "Başarısız", MERGING: "Birleştiriliyor", SCHEDULED: "Zamanlandı", WAITING_NETWORK: "Ağ bekleniyor", REVIEW: "Gözden geçirilecek" },
 } : {
   code: "Enter the pairing code from Sağanak's Settings → Remote control.", connect: "Connect", wrong: "Wrong code.",
-  locked: "Too many wrong tries; wait a moment.", add: "Add", pauseAll: "Pause all", resumeAll: "Resume all",
-  links: "Paste links, one per line", none: "No downloads.", added: "Added.", offline: "Can't reach Sağanak.",
+  locked: "Too many wrong tries; wait a moment.", add: "Send", pauseAll: "Pause all", resumeAll: "Resume all",
+  links: "Paste links, one per line", none: "No downloads.", added: "Added.", sent: "Sent. It downloads once accepted in Sağanak.", waiting: n => n === 1 ? "1 request waits to be accepted" : `${n} requests wait to be accepted`,
+  full: "Too many requests are waiting in Sağanak; answer them first.", refused: "Sağanak can't download this.", offline: "Can't reach Sağanak.",
   pause: "Pause", resume: "Resume", remove: "Remove", confirm: "Remove this download from the list? The file stays.",
   status: { DOWNLOADING: "Downloading", CONNECTING: "Connecting", QUEUED: "Queued", PAUSED: "Paused", COMPLETED: "Completed", FAILED: "Failed", MERGING: "Merging", SCHEDULED: "Scheduled", WAITING_NETWORK: "Waiting for network", REVIEW: "Needs review" },
 };
@@ -116,6 +119,7 @@ async function refresh() {
     const r = await call("/downloads");
     $("login").hidden = true; $("app").hidden = false;
     render(r.downloads || []);
+    $("waiting").hidden = !r.waiting; $("waiting").textContent = r.waiting ? T.waiting(r.waiting) : "";
   } catch (e) {
     if (e.message !== "auth") $("note").textContent = T.offline;
   }
@@ -124,8 +128,9 @@ $("save").onclick = () => { code = $("code").value.trim(); localStorage.setItem(
 $("add").onclick = async () => {
   const urls = $("links").value.split(/\s+/).filter(u => /^(https?|ftp):\/\//i.test(u));
   if (!urls.length) return;
-  const r = await call("/add", { type: "add", direct: true, items: urls.map(url => ({ url })) });
-  if (r.ok) { $("links").value = ""; $("note").textContent = T.added; refresh(); }
+  const r = await call("/add", { type: "add", items: urls.map(url => ({ url })) });
+  if (r.ok) { $("links").value = ""; $("note").textContent = r.pending ? T.sent : T.added; refresh(); }
+  else $("note").textContent = r.error === "full" ? T.full : T.refused;
 };
 $("pause-all").onclick = async () => { await call("/control", { action: "pause" }); refresh(); };
 $("resume-all").onclick = async () => { await call("/control", { action: "resume" }); refresh(); };

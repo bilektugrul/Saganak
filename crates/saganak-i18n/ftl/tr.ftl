@@ -209,6 +209,7 @@ snack_deleted = { $a1 } indirme silindi
 snack_undo = Geri al
 
 req_from_browser = Tarayıcı eklentisi
+req_from_network = Uzaktan kontrol · { $a1 }
 req_just_now = az önce
 req_accepted = { $a1 ->
     [1] İstek kabul edildi

@@ -158,6 +158,13 @@ impl DownloadService {
         lock(&self.inner.requests).iter().find(|r| r.id == id).cloned()
     }
 
+    /// The ones of `ids` that weren't answered yet.
+    pub fn still_waiting(&self, mut ids: Vec<RequestId>) -> Vec<RequestId> {
+        let list = lock(&self.inner.requests);
+        ids.retain(|id| list.iter().any(|r| r.id == *id && r.state == RequestState::Waiting));
+        ids
+    }
+
     pub fn request_payload(&self, id: RequestId) -> Option<RequestPayload> {
         self.inner.request_payload(id)
     }

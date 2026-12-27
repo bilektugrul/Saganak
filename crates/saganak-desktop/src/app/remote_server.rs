@@ -49,26 +49,15 @@ impl Presenter {
             code: code.clone(),
             name: hostname(),
             version: crate::version::name().to_owned(),
-            on_message: Box::new(move |message| {
+            control: true,
+            on_message: Box::new(move |message, peer| {
                 if let Some(reply) = saganak_service::remote::answer(&service, &message, &rt) {
                     return reply;
                 }
-                let Message::Add(add) = message else {
-                    return Reply::error("message");
-                };
-                let Some(request) = add.request() else {
-                    return Reply::error("items");
-                };
-                let direct = add.direct;
-                later(move |p| {
-                    if direct {
-                        p.adding.add_now(&request.into());
-                    } else {
-                        p.show_window();
-                        p.adding.open(request.into(), p.decimal());
-                    }
-                });
-                Reply::ok()
+                match message {
+                    Message::Add(add) => saganak_service::remote::receive(&service, add, peer),
+                    _ => Reply::error("message"),
+                }
             }),
         };
         self.rt.spawn(async move {

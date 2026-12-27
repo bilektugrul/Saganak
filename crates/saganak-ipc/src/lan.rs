@@ -4,7 +4,8 @@
 //!
 //! - `GET /` → the remote control page (it asks for the code itself)
 //! - `GET /ping` → `{"ok":true,"name":…,"version":…}`
-//! - `POST /add` → the body is the same `add` message the extension sends to the desktop app
+//! - `POST /add` → the body is the same `add` message the extension sends to the desktop app; the links wait there to be
+//!   accepted
 //! - `GET /downloads` → `{"ok":true,"downloads":[…]}`
 //! - `POST /control` → `{"action":"pause"|"resume"|"retry"|"remove","ids":[…]}`; no ids: all downloads
 
@@ -51,12 +52,20 @@ pub fn local_address() -> Option<Ipv4Addr> {
     }
 }
 
+/// Who sent a message.
+pub struct Peer {
+    pub ip: IpAddr,
+    pub user_agent: Option<String>,
+}
+
 pub struct Receiver {
     pub code: String,
     pub name: String,
     pub version: String,
+    /// Whether the remote control page, the list and commands are served.
+    pub control: bool,
     /// Answers an `add`, `list` or `control` message.
-    pub on_message: Box<dyn Fn(Message) -> Reply + Send + Sync>,
+    pub on_message: Box<dyn Fn(Message, &Peer) -> Reply + Send + Sync>,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -268,7 +277,7 @@ async fn handle(socket: TcpStream, from: IpAddr, r: &Receiver, guard: &Mutex<Gua
     let mut parts = first.split(' ');
     let (method, path) = (parts.next().unwrap_or_default(), parts.next().unwrap_or_default());
     let path = path.split('?').next().unwrap_or_default();
-    if method == "GET" && (path == "/" || path == "/index.html") {
+    if r.control && method == "GET" && (path == "/" || path == "/index.html") {
         return respond(input.get_mut(), 200, "text/html; charset=utf-8", PAGE).await;
     }
     let (status, body) = if method == "OPTIONS" {
@@ -281,14 +290,19 @@ async fn handle(socket: TcpStream, from: IpAddr, r: &Receiver, guard: &Mutex<Gua
     ) {
         (status, Some(json!({"ok": false, "error": error})))
     } else {
+        let peer = Peer {
+            ip: from,
+            user_agent: headers.get("user-agent").cloned(),
+        };
         match (method, path) {
+            (_, "/downloads" | "/control") if !r.control => (404, Some(json!({"ok": false, "error": "path"}))),
             ("GET", "/ping") => (200, Some(json!({"ok": true, "name": r.name, "version": r.version}))),
-            ("GET", "/downloads") => (200, serde_json::to_value((r.on_message)(Message::List)).ok()),
+            ("GET", "/downloads") => (200, serde_json::to_value((r.on_message)(Message::List, &peer)).ok()),
             ("POST", "/add" | "/control") => match read_body(&mut input, &headers).await {
                 Err(status) => (status, Some(json!({"ok": false, "error": "body"}))),
                 Ok(body) => match message_for(path, &body) {
                     Some(message) => {
-                        let reply = (r.on_message)(message);
+                        let reply = (r.on_message)(message, &peer);
                         (if reply.ok { 200 } else { 400 }, serde_json::to_value(reply).ok())
                     }
                     None => (400, Some(json!({"ok": false, "error": "items"}))),
@@ -427,7 +441,8 @@ mod tests {
             code: "123456".into(),
             name: "Phone".into(),
             version: "0.5.0".into(),
-            on_message: Box::new(|_| Reply::ok()),
+            control: true,
+            on_message: Box::new(|_, _| Reply::ok()),
         };
         let (port, task) = start(receiver, 0).await.unwrap_or_else(|e| panic!("{e}"));
         let mut idle = Vec::new();
@@ -471,13 +486,51 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn without_control_only_links_are_taken() {
+        let receiver = Receiver {
+            code: "123456".into(),
+            name: "Phone".into(),
+            version: "0.5.0".into(),
+            control: false,
+            on_message: Box::new(|_, _| Reply::ok()),
+        };
+        let (port, task) = start(receiver, 0).await.unwrap_or_else(|e| panic!("{e}"));
+        let send = |first: &str, body: &str| {
+            request(
+                port,
+                format!(
+                    "{first} HTTP/1.1\r\nX-Saganak-Code: 123456\r\nContent-Length: {}\r\n\r\n{body}",
+                    body.len()
+                ),
+            )
+        };
+        for (first, body) in [
+            ("GET /", ""),
+            ("GET /downloads", ""),
+            ("POST /control", r#"{"action":"pause"}"#),
+        ] {
+            let got = send(first, body).await;
+            assert!(got.starts_with("HTTP/1.1 404"), "{first}: {got}");
+        }
+        let add = send(
+            "POST /add",
+            r#"{"type":"add","items":[{"url":"https://example.com/a"}]}"#,
+        )
+        .await;
+        assert!(add.starts_with("HTTP/1.1 200"), "{add}");
+        task.abort();
+    }
+
+    #[tokio::test]
     async fn pairs_with_the_code_and_takes_links() {
         let (tx, mut rx) = mpsc::unbounded_channel();
         let receiver = Receiver {
             code: "123456".into(),
             name: "Phone".into(),
             version: "0.5.0".into(),
-            on_message: Box::new(move |m| {
+            control: true,
+            on_message: Box::new(move |m, peer| {
+                assert_eq!(peer.ip, IpAddr::from(Ipv4Addr::LOCALHOST));
                 let reply = match &m {
                     Message::List => Reply {
                         downloads: Some(vec![crate::DownloadInfo {
@@ -485,6 +538,10 @@ mod tests {
                             name: "a.iso".into(),
                             ..crate::DownloadInfo::default()
                         }]),
+                        ..Reply::ok()
+                    },
+                    Message::Add(_) => Reply {
+                        pending: true,
                         ..Reply::ok()
                     },
                     _ => Reply::ok(),
@@ -510,7 +567,10 @@ mod tests {
             ),
         )
         .await;
-        assert!(add.starts_with("HTTP/1.1 200"), "{add}");
+        assert!(
+            add.starts_with("HTTP/1.1 200") && add.contains(r#""pending":true"#),
+            "{add}"
+        );
         let got = tokio::time::timeout(Duration::from_secs(5), rx.recv())
             .await
             .ok()

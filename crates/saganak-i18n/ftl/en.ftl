@@ -215,6 +215,7 @@ snack_deleted = { $a1 ->
 snack_undo = Undo
 
 req_from_browser = Browser extension
+req_from_network = Remote control · { $a1 }
 req_just_now = just now
 req_accepted = { $a1 ->
     [1] Request accepted

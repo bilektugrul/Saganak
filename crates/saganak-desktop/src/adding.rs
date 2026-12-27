@@ -942,18 +942,6 @@ impl AddView {
         self.close();
     }
 
-    /// Queues the links at once with the default settings, without the window; for the remote control.
-    pub fn add_now(&self, request: &Request) -> usize {
-        let settings = self.settings();
-        let mut form = Form::new(&settings, agents::for_platform("Windows"), &request.text);
-        form.referer = request.options.referer.clone().unwrap_or_default();
-        form.cookies = request.options.cookies.clone().unwrap_or_default();
-        let downloads = form.downloads(&settings, None, None, now_ms());
-        let count = downloads.len();
-        self.service.enqueue(downloads);
-        count
-    }
-
     /// The stopped download to give the single link to, if the user chose that over adding a new one, and the incoming
     /// request the link came with.
     pub fn take_refresh(&self) -> Option<(DownloadId, String, Option<RequestId>)> {
