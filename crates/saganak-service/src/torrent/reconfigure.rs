@@ -87,6 +87,13 @@ impl Inner {
             let inner = Arc::clone(self);
             tokio::spawn(async move { inner.refresh_ip_filter().await });
         }
+        if after.torrent_public_trackers
+            && (!before.torrent_public_trackers
+                || before.torrent_public_trackers_url != after.torrent_public_trackers_url)
+        {
+            let inner = Arc::clone(self);
+            tokio::spawn(async move { inner.refresh_public_trackers().await });
+        }
         self.reconfigure_torrents(
             connection
                 || before.torrent_lan_peers != after.torrent_lan_peers

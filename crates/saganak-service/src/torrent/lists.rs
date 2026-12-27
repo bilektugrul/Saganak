@@ -21,6 +21,9 @@ pub(super) fn watch_lists(inner: Weak<Inner>) {
             if service.ip_filter_due() {
                 service.refresh_ip_filter().await;
             }
+            if service.public_trackers_due() {
+                service.refresh_public_trackers().await;
+            }
             if told.0.elapsed() >= BLOCKED_EVERY {
                 let blocked = service.torrent.engine().map_or(0, |e| e.status().borrow().blocked);
                 service.tell_blocked(blocked.checked_sub(told.1).unwrap_or(blocked));

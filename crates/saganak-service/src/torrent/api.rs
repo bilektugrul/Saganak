@@ -149,6 +149,18 @@ fn edits(own: &[Vec<String>], tiers: &[Vec<String>]) -> (Vec<Vec<String>>, Vec<S
     (extra, removed)
 }
 
+/// Added trackers the user took out, and those they took out before; the lists in the settings don't bring them back.
+fn left_out(before: &TorrentSpec, now: &[Vec<String>]) -> Vec<String> {
+    let known: Vec<String> = before
+        .extra_trackers
+        .iter()
+        .flatten()
+        .chain(&before.removed_trackers)
+        .cloned()
+        .collect();
+    edits(&[known], now).1
+}
+
 pub(super) struct Parts {
     pub d: Download,
     pub spec: TorrentSpec,
@@ -445,7 +457,10 @@ impl DownloadService {
         }
         let inner = &self.inner;
         let mut parts = inner.torrent_parts(id)?;
-        let (extra, removed) = edits(&parts.meta.trackers, &tiers);
+        let (extra, mut removed) = edits(&parts.meta.trackers, &tiers);
+        removed.extend(left_out(&parts.spec, &tiers));
+        removed.sort_unstable();
+        removed.dedup();
         parts.spec.extra_trackers.clone_from(&extra);
         parts.spec.removed_trackers.clone_from(&removed);
         inner.repo.update(id, |d| {

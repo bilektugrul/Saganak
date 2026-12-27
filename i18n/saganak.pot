@@ -8725,6 +8725,16 @@ msgid "No addresses were found in it"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_list_no_trackers"
+msgid "No tracker addresses were found in it"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_trackers_failed"
+msgid "The list of public trackers couldn't be read"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_engine_idle"
 msgid "The torrent engine starts when a torrent does"
 msgstr ""

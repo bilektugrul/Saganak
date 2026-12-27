@@ -289,6 +289,7 @@ impl Inner {
                 }
             });
         }
+        let spec = self.with_extra_trackers(&d, &meta, spec);
         let engine = self.torrent_engine().clone();
         let relayed = self.relayed_bytes(&d, key, &bytes, &meta, &spec).await;
         let files = Arc::new(Mutex::new(files));

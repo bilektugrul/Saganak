@@ -25,6 +25,7 @@ mod seeding;
 mod share_api;
 mod source;
 mod speed;
+mod tracker_lists;
 mod trackers;
 mod traffic;
 
@@ -38,3 +39,4 @@ pub use live::TorrentLive;
 pub use mapping::PortMapping;
 pub use share_api::SharingState;
 pub use source::{LookupHandle, TorrentSource};
+pub use tracker_lists::PublicTrackersStatus;

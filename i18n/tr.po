@@ -8765,6 +8765,16 @@ msgid "No addresses were found in it"
 msgstr "İçinde adres bulunamadı"
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_list_no_trackers"
+msgid "No tracker addresses were found in it"
+msgstr "İçinde izleyici adresi bulunamadı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_trackers_failed"
+msgid "The list of public trackers couldn't be read"
+msgstr "Genel izleyici listesi okunamadı"
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_engine_idle"
 msgid "The torrent engine starts when a torrent does"
 msgstr "Torrent motoru bir torrent başlayınca çalışır"

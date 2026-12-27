@@ -98,6 +98,8 @@ pub(crate) struct TorrentHub {
     pub asking: std::sync::atomic::AtomicBool,
     pub ip_filter: super::ipfilter::IpFilter,
     pub opened: super::mapping::Opened,
+    /// Held while the public trackers are downloaded.
+    pub fetching_trackers: tokio::sync::Mutex<()>,
 }
 
 impl TorrentHub {
@@ -129,6 +131,7 @@ impl TorrentHub {
             asking: std::sync::atomic::AtomicBool::new(false),
             ip_filter: super::ipfilter::IpFilter::default(),
             opened: super::mapping::Opened::default(),
+            fetching_trackers: tokio::sync::Mutex::default(),
         }
     }
 

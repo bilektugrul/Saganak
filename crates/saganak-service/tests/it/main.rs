@@ -29,3 +29,5 @@ mod torrent_proxy;
 mod torrent_seeding;
 #[cfg(all(windows, feature = "torrent"))]
 mod torrent_share;
+#[cfg(feature = "torrent")]
+mod torrent_trackers;

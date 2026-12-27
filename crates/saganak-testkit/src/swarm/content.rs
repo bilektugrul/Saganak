@@ -121,6 +121,19 @@ pub fn layout(output: &std::path::Path, files: usize) -> PathBuf {
 }
 
 /// The info hash in the form magnet links and trackers print it.
+/// The same torrent marked private, which gives it another info hash.
+pub fn made_private(torrent: &[u8]) -> Vec<u8> {
+    let key = b"6:pieces";
+    let at = torrent.windows(key.len()).position(|w| w == key).expect("pieces") + key.len();
+    let colon = at + torrent[at..].iter().position(|b| *b == b':').expect("a length");
+    let len: usize = std::str::from_utf8(&torrent[at..colon])
+        .ok()
+        .and_then(|n| n.parse().ok())
+        .expect("a number");
+    let end = colon + 1 + len;
+    [&torrent[..end], b"7:privatei1e", &torrent[end..]].concat()
+}
+
 pub fn hex(hash: &[u8; 20]) -> String {
     use std::fmt::Write as _;
     hash.iter().fold(String::with_capacity(40), |mut out, b| {

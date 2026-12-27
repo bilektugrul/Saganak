@@ -448,6 +448,11 @@ pub struct Settings {
     /// Folders remembered for the add window.
     pub torrent_save_history_len: u8,
     pub torrent_validate_https: bool,
+    /// The user's own trackers, one per line, added to every torrent that isn't private.
+    pub torrent_extra_trackers: String,
+    /// Add the trackers listed at `torrent_public_trackers_url` too.
+    pub torrent_public_trackers: bool,
+    pub torrent_public_trackers_url: String,
     /// Ask the router to open the port with NAT-PMP or PCP.
     pub torrent_natpmp: bool,
     /// Open the port on networks the system calls public too.
@@ -608,6 +613,9 @@ impl Default for Settings {
             torrent_leave_magnets: false,
             torrent_save_history_len: 8,
             torrent_validate_https: true,
+            torrent_extra_trackers: String::new(),
+            torrent_public_trackers: false,
+            torrent_public_trackers_url: String::new(),
             torrent_natpmp: true,
             torrent_map_public_networks: MAP_ON_PUBLIC_NETWORKS,
             torrent_bind_adapter: None,
