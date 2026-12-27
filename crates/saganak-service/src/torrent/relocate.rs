@@ -8,7 +8,7 @@ use std::sync::atomic::Ordering;
 
 use saganak_domain::download::{DownloadId, Status, StorageTarget};
 use saganak_domain::log::{LogCategory, LogLevel};
-use saganak_domain::torrent::{FileReceipt, Moving, RelPath};
+use saganak_domain::torrent::{FileReceipt, Moving, RelPath, SeedStop};
 use saganak_engine::now_ms;
 use saganak_torrent::storage::{FileBackend, OpenMode, part_name};
 
@@ -356,6 +356,7 @@ impl Inner {
             if let Some(t) = d.torrent.as_mut() {
                 t.move_to = None;
                 t.moving = Some(moving.clone());
+                t.seed_stop = Some(SeedStop::Waiting);
             }
         });
         let Some(d) = d else { return false };
@@ -374,14 +375,19 @@ impl Inner {
     }
 
     fn end_move(self: &Arc<Self>, id: DownloadId, moving: &Moving, moved: &Result<(), MoveError>, hold: Hold) {
+        let stopped = matches!(moved, Err(MoveError::Cancelled));
         self.repo.update(id, |d| {
             if let Some(t) = d.torrent.as_mut() {
                 t.moving = None;
+                if moving.finishing && !stopped {
+                    // Whether it is shared is decided below.
+                    t.seed_stop = None;
+                }
             }
         });
         self.tell_moved(id, moving, moved);
         hold.put_back(moving.before);
-        if !moving.finishing || matches!(moved, Err(MoveError::Cancelled)) {
+        if !moving.finishing || stopped {
             return;
         }
         let Some(d) = self.repo.get(id) else { return };
