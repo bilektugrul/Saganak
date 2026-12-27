@@ -236,6 +236,23 @@ async fn segments_join_while_downloading_up_to_the_first_gap() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn an_empty_segment_file_is_downloaded_again() {
+    let f = Fixture::new().await;
+    f.publish_with_missing("crash", &[]);
+    let media = f.media("/crash/list.txt").await;
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let segments = dir.path().join("s");
+    std::fs::create_dir_all(&segments).unwrap();
+    std::fs::write(segments.join("000001.seg"), b"").unwrap();
+    let sink = Arc::new(MemorySink::default());
+    downloader(media, &sink, StreamOptions::new(3, &segments), StreamHooks::default())
+        .run()
+        .await
+        .unwrap();
+    assert!(sink.bytes() == f.joined(|_| true));
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn failed_segments_wait_in_their_files_until_merge_skips_them() {
     let f = Fixture::new().await;
     f.publish_with_missing("tail", &[1, 4, 5]);

@@ -265,7 +265,7 @@ impl StreamDownloader {
                 } else {
                     SegmentStatus::Merged
                 }
-            } else if let Some(meta) = fs::metadata(&file).ok().filter(std::fs::Metadata::is_file) {
+            } else if let Some(meta) = fs::metadata(&file).ok().filter(|m| m.is_file() && m.len() > 0) {
                 *size = meta.len();
                 stored += meta.len();
                 failed.remove(&i);
@@ -545,7 +545,7 @@ impl StreamDownloader {
             && let Some(init) = &inner.media.init
         {
             let file = inner.options.segment_dir.join(INIT);
-            if !file.is_file() {
+            if !fs::metadata(&file).is_ok_and(|m| m.is_file() && m.len() > 0) {
                 let data = inner.fetch(&init.url, init.range, None).await?;
                 save(&file, &data)?;
             }
