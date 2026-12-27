@@ -10,13 +10,14 @@ mod error;
 mod ftp;
 pub mod headers;
 pub mod iface;
+pub mod natpmp;
 mod probe;
 pub mod sites;
 mod slice;
 pub mod tunnel;
 pub mod zip;
 
-pub use client::{ClientConfig, HttpClient, ProxyChoice, ProxyLookup, RangeRequest, Request, Response};
+pub use client::{AddressFilter, ClientConfig, HttpClient, ProxyChoice, ProxyLookup, RangeRequest, Request, Response};
 pub use decode::{Decoder, Encoding};
 pub use dns::{DnsConfig, FallbackResolver, FilteredResolver};
 pub use error::{DownloadError, NetCause};

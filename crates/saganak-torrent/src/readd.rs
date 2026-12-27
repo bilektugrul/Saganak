@@ -217,7 +217,8 @@ impl Actor {
             // Without the resume data the files are checked again, nothing worse.
             let _ = crate::bitv::put_back(kept).await;
         }
-        self.join_session(&known.terms, &wanted, how.paused).await?;
+        self.join_session(&known.terms, known.open.as_ref().unwrap_or(&wanted), how.paused)
+            .await?;
         Ok(())
     }
 

@@ -50,6 +50,7 @@ impl Inner {
             .all()
             .into_iter()
             .filter(|d| d.torrent.is_some() && d.status == Status::Queued && !running.contains(&d.id))
+            .filter(|d| !self.is_held(d.id))
             .collect();
         if queued.is_empty() {
             return Vec::new();

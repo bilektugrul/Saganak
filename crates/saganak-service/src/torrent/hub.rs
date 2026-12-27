@@ -15,6 +15,7 @@ use tokio::sync::watch;
 
 use super::coalesce::{self, Dirty};
 use super::live::{TorrentLive, from_snapshot};
+use super::mapping::PortMapping;
 use super::traffic;
 use crate::service::{Inner, lock};
 
@@ -95,6 +96,12 @@ pub(crate) struct TorrentHub {
     pub pace: Mutex<HashMap<DownloadId, super::queue::Pace>>,
     /// A share question is about to be announced.
     pub asking: std::sync::atomic::AtomicBool,
+    pub ip_filter: super::ipfilter::IpFilter,
+    pub opened: super::mapping::Opened,
+    /// Torrents out of the engine while their files are renamed or moved.
+    pub held: Mutex<HashMap<DownloadId, Arc<super::hold::HoldState>>>,
+    /// Held while the public trackers are downloaded.
+    pub fetching_trackers: tokio::sync::Mutex<()>,
 }
 
 impl TorrentHub {
@@ -124,6 +131,10 @@ impl TorrentHub {
             background_lost: std::sync::atomic::AtomicBool::new(false),
             pace: Mutex::default(),
             asking: std::sync::atomic::AtomicBool::new(false),
+            ip_filter: super::ipfilter::IpFilter::default(),
+            opened: super::mapping::Opened::default(),
+            held: Mutex::default(),
+            fetching_trackers: tokio::sync::Mutex::default(),
         }
     }
 
@@ -149,6 +160,21 @@ impl TorrentHub {
         lock(&self.saved).remove(&id);
         self.live.send_if_modified(|m| m.remove(&id).is_some());
         lock(&self.counters).remove(&id).map(|c| c.latest)
+    }
+
+    /// How far moving its files is, shown like a check's progress.
+    pub fn show_moved(&self, id: DownloadId, thousandths: u16) {
+        self.live.send_if_modified(|map| {
+            if map.get(&id).is_some_and(|l| l.checking == Some(thousandths)) {
+                return false;
+            }
+            let live = TorrentLive {
+                checking: Some(thousandths),
+                ..TorrentLive::default()
+            };
+            map.insert(id, Arc::new(live));
+            true
+        });
     }
 
     pub fn bound_keys(&self) -> Vec<HashKey> {
@@ -187,7 +213,8 @@ impl TorrentHub {
                 }
             }
             let before = map.len();
-            map.retain(|id, _| present.contains(id));
+            let held = lock(&self.held);
+            map.retain(|id, _| present.contains(id) || held.contains_key(id));
             changed || map.len() != before
         });
         progress
@@ -217,6 +244,7 @@ impl Inner {
     pub(crate) fn torrent_engine(self: &Arc<Self>) -> &EngineHandle {
         self.torrent.engine.get_or_init(|| {
             let config = self.torrent_config();
+            self.tune_storage();
             if let Ok(mut current) = self.torrent.config.try_lock() {
                 *current = Some(config.clone());
             }
@@ -229,6 +257,8 @@ impl Inner {
             super::multicast::watch_multicast(self, &engine);
             super::network::watch_network(Arc::downgrade(self), self.network.clone());
             super::speed::watch_speed(Arc::downgrade(self), &engine);
+            super::mapping::watch_mapping(Arc::downgrade(self));
+            super::lists::watch_lists(Arc::downgrade(self));
             engine
         })
     }
@@ -371,7 +401,13 @@ impl crate::DownloadService {
 
     /// The engine's state without starting it; `None` while it hasn't been needed yet.
     pub fn torrent_status(&self) -> Option<EngineStatus> {
-        self.inner.torrent.engine().map(|e| e.status().borrow().clone())
+        let mut status = self.inner.torrent.engine()?.status().borrow().clone();
+        status.port_mapped = match self.port_mapping() {
+            PortMapping::Open => Some(true),
+            PortMapping::Failed => Some(false),
+            PortMapping::Off | PortMapping::Trying | PortMapping::PublicNetwork => None,
+        };
+        Some(status)
     }
 
     /// Whether a system proxy was found, which torrents don't use.
@@ -402,6 +438,7 @@ mod tests {
             downloaded_session: have,
             peers: PeerCounts::default(),
             finished: false,
+            open_done: false,
             checked: 0,
             pieces_done: 0,
             buckets: None,

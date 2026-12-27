@@ -43,7 +43,7 @@ pub fn shorter(
     if unfoldered == longest(meta, spec, renamed, base) {
         return None;
     }
-    let folder = layout::content_root(meta, spec)?;
+    let folder = layout::content_root(meta, spec, renamed)?;
     let keep = folder.as_str().chars().count().saturating_sub(excess);
     let cut: String = folder.as_str().chars().take(keep).collect();
     let cut = cut.trim_end_matches(['.', ' ']);

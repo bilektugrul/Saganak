@@ -168,7 +168,9 @@ data class Settings(
     val torrentEnabled: Boolean = true,
     val torrentStartNow: Boolean = true,
     val torrentContentLayout: ContentLayout = ContentLayout.SUBFOLDER,
+    /** A path, or the address of a folder picked with the system's chooser. */
     val torrentDir: String? = null,
+    val torrentIncompleteDir: String? = null,
     val torrentPartExtension: Boolean = true,
     val torrentPreallocate: Boolean = false,
     val torrentExcludedNames: List<String> = listOf("*.lnk", "*.scr", "*.url"),
@@ -187,7 +189,7 @@ data class Settings(
     val torrentIncoming: Boolean = true,
     /** 0 picks a port at random once and keeps it. */
     val torrentPort: Int = 0,
-    val torrentUpnp: Boolean = true,
+    val torrentUpnp: Boolean = false,
     val torrentMaxPeersPerTorrent: Int = 100,
     val torrentShareAfter: ShareAfter = ShareAfter.ASK,
     val torrentShareLimits: ShareLimits = ShareLimits(),
@@ -213,6 +215,24 @@ data class Settings(
     val torrentUploadLimit: Long? = null,
     val torrentProxy: TorrentProxy = TorrentProxy.IF_SOCKS,
     val torrentValidateHttps: Boolean = true,
+    val torrentNatpmp: Boolean = true,
+    val torrentAnonymous: Boolean = false,
+    val torrentAnnounceIp: String = "",
+    val torrentExtraTrackers: String = "",
+    val torrentPublicTrackers: Boolean = false,
+    val torrentPublicTrackersUrl: String = "",
+    val torrentIpFilterUrl: String = "",
+    val torrentIpFilterDays: Int = 7,
+    val torrentIpFilterTrackers: Boolean = false,
+    /** 0 lets the app pick, here and below. */
+    val torrentOpenFiles: Int = 0,
+    val torrentHashingThreads: Int = 0,
+    val torrentReleaseCache: Boolean = true,
+    val torrentFileLimitMib: Int = 100,
+    val torrentBdecodeDepth: Int = 100,
+    val torrentBdecodeTokens: Int = 10_000_000,
+    val torrentMaxHttpAnnounces: Int = 64,
+    val torrentStopTrackerTimeoutSecs: Int = 2,
 ) {
     val networkRule: NetworkRule get() = NetworkRule(avoidMetered, allowedNetworks)
 

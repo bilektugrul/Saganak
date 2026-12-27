@@ -1,14 +1,19 @@
 //! Settings changes reach the torrent engine: at once when they change what others learn about the user.
 
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
+use std::time::Duration;
 
 use saganak_domain::download::{DownloadId, Status};
 use saganak_domain::log::{LogCategory, LogLevel};
+use saganak_domain::settings::Settings;
 use saganak_domain::torrent::TorrentProxy;
+use saganak_domain::torrent::trackers::announce_address;
 use saganak_net::{ClientConfig, HttpClient, ProxyChoice};
 use saganak_torrent::command::Command;
 use saganak_torrent::config::{ConfigChange, EngineConfig, NetFacts, classify, config_from};
-use saganak_torrent::relay::Relay;
+use saganak_torrent::meta::ReadLimits;
+use saganak_torrent::relay::{Reach, Relay};
 
 use super::machine;
 use crate::run::StopReason;
@@ -22,14 +27,17 @@ impl Inner {
         let firewall_answered = machine::flag(&self.db, machine::FIREWALL_ASKED);
         // Trying ports out would bring up the Windows firewall's question before the app has asked.
         let proxy = self.torrent_proxy_address();
-        let listens =
-            proxy.is_none() && settings.torrent_incoming && (test || android || firewall_answered || !cfg!(windows));
+        let proxied = self.torrents_proxied();
+        let listens = !proxied && settings.torrent_incoming && (test || android || firewall_answered || !cfg!(windows));
         let facts = NetFacts {
             port: listens.then(|| self.torrent_port()).flatten(),
             dht_port: machine::port(&self.db, machine::DHT_PORT),
-            bind_device: super::gate::bind_device(&settings),
+            bind_device: self.torrent_device(),
             proxy,
+            proxied,
             banned: machine::banned(&self.db),
+            no_mapping: !settings.torrent_map_public_networks && self.platform.router().public,
+            filter: self.ip_filter(),
             android,
             test,
             firewall_answered,
@@ -49,14 +57,82 @@ impl Inner {
     pub(crate) fn relay_config(&self) -> ClientConfig {
         let settings = self.settings();
         let mut base = client_config(&settings, self.platform.as_ref());
-        if settings.torrent_allow_direct && super::gate::bind_device(&settings).is_none() {
+        base.device = self.torrent_device().map(|d| d.name);
+        if settings.torrent_bind_adapter.is_some() || (settings.torrent_allow_direct && base.device.is_none()) {
             base.local_address = None;
         }
         if settings.torrent_proxy == TorrentProxy::Never {
             base.proxy = ProxyChoice::Direct;
         }
         base.check_certificates = settings.torrent_validate_https;
-        Relay::client_config(&base, settings.torrent_lan_peers)
+        if settings.torrent_anonymous {
+            base.default_user_agent.clear();
+        }
+        Relay::client_config(&base, &self.relay_reach())
+    }
+
+    pub(super) fn relay_reach(&self) -> Reach {
+        let settings = self.settings();
+        Reach {
+            lan: settings.torrent_lan_peers,
+            blocked: self.ip_filter().filter(|_| settings.torrent_ip_filter_trackers),
+        }
+    }
+
+    /// The limits a torrent file is read with.
+    pub(super) fn read_limits(&self) -> ReadLimits {
+        ReadLimits::from_settings(&self.settings())
+    }
+
+    /// How long a tracker may take to hear that a torrent stopped.
+    pub(super) fn stop_time(&self) -> Duration {
+        Duration::from_secs(self.settings().torrent_stop_tracker_timeout_secs.clamp(1, 30).into())
+    }
+
+    /// What the storage does while the engine runs on.
+    pub(super) fn tune_storage(&self) {
+        let settings = self.settings();
+        let registry = &self.torrent.registry;
+        registry.handles.set_capacity(usize::from(settings.torrent_open_files));
+        registry
+            .release_cache
+            .store(settings.torrent_release_cache, Ordering::Relaxed);
+    }
+
+    /// What the relay does without a new client.
+    pub(super) fn tune_relay(&self) {
+        let settings = self.settings();
+        if let Some(relay) = self.torrent.relay.get() {
+            let ip = announce_address(&settings.torrent_announce_ip).filter(|_| !settings.torrent_anonymous);
+            relay.set_announce_ip(ip);
+            relay.set_most_at_once(usize::from(settings.torrent_max_http_announces));
+        }
+    }
+
+    /// `connection` says the app's own connection settings have changed.
+    pub(crate) fn torrent_settings_changed(self: &Arc<Self>, before: &Settings, after: &Settings, connection: bool) {
+        if before.bind_address != after.bind_address
+            || before.proxy_mode != after.proxy_mode
+            || before.proxy_url != after.proxy_url
+            || before.torrent_allow_direct != after.torrent_allow_direct
+            || before.torrent_proxy != after.torrent_proxy
+            || before.torrent_bind_adapter != after.torrent_bind_adapter
+        {
+            self.recheck_torrent_gate();
+        }
+        self.lists_changed(before, after);
+        self.tune_relay();
+        self.tune_storage();
+        self.reconfigure_torrents(
+            connection
+                || before.torrent_lan_peers != after.torrent_lan_peers
+                || before.torrent_allow_direct != after.torrent_allow_direct
+                || before.torrent_proxy != after.torrent_proxy
+                || before.torrent_bind_adapter != after.torrent_bind_adapter
+                || before.torrent_anonymous != after.torrent_anonymous
+                || before.torrent_validate_https != after.torrent_validate_https
+                || before.torrent_ip_filter_trackers != after.torrent_ip_filter_trackers,
+        );
     }
 
     /// `network` says the settings trackers are asked with have changed.
@@ -65,7 +141,7 @@ impl Inner {
             && let Some(relay) = self.torrent.relay.get()
             && let Ok(client) = HttpClient::new(&self.relay_config())
         {
-            relay.set_client(client, self.settings().torrent_lan_peers);
+            relay.set_client(client, self.relay_reach());
         }
         if self.torrent.engine().is_none() {
             return;

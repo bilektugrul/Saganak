@@ -14,10 +14,10 @@ mod socks;
 mod tracker;
 
 pub use child::{is_child, run_child};
-pub use content::{Content, NAME, file_bytes, hex, layout, make_content};
+pub use content::{Content, NAME, file_bytes, hex, layout, made_private, make_content};
 pub use faults::{Quota, disk_full, redirecting_tracker};
 pub use seeder::{Seeder, SeederOptions, leech, local_session};
-pub use socks::{Socks5, socks5};
+pub use socks::{TestProxy, http_connect, socks4, socks5};
 pub use tracker::{Announce, Tracker};
 
 /// The piece size test torrents use unless a test picks another.

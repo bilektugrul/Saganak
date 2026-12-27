@@ -7,6 +7,7 @@ use std::sync::Arc;
 use saganak_domain::download::{Download, DownloadId, Status, StorageKind, StorageTarget};
 use saganak_domain::log::{LogCategory, LogLevel};
 
+use saganak_domain::torrent::filter::initial_priorities;
 use saganak_domain::torrent::magnet;
 use saganak_domain::torrent::names::{self, NameProblem, NameRules, NameWarning};
 use saganak_domain::torrent::{
@@ -14,7 +15,6 @@ use saganak_domain::torrent::{
 };
 use saganak_engine::now_ms;
 use saganak_torrent::TorrentError;
-use saganak_torrent::meta::ReadLimits;
 
 pub use super::checks::Existing;
 use super::checks::{claimed, duplicate, existing_files, space_needed, writable};
@@ -71,6 +71,8 @@ pub struct TorrentPreview {
     pub magnet: String,
     pub existing: Option<Existing>,
     pub warnings: Vec<NameWarning>,
+    /// What is downloaded unless the user chooses otherwise, one per file.
+    pub priorities: Vec<FilePriority>,
 }
 
 #[allow(clippy::struct_excessive_bools)]
@@ -82,6 +84,8 @@ pub struct AddTorrent {
     pub root_name: Option<String>,
     pub layout: ContentLayout,
     pub storage: StorageTarget,
+    /// The folder it stays in until it is finished.
+    pub incomplete_dir: Option<String>,
     pub queue: Option<String>,
     pub start: bool,
     pub top_of_queue: bool,
@@ -101,26 +105,35 @@ fn replaceable(existing: Option<Existing>) -> Result<Option<DownloadId>, Torrent
     }
 }
 
+fn selected_bytes(meta: &TorrentMeta, wanted: &dyn Fn(usize) -> bool) -> u64 {
+    let files = meta.files.iter().enumerate();
+    files.filter(|(i, _)| wanted(*i)).map(|(_, f)| f.size).sum()
+}
+
 impl Inner {
     pub(crate) fn preview_torrent(&self, bytes: &[u8]) -> Result<TorrentPreview, TorrentAddError> {
-        let meta = saganak_torrent::meta::read(bytes, &ReadLimits::default())?;
+        let limits = self.read_limits();
+        if bytes.len() > limits.max_bytes {
+            return Err(TorrentAddError::TooLarge);
+        }
+        let meta = saganak_torrent::meta::read(bytes, &limits)?;
         let warnings = names::check(&meta.files, &NameRules::for_this_system()).map_err(TorrentAddError::UnsafeName)?;
         let existing = duplicate(&self.repo.all(), &self.repo.deleted(), &meta.hash);
         Ok(TorrentPreview {
             magnet: magnet::bare(&meta.hash, Some(&meta.name)),
+            priorities: initial_priorities(&meta, &self.settings().torrent_excluded_names),
             meta: Arc::new(meta),
             existing,
             warnings,
         })
     }
 
-    fn torrent_dir(&self, target: &StorageTarget) -> (StorageTarget, Option<PathBuf>) {
+    pub(super) fn torrent_dir(&self, target: &StorageTarget) -> (StorageTarget, Option<PathBuf>) {
         let mut target = target.clone();
         if target.kind == StorageKind::Default
             && let Some(dir) = self.settings().torrent_dir.filter(|d| !d.trim().is_empty())
         {
-            target.kind = StorageKind::Path;
-            target.dir_ref = Some(dir);
+            target = StorageTarget::folder(&dir);
         }
         let dir = self.storage.local_dir(&target);
         (target, dir)
@@ -138,14 +151,14 @@ impl Inner {
     fn check_folder(
         &self,
         dir: &std::path::Path,
-        add: &AddTorrent,
+        create: bool,
         paths: &[Option<saganak_domain::torrent::RelPath>],
         wanted: &dyn Fn(usize) -> bool,
         meta: &TorrentMeta,
     ) -> Result<(), TorrentAddError> {
         let shown = dir.to_string_lossy().into_owned();
         if !dir.is_dir() {
-            if !add.create_folder {
+            if !create {
                 return Err(TorrentAddError::FolderMissing(shown));
             }
             std::fs::create_dir_all(dir).map_err(|_| TorrentAddError::NotWritable(shown.clone()))?;
@@ -156,13 +169,7 @@ impl Inner {
         if !writable(dir) {
             return Err(TorrentAddError::NotWritable(shown));
         }
-        let selected: u64 = meta
-            .files
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| wanted(*i))
-            .map(|(_, f)| f.size)
-            .sum();
+        let selected = selected_bytes(meta, wanted);
         let needed = space_needed(selected, self.running_torrents_left());
         if let Ok(free) = saganak_engine::available_space(dir)
             && free < needed
@@ -186,6 +193,34 @@ impl Inner {
             return Err(TorrentAddError::ExistingFiles { found, total });
         }
         Ok(())
+    }
+
+    /// Where the torrent is until it is finished, when that is another folder and its files can be there.
+    fn apart(
+        &self,
+        add: &AddTorrent,
+        storage: &StorageTarget,
+        paths: &[Option<saganak_domain::torrent::RelPath>],
+        wanted: &dyn Fn(usize) -> bool,
+        meta: &TorrentMeta,
+    ) -> Result<Option<StorageTarget>, TorrentAddError> {
+        let dir = add.incomplete_dir.as_deref().map(str::trim).filter(|d| !d.is_empty());
+        let Some(dir) = dir.filter(|_| !add.use_existing) else {
+            return Ok(None);
+        };
+        let apart = StorageTarget::folder(dir);
+        let local = self.storage.local_dir(&apart);
+        if apart.dir_ref == storage.dir_ref || (local.is_some() && local == self.storage.local_dir(storage)) {
+            return Ok(None);
+        }
+        let taken = claimed(&self.repo.all(), dir, paths).is_some();
+        if taken || self.check_existing(&apart, paths, wanted).is_err() {
+            return Ok(None);
+        }
+        if let Some(local) = local {
+            self.check_folder(&local, true, paths, wanted, meta)?;
+        }
+        Ok(Some(apart))
     }
 
     fn log_added(&self, saved: &Download, meta: &TorrentMeta, selected: u64, warnings: &[NameWarning]) {
@@ -230,7 +265,7 @@ impl Inner {
         let priorities = if add.priorities.len() == meta.files.len() {
             add.priorities.clone()
         } else {
-            saganak_domain::torrent::filter::initial_priorities(meta, &settings.torrent_excluded_names)
+            preview.priorities.clone()
         };
         let spec = TorrentSpec {
             hash: Some(meta.hash),
@@ -255,30 +290,27 @@ impl Inner {
         let wanted = |i: usize| priorities.get(i).is_none_or(|p| *p != FilePriority::Skip);
         let (storage, dir) = self.torrent_dir(&add.storage);
         if let Some(dir) = &dir {
-            self.check_folder(dir, &add, &paths, &wanted, meta)?;
+            self.check_folder(dir, add.create_folder, &paths, &wanted, meta)?;
         }
         if !add.use_existing {
             self.check_existing(&storage, &paths, &wanted)?;
         }
+        let apart = self.apart(&add, &storage, &paths, &wanted, meta)?;
         let mut warnings = preview.warnings.clone();
         if let Some(dir) = &dir {
             warnings.extend(names::long_paths(&dir.to_string_lossy(), &paths, LONG_PATH));
         }
         let listed = add.stop_after == StopCondition::Metadata;
         let start = add.start && !listed && add.origin != TorrentOrigin::Remote;
-        let selected: u64 = meta
-            .files
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| wanted(*i))
-            .map(|(_, f)| f.size)
-            .sum();
+        let selected = selected_bytes(meta, &wanted);
         let now = now_ms();
-        let root = layout::content_root(meta, &spec).map_or_else(|| meta.name.clone(), |r| r.as_str().to_owned());
+        let root = layout::content_root(meta, &spec, &add.renamed)
+            .map_or_else(|| meta.name.clone(), |r| r.as_str().to_owned());
         let mut download = Download::new(magnet::bare(&meta.hash, Some(&meta.name)), root, now);
         download.mime_type = Some("application/x-bittorrent".into());
         download.total_bytes = Some(selected);
-        download.storage = storage;
+        let move_to = apart.is_some().then(|| storage.clone());
+        download.storage = apart.unwrap_or(storage);
         download.queue = add.queue.clone().or_else(|| settings.torrent_queue.clone());
         download.scheduled_at = add.scheduled_at;
         download.status = match (add.scheduled_at, start) {
@@ -290,7 +322,7 @@ impl Inner {
             let first = self.repo.all().iter().filter_map(|d| d.queue_pos).min().unwrap_or(0);
             download.queue_pos = Some(first - 1);
         }
-        download.torrent = Some(spec);
+        download.torrent = Some(TorrentSpec { move_to, ..spec });
         self.drop_deleted(replaced);
         let hash = meta.hash;
         let v2 = hash.v2.map(|_| hash.key());

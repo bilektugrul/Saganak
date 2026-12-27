@@ -32,7 +32,7 @@ pub const fn verdict(free: u64, left_selected: u64, reserve: u64) -> DiskVerdict
     }
 }
 
-fn volume(dir: &Path) -> PathBuf {
+pub(super) fn volume(dir: &Path) -> PathBuf {
     dir.ancestors().last().map_or_else(|| dir.to_owned(), Path::to_owned)
 }
 
@@ -104,7 +104,7 @@ impl Inner {
                         released |= self.release_hold(d.id);
                     }
                 }
-                _ if d.status.is_running() => {
+                _ if d.status.is_running() && d.status != Status::Moving => {
                     let entry = volumes.entry(root).or_insert((0, Vec::new()));
                     entry.0 = entry.0.saturating_add(left);
                     entry.1.push(d);

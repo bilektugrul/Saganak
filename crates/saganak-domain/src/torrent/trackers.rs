@@ -97,6 +97,22 @@ pub fn merge(own: &[Vec<String>], extra: &[Vec<String>], removed: &[String], pri
     out
 }
 
+/// The IP address or host name to tell trackers; `None` for anything else, which isn't sent.
+pub fn announce_address(text: &str) -> Option<String> {
+    let text = text.trim();
+    let text = text.strip_prefix('[').and_then(|t| t.strip_suffix(']')).unwrap_or(text);
+    let is_label =
+        |l: &str| !l.is_empty() && l.len() <= 63 && l.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
+    let is_name = text.len() <= 253
+        && text.split('.').all(is_label)
+        && text.contains('.')
+        && text
+            .split('.')
+            .next_back()
+            .is_some_and(|l| l.bytes().any(|b| b.is_ascii_alphabetic()));
+    (text.parse::<std::net::IpAddr>().is_ok() || is_name).then(|| text.to_owned())
+}
+
 /// One address per line; a blank line starts a new tier. Lines that aren't tracker addresses are reported.
 pub fn parse_text(text: &str) -> (Vec<Vec<String>>, Vec<BadLine>) {
     let mut tiers: Vec<Vec<String>> = Vec::new();
@@ -166,6 +182,22 @@ pub fn to_text(tiers: &[Vec<String>]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_addresses_and_names_are_told() {
+        for (text, told) in [
+            (" 1.2.3.4 ", Some("1.2.3.4")),
+            ("[2001:db8::1]", Some("2001:db8::1")),
+            ("home.example.net", Some("home.example.net")),
+            ("", None),
+            ("1.2.3", None),
+            ("1.2.3.4&left=0", None),
+            ("two words.example", None),
+            ("host", None),
+        ] {
+            assert_eq!(announce_address(text).as_deref(), told, "{text}");
+        }
+    }
 
     fn tiers(t: &[&[&str]]) -> Vec<Vec<String>> {
         t.iter()

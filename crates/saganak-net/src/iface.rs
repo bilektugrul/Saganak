@@ -1,4 +1,5 @@
-//! Which network device on Linux an address belongs to, read from `/proc` and `/sys`.
+//! Linux's network devices, read from `/proc` and `/sys`: their names, whether they are up, and which one an
+//! address belongs to.
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
@@ -156,6 +157,59 @@ fn read_tables() -> Tables {
     }
 }
 
+/// The router of the default route with the lowest metric.
+fn default_gateway(route: &str) -> Option<Ipv4Addr> {
+    route
+        .lines()
+        .skip(1)
+        .filter_map(|line| {
+            let fields: Vec<&str> = line.split_whitespace().collect();
+            let gateway = u32::from_str_radix(fields.get(2)?, 16).ok().filter(|g| *g != 0)?;
+            let metric: u32 = fields.get(6)?.parse().ok()?;
+            (*fields.get(1)? == "00000000" && *fields.get(7)? == "00000000")
+                .then(|| (metric, Ipv4Addr::from(gateway.to_le_bytes())))
+        })
+        .min_by_key(|(metric, _)| *metric)
+        .map(|(_, gateway)| gateway)
+}
+
+/// This computer's router; known on Linux only.
+pub fn gateway() -> Option<Ipv4Addr> {
+    if !cfg!(target_os = "linux") {
+        return None;
+    }
+    default_gateway(&std::fs::read_to_string("/proc/net/route").ok()?)
+}
+
+/// The names of the network devices there are; always empty outside Linux.
+pub fn devices() -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir("/sys/class/net")
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|_| cfg!(target_os = "linux"))
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|name| name != "lo")
+        .collect();
+    names.sort_unstable();
+    names
+}
+
+/// The index of a device that is up. A device that went and came back under the same name has another one.
+pub fn index_when_up(name: &str) -> Option<u32> {
+    if !cfg!(target_os = "linux") || name.is_empty() || name.contains(['/', '\0']) || name.starts_with('.') {
+        return None;
+    }
+    let read = |file: &str| std::fs::read_to_string(format!("/sys/class/net/{name}/{file}")).ok();
+    is_up(&read("operstate")?).then_some(())?;
+    read("ifindex")?.trim().parse().ok()
+}
+
+/// Tunnels have no state of their own and say `unknown`.
+fn is_up(operstate: &str) -> bool {
+    matches!(operstate.trim(), "up" | "unknown")
+}
+
 /// The network device holding `ip`; always `None` outside Linux.
 pub fn device_for_address(ip: IpAddr) -> Option<String> {
     #[cfg(target_os = "linux")]
@@ -248,6 +302,12 @@ fe800000000000000000000000000001 07 40 20 80  docker0
     }
 
     #[test]
+    fn the_router_is_the_default_routes() {
+        assert_eq!(default_gateway(ROUTE), Some(Ipv4Addr::new(192, 168, 1, 1)));
+        assert_eq!(default_gateway("Iface\n"), None);
+    }
+
+    #[test]
     fn local_addresses_are_read() {
         let ips: Vec<String> = local_v4(FIB_TRIE).iter().map(ToString::to_string).collect();
         assert_eq!(ips, ["10.8.0.2", "10.9.0.6", "127.0.0.1", "192.168.1.40"]);
@@ -297,16 +357,33 @@ fe800000000000000000000000000001 07 40 20 80  docker0
         assert_eq!(found("192.168.1.40", &hidden_tunnel), None);
     }
 
+    #[test]
+    fn a_device_that_is_down_is_not_used() {
+        for (state, up) in [
+            ("up\n", true),
+            ("unknown\n", true),
+            ("down\n", false),
+            ("dormant", false),
+        ] {
+            assert_eq!(is_up(state), up, "{state}");
+        }
+    }
+
     #[cfg(target_os = "linux")]
     #[test]
     fn this_computers_loopback_is_found() {
         assert_eq!(device_for_address(Ipv4Addr::LOCALHOST.into()).as_deref(), Some("lo"));
         assert_eq!(device_for_address(Ipv4Addr::new(192, 0, 2, 1).into()), None);
+        assert_eq!(index_when_up("lo"), Some(1));
+        assert_eq!(index_when_up("no-such-device"), None);
+        assert_eq!(index_when_up("../net/lo"), None);
     }
 
     #[cfg(not(target_os = "linux"))]
     #[test]
     fn only_linux_has_an_answer() {
         assert_eq!(device_for_address(Ipv4Addr::LOCALHOST.into()), None);
+        assert_eq!(index_when_up("lo"), None);
+        assert!(devices().is_empty());
     }
 }

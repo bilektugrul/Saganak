@@ -60,6 +60,9 @@ mod torrent_list;
 mod torrent_live;
 #[cfg(feature = "torrent")]
 mod torrent_menu;
+mod torrent_network;
+#[cfg(feature = "torrent")]
+mod torrent_places;
 pub mod torrent_settings;
 #[cfg(feature = "torrent")]
 mod torrent_tabs;
@@ -1360,6 +1363,8 @@ impl Presenter {
         let t = w.global::<crate::TorrentDetailState>();
         bind!(t, on, on_tab_picked, |p, _i: i32| p.torrent_tab_picked());
         bind!(t, on, on_file_search_edited, |p| p.torrent_files_search());
+        bind!(t, on, on_file_search_type, |p, k: SharedString| p
+            .torrent_files_type(&k));
         bind!(t, on, on_file_toggle, |p, n: i32, v: bool| p.torrent_file_toggle(n, v));
         bind!(t, on, on_file_expand, |p, n: i32, v: bool| p.torrent_file_expand(n, v));
         bind!(t, on, on_file_clicked, |p, n: i32, c: bool, s: bool| p
@@ -1368,6 +1373,8 @@ impl Presenter {
         bind!(t, on, on_file_activated, |p, n: i32| p.torrent_file_activated(n));
         bind!(t, on, on_file_priority, |p, v: i32| p.torrent_file_priority(v));
         bind!(t, on, on_file_action, |p, a: SharedString| p.torrent_file_action(&a));
+        bind!(t, on, on_file_rename, |p, n: i32, name: SharedString| p
+            .torrent_file_rename(n, &name));
         bind!(t, on, on_file_key, |p, k: i32, c: bool, s: bool| p
             .torrent_file_key(k, c, s));
         let t = w.global::<crate::TorrentTabsState>();
@@ -1397,6 +1404,9 @@ impl Presenter {
             .adding
             .torrent_priority(n, v));
         bind!(t, on, on_search_edited, |p| p.adding.torrent_search());
+        bind!(t, on, on_search_type, |p, k: SharedString| p
+            .adding
+            .torrent_search_type(&k));
         bind!(t, on, on_select_shown, |p, v: bool| p.adding.torrent_select_shown(v));
         bind!(t, on, on_invert, |p| p.adding.torrent_invert());
         bind!(t, on, on_stop_lookup, |p| p.adding.torrent_stop_lookup());
@@ -1541,7 +1551,11 @@ impl Presenter {
         bind!(se, on, on_default_location, |p| p.settings_default_location());
         bind!(se, on, on_torrent_change_dir, |p| p.torrent_change_dir());
         bind!(se, on, on_torrent_default_dir, |p| p.torrent_default_dir());
+        bind!(se, on, on_torrent_incomplete_dir, |p, pick: bool| p
+            .torrent_incomplete_dir(pick));
         bind!(se, on, on_torrent_random_port, |p| p.torrent_random_port());
+        bind!(se, on, on_torrent_filter_file, |p, pick: bool| p
+            .torrent_filter_file(pick));
         #[cfg(windows)]
         {
             bind!(w, on, on_firewall_answer, |p, allow: bool| p.answer_firewall(allow));
@@ -1554,6 +1568,9 @@ impl Presenter {
             } else if let Some(w) = p.window() {
                 w.set_links_ask(false);
             });
+            bind!(se, on, on_torrent_refresh, |p| p.refresh_torrent_network());
+            bind!(se, on, on_torrent_list_update, |p, trackers: bool| p
+                .torrent_list_update(trackers));
             bind!(se, on, on_torrent_links_change, |p, open: bool| p
                 .set_torrent_links(open));
         }

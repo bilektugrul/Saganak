@@ -3,7 +3,7 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use saganak_domain::download::DownloadId;
+use saganak_domain::download::{DownloadId, StorageKind, StorageTarget};
 use saganak_domain::torrent::{FileDone, FilePriority, LimitAction, SeedStop, ShareChoice, ShareLimits, TorrentSpec};
 use saganak_service::torrent::{DetailTab, TorrentCallError, TorrentSubscription, TrackerRow, TrackerState};
 use saganak_torrent::details::PeerRow;
@@ -194,7 +194,7 @@ pub struct FfiAddPeers {
 pub enum FfiTorrentCallError {
     #[error("{detail}")]
     Failed {
-        /// `NOT_TORRENT`, `NO_METADATA`, `BAD_TRACKERS` or `ENGINE`.
+        /// `NOT_TORRENT`, `NO_METADATA`, `BAD_TRACKERS`, `BUSY`, `BAD_NAME`, `NO_FOLDER`, `TAKEN`, `NO_SPACE`, `DISK` or `ENGINE`.
         kind: String,
         detail: String,
     },
@@ -206,6 +206,12 @@ impl From<TorrentCallError> for FfiTorrentCallError {
             TorrentCallError::NotTorrent => "NOT_TORRENT",
             TorrentCallError::NoMetadata => "NO_METADATA",
             TorrentCallError::BadTrackers(_) => "BAD_TRACKERS",
+            TorrentCallError::Busy => "BUSY",
+            TorrentCallError::BadName => "BAD_NAME",
+            TorrentCallError::NoFolder => "NO_FOLDER",
+            TorrentCallError::Taken(_) => "TAKEN",
+            TorrentCallError::Disk(_) => "DISK",
+            TorrentCallError::NoSpace { .. } => "NO_SPACE",
             TorrentCallError::Engine(_) => "ENGINE",
         };
         Self::Failed {
@@ -269,6 +275,28 @@ impl Core {
         self.rt
             .block_on(self.service.set_file_priorities(DownloadId(id), &changes))
             .map_err(Into::into)
+    }
+
+    /// Renames a file or folder, `path` being where the file list shows it; without one the torrent itself. Blocks.
+    ///
+    /// # Errors
+    /// The name can't be used or is taken, the files are busy, or the disk refused.
+    pub fn rename_in_torrent(&self, id: i64, path: Option<String>, name: String) -> Result<(), FfiTorrentCallError> {
+        let renamed = self.service.rename_in_torrent(DownloadId(id), path.as_deref(), &name);
+        Ok(self.rt.block_on(renamed)?)
+    }
+
+    /// Starts moving a torrent's files to another folder; blocks until that began.
+    ///
+    /// # Errors
+    /// Something is in the way there, there is no room, or the files are busy.
+    pub fn move_torrent(&self, id: i64, kind: String, dir: Option<String>) -> Result<(), FfiTorrentCallError> {
+        let to = StorageTarget {
+            kind: kind.parse().unwrap_or(StorageKind::Default),
+            dir_ref: dir,
+            ..StorageTarget::default()
+        };
+        Ok(self.rt.block_on(self.service.move_torrent(DownloadId(id), &to))?)
     }
 
     pub fn torrent_trackers(&self, id: i64) -> Vec<FfiTracker> {

@@ -116,7 +116,8 @@ text_enum! {
 }
 
 /// Where a download is saved.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct StorageTarget {
     pub kind: StorageKind,
     pub dir_ref: Option<String>,
@@ -124,6 +125,21 @@ pub struct StorageTarget {
     pub category_subfolder: bool,
     /// Put the file in a folder named after it.
     pub own_folder: bool,
+}
+
+impl StorageTarget {
+    /// The folder at `dir`: a path, or on Android the address of a folder the user picked.
+    pub fn folder(dir: &str) -> Self {
+        Self {
+            kind: if dir.starts_with("content://") {
+                StorageKind::Saf
+            } else {
+                StorageKind::Path
+            },
+            dir_ref: Some(dir.to_owned()),
+            ..Self::default()
+        }
+    }
 }
 
 impl Default for StorageTarget {

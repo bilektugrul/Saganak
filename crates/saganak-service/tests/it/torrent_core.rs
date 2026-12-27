@@ -73,6 +73,7 @@ fn add(source: TorrentSource, out: &Path) -> AddTorrent {
             dir_ref: Some(out.to_string_lossy().into_owned()),
             ..StorageTarget::default()
         },
+        incomplete_dir: None,
         queue: None,
         start: false,
         top_of_queue: false,

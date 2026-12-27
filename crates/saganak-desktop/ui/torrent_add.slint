@@ -2,8 +2,8 @@ import { Text } from "locale.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
 import { ListView } from "std-widgets.slint";
-import { Button, ButtonKind, TextField, Dropdown, Spinner } from "components.slint";
-import { TorrentFileRow, FileLine } from "torrent_files.slint";
+import { Button, ButtonKind, CheckRow, TextField, Dropdown, Spinner } from "components.slint";
+import { TorrentFileRow, FileLine, FileSearch } from "torrent_files.slint";
 
 export global TorrentAddState {
     // 0 reading the torrent, 1 looking up a magnet, 2 the file list is here, 3 it failed.
@@ -33,6 +33,9 @@ export global TorrentAddState {
     in property <bool> nothing-selected;
     in-out property <int> layout: 1;
     in-out property <string> root-name;
+    // Where unfinished torrents wait; empty when none is set.
+    in property <string> apart-dir;
+    in-out property <bool> apart;
     in property <string> name-problem;
     in property <string> goes-to;
     in property <[string]> recent;
@@ -42,6 +45,7 @@ export global TorrentAddState {
     callback expand(int, bool);
     callback set-priority(int, int);
     callback search-edited();
+    callback search-type(string);
     callback select-shown(bool);
     callback invert();
     callback stop-lookup();
@@ -151,6 +155,7 @@ export component TorrentOptions inherits VerticalLayout {
         current <=> TorrentAddState.layout;
         picked(i) => { TorrentAddState.layout-picked(); }
     }
+    if TorrentAddState.apart-dir != "": CheckRow { text: @tr("Keep it in {} until it is finished", TorrentAddState.apart-dir); checked <=> TorrentAddState.apart; }
     if TorrentAddState.warning != "": Text { text: TorrentAddState.warning; color: Theme.error; font-size: Type.body-small; wrap: word-wrap; }
     if TorrentAddState.long-paths: Card {
         tint: Theme.tertiary-container;
@@ -179,23 +184,17 @@ export component TorrentOptions inherits VerticalLayout {
 /// The file tree with search and selection buttons; it takes all the height it is given.
 export component TorrentFilesPane inherits VerticalLayout {
     spacing: 8px;
+    FileSearch {
+        text <=> TorrentAddState.search;
+        edited => { TorrentAddState.search-edited(); }
+        type-picked(kind) => { TorrentAddState.search-type(kind); }
+    }
     HorizontalLayout {
-        spacing: 8px;
-        TextField {
-            horizontal-stretch: 1;
-            label: @tr("Search files");
-            text <=> TorrentAddState.search;
-            edited => { TorrentAddState.search-edited(); }
-        }
-        VerticalLayout {
-            alignment: center;
-            HorizontalLayout {
-                spacing: 4px;
-                Button { text: @tr("All"); clicked => { TorrentAddState.select-shown(true); } }
-                Button { text: @tr("None"); clicked => { TorrentAddState.select-shown(false); } }
-                Button { text: @tr("Invert"); clicked => { TorrentAddState.invert(); } }
-            }
-        }
+        alignment: start;
+        spacing: 4px;
+        Button { text: @tr("All"); clicked => { TorrentAddState.select-shown(true); } }
+        Button { text: @tr("None"); clicked => { TorrentAddState.select-shown(false); } }
+        Button { text: @tr("Invert"); clicked => { TorrentAddState.invert(); } }
     }
     Rectangle {
         vertical-stretch: 1;

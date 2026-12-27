@@ -218,6 +218,14 @@ fn render_dialogs(app: &AppWindow, window: &MinimalSoftwareWindow) {
     dialog.set_detail("Open Movie Pack\nSintel".into());
     dialog.set_kind(6);
     save(window, "torrent-dialog-recheck.png", 1180, 800);
+    dialog.set_text(r"D:\Films".into());
+    dialog.set_kind(8);
+    save(window, "torrent-dialog-move.png", 1180, 800);
+    dialog.set_text("Sintel".into());
+    dialog.set_message("There is already something named Sintel".into());
+    dialog.set_kind(7);
+    save(window, "torrent-dialog-rename.png", 1180, 800);
+    dialog.set_message("".into());
     dialog.set_kind(0);
     st.set_dialog_title("Open Movie Pack".into());
     st.set_dialog(true);
@@ -248,7 +256,8 @@ fn render_menu(app: &AppWindow, window: &MinimalSoftwareWindow) {
     super::click(window, 340.0, entry(3.0), 1);
     settle(window, 50);
     save(window, "menu-torrent-more.png", 1180, 800);
-    super::click(window, 600.0, entry(3.0), 1);
+    // It is too long to start at its entry.
+    super::click(window, 600.0, 400.0, 1);
     settle(window, 50);
     assert_eq!(*picked.borrow(), ["t-force"]);
 
@@ -630,6 +639,8 @@ fn render_add(app: &AppWindow, window: &MinimalSoftwareWindow) {
     save(window, "torrent-add-tree.png", 1180, 900);
     t.set_long_paths(true);
     t.set_can_shorten(true);
+    t.set_apart(true);
+    t.set_apart_dir(r"D:\Unfinished".into());
     save(window, "torrent-add-longpath.png", 1180, 900);
     t.set_long_paths(false);
     a.set_queue_place("1 / 4".into());
@@ -654,7 +665,10 @@ fn render_add(app: &AppWindow, window: &MinimalSoftwareWindow) {
 
 fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let st = SettingsState::get(app);
-    let s = saganak_domain::settings::Settings::default();
+    let s = saganak_domain::settings::Settings {
+        torrent_incomplete_dir: Some(r"D:\Unfinished".into()),
+        ..Default::default()
+    };
     crate::app::torrent_settings::fill(&st, &s, ',');
     st.set_torrent_dir(r"C:\Users\User\Downloads\Sağanak".into());
     st.set_torrent_engine("Listening on port 51413 · opened on the router".into());
@@ -664,12 +678,45 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
     save(window, "settings-torrents.png", 1180, 2600);
     st.set_category(cat::BITTORRENT);
     st.set_torrent_banned([slint::SharedString::from("203.0.113.5")].as_slice().into());
-    save(window, "settings-bittorrent.png", 1180, 2400);
+    save(window, "settings-bittorrent.png", 1180, 3600);
+    let plain = st.get_torrent_network();
+    st.set_torrent_network(crate::TorrentNetwork {
+        anonymous: true,
+        announce_ip: "1.2.3".into(),
+        announce_ip_wrong: true,
+        public_trackers: true,
+        public_url: "https://lists.example/trackers.txt".into(),
+        extra_trackers: "udp://tracker.example:1337/announce\nhttps://other.example/announce".into(),
+        filter_path: r"C:\Users\User\Documents\ipfilter.dat".into(),
+        filter_url: "https://lists.example/blocklist.gz".into(),
+        ..plain.clone()
+    });
+    st.set_torrent_lists(crate::TorrentLists {
+        filter_set: true,
+        filter_line: "214000 address ranges, read on 26.12.2026 · 12 connections blocked".into(),
+        filter_error: "The list couldn't be read: HTTP 404. The one read before is still used.".into(),
+        filter_busy: false,
+        trackers_set: true,
+        trackers_line: "20 trackers, read on 27.12.2026".into(),
+        trackers_error: slint::SharedString::new(),
+        trackers_busy: true,
+    });
+    save(window, "settings-bittorrent-lists.png", 1180, 2200);
+    st.set_torrent_lists(crate::TorrentLists::default());
+    st.set_torrent_network(plain.clone());
     st.set_torrent_protocol(1);
     save(window, "settings-bittorrent-utp.png", 1180, 1100);
     st.set_category(cat::CONNECTION);
     st.set_firewall_rule(1);
-    save(window, "settings-connection-torrent.png", 1180, 1100);
+    let adapters = ["Any adapter", "Ethernet", "WireGuard"].map(slint::SharedString::from);
+    st.set_torrent_adapters(adapters.as_slice().into());
+    st.set_torrent_network(crate::TorrentNetwork {
+        adapter: 2,
+        adapter_works: false,
+        knows_public: true,
+        ..plain
+    });
+    save(window, "settings-connection-torrent.png", 1180, 1500);
     check_dht_search(app, window);
     app.set_section(0);
     settle(window, 50);

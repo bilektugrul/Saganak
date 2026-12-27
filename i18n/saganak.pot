@@ -2618,6 +2618,11 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadCard"
+msgid "Moving {}%"
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadCard"
 msgid "Checking {}%"
 msgstr ""
 
@@ -2966,6 +2971,16 @@ msgstr ""
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
 msgid "Sharing and speed limits…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Rename…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Move files…"
 msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
@@ -4026,7 +4041,17 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Torrents"
+msgid "Files left out of new torrents (one name per line)"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Torrents"
 msgid "Torrent folder"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Torrents"
+msgid "Folder for unfinished torrents"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -4227,6 +4252,86 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:BitTorrent"
 msgid "Banned peers"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Anonymous mode"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "IP address told to trackers"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Trackers added to every torrent (one per line)"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Add trackers from a list on the web"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Block peers from a list"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Address of a block list"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Block trackers in the list too"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Files open at once"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Pieces checked at once"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Largest .torrent file"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Most items in a .torrent file (millions)"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Deepest nesting in a .torrent file"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Tracker requests at once"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Wait for trackers when a torrent stops"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Connection"
+msgid "Torrents connect only through"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Connection"
+msgid "Open the port on the router (NAT-PMP, PCP)"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -5154,6 +5259,16 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Connection"
+msgid "Torrents wait while it is gone. The names of trackers may still be looked up outside it."
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Connection"
+msgid "This system can't hold torrents to an adapter yet, so they don't start while one is chosen."
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Connection"
 msgid "Other peers can connect to you, which finds more of them"
 msgstr ""
 
@@ -5183,6 +5298,26 @@ msgid "Random"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Connection"
+msgid "Lets peers behind other routers reach you. Newer routers understand this one, and it is safer than UPnP."
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Connection"
+msgid "Any device on the network can answer the request, so turn it on only at home"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Connection"
+msgid "Open the port on public networks too"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Connection"
+msgid "Windows calls networks such as those in cafés public. When off, their routers aren't asked to open anything."
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Torrents"
 msgid "Adding"
 msgstr ""
@@ -5209,6 +5344,11 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Torrents"
+msgid "* and ? stand for any letters: *.url, sample.*, Extras/**"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Torrents"
 msgid "Saving"
 msgstr ""
 
@@ -5220,6 +5360,21 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Torrents"
 msgid "Use the default folder"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Torrents"
+msgid "New torrents can wait in another folder and move to their own once they are finished"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Torrents"
+msgid "Choose a folder"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Torrents"
+msgid "Don't use one"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -5333,6 +5488,16 @@ msgid "The browser extension won't catch them"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:ListState"
+msgid "Updating…"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:ListState"
+msgid "Update now"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:BitTorrent"
 msgid "Everyone in a swarm can see your IP address. Use a VPN that allows BitTorrent if that matters to you."
 msgstr ""
@@ -5365,6 +5530,61 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:BitTorrent"
 msgid "Torrents can't use the chosen network adapter or proxy. When on they still start, and your real IP address is visible to everyone in the swarm."
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Hides which app you use, not your IP address. DHT, local peers and opening the port on the router are off, so magnet links need trackers."
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Not an IP address or host name, so it isn't sent"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Only for HTTP trackers. Leave it empty unless you know why; with a wrong one peers can't reach you."
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Trackers"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Private torrents never get them"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "The list is downloaded once a day. Private torrents never get its trackers."
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Address of the list"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Addresses in the list can't connect and aren't connected to. Lists in the eMule (.dat), PeerGuardian (.p2p, .p2b) and CIDR formats can be read, also zipped."
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Choose a file"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Remove"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Days between downloads of the block list"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -5425,6 +5645,36 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:BitTorrent"
 msgid "µTP is experimental and can be slower"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Disk and limits"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "0 lets Sağanak choose"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "More is faster on an SSD and slower on a hard disk; 0 lets Sağanak choose"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Free memory after a file finishes"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Large finished files leave the system's disk cache"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid " s"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -5504,12 +5754,12 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Proxy"
-msgid "Use the proxy when it is SOCKS5"
+msgid "Use the proxy when it can carry them"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Proxy"
-msgid "Always; wait without a SOCKS5 proxy"
+msgid "Always; wait without a proxy"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -5520,6 +5770,16 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Proxy"
 msgid "Never use the proxy"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Proxy"
+msgid "Many HTTP proxies refuse everything but web pages; peers can't be reached through those"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Proxy"
+msgid "Peers will see your real IP address"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -6715,6 +6975,11 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_add.slint
 msgctxt "desktop:TorrentOptions"
+msgid "Keep it in {} until it is finished"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_add.slint
+msgctxt "desktop:TorrentOptions"
 msgid "Some files' full paths are longer than 260 characters. They download fine, but other programs may not open them."
 msgstr ""
 
@@ -6770,11 +7035,6 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_add.slint
 msgctxt "desktop:TorrentFilesPane"
-msgid "Search files"
-msgstr ""
-
-#: crates/saganak-desktop/ui/torrent_add.slint
-msgctxt "desktop:TorrentFilesPane"
 msgid "All"
 msgstr ""
 
@@ -6825,12 +7085,12 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_detail.slint
 msgctxt "desktop:FilesTab"
-msgid "Search files"
+msgid "The file list isn't known yet."
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_detail.slint
 msgctxt "desktop:FilesTab"
-msgid "The file list isn't known yet."
+msgid "Files with a higher priority are downloaded first"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_detail.slint
@@ -6846,6 +7106,11 @@ msgstr ""
 #: crates/saganak-desktop/ui/torrent_detail.slint
 msgctxt "desktop:FilesTab"
 msgid "Show in folder"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_detail.slint
+msgctxt "desktop:FilesTab"
+msgid "Rename…"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_detail.slint
@@ -6970,6 +7235,16 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_dialogs.slint
 msgctxt "desktop:TorrentDialog"
+msgid "Rename the torrent"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
+msgid "Move the files?"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
 msgid "Check the files again?"
 msgstr ""
 
@@ -6995,12 +7270,27 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_dialogs.slint
 msgctxt "desktop:TorrentDialog"
+msgid "Its folder on the disk gets this name too, or its file when it has only one."
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
+msgid "They go to {}. The torrent stops meanwhile and goes on from there; pausing it brings the files back."
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
 msgid "Every file is read again, and parts that are damaged or missing are downloaded once more. That can take a while."
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_dialogs.slint
 msgctxt "desktop:TorrentDialog"
 msgid "Sağanak never connects to this address again, for any torrent. You can lift the ban in the BitTorrent settings."
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
+msgid "Name"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_dialogs.slint
@@ -7035,6 +7325,16 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_dialogs.slint
 msgctxt "desktop:TorrentDialog"
+msgid "Rename"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
+msgid "Move"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
 msgid "Apply"
 msgstr ""
 
@@ -7046,6 +7346,56 @@ msgstr ""
 #: crates/saganak-desktop/ui/torrent_dialogs.slint
 msgctxt "desktop:TorrentLimitsDialog"
 msgid "Close"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileSearch"
+msgid "Search files"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileSearch"
+msgid "ext:mkv size>1GB -word"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileSearch"
+msgid "Type"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileSearch"
+msgid "Every type"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileSearch"
+msgid "Video"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileSearch"
+msgid "Music"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileSearch"
+msgid "Images"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileSearch"
+msgid "Documents"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileSearch"
+msgid "Archives"
+msgstr ""
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileSearch"
+msgid "Other"
 msgstr ""
 
 #: crates/saganak-desktop/ui/torrent_files.slint
@@ -8640,6 +8990,26 @@ msgid "Sağanak didn't close properly. Torrents that were running may have unsav
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_renamed"
+msgid "{ $a1 } renamed to { $a2 }"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_moved"
+msgid "Files moved to { $a1 }"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_not_moved"
+msgid "The files couldn't be moved to { $a1 }; they are where they were"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_move_cancelled"
+msgid "Moving the files to { $a1 } was cancelled; they are where they were"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_torrent_disk_gone"
 msgid "The download folder is gone; the torrent waits for it to come back"
 msgstr ""
@@ -8651,17 +9021,77 @@ msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_torrent_bind_wait"
-msgid "Torrents wait: they can't be held to the chosen network adapter. Allow direct connections to start them"
+msgid "Torrents wait: this system can't hold them to the chosen network adapter"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_adapter_gone"
+msgid "Torrents wait: the network adapter chosen for them is gone"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_torrent_proxy_wait"
-msgid "Torrents wait: they can't use this proxy. Allow direct connections to start them"
+msgid "Torrents wait: they can't use an HTTPS proxy. Allow direct connections to start them"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_torrent_proxy_missing"
-msgid "Torrents wait: they are set to use a SOCKS5 proxy, but none is set"
+msgid "Torrents wait: they are set to always use a proxy, but none is set"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_port_open"
+msgid "The router opened port { $a1 } for torrents"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_port_not_open"
+msgid "The router didn't open port { $a1 } for torrents"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_blocked"
+msgid "Blocked { $a1 } connections to or from addresses in the block list in the last hour"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_filter_read"
+msgid "IP block list read · { $a1 } address ranges · { $a2 } lines skipped"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_filter_failed"
+msgid "The IP block list couldn't be read"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_list_bad_address"
+msgid "Not a web address"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_list_too_large"
+msgid "The list is too large"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_list_archive"
+msgid "The archive can't be read"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_list_empty"
+msgid "No addresses were found in it"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_list_no_trackers"
+msgid "No tracker addresses were found in it"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_trackers_failed"
+msgid "The list of public trackers couldn't be read"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
@@ -8677,6 +9107,56 @@ msgstr ""
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_listening_mapped"
 msgid "Listening on port { $a1 } · opened on the router"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_listening_unmapped"
+msgid "Listening on port { $a1 } · the router didn't open it"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_listening_public"
+msgid "Listening on port { $a1 } · not opened on the router, because Windows calls this network public"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_filter_read"
+msgid "{ $a1 } address ranges, read on { $a2 }"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_filter_bad"
+msgid "{ $a1 } lines couldn't be read"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_filter_blocked"
+msgid "{ $a1 } connections blocked"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_filter_without"
+msgid "Torrents run without it for now."
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_trackers_read"
+msgid "{ $a1 } trackers, read on { $a2 }"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_trackers_without"
+msgid "No trackers are added from it for now."
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_list_failed"
+msgid "The list couldn't be read: { $a1 }."
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_list_kept"
+msgid "The one read before is still used."
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
@@ -8762,6 +9242,11 @@ msgstr ""
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_tracker_local"
 msgid "Not used: local address"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_tracker_blocked"
+msgid "Not used: in the block list"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
@@ -8947,6 +9432,31 @@ msgstr ""
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_err_not_writable"
 msgid "The folder can't be written: { $a1 }"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_call_busy"
+msgid "Its files are being checked, renamed or moved; try again when that is over"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_call_no_folder"
+msgid "This torrent has no folder of its own; its files can be renamed in its Files tab"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_call_no_list"
+msgid "Its file list isn't known yet"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_call_taken"
+msgid "There is already something named { $a1 }"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_call_disk"
+msgid "The disk refused: { $a1 }"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
@@ -9167,6 +9677,11 @@ msgstr ""
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:notify_torrent_disk_gone"
 msgid "Its drive is gone, torrent paused: { $a1 }"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:notify_torrent_not_moved"
+msgid "The files couldn't be moved; they are where they were"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
@@ -14463,6 +14978,41 @@ msgid "Not in a folder"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_excluded"
+msgid "Files left out of new torrents (one name per line)"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_excluded_desc"
+msgid "* and ? stand for any letters: *.url, sample.*, Extras/**"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_folder"
+msgid "Torrent folder"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_folder_default"
+msgid "Same as other downloads"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_incomplete"
+msgid "Folder for unfinished torrents"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_incomplete_desc"
+msgid "New torrents can wait in another folder and move to their own once they are finished"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_apart"
+msgid "Keep it in another folder until it is finished"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_torrent_part"
 msgid "Add .part to unfinished files"
 msgstr ""
@@ -14564,7 +15114,7 @@ msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_torrent_upnp_desc"
-msgid "Asks the router to forward the torrent port"
+msgid "Any device on the network can answer the request, so turn it on only at home"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
@@ -14618,6 +15168,16 @@ msgid "Search files"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_search_hint"
+msgid "ext:mkv size>1GB -word"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_type_other"
+msgid "Other"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_all"
 msgid "All"
 msgstr ""
@@ -14640,6 +15200,51 @@ msgstr ""
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_peers"
 msgid "%1$d peers"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_moving"
+msgid "Moving %1$d%"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_rename"
+msgid "Rename"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_rename_folder"
+msgid "Rename the folder %1$s"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_move"
+msgid "Move files"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_priority_order"
+msgid "Files with a higher priority are downloaded first"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_error_busy"
+msgid "Its files are being checked, renamed or moved; try again when that is over"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_error_no_folder"
+msgid "This torrent has no folder of its own; its files can be renamed in its Files tab"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_error_taken"
+msgid "There is already something with that name"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_error_move_space"
+msgid "There isn't enough free space in that folder"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
@@ -14978,8 +15583,18 @@ msgid "Proxy for torrents"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_proxy_http_note"
+msgid "Many HTTP proxies refuse everything but web pages; peers can't be reached through those"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_proxy_real_ip"
+msgid "Peers will see your real IP address"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_proxy_if_socks"
-msgid "When it is a SOCKS5 proxy"
+msgid "When it can carry them"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
@@ -15015,6 +15630,11 @@ msgstr ""
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:notif_torrent_disk_gone"
 msgid "Paused: its storage is gone"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:notif_torrent_not_moved"
+msgid "The files couldn't be moved; they are where they were"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
@@ -15315,6 +15935,216 @@ msgstr ""
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_share_idle_minutes"
 msgid "After this many idle minutes"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_natpmp"
+msgid "Open the port on the router (NAT-PMP, PCP)"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_natpmp_desc"
+msgid "Lets peers behind other routers reach you. Newer routers understand this one, and it is safer than UPnP."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_port_open"
+msgid "The router opened the port"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_port_not_open"
+msgid "The router didn't open the port"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_anonymous"
+msgid "Anonymous mode"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_anonymous_desc"
+msgid "Hides which app you use, not your IP address. DHT, local peers and opening the port on the router are off, so magnet links need trackers."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_announce_ip"
+msgid "IP address told to trackers"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_announce_ip_desc"
+msgid "Only for HTTP trackers. Leave it empty unless you know why; with a wrong one peers can't reach you."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_announce_ip_wrong"
+msgid "Not an IP address or host name, so it isn't sent"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_extra_trackers"
+msgid "Trackers added to every torrent (one per line)"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_extra_trackers_desc"
+msgid "Private torrents never get them"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_public_trackers"
+msgid "Add trackers from a list on the web"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_public_trackers_desc"
+msgid "The list is downloaded once a day. Private torrents never get its trackers."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_public_url"
+msgid "Address of the list"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_filter"
+msgid "Block peers from a list"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_filter_desc"
+msgid "Addresses in the list can't connect and aren't connected to. Lists in the eMule (.dat), PeerGuardian (.p2p, .p2b) and CIDR formats can be read, also zipped."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_filter_file"
+msgid "Choose a file"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_filter_remove"
+msgid "Remove the file"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_filter_url"
+msgid "Address of a block list"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_filter_days"
+msgid "Days between downloads of the block list"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_filter_trackers"
+msgid "Block trackers in the list too"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_filter_read"
+msgid "%1$d address ranges, read on %2$s"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_filter_without"
+msgid "Torrents run without it for now."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_trackers_read"
+msgid "%1$d trackers, read on %2$s"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_trackers_without"
+msgid "No trackers are added from it for now."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_list_bad"
+msgid "%1$d lines couldn't be read"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_list_blocked"
+msgid "%1$d connections blocked"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_list_failed"
+msgid "The list couldn't be read: %1$s."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_list_kept"
+msgid "The one read before is still used."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_list_unread"
+msgid "The file is too large or can't be read"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_list_update"
+msgid "Update now"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_list_updating"
+msgid "Updating…"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_zero_auto"
+msgid "0 lets Sağanak choose"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_open_files"
+msgid "Files open at once"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_hashing"
+msgid "Pieces checked at once"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_release_cache"
+msgid "Free memory after a file finishes"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_release_cache_desc"
+msgid "Large finished files leave the system's disk cache"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_file_limit"
+msgid "Largest .torrent file"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_items"
+msgid "Most items in a .torrent file (millions)"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_depth"
+msgid "Deepest nesting in a .torrent file"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_announces"
+msgid "Tracker requests at once"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_stop_wait"
+msgid "Wait for trackers when a torrent stops (seconds)"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml

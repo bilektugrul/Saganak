@@ -2,7 +2,7 @@
 
 use std::fs;
 use std::io::{self, Read};
-use std::net::Ipv4Addr;
+use std::net::{Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -218,6 +218,8 @@ pub enum TorrentProblem {
     NoSpace,
     DiskGone,
     MissingFiles,
+    /// Its files couldn't be moved to another folder and are where they were.
+    NotMoved,
 }
 
 pub trait Notifier: Send + Sync {
@@ -259,6 +261,24 @@ pub struct ScriptRunner {
     pub quickjs: PathBuf,
 }
 
+/// The network's way out, as far as opening a port on it goes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Router {
+    /// Where it takes NAT-PMP and PCP requests; `None` when it isn't known.
+    pub mapper: Option<SocketAddr>,
+    /// The system says the network is a public one.
+    pub public: bool,
+}
+
+impl Router {
+    pub fn at(gateway: Ipv4Addr) -> Self {
+        Self {
+            mapper: Some((gateway, saganak_net::natpmp::PORT).into()),
+            public: false,
+        }
+    }
+}
+
 /// Facts about the device and ways to keep the process alive.
 pub trait Platform: Send + Sync {
     /// ffmpeg, for streams whose audio comes separately.
@@ -289,6 +309,10 @@ pub trait Platform: Send + Sync {
     /// This device's address on the local network.
     fn local_address(&self) -> Option<Ipv4Addr> {
         saganak_ipc::lan::local_address()
+    }
+
+    fn router(&self) -> Router {
+        Router::default()
     }
 
     /// Keeps torrent traffic on this machine with no DHT or fixed ports, and looks at disks and

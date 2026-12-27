@@ -65,7 +65,10 @@ impl Files {
             progress: if have.is_empty() {
                 -1.0
             } else {
-                fraction(self.tree.borrow().sum_under(r.node, &have), r.size)
+                fraction(
+                    self.tree.borrow().sum_under(r.node, &self.filter.borrow(), &have),
+                    r.size,
+                )
             },
             selected: selection.selected.contains(&r.node),
             focused: selection.focus == Some(r.node),

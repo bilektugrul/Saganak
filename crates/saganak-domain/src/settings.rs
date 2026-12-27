@@ -378,6 +378,8 @@ pub struct Settings {
     pub torrent_content_layout: ContentLayout,
     /// Where torrents go; `None` for the downloads folder.
     pub torrent_dir: Option<String>,
+    /// Where torrents are until they are finished; `None` keeps them in their own folder.
+    pub torrent_incomplete_dir: Option<String>,
     /// Unfinished files carry a `.part` ending.
     pub torrent_part_extension: bool,
     pub torrent_preallocate: bool,
@@ -407,6 +409,7 @@ pub struct Settings {
     pub torrent_incoming: bool,
     /// The listening port; 0 picks one at random once and keeps it.
     pub torrent_port: u16,
+    /// Off unless turned on: any device on the network can answer the engine's search for a router.
     pub torrent_upnp: bool,
     pub torrent_max_peers_per_torrent: u16,
     #[serde(deserialize_with = "crate::lenient::or_default")]
@@ -447,7 +450,47 @@ pub struct Settings {
     /// Folders remembered for the add window.
     pub torrent_save_history_len: u8,
     pub torrent_validate_https: bool,
+    /// Don't tell peers and trackers which app this is, and leave out what finds peers without trackers.
+    pub torrent_anonymous: bool,
+    /// The address HTTP trackers are told instead of the one they see; empty for that one.
+    pub torrent_announce_ip: String,
+    /// Files torrents keep open at once; 0 lets the app pick.
+    pub torrent_open_files: u16,
+    /// Pieces read and checked at once; 0 lets the app pick.
+    pub torrent_hashing_threads: u8,
+    /// Take finished files out of the system's memory cache; Linux and Android only.
+    pub torrent_release_cache: bool,
+    /// The largest `.torrent` file that is read, and how deep and long its contents may be.
+    pub torrent_file_limit_mib: u16,
+    pub torrent_bdecode_depth: u16,
+    pub torrent_bdecode_tokens: u32,
+    /// Requests to HTTP trackers at once.
+    pub torrent_max_http_announces: u16,
+    /// How long a tracker may take to hear that a torrent stopped.
+    pub torrent_stop_tracker_timeout_secs: u8,
+    /// The user's own trackers, one per line, added to every torrent that isn't private.
+    pub torrent_extra_trackers: String,
+    /// Add the trackers listed at `torrent_public_trackers_url` too.
+    pub torrent_public_trackers: bool,
+    pub torrent_public_trackers_url: String,
+    /// Ask the router to open the port with NAT-PMP or PCP.
+    pub torrent_natpmp: bool,
+    /// Open the port on networks the system calls public too.
+    pub torrent_map_public_networks: bool,
+    /// The network adapter torrents are held to, by name; they don't start where that can't be done.
+    pub torrent_bind_adapter: Option<String>,
+    /// A block list on this device; peers in it are never connected to.
+    pub torrent_ip_filter_path: Option<String>,
+    /// Where a block list is downloaded from; empty for none.
+    pub torrent_ip_filter_url: String,
+    /// Days between downloads of the block list.
+    pub torrent_ip_filter_days: u8,
+    /// Leave out trackers in the block list too.
+    pub torrent_ip_filter_trackers: bool,
 }
+
+/// Whether the torrent port is opened on the router of a network Windows calls public.
+const MAP_ON_PUBLIC_NETWORKS: bool = false;
 
 impl Default for Settings {
     #[allow(clippy::too_many_lines)]
@@ -545,6 +588,7 @@ impl Default for Settings {
             torrent_start_now: true,
             torrent_content_layout: ContentLayout::Subfolder,
             torrent_dir: None,
+            torrent_incomplete_dir: None,
             torrent_part_extension: true,
             torrent_preallocate: false,
             torrent_excluded_names: vec!["*.lnk".into(), "*.scr".into(), "*.url".into()],
@@ -562,7 +606,7 @@ impl Default for Settings {
             torrent_protocol: PeerProtocol::Tcp,
             torrent_incoming: true,
             torrent_port: 0,
-            torrent_upnp: true,
+            torrent_upnp: false,
             torrent_max_peers_per_torrent: 100,
             torrent_share_after: ShareAfter::Ask,
             torrent_share_limits: ShareLimits {
@@ -590,6 +634,26 @@ impl Default for Settings {
             torrent_leave_magnets: false,
             torrent_save_history_len: 8,
             torrent_validate_https: true,
+            torrent_anonymous: false,
+            torrent_announce_ip: String::new(),
+            torrent_open_files: 0,
+            torrent_hashing_threads: 0,
+            torrent_release_cache: true,
+            torrent_file_limit_mib: 100,
+            torrent_bdecode_depth: 100,
+            torrent_bdecode_tokens: 10_000_000,
+            torrent_max_http_announces: 64,
+            torrent_stop_tracker_timeout_secs: 2,
+            torrent_extra_trackers: String::new(),
+            torrent_public_trackers: false,
+            torrent_public_trackers_url: String::new(),
+            torrent_natpmp: true,
+            torrent_map_public_networks: MAP_ON_PUBLIC_NETWORKS,
+            torrent_bind_adapter: None,
+            torrent_ip_filter_path: None,
+            torrent_ip_filter_url: String::new(),
+            torrent_ip_filter_days: 7,
+            torrent_ip_filter_trackers: false,
         }
     }
 }

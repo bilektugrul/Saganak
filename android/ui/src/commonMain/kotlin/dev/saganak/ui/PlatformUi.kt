@@ -63,6 +63,10 @@ interface PlatformUi {
     @Composable
     fun rememberFilePicker(onPicked: (String, Boolean) -> Unit): () -> Unit
 
+    /** A launcher for the system file picker that hands over what the picked file holds, or null when it is larger than [most] bytes or can't be read. */
+    @Composable
+    fun rememberBytesPicker(most: Int, onPicked: (ByteArray?) -> Unit): () -> Unit
+
     /** Launchers that save `text()` to a file the user names, and read back a file the user picks. */
     @Composable
     fun rememberBackupFiles(text: () -> String, onSaved: (Boolean) -> Unit, onRead: (String) -> Unit): Pair<() -> Unit, () -> Unit>

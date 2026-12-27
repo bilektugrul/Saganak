@@ -11,7 +11,7 @@ use saganak_testkit::FileServer;
 use saganak_testkit::swarm::{Swarm, redirecting_tracker};
 use saganak_torrent::command::{AddSpec, Command};
 use saganak_torrent::config::{EngineConfig, NetFacts, config_from};
-use saganak_torrent::relay::Relay;
+use saganak_torrent::relay::{Reach, Relay};
 use saganak_torrent::storage::{HandleBudget, Parts, PathBackend, StorageRegistry, TorrentPlacement};
 use saganak_torrent::{EngineHandle, LeaseKind};
 
@@ -49,6 +49,7 @@ async fn finishes_from_mapped_peer(block_local: bool) -> bool {
             preallocate: false,
         },
         wanted,
+        open: None,
         paused: false,
         peers: vec![mapped],
         down_bps: None,
@@ -79,8 +80,9 @@ async fn redirects_never_reach_the_local_network() {
     let tracker = redirecting_tracker(&format!("{}/a", target.base())).await;
     let app = HttpClient::new(&ClientConfig::default()).expect("client");
     for (lan, hits) in [(true, 1), (false, 0)] {
-        let client = HttpClient::new(&Relay::client_config(&ClientConfig::default(), lan)).expect("client");
-        let relay = Relay::start(client, lan).await.expect("relay");
+        let client =
+            HttpClient::new(&Relay::client_config(&ClientConfig::default(), &Reach::lan(lan))).expect("client");
+        let relay = Relay::start(client, Reach::lan(lan)).await.expect("relay");
         let route = relay.route([3; 20], &tracker.url());
         target.reset_hits();
         let request = app.get(&format!("{route}?left=0"), &RequestOptions::default(), None);

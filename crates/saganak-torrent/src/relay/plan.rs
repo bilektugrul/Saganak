@@ -1,9 +1,12 @@
 //! Which trackers librqbit is given, and how: HTTP ones through the relay, UDP ones pinned to a public address.
 
 use std::net::IpAddr;
+use std::sync::Arc;
 
 use saganak_domain::torrent::trackers::{TrackerScheme, scheme};
 use saganak_net::addr::{is_local_host_name, is_public};
+
+use crate::blocklist::Ranges;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TrackerPlan {
@@ -16,38 +19,58 @@ pub enum TrackerPlan {
 pub enum DropReason {
     LocalHost,
     LocalAddress,
+    BlockedAddress,
     UdpBehindProxy,
     Unsupported,
 }
 
-/// Whether a host may be contacted; names are checked again when they resolve.
-pub fn host_allowed(host: &str, lan_allowed: bool) -> Result<(), DropReason> {
-    if lan_allowed {
-        return Ok(());
+/// Which addresses trackers may have.
+#[derive(Clone, Debug, Default)]
+pub struct Reach {
+    /// The local network is allowed.
+    pub lan: bool,
+    pub blocked: Option<Arc<Ranges>>,
+}
+
+impl Reach {
+    pub fn lan(lan: bool) -> Self {
+        Self { lan, blocked: None }
     }
+
+    /// # Errors
+    /// Why the address may not be contacted.
+    pub fn check(&self, ip: IpAddr) -> Result<(), DropReason> {
+        if !self.lan && !is_public(ip) {
+            return Err(DropReason::LocalAddress);
+        }
+        match &self.blocked {
+            Some(ranges) if ranges.contains(ip.to_canonical()) => Err(DropReason::BlockedAddress),
+            _ => Ok(()),
+        }
+    }
+}
+
+/// Whether a host may be contacted; names are checked again when they resolve.
+pub fn host_allowed(host: &str, reach: &Reach) -> Result<(), DropReason> {
     let bare = host.trim_start_matches('[').trim_end_matches(']');
     if let Ok(ip) = bare.parse::<IpAddr>() {
-        return if is_public(ip) {
-            Ok(())
-        } else {
-            Err(DropReason::LocalAddress)
-        };
+        return reach.check(ip);
     }
-    if is_local_host_name(bare) {
+    if !reach.lan && is_local_host_name(bare) {
         Err(DropReason::LocalHost)
     } else {
         Ok(())
     }
 }
 
-pub fn plan(url: &str, lan_allowed: bool, proxy: bool, resolve: &dyn Fn(&str) -> Vec<IpAddr>) -> TrackerPlan {
+pub fn plan(url: &str, reach: &Reach, proxy: bool, resolve: &dyn Fn(&str) -> Vec<IpAddr>) -> TrackerPlan {
     let Ok(parsed) = url::Url::parse(url.trim()) else {
         return TrackerPlan::Drop(DropReason::Unsupported);
     };
     let Some(host) = parsed.host_str().map(str::to_owned) else {
         return TrackerPlan::Drop(DropReason::Unsupported);
     };
-    if let Err(reason) = host_allowed(&host, lan_allowed) {
+    if let Err(reason) = host_allowed(&host, reach) {
         return TrackerPlan::Drop(reason);
     }
     match scheme(url) {
@@ -58,12 +81,15 @@ pub fn plan(url: &str, lan_allowed: bool, proxy: bool, resolve: &dyn Fn(&str) ->
                 return TrackerPlan::Drop(DropReason::Unsupported);
             };
             let bare = host.trim_start_matches('[').trim_end_matches(']');
-            let ip = match bare.parse::<IpAddr>() {
-                Ok(ip) => ip,
-                Err(_) => match resolve(bare).into_iter().find(|ip| lan_allowed || is_public(*ip)) {
-                    Some(ip) => ip,
-                    None => return TrackerPlan::Drop(DropReason::LocalAddress),
-                },
+            let ip = if let Ok(ip) = bare.parse::<IpAddr>() {
+                ip
+            } else {
+                let found = resolve(bare);
+                let Some(ip) = found.iter().find(|ip| reach.check(**ip).is_ok()) else {
+                    let why = found.first().and_then(|ip| reach.check(*ip).err());
+                    return TrackerPlan::Drop(why.unwrap_or(DropReason::LocalAddress));
+                };
+                *ip
             };
             let address = match ip {
                 IpAddr::V4(v4) => format!("{v4}:{port}"),
@@ -76,12 +102,21 @@ pub fn plan(url: &str, lan_allowed: bool, proxy: bool, resolve: &dyn Fn(&str) ->
     }
 }
 
-/// librqbit's announce query appended to the tracker's own address, untouched so binary values stay as sent.
-pub fn forward_url(target: &str, incoming_query: &str, inject: Option<&str>) -> String {
+fn has_ip(target: &str, query: &str) -> bool {
+    let own = target.split_once('?').map_or("", |(_, q)| q);
+    own.split('&').chain(query.split('&')).any(|p| p.starts_with("ip="))
+}
+
+/// librqbit's announce query appended to the tracker's own address, untouched so binary values stay as sent. `ip` is
+/// told to the tracker unless its address already names one.
+pub fn forward_url(target: &str, incoming_query: &str, inject: Option<&str>, ip: Option<&str>) -> String {
+    let ip = ip
+        .filter(|_| !has_ip(target, incoming_query))
+        .map(|ip| format!("ip={ip}"));
     let target = target.split('#').next().unwrap_or(target);
     let mut out = target.to_owned();
     let mut sep = if target.contains('?') { '&' } else { '?' };
-    for part in [Some(incoming_query), inject]
+    for part in [Some(incoming_query), inject, ip.as_deref()]
         .into_iter()
         .flatten()
         .filter(|p| !p.is_empty())
@@ -114,67 +149,92 @@ mod tests {
             ]
         };
         assert_eq!(
-            plan("http://t.example/a?passkey=x", false, false, &none),
+            plan("http://t.example/a?passkey=x", &Reach::lan(false), false, &none),
             TrackerPlan::Relay("http://t.example/a?passkey=x".into())
         );
         assert_eq!(
-            plan("http://localhost:80/a", false, false, &none),
+            plan("http://localhost:80/a", &Reach::lan(false), false, &none),
             TrackerPlan::Drop(DropReason::LocalHost)
         );
         assert_eq!(
-            plan("http://router.lan/a", false, false, &none),
+            plan("http://router.lan/a", &Reach::lan(false), false, &none),
             TrackerPlan::Drop(DropReason::LocalHost)
         );
         assert_eq!(
-            plan("http://127.0.0.1:80/a", false, false, &none),
+            plan("http://127.0.0.1:80/a", &Reach::lan(false), false, &none),
             TrackerPlan::Drop(DropReason::LocalAddress)
         );
         assert_eq!(
-            plan("http://127.0.0.1:80/a", true, false, &none),
+            plan("http://127.0.0.1:80/a", &Reach::lan(true), false, &none),
             TrackerPlan::Relay("http://127.0.0.1:80/a".into())
         );
         assert_eq!(
-            plan("udp://t.example:6969/announce", false, false, &public),
+            plan("udp://t.example:6969/announce", &Reach::lan(false), false, &public),
             TrackerPlan::UdpLiteral("udp://1.2.3.4:6969/announce".into())
         );
         assert_eq!(
-            plan("udp://t.example:6969/announce", false, false, &local),
+            plan("udp://t.example:6969/announce", &Reach::lan(false), false, &local),
             TrackerPlan::Drop(DropReason::LocalAddress)
         );
         assert_eq!(
-            plan("udp://t.example:6969/announce", false, true, &public),
+            plan("udp://t.example:6969/announce", &Reach::lan(false), true, &public),
             TrackerPlan::Drop(DropReason::UdpBehindProxy)
         );
         assert_eq!(
-            plan("udp://t.example:6969/x", false, false, &six),
+            plan("udp://t.example:6969/x", &Reach::lan(false), false, &six),
             TrackerPlan::UdpLiteral("udp://[2606:4700::1]:6969/x".into())
         );
         assert_eq!(
-            plan("wss://t.example/", false, false, &none),
+            plan("wss://t.example/", &Reach::lan(false), false, &none),
             TrackerPlan::Drop(DropReason::Unsupported)
         );
         assert_eq!(
-            plan("not a url", false, false, &none),
+            plan("not a url", &Reach::lan(false), false, &none),
             TrackerPlan::Drop(DropReason::Unsupported)
+        );
+    }
+
+    #[test]
+    fn blocked_addresses_are_left_out() {
+        let (ranges, _) = crate::blocklist_file::parse(b"1.2.3.0/24").unwrap();
+        let reach = Reach {
+            lan: false,
+            blocked: Some(Arc::new(ranges)),
+        };
+        let one = |_: &str| vec!["1.2.3.4".parse().unwrap()];
+        let two = |_: &str| vec!["1.2.3.4".parse().unwrap(), "8.8.8.8".parse().unwrap()];
+        let blocked = TrackerPlan::Drop(DropReason::BlockedAddress);
+        assert_eq!(plan("http://1.2.3.4/a", &reach, false, &none), blocked);
+        assert_eq!(plan("udp://[::ffff:1.2.3.4]:80/a", &reach, false, &none), blocked);
+        assert_eq!(plan("udp://t.example:80/a", &reach, false, &one), blocked);
+        assert_eq!(
+            plan("udp://t.example:80/a", &reach, false, &two),
+            TrackerPlan::UdpLiteral("udp://8.8.8.8:80/a".into())
         );
     }
 
     #[test]
     fn queries_are_appended_untouched() {
         let q = "info_hash=%12%AB&peer_id=-SG0600-x&left=0";
-        assert_eq!(forward_url("http://t/a", q, None), format!("http://t/a?{q}"));
+        assert_eq!(forward_url("http://t/a", q, None, None), format!("http://t/a?{q}"));
         assert_eq!(
-            forward_url("http://t/a?passkey=x", q, None),
+            forward_url("http://t/a?passkey=x", q, None, None),
             format!("http://t/a?passkey=x&{q}")
         );
         assert_eq!(
-            forward_url("http://t/a?passkey=x", q, Some("event=completed")),
+            forward_url("http://t/a?passkey=x", q, Some("event=completed"), None),
             format!("http://t/a?passkey=x&{q}&event=completed")
         );
-        assert_eq!(forward_url("http://t/a?", q, None), format!("http://t/a?{q}"));
+        assert_eq!(forward_url("http://t/a?", q, None, None), format!("http://t/a?{q}"));
         assert_eq!(
-            forward_url("http://t/a#frag", "", Some("event=stopped")),
+            forward_url("http://t/a#frag", "", Some("event=stopped"), None),
             "http://t/a?event=stopped"
+        );
+        let told = |target: &str| forward_url(target, "left=0", Some("event=completed"), Some("2001:db8::1"));
+        assert_eq!(told("http://t/a"), "http://t/a?left=0&event=completed&ip=2001:db8::1");
+        assert_eq!(
+            told("http://t/a?ip=9.9.9.9"),
+            "http://t/a?ip=9.9.9.9&left=0&event=completed"
         );
     }
 }

@@ -15,9 +15,9 @@ use std::time::Duration;
 
 pub use events::{has_event, with_event};
 pub use heard::Heard;
-pub use plan::{DropReason, TrackerPlan, forward_url, host_allowed, plan};
+pub use plan::{DropReason, Reach, TrackerPlan, forward_url, host_allowed, plan};
 use saganak_domain::request::RequestOptions;
-use saganak_net::{ClientConfig, HttpClient};
+use saganak_net::{AddressFilter, ClientConfig, HttpClient};
 use tokio::net::TcpListener;
 use tokio::sync::Semaphore;
 
@@ -61,41 +61,49 @@ pub struct Relay {
     addr: SocketAddr,
     routes: RwLock<HashMap<RouteId, Arc<Route>>>,
     client: RwLock<HttpClient>,
-    lan_allowed: AtomicBool,
+    reach: RwLock<Reach>,
     external_ip: Mutex<Option<IpAddr>>,
-    busy: Arc<Semaphore>,
+    /// What trackers are told instead of the address they see.
+    announce_ip: Mutex<Option<String>>,
+    /// How many requests are served at once, and what counts them.
+    busy: Mutex<(usize, Arc<Semaphore>)>,
 }
 
 pub const MAX_REDIRECTS: usize = 3;
+const MOST_AT_ONCE: usize = 64;
 
 impl Relay {
-    /// The client settings the relay needs on top of the app's: no automatic redirects and, unless the local
-    /// network is allowed, only public addresses.
-    pub fn client_config(base: &ClientConfig, lan_allowed: bool) -> ClientConfig {
+    /// The client settings the relay needs on top of the app's: no automatic redirects and only addresses within
+    /// reach.
+    pub fn client_config(base: &ClientConfig, reach: &Reach) -> ClientConfig {
         ClientConfig {
             redirects: false,
-            resolve_filter: (!lan_allowed).then_some(saganak_net::addr::is_public as fn(IpAddr) -> bool),
+            resolve_filter: (!reach.lan || reach.blocked.is_some()).then(|| {
+                let reach = reach.clone();
+                Arc::new(move |ip| reach.check(ip).is_ok()) as AddressFilter
+            }),
             ..base.clone()
         }
     }
 
     /// # Errors
     /// No local port could be opened.
-    pub async fn start(client: HttpClient, lan_allowed: bool) -> std::io::Result<Arc<Self>> {
+    pub async fn start(client: HttpClient, reach: Reach) -> std::io::Result<Arc<Self>> {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
         let relay = Arc::new(Self {
             addr: listener.local_addr()?,
             routes: RwLock::new(HashMap::new()),
             client: RwLock::new(client),
-            lan_allowed: AtomicBool::new(lan_allowed),
+            reach: RwLock::new(reach),
             external_ip: Mutex::default(),
-            busy: Arc::new(Semaphore::new(64)),
+            announce_ip: Mutex::default(),
+            busy: Mutex::new((MOST_AT_ONCE, Arc::new(Semaphore::new(MOST_AT_ONCE)))),
         });
         let weak = Arc::downgrade(&relay);
         tokio::spawn(async move {
             while let Ok((socket, _)) = listener.accept().await {
                 let Some(relay) = weak.upgrade() else { break };
-                let Ok(permit) = Arc::clone(&relay.busy).try_acquire_owned() else {
+                let Ok(permit) = relay.permits().try_acquire_owned() else {
                     continue;
                 };
                 tokio::spawn(async move {
@@ -110,6 +118,25 @@ impl Relay {
     /// Our address as the last tracker that told it sees it.
     pub fn external_ip(&self) -> Option<IpAddr> {
         *self.external_ip.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub fn set_most_at_once(&self, most: usize) {
+        let mut busy = self.busy.lock().unwrap_or_else(PoisonError::into_inner);
+        if busy.0 != most.max(1) {
+            *busy = (most.max(1), Arc::new(Semaphore::new(most.max(1))));
+        }
+    }
+
+    fn permits(&self) -> Arc<Semaphore> {
+        Arc::clone(&self.busy.lock().unwrap_or_else(PoisonError::into_inner).1)
+    }
+
+    pub fn set_announce_ip(&self, ip: Option<String>) {
+        *self.announce_ip.lock().unwrap_or_else(PoisonError::into_inner) = ip;
+    }
+
+    fn announce_ip(&self) -> Option<String> {
+        self.announce_ip.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
     pub fn addr(&self) -> SocketAddr {
@@ -147,13 +174,13 @@ impl Relay {
         proxy: bool,
         resolve: &dyn Fn(&str) -> Vec<IpAddr>,
     ) -> (Vec<Vec<String>>, Vec<(String, DropReason)>) {
-        let lan = self.lan_allowed.load(Ordering::Relaxed);
+        let reach = self.reach();
         let mut dropped = Vec::new();
         let planned = tiers
             .iter()
             .map(|tier| {
                 tier.iter()
-                    .filter_map(|url| match plan(url, lan, proxy, resolve) {
+                    .filter_map(|url| match plan(url, &reach, proxy, resolve) {
                         TrackerPlan::Relay(target) => Some(self.route(key, &target)),
                         TrackerPlan::UdpLiteral(literal) => Some(literal),
                         TrackerPlan::Drop(reason) => {
@@ -175,9 +202,13 @@ impl Relay {
             .retain(|_, r| r.key != key);
     }
 
-    pub fn set_client(&self, client: HttpClient, lan_allowed: bool) {
+    pub fn set_client(&self, client: HttpClient, reach: Reach) {
         *self.client.write().unwrap_or_else(PoisonError::into_inner) = client;
-        self.lan_allowed.store(lan_allowed, Ordering::Relaxed);
+        *self.reach.write().unwrap_or_else(PoisonError::into_inner) = reach;
+    }
+
+    fn reach(&self) -> Reach {
+        self.reach.read().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
     pub fn mark_completed(&self, key: HashKey) {
@@ -204,7 +235,12 @@ impl Relay {
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
                 .clone()?;
-            let url = forward_url(&route.target, &with_event(&query, "stopped"), None);
+            let url = forward_url(
+                &route.target,
+                &with_event(&query, "stopped"),
+                None,
+                self.announce_ip().as_deref(),
+            );
             Some(async move {
                 let _ = tokio::time::timeout(timeout, self.fetch(&url)).await;
             })
@@ -255,7 +291,7 @@ impl Relay {
     async fn forward(&self, route: &Route, query: &str) -> Option<(u16, Vec<u8>)> {
         let inject =
             (!has_event(query) && route.completed_pending.swap(false, Ordering::AcqRel)).then_some("event=completed");
-        let url = forward_url(&route.target, query, inject);
+        let url = forward_url(&route.target, query, inject, self.announce_ip().as_deref());
         let answer = self.fetch(&url).await;
         let mut heard = heard::read(answer.as_ref(), saganak_engine::now_ms());
         if heard.external_ip.is_some() {
@@ -280,10 +316,10 @@ impl Relay {
     /// Follows at most three redirects by hand, checking every host on the way.
     pub(crate) async fn fetch(&self, url: &str) -> Option<(u16, Vec<u8>)> {
         let client = self.client.read().unwrap_or_else(PoisonError::into_inner).clone();
-        let lan = self.lan_allowed.load(Ordering::Relaxed);
+        let reach = self.reach();
         let mut current = url::Url::parse(url).ok()?;
         for _ in 0..=MAX_REDIRECTS {
-            host_allowed(current.host_str()?, lan).ok()?;
+            host_allowed(current.host_str()?, &reach).ok()?;
             let request = client.get(current.as_str(), &RequestOptions::default(), None);
             let mut response = client.send(request).await.ok()?;
             let status = response.status();

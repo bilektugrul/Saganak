@@ -10,7 +10,7 @@ use saganak_testkit::swarm::Swarm;
 use saganak_torrent::command::{AddSpec, Command};
 use saganak_torrent::config::{NetFacts, config_from};
 use saganak_torrent::meta::{Rewrite, rewrite};
-use saganak_torrent::relay::Relay;
+use saganak_torrent::relay::{Reach, Relay};
 use saganak_torrent::storage::{HandleBudget, Parts, PathBackend, StorageRegistry, TorrentPlacement};
 use saganak_torrent::{EngineHandle, LeaseKind};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
@@ -27,8 +27,8 @@ async fn raw(addr: &str, request: String) -> String {
 async fn trackers_are_reached_through_the_relay() {
     let swarm = Swarm::new(&[("a.bin", 80_000)], 1).await;
     let key = swarm.content.info_hash;
-    let client = HttpClient::new(&Relay::client_config(&ClientConfig::default(), true)).expect("client");
-    let relay = Relay::start(client.clone(), true).await.expect("relay");
+    let client = HttpClient::new(&Relay::client_config(&ClientConfig::default(), &Reach::lan(true))).expect("client");
+    let relay = Relay::start(client.clone(), Reach::lan(true)).await.expect("relay");
     let tracker = format!("{}?passkey=x", swarm.tracker.url());
     let (tiers, dropped) = relay.plan_tiers(key, &[vec![tracker, "http://localhost:1/a".into()]], false, &|_| {
         Vec::new()
@@ -71,6 +71,7 @@ async fn trackers_are_reached_through_the_relay() {
             preallocate: false,
         },
         wanted,
+        open: None,
         paused: false,
         peers: Vec::new(),
         down_bps: None,
@@ -131,8 +132,8 @@ async fn trackers_are_reached_through_the_relay() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn local_trackers_are_left_out() {
-    let client = HttpClient::new(&Relay::client_config(&ClientConfig::default(), false)).expect("client");
-    let relay = Relay::start(client, false).await.expect("relay");
+    let client = HttpClient::new(&Relay::client_config(&ClientConfig::default(), &Reach::lan(false))).expect("client");
+    let relay = Relay::start(client, Reach::lan(false)).await.expect("relay");
     let tiers = vec![vec![
         "http://localhost:1/a".to_owned(),
         "http://127.0.0.1:2/a".to_owned(),
@@ -145,8 +146,8 @@ async fn local_trackers_are_left_out() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn only_local_announces_are_served() {
-    let client = HttpClient::new(&Relay::client_config(&ClientConfig::default(), true)).expect("client");
-    let relay = Relay::start(client, true).await.expect("relay");
+    let client = HttpClient::new(&Relay::client_config(&ClientConfig::default(), &Reach::lan(true))).expect("client");
+    let relay = Relay::start(client, Reach::lan(true)).await.expect("relay");
     let route = relay.route([2; 20], "http://127.0.0.1:1/a");
     let path = route.split_once(&relay.host()).expect("our host").1.to_owned();
     let evil = raw(
@@ -177,8 +178,8 @@ async fn trackers_tell_how_many_share() {
     use saganak_testkit::swarm::Tracker;
     use saganak_torrent::scrape::ScrapeRow;
     let tracker = Tracker::start().await;
-    let client = HttpClient::new(&Relay::client_config(&ClientConfig::default(), true)).expect("client");
-    let relay = Relay::start(client, true).await.expect("relay");
+    let client = HttpClient::new(&Relay::client_config(&ClientConfig::default(), &Reach::lan(true))).expect("client");
+    let relay = Relay::start(client, Reach::lan(true)).await.expect("relay");
     let (known, unknown) = ([1; 20], [2; 20]);
     tracker.set_counts(known, 12, 3, 400);
     let odd = "http://127.0.0.1:1/a".to_owned();

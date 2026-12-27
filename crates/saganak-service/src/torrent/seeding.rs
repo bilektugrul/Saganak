@@ -10,7 +10,6 @@ use saganak_domain::torrent::queue::may_start_seeding;
 use saganak_domain::torrent::share::{ShareFacts, SharePolicy, effective_limits, seed_decision};
 use saganak_domain::torrent::{LimitAction, SeedStop, ShareAfter, ShareChoice, TorrentSpec, layout};
 use saganak_torrent::command::Command;
-use saganak_torrent::meta::ReadLimits;
 use saganak_torrent::snapshot::EngineTorrentState;
 use saganak_torrent::status::HashKey;
 use saganak_torrent::storage::FileBackend;
@@ -27,7 +26,6 @@ const TICK_IN_TESTS: Duration = Duration::from_secs(1);
 const LONGEST_TICK: Duration = Duration::from_secs(30);
 /// Ticks without a trace in the engine before a torrent is put back into it.
 const LOST_AFTER: u8 = 3;
-const STOPPED_ANNOUNCE: Duration = Duration::from_secs(2);
 
 pub(crate) struct Seeder {
     key: HashKey,
@@ -157,8 +155,8 @@ impl Inner {
         may_start_seeding(&self.torrent_counts(), &caps(&self.settings()), force)
     }
 
-    /// What a torrent that just finished does next; it is still running in the engine.
-    pub(crate) fn share_or_stop(self: &Arc<Self>, id: DownloadId, key: HashKey) {
+    /// What a torrent that just finished does next; with `running` it is still in the engine.
+    pub(crate) fn share_or_stop(self: &Arc<Self>, id: DownloadId, key: HashKey, running: bool) {
         if self.remembered_share() == Some(ShareAnswer::Always) {
             self.share_without_end(id);
         }
@@ -167,15 +165,19 @@ impl Inner {
             .share_stop(&d, false)
             .or_else(|| (!self.room_to_seed(false)).then_some(SeedStop::Waiting));
         if let Some(stop) = stop {
-            self.torrent_engine().pause_now(key);
+            if running {
+                self.torrent_engine().pause_now(key);
+            }
             self.note_seed_stop(id, Some(stop));
             match stop {
                 SeedStop::Limit(_) => self.after_limit(&d),
                 SeedStop::AwaitingConsent => self.ask_to_share(),
                 _ => {}
             }
-        } else {
+        } else if running {
             self.mark_seeding(id, key);
+        } else {
+            self.start_seeding(id);
         }
         self.watch_torrents();
     }
@@ -222,7 +224,9 @@ impl Inner {
         let key = self
             .repo
             .with(id, |d| d.torrent.as_ref().and_then(|t| t.hash).and_then(|h| h.v1));
-        let Some(Some(key)) = key else { return };
+        let Some(Some(key)) = key.filter(|_| !self.is_held(id)) else {
+            return;
+        };
         if !self.platform.keep_alive() {
             if self.repo.get(id).as_ref().and_then(stop_of) != Some(SeedStop::Background) {
                 self.note_seed_stop(id, Some(SeedStop::Background));
@@ -268,7 +272,7 @@ impl Inner {
         let bytes = self
             .known_torrent(&hex)
             .ok_or_else(|| broken("the torrent file is gone"))?;
-        let meta = saganak_torrent::meta::read(&bytes, &ReadLimits::default()).map_err(broken)?;
+        let meta = saganak_torrent::meta::read(&bytes, &self.read_limits()).map_err(broken)?;
         let (stored, counters) = self.db.torrents().state(id).ok().flatten().unwrap_or_default();
         let paths = layout::paths(&meta, &spec, &stored.renamed);
         let wanted = wanted_files(&meta, &stored.priorities);
@@ -277,7 +281,7 @@ impl Inner {
             .iter()
             .map(|i| (*i, meta.files.get(*i as usize).map_or(0, |f| f.size)))
             .collect();
-        let finished_at = d.finished_at.unwrap_or(i64::MAX - 2000);
+        let finished_at = d.finished_at.unwrap_or(i64::MAX - 2000).max(spec.moved_at.unwrap_or(0));
         let (seen_by, looked) = (Arc::clone(&backend), paths.clone());
         let intact = tokio::task::spawn_blocking(move || {
             let seen: Vec<_> = expected
@@ -332,7 +336,8 @@ impl Inner {
         self.note_seed_stop(id, Some(why));
         self.flush_torrent_counters();
         if let Some(relay) = self.torrent.relay.get().cloned() {
-            tokio::spawn(async move { relay.announce_stopped(seeder.key, STOPPED_ANNOUNCE).await });
+            let time = self.stop_time();
+            tokio::spawn(async move { relay.announce_stopped(seeder.key, time).await });
         }
     }
 

@@ -2,10 +2,13 @@
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 use saganak_domain::settings::Settings;
 use saganak_domain::torrent::PeerProtocol;
+
+use crate::blocklist::Ranges;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[allow(clippy::struct_excessive_bools)]
@@ -19,22 +22,33 @@ pub struct EngineConfig {
     pub dht: bool,
     pub lsd: bool,
     pub ipv4_only: bool,
-    /// The SOCKS5 proxy peers are reached through; nothing that can't use it runs beside it.
+    /// The local SOCKS5 proxy peers are reached through.
     pub proxy: Option<String>,
-    pub bind_device: Option<String>,
+    pub bind_device: Option<BoundDevice>,
     pub blocklist: PathBuf,
     /// Peers in the local network are never connected to.
     pub block_local: bool,
     pub banned: Vec<IpAddr>,
+    /// The user's own block list.
+    pub filter: Option<Arc<Ranges>>,
     pub peer_limit: u16,
     pub max_checking: u8,
     /// The engine's limit on blocking work at once, adding torrents included; not the runtime's thread count.
     pub blocking_permits: u8,
+    /// Told to peers; empty in anonymous mode.
     pub client: String,
+    /// Empty for a wholly random id.
     pub peer_id_prefix: String,
     pub workers: usize,
     /// How long the engine stays up with nothing to do.
     pub idle: Duration,
+}
+
+/// A network device by name, and by the index that tells it from an earlier one of the same name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BoundDevice {
+    pub name: String,
+    pub index: u32,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -43,11 +57,17 @@ pub struct NetFacts {
     /// The port kept from an earlier run.
     pub port: Option<u16>,
     pub dht_port: Option<u16>,
-    pub bind_device: Option<String>,
+    pub bind_device: Option<BoundDevice>,
     pub proxy: Option<String>,
+    /// `proxy` leads to a proxy of the user's, so nothing that can't use one runs beside it; otherwise it only
+    /// holds connections to `bind_device`.
+    pub proxied: bool,
     pub banned: Vec<IpAddr>,
+    pub filter: Option<Arc<Ranges>>,
     pub android: bool,
     pub test: bool,
+    /// The network is a public one, whose router isn't asked for anything.
+    pub no_mapping: bool,
     /// The Windows firewall question was answered, so listening won't pop it up unexpectedly.
     pub firewall_answered: bool,
 }
@@ -77,7 +97,8 @@ pub fn peer_id_prefix(version: &str) -> String {
 }
 
 pub fn config_from(s: &Settings, facts: &NetFacts, data_dir: &Path) -> EngineConfig {
-    let direct = facts.proxy.is_none();
+    let direct = !facts.proxied;
+    let open = direct && !s.torrent_anonymous && !facts.test;
     let incoming =
         direct && s.torrent_incoming && (facts.android || facts.firewall_answered || !cfg!(windows) || facts.test);
     let port = if s.torrent_port != 0 {
@@ -106,20 +127,32 @@ pub fn config_from(s: &Settings, facts: &NetFacts, data_dir: &Path) -> EngineCon
         } else {
             s.torrent_protocol
         },
-        upnp: s.torrent_upnp && !facts.test && listen.is_some(),
-        dht: s.torrent_dht && direct && !facts.test,
-        lsd: s.torrent_lsd && direct && !facts.test,
+        upnp: s.torrent_upnp && open && listen.is_some() && facts.bind_device.is_none() && !facts.no_mapping,
+        dht: s.torrent_dht && open,
+        lsd: s.torrent_lsd && open,
         ipv4_only: s.torrent_ipv4_only || facts.test,
         proxy: facts.proxy.clone(),
         bind_device: facts.bind_device.clone(),
         blocklist: data_dir.join("torrent").join("blocklist.p2p"),
         block_local: !s.torrent_lan_peers && !facts.test,
         banned: facts.banned.clone(),
+        filter: facts.filter.clone(),
         peer_limit: s.torrent_max_peers_per_torrent.max(1),
         max_checking: s.torrent_max_checking.max(1),
-        blocking_permits: u8::try_from(workers).unwrap_or(2),
-        client: format!("Saganak/{version}"),
-        peer_id_prefix: peer_id_prefix(version),
+        blocking_permits: match s.torrent_hashing_threads {
+            0 => u8::try_from(workers).unwrap_or(2),
+            threads => threads.min(16),
+        },
+        client: if s.torrent_anonymous {
+            String::new()
+        } else {
+            format!("Saganak/{version}")
+        },
+        peer_id_prefix: if s.torrent_anonymous {
+            String::new()
+        } else {
+            peer_id_prefix(version)
+        },
         workers,
         idle: if facts.test {
             Duration::from_millis(200)
@@ -147,6 +180,7 @@ pub fn classify(old: &EngineConfig, new: &EngineConfig) -> ConfigChange {
         || old.blocklist != new.blocklist
         || old.block_local != new.block_local
         || old.banned != new.banned
+        || old.filter != new.filter
         || old.client != new.client
         || old.peer_id_prefix != new.peer_id_prefix;
     if privacy {
@@ -169,6 +203,13 @@ mod tests {
         }
     }
 
+    fn tunnel() -> BoundDevice {
+        BoundDevice {
+            name: "tun0".into(),
+            index: 7,
+        }
+    }
+
     #[test]
     fn prefixes() {
         assert_eq!(peer_id_prefix("0.6.0"), "-SG0600-");
@@ -181,7 +222,17 @@ mod tests {
         let s = Settings::default();
         let c = config_from(&s, &facts(), dir);
         assert_eq!(c.listen, Some(SocketAddr::new(Ipv6Addr::UNSPECIFIED.into(), 30_000)));
-        assert!(c.dht && !c.lsd && c.upnp && !c.ipv4_only && c.block_local);
+        assert!(c.dht && !c.lsd && !c.upnp && !c.ipv4_only && c.block_local);
+        let asks = Settings {
+            torrent_upnp: true,
+            ..Settings::default()
+        };
+        assert!(config_from(&asks, &facts(), dir).upnp);
+        let public = NetFacts {
+            no_mapping: true,
+            ..facts()
+        };
+        assert!(!config_from(&asks, &public, dir).upnp);
         assert_eq!(c.blocklist, dir.join("torrent").join("blocklist.p2p"));
         assert_eq!(c.idle, Duration::from_secs(60));
 
@@ -191,14 +242,17 @@ mod tests {
             torrent_lsd: true,
             torrent_dht: false,
             torrent_lan_peers: true,
+            torrent_hashing_threads: 40,
             ..Settings::default()
         };
         let c = config_from(&own, &facts(), dir);
         assert_eq!(c.listen, Some(SocketAddr::new(Ipv4Addr::UNSPECIFIED.into(), 41_000)));
         assert!(!c.dht && c.lsd && c.ipv4_only && !c.block_local);
+        assert_eq!(c.blocking_permits, 16);
 
         let closed = Settings {
             torrent_incoming: false,
+            torrent_upnp: true,
             ..Settings::default()
         };
         let c = config_from(&closed, &facts(), dir);
@@ -228,9 +282,25 @@ mod tests {
     }
 
     #[test]
+    fn an_anonymous_engine_names_nobody() {
+        let s = Settings {
+            torrent_anonymous: true,
+            torrent_lsd: true,
+            torrent_upnp: true,
+            ..Settings::default()
+        };
+        let c = config_from(&s, &facts(), Path::new("/d"));
+        assert!(!c.dht && !c.lsd && !c.upnp && c.listen.is_some());
+        assert_eq!((c.client.as_str(), c.peer_id_prefix.as_str()), ("", ""));
+        let named = config_from(&Settings::default(), &facts(), Path::new("/d"));
+        assert_eq!(classify(&named, &c), ConfigChange::RestartNow);
+    }
+
+    #[test]
     fn a_bound_engine_speaks_tcp_only() {
         let bound = NetFacts {
-            bind_device: Some("tun0".into()),
+            bind_device: Some(tunnel()),
+            proxy: Some("socks5h://127.0.0.1:9".into()),
             ..facts()
         };
         let s = Settings {
@@ -242,10 +312,16 @@ mod tests {
             PeerProtocol::TcpAndUtp
         );
         let c = config_from(&s, &bound, Path::new("/d"));
-        assert_eq!(
-            (c.bind_device.as_deref(), c.protocol),
-            (Some("tun0"), PeerProtocol::Tcp)
-        );
+        assert_eq!((c.bind_device.clone(), c.protocol), (Some(tunnel()), PeerProtocol::Tcp));
+        assert!(c.listen.is_some() && c.dht && !c.upnp);
+        let proxied = NetFacts { proxied: true, ..bound };
+        let c = config_from(&s, &proxied, Path::new("/d"));
+        assert!(c.listen.is_none() && !c.dht);
+        let back = EngineConfig {
+            bind_device: Some(BoundDevice { index: 8, ..tunnel() }),
+            ..c.clone()
+        };
+        assert_eq!(classify(&c, &back), ConfigChange::RestartNow);
     }
 
     #[test]
@@ -268,7 +344,7 @@ mod tests {
                 ..base.clone()
             },
             EngineConfig {
-                upnp: false,
+                upnp: true,
                 ..base.clone()
             },
             EngineConfig {
@@ -284,6 +360,10 @@ mod tests {
                 ..base.clone()
             },
             EngineConfig {
+                filter: Some(Arc::default()),
+                ..base.clone()
+            },
+            EngineConfig {
                 ipv4_only: true,
                 ..base.clone()
             },
@@ -292,7 +372,7 @@ mod tests {
                 ..base.clone()
             },
             EngineConfig {
-                bind_device: Some("eth0".into()),
+                bind_device: Some(tunnel()),
                 ..base.clone()
             },
         ] {

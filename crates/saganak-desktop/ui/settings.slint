@@ -53,8 +53,52 @@ export struct TorrentMore {
     share-ratio: string,
     share-time: string,
     share-idle: string,
+    // Empty while unfinished torrents stay in their own folder.
+    incomplete-dir: string,
+    excluded: string,
     download-limit: string,
     upload-limit: string,
+}
+
+/// Torrent settings about the router, lists, trackers and limits.
+export struct TorrentNetwork {
+    adapter: int,
+    adapter-works: bool,
+    /// The system tells whether a network is a public one.
+    knows-public: bool,
+    frees-cache: bool,
+    natpmp: bool,
+    on-public: bool,
+    anonymous: bool,
+    filter-trackers: bool,
+    public-trackers: bool,
+    release-cache: bool,
+    filter-days: int,
+    open-files: int,
+    hashing-threads: int,
+    file-limit: int,
+    depth: int,
+    items: int,
+    announces: int,
+    stop-secs: int,
+    filter-path: string,
+    filter-url: string,
+    extra-trackers: string,
+    public-url: string,
+    announce-ip: string,
+    announce-ip-wrong: bool,
+}
+
+/// What the lists torrents use are doing now.
+export struct TorrentLists {
+    filter-set: bool,
+    filter-line: string,
+    filter-error: string,
+    filter-busy: bool,
+    trackers-set: bool,
+    trackers-line: string,
+    trackers-error: string,
+    trackers-busy: bool,
 }
 
 export struct SearchEntry {
@@ -257,6 +301,12 @@ export global SettingsState {
     /// A system proxy was found, which torrents don't use.
     in property <bool> torrent-system-proxy;
     in property <TorrentMore> torrent-more;
+    in property <TorrentNetwork> torrent-network;
+    in property <TorrentLists> torrent-lists;
+    in property <[string]> torrent-adapters;
+    callback torrent-refresh();
+    callback torrent-filter-file(bool);
+    callback torrent-list-update(bool);
     /// The system opens .torrent files and magnet links with Sağanak.
     in property <bool> torrent-links;
     /// Another app was picked in Windows, which only the user can change there.
@@ -270,6 +320,8 @@ export global SettingsState {
     callback torrent-unban(string);
     callback torrent-change-dir();
     callback torrent-default-dir();
+    // Pick a folder for unfinished torrents, or use none.
+    callback torrent-incomplete-dir(bool);
     callback torrent-random-port();
     callback set-bool(string, bool);
     callback set-int(string, int);
@@ -730,7 +782,9 @@ export global SettingsIndex {
         { category: Cat.torrents, anchor: "torrents-support", reveal: "", title: @tr("Torrents" => "Torrent support"), description: @tr("Torrents" => "Download .torrent files and magnet links"), keywords: "torrent magnet bittorrent destek" },
         { category: Cat.torrents, anchor: "torrents-start-now", reveal: "", title: @tr("Torrents" => "Start right away"), description: "", keywords: "torrent start hemen başlat" },
         { category: Cat.torrents, anchor: "torrents-layout", reveal: "", title: @tr("Torrents" => "Content layout"), description: "", keywords: "torrent folder subfolder klasör alt düzen" },
+        { category: Cat.torrents, anchor: "torrents-excluded", reveal: "", title: @tr("Torrents" => "Files left out of new torrents (one name per line)"), description: "", keywords: "exclude skip files names hariç dosya ad atla url lnk" },
         { category: Cat.torrents, anchor: "torrents-folder", reveal: "", title: @tr("Torrents" => "Torrent folder"), description: "", keywords: "torrent folder location klasör konum" },
+        { category: Cat.torrents, anchor: "torrents-incomplete", reveal: "", title: @tr("Torrents" => "Folder for unfinished torrents"), description: "", keywords: "incomplete unfinished folder move klasör bitmemiş yarım taşı" },
         { category: Cat.torrents, anchor: "torrents-part", reveal: "", title: @tr("Torrents" => "Add .part to unfinished files"), description: "", keywords: "torrent part unfinished bitmemiş uzantı" },
         { category: Cat.torrents, anchor: "torrents-preallocate", reveal: "", title: @tr("Torrents" => "Preallocate space"), description: "", keywords: "torrent preallocate disk yer ayır" },
         { category: Cat.torrents, anchor: "torrents-recent-folders", reveal: "", title: @tr("Torrents" => "Remembered folders"), description: "", keywords: "recent folders history son klasörler geçmiş hatırla" },
@@ -771,10 +825,26 @@ export global SettingsIndex {
         { category: Cat.bittorrent, anchor: "bittorrent-upload-limit", reveal: "", title: @tr("BitTorrent" => "Upload limit (KB/s)"), description: "", keywords: "speed limit upload hız sınır yükleme" },
         { category: Cat.bittorrent, anchor: "bittorrent-validate-https", reveal: "", title: @tr("BitTorrent" => "Check HTTPS trackers' certificates"), description: "", keywords: "https tls certificate tracker sertifika izleyici" },
         { category: Cat.bittorrent, anchor: "bittorrent-banned", reveal: "", title: @tr("BitTorrent" => "Banned peers"), description: "", keywords: "ban ip peers engelle eş yasak" },
+        { category: Cat.bittorrent, anchor: "bittorrent-anonymous", reveal: "", title: @tr("BitTorrent" => "Anonymous mode"), description: "", keywords: "anonymous privacy anonim gizlilik torrent" },
+        { category: Cat.bittorrent, anchor: "bittorrent-announce-ip", reveal: "", title: @tr("BitTorrent" => "IP address told to trackers"), description: "", keywords: "announce ip tracker izleyici bildirilen adres" },
+        { category: Cat.bittorrent, anchor: "bittorrent-extra-trackers", reveal: "", title: @tr("BitTorrent" => "Trackers added to every torrent (one per line)"), description: "", keywords: "tracker izleyici add ekle" },
+        { category: Cat.bittorrent, anchor: "bittorrent-public-trackers", reveal: "", title: @tr("BitTorrent" => "Add trackers from a list on the web"), description: "", keywords: "tracker list izleyici liste public genel" },
+        { category: Cat.bittorrent, anchor: "bittorrent-ip-filter", reveal: "", title: @tr("BitTorrent" => "Block peers from a list"), description: "", keywords: "ip filter block list blocklist süzgeç engelle ipfilter.dat p2p" },
+        { category: Cat.bittorrent, anchor: "bittorrent-ip-filter-url", reveal: "", title: @tr("BitTorrent" => "Address of a block list"), description: "", keywords: "ip filter block list süzgeç engelle adres" },
+        { category: Cat.bittorrent, anchor: "bittorrent-filter-trackers", reveal: "", title: @tr("BitTorrent" => "Block trackers in the list too"), description: "", keywords: "ip filter tracker izleyici süzgeç" },
+        { category: Cat.bittorrent, anchor: "bittorrent-open-files", reveal: "", title: @tr("BitTorrent" => "Files open at once"), description: "", keywords: "cache memory bellek önbellek open files açık dosya disk" },
+        { category: Cat.bittorrent, anchor: "bittorrent-hashing-threads", reveal: "", title: @tr("BitTorrent" => "Pieces checked at once"), description: "", keywords: "hash threads check denetim iş parçacığı" },
+        { category: Cat.bittorrent, anchor: "bittorrent-file-limit", reveal: "", title: @tr("BitTorrent" => "Largest .torrent file"), description: "", keywords: "limit size boyut sınır" },
+        { category: Cat.bittorrent, anchor: "bittorrent-items", reveal: "", title: @tr("BitTorrent" => "Most items in a .torrent file (millions)"), description: "", keywords: "limit bdecode sınır" },
+        { category: Cat.bittorrent, anchor: "bittorrent-depth", reveal: "", title: @tr("BitTorrent" => "Deepest nesting in a .torrent file"), description: "", keywords: "limit bdecode depth derinlik sınır" },
+        { category: Cat.bittorrent, anchor: "bittorrent-announces", reveal: "", title: @tr("BitTorrent" => "Tracker requests at once"), description: "", keywords: "announce tracker izleyici istek sınır" },
+        { category: Cat.bittorrent, anchor: "bittorrent-stop-secs", reveal: "", title: @tr("BitTorrent" => "Wait for trackers when a torrent stops"), description: "", keywords: "stop timeout tracker izleyici süre durdur" },
+        { category: Cat.connection, anchor: "connection-torrent-adapter", reveal: "", title: @tr("Connection" => "Torrents connect only through"), description: "", keywords: "adapter vpn bağdaştırıcı wireguard torrent bind kill switch" },
+        { category: Cat.connection, anchor: "connection-torrent-natpmp", reveal: "", title: @tr("Connection" => "Open the port on the router (NAT-PMP, PCP)"), description: "", keywords: "nat-pmp pcp router modem port torrent yönlendirici" },
         { category: Cat.connection, anchor: "connection-torrent-incoming", reveal: "", title: @tr("Connection" => "Accept incoming connections"), description: "", keywords: "torrent incoming gelen bağlantı firewall güvenlik duvarı" },
         { category: Cat.connection, anchor: "connection-torrent-incoming", reveal: "", title: @tr("Connection" => "Windows Firewall"), description: "", keywords: "firewall güvenlik duvarı torrent port incoming gelen izin" },
         { category: Cat.connection, anchor: "connection-torrent-port", reveal: "", title: @tr("Connection" => "Port"), description: "", keywords: "port torrent bağlantı noktası random rastgele" },
-        { category: Cat.connection, anchor: "connection-torrent-upnp", reveal: "", title: @tr("Connection" => "Open the port on the router (UPnP)"), description: "", keywords: "upnp nat-pmp router modem port torrent" },
+        { category: Cat.connection, anchor: "connection-torrent-upnp", reveal: "", title: @tr("Connection" => "Open the port on the router (UPnP)"), description: "", keywords: "public network genel ağ upnp nat-pmp router modem port torrent" },
         { category: Cat.connection, anchor: "connection-torrent-peers", reveal: "", title: @tr("Connection" => "Peers per torrent"), description: "", keywords: "peers eş torrent limit sınır" },
         { category: Cat.video, anchor: "video-highest-resolution", reveal: "", title: @tr("VideoPrefs" => "Highest resolution"), description: "", keywords: "resolution quality çözünürlük kalite 1080p 4k video" },
         { category: Cat.video, anchor: "video-prefer-most-compatible-format", reveal: "", title: @tr("VideoPrefs" => "Prefer the most compatible format"), description: @tr("VideoPrefs" => "H.264 video with AAC sound, for older TVs and players; files are usually a little larger"), keywords: "compatible h264 aac uyumlu biçim codec" },
@@ -809,7 +879,7 @@ export global SettingsIndex {
         { category: Cat.proxy, anchor: "proxy-pac-script", reveal: "", title: @tr("Proxy" => "PAC script"), description: @tr("Proxy" => "A script that picks the proxy for each address"), keywords: "pac script betik wpad" },
         { category: Cat.proxy, anchor: "proxy-manual", reveal: "", title: @tr("Proxy" => "Look up site names through the proxy"), description: "", keywords: "remote dns socks5h uzak çözümle" },
         { category: Cat.proxy, anchor: "proxy-manual", reveal: "", title: @tr("Proxy" => "Use the proxy for"), description: "", keywords: "proxy http https protocol protokol" },
-        { category: Cat.proxy, anchor: "proxy-torrents", reveal: "", title: @tr("Proxy" => "Torrents"), description: "", keywords: "torrent proxy socks5 vekil izleyici tracker" },
+        { category: Cat.proxy, anchor: "proxy-torrents", reveal: "", title: @tr("Proxy" => "Torrents"), description: "", keywords: "torrent proxy socks5 socks4 http vekil izleyici tracker" },
         { category: Cat.dns, anchor: "dns-system-then-chosen-server", reveal: "", title: @tr("Dns" => "System, then the chosen server"), description: @tr("Dns" => "The system's DNS first; the server below when it can't find a site, as when a provider blocks it"), keywords: "dns mode system sistem fallback engel block önce sonra" },
         { category: Cat.dns, anchor: "dns-chosen-server-first", reveal: "", title: @tr("Dns" => "The chosen server first"), description: @tr("Dns" => "Every lookup goes to the server below, so the provider can't see or change it"), keywords: "dns mode chosen server first seçilen sunucu önce encrypted şifreli" },
         { category: Cat.dns, anchor: "dns-system-only", reveal: "", title: @tr("Dns" => "System only"), description: @tr("Dns" => "Never ask another server"), keywords: "dns mode system only yalnızca sistem kapalı off" },
@@ -1799,6 +1869,22 @@ component Connection inherits VerticalLayout {
         }
     }
     Label { text: "BitTorrent"; }
+    Anchored {
+        anchor: "connection-torrent-adapter";
+        Dropdown {
+            label: @tr("Torrents connect only through");
+            options: SettingsState.torrent-adapters;
+            current: SettingsState.torrent-network.adapter;
+            picked(i) => { SettingsState.set-int("torrent-adapter", i); }
+        }
+    }
+    if SettingsState.torrent-network.adapter > 0: Text {
+        text: SettingsState.torrent-network.adapter-works ? @tr("Torrents wait while it is gone. The names of trackers may still be looked up outside it.")
+            : @tr("This system can't hold torrents to an adapter yet, so they don't start while one is chosen.");
+        color: SettingsState.torrent-network.adapter-works ? Theme.on-surface-variant : Theme.error;
+        font-size: Type.body-small;
+        wrap: word-wrap;
+    }
     ToggleRow {
         anchor: "connection-torrent-incoming";
         title: @tr("Accept incoming connections");
@@ -1837,11 +1923,24 @@ component Connection inherits VerticalLayout {
         }
     }
     ToggleRow {
+        anchor: "connection-torrent-natpmp";
+        title: @tr("Open the port on the router (NAT-PMP, PCP)");
+        description: @tr("Lets peers behind other routers reach you. Newer routers understand this one, and it is safer than UPnP.");
+        checked: SettingsState.torrent-network.natpmp;
+        toggled(v) => { SettingsState.set-bool("torrent-natpmp", v); }
+    }
+    ToggleRow {
         anchor: "connection-torrent-upnp";
         title: @tr("Open the port on the router (UPnP)");
-        description: "";
+        description: @tr("Any device on the network can answer the request, so turn it on only at home");
         checked: SettingsState.torrent-upnp;
         toggled(v) => { SettingsState.set-bool("torrent-upnp", v); }
+    }
+    if SettingsState.torrent-network.knows-public: ToggleRow {
+        title: @tr("Open the port on public networks too");
+        description: @tr("Windows calls networks such as those in cafés public. When off, their routers aren't asked to open anything.");
+        checked: SettingsState.torrent-network.on-public;
+        toggled(v) => { SettingsState.set-bool("torrent-on-public", v); }
     }
     SliderRow {
         anchor: "connection-torrent-peers";
@@ -1880,6 +1979,17 @@ component Torrents inherits VerticalLayout {
             picked(i) => { SettingsState.set-int("torrent-layout", i); }
         }
     }
+    Anchored {
+        anchor: "torrents-excluded";
+        TextField {
+            label: @tr("Files left out of new torrents (one name per line)");
+            text: SettingsState.torrent-more.excluded;
+            supporting: @tr("* and ? stand for any letters: *.url, sample.*, Extras/**");
+            multiline: true;
+            min-lines-height: 64px;
+            edited(t) => { SettingsState.set-text("torrent-excluded", t); }
+        }
+    }
     Label { text: @tr("Saving"); }
     Group {
         anchor: "torrents-folder";
@@ -1890,6 +2000,22 @@ component Torrents inherits VerticalLayout {
             alignment: start;
             Button { kind: ButtonKind.tonal; has-icon: true; icon: Icons.folder-open-o; text: @tr("Change"); clicked => { SettingsState.torrent-change-dir(); } }
             if SettingsState.torrent-custom-dir: Button { text: @tr("Use the default folder"); clicked => { SettingsState.torrent-default-dir(); } }
+        }
+    }
+    Group {
+        anchor: "torrents-incomplete";
+        title: @tr("Folder for unfinished torrents");
+        Text {
+            text: SettingsState.torrent-more.incomplete-dir != "" ? SettingsState.torrent-more.incomplete-dir : @tr("New torrents can wait in another folder and move to their own once they are finished");
+            color: Theme.on-surface-variant;
+            font-size: Type.body-medium;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            Button { kind: ButtonKind.tonal; has-icon: true; icon: Icons.folder-open-o; text: @tr("Choose a folder"); clicked => { SettingsState.torrent-incomplete-dir(true); } }
+            if SettingsState.torrent-more.incomplete-dir != "": Button { text: @tr("Don't use one"); clicked => { SettingsState.torrent-incomplete-dir(false); } }
         }
     }
     ToggleRow {
@@ -2044,6 +2170,21 @@ component Torrents inherits VerticalLayout {
     }
 }
 
+// What came of reading a list, and a button to read it again.
+component ListState inherits VerticalLayout {
+    in property <string> line;
+    in property <string> error;
+    in property <bool> busy;
+    callback update();
+    spacing: 4px;
+    if root.line != "": Text { text: root.line; color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
+    if root.error != "": Text { text: root.error; color: Theme.error; font-size: Type.body-small; wrap: word-wrap; }
+    HorizontalLayout {
+        alignment: start;
+        Button { text: root.busy ? @tr("Updating…") : @tr("Update now"); enabled: !root.busy; clicked => { root.update(); } }
+    }
+}
+
 component BitTorrent inherits VerticalLayout {
     spacing: 14px;
     Rectangle {
@@ -2071,6 +2212,7 @@ component BitTorrent inherits VerticalLayout {
         title: @tr("Find peers through DHT");
         description: @tr("Needed for magnet links without trackers");
         checked: SettingsState.torrent-dht;
+        enabled: !SettingsState.torrent-network.anonymous;
         toggled(v) => { SettingsState.set-bool("torrent-dht", v); }
     }
     ToggleRow {
@@ -2078,6 +2220,7 @@ component BitTorrent inherits VerticalLayout {
         title: @tr("Find peers on the local network");
         description: @tr("Local Service Discovery");
         checked: SettingsState.torrent-lsd;
+        enabled: !SettingsState.torrent-network.anonymous;
         toggled(v) => { SettingsState.set-bool("torrent-lsd", v); }
     }
     ToggleRow {
@@ -2093,6 +2236,97 @@ component BitTorrent inherits VerticalLayout {
         description: @tr("Torrents can't use the chosen network adapter or proxy. When on they still start, and your real IP address is visible to everyone in the swarm.");
         checked: SettingsState.torrent-direct;
         toggled(v) => { SettingsState.set-bool("torrent-direct", v); }
+    }
+    ToggleRow {
+        anchor: "bittorrent-anonymous";
+        title: @tr("Anonymous mode");
+        description: @tr("Hides which app you use, not your IP address. DHT, local peers and opening the port on the router are off, so magnet links need trackers.");
+        checked: SettingsState.torrent-network.anonymous;
+        toggled(v) => { SettingsState.set-bool("torrent-anonymous", v); }
+    }
+    Anchored {
+        anchor: "bittorrent-announce-ip";
+        TextField {
+            label: @tr("IP address told to trackers");
+            text: SettingsState.torrent-network.announce-ip;
+            enabled: !SettingsState.torrent-network.anonymous;
+            error: SettingsState.torrent-network.announce-ip-wrong;
+            supporting: SettingsState.torrent-network.announce-ip-wrong ? @tr("Not an IP address or host name, so it isn't sent")
+                : @tr("Only for HTTP trackers. Leave it empty unless you know why; with a wrong one peers can't reach you.");
+            edited(t) => { SettingsState.set-text("torrent-announce-ip", t); }
+        }
+    }
+    Label { text: @tr("Trackers"); }
+    Anchored {
+        anchor: "bittorrent-extra-trackers";
+        TextField {
+            label: @tr("Trackers added to every torrent (one per line)");
+            text: SettingsState.torrent-network.extra-trackers;
+            supporting: @tr("Private torrents never get them");
+            multiline: true;
+            min-lines-height: 64px;
+            edited(t) => { SettingsState.set-text("torrent-extra-trackers", t); }
+        }
+    }
+    ToggleRow {
+        anchor: "bittorrent-public-trackers";
+        title: @tr("Add trackers from a list on the web");
+        description: @tr("The list is downloaded once a day. Private torrents never get its trackers.");
+        checked: SettingsState.torrent-network.public-trackers;
+        toggled(v) => { SettingsState.set-bool("torrent-public-trackers", v); }
+    }
+    if SettingsState.torrent-network.public-trackers: TextField {
+        label: @tr("Address of the list");
+        text: SettingsState.torrent-network.public-url;
+        placeholder: "https://";
+        edited(t) => { SettingsState.set-text("torrent-public-url", t); }
+    }
+    if SettingsState.torrent-lists.trackers-set: ListState {
+        line: SettingsState.torrent-lists.trackers-line;
+        error: SettingsState.torrent-lists.trackers-error;
+        busy: SettingsState.torrent-lists.trackers-busy;
+        update => { SettingsState.torrent-list-update(true); }
+    }
+    Group {
+        anchor: "bittorrent-ip-filter";
+        title: @tr("Block peers from a list");
+        description: @tr("Addresses in the list can't connect and aren't connected to. Lists in the eMule (.dat), PeerGuardian (.p2p, .p2b) and CIDR formats can be read, also zipped.");
+        if SettingsState.torrent-network.filter-path != "": Text { text: SettingsState.torrent-network.filter-path; color: Theme.on-surface-variant; font-size: Type.body-medium; wrap: word-wrap; }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            Button { kind: ButtonKind.tonal; has-icon: true; icon: Icons.folder-open-o; text: @tr("Choose a file"); clicked => { SettingsState.torrent-filter-file(true); } }
+            if SettingsState.torrent-network.filter-path != "": Button { text: @tr("Remove"); clicked => { SettingsState.torrent-filter-file(false); } }
+        }
+    }
+    Anchored {
+        anchor: "bittorrent-ip-filter-url";
+        TextField {
+            label: @tr("Address of a block list");
+            text: SettingsState.torrent-network.filter-url;
+            placeholder: "https://";
+            edited(t) => { SettingsState.set-text("torrent-filter-url", t); }
+        }
+    }
+    if SettingsState.torrent-lists.filter-set: ListState {
+        line: SettingsState.torrent-lists.filter-line;
+        error: SettingsState.torrent-lists.filter-error;
+        busy: SettingsState.torrent-lists.filter-busy;
+        update => { SettingsState.torrent-list-update(false); }
+    }
+    if SettingsState.torrent-network.filter-url != "": SliderRow {
+        title: @tr("Days between downloads of the block list");
+        minimum: 1;
+        maximum: 30;
+        value: SettingsState.torrent-network.filter-days;
+        changed(v) => { SettingsState.set-int("torrent-filter-days", v); }
+    }
+    ToggleRow {
+        anchor: "bittorrent-filter-trackers";
+        title: @tr("Block trackers in the list too");
+        description: "";
+        checked: SettingsState.torrent-network.filter-trackers;
+        toggled(v) => { SettingsState.set-bool("torrent-filter-trackers", v); }
     }
     Label { text: @tr("Queue"); }
     Anchored {
@@ -2239,6 +2473,78 @@ component BitTorrent inherits VerticalLayout {
         description: "";
         checked: SettingsState.torrent-more.validate-https;
         toggled(v) => { SettingsState.set-bool("torrent-validate-https", v); }
+    }
+    Label { text: @tr("Disk and limits"); }
+    SliderRow {
+        anchor: "bittorrent-open-files";
+        title: @tr("Files open at once");
+        description: @tr("0 lets Sağanak choose");
+        minimum: 0;
+        maximum: 1024;
+        value: SettingsState.torrent-network.open-files;
+        changed(v) => { SettingsState.set-int("torrent-open-files", v); }
+    }
+    SliderRow {
+        anchor: "bittorrent-hashing-threads";
+        title: @tr("Pieces checked at once");
+        description: @tr("More is faster on an SSD and slower on a hard disk; 0 lets Sağanak choose");
+        minimum: 0;
+        maximum: 16;
+        value: SettingsState.torrent-network.hashing-threads;
+        changed(v) => { SettingsState.set-int("torrent-hashing-threads", v); }
+    }
+    if SettingsState.torrent-network.frees-cache: ToggleRow {
+        title: @tr("Free memory after a file finishes");
+        description: @tr("Large finished files leave the system's disk cache");
+        checked: SettingsState.torrent-network.release-cache;
+        toggled(v) => { SettingsState.set-bool("torrent-release-cache", v); }
+    }
+    SliderRow {
+        anchor: "bittorrent-file-limit";
+        title: @tr("Largest .torrent file");
+        description: "";
+        minimum: 1;
+        maximum: 512;
+        value: SettingsState.torrent-network.file-limit;
+        suffix: " MB";
+        changed(v) => { SettingsState.set-int("torrent-file-limit", v); }
+    }
+    SliderRow {
+        anchor: "bittorrent-items";
+        title: @tr("Most items in a .torrent file (millions)");
+        description: "";
+        minimum: 1;
+        maximum: 100;
+        value: SettingsState.torrent-network.items;
+        changed(v) => { SettingsState.set-int("torrent-items", v); }
+    }
+    SliderRow {
+        anchor: "bittorrent-depth";
+        title: @tr("Deepest nesting in a .torrent file");
+        description: "";
+        minimum: 10;
+        maximum: 200;
+        value: SettingsState.torrent-network.depth;
+        changed(v) => { SettingsState.set-int("torrent-depth", v); }
+    }
+    SliderRow {
+        anchor: "bittorrent-announces";
+        title: @tr("Tracker requests at once");
+        description: "";
+        minimum: 8;
+        maximum: 256;
+        value: SettingsState.torrent-network.announces;
+        changed(v) => { SettingsState.set-int("torrent-announces", v); }
+    }
+    SliderRow {
+        anchor: "bittorrent-stop-secs";
+        title: @tr("Wait for trackers when a torrent stops");
+        description: "";
+        minimum: 1;
+        maximum: 30;
+        value: SettingsState.torrent-network.stop-secs;
+        suffix: @tr(" s");
+        changed(v) => { SettingsState.set-int("torrent-stop-secs", v); }
     }
     Group {
         anchor: "bittorrent-banned";
@@ -2399,10 +2705,22 @@ component Proxy inherits VerticalLayout {
         anchor: "proxy-torrents";
         Dropdown {
             label: @tr("Torrents");
-            options: [@tr("Use the proxy when it is SOCKS5"), @tr("Always; wait without a SOCKS5 proxy"), @tr("Only for trackers"), @tr("Never use the proxy")];
+            options: [@tr("Use the proxy when it can carry them"), @tr("Always; wait without a proxy"), @tr("Only for trackers"), @tr("Never use the proxy")];
             current: SettingsState.torrent-more.proxy;
             picked(i) => { SettingsState.set-int("torrent-proxy", i); }
         }
+    }
+    if SettingsState.torrent-more.proxy < 2: Text {
+        text: @tr("Many HTTP proxies refuse everything but web pages; peers can't be reached through those");
+        color: Theme.on-surface-variant;
+        font-size: Type.body-small;
+        wrap: word-wrap;
+    }
+    if SettingsState.torrent-more.proxy >= 2: Text {
+        text: @tr("Peers will see your real IP address");
+        color: Theme.error;
+        font-size: Type.body-small;
+        wrap: word-wrap;
     }
 }
 
@@ -2916,6 +3234,11 @@ export component SettingsPane inherits Rectangle {
             SettingsJump.anchor = SettingsJump.pending;
             SettingsJump.pending = "";
         }
+    }
+    Timer {
+        interval: 2s;
+        running: SettingsState.category == Cat.connection || SettingsState.category == Cat.bittorrent;
+        triggered => { SettingsState.torrent-refresh(); }
     }
     // A setting that isn't on the page (its section is hidden) must not light up later when it appears.
     Timer {

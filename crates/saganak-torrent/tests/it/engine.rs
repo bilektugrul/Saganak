@@ -29,6 +29,7 @@ fn spec(swarm: &Swarm, root: &std::path::Path, paused: bool) -> AddSpec {
             preallocate: false,
         },
         wanted,
+        open: None,
         paused,
         peers: swarm.seeders.iter().map(|s| s.addr).collect(),
         down_bps: None,

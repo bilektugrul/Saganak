@@ -8,9 +8,9 @@ use std::time::Duration;
 
 use saganak_domain::download::{DownloadId, StorageKind, StorageTarget};
 use saganak_domain::format;
-use saganak_domain::torrent::filter::Query;
+use saganak_domain::torrent::filter::{Query, with_type};
 use saganak_domain::torrent::names::{NameRules, check_component};
-use saganak_domain::torrent::{ContentLayout, FilePriority, StopCondition, TorrentOrigin, TorrentSpec, layout};
+use saganak_domain::torrent::{ContentLayout, StopCondition, TorrentOrigin, TorrentSpec, layout};
 use saganak_ipc::{AddMessage, Item};
 use saganak_service::sendable_torrent;
 use saganak_service::torrent::{AddTorrent, Existing, TorrentAddError, TorrentPreview, TorrentSource};
@@ -194,6 +194,9 @@ impl AddView {
         t.set_search(SharedString::new());
         t.set_renaming(-1);
         t.set_root_name(SharedString::new());
+        let apart = settings.torrent_incomplete_dir.clone().unwrap_or_default();
+        t.set_apart(!apart.is_empty());
+        t.set_apart_dir(apart.into());
         t.set_rows(ModelRc::default());
         t.set_layout(
             LAYOUTS
@@ -305,7 +308,9 @@ impl AddView {
                 settings.proxy_mode,
                 saganak_domain::settings::ProxyMode::Manual | saganak_domain::settings::ProxyMode::Pac
             ),
-            adapter_down: None,
+            adapter_down: settings
+                .torrent_bind_adapter
+                .filter(|name| cfg!(target_os = "linux") && saganak_net::iface::index_when_up(name).is_none()),
             incoming_seen: self.service.torrent_status().is_some_and(|s| s.incoming_seen),
         };
         st.set_lookup_hint(
@@ -327,11 +332,7 @@ impl AddView {
         let Some(w) = self.window.upgrade() else { return };
         let texts = saganak_i18n::texts();
         let meta = Arc::clone(&preview.meta);
-        let files = Rc::new(Files::new(
-            &meta.files,
-            vec![FilePriority::Normal; meta.files.len()],
-            decimal,
-        ));
+        let files = Rc::new(Files::new(&meta.files, preview.priorities.clone(), decimal));
         let st = w.global::<TorrentAddState>();
         st.set_name(meta.name.as_str().into());
         let count = meta.files.iter().filter(|f| !f.padding).count();
@@ -484,7 +485,11 @@ impl AddView {
 
     pub fn torrent_toggle(&self, node: i32, on: bool) {
         let Ok(node) = u32::try_from(node) else { return };
-        self.with_files(|f| f.tree.borrow().toggle(node, on, &mut f.prio.borrow_mut()));
+        self.with_files(|f| {
+            f.tree
+                .borrow()
+                .toggle(node, on, &f.filter.borrow(), &mut f.prio.borrow_mut());
+        });
     }
 
     pub fn torrent_priority(&self, node: i32, priority: i32) {
@@ -494,7 +499,11 @@ impl AddView {
         ) else {
             return;
         };
-        self.with_files(|f| f.tree.borrow().set_priority(node, *p, &mut f.prio.borrow_mut()));
+        self.with_files(|f| {
+            f.tree
+                .borrow()
+                .set_priority(node, *p, &f.filter.borrow(), &mut f.prio.borrow_mut());
+        });
     }
 
     pub fn torrent_expand(&self, node: i32, open: bool) {
@@ -506,6 +515,13 @@ impl AddView {
         let Some(w) = self.window.upgrade() else { return };
         let query = Query::parse(&w.global::<TorrentAddState>().get_search());
         self.with_files(|f| *f.filter.borrow_mut() = query);
+    }
+
+    pub fn torrent_search_type(&self, kind: &str) {
+        let Some(w) = self.window.upgrade() else { return };
+        let st = w.global::<TorrentAddState>();
+        st.set_search(with_type(&st.get_search(), kind).into());
+        self.torrent_search();
     }
 
     pub fn torrent_select_shown(&self, on: bool) {
@@ -684,6 +700,7 @@ impl AddView {
                 category_subfolder: false,
                 own_folder: false,
             },
+            incomplete_dir: settings.torrent_incomplete_dir.clone().filter(|_| st.get_apart()),
             queue: usize::try_from(a.get_queue())
                 .ok()
                 .and_then(|i| i.checked_sub(1))

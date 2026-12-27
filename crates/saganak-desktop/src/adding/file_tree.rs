@@ -183,6 +183,21 @@ impl Tree {
             .filter_map(|n| n.file.map(|f| f as usize))
     }
 
+    /// The files under a node that the search shows.
+    fn files_shown(&self, node: u32, filter: &Query) -> Vec<usize> {
+        if filter.is_empty() {
+            return self.files_under(node).collect();
+        }
+        let shown = self.shown_nodes(filter);
+        let range = self.subtree(node);
+        let from = shown.partition_point(|n| (*n as usize) < range.start);
+        shown[from..]
+            .iter()
+            .take_while(|n| (**n as usize) < range.end)
+            .filter_map(|n| self.nodes[*n as usize].file.map(|f| f as usize))
+            .collect()
+    }
+
     fn recount(&self, prio: &[FilePriority]) {
         let mut c = self.counts.borrow_mut();
         c.on.clear();
@@ -209,19 +224,28 @@ impl Tree {
         }
     }
 
-    pub fn check_of(&self, node: u32, prio: &[FilePriority]) -> Check {
-        self.ensure_counts(prio);
-        let c = self.counts.borrow();
-        let i = node as usize;
-        match (c.on.get(i).copied().unwrap_or(0), c.all.get(i).copied().unwrap_or(0)) {
+    pub fn check_of(&self, node: u32, filter: &Query, prio: &[FilePriority]) -> Check {
+        let (on, all) = if filter.is_empty() {
+            self.ensure_counts(prio);
+            let c = self.counts.borrow();
+            let count = |list: &[u32]| list.get(node as usize).map_or(0, |n| *n as usize);
+            (count(&c.on), count(&c.all))
+        } else {
+            let files = self.files_shown(node, filter);
+            let on = files
+                .iter()
+                .filter(|f| prio.get(**f).is_some_and(|p| *p != FilePriority::Skip));
+            (on.count(), files.len())
+        };
+        match (on, all) {
             (0, _) => Check::Off,
             (on, all) if on == all => Check::On,
             _ => Check::Mixed,
         }
     }
 
-    pub fn toggle(&self, node: u32, on: bool, prio: &mut [FilePriority]) {
-        for f in self.files_under(node) {
+    pub fn toggle(&self, node: u32, on: bool, filter: &Query, prio: &mut [FilePriority]) {
+        for f in self.files_shown(node, filter) {
             if let Some(p) = prio.get_mut(f) {
                 if !on {
                     *p = FilePriority::Skip;
@@ -233,8 +257,8 @@ impl Tree {
         self.recount(prio);
     }
 
-    pub fn set_priority(&self, node: u32, priority: FilePriority, prio: &mut [FilePriority]) {
-        for f in self.files_under(node) {
+    pub fn set_priority(&self, node: u32, priority: FilePriority, filter: &Query, prio: &mut [FilePriority]) {
+        for f in self.files_shown(node, filter) {
             if let Some(p) = prio.get_mut(f) {
                 *p = priority;
             }
@@ -255,7 +279,7 @@ impl Tree {
     pub fn select_shown(&self, filter: &Query, on: bool, prio: &mut [FilePriority]) {
         for (f, path) in self.paths.iter().enumerate() {
             let Some(path) = path else { continue };
-            if filter.matches(path)
+            if filter.matches(path, self.sizes[f])
                 && let Some(p) = prio.get_mut(f)
             {
                 if !on {
@@ -332,7 +356,9 @@ impl Tree {
         for i in (0..self.nodes.len()).rev() {
             let n = &self.nodes[i];
             if let Some(f) = n.file {
-                keep[i] = self.paths[f as usize].as_ref().is_some_and(|p| filter.matches(p));
+                keep[i] = self.paths[f as usize]
+                    .as_ref()
+                    .is_some_and(|p| filter.matches(p, n.size));
             }
             if keep[i]
                 && let Some(p) = n.parent
@@ -355,8 +381,22 @@ impl Tree {
         self.nodes.get(node as usize)?.file
     }
 
-    pub fn sum_under(&self, node: u32, per_file: &[u64]) -> u64 {
-        self.files_under(node).filter_map(|f| per_file.get(f)).sum()
+    /// The node's name with its folders before it.
+    pub fn path_of(&self, node: u32) -> Option<String> {
+        let mut names = Vec::new();
+        let mut at = Some(node);
+        while let Some(i) = at {
+            let n = self.nodes.get(i as usize)?;
+            names.push(&*n.name);
+            at = n.parent;
+        }
+        names.reverse();
+        Some(names.join("/"))
+    }
+
+    pub fn sum_under(&self, node: u32, filter: &Query, per_file: &[u64]) -> u64 {
+        let files = self.files_shown(node, filter);
+        files.into_iter().filter_map(|f| per_file.get(f)).sum()
     }
 
     pub fn size_of_file(&self, file: usize) -> Option<u64> {
@@ -385,18 +425,19 @@ impl Tree {
         let total = shown.len();
         let rows = shown[range.start.min(total)..range.end.min(total)]
             .iter()
-            .map(|&i| self.row(i, prio))
+            .map(|&i| self.row(i, filter, prio))
             .collect();
         (total, rows)
     }
 
-    fn row(&self, i: u32, prio: &[FilePriority]) -> Row {
+    fn row(&self, i: u32, filter: &Query, prio: &[FilePriority]) -> Row {
         let n = &self.nodes[i as usize];
         let priority = if let Some(f) = n.file {
             prio.get(f as usize).copied()
         } else {
             let mut ticked = self
-                .files_under(i)
+                .files_shown(i, filter)
+                .into_iter()
                 .filter_map(|f| prio.get(f))
                 .filter(|p| **p != FilePriority::Skip);
             let first = ticked.next().copied();
@@ -406,10 +447,14 @@ impl Tree {
             node: i,
             depth: n.depth,
             name: n.name.to_string(),
-            size: n.size,
+            size: if filter.is_empty() {
+                n.size
+            } else {
+                self.sum_under(i, filter, &self.sizes)
+            },
             folder: n.file.is_none(),
             expanded: n.expanded,
-            check: self.check_of(i, prio),
+            check: self.check_of(i, filter, prio),
             priority,
         }
     }
@@ -530,17 +575,17 @@ mod tests {
     #[test]
     fn ticks_spread_down_and_add_up() {
         let (tree, mut prio) = sample();
-        tree.toggle(1, false, &mut prio);
-        assert_eq!(tree.check_of(1, &prio), Check::Off);
-        assert_eq!(tree.check_of(0, &prio), Check::Mixed);
-        tree.set_priority(4, FilePriority::High, &mut prio);
-        tree.toggle(0, true, &mut prio);
-        assert_eq!(tree.check_of(0, &prio), Check::On);
+        tree.toggle(1, false, &Query::default(), &mut prio);
+        assert_eq!(tree.check_of(1, &Query::default(), &prio), Check::Off);
+        assert_eq!(tree.check_of(0, &Query::default(), &prio), Check::Mixed);
+        tree.set_priority(4, FilePriority::High, &Query::default(), &mut prio);
+        tree.toggle(0, true, &Query::default(), &mut prio);
+        assert_eq!(tree.check_of(0, &Query::default(), &prio), Check::On);
         assert_eq!(prio[0], FilePriority::High);
         let s = tree.summary(&prio);
         assert_eq!((s.files, s.selected_files, s.bytes, s.selected_bytes), (4, 4, 61, 61));
         tree.invert(&mut prio);
-        assert_eq!(tree.check_of(0, &prio), Check::Off);
+        assert_eq!(tree.check_of(0, &Query::default(), &prio), Check::Off);
         assert_eq!(prio[2], FilePriority::Normal);
     }
 
@@ -553,6 +598,12 @@ mod tests {
         tree.select_shown(&Query::default(), false, &mut prio);
         tree.select_shown(&q, true, &mut prio);
         assert_eq!(tree.summary(&prio).selected_files, 2);
+        assert_eq!(tree.check_of(0, &q, &prio), Check::On, "only what is shown counts");
+        assert_eq!(rows[0].size, rows[2].size + rows[3].size);
+        tree.set_priority(0, FilePriority::High, &q, &mut prio);
+        assert_eq!(prio.iter().filter(|p| **p == FilePriority::High).count(), 2);
+        tree.toggle(0, false, &q, &mut prio);
+        assert_eq!(tree.summary(&prio).selected_files, 0);
     }
 
     #[test]
@@ -597,7 +648,7 @@ mod tests {
         let _ = tree.visible(&Query::default(), &prio, 6000..6050);
         let page = t.elapsed();
         let t = std::time::Instant::now();
-        tree.toggle(0, false, &mut prio);
+        tree.toggle(0, false, &Query::default(), &mut prio);
         let toggle = t.elapsed();
         eprintln!("build {build:?} first {first:?} page {page:?} toggle {toggle:?}");
         assert!(build.as_millis() < 50, "build {build:?}");

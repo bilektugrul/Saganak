@@ -4,7 +4,7 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use crate::common::{App, item, open, quiet_settings};
-use saganak_domain::download::{DownloadId, Status};
+use saganak_domain::download::{DownloadId, Status, StorageKind, StorageTarget};
 use saganak_domain::settings::Settings;
 use saganak_domain::torrent::{FilePriority, SeedStop, ShareAfter, StopCondition, WaitReason};
 use saganak_service::ServiceEvent;
@@ -302,6 +302,176 @@ async fn deleting_takes_the_used_files_and_spares_the_skipped_ones() {
     assert!(!old.exists());
     assert!(!app.out.join("content").join("b.bin").exists());
     assert_eq!(std::fs::read(&skipped).unwrap(), b"mine");
+    app.service.shutdown().await;
+    swarm.stop();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn files_with_a_higher_priority_come_first() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let app = open(dir.path(), Some(&never_sharing()), true);
+    let files = [("a.bin", 2_000_000), ("b.bin", 1_000_000), ("c.bin", 2_000_000)];
+    let swarm = Swarm::with(&files, 1, slow(700_000)).await;
+    let mut add = item(TorrentSource::File(swarm.content.torrent.clone()), &app.out);
+    add.priorities = vec![NORMAL, NORMAL, FilePriority::Maximum];
+    let id = app.service.add_torrent(add).await.unwrap().id;
+    let place = |name: &str| app.out.join("content").join(name);
+    until("the first file is there", || place("c.bin").exists()).await;
+    assert!(!place("a.bin").exists() && !place("b.bin").exists());
+    let d = app.service.download(id).unwrap();
+    assert_eq!((d.status, d.total_bytes), (Status::Downloading, Some(5_000_000)));
+
+    app.service
+        .set_file_priorities(id, &[(1, FilePriority::High)])
+        .await
+        .unwrap();
+    until("the second file is there", || place("b.bin").exists()).await;
+    assert!(!place("a.bin").exists());
+    swarm.limit(None);
+    finished(&app, id).await;
+    assert_eq!(std::fs::read(place("a.bin")).unwrap(), swarm.content.bytes_of(0));
+    app.service.shutdown().await;
+    swarm.stop();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn files_and_folders_are_renamed_while_downloading_and_afterwards() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let app = open(dir.path(), Some(&never_sharing()), true);
+    let files = [("one/a.bin", 1_500_000), ("one/b.bin", 1_500_000)];
+    let swarm = Swarm::with(&files, 1, slow(600_000)).await;
+    let id = app.run(&swarm).await;
+    until("both files are begun", || {
+        let there = |n: &str| app.out.join("content/one").join(n).exists();
+        there("a.bin.part") && (there("b.bin.part") || there("b.bin"))
+    })
+    .await;
+    app.wait_for(id, "downloading", |d| d.status == Status::Downloading)
+        .await;
+    app.service
+        .rename_in_torrent(id, Some("content/one"), "two")
+        .await
+        .unwrap();
+    assert!(app.out.join("content/two").is_dir() && !app.out.join("content/one").exists());
+    let bad = app
+        .service
+        .rename_in_torrent(id, Some("content/two/a.bin"), "b.bin")
+        .await;
+    assert!(matches!(bad, Err(TorrentCallError::Taken(_))), "{bad:?}");
+    let bad = app.service.rename_in_torrent(id, None, "a/b").await;
+    assert_eq!(bad, Err(TorrentCallError::BadName));
+    let before = app.disk.checked();
+    swarm.limit(None);
+    finished(&app, id).await;
+    assert_eq!(app.disk.checked(), before, "nothing was read again");
+
+    app.service.rename_in_torrent(id, None, "Mine").await.unwrap();
+    app.service
+        .rename_in_torrent(id, Some("Mine/two/a.bin"), "first.bin")
+        .await
+        .unwrap();
+    let d = app.service.download(id).unwrap();
+    assert_eq!((d.status, d.file_name.as_str()), (Status::Completed, "Mine"));
+    assert_eq!(d.file_ref.map(std::path::PathBuf::from), Some(app.out.join("Mine")));
+    let there = std::fs::read(app.out.join("Mine/two/first.bin")).unwrap();
+    assert_eq!(there, swarm.content.bytes_of(0));
+    assert!(!app.out.join("content").exists());
+    std::fs::write(app.out.join("Mine/two/other"), b"x").unwrap();
+    let taken = app
+        .service
+        .rename_in_torrent(id, Some("Mine/two/first.bin"), "other")
+        .await;
+    assert!(matches!(taken, Err(TorrentCallError::Taken(_))), "{taken:?}");
+    app.service.shutdown().await;
+    swarm.stop();
+}
+
+fn folder(dir: &std::path::Path) -> StorageTarget {
+    StorageTarget {
+        kind: StorageKind::Path,
+        dir_ref: Some(dir.to_string_lossy().into_owned()),
+        ..StorageTarget::default()
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn files_move_to_another_folder_and_the_torrent_goes_on() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let app = open(dir.path(), Some(&never_sharing()), true);
+    let swarm = Swarm::with(&[("a.bin", 1_000_000), ("b.bin", 1_000_000)], 1, slow(500_000)).await;
+    let id = app.run(&swarm).await;
+    until("something is there", || app.out.join("content/a.bin.part").exists()).await;
+    app.wait_for(id, "downloading", |d| d.status == Status::Downloading)
+        .await;
+    let other = dir.path().join("other");
+    std::fs::create_dir_all(other.join("content")).unwrap();
+    std::fs::write(other.join("content/a.bin.part"), b"mine").unwrap();
+    let taken = app.service.move_torrent(id, &folder(&other)).await;
+    assert!(matches!(taken, Err(TorrentCallError::Taken(_))), "{taken:?}");
+    std::fs::remove_file(other.join("content/a.bin.part")).unwrap();
+
+    app.service.move_torrent(id, &folder(&other)).await.unwrap();
+    until("the files are there", || {
+        let place = app.service.download(id).unwrap().storage.dir_ref;
+        place.as_deref() == other.to_str()
+    })
+    .await;
+    assert!(!app.out.join("content").exists());
+    let before = app.disk.checked();
+    swarm.limit(None);
+    finished(&app, id).await;
+    assert_eq!(app.disk.checked(), before, "nothing was read again");
+    let third = dir.path().join("third");
+    app.service.move_torrent(id, &folder(&third)).await.unwrap();
+    app.wait_for(id, "moved", |d| {
+        d.status == Status::Completed && d.storage.dir_ref.as_deref() == third.to_str()
+    })
+    .await;
+    let d = app.service.download(id).unwrap();
+    assert_eq!(d.file_ref.map(std::path::PathBuf::from), Some(third.join("content")));
+    assert_eq!(
+        std::fs::read(third.join("content/a.bin")).unwrap(),
+        swarm.content.bytes_of(0)
+    );
+    app.service
+        .delete(&[id], saganak_domain::settings::DeleteMode::RecordAndFiles)
+        .await;
+    assert!(!third.join("content").exists(), "the moved files are still its own");
+    app.service.shutdown().await;
+    swarm.stop();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_unfinished_torrent_waits_in_its_own_folder() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let settings = Settings {
+        torrent_share_after: ShareAfter::Always,
+        ..quiet_settings()
+    };
+    let app = open(dir.path(), Some(&settings), true);
+    let swarm = Swarm::with(&[("a.bin", 1_000_000)], 1, slow(500_000)).await;
+    let apart = dir.path().join("apart");
+    let mut add = item(TorrentSource::File(swarm.content.torrent.clone()), &app.out);
+    add.incomplete_dir = Some(apart.to_string_lossy().into_owned());
+    let id = app.service.add_torrent(add).await.unwrap().id;
+    until("it is begun apart", || apart.join("content/a.bin.part").exists()).await;
+    assert!(!app.out.join("content").exists());
+    let later = dir.path().join("later");
+    app.service.move_torrent(id, &folder(&later)).await.unwrap();
+    assert!(
+        apart.join("content/a.bin.part").exists(),
+        "it waits there until it is finished"
+    );
+    swarm.limit(None);
+    app.wait_for(id, "shared from its own folder", |d| {
+        d.status == Status::Seeding && d.storage.dir_ref.as_deref() == later.to_str()
+    })
+    .await;
+    assert_eq!(
+        std::fs::read(later.join("content/a.bin")).unwrap(),
+        swarm.content.bytes_of(0)
+    );
+    assert!(!apart.join("content").exists());
     app.service.shutdown().await;
     swarm.stop();
 }

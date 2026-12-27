@@ -2,6 +2,7 @@ package dev.saganak.core
 
 import android.content.Context
 import android.media.MediaScannerConnection
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.net.wifi.WifiManager
 import android.provider.DocumentsContract
@@ -62,6 +63,14 @@ class AndroidHost(
     }
 
     override fun localAddress(): String? = dev.saganak.core.localAddress()
+
+    override fun defaultGateway(): String? = runCatching {
+        val connectivity = context.getSystemService(ConnectivityManager::class.java)
+        connectivity.getLinkProperties(connectivity.activeNetwork)?.routes.orEmpty()
+            .filter { it.isDefaultRoute }
+            .firstNotNullOfOrNull { route -> (route.gateway as? Inet4Address)?.takeUnless { it.isAnyLocalAddress } }
+            ?.hostAddress
+    }.getOrNull()
 
     override fun multicast(on: Boolean) {
         runCatching { if (on) multicastLock?.acquire() else multicastLock?.release() }
@@ -161,6 +170,11 @@ class AndroidHost(
     override fun safDeleteDirIfEmpty(tree: String, path: String) {
         val dir = runCatching { walk(tree, path, make = false) }.getOrNull() ?: return
         if (dir.listFiles().isEmpty()) dir.delete()
+    }
+
+    override fun safRenameDir(tree: String, path: String, name: String) {
+        if (walk(tree, path.substringBeforeLast('/', ""), make = false).findFile(name) != null) fail("$name already exists")
+        safRename(walk(tree, path, make = false).uri.toString(), name)
     }
 
     override fun safProbeSeekable(tree: String): Boolean = runCatching {

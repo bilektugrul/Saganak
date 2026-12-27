@@ -19,6 +19,8 @@ use crate::status::HashKey;
 pub struct StorageRegistry {
     map: RwLock<HashMap<HashKey, Arc<TorrentPlacement>>>,
     pub handles: HandleBudget,
+    /// Finished files leave the system's memory cache.
+    pub release_cache: AtomicBool,
     pub notes: Notes,
 }
 
@@ -27,6 +29,7 @@ impl StorageRegistry {
         Arc::new(Self {
             map: RwLock::new(HashMap::new()),
             handles,
+            release_cache: AtomicBool::new(false),
             notes: Notes::default(),
         })
     }

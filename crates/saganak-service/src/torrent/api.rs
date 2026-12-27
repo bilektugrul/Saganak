@@ -13,7 +13,6 @@ use saganak_domain::torrent::{
 };
 use saganak_torrent::command::Command;
 use saganak_torrent::details::{PeerRow, PieceMap};
-use saganak_torrent::meta::ReadLimits;
 use saganak_torrent::readd::Change;
 use saganak_torrent::relay::{DropReason, Heard, TrackerPlan, plan};
 use saganak_torrent::snapshot::Detail;
@@ -36,6 +35,18 @@ pub enum TorrentCallError {
     NoMetadata,
     #[error("{} lines aren't tracker addresses", .0.len())]
     BadTrackers(Vec<BadLine>),
+    #[error("the torrent's files are being checked or changed")]
+    Busy,
+    #[error("this name can't be used")]
+    BadName,
+    #[error("the torrent has no folder of its own")]
+    NoFolder,
+    #[error("{0} already exists")]
+    Taken(String),
+    #[error("{0}")]
+    Disk(String),
+    #[error("not enough free space")]
+    NoSpace { needed: u64, free: u64 },
     #[error("{0}")]
     Engine(String),
 }
@@ -149,6 +160,18 @@ fn edits(own: &[Vec<String>], tiers: &[Vec<String>]) -> (Vec<Vec<String>>, Vec<S
     (extra, removed)
 }
 
+/// Added trackers the user took out, and those they took out before; the lists in the settings don't bring them back.
+fn left_out(before: &TorrentSpec, now: &[Vec<String>]) -> Vec<String> {
+    let known: Vec<String> = before
+        .extra_trackers
+        .iter()
+        .flatten()
+        .chain(&before.removed_trackers)
+        .cloned()
+        .collect();
+    edits(&[known], now).1
+}
+
 pub(super) struct Parts {
     pub d: Download,
     pub spec: TorrentSpec,
@@ -170,7 +193,7 @@ impl Inner {
         let hash = spec.hash.ok_or(TorrentCallError::NotTorrent)?;
         let key = hash.v1.ok_or(TorrentCallError::NotTorrent)?;
         let bytes = self.known_torrent(&hash.key()).ok_or(TorrentCallError::NoMetadata)?;
-        let meta = saganak_torrent::meta::read(&bytes, &ReadLimits::default()).map_err(engine_error)?;
+        let meta = saganak_torrent::meta::read(&bytes, &self.read_limits()).map_err(engine_error)?;
         Ok(Parts {
             d,
             spec,
@@ -224,6 +247,9 @@ impl Inner {
         id: DownloadId,
         changes: &[(u32, FilePriority)],
     ) -> Result<(), TorrentCallError> {
+        if self.is_held(id) {
+            return Err(TorrentCallError::Busy);
+        }
         let parts = self.torrent_parts(id)?;
         let mut files = self.stored_files(id);
         files.priorities.resize(parts.meta.files.len(), FilePriority::Normal);
@@ -303,16 +329,15 @@ impl Inner {
     }
 
     fn tracker_rows(&self, parts: &Parts) -> Vec<TrackerRow> {
-        let settings = self.settings();
-        let lan = settings.torrent_lan_peers;
-        let proxied = self.torrents_proxied();
+        let reach = self.relay_reach();
+        let proxied = self.udp_trackers_left_out();
         let heard = self.torrent.relay.get().map_or_default(|relay| relay.heard(parts.key));
         // Names are looked up when the torrent starts; here they count as reachable.
         let anywhere = |_: &str| vec![IpAddr::from([1, 1, 1, 1])];
         let mut rows = Vec::new();
         for (tier, urls) in (0u32..).zip(tiers_of(&parts.meta, &parts.spec)) {
             for url in urls {
-                let dropped = match plan(&url, lan, proxied, &anywhere) {
+                let dropped = match plan(&url, &reach, proxied, &anywhere) {
                     TrackerPlan::Drop(reason) => Some(reason),
                     TrackerPlan::Relay(_) | TrackerPlan::UdpLiteral(_) => None,
                 };
@@ -323,7 +348,9 @@ impl Inner {
     }
 
     async fn check_again(self: &Arc<Self>, id: DownloadId) {
-        let Some(key) = self.torrent_key(id) else { return };
+        let Some(key) = self.torrent_key(id).filter(|_| !self.is_held(id)) else {
+            return;
+        };
         if self.running(id).is_some() {
             if let Some(engine) = self.torrent.engine() {
                 let _ = engine.call(|reply| Command::Recheck(key, reply)).await;
@@ -446,7 +473,10 @@ impl DownloadService {
         }
         let inner = &self.inner;
         let mut parts = inner.torrent_parts(id)?;
-        let (extra, removed) = edits(&parts.meta.trackers, &tiers);
+        let (extra, mut removed) = edits(&parts.meta.trackers, &tiers);
+        removed.extend(left_out(&parts.spec, &tiers));
+        removed.sort_unstable();
+        removed.dedup();
         parts.spec.extra_trackers.clone_from(&extra);
         parts.spec.removed_trackers.clone_from(&removed);
         inner.repo.update(id, |d| {

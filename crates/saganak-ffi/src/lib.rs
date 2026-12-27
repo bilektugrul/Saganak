@@ -17,6 +17,8 @@ mod saf_backend;
 mod torrent;
 #[cfg(feature = "torrent")]
 mod torrent_detail;
+#[cfg(feature = "torrent")]
+mod torrent_network;
 mod torrent_records;
 mod video;
 

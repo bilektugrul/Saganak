@@ -93,13 +93,16 @@ fun TorrentDetailScreen(
     var confirmRestart by rememberSaveable { mutableStateOf(false) }
     var limits by rememberSaveable { mutableStateOf(false) }
     var shareLimits by rememberSaveable { mutableStateOf(false) }
+    var renaming by rememberSaveable { mutableStateOf(false) }
+    var moving by rememberSaveable { mutableStateOf(false) }
     LoadDetails(torrents, item, TorrentTab.entries[pager.settledPage], details)
 
     Scaffold(
         topBar = {
             TorrentTopBar(
                 vm, item, missing,
-                onLimits = { limits = true }, onShareLimits = { shareLimits = true }, onDelete = { confirmDelete = true }, onBack = onBack,
+                onLimits = { limits = true }, onShareLimits = { shareLimits = true }, onRename = { renaming = true }, onMove = { moving = true },
+                onDelete = { confirmDelete = true }, onBack = onBack,
             )
         },
     ) { padding ->
@@ -120,7 +123,7 @@ fun TorrentDetailScreen(
                             vm, item, missing, details, side,
                             onFind = onFindFile, onRestart = { confirmRestart = true }, onRemove = { confirmDelete = true },
                         )
-                        TorrentTab.FILES -> FilesPage(torrents, id, details, side, open = pager.settledPage == page)
+                        TorrentTab.FILES -> FilesPage(vm, id, details, side, open = pager.settledPage == page)
                         TorrentTab.TRACKERS -> TrackersPage(torrents, id, item.status.canPause, details, side)
                         TorrentTab.PEERS -> PeersPage(torrents, id, details, side)
                         TorrentTab.PIECES -> PiecesPage(details, side)
@@ -134,6 +137,8 @@ fun TorrentDetailScreen(
 
     if (!onTop) return
     if (limits) TorrentLimitsDialog(vm, item) { limits = false; details.changes++ }
+    if (renaming) RenameTorrent(vm, id, item.fileName) { renaming = false; details.changes++ }
+    if (moving) MoveTorrent(vm, id) { moving = false }
     if (shareLimits) ShareLimitsDialog(vm, listOf(id)) { shareLimits = false; details.changes++ }
     if (confirmRestart) {
         RestartDialog(1, item.downloadedBytes, onConfirm = { vm.restart(listOf(id)); confirmRestart = false }, onDismiss = { confirmRestart = false })
@@ -159,7 +164,7 @@ private fun shortName(name: String): String {
 @Composable
 private fun TorrentTopBar(
     vm: MainViewModel, item: DownloadItem, missing: Boolean,
-    onLimits: () -> Unit, onShareLimits: () -> Unit, onDelete: () -> Unit, onBack: () -> Unit,
+    onLimits: () -> Unit, onShareLimits: () -> Unit, onRename: () -> Unit, onMove: () -> Unit, onDelete: () -> Unit, onBack: () -> Unit,
 ) {
     val platform = LocalPlatformUi.current
     val torrents = vm.controller.torrents
@@ -208,6 +213,8 @@ private fun TorrentTopBar(
                     entry(Res.string.torrent_share_limits, Icons.Default.Share, onShareLimits)
                     entry(Res.string.torrent_limits, Icons.Outlined.Speed, onLimits)
                     HorizontalDivider()
+                    entry(Res.string.torrent_rename, Icons.Outlined.Edit, onRename)
+                    entry(Res.string.torrent_move, Icons.Outlined.FolderOpen, onMove)
                     entry(Res.string.torrent_copy_magnet, Icons.Outlined.Link) { torrents.torrentMagnet(item.id, false)?.let(platform::copy) }
                     entry(Res.string.torrent_send, Icons.Default.Share) { platform.share(item) }
                     if (sendLabel != null) entry(sendLabel, Icons.Outlined.Devices) { sendTo { device -> vm.controller.sendDownloads(device, ids) } }
@@ -337,7 +344,7 @@ private fun TorrentProgress(status: DownloadStatus, live: FfiTorrentLive?, downl
         drawStopIndicator = {},
     )
     val style = MaterialTheme.typography.bodyMedium
-    if (checking >= 0) return Text(stringResource(Res.string.torrent_checking, checking / 10), style = style)
+    if (checking >= 0) return Text(stringResource(if (status == DownloadStatus.MOVING) Res.string.torrent_moving else Res.string.torrent_checking, checking / 10), style = style)
     val down = live?.down?.toLong() ?: 0L
     val up = "${speedText(live?.up?.toLong() ?: 0L)} ↑"
     val left = (total - downloaded).coerceAtLeast(0)

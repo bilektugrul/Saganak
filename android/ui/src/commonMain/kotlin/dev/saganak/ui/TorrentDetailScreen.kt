@@ -26,12 +26,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -168,7 +171,7 @@ internal fun steadyOrder(shown: List<FfiPeer>, now: List<FfiPeer>): List<FfiPeer
 
 /** What [read] gives, read again every two seconds while the screen is visible. [again] reads it at once. */
 @Composable
-private fun <T> refreshed(initial: T, vararg keys: Any?, read: suspend () -> T): State<T> {
+internal fun <T> refreshed(initial: T, vararg keys: Any?, read: suspend () -> T): State<T> {
     val state = remember(*keys) { mutableStateOf(initial) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(*keys, lifecycle) {
@@ -202,13 +205,16 @@ private fun priorityLabel(priority: String) = when (priority) {
 }
 
 @Composable
-internal fun FilesPage(torrents: CoreInterface, id: Long, details: TorrentDetails, side: Dp, open: Boolean) {
+internal fun FilesPage(vm: MainViewModel, id: Long, details: TorrentDetails, side: Dp, open: Boolean) {
+    val torrents = vm.controller.torrents
     val scope = rememberCoroutineScope()
+    val rename = rememberRenaming(vm, id) { details.changes++ }
     var search by rememberSaveable { mutableStateOf("") }
     BackHandler(open && search.isNotEmpty()) { search = "" }
     if (TorrentTab.FILES !in details.loaded) return Loading()
     val files = details.files
-    val shown = remember(files, search) { if (search.isBlank()) files else files.filter { it.path.contains(search.trim(), ignoreCase = true) } }
+    val paths = remember(files) { files.map { it.path } }
+    val shown = rememberMatching(paths, remember(files) { files.map { it.size } }, search).map { files[it] }
 
     fun choose(rows: List<FfiTorrentFileRow>, priority: String) {
         scope.launch(Dispatchers.IO) {
@@ -219,10 +225,7 @@ internal fun FilesPage(torrents: CoreInterface, id: Long, details: TorrentDetail
     LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding(side)) {
         if (files.isEmpty()) item { Note(Res.string.torrent_no_file_list) }
         if (files.size > 10) item {
-            OutlinedTextField(
-                search, { search = it }, label = { Text(stringResource(Res.string.torrent_search_files)) },
-                singleLine = true, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            )
+            FileSearchField(search, Modifier.padding(horizontal = 16.dp)) { search = it }
         }
         if (files.size > 1) item {
             Row(Modifier.padding(horizontal = 4.dp)) {
@@ -231,12 +234,13 @@ internal fun FilesPage(torrents: CoreInterface, id: Long, details: TorrentDetail
             }
         }
         if (shown.isEmpty() && files.isNotEmpty()) item { Note(Res.string.torrent_no_match) }
-        items(shown, key = { it.index.toInt() }) { file -> FileRow(file, details) { choose(listOf(file), it) } }
+        items(shown, key = { it.index.toInt() }) { file -> FileRow(file, details, rename) { choose(listOf(file), it) } }
+        if (files.size > 1) item { Note(Res.string.torrent_priority_order) }
     }
 }
 
 @Composable
-private fun FileRow(file: FfiTorrentFileRow, details: TorrentDetails, onPriority: (String) -> Unit) {
+private fun FileRow(file: FfiTorrentFileRow, details: TorrentDetails, onRename: (String) -> Unit, onPriority: (String) -> Unit) {
     var menu by remember { mutableStateOf(false) }
     val size = file.size.toLong()
     val have = details.have.getOrNull(file.index.toInt())?.toLong()
@@ -271,6 +275,18 @@ private fun FileRow(file: FfiTorrentFileRow, details: TorrentDetails, onPriority
                     onClick = { onPriority(p); menu = false },
                 )
             }
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.torrent_rename)) },
+                leadingIcon = { Icon(Icons.Outlined.Edit, null) },
+                onClick = { onRename(file.path); menu = false },
+            )
+            val folder = file.path.substringBeforeLast('/', "")
+            if (folder.isNotEmpty()) DropdownMenuItem(
+                text = { Text(stringResource(Res.string.torrent_rename_folder, folder.substringAfterLast('/'))) },
+                leadingIcon = { Icon(Icons.Outlined.Folder, null) },
+                onClick = { onRename(folder); menu = false },
+            )
         }
     }
 }

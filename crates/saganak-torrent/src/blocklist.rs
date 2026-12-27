@@ -1,7 +1,7 @@
 //! The addresses peers may not come from, written in the P2P format the engine reads when a session starts.
 
 use std::io::{self, Write as _};
-use std::net::IpAddr;
+use std::net::{IpAddr, Ipv4Addr};
 use std::path::Path;
 
 /// What an empty list is written as: the engine can't read an empty file, and no peer has address 0.0.0.0.
@@ -19,6 +19,10 @@ impl Ranges {
         self.v4.is_empty() && self.v6.is_empty()
     }
 
+    pub const fn len(&self) -> usize {
+        self.v4.len() + self.v6.len()
+    }
+
     pub fn contains(&self, ip: IpAddr) -> bool {
         match ip {
             IpAddr::V4(a) => inside(&self.v4, a.to_bits()),
@@ -26,7 +30,7 @@ impl Ranges {
         }
     }
 
-    fn add(&mut self, start: IpAddr, end: IpAddr) {
+    pub(crate) fn add(&mut self, start: IpAddr, end: IpAddr) {
         match (start, end) {
             (IpAddr::V4(s), IpAddr::V4(e)) => self.v4.push((s.to_bits(), e.to_bits())),
             (IpAddr::V6(s), IpAddr::V6(e)) => self.v6.push((s.to_bits(), e.to_bits())),
@@ -34,7 +38,22 @@ impl Ranges {
         }
     }
 
-    fn merge(&mut self) {
+    /// Every IPv4 range in its IPv6 form too, which a peer list can name an IPv4 peer by.
+    fn add_mapped(&mut self) {
+        let mapped = |bits: u32| Ipv4Addr::from_bits(bits).to_ipv6_mapped().to_bits();
+        self.v6.extend(self.v4.iter().map(|(s, e)| (mapped(*s), mapped(*e))));
+    }
+
+    /// Everything in either.
+    #[must_use]
+    pub fn joined(mut self, other: &Self) -> Self {
+        self.v4.extend_from_slice(&other.v4);
+        self.v6.extend_from_slice(&other.v6);
+        self.merge();
+        self
+    }
+
+    pub(crate) fn merge(&mut self) {
         merge(&mut self.v4);
         merge(&mut self.v6);
     }
@@ -65,13 +84,14 @@ fn merge<T: Ord + Copy + Into<u128>>(ranges: &mut Vec<(T, T)>) {
 /// `local` blocks local and private addresses, in every form IPv6 can carry an IPv4 address.
 pub fn build(local: bool, banned: &[IpAddr], user: Option<&Ranges>) -> Ranges {
     let mut out = user.cloned().unwrap_or_default();
+    for ip in banned {
+        out.add(*ip, *ip);
+    }
+    out.add_mapped();
     if local {
         for (start, end) in saganak_net::addr::local_ranges() {
             out.add(start, end);
         }
-    }
-    for ip in banned {
-        out.add(*ip, *ip);
     }
     out.merge();
     out
@@ -79,7 +99,7 @@ pub fn build(local: bool, banned: &[IpAddr], user: Option<&Ranges>) -> Ranges {
 
 pub fn to_p2p(r: &Ranges) -> String {
     use std::fmt::Write as _;
-    use std::net::{Ipv4Addr, Ipv6Addr};
+    use std::net::Ipv6Addr;
     if r.is_empty() {
         return EMPTY.to_owned();
     }
@@ -106,7 +126,7 @@ pub fn write(path: &Path, r: &Ranges) -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use std::net::{Ipv4Addr, Ipv6Addr};
+    use std::net::Ipv6Addr;
 
     use super::*;
 
@@ -142,7 +162,8 @@ mod tests {
         let banned = [IpAddr::V4(Ipv4Addr::new(9, 9, 9, 9)), IpAddr::V6(Ipv6Addr::LOCALHOST)];
         let r = build(false, &banned, Some(&user));
         assert_eq!(r.v4.len(), 2);
-        assert_eq!(r.v6.len(), 1);
+        assert_eq!(r.v6.len(), 3);
+        assert!(r.contains("::ffff:1.0.0.15".parse().unwrap()) && r.contains("::ffff:9.9.9.9".parse().unwrap()));
         assert!(r.contains("1.0.0.15".parse().unwrap()));
         assert!(!r.contains("1.0.0.21".parse().unwrap()));
         assert!(r.contains("9.9.9.9".parse().unwrap()));

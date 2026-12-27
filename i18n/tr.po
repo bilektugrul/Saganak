@@ -2641,6 +2641,11 @@ msgstr "Dosya bulunamadı"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadCard"
+msgid "Moving {}%"
+msgstr "Taşınıyor %{}"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadCard"
 msgid "Checking {}%"
 msgstr "Denetleniyor %{}"
 
@@ -2992,6 +2997,16 @@ msgstr "Dosyaları yeniden denetle…"
 msgctxt "desktop:DownloadsPane"
 msgid "Sharing and speed limits…"
 msgstr "Paylaşım ve hız sınırları…"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Rename…"
+msgstr "Yeniden adlandır…"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Move files…"
+msgstr "Dosyaları taşı…"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
@@ -4052,8 +4067,18 @@ msgstr "İçerik düzeni"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Torrents"
+msgid "Files left out of new torrents (one name per line)"
+msgstr "Yeni torrentlerde alınmayacak dosyalar (her satıra bir ad)"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Torrents"
 msgid "Torrent folder"
 msgstr "Torrent klasörü"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Torrents"
+msgid "Folder for unfinished torrents"
+msgstr "Bitmemiş torrentlerin klasörü"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Torrents"
@@ -4254,6 +4279,86 @@ msgstr "HTTPS izleyicilerin sertifikasını denetle"
 msgctxt "desktop:BitTorrent"
 msgid "Banned peers"
 msgstr "Engellenen eşler"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Anonymous mode"
+msgstr "Anonim kip"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "IP address told to trackers"
+msgstr "İzleyicilere bildirilen IP adresi"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Trackers added to every torrent (one per line)"
+msgstr "Her torrente eklenen izleyiciler (her satıra bir tane)"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Add trackers from a list on the web"
+msgstr "Web'deki bir listeden izleyici ekle"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Block peers from a list"
+msgstr "Eşleri bir listeye göre engelle"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Address of a block list"
+msgstr "Engel listesinin adresi"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Block trackers in the list too"
+msgstr "Listedeki izleyicileri de engelle"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Files open at once"
+msgstr "Aynı anda açık dosya"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Pieces checked at once"
+msgstr "Aynı anda denetlenen parça"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Largest .torrent file"
+msgstr "En büyük .torrent dosyası"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Most items in a .torrent file (millions)"
+msgstr "Bir .torrent dosyasındaki en çok öğe (milyon)"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Deepest nesting in a .torrent file"
+msgstr "Bir .torrent dosyasındaki en derin iç içe geçme"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Tracker requests at once"
+msgstr "Aynı anda izleyici isteği"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Wait for trackers when a torrent stops"
+msgstr "Torrent durunca izleyicileri bekleme süresi"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Connection"
+msgid "Torrents connect only through"
+msgstr "Torrentler yalnızca şunun üzerinden bağlansın"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Connection"
+msgid "Open the port on the router (NAT-PMP, PCP)"
+msgstr "Portu yönlendiricide aç (NAT-PMP, PCP)"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Connection"
@@ -5183,6 +5288,16 @@ msgstr "Kimlik ekle"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Connection"
+msgid "Torrents wait while it is gone. The names of trackers may still be looked up outside it."
+msgstr "Bağdaştırıcı yokken torrentler bekler. İzleyicilerin adları yine de onun dışından sorulabilir."
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Connection"
+msgid "This system can't hold torrents to an adapter yet, so they don't start while one is chosen."
+msgstr "Bu sistem torrentleri henüz bir bağdaştırıcıya bağlı tutamıyor; bu yüzden bir bağdaştırıcı seçiliyken torrentler başlamaz."
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Connection"
 msgid "Other peers can connect to you, which finds more of them"
 msgstr "Diğer eşler size bağlanabilir, bu da daha fazla eş bulur"
 
@@ -5212,6 +5327,26 @@ msgid "Random"
 msgstr "Rastgele"
 
 #: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Connection"
+msgid "Lets peers behind other routers reach you. Newer routers understand this one, and it is safer than UPnP."
+msgstr "Başka yönlendiricilerin arkasındaki eşlerin size ulaşmasını sağlar. Yeni yönlendiriciler bunu tanır ve UPnP'den güvenlidir."
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Connection"
+msgid "Any device on the network can answer the request, so turn it on only at home"
+msgstr "Ağdaki her cihaz bu isteği yanıtlayabilir; bu yüzden yalnızca evde açın"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Connection"
+msgid "Open the port on public networks too"
+msgstr "Portu genel ağlarda da aç"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Connection"
+msgid "Windows calls networks such as those in cafés public. When off, their routers aren't asked to open anything."
+msgstr "Windows, kafelerdeki gibi ağlara genel ağ der. Kapalıyken bu ağların yönlendiricilerinden port açması istenmez."
+
+#: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Torrents"
 msgid "Adding"
 msgstr "Ekleme"
@@ -5238,6 +5373,11 @@ msgstr "Hiçbir zaman klasörde değil"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Torrents"
+msgid "* and ? stand for any letters: *.url, sample.*, Extras/**"
+msgstr "* ve ? herhangi harflerin yerine geçer: *.url, sample.*, Ekstralar/**"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Torrents"
 msgid "Saving"
 msgstr "Kaydetme"
 
@@ -5250,6 +5390,21 @@ msgstr "Değiştir"
 msgctxt "desktop:Torrents"
 msgid "Use the default folder"
 msgstr "Varsayılan klasörü kullan"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Torrents"
+msgid "New torrents can wait in another folder and move to their own once they are finished"
+msgstr "Yeni torrentler başka bir klasörde bekleyip bitince kendi klasörlerine taşınabilir"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Torrents"
+msgid "Choose a folder"
+msgstr "Klasör seç"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Torrents"
+msgid "Don't use one"
+msgstr "Kullanma"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Torrents"
@@ -5362,6 +5517,16 @@ msgid "The browser extension won't catch them"
 msgstr "Tarayıcı eklentisi onları yakalamaz"
 
 #: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:ListState"
+msgid "Updating…"
+msgstr "Güncelleniyor…"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:ListState"
+msgid "Update now"
+msgstr "Şimdi güncelle"
+
+#: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:BitTorrent"
 msgid "Everyone in a swarm can see your IP address. Use a VPN that allows BitTorrent if that matters to you."
 msgstr "Sürüdeki herkes IP adresinizi görebilir. Bu sizin için önemliyse BitTorrent'e izin veren bir VPN kullanın."
@@ -5395,6 +5560,61 @@ msgstr "Kapalıyken torrentler ev ya da iş ağınızdaki cihazlara ulaşmaz"
 msgctxt "desktop:BitTorrent"
 msgid "Torrents can't use the chosen network adapter or proxy. When on they still start, and your real IP address is visible to everyone in the swarm."
 msgstr "Torrentler seçilen ağ bağdaştırıcısını ya da vekil sunucuyu kullanamaz. Açıkken yine de başlarlar ve gerçek IP adresiniz sürüdeki herkese görünür."
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Hides which app you use, not your IP address. DHT, local peers and opening the port on the router are off, so magnet links need trackers."
+msgstr "IP adresinizi değil, hangi uygulamayı kullandığınızı gizler. DHT, yerel eşler ve portu yönlendiricide açma kapanır; bu yüzden magnet bağlantıları için izleyici gerekir."
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Not an IP address or host name, so it isn't sent"
+msgstr "IP adresi ya da sunucu adı değil, bu yüzden gönderilmez"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Only for HTTP trackers. Leave it empty unless you know why; with a wrong one peers can't reach you."
+msgstr "Yalnızca HTTP izleyicileri için. Neden gerektiğini bilmiyorsanız boş bırakın; yanlış yazılırsa eşler size ulaşamaz."
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Trackers"
+msgstr "İzleyiciler"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Private torrents never get them"
+msgstr "Özel torrentlere hiçbir zaman eklenmez"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "The list is downloaded once a day. Private torrents never get its trackers."
+msgstr "Liste günde bir kez indirilir. İzleyicileri özel torrentlere hiçbir zaman eklenmez."
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Address of the list"
+msgstr "Listenin adresi"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Addresses in the list can't connect and aren't connected to. Lists in the eMule (.dat), PeerGuardian (.p2p, .p2b) and CIDR formats can be read, also zipped."
+msgstr "Listedeki adresler size bağlanamaz, onlara da bağlanılmaz. eMule (.dat), PeerGuardian (.p2p, .p2b) ve CIDR biçimindeki listeler, sıkıştırılmış olsalar da okunabilir."
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Choose a file"
+msgstr "Dosya seç"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Remove"
+msgstr "Kaldır"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Days between downloads of the block list"
+msgstr "Engel listesi kaç günde bir indirilsin"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:BitTorrent"
@@ -5455,6 +5675,36 @@ msgstr "Aynı anda kaç torrentin dosyalarını denetleyeceği"
 msgctxt "desktop:BitTorrent"
 msgid "µTP is experimental and can be slower"
 msgstr "µTP deneyseldir ve daha yavaş olabilir"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Disk and limits"
+msgstr "Disk ve sınırlar"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "0 lets Sağanak choose"
+msgstr "0 olursa Sağanak seçer"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "More is faster on an SSD and slower on a hard disk; 0 lets Sağanak choose"
+msgstr "Fazlası SSD'de hızlandırır, sabit diskte yavaşlatır; 0 olursa Sağanak seçer"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Free memory after a file finishes"
+msgstr "Dosya bitince belleği boşalt"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Large finished files leave the system's disk cache"
+msgstr "Biten büyük dosyalar sistemin disk önbelleğinden çıkarılır"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid " s"
+msgstr " sn"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:BitTorrent"
@@ -5533,13 +5783,13 @@ msgstr "Vekil sunucu her adres için bu betikle seçilir"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Proxy"
-msgid "Use the proxy when it is SOCKS5"
-msgstr "SOCKS5 ise vekili kullan"
+msgid "Use the proxy when it can carry them"
+msgstr "Proxy taşıyabiliyorsa kullan"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Proxy"
-msgid "Always; wait without a SOCKS5 proxy"
-msgstr "Her zaman; SOCKS5 yoksa bekle"
+msgid "Always; wait without a proxy"
+msgstr "Her zaman; proxy yoksa bekle"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Proxy"
@@ -5550,6 +5800,16 @@ msgstr "Yalnızca izleyiciler için"
 msgctxt "desktop:Proxy"
 msgid "Never use the proxy"
 msgstr "Vekili hiç kullanma"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Proxy"
+msgid "Many HTTP proxies refuse everything but web pages; peers can't be reached through those"
+msgstr "Birçok HTTP proxy web sayfaları dışında her şeyi reddeder; eşlere bunlar üzerinden ulaşılamaz"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Proxy"
+msgid "Peers will see your real IP address"
+msgstr "Eşler gerçek IP adresinizi görür"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Dns"
@@ -6750,6 +7010,11 @@ msgstr "Klasörsüz"
 
 #: crates/saganak-desktop/ui/torrent_add.slint
 msgctxt "desktop:TorrentOptions"
+msgid "Keep it in {} until it is finished"
+msgstr "Bitene kadar {} klasöründe tut"
+
+#: crates/saganak-desktop/ui/torrent_add.slint
+msgctxt "desktop:TorrentOptions"
 msgid "Some files' full paths are longer than 260 characters. They download fine, but other programs may not open them."
 msgstr "Bazı dosyaların tam yolu 260 karakterden uzun. Sorunsuz inerler ama başka programlar açamayabilir."
 
@@ -6805,11 +7070,6 @@ msgstr "Açıklama"
 
 #: crates/saganak-desktop/ui/torrent_add.slint
 msgctxt "desktop:TorrentFilesPane"
-msgid "Search files"
-msgstr "Dosyalarda ara"
-
-#: crates/saganak-desktop/ui/torrent_add.slint
-msgctxt "desktop:TorrentFilesPane"
 msgid "All"
 msgstr "Tümü"
 
@@ -6860,13 +7120,13 @@ msgstr "Hız"
 
 #: crates/saganak-desktop/ui/torrent_detail.slint
 msgctxt "desktop:FilesTab"
-msgid "Search files"
-msgstr "Dosyalarda ara"
+msgid "The file list isn't known yet."
+msgstr "Dosya listesi henüz bilinmiyor."
 
 #: crates/saganak-desktop/ui/torrent_detail.slint
 msgctxt "desktop:FilesTab"
-msgid "The file list isn't known yet."
-msgstr "Dosya listesi henüz bilinmiyor."
+msgid "Files with a higher priority are downloaded first"
+msgstr "Önceliği yüksek dosyalar önce indirilir"
 
 #: crates/saganak-desktop/ui/torrent_detail.slint
 msgctxt "desktop:FilesTab"
@@ -6882,6 +7142,11 @@ msgstr "Bitince aç"
 msgctxt "desktop:FilesTab"
 msgid "Show in folder"
 msgstr "Klasörde göster"
+
+#: crates/saganak-desktop/ui/torrent_detail.slint
+msgctxt "desktop:FilesTab"
+msgid "Rename…"
+msgstr "Yeniden adlandır…"
 
 #: crates/saganak-desktop/ui/torrent_detail.slint
 msgctxt "desktop:FilesTab"
@@ -7005,6 +7270,16 @@ msgstr "Bu eş yasaklansın mı?"
 
 #: crates/saganak-desktop/ui/torrent_dialogs.slint
 msgctxt "desktop:TorrentDialog"
+msgid "Rename the torrent"
+msgstr "Torrenti yeniden adlandır"
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
+msgid "Move the files?"
+msgstr "Dosyalar taşınsın mı?"
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
 msgid "Check the files again?"
 msgstr "Dosyalar yeniden denetlensin mi?"
 
@@ -7030,6 +7305,16 @@ msgstr "Torrent artık ona eş sormaz. Sonra yeniden ekleyebilirsiniz."
 
 #: crates/saganak-desktop/ui/torrent_dialogs.slint
 msgctxt "desktop:TorrentDialog"
+msgid "Its folder on the disk gets this name too, or its file when it has only one."
+msgstr "Diskteki klasörü de bu adı alır; tek dosyası varsa o dosya."
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
+msgid "They go to {}. The torrent stops meanwhile and goes on from there; pausing it brings the files back."
+msgstr "{} klasörüne giderler. Torrent bu sırada durur ve oradan devam eder; duraklatırsanız dosyalar geri getirilir."
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
 msgid "Every file is read again, and parts that are damaged or missing are downloaded once more. That can take a while."
 msgstr "Bütün dosyalar yeniden okunur; bozuk ya da eksik parçalar bir daha indirilir. Bu biraz sürebilir."
 
@@ -7037,6 +7322,11 @@ msgstr "Bütün dosyalar yeniden okunur; bozuk ya da eksik parçalar bir daha in
 msgctxt "desktop:TorrentDialog"
 msgid "Sağanak never connects to this address again, for any torrent. You can lift the ban in the BitTorrent settings."
 msgstr "Sağanak hiçbir torrent için bu adrese bir daha bağlanmaz. Yasağı BitTorrent ayarlarından kaldırabilirsiniz."
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
+msgid "Name"
+msgstr "Ad"
 
 #: crates/saganak-desktop/ui/torrent_dialogs.slint
 msgctxt "desktop:TorrentDialog"
@@ -7070,6 +7360,16 @@ msgstr "Denetle"
 
 #: crates/saganak-desktop/ui/torrent_dialogs.slint
 msgctxt "desktop:TorrentDialog"
+msgid "Rename"
+msgstr "Yeniden adlandır"
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
+msgid "Move"
+msgstr "Taşı"
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
 msgid "Apply"
 msgstr "Uygula"
 
@@ -7082,6 +7382,56 @@ msgstr "Ekle"
 msgctxt "desktop:TorrentLimitsDialog"
 msgid "Close"
 msgstr "Kapat"
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileSearch"
+msgid "Search files"
+msgstr "Dosyalarda ara"
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileSearch"
+msgid "ext:mkv size>1GB -word"
+msgstr "ext:mkv size>1GB -kelime"
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileSearch"
+msgid "Type"
+msgstr "Tür"
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileSearch"
+msgid "Every type"
+msgstr "Bütün türler"
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileSearch"
+msgid "Video"
+msgstr "Video"
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileSearch"
+msgid "Music"
+msgstr "Müzik"
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileSearch"
+msgid "Images"
+msgstr "Resimler"
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileSearch"
+msgid "Documents"
+msgstr "Belgeler"
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileSearch"
+msgid "Archives"
+msgstr "Arşivler"
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileSearch"
+msgid "Other"
+msgstr "Diğer"
 
 #: crates/saganak-desktop/ui/torrent_files.slint
 msgctxt "desktop:FileLine"
@@ -8680,6 +9030,26 @@ msgid "Sağanak didn't close properly. Torrents that were running may have unsav
 msgstr "Sağanak düzgün kapanmadı. Çalışan torrentlerin kaydedilmemiş parçaları olabilir"
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_renamed"
+msgid "{ $a1 } renamed to { $a2 }"
+msgstr "{ $a1 } öğesinin adı { $a2 } yapıldı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_moved"
+msgid "Files moved to { $a1 }"
+msgstr "Dosyalar şuraya taşındı: { $a1 }"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_not_moved"
+msgid "The files couldn't be moved to { $a1 }; they are where they were"
+msgstr "Dosyalar { $a1 } klasörüne taşınamadı; eski yerlerinde duruyorlar"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_move_cancelled"
+msgid "Moving the files to { $a1 } was cancelled; they are where they were"
+msgstr "Dosyaların { $a1 } klasörüne taşınması iptal edildi; eski yerlerinde duruyorlar"
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_torrent_disk_gone"
 msgid "The download folder is gone; the torrent waits for it to come back"
 msgstr "İndirme klasörü yok; torrent geri gelmesini bekliyor"
@@ -8691,18 +9061,78 @@ msgstr "Torrentler sistem vekil sunucusunu kullanmaz"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_torrent_bind_wait"
-msgid "Torrents wait: they can't be held to the chosen network adapter. Allow direct connections to start them"
-msgstr "Torrentler bekliyor: seçilen ağ bağdaştırıcısına bağlanamıyorlar. Başlatmak için doğrudan bağlantıya izin verin"
+msgid "Torrents wait: this system can't hold them to the chosen network adapter"
+msgstr "Torrentler bekliyor: bu sistem onları seçilen ağ bağdaştırıcısında tutamıyor"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_adapter_gone"
+msgid "Torrents wait: the network adapter chosen for them is gone"
+msgstr "Torrentler bekliyor: onlar için seçilen ağ bağdaştırıcısı yok oldu"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_torrent_proxy_wait"
-msgid "Torrents wait: they can't use this proxy. Allow direct connections to start them"
-msgstr "Torrentler bekliyor: bu vekil sunucuyu kullanamıyorlar. Başlatmak için doğrudan bağlantıya izin verin"
+msgid "Torrents wait: they can't use an HTTPS proxy. Allow direct connections to start them"
+msgstr "Torrentler bekliyor: HTTPS vekil sunucu kullanamıyorlar. Başlatmak için doğrudan bağlantıya izin verin"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_torrent_proxy_missing"
-msgid "Torrents wait: they are set to use a SOCKS5 proxy, but none is set"
-msgstr "Torrentler bekliyor: SOCKS5 vekil sunucu kullanmaları istendi ama ayarlı bir sunucu yok"
+msgid "Torrents wait: they are set to always use a proxy, but none is set"
+msgstr "Torrentler bekliyor: hep vekil sunucu kullanmaları istendi ama ayarlı bir sunucu yok"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_port_open"
+msgid "The router opened port { $a1 } for torrents"
+msgstr "Yönlendirici torrentler için { $a1 } numaralı portu açtı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_port_not_open"
+msgid "The router didn't open port { $a1 } for torrents"
+msgstr "Yönlendirici torrentler için { $a1 } numaralı portu açmadı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_blocked"
+msgid "Blocked { $a1 } connections to or from addresses in the block list in the last hour"
+msgstr "Son bir saatte engel listesindeki adreslerle { $a1 } bağlantı engellendi"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_filter_read"
+msgid "IP block list read · { $a1 } address ranges · { $a2 } lines skipped"
+msgstr "IP engel listesi okundu · { $a1 } adres aralığı · { $a2 } satır atlandı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_filter_failed"
+msgid "The IP block list couldn't be read"
+msgstr "IP engel listesi okunamadı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_list_bad_address"
+msgid "Not a web address"
+msgstr "Bu bir web adresi değil"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_list_too_large"
+msgid "The list is too large"
+msgstr "Liste çok büyük"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_list_archive"
+msgid "The archive can't be read"
+msgstr "Arşiv okunamıyor"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_list_empty"
+msgid "No addresses were found in it"
+msgstr "İçinde adres bulunamadı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_list_no_trackers"
+msgid "No tracker addresses were found in it"
+msgstr "İçinde izleyici adresi bulunamadı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_trackers_failed"
+msgid "The list of public trackers couldn't be read"
+msgstr "Genel izleyici listesi okunamadı"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_engine_idle"
@@ -8718,6 +9148,56 @@ msgstr "{ $a1 } numaralı bağlantı noktasında dinliyor"
 msgctxt "core:torrent_listening_mapped"
 msgid "Listening on port { $a1 } · opened on the router"
 msgstr "{ $a1 } numaralı bağlantı noktasında dinliyor · yönlendiricide açıldı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_listening_unmapped"
+msgid "Listening on port { $a1 } · the router didn't open it"
+msgstr "{ $a1 } portu dinleniyor · yönlendirici portu açmadı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_listening_public"
+msgid "Listening on port { $a1 } · not opened on the router, because Windows calls this network public"
+msgstr "{ $a1 } portu dinleniyor · Windows bu ağa genel ağ dediği için yönlendiricide açılmadı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_filter_read"
+msgid "{ $a1 } address ranges, read on { $a2 }"
+msgstr "{ $a1 } adres aralığı, { $a2 } tarihinde okundu"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_filter_bad"
+msgid "{ $a1 } lines couldn't be read"
+msgstr "{ $a1 } satır okunamadı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_filter_blocked"
+msgid "{ $a1 } connections blocked"
+msgstr "{ $a1 } bağlantı engellendi"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_filter_without"
+msgid "Torrents run without it for now."
+msgstr "Torrentler şimdilik liste olmadan çalışıyor."
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_trackers_read"
+msgid "{ $a1 } trackers, read on { $a2 }"
+msgstr "{ $a1 } izleyici, { $a2 } tarihinde okundu"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_trackers_without"
+msgid "No trackers are added from it for now."
+msgstr "Şimdilik bu listeden izleyici eklenmiyor."
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_list_failed"
+msgid "The list couldn't be read: { $a1 }."
+msgstr "Liste okunamadı: { $a1 }."
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_list_kept"
+msgid "The one read before is still used."
+msgstr "Daha önce okunan liste kullanılmaya devam ediyor."
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_port_busy"
@@ -8803,6 +9283,11 @@ msgstr "UDP ile soruluyor"
 msgctxt "core:torrent_tracker_local"
 msgid "Not used: local address"
 msgstr "Kullanılmıyor: yerel adres"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_tracker_blocked"
+msgid "Not used: in the block list"
+msgstr "Kullanılmıyor: engel listesinde"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_tracker_udp_proxy"
@@ -8988,6 +9473,31 @@ msgstr "{ $a1 } klasörünü başka bir torrent kullanıyor"
 msgctxt "core:torrent_err_not_writable"
 msgid "The folder can't be written: { $a1 }"
 msgstr "Klasöre yazılamıyor: { $a1 }"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_call_busy"
+msgid "Its files are being checked, renamed or moved; try again when that is over"
+msgstr "Dosyaları denetleniyor, yeniden adlandırılıyor ya da taşınıyor; bitince yeniden deneyin"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_call_no_folder"
+msgid "This torrent has no folder of its own; its files can be renamed in its Files tab"
+msgstr "Bu torrentin kendi klasörü yok; dosyalarının adı Dosyalar sekmesinde değiştirilebilir"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_call_no_list"
+msgid "Its file list isn't known yet"
+msgstr "Dosya listesi henüz bilinmiyor"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_call_taken"
+msgid "There is already something named { $a1 }"
+msgstr "{ $a1 } adında bir şey zaten var"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_call_disk"
+msgid "The disk refused: { $a1 }"
+msgstr "Disk izin vermedi: { $a1 }"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_err_other"
@@ -9208,6 +9718,11 @@ msgstr "Disk dolmak üzere, torrent duraklatıldı: { $a1 }"
 msgctxt "core:notify_torrent_disk_gone"
 msgid "Its drive is gone, torrent paused: { $a1 }"
 msgstr "Sürücüsü çıkarılmış, torrent duraklatıldı: { $a1 }"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:notify_torrent_not_moved"
+msgid "The files couldn't be moved; they are where they were"
+msgstr "Dosyalar taşınamadı; eski yerlerinde duruyorlar"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:notify_torrent_missing"
@@ -14534,6 +15049,41 @@ msgid "Not in a folder"
 msgstr "Klasörsüz"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_excluded"
+msgid "Files left out of new torrents (one name per line)"
+msgstr "Yeni torrentlerde alınmayacak dosyalar (her satıra bir ad)"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_excluded_desc"
+msgid "* and ? stand for any letters: *.url, sample.*, Extras/**"
+msgstr "* ve ? herhangi harflerin yerine geçer: *.url, sample.*, Ekstralar/**"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_folder"
+msgid "Torrent folder"
+msgstr "Torrent klasörü"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_folder_default"
+msgid "Same as other downloads"
+msgstr "Diğer indirmelerle aynı"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_incomplete"
+msgid "Folder for unfinished torrents"
+msgstr "Bitmemiş torrentlerin klasörü"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_incomplete_desc"
+msgid "New torrents can wait in another folder and move to their own once they are finished"
+msgstr "Yeni torrentler başka bir klasörde bekleyip bitince kendi klasörlerine taşınabilir"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_apart"
+msgid "Keep it in another folder until it is finished"
+msgstr "Bitene kadar başka bir klasörde tut"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_torrent_part"
 msgid "Add .part to unfinished files"
 msgstr "Bitmemiş dosyalara .part ekle"
@@ -14635,8 +15185,8 @@ msgstr "Bağlantı noktasını yönlendiricide aç (UPnP)"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_torrent_upnp_desc"
-msgid "Asks the router to forward the torrent port"
-msgstr "Yönlendiriciden torrent bağlantı noktasını yönlendirmesini ister"
+msgid "Any device on the network can answer the request, so turn it on only at home"
+msgstr "Ağdaki her cihaz bu isteği yanıtlayabilir; bu yüzden yalnızca evde açın"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_torrent_peers"
@@ -14689,6 +15239,16 @@ msgid "Search files"
 msgstr "Dosyalarda ara"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_search_hint"
+msgid "ext:mkv size>1GB -word"
+msgstr "ext:mkv size>1GB -kelime"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_type_other"
+msgid "Other"
+msgstr "Diğer"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_all"
 msgid "All"
 msgstr "Tümü"
@@ -14712,6 +15272,51 @@ msgstr "%2$d dosyadan %1$d tanesi seçili · %3$s"
 msgctxt "android:torrent_peers"
 msgid "%1$d peers"
 msgstr "%1$d eş"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_moving"
+msgid "Moving %1$d%"
+msgstr "Taşınıyor %%1$d"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_rename"
+msgid "Rename"
+msgstr "Yeniden adlandır"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_rename_folder"
+msgid "Rename the folder %1$s"
+msgstr "%1$s klasörünü yeniden adlandır"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_move"
+msgid "Move files"
+msgstr "Dosyaları taşı"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_priority_order"
+msgid "Files with a higher priority are downloaded first"
+msgstr "Önceliği yüksek dosyalar önce indirilir"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_error_busy"
+msgid "Its files are being checked, renamed or moved; try again when that is over"
+msgstr "Dosyaları denetleniyor, yeniden adlandırılıyor ya da taşınıyor; bitince yeniden deneyin"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_error_no_folder"
+msgid "This torrent has no folder of its own; its files can be renamed in its Files tab"
+msgstr "Bu torrentin kendi klasörü yok; dosyalarının adı Dosyalar sekmesinde değiştirilebilir"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_error_taken"
+msgid "There is already something with that name"
+msgstr "Bu adda bir şey zaten var"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_error_move_space"
+msgid "There isn't enough free space in that folder"
+msgstr "O klasörde yeterli boş yer yok"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_checking"
@@ -15049,9 +15654,19 @@ msgid "Proxy for torrents"
 msgstr "Torrentler için vekil sunucu"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_proxy_http_note"
+msgid "Many HTTP proxies refuse everything but web pages; peers can't be reached through those"
+msgstr "Birçok HTTP proxy web sayfaları dışında her şeyi reddeder; eşlere bunlar üzerinden ulaşılamaz"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_proxy_real_ip"
+msgid "Peers will see your real IP address"
+msgstr "Eşler gerçek IP adresinizi görür"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_proxy_if_socks"
-msgid "When it is a SOCKS5 proxy"
-msgstr "SOCKS5 ise kullan"
+msgid "When it can carry them"
+msgstr "Taşıyabiliyorsa"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_proxy_required"
@@ -15087,6 +15702,11 @@ msgstr "Duraklatıldı: depolama dolmak üzere"
 msgctxt "android:notif_torrent_disk_gone"
 msgid "Paused: its storage is gone"
 msgstr "Duraklatıldı: depolaması çıkarılmış"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:notif_torrent_not_moved"
+msgid "The files couldn't be moved; they are where they were"
+msgstr "Dosyalar taşınamadı; eski yerlerinde duruyorlar"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:notif_torrent_missing"
@@ -15387,6 +16007,216 @@ msgstr "Bu kadar dakika"
 msgctxt "android:torrent_share_idle_minutes"
 msgid "After this many idle minutes"
 msgstr "Bu kadar dakika etkinlik olmayınca"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_natpmp"
+msgid "Open the port on the router (NAT-PMP, PCP)"
+msgstr "Portu yönlendiricide aç (NAT-PMP, PCP)"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_natpmp_desc"
+msgid "Lets peers behind other routers reach you. Newer routers understand this one, and it is safer than UPnP."
+msgstr "Başka yönlendiricilerin arkasındaki eşlerin size ulaşmasını sağlar. Yeni yönlendiriciler bunu tanır ve UPnP'den güvenlidir."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_port_open"
+msgid "The router opened the port"
+msgstr "Yönlendirici portu açtı"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_port_not_open"
+msgid "The router didn't open the port"
+msgstr "Yönlendirici portu açmadı"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_anonymous"
+msgid "Anonymous mode"
+msgstr "Anonim kip"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_anonymous_desc"
+msgid "Hides which app you use, not your IP address. DHT, local peers and opening the port on the router are off, so magnet links need trackers."
+msgstr "IP adresinizi değil, hangi uygulamayı kullandığınızı gizler. DHT, yerel eşler ve portu yönlendiricide açma kapanır; bu yüzden magnet bağlantıları için izleyici gerekir."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_announce_ip"
+msgid "IP address told to trackers"
+msgstr "İzleyicilere bildirilen IP adresi"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_announce_ip_desc"
+msgid "Only for HTTP trackers. Leave it empty unless you know why; with a wrong one peers can't reach you."
+msgstr "Yalnızca HTTP izleyicileri için. Neden gerektiğini bilmiyorsanız boş bırakın; yanlış yazılırsa eşler size ulaşamaz."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_announce_ip_wrong"
+msgid "Not an IP address or host name, so it isn't sent"
+msgstr "IP adresi ya da sunucu adı değil, bu yüzden gönderilmez"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_extra_trackers"
+msgid "Trackers added to every torrent (one per line)"
+msgstr "Her torrente eklenen izleyiciler (her satıra bir tane)"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_extra_trackers_desc"
+msgid "Private torrents never get them"
+msgstr "Özel torrentlere hiçbir zaman eklenmez"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_public_trackers"
+msgid "Add trackers from a list on the web"
+msgstr "Web'deki bir listeden izleyici ekle"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_public_trackers_desc"
+msgid "The list is downloaded once a day. Private torrents never get its trackers."
+msgstr "Liste günde bir kez indirilir. İzleyicileri özel torrentlere hiçbir zaman eklenmez."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_public_url"
+msgid "Address of the list"
+msgstr "Listenin adresi"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_filter"
+msgid "Block peers from a list"
+msgstr "Eşleri bir listeye göre engelle"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_filter_desc"
+msgid "Addresses in the list can't connect and aren't connected to. Lists in the eMule (.dat), PeerGuardian (.p2p, .p2b) and CIDR formats can be read, also zipped."
+msgstr "Listedeki adresler size bağlanamaz, onlara da bağlanılmaz. eMule (.dat), PeerGuardian (.p2p, .p2b) ve CIDR biçimindeki listeler, sıkıştırılmış olsalar da okunabilir."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_filter_file"
+msgid "Choose a file"
+msgstr "Dosya seç"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_filter_remove"
+msgid "Remove the file"
+msgstr "Dosyayı kaldır"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_filter_url"
+msgid "Address of a block list"
+msgstr "Engel listesinin adresi"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_filter_days"
+msgid "Days between downloads of the block list"
+msgstr "Engel listesi kaç günde bir indirilsin"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_filter_trackers"
+msgid "Block trackers in the list too"
+msgstr "Listedeki izleyicileri de engelle"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_filter_read"
+msgid "%1$d address ranges, read on %2$s"
+msgstr "%1$d adres aralığı, %2$s tarihinde okundu"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_filter_without"
+msgid "Torrents run without it for now."
+msgstr "Torrentler şimdilik liste olmadan çalışıyor."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_trackers_read"
+msgid "%1$d trackers, read on %2$s"
+msgstr "%1$d izleyici, %2$s tarihinde okundu"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_trackers_without"
+msgid "No trackers are added from it for now."
+msgstr "Şimdilik bu listeden izleyici eklenmiyor."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_list_bad"
+msgid "%1$d lines couldn't be read"
+msgstr "%1$d satır okunamadı"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_list_blocked"
+msgid "%1$d connections blocked"
+msgstr "%1$d bağlantı engellendi"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_list_failed"
+msgid "The list couldn't be read: %1$s."
+msgstr "Liste okunamadı: %1$s."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_list_kept"
+msgid "The one read before is still used."
+msgstr "Daha önce okunan liste kullanılmaya devam ediyor."
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_list_unread"
+msgid "The file is too large or can't be read"
+msgstr "Dosya çok büyük ya da okunamıyor"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_list_update"
+msgid "Update now"
+msgstr "Şimdi güncelle"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_list_updating"
+msgid "Updating…"
+msgstr "Güncelleniyor…"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_zero_auto"
+msgid "0 lets Sağanak choose"
+msgstr "0 olursa Sağanak seçer"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_open_files"
+msgid "Files open at once"
+msgstr "Aynı anda açık dosya"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_hashing"
+msgid "Pieces checked at once"
+msgstr "Aynı anda denetlenen parça"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_release_cache"
+msgid "Free memory after a file finishes"
+msgstr "Dosya bitince belleği boşalt"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_release_cache_desc"
+msgid "Large finished files leave the system's disk cache"
+msgstr "Biten büyük dosyalar sistemin disk önbelleğinden çıkarılır"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_file_limit"
+msgid "Largest .torrent file"
+msgstr "En büyük .torrent dosyası"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_items"
+msgid "Most items in a .torrent file (millions)"
+msgstr "Bir .torrent dosyasındaki en çok öğe (milyon)"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_depth"
+msgid "Deepest nesting in a .torrent file"
+msgstr "Bir .torrent dosyasındaki en derin iç içe geçme"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_announces"
+msgid "Tracker requests at once"
+msgstr "Aynı anda izleyici isteği"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_stop_wait"
+msgid "Wait for trackers when a torrent stops (seconds)"
+msgstr "Torrent durunca izleyicileri bekleme süresi (saniye)"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_torrent_banned"
@@ -17049,6 +17879,14 @@ msgstr "Bu sayfadaki video"
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "desktop:TorrentFilesPane"
+#~ msgid "Search files"
+#~ msgstr "Dosyalarda ara"
+
+#~ msgctxt "desktop:FilesTab"
+#~ msgid "Search files"
+#~ msgstr "Dosyalarda ara"
 
 #~ msgctxt "desktop:General"
 #~ msgid "System"

@@ -152,9 +152,10 @@ fun TorrentAddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Uni
     val platform = LocalPlatformUi.current
     val withStorage = platform.rememberStorageAccess()
     val place by vm.torrentQueue.place.collectAsState()
-    var kind by remember { mutableStateOf(if (settings.torrentDir != null) StorageKind.PATH else settings.storageKind) }
+    var kind by remember { mutableStateOf(settings.torrentDir?.let(::folderKind) ?: settings.storageKind) }
     var dirRef by remember { mutableStateOf(settings.torrentDir ?: settings.storageDir) }
     var chooseLocation by remember { mutableStateOf(false) }
+    var apart by remember { mutableStateOf(settings.torrentIncompleteDir != null) }
     var folderName by remember { mutableStateOf("") }
     val renamed = remember { mutableStateMapOf<Int, String>() }
     var renaming by remember { mutableStateOf<Int?>(null) }
@@ -181,7 +182,7 @@ fun TorrentAddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Uni
             if (found != null) {
                 preview = found
                 selected.clear()
-                selected.addAll(found.meta.files.map { true })
+                selected.addAll(found.excluded.map { !it })
                 renamed.clear()
                 folderName = found.meta.run { if (files.size == 1) name.substringBeforeLast('.') else name }
                 if (found.existingId != 0L) error = null
@@ -229,6 +230,7 @@ fun TorrentAddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Uni
                     layout = layout.name,
                     storageKind = kind.name,
                     dirRef = platform.resolveDirRef(kind, dirRef, settings.hideDefaultFolder),
+                    incompleteDir = settings.torrentIncompleteDir.takeIf { apart },
                     queue = settings.torrentQueue,
                     start = startNow,
                     useExisting = useExisting,
@@ -314,17 +316,18 @@ fun TorrentAddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Uni
                     )
                     TextButton(onClick = { chooseLocation = true }) { Text(stringResource(Res.string.action_change)) }
                 }
+                settings.torrentIncompleteDir?.let { dir ->
+                    ToggleRow(stringResource(Res.string.torrent_apart), apart, platform.describeLocation(folderKind(dir), dir)) { apart = it }
+                }
                 if (kind == StorageKind.SAF && p.meta.files.size > MANY_SAF_FILES) Text(
                     stringResource(Res.string.torrent_many_saf_files, p.meta.files.size),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
-                if (p.meta.files.size > 10) OutlinedTextField(
-                    search, { search = it },
-                    label = { Text(stringResource(Res.string.torrent_search_files)) },
-                    singleLine = true, modifier = Modifier.fillMaxWidth(),
-                )
-                val shown = p.meta.files.indices.filter { search.isBlank() || p.meta.files[it].path.contains(search, ignoreCase = true) }
+                if (p.meta.files.size > 10) FileSearchField(search) { search = it }
+                val names = renamed.toMap()
+                val paths = remember(p, names) { p.meta.files.mapIndexed { i, f -> names[i] ?: f.path } }
+                val shown = rememberMatching(paths, remember(p) { p.meta.files.map { it.size } }, search)
                 if (p.meta.files.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(onClick = { shown.forEach { selected[it] = true } }) { Text(stringResource(Res.string.torrent_all)) }
                     TextButton(onClick = { shown.forEach { selected[it] = false } }) { Text(stringResource(Res.string.torrent_none)) }
@@ -405,7 +408,7 @@ fun TorrentAddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Uni
 }
 
 @Composable
-private fun RenameFileDialog(path: String, taken: (String) -> Boolean, onRename: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun RenameFileDialog(path: String, taken: (String) -> Boolean, onRename: (String) -> Unit, onDismiss: () -> Unit) {
     var name by remember { mutableStateOf(path.substringAfterLast('/')) }
     val new = renamedPath(path, name.trim())
     val ok = torrentNameAllowed(name.trim()) && !taken(new)

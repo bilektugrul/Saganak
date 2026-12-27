@@ -4,11 +4,11 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
-use std::time::Duration;
 
-use saganak_domain::download::{Download, Status};
+use saganak_domain::download::{Download, DownloadId, Status};
 use saganak_domain::files;
 use saganak_domain::log::{LogCategory, LogLevel};
+use saganak_domain::torrent::tiers::Tiers;
 use saganak_domain::torrent::{
     FilePriority, FileReceipt, RelPath, StopCondition, TorrentFiles, TorrentMeta, TorrentSpec, WaitReason, layout,
 };
@@ -16,7 +16,7 @@ use saganak_engine::now_ms;
 use saganak_net::{DownloadError, HttpClient};
 use saganak_torrent::command::{AddSpec, Command};
 use saganak_torrent::limits::limit;
-use saganak_torrent::meta::{ReadLimits, Rewrite, rewrite};
+use saganak_torrent::meta::{Rewrite, rewrite};
 use saganak_torrent::relay::Relay;
 use saganak_torrent::snapshot::{EngineTorrentState, TorrentSnapshot};
 use saganak_torrent::status::HashKey;
@@ -27,8 +27,6 @@ use super::checks::foreign_files;
 use super::trackers::tiers_of;
 use crate::run::{Active, Run, StopReason};
 use crate::service::{Inner, lock};
-
-const STOPPED_ANNOUNCE: Duration = Duration::from_secs(2);
 
 pub(crate) struct TorrentProgress {
     pub have: AtomicU64,
@@ -110,18 +108,19 @@ impl Inner {
     }
 
     pub(crate) async fn torrent_relay(&self) -> Option<Arc<Relay>> {
-        let lan = self.settings().torrent_lan_peers;
+        let reach = self.relay_reach();
         let config = self.relay_config();
         let relay = self
             .torrent
             .relay
             .get_or_try_init(|| async move {
                 let client = HttpClient::new(&config).map_err(|e| e.to_string())?;
-                Relay::start(client, lan).await.map_err(|e| e.to_string())
+                Relay::start(client, reach).await.map_err(|e| e.to_string())
             })
             .await
             .ok()
             .cloned();
+        self.tune_relay();
         self.link_relay();
         relay
     }
@@ -217,6 +216,7 @@ impl Inner {
                 preallocate: settings.torrent_preallocate,
             },
             wanted: placing.wanted,
+            open: None,
             paused: false,
             peers: spec.peers.iter().filter_map(|p| p.parse().ok()).collect(),
             down_bps: limit(d.speed_limit),
@@ -265,7 +265,7 @@ impl Inner {
             return Ok(());
         }
         let bytes = self.ensure_metadata(run, &d, &hex).await?;
-        let meta = saganak_torrent::meta::read(&bytes, &ReadLimits::default())
+        let meta = saganak_torrent::meta::read(&bytes, &self.read_limits())
             .map_err(|e| DownloadError::Torrent(e.to_string()))?;
         let (files, counters) = self.db.torrents().state(d.id).ok().flatten().unwrap_or_default();
         let paths = layout::paths(&meta, &spec, &files.renamed);
@@ -289,6 +289,9 @@ impl Inner {
                 }
             });
         }
+        let spec = self.with_extra_trackers(&d, &meta, spec);
+        let mut tiers = Tiers::new(&wanted, &files.priorities, now_ms());
+        let open = tiers.open(&wanted);
         let engine = self.torrent_engine().clone();
         let relayed = self.relayed_bytes(&d, key, &bytes, &meta, &spec).await;
         let files = Arc::new(Mutex::new(files));
@@ -309,7 +312,10 @@ impl Inner {
             wanted,
             files: Arc::clone(&files),
         };
-        let add = self.add_spec(&d, &spec, key, relayed, placing);
+        let add = AddSpec {
+            open,
+            ..self.add_spec(&d, &spec, key, relayed, placing)
+        };
         lock(&self.torrent.pause_after_check).remove(&key);
         self.torrent.bind(d.id, key, files, counters);
         let mut guard = TorrentRunGuard {
@@ -325,13 +331,17 @@ impl Inner {
             .call(|reply| Command::Add(Box::new(add), reply))
             .await
             .map_err(|e| DownloadError::Torrent(e.to_string()))?;
-        let mut finished = self.follow_torrent(run, &d, &engine, &progress).await?;
+        let mut finished = self
+            .follow_torrent(run, &d, &engine, &progress, (&meta, &mut tiers))
+            .await?;
         if self.settings().torrent_recheck_on_finish {
             engine
                 .call(|reply| Command::Recheck(key, reply))
                 .await
                 .map_err(|e| DownloadError::Torrent(e.to_string()))?;
-            finished = self.follow_torrent(run, &d, &engine, &progress).await?;
+            finished = self
+                .follow_torrent(run, &d, &engine, &progress, (&meta, &mut tiers))
+                .await?;
         }
         guard.armed = false;
         drop(guard);
@@ -345,6 +355,7 @@ impl Inner {
         d: &Download,
         engine: &EngineHandle,
         progress: &TorrentProgress,
+        (meta, tiers): (&TorrentMeta, &mut Tiers),
     ) -> Result<Download, DownloadError> {
         let mut rx = engine.snapshots();
         let mut shown = None;
@@ -365,6 +376,10 @@ impl Inner {
                 }
                 if snap.finished && snap.state == EngineTorrentState::Live {
                     return Ok(self.repo.get(d.id).unwrap_or_else(|| d.clone()));
+                }
+                if snap.state == EngineTorrentState::Live {
+                    self.follow_tiers(d.id, engine, &snap, progress.key, (meta, tiers))
+                        .await;
                 }
                 let status = status_for(&snap);
                 run.count_time(status == Some(Status::Downloading) && self.network.borrow().connected);
@@ -388,6 +403,26 @@ impl Inner {
             if rx.changed().await.is_err() {
                 return Err(DownloadError::Torrent("the torrent engine stopped".into()));
             }
+        }
+    }
+
+    /// Asks for the next files once those with a higher priority are here.
+    async fn follow_tiers(
+        &self,
+        id: DownloadId,
+        engine: &EngineHandle,
+        snap: &TorrentSnapshot,
+        key: HashKey,
+        (meta, tiers): (&TorrentMeta, &mut Tiers),
+    ) {
+        let Some(files) = self.torrent.files_of(id) else { return };
+        let priorities = lock(&files).priorities.clone();
+        let wanted = wanted_files(meta, &priorities);
+        let moved = tiers.follow(&wanted, &priorities, snap.have, snap.open_done, now_ms());
+        let open = tiers.open(&wanted);
+        // The engine may have missed the last change while the torrent came back into it.
+        if moved || (snap.open_done && open.is_none()) {
+            let _ = engine.call(|reply| Command::SetOpen { key, open, reply }).await;
         }
     }
 
@@ -415,6 +450,19 @@ impl Inner {
             .say(LogLevel::Info, LogCategory::Torrent, Some(d), key, args, None);
     }
 
+    /// The torrent's folder or file on disk, where the folder has a path.
+    pub(super) fn content_ref(
+        &self,
+        d: &Download,
+        meta: &TorrentMeta,
+        spec: &TorrentSpec,
+        files: &TorrentFiles,
+    ) -> Option<String> {
+        let root = layout::content_root(meta, spec, &files.renamed)?;
+        let dir = self.storage.local_dir(&d.storage)?;
+        Some(full_path(&dir, &root).to_string_lossy().into_owned())
+    }
+
     fn finish_torrent(
         self: &Arc<Self>,
         d: &Download,
@@ -424,11 +472,7 @@ impl Inner {
         active: u64,
     ) {
         let key = progress.key;
-        let root = layout::content_root(meta, spec).and_then(|r| {
-            self.storage
-                .local_dir(&d.storage)
-                .map(|dir| full_path(&dir, &r).to_string_lossy().into_owned())
-        });
+        let root = self.content_ref(d, meta, spec, &self.stored_files(d.id));
         let now = now_ms();
         let checked_again = lock(&self.torrent.check_only).remove(&d.id) && d.finished_at.is_some();
         let mut first = false;
@@ -455,7 +499,10 @@ impl Inner {
             self.torrent_engine().pause_now(key);
             return;
         };
-        self.share_or_stop(d.id, key);
+        let moves = self.move_finished(d.id);
+        if !moves {
+            self.share_or_stop(d.id, key, true);
+        }
         if checked_again {
             return;
         }
@@ -473,7 +520,9 @@ impl Inner {
             ],
             None,
         );
-        self.notifier.completed(&completed);
+        if !moves {
+            self.notifier.completed(&completed);
+        }
         if progress.fetched.load(Ordering::Relaxed) || active > 0 {
             if spec.use_existing {
                 // Part of it may have been here already, so its time says nothing about its speed.
@@ -512,7 +561,8 @@ impl Inner {
         if run.stop_reason() == Some(StopReason::UserPause)
             && let Some(relay) = self.torrent.relay.get().cloned()
         {
-            tokio::spawn(async move { relay.announce_stopped(key, STOPPED_ANNOUNCE).await });
+            let time = self.stop_time();
+            tokio::spawn(async move { relay.announce_stopped(key, time).await });
         }
         false
     }

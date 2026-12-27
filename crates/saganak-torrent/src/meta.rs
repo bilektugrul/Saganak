@@ -1,5 +1,6 @@
 //! Reading `.torrent` files and rewriting their tracker lists.
 
+use saganak_domain::settings::Settings;
 use saganak_domain::torrent::{InfoHash, RelPath, TorrentFile, TorrentMeta};
 use sha1::{Digest as _, Sha1};
 use sha2::Sha256;
@@ -18,6 +19,24 @@ pub struct ReadLimits {
     pub max_bytes: usize,
     pub max_depth: u32,
     pub max_tokens: u32,
+}
+
+impl ReadLimits {
+    /// For files the app has already read once with the user's own limits.
+    const KNOWN: Self = Self {
+        max_bytes: 512 * 1024 * 1024,
+        max_depth: 200,
+        max_tokens: 100_000_000,
+    };
+
+    /// The user's limits, within what the app can handle.
+    pub fn from_settings(s: &Settings) -> Self {
+        Self {
+            max_bytes: usize::from(s.torrent_file_limit_mib.clamp(1, 512)) * 1024 * 1024,
+            max_depth: u32::from(s.torrent_bdecode_depth.clamp(10, 200)),
+            max_tokens: s.torrent_bdecode_tokens.clamp(10_000, 100_000_000),
+        }
+    }
 }
 
 impl Default for ReadLimits {
@@ -47,7 +66,7 @@ fn root<'a>(bytes: &'a [u8], limits: &ReadLimits) -> Result<Value<'a>, TorrentEr
 
 /// The `info` dictionary exactly as it is in the file; its hash is the torrent's.
 pub fn info_bytes(bytes: &[u8]) -> Result<&[u8], TorrentError> {
-    let root = root(bytes, &ReadLimits::default())?;
+    let root = root(bytes, &ReadLimits::KNOWN)?;
     let span = root.entry("info").ok_or_else(|| damaged("no info"))?.span.clone();
     Ok(&bytes[span])
 }
@@ -215,7 +234,7 @@ pub struct Rewrite<'a> {
 /// # Errors
 /// The file isn't a torrent.
 pub fn rewrite(bytes: &[u8], with: &Rewrite<'_>) -> Result<Vec<u8>, TorrentError> {
-    let Value::Dict(entries) = root(bytes, &ReadLimits::default())? else {
+    let Value::Dict(entries) = root(bytes, &ReadLimits::KNOWN)? else {
         return Err(damaged("not a torrent"));
     };
     let replaced: [&[u8]; 3] = [b"announce", b"announce-list", b"url-list"];
@@ -258,7 +277,7 @@ pub fn rewrite(bytes: &[u8], with: &Rewrite<'_>) -> Result<Vec<u8>, TorrentError
 /// The file isn't a torrent.
 pub fn export(bytes: &[u8], with_trackers: bool) -> Result<Vec<u8>, TorrentError> {
     if with_trackers {
-        read(bytes, &ReadLimits::default()).map(|_| bytes.to_vec())
+        read(bytes, &ReadLimits::KNOWN).map(|_| bytes.to_vec())
     } else {
         let none = Rewrite {
             trackers: &[],
@@ -353,6 +372,23 @@ mod tests {
             ("info", B::D(info)),
             ("url-list", B::S("https://seed.example/")),
         ])
+    }
+
+    #[test]
+    fn limits_come_from_the_settings_within_reason() {
+        assert_eq!(ReadLimits::from_settings(&Settings::default()), ReadLimits::default());
+        let wild = Settings {
+            torrent_file_limit_mib: 0,
+            torrent_bdecode_depth: 60_000,
+            torrent_bdecode_tokens: 1,
+            ..Settings::default()
+        };
+        let limits = ReadLimits::from_settings(&wild);
+        assert_eq!(limits.max_bytes, 1024 * 1024);
+        assert_eq!(
+            (limits.max_depth, limits.max_tokens),
+            (ReadLimits::KNOWN.max_depth, 10_000)
+        );
     }
 
     #[test]

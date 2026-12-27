@@ -240,11 +240,13 @@ enum class SettingsCategory(val section: SettingsSection) {
                 defaultConnections = d.defaultConnections, useHttp2 = d.useHttp2,
                 userAgents = d.userAgents, defaultUserAgent = d.defaultUserAgent,
                 torrentIncoming = d.torrentIncoming, torrentPort = d.torrentPort, torrentUpnp = d.torrentUpnp,
+                torrentNatpmp = d.torrentNatpmp,
                 torrentMaxPeersPerTorrent = d.torrentMaxPeersPerTorrent,
             )
             TORRENTS -> settings.copy(
                 torrentEnabled = d.torrentEnabled, torrentStartNow = d.torrentStartNow, torrentContentLayout = d.torrentContentLayout,
-                torrentDir = d.torrentDir, torrentPartExtension = d.torrentPartExtension, torrentPreallocate = d.torrentPreallocate,
+                torrentDir = d.torrentDir, torrentIncompleteDir = d.torrentIncompleteDir, torrentExcludedNames = d.torrentExcludedNames,
+                torrentPartExtension = d.torrentPartExtension, torrentPreallocate = d.torrentPreallocate,
                 torrentQueue = d.torrentQueue, torrentMaxDownloads = d.torrentMaxDownloads, torrentMaxChecking = d.torrentMaxChecking,
                 torrentShareAfter = d.torrentShareAfter, torrentShareLimits = d.torrentShareLimits,
                 torrentSeedMetered = d.torrentSeedMetered, torrentSeedInBackground = d.torrentSeedInBackground,
@@ -261,6 +263,14 @@ enum class SettingsCategory(val section: SettingsSection) {
                 torrentSlowUpKib = d.torrentSlowUpKib, torrentSlowSecs = d.torrentSlowSecs,
                 torrentDownloadLimit = d.torrentDownloadLimit, torrentUploadLimit = d.torrentUploadLimit,
                 torrentProxy = d.torrentProxy, torrentValidateHttps = d.torrentValidateHttps,
+                torrentAnonymous = d.torrentAnonymous, torrentAnnounceIp = d.torrentAnnounceIp,
+                torrentExtraTrackers = d.torrentExtraTrackers, torrentPublicTrackers = d.torrentPublicTrackers,
+                torrentPublicTrackersUrl = d.torrentPublicTrackersUrl, torrentIpFilterUrl = d.torrentIpFilterUrl,
+                torrentIpFilterDays = d.torrentIpFilterDays, torrentIpFilterTrackers = d.torrentIpFilterTrackers,
+                torrentOpenFiles = d.torrentOpenFiles, torrentHashingThreads = d.torrentHashingThreads,
+                torrentReleaseCache = d.torrentReleaseCache, torrentFileLimitMib = d.torrentFileLimitMib,
+                torrentBdecodeDepth = d.torrentBdecodeDepth, torrentBdecodeTokens = d.torrentBdecodeTokens,
+                torrentMaxHttpAnnounces = d.torrentMaxHttpAnnounces, torrentStopTrackerTimeoutSecs = d.torrentStopTrackerTimeoutSecs,
             )
             PROXY -> settings.copy(
                 proxyMode = d.proxyMode, proxyUrl = d.proxyUrl, proxyRemoteDns = d.proxyRemoteDns, proxyHttp = d.proxyHttp, proxyHttps = d.proxyHttps,
@@ -622,10 +632,14 @@ fun SettingsCategoryScreen(
                 SettingsCategory.STREAMS -> StreamsSection(s, vm::updateSettings)
                 SettingsCategory.VIDEO -> VideoPrefsSection(s, vm::updateSettings)
                 SettingsCategory.YTDLP -> YtdlpSection(vm, s)
-                SettingsCategory.CONNECTION -> ConnectionSection(s, vm::updateSettings)
+                SettingsCategory.CONNECTION -> ConnectionSection(vm, s, vm::updateSettings)
                 SettingsCategory.TORRENTS -> TorrentsSection(s, vm::updateSettings)
                 SettingsCategory.BITTORRENT -> {
                     BitTorrentSection(s, vm::updateSettings)
+                    TorrentPrivacyRows(s, vm::updateSettings)
+                    TorrentTrackerRows(vm.controller, s, vm::updateSettings)
+                    TorrentFilterRows(vm.controller, s, vm::updateSettings)
+                    TorrentLimitRows(s, vm::updateSettings)
                     BannedPeers(vm.controller)
                 }
                 SettingsCategory.PROXY -> {
@@ -664,6 +678,7 @@ fun SettingsCategoryScreen(
                     confirmReset = false
                     vm.updateSettings { category.reset(it) ?: it }
                     if (category == SettingsCategory.GENERAL) platform.setLanguage("")
+                    if (category == SettingsCategory.BITTORRENT) vm.controller.torrents.removeIpFilterFile()
                 }) { Text(stringResource(Res.string.settings_reset_category)) }
             },
             dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(stringResource(Res.string.action_cancel)) } },
@@ -671,7 +686,7 @@ fun SettingsCategoryScreen(
     }
 }
 
-private typealias Update = ((Settings) -> Settings) -> Unit
+internal typealias Update = ((Settings) -> Settings) -> Unit
 
 @Composable
 private fun AppearanceSection(s: Settings, update: Update) {
@@ -1159,7 +1174,7 @@ private fun SpeedSection(s: Settings, update: Update) {
 }
 
 @Composable
-private fun ConnectionSection(s: Settings, update: Update) {
+private fun ConnectionSection(vm: MainViewModel, s: Settings, update: Update) {
     SliderRow(stringResource(Res.string.settings_default_connections), s.defaultConnections, 1..32, description = stringResource(Res.string.settings_connections_desc)) { v ->
         update { it.copy(defaultConnections = v) }
     }
@@ -1171,9 +1186,7 @@ private fun ConnectionSection(s: Settings, update: Update) {
     ToggleRow(stringResource(Res.string.settings_torrent_incoming), s.torrentIncoming, stringResource(Res.string.settings_torrent_incoming_desc)) { v ->
         update { it.copy(torrentIncoming = v) }
     }
-    ToggleRow(stringResource(Res.string.settings_torrent_upnp), s.torrentUpnp, stringResource(Res.string.settings_torrent_upnp_desc)) { v ->
-        update { it.copy(torrentUpnp = v) }
-    }
+    TorrentPortRows(vm.controller, s, update)
     SliderRow(stringResource(Res.string.settings_torrent_peers), s.torrentMaxPeersPerTorrent, 10..500) { v ->
         update { it.copy(torrentMaxPeersPerTorrent = v) }
     }
@@ -1199,6 +1212,8 @@ private fun TorrentsSection(s: Settings, update: Update) {
             update { it.copy(torrentContentLayout = ContentLayout.NO_SUBFOLDER) }
         }
     }
+    TorrentExcludedRow(s, update)
+    TorrentFolderRows(s, update)
     ToggleRow(stringResource(Res.string.settings_torrent_part), s.torrentPartExtension, stringResource(Res.string.settings_torrent_part_desc)) { v ->
         update { it.copy(torrentPartExtension = v) }
     }
@@ -1282,10 +1297,10 @@ private fun TorrentSharing(s: Settings, update: Update) {
 
 @Composable
 private fun BitTorrentSection(s: Settings, update: Update) {
-    ToggleRow(stringResource(Res.string.settings_torrent_dht), s.torrentDht, stringResource(Res.string.settings_torrent_dht_desc)) { v ->
+    ToggleRow(stringResource(Res.string.settings_torrent_dht), s.torrentDht, stringResource(Res.string.settings_torrent_dht_desc), !s.torrentAnonymous) { v ->
         update { it.copy(torrentDht = v) }
     }
-    ToggleRow(stringResource(Res.string.settings_torrent_lsd), s.torrentLsd, stringResource(Res.string.settings_torrent_lsd_desc)) { v ->
+    ToggleRow(stringResource(Res.string.settings_torrent_lsd), s.torrentLsd, stringResource(Res.string.settings_torrent_lsd_desc), !s.torrentAnonymous) { v ->
         update { it.copy(torrentLsd = v) }
     }
     ToggleRow(stringResource(Res.string.settings_torrent_lan), s.torrentLanPeers) { v ->
@@ -1350,13 +1365,13 @@ private fun TorrentTraffic(s: Settings, update: Update) {
         ChoiceRow(stringResource(Res.string.torrent_proxy_if_socks), "", s.torrentProxy == TorrentProxy.IF_SOCKS) {
             update { it.copy(torrentProxy = TorrentProxy.IF_SOCKS) }
         }
-        ChoiceRow(stringResource(Res.string.torrent_proxy_required), "", s.torrentProxy == TorrentProxy.REQUIRED) {
+        ChoiceRow(stringResource(Res.string.torrent_proxy_required), stringResource(Res.string.torrent_proxy_http_note), s.torrentProxy == TorrentProxy.REQUIRED) {
             update { it.copy(torrentProxy = TorrentProxy.REQUIRED) }
         }
-        ChoiceRow(stringResource(Res.string.torrent_proxy_trackers), "", s.torrentProxy == TorrentProxy.TRACKERS_ONLY) {
+        ChoiceRow(stringResource(Res.string.torrent_proxy_trackers), stringResource(Res.string.torrent_proxy_real_ip), s.torrentProxy == TorrentProxy.TRACKERS_ONLY) {
             update { it.copy(torrentProxy = TorrentProxy.TRACKERS_ONLY) }
         }
-        ChoiceRow(stringResource(Res.string.torrent_proxy_never), "", s.torrentProxy == TorrentProxy.NEVER) {
+        ChoiceRow(stringResource(Res.string.torrent_proxy_never), stringResource(Res.string.torrent_proxy_real_ip), s.torrentProxy == TorrentProxy.NEVER) {
             update { it.copy(torrentProxy = TorrentProxy.NEVER) }
         }
     }
@@ -2215,7 +2230,7 @@ internal fun PermissionRow(p: PermissionInfo) {
 }
 
 @Composable
-private fun Label(text: String) {
+internal fun Label(text: String) {
     Text(text, Modifier.fillMaxWidth().settingAnchor(text), style = MaterialTheme.typography.bodyLarge)
 }
 
@@ -2235,7 +2250,7 @@ private fun <T> Segmented(options: List<T>, selected: T, label: @Composable (T) 
 }
 
 @Composable
-private fun SliderRow(title: String, value: Int, range: IntRange, suffix: String = "", description: String? = null, percent: Boolean = false, onChange: (Int) -> Unit) {
+internal fun SliderRow(title: String, value: Int, range: IntRange, suffix: String = "", description: String? = null, percent: Boolean = false, onChange: (Int) -> Unit) {
     var local by remember(value) { mutableFloatStateOf(value.toFloat()) }
     Column(Modifier.settingAnchor(title)) {
         Row(verticalAlignment = Alignment.CenterVertically) {

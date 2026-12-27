@@ -337,6 +337,36 @@ async fn an_adapter_holds_lookups_too() {
     assert!(app.service.torrent_status().is_none());
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn torrents_stay_on_the_adapter_chosen_for_them() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let settings = Settings {
+        torrent_bind_adapter: Some("no-such-device".into()),
+        torrent_allow_direct: true,
+        ..quiet_settings()
+    };
+    let app = open(dir.path(), Some(&settings), true);
+    let swarm = Swarm::new(&[("a.bin", 100_000)], 1).await;
+    let id = app.run(&swarm).await;
+    let held = app.wait_for(id, "held", |d| d.status == Status::WaitingNetwork).await;
+    let linux = cfg!(target_os = "linux");
+    let why = if linux {
+        WaitReason::AdapterGone
+    } else {
+        WaitReason::BindUnsupported
+    };
+    assert_eq!(held.torrent.unwrap().wait, Some(why));
+    assert!(app.service.torrent_status().is_none(), "no engine without its adapter");
+    if linux {
+        app.service
+            .update_settings(|s| s.torrent_bind_adapter = Some("lo".into()));
+        app.wait_for(id, "finished", |d| d.status == Status::Completed).await;
+        assert!(!swarm.tracker.announces().is_empty(), "trackers are reached too");
+    }
+    app.service.shutdown().await;
+    swarm.stop();
+}
+
 #[test]
 fn killed_app() {
     if !is_child("torrent_accept::killed_app") {

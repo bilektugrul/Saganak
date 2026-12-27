@@ -13,7 +13,12 @@ pub struct Adapter {
     pub address: IpAddr,
 }
 
-/// Binding to one adapter is offered on Windows only.
+/// Binding all downloads to one adapter's address is offered on Windows only.
 pub fn adapters() -> Vec<Adapter> {
     Vec::new()
+}
+
+/// The adapters torrents can be held to.
+pub fn adapter_names() -> Vec<String> {
+    saganak_net::iface::devices()
 }

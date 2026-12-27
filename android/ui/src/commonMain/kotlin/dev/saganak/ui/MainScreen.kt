@@ -964,7 +964,7 @@ private fun torrentSubtitle(item: DownloadItem, t: FfiTorrentLive?, downloaded: 
     val size = if (total > 0) "${Format.bytes(downloaded)} / ${Format.bytes(total)}" else Format.bytes(downloaded)
     val peers = stringResource(Res.string.torrent_peers, t.peers.toInt())
     return when {
-        t.checking >= 0 -> stringResource(Res.string.torrent_checking, t.checking / 10)
+        t.checking >= 0 -> stringResource(if (item.status == DownloadStatus.MOVING) Res.string.torrent_moving else Res.string.torrent_checking, t.checking / 10)
         item.status == DownloadStatus.METADATA -> statusLabel(item.status) + " · " + peers
         t.waiting != null -> statusLabel(DownloadStatus.WAITING_NETWORK)
         item.status == DownloadStatus.DOWNLOADING && t.stalled -> "$size · ${stringResource(Res.string.torrent_stalled)} · $peers"

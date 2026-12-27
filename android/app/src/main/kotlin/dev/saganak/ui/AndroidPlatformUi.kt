@@ -47,7 +47,9 @@ import dev.saganak.data.StorageKind
 import dev.saganak.resources.*
 import dev.saganak.resources.Res
 import dev.saganak.storage.StorageManager
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 
 class AndroidPlatformUi(
     private val activity: ComponentActivity,
@@ -246,6 +248,31 @@ class AndroidPlatformUi(
             }
         }
         return { launcher.launch(arrayOf("*/*")) }
+    }
+
+    @Composable
+    override fun rememberBytesPicker(most: Int, onPicked: (ByteArray?) -> Unit): () -> Unit {
+        val scope = rememberCoroutineScope()
+        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) scope.launch {
+                val bytes = withContext(Dispatchers.IO) {
+                    runCatching { activity.contentResolver.openInputStream(uri)!!.use { readUpTo(it, most) } }.getOrNull()
+                }
+                onPicked(bytes)
+            }
+        }
+        return { launcher.launch(arrayOf("*/*")) }
+    }
+
+    private fun readUpTo(from: InputStream, most: Int): ByteArray? {
+        val out = ByteArrayOutputStream()
+        val part = ByteArray(64 * 1024)
+        while (true) {
+            val read = from.read(part)
+            if (read < 0) return out.toByteArray()
+            if (out.size() + read > most) return null
+            out.write(part, 0, read)
+        }
     }
 
     @Composable

@@ -1,40 +1,81 @@
 //! Torrents connect to peers directly, so a VPN adapter or proxy set for downloads would be bypassed: they wait
-//! instead, unless the user allows direct connections. Through a SOCKS5 proxy they can be sent.
+//! instead, unless the user allows direct connections. An HTTP or SOCKS proxy can carry them.
 
-use std::sync::Arc;
+use std::net::IpAddr;
 use std::sync::atomic::Ordering;
+use std::sync::{Arc, Weak};
+use std::time::Duration;
 
 use saganak_domain::download::Status;
 use saganak_domain::log::{LogCategory, LogLevel};
-use saganak_domain::proxy::ProxyParts;
+use saganak_domain::proxy::{self as domain_proxy, ProxyParts};
 use saganak_domain::settings::{ProxyMode, Settings};
 use saganak_domain::torrent::{TorrentProxy, WaitReason};
-use saganak_net::ProxyChoice;
-use saganak_torrent::splitter::{Splitter, Upstream};
+use saganak_net::{ProxyChoice, iface};
+use saganak_torrent::config::BoundDevice;
+use saganak_torrent::splitter::{Splitter, Upstream, UpstreamKind, Way};
 
 use crate::run::StopReason;
 use crate::service::{Inner, proxy_for};
 
+/// How often a chosen adapter is looked for.
+const ADAPTER_EVERY: Duration = Duration::from_secs(5);
 const NOWHERE: &str = "socks5h://127.0.0.1:1";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct GateCaps {
-    pub bind: bool,
+/// What the system says about its network devices.
+pub struct Devices<'a> {
+    /// Connections can be held to a device; only on Linux.
+    pub can_bind: bool,
+    pub index_when_up: &'a dyn Fn(&str) -> Option<u32>,
+    pub with_address: &'a dyn Fn(IpAddr) -> Option<String>,
 }
 
-/// What the engine can honour in this build; binding also needs the adapter's device, see [`bind_device`].
-pub const CAPS: GateCaps = GateCaps { bind: false };
+impl Devices<'static> {
+    pub fn of_this_system() -> Self {
+        Self {
+            can_bind: cfg!(target_os = "linux"),
+            index_when_up: &iface::index_when_up,
+            with_address: &iface::device_for_address,
+        }
+    }
+}
 
-/// The network device torrents are held to: the one with the address set for downloads, found on Linux only.
-pub fn bind_device(s: &Settings) -> Option<String> {
-    saganak_net::iface::device_for_address(s.bind_address.trim().parse().ok()?)
+/// The network device torrents are held to: the one chosen for them, else the one with the address set for
+/// downloads. Allowing direct connections lets them around the second only.
+///
+/// # Errors
+/// They have to be held to one and can't be.
+pub fn bound_device(s: &Settings, devices: &Devices<'_>) -> Result<Option<BoundDevice>, WaitReason> {
+    let named = |name: String| (devices.index_when_up)(&name).map(|index| BoundDevice { name, index });
+    if let Some(name) = s
+        .torrent_bind_adapter
+        .as_deref()
+        .map(str::trim)
+        .filter(|n| !n.is_empty())
+    {
+        if !devices.can_bind {
+            return Err(WaitReason::BindUnsupported);
+        }
+        return named(name.to_owned()).map(Some).ok_or(WaitReason::AdapterGone);
+    }
+    let address = s.bind_address.trim();
+    if address.is_empty() {
+        return Ok(None);
+    }
+    match address.parse().ok().and_then(devices.with_address).and_then(named) {
+        Some(device) => Ok(Some(device)),
+        None if s.torrent_allow_direct => Ok(None),
+        None => Err(WaitReason::BindUnsupported),
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProxyKind {
     None,
-    Socks5,
-    Http,
+    /// It can carry connections to peers.
+    Carrier,
+    /// It is itself reached over TLS, which the splitter doesn't speak.
+    Tls,
     SystemDetected,
 }
 
@@ -46,10 +87,10 @@ pub enum GateNote {
 
 pub fn effective_proxy(s: &Settings, choice: &ProxyChoice) -> ProxyKind {
     let by_scheme = |url: &str| {
-        if url.trim().to_ascii_lowercase().starts_with("socks5") {
-            ProxyKind::Socks5
+        if ProxyParts::parse(url).kind == domain_proxy::ProxyKind::Https {
+            ProxyKind::Tls
         } else {
-            ProxyKind::Http
+            ProxyKind::Carrier
         }
     };
     match choice {
@@ -62,15 +103,13 @@ pub fn effective_proxy(s: &Settings, choice: &ProxyChoice) -> ProxyKind {
 
 /// # Errors
 /// Why the torrent has to wait.
-pub fn privacy_gate(s: &Settings, proxy: ProxyKind, caps: GateCaps) -> Result<GateNote, WaitReason> {
+pub fn privacy_gate(s: &Settings, proxy: ProxyKind, devices: &Devices<'_>) -> Result<GateNote, WaitReason> {
     let note = if proxy == ProxyKind::SystemDetected {
         GateNote::SystemProxyIgnored
     } else {
         GateNote::Clear
     };
-    if !s.torrent_allow_direct && !s.bind_address.trim().is_empty() && !caps.bind {
-        return Err(WaitReason::BindUnsupported);
-    }
+    bound_device(s, devices)?;
     peers_use_proxy(s, proxy).map(|_| note)
 }
 
@@ -84,11 +123,11 @@ pub fn peers_use_proxy(s: &Settings, proxy: ProxyKind) -> Result<bool, WaitReaso
     }
     let required = s.torrent_proxy == TorrentProxy::Required;
     match proxy {
-        ProxyKind::Socks5 => Ok(true),
+        ProxyKind::Carrier => Ok(true),
         ProxyKind::None | ProxyKind::SystemDetected if required => Err(WaitReason::ProxyMissing),
         ProxyKind::None | ProxyKind::SystemDetected => Ok(false),
-        ProxyKind::Http if s.torrent_allow_direct && !required => Ok(false),
-        ProxyKind::Http => Err(WaitReason::ProxyUnsupported),
+        ProxyKind::Tls if s.torrent_allow_direct && !required => Ok(false),
+        ProxyKind::Tls => Err(WaitReason::ProxyUnsupported),
     }
 }
 
@@ -96,6 +135,7 @@ pub fn peers_use_proxy(s: &Settings, proxy: ProxyKind) -> Result<bool, WaitReaso
 pub const fn wait_key(reason: WaitReason) -> &'static str {
     match reason {
         WaitReason::BindUnsupported => "log_torrent_bind_wait",
+        WaitReason::AdapterGone => "log_torrent_adapter_gone",
         WaitReason::ProxyMissing => "log_torrent_proxy_missing",
         _ => "log_torrent_proxy_wait",
     }
@@ -105,10 +145,38 @@ impl Inner {
     pub(crate) fn torrent_gate(&self) -> Result<GateNote, WaitReason> {
         let settings = self.settings();
         let proxy = effective_proxy(&settings, &proxy_for(&settings, self.platform.as_ref()));
-        let caps = GateCaps {
-            bind: CAPS.bind || bind_device(&settings).is_some(),
-        };
-        privacy_gate(&settings, proxy, caps)
+        privacy_gate(&settings, proxy, &Devices::of_this_system())
+    }
+
+    pub(super) fn torrent_device(&self) -> Option<BoundDevice> {
+        bound_device(&self.settings(), &Devices::of_this_system())
+            .ok()
+            .flatten()
+    }
+
+    /// Holds torrents while the adapter chosen for them is gone, and starts the engine anew when it is back.
+    pub(crate) fn watch_torrent_adapter(self: &Arc<Self>) {
+        if !cfg!(target_os = "linux") {
+            return;
+        }
+        let inner: Weak<Self> = Arc::downgrade(self);
+        tokio::spawn(async move {
+            let mut before = None;
+            while let Some(inner) = inner.upgrade() {
+                let settings = inner.settings();
+                let now = settings
+                    .torrent_bind_adapter
+                    .is_some()
+                    .then(|| bound_device(&settings, &Devices::of_this_system()));
+                if now != before && now.is_some() {
+                    inner.recheck_torrent_gate();
+                    inner.reconfigure_torrents(true);
+                }
+                before = now;
+                drop(inner);
+                tokio::time::sleep(ADAPTER_EVERY).await;
+            }
+        });
     }
 
     pub(crate) fn torrents_proxied(&self) -> bool {
@@ -117,24 +185,46 @@ impl Inner {
         peers_use_proxy(&settings, proxy) == Ok(true)
     }
 
-    /// The address the engine sends everything through while torrents are proxied. Without the splitter it is one
-    /// that leads nowhere, so nothing goes out directly.
+    /// UDP can't go through the proxy, so while trackers are asked through it those over UDP aren't asked at all.
+    pub(crate) fn udp_trackers_left_out(&self) -> bool {
+        let settings = self.settings();
+        let proxy = effective_proxy(&settings, &proxy_for(&settings, self.platform.as_ref()));
+        let trackers_only = settings.torrent_proxy == TorrentProxy::TrackersOnly
+            && matches!(proxy, ProxyKind::Carrier | ProxyKind::Tls);
+        trackers_only || peers_use_proxy(&settings, proxy) == Ok(true)
+    }
+
+    /// The address the engine sends everything through while torrents are proxied or held to a device. Without the
+    /// splitter it is one that leads nowhere, so nothing goes out directly.
     pub(super) fn torrent_proxy_address(&self) -> Option<String> {
-        if !self.torrents_proxied() {
+        let way = Way {
+            proxy: self.torrents_proxied().then(|| self.torrent_upstream()),
+            device: self.torrent_device().map(|d| d.name),
+        };
+        if way == Way::default() {
             return None;
         }
-        let parts = ProxyParts::parse(&self.settings().proxy_url);
-        let upstream = Upstream {
-            port: parts.port.parse().unwrap_or(1080),
-            login: (!parts.user.is_empty()).then_some((parts.user, parts.password)),
-            host: parts.host.trim_matches(['[', ']']).to_owned(),
-        };
         let splitter = self.torrent.splitter.get().or_else(|| {
             let _ = self.torrent.splitter.set(Splitter::start().ok()?);
             self.torrent.splitter.get()
         });
         self.link_relay();
-        Some(splitter.map_or_else(|| NOWHERE.to_owned(), |s| s.through(&upstream)))
+        Some(splitter.map_or_else(|| NOWHERE.to_owned(), |s| s.through(&way)))
+    }
+
+    fn torrent_upstream(&self) -> Upstream {
+        let parts = ProxyParts::parse(&self.settings().proxy_url);
+        let (kind, port) = match parts.kind {
+            domain_proxy::ProxyKind::Socks5 => (UpstreamKind::Socks5, 1080),
+            domain_proxy::ProxyKind::Socks4 => (UpstreamKind::Socks4, 1080),
+            domain_proxy::ProxyKind::Http | domain_proxy::ProxyKind::Https => (UpstreamKind::Http, 8080),
+        };
+        Upstream {
+            kind,
+            port: parts.port.parse().unwrap_or(port),
+            login: (!parts.user.is_empty()).then_some((parts.user, parts.password)),
+            host: parts.host.trim_matches(['[', ']']).to_owned(),
+        }
     }
 
     /// Tells the splitter where the relay is, whichever of the two came last.
@@ -197,10 +287,17 @@ impl Inner {
         for d in self.repo.all().into_iter().filter(|d| d.torrent.is_some()) {
             let waits = matches!(
                 d.torrent.as_ref().and_then(|t| t.wait),
-                Some(WaitReason::BindUnsupported | WaitReason::ProxyUnsupported | WaitReason::ProxyMissing)
+                Some(
+                    WaitReason::BindUnsupported
+                        | WaitReason::AdapterGone
+                        | WaitReason::ProxyUnsupported
+                        | WaitReason::ProxyMissing
+                )
             );
             match &gate {
-                Err(reason) if d.status.is_running() && !waits => self.gate_hold(d.id, *reason),
+                Err(reason) if d.status.is_running() && d.status != Status::Moving && !waits => {
+                    self.gate_hold(d.id, *reason);
+                }
                 Err(reason) if waits => {
                     self.repo.update(d.id, |d| {
                         if let Some(t) = d.torrent.as_mut() {
@@ -232,49 +329,77 @@ mod tests {
 
     #[test]
     fn the_gate_holds_torrents_behind_an_adapter_or_proxy() {
-        let open = GateCaps { bind: true };
+        let closed = Devices {
+            can_bind: false,
+            index_when_up: &|_| None,
+            with_address: &|_| None,
+        };
+        let open = Devices {
+            can_bind: true,
+            index_when_up: &|name| (name == "tun0").then_some(4),
+            with_address: &|ip| (ip.to_string() == "10.8.0.2").then(|| "tun0".to_owned()),
+        };
         let s = Settings::default();
-        assert_eq!(privacy_gate(&s, ProxyKind::None, CAPS), Ok(GateNote::Clear));
+        assert_eq!(privacy_gate(&s, ProxyKind::None, &closed), Ok(GateNote::Clear));
         assert_eq!(
-            privacy_gate(&s, ProxyKind::SystemDetected, CAPS),
+            privacy_gate(&s, ProxyKind::SystemDetected, &closed),
             Ok(GateNote::SystemProxyIgnored)
         );
         assert_eq!(
-            privacy_gate(&s, ProxyKind::Http, open),
+            privacy_gate(&s, ProxyKind::Tls, &open),
             Err(WaitReason::ProxyUnsupported)
         );
-        assert_eq!(privacy_gate(&s, ProxyKind::Socks5, CAPS), Ok(GateNote::Clear));
+        assert_eq!(privacy_gate(&s, ProxyKind::Carrier, &closed), Ok(GateNote::Clear));
         let bound = Settings {
             bind_address: "10.8.0.2".into(),
             ..Settings::default()
         };
         assert_eq!(
-            privacy_gate(&bound, ProxyKind::None, CAPS),
+            privacy_gate(&bound, ProxyKind::None, &closed),
             Err(WaitReason::BindUnsupported)
         );
-        assert_eq!(privacy_gate(&bound, ProxyKind::None, open), Ok(GateNote::Clear));
+        assert_eq!(privacy_gate(&bound, ProxyKind::None, &open), Ok(GateNote::Clear));
+        let tunnel = BoundDevice {
+            name: "tun0".into(),
+            index: 4,
+        };
+        assert_eq!(bound_device(&bound, &open), Ok(Some(tunnel.clone())));
+        for direct in [false, true] {
+            let chosen = |name: &str| Settings {
+                torrent_bind_adapter: Some(name.into()),
+                torrent_allow_direct: direct,
+                ..Settings::default()
+            };
+            assert_eq!(bound_device(&chosen("tun0"), &open), Ok(Some(tunnel.clone())));
+            assert_eq!(bound_device(&chosen("wg0"), &open), Err(WaitReason::AdapterGone));
+            assert_eq!(
+                bound_device(&chosen("tun0"), &closed),
+                Err(WaitReason::BindUnsupported),
+                "allowing direct connections doesn't leave an adapter chosen for torrents"
+            );
+        }
         let direct = Settings {
             torrent_allow_direct: true,
             ..bound
         };
-        assert_eq!(privacy_gate(&direct, ProxyKind::Http, CAPS), Ok(GateNote::Clear));
+        assert_eq!(privacy_gate(&direct, ProxyKind::Tls, &closed), Ok(GateNote::Clear));
     }
 
     #[test]
     fn peers_use_the_proxy_as_chosen() {
-        use ProxyKind::{Http, None, Socks5, SystemDetected};
+        use ProxyKind::{Carrier, None, SystemDetected, Tls};
         use WaitReason::{ProxyMissing, ProxyUnsupported};
         let table = [
-            (TorrentProxy::IfSocks, Socks5, Ok(true)),
+            (TorrentProxy::IfSocks, Carrier, Ok(true)),
             (TorrentProxy::IfSocks, None, Ok(false)),
             (TorrentProxy::IfSocks, SystemDetected, Ok(false)),
-            (TorrentProxy::IfSocks, Http, Err(ProxyUnsupported)),
-            (TorrentProxy::Required, Socks5, Ok(true)),
+            (TorrentProxy::IfSocks, Tls, Err(ProxyUnsupported)),
+            (TorrentProxy::Required, Carrier, Ok(true)),
             (TorrentProxy::Required, None, Err(ProxyMissing)),
             (TorrentProxy::Required, SystemDetected, Err(ProxyMissing)),
-            (TorrentProxy::Required, Http, Err(ProxyUnsupported)),
-            (TorrentProxy::TrackersOnly, Socks5, Ok(false)),
-            (TorrentProxy::Never, Http, Ok(false)),
+            (TorrentProxy::Required, Tls, Err(ProxyUnsupported)),
+            (TorrentProxy::TrackersOnly, Carrier, Ok(false)),
+            (TorrentProxy::Never, Tls, Ok(false)),
         ];
         for (choice, proxy, expected) in table {
             let mut s = Settings {
@@ -283,7 +408,7 @@ mod tests {
             };
             assert_eq!(peers_use_proxy(&s, proxy), expected, "{choice:?} {proxy:?}");
             s.torrent_allow_direct = true;
-            if choice == TorrentProxy::Required || proxy == Socks5 {
+            if choice == TorrentProxy::Required || proxy == Carrier {
                 assert_eq!(
                     peers_use_proxy(&s, proxy),
                     expected,
@@ -300,13 +425,22 @@ mod tests {
         let s = Settings::default();
         assert_eq!(effective_proxy(&s, &ProxyChoice::Direct), ProxyKind::None);
         assert_eq!(
-            effective_proxy(&s, &ProxyChoice::Fixed("socks5://h:1".into())),
-            ProxyKind::Socks5
+            effective_proxy(&s, &ProxyChoice::Fixed("https://h:1".into())),
+            ProxyKind::Tls
         );
-        assert_eq!(
-            effective_proxy(&s, &ProxyChoice::Fixed("http://h:1".into())),
-            ProxyKind::Http
-        );
+        for url in [
+            "http://h:1",
+            "socks4://h:1",
+            "socks4a://h:1",
+            "socks5://h:1",
+            "socks5h://h:1",
+        ] {
+            assert_eq!(
+                effective_proxy(&s, &ProxyChoice::Fixed(url.into())),
+                ProxyKind::Carrier,
+                "{url}"
+            );
+        }
         let lookup = ProxyChoice::Lookup(Arc::new(|_: &str| None));
         assert_eq!(effective_proxy(&s, &lookup), ProxyKind::SystemDetected);
         let manual = Settings {
@@ -314,6 +448,6 @@ mod tests {
             proxy_url: "socks5://h:1".into(),
             ..Settings::default()
         };
-        assert_eq!(effective_proxy(&manual, &lookup), ProxyKind::Socks5);
+        assert_eq!(effective_proxy(&manual, &lookup), ProxyKind::Carrier);
     }
 }

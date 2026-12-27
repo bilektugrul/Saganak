@@ -118,6 +118,7 @@ mod torrents {
         storage: StorageTarget,
         queue: Option<String>,
         start: bool,
+        incomplete_dir: Option<String>,
         scheduled_at: Option<i64>,
         stop_after: StopCondition,
     }
@@ -127,6 +128,7 @@ mod torrents {
             Self {
                 layout: add.layout,
                 storage: add.storage.clone(),
+                incomplete_dir: add.incomplete_dir.clone(),
                 queue: add.queue.clone(),
                 start: add.start,
                 scheduled_at: add.scheduled_at,
@@ -142,6 +144,7 @@ mod torrents {
                 root_name: None,
                 layout: self.layout,
                 storage: self.storage,
+                incomplete_dir: self.incomplete_dir,
                 queue: self.queue,
                 start: self.start,
                 top_of_queue: false,

@@ -15,7 +15,7 @@ use saganak_domain::settings::ConflictPolicy;
 use saganak_engine::{FileSink, Sink};
 use saganak_helpers::Runner;
 use saganak_service::{
-    DeviceKind, HelperKind, Notifier, PathStorage, Platform, Prepared, ScriptRunner, Storage, TorrentProblem,
+    DeviceKind, HelperKind, Notifier, PathStorage, Platform, Prepared, Router, ScriptRunner, Storage, TorrentProblem,
 };
 
 use crate::records::FfiDownload;
@@ -60,6 +60,8 @@ pub trait Host: Send + Sync {
     fn scan_all(&self, paths: Vec<String>);
     /// This device's IPv4 address on the local network, the Wi-Fi one first.
     fn local_address(&self) -> Option<String>;
+    /// The router's IPv4 address on the network in use.
+    fn default_gateway(&self) -> Option<String>;
     /// Holds or releases the lock that lets multicast through on Wi-Fi.
     fn multicast(&self, on: bool);
 
@@ -78,6 +80,8 @@ pub trait Host: Send + Sync {
     /// Every file under the folder (or one of its sub-folders), with its path relative to the folder.
     fn saf_list_tree(&self, tree: String, sub_dir: Option<String>) -> Result<Vec<FfiTreeEntry>, HostError>;
     fn saf_delete_dir_if_empty(&self, tree: String, path: String) -> Result<(), HostError>;
+    /// Fails when the folder already has something with that name.
+    fn saf_rename_dir(&self, tree: String, path: String, name: String) -> Result<(), HostError>;
     /// Whether files in the folder can be written at any position, as torrents need.
     fn saf_probe_seekable(&self, tree: String) -> bool;
     fn saf_free_space(&self, tree: String) -> Option<u64>;
@@ -116,6 +120,7 @@ pub enum FfiTorrentProblem {
     NoSpace,
     DiskGone,
     MissingFiles,
+    NotMoved,
 }
 
 impl From<TorrentProblem> for FfiTorrentProblem {
@@ -124,6 +129,7 @@ impl From<TorrentProblem> for FfiTorrentProblem {
             TorrentProblem::NoSpace => Self::NoSpace,
             TorrentProblem::DiskGone => Self::DiskGone,
             TorrentProblem::MissingFiles => Self::MissingFiles,
+            TorrentProblem::NotMoved => Self::NotMoved,
         }
     }
 }
@@ -210,6 +216,11 @@ impl Platform for AndroidPlatform {
 
     fn local_address(&self) -> Option<Ipv4Addr> {
         self.host.local_address()?.parse().ok()
+    }
+
+    fn router(&self) -> Router {
+        let gateway = self.host.default_gateway().and_then(|g| g.parse().ok());
+        gateway.map_or_else(Router::default, Router::at)
     }
 
     fn device_kind(&self) -> DeviceKind {

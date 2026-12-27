@@ -33,12 +33,18 @@ pub fn duplicate(listed: &[Download], deleted: &[Download], hash: &InfoHash) -> 
         .or_else(|| find(deleted).map(Existing::Deleted))
 }
 
-/// The first path another listed torrent in the same folder already uses, selected or not.
+/// The first path another listed torrent in the same folder uses or will use, selected or not.
 pub fn claimed(listed: &[Download], dir: &str, paths: &[Option<RelPath>]) -> Option<String> {
     let roots: Vec<&str> = paths.iter().flatten().filter_map(|p| p.parts().next()).collect();
     listed
         .iter()
-        .filter(|d| d.torrent.is_some() && d.storage.dir_ref.as_deref() == Some(dir))
+        .filter(|d| {
+            d.torrent.as_ref().is_some_and(|t| {
+                let later = [t.move_to.as_ref(), t.moving.as_ref().map(|m| &m.to)];
+                let mut places = later.into_iter().flatten().chain([&d.storage]);
+                places.any(|p| p.dir_ref.as_deref() == Some(dir))
+            })
+        })
         .find_map(|d| {
             roots
                 .iter()

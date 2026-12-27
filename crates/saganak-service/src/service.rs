@@ -272,6 +272,7 @@ impl DownloadService {
         {
             inner.reconcile_torrents_at_start();
             inner.resume_seeds_at_start();
+            inner.watch_torrent_adapter();
         }
         let resume = inner.settings().auto_resume;
         for id in inner.repo.ids_where(|d| d.status.is_running()) {
@@ -279,6 +280,8 @@ impl DownloadService {
                 .repo
                 .update(id, |d| d.status = if resume { Status::Queued } else { Status::Paused });
         }
+        #[cfg(feature = "torrent")]
+        inner.go_on_moving();
         inner.prune_deleted(now_ms());
         inner.load_requests();
         inner.watch_requests();
@@ -386,22 +389,10 @@ impl DownloadService {
         }
         inner.settings.send_replace(after.clone());
         #[cfg(feature = "torrent")]
-        if before.bind_address != after.bind_address
-            || before.proxy_mode != after.proxy_mode
-            || before.proxy_url != after.proxy_url
-            || before.torrent_allow_direct != after.torrent_allow_direct
-            || before.torrent_proxy != after.torrent_proxy
-        {
-            inner.recheck_torrent_gate();
-        }
-        #[cfg(feature = "torrent")]
-        inner.reconfigure_torrents(
-            connection_settings(&before) != connection_settings(&after)
-                || identity(&before) != identity(&after)
-                || before.torrent_lan_peers != after.torrent_lan_peers
-                || before.torrent_allow_direct != after.torrent_allow_direct
-                || before.torrent_proxy != after.torrent_proxy
-                || before.torrent_validate_https != after.torrent_validate_https,
+        inner.torrent_settings_changed(
+            &before,
+            &after,
+            connection_settings(&before) != connection_settings(&after) || identity(&before) != identity(&after),
         );
         inner.pump();
         after
@@ -561,7 +552,7 @@ impl DownloadService {
         for &id in ids {
             // Asked first: a run that just finished may not be gone yet.
             #[cfg(feature = "torrent")]
-            if inner.pause_seeding(id, saganak_domain::torrent::SeedStop::User) {
+            if inner.pause_seeding(id, saganak_domain::torrent::SeedStop::User) || inner.cancel_move(id) {
                 continue;
             }
             if let Some(run) = inner.running(id) {
@@ -598,7 +589,9 @@ impl DownloadService {
             .all()
             .into_iter()
             .filter(|d| {
-                d.status.can_pause() && !(skip_not_resumable && d.resume_support == ResumeSupport::NotSupported)
+                d.status.can_pause()
+                    && d.status != Status::Moving
+                    && !(skip_not_resumable && d.resume_support == ResumeSupport::NotSupported)
             })
             .map(|d| d.id)
             .collect();
@@ -906,6 +899,8 @@ impl DownloadService {
                     accept_requests: current.accept_requests,
                     remote_control: current.remote_control,
                     remote_code: std::mem::take(&mut current.remote_code),
+                    torrent_bind_adapter: current.torrent_bind_adapter.take(),
+                    torrent_ip_filter_path: current.torrent_ip_filter_path.take(),
                     ..s
                 };
             });
@@ -1789,6 +1784,8 @@ impl Inner {
     }
 
     pub async fn stop_and_wait(&self, id: DownloadId) {
+        #[cfg(feature = "torrent")]
+        self.wait_let_go(id).await;
         if let Some(run) = self.running(id) {
             run.stop(StopReason::Discard);
             run.wait_finished().await;

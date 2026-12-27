@@ -326,6 +326,7 @@ class Notifier(
             FfiTorrentProblem.NO_SPACE -> Res.string.notif_torrent_no_space
             FfiTorrentProblem.DISK_GONE -> Res.string.notif_torrent_disk_gone
             FfiTorrentProblem.MISSING_FILES -> Res.string.notif_torrent_missing
+            FfiTorrentProblem.NOT_MOVED -> Res.string.notif_torrent_not_moved
         },
         R.drawable.ic_stat_error,
     )

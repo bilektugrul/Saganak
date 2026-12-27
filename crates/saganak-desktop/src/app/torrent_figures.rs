@@ -39,6 +39,8 @@ mod ask {
     pub const REMOVE_TRACKER: i32 = 4;
     pub const BAN_PEER: i32 = 5;
     pub const CHECK_AGAIN: i32 = 6;
+    pub const RENAME: i32 = 7;
+    pub const MOVE: i32 = 8;
 }
 
 pub enum Figures {
@@ -75,6 +77,7 @@ pub type Speeds = HashMap<DownloadId, VecDeque<(u64, u64)>>;
 fn dropped_text(reason: DropReason) -> &'static str {
     match reason {
         DropReason::LocalHost | DropReason::LocalAddress => "torrent_tracker_local",
+        DropReason::BlockedAddress => "torrent_tracker_blocked",
         DropReason::UdpBehindProxy => "torrent_tracker_udp_proxy",
         DropReason::Unsupported => "torrent_tracker_unsupported",
     }
@@ -403,6 +406,18 @@ impl Presenter {
         }
     }
 
+    pub(super) fn open_rename_dialog(&self, name: &str) {
+        self.open_torrent_dialog(ask::RENAME, name, "");
+    }
+
+    /// `dir` is where the torrents called `names` go.
+    pub(super) fn open_move_dialog(&self, names: &str, dir: &str) {
+        self.open_torrent_dialog(ask::MOVE, dir, "");
+        if let Some(w) = self.window() {
+            w.global::<TorrentDialogState>().set_detail(names.into());
+        }
+    }
+
     pub(super) fn torrent_edit_trackers(&self) {
         let Some(id) = self.selected() else { return };
         if let Ok(text) = self.service.tracker_text(id) {
@@ -446,9 +461,11 @@ impl Presenter {
     pub(super) fn torrent_dialog_apply(&self) {
         let Some(w) = self.window() else { return };
         let st = w.global::<TorrentDialogState>();
-        if st.get_kind() == ask::CHECK_AGAIN {
-            self.recheck_asked();
-            return;
+        match st.get_kind() {
+            ask::CHECK_AGAIN => return self.recheck_asked(),
+            ask::RENAME => return self.rename_asked(st.get_text().into()),
+            ask::MOVE => return self.move_asked(&st.get_text()),
+            _ => {}
         }
         let Some(id) = self.selected() else { return };
         let target = self.tabs.borrow().asking.target.clone();
