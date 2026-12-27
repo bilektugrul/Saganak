@@ -15,6 +15,7 @@ import dev.saganak.core.AndroidPlatform
 import dev.saganak.core.AndroidHost
 import dev.saganak.core.PythonFiles
 import dev.saganak.core.ffi.CoreConfig
+import dev.saganak.core.ffi.FfiPairView
 import dev.saganak.data.Prefs
 import dev.saganak.data.SharedPrefsStore
 import dev.saganak.service.LinkReceiverService
@@ -39,6 +40,8 @@ class SaganakApp : Application() {
         MainScope().launch {
             prefs.settings.map { it.receiveLinks }.distinctUntilChanged().collect { LinkReceiverService.sync(this@SaganakApp) }
         }
+        // Pairing turns receiving on in the core.
+        MainScope().launch { controller.pairing.collect { if (it is FfiPairView.Done) prefs.reload() } }
         MainScope().launch { controller.requests.collect { all -> notifier.refreshRequests(all.filter { it.waiting }) } }
     }
 

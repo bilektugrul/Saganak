@@ -3,6 +3,7 @@
 // Values crossing to Kotlin are owned, and records mirror Kotlin's flag-heavy models.
 #![allow(clippy::needless_pass_by_value, clippy::struct_excessive_bools)]
 
+mod devices;
 mod host;
 mod list;
 mod receiver;
@@ -113,6 +114,8 @@ pub trait Listener: Send + Sync {
     fn deleted_changed(&self);
     /// The incoming requests changed; read them with `requests`.
     fn requests_changed(&self);
+    /// The paired devices, a pairing under way or what was sent to them changed.
+    fn devices_changed(&self);
     /// Running downloads' progress, about twice a second.
     fn live(&self, stats: Vec<FfiLive>);
     fn log_changed(&self);
@@ -648,7 +651,8 @@ fn forward(
                 Ok(ServiceEvent::AllDone(action)) => to.all_done(action.as_str().to_owned()),
                 Ok(ServiceEvent::DeletedChanged) => to.deleted_changed(),
                 Ok(ServiceEvent::RequestsChanged) => to.requests_changed(),
-                Ok(ServiceEvent::DevicesChanged | ServiceEvent::OpenFile(_)) => {}
+                Ok(ServiceEvent::DevicesChanged) => to.devices_changed(),
+                Ok(ServiceEvent::OpenFile(_)) => {}
                 Ok(ServiceEvent::ShareAsk(ids)) => to.share_ask(ids.iter().map(|i| i.0).collect()),
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => to.reload(),
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => break,

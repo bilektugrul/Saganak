@@ -120,6 +120,7 @@ impl Listener for Quiet {
     fn share_ask(&self, _ids: Vec<i64>) {}
     fn deleted_changed(&self) {}
     fn requests_changed(&self) {}
+    fn devices_changed(&self) {}
     fn live(&self, _stats: Vec<FfiLive>) {}
     fn log_changed(&self) {}
     fn stats_changed(&self) {}
@@ -412,4 +413,28 @@ fn torrent_names_are_checked_for_the_form() {
     assert!(crate::torrent::torrent_name_allowed("Season 1".into()));
     assert!(!crate::torrent::torrent_name_allowed("a/b".into()));
     assert!(!crate::torrent::torrent_name_allowed("..".into()));
+}
+
+#[test]
+fn a_devices_page_opens_and_nothing_is_sent_to_strangers() {
+    let dir = saganak_tempdir::tempdir().unwrap_or_else(|e| panic!("{e}"));
+    let quiet = Arc::new(Quiet::default());
+    let core = Core::start(config(dir.path()), quiet.clone(), quiet).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(core.device_name(), "Phone");
+    core.set_device_name(" My phone ".into());
+    assert_eq!(core.device_name(), "My phone");
+    let opened = core.rt.block_on(core.set_findable(true, "1".into()));
+    assert!(opened.is_ok() && core.findable() && core.receiver_port().is_some());
+    let failed = core.rt.block_on(core.pair_with("example.com".into()));
+    assert_eq!(failed.as_deref(), Some("address"));
+    let message = r#"{"items": [{"url": "https://example.com/a.zip"}]}"#;
+    assert_eq!(
+        core.send_to_device("aa".into(), message.into()).as_deref(),
+        Some("device")
+    );
+    assert_eq!(core.send_to_device("aa".into(), "{".into()).as_deref(), Some("items"));
+    let closed = core.rt.block_on(core.set_findable(false, "1".into()));
+    assert!(closed.is_ok() && !core.findable() && core.receiver_port().is_none());
+    assert_eq!((core.devices().len(), core.sent().len()), (0, 0));
+    core.rt.block_on(core.service.shutdown());
 }

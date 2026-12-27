@@ -22,8 +22,10 @@ class LinkReceiverService : Service() {
     override fun onCreate() {
         super.onCreate()
         if (!goForeground()) return
-        app.controller.startReceiver("${Build.MANUFACTURER} ${Build.MODEL}", BuildConfig.VERSION_NAME)
+        startReceiver()
     }
+
+    private fun startReceiver() = app.controller.startReceiver("${Build.MANUFACTURER} ${Build.MODEL}", BuildConfig.VERSION_NAME)
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (!goForeground()) return START_NOT_STICKY
@@ -42,7 +44,8 @@ class LinkReceiverService : Service() {
     }
 
     override fun onDestroy() {
-        app.controller.stopReceiver()
+        // Stops it too, unless a device is being paired.
+        startReceiver()
         super.onDestroy()
     }
 

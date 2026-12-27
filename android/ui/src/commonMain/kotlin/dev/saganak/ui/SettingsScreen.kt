@@ -638,7 +638,10 @@ fun SettingsCategoryScreen(
                 }
                 SettingsCategory.SITE_RULES -> SiteRulesSection(s, vm::updateSettings)
                 SettingsCategory.SERVERS -> ServerLimitsSection(vm)
-                SettingsCategory.REMOTE -> LinkReceiverRows(s, vm::updateSettings)
+                SettingsCategory.REMOTE -> {
+                    DevicesSection(vm, s)
+                    LinkReceiverRows(s, vm::updateSettings)
+                }
                 SettingsCategory.BROWSER -> BrowserSection()
                 SettingsCategory.ABOUT -> AboutSection()
             }
@@ -1635,6 +1638,48 @@ private fun AgentDialog(initial: UserAgentPreset?, taken: List<String>, onDismis
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
     )
+}
+
+@Composable
+private fun DevicesSection(vm: MainViewModel, s: Settings) {
+    val platform = LocalPlatformUi.current
+    if (!platform.linkReceiverSupported) return
+    val controller = vm.controller
+    val scope = rememberCoroutineScope()
+    val devices by controller.devices.collectAsState()
+    val findable by controller.findable.collectAsState()
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var name by rememberSaveable { mutableStateOf(controller.deviceName()) }
+    val saveName = { scope.launch { name = controller.setDeviceName(name) } }
+    FindableWhileShown(controller, platform.releasedVersion)
+
+    Text(stringResource(Res.string.devices_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    OutlinedTextField(
+        name, { name = it }, label = { Text(stringResource(Res.string.device_name)) }, singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { saveName() }),
+        trailingIcon = if (name != controller.deviceName()) ({
+            IconButton(onClick = { saveName() }) { Icon(Icons.Default.Check, stringResource(Res.string.action_ok)) }
+        }) else null,
+        modifier = Modifier.fillMaxWidth().settingAnchor(stringResource(Res.string.device_name)),
+    )
+    devices.forEach { DeviceRow(controller, it) }
+    FilledTonalButton(onClick = { adding = true }, modifier = Modifier.settingAnchor(stringResource(Res.string.device_add))) {
+        Icon(Icons.Default.Add, null, Modifier.padding(end = 8.dp))
+        Text(stringResource(Res.string.device_add))
+    }
+    Text(
+        stringResource(if (findable) Res.string.device_findable else Res.string.device_not_findable),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (!findable) TextButton(onClick = { controller.setFindable(true, platform.releasedVersion) }) {
+        Text(stringResource(Res.string.device_be_findable))
+    }
+    if (devices.isNotEmpty() && platform.hasSystemPermissions) {
+        platform.systemPermissions(rememberResumeTick())
+            .firstOrNull { it.title == Res.string.perm_battery && !it.granted }?.let { PermissionRow(it) }
+    }
+    PairingDialogs(controller, s, adding, onAdding = { adding = it })
 }
 
 @Composable

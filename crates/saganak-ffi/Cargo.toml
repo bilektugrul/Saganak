@@ -23,6 +23,7 @@ torrent = ["saganak-service/torrent", "dep:saganak-torrent"]
 [dependencies]
 saganak-torrent = { workspace = true, optional = true }
 saganak-domain.workspace = true
+saganak-ipc.workspace = true
 saganak-net.workspace = true
 saganak-stream.workspace = true
 saganak-engine.workspace = true
@@ -37,7 +38,6 @@ uniffi.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
-saganak-ipc.workspace = true
 saganak-tempdir.workspace = true
 tokio = { workspace = true, features = ["macros"] }
 

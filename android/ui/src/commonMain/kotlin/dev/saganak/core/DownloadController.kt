@@ -2,6 +2,11 @@ package dev.saganak.core
 
 import dev.saganak.core.ffi.FfiAccepted
 import dev.saganak.core.ffi.FfiAcceptHow
+import dev.saganak.core.ffi.DeviceFinder
+import dev.saganak.core.ffi.FfiDevice
+import dev.saganak.core.ffi.FfiFound
+import dev.saganak.core.ffi.FfiPairView
+import dev.saganak.core.ffi.FfiSent
 import dev.saganak.core.ffi.FfiListPicker
 import dev.saganak.core.ffi.FfiRequest
 import dev.saganak.core.ffi.FfiRequestLinks
@@ -68,6 +73,22 @@ class DownloadController private constructor() : Listener, SettingsSource {
     private val _requests = MutableStateFlow<List<FfiRequest>>(emptyList())
     /** The incoming requests, waiting and answered, newest first. */
     val requests: StateFlow<List<FfiRequest>> = _requests.asStateFlow()
+
+    private val _devices = MutableStateFlow<List<FfiDevice>>(emptyList())
+    /** The paired devices. */
+    val devices: StateFlow<List<FfiDevice>> = _devices.asStateFlow()
+
+    private val _pairing = MutableStateFlow<FfiPairView>(FfiPairView.Idle)
+    /** How far a pairing is. */
+    val pairing: StateFlow<FfiPairView> = _pairing.asStateFlow()
+
+    private val _findable = MutableStateFlow(false)
+    /** Whether other devices can find this one now. */
+    val findable: StateFlow<Boolean> = _findable.asStateFlow()
+
+    private val _sent = MutableStateFlow<List<FfiSent>>(emptyList())
+    /** What was sent to paired devices, newest first. */
+    val sent: StateFlow<List<FfiSent>> = _sent.asStateFlow()
 
     private val _live = MutableStateFlow<Map<Long, LiveStats>>(emptyMap())
     val live: StateFlow<Map<Long, LiveStats>> = _live.asStateFlow()
@@ -199,6 +220,50 @@ class DownloadController private constructor() : Listener, SettingsSource {
         _requests.value = core.requests()
     }
 
+    override fun devicesChanged() {
+        if (::core.isInitialized) scope.launch { readDevices() }
+    }
+
+    @Synchronized
+    private fun readDevices() {
+        _devices.value = core.devices()
+        _pairing.value = core.pairView()
+        _findable.value = core.findable()
+        _sent.value = core.sent()
+    }
+
+    /** What this device is called on the others. */
+    fun deviceName(): String = core.deviceName()
+
+    suspend fun setDeviceName(name: String): String = withContext(Dispatchers.IO) {
+        core.setDeviceName(name)
+        core.deviceName()
+    }
+
+    suspend fun renameDevice(id: String, name: String) = withContext(Dispatchers.IO) { core.renameDevice(id, name) }
+
+    fun forgetDevice(id: String) {
+        scope.launch { core.forgetDevice(id) }
+    }
+
+    /** Lets other devices find this one for a few minutes. Turned on only by an action of the person. */
+    fun setFindable(on: Boolean, version: String) {
+        scope.launch(receiverCalls) { receiverOrder.withLock { runCatching { core.setFindable(on, version) } } }
+    }
+
+    /** Looks for devices on the local network; the reason when it couldn't. */
+    suspend fun findDevices(onFound: (FfiFound) -> Unit): String? =
+        core.findDevices(object : DeviceFinder {
+            override fun found(device: FfiFound) = onFound(device)
+        })
+
+    /** The reason when it failed; meanwhile [pairing] has the number to compare. */
+    suspend fun pairWith(address: String): String? = core.pairWith(address)
+
+    fun answerPairing(same: Boolean) = core.answerPairing(same)
+
+    fun cancelPairing() = core.cancelPairing()
+
     /** What a request's card shows of its links. */
     suspend fun requestLinks(id: Long): FfiRequestLinks = withContext(Dispatchers.IO) { core.requestLinks(id) }
 
@@ -232,6 +297,7 @@ class DownloadController private constructor() : Listener, SettingsSource {
             publish(core.downloads().map { it.toItem() })
             _deleted.value = core.deleted().map { it.toItem() }
             readRequests()
+            readDevices()
         }
     }
 
@@ -381,17 +447,13 @@ class DownloadController private constructor() : Listener, SettingsSource {
 
     suspend fun testConnection(): Result<Long> = runCatching { core.testConnection().toLong() }
 
-    /** Start and stop reach the core in the order they were asked for. */
+    /** These reach the core in the order they were asked for. */
     private val receiverCalls = Dispatchers.IO.limitedParallelism(1)
     private val receiverOrder = Mutex()
 
-    /** Listens for links from the local network if the settings say so. */
+    /** Listens for links from the local network if the settings say so, and stops if they don't. */
     fun startReceiver(name: String, version: String) {
         scope.launch(receiverCalls) { receiverOrder.withLock { runCatching { core.startReceiver(name, version) } } }
-    }
-
-    fun stopReceiver() {
-        scope.launch(receiverCalls) { receiverOrder.withLock { core.stopReceiver() } }
     }
 
     /** The port being listened on; null when links aren't received. */
@@ -512,6 +574,7 @@ class DownloadController private constructor() : Listener, SettingsSource {
             controller._deleted.value = controller.core.deleted().map { it.toItem() }
             controller._shareAsks.value = controller.core.shareAsks().toSet()
             controller.readRequests()
+            controller.readDevices()
             return controller
         }
     }

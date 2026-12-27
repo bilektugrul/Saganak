@@ -104,6 +104,8 @@ val SETTINGS_INDEX = listOf(
     SettingsEntry(SettingsCategory.DNS, Res.string.dns_fallback, "dns fallback system sistem yedek"),
     SettingsEntry(SettingsCategory.SITE_RULES, Res.string.site_rule_add, "site rule kural referer cookie çerez"),
     SettingsEntry(SettingsCategory.SERVERS, Res.string.settings_servers_forget_all, "server limit ban 429 503 sunucu sınır yasak"),
+    SettingsEntry(SettingsCategory.REMOTE, Res.string.device_name, "device name phone cihaz adı telefon isim"),
+    SettingsEntry(SettingsCategory.REMOTE, Res.string.device_add, "pair device computer phone send eşleştir cihaz bilgisayar telefon gönder ekle"),
     SettingsEntry(SettingsCategory.REMOTE, Res.string.settings_receive_links, "remote computer bilgisayar link pair eşle uzaktan request istek gelen"),
     SettingsEntry(SettingsCategory.REMOTE, Res.string.settings_accept_requests, "accept auto request istek kabul onay otomatik"),
     SettingsEntry(SettingsCategory.BROWSER, Res.string.browser_link_repair, "extension firefox eklenti tarayıcı"),
