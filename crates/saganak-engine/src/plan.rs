@@ -134,14 +134,14 @@ impl Seg {
     }
 
     /// Whether handing half of it to another connection saves time: each half keeps at least `min_split` bytes, and
-    /// at its own measured speed it has more than [`SPLIT_SECONDS`] left, so a new request isn't spent on a tail that
+    /// at its own measured speed it has at least `seconds` left, so a new request isn't spent on a tail that
     /// would be done before the new connection gets going.
-    pub fn worth_splitting(&self, min_split: u64) -> bool {
-        self.end.is_some() && self.remaining() >= 2 * min_split && self.takes_long()
+    pub fn worth_splitting(&self, min_split: u64, seconds: u64) -> bool {
+        self.end.is_some() && self.remaining() >= 2 * min_split && self.takes_long(seconds)
     }
 
-    fn can_give(&self, min_split: u64, thief_rate: u64) -> bool {
-        self.active && !self.is_done() && self.worth_splitting(self.smallest_split(min_split, thief_rate))
+    fn can_give(&self, min_split: u64, thief_rate: u64, seconds: u64) -> bool {
+        self.active && !self.is_done() && self.worth_splitting(self.smallest_split(min_split, thief_rate), seconds)
     }
 
     /// The smallest piece worth cutting off for a connection as fast as `thief_rate`.
@@ -154,9 +154,9 @@ impl Seg {
         }
     }
 
-    fn takes_long(&self) -> bool {
+    fn takes_long(&self, seconds: u64) -> bool {
         let rate = self.live_rate();
-        rate == 0 || self.remaining() / rate >= SPLIT_SECONDS
+        rate == 0 || self.remaining() / rate >= seconds
     }
 
     /// Notes which address is asked now with a new request; the speed measured at another one no longer counts.
@@ -240,6 +240,8 @@ pub const SPLIT_SECONDS: u64 = 4;
 #[derive(Debug, Default)]
 pub struct Plan {
     pub segs: Vec<Seg>,
+    /// Usually [`SPLIT_SECONDS`].
+    pub split_seconds: u64,
 }
 
 impl Plan {
@@ -265,7 +267,10 @@ impl Plan {
         } else {
             Self::fresh(total, can_segment, connections, min_split)
         };
-        Self { segs }
+        Self {
+            segs,
+            split_seconds: SPLIT_SECONDS,
+        }
     }
 
     fn fresh(total: Option<u64>, can_segment: bool, connections: u16, min_split: u64) -> Vec<Seg> {
@@ -324,7 +329,7 @@ impl Plan {
         let victim = self
             .segs
             .iter_mut()
-            .filter(|s| s.can_give(min_split, thief_rate))
+            .filter(|s| s.can_give(min_split, thief_rate, self.split_seconds))
             .max_by_key(|s| {
                 let eta = s
                     .remaining()
@@ -358,7 +363,11 @@ impl Plan {
     /// Whether a part waits, or a busy one is worth splitting for a connection as fast as `thief_rate`.
     pub fn has_unclaimed_work(&self, can_split: bool, min_split: u64, thief_rate: u64) -> bool {
         self.segs.iter().any(|s| !s.active && !s.is_done())
-            || (can_split && self.segs.iter().any(|s| s.can_give(min_split, thief_rate)))
+            || (can_split
+                && self
+                    .segs
+                    .iter()
+                    .any(|s| s.can_give(min_split, thief_rate, self.split_seconds)))
     }
 
     /// Lets the part at `start` take over the idle part right behind it. `take_done` also takes one that already has

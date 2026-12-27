@@ -15,7 +15,7 @@ use tokio::task::{JoinHandle, JoinSet};
 
 use crate::events::EngineEvent;
 use crate::patience::{LOOK_EVERY, Patience};
-use crate::plan::{Plan, Seg};
+use crate::plan::{Plan, SPLIT_SECONDS, Seg};
 use crate::sink::Sink;
 use crate::sources::{KnownLimit, LinkRefresher, SAMPLE_LEN, Sample, Source};
 use crate::throttle::Throttle;
@@ -141,6 +141,8 @@ pub struct DownloaderOptions {
     pub raise_after: Duration,
     /// How long a quiet connection is waited for.
     pub patience: Patience,
+    /// A busy part is split only if it would still take this many seconds.
+    pub split_seconds: u64,
 }
 
 impl Default for DownloaderOptions {
@@ -153,6 +155,7 @@ impl Default for DownloaderOptions {
             refresher: None,
             raise_after: RAISE_AFTER,
             patience: Patience::default(),
+            split_seconds: SPLIT_SECONDS,
         }
     }
 }
@@ -944,7 +947,7 @@ impl SegmentedDownloader {
         options: DownloaderOptions,
         hooks: Hooks,
     ) -> Self {
-        let plan = Plan::new(
+        let mut plan = Plan::new(
             initial,
             spec.total,
             spec.resume_support,
@@ -957,6 +960,7 @@ impl SegmentedDownloader {
             },
             spec.min_split,
         );
+        plan.split_seconds = options.split_seconds;
         let primary = Source {
             url: spec.url.clone(),
             options: spec.options.clone(),

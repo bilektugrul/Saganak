@@ -70,3 +70,25 @@ jobs:
           75 0.01 60
           75 0.1 20
           EOF
+
+  splitting:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the Rust toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake clang libclang-dev
+      - name: Measure
+        run: |
+          cargo test -q -p saganak-engine --release --test split_bench -- --ignored --nocapture | tee out.txt
+          {
+            echo "### Splitting parts closer to their end"
+            echo '```'
+            grep BENCH out.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

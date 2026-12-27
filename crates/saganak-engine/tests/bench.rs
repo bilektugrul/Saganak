@@ -1,4 +1,4 @@
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, clippy::format_push_string)]
 
 use std::sync::Arc;
 use std::time::Instant;
@@ -7,11 +7,10 @@ use saganak_domain::request::RequestOptions;
 use saganak_engine::{DownloadSpec, DownloaderOptions, FileSink, Hooks, SegmentedDownloader};
 use saganak_net::{ClientConfig, HttpClient, Prober};
 
-async fn time_download(url: &str, http2: bool, path: &std::path::Path) -> f64 {
+async fn time_download(url: &str, config: ClientConfig, path: &std::path::Path) -> f64 {
     let client = HttpClient::new(&ClientConfig {
-        http2,
         check_certificates: false,
-        ..ClientConfig::default()
+        ..config
     })
     .unwrap();
     let p = Prober::new(client.clone())
@@ -38,7 +37,8 @@ fn median(times: &mut [f64]) -> f64 {
     times[times.len() / 2]
 }
 
-/// Prints how long a download takes over one HTTP/2 connection and over separate HTTP/1.1 ones, taking turns.
+/// Prints how long a download takes over one HTTP/2 connection, over one with wider windows, and over separate
+/// HTTP/1.1 ones, taking turns.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs a server; measures speed"]
 async fn compares_http2_with_separate_connections() {
@@ -46,19 +46,29 @@ async fn compares_http2_with_separate_connections() {
     let rounds = std::env::var("SAGANAK_BENCH_ROUNDS").map_or(5, |r| r.parse().unwrap());
     let dir = saganak_tempdir::tempdir().unwrap();
     let path = dir.path().join("bench.part");
-    let (mut together, mut separate) = (Vec::new(), Vec::new());
+    let kinds = [
+        ("http2", true, None),
+        ("wide", true, Some((4 << 20, 16 << 20))),
+        ("http1", false, None),
+    ];
+    let mut times = vec![Vec::new(); kinds.len()];
     for round in 0..rounds {
-        for http2 in [round % 2 == 0, round % 2 != 0] {
-            let took = time_download(&url, http2, &path).await;
-            if http2 { &mut together } else { &mut separate }.push(took);
+        for turn in 0..kinds.len() {
+            let kind = (round + turn) % kinds.len();
+            let config = ClientConfig {
+                http2: kinds[kind].1,
+                http2_windows: kinds[kind].2,
+                ..ClientConfig::default()
+            };
+            times[kind].push(time_download(&url, config, &path).await);
         }
     }
-    println!("http2 {together:.2?}\nhttp1 {separate:.2?}");
-    let (together, separate) = (median(&mut together), median(&mut separate));
-    println!(
-        "BENCH http2 median={together:.2} http1 median={separate:.2} ratio={:.2}",
-        together / separate
-    );
+    let mut line = String::from("BENCH");
+    for ((name, ..), times) in kinds.iter().zip(&mut times) {
+        println!("{name} {times:.2?}");
+        line += &format!(" {name}={:.2}", median(times));
+    }
+    println!("{line}");
 }
 
 /// `SAGANAK_BENCH_URL=<url> cargo test -p saganak-engine --release --test bench -- --ignored --nocapture`

@@ -47,6 +47,8 @@ impl std::fmt::Debug for ProxyChoice {
 pub struct ClientConfig {
     /// With HTTP/2 a download's connections share one TCP connection; some servers and networks only work over it.
     pub http2: bool,
+    /// Bytes a server may send ahead over HTTP/2: for one request, and for all of them together.
+    pub http2_windows: Option<(u32, u32)>,
     pub connect_timeout: Duration,
     /// No bytes for this long counts as a dropped connection.
     pub read_timeout: Duration,
@@ -66,6 +68,7 @@ impl Default for ClientConfig {
     fn default() -> Self {
         Self {
             http2: true,
+            http2_windows: None,
             connect_timeout: Duration::from_secs(20),
             read_timeout: Duration::from_secs(30),
             default_user_agent: ANDROID_USER_AGENT.to_owned(),
@@ -155,6 +158,11 @@ impl HttpClient {
             .pool_max_idle_per_host(64)
             .tcp_nodelay(true)
             .local_address(config.local_address);
+        if let Some((request, connection)) = config.http2_windows {
+            builder = builder
+                .http2_initial_stream_window_size(request)
+                .http2_initial_connection_window_size(connection);
+        }
         builder = match config.resolve_filter {
             Some(keep) => builder.dns_resolver(Arc::new(crate::dns::FilteredResolver::new(resolver.clone(), keep))),
             None => builder.dns_resolver(Arc::new(resolver.clone())),
