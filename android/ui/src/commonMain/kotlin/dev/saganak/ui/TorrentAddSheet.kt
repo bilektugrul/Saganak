@@ -182,7 +182,7 @@ fun TorrentAddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Uni
             if (found != null) {
                 preview = found
                 selected.clear()
-                selected.addAll(found.meta.files.map { true })
+                selected.addAll(found.excluded.map { !it })
                 renamed.clear()
                 folderName = found.meta.run { if (files.size == 1) name.substringBeforeLast('.') else name }
                 if (found.existingId != 0L) error = null
@@ -324,12 +324,10 @@ fun TorrentAddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Uni
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
-                if (p.meta.files.size > 10) OutlinedTextField(
-                    search, { search = it },
-                    label = { Text(stringResource(Res.string.torrent_search_files)) },
-                    singleLine = true, modifier = Modifier.fillMaxWidth(),
-                )
-                val shown = p.meta.files.indices.filter { search.isBlank() || p.meta.files[it].path.contains(search, ignoreCase = true) }
+                if (p.meta.files.size > 10) FileSearchField(search) { search = it }
+                val names = renamed.toMap()
+                val paths = remember(p, names) { p.meta.files.mapIndexed { i, f -> names[i] ?: f.path } }
+                val shown = rememberMatching(paths, remember(p) { p.meta.files.map { it.size } }, search)
                 if (p.meta.files.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(onClick = { shown.forEach { selected[it] = true } }) { Text(stringResource(Res.string.torrent_all)) }
                     TextButton(onClick = { shown.forEach { selected[it] = false } }) { Text(stringResource(Res.string.torrent_none)) }

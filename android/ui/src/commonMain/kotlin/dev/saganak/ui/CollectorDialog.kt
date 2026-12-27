@@ -40,7 +40,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-private val CATEGORIES = listOf(
+internal val CATEGORIES = listOf(
     FileCategory.VIDEO to Res.string.collector_video,
     FileCategory.MUSIC to Res.string.collector_music,
     FileCategory.DOCUMENT to Res.string.collector_documents,

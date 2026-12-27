@@ -3,7 +3,7 @@ import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
 import { ListView } from "std-widgets.slint";
 import { Button, ButtonKind, CheckRow, TextField, Dropdown, Spinner } from "components.slint";
-import { TorrentFileRow, FileLine } from "torrent_files.slint";
+import { TorrentFileRow, FileLine, FileSearch } from "torrent_files.slint";
 
 export global TorrentAddState {
     // 0 reading the torrent, 1 looking up a magnet, 2 the file list is here, 3 it failed.
@@ -45,6 +45,7 @@ export global TorrentAddState {
     callback expand(int, bool);
     callback set-priority(int, int);
     callback search-edited();
+    callback search-type(string);
     callback select-shown(bool);
     callback invert();
     callback stop-lookup();
@@ -185,11 +186,11 @@ export component TorrentFilesPane inherits VerticalLayout {
     spacing: 8px;
     HorizontalLayout {
         spacing: 8px;
-        TextField {
+        FileSearch {
             horizontal-stretch: 1;
-            label: @tr("Search files");
             text <=> TorrentAddState.search;
             edited => { TorrentAddState.search-edited(); }
+            type-picked(kind) => { TorrentAddState.search-type(kind); }
         }
         VerticalLayout {
             alignment: center;

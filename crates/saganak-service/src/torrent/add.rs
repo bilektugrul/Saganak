@@ -7,6 +7,7 @@ use std::sync::Arc;
 use saganak_domain::download::{Download, DownloadId, Status, StorageKind, StorageTarget};
 use saganak_domain::log::{LogCategory, LogLevel};
 
+use saganak_domain::torrent::filter::initial_priorities;
 use saganak_domain::torrent::magnet;
 use saganak_domain::torrent::names::{self, NameProblem, NameRules, NameWarning};
 use saganak_domain::torrent::{
@@ -70,6 +71,8 @@ pub struct TorrentPreview {
     pub magnet: String,
     pub existing: Option<Existing>,
     pub warnings: Vec<NameWarning>,
+    /// What is downloaded unless the user chooses otherwise, one per file.
+    pub priorities: Vec<FilePriority>,
 }
 
 #[allow(clippy::struct_excessive_bools)]
@@ -113,6 +116,7 @@ impl Inner {
         let existing = duplicate(&self.repo.all(), &self.repo.deleted(), &meta.hash);
         Ok(TorrentPreview {
             magnet: magnet::bare(&meta.hash, Some(&meta.name)),
+            priorities: initial_priorities(&meta, &self.settings().torrent_excluded_names),
             meta: Arc::new(meta),
             existing,
             warnings,
@@ -262,7 +266,7 @@ impl Inner {
         let priorities = if add.priorities.len() == meta.files.len() {
             add.priorities.clone()
         } else {
-            saganak_domain::torrent::filter::initial_priorities(meta, &settings.torrent_excluded_names)
+            preview.priorities.clone()
         };
         let spec = TorrentSpec {
             hash: Some(meta.hash),

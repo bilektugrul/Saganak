@@ -11,6 +11,11 @@ import dev.saganak.resources.*
 import dev.saganak.resources.Res
 import org.jetbrains.compose.resources.stringResource
 
+@Composable
+internal fun TorrentExcludedRow(s: Settings, update: Update) = SettingField(
+    s.torrentExcludedNames.joinToString("\n"), Res.string.settings_torrent_excluded, Res.string.settings_torrent_excluded_desc, lines = 3,
+) { v -> update { it.copy(torrentExcludedNames = v.lines().map(String::trim).filter(String::isNotEmpty)) } }
+
 /** What kind of folder a torrent folder setting names. */
 internal fun folderKind(dir: String): StorageKind = if (dir.startsWith("content://")) StorageKind.SAF else StorageKind.PATH
 

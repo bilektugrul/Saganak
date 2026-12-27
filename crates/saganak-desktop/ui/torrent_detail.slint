@@ -3,7 +3,7 @@ import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
 import { ListView } from "std-widgets.slint";
 import { KeyFocus, StateLayer, TextField, ContextMenu } from "components.slint";
-import { TorrentFileRow, FileLine } from "torrent_files.slint";
+import { TorrentFileRow, FileLine, FileSearch } from "torrent_files.slint";
 import { TrackersTab, PeersTab, PiecesTab, SharingTab, SpeedTab } from "torrent_tabs.slint";
 
 /// The torrent in the details pane: its facts and the tab that is open.
@@ -37,6 +37,7 @@ export global TorrentDetailState {
     in property <bool> file-can-wait;
     in property <bool> file-opens-when-done;
     callback file-search-edited();
+    callback file-search-type(string);
     callback file-toggle(int, bool);
     callback file-expand(int, bool);
     callback file-clicked(int, /* ctrl */ bool, /* shift */ bool);
@@ -116,10 +117,10 @@ component FilesTab inherits VerticalLayout {
         root.menu-y = y;
         menu.show();
     }
-    TextField {
-        label: @tr("Search files");
+    FileSearch {
         text <=> TorrentDetailState.file-search;
         edited => { TorrentDetailState.file-search-edited(); }
+        type-picked(kind) => { TorrentDetailState.file-search-type(kind); }
     }
     Rectangle {
         height: clamp(TorrentDetailState.file-rows.length * 36px + 2px, 110px, 470px);

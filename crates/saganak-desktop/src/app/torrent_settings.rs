@@ -129,6 +129,7 @@ fn more(s: &Settings, decimal: char) -> TorrentMore {
         share_time: number(limits.seeding_minutes.map(u64::from)),
         share_idle: number(limits.inactive_minutes.map(u64::from)),
         incomplete_dir: s.torrent_incomplete_dir.as_deref().unwrap_or_default().into(),
+        excluded: s.torrent_excluded_names.join("\n").into(),
         download_limit: number(Some(s.torrent_download_limit / 1024)),
         upload_limit: number(s.torrent_upload_limit.map(|n| n / 1024)),
     }
@@ -145,6 +146,10 @@ pub fn set_text(s: &mut Settings, key: &str, text: &str) -> bool {
         "torrent-download-limit" => s.torrent_download_limit = bytes,
         "torrent-upload-limit" => s.torrent_upload_limit = Some(bytes),
         "torrent-port" => set_port(s, text),
+        "torrent-excluded" => {
+            let names = text.lines().map(str::trim).filter(|l| !l.is_empty());
+            s.torrent_excluded_names = names.map(str::to_owned).collect();
+        }
         _ => return torrent_network::set_text(s, key, text),
     }
     true
@@ -234,6 +239,7 @@ pub fn reset_torrents(s: &mut Settings, d: &Settings) {
     s.torrent_enabled = d.torrent_enabled;
     s.torrent_start_now = d.torrent_start_now;
     s.torrent_content_layout = d.torrent_content_layout;
+    s.torrent_excluded_names.clone_from(&d.torrent_excluded_names);
     s.torrent_dir.clone_from(&d.torrent_dir);
     s.torrent_incomplete_dir.clone_from(&d.torrent_incomplete_dir);
     s.torrent_part_extension = d.torrent_part_extension;

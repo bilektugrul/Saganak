@@ -1,7 +1,7 @@
 import { Locale, Text } from "locale.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, IconButton, CheckRow, LinearProgress } from "components.slint";
+import { Button, ContextMenu, Icon, IconButton, CheckRow, LinearProgress, TextField } from "components.slint";
 
 export struct TorrentFileRow {
     node: int,
@@ -18,6 +18,46 @@ export struct TorrentFileRow {
     progress: float,
     selected: bool,
     focused: bool,
+}
+
+/// The search over a file list, with a menu that shows one type of file.
+export component FileSearch inherits HorizontalLayout {
+    in-out property <string> text;
+    callback edited();
+    callback type-picked(string);
+    spacing: 8px;
+    TextField {
+        horizontal-stretch: 1;
+        label: @tr("Search files");
+        placeholder: @tr("ext:mkv size>1GB -word");
+        text <=> root.text;
+        edited => { root.edited(); }
+    }
+    types := Rectangle {
+        width: button.preferred-width;
+        button := Button {
+            y: (parent.height - self.height) / 2;
+            text: @tr("Type");
+            has-trailing: true;
+            trailing-icon: Icons.expand-more;
+            clicked => { menu.show(); }
+        }
+        menu := ContextMenu {
+            x: button.width - self.width;
+            y: button.y + button.height;
+            entries: [
+                { id: "all", text: @tr("Every type"), icon: Icons.close },
+                { separator: true },
+                { id: "video", text: @tr("Video"), icon: Icons.movie-o },
+                { id: "audio", text: @tr("Music"), icon: Icons.music-note-o },
+                { id: "picture", text: @tr("Images"), icon: Icons.image-o },
+                { id: "document", text: @tr("Documents"), icon: Icons.description-o },
+                { id: "archive", text: @tr("Archives"), icon: Icons.archive-o },
+                { id: "other", text: @tr("Other"), icon: Icons.insert-drive-file-o },
+            ];
+            pick(id) => { root.type-picked(id == "all" ? "" : id); }
+        }
+    }
 }
 
 /// One file or folder of a torrent's tree.

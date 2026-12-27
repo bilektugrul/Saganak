@@ -4052,6 +4052,11 @@ msgstr "İçerik düzeni"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Torrents"
+msgid "Files left out of new torrents (one name per line)"
+msgstr "Yeni torrentlerde alınmayacak dosyalar (her satıra bir ad)"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Torrents"
 msgid "Torrent folder"
 msgstr "Torrent klasörü"
 
@@ -5355,6 +5360,11 @@ msgstr "Her zaman bir klasörde"
 msgctxt "desktop:Torrents"
 msgid "Never in a folder"
 msgstr "Hiçbir zaman klasörde değil"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Torrents"
+msgid "* and ? stand for any letters: *.url, sample.*, Extras/**"
+msgstr "* ve ? herhangi harflerin yerine geçer: *.url, sample.*, Ekstralar/**"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Torrents"
@@ -7045,11 +7055,6 @@ msgstr "Açıklama"
 
 #: crates/saganak-desktop/ui/torrent_add.slint
 msgctxt "desktop:TorrentFilesPane"
-msgid "Search files"
-msgstr "Dosyalarda ara"
-
-#: crates/saganak-desktop/ui/torrent_add.slint
-msgctxt "desktop:TorrentFilesPane"
 msgid "All"
 msgstr "Tümü"
 
@@ -7097,11 +7102,6 @@ msgstr "Paylaşım"
 msgctxt "desktop:TorrentTabs"
 msgid "Speed"
 msgstr "Hız"
-
-#: crates/saganak-desktop/ui/torrent_detail.slint
-msgctxt "desktop:FilesTab"
-msgid "Search files"
-msgstr "Dosyalarda ara"
 
 #: crates/saganak-desktop/ui/torrent_detail.slint
 msgctxt "desktop:FilesTab"
@@ -7322,6 +7322,56 @@ msgstr "Ekle"
 msgctxt "desktop:TorrentLimitsDialog"
 msgid "Close"
 msgstr "Kapat"
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileSearch"
+msgid "Search files"
+msgstr "Dosyalarda ara"
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileSearch"
+msgid "ext:mkv size>1GB -word"
+msgstr "ext:mkv size>1GB -kelime"
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileSearch"
+msgid "Type"
+msgstr "Tür"
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileSearch"
+msgid "Every type"
+msgstr "Bütün türler"
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileSearch"
+msgid "Video"
+msgstr "Video"
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileSearch"
+msgid "Music"
+msgstr "Müzik"
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileSearch"
+msgid "Images"
+msgstr "Resimler"
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileSearch"
+msgid "Documents"
+msgstr "Belgeler"
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileSearch"
+msgid "Archives"
+msgstr "Arşivler"
+
+#: crates/saganak-desktop/ui/torrent_files.slint
+msgctxt "desktop:FileSearch"
+msgid "Other"
+msgstr "Diğer"
 
 #: crates/saganak-desktop/ui/torrent_files.slint
 msgctxt "desktop:FileLine"
@@ -14914,6 +14964,16 @@ msgid "Not in a folder"
 msgstr "Klasörsüz"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_excluded"
+msgid "Files left out of new torrents (one name per line)"
+msgstr "Yeni torrentlerde alınmayacak dosyalar (her satıra bir ad)"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_excluded_desc"
+msgid "* and ? stand for any letters: *.url, sample.*, Extras/**"
+msgstr "* ve ? herhangi harflerin yerine geçer: *.url, sample.*, Ekstralar/**"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_torrent_folder"
 msgid "Torrent folder"
 msgstr "Torrent klasörü"
@@ -15092,6 +15152,16 @@ msgstr "Bazı yollar çok uzun ve kaydedilemeyebilir"
 msgctxt "android:torrent_search_files"
 msgid "Search files"
 msgstr "Dosyalarda ara"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_search_hint"
+msgid "ext:mkv size>1GB -word"
+msgstr "ext:mkv size>1GB -kelime"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_type_other"
+msgid "Other"
+msgstr "Diğer"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_all"
@@ -17679,6 +17749,14 @@ msgstr "Bu sayfadaki video"
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "desktop:TorrentFilesPane"
+#~ msgid "Search files"
+#~ msgstr "Dosyalarda ara"
+
+#~ msgctxt "desktop:FilesTab"
+#~ msgid "Search files"
+#~ msgstr "Dosyalarda ara"
 
 #~ msgctxt "desktop:General"
 #~ msgid "System"

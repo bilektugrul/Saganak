@@ -1087,6 +1087,8 @@
     <string name="torrent_layout_original">Torrentteki gibi</string>
     <string name="torrent_layout_subfolder">Bir klasörde</string>
     <string name="torrent_layout_none">Klasörsüz</string>
+    <string name="settings_torrent_excluded">Yeni torrentlerde alınmayacak dosyalar (her satıra bir ad)</string>
+    <string name="settings_torrent_excluded_desc">* ve ? herhangi harflerin yerine geçer: *.url, sample.*, Ekstralar/**</string>
     <string name="settings_torrent_folder">Torrent klasörü</string>
     <string name="settings_torrent_folder_default">Diğer indirmelerle aynı</string>
     <string name="settings_torrent_incomplete">Bitmemiş torrentlerin klasörü</string>
@@ -1123,6 +1125,8 @@
     <string name="torrent_add_without_waiting">Beklemeden ekle</string>
     <string name="torrent_long_paths">Bazı yollar çok uzun ve kaydedilemeyebilir</string>
     <string name="torrent_search_files">Dosyalarda ara</string>
+    <string name="torrent_search_hint">ext:mkv size&gt;1GB -kelime</string>
+    <string name="torrent_type_other">Diğer</string>
     <string name="torrent_all">Tümü</string>
     <string name="torrent_none">Hiçbiri</string>
     <string name="torrent_invert">Tersine çevir</string>

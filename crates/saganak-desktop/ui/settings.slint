@@ -55,6 +55,7 @@ export struct TorrentMore {
     share-idle: string,
     // Empty while unfinished torrents stay in their own folder.
     incomplete-dir: string,
+    excluded: string,
     download-limit: string,
     upload-limit: string,
 }
@@ -781,6 +782,7 @@ export global SettingsIndex {
         { category: Cat.torrents, anchor: "torrents-support", reveal: "", title: @tr("Torrents" => "Torrent support"), description: @tr("Torrents" => "Download .torrent files and magnet links"), keywords: "torrent magnet bittorrent destek" },
         { category: Cat.torrents, anchor: "torrents-start-now", reveal: "", title: @tr("Torrents" => "Start right away"), description: "", keywords: "torrent start hemen başlat" },
         { category: Cat.torrents, anchor: "torrents-layout", reveal: "", title: @tr("Torrents" => "Content layout"), description: "", keywords: "torrent folder subfolder klasör alt düzen" },
+        { category: Cat.torrents, anchor: "torrents-excluded", reveal: "", title: @tr("Torrents" => "Files left out of new torrents (one name per line)"), description: "", keywords: "exclude skip files names hariç dosya ad atla url lnk" },
         { category: Cat.torrents, anchor: "torrents-folder", reveal: "", title: @tr("Torrents" => "Torrent folder"), description: "", keywords: "torrent folder location klasör konum" },
         { category: Cat.torrents, anchor: "torrents-incomplete", reveal: "", title: @tr("Torrents" => "Folder for unfinished torrents"), description: "", keywords: "incomplete unfinished folder move klasör bitmemiş yarım taşı" },
         { category: Cat.torrents, anchor: "torrents-part", reveal: "", title: @tr("Torrents" => "Add .part to unfinished files"), description: "", keywords: "torrent part unfinished bitmemiş uzantı" },
@@ -1978,6 +1980,17 @@ component Torrents inherits VerticalLayout {
             options: [@tr("As in the torrent"), @tr("Always in a folder"), @tr("Never in a folder")];
             current: SettingsState.torrent-layout;
             picked(i) => { SettingsState.set-int("torrent-layout", i); }
+        }
+    }
+    Anchored {
+        anchor: "torrents-excluded";
+        TextField {
+            label: @tr("Files left out of new torrents (one name per line)");
+            text: SettingsState.torrent-more.excluded;
+            supporting: @tr("* and ? stand for any letters: *.url, sample.*, Extras/**");
+            multiline: true;
+            min-lines-height: 64px;
+            edited(t) => { SettingsState.set-text("torrent-excluded", t); }
         }
     }
     Label { text: @tr("Saving"); }

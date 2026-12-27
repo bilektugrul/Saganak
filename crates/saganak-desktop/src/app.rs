@@ -1361,6 +1361,8 @@ impl Presenter {
         let t = w.global::<crate::TorrentDetailState>();
         bind!(t, on, on_tab_picked, |p, _i: i32| p.torrent_tab_picked());
         bind!(t, on, on_file_search_edited, |p| p.torrent_files_search());
+        bind!(t, on, on_file_search_type, |p, k: SharedString| p
+            .torrent_files_type(&k));
         bind!(t, on, on_file_toggle, |p, n: i32, v: bool| p.torrent_file_toggle(n, v));
         bind!(t, on, on_file_expand, |p, n: i32, v: bool| p.torrent_file_expand(n, v));
         bind!(t, on, on_file_clicked, |p, n: i32, c: bool, s: bool| p
@@ -1398,6 +1400,9 @@ impl Presenter {
             .adding
             .torrent_priority(n, v));
         bind!(t, on, on_search_edited, |p| p.adding.torrent_search());
+        bind!(t, on, on_search_type, |p, k: SharedString| p
+            .adding
+            .torrent_search_type(&k));
         bind!(t, on, on_select_shown, |p, v: bool| p.adding.torrent_select_shown(v));
         bind!(t, on, on_invert, |p| p.adding.torrent_invert());
         bind!(t, on, on_stop_lookup, |p| p.adding.torrent_stop_lookup());

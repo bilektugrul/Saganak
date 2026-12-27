@@ -1098,6 +1098,8 @@
     <string name="torrent_layout_original">As in the torrent</string>
     <string name="torrent_layout_subfolder">In a folder</string>
     <string name="torrent_layout_none">Not in a folder</string>
+    <string name="settings_torrent_excluded">Files left out of new torrents (one name per line)</string>
+    <string name="settings_torrent_excluded_desc">* and ? stand for any letters: *.url, sample.*, Extras/**</string>
     <string name="settings_torrent_folder">Torrent folder</string>
     <string name="settings_torrent_folder_default">Same as other downloads</string>
     <string name="settings_torrent_incomplete">Folder for unfinished torrents</string>
@@ -1134,6 +1136,8 @@
     <string name="torrent_add_without_waiting">Add without waiting</string>
     <string name="torrent_long_paths">Some paths are too long and may fail to save</string>
     <string name="torrent_search_files">Search files</string>
+    <string name="torrent_search_hint">ext:mkv size&gt;1GB -word</string>
+    <string name="torrent_type_other">Other</string>
     <string name="torrent_all">All</string>
     <string name="torrent_none">None</string>
     <string name="torrent_invert">Invert</string>

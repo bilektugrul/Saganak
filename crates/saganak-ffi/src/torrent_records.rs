@@ -104,6 +104,8 @@ pub struct FfiTorrentPreview {
     pub existing_id: i64,
     pub existing_deleted: bool,
     pub long_paths: bool,
+    /// One per file in `meta`: whether the settings leave its name out.
+    pub excluded: Vec<bool>,
     /// The torrent file itself, handed back to `add_torrent`.
     pub bytes: Vec<u8>,
 }
@@ -283,6 +285,13 @@ mod engine {
                 .warnings
                 .iter()
                 .any(|w| matches!(w, saganak_domain::torrent::names::NameWarning::LongPath { .. })),
+            excluded: p
+                .priorities
+                .iter()
+                .zip(&p.meta.files)
+                .filter(|(_, f)| !f.padding)
+                .map(|(p, _)| *p == saganak_domain::torrent::FilePriority::Skip)
+                .collect(),
             bytes,
         }
     }

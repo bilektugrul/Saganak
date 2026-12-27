@@ -90,3 +90,21 @@ impl Core {
 pub fn announce_address_allowed(text: String) -> bool {
     saganak_domain::torrent::trackers::announce_address(&text).is_some()
 }
+
+/// The positions of the files a search fits.
+#[uniffi::export]
+pub fn match_torrent_files(paths: Vec<String>, sizes: Vec<u64>, search: String) -> Vec<u32> {
+    let query = saganak_domain::torrent::filter::Query::parse(&search);
+    (0u32..)
+        .zip(paths.iter().zip(sizes))
+        .filter(|(_, (path, size))| {
+            query.matches(&saganak_domain::torrent::RelPath::from_parts(&[path.as_str()]), *size)
+        })
+        .map(|(i, _)| i)
+        .collect()
+}
+
+#[uniffi::export]
+pub fn torrent_search_with_type(search: String, kind: String) -> String {
+    saganak_domain::torrent::filter::with_type(&search, &kind)
+}

@@ -255,7 +255,7 @@ impl Tree {
     pub fn select_shown(&self, filter: &Query, on: bool, prio: &mut [FilePriority]) {
         for (f, path) in self.paths.iter().enumerate() {
             let Some(path) = path else { continue };
-            if filter.matches(path)
+            if filter.matches(path, self.sizes[f])
                 && let Some(p) = prio.get_mut(f)
             {
                 if !on {
@@ -332,7 +332,9 @@ impl Tree {
         for i in (0..self.nodes.len()).rev() {
             let n = &self.nodes[i];
             if let Some(f) = n.file {
-                keep[i] = self.paths[f as usize].as_ref().is_some_and(|p| filter.matches(p));
+                keep[i] = self.paths[f as usize]
+                    .as_ref()
+                    .is_some_and(|p| filter.matches(p, n.size));
             }
             if keep[i]
                 && let Some(p) = n.parent

@@ -208,7 +208,8 @@ internal fun FilesPage(torrents: CoreInterface, id: Long, details: TorrentDetail
     BackHandler(open && search.isNotEmpty()) { search = "" }
     if (TorrentTab.FILES !in details.loaded) return Loading()
     val files = details.files
-    val shown = remember(files, search) { if (search.isBlank()) files else files.filter { it.path.contains(search.trim(), ignoreCase = true) } }
+    val paths = remember(files) { files.map { it.path } }
+    val shown = rememberMatching(paths, remember(files) { files.map { it.size } }, search).map { files[it] }
 
     fun choose(rows: List<FfiTorrentFileRow>, priority: String) {
         scope.launch(Dispatchers.IO) {
@@ -219,10 +220,7 @@ internal fun FilesPage(torrents: CoreInterface, id: Long, details: TorrentDetail
     LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding(side)) {
         if (files.isEmpty()) item { Note(Res.string.torrent_no_file_list) }
         if (files.size > 10) item {
-            OutlinedTextField(
-                search, { search = it }, label = { Text(stringResource(Res.string.torrent_search_files)) },
-                singleLine = true, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            )
+            FileSearchField(search, Modifier.padding(horizontal = 16.dp)) { search = it }
         }
         if (files.size > 1) item {
             Row(Modifier.padding(horizontal = 4.dp)) {

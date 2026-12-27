@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use saganak_domain::download::{Download, DownloadId, Status};
 use saganak_domain::format;
-use saganak_domain::torrent::filter::Query;
+use saganak_domain::torrent::filter::{Query, with_type};
 use saganak_domain::torrent::{FileDone, FilePriority, RelPath, TorrentFile};
 use saganak_i18n::texts;
 use saganak_service::torrent::FileRow;
@@ -212,6 +212,13 @@ impl Presenter {
             *f.filter.borrow_mut() = query;
             f.changed();
         });
+    }
+
+    pub(super) fn torrent_files_type(&self, kind: &str) {
+        let Some(w) = self.window() else { return };
+        let st = w.global::<TorrentDetailState>();
+        st.set_file_search(with_type(&st.get_file_search(), kind).into());
+        self.torrent_files_search();
     }
 
     pub(super) fn torrent_file_expand(&self, node: i32, open: bool) {

@@ -42,7 +42,7 @@ private fun Hint(text: String, wrong: Boolean = false) = Text(
 )
 
 @Composable
-private fun SettingField(
+internal fun SettingField(
     value: String, label: StringResource, hint: StringResource?, placeholder: String = "",
     enabled: Boolean = true, wrong: Boolean = false, lines: Int = 1, onChange: (String) -> Unit,
 ) {

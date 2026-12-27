@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use saganak_domain::download::{DownloadId, StorageKind, StorageTarget};
 use saganak_domain::format;
-use saganak_domain::torrent::filter::Query;
+use saganak_domain::torrent::filter::{Query, with_type};
 use saganak_domain::torrent::names::{NameRules, check_component};
 use saganak_domain::torrent::{ContentLayout, FilePriority, StopCondition, TorrentOrigin, TorrentSpec, layout};
 use saganak_ipc::{AddMessage, Item};
@@ -332,11 +332,7 @@ impl AddView {
         let Some(w) = self.window.upgrade() else { return };
         let texts = saganak_i18n::texts();
         let meta = Arc::clone(&preview.meta);
-        let files = Rc::new(Files::new(
-            &meta.files,
-            vec![FilePriority::Normal; meta.files.len()],
-            decimal,
-        ));
+        let files = Rc::new(Files::new(&meta.files, preview.priorities.clone(), decimal));
         let st = w.global::<TorrentAddState>();
         st.set_name(meta.name.as_str().into());
         let count = meta.files.iter().filter(|f| !f.padding).count();
@@ -511,6 +507,13 @@ impl AddView {
         let Some(w) = self.window.upgrade() else { return };
         let query = Query::parse(&w.global::<TorrentAddState>().get_search());
         self.with_files(|f| *f.filter.borrow_mut() = query);
+    }
+
+    pub fn torrent_search_type(&self, kind: &str) {
+        let Some(w) = self.window.upgrade() else { return };
+        let st = w.global::<TorrentAddState>();
+        st.set_search(with_type(&st.get_search(), kind).into());
+        self.torrent_search();
     }
 
     pub fn torrent_select_shown(&self, on: bool) {
