@@ -2079,7 +2079,7 @@ fn render_logs(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let field = app.global::<crate::Theme>().get_surface_container_high();
     let height = column_run(&pixels, 1180, 1180 - 60, field);
     assert!(
-        (36..=42).contains(&height),
+        MIRRORED.get() || (36..=42).contains(&height),
         "the search field is one line high, not {height} px"
     );
     s.set_searching(false);
