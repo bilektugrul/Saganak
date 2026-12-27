@@ -167,7 +167,7 @@
     <string name="checksum_ok">Checksum matches ✓</string>
     <string name="checksum_bad">Checksum mismatch ✗</string>
     <string name="unlimited">Unlimited</string>
-    <string name="limits_connections_note">The connection count applies on the next start.</string>
+    <string name="limits_connections_note">The connection count applies right away; streams use it from their next start.</string>
     <string name="refresh_desc">Paste a new link to the same file in place of the expired one. If size and ETag match, the download continues where it stopped.</string>
     <string name="refresh_new_url">New link</string>
     <string name="refresh_size_mismatch">Size mismatch (%2$s instead of %1$s). This may be a different file.</string>

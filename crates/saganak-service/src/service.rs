@@ -26,7 +26,7 @@ use crate::logger::Logger;
 use crate::ports::{Notifier, Platform, Storage};
 use crate::queue_order::start_order;
 use crate::repo::Repo;
-use crate::run::{Run, StopReason, StreamTrackView, StreamTracks};
+use crate::run::{Active, Run, StopReason, StreamTrackView, StreamTracks};
 use crate::stats::StatsRecorder;
 
 /// A tiny page that answers 204, used to check the connection settings.
@@ -566,7 +566,7 @@ impl DownloadService {
             }
             if let Some(run) = inner.running(id) {
                 match run.active() {
-                    Some(crate::run::Active::Live(live)) => live.stop(),
+                    Some(Active::Live(live)) => live.stop(),
                     _ => run.stop(StopReason::UserPause),
                 }
                 continue;
@@ -1241,8 +1241,14 @@ impl DownloadService {
         self.inner.apply_torrent_limits(id);
     }
 
+    /// A file being downloaded changes at once; a stream uses the new number from its next start.
     pub fn set_connections(&self, id: DownloadId, connections: u16) {
-        self.inner.repo.update(id, |d| d.connections = connections.clamp(1, 32));
+        let connections = connections.clamp(1, 32);
+        self.inner.repo.update(id, |d| d.connections = connections);
+        let active = self.inner.running(id).and_then(|run| run.lock().active.clone());
+        if let Some(Active::File(downloader)) = active {
+            downloader.set_connections(connections);
+        }
     }
 
     /// Carries the cookies and browser identity of a bot check passed in a browser over to the download and resumes it.

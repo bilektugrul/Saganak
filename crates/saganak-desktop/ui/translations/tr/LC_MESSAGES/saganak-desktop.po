@@ -1007,8 +1007,8 @@ msgid "Speed limit (KB/s)"
 msgstr "Hız sınırı (KB/s)"
 
 msgctxt "LimitsDialog"
-msgid "The connection count applies on the next start."
-msgstr "Bağlantı sayısı bir sonraki başlatmada uygulanır."
+msgid "The connection count applies right away; streams use it from their next start."
+msgstr "Bağlantı sayısı hemen uygulanır; yayınlarda bir sonraki başlatmada geçerli olur."
 
 msgctxt "Line"
 msgid "Downloaded"

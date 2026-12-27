@@ -1930,6 +1930,36 @@ async fn deleted_records_can_be_purged_survive_a_restart_and_age_out() {
     assert!(kept_file.exists(), "files are not touched");
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn a_changed_connection_count_reaches_the_running_download() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let data = sample_data(24 << 20);
+    let config = Config {
+        chunk_delay: Duration::from_millis(30),
+        ..Config::default()
+    };
+    let server = TestServer::start(data.clone(), config).await;
+    let app = start(dir.path(), ONLINE, |_| {});
+    let mut d = item(&server.url(), "c.bin", &dir.path().join("out"));
+    d.connections = 1;
+    let id = app.service.enqueue(vec![d])[0].id;
+    for count in [1, 5, 2] {
+        app.service.set_connections(id, count);
+        let mut live = app.service.live();
+        let reached = tokio::time::timeout(
+            Duration::from_secs(20),
+            live.wait_for(|l| l.get(&id).is_some_and(|l| l.connections == usize::from(count))),
+        )
+        .await
+        .is_ok();
+        assert!(reached, "{count} connections");
+    }
+    server.set(|c| c.chunk_delay = Duration::ZERO);
+    let done = wait_status(&app, id, Status::Completed).await;
+    assert_eq!(done.connections, 2);
+    assert!(std::fs::read(done.file_ref.unwrap()).unwrap() == data);
+}
+
 #[cfg(feature = "torrent")]
 #[tokio::test(flavor = "multi_thread")]
 async fn a_download_that_doesnt_fit_fails_before_it_starts() {

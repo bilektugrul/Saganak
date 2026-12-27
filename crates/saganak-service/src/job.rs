@@ -818,8 +818,10 @@ impl Inner {
         run.begin(&d.url, Active::File(Arc::clone(&downloader)));
         run.lock().mirrors.clear();
         let _checks = EndMirrorChecks(Arc::clone(run));
-        let mirrors = self.repo.get(d.id).map_or_default(|now| now.mirrors);
-        self.start_mirror_checks(run, &d, mirrors, &downloader);
+        if let Some(now) = self.repo.get(d.id) {
+            downloader.set_connections(now.connections);
+            self.start_mirror_checks(run, &d, now.mirrors, &downloader);
+        }
         self.set_status(&d, Status::Downloading);
         let ticker = self.live_ticker(run);
         if let Err(e) = downloader.run().await {

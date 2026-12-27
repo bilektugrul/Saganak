@@ -956,6 +956,110 @@ async fn cancelling_stops_quickly() {
     assert!(started.elapsed() < Duration::from_secs(2));
 }
 
+async fn until_connections(d: &SegmentedDownloader, wanted: impl Fn(usize) -> bool) {
+    let waited = tokio::time::timeout(Duration::from_secs(10), async {
+        while !wanted(d.connection_count()) {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await;
+    assert!(waited.is_ok(), "{} connections", d.connection_count());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_connection_count_changes_while_downloading() {
+    let whole = sample_data(24 << 20);
+    let s = TestServer::start(
+        whole.clone(),
+        Config {
+            chunk_delay: Duration::from_millis(30),
+            ..Config::default()
+        },
+    )
+    .await;
+    let p = probe(&s).await;
+    s.wait_idle().await;
+    let sink = Arc::new(MemorySink::default());
+    let d = Arc::new(downloader(spec(&p, 2), &[], sink.clone()));
+    let running = Arc::clone(&d);
+    let task = tokio::spawn(async move { running.run().await });
+    until_connections(&d, |n| n == 2).await;
+    for (count, wanted) in [(6, 6), (1, 1), (5, 5), (3, 3), (1, 1), (4, 4)] {
+        d.set_connections(count);
+        until_connections(&d, |n| n == wanted).await;
+        let before = d.downloaded_bytes();
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert!(d.downloaded_bytes() > before, "it goes on with {count}");
+    }
+    assert!(!task.is_finished());
+    s.set(|c| c.chunk_delay = Duration::ZERO);
+    let parts = task.await.unwrap().unwrap();
+    assert!(sink.bytes() == whole);
+    assert_eq!(d.downloaded_bytes(), whole.len() as u64, "no byte was counted twice");
+    assert!(parts.iter().all(SegmentState::is_done));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_raised_connection_count_keeps_to_the_servers_known_limit() {
+    let s = server(Config {
+        chunk_delay: Duration::from_millis(20),
+        ..Config::default()
+    })
+    .await;
+    let p = probe(&s).await;
+    s.wait_idle().await;
+    let limited = DownloadSpec {
+        max_connections: Some(KnownLimit { most: 2, old: false }),
+        ..spec(&p, 1)
+    };
+    let sink = Arc::new(MemorySink::default());
+    let d = Arc::new(downloader(limited, &[], sink.clone()));
+    let running = Arc::clone(&d);
+    let task = tokio::spawn(async move { running.run().await });
+    until_connections(&d, |n| n == 1).await;
+    d.set_connections(8);
+    until_connections(&d, |n| n == 2).await;
+    assert_eq!(d.planned_connections(), 2);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(d.connection_count() <= 2);
+    task.await.unwrap().unwrap();
+    assert_eq!(sink.bytes(), data());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_changed_connection_count_leaves_a_download_that_cant_resume_alone() {
+    let s = server(Config {
+        support_range: false,
+        chunk_delay: Duration::from_millis(5),
+        ..Config::default()
+    })
+    .await;
+    let p = probe(&s).await;
+    let before = s.requests().len();
+    let (hooks, events) = recording();
+    let sink = Arc::new(MemorySink::default());
+    let d = Arc::new(SegmentedDownloader::new(
+        client(),
+        spec(&p, 4),
+        &[],
+        sink.clone(),
+        DownloaderOptions::default(),
+        hooks,
+    ));
+    let running = Arc::clone(&d);
+    let task = tokio::spawn(async move { running.run().await });
+    until_connections(&d, |n| n == 1).await;
+    for count in [8, 1, 3] {
+        d.set_connections(count);
+        tokio::time::sleep(Duration::from_millis(300)).await;
+    }
+    task.await.unwrap().unwrap();
+    assert_eq!(sink.bytes(), data());
+    assert_eq!(s.requests().len(), before + 1);
+    let events = events.lock().unwrap();
+    assert!(!events.contains(&EngineEvent::RestartingFromZero), "{events:?}");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn open_connections_stop_when_the_network_is_not_allowed() {
     let s = server(Config {

@@ -359,6 +359,8 @@ enum StreamError {
 #[derive(Default)]
 struct State {
     plan: Plan,
+    /// The most connections the person wants.
+    asked: u16,
     known_total: Option<u64>,
     downloaded: u64,
     /// Connections reading data now.
@@ -615,10 +617,11 @@ impl State {
             .collect()
     }
 
-    /// Lets servers whose limit was learned long ago serve one connection more at a time, up to `asked`. Returns
-    /// whether any may now.
-    fn raise_limits(&mut self, asked: usize, after: Duration) -> (bool, Vec<EngineEvent>) {
+    /// Lets servers whose limit was learned long ago serve one connection more at a time, up to what is asked for.
+    /// Returns whether any may now.
+    fn raise_limits(&mut self, after: Duration) -> (bool, Vec<EngineEvent>) {
         let now = Instant::now();
+        let asked = usize::from(self.asked);
         let (mut grew, mut events) = (false, Vec::new());
         for host in self.hosts.iter_mut().filter(|h| h.old) {
             let Some(known) = host.known.filter(|_| !host.refused) else {
@@ -638,8 +641,9 @@ impl State {
                 grew = true;
                 continue;
             }
-            host.old = false;
             if known > host.known_at_start {
+                host.old = false;
+                host.known = None;
                 events.push(EngineEvent::LimitRaised {
                     host: host.name.clone(),
                     limit: known,
@@ -757,7 +761,7 @@ impl State {
     }
 
     /// How many connections make sense: what was asked for, but no more than the servers together allow.
-    fn wanted_connections(&self, asked: u16) -> usize {
+    fn wanted_connections(&self) -> usize {
         let used: Vec<usize> = self.sources.iter().filter(|s| !s.dropped).map(|s| s.host).collect();
         let allowed = self
             .hosts
@@ -766,7 +770,22 @@ impl State {
             .filter(|(i, _)| used.contains(i))
             .map(|(_, h)| h.known.unwrap_or(usize::from(MAX_WORKERS)))
             .fold(0usize, usize::saturating_add);
-        usize::from(asked.clamp(1, MAX_WORKERS)).min(allowed.max(1))
+        usize::from(self.asked).min(allowed.max(1))
+    }
+
+    /// Whether the connection in this place is one more than wanted.
+    fn is_surplus(&self, worker: usize) -> bool {
+        worker >= usize::from(self.asked) || (!self.several() && worker >= self.wanted_connections())
+    }
+
+    /// How many more connections the link's server can be asked for without going past a limit it showed.
+    fn room(&self) -> usize {
+        let host = &self.hosts[self.sources[0].host];
+        if self.several() || !host.refused {
+            usize::MAX
+        } else {
+            host.peak.saturating_sub(host.busy)
+        }
     }
 
     fn note_opening(&mut self, took: Duration) {
@@ -810,7 +829,10 @@ impl State {
     /// How many closed connections may come back because there's work for them again: a part they left alone may have
     /// slowed down since.
     fn wanted_back(&self, can_segment: bool, rule: SplitRule) -> usize {
-        if self.plain_only || self.several() || !self.plan.has_unclaimed_work(can_segment, rule, self.fastest()) {
+        if self.several() {
+            return usize::MAX;
+        }
+        if self.plain_only || !self.plan.has_unclaimed_work(can_segment, rule, self.fastest()) {
             return 0;
         }
         let host = &self.hosts[self.sources[0].host];
@@ -996,6 +1018,7 @@ impl SegmentedDownloader {
         let mut state = State {
             downloaded: plan.downloaded(),
             plan,
+            asked: spec.connections.clamp(1, MAX_WORKERS),
             known_total: spec.total,
             chunk: spec.bounded_chunk.unwrap_or(0),
             ..State::default()
@@ -1032,7 +1055,7 @@ impl SegmentedDownloader {
             st.add_source(source);
             // Compared with the addresses known until now, one plain connection was the fastest; that's open again.
             st.plain_only = false;
-            let planned = st.wanted_connections(self.shared.spec.connections);
+            let planned = st.wanted_connections();
             st.make_room(planned, self.shared.spec.min_split);
         }
         self.shared.grown.notify_one();
@@ -1094,7 +1117,32 @@ impl SegmentedDownloader {
 
     /// How many connections the download opens with the addresses it has now.
     pub fn planned_connections(&self) -> usize {
-        self.shared.lock().wanted_connections(self.shared.spec.connections)
+        self.shared.lock().wanted_connections()
+    }
+
+    /// Changes how many connections a running download may use. More of them take part of the remaining work; the
+    /// surplus stops where it is and the others go on from there. A download that can't be split keeps its one.
+    pub fn set_connections(&self, connections: u16) {
+        if !self.shared.spec.can_segment() {
+            return;
+        }
+        {
+            let mut st = self.shared.lock();
+            st.asked = connections.clamp(1, MAX_WORKERS);
+            let surplus: Vec<u64> = st
+                .plan
+                .segs
+                .iter()
+                .filter(|s| s.active && s.worker.is_some_and(|w| st.is_surplus(w)))
+                .map(|s| s.start)
+                .collect();
+            for start in surplus {
+                if let Some(seg) = st.plan.get_mut(start) {
+                    seg.moving = true;
+                }
+            }
+        }
+        self.shared.grown.notify_one();
     }
 
     pub fn downloaded_bytes(&self) -> u64 {
@@ -1174,15 +1222,22 @@ impl SegmentedDownloader {
         ticker.tick().await;
         let mut balance = tokio::time::interval(BALANCE_EVERY);
         let mut saving: Option<JoinHandle<()>> = None;
+        let mut left_at = None;
         loop {
             tokio::select! {
                 joined = workers.join_next() => match joined {
+                    None if shared.left_unfinished(&mut left_at) => {
+                        shared.fill(&mut workers, &mut places, usize::MAX);
+                    }
                     None => break,
                     Some(Ok((index, Ok(())))) => places[index] = false,
                     Some(Ok((_, Err(error)))) => return Err(error),
                     Some(Err(error)) => return Err(DownloadError::Unknown(format!("A connection stopped: {error}"))),
                 },
-                () = shared.grown.notified() => shared.fill(&mut workers, &mut places, usize::MAX),
+                () = shared.grown.notified() => {
+                    let room = shared.lock().room();
+                    shared.fill(&mut workers, &mut places, room);
+                }
                 _ = balance.tick() => {
                     let more = shared.balance();
                     shared.fill(&mut workers, &mut places, more);
@@ -1408,14 +1463,15 @@ impl Shared {
             return;
         }
         let count = if self.spec.can_segment() {
-            self.lock().wanted_connections(self.spec.connections)
+            self.lock().wanted_connections()
         } else {
             1
         };
         if places.len() < count {
             places.resize(count, false);
         }
-        for (index, taken) in places.iter_mut().enumerate().filter(|(_, taken)| !**taken).take(most) {
+        let free = places.iter_mut().take(count).enumerate().filter(|(_, taken)| !**taken);
+        for (index, taken) in free.take(most) {
             *taken = true;
             let shared = Arc::clone(self);
             workers.spawn(async move { (index, worker(shared, index).await) });
@@ -1443,12 +1499,24 @@ impl Shared {
         if !self.spec.can_segment() {
             return false;
         }
-        let asked = usize::from(self.spec.connections.clamp(1, MAX_WORKERS));
-        let (grew, events) = self.lock().raise_limits(asked, self.options.raise_after);
+        let (grew, events) = self.lock().raise_limits(self.options.raise_after);
         for event in &events {
             self.emit(event);
         }
         grew
+    }
+
+    /// Every connection closed though parts are left, as when the last one was taken away while the others had found
+    /// nothing to do. Only once for the same progress, `left_at`.
+    fn left_unfinished(&self, left_at: &mut Option<u64>) -> bool {
+        let mut st = self.lock();
+        let downloaded = Some(st.downloaded);
+        if !self.spec.can_segment() || st.plan.all_done() || *left_at == downloaded {
+            return false;
+        }
+        *left_at = downloaded;
+        st.plain_only = false;
+        true
     }
 
     fn next_work(&self, worker: usize) -> Next {
@@ -1457,10 +1525,10 @@ impl Shared {
             if st.plain_only && st.plain_worker != Some(worker) {
                 return Next::Done;
             }
-            let several = st.several();
-            if !several && worker >= st.wanted_connections(self.spec.connections) && self.spec.can_segment() {
+            if self.spec.can_segment() && st.is_surplus(worker) {
                 return Next::Done;
             }
+            let several = st.several();
             let source = st.best_source();
             let idle = if several && !st.plan.all_done() {
                 Next::Wait
@@ -1621,6 +1689,9 @@ impl Shared {
     /// Downloads a part, trying again after failures.
     async fn download_segment(&self, start: u64) -> Result<Outcome, DownloadError> {
         while !self.seg_done(start) {
+            if self.lock().plan.get(start).is_some_and(|s| s.moving) {
+                return Ok(Outcome::Done);
+            }
             self.wait_for_network().await;
             let before = self.seg_pos(start);
             let shrinks = self.lock().chunk_shrinks;

@@ -175,7 +175,7 @@
     <string name="checksum_ok">Özet eşleşiyor ✓</string>
     <string name="checksum_bad">Özet uyuşmuyor ✗</string>
     <string name="unlimited">Sınırsız</string>
-    <string name="limits_connections_note">Bağlantı sayısı bir sonraki başlatmada uygulanır.</string>
+    <string name="limits_connections_note">Bağlantı sayısı hemen uygulanır; yayınlarda bir sonraki başlatmada geçerli olur.</string>
     <string name="refresh_desc">Süresi dolan bağlantının yerine aynı dosyanın yeni bağlantısını yapıştırın. Boyut ve ETag eşleşirse indirme kaldığı yerden sürer.</string>
     <string name="refresh_new_url">Yeni bağlantı</string>
     <string name="refresh_size_mismatch">Boyut uyuşmuyor (%1$s yerine %2$s). Bu farklı bir dosya olabilir.</string>
