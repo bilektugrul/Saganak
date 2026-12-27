@@ -4,9 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.viewModelScope
 import dev.saganak.core.ffi.FfiTorrentCallException
 import dev.saganak.core.str
 import dev.saganak.resources.*
@@ -29,11 +29,10 @@ private fun callErrorText(e: FfiTorrentCallException): String = when (e) {
 
 /** Runs [call] in the background and says why it was refused. */
 @Composable
-private fun rememberCall(done: () -> Unit): (() -> Unit) -> Unit {
+private fun rememberCall(vm: MainViewModel, done: () -> Unit): (() -> Unit) -> Unit {
     val platform = LocalPlatformUi.current
-    val scope = rememberCoroutineScope()
     return { call ->
-        scope.launch {
+        vm.viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) { call() }
             } catch (e: FfiTorrentCallException) {
@@ -48,7 +47,7 @@ private fun rememberCall(done: () -> Unit): (() -> Unit) -> Unit {
 @Composable
 internal fun rememberRenaming(vm: MainViewModel, id: Long, done: () -> Unit): (String) -> Unit {
     var path by rememberSaveable { mutableStateOf<String?>(null) }
-    val call = rememberCall(done)
+    val call = rememberCall(vm, done)
     path?.takeIf { LocalPageOnTop.current }?.let { old ->
         RenameFileDialog(
             old, taken = { false },
@@ -64,7 +63,7 @@ internal fun rememberRenaming(vm: MainViewModel, id: Long, done: () -> Unit): (S
 
 @Composable
 internal fun RenameTorrent(vm: MainViewModel, id: Long, name: String, onDone: () -> Unit) {
-    val call = rememberCall(onDone)
+    val call = rememberCall(vm, onDone)
     RenameFileDialog(name, taken = { false }, onRename = { new -> call { vm.controller.torrents.renameInTorrent(id, null, new) } }, onDismiss = onDone)
 }
 
@@ -73,13 +72,12 @@ internal fun MoveTorrent(vm: MainViewModel, id: Long, onDone: () -> Unit) {
     val platform = LocalPlatformUi.current
     val hideDefault = LocalSettings.current.hideDefaultFolder
     val withStorage = platform.rememberStorageAccess()
-    val call = rememberCall(onDone)
-    var chosen by remember { mutableStateOf(false) }
-    if (!chosen) platform.LocationChooser(
+    val call = rememberCall(vm) {}
+    platform.LocationChooser(
         hideDefault = hideDefault,
         onChosen = { kind, ref ->
-            chosen = true
             withStorage(kind) { call { vm.controller.torrents.moveTorrent(id, kind.name, platform.resolveDirRef(kind, ref, hideDefault)) } }
+            onDone()
         },
         onDismiss = onDone,
     )

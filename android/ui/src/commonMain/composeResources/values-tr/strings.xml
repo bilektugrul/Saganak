@@ -1132,7 +1132,7 @@
     <string name="torrent_invert">Tersine çevir</string>
     <string name="torrent_selection">%2$d dosyadan %1$d tanesi seçili · %3$s</string>
     <string name="torrent_peers">%1$d eş</string>
-    <string name="torrent_moving">Taşınıyor %%%1$d</string>
+    <string name="torrent_moving">Taşınıyor %%1$d</string>
     <string name="torrent_rename">Yeniden adlandır</string>
     <string name="torrent_rename_folder">%1$s klasörünü yeniden adlandır</string>
     <string name="torrent_move">Dosyaları taşı</string>
