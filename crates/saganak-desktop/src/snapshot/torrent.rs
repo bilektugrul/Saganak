@@ -276,7 +276,11 @@ fn render_menu(app: &AppWindow, window: &MinimalSoftwareWindow) {
     super::hover(window, 340.0, entry(1.0));
     super::click(window, 600.0, entry(4.0), 1);
     settle(window, 50);
-    assert_eq!(picked.borrow().len(), 2, "the submenu closed when the mouse rested elsewhere");
+    assert_eq!(
+        picked.borrow().len(),
+        2,
+        "the submenu closed when the mouse rested elsewhere"
+    );
     super::right_click(window, 600.0, 250.0);
     super::hover(window, 640.0, entry(4.0));
     save(window, "menu-send-left.png", 1180, 800);
