@@ -7,6 +7,7 @@ use saganak_domain::download::{Download, DownloadId, Status};
 use saganak_domain::format;
 use saganak_domain::torrent::trackers::masked;
 use saganak_domain::torrent::{LimitAction, SeedStop, ShareChoice, ShareLimits, StopCondition};
+use saganak_i18n::texts;
 use saganak_service::torrent::{LiveMap, SharingState, TorrentCallError, TorrentLive, TrackerRow, TrackerState};
 use saganak_torrent::details::{PeerRow, PieceMap};
 use saganak_torrent::relay::DropReason;
@@ -216,7 +217,7 @@ impl Presenter {
     }
 
     fn show_trackers(&self, st: &TorrentTabsState<'_>, id: DownloadId, rows: Option<&[TrackerRow]>) {
-        let t = &self.texts;
+        let t = &texts();
         let now = now_ms();
         st.set_trackers_known(rows.is_some());
         let rows = rows.unwrap_or_default();
@@ -287,7 +288,7 @@ impl Presenter {
                     kind: r.kind.as_deref().unwrap_or_default().to_uppercase().into(),
                     incoming: r.incoming,
                     pieces: if r.pieces > 0 {
-                        self.texts.get("torrent_peer_pieces", &[&r.pieces]).into()
+                        texts().get("torrent_peer_pieces", &[&r.pieces]).into()
                     } else {
                         SharedString::new()
                     },
@@ -298,7 +299,7 @@ impl Presenter {
                 })
                 .collect()
         });
-        st.set_peers_line(self.texts.get("torrent_peers_line", &[&rows.len()]).into());
+        st.set_peers_line(texts().get("torrent_peers_line", &[&rows.len()]).into());
         replace(&st.get_peers(), items, |m| st.set_peers(m));
         self.tabs.borrow_mut().asking.peers = rows.iter().map(|r| r.addr.clone()).collect();
     }
@@ -322,9 +323,7 @@ impl Presenter {
         show_piece_map(w, map);
         let st = w.global::<TorrentTabsState>();
         let size = format::bytes(u64::from(spec.piece_length), self.decimal());
-        let line = self
-            .texts
-            .get("torrent_pieces_line", &[&piece_image::count(map), &map.total, &size]);
+        let line = texts().get("torrent_pieces_line", &[&piece_image::count(map), &map.total, &size]);
         st.set_pieces_line(line.into());
     }
 
@@ -336,7 +335,7 @@ impl Presenter {
         st.set_ratio(ratio_shown(s.ratio_percent, decimal).into());
         st.set_seeding_time(time(s.seeding_ms).into());
         st.set_time_left(s.time_left_ms.map_or_default(|ms| time(ms).into()));
-        st.set_stopped(s.stopped.map_or_default(|r| self.texts.get(stop_text(r), &[]).into()));
+        st.set_stopped(s.stopped.map_or_default(|r| texts().get(stop_text(r), &[]).into()));
     }
 
     /// How long it ran in all, and its ratio for each of those days.
@@ -377,7 +376,7 @@ impl Presenter {
             let speed = |v| SharedString::from(format::speed(v, f.bits, f.decimal));
             st.set_down_now(speed(down));
             st.set_up_now(speed(up));
-            st.set_speed_top(self.texts.get("torrent_speed_top", &[&speed(top)]).into());
+            st.set_speed_top(texts().get("torrent_speed_top", &[&speed(top)]).into());
         });
     }
 
@@ -493,7 +492,7 @@ impl Presenter {
             }
             Err(TorrentCallError::BadTrackers(lines)) => {
                 let first = lines.first().map_or("", |l| l.text.as_str());
-                st.set_message(self.texts.get("torrent_bad_tracker", &[&first]).into());
+                st.set_message(texts().get("torrent_bad_tracker", &[&first]).into());
             }
             Err(e) => st.set_message(e.to_string().into()),
         }
@@ -513,9 +512,9 @@ impl Presenter {
                         p.ask_figures_again();
                     }
                     Ok(r) if r.bad.is_empty() => {
-                        st.set_message(p.texts.get("torrent_refused_peer", &[&r.refused.join(", ")]).into());
+                        st.set_message(texts().get("torrent_refused_peer", &[&r.refused.join(", ")]).into());
                     }
-                    Ok(r) => st.set_message(p.texts.get("torrent_bad_peer", &[&r.bad.join(", ")]).into()),
+                    Ok(r) => st.set_message(texts().get("torrent_bad_peer", &[&r.bad.join(", ")]).into()),
                     Err(e) => st.set_message(e.to_string().into()),
                 }
             });

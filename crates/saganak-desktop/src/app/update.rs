@@ -3,6 +3,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use saganak_i18n::texts;
 use saganak_service::Release;
 use slint::{ComponentHandle, SharedString};
 
@@ -23,9 +24,9 @@ impl Presenter {
                 .await;
             later(move |p| {
                 let status = match &found {
-                    Ok(Some(r)) => p.texts.get("update_found", &[&r.version]),
-                    Ok(None) => p.texts.get("update_none", &[&version::name()]),
-                    Err(e) => p.texts.get("update_failed", &[&e.to_string()]),
+                    Ok(Some(r)) => texts().get("update_found", &[&r.version]),
+                    Ok(None) => texts().get("update_none", &[&version::name()]),
+                    Err(e) => texts().get("update_failed", &[&e.to_string()]),
                 };
                 if let Some(w) = p.window() {
                     if !quiet || matches!(found, Ok(Some(_))) {
@@ -83,7 +84,7 @@ impl Presenter {
                     if let Some(w) = p.window() {
                         w.set_update_progress(-1.0);
                         w.global::<SettingsState>()
-                            .set_update_status(p.texts.get("update_failed", &[&e.to_string()]).into());
+                            .set_update_status(texts().get("update_failed", &[&e.to_string()]).into());
                     }
                 }
             });

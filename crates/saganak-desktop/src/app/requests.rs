@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use saganak_domain::download::StorageKind;
 use saganak_domain::files;
 use saganak_domain::requests::{IncomingRequest, RequestId, RequestKind, RequestState, SenderKind};
-use saganak_i18n::Texts;
+use saganak_i18n::{Texts, texts};
 use saganak_service::requests::UNDO_MS;
 use saganak_service::{AcceptHow, AcceptQueue, Accepted, RequestPayload};
 use slint::{ComponentHandle, Global, Model, ModelRc, SharedString, VecModel};
@@ -204,9 +204,9 @@ impl Presenter {
     pub(super) fn requests_changed(&self) {
         let list = self.service.requests();
         let now = now_ms();
-        let names = Names::new(&self.texts);
+        let names = Names::new(&texts());
         let t = RowTexts {
-            texts: &self.texts,
+            texts: &texts(),
             names: &names,
             now,
         };
@@ -277,7 +277,7 @@ impl Presenter {
         if !active {
             if crate::os::busy_full_screen() {
                 if let Some(r) = ids.last().and_then(|id| self.service.request(*id)) {
-                    crate::notifier::tell_request(&self.texts, &r, waiting_count());
+                    crate::notifier::tell_request(&texts(), &r, waiting_count());
                 }
                 return;
             }
@@ -398,12 +398,10 @@ impl Presenter {
         if let (true, [id]) = (one, done.choose.as_slice()) {
             self.request_options(*id);
         } else if !done.choose.is_empty() {
-            let text = self
-                .texts
-                .get("req_accepted_choose", &[&done.accepted, &done.choose.len()]);
+            let text = texts().get("req_accepted_choose", &[&done.accepted, &done.choose.len()]);
             self.snack(&text, SnackAction::None);
         } else if done.accepted > 0 {
-            self.snack(&self.texts.get("req_accepted", &[&done.accepted]), SnackAction::None);
+            self.snack(&texts().get("req_accepted", &[&done.accepted]), SnackAction::None);
         }
     }
 
@@ -422,10 +420,7 @@ impl Presenter {
     pub(super) fn reject(&self, ids: Vec<RequestId>) {
         let rejected = self.service.reject_requests(&ids);
         if rejected > 0 {
-            self.snack(
-                &self.texts.get("req_rejected", &[&rejected]),
-                SnackAction::Requests(ids),
-            );
+            self.snack(&texts().get("req_rejected", &[&rejected]), SnackAction::Requests(ids));
         }
     }
 

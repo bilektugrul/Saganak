@@ -3,6 +3,7 @@
 use std::cell::RefCell;
 
 use saganak_domain::request::RequestOptions;
+use saganak_i18n::texts;
 use saganak_net::diagnose::{Advice, Diagnosis, StepKind};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -42,7 +43,7 @@ impl Presenter {
     fn show_diagnosis(&self, d: &Diagnosis) {
         let Some(w) = self.window() else { return };
         let st = w.global::<DiagnoseState>();
-        let t = &self.texts;
+        let t = &texts();
         let steps: Vec<DiagnoseStep> = d
             .steps
             .iter()

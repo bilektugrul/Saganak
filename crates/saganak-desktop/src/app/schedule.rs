@@ -3,6 +3,7 @@
 use std::cell::RefCell;
 
 use jiff::civil::Date;
+use saganak_i18n::texts;
 use slint::{ModelRc, SharedString, VecModel};
 
 use super::Presenter;
@@ -63,7 +64,7 @@ impl Presenter {
     }
 
     fn paint_schedule_month(&self, w: &AppWindow) {
-        let names = Names::new(&self.texts);
+        let names = Names::new(&texts());
         let today = calendar::today();
         let picked = parse_day(&w.get_schedule_date());
         PAGE.with_borrow_mut(|p| {

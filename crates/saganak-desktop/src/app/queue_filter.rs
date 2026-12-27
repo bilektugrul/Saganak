@@ -1,6 +1,7 @@
 //! The queue filter in the list's sidebar and moving downloads to another queue.
 
 use saganak_domain::download::DownloadId;
+use saganak_i18n::texts;
 use slint::{ModelRc, SharedString, VecModel};
 
 use super::Presenter;
@@ -15,7 +16,7 @@ impl Presenter {
     pub(super) fn paint_queues(&self, w: &AppWindow) {
         let names = self.queue_names();
         let icon = slint::Image::load_from_svg_data(include_bytes!("../../ui/icons/list.svg")).unwrap_or_default();
-        let entries: Vec<MenuEntry> = std::iter::once(self.texts.get("queue_main", &[]))
+        let entries: Vec<MenuEntry> = std::iter::once(texts().get("queue_main", &[]))
             .chain(names.iter().cloned())
             .enumerate()
             .map(|(i, text)| MenuEntry {

@@ -7,6 +7,7 @@ use std::time::Duration;
 use saganak_domain::download::{Download, Status};
 use saganak_domain::queues::WhenDone;
 use saganak_domain::settings::Settings;
+use saganak_i18n::texts;
 use slint::ComponentHandle;
 
 use super::Presenter;
@@ -295,7 +296,7 @@ impl Presenter {
             (speed, running.len(), done, total)
         };
         let (decimal, bits, _) = self.formats();
-        let summary = self.texts.get("mini_summary", &[&running]);
+        let summary = texts().get("mini_summary", &[&running]);
         DESKTOP.with_borrow(|d| {
             let Some(mini) = &d.mini else { return };
             mini.set_active(running > 0);

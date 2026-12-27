@@ -4,6 +4,7 @@ use std::cell::RefCell;
 
 use saganak_domain::files::FileCategory;
 use saganak_domain::request::RequestOptions;
+use saganak_i18n::texts;
 use saganak_service::PageLink;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -83,7 +84,7 @@ impl Presenter {
         match found {
             Ok(links) if links.is_empty() => {
                 c.set_state(3);
-                c.set_note(self.texts.get("collector_none", &[]).into());
+                c.set_note(texts().get("collector_none", &[]).into());
             }
             Ok(links) => {
                 FOUND.with_borrow_mut(|f| {
@@ -139,7 +140,7 @@ impl Presenter {
             let picked = f.on.iter().filter(|o| **o).count();
             c.set_picked(i32::try_from(picked).unwrap_or(i32::MAX));
             c.set_note(
-                self.texts
+                texts()
                     .get("collector_found", &[&f.links.len(), &f.shown.len(), &picked])
                     .into(),
             );

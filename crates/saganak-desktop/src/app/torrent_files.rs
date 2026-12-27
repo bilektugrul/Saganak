@@ -8,6 +8,7 @@ use saganak_domain::download::{Download, DownloadId, Status};
 use saganak_domain::format;
 use saganak_domain::torrent::filter::Query;
 use saganak_domain::torrent::{FileDone, FilePriority, RelPath, TorrentFile};
+use saganak_i18n::texts;
 use saganak_service::torrent::FileRow;
 use slint::{ComponentHandle, Model, ModelRc, SharedString};
 use tokio::sync::mpsc;
@@ -170,7 +171,7 @@ impl Presenter {
         let tabs = self.tabs.borrow();
         let Some(tab) = tabs.files.as_ref() else { return };
         let s = tab.files.tree.borrow().summary(&tab.files.prio.borrow());
-        let line = self.texts.get(
+        let line = texts().get(
             "torrent_files_line",
             &[
                 &s.selected_files,

@@ -8,6 +8,7 @@ use std::time::Duration;
 use saganak_domain::download::DownloadId;
 use saganak_domain::requests::RequestId;
 use saganak_domain::settings::DeleteMode;
+use saganak_i18n::texts;
 
 use super::Presenter;
 
@@ -89,7 +90,7 @@ impl Presenter {
         if let Some(next) = next {
             self.select(|s, order| s.pick(order, next, super::Pick::Only));
         }
-        let text = self.texts.get("snack_deleted", &[&count]);
+        let text = texts().get("snack_deleted", &[&count]);
         self.snack(&text, SnackAction::Delete);
     }
 
@@ -150,7 +151,7 @@ impl Presenter {
             w.set_snack_action(if action == SnackAction::None {
                 slint::SharedString::new()
             } else {
-                self.texts.get("snack_undo", &[]).into()
+                texts().get("snack_undo", &[]).into()
             });
             w.set_snack_shown(true);
         }

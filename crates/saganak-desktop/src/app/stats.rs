@@ -7,6 +7,7 @@ use jiff::ToSpan;
 use jiff::civil::Date;
 use saganak_domain::format;
 use saganak_domain::stats::{StatsPeriod, StatsReport};
+use saganak_i18n::texts;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use super::{Presenter, later};
@@ -111,7 +112,7 @@ impl Presenter {
                 second: &u[3],
             },
         };
-        let names = Names::new(&self.texts);
+        let names = Names::new(&texts());
         fill(
             &w.global::<StatsState>(),
             report,
@@ -160,7 +161,7 @@ impl Presenter {
 
     fn show_calendar(&self) {
         let Some(w) = self.window() else { return };
-        let names = Names::new(&self.texts);
+        let names = Names::new(&texts());
         PAGE.with_borrow_mut(|p| {
             p.grid = calendar::grid(p.cursor, Some(calendar::today()));
             fill_calendar(&w.global::<StatsState>(), &names, &p.grid, p.chosen, p.cursor);
@@ -189,7 +190,7 @@ impl Presenter {
             let s = w.global::<StatsState>();
             s.set_picking(false);
             s.set_period(stats_view::period_index(period));
-            s.set_day_label(Names::new(&self.texts).span(from, to).into());
+            s.set_day_label(Names::new(&texts()).span(from, to).into());
             s.set_selected_bar(-1);
             s.set_loaded(false);
         }

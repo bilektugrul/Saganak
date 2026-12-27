@@ -5,6 +5,7 @@ use std::rc::Rc;
 
 use saganak_domain::settings::{HelperChannel, Settings, UpdateCheck, VideoContainer};
 use saganak_helpers::{Helper, Source};
+use saganak_i18n::texts;
 use saganak_service::{ChannelChange, HelperStatus, HelperVersion};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -192,17 +193,17 @@ impl Presenter {
 
     fn checked_text(&self, status: &HelperStatus) -> String {
         if status.failures >= 3 {
-            return self.texts.get("ytdlp_check_failed", &[&status.failures]);
+            return texts().get("ytdlp_check_failed", &[&status.failures]);
         }
         let Some(at) = status.checked_at else {
             return String::new();
         };
         let minutes = (jiff::Timestamp::now().as_millisecond() - at).max(0) / 60_000;
         match minutes {
-            0 => self.texts.get("ytdlp_checked_now", &[]),
-            1..60 => self.texts.get("ytdlp_checked_minutes", &[&minutes]),
-            60..1440 => self.texts.get("ytdlp_checked_hours", &[&(minutes / 60)]),
-            _ => self.texts.get("ytdlp_checked_days", &[&(minutes / 1440)]),
+            0 => texts().get("ytdlp_checked_now", &[]),
+            1..60 => texts().get("ytdlp_checked_minutes", &[&minutes]),
+            60..1440 => texts().get("ytdlp_checked_hours", &[&(minutes / 60)]),
+            _ => texts().get("ytdlp_checked_days", &[&(minutes / 1440)]),
         }
     }
 
@@ -232,16 +233,16 @@ impl Presenter {
                 .await;
             later(move |p| {
                 let message = match &result {
-                    Ok(ChannelChange::Installed(v)) => p.texts.get("ytdlp_installed", &[v]),
-                    Ok(ChannelChange::Unchanged(v)) => p.texts.get("ytdlp_newest", &[v]),
+                    Ok(ChannelChange::Installed(v)) => texts().get("ytdlp_installed", &[v]),
+                    Ok(ChannelChange::Unchanged(v)) => texts().get("ytdlp_newest", &[v]),
                     Ok(ChannelChange::Downgrade { from, to }) => {
                         WAITING.with(|w| *w.borrow_mut() = Some((channel, tag.clone())));
                         let name = p.channel_name(channel);
-                        let text = p.texts.get("ytdlp_downgrade", &[&name, to, from]);
+                        let text = texts().get("ytdlp_downgrade", &[&name, to, from]);
                         p.ytdlp_state(|st| st.set_ytdlp_downgrade(text.into()));
                         String::new()
                     }
-                    Err(e) => p.texts.get("ytdlp_failed", &[&e.to_string()]),
+                    Err(e) => texts().get("ytdlp_failed", &[&e.to_string()]),
                 };
                 if matches!(result, Ok(ChannelChange::Installed(_)))
                     && let Some(tag) = &tag
@@ -261,7 +262,7 @@ impl Presenter {
             HelperChannel::Nightly => "ytdlp_channel_nightly",
             HelperChannel::Master => "ytdlp_channel_master",
         };
-        self.texts.get(key, &[])
+        texts().get(key, &[])
     }
 
     /// A channel was picked: it is saved and, for Sağanak's own copy, its newest version installed.
@@ -302,10 +303,10 @@ impl Presenter {
                 let message = match self.service.roll_back_ytdlp() {
                     Ok(Some(v)) => {
                         self.service.update_settings(|s| s.ytdlp_pinned = None);
-                        self.texts.get("ytdlp_back", &[&v])
+                        texts().get("ytdlp_back", &[&v])
                     }
                     Ok(None) => String::new(),
-                    Err(e) => self.texts.get("ytdlp_failed", &[&e.to_string()]),
+                    Err(e) => texts().get("ytdlp_failed", &[&e.to_string()]),
                 };
                 self.ytdlp_busy(false, &message);
                 self.show_ytdlp();
@@ -317,7 +318,7 @@ impl Presenter {
             }
             "uninstall" => {
                 let message = match self.service.uninstall_helper(Helper::YtDlp) {
-                    Ok(()) => self.texts.get("ytdlp_removed", &[]),
+                    Ok(()) => texts().get("ytdlp_removed", &[]),
                     Err(e) => e.to_string(),
                 };
                 self.ytdlp_busy(false, &message);
@@ -371,9 +372,9 @@ impl Presenter {
             let result = service.check_ytdlp().await;
             later(move |p| {
                 let message = match result {
-                    Ok(Some(v)) => p.texts.get("ytdlp_installed", &[&v]),
+                    Ok(Some(v)) => texts().get("ytdlp_installed", &[&v]),
                     Ok(None) => String::new(),
-                    Err(e) => p.texts.get("ytdlp_check_error", &[&e.to_string()]),
+                    Err(e) => texts().get("ytdlp_check_error", &[&e.to_string()]),
                 };
                 p.ytdlp_busy(false, &message);
                 p.show_ytdlp();
@@ -403,7 +404,7 @@ impl Presenter {
                     p.ytdlp_busy(false, "");
                 }
                 Err(e) => {
-                    let message = p.texts.get("ytdlp_versions_failed", &[&e.to_string()]);
+                    let message = texts().get("ytdlp_versions_failed", &[&e.to_string()]);
                     p.ytdlp_busy(false, &message);
                 }
             });
@@ -420,7 +421,7 @@ impl Presenter {
             let version = saganak_helpers::process::version(&path).await;
             later(move |p| {
                 let Some(_) = version else {
-                    let text = p.texts.get("ytdlp_not_runnable", &[]);
+                    let text = texts().get("ytdlp_not_runnable", &[]);
                     match helper {
                         Helper::YtDlp => p.ytdlp_busy(false, &text),
                         Helper::Node => p.ytdlp_state(|st| st.set_node_message(text.into())),
@@ -461,9 +462,9 @@ impl Presenter {
                         p.service.update_settings(|s| s.node_path = None);
                         let version = saganak_helpers::install::current_version(&p.service.helpers_dir(), Helper::Node)
                             .unwrap_or_default();
-                        p.texts.get("node_installed", &[&version])
+                        texts().get("node_installed", &[&version])
                     }
-                    Err(e) => p.texts.get("node_failed", &[&e.to_string()]),
+                    Err(e) => texts().get("node_failed", &[&e.to_string()]),
                 };
                 p.ytdlp_state(|st| {
                     st.set_node_busy(false);

@@ -3,6 +3,7 @@
 use std::rc::Rc;
 
 use saganak_domain::download::{Download, DownloadId};
+use saganak_i18n::texts;
 use saganak_torrent::bitv::hex_bytes;
 use slint::ComponentHandle;
 
@@ -72,7 +73,7 @@ impl Presenter {
             what => {
                 let lines: Vec<String> = torrents.iter().filter_map(|d| copied(d, what)).collect();
                 if lines.is_empty() {
-                    self.snack(&self.texts.get("torrent_nothing_to_copy", &[]), SnackAction::None);
+                    self.snack(&texts().get("torrent_nothing_to_copy", &[]), SnackAction::None);
                 } else {
                     crate::clipboard::set_text(&lines.join("\n"));
                 }
@@ -121,7 +122,7 @@ impl Presenter {
         st.set_dialog_title(if ids.len() == 1 {
             d.file_name.into()
         } else {
-            self.texts.get("torrent_limits_many", &[&ids.len()]).into()
+            texts().get("torrent_limits_many", &[&ids.len()]).into()
         });
         self.tabs.borrow_mut().asking.ids = ids;
         st.set_dialog(true);

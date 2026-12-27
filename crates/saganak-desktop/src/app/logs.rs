@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use saganak_domain::download::DownloadId;
 use saganak_domain::log::{LogCategory, LogEntry, LogFilter, LogLevel};
+use saganak_i18n::texts;
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 use super::{Presenter, later};
@@ -151,7 +152,7 @@ impl Presenter {
 
     fn show_detail_logs(&self) {
         let Some(w) = self.window() else { return };
-        let names = Names::new(&self.texts);
+        let names = Names::new(&texts());
         let list: Vec<LogRow> = PAGE.with_borrow(|p| {
             rows(&p.detail_entries, &p.expanded, &names)
                 .into_iter()
@@ -188,7 +189,7 @@ impl Presenter {
 
     fn show_logs(&self) {
         let Some(w) = self.window() else { return };
-        let names = Names::new(&self.texts);
+        let names = Names::new(&texts());
         let s = w.global::<LogState>();
         PAGE.with_borrow(|p| {
             s.set_loaded(true);

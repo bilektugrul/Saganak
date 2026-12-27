@@ -9,6 +9,7 @@ use saganak_domain::settings::{
     ConflictPolicy, DeleteMode, DnsMode, DnsProtocol, DnsProvider, ListColumn, ListDensity, ProxyMode, Settings,
     ThemeMode, UserAgentPreset,
 };
+use saganak_i18n::texts;
 use slint::{Color, ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use super::{Presenter, later};
@@ -468,11 +469,6 @@ fn fill_app(st: &SettingsState<'_>, s: &Settings) {
     }
 }
 
-/// Switches the interface and tray texts to the chosen language.
-fn apply_language(s: &Settings) {
-    crate::locale::select(&crate::language(s));
-}
-
 #[derive(serde::Deserialize)]
 struct Library {
     name: String,
@@ -543,10 +539,7 @@ impl Presenter {
             self.ytdlp_channel_picked(v);
             return;
         }
-        let after = self.service.update_settings(|s| set_int(s, key, v));
-        if key == "language" {
-            apply_language(&after);
-        }
+        self.service.update_settings(|s| set_int(s, key, v));
     }
 
     pub(super) fn setting_text(&self, key: &str, v: &str) {
@@ -602,10 +595,7 @@ impl Presenter {
     pub(super) fn settings_reset(&self) {
         let Some(w) = self.window() else { return };
         let category = w.global::<SettingsState>().get_category();
-        let after = self.service.update_settings(|s| *s = reset(category, s.clone()));
-        if category == cat::GENERAL {
-            apply_language(&after);
-        }
+        self.service.update_settings(|s| *s = reset(category, s.clone()));
     }
 
     pub(super) fn settings_search(&self, text: &str, entries: &ModelRc<SearchEntry>, pages: &ModelRc<SharedString>) {
@@ -630,8 +620,8 @@ impl Presenter {
             let result = service.test_connection().await;
             later(move |p| {
                 let text = match &result {
-                    Ok(took) => p.texts.get("connection_test_ok", &[&took.as_millis()]),
-                    Err(e) => p.texts.get("connection_test_failed", &[e]),
+                    Ok(took) => texts().get("connection_test_ok", &[&took.as_millis()]),
+                    Err(e) => texts().get("connection_test_failed", &[e]),
                 };
                 if let Some(w) = p.window() {
                     let st = w.global::<SettingsState>();
@@ -649,7 +639,7 @@ impl Presenter {
             if let Some(w) = self.window() {
                 let st = w.global::<SettingsState>();
                 st.set_connection_test_ok(false);
-                st.set_connection_test(self.texts.get("system_proxy_none", &[]).into());
+                st.set_connection_test(texts().get("system_proxy_none", &[]).into());
             }
             return;
         };
@@ -837,7 +827,7 @@ impl Presenter {
         };
         let text = self.service.export_backup(true, true, true);
         let message = match std::fs::write(&path, text) {
-            Ok(()) => self.texts.get("backup_saved", &[&path.display()]),
+            Ok(()) => texts().get("backup_saved", &[&path.display()]),
             Err(e) => e.to_string(),
         };
         w.global::<SettingsState>().set_backup_message(message.into());
@@ -851,7 +841,7 @@ impl Presenter {
         let message = match std::fs::read_to_string(&path) {
             Err(e) => e.to_string(),
             Ok(text) => match self.service.import_backup(&text, true, true, true) {
-                Ok(added) => self.texts.get("backup_restored", &[&added]),
+                Ok(added) => texts().get("backup_restored", &[&added]),
                 Err(e) => e.to_string(),
             },
         };

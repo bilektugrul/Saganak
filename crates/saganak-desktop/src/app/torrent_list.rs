@@ -8,6 +8,7 @@ use saganak_domain::download::{Download, DownloadId, Status};
 use saganak_domain::format;
 use saganak_domain::settings::ListColumn;
 use saganak_domain::torrent::ShareLimits;
+use saganak_i18n::texts;
 use saganak_service::torrent::SharingState;
 use saganak_torrent::status::{EngineStatus, StartError};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
@@ -117,7 +118,7 @@ impl Presenter {
             .collect();
         extra.limits = settings.torrent_share_limits;
         if extra.yes.is_empty() {
-            extra.yes = self.texts.get("column_yes", &[]);
+            extra.yes = texts().get("column_yes", &[]);
         }
         extra.places = if extra.columns.contains(&ListColumn::QueuePos) {
             places(&s.items)
@@ -215,9 +216,7 @@ impl Presenter {
                     let key = filter.key();
                     let text = match &filter {
                         TorrentFilter::Tracker(host) => host.clone(),
-                        _ => self
-                            .texts
-                            .get(&format!("torrent_filter_{}", key.replace('-', "_")), &[]),
+                        _ => texts().get(&format!("torrent_filter_{}", key.replace('-', "_")), &[]),
                     };
                     SideFilter {
                         key: key.into(),
@@ -257,7 +256,7 @@ impl Presenter {
         let extra: Vec<ExtraColumn> = columns::chosen(&columns)
             .into_iter()
             .map(|(_, title, width, from)| ExtraColumn {
-                title: self.texts.get(title, &[]).into(),
+                title: texts().get(title, &[]).into(),
                 width: f32::from(width),
                 from: f32::from(from),
             })
@@ -268,7 +267,7 @@ impl Presenter {
             .iter()
             .map(|(c, title, _)| MenuEntry {
                 id: c.as_str().into(),
-                text: self.texts.get(title, &[]).into(),
+                text: texts().get(title, &[]).into(),
                 check: if columns.contains(c) { 2 } else { 1 },
                 ..MenuEntry::default()
             })
@@ -309,11 +308,11 @@ impl Presenter {
             .running_since
             .get_or_insert_with(Instant::now);
         let unreached = !status.incoming_seen && running.elapsed() >= INCOMING_AFTER;
-        let (line, warns) = engine_line(&self.texts, &status, unreached, space.as_deref());
+        let (line, warns) = engine_line(&texts(), &status, unreached, space.as_deref());
         w.set_engine_line(line.into());
         w.set_engine_warns(warns);
         let external = self.service.torrent_external_ip();
-        w.set_engine_tip(external.map_or_default(|ip| self.texts.get("engine_external_ip", &[&ip]).into()));
+        w.set_engine_tip(external.map_or_default(|ip| texts().get("engine_external_ip", &[&ip]).into()));
     }
 
     /// The free space of the torrents folder, asked in the background every half minute.

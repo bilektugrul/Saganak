@@ -3,6 +3,7 @@
 use saganak_domain::download::ResumeSupport;
 use saganak_domain::format;
 use saganak_domain::queues::WhenDone;
+use saganak_i18n::texts;
 
 use super::Presenter;
 use crate::notifier::Subject;
@@ -151,7 +152,7 @@ impl Presenter {
             return;
         }
         let _ = std::fs::write(&marker, b"");
-        tray::notify("Sağanak", &self.texts.get("tray_hint", &[]));
+        tray::notify("Sağanak", &texts().get("tray_hint", &[]));
     }
 }
 

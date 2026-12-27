@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::SystemTime;
 
+use saganak_i18n::texts;
 use saganak_ipc::browsers::Family;
 use saganak_ipc::seen;
 use saganak_service::ExtensionRelease;
@@ -167,16 +168,16 @@ impl Presenter {
             RowState::Connected { version } => {
                 let mut parts = Vec::new();
                 if let Some(v) = version {
-                    parts.push(self.texts.get("ext_version", &[v]));
+                    parts.push(texts().get("ext_version", &[v]));
                 }
                 if row.stale {
-                    parts.push(self.texts.get("ext_stale", &[]));
+                    parts.push(texts().get("ext_stale", &[]));
                 }
                 parts.join(" · ")
             }
-            RowState::Outdated { version, latest } => self.texts.get("ext_update", &[version, latest]),
+            RowState::Outdated { version, latest } => texts().get("ext_update", &[version, latest]),
             RowState::Missing => String::new(),
-            RowState::NeedsRepair => self.texts.get("ext_repair", &[]),
+            RowState::NeedsRepair => texts().get("ext_repair", &[]),
         }
     }
 
@@ -269,7 +270,7 @@ impl Presenter {
             }
             Err(InstallError::NotPublished) => OFFER.with_borrow_mut(|o| o.manual.push(row.key.clone())),
             Err(InstallError::Failed(e)) => {
-                let text = self.texts.get("ext_failed", &[&e]);
+                let text = texts().get("ext_failed", &[&e]);
                 OFFER.with_borrow_mut(|o| {
                     o.errors.insert(row.key.clone(), text);
                     o.manual.push(row.key.clone());

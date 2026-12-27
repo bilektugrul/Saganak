@@ -4,7 +4,6 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::Arc;
 use std::time::Duration;
 
 use saganak_domain::download::{Download, DownloadId, Status};
@@ -12,6 +11,7 @@ use saganak_domain::format::{self, DurationUnits};
 use saganak_domain::queues::WhenDone;
 use saganak_domain::requests::RequestId;
 use saganak_domain::settings::{DeleteMode, Settings};
+use saganak_i18n::texts;
 use saganak_service::{DownloadService, LiveStats, ServiceEvent};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
@@ -28,6 +28,7 @@ pub mod details;
 pub mod devices;
 mod diagnose;
 mod extension_offer;
+mod language;
 pub mod logs;
 mod queue_filter;
 pub mod queues_page;
@@ -122,7 +123,6 @@ pub struct Presenter {
     window: slint::Weak<AppWindow>,
     service: DownloadService,
     rt: tokio::runtime::Handle,
-    texts: Arc<saganak_i18n::Texts>,
     state: RefCell<ListState>,
     rows: Rc<VecModel<DownloadRow>>,
     settings: RefCell<Settings>,
@@ -312,7 +312,6 @@ impl Presenter {
             window: window.as_weak(),
             service,
             rt,
-            texts: saganak_i18n::texts(),
             state: RefCell::default(),
             rows,
             settings: RefCell::new(settings),
@@ -477,8 +476,8 @@ impl Presenter {
     }
 
     fn formats(&self) -> (char, bool, [String; 4]) {
-        let units = ["unit_day", "unit_hour", "unit_minute", "unit_second"].map(|k| self.texts.get(k, &[]));
-        let decimal = self.texts.decimal();
+        let units = ["unit_day", "unit_hour", "unit_minute", "unit_second"].map(|k| texts().get(k, &[]));
+        let decimal = texts().decimal();
         (decimal, self.settings.borrow().speed_in_bits, units)
     }
 
@@ -659,12 +658,12 @@ impl Presenter {
             };
             #[cfg(not(feature = "torrent"))]
             let (up, sharing) = (0, 0);
-            let mut parts = vec![self.texts.get("status_downloads", &[&s.items.len()])];
+            let mut parts = vec![texts().get("status_downloads", &[&s.items.len()])];
             if active > 0 {
-                parts.push(self.texts.get("status_active", &[&active]));
+                parts.push(texts().get("status_active", &[&active]));
             }
             if sharing > 0 {
-                parts.push(self.texts.get("status_sharing", &[&sharing]));
+                parts.push(texts().get("status_sharing", &[&sharing]));
             }
             let (decimal, bits, _) = self.formats();
             if speed > 0 {
@@ -709,6 +708,7 @@ impl Presenter {
 
     fn settings_changed(&self, s: Settings) {
         *self.settings.borrow_mut() = s;
+        self.follow_language();
         self.apply_settings();
         self.show_settings();
         self.refresh();

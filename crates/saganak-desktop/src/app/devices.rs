@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use saganak_domain::download::DownloadId;
 use saganak_domain::requests::{SentRequest, SentState};
+use saganak_i18n::texts;
 use saganak_service::{Device, DeviceKind, Found, PairError, PairView, RefusedRequest};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
@@ -161,13 +162,13 @@ impl Presenter {
     pub(super) fn devices_changed(&self) {
         let Some(w) = self.window() else { return };
         let st = w.global::<DevicesState>();
-        let names = Names::new(&self.texts);
+        let names = Names::new(&texts());
         let now = now_ms();
         let row = |d: &Device| DeviceRow {
             id: d.id.as_str().into(),
             name: d.name.as_str().into(),
             system: system(d.kind),
-            seen: when(d.seen_at, now, &names, &self.texts).into(),
+            seen: when(d.seen_at, now, &names, &texts()).into(),
         };
         let rows: Vec<DeviceRow> = self.service.devices().iter().map(row).collect();
         st.set_devices(ModelRc::new(VecModel::from(rows)));
@@ -182,7 +183,7 @@ impl Presenter {
 
     fn paint_sent(&self, w: &AppWindow, names: &Names, now: i64) {
         let t = RowTexts {
-            texts: &self.texts,
+            texts: &texts(),
             names,
             now,
         };
@@ -224,7 +225,7 @@ impl Presenter {
             Err(RefusedRequest::Full) => "req_send_full",
             Err(_) => "req_send_failed",
         };
-        let text = self.texts.get(key, &[&name.unwrap_or_default()]);
+        let text = texts().get(key, &[&name.unwrap_or_default()]);
         self.snack(&text, SnackAction::None);
     }
 

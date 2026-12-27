@@ -6,6 +6,7 @@ use std::time::Instant;
 use saganak_domain::checksum::ChecksumType;
 use saganak_domain::download::{Download, DownloadId, Status, StorageKind};
 use saganak_domain::format;
+use saganak_i18n::texts;
 use saganak_service::{LiveStats, RefreshResult};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -261,7 +262,7 @@ impl Presenter {
                     RefreshResult::SizeMismatch { expected, actual } => {
                         w.set_refresh_mismatch(true);
                         w.set_refresh_message(
-                            p.texts
+                            texts()
                                 .get(
                                     "refresh_size_mismatch",
                                     &[&format::bytes(expected, decimal), &format::bytes(actual, decimal)],
@@ -271,7 +272,7 @@ impl Presenter {
                     }
                     RefreshResult::FileChanged => {
                         w.set_refresh_mismatch(true);
-                        w.set_refresh_message(p.texts.get("refresh_file_changed", &[]).into());
+                        w.set_refresh_message(texts().get("refresh_file_changed", &[]).into());
                     }
                     RefreshResult::Error(message) => w.set_refresh_message(message.into()),
                 }
