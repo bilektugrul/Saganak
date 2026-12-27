@@ -599,6 +599,8 @@ impl Actor {
     #[allow(clippy::default_trait_access)]
     fn note_network(&self, session: &Session) {
         let dht_nodes = session.get_dht().map_or(0, |d| d.stats().routing_table_size);
+        let counters = session.stats_snapshot().counters;
+        let blocked = counters.blocked_incoming + counters.blocked_outgoing;
         let incoming_seen = self.status.borrow().incoming_seen
             || self
                 .torrents
@@ -611,8 +613,8 @@ impl Actor {
                         .any(|p| p.counters.incoming_connections > 0)
                 });
         self.status.send_if_modified(|s| {
-            let changed = (s.dht_nodes, s.incoming_seen) != (dht_nodes, incoming_seen);
-            (s.dht_nodes, s.incoming_seen) = (dht_nodes, incoming_seen);
+            let changed = (s.dht_nodes, s.incoming_seen, s.blocked) != (dht_nodes, incoming_seen, blocked);
+            (s.dht_nodes, s.incoming_seen, s.blocked) = (dht_nodes, incoming_seen, blocked);
             changed
         });
     }
@@ -685,6 +687,7 @@ impl Actor {
                 self.idle_since = (self.leases.held() == 0).then(Instant::now);
                 self.status.send_modify(|s| {
                     s.running = true;
+                    s.blocked = 0;
                     s.listen = listen;
                     s.utp = utp;
                     s.start_error = None;
@@ -829,7 +832,7 @@ fn prepare(dir: &Path, config: &EngineConfig) -> std::io::Result<()> {
     }
     crate::blocklist::write(
         &config.blocklist,
-        &crate::blocklist::build(config.block_local, &config.banned, None),
+        &crate::blocklist::build(config.block_local, &config.banned, config.filter.as_deref()),
     )
 }
 

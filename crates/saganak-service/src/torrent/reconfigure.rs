@@ -4,11 +4,12 @@ use std::sync::Arc;
 
 use saganak_domain::download::{DownloadId, Status};
 use saganak_domain::log::{LogCategory, LogLevel};
+use saganak_domain::settings::Settings;
 use saganak_domain::torrent::TorrentProxy;
 use saganak_net::{ClientConfig, HttpClient, ProxyChoice};
 use saganak_torrent::command::Command;
 use saganak_torrent::config::{ConfigChange, EngineConfig, NetFacts, classify, config_from};
-use saganak_torrent::relay::Relay;
+use saganak_torrent::relay::{Reach, Relay};
 
 use super::machine;
 use crate::run::StopReason;
@@ -30,6 +31,7 @@ impl Inner {
             bind_device: super::gate::bind_device(&settings),
             proxy,
             banned: machine::banned(&self.db),
+            filter: self.ip_filter(),
             android,
             test,
             firewall_answered,
@@ -56,7 +58,39 @@ impl Inner {
             base.proxy = ProxyChoice::Direct;
         }
         base.check_certificates = settings.torrent_validate_https;
-        Relay::client_config(&base, settings.torrent_lan_peers)
+        Relay::client_config(&base, &self.relay_reach())
+    }
+
+    pub(super) fn relay_reach(&self) -> Reach {
+        let settings = self.settings();
+        Reach {
+            lan: settings.torrent_lan_peers,
+            blocked: self.ip_filter().filter(|_| settings.torrent_ip_filter_trackers),
+        }
+    }
+
+    /// `connection` says the app's own connection settings have changed.
+    pub(crate) fn torrent_settings_changed(self: &Arc<Self>, before: &Settings, after: &Settings, connection: bool) {
+        if before.bind_address != after.bind_address
+            || before.proxy_mode != after.proxy_mode
+            || before.proxy_url != after.proxy_url
+            || before.torrent_allow_direct != after.torrent_allow_direct
+            || before.torrent_proxy != after.torrent_proxy
+        {
+            self.recheck_torrent_gate();
+        }
+        if super::ipfilter::source(before) != super::ipfilter::source(after) {
+            let inner = Arc::clone(self);
+            tokio::spawn(async move { inner.refresh_ip_filter().await });
+        }
+        self.reconfigure_torrents(
+            connection
+                || before.torrent_lan_peers != after.torrent_lan_peers
+                || before.torrent_allow_direct != after.torrent_allow_direct
+                || before.torrent_proxy != after.torrent_proxy
+                || before.torrent_validate_https != after.torrent_validate_https
+                || before.torrent_ip_filter_trackers != after.torrent_ip_filter_trackers,
+        );
     }
 
     /// `network` says the settings trackers are asked with have changed.
@@ -65,7 +99,7 @@ impl Inner {
             && let Some(relay) = self.torrent.relay.get()
             && let Ok(client) = HttpClient::new(&self.relay_config())
         {
-            relay.set_client(client, self.settings().torrent_lan_peers);
+            relay.set_client(client, self.relay_reach());
         }
         if self.torrent.engine().is_none() {
             return;

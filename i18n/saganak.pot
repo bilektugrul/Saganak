@@ -8665,6 +8665,41 @@ msgid "Torrents wait: they are set to use a SOCKS5 proxy, but none is set"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_blocked"
+msgid "Blocked { $a1 } connections to or from addresses in the block list in the last hour"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_filter_read"
+msgid "IP block list read · { $a1 } address ranges · { $a2 } lines skipped"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_filter_failed"
+msgid "The IP block list couldn't be read"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_list_bad_address"
+msgid "Not a web address"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_list_too_large"
+msgid "The list is too large"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_list_archive"
+msgid "The archive can't be read"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_list_empty"
+msgid "No addresses were found in it"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_engine_idle"
 msgid "The torrent engine starts when a torrent does"
 msgstr ""
@@ -8762,6 +8797,11 @@ msgstr ""
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_tracker_local"
 msgid "Not used: local address"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_tracker_blocked"
+msgid "Not used: in the block list"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl

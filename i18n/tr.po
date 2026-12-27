@@ -8705,6 +8705,41 @@ msgid "Torrents wait: they are set to use a SOCKS5 proxy, but none is set"
 msgstr "Torrentler bekliyor: SOCKS5 vekil sunucu kullanmaları istendi ama ayarlı bir sunucu yok"
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_blocked"
+msgid "Blocked { $a1 } connections to or from addresses in the block list in the last hour"
+msgstr "Son bir saatte engel listesindeki adreslerle { $a1 } bağlantı engellendi"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_filter_read"
+msgid "IP block list read · { $a1 } address ranges · { $a2 } lines skipped"
+msgstr "IP engel listesi okundu · { $a1 } adres aralığı · { $a2 } satır atlandı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_filter_failed"
+msgid "The IP block list couldn't be read"
+msgstr "IP engel listesi okunamadı"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_list_bad_address"
+msgid "Not a web address"
+msgstr "Bu bir web adresi değil"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_list_too_large"
+msgid "The list is too large"
+msgstr "Liste çok büyük"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_list_archive"
+msgid "The archive can't be read"
+msgstr "Arşiv okunamıyor"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_list_empty"
+msgid "No addresses were found in it"
+msgstr "İçinde adres bulunamadı"
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_engine_idle"
 msgid "The torrent engine starts when a torrent does"
 msgstr "Torrent motoru bir torrent başlayınca çalışır"
@@ -8803,6 +8838,11 @@ msgstr "UDP ile soruluyor"
 msgctxt "core:torrent_tracker_local"
 msgid "Not used: local address"
 msgstr "Kullanılmıyor: yerel adres"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_tracker_blocked"
+msgid "Not used: in the block list"
+msgstr "Kullanılmıyor: engel listesinde"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_tracker_udp_proxy"

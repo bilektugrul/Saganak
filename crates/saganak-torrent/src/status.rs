@@ -14,6 +14,8 @@ pub struct EngineStatus {
     pub dht_nodes: usize,
     pub port_mapped: Option<bool>,
     pub incoming_seen: bool,
+    /// Connections refused because of the block list since the engine started.
+    pub blocked: u64,
     pub pending_reconfigure: bool,
     pub start_error: Option<StartError>,
 }

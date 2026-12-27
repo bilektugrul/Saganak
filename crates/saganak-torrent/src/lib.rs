@@ -9,6 +9,7 @@ use librqbit_sha1_wrapper as _;
 mod bencode;
 pub mod bitv;
 pub mod blocklist;
+pub mod blocklist_file;
 mod budget;
 pub mod command;
 pub mod config;

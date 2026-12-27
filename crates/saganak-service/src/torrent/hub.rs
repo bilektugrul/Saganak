@@ -95,6 +95,7 @@ pub(crate) struct TorrentHub {
     pub pace: Mutex<HashMap<DownloadId, super::queue::Pace>>,
     /// A share question is about to be announced.
     pub asking: std::sync::atomic::AtomicBool,
+    pub ip_filter: super::ipfilter::IpFilter,
 }
 
 impl TorrentHub {
@@ -124,6 +125,7 @@ impl TorrentHub {
             background_lost: std::sync::atomic::AtomicBool::new(false),
             pace: Mutex::default(),
             asking: std::sync::atomic::AtomicBool::new(false),
+            ip_filter: super::ipfilter::IpFilter::default(),
         }
     }
 
@@ -229,6 +231,7 @@ impl Inner {
             super::multicast::watch_multicast(self, &engine);
             super::network::watch_network(Arc::downgrade(self), self.network.clone());
             super::speed::watch_speed(Arc::downgrade(self), &engine);
+            super::lists::watch_lists(Arc::downgrade(self));
             engine
         })
     }

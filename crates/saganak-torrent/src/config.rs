@@ -2,10 +2,13 @@
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 use saganak_domain::settings::Settings;
 use saganak_domain::torrent::PeerProtocol;
+
+use crate::blocklist::Ranges;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[allow(clippy::struct_excessive_bools)]
@@ -26,6 +29,8 @@ pub struct EngineConfig {
     /// Peers in the local network are never connected to.
     pub block_local: bool,
     pub banned: Vec<IpAddr>,
+    /// The user's own block list.
+    pub filter: Option<Arc<Ranges>>,
     pub peer_limit: u16,
     pub max_checking: u8,
     /// The engine's limit on blocking work at once, adding torrents included; not the runtime's thread count.
@@ -46,6 +51,7 @@ pub struct NetFacts {
     pub bind_device: Option<String>,
     pub proxy: Option<String>,
     pub banned: Vec<IpAddr>,
+    pub filter: Option<Arc<Ranges>>,
     pub android: bool,
     pub test: bool,
     /// The Windows firewall question was answered, so listening won't pop it up unexpectedly.
@@ -115,6 +121,7 @@ pub fn config_from(s: &Settings, facts: &NetFacts, data_dir: &Path) -> EngineCon
         blocklist: data_dir.join("torrent").join("blocklist.p2p"),
         block_local: !s.torrent_lan_peers && !facts.test,
         banned: facts.banned.clone(),
+        filter: facts.filter.clone(),
         peer_limit: s.torrent_max_peers_per_torrent.max(1),
         max_checking: s.torrent_max_checking.max(1),
         blocking_permits: u8::try_from(workers).unwrap_or(2),
@@ -147,6 +154,7 @@ pub fn classify(old: &EngineConfig, new: &EngineConfig) -> ConfigChange {
         || old.blocklist != new.blocklist
         || old.block_local != new.block_local
         || old.banned != new.banned
+        || old.filter != new.filter
         || old.client != new.client
         || old.peer_id_prefix != new.peer_id_prefix;
     if privacy {
@@ -281,6 +289,10 @@ mod tests {
             },
             EngineConfig {
                 banned: vec![Ipv4Addr::new(9, 9, 9, 9).into()],
+                ..base.clone()
+            },
+            EngineConfig {
+                filter: Some(Arc::default()),
                 ..base.clone()
             },
             EngineConfig {

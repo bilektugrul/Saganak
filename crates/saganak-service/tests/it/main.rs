@@ -20,6 +20,8 @@ mod torrent_details;
 #[cfg(feature = "torrent")]
 mod torrent_disk;
 #[cfg(feature = "torrent")]
+mod torrent_filter;
+#[cfg(feature = "torrent")]
 mod torrent_proxy;
 #[cfg(feature = "torrent")]
 mod torrent_seeding;

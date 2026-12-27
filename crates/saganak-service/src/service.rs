@@ -386,22 +386,10 @@ impl DownloadService {
         }
         inner.settings.send_replace(after.clone());
         #[cfg(feature = "torrent")]
-        if before.bind_address != after.bind_address
-            || before.proxy_mode != after.proxy_mode
-            || before.proxy_url != after.proxy_url
-            || before.torrent_allow_direct != after.torrent_allow_direct
-            || before.torrent_proxy != after.torrent_proxy
-        {
-            inner.recheck_torrent_gate();
-        }
-        #[cfg(feature = "torrent")]
-        inner.reconfigure_torrents(
-            connection_settings(&before) != connection_settings(&after)
-                || identity(&before) != identity(&after)
-                || before.torrent_lan_peers != after.torrent_lan_peers
-                || before.torrent_allow_direct != after.torrent_allow_direct
-                || before.torrent_proxy != after.torrent_proxy
-                || before.torrent_validate_https != after.torrent_validate_https,
+        inner.torrent_settings_changed(
+            &before,
+            &after,
+            connection_settings(&before) != connection_settings(&after) || identity(&before) != identity(&after),
         );
         inner.pump();
         after

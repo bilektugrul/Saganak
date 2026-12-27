@@ -18,6 +18,9 @@ use crate::error::{DownloadError, NetCause};
 /// take to answer. All requests share it, so when it dies none of them could tell the others.
 const HTTP2_CHECK: Duration = Duration::from_secs(10);
 
+/// Whether an address may be connected to.
+pub type AddressFilter = Arc<dyn Fn(IpAddr) -> bool + Send + Sync>;
+
 /// The proxy for an address, or `None` to connect directly.
 pub type ProxyLookup = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 
@@ -43,7 +46,7 @@ impl std::fmt::Debug for ProxyChoice {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct ClientConfig {
     /// With HTTP/2 a download's connections share one TCP connection; some servers and networks only work over it.
     pub http2: bool,
@@ -59,7 +62,7 @@ pub struct ClientConfig {
     /// Refuse servers whose HTTPS certificate isn't valid.
     pub check_certificates: bool,
     /// Addresses a host name resolves to are dropped at connect time unless this keeps them.
-    pub resolve_filter: Option<fn(IpAddr) -> bool>,
+    pub resolve_filter: Option<AddressFilter>,
 }
 
 impl Default for ClientConfig {
@@ -155,8 +158,11 @@ impl HttpClient {
             .pool_max_idle_per_host(64)
             .tcp_nodelay(true)
             .local_address(config.local_address);
-        builder = match config.resolve_filter {
-            Some(keep) => builder.dns_resolver(Arc::new(crate::dns::FilteredResolver::new(resolver.clone(), keep))),
+        builder = match &config.resolve_filter {
+            Some(keep) => builder.dns_resolver(Arc::new(crate::dns::FilteredResolver::new(
+                resolver.clone(),
+                Arc::clone(keep),
+            ))),
             None => builder.dns_resolver(Arc::new(resolver.clone())),
         };
         if !config.redirects {

@@ -15,9 +15,9 @@ use std::time::Duration;
 
 pub use events::{has_event, with_event};
 pub use heard::Heard;
-pub use plan::{DropReason, TrackerPlan, forward_url, host_allowed, plan};
+pub use plan::{DropReason, Reach, TrackerPlan, forward_url, host_allowed, plan};
 use saganak_domain::request::RequestOptions;
-use saganak_net::{ClientConfig, HttpClient};
+use saganak_net::{AddressFilter, ClientConfig, HttpClient};
 use tokio::net::TcpListener;
 use tokio::sync::Semaphore;
 
@@ -61,7 +61,7 @@ pub struct Relay {
     addr: SocketAddr,
     routes: RwLock<HashMap<RouteId, Arc<Route>>>,
     client: RwLock<HttpClient>,
-    lan_allowed: AtomicBool,
+    reach: RwLock<Reach>,
     external_ip: Mutex<Option<IpAddr>>,
     busy: Arc<Semaphore>,
 }
@@ -69,25 +69,28 @@ pub struct Relay {
 pub const MAX_REDIRECTS: usize = 3;
 
 impl Relay {
-    /// The client settings the relay needs on top of the app's: no automatic redirects and, unless the local
-    /// network is allowed, only public addresses.
-    pub fn client_config(base: &ClientConfig, lan_allowed: bool) -> ClientConfig {
+    /// The client settings the relay needs on top of the app's: no automatic redirects and only addresses within
+    /// reach.
+    pub fn client_config(base: &ClientConfig, reach: &Reach) -> ClientConfig {
         ClientConfig {
             redirects: false,
-            resolve_filter: (!lan_allowed).then_some(saganak_net::addr::is_public as fn(IpAddr) -> bool),
+            resolve_filter: (!reach.lan || reach.blocked.is_some()).then(|| {
+                let reach = reach.clone();
+                Arc::new(move |ip| reach.check(ip).is_ok()) as AddressFilter
+            }),
             ..base.clone()
         }
     }
 
     /// # Errors
     /// No local port could be opened.
-    pub async fn start(client: HttpClient, lan_allowed: bool) -> std::io::Result<Arc<Self>> {
+    pub async fn start(client: HttpClient, reach: Reach) -> std::io::Result<Arc<Self>> {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
         let relay = Arc::new(Self {
             addr: listener.local_addr()?,
             routes: RwLock::new(HashMap::new()),
             client: RwLock::new(client),
-            lan_allowed: AtomicBool::new(lan_allowed),
+            reach: RwLock::new(reach),
             external_ip: Mutex::default(),
             busy: Arc::new(Semaphore::new(64)),
         });
@@ -147,13 +150,13 @@ impl Relay {
         proxy: bool,
         resolve: &dyn Fn(&str) -> Vec<IpAddr>,
     ) -> (Vec<Vec<String>>, Vec<(String, DropReason)>) {
-        let lan = self.lan_allowed.load(Ordering::Relaxed);
+        let reach = self.reach();
         let mut dropped = Vec::new();
         let planned = tiers
             .iter()
             .map(|tier| {
                 tier.iter()
-                    .filter_map(|url| match plan(url, lan, proxy, resolve) {
+                    .filter_map(|url| match plan(url, &reach, proxy, resolve) {
                         TrackerPlan::Relay(target) => Some(self.route(key, &target)),
                         TrackerPlan::UdpLiteral(literal) => Some(literal),
                         TrackerPlan::Drop(reason) => {
@@ -175,9 +178,13 @@ impl Relay {
             .retain(|_, r| r.key != key);
     }
 
-    pub fn set_client(&self, client: HttpClient, lan_allowed: bool) {
+    pub fn set_client(&self, client: HttpClient, reach: Reach) {
         *self.client.write().unwrap_or_else(PoisonError::into_inner) = client;
-        self.lan_allowed.store(lan_allowed, Ordering::Relaxed);
+        *self.reach.write().unwrap_or_else(PoisonError::into_inner) = reach;
+    }
+
+    fn reach(&self) -> Reach {
+        self.reach.read().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
     pub fn mark_completed(&self, key: HashKey) {
@@ -280,10 +287,10 @@ impl Relay {
     /// Follows at most three redirects by hand, checking every host on the way.
     pub(crate) async fn fetch(&self, url: &str) -> Option<(u16, Vec<u8>)> {
         let client = self.client.read().unwrap_or_else(PoisonError::into_inner).clone();
-        let lan = self.lan_allowed.load(Ordering::Relaxed);
+        let reach = self.reach();
         let mut current = url::Url::parse(url).ok()?;
         for _ in 0..=MAX_REDIRECTS {
-            host_allowed(current.host_str()?, lan).ok()?;
+            host_allowed(current.host_str()?, &reach).ok()?;
             let request = client.get(current.as_str(), &RequestOptions::default(), None);
             let mut response = client.send(request).await.ok()?;
             let status = response.status();

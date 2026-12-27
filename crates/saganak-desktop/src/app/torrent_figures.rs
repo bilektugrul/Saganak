@@ -75,6 +75,7 @@ pub type Speeds = HashMap<DownloadId, VecDeque<(u64, u64)>>;
 fn dropped_text(reason: DropReason) -> &'static str {
     match reason {
         DropReason::LocalHost | DropReason::LocalAddress => "torrent_tracker_local",
+        DropReason::BlockedAddress => "torrent_tracker_blocked",
         DropReason::UdpBehindProxy => "torrent_tracker_udp_proxy",
         DropReason::Unsupported => "torrent_tracker_unsupported",
     }

@@ -16,6 +16,7 @@ pub mod keys {
     pub const TORRENT_LINKS_ASKED: &str = "torrent.links_asked";
     pub const TORRENT_BANNED: &str = "torrent.banned";
     pub const TORRENT_UPLOAD_MEASURES: &str = "torrent.upload_measures";
+    pub const TORRENT_IP_FILTER: &str = "torrent.ip_filter";
 }
 
 /// Small named values: the settings, learned server limits, the last clipboard link.

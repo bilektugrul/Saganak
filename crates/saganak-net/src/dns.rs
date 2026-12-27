@@ -8,6 +8,7 @@ use saganak_domain::dns::Upstream;
 use saganak_domain::settings::{DnsMode, DnsProtocol, Settings};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
+use crate::client::AddressFilter;
 use crate::dns_wire::{self, Reply, TYPE_A, TYPE_AAAA};
 
 const MIN_TTL: Duration = Duration::from_secs(60);
@@ -292,11 +293,11 @@ impl wreq::dns::Resolve for FallbackResolver {
 #[derive(Clone)]
 pub struct FilteredResolver {
     inner: FallbackResolver,
-    keep: fn(IpAddr) -> bool,
+    keep: AddressFilter,
 }
 
 impl FilteredResolver {
-    pub fn new(inner: FallbackResolver, keep: fn(IpAddr) -> bool) -> Self {
+    pub fn new(inner: FallbackResolver, keep: AddressFilter) -> Self {
         Self { inner, keep }
     }
 }

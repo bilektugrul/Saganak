@@ -9,7 +9,9 @@ mod disk;
 mod finished;
 mod gate;
 mod hub;
+mod ipfilter;
 mod lifecycle;
+mod lists;
 mod live;
 pub mod machine;
 mod multicast;
@@ -30,6 +32,7 @@ pub use api::{AddPeersReport, DetailTab, FileRow, TorrentCallError, TorrentSubsc
 pub use asks::ShareAnswer;
 pub use hub::LiveMap;
 pub(crate) use hub::TorrentHub;
+pub use ipfilter::IpFilterStatus;
 pub use live::TorrentLive;
 pub use share_api::SharingState;
 pub use source::{LookupHandle, TorrentSource};

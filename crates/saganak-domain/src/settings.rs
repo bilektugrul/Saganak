@@ -447,6 +447,14 @@ pub struct Settings {
     /// Folders remembered for the add window.
     pub torrent_save_history_len: u8,
     pub torrent_validate_https: bool,
+    /// A block list on this device; peers in it are never connected to.
+    pub torrent_ip_filter_path: Option<String>,
+    /// Where a block list is downloaded from; empty for none.
+    pub torrent_ip_filter_url: String,
+    /// Days between downloads of the block list.
+    pub torrent_ip_filter_days: u8,
+    /// Leave out trackers in the block list too.
+    pub torrent_ip_filter_trackers: bool,
 }
 
 impl Default for Settings {
@@ -590,6 +598,10 @@ impl Default for Settings {
             torrent_leave_magnets: false,
             torrent_save_history_len: 8,
             torrent_validate_https: true,
+            torrent_ip_filter_path: None,
+            torrent_ip_filter_url: String::new(),
+            torrent_ip_filter_days: 7,
+            torrent_ip_filter_trackers: false,
         }
     }
 }
