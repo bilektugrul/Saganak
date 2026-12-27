@@ -8701,8 +8701,13 @@ msgstr "Torrentler sistem vekil sunucusunu kullanmaz"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_torrent_bind_wait"
-msgid "Torrents wait: they can't be held to the chosen network adapter. Allow direct connections to start them"
-msgstr "Torrentler bekliyor: seçilen ağ bağdaştırıcısına bağlanamıyorlar. Başlatmak için doğrudan bağlantıya izin verin"
+msgid "Torrents wait: this system can't hold them to the chosen network adapter"
+msgstr "Torrentler bekliyor: bu sistem onları seçilen ağ bağdaştırıcısında tutamıyor"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_adapter_gone"
+msgid "Torrents wait: the network adapter chosen for them is gone"
+msgstr "Torrentler bekliyor: onlar için seçilen ağ bağdaştırıcısı yok oldu"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_torrent_proxy_wait"

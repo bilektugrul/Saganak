@@ -8661,7 +8661,12 @@ msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_torrent_bind_wait"
-msgid "Torrents wait: they can't be held to the chosen network adapter. Allow direct connections to start them"
+msgid "Torrents wait: this system can't hold them to the chosen network adapter"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_adapter_gone"
+msgid "Torrents wait: the network adapter chosen for them is gone"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl

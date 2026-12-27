@@ -272,6 +272,7 @@ impl DownloadService {
         {
             inner.reconcile_torrents_at_start();
             inner.resume_seeds_at_start();
+            inner.watch_torrent_adapter();
         }
         let resume = inner.settings().auto_resume;
         for id in inner.repo.ids_where(|d| d.status.is_running()) {
@@ -894,6 +895,7 @@ impl DownloadService {
                     accept_requests: current.accept_requests,
                     remote_control: current.remote_control,
                     remote_code: std::mem::take(&mut current.remote_code),
+                    torrent_bind_adapter: current.torrent_bind_adapter.take(),
                     ..s
                 };
             });

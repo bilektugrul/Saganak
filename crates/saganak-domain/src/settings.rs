@@ -447,6 +447,8 @@ pub struct Settings {
     /// Folders remembered for the add window.
     pub torrent_save_history_len: u8,
     pub torrent_validate_https: bool,
+    /// The network adapter torrents are held to, by name; they don't start where that can't be done.
+    pub torrent_bind_adapter: Option<String>,
     /// A block list on this device; peers in it are never connected to.
     pub torrent_ip_filter_path: Option<String>,
     /// Where a block list is downloaded from; empty for none.
@@ -598,6 +600,7 @@ impl Default for Settings {
             torrent_leave_magnets: false,
             torrent_save_history_len: 8,
             torrent_validate_https: true,
+            torrent_bind_adapter: None,
             torrent_ip_filter_path: None,
             torrent_ip_filter_url: String::new(),
             torrent_ip_filter_days: 7,

@@ -35,7 +35,7 @@ pub fn session_options(c: &EngineConfig, factory: BoxStorageFactory) -> SessionO
                 config_filename: Some(dir.join("dht.json")),
             }),
         }),
-        bind_device_name: c.bind_device.clone(),
+        bind_device_name: c.bind_device.as_ref().map(|d| d.name.clone()),
         disable_trackers: false,
         fastresume: true,
         persistence: Some(SessionPersistenceConfig::Json {

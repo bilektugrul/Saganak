@@ -23,13 +23,14 @@ impl Inner {
         let firewall_answered = machine::flag(&self.db, machine::FIREWALL_ASKED);
         // Trying ports out would bring up the Windows firewall's question before the app has asked.
         let proxy = self.torrent_proxy_address();
-        let listens =
-            proxy.is_none() && settings.torrent_incoming && (test || android || firewall_answered || !cfg!(windows));
+        let proxied = self.torrents_proxied();
+        let listens = !proxied && settings.torrent_incoming && (test || android || firewall_answered || !cfg!(windows));
         let facts = NetFacts {
             port: listens.then(|| self.torrent_port()).flatten(),
             dht_port: machine::port(&self.db, machine::DHT_PORT),
-            bind_device: super::gate::bind_device(&settings),
+            bind_device: self.torrent_device(),
             proxy,
+            proxied,
             banned: machine::banned(&self.db),
             filter: self.ip_filter(),
             android,
@@ -51,7 +52,8 @@ impl Inner {
     pub(crate) fn relay_config(&self) -> ClientConfig {
         let settings = self.settings();
         let mut base = client_config(&settings, self.platform.as_ref());
-        if settings.torrent_allow_direct && super::gate::bind_device(&settings).is_none() {
+        base.device = self.torrent_device().map(|d| d.name);
+        if settings.torrent_bind_adapter.is_some() || (settings.torrent_allow_direct && base.device.is_none()) {
             base.local_address = None;
         }
         if settings.torrent_proxy == TorrentProxy::Never {
@@ -76,6 +78,7 @@ impl Inner {
             || before.proxy_url != after.proxy_url
             || before.torrent_allow_direct != after.torrent_allow_direct
             || before.torrent_proxy != after.torrent_proxy
+            || before.torrent_bind_adapter != after.torrent_bind_adapter
         {
             self.recheck_torrent_gate();
         }
@@ -88,6 +91,7 @@ impl Inner {
                 || before.torrent_lan_peers != after.torrent_lan_peers
                 || before.torrent_allow_direct != after.torrent_allow_direct
                 || before.torrent_proxy != after.torrent_proxy
+                || before.torrent_bind_adapter != after.torrent_bind_adapter
                 || before.torrent_validate_https != after.torrent_validate_https
                 || before.torrent_ip_filter_trackers != after.torrent_ip_filter_trackers,
         );

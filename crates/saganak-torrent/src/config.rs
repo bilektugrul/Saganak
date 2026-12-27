@@ -22,9 +22,9 @@ pub struct EngineConfig {
     pub dht: bool,
     pub lsd: bool,
     pub ipv4_only: bool,
-    /// The local SOCKS5 proxy peers are reached through; nothing that can't use it runs beside it.
+    /// The local SOCKS5 proxy peers are reached through.
     pub proxy: Option<String>,
-    pub bind_device: Option<String>,
+    pub bind_device: Option<BoundDevice>,
     pub blocklist: PathBuf,
     /// Peers in the local network are never connected to.
     pub block_local: bool,
@@ -42,14 +42,24 @@ pub struct EngineConfig {
     pub idle: Duration,
 }
 
+/// A network device by name, and by the index that tells it from an earlier one of the same name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BoundDevice {
+    pub name: String,
+    pub index: u32,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[allow(clippy::struct_excessive_bools)]
 pub struct NetFacts {
     /// The port kept from an earlier run.
     pub port: Option<u16>,
     pub dht_port: Option<u16>,
-    pub bind_device: Option<String>,
+    pub bind_device: Option<BoundDevice>,
     pub proxy: Option<String>,
+    /// `proxy` leads to a proxy of the user's, so nothing that can't use one runs beside it; otherwise it only
+    /// holds connections to `bind_device`.
+    pub proxied: bool,
     pub banned: Vec<IpAddr>,
     pub filter: Option<Arc<Ranges>>,
     pub android: bool,
@@ -83,7 +93,7 @@ pub fn peer_id_prefix(version: &str) -> String {
 }
 
 pub fn config_from(s: &Settings, facts: &NetFacts, data_dir: &Path) -> EngineConfig {
-    let direct = facts.proxy.is_none();
+    let direct = !facts.proxied;
     let incoming =
         direct && s.torrent_incoming && (facts.android || facts.firewall_answered || !cfg!(windows) || facts.test);
     let port = if s.torrent_port != 0 {
@@ -112,7 +122,7 @@ pub fn config_from(s: &Settings, facts: &NetFacts, data_dir: &Path) -> EngineCon
         } else {
             s.torrent_protocol
         },
-        upnp: s.torrent_upnp && !facts.test && listen.is_some(),
+        upnp: s.torrent_upnp && !facts.test && listen.is_some() && facts.bind_device.is_none(),
         dht: s.torrent_dht && direct && !facts.test,
         lsd: s.torrent_lsd && direct && !facts.test,
         ipv4_only: s.torrent_ipv4_only || facts.test,
@@ -177,6 +187,13 @@ mod tests {
         }
     }
 
+    fn tunnel() -> BoundDevice {
+        BoundDevice {
+            name: "tun0".into(),
+            index: 7,
+        }
+    }
+
     #[test]
     fn prefixes() {
         assert_eq!(peer_id_prefix("0.6.0"), "-SG0600-");
@@ -238,7 +255,8 @@ mod tests {
     #[test]
     fn a_bound_engine_speaks_tcp_only() {
         let bound = NetFacts {
-            bind_device: Some("tun0".into()),
+            bind_device: Some(tunnel()),
+            proxy: Some("socks5h://127.0.0.1:9".into()),
             ..facts()
         };
         let s = Settings {
@@ -250,10 +268,16 @@ mod tests {
             PeerProtocol::TcpAndUtp
         );
         let c = config_from(&s, &bound, Path::new("/d"));
-        assert_eq!(
-            (c.bind_device.as_deref(), c.protocol),
-            (Some("tun0"), PeerProtocol::Tcp)
-        );
+        assert_eq!((c.bind_device.clone(), c.protocol), (Some(tunnel()), PeerProtocol::Tcp));
+        assert!(c.listen.is_some() && c.dht && !c.upnp);
+        let proxied = NetFacts { proxied: true, ..bound };
+        let c = config_from(&s, &proxied, Path::new("/d"));
+        assert!(c.listen.is_none() && !c.dht);
+        let back = EngineConfig {
+            bind_device: Some(BoundDevice { index: 8, ..tunnel() }),
+            ..c.clone()
+        };
+        assert_eq!(classify(&c, &back), ConfigChange::RestartNow);
     }
 
     #[test]
@@ -304,7 +328,7 @@ mod tests {
                 ..base.clone()
             },
             EngineConfig {
-                bind_device: Some("eth0".into()),
+                bind_device: Some(tunnel()),
                 ..base.clone()
             },
         ] {
