@@ -1,7 +1,7 @@
-//! Keeps the torrent port open on the router with NAT-PMP or PCP while the engine listens. UPnP is the engine's own.
+//! Keeps the torrent port open on the router with NAT-PMP or PCP while the engine listens. `UPnP` is the engine's own.
 
 use std::net::SocketAddr;
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Mutex, Weak};
 use std::time::Duration;
 
 use ring::rand::SecureRandom as _;
@@ -13,9 +13,9 @@ use crate::ports::Router;
 use crate::service::{DownloadService, Inner, lock};
 
 const LOOK_EVERY: Duration = Duration::from_secs(5);
-const LIFETIME: Duration = Duration::from_secs(2 * 60 * 60);
+const LIFETIME: Duration = Duration::from_hours(2);
 const SHORTEST: Duration = Duration::from_secs(60);
-const RETRY: Duration = Duration::from_secs(10 * 60);
+const RETRY: Duration = Duration::from_mins(10);
 
 /// Whether the router was asked to open the torrent port, and what came of it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

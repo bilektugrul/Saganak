@@ -153,15 +153,14 @@ impl Mover<'_> {
             tell: &|_| {},
         };
         for (step, how) in done.iter().rev() {
-            if *how == How::Copied {
-                let _ = self.to.remove(&step.name);
-            } else if !back.rename(&step.name) && back.copy(&step.name, step.size).is_ok() {
+            let twice = *how == How::Copied || (!back.rename(&step.name) && back.copy(&step.name, step.size).is_ok());
+            if twice {
                 let _ = self.to.remove(&step.name);
             }
         }
     }
 
-    /// Moves all files or none. The old ones of those that were copied stay until [`remove_old`].
+    /// Moves all files or none. The old ones of those that were copied stay.
     fn run<'s>(&self, steps: &'s [Step]) -> Result<Vec<(&'s Step, How)>, MoveError> {
         let mut done = Vec::with_capacity(steps.len());
         for step in steps {

@@ -12,7 +12,7 @@ use crate::service::Inner;
 const LOOK_EVERY: Duration = Duration::from_secs(60);
 /// An address counts as typed once it hasn't changed for this long.
 const TYPED: Duration = Duration::from_millis(1500);
-const BLOCKED_EVERY: Duration = Duration::from_secs(60 * 60);
+const BLOCKED_EVERY: Duration = Duration::from_hours(1);
 pub const RETRY_MS: i64 = 60 * 60 * 1000;
 pub const DAY_MS: i64 = 24 * 60 * 60 * 1000;
 

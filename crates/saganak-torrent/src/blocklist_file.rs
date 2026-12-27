@@ -332,9 +332,9 @@ mod tests {
     fn zip(files: &[(&str, &[u8])]) -> Vec<u8> {
         let (mut out, mut central) = (Vec::new(), Vec::new());
         for (name, data) in files {
-            let mut packer = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::default());
-            packer.write_all(data).unwrap();
-            let packed = packer.finish().unwrap();
+            let mut encoder = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::default());
+            encoder.write_all(data).unwrap();
+            let packed = encoder.finish().unwrap();
             let at = u32::try_from(out.len()).unwrap().to_le_bytes();
             let size = u32::try_from(packed.len()).unwrap().to_le_bytes();
             let full = u32::try_from(data.len()).unwrap().to_le_bytes();

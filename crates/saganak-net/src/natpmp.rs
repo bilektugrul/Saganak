@@ -299,7 +299,7 @@ mod tests {
         let (router, mut asked) = old_router().await;
         let granted = map(router, &TCP, Duration::from_secs(7200)).await.unwrap();
         assert_eq!((granted.external, granted.protocol), (0x1234, Protocol::NatPmp));
-        assert_eq!(granted.lifetime, Duration::from_secs(3600));
+        assert_eq!(granted.lifetime, Duration::from_hours(1));
         unmap(router, &TCP, granted.protocol).await;
         assert_eq!(asked.recv().await.unwrap(), natpmp_request(&TCP, 7200));
         assert_eq!(asked.recv().await.unwrap(), natpmp_request(&TCP, 0));

@@ -35,7 +35,7 @@ fn public_adapters() -> windows::core::Result<Vec<String>> {
 }
 
 /// The router with the best route. Any adapter with a router on a public network makes the whole answer public, since
-/// UPnP searches on all of them.
+/// `UPnP` searches on all of them.
 pub fn router() -> Router {
     let mut adapters = super::proxy::adapters_with_router();
     adapters.sort_by_key(|a| a.metric);
