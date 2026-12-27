@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use saganak_domain::download::{Download, DownloadId, StorageKind, StorageTarget};
 use saganak_domain::files::{self, FileCategory};
 use saganak_domain::output::Container;
+use saganak_domain::requests::IncomingRequest;
 use saganak_domain::settings::ConflictPolicy;
 use saganak_engine::{FileSink, Sink};
 
@@ -228,6 +229,8 @@ pub trait Notifier: Send + Sync {
     fn torrent_error(&self, _download: &Download, _problem: TorrentProblem) {}
     /// Downloads were paused by the system and need the person to resume them.
     fn resume_needed(&self, _timeout: bool) {}
+    /// A request from another device waits for the person's answer, one of `waiting`.
+    fn request_waiting(&self, _request: &IncomingRequest, _waiting: usize) {}
 }
 
 pub struct NoNotifier;

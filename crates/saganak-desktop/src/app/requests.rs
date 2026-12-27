@@ -175,6 +175,11 @@ fn next_focus(old: &[RequestId], new: &[RequestId], focused: Option<RequestId>) 
         .or_else(|| new.first().copied())
 }
 
+/// How many requests wait.
+pub fn waiting_count() -> usize {
+    PAGE.with_borrow(|p| p.order.len())
+}
+
 /// Whether something is open that a change of page would hide or break.
 fn dialog_open(w: &crate::AppWindow) -> bool {
     w.get_modal_open()
@@ -237,6 +242,7 @@ impl Presenter {
         if !same && w.get_section() == 4 && !w.get_modal_open() {
             w.invoke_restore_focus();
         }
+        self.paint_status_line();
         if order.is_empty() && PAGE.with_borrow_mut(|p| std::mem::take(&mut p.go_back)) && w.get_section() == 4 {
             w.set_section(0);
         }
@@ -251,13 +257,17 @@ impl Presenter {
         }
     }
 
-    pub(super) fn open_requests(&self, focus: Option<RequestId>) {
+    /// Shows the page unless something is open over the window; false when it is.
+    pub(super) fn open_requests(&self, focus: Option<RequestId>) -> bool {
         self.requests_changed();
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.window().filter(|w| !dialog_open(w)) else {
+            return false;
+        };
         w.set_section(4);
         if let Some(id) = focus.filter(|id| PAGE.with_borrow(|p| p.order.contains(id))) {
             RequestsState::get(&w).set_focused(ui_id(id));
         }
+        true
     }
 
     /// Shows what the browser extension sent, unless that would get in the way.
@@ -266,12 +276,12 @@ impl Presenter {
         let active = crate::os::hwnd(w.window()).is_some_and(crate::os::is_active);
         if !active {
             if crate::os::busy_full_screen() {
+                if let Some(r) = ids.last().and_then(|id| self.service.request(*id)) {
+                    crate::notifier::tell_request(&self.texts, &r, waiting_count());
+                }
                 return;
             }
             self.show_window();
-        }
-        if dialog_open(&w) {
-            return;
         }
         let looking = w.get_section() == 4;
         let focused = id_of(RequestsState::get(&w).get_focused());
@@ -279,11 +289,12 @@ impl Presenter {
         if active && looking && at_another {
             return;
         }
-        self.open_requests(ids.last().copied());
-        PAGE.with_borrow_mut(|p| {
-            p.guard = Some(Instant::now());
-            p.go_back |= !looking;
-        });
+        if self.open_requests(ids.last().copied()) {
+            PAGE.with_borrow_mut(|p| {
+                p.guard = Some(Instant::now());
+                p.go_back |= !looking;
+            });
+        }
     }
 
     pub(super) fn waiting_requests(&self) -> Vec<RequestId> {

@@ -20,6 +20,7 @@ pub enum Command {
     WhenDone(WhenDone),
     Mini,
     Quit,
+    Requests,
 }
 
 pub const LIMITS_KB: [u64; 6] = [0, 512, 1024, 2048, 5120, 10240];
@@ -37,6 +38,7 @@ impl Command {
             Self::PauseAll => 4,
             Self::Mini => 5,
             Self::Quit => 6,
+            Self::Requests => 7,
             Self::Limit(kb) => LIMIT_BASE + index(LIMITS_KB.iter().position(|l| *l == kb)),
             Self::WhenDone(a) => DONE_BASE + index(WhenDone::ALL.iter().position(|w| *w == a)),
         }
@@ -50,6 +52,7 @@ impl Command {
             4 => Self::PauseAll,
             5 => Self::Mini,
             6 => Self::Quit,
+            7 => Self::Requests,
             i if i >= DONE_BASE => Self::WhenDone(*WhenDone::ALL.get(usize::from(i - DONE_BASE))?),
             i if i >= LIMIT_BASE => Self::Limit(*LIMITS_KB.get(usize::from(i - LIMIT_BASE))?),
             _ => return None,
@@ -60,6 +63,8 @@ impl Command {
 /// The menu's texts, read from the app's language.
 pub struct Labels {
     pub show: String,
+    /// Only while requests wait.
+    pub requests: Option<String>,
     pub add_from_clipboard: String,
     pub resume_all: String,
     pub pause_all: String,
@@ -99,8 +104,9 @@ pub fn items(l: &Labels, s: &State) -> Vec<Item> {
         .zip(&l.when_done_actions)
         .map(|(a, text)| action(Command::WhenDone(*a), text, *a == s.when_done))
         .collect();
-    vec![
-        action(Command::Show, &l.show, false),
+    let mut out = vec![action(Command::Show, &l.show, false)];
+    out.extend(l.requests.iter().map(|text| action(Command::Requests, text, false)));
+    out.extend([
         action(Command::AddFromClipboard, &l.add_from_clipboard, false),
         Item::Separator,
         action(Command::ResumeAll, &l.resume_all, false),
@@ -117,7 +123,8 @@ pub fn items(l: &Labels, s: &State) -> Vec<Item> {
         action(Command::Mini, &l.mini, s.mini),
         Item::Separator,
         action(Command::Quit, &l.quit, false),
-    ]
+    ]);
+    out
 }
 
 #[cfg(test)]
@@ -133,6 +140,7 @@ mod tests {
             Command::PauseAll,
             Command::Mini,
             Command::Quit,
+            Command::Requests,
         ];
         all.extend(LIMITS_KB.map(Command::Limit));
         all.extend(WhenDone::ALL.iter().copied().map(Command::WhenDone));
@@ -147,6 +155,7 @@ mod tests {
     fn ticks_the_current_limit_and_finish_action() {
         let labels = Labels {
             show: "Show".into(),
+            requests: Some("Requests (3)".into()),
             add_from_clipboard: "Add".into(),
             resume_all: "Resume".into(),
             pause_all: "Pause".into(),
@@ -176,6 +185,7 @@ mod tests {
                 })
                 .collect::<Vec<_>>()
         };
+        assert_eq!(menu[1], action(Command::Requests, "Requests (3)", false));
         assert_eq!(ticked(&menu), vec!["Mini"]);
         let subs: Vec<_> = menu
             .iter()

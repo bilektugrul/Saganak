@@ -1,6 +1,7 @@
 #![allow(clippy::unwrap_used)]
 
 use std::path::Path;
+use std::sync::Arc;
 use std::time::Duration;
 
 use saganak_domain::download::{Status, StorageKind};
@@ -12,11 +13,11 @@ use saganak_domain::requests::{IncomingRequest, RequestId, RequestKind, RequestS
 use saganak_engine::now_ms;
 use saganak_ipc::AddMessage;
 use saganak_ipc::message::{Item, ItemStream};
-use saganak_service::{AcceptHow, AcceptQueue, RefusedRequest, RequestPayload};
+use saganak_service::{AcceptHow, AcceptQueue, Notifier, RefusedRequest, RequestPayload};
 use saganak_store::{Database, NewRequest};
 use saganak_testkit::{Config, TestServer, sample_data};
 
-use crate::service::{OFFLINE, ONLINE, start, wait_for};
+use crate::service::{OFFLINE, ONLINE, start, start_telling, wait_for};
 
 fn firefox() -> Sender {
     Sender {
@@ -384,4 +385,31 @@ async fn the_setting_starts_what_needs_no_choice_and_stays_off_the_local_network
 
     assert_eq!(send(None, &["https://example.com/early.zip"]), [earlier]);
     assert_eq!(state(earlier), RequestState::Accepted, "sent again, it counts as new");
+}
+
+#[derive(Default)]
+struct Told(std::sync::Mutex<Vec<(String, usize)>>);
+
+impl Notifier for Told {
+    fn request_waiting(&self, request: &IncomingRequest, waiting: usize) {
+        self.0.lock().unwrap().push((request.title.clone(), waiting));
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_what_another_device_sends_is_notified_and_not_too_often() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let told = Arc::new(Told::default());
+    let app = start_telling(dir.path(), ONLINE, None, told.clone(), |_| {});
+    let send = |sender: Sender, url: &str| app.service.receive_request(sender, None, links(&[url])).unwrap();
+    let lan = || Sender {
+        kind: SenderKind::Lan,
+        key: "lan:192.168.1.5".into(),
+        name: "192.168.1.5".into(),
+    };
+    send(firefox(), "https://example.com/a.zip");
+    assert_eq!(told.0.lock().unwrap().len(), 0);
+    send(lan(), "https://example.com/b.zip");
+    send(lan(), "https://example.com/c.zip");
+    assert_eq!(*told.0.lock().unwrap(), [("b.zip".to_owned(), 2)]);
 }

@@ -7,7 +7,7 @@ mod intake;
 pub use accept::{AcceptHow, AcceptQueue, Accepted};
 
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use saganak_domain::log::{LogCategory, LogLevel};
 use saganak_domain::requests::{IncomingRequest, RequestId, RequestState, Sender, SenderKind};
@@ -27,6 +27,7 @@ pub const UNDO_MS: i64 = 10 * 60_000;
 const HISTORY_MS: i64 = 7 * DAY_MS;
 /// Longer than another device keeps sending the same request.
 const DEVICE_HISTORY_MS: i64 = 8 * DAY_MS;
+const TELL_EVERY: Duration = Duration::from_secs(10);
 const MAX_HISTORY: usize = 100;
 const MAX_WAITING_EACH: usize = 100;
 const MAX_WAITING: usize = 300;
@@ -117,7 +118,28 @@ impl DownloadService {
                 .collect();
             self.accept_requests(&plain, &AcceptHow::default());
         }
+        if !known {
+            self.tell_request(&ids);
+        }
         Ok(ids)
+    }
+
+    /// Notifies of what another device sent, not too often; the browser extension's requests open the page instead.
+    fn tell_request(&self, ids: &[RequestId]) {
+        let list = lock(&self.inner.requests).clone();
+        let waiting: Vec<&IncomingRequest> = list.iter().filter(|r| r.state == RequestState::Waiting).collect();
+        let Some(request) = waiting
+            .iter()
+            .find(|r| ids.contains(&r.id) && r.sender.kind != SenderKind::Extension)
+        else {
+            return;
+        };
+        let now = Instant::now();
+        let earlier = lock(&self.inner.request_told).filter(|t| now.saturating_duration_since(*t) < TELL_EVERY);
+        if earlier.is_none() {
+            *lock(&self.inner.request_told) = Some(now);
+            self.inner.notifier.request_waiting(request, waiting.len());
+        }
     }
 
     /// The waiting and the answered requests, newest first.

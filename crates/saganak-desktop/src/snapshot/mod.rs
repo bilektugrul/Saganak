@@ -782,6 +782,10 @@ fn check_offer_cards(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_clipboard_url("https://example.com/files/archive.zip".into());
     let pixels = save(window, "list-clipboard.png", 1500, 760);
     app.set_clipboard_url(SharedString::new());
+    app.global::<crate::RequestsState>().set_count(3);
+    let requests = save(window, "list-requests.png", 1500, 760);
+    app.global::<crate::RequestsState>().set_count(0);
+    check_offer_card(&requests, app.global::<crate::Theme>().get_primary_container());
     check_offer_card(&pixels, app.global::<crate::Theme>().get_tertiary_container());
     app.set_update_version("0.5.1".into());
     let pixels = save(window, "list-update.png", 1500, 760);

@@ -14,7 +14,9 @@ use saganak_domain::request::RequestOptions;
 use saganak_domain::settings::{DeleteMode, Settings};
 use saganak_domain::site_rules::{RuleFolder, SiteRule};
 use saganak_engine::now_ms;
-use saganak_service::{DownloadService, ListUpdate, NoNotifier, PathStorage, Platform, ServiceConfig, ServiceEvent};
+use saganak_service::{
+    DownloadService, ListUpdate, NoNotifier, Notifier, PathStorage, Platform, ServiceConfig, ServiceEvent,
+};
 use saganak_store::Database;
 use saganak_stream::{SegmentStatus, StreamProgress};
 use saganak_testkit::{Config, FileServer, Reply, TestServer, sample_data};
@@ -60,6 +62,16 @@ pub fn start(dir: &Path, network: NetworkState, settings: impl FnOnce(&mut Setti
 }
 
 fn start_with(dir: &Path, network: NetworkState, ffmpeg: Option<PathBuf>, settings: impl FnOnce(&mut Settings)) -> App {
+    start_telling(dir, network, ffmpeg, Arc::new(NoNotifier), settings)
+}
+
+pub fn start_telling(
+    dir: &Path,
+    network: NetworkState,
+    ffmpeg: Option<PathBuf>,
+    notifier: Arc<dyn Notifier>,
+    settings: impl FnOnce(&mut Settings),
+) -> App {
     let db = Arc::new(Database::open(dir.join("saganak.db")).unwrap());
     let mut s = db.values().settings().unwrap();
     settings(&mut s);
@@ -68,7 +80,7 @@ fn start_with(dir: &Path, network: NetworkState, ffmpeg: Option<PathBuf>, settin
     let service = DownloadService::start(ServiceConfig {
         db,
         storage: Arc::new(PathStorage::new(dir.join("default"))),
-        notifier: Arc::new(NoNotifier),
+        notifier,
         platform: Arc::new(TestPlatform {
             cache: dir.join("cache"),
             ffmpeg,

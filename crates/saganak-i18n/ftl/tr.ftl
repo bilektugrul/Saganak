@@ -118,6 +118,8 @@ notify_review = { $a1 }: { $a2 } parça inemedi. Kontrol edip birleştirmeyi ona
 notify_checksum = { $a1 } indirildi, ancak özet uyuşmuyor
 notify_paused = İndirmeler duraklatıldı
 notify_paused_text = Bekleyen indirmeler var. Sağanak'ı açmak için tıklayın.
+notify_request = { $a1 } gönderdi: { $a2 }
+notify_requests = { $a1 } indirme isteği bekliyor
 log_all_done = Tüm indirmeler bitti · { $a1 }
 log_backup_restored = Yedek geri yüklendi · { $a1 } indirme eklendi
 backup_saved = Yedek { $a1 } konumuna kaydedildi
@@ -233,6 +235,7 @@ tray_done_sleep = Uyku
 tray_done_hibernate = Hazırda beklet
 tray_done_shut_down = Bilgisayarı kapat
 tray_mini = Mini pencere
+tray_requests = İstekler ({ $a1 })
 tray_hint = Sağanak tepside indirmeye devam ediyor. Daha fazlası için simgeye sağ tıklayın.
 
 log_torrent_engine_started = Torrent motoru { $a1 } adresinde dinliyor ({ $a2 })

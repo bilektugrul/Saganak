@@ -532,6 +532,8 @@ export component AppWindow inherits Window {
                     column-toggled(key, on) => { SettingsState.set-bool(key, on); }
                     when-done: root.when-done;
                     clipboard-url: root.clipboard-url;
+                    requests-waiting: RequestsState.count;
+                    open-requests => { root.section = 4; }
                     update-version: root.update-version;
                     update-progress: root.update-progress;
                     update-install => { root.update-install(); }

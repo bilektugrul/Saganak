@@ -5,6 +5,7 @@ use saganak_domain::format;
 use saganak_domain::queues::WhenDone;
 
 use super::Presenter;
+use crate::notifier::Subject;
 use crate::os::tray;
 use crate::tray_menu::{self, Command, Item, LIMITS_KB, Labels, State};
 
@@ -12,7 +13,9 @@ impl Presenter {
     fn tray_labels(&self) -> Labels {
         let t = saganak_i18n::Texts::new(&crate::language(&self.settings.borrow()));
         let (decimal, bits, _) = self.formats();
+        let requests = super::requests::waiting_count();
         Labels {
+            requests: (requests > 0).then(|| t.get("tray_requests", &[&requests])),
             show: t.get("tray_show", &[]),
             add_from_clipboard: t.get("tray_add_from_clipboard", &[]),
             resume_all: t.get("tray_resume_all", &[]),
@@ -53,6 +56,10 @@ impl Presenter {
     pub(super) fn tray_command(&self, cmd: Command) {
         match cmd {
             Command::Show => self.show_window(),
+            Command::Requests => {
+                self.show_window();
+                self.open_requests(None);
+            }
             Command::AddFromClipboard => {
                 self.show_window();
                 if let Some(w) = self.window() {
@@ -109,11 +116,17 @@ impl Presenter {
         }
     }
 
-    /// A click on a notification: shows the window with the download it was about chosen and in view.
+    /// A click on a notification: shows the window with the download it was about chosen and in view, or the
+    /// requests.
     pub(super) fn open_notified(&self) {
         self.show_window();
-        let Some(id) = crate::notifier::last_notified() else {
-            return;
+        let id = match crate::notifier::last_notified() {
+            Some(Subject::Download(id)) => id,
+            Some(Subject::Requests) => {
+                self.open_requests(None);
+                return;
+            }
+            None => return,
         };
         let row = self.state.borrow().shown.get(&id).copied();
         let Some(row) = row else { return };

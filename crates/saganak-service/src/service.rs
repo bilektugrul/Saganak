@@ -97,6 +97,8 @@ pub(crate) struct Inner {
     pub(crate) requests: Mutex<Vec<IncomingRequest>>,
     /// Woken when the requests have something new to do on time.
     pub(crate) requests_due: Arc<tokio::sync::Notify>,
+    /// When the last notification about a request was shown.
+    pub(crate) request_told: Mutex<Option<std::time::Instant>>,
     #[cfg(feature = "torrent")]
     pub(crate) torrent: crate::torrent::TorrentHub,
 }
@@ -260,6 +262,7 @@ impl DownloadService {
             installing: tokio::sync::Mutex::new(()),
             requests: Mutex::default(),
             requests_due: Arc::default(),
+            request_told: Mutex::default(),
             #[cfg(feature = "torrent")]
             torrent: crate::torrent::TorrentHub::new(),
             log,

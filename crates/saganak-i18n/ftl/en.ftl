@@ -118,6 +118,8 @@ notify_review = { $a1 }: { $a2 } segments failed. Review them and approve mergin
 notify_checksum = { $a1 } downloaded, but the checksum does not match
 notify_paused = Downloads paused
 notify_paused_text = Some downloads are waiting. Click to open Sağanak.
+notify_request = { $a1 } sent: { $a2 }
+notify_requests = { $a1 } download requests are waiting
 log_all_done = All downloads finished · { $a1 }
 log_backup_restored = Backup restored · { $a1 } downloads added
 backup_saved = Backup saved to { $a1 }
@@ -242,6 +244,7 @@ tray_done_sleep = Sleep
 tray_done_hibernate = Hibernate
 tray_done_shut_down = Shut down
 tray_mini = Mini window
+tray_requests = Requests ({ $a1 })
 tray_hint = Sağanak keeps downloading in the tray. Right-click the icon for more.
 
 log_torrent_engine_started = Torrent engine listening on { $a1 } ({ $a2 })

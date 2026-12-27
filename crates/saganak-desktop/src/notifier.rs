@@ -3,21 +3,42 @@
 use std::sync::{Arc, Mutex};
 
 use saganak_domain::download::{Download, DownloadId};
+use saganak_domain::requests::IncomingRequest;
 use saganak_i18n::Texts;
 use saganak_service::{Notifier, TorrentProblem};
 use saganak_store::Database;
 
-/// The download the last notification was about, for a click on it.
-static LAST: Mutex<Option<DownloadId>> = Mutex::new(None);
+/// What a click on a notification shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Subject {
+    Download(DownloadId),
+    Requests,
+}
 
-pub fn last_notified() -> Option<DownloadId> {
+/// What the last notification was about.
+static LAST: Mutex<Option<Subject>> = Mutex::new(None);
+
+pub fn last_notified() -> Option<Subject> {
     LAST.lock().ok().and_then(|l| *l)
 }
 
 fn remember(d: &Download) {
     if let Ok(mut last) = LAST.lock() {
-        *last = Some(d.id);
+        *last = Some(Subject::Download(d.id));
     }
+}
+
+/// Says that a request waits, or how many do.
+pub fn tell_request(t: &Texts, request: &IncomingRequest, waiting: usize) {
+    if let Ok(mut last) = LAST.lock() {
+        *last = Some(Subject::Requests);
+    }
+    let text = if waiting > 1 {
+        t.get("notify_requests", &[&waiting])
+    } else {
+        t.get("notify_request", &[&request.sender.name, &request.title])
+    };
+    crate::os::tray::notify("Sağanak", &text);
 }
 
 pub struct TrayNotifier {
@@ -84,6 +105,12 @@ impl Notifier for TrayNotifier {
                 TorrentProblem::MissingFiles => "notify_torrent_missing",
             },
         );
+    }
+
+    fn request_waiting(&self, request: &IncomingRequest, waiting: usize) {
+        if let Ok(s) = self.db.values().settings() {
+            tell_request(&Texts::new(&crate::language(&s)), request, waiting);
+        }
     }
 
     fn resume_needed(&self, _timeout: bool) {

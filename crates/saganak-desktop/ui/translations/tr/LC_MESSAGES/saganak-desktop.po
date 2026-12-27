@@ -5696,3 +5696,17 @@ msgstr "Tarayıcı eklentisinden ve eşleştirilmiş cihazlardan gönderilen ind
 msgctxt "RequestsPane"
 msgid "Reject and download in the browser"
 msgstr "Reddet, tarayıcıda indir"
+
+msgctxt "DownloadsPane"
+msgid "{n} download request is waiting"
+msgid_plural "{n} download requests are waiting"
+msgstr[0] "{n} indirme isteği bekliyor"
+msgstr[1] "{n} indirme isteği bekliyor"
+
+msgctxt "DownloadsPane"
+msgid "Nothing is downloaded until you accept."
+msgstr "Siz kabul etmeden hiçbir şey indirilmez."
+
+msgctxt "DownloadsPane"
+msgid "Review"
+msgstr "İncele"
