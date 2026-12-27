@@ -281,10 +281,13 @@ fn render_menu(app: &AppWindow, window: &MinimalSoftwareWindow) {
         2,
         "the submenu closed when the mouse rested elsewhere"
     );
-    super::right_click(window, 600.0, 250.0);
+    // Too little room on the right.
+    super::right_click(window, 614.0, 250.0);
     super::hover(window, 640.0, entry(4.0));
     save(window, "menu-send-left.png", 1180, 800);
-    super::press(window, Key::Escape);
+    super::click(window, 500.0, entry(4.0), 1);
+    settle(window, 50);
+    assert_eq!(*picked.borrow(), ["t-force", "send:b", "send:a"]);
     devices.set_targets(slint::ModelRc::default());
     app.on_row_menu(|_, _| {});
 }
