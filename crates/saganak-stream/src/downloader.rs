@@ -1054,6 +1054,7 @@ impl Inner {
         while !slice.is_full()
             && let Some(chunk) = response.chunk().await?
         {
+            self.wait_for_network().await;
             for throttle in &self.options.throttles {
                 throttle.acquire(chunk.len()).await;
             }

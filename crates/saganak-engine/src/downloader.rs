@@ -1499,6 +1499,14 @@ impl Shared {
         self.lock().plan.get(start).map_or(0, |s| s.pos)
     }
 
+    /// Whether the network may be used; also once nobody decides that any more, as in [`Self::wait_for_network`].
+    fn network_ok(&self) -> bool {
+        self.options
+            .network
+            .as_ref()
+            .is_none_or(|n| *n.borrow() || n.has_changed().is_err())
+    }
+
     async fn wait_for_network(&self) {
         if let Some(network) = &self.options.network {
             let mut network = network.clone();
@@ -2079,6 +2087,13 @@ impl Shared {
     ) -> Result<bool, DownloadError> {
         let slowed_before = self.lock().range_penalty;
         loop {
+            if !self.network_ok() {
+                if self.spec.resume_support == ResumeSupport::Supported {
+                    return Ok(true);
+                }
+                // Letting go would start the file over, so the reply is kept and just not read.
+                self.wait_for_network().await;
+            }
             let remaining = {
                 let st = self.lock();
                 let seg = st.plan.get(start);

@@ -848,6 +848,44 @@ async fn cancelling_stops_quickly() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn open_connections_stop_when_the_network_is_not_allowed() {
+    let s = server(Config {
+        chunk_delay: Duration::from_millis(30),
+        ..Config::default()
+    })
+    .await;
+    let p = probe(&s).await;
+    let (allow, network) = tokio::sync::watch::channel(true);
+    let options = DownloaderOptions {
+        network: Some(network),
+        ..DownloaderOptions::default()
+    };
+    let sink = Arc::new(MemorySink::default());
+    let d = Arc::new(SegmentedDownloader::new(
+        client(),
+        spec(&p, 4),
+        &[],
+        sink.clone(),
+        options,
+        Hooks::default(),
+    ));
+    let running = Arc::clone(&d);
+    let task = tokio::spawn(async move { running.run().await });
+    while d.downloaded_bytes() == 0 {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    allow.send(false).unwrap();
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let stopped_at = d.downloaded_bytes();
+    assert_eq!(d.connection_count(), 0);
+    tokio::time::sleep(Duration::from_millis(700)).await;
+    assert_eq!(d.downloaded_bytes(), stopped_at);
+    allow.send(true).unwrap();
+    task.await.unwrap().unwrap();
+    assert_eq!(sink.bytes(), data());
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn waits_for_the_network() {
     let s = server(Config::default()).await;
     let p = probe(&s).await;
