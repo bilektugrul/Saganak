@@ -2,7 +2,9 @@
 
 use saganak_domain::settings::Settings;
 use saganak_domain::torrent::trackers::announce_address;
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+#[cfg(feature = "torrent")]
+use slint::ComponentHandle;
+use slint::{ModelRc, SharedString, VecModel};
 
 use super::Presenter;
 use crate::{SettingsState, TorrentNetwork};
