@@ -1,0 +1,10 @@
+[profile.default]
+fail-fast = false
+slow-timeout = { period = "30s", terminate-after = 4 }
+
+[test-groups]
+timing = { max-threads = 1 }
+
+[[profile.default.overrides]]
+filter = "binary(torrent_scale) | test(a_slow_mirror_costs) | test(commands_answer_at_once) | test(never_blocked)"
+test-group = "timing"
