@@ -73,6 +73,7 @@ object SettingsJson {
             dnsFallback = o.bool("dns_fallback", d.dnsFallback),
             bindAddress = o.text("bind_address") ?: d.bindAddress,
             receiveLinks = o.bool("receive_links", d.receiveLinks),
+            acceptRequests = o.bool("accept_requests", d.acceptRequests),
             autoResume = o.bool("auto_resume", d.autoResume),
             preallocate = o.bool("preallocate", d.preallocate),
             webReadyVideo = o.bool("web_ready_video", d.webReadyVideo),
@@ -241,6 +242,7 @@ object SettingsJson {
         o["dns_fallback"] = JsonPrimitive(s.dnsFallback)
         o["bind_address"] = JsonPrimitive(s.bindAddress)
         o["receive_links"] = JsonPrimitive(s.receiveLinks)
+        o["accept_requests"] = JsonPrimitive(s.acceptRequests)
         o["auto_resume"] = JsonPrimitive(s.autoResume)
         o["preallocate"] = JsonPrimitive(s.preallocate)
         o["web_ready_video"] = JsonPrimitive(s.webReadyVideo)

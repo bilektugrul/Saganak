@@ -269,7 +269,7 @@ enum class SettingsCategory(val section: SettingsSection) {
                 dnsMode = d.dnsMode, dnsProvider = d.dnsProvider, dnsProtocol = d.dnsProtocol, dnsServers = d.dnsServers,
                 dnsTlsName = d.dnsTlsName, dnsDohUrl = d.dnsDohUrl, dnsNextdnsId = d.dnsNextdnsId, dnsFallback = d.dnsFallback,
             )
-            REMOTE -> settings.copy(receiveLinks = d.receiveLinks)
+            REMOTE -> settings.copy(receiveLinks = d.receiveLinks, acceptRequests = d.acceptRequests)
             LOGS, QUEUES, SITE_RULES, SERVERS, PERMISSIONS, BROWSER, ABOUT -> null
         }
     }
@@ -1645,6 +1645,9 @@ private fun LinkReceiverRows(s: Settings, update: Update) {
         update { it.copy(receiveLinks = v) }
     }
     if (!s.receiveLinks) return
+    ToggleRow(stringResource(Res.string.settings_accept_requests), s.acceptRequests, stringResource(Res.string.settings_accept_requests_desc)) { v ->
+        update { it.copy(acceptRequests = v) }
+    }
     val scope = rememberCoroutineScope()
     var code by remember { mutableStateOf(platform.linkReceiverCode()) }
     var address by remember { mutableStateOf(platform.linkReceiverAddress()) }

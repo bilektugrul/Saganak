@@ -1326,4 +1326,6 @@
     <string name="request_state_accepted">Accepted</string>
     <string name="request_state_rejected">Rejected</string>
     <string name="request_state_expired">Expired</string>
+    <string name="settings_accept_requests">Start incoming requests right away</string>
+    <string name="settings_accept_requests_desc">Downloads sent by the browser extension and paired devices start without asking. Those that need a choice, or lead to a local address, still wait in Requests.</string>
 </resources>

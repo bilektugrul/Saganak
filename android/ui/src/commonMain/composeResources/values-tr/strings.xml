@@ -1337,4 +1337,6 @@
     <string name="request_state_accepted">Kabul edildi</string>
     <string name="request_state_rejected">Reddedildi</string>
     <string name="request_state_expired">Süresi doldu</string>
+    <string name="settings_accept_requests">Gelen istekleri doğrudan başlat</string>
+    <string name="settings_accept_requests_desc">Tarayıcı eklentisinden ve eşleştirilmiş cihazlardan gönderilen indirmeler sorulmadan başlar. Seçim gerektirenler ve yerel adrese gidenler yine İstekler'de bekler.</string>
 </resources>

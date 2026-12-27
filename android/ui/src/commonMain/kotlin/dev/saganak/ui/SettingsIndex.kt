@@ -105,6 +105,7 @@ val SETTINGS_INDEX = listOf(
     SettingsEntry(SettingsCategory.SITE_RULES, Res.string.site_rule_add, "site rule kural referer cookie çerez"),
     SettingsEntry(SettingsCategory.SERVERS, Res.string.settings_servers_forget_all, "server limit ban 429 503 sunucu sınır yasak"),
     SettingsEntry(SettingsCategory.REMOTE, Res.string.settings_receive_links, "remote computer bilgisayar link pair eşle uzaktan"),
+    SettingsEntry(SettingsCategory.REMOTE, Res.string.settings_accept_requests, "accept auto request istek kabul onay otomatik"),
     SettingsEntry(SettingsCategory.BROWSER, Res.string.browser_link_repair, "extension firefox eklenti tarayıcı"),
     SettingsEntry(SettingsCategory.ABOUT, Res.string.about_source, "about github version hakkında sürüm kaynak"),
     SettingsEntry(SettingsCategory.ABOUT, Res.string.about_libraries, "license libraries lisans kütüphane"),
