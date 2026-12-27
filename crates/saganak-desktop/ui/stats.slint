@@ -67,6 +67,10 @@ export global StatsState {
     in property <string> all-ratio;
     in property <string> all-files;
     in property <string> since;
+    in-out property <bool> confirm-remove;
+    in property <string> remove-name;
+    callback ask-remove(/* 0 largest, 1 fastest */ int);
+    callback remove();
     in-out property <bool> confirm-clear;
 
     in-out property <bool> picking;
@@ -159,20 +163,29 @@ component Rank inherits VerticalLayout {
     }
 }
 
-component RecordView inherits VerticalLayout {
+component RecordView inherits HorizontalLayout {
     in property <string> label;
     in property <bool> present;
     in property <string> name;
     in property <string> domain;
     in property <string> value;
-    Text { text: root.label; color: Theme.on-surface-variant; font-size: Type.label-medium; }
-    if !root.present: Text { text: "—"; color: Theme.on-surface; font-size: Type.body-medium; }
-    if root.present: HorizontalLayout {
-        spacing: 8px;
-        Text { horizontal-stretch: 1; text: root.name; color: Theme.on-surface; font-size: Type.body-medium; overflow: elide; }
-        Text { text: root.value; color: Theme.on-surface; font-size: Type.label-large; font-weight: Type.medium; }
+    callback remove();
+    spacing: 8px;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        Text { text: root.label; color: Theme.on-surface-variant; font-size: Type.label-medium; }
+        if !root.present: Text { text: "—"; color: Theme.on-surface; font-size: Type.body-medium; }
+        if root.present: HorizontalLayout {
+            spacing: 8px;
+            Text { horizontal-stretch: 1; text: root.name; color: Theme.on-surface; font-size: Type.body-medium; overflow: elide; }
+            Text { text: root.value; color: Theme.on-surface; font-size: Type.label-large; font-weight: Type.medium; }
+        }
+        if root.present: Text { text: root.domain; color: Theme.on-surface-variant; font-size: Type.body-small; }
     }
-    if root.present: Text { text: root.domain; color: Theme.on-surface-variant; font-size: Type.body-small; }
+    if root.present: VerticalLayout {
+        alignment: center;
+        IconButton { icon: Icons.delete-o; tooltip: @tr("Remove from the statistics"); clicked => { root.remove(); } }
+    }
 }
 
 component ValueRow inherits HorizontalLayout {
@@ -489,6 +502,7 @@ export component StatsPane inherits Rectangle {
                             name: StatsState.largest-name;
                             domain: StatsState.largest-domain;
                             value: StatsState.largest-value;
+                            remove => { StatsState.ask-remove(0); }
                         }
                         RecordView {
                             label: @tr("Fastest download");
@@ -496,6 +510,7 @@ export component StatsPane inherits Rectangle {
                             name: StatsState.fastest-name;
                             domain: StatsState.fastest-domain;
                             value: StatsState.fastest-value;
+                            remove => { StatsState.ask-remove(1); }
                         }
                     }
                     Card {
@@ -528,6 +543,32 @@ export component StatsDialogs inherits Rectangle {
     width: 100%;
     height: 100%;
     if StatsState.picking: CalendarDialog { }
+
+    if StatsState.confirm-remove: DialogFrame {
+        cancel => { StatsState.confirm-remove = false; }
+        Rectangle {
+            width: 400px;
+            height: remove.preferred-height;
+            border-radius: 28px;
+            background: Theme.surface-container-high;
+            TouchArea { }
+            remove := VerticalLayout {
+                padding: 24px;
+                spacing: 16px;
+                Text {
+                    text: @tr("Remove “{}” from the statistics? The file itself stays, and so does its traffic.", StatsState.remove-name);
+                    wrap: word-wrap;
+                    color: Theme.on-surface;
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    Button { text: @tr("Cancel"); clicked => { StatsState.confirm-remove = false; } }
+                    Button { text: @tr("Remove"); clicked => { StatsState.confirm-remove = false; StatsState.remove(); } }
+                }
+            }
+        }
+    }
 
     if StatsState.confirm-clear: DialogFrame {
         cancel => { StatsState.confirm-clear = false; }

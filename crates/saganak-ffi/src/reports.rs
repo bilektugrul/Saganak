@@ -79,6 +79,7 @@ pub struct FfiShare {
 
 #[derive(Clone, Debug, uniffi::Record)]
 pub struct FfiFileRow {
+    pub id: i64,
     pub name: String,
     pub domain: String,
     pub category: String,
@@ -90,6 +91,7 @@ pub struct FfiFileRow {
 impl From<FileRow> for FfiFileRow {
     fn from(f: FileRow) -> Self {
         Self {
+            id: f.id,
             name: f.name,
             domain: f.domain,
             category: f.category,

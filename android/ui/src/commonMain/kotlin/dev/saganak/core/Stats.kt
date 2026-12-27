@@ -7,6 +7,7 @@ import java.time.temporal.ChronoUnit
 
 /** Summary of a finished or failed download. */
 data class FileRow(
+    val id: Long,
     val name: String,
     val domain: String,
     val category: String,
@@ -53,7 +54,7 @@ data class StatsReport(
     val firstRecord: Long?,
 )
 
-private fun FfiFileRow.toRow() = FileRow(name, domain, category, size, activeMs, true, finishedAt)
+private fun FfiFileRow.toRow() = FileRow(id, name, domain, category, size, activeMs, true, finishedAt)
 
 fun FfiStatsReport.toReport(period: StatsPeriod, from: LocalDate?, to: LocalDate?) = StatsReport(
     period = period,

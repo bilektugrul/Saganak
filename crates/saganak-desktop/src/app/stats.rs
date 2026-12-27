@@ -22,6 +22,10 @@ struct Page {
     /// The day the arrow keys are on.
     cursor: Date,
     grid: Vec<calendar::Cell>,
+    /// The id and name of the largest and the fastest file shown.
+    records: [Option<(i64, String)>; 2],
+    /// The file the open question is about.
+    removing: i64,
 }
 
 thread_local! {
@@ -30,6 +34,8 @@ thread_local! {
         chosen: None,
         cursor: calendar::today(),
         grid: Vec::new(),
+        records: [None, None],
+        removing: 0,
     });
 }
 
@@ -91,6 +97,9 @@ impl Presenter {
         if report.period != PAGE.with_borrow(|p| p.period) {
             return;
         }
+        PAGE.with_borrow_mut(|p| {
+            p.records = [&report.largest, &report.fastest].map(|f| f.as_ref().map(|f| (f.id, f.name.clone())));
+        });
         let (decimal, bits, u) = self.formats();
         let formats = Formats {
             decimal,
@@ -185,6 +194,29 @@ impl Presenter {
             s.set_loaded(false);
         }
         self.refresh_stats();
+    }
+
+    /// Asks about taking out the largest (0) or the fastest (1) file.
+    pub(super) fn stats_ask_remove(&self, record: i32) {
+        let Some(w) = self.window() else { return };
+        PAGE.with_borrow_mut(|p| {
+            let shown = usize::try_from(record).ok().and_then(|i| p.records.get(i)?.clone());
+            if let Some((id, name)) = shown {
+                p.removing = id;
+                let s = w.global::<StatsState>();
+                s.set_remove_name(name.into());
+                s.set_confirm_remove(true);
+            }
+        });
+    }
+
+    pub(super) fn stats_remove(&self) {
+        let id = PAGE.with_borrow(|p| p.removing);
+        let service = self.service.clone();
+        self.rt.spawn_blocking(move || {
+            service.stats().delete_file(id);
+            later(|p| p.refresh_stats());
+        });
     }
 
     pub(super) fn stats_clear(&self) {

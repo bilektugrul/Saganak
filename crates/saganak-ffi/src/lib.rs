@@ -393,6 +393,11 @@ impl Core {
         reports::stats(self.service.stats(), &period, from.as_deref(), to.as_deref())
     }
 
+    /// Takes one finished file out of the statistics; its traffic stays.
+    pub fn delete_stats_file(&self, id: i64) {
+        self.service.stats().delete_file(id);
+    }
+
     pub fn clear_stats(&self) {
         let _guard = self.rt.enter();
         self.service.stats().clear();

@@ -286,6 +286,9 @@
     <string name="settings_stats_record_delete">Şimdiye kadar kaydedilen istatistikler silinsin mi?</string>
     <string name="settings_stats_record_keep">Kalsın</string>
     <string name="stats_off">İstatistikler ayarlardan kapatıldı; yeni kayıt tutulmuyor.</string>
+    <string name="stats_remove">Sil</string>
+    <string name="stats_remove_from">İstatistiklerden sil</string>
+    <string name="stats_remove_confirm">“%1$s” istatistiklerden silinsin mi? Dosyanın kendisi ve trafiği kalır.</string>
     <string name="stats_clear">İstatistikleri sıfırla</string>
     <string name="stats_clear_confirm">Tüm istatistikler silinsin mi? İndirmeleriniz etkilenmez.</string>
     <string name="settings_appearance">Görünüm</string>

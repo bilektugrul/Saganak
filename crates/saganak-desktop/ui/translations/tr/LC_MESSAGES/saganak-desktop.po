@@ -6016,3 +6016,15 @@ msgstr "Kalsın"
 msgctxt "StatsPane"
 msgid "Statistics are turned off in the settings; nothing new is recorded."
 msgstr "İstatistikler ayarlardan kapatıldı; yeni kayıt tutulmuyor."
+
+msgctxt "RecordView"
+msgid "Remove from the statistics"
+msgstr "İstatistiklerden sil"
+
+msgctxt "StatsDialogs"
+msgid "Remove “{}” from the statistics? The file itself stays, and so does its traffic."
+msgstr "“{}” istatistiklerden silinsin mi? Dosyanın kendisi ve trafiği kalır."
+
+msgctxt "StatsDialogs"
+msgid "Remove"
+msgstr "Sil"

@@ -1626,6 +1626,8 @@ impl Presenter {
         bind!(ss, on, on_day_picked, |p, i: i32| p.stats_day_picked(i));
         bind!(ss, on, on_move_cursor, |p, days: i32| p.stats_move_cursor(days));
         bind!(ss, on, on_show_days, |p| p.stats_show_days());
+        bind!(ss, on, on_ask_remove, |p, i: i32| p.stats_ask_remove(i));
+        bind!(ss, on, on_remove, |p| p.stats_remove());
         bind!(ss, on, on_clear, |p| p.stats_clear());
         let st = w.global::<crate::StreamState>();
         bind!(st, on, on_back, |p| {

@@ -378,7 +378,7 @@ export component AppWindow inherits Window {
         || DiagnoseState.open || ExtensionState.open || root.section-modal || root.quit-confirm > 0 || root.quit-sharing > 0 || root.firewall-ask || root.links-ask;
     property <bool> section-modal: SettingsState.editing-queue || SettingsState.deleting-queue || SettingsState.confirm-reset || SettingsState.confirm-stats
         || SettingsState.showing-libraries || SettingsState.editing-agent || SettingsState.editing-rule
-        || StatsState.picking || StatsState.confirm-clear || LogState.confirm-clear || StreamState.confirm-merge
+        || StatsState.picking || StatsState.confirm-clear || StatsState.confirm-remove || LogState.confirm-clear || StreamState.confirm-merge
         || RequestsState.confirm-reject-all || DevicesState.stage != DeviceStage.none;
 
     // The sections in the order the rail shows them, for Ctrl+Tab.

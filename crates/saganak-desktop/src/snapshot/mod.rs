@@ -1833,6 +1833,7 @@ fn render_stats(app: &AppWindow, window: &MinimalSoftwareWindow) {
         .timestamp()
         .as_millisecond();
     let file = |name: &str, size| FileRow {
+        id: 0,
         name: name.into(),
         domain: "releases.ubuntu.com".into(),
         category: "ARCHIVE".into(),
@@ -1909,6 +1910,11 @@ fn render_stats(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.global::<crate::StatsState>().set_recording(false);
     assert_ne!(downloads, save(window, "stats-off.png", 1180, 1500));
     app.global::<crate::StatsState>().set_recording(true);
+    let st = app.global::<crate::StatsState>();
+    st.set_remove_name("ubuntu-26.04-desktop-amd64-with-a-rather-long-name.iso".into());
+    st.set_confirm_remove(true);
+    save(window, "stats-remove.png", 1180, 760);
+    st.set_confirm_remove(false);
     render_stats_days(app, window, report, &f, &names);
     app.set_section(0);
 }

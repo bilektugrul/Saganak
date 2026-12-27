@@ -578,6 +578,7 @@ class DownloadController private constructor() : Listener, SettingsSource {
     }
 
     fun stats(period: String, from: String?, to: String?): FfiStatsReport = core.stats(period, from, to)
+    fun deleteStatsFile(id: Long) = core.deleteStatsFile(id)
     fun clearStats() = core.clearStats()
 
     companion object {

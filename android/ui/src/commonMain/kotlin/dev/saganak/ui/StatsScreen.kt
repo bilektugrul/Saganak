@@ -70,6 +70,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.SelectableDates
@@ -217,9 +218,19 @@ private fun StatsSection(vm: MainViewModel) {
         }
     }
 
+    var removing by remember { mutableStateOf<FileRow?>(null) }
     StatsCard(stringResource(Res.string.stats_records)) {
-        RecordRow(stringResource(Res.string.stats_largest), r.largest) { Format.bytes(it.size) }
-        RecordRow(stringResource(Res.string.stats_fastest), r.fastest) { speedText(it.size * 1000 / it.activeMs) }
+        RecordRow(stringResource(Res.string.stats_largest), r.largest, { removing = it }) { Format.bytes(it.size) }
+        RecordRow(stringResource(Res.string.stats_fastest), r.fastest, { removing = it }) { speedText(it.size * 1000 / it.activeMs) }
+    }
+
+    removing?.let { file ->
+        AlertDialog(
+            onDismissRequest = { removing = null },
+            text = { Text(stringResource(Res.string.stats_remove_confirm, file.name)) },
+            confirmButton = { TextButton(onClick = { vm.deleteStatsFile(file.id); removing = null }) { Text(stringResource(Res.string.stats_remove)) } },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(Res.string.action_cancel)) } },
+        )
     }
 
     StatsCard(stringResource(Res.string.stats_all_time)) {
@@ -362,7 +373,7 @@ private fun RankRow(title: String, value: String, subtitle: String, fraction: Fl
 }
 
 @Composable
-private fun RecordRow(label: String, row: FileRow?, value: @Composable (FileRow) -> String) {
+private fun RecordRow(label: String, row: FileRow?, onRemove: (FileRow) -> Unit, value: @Composable (FileRow) -> String) {
     Column {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (row == null) {
@@ -372,6 +383,9 @@ private fun RecordRow(label: String, row: FileRow?, value: @Composable (FileRow)
                 Text(row.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.width(8.dp))
                 Text(value(row), style = MaterialTheme.typography.labelLarge)
+                IconButton(onClick = { onRemove(row) }) {
+                    Icon(Icons.Outlined.Delete, stringResource(Res.string.stats_remove_from), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             Text(row.domain, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

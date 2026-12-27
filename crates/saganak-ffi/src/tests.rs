@@ -178,6 +178,14 @@ fn the_core_starts_and_keeps_settings() {
     assert_eq!(bars("2025-03-01", "2025-03-10"), ("DAY".to_owned(), 10));
     assert_eq!(bars("2025-01-01", "2025-12-31"), ("MONTH".to_owned(), 12));
     assert_eq!(bars("2025-03-01", "tomorrow").0, "HOUR", "today instead");
+    let done = saganak_domain::download::Download::new("https://example.com/a.iso", "a.iso", 1);
+    let category = saganak_domain::files::FileCategory::Other;
+    core.service.stats().file_finished(&done, category, true);
+    let largest = core.stats("ALL".into(), None, None).largest;
+    let id = largest.map(|f| f.id).unwrap_or_default();
+    assert!(id > 0);
+    core.delete_stats_file(id);
+    assert!(core.stats("ALL".into(), None, None).largest.is_none());
     core.rt.block_on(core.service.shutdown());
 }
 

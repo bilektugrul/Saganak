@@ -277,6 +277,9 @@ class MainViewModel(
     val statsVersion: StateFlow<Long> = controller.statsVersion
     suspend fun stats(period: StatsPeriod, from: java.time.LocalDate?, to: java.time.LocalDate?): StatsReport =
         withContext(Dispatchers.IO) { controller.stats(period.name, from?.toString(), to?.toString()).toReport(period, from, to) }
+    fun deleteStatsFile(id: Long) {
+        viewModelScope.launch(Dispatchers.IO) { controller.deleteStatsFile(id) }
+    }
     fun clearStats() {
         viewModelScope.launch(Dispatchers.IO) { controller.clearStats() }
     }

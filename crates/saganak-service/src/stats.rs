@@ -148,6 +148,7 @@ impl StatsRecorder {
             return;
         }
         let row = FileRow {
+            id: 0,
             name: download.file_name.clone(),
             domain: domain_of(&download.url),
             category: category.to_string(),
@@ -163,6 +164,12 @@ impl StatsRecorder {
         };
         lock(&self.inner.files).push(row);
         self.flush();
+    }
+
+    /// Takes one finished file out; its traffic stays.
+    pub fn delete_file(&self, id: i64) {
+        let _ = self.inner.db.stats().delete_file(id);
+        announce(&self.inner);
     }
 
     pub fn clear(&self) {
@@ -341,6 +348,23 @@ mod tests {
         db.stats().add_traffic(&[ahead]).unwrap();
         let report = stats.report(StatsPeriod::All);
         assert_eq!(report.buckets.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn the_next_file_takes_a_deleted_record() {
+        let (stats, _db) = recorder();
+        stats.add_bytes("https://a.com/f", 10, 0);
+        for size in [5, 9] {
+            let mut d = Download::new("https://a.com/f", format!("{size}.bin"), 1);
+            d.id = saganak_domain::download::DownloadId(size);
+            d.total_bytes = Some(size.unsigned_abs());
+            stats.file_finished(&d, FileCategory::Other, true);
+        }
+        let largest = stats.report(StatsPeriod::Today).largest.unwrap();
+        assert_eq!(largest.name, "9.bin");
+        stats.delete_file(largest.id);
+        let report = stats.report(StatsPeriod::Today);
+        assert_eq!((report.largest.unwrap().name.as_str(), report.bytes), ("5.bin", 10));
     }
 
     #[test]

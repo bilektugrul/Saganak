@@ -88,6 +88,8 @@ pub struct TrafficRow {
 /// A finished or failed download, kept even after it leaves the list.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileRow {
+    /// 0 until it is saved.
+    pub id: i64,
     pub name: String,
     pub domain: String,
     pub category: String,
@@ -434,6 +436,7 @@ mod tests {
             peak: 10,
         }];
         let file = FileRow {
+            id: 0,
             name: "f".into(),
             domain: "a.com".into(),
             category: "VIDEO".into(),
@@ -473,6 +476,7 @@ mod tests {
     #[test]
     fn files_without_a_time_stay_out_of_the_average() {
         let file = |size, active_ms| FileRow {
+            id: 0,
             name: "f".into(),
             domain: TORRENTS.into(),
             category: "OTHER".into(),
