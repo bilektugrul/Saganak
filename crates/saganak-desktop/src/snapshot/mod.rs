@@ -58,7 +58,9 @@ fn forced_language() -> Option<String> {
 }
 
 fn language(code: &str) {
-    slint::select_bundled_translation(forced_language().as_deref().unwrap_or(code)).unwrap();
+    let code = forced_language().unwrap_or_else(|| code.to_owned());
+    saganak_i18n::set_language(&code);
+    slint::select_bundled_translation(&code).unwrap();
 }
 
 fn tr_units() -> DurationUnits<'static> {
@@ -202,6 +204,7 @@ fn renders_the_main_window() {
     );
     save(&window, "desktop.png", 1180, 760);
 
+    saganak_i18n::set_language("en");
     slint::select_bundled_translation("en").unwrap();
     apply_settings(
         &app,
