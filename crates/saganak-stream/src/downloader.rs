@@ -185,6 +185,8 @@ struct Inner {
     stored: AtomicU64,
     /// Bytes received by requests still running.
     pending: AtomicI64,
+    /// Everything received so far, only ever growing.
+    received: AtomicU64,
     active: AtomicUsize,
     merge_total: AtomicU64,
     merge_done: AtomicU64,
@@ -308,6 +310,7 @@ impl StreamDownloader {
                 written: AtomicU64::new(written),
                 stored: AtomicU64::new(stored),
                 pending: AtomicI64::new(0),
+                received: AtomicU64::new(0),
                 active: AtomicUsize::new(0),
                 merge_total: AtomicU64::new(0),
                 merge_done: AtomicU64::new(0),
@@ -321,6 +324,11 @@ impl StreamDownloader {
     pub fn downloaded_bytes(&self) -> u64 {
         self.saved_bytes()
             .saturating_add_signed(self.inner.pending.load(Ordering::SeqCst))
+    }
+
+    /// Bytes that came over the network since this was made, parts asked for again included.
+    pub fn received_bytes(&self) -> u64 {
+        self.inner.received.load(Ordering::SeqCst)
     }
 
     /// Bytes on disk: in the main file and in segment files.
@@ -1134,6 +1142,7 @@ impl Inner {
             *received += wanted.len() as u64;
             self.lock().last_data = Some(Instant::now());
             self.pending.fetch_add(signed(wanted.len() as u64), Ordering::SeqCst);
+            self.received.fetch_add(wanted.len() as u64, Ordering::SeqCst);
             if let Some(slot) = slot {
                 slot.update(|s| {
                     s.received += wanted.len() as u64;

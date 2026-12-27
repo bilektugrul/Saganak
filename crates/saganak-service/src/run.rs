@@ -78,6 +78,14 @@ impl Active {
         }
     }
 
+    /// What the traffic is counted from; unlike `downloaded` it doesn't move while a stream's parts are joined.
+    pub fn moved(&self) -> u64 {
+        match self {
+            Self::Stream(s) => s.downloaders.iter().map(|d| d.received_bytes()).sum(),
+            _ => self.downloaded(),
+        }
+    }
+
     pub fn total(&self) -> Option<u64> {
         match self {
             Self::File(d) => d.total_bytes(),
@@ -271,7 +279,7 @@ pub(crate) struct RunState {
     /// Extra sources in use.
     pub mirrors: Vec<String>,
     pub url: String,
-    pub last_downloaded: u64,
+    pub last_moved: u64,
     pub base_active_ms: u64,
     pub session_start: Option<Instant>,
     /// The clock is held although something is active: the network is away, or a torrent is being checked.
@@ -309,7 +317,7 @@ impl Run {
                 mirror_checks: Vec::new(),
                 mirrors: Vec::new(),
                 url: String::new(),
-                last_downloaded: 0,
+                last_moved: 0,
                 base_active_ms: active_ms,
                 session_start: None,
                 waiting: false,
@@ -380,13 +388,13 @@ impl Run {
     }
 
     pub fn begin(&self, url: &str, active: Active) {
-        let downloaded = active.downloaded();
+        let moved = active.moved();
         let mut s = self.lock();
         s.active = Some(active);
         s.meter.reset();
         s.slowdown.reset();
         url.clone_into(&mut s.url);
-        s.last_downloaded = downloaded;
+        s.last_moved = moved;
         s.session_start = (!s.waiting).then(Instant::now);
     }
 

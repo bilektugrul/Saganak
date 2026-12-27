@@ -1142,6 +1142,7 @@ impl Inner {
             return;
         };
         let downloaded = active.downloaded();
+        let moved = active.moved();
         let total = active.total();
         let infos = active.infos();
         let connections = active.connections();
@@ -1165,8 +1166,8 @@ impl Inner {
         let now = u64::try_from(now_ms()).unwrap_or(0);
         let mut s = run.lock();
         let speed = s.meter.sample(downloaded, now);
-        let delta = downloaded.saturating_sub(s.last_downloaded);
-        s.last_downloaded = downloaded;
+        let delta = moved.saturating_sub(s.last_moved);
+        s.last_moved = moved;
         let url = s.url.clone();
         s.history.push_back(speed);
         while s.history.len() > HISTORY {

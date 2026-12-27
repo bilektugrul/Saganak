@@ -282,6 +282,23 @@ async fn a_stream_pauses_and_resumes_after_a_restart() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_streams_traffic_is_what_its_parts_weigh() {
+    for join in [false, true] {
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let server = FileServer::start().await;
+        let segments = publish_stream(&server, "film", 60, &[], Duration::from_millis(30));
+        let app = start(dir.path(), ONLINE, |s| s.join_while_downloading = join);
+        let url = format!("{}/film/list.txt", server.base());
+        let id = app
+            .service
+            .enqueue(vec![item(&url, "Film.ts", &dir.path().join("out"))])[0]
+            .id;
+        wait_status(&app, id, Status::Completed).await;
+        assert_eq!(report(&app).bytes, segments.concat().len() as u64, "joining: {join}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn failed_stream_segments_wait_for_review_then_retry_and_merge() {
     let dir = saganak_tempdir::tempdir().unwrap();
     let server = FileServer::start().await;
