@@ -6,7 +6,6 @@ use std::time::{Duration, Instant};
 
 use saganak_domain::download::StorageKind;
 use saganak_domain::files;
-use saganak_domain::queues::Queue;
 use saganak_domain::requests::{IncomingRequest, RequestId, RequestKind, RequestState};
 use saganak_i18n::Texts;
 use saganak_service::requests::UNDO_MS;
@@ -361,8 +360,8 @@ impl Presenter {
         } else if let Some(i) = how.strip_prefix("queue:").and_then(|i| i.parse().ok()) {
             let names: Vec<String> = self.settings.borrow().queues.iter().map(|q| q.name.clone()).collect();
             accept.queue = match list::queue_at(i, &names) {
-                Some(Queue::Named(name)) => AcceptQueue::Named(name),
-                Some(Queue::Main) => AcceptQueue::Main,
+                Some(list::Queue::Named(name)) => AcceptQueue::Named(name),
+                Some(list::Queue::Main) => AcceptQueue::Main,
                 None => return,
             };
         }
