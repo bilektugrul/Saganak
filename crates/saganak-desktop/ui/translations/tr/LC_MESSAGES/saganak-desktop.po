@@ -370,6 +370,14 @@ msgctxt "Chart"
 msgid "Peak: {} · click a bar for details"
 msgstr "En yüksek: {} · ayrıntı için bir çubuğa tıklayın"
 
+msgctxt "Chart"
+msgid "Downloaded"
+msgstr "İndirilen"
+
+msgctxt "Chart"
+msgid "Uploaded"
+msgstr "Yüklenen"
+
 msgctxt "ChecksumDialog"
 msgid "Calculate"
 msgstr "Hesapla"

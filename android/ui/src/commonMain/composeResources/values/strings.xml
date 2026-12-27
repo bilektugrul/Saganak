@@ -265,6 +265,7 @@
     <string name="stats_all_time">All time</string>
     <string name="stats_total_downloaded">Total downloaded</string>
     <string name="stats_total_uploaded">Total uploaded</string>
+    <string name="stats_downloaded">Downloaded</string>
     <string name="stats_uploaded">Uploaded</string>
     <string name="stats_ratio">Share ratio</string>
     <string name="stats_total_files">Total files</string>

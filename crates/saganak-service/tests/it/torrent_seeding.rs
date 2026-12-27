@@ -168,6 +168,7 @@ async fn a_finished_torrent_is_shared_until_its_ratio() {
         "{} bytes in the statistics",
         report.uploaded
     );
+    assert_eq!(report.buckets.iter().map(|b| b.uploaded).sum::<u64>(), report.uploaded);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

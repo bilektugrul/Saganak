@@ -1851,6 +1851,7 @@ fn render_stats(app: &AppWindow, window: &MinimalSoftwareWindow) {
             .map(|(i, gb)| StatsBucket {
                 start: start + i64::try_from(i).unwrap() * day,
                 bytes: gb << 28,
+                uploaded: (26 - gb) << 27,
             })
             .collect(),
         bytes: 72 << 28,
@@ -1901,7 +1902,10 @@ fn render_stats(app: &AppWindow, window: &MinimalSoftwareWindow) {
     };
     app.set_section(1);
     crate::app::stats::fill(&app.global::<crate::StatsState>(), &report, &f, &names, None);
-    save(window, "stats.png", 1180, 1500);
+    let downloads = save(window, "stats.png", 1180, 1500);
+    app.global::<crate::StatsState>().set_show_uploads(true);
+    assert_ne!(downloads, save(window, "stats-uploads.png", 1180, 1500));
+    app.global::<crate::StatsState>().set_show_uploads(false);
     render_stats_days(app, window, report, &f, &names);
     app.set_section(0);
 }
@@ -1921,6 +1925,7 @@ fn render_stats_days(
         .map(|i| StatsBucket {
             start: report.buckets[0].start + (i - 12) * 86_400_000,
             bytes: u64::try_from(i * 7 % 11).unwrap() << 28,
+            uploaded: u64::try_from(i * 5 % 7).unwrap() << 27,
         })
         .collect();
     let period = StatsPeriod::Days { from, to };

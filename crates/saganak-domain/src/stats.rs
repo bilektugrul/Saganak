@@ -104,6 +104,7 @@ pub struct FileRow {
 pub struct StatsBucket {
     pub start: i64,
     pub bytes: u64,
+    pub uploaded: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -253,11 +254,12 @@ fn uploads(traffic: &[TrafficRow]) -> (u64, u64) {
 
 pub fn build(period: StatsPeriod, range: &StatsRange, input: StatsInput<'_>) -> StatsReport {
     let starts = bucket_starts(range);
-    let mut sums = vec![0u64; starts.len()];
+    let mut sums = vec![(0u64, 0u64); starts.len()];
     for row in input.traffic {
         let time = hour_start(row.hour, &range.end);
         if let Some(index) = starts.partition_point(|start| *start <= time).checked_sub(1) {
-            sums[index] += row.bytes;
+            sums[index].0 += row.bytes;
+            sums[index].1 += row.uploaded;
         }
     }
     let completed: Vec<&FileRow> = input.files.iter().filter(|f| f.completed).collect();
@@ -270,9 +272,10 @@ pub fn build(period: StatsPeriod, range: &StatsRange, input: StatsInput<'_>) -> 
         buckets: starts
             .iter()
             .zip(&sums)
-            .map(|(start, bytes)| StatsBucket {
+            .map(|(start, (bytes, uploaded))| StatsBucket {
                 start: start.timestamp().as_millisecond(),
                 bytes: *bytes,
+                uploaded: *uploaded,
             })
             .collect(),
         bytes: input.traffic.iter().map(|r| r.bytes).sum(),
@@ -576,6 +579,10 @@ mod tests {
             row(date(2026, 3, 31), 23, 5),
             row(date(2026, 4, 1), 0, 7),
             row(date(2026, 6, 10), 23, 11),
+            TrafficRow {
+                uploaded: 9,
+                ..row(date(2026, 5, 2), 12, 0)
+            },
         ];
         let report = build(
             period,
@@ -593,6 +600,10 @@ mod tests {
         assert_eq!(
             report.buckets.iter().map(|b| b.bytes).collect::<Vec<_>>(),
             [5, 7, 0, 11]
+        );
+        assert_eq!(
+            report.buckets.iter().map(|b| b.uploaded).collect::<Vec<_>>(),
+            [0, 0, 9, 0]
         );
         assert_eq!(range.end, date(2026, 6, 11).in_tz("Europe/Istanbul").unwrap());
         assert_eq!(report.busiest_day, Some((date(2026, 6, 10), 11)));

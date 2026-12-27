@@ -37,6 +37,18 @@ fn model<T: Clone + 'static>(items: Vec<T>) -> ModelRc<T> {
     ModelRc::new(VecModel::from(items))
 }
 
+fn chart(bars: Vec<stats_view::Bar>) -> ModelRc<ChartBar> {
+    model(
+        bars.into_iter()
+            .map(|b| ChartBar {
+                height: b.height,
+                label: b.label.into(),
+                detail: b.detail.into(),
+            })
+            .collect(),
+    )
+}
+
 fn ranks(items: Vec<stats_view::Rank>) -> ModelRc<RankRow> {
     model(
         items
@@ -245,17 +257,13 @@ pub fn fill(s: &StatsState<'_>, r: &StatsReport, f: &Formats<'_>, names: &Names,
     s.set_peak(v.peak.into());
     s.set_active(v.active.into());
     s.set_busiest(v.busiest.into());
-    s.set_bars(model(
-        v.bars
-            .into_iter()
-            .map(|b| ChartBar {
-                height: b.height,
-                label: b.label.into(),
-                detail: b.detail.into(),
-            })
-            .collect(),
-    ));
+    s.set_bars(chart(v.bars));
     s.set_chart_peak(v.chart_peak.into());
+    s.set_upload_bars(chart(v.upload_bars));
+    s.set_upload_peak(v.upload_peak.into());
+    if r.uploaded == 0 {
+        s.set_show_uploads(false);
+    }
     s.set_domains(ranks(v.domains));
     s.set_categories(ranks(v.categories));
     s.set_has_largest(v.largest.is_some());

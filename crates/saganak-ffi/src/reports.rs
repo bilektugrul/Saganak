@@ -66,6 +66,7 @@ impl From<LogEntry> for FfiLogEntry {
 pub struct FfiBucket {
     pub start: i64,
     pub bytes: i64,
+    pub uploaded: i64,
 }
 
 #[derive(Clone, Debug, uniffi::Record)]
@@ -151,6 +152,7 @@ pub(crate) fn stats(recorder: &StatsRecorder, period: &str, from: Option<&str>, 
             .map(|b| FfiBucket {
                 start: b.start,
                 bytes: int(b.bytes),
+                uploaded: int(b.uploaded),
             })
             .collect(),
         bytes: int(r.bytes),

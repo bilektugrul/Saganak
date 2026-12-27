@@ -20,7 +20,7 @@ data class FileRow(
 enum class StatsPeriod { TODAY, YESTERDAY, WEEK, MONTH, YEAR, ALL, DAYS }
 
 /** A bar in the chart: [start] is the local start time (epoch ms), inclusive. */
-data class StatsBucket(val start: Long, val bytes: Long)
+data class StatsBucket(val start: Long, val bytes: Long, val uploaded: Long)
 
 data class DomainStat(val domain: String, val bytes: Long, val files: Int)
 data class CategoryStat(val category: String, val bytes: Long, val files: Int)
@@ -65,7 +65,7 @@ fun FfiStatsReport.toReport(period: StatsPeriod, from: LocalDate?, to: LocalDate
         "YEAR" -> ChronoUnit.YEARS
         else -> ChronoUnit.DAYS
     },
-    buckets = buckets.map { StatsBucket(it.start, it.bytes) },
+    buckets = buckets.map { StatsBucket(it.start, it.bytes, it.uploaded) },
     bytes = bytes,
     uploaded = uploaded,
     ratioPercent = ratioPercent,

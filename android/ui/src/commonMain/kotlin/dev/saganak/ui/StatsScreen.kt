@@ -173,7 +173,15 @@ private fun StatsSection(vm: MainViewModel) {
     }
 
     StatsCard(stringResource(Res.string.stats_over_time)) {
-        BytesBarChart(r.buckets, r.unit, period)
+        var showUploads by rememberSaveable { mutableStateOf(false) }
+        val uploads = showUploads && r.uploaded > 0
+        if (r.uploaded > 0) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(!uploads, { showUploads = false }, { Text(stringResource(Res.string.stats_downloaded)) })
+                FilterChip(uploads, { showUploads = true }, { Text(stringResource(Res.string.stats_uploaded)) })
+            }
+        }
+        BytesBarChart(r.buckets, r.unit, period) { if (uploads) it.uploaded else it.bytes }
     }
 
     StatsCard(stringResource(Res.string.stats_top_domains)) {
@@ -373,9 +381,9 @@ private fun ValueRow(label: String, value: String) {
     }
 }
 
-/** Bytes downloaded over time: a single series of round-topped bars sitting on the baseline; tap for details. */
+/** Bytes over time, given by [value]: a single series of round-topped bars sitting on the baseline; tap for details. */
 @Composable
-private fun BytesBarChart(buckets: List<StatsBucket>, unit: ChronoUnit, period: StatsPeriod) {
+private fun BytesBarChart(buckets: List<StatsBucket>, unit: ChronoUnit, period: StatsPeriod, value: (StatsBucket) -> Long) {
     val loc = locale()
     val zone = ZoneId.systemDefault()
     val shortFmt = DateTimeFormatter.ofPattern(
@@ -403,12 +411,12 @@ private fun BytesBarChart(buckets: List<StatsBucket>, unit: ChronoUnit, period: 
     fun fmt(f: DateTimeFormatter, ms: Long) = f.format(Instant.ofEpochMilli(ms).atZone(zone))
 
     var selected by remember(buckets.firstOrNull()?.start, buckets.size) { mutableIntStateOf(-1) }
-    val max = buckets.maxOfOrNull { it.bytes }?.coerceAtLeast(1) ?: 1
+    val max = buckets.maxOfOrNull(value)?.coerceAtLeast(1) ?: 1
     val colors = MaterialTheme.colorScheme
 
     Text(
-        if (selected in buckets.indices) "${fmt(longFmt, buckets[selected].start)} · ${Format.bytes(buckets[selected].bytes)}"
-        else stringResource(Res.string.stats_chart_hint, Format.bytes(buckets.maxOfOrNull { it.bytes } ?: 0)),
+        if (selected in buckets.indices) "${fmt(longFmt, buckets[selected].start)} · ${Format.bytes(value(buckets[selected]))}"
+        else stringResource(Res.string.stats_chart_hint, Format.bytes(buckets.maxOfOrNull(value) ?: 0)),
         style = MaterialTheme.typography.bodySmall,
         color = colors.onSurfaceVariant,
     )
@@ -427,8 +435,8 @@ private fun BytesBarChart(buckets: List<StatsBucket>, unit: ChronoUnit, period: 
         val barW = (slot - gap).coerceAtLeast(1f)
         val radius = minOf(4.dp.toPx(), barW / 2)
         buckets.forEachIndexed { i, b ->
-            if (b.bytes <= 0) return@forEachIndexed
-            val h = (b.bytes.toFloat() / max * size.height).coerceAtLeast(2.dp.toPx())
+            if (value(b) <= 0) return@forEachIndexed
+            val h = (value(b).toFloat() / max * size.height).coerceAtLeast(2.dp.toPx())
             val left = i * slot + gap / 2
             val path = Path().apply {
                 addRoundRect(

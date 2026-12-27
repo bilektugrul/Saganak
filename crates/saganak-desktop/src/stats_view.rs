@@ -2,7 +2,7 @@
 
 use saganak_domain::files::FileCategory;
 use saganak_domain::format;
-use saganak_domain::stats::{BucketUnit, FileRow, StatsPeriod, StatsReport};
+use saganak_domain::stats::{BucketUnit, FileRow, StatsBucket, StatsPeriod, StatsReport};
 
 use crate::calendar::{Names, local};
 use crate::list::{self, Formats};
@@ -63,6 +63,8 @@ pub struct View {
     pub busiest: String,
     pub bars: Vec<Bar>,
     pub chart_peak: String,
+    pub upload_bars: Vec<Bar>,
+    pub upload_peak: String,
     pub domains: Vec<Rank>,
     pub categories: Vec<Rank>,
     pub largest: Option<Record>,
@@ -102,8 +104,8 @@ fn record(row: Option<&FileRow>, value: impl Fn(&FileRow) -> String) -> Option<R
     })
 }
 
-fn bars(r: &StatsReport, names: &Names, decimal: char) -> Vec<Bar> {
-    let peak = r.buckets.iter().map(|b| b.bytes).max().unwrap_or(0).max(1);
+fn bars(r: &StatsReport, names: &Names, decimal: char, value: impl Fn(&StatsBucket) -> u64) -> Vec<Bar> {
+    let peak = r.buckets.iter().map(&value).max().unwrap_or(0).max(1);
     let step = r.buckets.len().div_ceil(6).max(1);
     r.buckets
         .iter()
@@ -126,13 +128,13 @@ fn bars(r: &StatsReport, names: &Names, decimal: char) -> Vec<Bar> {
                 _ => (String::new(), String::new()),
             };
             Bar {
-                height: if b.bytes == 0 {
+                height: if value(b) == 0 {
                     0.0
                 } else {
-                    fraction(b.bytes, peak).max(0.015)
+                    fraction(value(b), peak).max(0.015)
                 },
                 label: if i % step == 0 { short } else { String::new() },
-                detail: format!("{long} · {}", format::bytes(b.bytes, decimal)),
+                detail: format!("{long} · {}", format::bytes(value(b), decimal)),
             }
         })
         .collect()
@@ -167,8 +169,10 @@ pub fn build(r: &StatsReport, f: &Formats<'_>, names: &Names) -> View {
             || DASH.to_owned(),
             |(day, bytes)| format!("{} · {}", names.day_month(day), format::bytes(bytes, d)),
         ),
-        bars: bars(r, names, d),
+        bars: bars(r, names, d, |b| b.bytes),
         chart_peak: format::bytes(r.buckets.iter().map(|b| b.bytes).max().unwrap_or(0), d),
+        upload_bars: bars(r, names, d, |b| b.uploaded),
+        upload_peak: format::bytes(r.buckets.iter().map(|b| b.uploaded).max().unwrap_or(0), d),
         domains: r
             .domains
             .iter()
