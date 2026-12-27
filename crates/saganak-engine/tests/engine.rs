@@ -1088,9 +1088,8 @@ async fn open_connections_stop_when_the_network_is_not_allowed() {
         tokio::time::sleep(Duration::from_millis(5)).await;
     }
     allow.send(false).unwrap();
-    tokio::time::sleep(Duration::from_millis(500)).await;
+    until_connections(&d, |n| n == 0).await;
     let stopped_at = d.downloaded_bytes();
-    assert_eq!(d.connection_count(), 0);
     tokio::time::sleep(Duration::from_millis(700)).await;
     assert_eq!(d.downloaded_bytes(), stopped_at);
     allow.send(true).unwrap();
