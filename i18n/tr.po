@@ -3313,6 +3313,51 @@ msgctxt "desktop:ExtensionOffer"
 msgid "Done"
 msgstr "Bitti"
 
+#: crates/saganak-desktop/ui/language_picker.slint
+msgctxt "desktop:LanguageDialog"
+msgid "System ({})"
+msgstr "Sistem ({})"
+
+#: crates/saganak-desktop/ui/language_picker.slint
+msgctxt "desktop:LanguageDialog"
+msgid "Choose a language"
+msgstr "Dil seçin"
+
+#: crates/saganak-desktop/ui/language_picker.slint
+msgctxt "desktop:LanguageDialog"
+msgid "Search languages"
+msgstr "Dil arayın"
+
+#: crates/saganak-desktop/ui/language_picker.slint
+msgctxt "desktop:LanguageDialog"
+msgid "No language matches"
+msgstr "Eşleşen dil yok"
+
+#: crates/saganak-desktop/ui/language_picker.slint
+msgctxt "desktop:LanguageDialog"
+msgid "machine translation, {}% done"
+msgstr "makine çevirisi, %{} tamam"
+
+#: crates/saganak-desktop/ui/language_picker.slint
+msgctxt "desktop:LanguageDialog"
+msgid "{}% done"
+msgstr "%{} tamam"
+
+#: crates/saganak-desktop/ui/language_picker.slint
+msgctxt "desktop:LanguageDialog"
+msgid "Missing texts show in English. Corrections to any translation are welcome."
+msgstr "Çevrilmemiş metinler İngilizce görünür. Her dildeki düzeltmeleriniz işimize yarar."
+
+#: crates/saganak-desktop/ui/language_picker.slint
+msgctxt "desktop:LanguageDialog"
+msgid "Help translate"
+msgstr "Çeviriye yardım edin"
+
+#: crates/saganak-desktop/ui/language_picker.slint
+msgctxt "desktop:LanguageDialog"
+msgid "Close"
+msgstr "Kapat"
+
 #: crates/saganak-desktop/ui/logs.slint
 msgctxt "desktop:LogEntryItem"
 msgid "Queue"
@@ -4644,11 +4689,6 @@ msgstr "GitHub'da kayıt açın"
 msgctxt "desktop:About"
 msgid "Open-source libraries"
 msgstr "Açık kaynak kitaplıklar"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
-msgid "System"
-msgstr "Sistem"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:General"
@@ -16919,3 +16959,7 @@ msgstr "Bu sayfadaki video"
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "desktop:General"
+#~ msgid "System"
+#~ msgstr "Sistem"

@@ -45,7 +45,7 @@ pub(crate) fn fold_mapped(text: &str) -> (Vec<char>, Vec<usize>) {
     (folded, from)
 }
 
-fn fold(text: &str) -> String {
+pub(super) fn fold(text: &str) -> String {
     fold_mapped(text).0.into_iter().collect()
 }
 

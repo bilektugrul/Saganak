@@ -1,7 +1,7 @@
 //! How far a language's translation is, and whether the app offers it.
 
 use crate::catalog::{Packed, packed};
-use crate::languages::{Language, english, negotiate};
+use crate::languages::{LANGUAGES, Language, english, negotiate};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tier {
@@ -46,6 +46,13 @@ const fn rate(percent: u32, machine: bool, hidden: bool) -> Tier {
     } else {
         Tier::InProgress
     }
+}
+
+/// The languages people can choose, by their own names.
+pub fn offered() -> Vec<&'static Language> {
+    let mut list: Vec<&Language> = LANGUAGES.iter().filter(|l| tier(l) != Tier::Hidden).collect();
+    list.sort_by_key(|l| l.native.to_lowercase());
+    list
 }
 
 /// The language for the tags the system prefers.

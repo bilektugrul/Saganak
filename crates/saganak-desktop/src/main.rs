@@ -54,15 +54,17 @@ mod ui {
 
 use ui::*;
 
-/// The interface language as a primary tag ("tr", "en"): the saved choice, else the system's.
+/// The interface language's tag: the saved choice, else the best of the system's languages.
 pub fn language(settings: &saganak_domain::settings::Settings) -> String {
-    let tag = settings
+    settings
         .language
         .clone()
         .filter(|l| !l.is_empty())
-        .or_else(sys_locale::get_locale)
-        .unwrap_or_else(|| "en".to_owned());
-    tag.split(['-', '_']).next().unwrap_or_default().to_ascii_lowercase()
+        .unwrap_or_else(|| system_language().code.to_owned())
+}
+
+pub fn system_language() -> &'static saganak_i18n::Language {
+    saganak_i18n::tiers::for_system(sys_locale::get_locales())
 }
 
 /// The installer runs this before it removes the app, so Windows doesn't keep pointing to it.

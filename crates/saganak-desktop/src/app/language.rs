@@ -1,10 +1,80 @@
-//! Changing the app's language while it runs.
+//! Choosing the app's language and changing it while the app runs.
 
-use saganak_i18n::{Texts, texts};
+use saganak_i18n::tiers::{self, Tier};
+use saganak_i18n::{Language, Texts, texts};
+use slint::{ComponentHandle, ModelRc, VecModel};
 
 use super::Presenter;
+use super::settings_search::fold;
+use crate::{LanguageRow, LanguageState};
+
+const GUIDE: &str = "https://github.com/bilektugrul/Saganak/blob/master/TRANSLATING.md";
+
+fn row(language: &Language, selected: bool) -> LanguageRow {
+    LanguageRow {
+        code: language.code.into(),
+        name: language.native.into(),
+        english: language.english.into(),
+        share: i32::try_from(tiers::percent(language)).unwrap_or(0),
+        complete: tiers::tier(language) == Tier::Complete,
+        machine: tiers::by_machine(language),
+        selected,
+    }
+}
+
+/// The languages whose name has the typed words, after the system's own when nothing is typed.
+fn rows(typed: &str, chosen: Option<&str>, system: &Language) -> Vec<LanguageRow> {
+    let typed = fold(typed.trim());
+    let matching = tiers::offered()
+        .into_iter()
+        .filter(|l| [l.native, l.english, l.code].iter().any(|n| fold(n).contains(&typed)))
+        .map(|l| row(l, chosen == Some(l.code)));
+    let first = typed.is_empty().then(|| LanguageRow {
+        code: "".into(),
+        ..row(system, chosen.is_none())
+    });
+    first.into_iter().chain(matching).collect()
+}
 
 impl Presenter {
+    /// The saved language, unless the app doesn't offer it any more.
+    fn chosen_language(&self) -> Option<&'static str> {
+        let tag = self.settings.borrow().language.clone()?;
+        Some(Texts::new(&tag).language())
+    }
+
+    pub(super) fn show_language(&self) {
+        let Some(w) = self.window() else { return };
+        let st = w.global::<LanguageState>();
+        st.set_automatic(self.chosen_language().is_none());
+        st.set_name(texts().name().into());
+    }
+
+    pub(super) fn open_languages(&self) {
+        self.search_languages("");
+        if let Some(w) = self.window() {
+            w.global::<LanguageState>().set_open(true);
+        }
+    }
+
+    pub(super) fn search_languages(&self, typed: &str) {
+        let Some(w) = self.window() else { return };
+        let list = rows(typed, self.chosen_language(), crate::system_language());
+        w.global::<LanguageState>().set_rows(ModelRc::new(VecModel::from(list)));
+    }
+
+    pub(super) fn pick_language(&self, code: &str) {
+        self.service
+            .update_settings(|s| s.language = Some(code.to_owned()).filter(|c| !c.is_empty()));
+        if let Some(w) = self.window() {
+            w.global::<LanguageState>().set_open(false);
+        }
+    }
+
+    pub(super) fn open_translation_guide() {
+        crate::platform::open_url(GUIDE);
+    }
+
     /// Switches to the language in the settings. The interface's own texts follow by themselves; what is written here
     /// is what new settings don't paint again anyway.
     pub(super) fn follow_language(&self) {
@@ -17,5 +87,30 @@ impl Presenter {
         self.devices_changed();
         self.refresh_extension_rows();
         self.refresh_torrent_status();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use saganak_i18n::languages::find;
+
+    use super::*;
+
+    #[test]
+    fn the_list_starts_with_the_system_and_can_be_searched() {
+        let tr = find("tr").unwrap();
+        let codes = |typed: &str, chosen| {
+            rows(typed, chosen, tr)
+                .iter()
+                .map(|r| (r.code.to_string(), r.selected))
+                .collect::<Vec<_>>()
+        };
+        let all = codes("", None);
+        assert_eq!(all[0], (String::new(), true));
+        assert!(all.contains(&("en".into(), false)) && all.contains(&("tr".into(), false)));
+        assert_eq!(codes("TURKC", Some("tr")), [("tr".to_owned(), true)]);
+        assert_eq!(codes("turkish", None), [("tr".to_owned(), false)]);
+        assert_eq!(codes("no such language", None), []);
+        assert_eq!(rows("", Some("tr"), tr)[0].name, "Türkçe");
     }
 }

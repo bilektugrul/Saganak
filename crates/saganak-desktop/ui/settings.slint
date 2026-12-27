@@ -4,6 +4,7 @@ import { Icon, IconButton, KeyFocus, Button, ButtonKind, Slider, TextField, Sear
 import { ListView, ScrollView } from "std-widgets.slint";
 import { DevicesState, DeviceItem } from "devices.slint";
 import { BrowserRows, ExtensionState } from "extension_offer.slint";
+import { LanguageState } from "language_picker.slint";
 
 export struct LibraryItem {
     name: string,
@@ -105,8 +106,6 @@ export global SettingsState {
     /// The open category's name, for the reset question.
     in-out property <string> category-title;
     in property <int> theme-mode;
-    // 0 system, 1 Türkçe, 2 English.
-    in property <int> language;
     in property <int> density;
     in property <int> ui-scale;
     in property <bool> col-size;
@@ -819,14 +818,13 @@ component SectionHeader inherits Text {
 
 component General inherits VerticalLayout {
     spacing: 14px;
-    Group {
+    LinkRow {
         anchor: "general-language";
+        icon: Icons.translate-o;
         title: @tr("Language");
-        Segmented {
-            options: [@tr("System"), "Türkçe", "English"];
-            selected: SettingsState.language;
-            picked(i) => { SettingsState.set-int("language", i); }
-        }
+        description: LanguageState.summary;
+        outward: false;
+        clicked => { LanguageState.show(); }
     }
     ToggleRow {
         anchor: "general-start-windows";

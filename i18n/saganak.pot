@@ -3288,6 +3288,51 @@ msgctxt "desktop:ExtensionOffer"
 msgid "Done"
 msgstr ""
 
+#: crates/saganak-desktop/ui/language_picker.slint
+msgctxt "desktop:LanguageDialog"
+msgid "System ({})"
+msgstr ""
+
+#: crates/saganak-desktop/ui/language_picker.slint
+msgctxt "desktop:LanguageDialog"
+msgid "Choose a language"
+msgstr ""
+
+#: crates/saganak-desktop/ui/language_picker.slint
+msgctxt "desktop:LanguageDialog"
+msgid "Search languages"
+msgstr ""
+
+#: crates/saganak-desktop/ui/language_picker.slint
+msgctxt "desktop:LanguageDialog"
+msgid "No language matches"
+msgstr ""
+
+#: crates/saganak-desktop/ui/language_picker.slint
+msgctxt "desktop:LanguageDialog"
+msgid "machine translation, {}% done"
+msgstr ""
+
+#: crates/saganak-desktop/ui/language_picker.slint
+msgctxt "desktop:LanguageDialog"
+msgid "{}% done"
+msgstr ""
+
+#: crates/saganak-desktop/ui/language_picker.slint
+msgctxt "desktop:LanguageDialog"
+msgid "Missing texts show in English. Corrections to any translation are welcome."
+msgstr ""
+
+#: crates/saganak-desktop/ui/language_picker.slint
+msgctxt "desktop:LanguageDialog"
+msgid "Help translate"
+msgstr ""
+
+#: crates/saganak-desktop/ui/language_picker.slint
+msgctxt "desktop:LanguageDialog"
+msgid "Close"
+msgstr ""
+
 #: crates/saganak-desktop/ui/logs.slint
 msgctxt "desktop:LogEntryItem"
 msgid "Queue"
@@ -4617,11 +4662,6 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:About"
 msgid "Open-source libraries"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:General"
-msgid "System"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint

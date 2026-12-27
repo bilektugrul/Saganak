@@ -54,6 +54,11 @@ impl Texts {
         self.language.code
     }
 
+    /// The language's own name for itself.
+    pub const fn name(&self) -> &'static str {
+        self.language.native
+    }
+
     pub const fn decimal(&self) -> char {
         self.language.decimal
     }

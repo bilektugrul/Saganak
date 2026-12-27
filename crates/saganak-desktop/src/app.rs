@@ -1350,6 +1350,7 @@ impl Presenter {
         });
         bind!(ext, on, on_open_folder, |_p| Presenter::extension_open_folder());
         Self::connect_detail(w, &w.global::<DetailState>(), on);
+        Self::connect_languages(&w.global::<crate::LanguageState>(), on);
         Self::connect_settings_tools(&w.global::<crate::SettingsState>(), on);
     }
 
@@ -1476,6 +1477,13 @@ impl Presenter {
             p.decimal()
         ));
         bind!(a, on, on_zip_all, |p, v: bool| p.adding.zip_all(v, p.decimal()));
+    }
+
+    fn connect_languages(la: &crate::LanguageState<'_>, on: &On) {
+        bind!(la, on, on_show, |p| p.open_languages());
+        bind!(la, on, on_search, |p, t: SharedString| p.search_languages(&t));
+        bind!(la, on, on_pick, |p, c: SharedString| p.pick_language(&c));
+        bind!(la, on, on_help, |_p| Presenter::open_translation_guide());
     }
 
     fn connect_settings_tools(se: &crate::SettingsState<'_>, on: &On) {

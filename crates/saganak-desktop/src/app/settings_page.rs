@@ -18,7 +18,6 @@ use crate::{AgentItem, LibraryItem, SearchEntry, SettingsState};
 
 const THEMES: [ThemeMode; 4] = [ThemeMode::System, ThemeMode::Light, ThemeMode::Dark, ThemeMode::Amoled];
 const DELETE_MODES: [DeleteMode; 3] = [DeleteMode::Record, DeleteMode::RecordAndFiles, DeleteMode::Files];
-const LANGUAGES: [Option<&str>; 3] = [None, Some("tr"), Some("en")];
 const PROXY_MODES: [ProxyMode; 4] = [ProxyMode::System, ProxyMode::Direct, ProxyMode::Manual, ProxyMode::Pac];
 use super::shortcuts::SCALES;
 const DELETED_DAYS: [u16; 4] = [0, 7, 30, 90];
@@ -263,7 +262,6 @@ fn set_int(s: &mut Settings, key: &str, v: i32) {
     match key {
         "default-queue" => super::queues_page::set_default(s, v),
         "theme" => s.theme_mode = pick(&THEMES, v).unwrap_or(ThemeMode::System),
-        "language" => s.language = pick(&LANGUAGES, v).flatten().map(str::to_owned),
         "density" => {
             s.density = if v == 1 {
                 ListDensity::Compact
@@ -357,7 +355,6 @@ fn fill_deleting(st: &SettingsState<'_>, s: &Settings) {
 
 pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location: &str) {
     st.set_theme_mode(index_of(&THEMES, &s.theme_mode));
-    st.set_language(index_of(&LANGUAGES, &s.language.as_deref()));
     st.set_density(i32::from(s.density == ListDensity::Compact));
     st.set_ui_scale(
         SCALES
@@ -502,6 +499,7 @@ impl Presenter {
         let agent = saganak_domain::agents::for_platform(crate::platform::DesktopPlatform::NAME);
         let st = w.global::<SettingsState>();
         fill(&st, &s, agent, &location);
+        self.show_language();
         super::site_rules_page::fill(&st, &s, self.decimal());
         super::queues_page::fill(
             &st,
@@ -858,7 +856,7 @@ mod tests {
         let mut s = Settings::default();
         set_bool(&mut s, "wifi", false);
         set_int(&mut s, "theme", 2);
-        set_int(&mut s, "language", 1);
+        s.language = Some("tr".into());
         set_int(&mut s, "delete-mode", 2);
         set_bool(&mut s, "keep-deleted", true);
         set_int(&mut s, "deleted-days", 3);
