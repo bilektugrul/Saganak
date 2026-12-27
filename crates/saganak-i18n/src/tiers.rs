@@ -25,8 +25,8 @@ pub fn percent(language: &Language) -> u32 {
     packed(language.code).map_or(0, share)
 }
 
-const fn share(p: &Packed) -> u32 {
-    if p.total == 0 { 0 } else { p.done * 100 / p.total }
+fn share(p: &Packed) -> u32 {
+    (p.done * 100).checked_div(p.total).unwrap_or(0)
 }
 
 /// Whether part of the translation was written by a machine and not yet read by a person.

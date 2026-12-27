@@ -3,7 +3,7 @@ use std::fmt::Display;
 use std::sync::{Arc, LazyLock, Mutex, PoisonError, RwLock};
 
 use crate::catalog::Catalog;
-use crate::languages::{Language, english, find, negotiate};
+use crate::languages::{Language, find, negotiate};
 use crate::source::{self, Text};
 use crate::tiers::{Tier, tier};
 
