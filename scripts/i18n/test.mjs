@@ -124,6 +124,7 @@ assert.deepEqual(wrong(de, "Pause {0}", undefined, "Anhalten"), ["{0} missing"])
 assert.deepEqual(wrong(de, "Pause", undefined, "{0} anhalten"), ["{0} isn't in the English text"]);
 assert.deepEqual(wrong(de, "Pause ", undefined, "Anhalten"), ["spaces or line breaks at the start or end differ"]);
 assert.deepEqual(wrong(de, "One file", "{n} files", "Eine Datei", "{n} Dateien"), []);
+assert.deepEqual(wrong(de, "Accepted", "{ $a1 } accepted", "Angenommen", "{ $a1 } angenommen"), []);
 assert.deepEqual(wrong(fr, "One file", "{n} files", "Un fichier", "{n} fichiers"), ["{n} missing in form 0"]);
 assert.deepEqual(wrong(ru, "{n} file", "{n} files", "{n} файл", "{n} файла"), ["2 plural forms instead of 3"]);
 assert.deepEqual(wrong(ru, "{n} file", "{n} files", "{n} файл", "", ""), ["some plural forms are empty"]);

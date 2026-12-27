@@ -3,8 +3,10 @@ import { isMachine, isTranslated } from "./po.mjs";
 
 const PLACEHOLDER = /\{ \$a\d+ \}|\{\w*\}|%\d+\$[sd]|\$\d/g;
 
+const placeholders = (s) => (s.match(PLACEHOLDER) ?? []).sort();
+
 /** The placeholders of a text, sorted. */
-export const signature = (s) => (s.match(PLACEHOLDER) ?? []).sort().join(" ");
+export const signature = (s) => placeholders(s).join(" ");
 
 const edges = (s) => `${/^\s*/.exec(s)[0]}|${/\s*$/.exec(s)[0]}`;
 
@@ -17,20 +19,20 @@ export function problemsOf(e, language) {
   }
   const forms = e.plural === undefined ? 1 : language.plural.forms;
   if (e.str.length !== forms) problems.push(`${e.str.length} plural forms instead of ${forms}`);
-  const wanted = signature(e.plural ?? e.id);
+  const wanted = placeholders(e.plural ?? e.id);
   const numbersOf = (i) => Array.from({ length: 1001 }, (_, n) => n).filter((n) => language.plural.form(n) === i);
   e.str.forEach((s, i) => {
-    const has = signature(s);
-    if (has === wanted) return;
+    const has = placeholders(s);
+    if (has.join() === wanted.join()) return;
     // A form that is only for one number may leave the number out.
-    const missing = wanted.split(" ").filter((p) => !has.split(" ").includes(p));
-    const extra = has.split(" ").filter((p) => p && !wanted.split(" ").includes(p));
+    const missing = wanted.filter((p) => !has.includes(p));
+    const extra = has.filter((p) => !wanted.includes(p));
     const single = e.plural !== undefined && numbersOf(i).length === 1 && missing.length === 1 && !extra.length;
     if (single) return;
     const name = e.plural === undefined ? "" : ` in form ${i}`;
-    if (missing[0]) problems.push(`${missing.join(", ")} missing${name}`);
+    if (missing.length) problems.push(`${missing.join(", ")} missing${name}`);
     if (extra.length) problems.push(`${extra.join(", ")} isn't in the English text${name}`);
-    if (!missing[0] && !extra.length) problems.push(`placeholders repeated differently${name}`);
+    if (!missing.length && !extra.length) problems.push(`placeholders repeated differently${name}`);
   });
   if (e.str.some((s) => edges(s) !== edges(e.id))) problems.push("spaces or line breaks at the start or end differ");
   return problems;
