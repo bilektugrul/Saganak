@@ -16,6 +16,18 @@ A text marked `#, fuzzy` had its English changed since it was translated. Correc
 
 If you want to be named in the app, add a line at the top of the file: `# Your Name, 2027.`
 
+## Seeing your texts in the app
+
+The desktop app reads translations from its data folder too, over the ones it comes with:
+
+1. Put your file into a folder `translations` in the data folder: `%APPDATA%\Saganak\translations` on Windows,
+   `~/.local/share/saganak/translations` on Linux, `~/Library/Application Support/Saganak/translations` on macOS.
+2. Restart Sağanak and choose the language in the settings under General. A language of your own shows however little of
+   it is done.
+3. After a change, press "Reload translations" in that list. "Mark untranslated texts" puts what is missing in ⟦brackets⟧.
+
+A line the app can't read is named in the log.
+
 ## Starting a language
 
 The languages the app knows are in `i18n/languages.tsv`. With [Node](https://nodejs.org) 22 or newer:

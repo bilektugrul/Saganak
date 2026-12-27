@@ -367,7 +367,8 @@ English is the default; Turkish follows the system language and can be picked in
 
 Every language has one file, `i18n/<language>.po`, with the texts of the desktop app, the Android app and the extension.
 After changing it, or an English text, run `node scripts/i18n.mjs update`; `node scripts/i18n.mjs check` says what is
-missing. Both need only Node.
+missing. Both need only Node. [TRANSLATING.md](TRANSLATING.md) tells translators how to correct a language, start one
+and try it in the app.
 
 ## Contributing
 
