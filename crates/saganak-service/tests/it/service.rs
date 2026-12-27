@@ -344,15 +344,18 @@ async fn a_merge_ordered_as_review_starts_is_not_lost() {
         &dir.path().join("out"),
     )])[0]
         .id;
-    loop {
-        if let Ok(ServiceEvent::Changed(d)) = events.recv().await
-            && d.id == id
-            && d.status == Status::Review
-        {
-            app.service.merge_stream(id);
-            break;
+    let review = async {
+        loop {
+            if let Ok(ServiceEvent::Changed(d)) = events.recv().await
+                && d.id == id
+                && d.status == Status::Review
+            {
+                app.service.merge_stream(id);
+                break;
+            }
         }
-    }
+    };
+    tokio::time::timeout(Duration::from_secs(30), review).await.unwrap();
     let done = wait_status(&app, id, Status::Completed).await;
     let expected: Vec<u8> = segments
         .iter()

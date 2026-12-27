@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use saganak_domain::request::RequestOptions;
 use saganak_engine::MemorySink;
@@ -102,7 +102,9 @@ async fn stops_when_told_and_at_the_time_limit() {
     let (recorder, progress) = make(&server, &sink, None);
     let (stop, rx) = watch::channel(false);
     let task = tokio::spawn(async move { recorder.record(rx).await });
+    let started = Instant::now();
     while progress.segments.load(Ordering::Relaxed) < 4 {
+        assert!(!task.is_finished() && started.elapsed() < Duration::from_secs(30));
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     stop.send(true).unwrap();
