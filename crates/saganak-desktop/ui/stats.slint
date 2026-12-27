@@ -439,7 +439,7 @@ export component StatsPane inherits Rectangle {
                     FilterChip { text: @tr("All"); selected: StatsState.period == 5; clicked => { StatsState.period-picked(5); } }
                     FilterChip {
                         // A long range would run out of a narrow row; it is under the total as well.
-                        text: StatsState.period == 6 && root.width >= 720px ? StatsState.day-label : @tr("Pick dates");
+                        text: StatsState.period == 6 && root.width >= 760px ? StatsState.day-label : @tr("Pick dates");
                         selected: StatsState.period == 6;
                         has-icon: true;
                         icon: Icons.calendar-month-o;
