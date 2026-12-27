@@ -269,10 +269,10 @@ impl AddView {
         a.set_wifi(form.networks.contains(&NetType::Wifi));
         a.set_speed_limit(SharedString::new());
         let mut names: Vec<SharedString> = settings.user_agents.iter().map(|u| u.name.as_str().into()).collect();
-        names.push(self.custom_label());
+        names.push(Self::custom_label());
         a.set_agents(ModelRc::new(VecModel::from(names)));
         a.set_agent(i32::try_from(form.agent).unwrap_or(0));
-        let mut queues: Vec<SharedString> = vec![self.main_queue_label()];
+        let mut queues: Vec<SharedString> = vec![Self::main_queue_label()];
         queues.extend(settings.queues.iter().map(|q| SharedString::from(q.name.as_str())));
         a.set_queues(ModelRc::new(VecModel::from(queues)));
         a.set_queue(i32::try_from(form.queue).unwrap_or(0));
@@ -320,11 +320,11 @@ impl AddView {
         }
     }
 
-    pub fn main_queue_label(&self) -> SharedString {
+    pub fn main_queue_label() -> SharedString {
         saganak_i18n::texts().get("queue_main", &[]).into()
     }
 
-    fn custom_label(&self) -> SharedString {
+    fn custom_label() -> SharedString {
         saganak_i18n::texts().get("add_queue_custom", &[]).into()
     }
 
@@ -571,7 +571,7 @@ impl AddView {
                 a.set_probe_state(3);
             }
             Found::Video(info) => {
-                self.show_video(&a, *info, decimal);
+                self.show_video(&a, *info);
                 a.set_single_reason(0);
                 a.set_probe_state(5);
             }

@@ -137,10 +137,6 @@ fn hint_text(t: &saganak_i18n::Texts, hint: &LookupHint) -> String {
 }
 
 impl AddView {
-    fn texts(&self) -> std::sync::Arc<saganak_i18n::Texts> {
-        saganak_i18n::texts()
-    }
-
     fn base_dir(&self) -> String {
         let s = self.state.borrow();
         match (s.kind, &s.dir_ref) {
@@ -292,7 +288,7 @@ impl AddView {
         else {
             return;
         };
-        let texts = self.texts();
+        let texts = saganak_i18n::texts();
         let settings = self.settings();
         let st = w.global::<TorrentAddState>();
         st.set_lookup_line(
@@ -329,7 +325,7 @@ impl AddView {
             }
         };
         let Some(w) = self.window.upgrade() else { return };
-        let texts = self.texts();
+        let texts = saganak_i18n::texts();
         let meta = Arc::clone(&preview.meta);
         let files = Rc::new(Files::new(
             &meta.files,
@@ -384,7 +380,7 @@ impl AddView {
     fn torrent_failed(&self, e: &TorrentAddError, decimal: char) {
         self.torrent_timer.stop();
         let Some(w) = self.window.upgrade() else { return };
-        let (text, duplicate, existing, missing) = error_text(&self.texts(), e, decimal);
+        let (text, duplicate, existing, missing) = error_text(&saganak_i18n::texts(), e, decimal);
         let st = w.global::<TorrentAddState>();
         st.set_error(text.into());
         st.set_duplicate(duplicate);
@@ -419,7 +415,7 @@ impl AddView {
     fn torrent_refresh(&self) {
         let Some(w) = self.window.upgrade() else { return };
         let st = w.global::<TorrentAddState>();
-        let texts = self.texts();
+        let texts = saganak_i18n::texts();
         let tor = self.torrent.borrow();
         let Some(t) = tor.as_ref() else { return };
         let (Some(files), Some(preview)) = (&t.files, &t.preview) else {
@@ -541,7 +537,7 @@ impl AddView {
                 }
                 st.set_warning(SharedString::new());
             }
-            Err(_) => st.set_warning(self.texts().get("torrent_bad_name", &[]).into()),
+            Err(_) => st.set_warning(saganak_i18n::texts().get("torrent_bad_name", &[]).into()),
         }
         self.torrent_refresh();
     }
@@ -572,7 +568,7 @@ impl AddView {
             self.rt
                 .spawn(async move { service.cancel_torrent_lookup(request).await });
         }
-        let texts = self.texts();
+        let texts = saganak_i18n::texts();
         if let Some(w) = self.window.upgrade() {
             let st = w.global::<TorrentAddState>();
             st.set_error(texts.get("torrent_lookup_stopped", &[]).into());

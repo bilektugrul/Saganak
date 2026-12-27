@@ -66,7 +66,7 @@ fn count_text(n: usize, more: bool) -> String {
 impl AddView {
     /// Starts reading the list at `url` into the window.
     pub(super) fn start_list(&self, a: &AddState<'_>, url: &str, cookies: Option<String>) {
-        self.prepare_list_form(a);
+        Self::prepare_list_form(a);
         self.state.borrow_mut().list = Some(ListMode {
             picker: ListPicker::default(),
             url: url.to_owned(),
@@ -87,7 +87,7 @@ impl AddView {
 
     /// A list read some other way (a whole `Playlist` answer), shown without a read behind it.
     pub(super) fn show_playlist(&self, a: &AddState<'_>, list: Playlist) {
-        self.prepare_list_form(a);
+        Self::prepare_list_form(a);
         let mut picker = ListPicker::new(list.title.clone(), list.channel.clone(), list.count);
         picker.append(list.entries);
         self.state.borrow_mut().list = Some(ListMode {
@@ -103,7 +103,7 @@ impl AddView {
         self.refresh_list(a);
     }
 
-    fn prepare_list_form(&self, a: &AddState<'_>) {
+    fn prepare_list_form(a: &AddState<'_>) {
         let t = texts();
         let mut qualities = vec![t.get("list_best", &[])];
         qualities.extend(HEIGHTS.iter().map(|h| format!("{h}p")));
@@ -169,7 +169,7 @@ impl AddView {
                 ListUpdate::Video(info) => {
                     s.list = None;
                     drop(s);
-                    self.show_video(&a, *info, '.');
+                    self.show_video(&a, *info);
                     a.set_single_reason(0);
                     a.set_probe_state(5);
                     return;
@@ -262,10 +262,10 @@ impl AddView {
             PageCheck::Some => 1,
             PageCheck::All => 2,
         });
-        self.set_list_texts(a, list, shown);
+        Self::set_list_texts(a, list, shown);
     }
 
-    fn set_list_texts(&self, a: &AddState<'_>, list: &ListMode, shown: usize) {
+    fn set_list_texts(a: &AddState<'_>, list: &ListMode, shown: usize) {
         let p = &list.picker;
         let t = texts();
         let reading = list.reading.is_some();

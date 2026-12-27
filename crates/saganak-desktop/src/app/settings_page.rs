@@ -509,7 +509,12 @@ impl Presenter {
         let st = w.global::<SettingsState>();
         fill(&st, &s, agent, &location);
         super::site_rules_page::fill(&st, &s, self.decimal());
-        super::queues_page::fill(&st, &s, &self.service.downloads(), self.adding.main_queue_label());
+        super::queues_page::fill(
+            &st,
+            &s,
+            &self.service.downloads(),
+            crate::adding::AddView::main_queue_label(),
+        );
         super::ytdlp_page::fill(&st, &s);
         super::torrent_settings::fill(&st, &s, self.decimal());
         st.set_autostart(crate::os::autostart::enabled());

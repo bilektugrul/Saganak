@@ -71,7 +71,7 @@ pub(super) fn video_error(e: &ExtractError) -> String {
 }
 
 impl AddView {
-    pub(super) fn show_video(&self, a: &AddState<'_>, info: VideoInfo, decimal: char) {
+    pub(super) fn show_video(&self, a: &AddState<'_>, info: VideoInfo) {
         let pref = self.service.video_preference(false);
         let list = choices(&info, &pref, &texts());
         a.set_video_title(info.title.as_str().into());
