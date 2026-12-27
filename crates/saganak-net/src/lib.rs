@@ -12,6 +12,7 @@ pub mod headers;
 pub mod iface;
 mod probe;
 pub mod sites;
+mod slice;
 pub mod tunnel;
 pub mod zip;
 
@@ -20,3 +21,4 @@ pub use decode::{Decoder, Encoding};
 pub use dns::{DnsConfig, FallbackResolver, FilteredResolver};
 pub use error::{DownloadError, NetCause};
 pub use probe::{ProbeResult, Prober};
+pub use slice::Slice;

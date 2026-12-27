@@ -20,6 +20,8 @@ pub struct Reply {
     pub delay: Duration,
     /// Sent as `Content-Encoding`; the body is served as given.
     pub encoding: Option<&'static str>,
+    /// Sent whole even when a range is asked for.
+    pub whole: bool,
 }
 
 impl Reply {
@@ -30,6 +32,7 @@ impl Reply {
             content_type: "text/plain",
             delay: Duration::ZERO,
             encoding: None,
+            whole: false,
         }
     }
 
@@ -40,6 +43,7 @@ impl Reply {
             content_type: "application/octet-stream",
             delay: Duration::ZERO,
             encoding: None,
+            whole: false,
         }
     }
 }
@@ -195,6 +199,7 @@ async fn serve(inner: &Inner, socket: TcpStream) -> std::io::Result<()> {
     let mut body: &[u8] = &reply.body;
     let mut head = String::new();
     if status == 200
+        && !reply.whole
         && let Some((from, to)) = range
     {
         let size = body.len() as u64;

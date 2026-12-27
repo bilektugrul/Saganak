@@ -637,6 +637,39 @@ async fn a_known_limited_server_gets_one_connection_from_the_start() {
     assert_eq!(f.server.peak_concurrent(), 1);
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn ranges_are_cut_out_when_the_server_sends_the_whole_file() {
+    let f = Fixture::new().await;
+    let mut list = String::from("#EXTM3U\n#EXT-X-TARGETDURATION:4\n");
+    let mut at = 0;
+    for seg in &f.plain {
+        list.push_str(&format!("#EXTINF:4.0,\n#EXT-X-BYTERANGE:{}@{at}\nall.ts\n", seg.len()));
+        at += seg.len();
+    }
+    list.push_str("#EXT-X-ENDLIST\n");
+    f.server.route("/whole/all.ts", |_, file| Reply {
+        whole: true,
+        ..Reply::ok(file.unwrap())
+    });
+    for from in ["cut", "whole"] {
+        f.server.put(&format!("/{from}/list.txt"), list.clone());
+        f.server.put(&format!("/{from}/all.ts"), f.joined(|_| true));
+        let media = f.media(&format!("/{from}/list.txt")).await;
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let sink = Arc::new(MemorySink::default());
+        downloader(
+            media,
+            &sink,
+            StreamOptions::new(3, dir.path().join("s")),
+            StreamHooks::default(),
+        )
+        .run()
+        .await
+        .unwrap();
+        assert!(sink.bytes() == f.joined(|_| true), "{from}");
+    }
+}
+
 /// Some sites write "mp4a" for silent video too; separate audio tracks with their own playlists are used.
 #[tokio::test(flavor = "multi_thread")]
 async fn separate_audio_is_used_even_when_the_quality_claims_audio_and_the_choice_is_honoured() {

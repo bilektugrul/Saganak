@@ -10,7 +10,7 @@ use saganak_domain::request::RequestOptions;
 use saganak_domain::segments::SegmentState;
 use saganak_engine::{EngineEvent, GatePermit, RateGate, SegmentInfo, Sink, Throttle};
 use saganak_net::headers;
-use saganak_net::{DownloadError, HttpClient, RangeRequest};
+use saganak_net::{DownloadError, HttpClient, RangeRequest, Slice};
 use tokio::sync::watch;
 use tokio::task::JoinSet;
 
@@ -1044,27 +1044,32 @@ impl Inner {
         if !response.status().is_success() {
             return Err(headers::error_from_response(response).await);
         }
-        let length = response.content_length();
+        let mut slice = Slice::of(&response, range.as_ref())?;
+        let length = slice.left().or_else(|| response.content_length());
         if let Some(slot) = slot {
             slot.update(|s| s.expected = length);
         }
         let capacity = length.filter(|l| *l <= 64 << 20).unwrap_or(256 * 1024);
         let mut body = Vec::with_capacity(usize::try_from(capacity).unwrap_or(0));
-        while let Some(chunk) = response.chunk().await? {
+        while !slice.is_full()
+            && let Some(chunk) = response.chunk().await?
+        {
             for throttle in &self.options.throttles {
                 throttle.acquire(chunk.len()).await;
             }
-            body.extend_from_slice(&chunk);
-            *received += chunk.len() as u64;
-            self.pending.fetch_add(signed(chunk.len() as u64), Ordering::SeqCst);
+            let wanted = slice.take(&chunk);
+            body.extend_from_slice(wanted);
+            *received += wanted.len() as u64;
+            self.pending.fetch_add(signed(wanted.len() as u64), Ordering::SeqCst);
             if let Some(slot) = slot {
                 slot.update(|s| {
-                    s.received += chunk.len() as u64;
+                    s.received += wanted.len() as u64;
                     s.bytes += chunk.len() as u64;
                     s.last_data = Some(Instant::now());
                 });
             }
         }
+        slice.end()?;
         Ok(body)
     }
 

@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use saganak_domain::request::RequestOptions;
 use saganak_engine::{Sink, Throttle};
-use saganak_net::{DownloadError, HttpClient, RangeRequest, headers};
+use saganak_net::{DownloadError, HttpClient, RangeRequest, Slice, headers};
 use tokio::sync::watch;
 
 use crate::hls::{self, Playlist};
@@ -206,16 +206,20 @@ impl LiveRecorder {
         if !response.status().is_success() {
             return Err(headers::error_from_response(response).await);
         }
+        let mut slice = Slice::of(&response, range)?;
         let mut body = Vec::new();
-        while let Some(chunk) = response.chunk().await? {
+        while !slice.is_full()
+            && let Some(chunk) = response.chunk().await?
+        {
             for throttle in &self.throttles {
                 throttle.acquire(chunk.len()).await;
             }
-            body.extend_from_slice(&chunk);
+            body.extend_from_slice(slice.take(&chunk));
             if started.elapsed() > Duration::from_mins(5) {
                 return Err(DownloadError::Unknown("A live segment took too long".into()));
             }
         }
+        slice.end()?;
         Ok(body)
     }
 
