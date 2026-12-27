@@ -190,6 +190,7 @@ pub fn reset(category: i32, mut s: Settings) -> Settings {
         cat::YTDLP => super::ytdlp_page::reset_ytdlp(&mut s, &d),
         cat::BROWSER => s.extension_offer_at_start = d.extension_offer_at_start,
         cat::REMOTE => {
+            s.receive_links = d.receive_links;
             s.remote_control = d.remote_control;
             s.accept_requests = d.accept_requests;
         }
@@ -225,6 +226,7 @@ fn set_bool(s: &mut Settings, key: &str, v: bool) {
         "clipboard" => s.clipboard_detection = v,
         "close-to-tray" => s.close_to_tray = v,
         "prevent-sleep" => s.prevent_sleep = v,
+        "receive-links" => s.receive_links = v,
         "remote-control" => s.remote_control = v,
         "accept-requests" => s.accept_requests = v,
         "avoid-metered" => s.network.avoid_metered = v,
@@ -382,6 +384,7 @@ pub fn fill(st: &SettingsState<'_>, s: &Settings, platform_agent: &str, location
     st.set_web_ready(s.web_ready_video);
     st.set_join_early(s.join_while_downloading);
     st.set_clipboard(s.clipboard_detection);
+    st.set_receive_links(s.receive_links);
     st.set_remote_control(s.remote_control);
     st.set_accept_requests(s.accept_requests);
     st.set_remote_code(s.remote_code.clone().into());
@@ -516,6 +519,10 @@ impl Presenter {
             return;
         }
         self.service.update_settings(|s| set_bool(s, key, v));
+        #[cfg(windows)]
+        if v && matches!(key, "receive-links" | "remote-control") {
+            self.maybe_ask_device_firewall();
+        }
     }
 
     pub(super) fn setting_int(self: &Rc<Self>, key: &str, v: i32) {

@@ -1,4 +1,4 @@
-//! The question whether Windows may let torrent peers in, and the rule's row in the settings.
+//! The questions whether Windows may let torrent peers and other devices in, and the rule's row in the settings.
 
 use slint::ComponentHandle;
 
@@ -11,20 +11,38 @@ const RULE: i32 = 2;
 
 impl Presenter {
     /// Asks once, when torrents first run; until then nobody can connect to them.
+    #[cfg(feature = "torrent")]
     pub(super) fn maybe_ask_firewall(&self) {
         let Some(w) = self.window().filter(|w| !w.get_firewall_ask()) else {
             return;
         };
         if super::desktop::visible() && self.service.firewall_question() {
+            w.set_firewall_devices(false);
             w.set_firewall_ask(true);
         }
     }
 
+    /// Asks when other devices should reach this computer and Windows has no rule for it.
+    pub(super) fn maybe_ask_device_firewall(&self) {
+        self.rt.spawn_blocking(|| {
+            if std::env::current_exe().is_ok_and(|exe| !firewall::rule_present(&exe)) {
+                later(|p| {
+                    if let Some(w) = p.window().filter(|w| !w.get_firewall_ask()) {
+                        w.set_firewall_devices(true);
+                        w.set_firewall_ask(true);
+                    }
+                });
+            }
+        });
+    }
+
     pub(super) fn answer_firewall(&self, allow: bool) {
-        if let Some(w) = self.window() {
-            w.set_firewall_ask(false);
+        let Some(w) = self.window() else { return };
+        w.set_firewall_ask(false);
+        #[cfg(feature = "torrent")]
+        if allow || !w.get_firewall_devices() {
+            self.service.answer_firewall();
         }
-        self.service.answer_firewall();
         if allow {
             self.change_firewall_rule(true);
         }

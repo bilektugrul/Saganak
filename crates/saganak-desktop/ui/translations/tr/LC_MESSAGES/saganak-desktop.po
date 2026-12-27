@@ -5710,3 +5710,207 @@ msgstr "Siz kabul etmeden hiçbir şey indirilmez."
 msgctxt "DownloadsPane"
 msgid "Review"
 msgstr "İncele"
+
+msgctxt "Remote"
+msgid "Pair your computers and phones to send downloads from one to another."
+msgstr "Bilgisayarlarınızı ve telefonlarınızı eşleştirip birinden diğerine indirme gönderin."
+
+msgctxt "Remote"
+msgid "This device's name"
+msgstr "Bu cihazın adı"
+
+msgctxt "Remote"
+msgid "Add a device"
+msgstr "Cihaz ekle"
+
+msgctxt "Remote"
+msgid "Let others find this device"
+msgstr "Bu cihazı bulunabilir yap"
+
+msgctxt "Remote"
+msgid "Your other devices can find this one while this page is open, for five minutes."
+msgstr "Bu sayfa açıkken diğer cihazlarınız bu cihazı beş dakika boyunca bulabilir."
+
+msgctxt "Remote"
+msgid "Your other devices can't find this one now."
+msgstr "Diğer cihazlarınız bu cihazı şu anda bulamaz."
+
+msgctxt "Remote"
+msgid "Receive requests"
+msgstr "İstek al"
+
+msgctxt "Remote"
+msgid "Paired devices, and browser extensions that know the pairing code, can send downloads here. They arrive in Requests."
+msgstr "Eşleştirilmiş cihazlar ve eşleştirme kodunu bilen tarayıcı eklentileri buraya indirme gönderebilir. Gönderilenler İstekler'e gelir."
+
+msgctxt "AppWindow"
+msgid "Let your devices reach this computer?"
+msgstr "Cihazlarınız bu bilgisayara ulaşabilsin mi?"
+
+msgctxt "AppWindow"
+msgid "Windows asks for permission once to add a firewall rule for Sağanak."
+msgstr "Windows, Sağanak için bir güvenlik duvarı kuralı eklemek üzere bir kez izin ister."
+
+msgctxt "DeviceItem"
+msgid "Last seen: {}"
+msgstr "Son görülme: {}"
+
+msgctxt "DeviceItem"
+msgid "Rename"
+msgstr "Yeniden adlandır"
+
+msgctxt "DeviceItem"
+msgid "Remove"
+msgstr "Kaldır"
+
+msgctxt "FoundItem"
+msgid "Its Remote Control settings aren't open"
+msgstr "Uzaktan kontrol ayarları açık değil"
+
+msgctxt "DeviceDialog"
+msgid "The other device can't be found now. Open Settings, Remote Control on it and try again."
+msgstr "Diğer cihaz şu anda bulunamıyor. O cihazda Ayarlar, Uzaktan kontrol sayfasını açıp yeniden deneyin."
+
+msgctxt "DeviceDialog"
+msgid "The other device is already being paired. Try again in a moment."
+msgstr "Diğer cihaz şu anda başka bir cihazla eşleştiriliyor. Birazdan yeniden deneyin."
+
+msgctxt "DeviceDialog"
+msgid "Nobody answered in time."
+msgstr "Zamanında yanıt verilmedi."
+
+msgctxt "DeviceDialog"
+msgid "The other device didn't answer. Check that both are on the same network."
+msgstr "Diğer cihaz yanıt vermedi. İkisinin de aynı ağda olduğunu denetleyin."
+
+msgctxt "DeviceDialog"
+msgid "The devices have different versions of Sağanak. Update both and try again."
+msgstr "Cihazlardaki Sağanak sürümleri farklı. İkisini de güncelleyip yeniden deneyin."
+
+msgctxt "DeviceDialog"
+msgid "One of the devices has no room for another device. Remove one first."
+msgstr "Cihazlardan birinde yeni cihaz için yer yok. Önce birini kaldırın."
+
+msgctxt "DeviceDialog"
+msgid "The device couldn't be saved."
+msgstr "Cihaz kaydedilemedi."
+
+msgctxt "DeviceDialog"
+msgid "The pairing was cancelled. Nothing was saved."
+msgstr "Eşleştirme iptal edildi. Hiçbir şey kaydedilmedi."
+
+msgctxt "DeviceDialog"
+msgid "Rename device"
+msgstr "Cihazı yeniden adlandır"
+
+msgctxt "DeviceDialog"
+msgid "Remove {}?"
+msgstr "{} kaldırılsın mı?"
+
+msgctxt "DeviceDialog"
+msgid "Is it the same number?"
+msgstr "Numaralar aynı mı?"
+
+msgctxt "DeviceDialog"
+msgid "Paired with {}"
+msgstr "{} ile eşleştirildi"
+
+msgctxt "DeviceDialog"
+msgid "Not paired"
+msgstr "Eşleştirilmedi"
+
+msgctxt "DeviceDialog"
+msgid "Add a device"
+msgstr "Cihaz ekle"
+
+msgctxt "DeviceDialog"
+msgid "Open Settings, Remote Control in Sağanak on the other device. Both have to be on the same network."
+msgstr "Diğer cihazda Sağanak'ın Ayarlar, Uzaktan kontrol sayfasını açın. İkisi de aynı ağda olmalı."
+
+msgctxt "DeviceDialog"
+msgid "Searching the network…"
+msgstr "Ağ taranıyor…"
+
+msgctxt "DeviceDialog"
+msgid "This computer isn't on a local network."
+msgstr "Bu bilgisayar yerel bir ağda değil."
+
+msgctxt "DeviceDialog"
+msgid "No device found"
+msgstr "Cihaz bulunamadı"
+
+msgctxt "DeviceDialog"
+msgid "Or enter its address"
+msgstr "Ya da adresini girin"
+
+msgctxt "DeviceDialog"
+msgid "Not an address on the local network"
+msgstr "Yerel ağda bir adres değil"
+
+msgctxt "DeviceDialog"
+msgid "Connecting to the other device…"
+msgstr "Diğer cihaza bağlanılıyor…"
+
+msgctxt "DeviceDialog"
+msgid "Compare it with the number on the screen of {}. If they differ, someone else may be in between."
+msgstr "{} cihazının ekranındaki numarayla karşılaştırın. Farklıysa araya başka biri girmiş olabilir."
+
+msgctxt "DeviceDialog"
+msgid "What it sends waits in Requests until you accept it."
+msgstr "Gönderdikleri, siz kabul edene kadar İstekler'de bekler."
+
+msgctxt "DeviceDialog"
+msgid "Pairing turns on \"Receive requests\" and leaves it on. Browser extensions on your network that know the pairing code can then send requests too."
+msgstr "Eşleştirme, \"İstek al\" ayarını açar ve açık bırakır. Böylece ağınızda eşleştirme kodunu bilen tarayıcı eklentileri de istek gönderebilir."
+
+msgctxt "DeviceDialog"
+msgid "You can send downloads to each other now."
+msgstr "Artık birbirlerine indirme gönderebilirler."
+
+msgctxt "DeviceDialog"
+msgid "Name"
+msgstr "Ad"
+
+msgctxt "DeviceDialog"
+msgid "It can no longer send requests here, and what still waits to be sent to it is dropped. To use it again, pair it again."
+msgstr "Artık buraya istek gönderemez; ona gönderilmeyi bekleyenler de silinir. Yeniden kullanmak için yeniden eşleştirmeniz gerekir."
+
+msgctxt "DeviceDialog"
+msgid "Search again"
+msgstr "Yeniden ara"
+
+msgctxt "DeviceDialog"
+msgid "Not the same"
+msgstr "Farklı"
+
+msgctxt "DeviceDialog"
+msgid "Same number"
+msgstr "Aynı"
+
+msgctxt "DeviceDialog"
+msgid "Waiting for the other device…"
+msgstr "Diğer cihaz bekleniyor…"
+
+msgctxt "DeviceDialog"
+msgid "Close"
+msgstr "Kapat"
+
+msgctxt "DeviceDialog"
+msgid "Cancel"
+msgstr "İptal"
+
+msgctxt "DeviceDialog"
+msgid "Connect"
+msgstr "Bağlan"
+
+msgctxt "DeviceDialog"
+msgid "OK"
+msgstr "Tamam"
+
+msgctxt "DeviceDialog"
+msgid "Remove"
+msgstr "Kaldır"
+
+msgctxt "DeviceDialog"
+msgid "What it sends starts right away, as chosen in these settings."
+msgstr "Bu ayarlarda seçildiği gibi, gönderdikleri doğrudan başlar."

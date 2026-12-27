@@ -115,6 +115,7 @@ impl Presenter {
             let _ = w.hide();
         }
         VISIBLE.set(false);
+        self.be_findable(false);
         self.tray_hint_once();
     }
 

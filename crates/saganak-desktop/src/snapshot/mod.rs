@@ -2,6 +2,7 @@
 
 #![allow(clippy::unwrap_used)]
 
+mod devices;
 mod requests;
 mod torrent;
 
@@ -273,6 +274,7 @@ fn renders_the_main_window() {
     render_logs(&app, &window);
     requests::render(&app, &window);
     render_settings(&app, &window);
+    devices::render(&app, &window);
     render_collector(&app, &window);
     render_diagnose(&app, &window);
     render_extension_offer(&app, &window);
@@ -392,7 +394,7 @@ fn check_settings_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
     assert_eq!(
         settings_tab_stops(app, window),
         [
-            13, 30, 3, 3, 6, 10, 6, 8, 8, 4, 25, 10, 22, 36, 22, 8, 8, 8, 1, 10, 4, 5
+            13, 30, 3, 3, 6, 10, 6, 8, 8, 4, 25, 10, 22, 36, 22, 8, 8, 8, 1, 10, 8, 5
         ],
         "Tab stops from the window to the category list: the search and each page's settings"
     );

@@ -1,4 +1,4 @@
-//! The Windows firewall rule that lets torrent peers connect, added once through a UAC question.
+//! The Windows firewall rule that lets torrent peers and paired devices connect, added once through a UAC question.
 
 use std::io;
 use std::os::windows::process::CommandExt;

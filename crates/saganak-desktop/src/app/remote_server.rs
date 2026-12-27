@@ -23,7 +23,7 @@ impl Presenter {
         self.rt.spawn(async move { service.renew_receiver_code().await });
     }
 
-    fn show_remote_address(&self) {
+    pub(super) fn show_remote_address(&self) {
         let Some(w) = self.window() else { return };
         let address = match (lan::local_address(), self.service.receiver_port()) {
             (Some(ip), Some(port)) => format!("http://{ip}:{port}"),

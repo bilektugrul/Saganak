@@ -11,7 +11,6 @@ pub mod console;
 pub mod dpi;
 pub mod drop;
 pub mod firefox;
-#[cfg(feature = "torrent")]
 pub mod firewall;
 pub mod motion;
 pub mod network;

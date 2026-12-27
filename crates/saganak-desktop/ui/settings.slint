@@ -2,6 +2,7 @@ import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Icon, IconButton, KeyFocus, Button, ButtonKind, Slider, TextField, SearchField, StateLayer, Dropdown, Segmented, CheckRow, Spinner, LinearProgress, DialogFrame } from "components.slint";
 import { ListView, ScrollView } from "std-widgets.slint";
+import { DevicesState, DeviceItem } from "devices.slint";
 import { BrowserRows, ExtensionState } from "extension_offer.slint";
 
 export struct LibraryItem {
@@ -224,6 +225,7 @@ export global SettingsState {
     in property <string> rule-folder;
     in-out property <bool> rule-browser;
 
+    in property <bool> receive-links;
     in property <bool> remote-control;
     in property <bool> accept-requests;
     in property <string> remote-address;
@@ -631,7 +633,7 @@ component CategoryItem inherits Rectangle {
 }
 
 /// Settings categories, in the order of the list.
-global Cat {
+export global Cat {
     out property <int> general: 0;
     out property <int> appearance: 1;
     out property <int> regional: 2;
@@ -792,6 +794,9 @@ export global SettingsIndex {
         { category: Cat.browser, anchor: "browser-repair-browser-connection", reveal: "", title: @tr("Browser" => "Repair browser connection"), description: @tr("Browser" => "Every browser can start Sağanak's helper"), keywords: "extension firefox chrome eklenti tarayıcı native" },
         { category: Cat.browser, anchor: "browser-extension-page", reveal: "", title: @tr("Browser" => "Extension page"), description: @tr("Browser" => "Every release of the extension, for installing by hand"), keywords: "extension install eklenti kur sayfa" },
         { category: Cat.browser, anchor: "browser-scan-again", reveal: "", title: @tr("Browser" => "Scan again"), description: "", keywords: "browser scan tarayıcı tara yeniden" },
+        { category: Cat.remote, anchor: "remote-device-name", reveal: "", title: @tr("Remote" => "This device's name"), description: "", keywords: "device name computer cihaz adı bilgisayar isim" },
+        { category: Cat.remote, anchor: "remote-add-device", reveal: "", title: @tr("Remote" => "Add a device"), description: "", keywords: "pair device phone computer send eşleştir cihaz telefon bilgisayar gönder ekle" },
+        { category: Cat.remote, anchor: "remote-receive-requests", reveal: "", title: @tr("Remote" => "Receive requests"), description: @tr("Remote" => "Paired devices, and browser extensions that know the pairing code, can send downloads here. They arrive in Requests."), keywords: "receive requests devices istek al cihaz eklenti" },
         { category: Cat.remote, anchor: "remote-remote-control", reveal: "", title: @tr("Remote" => "Remote Control"), description: @tr("Remote" => "Control downloads from a phone or another computer on the same network: open the address in a browser and enter the code. Programs can use the same address as an API."), keywords: "remote api phone uzaktan telefon kontrol" },
         { category: Cat.remote, anchor: "remote-remote-control", reveal: "", title: @tr("Remote" => "New code"), description: "", keywords: "pairing code new eşleştirme kod yeni" },
         { category: Cat.remote, anchor: "remote-accept-requests", reveal: "", title: @tr("Remote" => "Start incoming requests right away"), description: @tr("Remote" => "Downloads sent by the browser extension and paired devices start without asking. Those that need a choice, or lead to a local address, still wait in Requests."), keywords: "accept requests approve automatic istek onay kabul otomatik" },
@@ -2433,6 +2438,44 @@ component Dns inherits VerticalLayout {
 
 component Remote inherits VerticalLayout {
     spacing: 14px;
+    Text {
+        text: @tr("Pair your computers and phones to send downloads from one to another.");
+        color: Theme.on-surface-variant;
+        font-size: Type.body-small;
+        wrap: word-wrap;
+    }
+    Anchored {
+        anchor: "remote-device-name";
+        TextField {
+            label: @tr("This device's name");
+            text <=> DevicesState.name;
+            accepted => { DevicesState.save-name(); }
+            changed has-focus => { if (!self.has-focus) { DevicesState.save-name(); } }
+        }
+    }
+    for device in DevicesState.devices: DeviceItem { device: device; }
+    Anchored {
+        anchor: "remote-add-device";
+        HorizontalLayout {
+            alignment: start;
+            spacing: 8px;
+            Button { kind: ButtonKind.tonal; has-icon: true; icon: Icons.add; text: @tr("Add a device"); clicked => { DevicesState.find(); } }
+            if !DevicesState.findable: Button { text: @tr("Let others find this device"); clicked => { DevicesState.be-findable(); } }
+        }
+    }
+    Text {
+        text: DevicesState.findable ? @tr("Your other devices can find this one while this page is open, for five minutes.") : @tr("Your other devices can't find this one now.");
+        color: Theme.on-surface-variant;
+        font-size: Type.body-small;
+        wrap: word-wrap;
+    }
+    ToggleRow {
+        anchor: "remote-receive-requests";
+        title: @tr("Receive requests");
+        description: @tr("Paired devices, and browser extensions that know the pairing code, can send downloads here. They arrive in Requests.");
+        checked: SettingsState.receive-links;
+        toggled(v) => { SettingsState.set-bool("receive-links", v); }
+    }
     ToggleRow {
         anchor: "remote-remote-control";
         title: @tr("Remote Control");
@@ -2447,7 +2490,7 @@ component Remote inherits VerticalLayout {
         checked: SettingsState.accept-requests;
         toggled(v) => { SettingsState.set-bool("accept-requests", v); }
     }
-    if SettingsState.remote-control: Rectangle {
+    if SettingsState.remote-control || SettingsState.receive-links: Rectangle {
         border-radius: Theme.radius-medium;
         background: Theme.surface-container;
         VerticalLayout {

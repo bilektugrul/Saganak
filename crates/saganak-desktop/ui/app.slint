@@ -12,7 +12,8 @@ import { StreamPane, SourcesPane, StreamDialogs, StreamState, SegmentRow, Timeli
 import { StatsPane, StatsDialogs, StatsState, ChartBar, RankRow, DayCell } from "stats.slint";
 import { LogPane, LogDialogs, LogState, LogRow } from "logs.slint";
 import { RequestsPane, RequestsState, RequestRow, AnsweredRow } from "requests.slint";
-import { SettingsPane, SettingsDialogs, SettingsState, TorrentMore, AgentItem, LibraryItem, SearchEntry, SettingsIndex, SettingsJump } from "settings.slint";
+import { SettingsPane, SettingsDialogs, SettingsState, TorrentMore, AgentItem, LibraryItem, SearchEntry, SettingsIndex, SettingsJump, Cat } from "settings.slint";
+import { DeviceDialog, DevicesState, DeviceStage, DeviceRow, FoundRow } from "devices.slint";
 import { CollectorDialog, CollectorState, CollectedLink } from "collector.slint";
 export { MiniWindow } from "mini.slint";
 export { TrayIcon, TrayEntry } from "tray.slint";
@@ -21,7 +22,7 @@ import { ExtensionOffer, ExtensionState, OfferRow } from "extension_offer.slint"
 import { ShareAskDialog, ShareAskState, TorrentDialog, TorrentDialogState, TorrentLimitsDialog } from "torrent_dialogs.slint";
 import { TorrentTabsState, TrackerItem, PeerItem, SourceState } from "torrent_tabs.slint";
 
-export { DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, ShareAskState, TorrentDialogState, TorrentTabsState, TrackerItem, PeerItem, SourceState, Theme, ExtraColumn, SideFilter, Icons, Labels, DownloadRow, AddState, Pick, TorrentAddState, TorrentFileRow, TorrentDetailState, ListRow, ListNav, DetailState, PartRow, SourceRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, RequestsState, RequestRow, AnsweredRow, SettingsState, TorrentMore, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState, CollectedLink }
+export { DevicesState, DeviceStage, DeviceRow, FoundRow, DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, ShareAskState, TorrentDialogState, TorrentTabsState, TrackerItem, PeerItem, SourceState, Theme, ExtraColumn, SideFilter, Icons, Labels, DownloadRow, AddState, Pick, TorrentAddState, TorrentFileRow, TorrentDetailState, ListRow, ListNav, DetailState, PartRow, SourceRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, RequestsState, RequestRow, AnsweredRow, SettingsState, TorrentMore, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState, CollectedLink }
 
 component RailItem inherits Rectangle {
     in property <string> text;
@@ -327,6 +328,12 @@ export component AppWindow inherits Window {
     callback quit-confirmed();
     /// Asks once before torrents let others connect.
     in-out property <bool> firewall-ask;
+    /// The question is about other devices, not torrents.
+    in-out property <bool> firewall-devices;
+    /// Whether the page with the paired devices is open.
+    property <bool> devices-shown: root.section == 3 && SettingsState.category == Cat.remote;
+    callback devices-shown-changed(bool);
+    changed devices-shown => { root.devices-shown-changed(root.devices-shown); }
     /// Asks once after the first torrent.
     in-out property <bool> links-ask;
     callback links-answer(bool);
@@ -372,7 +379,7 @@ export component AppWindow inherits Window {
     property <bool> section-modal: SettingsState.editing-queue || SettingsState.deleting-queue || SettingsState.confirm-reset
         || SettingsState.showing-libraries || SettingsState.editing-agent || SettingsState.editing-rule
         || StatsState.picking || StatsState.confirm-clear || LogState.confirm-clear || StreamState.confirm-merge
-        || RequestsState.confirm-reject-all;
+        || RequestsState.confirm-reject-all || DevicesState.stage != DeviceStage.none;
 
     // The sections in the order the rail shows them, for Ctrl+Tab.
     pure function rail-place(s: int) -> int { return s == 4 ? 1 : s == 0 ? 0 : s + 1; }
@@ -662,6 +669,7 @@ export component AppWindow inherits Window {
     if root.section == 1: StatsDialogs { }
     if root.section == 2: LogDialogs { }
     if root.section == 3: SettingsDialogs { }
+    if DevicesState.stage != DeviceStage.none: DeviceDialog { }
     if root.section == 0: StreamDialogs { }
     if CollectorState.open: CollectorDialog { }
     if DiagnoseState.open: DiagnoseDialog { }
@@ -900,13 +908,13 @@ export component AppWindow inherits Window {
     }
     if root.firewall-ask && !root.adding && !ShareAskState.open: Dialog {
         icon: Icons.shield-o;
-        title: @tr("Let others connect to you?");
+        title: root.firewall-devices ? @tr("Let your devices reach this computer?") : @tr("Let others connect to you?");
         confirm-text: @tr("Allow");
         dismiss-text: @tr("Not now");
         confirm => { root.firewall-answer(true); }
         dismiss => { root.firewall-answer(false); }
         Text {
-            text: @tr("Torrents download faster when other peers can reach this computer. Windows asks for permission once to add a firewall rule for Sağanak.");
+            text: root.firewall-devices ? @tr("Windows asks for permission once to add a firewall rule for Sağanak.") : @tr("Torrents download faster when other peers can reach this computer. Windows asks for permission once to add a firewall rule for Sağanak.");
             wrap: word-wrap;
             color: Theme.on-surface-variant;
             font-size: Type.body-medium;

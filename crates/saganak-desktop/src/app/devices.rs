@@ -1,0 +1,240 @@
+//! The paired devices in the settings, and the dialog that pairs, renames and removes them.
+
+use std::cell::RefCell;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+
+use saganak_service::{Device, DeviceKind, Found, PairError, PairView};
+use slint::{ComponentHandle, Model, ModelRc, VecModel};
+
+use super::requests::when;
+use super::{Presenter, later};
+use crate::adding::now_ms;
+use crate::calendar::Names;
+use crate::{AppWindow, DeviceRow, DeviceStage, DevicesState, FoundRow};
+
+/// Whether the person has the page open, for the change under way below.
+static FINDABLE: AtomicBool = AtomicBool::new(false);
+/// Held while findability changes, so that quick changes end in the last one.
+static CHANGING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+/// Counts the searches, so an earlier one adds nothing to the list of the next.
+static SEARCH: AtomicU64 = AtomicU64::new(0);
+
+thread_local! {
+    /// The device being renamed or removed.
+    static PICKED: RefCell<String> = RefCell::default();
+}
+
+pub fn found_row(f: &Found) -> FoundRow {
+    FoundRow {
+        address: f.address.to_string().into(),
+        name: f.name.clone().unwrap_or_default().into(),
+        phone: f.kind == Some(DeviceKind::Phone),
+    }
+}
+
+/// Shows how far a pairing is.
+pub fn show_pairing(w: &AppWindow, view: PairView) {
+    let st = w.global::<DevicesState>();
+    let pairing = matches!(
+        st.get_stage(),
+        DeviceStage::Waiting | DeviceStage::Number | DeviceStage::Done | DeviceStage::Failed
+    );
+    match view {
+        PairView::Idle if pairing => st.set_stage(DeviceStage::None),
+        PairView::Idle => {}
+        PairView::Waiting => st.set_stage(DeviceStage::Waiting),
+        PairView::Number {
+            name,
+            number,
+            confirmed,
+        } => {
+            let digits: Vec<String> = number.chars().filter(char::is_ascii_digit).map(String::from).collect();
+            st.set_other_name(name.into());
+            st.set_number_spoken(digits.join(" ").into());
+            st.set_number(number.into());
+            st.set_confirmed(confirmed);
+            st.set_stage(DeviceStage::Number);
+        }
+        PairView::Done { name } => {
+            st.set_other_name(name.into());
+            st.set_stage(DeviceStage::Done);
+        }
+        PairView::Failed(e) => {
+            st.set_error(e.to_string().into());
+            st.set_stage(DeviceStage::Failed);
+        }
+    }
+}
+
+impl Presenter {
+    /// The person opened or left the page with the devices.
+    pub(super) fn devices_page(&self, shown: bool) {
+        if let Some(w) = self.window().filter(|_| shown) {
+            w.global::<DevicesState>().set_name(self.service.device_name().into());
+        } else {
+            self.save_device_name();
+        }
+        self.be_findable(shown);
+    }
+
+    /// Lets others find this device for a few minutes. Only an action of the person may turn it on: it also starts
+    /// counting anew how many pairings others may try.
+    pub(super) fn be_findable(&self, on: bool) {
+        FINDABLE.store(on, Ordering::SeqCst);
+        let service = self.service.clone();
+        self.rt.spawn(async move {
+            let _changing = CHANGING.lock().await;
+            let on = FINDABLE.load(Ordering::SeqCst);
+            let _ = service
+                .set_findable(on, &crate::platform::device_name(), crate::version::name())
+                .await;
+            later(|p| p.show_remote_address());
+        });
+    }
+
+    pub(super) fn save_device_name(&self) {
+        let Some(w) = self.window() else { return };
+        let st = w.global::<DevicesState>();
+        if st.get_name() != self.service.device_name().as_str() {
+            self.service.set_device_name(&st.get_name());
+            st.set_name(self.service.device_name().into());
+        }
+    }
+
+    pub(super) fn devices_changed(&self) {
+        let Some(w) = self.window() else { return };
+        let st = w.global::<DevicesState>();
+        let names = Names::new(&self.texts);
+        let now = now_ms();
+        let row = |d: &Device| DeviceRow {
+            id: d.id.as_str().into(),
+            name: d.name.as_str().into(),
+            phone: d.kind == DeviceKind::Phone,
+            seen: when(d.seen_at, now, &names, &self.texts).into(),
+        };
+        let rows: Vec<DeviceRow> = self.service.devices().iter().map(row).collect();
+        st.set_devices(ModelRc::new(VecModel::from(rows)));
+        st.set_findable(self.service.findable());
+        let settings = self.service.settings();
+        st.set_receiving(settings.receive_links);
+        st.set_starts(settings.accept_requests);
+        show_pairing(&w, self.service.pair_view());
+    }
+
+    pub(super) fn find_devices(&self) {
+        let Some(w) = self.window() else { return };
+        let st = w.global::<DevicesState>();
+        st.set_found(ModelRc::new(VecModel::<FoundRow>::default()));
+        st.set_searching(true);
+        st.set_no_network(false);
+        st.set_address("".into());
+        st.set_address_wrong(false);
+        st.set_stage(DeviceStage::Find);
+        let search = SEARCH.fetch_add(1, Ordering::Relaxed) + 1;
+        let service = self.service.clone();
+        self.rt.spawn(async move {
+            let done = service
+                .find_devices(|f| {
+                    let row = found_row(&f);
+                    later(move |p| p.device_found(search, row));
+                })
+                .await;
+            later(move |p| {
+                if let Some(w) = p.window().filter(|_| SEARCH.load(Ordering::Relaxed) == search) {
+                    let st = w.global::<DevicesState>();
+                    st.set_searching(false);
+                    st.set_no_network(done == Err(PairError::NoNetwork));
+                }
+            });
+        });
+    }
+
+    fn device_found(&self, search: u64, row: FoundRow) {
+        let Some(w) = self.window().filter(|_| SEARCH.load(Ordering::Relaxed) == search) else {
+            return;
+        };
+        let st = w.global::<DevicesState>();
+        let mut rows: Vec<FoundRow> = st.get_found().iter().collect();
+        rows.push(row);
+        rows.sort_by_key(|r| r.name.is_empty());
+        st.set_found(ModelRc::new(VecModel::from(rows)));
+    }
+
+    pub(super) fn pair_device(&self, address: &str) {
+        let service = self.service.clone();
+        let address = address.to_owned();
+        self.rt.spawn(async move {
+            // What ends a pairing under way shows with its state; this is only for one that couldn't start.
+            if let Err(e) = service.pair_with(&address).await {
+                later(move |p| p.pairing_not_started(e));
+            }
+        });
+    }
+
+    fn pairing_not_started(&self, e: PairError) {
+        let Some(w) = self.window() else { return };
+        let st = w.global::<DevicesState>();
+        if st.get_stage() != DeviceStage::Find {
+            return;
+        }
+        if e == PairError::Address {
+            st.set_address_wrong(true);
+        } else {
+            show_pairing(&w, PairView::Failed(e));
+        }
+    }
+
+    pub(super) fn answer_pairing(&self, same: bool) {
+        self.service.answer_pairing(same);
+    }
+
+    pub(super) fn close_device_dialog(&self) {
+        let Some(w) = self.window() else { return };
+        let st = w.global::<DevicesState>();
+        let stage = st.get_stage();
+        st.set_stage(DeviceStage::None);
+        SEARCH.fetch_add(1, Ordering::Relaxed);
+        self.service.cancel_pairing();
+        #[cfg(windows)]
+        if stage == DeviceStage::Done {
+            self.maybe_ask_device_firewall();
+        }
+        #[cfg(not(windows))]
+        let _ = stage;
+    }
+
+    fn pick_device(&self, id: &str, stage: DeviceStage) {
+        let Some(w) = self.window() else { return };
+        let Some(device) = self.service.devices().into_iter().find(|d| d.id == id) else {
+            return;
+        };
+        PICKED.replace(id.to_owned());
+        let st = w.global::<DevicesState>();
+        st.set_new_name(device.name.as_str().into());
+        st.set_other_name(device.name.into());
+        st.set_stage(stage);
+    }
+
+    pub(super) fn rename_device(&self, id: &str) {
+        self.pick_device(id, DeviceStage::Rename);
+    }
+
+    pub(super) fn remove_device(&self, id: &str) {
+        self.pick_device(id, DeviceStage::Remove);
+    }
+
+    pub(super) fn device_renamed(&self) {
+        let Some(w) = self.window() else { return };
+        let st = w.global::<DevicesState>();
+        self.service.rename_device(&PICKED.take(), &st.get_new_name());
+        st.set_stage(DeviceStage::None);
+    }
+
+    pub(super) fn device_removed(&self) {
+        if let Some(w) = self.window() {
+            w.global::<DevicesState>().set_stage(DeviceStage::None);
+        }
+        let (service, id) = (self.service.clone(), PICKED.take());
+        self.rt.spawn(async move { service.forget_device(&id).await });
+    }
+}

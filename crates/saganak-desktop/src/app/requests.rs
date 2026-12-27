@@ -86,7 +86,7 @@ fn kept_address(url: &str) -> Option<String> {
 }
 
 /// "just now", "14:32", or "16 Dec 14:32" for an earlier day.
-fn when(at: i64, now: i64, names: &Names, texts: &Texts) -> String {
+pub(super) fn when(at: i64, now: i64, names: &Names, texts: &Texts) -> String {
     if (0..60_000).contains(&(now - at)) {
         return texts.get("req_just_now", &[]);
     }

@@ -24,6 +24,7 @@ use crate::{AddState, AppWindow, DetailState, DownloadRow, SegmentBar, Selection
 pub mod collector;
 pub mod desktop;
 pub mod details;
+pub mod devices;
 mod diagnose;
 mod extension_offer;
 pub mod logs;
@@ -37,7 +38,7 @@ pub mod settings_search;
 mod shortcuts;
 mod tray_actions;
 pub use tray_actions::close_to_tray;
-#[cfg(all(windows, feature = "torrent"))]
+#[cfg(windows)]
 mod firewall_ask;
 #[cfg(feature = "torrent")]
 mod piece_image;
@@ -368,7 +369,8 @@ impl Presenter {
                     e = events.recv() => match e {
                         Ok(ServiceEvent::Changed(d)) => later(move |p| p.changed(&d)),
                         Ok(ServiceEvent::Removed(ids)) => later(move |p| p.removed(&ids)),
-                        Ok(ServiceEvent::DeleteFailed(_) | ServiceEvent::DevicesChanged) => {}
+                        Ok(ServiceEvent::DeleteFailed(_)) => {}
+                        Ok(ServiceEvent::DevicesChanged) => later(|p| p.devices_changed()),
                         Ok(ServiceEvent::RequestsChanged) => later(|p| p.requests_changed()),
                         Ok(ServiceEvent::DeletedChanged) => later(Presenter::deleted_changed),
                         Ok(ServiceEvent::AllDone(action)) => later(move |p| p.all_done(action)),
@@ -1493,6 +1495,21 @@ impl Presenter {
         bind!(se, on, on_proxy_from_system, |p| p.proxy_from_system());
     }
 
+    fn connect_devices(w: &AppWindow, on: &On) {
+        let ds = w.global::<crate::DevicesState>();
+        bind!(w, on, on_devices_shown_changed, |p, shown: bool| p.devices_page(shown));
+        bind!(ds, on, on_save_name, |p| p.save_device_name());
+        bind!(ds, on, on_be_findable, |p| p.be_findable(true));
+        bind!(ds, on, on_find, |p| p.find_devices());
+        bind!(ds, on, on_pair, |p, address: SharedString| p.pair_device(&address));
+        bind!(ds, on, on_answer, |p, same: bool| p.answer_pairing(same));
+        bind!(ds, on, on_close, |p| p.close_device_dialog());
+        bind!(ds, on, on_rename, |p, id: SharedString| p.rename_device(&id));
+        bind!(ds, on, on_rename_confirmed, |p| p.device_renamed());
+        bind!(ds, on, on_remove, |p, id: SharedString| p.remove_device(&id));
+        bind!(ds, on, on_remove_confirmed, |p| p.device_removed());
+    }
+
     fn connect_settings(w: &AppWindow, on: &On) {
         let se = w.global::<crate::SettingsState>();
         bind!(se, on, on_set_bool, |p, k: SharedString, v: bool| p.setting_bool(&k, v));
@@ -1506,7 +1523,7 @@ impl Presenter {
         bind!(se, on, on_torrent_change_dir, |p| p.torrent_change_dir());
         bind!(se, on, on_torrent_default_dir, |p| p.torrent_default_dir());
         bind!(se, on, on_torrent_random_port, |p| p.torrent_random_port());
-        #[cfg(all(windows, feature = "torrent"))]
+        #[cfg(windows)]
         {
             bind!(w, on, on_firewall_answer, |p, allow: bool| p.answer_firewall(allow));
             bind!(se, on, on_firewall_change, |p, add: bool| p.change_firewall_rule(add));
@@ -1578,6 +1595,7 @@ impl Presenter {
             p.requests_tick();
         });
         Self::connect_settings(w, on);
+        Self::connect_devices(w, on);
         let ls = w.global::<crate::LogState>();
         bind!(ls, on, on_level_picked, |p, i: i32| p.log_level_picked(i));
         bind!(ls, on, on_search_edited, |p, t: SharedString| p
