@@ -76,7 +76,7 @@ impl Hosts {
             return Arc::new(RateGate::new(connections, None));
         };
         let mut gates = self.gates.lock().unwrap_or_else(PoisonError::into_inner);
-        Arc::clone(gates.entry(zone.clone()).or_insert_with(|| {
+        let gate = Arc::clone(gates.entry(zone.clone()).or_insert_with(|| {
             let initial = self
                 .value(&format!("host_rate.{zone}"))
                 .and_then(|v| HostLimits::decode(&v))
@@ -100,7 +100,9 @@ impl Hosts {
                     let _ = db.values().set(&key, &limits.encode());
                 }),
             ))
-        }))
+        }));
+        gate.raise_max(connections);
+        gate
     }
 
     /// The most connections the server allowed before.
@@ -244,6 +246,17 @@ mod tests {
         assert_eq!(hosts.records().len(), 1);
         hosts.forget(None);
         assert_eq!(hosts.records(), Vec::<ServerRecord>::new());
+    }
+
+    #[test]
+    fn a_servers_gate_opens_for_the_download_with_the_most_connections() {
+        let hosts = Hosts::new(Arc::new(Database::open_in_memory().unwrap()));
+        let list = "https://a.example/list.m3u8";
+        let first = hosts.rate_gate("https://s1.a.example/1.ts", list, 2);
+        let second = hosts.rate_gate("https://s2.a.example/1.ts", list, 8);
+        assert!(Arc::ptr_eq(&first, &second));
+        (0..64).for_each(|_| first.succeeded());
+        assert_eq!(first.limit(), 8);
     }
 
     #[test]

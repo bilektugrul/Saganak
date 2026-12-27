@@ -93,7 +93,6 @@ type LearnedHook = Box<dyn Fn(&HostLimits) + Send + Sync>;
 /// halve, and nothing is sent until the ban ends. Every so many successes a connection comes back, and on servers with
 /// short bans the gap shrinks by a tenth. What it learns goes to `on_learned` and seeds later downloads.
 pub struct RateGate {
-    max: u16,
     base_backoff_ms: u64,
     min_interval_ms: u64,
     on_learned: LearnedHook,
@@ -101,6 +100,7 @@ pub struct RateGate {
 }
 
 struct GateState {
+    max: u16,
     allowed: u16,
     ever_limited: bool,
     interval_ms: u64,
@@ -161,6 +161,7 @@ impl RateGate {
     ) -> Self {
         let max = max.max(1);
         let state = GateState {
+            max,
             allowed: initial.map_or(SLOW_START, |l| l.concurrent).clamp(1, max),
             ever_limited: initial.is_some(),
             interval_ms: initial.map_or(0, |l| l.interval_ms),
@@ -176,7 +177,6 @@ impl RateGate {
             waiting: BTreeMap::new(),
         };
         Self {
-            max,
             base_backoff_ms,
             min_interval_ms,
             on_learned,
@@ -188,13 +188,19 @@ impl RateGate {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Lets up to `max` connections through when a download asks for more than those before it.
+    pub fn raise_max(&self, max: u16) {
+        let mut st = self.lock();
+        st.max = st.max.max(max);
+    }
+
     pub fn limit(&self) -> u16 {
         self.lock().allowed
     }
 
     pub fn is_limited(&self) -> bool {
         let st = self.lock();
-        st.interval_ms > 0 || st.allowed < self.max
+        st.interval_ms > 0 || st.allowed < st.max
     }
 
     pub fn interval_ms(&self) -> u64 {
@@ -260,7 +266,7 @@ impl RateGate {
             let mut st = self.lock();
             st.successes += 1;
             if !st.ever_limited {
-                if st.successes.is_multiple_of(SLOW_START_STEP) && st.allowed < self.max {
+                if st.successes.is_multiple_of(SLOW_START_STEP) && st.allowed < st.max {
                     st.allowed += 1;
                 }
                 return;
@@ -270,7 +276,7 @@ impl RateGate {
             } else {
                 0
             };
-            let at_best = st.allowed >= self.max && st.interval_ms <= floor;
+            let at_best = st.allowed >= st.max && st.interval_ms <= floor;
             let every = if st.long_ban {
                 LONG_BAN_RECOVER_EVERY
             } else {
@@ -280,7 +286,7 @@ impl RateGate {
                 return;
             }
             st.successes = 0;
-            if st.allowed < self.max {
+            if st.allowed < st.max {
                 st.allowed += 1;
             }
             st.interval_ms = if st.interval_ms <= floor {
@@ -427,6 +433,19 @@ mod tests {
             "the gap doesn't shrink on a server with long bans"
         );
         assert!(banned.waiting_ms() > 4 * 60_000);
+    }
+
+    #[test]
+    fn a_later_download_can_raise_the_most() {
+        let gate = RateGate::new(2, None);
+        (0..SLOW_START_STEP * 8).for_each(|_| gate.succeeded());
+        assert_eq!(gate.limit(), 2);
+        gate.raise_max(8);
+        assert_eq!(gate.limit(), 2, "it still has to be earned");
+        (0..SLOW_START_STEP * 8).for_each(|_| gate.succeeded());
+        assert_eq!(gate.limit(), 8);
+        gate.raise_max(4);
+        assert_eq!(gate.limit(), 8);
     }
 
     #[test]
