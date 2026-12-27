@@ -71,7 +71,7 @@ pub struct Request {
     pub thumbnail: Option<String>,
     pub duration_ms: Option<u64>,
     /// The incoming request this answers once it is added.
-    pub from_request: Option<RequestId>,
+    pub incoming: Option<RequestId>,
 }
 
 impl From<saganak_ipc::AddRequest> for Request {
@@ -88,7 +88,7 @@ impl From<saganak_ipc::AddRequest> for Request {
             focus_clip: false,
             thumbnail: r.thumbnail,
             duration_ms: r.duration_ms,
-            from_request: None,
+            incoming: None,
         }
     }
 }
@@ -123,7 +123,7 @@ struct State {
     video_pick: usize,
     /// A playlist or channel being read and picked from.
     list: Option<playlist::ListMode>,
-    from_request: Option<RequestId>,
+    incoming: Option<RequestId>,
 }
 
 impl Default for State {
@@ -154,7 +154,7 @@ impl Default for State {
             video_choices: Vec::new(),
             video_pick: 0,
             list: None,
-            from_request: None,
+            incoming: None,
         }
     }
 }
@@ -230,7 +230,7 @@ impl AddView {
 
     pub fn open(&self, request: Request, decimal: char) {
         let Some(w) = self.window.upgrade() else { return };
-        if w.get_adding() && request.from_request.is_some_and(|id| self.answering(id)) {
+        if w.get_adding() && request.incoming.is_some_and(|id| self.answering(id)) {
             return;
         }
         let mut requests = self.split_request(request);
@@ -259,7 +259,7 @@ impl AddView {
             thumbnail: request.thumbnail.clone(),
             duration_ms: request.duration_ms,
             audio: None,
-            from_request: request.from_request,
+            incoming: request.incoming,
             ..State::default()
         };
         let a = w.global::<AddState>();
@@ -316,13 +316,12 @@ impl AddView {
 
     /// Whether the form shows this request or will after the one it shows.
     fn answering(&self, id: RequestId) -> bool {
-        self.state.borrow().from_request == Some(id)
-            || self.waiting.borrow().iter().any(|(r, _)| r.from_request == Some(id))
+        self.state.borrow().incoming == Some(id) || self.waiting.borrow().iter().any(|(r, _)| r.incoming == Some(id))
     }
 
     /// The form's incoming request was taken care of.
     fn answered(&self) {
-        let request = self.state.borrow_mut().from_request.take();
+        let request = self.state.borrow_mut().incoming.take();
         if let Some(id) = request {
             self.service.finish_request(id);
         }
@@ -960,7 +959,7 @@ impl AddView {
     pub fn take_refresh(&self) -> Option<(DownloadId, String, Option<RequestId>)> {
         let (target, request) = {
             let mut s = self.state.borrow_mut();
-            (s.refresh_for.take(), s.from_request)
+            (s.refresh_for.take(), s.incoming)
         };
         let (id, url) = target?;
         self.close();
@@ -975,7 +974,7 @@ impl AddView {
         {
             let mut s = self.state.borrow_mut();
             s.list = None;
-            s.from_request = None;
+            s.incoming = None;
         }
         if let Some(w) = self.window.upgrade() {
             w.global::<AddState>().set_torrent_mode(false);

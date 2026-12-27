@@ -408,7 +408,7 @@ impl Presenter {
         let mut request: Request = payload.add.request().unwrap_or_default().into();
         request.page = payload.page;
         request.focus_clip = payload.clip;
-        request.from_request = Some(id);
+        request.incoming = Some(id);
         self.adding.open(request, self.decimal());
     }
 

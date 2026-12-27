@@ -126,7 +126,7 @@ pub(super) fn render(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let empty = save(window, "requests-empty.png", 1180, 760);
     fill(app);
     let full = save(window, "requests.png", 1180, 760);
-    assert!(empty != full);
+    assert_ne!(empty, full);
     let primary = app.global::<crate::Theme>().get_primary();
     assert!(
         full.iter()

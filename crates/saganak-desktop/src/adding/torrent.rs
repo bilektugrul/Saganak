@@ -685,7 +685,7 @@ impl AddView {
         let generation = self.generation.get();
         let decimal = t.files.as_ref().map_or('.', |f| f.decimal);
         let dir = self.base_dir();
-        let request = s.from_request;
+        let request = s.incoming;
         drop(s);
         drop(tor);
         let service = self.service.clone();
