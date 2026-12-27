@@ -124,7 +124,7 @@ pub(super) fn render(app: &AppWindow, window: &MinimalSoftwareWindow) {
     st.on_answer(move |same| log.borrow_mut().push(same));
     press(window, Key::Return);
     press(window, Key::Space);
-    assert_eq!(*answers.borrow(), [], "no key answers without going to a button");
+    assert_eq!(answers.borrow().len(), 0, "no key answers without going to a button");
     press(window, Key::Tab);
     press(window, Key::Return);
     assert_eq!(*answers.borrow(), [false], "the first button is that they differ");
