@@ -745,6 +745,9 @@ export component DownloadsPane inherits Rectangle {
     callback update-later();
     in-out property <bool> searching;
     in-out property <string> query;
+    /// Whether an empty list may only be hiding downloads.
+    property <bool> hides-some: root.status-filter == 5 ? root.deleted-count > 0
+        : root.status-filter != 0 || root.category-filter != -1 || root.queue-filter != -1 || root.torrent-filter != "" || root.query != "";
     /// The last Tab went backwards, so the list starts from its last row when it gets the focus.
     in property <bool> tab-back;
     callback open-detail(int);
@@ -905,6 +908,7 @@ export component DownloadsPane inherits Rectangle {
                 set-torrent-filter(k) => { root.set-torrent-filter(k); }
             }
             VerticalLayout {
+                horizontal-stretch: 1;
                 // Category and status filters.
                 if !root.wide: ChipRow {
                     FilterChip {
@@ -1058,14 +1062,16 @@ export component DownloadsPane inherits Rectangle {
                     }
                     Rectangle { height: 12px; }
                     Text {
-                        text: root.status-filter == 5 ? @tr("Nothing deleted") : @tr("No downloads yet");
+                        text: root.hides-some ? @tr("No matching downloads")
+                            : root.status-filter == 5 ? @tr("Nothing deleted") : @tr("No downloads yet");
                         horizontal-alignment: center;
                         color: Theme.on-surface;
                         font-size: Type.title-medium;
                         font-weight: Type.medium;
                     }
                     Text {
-                        text: root.status-filter != 5 ? @tr("Add a link, or choose “Open with Sağanak” in your browser.")
+                        text: root.hides-some ? @tr("Change the filters or the search to see your other downloads.")
+                            : root.status-filter != 5 ? @tr("Add a link, or choose “Open with Sağanak” in your browser.")
                             : root.keep-deleted ? @tr("Downloads whose record you delete appear here until you restore them or delete them for good.")
                             : @tr("Deleted downloads aren't kept. Turn it on in Settings › Deleting.");
                         horizontal-alignment: center;

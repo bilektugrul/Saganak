@@ -2930,6 +2930,11 @@ msgstr "İndir"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
+msgid "No matching downloads"
+msgstr "Uyan indirme yok"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
 msgid "Nothing deleted"
 msgstr "Silinen bir şey yok"
 
@@ -2937,6 +2942,11 @@ msgstr "Silinen bir şey yok"
 msgctxt "desktop:DownloadsPane"
 msgid "No downloads yet"
 msgstr "Henüz indirme yok"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Change the filters or the search to see your other downloads."
+msgstr "Diğer indirmelerinizi görmek için süzgeçleri ya da aramayı değiştirin."
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"

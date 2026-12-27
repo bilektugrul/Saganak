@@ -1098,9 +1098,13 @@ fn render_deleted(app: &AppWindow, window: &MinimalSoftwareWindow, units: Durati
     app.set_rows(ModelRc::new(VecModel::from(Vec::<crate::DownloadRow>::new())));
     app.set_deleted_count(0);
     save(window, "list-deleted-empty.png", 1180, 760);
+    app.set_status_filter(0);
+    save(window, "list-empty.png", 1180, 760);
+    app.set_category_filter(0);
+    save(window, "list-no-match.png", 1180, 760);
+    app.set_category_filter(-1);
     app.set_rows(rows);
     app.set_categories_present(present);
-    app.set_status_filter(0);
     app.set_show_deleted(false);
 }
 

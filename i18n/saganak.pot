@@ -2905,12 +2905,22 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
+msgid "No matching downloads"
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
 msgid "Nothing deleted"
 msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
 msgid "No downloads yet"
+msgstr ""
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Change the filters or the search to see your other downloads."
 msgstr ""
 
 #: crates/saganak-desktop/ui/downloads.slint
