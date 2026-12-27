@@ -38,7 +38,7 @@ fn row(language: &Language, selected: bool) -> LanguageRow {
         name: language.native.into(),
         english: language.english.into(),
         share: i32::try_from(tiers::percent(language)).unwrap_or(0),
-        complete: tiers::tier(language) == Tier::Complete,
+        complete: tiers::tier(language) == Tier::Complete && !language.rtl,
         machine: tiers::by_machine(language),
         selected,
     }
