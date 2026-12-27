@@ -1,0 +1,72 @@
+name: Bench
+
+on:
+  workflow_dispatch:
+
+jobs:
+  protocols:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the Rust toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: Install the server and the network emulator
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nginx openssl ethtool cmake clang libclang-dev "linux-modules-extra-$(uname -r)"
+          sudo modprobe sch_netem
+      - name: Serve test files over TLS with HTTP/2
+        run: |
+          sudo systemctl stop nginx
+          sudo mkdir -p /srv/bench
+          for mb in 200 60 20; do
+            sudo dd if=/dev/urandom of=/srv/bench/$mb.bin bs=1M count=$mb status=none
+          done
+          sudo openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=localhost \
+            -keyout /etc/nginx/bench.key -out /etc/nginx/bench.crt
+          sudo tee /etc/nginx/nginx.conf > /dev/null <<'EOF'
+          worker_processes auto;
+          events { worker_connections 1024; }
+          http {
+            sendfile on;
+            access_log off;
+            default_type application/octet-stream;
+            server {
+              listen 8443 ssl http2;
+              ssl_certificate /etc/nginx/bench.crt;
+              ssl_certificate_key /etc/nginx/bench.key;
+              root /srv/bench;
+            }
+          }
+          EOF
+          sudo nginx
+          curl -sk --http2 -o /dev/null -w 'HTTP/%{http_version} %{http_code}\n' https://127.0.0.1:8443/20.bin
+      - name: Build the benchmark
+        run: cargo test -p saganak-engine --release --test bench --no-run
+      - name: Measure
+        run: |
+          sudo ip link set lo mtu 1500
+          sudo ethtool -K lo tso off gso off gro off
+          {
+            echo "### HTTP/2 against separate connections"
+            echo ""
+            echo "| Delay each way | Loss | File | Result |"
+            echo "|---|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          while read -r delay loss size; do
+            sudo tc qdisc replace dev lo root netem delay ${delay}ms loss ${loss}% limit 100000
+            SAGANAK_BENCH_URL=https://127.0.0.1:8443/$size.bin timeout 900 \
+              cargo test -q -p saganak-engine --release --test bench -- \
+              --ignored --nocapture compares_http2_with_separate_connections < /dev/null | tee out.txt
+            result=$(grep BENCH out.txt || echo failed)
+            echo "RESULT delay=$delay loss=$loss size=$size $result"
+            echo "| $delay ms | $loss% | $size MB | $result |" >> "$GITHUB_STEP_SUMMARY"
+          done <<'EOF'
+          0 0 200
+          5 0 200
+          75 0 200
+          75 0.01 60
+          75 0.1 20
+          EOF

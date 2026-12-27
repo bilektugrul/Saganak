@@ -7,6 +7,60 @@ use saganak_domain::request::RequestOptions;
 use saganak_engine::{DownloadSpec, DownloaderOptions, FileSink, Hooks, SegmentedDownloader};
 use saganak_net::{ClientConfig, HttpClient, Prober};
 
+async fn time_download(url: &str, http2: bool, path: &std::path::Path) -> f64 {
+    let client = HttpClient::new(&ClientConfig {
+        http2,
+        check_certificates: false,
+        ..ClientConfig::default()
+    })
+    .unwrap();
+    let p = Prober::new(client.clone())
+        .probe(url, &RequestOptions::default())
+        .await
+        .unwrap();
+    let _ = std::fs::remove_file(path);
+    let sink = Arc::new(FileSink::open(path, p.content_length).unwrap());
+    let spec = DownloadSpec {
+        connections: 8,
+        etag: p.etag.clone(),
+        ..DownloadSpec::new(&p.final_url, p.content_length, p.resume_support)
+    };
+    let started = Instant::now();
+    SegmentedDownloader::new(client, spec, &[], sink, DownloaderOptions::default(), Hooks::default())
+        .run()
+        .await
+        .unwrap();
+    started.elapsed().as_secs_f64()
+}
+
+fn median(times: &mut [f64]) -> f64 {
+    times.sort_by(f64::total_cmp);
+    times[times.len() / 2]
+}
+
+/// Prints how long a download takes over one HTTP/2 connection and over separate HTTP/1.1 ones, taking turns.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs a server; measures speed"]
+async fn compares_http2_with_separate_connections() {
+    let url = std::env::var("SAGANAK_BENCH_URL").unwrap();
+    let rounds = std::env::var("SAGANAK_BENCH_ROUNDS").map_or(5, |r| r.parse().unwrap());
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let path = dir.path().join("bench.part");
+    let (mut together, mut separate) = (Vec::new(), Vec::new());
+    for round in 0..rounds {
+        for http2 in [round % 2 == 0, round % 2 != 0] {
+            let took = time_download(&url, http2, &path).await;
+            if http2 { &mut together } else { &mut separate }.push(took);
+        }
+    }
+    println!("http2 {together:.2?}\nhttp1 {separate:.2?}");
+    let (together, separate) = (median(&mut together), median(&mut separate));
+    println!(
+        "BENCH http2 median={together:.2} http1 median={separate:.2} ratio={:.2}",
+        together / separate
+    );
+}
+
 /// `SAGANAK_BENCH_URL=<url> cargo test -p saganak-engine --release --test bench -- --ignored --nocapture`
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs a server; measures speed"]
