@@ -45,6 +45,7 @@ impl Ranges {
     }
 
     /// Everything in either.
+    #[must_use]
     pub fn joined(mut self, other: &Self) -> Self {
         self.v4.extend_from_slice(&other.v4);
         self.v6.extend_from_slice(&other.v6);

@@ -105,6 +105,11 @@ fn replaceable(existing: Option<Existing>) -> Result<Option<DownloadId>, Torrent
     }
 }
 
+fn selected_bytes(meta: &TorrentMeta, wanted: &dyn Fn(usize) -> bool) -> u64 {
+    let files = meta.files.iter().enumerate();
+    files.filter(|(i, _)| wanted(*i)).map(|(_, f)| f.size).sum()
+}
+
 impl Inner {
     pub(crate) fn preview_torrent(&self, bytes: &[u8]) -> Result<TorrentPreview, TorrentAddError> {
         let limits = self.read_limits();
@@ -164,13 +169,7 @@ impl Inner {
         if !writable(dir) {
             return Err(TorrentAddError::NotWritable(shown));
         }
-        let selected: u64 = meta
-            .files
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| wanted(*i))
-            .map(|(_, f)| f.size)
-            .sum();
+        let selected = selected_bytes(meta, wanted);
         let needed = space_needed(selected, self.running_torrents_left());
         if let Ok(free) = saganak_engine::available_space(dir)
             && free < needed
@@ -303,13 +302,7 @@ impl Inner {
         }
         let listed = add.stop_after == StopCondition::Metadata;
         let start = add.start && !listed && add.origin != TorrentOrigin::Remote;
-        let selected: u64 = meta
-            .files
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| wanted(*i))
-            .map(|(_, f)| f.size)
-            .sum();
+        let selected = selected_bytes(meta, &wanted);
         let now = now_ms();
         let root = layout::content_root(meta, &spec, &add.renamed)
             .map_or_else(|| meta.name.clone(), |r| r.as_str().to_owned());

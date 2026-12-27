@@ -81,18 +81,15 @@ pub fn plan(url: &str, reach: &Reach, proxy: bool, resolve: &dyn Fn(&str) -> Vec
                 return TrackerPlan::Drop(DropReason::Unsupported);
             };
             let bare = host.trim_start_matches('[').trim_end_matches(']');
-            let ip = match bare.parse::<IpAddr>() {
-                Ok(ip) => ip,
-                Err(_) => {
-                    let found = resolve(bare);
-                    match found.iter().find(|ip| reach.check(**ip).is_ok()) {
-                        Some(ip) => *ip,
-                        None => {
-                            let why = found.first().and_then(|ip| reach.check(*ip).err());
-                            return TrackerPlan::Drop(why.unwrap_or(DropReason::LocalAddress));
-                        }
-                    }
-                }
+            let ip = if let Ok(ip) = bare.parse::<IpAddr>() {
+                ip
+            } else {
+                let found = resolve(bare);
+                let Some(ip) = found.iter().find(|ip| reach.check(**ip).is_ok()) else {
+                    let why = found.first().and_then(|ip| reach.check(*ip).err());
+                    return TrackerPlan::Drop(why.unwrap_or(DropReason::LocalAddress));
+                };
+                *ip
             };
             let address = match ip {
                 IpAddr::V4(v4) => format!("{v4}:{port}"),
