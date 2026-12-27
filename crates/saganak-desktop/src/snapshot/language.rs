@@ -29,10 +29,12 @@ fn an_open_window_follows_the_language() {
 
     let before = std::time::Instant::now();
     crate::locale::select("tr");
-    let drawn = render_once(&window, 1180, 760);
+    render_once(&window, 1180, 760);
     let took = before.elapsed();
-    assert!(drawn == turkish, "a text kept its old language");
+    let again = save(&window, "language-tr-again.png", 1180, 760);
+    let differing = again.iter().zip(&turkish).filter(|(a, b)| a != b).count();
     if std::env::var_os("CI").is_none() {
         std::fs::write(out_dir().join("language-switch.txt"), format!("{took:?}")).unwrap();
     }
+    assert_eq!(differing, 0, "a text kept its old language");
 }
