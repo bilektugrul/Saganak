@@ -20,11 +20,14 @@ jobs:
   windows:
     if: github.event_name != 'release' || !startsWith(github.event.release.tag_name, 'ext-')
     runs-on: windows-2025
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Install the Rust toolchain
         run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
       - name: Install WiX Toolset 3
         shell: pwsh
         run: |
@@ -35,7 +38,7 @@ jobs:
         shell: pwsh
         env:
           LIBCLANG_PATH: C:\Program Files\LLVM\bin
-        run: ./scripts/msi.ps1
+        run: ./scripts/msi.ps1 -Quick:(-not $env:SAGANAK_RELEASE)
       - uses: actions/upload-artifact@v4
         with:
           name: windows

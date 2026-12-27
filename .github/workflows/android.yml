@@ -21,13 +21,16 @@ jobs:
   android:
     if: github.event_name != 'release' || !startsWith(github.event.release.tag_name, 'ext-')
     runs-on: ubuntu-22.04
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Install the Rust toolchain
-        run: |
-          rustup toolchain install
-          cargo install cargo-ndk --locked
+        run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -82,17 +85,21 @@ jobs:
           SAGANAK_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           SAGANAK_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           SAGANAK_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: bash ./gradlew :app:assembleRelease -Psaganak.release --console=plain
+        run: bash ./gradlew :app:assembleRelease ${SAGANAK_RELEASE:+-Psaganak.release} --console=plain
       - name: Name the APKs
         run: |
           version=$(bash scripts/version.sh)
           [ -n "$SAGANAK_RELEASE" ] || version="dev-$version"
           out=android/app/build/outputs/apk/release
           mkdir -p target/apk
-          cp "$out/app-universal-release.apk" "target/apk/Saganak-$version.apk"
-          cp "$out/app-arm64-v8a-release.apk" "target/apk/Saganak-$version-arm64.apk"
-          cp "$out/app-armeabi-v7a-release.apk" "target/apk/Saganak-$version-armv7.apk"
-          cp "$out/app-x86_64-release.apk" "target/apk/Saganak-$version-x86_64.apk"
+          if [ -n "$SAGANAK_RELEASE" ]; then
+            cp "$out/app-universal-release.apk" "target/apk/Saganak-$version.apk"
+            cp "$out/app-arm64-v8a-release.apk" "target/apk/Saganak-$version-arm64.apk"
+            cp "$out/app-armeabi-v7a-release.apk" "target/apk/Saganak-$version-armv7.apk"
+            cp "$out/app-x86_64-release.apk" "target/apk/Saganak-$version-x86_64.apk"
+          else
+            cp "$out/app-release.apk" "target/apk/Saganak-$version-arm64.apk"
+          fi
           {
             echo '```'
             ls -l target/apk

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the optimised macOS app for Apple silicon and Intel and packs it into target/Saganak-<version>.dmg.
+# Builds the macOS app for Apple silicon and Intel, fully optimised only with SAGANAK_RELEASE set, and packs it into target/Saganak-<version>.dmg.
 # Needs rsvg-convert; run on macOS (the GitHub workflow does). The app is signed ad hoc only.
 # `macos.sh build <target>` builds one architecture into target/macos-bins/<target>; `macos.sh package` packs the
 # programs already there. With no argument it does both architectures and then packs them.
@@ -10,16 +10,18 @@ number="$(SAGANAK_RELEASE=1 bash scripts/version.sh)"
 version="$(bash scripts/version.sh)"
 export SAGANAK_VERSION="$version"
 [ -n "${SAGANAK_RELEASE:-}" ] || version="dev-$version"
+profile="${SAGANAK_RELEASE:+release}"
+profile="${profile:-quick}"
 out="target/macos"
 bins="target/macos-bins"
 
 # Each build's intermediate files are removed once its programs are kept: both together fill the runner's disk.
 build() {
     local target="$1"
-    cargo build --release --target "$target" -p saganak-desktop -p saganak-nmhost
+    cargo build --profile "$profile" --target "$target" -p saganak-desktop -p saganak-nmhost
     rm -rf "${bins:?}/$target"
     mkdir -p "$bins/$target"
-    cp "target/$target/release/saganak" "target/$target/release/saganak-nmhost" "$bins/$target/"
+    cp "target/$target/$profile/saganak" "target/$target/$profile/saganak-nmhost" "$bins/$target/"
     rm -rf "target/$target"
 }
 
