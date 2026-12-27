@@ -1,7 +1,5 @@
 "use strict";
 
-fillIcons(document);
-
 const KIND_LABELS = {
   all: "kindAll", video: "kindVideo", audio: "kindAudio", image: "kindImage", stream: "kindStream",
   document: "kindDocument", archive: "kindArchive", program: "kindProgram", other: "kindOther",
@@ -596,6 +594,7 @@ function showAppStatus(s) {
 async function init() {
   await textsReady;
   localize(document);
+  fillIcons(document);
   const fromTab = Number(new URLSearchParams(location.search).get("tab"));
   if (fromTab) {
     state.tabId = fromTab;
