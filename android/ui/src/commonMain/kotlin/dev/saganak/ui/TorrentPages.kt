@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
@@ -146,6 +147,14 @@ fun TorrentDetailScreen(
     }
 }
 
+private const val MAX_TITLE = 15
+
+/** The name as it fits next to the buttons; the page shows all of it. */
+private fun shortName(name: String): String {
+    if (name.codePointCount(0, name.length) <= MAX_TITLE) return name
+    return name.substring(0, name.offsetByCodePoints(0, MAX_TITLE)).trimEnd() + "…"
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TorrentTopBar(
@@ -174,26 +183,26 @@ private fun TorrentTopBar(
     fun entry(text: StringResource, icon: ImageVector, run: () -> Unit) = entry(stringResource(text), icon, run)
 
     TopAppBar(
-        title = { Text(item.fileName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        title = { Text(shortName(item.fileName), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         navigationIcon = { action(Res.string.action_back, Icons.AutoMirrored.Filled.ArrowBack, onBack) },
         actions = {
             when {
                 missing -> Unit
-                item.status == DownloadStatus.COMPLETED -> action(Res.string.action_open, Icons.Outlined.FolderOpen) { platform.open(item) }
+                item.status == DownloadStatus.COMPLETED -> action(Res.string.torrent_share_now, Icons.Default.PlayArrow) { vm.resume(ids) }
                 item.status.canPause -> action(
                     if (item.status.isSeeding) Res.string.torrent_stop_sharing else Res.string.action_pause, Icons.Default.Pause,
                 ) { vm.pause(ids) }
                 else -> action(Res.string.action_resume, Icons.Default.PlayArrow) { vm.resume(ids) }
             }
+            action(Res.string.torrent_recheck, Icons.Outlined.VerifiedUser) { torrents.recheckTorrents(ids) }
             Box {
                 action(Res.string.action_more, Icons.Default.MoreVert) { menu = true }
                 DropdownMenu(menu, onDismissRequest = { menu = false }) {
                     if (item.status == DownloadStatus.COMPLETED && !missing) {
-                        entry(Res.string.torrent_share_now, Icons.Default.PlayArrow) { vm.resume(ids) }
+                        entry(Res.string.action_open, Icons.AutoMirrored.Outlined.OpenInNew) { platform.open(item) }
                         entry(Res.string.action_show_in_folder, Icons.Outlined.FolderOpen) { platform.showInFolder(item) }
                     }
                     if (!item.status.isSeeding) entry(Res.string.torrent_force_start, Icons.Default.PlayArrow) { torrents.forceTorrents(ids) }
-                    entry(Res.string.torrent_recheck, Icons.Outlined.VerifiedUser) { torrents.recheckTorrents(ids) }
                     if (item.status.canPause) entry(Res.string.torrent_reannounce, Icons.Default.Refresh) { torrents.reannounceTorrents(ids) }
                     HorizontalDivider()
                     entry(Res.string.torrent_share_limits, Icons.Default.Share, onShareLimits)
