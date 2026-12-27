@@ -24,7 +24,7 @@ const chromium = {
     for (const page of ["popup.html", "options.html"]) {
       const file = join(out, page);
       const html = readFileSync(file, "utf8");
-      writeFileSync(file, html.replace('<script src="common.js"></script>', '<script src="shim.js"></script>\n  <script src="common.js"></script>'));
+      writeFileSync(file, html.replace('<script src="i18n.js"></script>', '<script src="shim.js"></script>\n  <script src="i18n.js"></script>'));
     }
   },
 };

@@ -284,6 +284,18 @@
   "installDownload": {
     "message": "Sağanak'ı indir"
   },
+  "optLanguageTitle": {
+    "message": "Dil"
+  },
+  "optLanguage": {
+    "message": "Eklentinin dili"
+  },
+  "optLanguageApp": {
+    "message": "Sağanak'ın dili"
+  },
+  "optLanguageBrowser": {
+    "message": "Tarayıcının dili"
+  },
   "optTakeoverTitle": {
     "message": "İndirmeleri devralma"
   },

@@ -623,11 +623,14 @@ async function nativeSend(message) {
 
 async function announce() {
   if (await onAndroid) return;
-  nativeSend({ type: "ping" }).catch(() => {});
+  nativeSend({ type: "ping" }).then((res) => keepAppLanguage(res && res.language)).catch(() => {});
 }
 
-browser.runtime.onInstalled.addListener(() => { announce(); });
-browser.runtime.onStartup.addListener(() => { announce(); });
+browser.runtime.onInstalled.addListener(() => { announce(); applyLanguage().catch(() => {}); });
+browser.runtime.onStartup.addListener(() => { announce(); applyLanguage().catch(() => {}); });
+browser.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && (changes.settings || changes.appLanguage)) applyLanguage().catch(() => {});
+});
 
 function siteOf(url) {
   try {
@@ -892,14 +895,12 @@ function overlayItem(t, url, kind, page, duration) {
   return item;
 }
 
-const UNRESOLVED = i18n("errUnresolved");
-
 /** Sends the real source (the chosen quality, if any) of the item whose button was pressed to Sağanak. */
 async function overlayDownload(tabId, msg) {
   if (msg.ytdlp != null) return ytdlpDownload(msg.page, msg.ytdlp);
   const t = tabState(tabId);
   const item = overlayItem(t, msg.url, msg.kind, msg.page, msg.duration);
-  if (!item) return { via: "none", error: UNRESOLVED };
+  if (!item) return { via: "none", error: i18n("errUnresolved") };
   const target = variantTarget(Object.assign({ referer: msg.page }, item), msg.variant || null);
   if (target.kind === "stream") Object.assign(target, { audioChoice: msg.audio || null, subtitleChoice: msg.subtitles || null });
   Object.assign(target, {
@@ -925,7 +926,7 @@ async function overlayOpenPage(tabId, msg) {
       items.push(Object.assign({ referer: msg.page, thumb: m.poster || null, duration: m.duration || 0 }, item));
     }
   }
-  if (!items.length) return { ok: false, error: UNRESOLVED };
+  if (!items.length) return { ok: false, error: i18n("errUnresolved") };
   let tabUrl = null;
   try { tabUrl = (await browser.tabs.get(tabId)).url; } catch (e) { /* tab closed */ }
   const payload = await payloadOf(items, tabUrl, tabId);
@@ -946,7 +947,7 @@ async function overlayOpenPage(tabId, msg) {
 
 // Opens the app's link collector for the page.
 async function collectLinks(tab) {
-  if (!tab || !/^(https?|ftp):/.test(tab.url || "")) return { ok: false, error: UNRESOLVED };
+  if (!tab || !/^(https?|ftp):/.test(tab.url || "")) return { ok: false, error: i18n("errUnresolved") };
   try {
     const res = await nativeSend({
       type: "openPage", page: tab.url, title: tab.title || null, userAgent: navigator.userAgent, items: [], focus: "links",
@@ -1000,6 +1001,7 @@ async function appStatus(fresh) {
   let status;
   if (await onAndroid) {
     const res = await phoneRequest(localTarget(await loadSettings()), "/ping").catch(() => null);
+    if (res && res.ok) await keepAppLanguage(res.language);
     status = { state: res && res.ok ? "running" : "missing" };
   } else {
     try {
@@ -1009,6 +1011,7 @@ async function appStatus(fresh) {
         browser.storage.local.set({ capabilities: res.capabilities }).catch(() => {});
       }
       if (res && res.ok) await keepDevices(res.devices || []);
+      if (res && res.ok) await keepAppLanguage(res.language);
       status = { state: res && res.ok ? "running" : "closed", version: (res && res.version) || null, accent: (res && res.accent) || null };
     } catch (e) {
       status = { state: "missing" };
@@ -1227,6 +1230,7 @@ async function ytdlpDownload(page, quality) {
 // --- Context menu ---
 
 async function buildMenus() {
+  await textsReady;
   const { devices } = await browser.storage.local.get("devices");
   const targets = sendTargets(devices, phoneTarget(await loadSettings()));
   await browser.menus.removeAll();
@@ -1245,7 +1249,7 @@ async function buildMenus() {
 // Firefox on Android has no context menu.
 if (browser.menus) {
   buildMenus();
-  browser.storage.onChanged.addListener((changes, area) => { if (area === "local" && (changes.settings || changes.devices)) buildMenus(); });
+  browser.storage.onChanged.addListener((changes, area) => { if (area === "local" && (changes.settings || changes.devices || changes.texts)) buildMenus(); });
   browser.menus.onClicked.addListener(onMenuClicked);
 }
 

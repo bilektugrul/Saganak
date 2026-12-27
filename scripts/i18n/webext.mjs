@@ -7,6 +7,12 @@ export function readWebext(source, file) {
   }));
 }
 
+/** The languages the extension can be shown in, by their own names. */
+export function writeList(languages) {
+  const rows = [...languages].sort((a, b) => a.native.localeCompare(b.native, "en"));
+  return JSON.stringify(rows.map((l) => ({ code: l.code, name: l.native, folder: l.chrome, ...(l.dir === "rtl" && { rtl: true }) })), null, 2) + "\n";
+}
+
 export function writeWebext(texts) {
   return JSON.stringify(Object.fromEntries(texts.map(({ name, str }) => [name, { message: str[0] }])), null, 2) + "\n";
 }

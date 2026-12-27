@@ -284,6 +284,18 @@
   "installDownload": {
     "message": "Download Sağanak"
   },
+  "optLanguageTitle": {
+    "message": "Language"
+  },
+  "optLanguage": {
+    "message": "Language of the extension"
+  },
+  "optLanguageApp": {
+    "message": "Sağanak's language"
+  },
+  "optLanguageBrowser": {
+    "message": "The browser's language"
+  },
   "optTakeoverTitle": {
     "message": "Taking over downloads"
   },

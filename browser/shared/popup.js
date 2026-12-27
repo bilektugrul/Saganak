@@ -1,11 +1,10 @@
 "use strict";
 
-localize(document);
 fillIcons(document);
 
 const KIND_LABELS = {
-  all: i18n("kindAll"), video: i18n("kindVideo"), audio: i18n("kindAudio"), image: i18n("kindImage"), stream: i18n("kindStream"),
-  document: i18n("kindDocument"), archive: i18n("kindArchive"), program: i18n("kindProgram"), other: i18n("kindOther"),
+  all: "kindAll", video: "kindVideo", audio: "kindAudio", image: "kindImage", stream: "kindStream",
+  document: "kindDocument", archive: "kindArchive", program: "kindProgram", other: "kindOther",
 };
 const SIZE_STEPS = [0, 102400, 1048576, 10485760, 104857600];
 const DIM_STEPS = [0, 200, 500, 1000];
@@ -125,7 +124,7 @@ function renderKinds() {
     const b = document.createElement("button");
     b.type = "button";
     b.setAttribute("aria-pressed", String(state.kind === kind));
-    b.append(KIND_LABELS[kind] + " ", Object.assign(document.createElement("span"), { className: "n", textContent: counts[kind] || 0 }));
+    b.append(i18n(KIND_LABELS[kind]) + " ", Object.assign(document.createElement("span"), { className: "n", textContent: counts[kind] || 0 }));
     b.onclick = () => { state.kind = kind; state.shown = PAGE_SIZE; render(); };
     buttons.push(b);
   }
@@ -595,6 +594,8 @@ function showAppStatus(s) {
 }
 
 async function init() {
+  await textsReady;
+  localize(document);
   const fromTab = Number(new URLSearchParams(location.search).get("tab"));
   if (fromTab) {
     state.tabId = fromTab;
@@ -718,6 +719,7 @@ async function init() {
   };
   showTargets((await browser.storage.local.get("devices")).devices);
   browser.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && changes.texts) location.reload();
     if (area === "local" && changes.devices) showTargets(changes.devices.newValue);
   });
   $("phone").onclick = async () => {

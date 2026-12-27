@@ -1,0 +1,12 @@
+[
+  {
+    "code": "en",
+    "name": "English",
+    "folder": "en"
+  },
+  {
+    "code": "tr",
+    "name": "Türkçe",
+    "folder": "tr"
+  }
+]

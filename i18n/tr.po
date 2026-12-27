@@ -16436,6 +16436,26 @@ msgid "Download Sağanak"
 msgstr "Sağanak'ı indir"
 
 #: browser/shared/_locales/en/messages.json
+msgctxt "ext:optLanguageTitle"
+msgid "Language"
+msgstr "Dil"
+
+#: browser/shared/_locales/en/messages.json
+msgctxt "ext:optLanguage"
+msgid "Language of the extension"
+msgstr "Eklentinin dili"
+
+#: browser/shared/_locales/en/messages.json
+msgctxt "ext:optLanguageApp"
+msgid "Sağanak's language"
+msgstr "Sağanak'ın dili"
+
+#: browser/shared/_locales/en/messages.json
+msgctxt "ext:optLanguageBrowser"
+msgid "The browser's language"
+msgstr "Tarayıcının dili"
+
+#: browser/shared/_locales/en/messages.json
 msgctxt "ext:optTakeoverTitle"
 msgid "Taking over downloads"
 msgstr "İndirmeleri devralma"

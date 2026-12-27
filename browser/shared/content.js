@@ -360,7 +360,6 @@
   // So page styles don't interfere, buttons are drawn in a closed Shadow DOM, pinned to where the items are on screen.
   // Overlapping items (e.g. a video and its cover image) share one button, which opens a menu asking what to download.
 
-  const i18n = (key, ...subs) => browser.i18n.getMessage(key, subs.map(String)) || key;
   const OVERLAY_STYLE = `
     :host { all: initial; }
     .box {

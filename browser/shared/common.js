@@ -87,22 +87,6 @@ function variantTarget(item, chosenUrl) {
   return Object.assign({}, item, { url: v.direct ? v.url : item.url, variantUrl: v.url, variantLabel: v.label, kind: v.direct ? "video" : "stream" });
 }
 
-function i18n(key, ...subs) {
-  return browser.i18n.getMessage(key, subs.map(String)) || key;
-}
-
-function decimal(text) {
-  return text.replace(".", i18n("decimalSeparator"));
-}
-
-function localize(root) {
-  document.documentElement.lang = browser.i18n.getUILanguage();
-  for (const el of root.querySelectorAll("[data-i18n]")) el.textContent = i18n(el.dataset.i18n);
-  for (const el of root.querySelectorAll("[data-i18n-title]")) el.title = i18n(el.dataset.i18nTitle);
-  for (const el of root.querySelectorAll("[data-i18n-placeholder]")) el.placeholder = i18n(el.dataset.i18nPlaceholder);
-  for (const el of root.querySelectorAll("[data-i18n-aria]")) el.setAttribute("aria-label", i18n(el.dataset.i18nAria));
-}
-
 function formatBytes(n) {
   if (n == null || n < 0) return "";
   const units = ["B", "KB", "MB", "GB", "TB"];

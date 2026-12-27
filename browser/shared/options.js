@@ -29,8 +29,6 @@ function showBlocked() {
   }));
 }
 
-localize(document);
-
 function show(settings) {
   blocked = (settings.overlayBlocked || []).slice();
   showBlocked();
@@ -66,7 +64,15 @@ async function save() {
   timer = setTimeout(() => { $("saved").textContent = ""; }, 1500);
 }
 
+async function fillLanguages() {
+  const languages = await (await fetch("languages.json")).json();
+  $("language").append(...languages.map((l) => Object.assign(new Option(l.name, l.code), { lang: l.code })));
+}
+
 (async () => {
+  await textsReady;
+  localize(document);
+  await fillLanguages();
   if (await onAndroid) {
     $("phoneTitle").textContent = i18n("optPhoneTitleAndroid");
     $("phoneHelp").textContent = i18n("optPhoneHelpAndroid");
@@ -82,6 +88,7 @@ async function save() {
     $("phoneResult").textContent = res.ok ? i18n("optConnected", res.name, res.version) : i18n("optNotConnected", res.error);
   };
   browser.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && changes.texts) location.reload();
     if (area === "local" && changes.settings) {
       blocked = ((changes.settings.newValue || {}).overlayBlocked || []).slice();
       showBlocked();

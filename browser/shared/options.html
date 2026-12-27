@@ -5,6 +5,14 @@
   <link rel="stylesheet" href="options.css">
 </head>
 <body>
+  <h2 data-i18n="optLanguageTitle"></h2>
+  <label><span data-i18n="optLanguage"></span>
+    <select id="language">
+      <option value="" data-i18n="optLanguageApp"></option>
+      <option value="browser" data-i18n="optLanguageBrowser"></option>
+    </select>
+  </label>
+
   <h2 data-i18n="optTakeoverTitle"></h2>
   <label class="row"><input id="takeover" type="checkbox"> <span data-i18n="optTakeover"></span></label>
   <p class="muted" data-i18n="optTakeoverHelp"></p>
@@ -96,6 +104,7 @@
     <span id="saved" class="muted"></span>
   </div>
 
+  <script src="i18n.js"></script>
   <script src="common.js"></script>
   <script src="settings.js"></script>
   <script src="options.js"></script>

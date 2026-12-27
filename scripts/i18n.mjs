@@ -16,12 +16,13 @@ import { categoriesOf, readLanguages } from "./i18n/languages.mjs";
 import { merge } from "./i18n/merge.mjs";
 import { MACHINE, isMachine, isTranslated, keyOf, parsePo, writePo } from "./i18n/po.mjs";
 import { readSlint } from "./i18n/slint.mjs";
-import { readWebext, writeWebext } from "./i18n/webext.mjs";
+import { readWebext, writeList, writeWebext } from "./i18n/webext.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const COMPOSE = "android/ui/src/commonMain/composeResources";
 const APP = "android/app/src/main/res";
 const LOCALES = "browser/shared/_locales";
+const EXTENSION_LIST = "browser/shared/languages.json";
 const TEMPLATE = "i18n/saganak.pot";
 
 /** Below this share a language isn't offered, and Android and the extension get no files for it. */
@@ -98,12 +99,15 @@ function stale(files) {
 function wanted() {
   const texts = sources();
   const files = new Map([[TEMPLATE, template(texts)]]);
+  const listed = [languageOf("en")];
   for (const code of codes()) {
     const old = load(code);
     const po = { ...old, fields: header(languageOf(code), old.fields), entries: merge(texts, old.entries) };
     files.set(`i18n/${code}.po`, writePo(po));
     for (const [f, content] of outputs(code, po)) files.set(f, content);
+    if (files.has(`${LOCALES}/${languageOf(code).chrome}/messages.json`)) listed.push(languageOf(code));
   }
+  files.set(EXTENSION_LIST, writeList(listed));
   return files;
 }
 

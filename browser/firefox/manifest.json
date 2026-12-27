@@ -16,6 +16,8 @@
   },
   "background": {
     "scripts": [
+      "i18n.js",
+      "language.js",
       "common.js",
       "settings.js",
       "manifest.js",

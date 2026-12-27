@@ -1,6 +1,8 @@
 "use strict";
 
 const DEFAULT_SETTINGS = {
+  // Empty for the app's language, "browser" for the browser's, or a code from languages.json.
+  language: "",
   takeover: true,
   takeoverExtensions: [
     ...KIND_EXTENSIONS.archive,
