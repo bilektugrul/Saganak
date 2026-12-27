@@ -1,7 +1,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, IconButton, KeyFocus, Button, ButtonKind, TextField, StateLayer, Spinner, DialogFrame } from "components.slint";
+import { Icon, IconButton, KeyFocus, Button, ButtonKind, TextField, StateLayer, Spinner, DialogFrame, MenuEntry } from "components.slint";
 
 export struct DeviceRow {
     id: string,
@@ -23,6 +23,8 @@ export enum DeviceStage { none, find, waiting, number, done, failed, rename, rem
 export global DevicesState {
     in-out property <string> name;
     in property <[DeviceRow]> devices;
+    /// The same as entries of a "Send to device" menu.
+    in property <[MenuEntry]> targets;
     /// Whether other devices can find this one now.
     in property <bool> findable;
     in property <bool> receiving;

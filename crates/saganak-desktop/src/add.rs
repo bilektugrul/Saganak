@@ -8,9 +8,11 @@ use saganak_domain::files;
 use saganak_domain::network::{NetType, NetworkRule};
 use saganak_domain::output::OutputSpec;
 use saganak_domain::patterns;
-use saganak_domain::request::{RequestOptions, StreamChoice, Subtitle};
+use saganak_domain::request::{PageSource, RequestOptions, StreamChoice, Subtitle};
 use saganak_domain::settings::{Settings, UserAgentPreset};
+use saganak_ipc::{AddMessage, Item};
 use saganak_net::ProbeResult;
+use saganak_service::sendable_item;
 use saganak_stream::{Stream, dash, hls};
 
 /// Every address in the text: one per line, batch patterns expanded, addresses picked out of other text.
@@ -258,6 +260,34 @@ impl Form {
         })
     }
 
+    /// The same form for one video of a playlist: its page, name and picked quality.
+    pub fn of_list(&self, (url, name, page): (String, String, PageSource)) -> Self {
+        Self {
+            text: url,
+            file_name: name,
+            name_edited: true,
+            page: Some(page),
+            ..self.clone()
+        }
+    }
+
+    /// The links to send to another device, which picks the folder, the queue and unknown names itself.
+    pub fn message(&self, settings: &Settings, probe: Option<&ProbeResult>, stream: Option<&Stream>) -> AddMessage {
+        let downloads = self.downloads(settings, probe, stream, 0);
+        let named = downloads.len() == 1 && (self.name_edited || probe.is_some() || self.page.is_some());
+        let items = downloads.into_iter().map(|d| {
+            let item = sendable_item(d);
+            Item {
+                file_name: item.file_name.filter(|_| named),
+                ..item
+            }
+        });
+        AddMessage {
+            items: items.collect(),
+            ..AddMessage::default()
+        }
+    }
+
     /// The downloads to queue. A single link carries what the probe found.
     pub fn downloads(
         &self,
@@ -372,6 +402,35 @@ mod tests {
                 "https://y.com/b.zip"
             ]
         );
+    }
+
+    #[test]
+    fn a_device_gets_the_options_but_no_guessed_name() {
+        let settings = Settings::default();
+        let mut form = Form::new(&settings, "agent", "https://x.com/get?id=1");
+        form.referer = "https://x.com/".into();
+        form.cookies = "a=1".into();
+        form.auth_user = "u".into();
+        form.auth_pass = "p".into();
+        form.headers = "X-A: 1".into();
+        form.mirrors = "https://y.com/a.zip".into();
+        let sent = form.message(&settings, None, None);
+        let item = &sent.items[0];
+        assert_eq!((sent.items.len(), item.url.as_str()), (1, "https://x.com/get?id=1"));
+        assert_eq!(item.file_name, None);
+        assert_eq!(item.referer.as_deref(), Some("https://x.com/"));
+        assert_eq!(item.cookies.as_deref(), Some("a=1"));
+        assert_eq!(item.basic_auth.as_deref(), Some("u:p"));
+        assert_eq!(item.headers["X-A"], "1");
+        assert_eq!(item.mirrors, ["https://y.com/a.zip"]);
+        form.name_edited = true;
+        form.file_name = "mine.zip".into();
+        let sent = form.message(&settings, None, None);
+        assert_eq!(sent.items[0].file_name.as_deref(), Some("mine.zip"));
+        form.text = "https://x.com/1.zip https://x.com/2.zip".into();
+        let sent = form.message(&settings, None, None);
+        assert_eq!(sent.items.len(), 2);
+        assert!(sent.items.iter().all(|i| i.file_name.is_none()));
     }
 
     #[test]

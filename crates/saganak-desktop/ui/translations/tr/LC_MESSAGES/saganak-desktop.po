@@ -5914,3 +5914,63 @@ msgstr "Kaldır"
 msgctxt "DeviceDialog"
 msgid "What it sends starts right away, as chosen in these settings."
 msgstr "Bu ayarlarda seçildiği gibi, gönderdikleri doğrudan başlar."
+
+msgctxt "DownloadsPane"
+msgid "Send to device"
+msgstr "Cihaza gönder"
+
+msgctxt "AddDialog"
+msgid "Send to device"
+msgstr "Cihaza gönder"
+
+msgctxt "RequestsPane"
+msgid "Sent to your devices"
+msgstr "Cihazlarınıza gönderilenler"
+
+msgctxt "SentItem"
+msgid "Sending"
+msgstr "Gönderiliyor"
+
+msgctxt "SentItem"
+msgid "Waits until the device can be reached"
+msgstr "Cihaza ulaşılmasını bekliyor"
+
+msgctxt "SentItem"
+msgid "Waiting to be accepted there"
+msgstr "Orada kabul edilmeyi bekliyor"
+
+msgctxt "SentItem"
+msgid "Accepted"
+msgstr "Kabul edildi"
+
+msgctxt "SentItem"
+msgid "Rejected"
+msgstr "Reddedildi"
+
+msgctxt "SentItem"
+msgid "Nobody answered it"
+msgstr "Yanıtlanmadı"
+
+msgctxt "SentItem"
+msgid "Not sent: the devices are no longer paired"
+msgstr "Gönderilmedi: cihazlar artık eşleşmiş değil"
+
+msgctxt "SentItem"
+msgid "Not sent: the device couldn't be reached for a week"
+msgstr "Gönderilmedi: cihaza bir hafta boyunca ulaşılamadı"
+
+msgctxt "SentItem"
+msgid "Not sent: the device has another version of Sağanak"
+msgstr "Gönderilmedi: cihazdaki Sağanak sürümü farklı"
+
+msgctxt "SentItem"
+msgid "Not sent: the device didn't take it"
+msgstr "Gönderilmedi: cihaz kabul etmedi"
+
+msgctxt "SentItem"
+msgid "Try now"
+msgstr "Şimdi dene"
+
+msgctxt "SentItem"
+msgid "Cancel"
+msgstr "İptal"

@@ -332,6 +332,7 @@ impl Presenter {
         }
         p.refresh();
         p.requests_changed();
+        p.devices_changed();
         p.listen();
         p.check_missing();
         stats::watch(&p);
@@ -1041,6 +1042,8 @@ impl Presenter {
     fn common_action(self: &Rc<Self>, ids: &[DownloadId], action: &str) {
         if let Some(q) = action.strip_prefix("queue:").and_then(|q| q.parse().ok()) {
             self.move_to_queue(ids, q);
+        } else if let Some(device) = action.strip_prefix("send:") {
+            self.send_downloads(ids, device);
         } else if let Some(to) = shortcuts::move_of(action) {
             self.service.move_in_queue(ids, to);
         }
@@ -1256,6 +1259,8 @@ impl Presenter {
         bind!(st, on, on_reject, |p, id: i32| p.reject(vec![requests::id_of(id)]));
         bind!(st, on, on_reject_to_browser, |p, id: i32| p
             .reject_to_browser(requests::id_of(id)));
+        bind!(st, on, on_retry_sent, |p, id: i32| p.retry_sent(id));
+        bind!(st, on, on_cancel_sent, |p, id: i32| p.cancel_sent(id));
         bind!(st, on, on_restore, |p, id: i32| p
             .service
             .restore_request(requests::id_of(id)));
@@ -1454,6 +1459,7 @@ impl Presenter {
             .adding
             .toggle_subtitle(usize::try_from(i).unwrap_or(0), on));
         bind!(a, on, on_submit, |p| p.adding.submit());
+        bind!(a, on, on_send, |p, target: SharedString| p.send_form(&target));
         bind!(a, on, on_cancel, |p| p.adding.close());
         bind!(a, on, on_refresh_existing, |p| p.refresh_existing());
         bind!(a, on, on_format_picked, |p| p.adding.format_picked());
@@ -1593,6 +1599,7 @@ impl Presenter {
             p.refresh_stats();
             p.refresh_logs();
             p.requests_tick();
+            p.ask_for_answers();
         });
         Self::connect_settings(w, on);
         Self::connect_devices(w, on);

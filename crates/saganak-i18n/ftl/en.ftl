@@ -222,6 +222,9 @@ snack_undo = Undo
 req_from_browser = Browser extension
 req_from_network = Remote control · { $a1 }
 req_just_now = just now
+req_sending = Sent to { $a1 }; if it's off, it gets this later
+req_send_full = Too much already waits for { $a1 }
+req_send_failed = Couldn't be sent to { $a1 }
 req_accepted = { $a1 ->
     [1] Request accepted
    *[other] { $a1 } requests accepted

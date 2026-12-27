@@ -11,6 +11,7 @@ mod tls;
 
 pub use book::{Device, DeviceKind};
 pub use find::Found;
+pub use outbox::{sendable_item, sendable_torrent};
 pub use pair::{PairError, PairView};
 
 use std::collections::{HashMap, HashSet};

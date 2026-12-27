@@ -3,14 +3,17 @@
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
-use saganak_service::{Device, DeviceKind, Found, PairError, PairView};
+use saganak_domain::download::DownloadId;
+use saganak_domain::requests::{SentRequest, SentState};
+use saganak_service::{Device, DeviceKind, Found, PairError, PairView, RefusedRequest};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
-use super::requests::when;
+use super::requests::{RowTexts, when};
+use super::undo::SnackAction;
 use super::{Presenter, later};
 use crate::adding::now_ms;
 use crate::calendar::Names;
-use crate::{AppWindow, DeviceRow, DeviceStage, DevicesState, FoundRow};
+use crate::{AppWindow, DeviceRow, DeviceStage, DevicesState, FoundRow, MenuEntry, RequestsState, SentRow};
 
 /// Whether the person has the page open, for the change under way below.
 static FINDABLE: AtomicBool = AtomicBool::new(false);
@@ -29,6 +32,46 @@ pub fn found_row(f: &Found) -> FoundRow {
         address: f.address.to_string().into(),
         name: f.name.clone().unwrap_or_default().into(),
         phone: f.kind == Some(DeviceKind::Phone),
+    }
+}
+
+/// The devices as entries of a "Send to device" menu.
+pub fn targets(devices: &[Device]) -> Vec<MenuEntry> {
+    let icon = |phone| {
+        let svg: &[u8] = if phone {
+            include_bytes!("../../ui/icons/android-o.svg")
+        } else {
+            include_bytes!("../../ui/icons/devices-o.svg")
+        };
+        slint::Image::load_from_svg_data(svg).unwrap_or_default()
+    };
+    devices
+        .iter()
+        .map(|d| MenuEntry {
+            id: format!("send:{}", d.id).into(),
+            text: d.name.as_str().into(),
+            icon: icon(d.kind == DeviceKind::Phone),
+            ..MenuEntry::default()
+        })
+        .collect()
+}
+
+pub fn sent_row(s: &SentRequest, t: &RowTexts<'_>) -> SentRow {
+    SentRow {
+        id: i32::try_from(s.id).unwrap_or(-1),
+        title: s.title.as_str().into(),
+        device: s.device_name.as_str().into(),
+        when: when(s.created_at, t.now, t.names, t.texts).into(),
+        state: match s.state {
+            SentState::Queued if s.tries == 0 => 0,
+            SentState::Queued => 1,
+            SentState::Delivered => 2,
+            SentState::Accepted => 3,
+            SentState::Rejected => 4,
+            SentState::Expired => 5,
+            SentState::Failed => 6,
+        },
+        error: s.error.as_deref().unwrap_or_default().into(),
     }
 }
 
@@ -119,6 +162,64 @@ impl Presenter {
         st.set_receiving(settings.receive_links);
         st.set_starts(settings.accept_requests);
         show_pairing(&w, self.service.pair_view());
+        st.set_targets(ModelRc::new(VecModel::from(targets(&self.service.devices()))));
+        self.paint_sent(&w, &names, now);
+    }
+
+    fn paint_sent(&self, w: &AppWindow, names: &Names, now: i64) {
+        let t = RowTexts {
+            texts: &self.texts,
+            names,
+            now,
+        };
+        let rows: Vec<SentRow> = self.service.sent().iter().map(|s| sent_row(s, &t)).collect();
+        w.global::<RequestsState>().set_sent(ModelRc::new(VecModel::from(rows)));
+    }
+
+    /// Devices that were off while this one asked may have answered meanwhile.
+    pub(super) fn ask_for_answers(&self) {
+        if self.window().is_some_and(|w| w.get_section() == 4) {
+            self.devices_changed();
+            self.service.refresh_sent();
+        }
+    }
+
+    pub(super) fn send_downloads(&self, ids: &[DownloadId], target: &str) {
+        let add = self.service.sendable(ids);
+        let sent = self.service.send_to_device(target, add).map(|_| ());
+        self.told_sent(target, sent);
+    }
+
+    /// Sends what the add window shows; `target` is a menu entry's id.
+    pub(super) fn send_form(&self, target: &str) {
+        let device = target.strip_prefix("send:").unwrap_or(target);
+        if let Some(sent) = self.adding.send_to(device) {
+            self.told_sent(device, sent);
+        }
+    }
+
+    fn told_sent(&self, device: &str, sent: Result<(), RefusedRequest>) {
+        let name = self
+            .service
+            .devices()
+            .into_iter()
+            .find(|d| d.id == device)
+            .map(|d| d.name);
+        let key = match sent {
+            Ok(()) => "req_sending",
+            Err(RefusedRequest::Full) => "req_send_full",
+            Err(_) => "req_send_failed",
+        };
+        let text = self.texts.get(key, &[&name.unwrap_or_default()]);
+        self.snack(&text, SnackAction::None);
+    }
+
+    pub(super) fn retry_sent(&self, id: i32) {
+        self.service.retry_sent(i64::from(id));
+    }
+
+    pub(super) fn cancel_sent(&self, id: i32) {
+        self.service.cancel_sent(i64::from(id));
     }
 
     pub(super) fn find_devices(&self) {

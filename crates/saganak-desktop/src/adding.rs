@@ -14,8 +14,9 @@ use saganak_domain::output::OutputSpec;
 use saganak_domain::request::{RequestOptions, StreamChoice, Subtitle};
 use saganak_domain::requests::RequestId;
 use saganak_domain::settings::Settings;
+use saganak_ipc::AddMessage;
 use saganak_net::{DownloadError, ProbeResult};
-use saganak_service::DownloadService;
+use saganak_service::{DownloadService, RefusedRequest};
 use saganak_stream::{Stream, VideoOption};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -920,14 +921,7 @@ impl AddView {
         } else {
             items
                 .into_iter()
-                .flat_map(|(url, name, page)| {
-                    let mut one = form.clone();
-                    one.text = url;
-                    one.file_name = name;
-                    one.name_edited = true;
-                    one.page = Some(page);
-                    one.downloads(&settings, None, None, now_ms())
-                })
+                .flat_map(|item| form.of_list(item).downloads(&settings, None, None, now_ms()))
                 .collect()
         };
         if downloads.is_empty() {
@@ -940,6 +934,45 @@ impl AddView {
         self.service.enqueue(downloads);
         self.answered();
         self.close();
+    }
+
+    /// What the form would add, to send it to another device; `None` while there is nothing.
+    fn message(&self, w: &AppWindow) -> Option<AddMessage> {
+        #[cfg(feature = "torrent")]
+        if w.global::<AddState>().get_torrent_mode() {
+            return self.torrent_message();
+        }
+        let form = self.form(w);
+        let settings = self.settings();
+        let items = self.list_items(&w.global::<AddState>());
+        if self.showing_list() && items.is_empty() {
+            return None;
+        }
+        let message = if items.is_empty() {
+            let s = self.state.borrow();
+            form.message(&settings, s.probe.as_ref(), s.stream.as_ref())
+        } else {
+            AddMessage {
+                items: items
+                    .into_iter()
+                    .flat_map(|item| form.of_list(item).message(&settings, None, None).items)
+                    .collect(),
+                ..AddMessage::default()
+            }
+        };
+        (!message.items.is_empty()).then_some(message)
+    }
+
+    /// Sends what the form shows to a paired device. An incoming request it was opened for keeps waiting.
+    pub fn send_to(&self, device: &str) -> Option<Result<(), RefusedRequest>> {
+        let w = self.window.upgrade()?;
+        let message = self.message(&w)?;
+        let sent = self.service.send_to_device(device, message).map(|_| ());
+        if sent.is_ok() {
+            self.stop_list();
+            self.close();
+        }
+        Some(sent)
     }
 
     /// The stopped download to give the single link to, if the user chose that over adding a new one, and the incoming

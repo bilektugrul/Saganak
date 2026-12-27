@@ -3,7 +3,8 @@ import { Icons } from "icons.slint";
 import { ListView, ScrollView } from "std-widgets.slint";
 import { MonthGrid, DayCell } from "stats.slint";
 import { TorrentStatus, TorrentOptions, TorrentFilesPane, TorrentAddState } from "torrent_add.slint";
-import { Icon, DialogFrame, IconButton, Button, ButtonKind, TextField, CheckRow, Slider, Dropdown, Spinner, Segmented, LinearProgress } from "components.slint";
+import { Icon, DialogFrame, IconButton, Button, ButtonKind, TextField, CheckRow, Slider, Dropdown, Spinner, Segmented, LinearProgress, ContextMenu } from "components.slint";
+import { DevicesState } from "devices.slint";
 
 /// One audio track or subtitle the user can tick.
 export struct Pick {
@@ -106,6 +107,8 @@ export global AddState {
     callback checksum-edited();
     callback submit();
     callback submit-all();
+    /// Sends it to the device with this menu entry.
+    callback send(string);
     callback cancel();
     in property <string> refresh-name;
     callback refresh-existing();
@@ -1234,6 +1237,17 @@ export component AddDialog inherits DialogFrame {
             }
             Rectangle { horizontal-stretch: 1; }
             Button { text: @tr("Cancel"); clicked => { AddState.cancel(); } }
+            if DevicesState.targets.length > 0: Button {
+                enabled: AddState.link-count > 0 && !(AddState.torrent-mode && TorrentAddState.phase == 3);
+                text: @tr("Send to device");
+                clicked => {
+                    if (DevicesState.targets.length == 1) {
+                        AddState.send(DevicesState.targets[0].id);
+                    } else {
+                        send-menu.show();
+                    }
+                }
+            }
             if AddState.torrent-mode && AddState.waiting-torrents > 0: Button {
                 kind: ButtonKind.tonal;
                 enabled: !root.blocked;
@@ -1253,6 +1267,12 @@ export component AddDialog inherits DialogFrame {
                 clicked => { AddState.submit(); }
             }
         }
+    }
+    send-menu := ContextMenu {
+        x: panel.x + panel.width - self.width - 20px;
+        y: panel.y + footer.y - 120px;
+        entries: DevicesState.targets;
+        pick(id) => { AddState.send(id); }
     }
     init => { links.focus-input(); }
 }

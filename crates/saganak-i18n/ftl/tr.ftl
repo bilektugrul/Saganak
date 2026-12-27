@@ -216,6 +216,9 @@ snack_undo = Geri al
 req_from_browser = Tarayıcı eklentisi
 req_from_network = Uzaktan kontrol · { $a1 }
 req_just_now = az önce
+req_sending = { $a1 } cihazına gönderildi; kapalıysa daha sonra alır
+req_send_full = { $a1 } cihazını bekleyen çok fazla gönderim var
+req_send_failed = { $a1 } cihazına gönderilemedi
 req_accepted = { $a1 ->
     [1] İstek kabul edildi
    *[other] { $a1 } istek kabul edildi

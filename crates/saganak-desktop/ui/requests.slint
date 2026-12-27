@@ -34,9 +34,21 @@ export struct AnsweredRow {
     undo: bool,
 }
 
+export struct SentRow {
+    id: int,
+    title: string,
+    device: string,
+    when: string,
+    // 0 on its way, 1 waiting for the device, 2 waiting for an answer there, 3 accepted, 4 rejected, 5 expired, 6 failed.
+    state: int,
+    error: string,
+}
+
 export global RequestsState {
     in property <[RequestRow]> waiting;
     in property <[AnsweredRow]> answered;
+    /// What was sent to paired devices.
+    in property <[SentRow]> sent;
     in property <int> count;
     /// The request the keys act on, or -1.
     in-out property <int> focused: -1;
@@ -48,6 +60,8 @@ export global RequestsState {
     callback reject(int);
     callback reject-to-browser(int);
     callback restore(int);
+    callback retry-sent(int);
+    callback cancel-sent(int);
     callback accept-all(string);
     callback reject-all();
     callback expand(int);
@@ -236,11 +250,60 @@ component AnsweredItem inherits Rectangle {
     }
 }
 
+component SentItem inherits Rectangle {
+    in property <SentRow> item;
+    pure function state(s: int, error: string) -> string {
+        if (s == 0) { return @tr("Sending"); }
+        if (s == 1) { return @tr("Waits until the device can be reached"); }
+        if (s == 2) { return @tr("Waiting to be accepted there"); }
+        if (s == 3) { return @tr("Accepted"); }
+        if (s == 4) { return @tr("Rejected"); }
+        if (s == 5) { return @tr("Nobody answered it"); }
+        if (error == "unpaired") { return @tr("Not sent: the devices are no longer paired"); }
+        if (error == "timeout") { return @tr("Not sent: the device couldn't be reached for a week"); }
+        if (error == "version") { return @tr("Not sent: the device has another version of Sağanak"); }
+        return @tr("Not sent: the device didn't take it");
+    }
+    height: Theme.compact ? 40px : 48px;
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 12px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: 120px;
+            alignment: center;
+            Text {
+                text: root.item.title;
+                color: Theme.on-surface;
+                font-size: Type.body-medium;
+                overflow: elide;
+            }
+            Text {
+                text: root.item.device + " · " + root.state(root.item.state, root.item.error) + " · " + root.item.when;
+                color: Theme.on-surface-variant;
+                font-size: Type.body-small;
+                overflow: elide;
+            }
+        }
+        if root.item.state == 1: Button {
+            y: (parent.height - self.height) / 2;
+            text: @tr("Try now");
+            clicked => { RequestsState.retry-sent(root.item.id); }
+        }
+        if root.item.state == 1: Button {
+            y: (parent.height - self.height) / 2;
+            text: @tr("Cancel");
+            clicked => { RequestsState.cancel-sent(root.item.id); }
+        }
+    }
+}
+
 /// Downloads sent by the browser extension and other devices, waiting to be accepted.
 export component RequestsPane inherits Rectangle {
     background: Theme.surface;
     in property <[MenuEntry]> queues;
-    property <bool> empty: RequestsState.count == 0 && RequestsState.answered.length == 0;
+    property <bool> empty: RequestsState.count == 0 && RequestsState.answered.length == 0 && RequestsState.sent.length == 0;
     // The request the open menu is for, or -1 for all of them.
     property <int> menu-id: -1;
     property <bool> menu-browser;
@@ -364,6 +427,15 @@ export component RequestsPane inherits Rectangle {
                             root.open-menu(row.id, self.absolute-position.x - root.absolute-position.x + x, self.absolute-position.y - root.absolute-position.y + y);
                         }
                     }
+                    if RequestsState.sent.length > 0: Text {
+                        text: @tr("Sent to your devices");
+                        height: 32px;
+                        color: Theme.primary;
+                        font-size: Type.label-large;
+                        font-weight: Type.medium;
+                        vertical-alignment: bottom;
+                    }
+                    for row in RequestsState.sent: SentItem { item: row; }
                     if RequestsState.answered.length > 0: Text {
                         text: @tr("History");
                         height: 32px;

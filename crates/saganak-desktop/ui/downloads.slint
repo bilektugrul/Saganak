@@ -2,6 +2,7 @@ import { ListView, LineEdit, ScrollView } from "std-widgets.slint";
 import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Icon, IconButton, KeyFocus, SearchField, FilterChip, Pill, LinearProgress, SegmentMap, SegmentBar, ContextMenu, MenuEntry, Card, Button, ButtonKind } from "components.slint";
+import { DevicesState } from "devices.slint";
 
 export struct DownloadRow {
     id: int,
@@ -1236,6 +1237,7 @@ export component DownloadsPane inherits Rectangle {
             { id: "restart", text: @tr("Restart"), icon: Icons.refresh },
             { id: root.menu-torrent ? "t-copy-menu" : "copy", text: root.menu-torrent ? @tr("Copy…") : @tr("Copy links"), icon: root.menu-torrent ? Icons.content-copy-o : Icons.link-o },
             { id: root.menu-torrent ? "t-menu" : "", text: root.menu-torrent ? @tr("Torrent…") : "", icon: Icons.magnet-o },
+            { id: DevicesState.targets.length > 0 ? "send-menu" : "", text: DevicesState.targets.length > 0 ? @tr("Send to device") : "", icon: Icons.devices-o },
             { id: root.menu-waiting ? "order-menu" : "", text: root.menu-waiting ? @tr("Move in the queue…") : "", icon: Icons.format-list-numbered },
             { id: root.queue-names.length > 0 ? "queue" : "", text: root.queue-names.length > 0 ? @tr("Move to queue") : "", icon: Icons.list },
             { separator: true },
@@ -1265,6 +1267,7 @@ export component DownloadsPane inherits Rectangle {
             { id: "restart", text: @tr("Restart"), icon: Icons.refresh },
             { id: root.menu-torrent ? "t-copy-menu" : "copy", text: root.menu-torrent ? @tr("Copy…") : @tr("Copy link"), icon: root.menu-torrent ? Icons.content-copy-o : Icons.link-o },
             { id: root.menu-torrent ? "t-menu" : "", text: root.menu-torrent ? @tr("Torrent…") : "", icon: Icons.magnet-o },
+            { id: DevicesState.targets.length > 0 ? "send-menu" : "", text: DevicesState.targets.length > 0 ? @tr("Send to device") : "", icon: Icons.devices-o },
             { separator: true },
             { id: "details", text: @tr("Details"), icon: Icons.info-o },
             { id: "select", text: @tr("Select"), icon: Icons.check-box-o },
@@ -1275,6 +1278,7 @@ export component DownloadsPane inherits Rectangle {
             { id: "restart", text: @tr("Restart"), icon: Icons.refresh },
             { id: root.menu-torrent ? "t-copy-menu" : "copy", text: root.menu-torrent ? @tr("Copy…") : @tr("Copy link"), icon: root.menu-torrent ? Icons.content-copy-o : Icons.link-o },
             { id: root.menu-torrent ? "t-menu" : "", text: root.menu-torrent ? @tr("Torrent…") : "", icon: Icons.magnet-o },
+            { id: DevicesState.targets.length > 0 ? "send-menu" : "", text: DevicesState.targets.length > 0 ? @tr("Send to device") : "", icon: Icons.devices-o },
             { id: root.menu-waiting ? "order-menu" : "", text: root.menu-waiting ? @tr("Move in the queue…") : "", icon: Icons.format-list-numbered },
             { id: root.queue-names.length > 0 ? "queue" : "", text: root.queue-names.length > 0 ? @tr("Move to queue") : "", icon: Icons.list },
             { separator: true },
@@ -1292,6 +1296,8 @@ export component DownloadsPane inherits Rectangle {
                 copy-menu.show();
             } else if (id == "order-menu") {
                 order-menu.show();
+            } else if (id == "send-menu") {
+                send-menu.show();
             } else if (root.menu-multi) {
                 root.selection-action(id);
             } else {
@@ -1317,6 +1323,12 @@ export component DownloadsPane inherits Rectangle {
         } else {
             root.row-menu(root.menu-row, id);
         }
+    }
+    send-menu := ContextMenu {
+        x: min(root.menu-x, root.width - self.width);
+        y: root.menu-y;
+        entries: DevicesState.targets;
+        pick(id) => { root.menu-picked(id); }
     }
     torrent-menu := ContextMenu {
         x: min(root.menu-x, root.width - self.width);

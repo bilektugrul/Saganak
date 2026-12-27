@@ -11,6 +11,8 @@ use saganak_domain::format;
 use saganak_domain::torrent::filter::Query;
 use saganak_domain::torrent::names::{NameRules, check_component};
 use saganak_domain::torrent::{ContentLayout, FilePriority, StopCondition, TorrentOrigin, TorrentSpec, layout};
+use saganak_ipc::{AddMessage, Item};
+use saganak_service::sendable_torrent;
 use saganak_service::torrent::{AddTorrent, Existing, TorrentAddError, TorrentPreview, TorrentSource};
 use saganak_torrent::lookup::{HINT_AFTER, HintFacts, LookupHint, LookupProgress, lookup_hint};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
@@ -632,6 +634,24 @@ impl AddView {
             t.with_waiting = true;
         }
         self.torrent_send(false);
+    }
+
+    pub(super) fn torrent_message(&self) -> Option<AddMessage> {
+        let tor = self.torrent.borrow();
+        let t = tor.as_ref()?;
+        let url = match &t.detected {
+            Detected::Url(url) if t.preview.is_none() => url.clone(),
+            _ => t.magnet(),
+        };
+        let item = Item {
+            url,
+            torrent: t.bytes.as_ref().and_then(|b| sendable_torrent(b)),
+            ..Item::default()
+        };
+        (!item.url.is_empty()).then(|| AddMessage {
+            items: vec![item],
+            ..AddMessage::default()
+        })
     }
 
     fn torrent_send(&self, without_waiting: bool) {

@@ -3,15 +3,18 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use saganak_service::{PairError, PairView};
+use saganak_domain::requests::{SentRequest, SentState};
+use saganak_service::{Device, DeviceKind, PairError, PairView};
 use slint::platform::Key;
 use slint::platform::software_renderer::MinimalSoftwareWindow;
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 use super::{pick, press, save, settle};
-use crate::app::devices::show_pairing;
+use crate::app::devices::{sent_row, show_pairing, targets};
+use crate::app::requests::RowTexts;
 use crate::app::settings_page::cat;
-use crate::{AppWindow, DeviceRow, DeviceStage, DevicesState, FoundRow};
+use crate::calendar::Names;
+use crate::{AppWindow, DeviceRow, DeviceStage, DevicesState, FoundRow, RequestsState};
 
 fn found(address: &str, name: &str, phone: bool) -> FoundRow {
     FoundRow {
@@ -27,6 +30,61 @@ fn number(confirmed: bool) -> PairView {
         number: "482 913".into(),
         confirmed,
     }
+}
+
+fn render_sending(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    let device = |id: &str, name: &str, kind| Device {
+        id: id.into(),
+        name: name.into(),
+        kind,
+        address: None,
+        seen_at: 0,
+        renamed: false,
+    };
+    let targets = targets(&[
+        device("a", "Pixel 9", DeviceKind::Phone),
+        device("b", pick("Dizüstü", "Laptop"), DeviceKind::Computer),
+    ]);
+    app.global::<DevicesState>()
+        .set_targets(ModelRc::new(VecModel::from(targets)));
+    app.set_adding(true);
+    save(window, "add-send.png", 1180, 760);
+    app.set_adding(false);
+
+    let texts = saganak_i18n::Texts::new("tr");
+    let names = Names::new(&texts);
+    let t = RowTexts {
+        texts: &texts,
+        names: &names,
+        now: 0,
+    };
+    let sent = |id, title: &str, state, tries, error: Option<&str>| {
+        let request = SentRequest {
+            id,
+            uid: id.to_string(),
+            device_id: "a".into(),
+            device_name: "Pixel 9".into(),
+            created_at: 0,
+            title: title.into(),
+            items: 1,
+            state,
+            tries,
+            next_try: None,
+            error: error.map(str::to_owned),
+        };
+        sent_row(&request, &t)
+    };
+    let requests = app.global::<RequestsState>();
+    requests.set_sent(ModelRc::new(VecModel::from(vec![
+        sent(1, "ubuntu-26.10-desktop-amd64.iso", SentState::Queued, 2, None),
+        sent(2, "clip.mp4", SentState::Delivered, 0, None),
+        sent(3, "photo.zip", SentState::Accepted, 0, None),
+        sent(4, "notes.pdf", SentState::Failed, 0, Some("unpaired")),
+    ])));
+    app.set_section(4);
+    save(window, "requests-sent.png", 1180, 760);
+    requests.set_sent(ModelRc::default());
+    app.global::<DevicesState>().set_targets(ModelRc::default());
 }
 
 pub(super) fn render(app: &AppWindow, window: &MinimalSoftwareWindow) {
@@ -78,6 +136,7 @@ pub(super) fn render(app: &AppWindow, window: &MinimalSoftwareWindow) {
     save(window, "devices-done.png", 1180, 760);
     show_pairing(app, PairView::Idle);
     assert_eq!(st.get_stage(), DeviceStage::None);
+    render_sending(app, window);
 
     st.set_devices(ModelRc::default());
     st.set_findable(false);

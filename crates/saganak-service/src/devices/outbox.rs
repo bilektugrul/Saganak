@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use saganak_domain::download::DownloadId;
+use saganak_domain::download::{Download, DownloadId};
 use saganak_domain::log::{LogCategory, LogLevel};
 use saganak_domain::requests::{RequestState, SentRequest, SentState};
 use saganak_engine::now_ms;
@@ -55,6 +55,33 @@ fn sent_state(state: RequestState) -> SentState {
         RequestState::Rejected => SentState::Rejected,
         RequestState::Expired => SentState::Expired,
     }
+}
+
+/// What the download is made of, without a torrent's file.
+pub fn sendable_item(d: Download) -> Item {
+    Item {
+        url: d.url,
+        file_name: Some(d.file_name).filter(|n| !n.is_empty() && d.torrent.is_none()),
+        referer: d.options.referer,
+        cookies: d.options.cookies,
+        stream: d.stream.as_ref().map(ItemStream::from),
+        output: (!d.output.is_default()).then_some(d.output),
+        thumbnail: None,
+        duration_ms: None,
+        user_agent: d.options.user_agent,
+        basic_auth: d.options.basic_auth,
+        headers: d.options.headers,
+        mirrors: d.mirrors,
+        checksum: d.checksum.map(|c| c.expected),
+        page: d.page,
+        torrent: None,
+    }
+}
+
+/// A torrent's file as it is sent; `None` when it is too large to go along.
+pub fn sendable_torrent(bytes: &[u8]) -> Option<String> {
+    use base64::Engine as _;
+    (bytes.len() <= MAX_TORRENT).then(|| base64::engine::general_purpose::STANDARD.encode(bytes))
 }
 
 /// Cuts a long list until each piece fits in a message; `None` when a single link is too large.
@@ -138,20 +165,7 @@ impl DownloadService {
     pub fn sendable(&self, ids: &[DownloadId]) -> AddMessage {
         let items = ids.iter().filter_map(|id| self.download(*id)).map(|d| Item {
             torrent: self.torrent_file(&d),
-            url: d.url,
-            file_name: Some(d.file_name).filter(|n| !n.is_empty() && d.torrent.is_none()),
-            referer: d.options.referer,
-            cookies: d.options.cookies,
-            stream: d.stream.as_ref().map(ItemStream::from),
-            output: (!d.output.is_default()).then_some(d.output),
-            thumbnail: None,
-            duration_ms: None,
-            user_agent: d.options.user_agent,
-            basic_auth: d.options.basic_auth,
-            headers: d.options.headers,
-            mirrors: d.mirrors,
-            checksum: d.checksum.map(|c| c.expected),
-            page: d.page,
+            ..sendable_item(d)
         });
         AddMessage {
             items: items.collect(),
@@ -159,11 +173,10 @@ impl DownloadService {
         }
     }
 
-    fn torrent_file(&self, d: &saganak_domain::download::Download) -> Option<String> {
-        use base64::Engine as _;
+    fn torrent_file(&self, d: &Download) -> Option<String> {
         let key = d.torrent.as_ref()?.hash.as_ref()?.key();
         let bytes = self.inner.db.torrents().blob(&key).ok()??;
-        (bytes.len() <= MAX_TORRENT).then(|| base64::engine::general_purpose::STANDARD.encode(bytes))
+        sendable_torrent(&bytes)
     }
 
     /// What was sent lately and what still waits, newest first.
