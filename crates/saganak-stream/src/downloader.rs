@@ -761,7 +761,8 @@ impl Inner {
     /// Joins and saves what is ready, away from the download threads since it waits for the disk.
     async fn tidy(self: &Arc<Self>) -> Result<(), DownloadError> {
         let early = self.options.join_early;
-        if !(early && self.can_join()) && !self.checkpoint_due() {
+        let due = (early && self.can_join()) || self.checkpoint_due();
+        if !due {
             return Ok(());
         }
         let inner = Arc::clone(self);
