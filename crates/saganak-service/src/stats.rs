@@ -97,11 +97,11 @@ impl StatsRecorder {
             loop {
                 tokio::time::sleep(FLUSH_INTERVAL).await;
                 let Some(inner) = weak.upgrade() else { return };
-                flush(&inner);
+                let wrote = flush(&inner);
                 let today = Zoned::now().date();
-                if today != day {
+                if wrote || today != day {
                     day = today;
-                    inner.version.send_modify(|v| *v += 1);
+                    announce(&inner);
                 }
             }
         });
@@ -132,7 +132,9 @@ impl StatsRecorder {
     }
 
     pub fn flush(&self) {
-        flush(&self.inner);
+        if flush(&self.inner) {
+            announce(&self.inner);
+        }
     }
 
     pub fn file_finished(&self, download: &Download, category: FileCategory, completed: bool) {
@@ -151,7 +153,7 @@ impl StatsRecorder {
             download_id: Some(download.id.0),
         };
         lock(&self.inner.files).push(row);
-        flush(&self.inner);
+        self.flush();
     }
 
     pub fn clear(&self) {
@@ -159,15 +161,16 @@ impl StatsRecorder {
         self.pending().clear();
         lock(&self.inner.files).clear();
         let _ = self.inner.db.stats().clear();
-        self.inner.version.send_modify(|v| *v += 1);
+        announce(&self.inner);
     }
 
-    /// Goes up with every write and at midnight; the statistics screen refreshes when it changes.
+    /// Goes up with every write but a report's own, and at midnight; the statistics screen refreshes when it changes.
     pub fn version(&self) -> watch::Receiver<u64> {
         self.inner.version.subscribe()
     }
 
     pub fn report(&self, period: StatsPeriod, day: Option<Date>) -> StatsReport {
+        // Not announced, or every report would ask for the next one.
         flush(&self.inner);
         let db = self.inner.db.stats();
         // A clock that was ahead may have left hours still to come.
@@ -177,20 +180,9 @@ impl StatsRecorder {
             range.start.timestamp().as_millisecond(),
             range.end.timestamp().as_millisecond(),
         );
-        let traffic: Vec<TrafficRow> = db
-            .traffic(start / 3_600_000 - 1)
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|r| (start..end).contains(&(r.hour * 3_600_000)))
-            .collect();
-        let files: Vec<FileRow> = db
-            .files(start)
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|f| f.finished_at < end)
-            .collect();
-        let all_traffic = db.traffic(i64::MIN).unwrap_or_default();
-        let all_files = db.files(0).unwrap_or_default();
+        let hour = |ms: i64| (ms + 3_599_999).div_euclid(3_600_000);
+        let traffic = db.traffic(hour(start), hour(end)).unwrap_or_default();
+        let files = db.files(start, end).unwrap_or_default();
         stats::build(
             period,
             day.filter(|_| period == StatsPeriod::Day),
@@ -198,8 +190,7 @@ impl StatsRecorder {
             StatsInput {
                 traffic: &traffic,
                 files: &files,
-                all_traffic: &all_traffic,
-                all_files: &all_files,
+                totals: db.totals().unwrap_or_default(),
                 first_hour: first,
             },
         )
@@ -220,8 +211,12 @@ fn put_back(pending: &mut HashMap<(i64, String), Moved>, rows: Vec<TrafficRow>) 
     }
 }
 
-/// Writes what is pending; what can't be written is kept for the next time.
-fn flush(inner: &Inner) {
+fn announce(inner: &Inner) {
+    inner.version.send_modify(|v| *v += 1);
+}
+
+/// Writes what is pending and tells whether there was anything; what can't be written is kept for the next time.
+fn flush(inner: &Inner) -> bool {
     let _writing = lock(&inner.writing);
     let rows: Vec<TrafficRow> = {
         let mut pending = lock(&inner.pending);
@@ -238,7 +233,7 @@ fn flush(inner: &Inner) {
     };
     let mut files = std::mem::take(&mut *lock(&inner.files));
     if rows.is_empty() && files.is_empty() {
-        return;
+        return false;
     }
     let stats = inner.db.stats();
     let mut error = stats.add_traffic(&rows).err();
@@ -269,7 +264,7 @@ fn flush(inner: &Inner) {
         Some(_) => {}
         None => inner.failing.store(false, Ordering::Relaxed),
     }
-    inner.version.send_modify(|v| *v += 1);
+    true
 }
 
 #[cfg(test)]
@@ -305,10 +300,28 @@ mod tests {
         assert_eq!(all.add(0, start + Duration::from_secs(2)), 50 * MB);
     }
 
-    #[tokio::test]
-    async fn hours_still_to_come_leave_the_chart_a_bar() {
+    fn recorder() -> (StatsRecorder, Arc<Database>) {
         let db = Arc::new(Database::open_in_memory().unwrap());
         let log = Logger::start(Arc::clone(&db), saganak_i18n::Texts::new("en"), false);
+        (StatsRecorder::start(Arc::clone(&db), log), db)
+    }
+
+    #[tokio::test]
+    async fn a_report_doesnt_ask_for_the_next_one() {
+        let (stats, _db) = recorder();
+        let version = stats.version();
+        stats.add_bytes("https://a.com/f", 10, 0);
+        assert_eq!(stats.report(StatsPeriod::Today, None).bytes, 10);
+        assert!(!version.has_changed().unwrap());
+        stats.add_bytes("https://a.com/f", 5, 0);
+        stats.flush();
+        assert!(version.has_changed().unwrap());
+        assert_eq!(stats.report(StatsPeriod::Today, None).bytes, 15);
+    }
+
+    #[tokio::test]
+    async fn hours_still_to_come_leave_the_chart_a_bar() {
+        let (stats, db) = recorder();
         let ahead = TrafficRow {
             hour: now_ms() / 3_600_000 + 24 * 90,
             domain: "a.com".into(),
@@ -317,7 +330,7 @@ mod tests {
             peak: 0,
         };
         db.stats().add_traffic(&[ahead]).unwrap();
-        let report = StatsRecorder::start(db, log).report(StatsPeriod::All, None);
+        let report = stats.report(StatsPeriod::All, None);
         assert_eq!(report.buckets.len(), 1);
     }
 

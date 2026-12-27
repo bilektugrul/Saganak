@@ -85,12 +85,12 @@ mod tests {
                 files: 1
             })
         );
-        let traffic = db.stats().traffic(0).unwrap();
+        let traffic = db.stats().traffic(0, i64::MAX).unwrap();
         assert_eq!((traffic[0].bytes, traffic[0].peak), (101, 9));
-        assert_eq!(db.stats().files(0).unwrap().len(), 1);
+        assert_eq!(db.stats().files(0, i64::MAX).unwrap().len(), 1);
 
         assert_eq!(db.import_legacy_stats(&old).unwrap(), None);
-        assert_eq!(db.stats().files(0).unwrap().len(), 1);
+        assert_eq!(db.stats().files(0, i64::MAX).unwrap().len(), 1);
         assert_eq!(db.import_legacy_stats(&dir.path().join("missing.db")).unwrap(), None);
     }
 
@@ -122,8 +122,8 @@ mod tests {
         };
         let db = Database::open(dir.path().join("saganak.db")).unwrap();
         let import = db.import_legacy_stats(&old).unwrap().unwrap();
-        let traffic = db.stats().traffic(i64::MIN).unwrap();
-        let files = db.stats().files(i64::MIN).unwrap();
+        let traffic = db.stats().traffic(i64::MIN, i64::MAX).unwrap();
+        let files = db.stats().files(i64::MIN, i64::MAX).unwrap();
         let got = (
             traffic.len(),
             traffic.iter().map(|t| t.bytes).sum::<u64>(),

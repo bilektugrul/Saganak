@@ -50,10 +50,10 @@ fn ranks(items: Vec<stats_view::Rank>) -> ModelRc<RankRow> {
 }
 
 impl Presenter {
-    /// Reloads the report when the statistics screen is open.
+    /// Reloads the report when the statistics screen is open and the window isn't hidden.
     pub(super) fn refresh_stats(&self) {
         let Some(w) = self.window() else { return };
-        if w.get_section() != 1 {
+        if w.get_section() != 1 || !super::desktop::visible() {
             return;
         }
         let (period, day) = PAGE.with_borrow(|p| (p.period, p.day));

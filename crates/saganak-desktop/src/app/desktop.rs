@@ -38,7 +38,6 @@ thread_local! {
 const ENDING_SECONDS: i32 = 30;
 
 /// Whether the main window is on screen rather than hidden in the tray.
-#[cfg_attr(not(feature = "torrent"), allow(dead_code))]
 pub fn visible() -> bool {
     VISIBLE.get()
 }
@@ -108,6 +107,7 @@ impl Presenter {
         self.update_taskbar();
         self.check_clipboard();
         self.check_missing();
+        self.refresh_stats();
     }
 
     pub fn hide_window(&self) {

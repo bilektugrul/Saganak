@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use jiff::civil::Date;
 use jiff::{Span, Timestamp, ToSpan, Unit, Zoned};
 
@@ -100,13 +102,23 @@ pub struct StatsRange {
     pub end: Zoned,
 }
 
-/// What a report is built from: rows in its range, and every row for the all-time totals.
+/// What everything ever recorded adds up to.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Totals {
+    pub bytes: u64,
+    pub uploaded: u64,
+    /// The part of `bytes` that torrents downloaded.
+    pub torrent_bytes: u64,
+    /// Finished files.
+    pub files: usize,
+}
+
+/// What a report is built from: the rows in its range, and the all-time totals.
 #[derive(Clone, Copy, Debug)]
 pub struct StatsInput<'a> {
     pub traffic: &'a [TrafficRow],
     pub files: &'a [FileRow],
-    pub all_traffic: &'a [TrafficRow],
-    pub all_files: &'a [FileRow],
+    pub totals: Totals,
     pub first_hour: Option<i64>,
 }
 
@@ -208,11 +220,15 @@ pub fn range(period: StatsPeriod, now: &Zoned, first_hour: Option<i64>, day: Opt
     StatsRange { unit, start, end }
 }
 
-/// The bytes uploaded and the share ratio in percent.
+/// Uploaded for each 100 bytes that torrents downloaded.
+fn ratio(uploaded: u64, taken: u64) -> u64 {
+    uploaded.saturating_mul(100).checked_div(taken).unwrap_or(0)
+}
+
 fn uploads(traffic: &[TrafficRow]) -> (u64, u64) {
-    let uploaded: u64 = traffic.iter().map(|r| r.uploaded).sum();
-    let taken: u64 = traffic.iter().filter(|r| r.domain == TORRENTS).map(|r| r.bytes).sum();
-    (uploaded, uploaded.saturating_mul(100).checked_div(taken).unwrap_or(0))
+    let uploaded = traffic.iter().map(|r| r.uploaded).sum();
+    let taken = traffic.iter().filter(|r| r.domain == TORRENTS).map(|r| r.bytes).sum();
+    (uploaded, ratio(uploaded, taken))
 }
 
 pub fn build(period: StatsPeriod, day: Option<Date>, range: &StatsRange, input: StatsInput<'_>) -> StatsReport {
@@ -220,14 +236,13 @@ pub fn build(period: StatsPeriod, day: Option<Date>, range: &StatsRange, input: 
     let mut sums = vec![0u64; starts.len()];
     for row in input.traffic {
         let time = hour_start(row.hour, &range.end);
-        if let Some(index) = starts.iter().rposition(|start| *start <= time) {
+        if let Some(index) = starts.partition_point(|start| *start <= time).checked_sub(1) {
             sums[index] += row.bytes;
         }
     }
     let completed: Vec<&FileRow> = input.files.iter().filter(|f| f.completed).collect();
     let active_ms: u64 = completed.iter().map(|f| f.active_ms).sum();
     let (uploaded, ratio_percent) = uploads(input.traffic);
-    let (all_time_uploaded, all_time_ratio_percent) = uploads(input.all_traffic);
     let timed_bytes: u64 = completed.iter().filter(|f| f.active_ms > 0).map(|f| f.size).sum();
     StatsReport {
         period,
@@ -261,10 +276,10 @@ pub fn build(period: StatsPeriod, day: Option<Date>, range: &StatsRange, input: 
             |f| f.size * 1000 / f.active_ms,
         )
         .cloned(),
-        all_time_bytes: input.all_traffic.iter().map(|r| r.bytes).sum(),
-        all_time_uploaded,
-        all_time_ratio_percent,
-        all_time_files: input.all_files.iter().filter(|f| f.completed).count(),
+        all_time_bytes: input.totals.bytes,
+        all_time_uploaded: input.totals.uploaded,
+        all_time_ratio_percent: ratio(input.totals.uploaded, input.totals.torrent_bytes),
+        all_time_files: input.totals.files,
         first_record: input.first_hour.map(|h| h * 3_600_000),
     }
 }
@@ -290,32 +305,31 @@ fn bucket_starts(period: StatsPeriod, range: &StatsRange) -> Vec<Zoned> {
 }
 
 fn busiest_day(traffic: &[TrafficRow], reference: &Zoned) -> Option<(Date, u64)> {
-    let mut days: Vec<(Date, u64)> = Vec::new();
+    let mut days: BTreeMap<Date, u64> = BTreeMap::new();
     for row in traffic {
-        let date = hour_start(row.hour, reference).date();
-        match days.iter_mut().find(|(d, _)| *d == date) {
-            Some((_, sum)) => *sum += row.bytes,
-            None => days.push((date, row.bytes)),
-        }
+        *days.entry(hour_start(row.hour, reference).date()).or_default() += row.bytes;
     }
     first_max_by(days.into_iter(), |(_, sum)| *sum).filter(|(_, sum)| *sum > 0)
 }
 
 fn domains(traffic: &[TrafficRow], files: &[FileRow]) -> Vec<DomainStat> {
-    let mut stats: Vec<DomainStat> = Vec::new();
+    let mut sums: BTreeMap<&str, (u64, usize)> = BTreeMap::new();
     for row in traffic.iter().filter(|r| r.bytes > 0) {
-        match stats.iter_mut().find(|s| s.domain == row.domain) {
-            Some(stat) => stat.bytes += row.bytes,
-            None => stats.push(DomainStat {
-                domain: row.domain.clone(),
-                bytes: row.bytes,
-                files: 0,
-            }),
+        sums.entry(&row.domain).or_default().0 += row.bytes;
+    }
+    for file in files.iter().filter(|f| f.completed) {
+        if let Some((_, count)) = sums.get_mut(file.domain.as_str()) {
+            *count += 1;
         }
     }
-    for stat in &mut stats {
-        stat.files = files.iter().filter(|f| f.completed && f.domain == stat.domain).count();
-    }
+    let mut stats: Vec<DomainStat> = sums
+        .into_iter()
+        .map(|(domain, (bytes, files))| DomainStat {
+            domain: domain.to_owned(),
+            bytes,
+            files,
+        })
+        .collect();
     stats.sort_by_key(|s| std::cmp::Reverse(s.bytes));
     stats.truncate(TOP_DOMAINS);
     stats
@@ -367,8 +381,7 @@ mod tests {
         StatsInput {
             traffic: &[],
             files: &[],
-            all_traffic: &[],
-            all_files: &[],
+            totals: Totals::default(),
             first_hour: None,
         }
     }
@@ -415,8 +428,7 @@ mod tests {
         let input = StatsInput {
             traffic: &traffic,
             files: &files,
-            all_traffic: &traffic,
-            all_files: &files,
+            totals: Totals::default(),
             first_hour: Some(hour),
         };
         let report = build(StatsPeriod::Day, Some(day), &range, input);
@@ -514,6 +526,14 @@ mod tests {
         assert_eq!(uploads(&rows), (2500, 125));
         assert_eq!(uploads(&[row(TORRENTS, 0, 9)]), (9, 0));
         assert_eq!(domains(&[row(TORRENTS, 0, 9)], &[]), [], "nothing was downloaded");
+        let totals = Totals {
+            uploaded: 262,
+            torrent_bytes: 200,
+            ..Totals::default()
+        };
+        let range = range(StatsPeriod::Week, &now(), None, None);
+        let report = build(StatsPeriod::Week, None, &range, StatsInput { totals, ..empty() });
+        assert_eq!((report.all_time_ratio_percent, report.ratio_percent), (131, 0));
     }
 
     #[test]

@@ -1,5 +1,5 @@
 use rusqlite::{Row, params};
-use saganak_domain::stats::{EARLIEST_HOUR, FileRow, TORRENTS, TrafficRow};
+use saganak_domain::stats::{EARLIEST_HOUR, FileRow, TORRENTS, Totals, TrafficRow};
 
 use crate::{Database, Result};
 
@@ -68,12 +68,13 @@ impl<'a> Stats<'a> {
         Ok(())
     }
 
-    /// Hours from `from_hour` on.
-    pub fn traffic(&self, from_hour: i64) -> Result<Vec<TrafficRow>> {
+    /// Hours from `from` up to but not including `to`.
+    pub fn traffic(&self, from: i64, to: i64) -> Result<Vec<TrafficRow>> {
         let conn = self.db.conn();
-        let mut stmt = conn
-            .prepare_cached("SELECT hour, domain, bytes, peak, up_bytes FROM traffic WHERE hour >= ?1 ORDER BY hour")?;
-        let rows = stmt.query_map([from_hour], |row| {
+        let mut stmt = conn.prepare_cached(
+            "SELECT hour, domain, bytes, peak, up_bytes FROM traffic WHERE hour >= ?1 AND hour < ?2 ORDER BY hour",
+        )?;
+        let rows = stmt.query_map([from, to], |row| {
             Ok(TrafficRow {
                 hour: row.get(0)?,
                 domain: row.get(1)?,
@@ -85,15 +86,33 @@ impl<'a> Stats<'a> {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// Files finished at or after `from_ms`.
-    pub fn files(&self, from_ms: i64) -> Result<Vec<FileRow>> {
+    /// Files that ended from `from_ms` up to but not including `to_ms`.
+    pub fn files(&self, from_ms: i64, to_ms: i64) -> Result<Vec<FileRow>> {
         let conn = self.db.conn();
         let mut stmt = conn.prepare_cached(
             "SELECT name, domain, category, size, active_ms, completed, finished_at, download_id FROM files \
-             WHERE finished_at >= ?1 ORDER BY finished_at",
+             WHERE finished_at >= ?1 AND finished_at < ?2 ORDER BY finished_at",
         )?;
-        let rows = stmt.query_map([from_ms], file_row)?;
+        let rows = stmt.query_map([from_ms, to_ms], file_row)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// What everything ever recorded adds up to.
+    pub fn totals(&self) -> Result<Totals> {
+        let conn = self.db.conn();
+        let (bytes, uploaded, torrent_bytes) = conn.query_row(
+            "SELECT ifnull(sum(bytes), 0), ifnull(sum(up_bytes), 0), \
+             ifnull(sum(CASE WHEN domain = ?1 THEN bytes END), 0) FROM traffic",
+            [TORRENTS],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )?;
+        let files = conn.query_row("SELECT count(*) FROM files WHERE completed = 1", [], |row| row.get(0))?;
+        Ok(Totals {
+            bytes,
+            uploaded,
+            torrent_bytes,
+            files,
+        })
     }
 
     /// The first hour with traffic, leaving out what a wrong clock wrote.
@@ -149,10 +168,11 @@ mod tests {
             .add_traffic(&[traffic(10, "a.com", 50, 9), traffic(11, "b.com", 1, 1)])
             .unwrap();
         assert_eq!(
-            stats.traffic(0).unwrap(),
+            stats.traffic(0, 100).unwrap(),
             [traffic(10, "a.com", 150, 9), traffic(11, "b.com", 1, 1)]
         );
-        assert_eq!(stats.traffic(11).unwrap().len(), 1);
+        assert_eq!(stats.traffic(11, 100).unwrap().len(), 1);
+        assert_eq!(stats.traffic(10, 11).unwrap().len(), 1, "without the last hour");
         assert_eq!(stats.first_hour().unwrap(), None, "that was in 1970");
         stats.add_traffic(&[traffic(EARLIEST_HOUR + 5, "a.com", 1, 1)]).unwrap();
         assert_eq!(stats.first_hour().unwrap(), Some(EARLIEST_HOUR + 5));
@@ -168,11 +188,34 @@ mod tests {
             download_id: None,
         };
         stats.record_file(&file).unwrap();
-        assert_eq!(stats.files(0).unwrap(), [file]);
-        assert_eq!(stats.files(31).unwrap(), Vec::<FileRow>::new());
+        assert_eq!(stats.files(30, 31).unwrap(), [file]);
+        for (from, to) in [(31, 99), (0, 30)] {
+            assert_eq!(stats.files(from, to).unwrap(), Vec::<FileRow>::new());
+        }
 
         stats.clear().unwrap();
         assert_eq!(stats.first_hour().unwrap(), None);
+    }
+
+    #[test]
+    fn totals_add_everything_up() {
+        let db = Database::open_in_memory().unwrap();
+        let stats = db.stats();
+        assert_eq!(stats.totals().unwrap(), Totals::default());
+        stats
+            .add_traffic(&[traffic(1, "a.com", 1000, 1), traffic(2, TORRENTS, 500, 1)])
+            .unwrap();
+        stats.record_file(&file(None, "a.com", 1, true, 1)).unwrap();
+        stats.record_file(&file(None, "a.com", 1, false, 1)).unwrap();
+        assert_eq!(
+            stats.totals().unwrap(),
+            Totals {
+                bytes: 1500,
+                uploaded: 150,
+                torrent_bytes: 500,
+                files: 1
+            }
+        );
     }
 
     fn file(id: Option<i64>, domain: &str, size: u64, completed: bool, finished_at: i64) -> FileRow {
@@ -198,15 +241,15 @@ mod tests {
             stats.record_file(&file(Some(1), "a.com", 5, false, at)).unwrap();
         }
         assert_eq!(
-            stats.files(0).unwrap(),
+            stats.files(0, 99).unwrap(),
             [other.clone(), file(Some(1), "a.com", 5, false, 4)]
         );
         let done = file(Some(1), "a.com", 7, true, 5);
         stats.record_file(&done).unwrap();
-        assert_eq!(stats.files(0).unwrap(), [other.clone(), done.clone()]);
+        assert_eq!(stats.files(0, 99).unwrap(), [other.clone(), done.clone()]);
         let again = file(Some(1), "a.com", 7, true, 6);
         stats.record_file(&again).unwrap();
-        assert_eq!(stats.files(0).unwrap(), [other, done, again]);
+        assert_eq!(stats.files(0, 99).unwrap(), [other, done, again]);
     }
 
     #[test]
@@ -215,7 +258,7 @@ mod tests {
         let stats = db.stats();
         stats.record_file(&file(Some(1), TORRENTS, 5, true, 10)).unwrap();
         stats.record_file(&file(Some(1), TORRENTS, 8, true, 20)).unwrap();
-        assert_eq!(stats.files(0).unwrap(), [file(Some(1), TORRENTS, 8, true, 10)]);
+        assert_eq!(stats.files(0, 99).unwrap(), [file(Some(1), TORRENTS, 8, true, 10)]);
     }
 
     #[test]
@@ -230,7 +273,7 @@ mod tests {
         for row in &rows {
             stats.record_file(row).unwrap();
         }
-        assert_eq!(stats.files(0).unwrap(), rows);
+        assert_eq!(stats.files(0, 99).unwrap(), rows);
     }
 
     #[test]
