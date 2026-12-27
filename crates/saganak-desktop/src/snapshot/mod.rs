@@ -1836,6 +1836,7 @@ fn render_stats(app: &AppWindow, window: &MinimalSoftwareWindow) {
         category: "ARCHIVE".into(),
         size,
         active_ms: 90_000,
+        download_id: None,
         completed: true,
         finished_at: start,
     };

@@ -1,5 +1,5 @@
 use rusqlite::{Row, params};
-use saganak_domain::stats::{FileRow, TrafficRow};
+use saganak_domain::stats::{FileRow, TORRENTS, TrafficRow};
 
 use crate::{Database, Result};
 
@@ -30,22 +30,41 @@ impl<'a> Stats<'a> {
         Ok(())
     }
 
+    /// Keeps how a download ended in place of its earlier failure. A torrent that finishes again, with more files or
+    /// a repaired piece, keeps its row and date.
     pub fn record_file(&self, file: &FileRow) -> Result<()> {
-        self.db
-            .conn()
-            .prepare_cached(
-                "INSERT INTO files (name, domain, category, size, active_ms, completed, finished_at) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        let mut conn = self.db.conn();
+        let tx = conn.transaction()?;
+        tx.execute(
+            "DELETE FROM files WHERE download_id = ?1 AND completed = 0",
+            [file.download_id],
+        )?;
+        let updated = if file.completed && file.domain == TORRENTS {
+            tx.execute(
+                "UPDATE files SET name = ?2, category = ?3, size = ?4, active_ms = ?5 \
+                 WHERE download_id = ?1 AND completed = 1",
+                params![file.download_id, file.name, file.category, file.size, file.active_ms],
             )?
-            .execute(params![
-                file.name,
-                file.domain,
-                file.category,
-                file.size,
-                file.active_ms,
-                file.completed,
-                file.finished_at
-            ])?;
+        } else {
+            0
+        };
+        if updated == 0 {
+            tx.execute(
+                "INSERT INTO files (name, domain, category, size, active_ms, completed, finished_at, download_id) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                params![
+                    file.name,
+                    file.domain,
+                    file.category,
+                    file.size,
+                    file.active_ms,
+                    file.completed,
+                    file.finished_at,
+                    file.download_id
+                ],
+            )?;
+        }
+        tx.commit()?;
         Ok(())
     }
 
@@ -70,7 +89,7 @@ impl<'a> Stats<'a> {
     pub fn files(&self, from_ms: i64) -> Result<Vec<FileRow>> {
         let conn = self.db.conn();
         let mut stmt = conn.prepare_cached(
-            "SELECT name, domain, category, size, active_ms, completed, finished_at FROM files \
+            "SELECT name, domain, category, size, active_ms, completed, finished_at, download_id FROM files \
              WHERE finished_at >= ?1 ORDER BY finished_at",
         )?;
         let rows = stmt.query_map([from_ms], file_row)?;
@@ -101,6 +120,7 @@ fn file_row(row: &Row<'_>) -> rusqlite::Result<FileRow> {
         active_ms: row.get(4)?,
         completed: row.get(5)?,
         finished_at: row.get(6)?,
+        download_id: row.get(7)?,
     })
 }
 
@@ -141,6 +161,7 @@ mod tests {
             active_ms: 20,
             completed: true,
             finished_at: 30,
+            download_id: None,
         };
         stats.record_file(&file).unwrap();
         assert_eq!(stats.files(0).unwrap(), [file]);
@@ -148,6 +169,64 @@ mod tests {
 
         stats.clear().unwrap();
         assert_eq!(stats.first_hour().unwrap(), None);
+    }
+
+    fn file(id: Option<i64>, domain: &str, size: u64, completed: bool, finished_at: i64) -> FileRow {
+        FileRow {
+            name: "f".into(),
+            domain: domain.into(),
+            category: "OTHER".into(),
+            size,
+            active_ms: size,
+            completed,
+            finished_at,
+            download_id: id,
+        }
+    }
+
+    #[test]
+    fn a_download_keeps_its_last_result() {
+        let db = Database::open_in_memory().unwrap();
+        let stats = db.stats();
+        let other = file(Some(2), "a.com", 9, false, 1);
+        stats.record_file(&other).unwrap();
+        for at in 2..5 {
+            stats.record_file(&file(Some(1), "a.com", 5, false, at)).unwrap();
+        }
+        assert_eq!(
+            stats.files(0).unwrap(),
+            [other.clone(), file(Some(1), "a.com", 5, false, 4)]
+        );
+        let done = file(Some(1), "a.com", 7, true, 5);
+        stats.record_file(&done).unwrap();
+        assert_eq!(stats.files(0).unwrap(), [other.clone(), done.clone()]);
+        let again = file(Some(1), "a.com", 7, true, 6);
+        stats.record_file(&again).unwrap();
+        assert_eq!(stats.files(0).unwrap(), [other, done, again]);
+    }
+
+    #[test]
+    fn a_torrent_that_finishes_again_keeps_its_row() {
+        let db = Database::open_in_memory().unwrap();
+        let stats = db.stats();
+        stats.record_file(&file(Some(1), TORRENTS, 5, true, 10)).unwrap();
+        stats.record_file(&file(Some(1), TORRENTS, 8, true, 20)).unwrap();
+        assert_eq!(stats.files(0).unwrap(), [file(Some(1), TORRENTS, 8, true, 10)]);
+    }
+
+    #[test]
+    fn rows_without_a_download_leave_each_other_alone() {
+        let db = Database::open_in_memory().unwrap();
+        let stats = db.stats();
+        let rows = [
+            file(None, "a.com", 1, false, 1),
+            file(None, TORRENTS, 2, true, 2),
+            file(None, TORRENTS, 3, true, 3),
+        ];
+        for row in &rows {
+            stats.record_file(row).unwrap();
+        }
+        assert_eq!(stats.files(0).unwrap(), rows);
     }
 
     #[test]

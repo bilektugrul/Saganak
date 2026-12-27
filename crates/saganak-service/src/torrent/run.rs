@@ -34,6 +34,8 @@ pub(crate) struct TorrentProgress {
     pub total: AtomicU64,
     pub peers: AtomicUsize,
     pub checking: AtomicBool,
+    /// Something came from other peers, so not all of it was here already.
+    pub fetched: AtomicBool,
     pub key: HashKey,
 }
 
@@ -294,6 +296,7 @@ impl Inner {
             total: AtomicU64::new(d.total_bytes.unwrap_or(0)),
             peers: AtomicUsize::new(0),
             checking: AtomicBool::new(false),
+            fetched: AtomicBool::new(false),
             key,
         });
         run.begin(&d.url, Active::Torrent(Arc::clone(&progress)));
@@ -331,7 +334,7 @@ impl Inner {
         }
         guard.armed = false;
         drop(guard);
-        self.finish_torrent(&finished, &meta, &spec, key, run.end_session());
+        self.finish_torrent(&finished, &meta, &spec, &progress, run.end_session());
         Ok(())
     }
 
@@ -353,6 +356,9 @@ impl Inner {
                 progress
                     .checking
                     .store(snap.state == EngineTorrentState::Initializing, Ordering::Relaxed);
+                if snap.downloaded_session > 0 {
+                    progress.fetched.store(true, Ordering::Relaxed);
+                }
                 if let EngineTorrentState::Error(e) = &snap.state {
                     return Err(DownloadError::Torrent(e.clone()));
                 }
@@ -413,9 +419,10 @@ impl Inner {
         d: &Download,
         meta: &TorrentMeta,
         spec: &TorrentSpec,
-        key: HashKey,
+        progress: &TorrentProgress,
         active: u64,
     ) {
+        let key = progress.key;
         let root = layout::content_root(meta, spec).and_then(|r| {
             self.storage
                 .local_dir(&d.storage)
@@ -443,7 +450,7 @@ impl Inner {
         if let Some(relay) = self.torrent.relay.get() {
             relay.mark_completed(key);
         }
-        let Some(completed) = completed.filter(|_| first) else {
+        let Some(mut completed) = completed.filter(|_| first) else {
             self.torrent_engine().pause_now(key);
             return;
         };
@@ -465,8 +472,14 @@ impl Inner {
             ],
             None,
         );
-        self.stats.file_finished(&completed, true);
         self.notifier.completed(&completed);
+        if progress.fetched.load(Ordering::Relaxed) || active > 0 {
+            if spec.use_existing {
+                // Part of it may have been here already, so its time says nothing about its speed.
+                completed.active_ms = 0;
+            }
+            self.stats.file_finished(&completed, true);
+        }
     }
 
     /// What a stopped torrent run leaves behind beyond the engine pause its guard already sent.

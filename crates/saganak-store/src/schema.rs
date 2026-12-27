@@ -156,6 +156,10 @@ CREATE TABLE sent_requests (
 ",
     // Older versions left the last run out of a finished torrent's time.
     "UPDATE files SET active_ms = 0 WHERE domain = 'bittorrent' AND completed = 1;",
+    r"
+ALTER TABLE files ADD COLUMN download_id INTEGER;
+CREATE INDEX files_download ON files (download_id) WHERE download_id IS NOT NULL;
+",
 ];
 
 pub fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {

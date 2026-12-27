@@ -507,6 +507,23 @@ async fn failures_name_their_cause() {
     assert_eq!(b.failure.unwrap().kind, ErrorKind::LinkExpired);
     let log = log_text(&app).await;
     assert!(log.contains("Failed: The link may have expired"), "{log}");
+
+    app.service.resume(&[b.id]);
+    wait_status(&app, b.id, Status::Failed).await;
+    let counts = || {
+        let r = report(&app);
+        (r.completed, r.failed)
+    };
+    assert_eq!(counts(), (0, 2));
+    gone.set(|c| c.status = None);
+    app.service.resume(&[b.id]);
+    wait_status(&app, b.id, Status::Completed).await;
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while counts() != (1, 1) {
+        assert!(Instant::now() < deadline, "{:?}", counts());
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(report(&app).domains[0].files, 1);
 }
 
 #[tokio::test(flavor = "multi_thread")]

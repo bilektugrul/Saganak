@@ -3,7 +3,7 @@ use jiff::{Span, Timestamp, ToSpan, Unit, Zoned};
 
 const TOP_DOMAINS: usize = 10;
 /// What torrents are counted under instead of a domain.
-const TORRENTS: &str = "bittorrent";
+pub const TORRENTS: &str = "bittorrent";
 /// Files smaller than this don't count for the fastest download.
 const MIN_FASTEST_SIZE: u64 = 1024 * 1024;
 
@@ -65,6 +65,8 @@ pub struct FileRow {
     pub active_ms: u64,
     pub completed: bool,
     pub finished_at: i64,
+    /// The download it is from; `None` for rows older than this field.
+    pub download_id: Option<i64>,
 }
 
 /// A chart bar; `start` is its local start in epoch milliseconds.
@@ -310,7 +312,7 @@ fn domains(traffic: &[TrafficRow], files: &[FileRow]) -> Vec<DomainStat> {
         }
     }
     for stat in &mut stats {
-        stat.files = files.iter().filter(|f| f.domain == stat.domain).count();
+        stat.files = files.iter().filter(|f| f.completed && f.domain == stat.domain).count();
     }
     stats.sort_by_key(|s| std::cmp::Reverse(s.bytes));
     stats.truncate(TOP_DOMAINS);
@@ -401,8 +403,13 @@ mod tests {
             active_ms: 2000,
             completed: true,
             finished_at: at_five.timestamp().as_millisecond(),
+            download_id: None,
         };
-        let files = [file];
+        let failed = FileRow {
+            completed: false,
+            ..file.clone()
+        };
+        let files = [file, failed];
         let input = StatsInput {
             traffic: &traffic,
             files: &files,
@@ -414,7 +421,7 @@ mod tests {
         assert_eq!(report.day, Some(day));
         assert_eq!(report.buckets.len(), 24);
         assert_eq!(report.buckets[5].bytes, 1000);
-        assert_eq!(report.completed, 1);
+        assert_eq!((report.completed, report.failed), (1, 1));
         assert_eq!(report.average_speed, 500);
         assert_eq!(
             report.domains,
@@ -436,6 +443,7 @@ mod tests {
             active_ms,
             completed: true,
             finished_at: 0,
+            download_id: None,
         };
         let files = [file(40 << 30, 0), file(1 << 30, 100_000)];
         let range = range(StatsPeriod::Today, &now(), None, None);

@@ -79,6 +79,12 @@ async fn files_can_be_left_out_and_fetched_later() {
         }
     });
     assert_eq!(opened.await.unwrap(), content.join("b.bin"));
+    until("the statistics", || {
+        app.report().largest.is_some_and(|f| f.size == 1_500_000)
+    })
+    .await;
+    let report = app.report();
+    assert_eq!((report.completed, report.categories[0].bytes), (1, 1_500_000));
     assert!(!app.service.opens_when_done(id, 1));
     app.service.shutdown().await;
     swarm.stop();
@@ -170,6 +176,7 @@ async fn checking_again_repairs_a_finished_torrent() {
     assert_eq!(d.finished_at, whole, "an intact one didn't finish anew");
     assert_eq!(d.torrent.unwrap().seed_stop, Some(SeedStop::Declined));
     app.service.shutdown().await;
+    assert_eq!(app.report().completed, 1);
     swarm.stop();
 }
 
@@ -336,8 +343,9 @@ async fn files_already_there_are_not_counted() {
     add.use_existing = true;
     let id = app.service.add_torrent(add).await.unwrap().id;
     finished(&app, id).await;
-    assert_eq!(app.report().bytes, 0);
     app.service.shutdown().await;
+    let report = app.report();
+    assert_eq!((report.bytes, report.completed), (0, 0));
     swarm.stop();
 }
 

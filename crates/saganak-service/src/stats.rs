@@ -89,6 +89,7 @@ impl StatsRecorder {
             active_ms: download.active_ms,
             completed,
             finished_at: now_ms(),
+            download_id: Some(download.id.0),
         };
         flush(&self.inner);
         let _ = self.inner.db.stats().record_file(&row);
