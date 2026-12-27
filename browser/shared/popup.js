@@ -538,14 +538,15 @@ async function downloadFeatured() {
     subtitles: own ? featured.subs : null, output: row.output || null, poster: member.poster || null, duration: member.duration || 0,
   }).catch((err) => ({ via: "none", error: String(err) }));
   $("fDownload").disabled = false;
-  say(res.via === "saganak" ? i18n("sentToApp") : res.via === "firefox" ? i18n("fallbackFirefox")
+  say(res.via === "saganak" ? i18n(res.pending ? "sentWaiting" : "sentToApp") : res.via === "firefox" ? i18n("fallbackFirefox")
     : res.error ? i18n("downloadFailedReason", res.error) : res.skipped ? i18n("streamUnsupported") : i18n("downloadFailed"));
   if (res.via === "firefox") { $("installText").textContent = i18n("noAppBanner"); $("install").hidden = false; }
 }
 
 async function sendDownload(items) {
   const res = await browser.runtime.sendMessage({ type: "download", items: items.map(target), folder: state.title, tabId: state.tabId });
-  const head = res.via === "saganak" ? i18n("sentN", res.started)
+  const head = res.via === "saganak" && res.pending ? (res.started > 1 ? i18n("sentWaitingN", res.started) : i18n("sentWaiting"))
+    : res.via === "saganak" ? i18n("sentN", res.started)
     : res.via === "firefox" ? i18n("firefoxStarted", res.error, res.started)
     : res.error ? i18n("downloadFailedReason", res.error) : i18n("nothingToDownload");
   if (res.via === "firefox") {
@@ -706,7 +707,7 @@ async function init() {
     $("phone").disabled = true;
     const res = await browser.runtime.sendMessage({ type: "send-phone", items: selectedEntries().map(target), folder: state.title, tabId: state.tabId });
     $("phone").disabled = false;
-    say(res.ok ? i18n("phoneSent", res.sent) : i18n("phoneFailed", res.error));
+    say(res.ok ? i18n(res.pending ? "phoneWaiting" : "phoneSent", res.sent) : i18n("phoneFailed", res.error));
   };
   $("linkForm").onsubmit = async (e) => {
     e.preventDefault();
@@ -716,7 +717,7 @@ async function init() {
     $("sendLink").disabled = false;
     if (res.ok) {
       $("link").value = "";
-      say(res.cookies ? i18n("sentWithCookies", res.cookies) : i18n("sentNoCookies"));
+      say(res.pending ? i18n("sentWaiting") : res.cookies ? i18n("sentWithCookies", res.cookies) : i18n("sentNoCookies"));
     } else {
       say(i18n("sendFailed", res.error));
     }

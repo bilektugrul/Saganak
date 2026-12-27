@@ -784,7 +784,7 @@
       title: document.title, audio: tracks.audio ? tracks.audio() : null, subtitles: tracks.subtitles ? tracks.subtitles() : null,
       output: row.output || null, poster: info.poster || null, duration: info.duration || 0, ytdlp: row.ytdlp == null ? null : row.ytdlp,
     }).catch((err) => ({ via: "none", error: String(err) }));
-    box.text.textContent = res.via === "saganak" ? i18n("sentToApp")
+    box.text.textContent = res.via === "saganak" ? i18n(res.pending ? "sentWaiting" : "sentToApp")
       : res.via === "firefox" ? i18n("fallbackFirefox")
       : res.error ? i18n("downloadFailedReason", res.error)
       : res.skipped ? i18n("streamUnsupported") : i18n("downloadFailed");
@@ -798,6 +798,8 @@
     if (!res || !res.ok) {
       box.main.disabled = true;
       flash(box, i18n("downloadFailedReason", (res && res.error) || ""));
+    } else if (res.pending) {
+      flash(box, i18n("sentWaiting"));
     }
   }
 

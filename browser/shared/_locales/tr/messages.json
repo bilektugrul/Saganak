@@ -113,6 +113,15 @@
   "sending": {
     "message": "Gönderiliyor…"
   },
+  "sentWaiting": {
+    "message": "Sağanak'ta onayınızı bekliyor"
+  },
+  "sentWaitingN": {
+    "message": "$1 öğe Sağanak'ta onayınızı bekliyor"
+  },
+  "phoneWaiting": {
+    "message": "$1 öğe telefonda onay bekliyor"
+  },
   "sentToApp": {
     "message": "Sağanak'a gönderildi"
   },

@@ -113,6 +113,15 @@
   "sending": {
     "message": "Sending…"
   },
+  "sentWaiting": {
+    "message": "Waiting for you in Sağanak"
+  },
+  "sentWaitingN": {
+    "message": "$1 items wait for you in Sağanak"
+  },
+  "phoneWaiting": {
+    "message": "$1 items wait to be accepted on the phone"
+  },
   "sentToApp": {
     "message": "Sent to Sağanak"
   },

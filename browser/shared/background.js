@@ -657,7 +657,7 @@ async function download(items, folder, tabId) {
   try { tabUrl = tabId != null ? (await browser.tabs.get(tabId)).url : null; } catch (e) { /* tab closed */ }
   const payload = await payloadOf(files, tabUrl, tabId);
   const sent = await sendToApp(payload, folder);
-  if (!sent.error) return { via: "saganak", started: files.length, skipped };
+  if (!sent.error) return { via: "saganak", started: files.length, skipped, pending: sent.pending };
   if (sent.refused) return { via: "none", started: 0, skipped, error: sent.error };
   const res = await downloadWithFirefox(files, folder);
   return { via: "firefox", started: res.started, skipped, error: sent.error };
@@ -671,7 +671,7 @@ async function sendLink(url) {
   const cookies = await cookieHeader(parsed.href, parsed.href);
   const sent = await sendToApp([{ url: parsed.href, fileName: null, referer: null, cookies }], null);
   if (sent.error) return { ok: false, error: sent.error, unreachable: !sent.refused };
-  return { ok: true, cookies: cookies ? cookies.split("; ").length : 0 };
+  return { ok: true, pending: sent.pending, cookies: cookies ? cookies.split("; ").length : 0 };
 }
 
 function payloadOf(files, tabUrl, tabId) {
@@ -739,7 +739,7 @@ async function sendToPhone(items, folder, tabId) {
   let tabUrl = null;
   try { tabUrl = tabId != null ? (await browser.tabs.get(tabId)).url : null; } catch (e) { /* tab closed */ }
   const res = await phoneRequest(target, "/add", { type: "add", items: await payloadOf(files, tabUrl, tabId), userAgent: navigator.userAgent, title: folder || null });
-  return { ok: res.ok, error: res.ok ? null : appError(res.error), sent: res.ok ? files.length : 0, skipped };
+  return { ok: res.ok, error: res.ok ? null : appError(res.error), sent: res.ok ? files.length : 0, skipped, pending: !!res.pending };
 }
 
 /** An error from the app in the user's language, when it is one of its codes. */
@@ -749,21 +749,21 @@ function appError(error) {
 }
 
 /**
- * Forwards items to the app: an empty object on success, otherwise the error message and whether the app refused them
- * or may have them, rather than not being reached.
+ * Forwards items to the app: whether they wait there to be accepted, or the error message and whether the app refused
+ * them or may have them, rather than not being reached.
  */
 async function sendToApp(items, title) {
   if (await onAndroid) {
     const target = localTarget(await loadSettings());
     if (!target) return { error: i18n("errEnterCode") };
     const res = await phoneRequest(target, "/add", { type: "add", items, userAgent: navigator.userAgent, title: title || null });
-    if (res.ok) return {};
+    if (res.ok) return { pending: !!res.pending };
     if (refusalKey(res.error)) return { error: appError(res.error), refused: true };
     return { error: res.error === i18n("errWrongCode") ? res.error : i18n("errEnableReceiving") };
   }
   try {
     const res = await nativeSend({ type: "add", items, userAgent: navigator.userAgent, title: title || null });
-    if (res && res.ok) return {};
+    if (res && res.ok) return { pending: !!res.pending };
     const code = res && res.error;
     return { error: i18n(refusalKey(code) || "errAppRefused"), refused: reachedApp(code), delivered: code === "reply" };
   } catch (e) {
@@ -895,14 +895,14 @@ async function overlayOpenPage(tabId, msg) {
   const payload = await payloadOf(items, tabUrl, tabId);
   if (await onAndroid) {
     const sent = await sendToApp(payload, t.title || msg.title);
-    return { ok: !sent.error, error: sent.error };
+    return { ok: !sent.error, error: sent.error, pending: sent.pending };
   }
   try {
     const res = await nativeSend({
       type: "openPage", page: msg.page, title: t.title || msg.title || null, userAgent: navigator.userAgent,
       items: payload, focus: msg.focus || null,
     });
-    return { ok: !!(res && res.ok), error: res && res.ok ? null : i18n(refusalKey(res && res.error) || "errAppRefused") };
+    return { ok: !!(res && res.ok), error: res && res.ok ? null : i18n(refusalKey(res && res.error) || "errAppRefused"), pending: !!(res && res.pending) };
   } catch (e) {
     return { ok: false, error: (e && e.message) || String(e) };
   }
@@ -1175,7 +1175,7 @@ async function ytdlpDownload(page, quality) {
   try {
     const cookies = await cookieHeader(page, page);
     const res = await nativeSend({ type: "videoDownload", url: page, quality, cookies });
-    return res && res.ok ? { via: "saganak" } : { via: "none", error: appError(res && res.error) || i18n("downloadFailed") };
+    return res && res.ok ? { via: "saganak", pending: !!res.pending } : { via: "none", error: appError(res && res.error) || i18n("downloadFailed") };
   } catch (e) {
     return { via: "none", error: String(e.message || e) };
   }
