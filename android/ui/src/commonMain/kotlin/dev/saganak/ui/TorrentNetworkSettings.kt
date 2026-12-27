@@ -70,8 +70,7 @@ private fun torrentNetwork(controller: DownloadController, vararg keys: Any?): F
 @Composable
 internal fun TorrentPortRows(controller: DownloadController, s: Settings, update: Update) {
     val network = torrentNetwork(controller, s.torrentNatpmp)
-    val natpmp = Res.string.settings_torrent_natpmp
-    ToggleRow(stringResource(natpmp), s.torrentNatpmp, stringResource(Res.string.settings_torrent_natpmp_desc), !s.torrentAnonymous) { v ->
+    ToggleRow(stringResource(Res.string.settings_torrent_natpmp), s.torrentNatpmp, stringResource(Res.string.settings_torrent_natpmp_desc), !s.torrentAnonymous) { v ->
         update { it.copy(torrentNatpmp = v) }
     }
     when (network?.portMapping) {

@@ -4301,11 +4301,6 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:BitTorrent"
-msgid "Free memory after a file finishes"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:BitTorrent"
 msgid "Largest .torrent file"
 msgstr ""
 
@@ -4337,11 +4332,6 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Connection"
 msgid "Open the port on the router (NAT-PMP, PCP)"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:Connection"
-msgid "Open the port on public networks too"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -5319,6 +5309,11 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Connection"
+msgid "Open the port on public networks too"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Connection"
 msgid "Windows calls networks such as those in cafés public. When off, their routers aren't asked to open anything."
 msgstr ""
 
@@ -5665,6 +5660,11 @@ msgstr ""
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:BitTorrent"
 msgid "More is faster on an SSD and slower on a hard disk; 0 lets Sağanak choose"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Free memory after a file finishes"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint

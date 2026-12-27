@@ -832,9 +832,8 @@ export global SettingsIndex {
         { category: Cat.bittorrent, anchor: "bittorrent-ip-filter", reveal: "", title: @tr("BitTorrent" => "Block peers from a list"), description: "", keywords: "ip filter block list blocklist süzgeç engelle ipfilter.dat p2p" },
         { category: Cat.bittorrent, anchor: "bittorrent-ip-filter-url", reveal: "", title: @tr("BitTorrent" => "Address of a block list"), description: "", keywords: "ip filter block list süzgeç engelle adres" },
         { category: Cat.bittorrent, anchor: "bittorrent-filter-trackers", reveal: "", title: @tr("BitTorrent" => "Block trackers in the list too"), description: "", keywords: "ip filter tracker izleyici süzgeç" },
-        { category: Cat.bittorrent, anchor: "bittorrent-open-files", reveal: "", title: @tr("BitTorrent" => "Files open at once"), description: "", keywords: "open files açık dosya disk" },
+        { category: Cat.bittorrent, anchor: "bittorrent-open-files", reveal: "", title: @tr("BitTorrent" => "Files open at once"), description: "", keywords: "cache memory bellek önbellek open files açık dosya disk" },
         { category: Cat.bittorrent, anchor: "bittorrent-hashing-threads", reveal: "", title: @tr("BitTorrent" => "Pieces checked at once"), description: "", keywords: "hash threads check denetim iş parçacığı" },
-        { category: Cat.bittorrent, anchor: "bittorrent-release-cache", reveal: "", title: @tr("BitTorrent" => "Free memory after a file finishes"), description: "", keywords: "cache memory bellek önbellek disk" },
         { category: Cat.bittorrent, anchor: "bittorrent-file-limit", reveal: "", title: @tr("BitTorrent" => "Largest .torrent file"), description: "", keywords: "limit size boyut sınır" },
         { category: Cat.bittorrent, anchor: "bittorrent-items", reveal: "", title: @tr("BitTorrent" => "Most items in a .torrent file (millions)"), description: "", keywords: "limit bdecode sınır" },
         { category: Cat.bittorrent, anchor: "bittorrent-depth", reveal: "", title: @tr("BitTorrent" => "Deepest nesting in a .torrent file"), description: "", keywords: "limit bdecode depth derinlik sınır" },
@@ -842,11 +841,10 @@ export global SettingsIndex {
         { category: Cat.bittorrent, anchor: "bittorrent-stop-secs", reveal: "", title: @tr("BitTorrent" => "Wait for trackers when a torrent stops"), description: "", keywords: "stop timeout tracker izleyici süre durdur" },
         { category: Cat.connection, anchor: "connection-torrent-adapter", reveal: "", title: @tr("Connection" => "Torrents connect only through"), description: "", keywords: "adapter vpn bağdaştırıcı wireguard torrent bind kill switch" },
         { category: Cat.connection, anchor: "connection-torrent-natpmp", reveal: "", title: @tr("Connection" => "Open the port on the router (NAT-PMP, PCP)"), description: "", keywords: "nat-pmp pcp router modem port torrent yönlendirici" },
-        { category: Cat.connection, anchor: "connection-torrent-on-public", reveal: "", title: @tr("Connection" => "Open the port on public networks too"), description: "", keywords: "public network genel ağ port router café kafe" },
         { category: Cat.connection, anchor: "connection-torrent-incoming", reveal: "", title: @tr("Connection" => "Accept incoming connections"), description: "", keywords: "torrent incoming gelen bağlantı firewall güvenlik duvarı" },
         { category: Cat.connection, anchor: "connection-torrent-incoming", reveal: "", title: @tr("Connection" => "Windows Firewall"), description: "", keywords: "firewall güvenlik duvarı torrent port incoming gelen izin" },
         { category: Cat.connection, anchor: "connection-torrent-port", reveal: "", title: @tr("Connection" => "Port"), description: "", keywords: "port torrent bağlantı noktası random rastgele" },
-        { category: Cat.connection, anchor: "connection-torrent-upnp", reveal: "", title: @tr("Connection" => "Open the port on the router (UPnP)"), description: "", keywords: "upnp nat-pmp router modem port torrent" },
+        { category: Cat.connection, anchor: "connection-torrent-upnp", reveal: "", title: @tr("Connection" => "Open the port on the router (UPnP)"), description: "", keywords: "public network genel ağ upnp nat-pmp router modem port torrent" },
         { category: Cat.connection, anchor: "connection-torrent-peers", reveal: "", title: @tr("Connection" => "Peers per torrent"), description: "", keywords: "peers eş torrent limit sınır" },
         { category: Cat.video, anchor: "video-highest-resolution", reveal: "", title: @tr("VideoPrefs" => "Highest resolution"), description: "", keywords: "resolution quality çözünürlük kalite 1080p 4k video" },
         { category: Cat.video, anchor: "video-prefer-most-compatible-format", reveal: "", title: @tr("VideoPrefs" => "Prefer the most compatible format"), description: @tr("VideoPrefs" => "H.264 video with AAC sound, for older TVs and players; files are usually a little larger"), keywords: "compatible h264 aac uyumlu biçim codec" },
@@ -1871,7 +1869,7 @@ component Connection inherits VerticalLayout {
         }
     }
     Label { text: "BitTorrent"; }
-    if SettingsState.torrent-adapters.length > 1: Anchored {
+    Anchored {
         anchor: "connection-torrent-adapter";
         Dropdown {
             label: @tr("Torrents connect only through");
@@ -1939,7 +1937,6 @@ component Connection inherits VerticalLayout {
         toggled(v) => { SettingsState.set-bool("torrent-upnp", v); }
     }
     if SettingsState.torrent-network.knows-public: ToggleRow {
-        anchor: "connection-torrent-on-public";
         title: @tr("Open the port on public networks too");
         description: @tr("Windows calls networks such as those in cafés public. When off, their routers aren't asked to open anything.");
         checked: SettingsState.torrent-network.on-public;
@@ -2497,7 +2494,6 @@ component BitTorrent inherits VerticalLayout {
         changed(v) => { SettingsState.set-int("torrent-hashing-threads", v); }
     }
     if SettingsState.torrent-network.frees-cache: ToggleRow {
-        anchor: "bittorrent-release-cache";
         title: @tr("Free memory after a file finishes");
         description: @tr("Large finished files leave the system's disk cache");
         checked: SettingsState.torrent-network.release-cache;

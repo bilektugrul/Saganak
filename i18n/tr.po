@@ -4327,11 +4327,6 @@ msgstr "Aynı anda denetlenen parça"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:BitTorrent"
-msgid "Free memory after a file finishes"
-msgstr "Dosya bitince belleği boşalt"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:BitTorrent"
 msgid "Largest .torrent file"
 msgstr "En büyük .torrent dosyası"
 
@@ -4364,11 +4359,6 @@ msgstr "Torrentler yalnızca şunun üzerinden bağlansın"
 msgctxt "desktop:Connection"
 msgid "Open the port on the router (NAT-PMP, PCP)"
 msgstr "Portu yönlendiricide aç (NAT-PMP, PCP)"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:Connection"
-msgid "Open the port on public networks too"
-msgstr "Portu genel ağlarda da aç"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Connection"
@@ -5348,6 +5338,11 @@ msgstr "Ağdaki her cihaz bu isteği yanıtlayabilir; bu yüzden yalnızca evde 
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Connection"
+msgid "Open the port on public networks too"
+msgstr "Portu genel ağlarda da aç"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Connection"
 msgid "Windows calls networks such as those in cafés public. When off, their routers aren't asked to open anything."
 msgstr "Windows, kafelerdeki gibi ağlara genel ağ der. Kapalıyken bu ağların yönlendiricilerinden port açması istenmez."
 
@@ -5695,6 +5690,11 @@ msgstr "0 olursa Sağanak seçer"
 msgctxt "desktop:BitTorrent"
 msgid "More is faster on an SSD and slower on a hard disk; 0 lets Sağanak choose"
 msgstr "Fazlası SSD'de hızlandırır, sabit diskte yavaşlatır; 0 olursa Sağanak seçer"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:BitTorrent"
+msgid "Free memory after a file finishes"
+msgstr "Dosya bitince belleği boşalt"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:BitTorrent"
