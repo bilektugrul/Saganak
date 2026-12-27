@@ -3,10 +3,12 @@ import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Icon, IconButton, KeyFocus, Button, ButtonKind, TextField, StateLayer, Spinner, DialogFrame, MenuEntry } from "components.slint";
 
+export enum DeviceSystem { computer, phone, windows, linux, mac }
+
 export struct DeviceRow {
     id: string,
     name: string,
-    phone: bool,
+    system: DeviceSystem,
     // When it was last heard from.
     seen: string,
 }
@@ -15,7 +17,16 @@ export struct FoundRow {
     address: string,
     // Empty while it can't be paired with.
     name: string,
-    phone: bool,
+    system: DeviceSystem,
+}
+
+component DeviceIcon inherits Icon {
+    in property <DeviceSystem> system;
+    source: system == DeviceSystem.phone ? Icons.android-o
+        : system == DeviceSystem.windows ? Icons.windows
+        : system == DeviceSystem.linux ? Icons.linux
+        : system == DeviceSystem.mac ? Icons.apple
+        : Icons.devices-o;
 }
 
 export enum DeviceStage { none, find, waiting, number, done, failed, rename, remove }
@@ -68,7 +79,7 @@ export component DeviceItem inherits Rectangle {
         padding-top: 8px;
         padding-bottom: 8px;
         spacing: 12px;
-        Icon { y: (parent.height - self.height) / 2; source: root.device.phone ? Icons.android-o : Icons.devices-o; colorize: Theme.primary; }
+        DeviceIcon { y: (parent.height - self.height) / 2; system: root.device.system; colorize: Theme.primary; }
         VerticalLayout {
             horizontal-stretch: 1;
             min-width: 0px;
@@ -100,7 +111,7 @@ component FoundItem inherits Rectangle {
         padding-left: 8px;
         padding-right: 8px;
         spacing: 12px;
-        Icon { y: (parent.height - self.height) / 2; source: root.device.phone ? Icons.android-o : Icons.devices-o; colorize: root.open ? Theme.primary : Theme.outline; }
+        DeviceIcon { y: (parent.height - self.height) / 2; system: root.device.system; colorize: root.open ? Theme.primary : Theme.outline; }
         VerticalLayout {
             horizontal-stretch: 1;
             min-width: 0px;

@@ -1,5 +1,6 @@
 //! Torrent screens drawn without a screen, beside the rest of the snapshots.
 
+use saganak_service::{Device, DeviceKind};
 use slint::platform::software_renderer::MinimalSoftwareWindow;
 use slint::{ComponentHandle, Global, Model, ModelRc, VecModel};
 
@@ -253,13 +254,19 @@ fn render_menu(app: &AppWindow, window: &MinimalSoftwareWindow) {
     assert_eq!(*picked.borrow(), ["t-force"]);
 
     let devices = crate::DevicesState::get(app);
-    let device = |id: &str, name: &str| crate::MenuEntry {
+    let device = |id: &str, name: &str, kind| Device {
         id: id.into(),
-        text: name.into(),
-        ..crate::MenuEntry::default()
+        name: name.into(),
+        kind,
+        address: None,
+        seen_at: 0,
+        renamed: false,
     };
-    let targets = [device("send:a", "Pixel 9"), device("send:b", "Salon")];
-    devices.set_targets(slint::ModelRc::from(targets));
+    let targets = crate::app::devices::targets(&[
+        device("a", "Pixel 9", DeviceKind::Phone),
+        device("b", "Salon", DeviceKind::Windows),
+    ]);
+    devices.set_targets(ModelRc::new(VecModel::from(targets)));
     super::right_click(window, 300.0, 250.0);
     super::hover(window, 340.0, entry(4.0));
     save(window, "menu-send.png", 1180, 800);

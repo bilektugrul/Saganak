@@ -14,13 +14,13 @@ use crate::app::devices::{sent_row, show_pairing, targets};
 use crate::app::requests::RowTexts;
 use crate::app::settings_page::cat;
 use crate::calendar::Names;
-use crate::{AppWindow, DeviceRow, DeviceStage, DevicesState, FoundRow, RequestsState};
+use crate::{AppWindow, DeviceRow, DeviceStage, DeviceSystem, DevicesState, FoundRow, RequestsState};
 
-fn found(address: &str, name: &str, phone: bool) -> FoundRow {
+fn found(address: &str, name: &str, system: DeviceSystem) -> FoundRow {
     FoundRow {
         address: address.into(),
         name: name.into(),
-        phone,
+        system,
     }
 }
 
@@ -43,7 +43,9 @@ fn render_sending(app: &AppWindow, window: &MinimalSoftwareWindow) {
     };
     let targets = targets(&[
         device("a", "Pixel 9", DeviceKind::Phone),
-        device("b", pick("Dizüstü", "Laptop"), DeviceKind::Computer),
+        device("b", pick("Dizüstü", "Laptop"), DeviceKind::Windows),
+        device("c", pick("Sunucu", "Server"), DeviceKind::Linux),
+        device("d", "MacBook", DeviceKind::Mac),
     ]);
     app.global::<DevicesState>()
         .set_targets(ModelRc::new(VecModel::from(targets)));
@@ -93,15 +95,17 @@ pub(super) fn render(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let st = app.global::<DevicesState>();
     st.set_name(pick("Ev bilgisayarı", "Home computer").into());
     let empty = save(window, "devices-empty.png", 1180, 760);
-    let device = |id: &str, name: &str, phone, seen: &str| DeviceRow {
+    let device = |id: &str, name: &str, system, seen: &str| DeviceRow {
         id: id.into(),
         name: name.into(),
-        phone,
+        system,
         seen: seen.into(),
     };
     st.set_devices(ModelRc::new(VecModel::from(vec![
-        device("a", "Pixel 9", true, "14:32"),
-        device("b", pick("Dizüstü", "Laptop"), false, "16 Ara 09:10"),
+        device("a", "Pixel 9", DeviceSystem::Phone, "14:32"),
+        device("b", pick("Dizüstü", "Laptop"), DeviceSystem::Windows, "16 Ara 09:10"),
+        device("c", pick("Sunucu", "Server"), DeviceSystem::Linux, "12 Ara 21:45"),
+        device("d", "MacBook", DeviceSystem::Mac, "3 Ara 18:02"),
     ])));
     st.set_findable(true);
     assert_ne!(empty, save(window, "devices.png", 1180, 760));
@@ -111,8 +115,8 @@ pub(super) fn render(app: &AppWindow, window: &MinimalSoftwareWindow) {
     save(window, "devices-searching.png", 1180, 760);
     st.set_searching(false);
     st.set_found(ModelRc::new(VecModel::from(vec![
-        found("192.168.1.20:48733", "Pixel 9", true),
-        found("192.168.1.31:48733", "", false),
+        found("192.168.1.20:48733", "Pixel 9", DeviceSystem::Phone),
+        found("192.168.1.31:48733", "", DeviceSystem::Computer),
     ])));
     save(window, "devices-find.png", 1180, 760);
 

@@ -10,11 +10,32 @@ use saganak_service::{Device, DeviceKind, Found, PairView, sendable_item, sendab
 use crate::records::FfiDownload;
 use crate::{Core, CoreError, failed};
 
+#[derive(uniffi::Enum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FfiDeviceKind {
+    Computer,
+    Phone,
+    Windows,
+    Linux,
+    Mac,
+}
+
+impl From<DeviceKind> for FfiDeviceKind {
+    fn from(kind: DeviceKind) -> Self {
+        match kind {
+            DeviceKind::Computer => Self::Computer,
+            DeviceKind::Phone => Self::Phone,
+            DeviceKind::Windows => Self::Windows,
+            DeviceKind::Linux => Self::Linux,
+            DeviceKind::Mac => Self::Mac,
+        }
+    }
+}
+
 #[derive(uniffi::Record, Clone, Debug, PartialEq, Eq)]
 pub struct FfiDevice {
     pub id: String,
     pub name: String,
-    pub phone: bool,
+    pub kind: FfiDeviceKind,
     pub seen_at: i64,
 }
 
@@ -23,7 +44,7 @@ impl From<&Device> for FfiDevice {
         Self {
             id: d.id.clone(),
             name: d.name.clone(),
-            phone: d.kind == DeviceKind::Phone,
+            kind: d.kind.into(),
             seen_at: d.seen_at,
         }
     }
@@ -35,7 +56,7 @@ pub struct FfiFound {
     pub address: String,
     /// `None` while it can't be paired with.
     pub name: Option<String>,
-    pub phone: bool,
+    pub kind: FfiDeviceKind,
 }
 
 impl From<Found> for FfiFound {
@@ -43,7 +64,7 @@ impl From<Found> for FfiFound {
         Self {
             address: f.address.to_string(),
             name: f.name,
-            phone: f.kind == Some(DeviceKind::Phone),
+            kind: f.kind.unwrap_or_default().into(),
         }
     }
 }

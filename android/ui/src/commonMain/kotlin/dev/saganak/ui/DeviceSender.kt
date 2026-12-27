@@ -70,7 +70,7 @@ fun rememberDeviceSender(controller: DownloadController, onSent: () -> Unit): (D
                                 .heightIn(min = 48.dp).padding(horizontal = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(deviceIcon(device.phone), null, tint = MaterialTheme.colorScheme.primary)
+                            Icon(deviceIcon(device.kind), null, tint = MaterialTheme.colorScheme.primary)
                             Text(device.name, Modifier.padding(start = 12.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }

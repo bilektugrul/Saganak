@@ -11,10 +11,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -37,7 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -57,8 +54,6 @@ import dev.saganak.resources.Res
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-
-internal fun deviceIcon(phone: Boolean): ImageVector = if (phone) Icons.Outlined.PhoneAndroid else Icons.Outlined.Computer
 
 /**
  * Other devices can find this one from when the person opens the page until they leave it. Coming back to it, or the screen
@@ -88,7 +83,7 @@ internal fun DeviceRow(controller: DownloadController, device: FfiDevice) {
     var renaming by remember { mutableStateOf(false) }
     var forgetting by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Icon(deviceIcon(device.phone), null, tint = MaterialTheme.colorScheme.primary)
+        Icon(deviceIcon(device.kind), null, tint = MaterialTheme.colorScheme.primary)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(device.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
@@ -267,7 +262,7 @@ private fun FoundRow(device: FfiFound, onPick: (String) -> Unit) {
             .heightIn(min = 48.dp).padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(deviceIcon(device.phone), null, tint = if (name != null) MaterialTheme.colorScheme.primary else quiet)
+        Icon(deviceIcon(device.kind), null, tint = if (name != null) MaterialTheme.colorScheme.primary else quiet)
         Column(Modifier.padding(start = 12.dp)) {
             Text(name ?: device.address, style = MaterialTheme.typography.bodyLarge, color = if (name != null) MaterialTheme.colorScheme.onSurface else quiet)
             Text(

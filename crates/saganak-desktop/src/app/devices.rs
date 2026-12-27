@@ -13,7 +13,9 @@ use super::undo::SnackAction;
 use super::{Presenter, later};
 use crate::adding::now_ms;
 use crate::calendar::Names;
-use crate::{AppWindow, DeviceRow, DeviceStage, DevicesState, FoundRow, MenuEntry, RequestsState, SentRow};
+use crate::{
+    AppWindow, DeviceRow, DeviceStage, DeviceSystem, DevicesState, FoundRow, MenuEntry, RequestsState, SentRow,
+};
 
 /// Whether the person has the page open, for the change under way below.
 static FINDABLE: AtomicBool = AtomicBool::new(false);
@@ -27,21 +29,33 @@ thread_local! {
     static PICKED: RefCell<String> = RefCell::default();
 }
 
+fn system(kind: DeviceKind) -> DeviceSystem {
+    match kind {
+        DeviceKind::Computer => DeviceSystem::Computer,
+        DeviceKind::Phone => DeviceSystem::Phone,
+        DeviceKind::Windows => DeviceSystem::Windows,
+        DeviceKind::Linux => DeviceSystem::Linux,
+        DeviceKind::Mac => DeviceSystem::Mac,
+    }
+}
+
 pub fn found_row(f: &Found) -> FoundRow {
     FoundRow {
         address: f.address.to_string().into(),
         name: f.name.clone().unwrap_or_default().into(),
-        phone: f.kind == Some(DeviceKind::Phone),
+        system: system(f.kind.unwrap_or_default()),
     }
 }
 
 /// The devices as entries of a "Send to device" menu.
 pub fn targets(devices: &[Device]) -> Vec<MenuEntry> {
-    let icon = |phone| {
-        let svg: &[u8] = if phone {
-            include_bytes!("../../ui/icons/android-o.svg")
-        } else {
-            include_bytes!("../../ui/icons/devices-o.svg")
+    let icon = |kind| {
+        let svg: &[u8] = match kind {
+            DeviceKind::Computer => include_bytes!("../../ui/icons/devices-o.svg"),
+            DeviceKind::Phone => include_bytes!("../../ui/icons/android-o.svg"),
+            DeviceKind::Windows => include_bytes!("../../ui/icons/windows.svg"),
+            DeviceKind::Linux => include_bytes!("../../ui/icons/linux.svg"),
+            DeviceKind::Mac => include_bytes!("../../ui/icons/apple.svg"),
         };
         slint::Image::load_from_svg_data(svg).unwrap_or_default()
     };
@@ -50,7 +64,7 @@ pub fn targets(devices: &[Device]) -> Vec<MenuEntry> {
         .map(|d| MenuEntry {
             id: format!("send:{}", d.id).into(),
             text: d.name.as_str().into(),
-            icon: icon(d.kind == DeviceKind::Phone),
+            icon: icon(d.kind),
             ..MenuEntry::default()
         })
         .collect()
@@ -152,7 +166,7 @@ impl Presenter {
         let row = |d: &Device| DeviceRow {
             id: d.id.as_str().into(),
             name: d.name.as_str().into(),
-            phone: d.kind == DeviceKind::Phone,
+            system: system(d.kind),
             seen: when(d.seen_at, now, &names, &self.texts).into(),
         };
         let rows: Vec<DeviceRow> = self.service.devices().iter().map(row).collect();
