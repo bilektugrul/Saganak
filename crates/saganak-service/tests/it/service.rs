@@ -1976,7 +1976,9 @@ async fn a_download_that_doesnt_fit_fails_before_it_starts() {
     assert!(failure.message.unwrap().contains("Not enough free space"));
     assert!(!out.exists(), "no partial file was made");
     app.service.update_settings(|s| s.preallocate = false);
+    let started = Instant::now();
     while app.get(id).unwrap().status == Status::Failed {
+        assert!(started.elapsed() < Duration::from_secs(20), "it stays failed");
         app.service.resume(&[id]);
         tokio::time::sleep(Duration::from_millis(50)).await;
     }

@@ -75,6 +75,17 @@ fn downloader(spec: DownloadSpec, initial: &[SegmentState], sink: Arc<dyn Sink>)
     )
 }
 
+async fn until(what: &str, reached: impl Fn() -> bool) {
+    let started = Instant::now();
+    while !reached() {
+        assert!(
+            started.elapsed() < Duration::from_secs(20),
+            "waited too long for {what}"
+        );
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn multi_segment_download_is_byte_exact() {
     let s = server(Config {
@@ -766,9 +777,7 @@ async fn saving_goes_on_beside_writing_and_never_gets_ahead_of_the_disk() {
     };
     let stopped = SegmentedDownloader::new(client(), spec(&p, 4), &[], sink.clone(), options(), hooks());
     let task = tokio::spawn(async move { stopped.run().await });
-    while saves.load(Ordering::SeqCst) == 0 {
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
+    until("the first save", || saves.load(Ordering::SeqCst) > 0).await;
     task.abort();
     assert!(task.await.unwrap_err().is_cancelled());
     let at_stop = saves.load(Ordering::SeqCst);
@@ -802,15 +811,11 @@ async fn waits_as_long_as_the_server_asks_before_trying_again() {
     let d = downloader(spec(&p, 1), &[], sink.clone());
     let before = s.requests().len();
     let task = tokio::spawn(async move { d.run().await });
-    while s.requests().len() == before {
-        tokio::time::sleep(Duration::from_millis(5)).await;
-    }
+    until("the first request", || s.requests().len() > before).await;
     let asked = Instant::now();
     tokio::time::sleep(Duration::from_millis(500)).await;
     s.set(|c| c.status = None);
-    while s.requests().len() == before + 1 {
-        tokio::time::sleep(Duration::from_millis(5)).await;
-    }
+    until("the second request", || s.requests().len() > before + 1).await;
     assert!(asked.elapsed() >= Duration::from_secs(2), "{:?}", asked.elapsed());
     task.await.unwrap().unwrap();
     assert_eq!(sink.bytes(), data());
@@ -956,16 +961,6 @@ async fn cancelling_stops_quickly() {
     assert!(started.elapsed() < Duration::from_secs(2));
 }
 
-async fn until_connections(d: &SegmentedDownloader, reached: impl Fn(usize) -> bool) {
-    let waited = tokio::time::timeout(Duration::from_secs(10), async {
-        while !reached(d.connection_count()) {
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-    })
-    .await;
-    assert!(waited.is_ok(), "{} connections", d.connection_count());
-}
-
 #[tokio::test(flavor = "multi_thread")]
 async fn the_connection_count_changes_while_downloading() {
     let whole = sample_data(24 << 20);
@@ -983,17 +978,12 @@ async fn the_connection_count_changes_while_downloading() {
     let d = Arc::new(downloader(spec(&p, 2), &[], sink.clone()));
     let running = Arc::clone(&d);
     let task = tokio::spawn(async move { running.run().await });
-    until_connections(&d, |n| n == 2).await;
+    until("connections", || d.connection_count() == 2).await;
     for (count, wanted) in [(6, 6), (1, 1), (5, 5), (3, 3), (1, 1), (4, 4)] {
         d.set_connections(count);
-        until_connections(&d, |n| n == wanted).await;
+        until("connections", || d.connection_count() == wanted).await;
         let before = d.downloaded_bytes();
-        let goes_on = tokio::time::timeout(Duration::from_secs(10), async {
-            while d.downloaded_bytes() <= before {
-                tokio::time::sleep(Duration::from_millis(10)).await;
-            }
-        });
-        assert!(goes_on.await.is_ok(), "it goes on with {count}");
+        until("more data", || d.downloaded_bytes() > before).await;
     }
     assert!(!task.is_finished());
     s.set(|c| c.chunk_delay = Duration::ZERO);
@@ -1020,9 +1010,9 @@ async fn a_raised_connection_count_keeps_to_the_servers_known_limit() {
     let d = Arc::new(downloader(limited, &[], sink.clone()));
     let running = Arc::clone(&d);
     let task = tokio::spawn(async move { running.run().await });
-    until_connections(&d, |n| n == 1).await;
+    until("connections", || d.connection_count() == 1).await;
     d.set_connections(8);
-    until_connections(&d, |n| n == 2).await;
+    until("connections", || d.connection_count() == 2).await;
     assert_eq!(d.planned_connections(), 2);
     tokio::time::sleep(Duration::from_millis(300)).await;
     assert!(d.connection_count() <= 2);
@@ -1052,7 +1042,7 @@ async fn a_changed_connection_count_leaves_a_download_that_cant_resume_alone() {
     ));
     let running = Arc::clone(&d);
     let task = tokio::spawn(async move { running.run().await });
-    until_connections(&d, |n| n == 1).await;
+    until("connections", || d.connection_count() == 1).await;
     for count in [8, 1, 3] {
         d.set_connections(count);
         tokio::time::sleep(Duration::from_millis(300)).await;
@@ -1088,11 +1078,9 @@ async fn open_connections_stop_when_the_network_is_not_allowed() {
     ));
     let running = Arc::clone(&d);
     let task = tokio::spawn(async move { running.run().await });
-    while d.downloaded_bytes() == 0 {
-        tokio::time::sleep(Duration::from_millis(5)).await;
-    }
+    until("the first data", || d.downloaded_bytes() > 0).await;
     allow.send(false).unwrap();
-    until_connections(&d, |n| n == 0).await;
+    until("connections", || d.connection_count() == 0).await;
     let stopped_at = d.downloaded_bytes();
     tokio::time::sleep(Duration::from_millis(700)).await;
     assert_eq!(d.downloaded_bytes(), stopped_at);
