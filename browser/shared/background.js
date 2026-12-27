@@ -326,7 +326,7 @@ function onMessage(msg, sender) {
     case "send-link":
       return sendLink(msg.url);
     case "send-phone":
-      return sendToPhone(msg.items, msg.folder, msg.tabId);
+      return sendToPhone(msg.items, msg.folder, msg.tabId, msg.device);
     case "phone-ping":
       return onAndroid.then((android) => {
         const target = android ? localTarget(msg.settings) : phoneTarget(msg.settings);
@@ -729,16 +729,31 @@ async function phoneRequest(target, path, body) {
   }
 }
 
-/** Sends the selection to Sağanak on the phone. */
-async function sendToPhone(items, folder, tabId) {
+/** Hands links to the app for a device paired there; the app delivers them, also later when the device is off. */
+async function deviceRequest(device, add) {
+  try {
+    const res = await nativeSend({ type: "sendTo", device, add });
+    if (res && res.ok) return res;
+    const code = res && res.error;
+    if (code === "device") appStatus(true);
+    const key = sendErrorKey(code) || refusalKey(code);
+    return { ok: false, error: i18n(key || "errAppRefused") };
+  } catch (e) {
+    return { ok: false, error: (e && e.message) || String(e) };
+  }
+}
+
+/** Sends the selection to a paired device, or without one to Sağanak on the phone in the settings. */
+async function sendToPhone(items, folder, tabId, device) {
   const target = phoneTarget(await loadSettings());
-  if (!target) return { ok: false, error: i18n("errPhoneNotSet"), sent: 0, skipped: items.length };
+  if (!device && !target) return { ok: false, error: i18n("errPhoneNotSet"), sent: 0, skipped: items.length };
   const files = items.filter((i) => !i.url.startsWith("blob:") && (i.kind !== "stream" || streamRequest(i)));
   const skipped = items.length - files.length;
   if (!files.length) return { ok: false, error: i18n("errNothingToSend"), sent: 0, skipped };
   let tabUrl = null;
   try { tabUrl = tabId != null ? (await browser.tabs.get(tabId)).url : null; } catch (e) { /* tab closed */ }
-  const res = await phoneRequest(target, "/add", { type: "add", items: await payloadOf(files, tabUrl, tabId), userAgent: navigator.userAgent, title: folder || null });
+  const add = { items: await payloadOf(files, tabUrl, tabId), userAgent: navigator.userAgent, title: folder || null };
+  const res = device ? await deviceRequest(device, add) : await phoneRequest(target, "/add", Object.assign({ type: "add" }, add));
   return { ok: res.ok, error: res.ok ? null : appError(res.error), sent: res.ok ? files.length : 0, skipped, pending: !!res.pending };
 }
 
@@ -938,6 +953,12 @@ async function knownCapabilities() {
   return (await browser.storage.local.get("capabilities").catch(() => ({}))).capabilities || null;
 }
 
+/** Remembers the paired devices the app named; the menus follow a change. */
+async function keepDevices(devices) {
+  const { devices: known } = await browser.storage.local.get("devices");
+  if (JSON.stringify(known || []) !== JSON.stringify(devices)) await browser.storage.local.set({ devices });
+}
+
 /** Hands a clicked magnet link to the app; false when it stays with the browser. */
 async function takeMagnet(url) {
   if (Date.now() < bypassUntil || !/^magnet:\?/i.test(url)) return false;
@@ -966,6 +987,7 @@ async function appStatus(fresh) {
         appCapabilities = { value: res.capabilities, at: Date.now() };
         browser.storage.local.set({ capabilities: res.capabilities }).catch(() => {});
       }
+      if (res && res.ok) await keepDevices(res.devices || []);
       status = { state: res && res.ok ? "running" : "closed", version: (res && res.version) || null, accent: (res && res.accent) || null };
     } catch (e) {
       status = { state: "missing" };
@@ -1184,13 +1206,16 @@ async function ytdlpDownload(page, quality) {
 // --- Context menu ---
 
 async function buildMenus() {
-  const phone = phoneTarget(await loadSettings());
+  const { devices } = await browser.storage.local.get("devices");
+  const targets = sendTargets(devices, phoneTarget(await loadSettings()));
   await browser.menus.removeAll();
   browser.menus.create({ id: "saganak-link", title: i18n("menuDownload"), contexts: ["link"] });
   browser.menus.create({ id: "saganak-media", title: i18n("menuDownload"), contexts: ["image", "video", "audio"] });
-  if (phone) {
-    browser.menus.create({ id: "saganak-phone-link", title: i18n("menuPhone"), contexts: ["link"] });
-    browser.menus.create({ id: "saganak-phone-media", title: i18n("menuPhone"), contexts: ["image", "video", "audio"] });
+  for (const [kind, contexts] of [["link", ["link"]], ["media", ["image", "video", "audio"]]]) {
+    for (const { id, parentId, message, name, title } of sendMenu(targets, kind)) {
+      // An ampersand in a menu title marks a shortcut key.
+      browser.menus.create({ id, parentId, title: (title || i18n(message, name)).replaceAll("&", "&&"), contexts });
+    }
   }
   browser.menus.create({ id: "saganak-page", title: i18n("menuGrabPage"), contexts: ["page"] });
   browser.menus.create({ id: "saganak-links", title: i18n("menuCollectLinks"), contexts: ["page"] });
@@ -1199,7 +1224,7 @@ async function buildMenus() {
 // Firefox on Android has no context menu.
 if (browser.menus) {
   buildMenus();
-  browser.storage.onChanged.addListener((changes, area) => { if (area === "local" && changes.settings) buildMenus(); });
+  browser.storage.onChanged.addListener((changes, area) => { if (area === "local" && (changes.settings || changes.devices)) buildMenus(); });
   browser.menus.onClicked.addListener(onMenuClicked);
 }
 
@@ -1214,8 +1239,8 @@ function onMenuClicked(info, tab) {
     browser.tabs.sendMessage(tab.id, { type: "autoscroll" }, { frameId: 0 }).catch(() => {});
     return;
   }
-  const toPhone = String(info.menuItemId).startsWith("saganak-phone");
-  const url = String(info.menuItemId).endsWith("-link") ? info.linkUrl : info.srcUrl;
+  const send = clickedSend(info.menuItemId);
+  const url = info.menuItemId === "saganak-link" || (send && send.kind === "link") ? info.linkUrl : info.srcUrl;
   if (!url || url.startsWith("blob:") || url.startsWith("data:")) {
     // The real source of a video bound to a player is in the list; showing it is best.
     browser.action.openPopup().catch(() => {});
@@ -1228,7 +1253,7 @@ function onMenuClicked(info, tab) {
     if (ext === "mpd") Object.assign(item, { kind: "stream", streamType: "DASH" });
     const t = tabs.get(tab.id);
     const title = (t && t.title) || tab.title;
-    return toPhone ? sendToPhone([item], title, tab.id) : download([item], title, tab.id);
+    return send ? sendToPhone([item], title, tab.id, send.device) : download([item], title, tab.id);
   });
 }
 

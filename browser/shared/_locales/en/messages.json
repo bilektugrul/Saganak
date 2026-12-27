@@ -71,6 +71,24 @@
   "menuPhone": {
     "message": "Send to phone"
   },
+  "menuDevice": {
+    "message": "Send to device"
+  },
+  "menuSendTo": {
+    "message": "Send to $1"
+  },
+  "deviceSent": {
+    "message": "$1 items sent to $2; if it's off, it gets them later"
+  },
+  "deviceFailed": {
+    "message": "Couldn't send to $1: $2"
+  },
+  "errDevice": {
+    "message": "it is no longer paired in Sağanak"
+  },
+  "errDeviceFull": {
+    "message": "too much already waits for it"
+  },
   "menuCollectLinks": {
     "message": "Collect all links on the page"
   },
@@ -341,7 +359,7 @@
     "message": "Sending to phone"
   },
   "optPhoneHelp": {
-    "message": "On the phone, enter the address and code shown when Sağanak → Settings → Remote Control → \"Receive requests\" is on. The phone and the computer must be on the same Wi-Fi network. Links are sent with their cookies over the local network without encryption."
+    "message": "On the phone, enter the address and code shown when Sağanak → Settings → Remote Control → \"Receive requests\" is on. The phone and the computer must be on the same Wi-Fi network. Links are sent with their cookies over the local network without encryption. You don't need these if a device is paired in Sağanak."
   },
   "optPhoneTitleAndroid": {
     "message": "Sağanak on this phone"

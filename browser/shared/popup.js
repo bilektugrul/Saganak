@@ -702,12 +702,27 @@ async function init() {
     say(i18n("copied", urls.length));
   };
   // On Android the app is already on this phone; "Download with Sağanak" sends to it.
-  $("phone").hidden = !phoneTarget(settings) || android;
+  let targets = [];
+  const showTargets = (devices) => {
+    targets = android ? [] : sendTargets(devices, phoneTarget(settings));
+    const [first] = targets;
+    $("phone").hidden = !first;
+    $("phoneText").textContent = !first || !first.id ? i18n("menuPhone") : targets.length > 1 ? i18n("menuDevice") : i18n("menuSendTo", first.name);
+    $("phone").title = $("phoneText").textContent;
+    $("phoneTo").hidden = targets.length < 2;
+    $("phoneTo").replaceChildren(...targets.map((t) => new Option(t.name || "", t.id || "")));
+  };
+  showTargets((await browser.storage.local.get("devices")).devices);
+  browser.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && changes.devices) showTargets(changes.devices.newValue);
+  });
   $("phone").onclick = async () => {
     $("phone").disabled = true;
-    const res = await browser.runtime.sendMessage({ type: "send-phone", items: selectedEntries().map(target), folder: state.title, tabId: state.tabId });
+    const to = targets.length > 1 ? targets[$("phoneTo").selectedIndex] : targets[0];
+    const res = await browser.runtime.sendMessage({ type: "send-phone", items: selectedEntries().map(target), folder: state.title, tabId: state.tabId, device: to.id });
     $("phone").disabled = false;
-    say(res.ok ? i18n(res.pending ? "phoneWaiting" : "phoneSent", res.sent) : i18n("phoneFailed", res.error));
+    if (to.id) say(res.ok ? i18n("deviceSent", res.sent, to.name) : i18n("deviceFailed", to.name, res.error));
+    else say(res.ok ? i18n(res.pending ? "phoneWaiting" : "phoneSent", res.sent) : i18n("phoneFailed", res.error));
   };
   $("linkForm").onsubmit = async (e) => {
     e.preventDefault();

@@ -71,6 +71,24 @@
   "menuPhone": {
     "message": "Telefona gönder"
   },
+  "menuDevice": {
+    "message": "Cihaza gönder"
+  },
+  "menuSendTo": {
+    "message": "Gönder: $1"
+  },
+  "deviceSent": {
+    "message": "$1 öğe $2 cihazına gönderildi; kapalıysa daha sonra alır"
+  },
+  "deviceFailed": {
+    "message": "$1 cihazına gönderilemedi: $2"
+  },
+  "errDevice": {
+    "message": "Sağanak'ta artık eşleştirilmiş değil"
+  },
+  "errDeviceFull": {
+    "message": "onu bekleyen çok fazla gönderim var"
+  },
   "menuCollectLinks": {
     "message": "Sayfadaki bütün bağlantıları topla"
   },
@@ -341,7 +359,7 @@
     "message": "Telefona gönderme"
   },
   "optPhoneHelp": {
-    "message": "Telefonda Sağanak → Ayarlar → Uzaktan Kontrol → \"İstek al\" açılınca gösterilen adres ve kodu girin. Telefon ve bilgisayar aynı Wi-Fi ağında olmalıdır. Bağlantılar çerezleriyle birlikte yerel ağdan şifresiz gönderilir."
+    "message": "Telefonda Sağanak → Ayarlar → Uzaktan Kontrol → \"İstek al\" açılınca gösterilen adres ve kodu girin. Telefon ve bilgisayar aynı Wi-Fi ağında olmalıdır. Bağlantılar çerezleriyle birlikte yerel ağdan şifresiz gönderilir. Sağanak'ta eşleştirilmiş cihazınız varsa bunları doldurmanız gerekmez."
   },
   "optPhoneTitleAndroid": {
     "message": "Bu telefondaki Sağanak"

@@ -125,6 +125,7 @@ impl Presenter {
             | Message::List
             | Message::Control { .. }
             | Message::Add(_)
+            | Message::SendTo { .. }
             | Message::VideoFormats { .. }
             | Message::VideoDownload { .. } => {}
             Message::Show => self.show_window(),

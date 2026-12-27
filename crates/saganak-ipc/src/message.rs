@@ -14,6 +14,12 @@ pub enum Message {
     Show,
     Ping,
     Add(AddMessage),
+    /// Send the links to a paired device; `device` is an id from the ping reply. They wait there to be accepted.
+    #[serde(rename = "sendTo")]
+    SendTo {
+        device: String,
+        add: AddMessage,
+    },
     /// Links the person opened on this computer: the command line, a clicked magnet link or a `.torrent` file.
     Open {
         links: Vec<String>,
@@ -276,6 +282,15 @@ pub struct Reply {
     pub waiting: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub video: Option<VideoOffer>,
+    /// With a ping: the paired devices links can be sent to, when there are any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub devices: Option<Vec<DeviceInfo>>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeviceInfo {
+    pub id: String,
+    pub name: String,
 }
 
 /// Containers the app's ffmpeg can make (`"MP3"`, …), and whether it can cut exactly.
@@ -705,5 +720,15 @@ mod tests {
             text.contains(r#""capabilities":{"ffmpeg":true,"containers":["MP3"],"preciseCut":true}"#),
             "{text}"
         );
+    }
+
+    #[test]
+    fn reads_what_goes_to_another_device() {
+        let json =
+            r#"{"type":"sendTo","device":"ab12","add":{"items":[{"url":"https://example.org/a.zip"}],"title":null}}"#;
+        let Ok(Message::SendTo { device, add }) = serde_json::from_str(json) else {
+            panic!("not read")
+        };
+        assert_eq!((device.as_str(), add.items.len(), add.direct), ("ab12", 1, false));
     }
 }

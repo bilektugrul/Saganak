@@ -21,6 +21,7 @@
       "manifest.js",
       "magnet.js",
       "keep.js",
+      "devices.js",
       "background.js"
     ]
   }

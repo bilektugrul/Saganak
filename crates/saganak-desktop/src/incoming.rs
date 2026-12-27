@@ -2,7 +2,7 @@
 //! extension sends to download is kept as a request until the person accepts it.
 
 use saganak_domain::requests::{Sender, SenderKind};
-use saganak_ipc::message::PageMessage;
+use saganak_ipc::message::{DeviceInfo, PageMessage};
 use saganak_ipc::{AddMessage, Message, Reply};
 use saganak_service::{DownloadService, RequestPayload};
 use tokio::runtime::Handle;
@@ -20,6 +20,15 @@ pub fn answer(service: &DownloadService, rt: &Handle, message: Message, turkish:
                 ..RequestPayload::default()
             };
             return ask(service, payload, turkish);
+        }
+        Message::SendTo { device, add } => {
+            return match service.send_to_device(device, add.clone()) {
+                Ok(_) => Reply {
+                    pending: true,
+                    ..Reply::ok()
+                },
+                Err(e) => Reply::error(&e.to_string()),
+            };
         }
         Message::OpenPage(page) if page.focus.as_deref() != Some("links") => {
             return ask(service, page_payload(page), turkish);
@@ -55,9 +64,15 @@ pub fn answer(service: &DownloadService, rt: &Handle, message: Message, turkish:
 fn ping(service: &DownloadService) -> Reply {
     let settings = service.settings();
     let accent = crate::theme::accent(settings.accent) & 0x00ff_ffff;
+    let devices: Vec<DeviceInfo> = service
+        .devices()
+        .into_iter()
+        .map(|d| DeviceInfo { id: d.id, name: d.name })
+        .collect();
     Reply {
         capabilities: crate::capabilities::for_settings(&settings),
         accent: Some(format!("#{accent:06x}")),
+        devices: Some(devices).filter(|d| !d.is_empty()),
         ..Reply::ok()
     }
 }
@@ -199,6 +214,20 @@ mod tests {
             let add = AddMessage::of_urls([r"\\host\share\x.torrent".to_owned()]);
             let reply = answer(service, rt, Message::Add(add), false);
             assert_eq!((reply.ok, reply.error.as_deref()), (false, Some("items")));
+            assert_eq!(service.requests().len(), 0);
+        });
+    }
+
+    #[test]
+    fn nothing_goes_to_a_device_that_is_not_paired() {
+        with_service(|service, rt| {
+            let message = Message::SendTo {
+                device: "ab12".into(),
+                add: AddMessage::of_urls(["https://example.com/a.zip".to_owned()]),
+            };
+            let reply = answer(service, rt, message, false);
+            assert_eq!((reply.ok, reply.error.as_deref()), (false, Some("device")));
+            assert_eq!(answer(service, rt, Message::Ping, false).devices, None);
             assert_eq!(service.requests().len(), 0);
         });
     }
