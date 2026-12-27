@@ -1200,6 +1200,7 @@
     <string name="notif_seeding_done">Paylaşımı bitti</string>
     <string name="notif_torrent_no_space">Duraklatıldı: depolama dolmak üzere</string>
     <string name="notif_torrent_disk_gone">Duraklatıldı: depolaması çıkarılmış</string>
+    <string name="notif_torrent_not_moved">Dosyalar taşınamadı; eski yerlerinde duruyorlar</string>
     <string name="notif_torrent_missing">Paylaşım durdu: dosyaları bulunamadı</string>
     <string name="filter_torrents">Torrentler</string>
     <string name="torrent_tab_files">Dosyalar</string>

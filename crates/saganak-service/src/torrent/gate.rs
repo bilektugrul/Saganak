@@ -295,7 +295,9 @@ impl Inner {
                 )
             );
             match &gate {
-                Err(reason) if d.status.is_running() && !waits => self.gate_hold(d.id, *reason),
+                Err(reason) if d.status.is_running() && d.status != Status::Moving && !waits => {
+                    self.gate_hold(d.id, *reason)
+                }
                 Err(reason) if waits => {
                     self.repo.update(d.id, |d| {
                         if let Some(t) = d.torrent.as_mut() {

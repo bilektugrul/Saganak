@@ -53,6 +53,7 @@ impl Hold {
     pub fn put_back(self, status: Status) {
         let (inner, id) = (Arc::clone(&self.inner), self.id);
         inner.repo.update(id, |d| d.status = status);
+        inner.torrent.live.send_if_modified(|m| m.remove(&id).is_some());
         drop(self);
         inner.pump();
         inner.watch_torrents();
@@ -62,6 +63,15 @@ impl Hold {
 impl Inner {
     pub(super) fn is_held(&self, id: DownloadId) -> bool {
         lock(&self.torrent.held).contains_key(&id)
+    }
+
+    /// Stops moving the torrent's files and brings them back; `false` when they aren't being moved.
+    pub(crate) fn cancel_move(&self, id: DownloadId) -> bool {
+        let moving = self.repo.with(id, |d| d.status == Status::Moving) == Some(true);
+        if let Some(state) = lock(&self.torrent.held).get(&id).filter(|_| moving) {
+            state.cancelled.store(true, Ordering::Relaxed);
+        }
+        moving
     }
 
     /// Stops what holds the torrent and waits until it is free.

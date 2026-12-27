@@ -117,7 +117,7 @@ impl Inner {
         })
     }
 
-    fn torrent_dir(&self, target: &StorageTarget) -> (StorageTarget, Option<PathBuf>) {
+    pub(super) fn torrent_dir(&self, target: &StorageTarget) -> (StorageTarget, Option<PathBuf>) {
         let mut target = target.clone();
         if target.kind == StorageKind::Default
             && let Some(dir) = self.settings().torrent_dir.filter(|d| !d.trim().is_empty())

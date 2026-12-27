@@ -277,7 +277,7 @@ impl Inner {
             .iter()
             .map(|i| (*i, meta.files.get(*i as usize).map_or(0, |f| f.size)))
             .collect();
-        let finished_at = d.finished_at.unwrap_or(i64::MAX - 2000);
+        let finished_at = d.finished_at.unwrap_or(i64::MAX - 2000).max(spec.moved_at.unwrap_or(0));
         let (seen_by, looked) = (Arc::clone(&backend), paths.clone());
         let intact = tokio::task::spawn_blocking(move || {
             let seen: Vec<_> = expected

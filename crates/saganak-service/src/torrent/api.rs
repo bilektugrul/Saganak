@@ -43,6 +43,8 @@ pub enum TorrentCallError {
     Taken(String),
     #[error("{0}")]
     Disk(String),
+    #[error("not enough free space")]
+    NoSpace { needed: u64, free: u64 },
     #[error("{0}")]
     Engine(String),
 }

@@ -280,6 +280,8 @@ impl DownloadService {
                 .repo
                 .update(id, |d| d.status = if resume { Status::Queued } else { Status::Paused });
         }
+        #[cfg(feature = "torrent")]
+        inner.go_on_moving();
         inner.prune_deleted(now_ms());
         inner.load_requests();
         inner.watch_requests();
@@ -550,7 +552,7 @@ impl DownloadService {
         for &id in ids {
             // Asked first: a run that just finished may not be gone yet.
             #[cfg(feature = "torrent")]
-            if inner.pause_seeding(id, saganak_domain::torrent::SeedStop::User) {
+            if inner.pause_seeding(id, saganak_domain::torrent::SeedStop::User) || inner.cancel_move(id) {
                 continue;
             }
             if let Some(run) = inner.running(id) {
@@ -587,7 +589,9 @@ impl DownloadService {
             .all()
             .into_iter()
             .filter(|d| {
-                d.status.can_pause() && !(skip_not_resumable && d.resume_support == ResumeSupport::NotSupported)
+                d.status.can_pause()
+                    && d.status != Status::Moving
+                    && !(skip_not_resumable && d.resume_support == ResumeSupport::NotSupported)
             })
             .map(|d| d.id)
             .collect();

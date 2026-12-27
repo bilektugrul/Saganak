@@ -116,7 +116,8 @@ text_enum! {
 }
 
 /// Where a download is saved.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct StorageTarget {
     pub kind: StorageKind,
     pub dir_ref: Option<String>,

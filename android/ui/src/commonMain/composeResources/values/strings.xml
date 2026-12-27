@@ -1211,6 +1211,7 @@
     <string name="notif_seeding_done">Done sharing</string>
     <string name="notif_torrent_no_space">Paused: storage is almost full</string>
     <string name="notif_torrent_disk_gone">Paused: its storage is gone</string>
+    <string name="notif_torrent_not_moved">The files couldn't be moved; they are where they were</string>
     <string name="notif_torrent_missing">Sharing stopped: its files are missing</string>
     <string name="filter_torrents">Torrents</string>
     <string name="torrent_tab_files">Files</string>

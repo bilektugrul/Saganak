@@ -287,6 +287,9 @@ log_torrent_no_space = The disk is full; the torrent waits for free space
 log_torrent_name_taken = A file with this name already exists: { $a1 }
 log_torrent_unclean_exit = Sağanak didn't close properly. Torrents that were running may have unsaved pieces
 log_torrent_renamed = { $a1 } renamed to { $a2 }
+log_torrent_moved = Files moved to { $a1 }
+log_torrent_not_moved = The files couldn't be moved to { $a1 }; they are where they were
+log_torrent_move_cancelled = Moving the files to { $a1 } was cancelled; they are where they were
 log_torrent_disk_gone = The download folder is gone; the torrent waits for it to come back
 log_torrent_system_proxy = Torrents don't use the system proxy
 log_torrent_bind_wait = Torrents wait: this system can't hold them to the chosen network adapter
@@ -416,6 +419,7 @@ notify_torrent_added = Torrent added: { $a1 }
 notify_seeding_done = Done sharing: { $a1 }
 notify_torrent_no_space = Disk almost full, torrent paused: { $a1 }
 notify_torrent_disk_gone = Its drive is gone, torrent paused: { $a1 }
+notify_torrent_not_moved = The files couldn't be moved; they are where they were
 notify_torrent_missing = Its files are missing, sharing stopped: { $a1 }
 
 unit_minute_short = m

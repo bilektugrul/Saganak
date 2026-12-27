@@ -162,6 +162,21 @@ impl TorrentHub {
         lock(&self.counters).remove(&id).map(|c| c.latest)
     }
 
+    /// How far moving its files is, shown like a check's progress.
+    pub fn show_moved(&self, id: DownloadId, thousandths: u16) {
+        self.live.send_if_modified(|map| {
+            if map.get(&id).is_some_and(|l| l.checking == Some(thousandths)) {
+                return false;
+            }
+            let live = TorrentLive {
+                checking: Some(thousandths),
+                ..TorrentLive::default()
+            };
+            map.insert(id, Arc::new(live));
+            true
+        });
+    }
+
     pub fn bound_keys(&self) -> Vec<HashKey> {
         lock(&self.keys).keys().copied().collect()
     }
@@ -198,7 +213,8 @@ impl TorrentHub {
                 }
             }
             let before = map.len();
-            map.retain(|id, _| present.contains(id));
+            let held = lock(&self.held);
+            map.retain(|id, _| present.contains(id) || held.contains_key(id));
             changed || map.len() != before
         });
         progress

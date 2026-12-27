@@ -16,7 +16,7 @@ pub struct TorrentLive {
     pub buckets: Option<Arc<[u8]>>,
     pub stalled: bool,
     pub waiting: Option<WaitReason>,
-    /// Checking progress in thousandths.
+    /// How far checking or moving the files is, in thousandths.
     pub checking: Option<u16>,
     pub pause_after_check: bool,
     pub seed_eta: Option<u64>,

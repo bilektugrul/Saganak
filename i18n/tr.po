@@ -8900,6 +8900,21 @@ msgid "{ $a1 } renamed to { $a2 }"
 msgstr "{ $a1 } öğesinin adı { $a2 } yapıldı"
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_moved"
+msgid "Files moved to { $a1 }"
+msgstr "Dosyalar şuraya taşındı: { $a1 }"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_not_moved"
+msgid "The files couldn't be moved to { $a1 }; they are where they were"
+msgstr "Dosyalar { $a1 } klasörüne taşınamadı; eski yerlerinde duruyorlar"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_move_cancelled"
+msgid "Moving the files to { $a1 } was cancelled; they are where they were"
+msgstr "Dosyaların { $a1 } klasörüne taşınması iptal edildi; eski yerlerinde duruyorlar"
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_torrent_disk_gone"
 msgid "The download folder is gone; the torrent waits for it to come back"
 msgstr "İndirme klasörü yok; torrent geri gelmesini bekliyor"
@@ -9543,6 +9558,11 @@ msgstr "Disk dolmak üzere, torrent duraklatıldı: { $a1 }"
 msgctxt "core:notify_torrent_disk_gone"
 msgid "Its drive is gone, torrent paused: { $a1 }"
 msgstr "Sürücüsü çıkarılmış, torrent duraklatıldı: { $a1 }"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:notify_torrent_not_moved"
+msgid "The files couldn't be moved; they are where they were"
+msgstr "Dosyalar taşınamadı; eski yerlerinde duruyorlar"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:notify_torrent_missing"
@@ -15432,6 +15452,11 @@ msgstr "Duraklatıldı: depolama dolmak üzere"
 msgctxt "android:notif_torrent_disk_gone"
 msgid "Paused: its storage is gone"
 msgstr "Duraklatıldı: depolaması çıkarılmış"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:notif_torrent_not_moved"
+msgid "The files couldn't be moved; they are where they were"
+msgstr "Dosyalar taşınamadı; eski yerlerinde duruyorlar"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:notif_torrent_missing"

@@ -23,6 +23,7 @@ pub use hash::{InfoHash, hex};
 pub use meta::{TorrentFile, TorrentMeta};
 pub use path::RelPath;
 
+use crate::download::{Status, StorageTarget};
 use crate::files::{FileCategory, category_of};
 
 text_enum! {
@@ -227,6 +228,13 @@ pub enum WaitReason {
     I2pMissing,
 }
 
+/// Where a torrent's files are being moved, and what it goes back to afterwards.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Moving {
+    pub to: StorageTarget,
+    pub before: Status,
+}
+
 /// What is kept about a torrent download: small and rarely changing. Per-file state lives in [`TorrentFiles`].
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -274,6 +282,11 @@ pub struct TorrentSpec {
     /// Added with "Skip hash check".
     pub assume_complete: bool,
     pub super_seed: bool,
+    /// Its files are on the way to another folder.
+    #[serde(deserialize_with = "crate::lenient::value_or_default")]
+    pub moving: Option<Moving>,
+    /// When the files last came to another folder, which may have dated them anew.
+    pub moved_at: Option<i64>,
 }
 
 /// The category of the largest selected file, for the list's icon and filters.

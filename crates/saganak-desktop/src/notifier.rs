@@ -100,6 +100,7 @@ impl Notifier for TrayNotifier {
                 TorrentProblem::NoSpace => "notify_torrent_no_space",
                 TorrentProblem::DiskGone => "notify_torrent_disk_gone",
                 TorrentProblem::MissingFiles => "notify_torrent_missing",
+                TorrentProblem::NotMoved => "notify_torrent_not_moved",
             },
         );
     }

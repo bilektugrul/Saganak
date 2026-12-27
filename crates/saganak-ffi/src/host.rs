@@ -120,6 +120,7 @@ pub enum FfiTorrentProblem {
     NoSpace,
     DiskGone,
     MissingFiles,
+    NotMoved,
 }
 
 impl From<TorrentProblem> for FfiTorrentProblem {
@@ -128,6 +129,7 @@ impl From<TorrentProblem> for FfiTorrentProblem {
             TorrentProblem::NoSpace => Self::NoSpace,
             TorrentProblem::DiskGone => Self::DiskGone,
             TorrentProblem::MissingFiles => Self::MissingFiles,
+            TorrentProblem::NotMoved => Self::NotMoved,
         }
     }
 }

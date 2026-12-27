@@ -218,6 +218,8 @@ pub enum TorrentProblem {
     NoSpace,
     DiskGone,
     MissingFiles,
+    /// Its files couldn't be moved to another folder and are where they were.
+    NotMoved,
 }
 
 pub trait Notifier: Send + Sync {

@@ -8860,6 +8860,21 @@ msgid "{ $a1 } renamed to { $a2 }"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_moved"
+msgid "Files moved to { $a1 }"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_not_moved"
+msgid "The files couldn't be moved to { $a1 }; they are where they were"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:log_torrent_move_cancelled"
+msgid "Moving the files to { $a1 } was cancelled; they are where they were"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_torrent_disk_gone"
 msgid "The download folder is gone; the torrent waits for it to come back"
 msgstr ""
@@ -9502,6 +9517,11 @@ msgstr ""
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:notify_torrent_disk_gone"
 msgid "Its drive is gone, torrent paused: { $a1 }"
+msgstr ""
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:notify_torrent_not_moved"
+msgid "The files couldn't be moved; they are where they were"
 msgstr ""
 
 #: crates/saganak-i18n/ftl/en.ftl
@@ -15360,6 +15380,11 @@ msgstr ""
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:notif_torrent_disk_gone"
 msgid "Paused: its storage is gone"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:notif_torrent_not_moved"
+msgid "The files couldn't be moved; they are where they were"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
