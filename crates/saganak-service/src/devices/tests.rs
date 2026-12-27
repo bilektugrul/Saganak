@@ -303,6 +303,16 @@ async fn a_removed_device_is_a_stranger_again() {
     let hello = json!({"v": 1, "type": "hello", "name": "Desk 2", "kind": "computer", "port": 5});
     assert_eq!(call(&key_of_a, at_b, MESSAGE, Some(hello.clone())).await.0, 200);
     assert_eq!(b.devices()[0].name, "Desk 2");
+    for (kind, known) in [
+        ("linux", DeviceKind::Linux),
+        ("mac", DeviceKind::Mac),
+        ("a later one", DeviceKind::Computer),
+    ] {
+        let mut hello = hello.clone();
+        hello["kind"] = kind.into();
+        assert_eq!(call(&key_of_a, at_b, MESSAGE, Some(hello)).await.0, 200);
+        assert_eq!(b.devices()[0].kind, known);
+    }
     b.rename_device(&id(&a), "My desk");
     assert_eq!(call(&key_of_a, at_b, MESSAGE, Some(hello.clone())).await.0, 200);
     assert_eq!(b.devices()[0].name, "My desk");

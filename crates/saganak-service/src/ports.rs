@@ -283,7 +283,7 @@ pub trait Platform: Send + Sync {
     }
 
     fn device_kind(&self) -> DeviceKind {
-        DeviceKind::Computer
+        DeviceKind::computer()
     }
 
     /// This device's address on the local network.

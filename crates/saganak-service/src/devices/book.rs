@@ -11,11 +11,42 @@ use base64::engine::general_purpose::STANDARD;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "lowercase", from = "String")]
 pub enum DeviceKind {
+    /// One that doesn't say which system it has.
     #[default]
     Computer,
     Phone,
+    Windows,
+    Linux,
+    Mac,
+}
+
+impl DeviceKind {
+    /// The kind of computer this was built for.
+    pub fn computer() -> Self {
+        if cfg!(windows) {
+            Self::Windows
+        } else if cfg!(target_os = "macos") {
+            Self::Mac
+        } else if cfg!(target_os = "linux") {
+            Self::Linux
+        } else {
+            Self::Computer
+        }
+    }
+}
+
+impl From<String> for DeviceKind {
+    fn from(name: String) -> Self {
+        match name.as_str() {
+            "phone" => Self::Phone,
+            "windows" => Self::Windows,
+            "linux" => Self::Linux,
+            "mac" => Self::Mac,
+            _ => Self::Computer,
+        }
+    }
 }
 
 /// A paired device.
