@@ -219,18 +219,7 @@
     "message": " · $1 yeni öğe"
   },
   "deepRunning": {
-    "message": "Bağlantılı sayfalar taranıyor: $DONE$/$TOTAL$$FOUND$ (durdurmak için ⇶)",
-    "placeholders": {
-      "done": {
-        "content": "$1"
-      },
-      "total": {
-        "content": "$2"
-      },
-      "found": {
-        "content": "$3"
-      }
-    }
+    "message": "Bağlantılı sayfalar taranıyor: $1/$2$3 (durdurmak için ⇶)"
   },
   "deepCancelled": {
     "message": "Derin tarama durduruldu: $1 sayfa$2"
@@ -509,12 +498,7 @@
     "message": "Kaldır"
   },
   "ovBlockSite": {
-    "message": "$HOST$ sitesinde bir daha gösterme",
-    "placeholders": {
-      "host": {
-        "content": "$1"
-      }
-    }
+    "message": "$1 sitesinde bir daha gösterme"
   },
   "moreTitle": {
     "message": "Diğer"

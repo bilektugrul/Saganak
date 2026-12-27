@@ -219,18 +219,7 @@
     "message": " · $1 new items"
   },
   "deepRunning": {
-    "message": "Scanning linked pages: $DONE$/$TOTAL$$FOUND$ (⇶ to stop)",
-    "placeholders": {
-      "done": {
-        "content": "$1"
-      },
-      "total": {
-        "content": "$2"
-      },
-      "found": {
-        "content": "$3"
-      }
-    }
+    "message": "Scanning linked pages: $1/$2$3 (⇶ to stop)"
   },
   "deepCancelled": {
     "message": "Deep scan stopped: $1 pages$2"
@@ -509,12 +498,7 @@
     "message": "Remove"
   },
   "ovBlockSite": {
-    "message": "Don't show again on $HOST$",
-    "placeholders": {
-      "host": {
-        "content": "$1"
-      }
-    }
+    "message": "Don't show again on $1"
   },
   "moreTitle": {
     "message": "More"

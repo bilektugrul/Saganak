@@ -23,7 +23,7 @@ function hlsAttributes(line) {
 function qualityLabel(v) {
   const parts = [];
   if (v.height) parts.push(`${v.height}p`);
-  else if (v.kind === "audio") parts.push("Ses");
+  else if (v.kind === "audio") parts.push(i18n("kindAudio"));
   if (v.bandwidth) parts.push(v.bandwidth >= 1e6 ? `${decimal((v.bandwidth / 1e6).toFixed(1))} Mb/s` : `${Math.round(v.bandwidth / 1e3)} kb/s`);
   if (v.name) parts.push(v.name);
   return parts.join(" · ") || i18n("defaultLabel");
