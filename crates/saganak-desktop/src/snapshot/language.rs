@@ -25,7 +25,7 @@ fn an_open_window_follows_the_language() {
     crate::locale::select("en");
     assert_eq!(first_setting(&app), "Language");
     let english = save(&window, "language-en.png", 1180, 760);
-    assert!(turkish != english);
+    assert_ne!(turkish, english);
 
     let before = std::time::Instant::now();
     crate::locale::select("tr");

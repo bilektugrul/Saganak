@@ -143,7 +143,7 @@ impl Presenter {
     }
 
     /// The first time the window goes to the tray, says once that Sağanak keeps running there.
-    pub(super) fn tray_hint_once(&self) {
+    pub(super) fn tray_hint_once() {
         if !tray::installed() {
             return;
         }

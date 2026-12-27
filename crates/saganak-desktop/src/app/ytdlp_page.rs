@@ -166,7 +166,7 @@ impl Presenter {
 
     fn ytdlp_status(&self, status: &HelperStatus, node: Option<&Source>, node_version: Option<String>) {
         let decimal = self.decimal();
-        let checked = self.checked_text(status);
+        let checked = Self::checked_text(status);
         self.ytdlp_state(|st| {
             st.set_ytdlp_source(source_index(status.found.as_ref().map(|f| &f.source)));
             st.set_ytdlp_version(status.version.clone().unwrap_or_default().into());
@@ -191,7 +191,7 @@ impl Presenter {
         });
     }
 
-    fn checked_text(&self, status: &HelperStatus) -> String {
+    fn checked_text(status: &HelperStatus) -> String {
         if status.failures >= 3 {
             return texts().get("ytdlp_check_failed", &[&status.failures]);
         }
@@ -237,7 +237,7 @@ impl Presenter {
                     Ok(ChannelChange::Unchanged(v)) => texts().get("ytdlp_newest", &[v]),
                     Ok(ChannelChange::Downgrade { from, to }) => {
                         WAITING.with(|w| *w.borrow_mut() = Some((channel, tag.clone())));
-                        let name = p.channel_name(channel);
+                        let name = Self::channel_name(channel);
                         let text = texts().get("ytdlp_downgrade", &[&name, to, from]);
                         p.ytdlp_state(|st| st.set_ytdlp_downgrade(text.into()));
                         String::new()
@@ -256,7 +256,7 @@ impl Presenter {
         });
     }
 
-    fn channel_name(&self, channel: HelperChannel) -> String {
+    fn channel_name(channel: HelperChannel) -> String {
         let key = match channel {
             HelperChannel::Stable => "ytdlp_channel_stable",
             HelperChannel::Nightly => "ytdlp_channel_nightly",

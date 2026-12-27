@@ -163,7 +163,7 @@ impl Presenter {
         })
     }
 
-    fn detail(&self, row: &Row) -> String {
+    fn detail(row: &Row) -> String {
         match &row.state {
             RowState::Connected { version } => {
                 let mut parts = Vec::new();
@@ -201,7 +201,7 @@ impl Presenter {
                         RowState::Missing => 2,
                         RowState::NeedsRepair => 3,
                     },
-                    detail: self.detail(r).into(),
+                    detail: Self::detail(r).into(),
                     busy: o.busy.contains(&r.key),
                     error: o.errors.get(&r.key).cloned().unwrap_or_default().into(),
                     manual: o.manual.contains(&r.key),

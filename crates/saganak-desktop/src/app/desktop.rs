@@ -117,7 +117,7 @@ impl Presenter {
         }
         VISIBLE.set(false);
         self.be_findable(false);
-        self.tray_hint_once();
+        Self::tray_hint_once();
     }
 
     pub fn handle_message(&self, message: Message) {

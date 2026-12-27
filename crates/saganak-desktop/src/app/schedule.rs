@@ -43,13 +43,13 @@ impl Presenter {
         let Some(w) = self.window() else { return };
         let day = parse_day(&w.get_schedule_date()).unwrap_or_else(calendar::today);
         PAGE.with_borrow_mut(|p| p.month = Some(day.first_of_month()));
-        self.paint_schedule_month(&w);
+        Self::paint_schedule_month(&w);
     }
 
     pub(super) fn schedule_month_shift(&self, by: i32) {
         let Some(w) = self.window() else { return };
         PAGE.with_borrow_mut(|p| p.month = p.month.map(|m| calendar::shift_month(m, by)));
-        self.paint_schedule_month(&w);
+        Self::paint_schedule_month(&w);
     }
 
     pub(super) fn schedule_day_picked(&self, index: i32) {
@@ -60,10 +60,10 @@ impl Presenter {
         };
         w.set_schedule_date(date.strftime("%d.%m.%Y").to_string().into());
         w.set_schedule_invalid(false);
-        self.paint_schedule_month(&w);
+        Self::paint_schedule_month(&w);
     }
 
-    fn paint_schedule_month(&self, w: &AppWindow) {
+    fn paint_schedule_month(w: &AppWindow) {
         let names = Names::new(&texts());
         let today = calendar::today();
         let picked = parse_day(&w.get_schedule_date());
