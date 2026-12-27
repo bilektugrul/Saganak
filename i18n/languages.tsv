@@ -1,0 +1,88 @@
+# code	english	native	dir	parent	plural_forms	decimal	percent	font	android	chrome	aliases	hidden
+af	Afrikaans	Afrikaans	ltr		nplurals=2; plural=(n != 1);	,	{}%		af	af		
+am	Amharic	አማርኛ	ltr		nplurals=2; plural=(n > 1);	.	{}%		am	am		
+ar	Arabic	العربية	rtl		nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5);	.	{}%		ar	ar		
+as	Assamese	অসমীয়া	ltr		nplurals=2; plural=(n > 1);	.	{}%		as	as		
+az	Azerbaijani	Azərbaycan	ltr		nplurals=2; plural=(n != 1);	,	{}%		az	az		
+be	Belarusian	Беларуская	ltr		nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);	,	{} %		be	be		
+bg	Bulgarian	Български	ltr		nplurals=2; plural=(n != 1);	,	{}%		bg	bg		
+bn	Bangla	বাংলা	ltr		nplurals=2; plural=(n > 1);	.	{}%		bn	bn		
+bs	Bosnian	Bosanski	ltr		nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);	,	{}%		bs	bs		
+ca	Catalan	Català	ltr		nplurals=2; plural=(n != 1);	,	{} %		ca	ca		
+ca-es-valencia	Valencian	Valencià	ltr	ca	nplurals=2; plural=(n != 1);	,	{} %		-	ca_ES_valencia		
+chr	Cherokee	ᏣᎳᎩ	ltr		nplurals=2; plural=(n != 1);	.	{}%		chr	chr		
+cs	Czech	Čeština	ltr		nplurals=3; plural=(n==1 ? 0 : n>=2 && n<=4 ? 1 : 2);	,	{} %		cs	cs		
+cy	Welsh	Cymraeg	ltr		nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n==3 ? 3 : n==6 ? 4 : 5);	.	{}%		cy	cy		
+da	Danish	Dansk	ltr		nplurals=2; plural=(n != 1);	,	{} %		da	da		
+de	German	Deutsch	ltr		nplurals=2; plural=(n != 1);	,	{} %		de	de		
+el	Greek	Ελληνικά	ltr		nplurals=2; plural=(n != 1);	,	{}%		el	el		
+en	English	English	ltr		nplurals=2; plural=(n != 1);	.	{}%		en	en		
+es	Spanish (Spain)	Español	ltr		nplurals=2; plural=(n != 1);	,	{} %		es	es		
+es-mx	Spanish (Mexico)	Español (México)	ltr	es	nplurals=2; plural=(n != 1);	.	{}%		es-rMX	es_419	es-419,es-ar,es-bo,es-cl,es-co,es-cr,es-cu,es-do,es-ec,es-gt,es-hn,es-ni,es-pa,es-pe,es-pr,es-py,es-sv,es-us,es-uy,es-ve	
+et	Estonian	Eesti	ltr		nplurals=2; plural=(n != 1);	,	{}%		et	et		
+eu	Basque	Euskara	ltr		nplurals=2; plural=(n != 1);	,	% {}		eu	eu		
+fa	Persian	فارسی	rtl		nplurals=2; plural=(n > 1);	.	{}%		fa	fa		
+fi	Finnish	Suomi	ltr		nplurals=2; plural=(n != 1);	,	{} %		fi	fi		
+fil	Filipino	Filipino	ltr		nplurals=2; plural=(n!=1 && n!=2 && n!=3 && (n%10==4 || n%10==6 || n%10==9));	.	{}%		fil	fil	tl	
+fr	French (France)	Français	ltr		nplurals=2; plural=(n > 1);	,	{} %		fr	fr		
+fr-ca	French (Canada)	Français (Canada)	ltr	fr	nplurals=2; plural=(n > 1);	,	{} %		fr-rCA	fr_CA		
+ga	Irish	Gaeilge	ltr		nplurals=5; plural=(n==1 ? 0 : n==2 ? 1 : n>=3 && n<=6 ? 2 : n>=7 && n<=10 ? 3 : 4);	.	{}%		ga	ga		
+gd	Scottish Gaelic	Gàidhlig	ltr		nplurals=4; plural=(n==1 || n==11 ? 0 : n==2 || n==12 ? 1 : (n>=3 && n<=10) || (n>=13 && n<=19) ? 2 : 3);	.	{}%		gd	gd		
+gl	Galician	Galego	ltr		nplurals=2; plural=(n != 1);	,	{} %		gl	gl		
+gu	Gujarati	ગુજરાતી	ltr		nplurals=2; plural=(n > 1);	.	{}%		gu	gu		
+he	Hebrew	עברית	rtl		nplurals=3; plural=(n==1 ? 0 : n==2 ? 1 : 2);	.	{}%		he,iw	he	iw	
+hi	Hindi	हिन्दी	ltr		nplurals=2; plural=(n > 1);	.	{}%		hi	hi		
+hr	Croatian	Hrvatski	ltr		nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);	,	{} %		hr	hr		
+hu	Hungarian	Magyar	ltr		nplurals=2; plural=(n != 1);	,	{}%		hu	hu		
+hy	Armenian	Հայերեն	ltr		nplurals=2; plural=(n > 1);	,	{}%		hy	hy		
+id	Indonesian	Bahasa Indonesia	ltr		nplurals=1; plural=0;	,	{}%		id,in	id	in	
+is	Icelandic	Íslenska	ltr		nplurals=2; plural=(n%10!=1 || n%100==11);	,	{}%		is	is		
+it	Italian	Italiano	ltr		nplurals=2; plural=(n != 1);	,	{}%		it	it		
+ja	Japanese	日本語	ltr		nplurals=1; plural=0;	.	{}%	Yu Gothic UI,Hiragino Sans,Noto Sans CJK JP	ja	ja		
+ka	Georgian	Ქართული	ltr		nplurals=2; plural=(n != 1);	,	{}%		ka	ka		
+kk	Kazakh	Қазақша	ltr		nplurals=2; plural=(n != 1);	,	{}%		kk	kk		
+km	Khmer	ខ្មែរ	ltr		nplurals=1; plural=0;	.	{}%		km	km		
+kn	Kannada	ಕನ್ನಡ	ltr		nplurals=2; plural=(n > 1);	.	{}%		kn	kn		
+ko	Korean	한국어	ltr		nplurals=1; plural=0;	.	{}%	Malgun Gothic,Apple SD Gothic Neo,Noto Sans CJK KR	ko	ko		
+kok	Konkani	कोंकणी	ltr		nplurals=2; plural=(n > 1);	.	{}%		kok	kok		
+lb	Luxembourgish	Lëtzebuergesch	ltr		nplurals=2; plural=(n != 1);	,	{} %		lb	lb		
+lo	Lao	ລາວ	ltr		nplurals=1; plural=0;	,	{}%		lo	lo		
+lt	Lithuanian	Lietuvių	ltr		nplurals=3; plural=(n%10==1 && (n%100<11 || n%100>19) ? 0 : n%10>=2 && (n%100<11 || n%100>19) ? 1 : 2);	,	{} %		lt	lt		
+lv	Latvian	Latviešu	ltr		nplurals=3; plural=(n%10==0 || (n%100>=11 && n%100<=19) ? 0 : n%10==1 && n%100!=11 ? 1 : 2);	,	{}%		lv	lv		
+mi	Māori	Māori	ltr		nplurals=2; plural=(n != 1);	.	{}%		mi	mi		
+mk	Macedonian	Македонски	ltr		nplurals=2; plural=(n%10!=1 || n%100==11);	,	{} %		mk	mk		
+ml	Malayalam	മലയാളം	ltr		nplurals=2; plural=(n != 1);	.	{}%		ml	ml		
+mr	Marathi	मराठी	ltr		nplurals=2; plural=(n != 1);	.	{}%		mr	mr		
+ms	Malay	Bahasa Melayu	ltr		nplurals=1; plural=0;	.	{}%		ms	ms		
+mt	Maltese	Malti	ltr		nplurals=5; plural=(n==1 ? 0 : n==2 ? 1 : n==0 || (n%100>=3 && n%100<=10) ? 2 : n%100>=11 && n%100<=19 ? 3 : 4);	.	{}%		mt	mt		
+nb	Norwegian Bokmål	Norsk bokmål	ltr		nplurals=2; plural=(n != 1);	,	{} %		nb	nb	no	
+ne	Nepali	नेपाली	ltr		nplurals=2; plural=(n != 1);	.	{}%		ne	ne		
+nl	Dutch	Nederlands	ltr		nplurals=2; plural=(n != 1);	,	{}%		nl	nl		
+nn	Norwegian Nynorsk	Norsk nynorsk	ltr		nplurals=2; plural=(n != 1);	,	{} %		nn	nn		
+or	Odia	ଓଡ଼ିଆ	ltr		nplurals=2; plural=(n != 1);	.	{}%		or	or		
+pa	Punjabi	ਪੰਜਾਬੀ	ltr		nplurals=2; plural=(n > 1);	.	{}%		pa	pa		
+pl	Polish	Polski	ltr		nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);	,	{}%		pl	pl		
+pt	Portuguese (Portugal)	Português (Portugal)	ltr		nplurals=2; plural=(n != 1);	,	{}%		pt	pt_PT		
+pt-br	Portuguese (Brazil)	Português (Brasil)	ltr	pt	nplurals=2; plural=(n > 1);	,	{}%		pt-rBR	pt_BR		
+quz	Quechua	Runasimi	ltr		nplurals=2; plural=(n != 1);	.	{} %		quz	quz	qu	
+ro	Romanian	Română	ltr		nplurals=3; plural=(n==1 ? 0 : n==0 || (n%100>=1 && n%100<=19) ? 1 : 2);	,	{} %		ro	ro		
+ru	Russian	Русский	ltr		nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);	,	{} %		ru	ru		
+si	Sinhala	සිංහල	ltr		nplurals=2; plural=(n > 1);	.	{}%		si	si		
+sk	Slovak	Slovenčina	ltr		nplurals=3; plural=(n==1 ? 0 : n>=2 && n<=4 ? 1 : 2);	,	{} %		sk	sk		
+sl	Slovenian	Slovenščina	ltr		nplurals=4; plural=(n%100==1 ? 0 : n%100==2 ? 1 : n%100==3 || n%100==4 ? 2 : 3);	,	{} %		sl	sl		
+sq	Albanian	Shqip	ltr		nplurals=2; plural=(n != 1);	,	{}%		sq	sq		
+sr	Serbian (Cyrillic)	Српски (ћирилица)	ltr		nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);	,	{}%		sr	sr		
+sr-latn	Serbian (Latin)	Srpski (latinica)	ltr		nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);	,	{}%		b+sr+Latn	sr_Latn	sr-latn-rs	
+sv	Swedish	Svenska	ltr		nplurals=2; plural=(n != 1);	,	{} %		sv	sv		
+ta	Tamil	தமிழ்	ltr		nplurals=2; plural=(n != 1);	.	{}%		ta	ta		
+te	Telugu	తెలుగు	ltr		nplurals=2; plural=(n != 1);	.	{}%		te	te		
+th	Thai	ไทย	ltr		nplurals=1; plural=0;	.	{}%		th	th		
+tr	Turkish	Türkçe	ltr		nplurals=2; plural=(n != 1);	,	%{}		tr	tr		
+tt	Tatar	Татар	ltr		nplurals=2; plural=(n != 1);	,	{} %		tt	tt		
+ug	Uyghur	ئۇيغۇرچە	rtl		nplurals=2; plural=(n != 1);	.	{}%		ug	ug		
+uk	Ukrainian	Українська	ltr		nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);	,	{}%		uk	uk		
+ur	Urdu	اردو	rtl		nplurals=2; plural=(n != 1);	.	{}%		ur	ur		
+uz	Uzbek	O‘zbek	ltr		nplurals=2; plural=(n != 1);	,	{}%		uz	uz		
+vi	Vietnamese	Tiếng Việt	ltr		nplurals=1; plural=0;	,	{}%		vi	vi		
+zh-hans	Chinese (Simplified)	简体中文	ltr		nplurals=1; plural=0;	.	{}%	Microsoft YaHei UI,PingFang SC,Noto Sans CJK SC	b+zh+Hans,zh	zh_CN	zh,zh-cn,zh-sg	
+zh-hant	Chinese (Traditional)	繁體中文	ltr		nplurals=1; plural=0;	.	{}%	Microsoft JhengHei UI,PingFang TC,Noto Sans CJK TC	b+zh+Hant,zh-rTW	zh_TW	zh-tw,zh-hk,zh-mo	
