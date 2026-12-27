@@ -59,6 +59,7 @@ export global StatsState {
     in property <string> fastest-value;
     in property <string> all-bytes;
     in property <string> all-uploaded;
+    in property <string> all-ratio;
     in property <string> all-files;
     in property <string> since;
     in-out property <bool> confirm-clear;
@@ -474,6 +475,7 @@ export component StatsPane inherits Rectangle {
                         title: @tr("All time");
                         ValueRow { label: @tr("Total downloaded"); value: StatsState.all-bytes; }
                         if StatsState.all-uploaded != "": ValueRow { label: @tr("Total uploaded"); value: StatsState.all-uploaded; }
+                        if StatsState.all-uploaded != "": ValueRow { label: @tr("Share ratio"); value: StatsState.all-ratio; }
                         ValueRow { label: @tr("Total files"); value: StatsState.all-files; }
                         ValueRow { label: @tr("First record"); value: StatsState.since; }
                     }

@@ -70,6 +70,7 @@ pub struct View {
     pub all_bytes: String,
     /// Empty when nothing was ever uploaded.
     pub all_uploaded: String,
+    pub all_ratio: String,
     pub all_files: String,
     pub since: String,
 }
@@ -82,6 +83,14 @@ fn fraction(part: u64, whole: u64) -> f32 {
         0.0
     } else {
         (part as f64 / whole as f64).clamp(0.0, 1.0) as f32
+    }
+}
+
+fn ratio(percent: u64, decimal: char) -> String {
+    if percent > 0 {
+        format!("{}{decimal}{:02}", percent / 100, percent % 100)
+    } else {
+        DASH.to_owned()
     }
 }
 
@@ -139,19 +148,12 @@ pub fn build(r: &StatsReport, f: &Formats<'_>, names: &Names) -> View {
         }
     };
     let uploaded = |v: u64| if v > 0 { format::bytes(v, d) } else { String::new() };
-    let ratio = |percent: u64| {
-        if percent > 0 {
-            format!("{}{d}{:02}", percent / 100, percent % 100)
-        } else {
-            DASH.to_owned()
-        }
-    };
     let top = r.domains.iter().map(|x| x.bytes).max().unwrap_or(0).max(1);
     let top_category = r.categories.iter().map(|x| x.bytes).max().unwrap_or(0).max(1);
     View {
         bytes: format::bytes(r.bytes, d),
         uploaded: uploaded(r.uploaded),
-        ratio: ratio(r.ratio_percent),
+        ratio: ratio(r.ratio_percent, d),
         completed: r.completed.to_string(),
         failed: r.failed.to_string(),
         average: speed(r.average_speed),
@@ -195,10 +197,23 @@ pub fn build(r: &StatsReport, f: &Formats<'_>, names: &Names) -> View {
         }),
         all_bytes: format::bytes(r.all_time_bytes, d),
         all_uploaded: uploaded(r.all_time_uploaded),
+        all_ratio: ratio(r.all_time_ratio_percent, d),
         all_files: r.all_time_files.to_string(),
         since: r
             .first_record
             .and_then(local)
             .map_or_else(|| DASH.to_owned(), |z| names.medium(z.date())),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_ratio_has_two_decimals_or_a_dash() {
+        assert_eq!(ratio(131, ','), "1,31");
+        assert_eq!(ratio(7, '.'), "0.07");
+        assert_eq!(ratio(0, ','), "—");
     }
 }

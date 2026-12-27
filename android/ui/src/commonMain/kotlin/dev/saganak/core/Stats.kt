@@ -48,6 +48,7 @@ data class StatsReport(
     val fastest: FileRow?,
     val allTimeBytes: Long,
     val allTimeUploaded: Long,
+    val allTimeRatioPercent: Long,
     val allTimeFiles: Int,
     val firstRecord: Long?,
 )
@@ -80,6 +81,7 @@ fun FfiStatsReport.toReport(period: StatsPeriod, from: LocalDate?, to: LocalDate
     fastest = fastest?.toRow(),
     allTimeBytes = allTimeBytes,
     allTimeUploaded = allTimeUploaded,
+    allTimeRatioPercent = allTimeRatioPercent,
     allTimeFiles = allTimeFiles,
     firstRecord = firstRecord.takeIf { it > 0 },
 )

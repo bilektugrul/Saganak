@@ -272,6 +272,7 @@ pub fn fill(s: &StatsState<'_>, r: &StatsReport, f: &Formats<'_>, names: &Names,
     }
     s.set_all_bytes(v.all_bytes.into());
     s.set_all_uploaded(v.all_uploaded.into());
+    s.set_all_ratio(v.all_ratio.into());
     s.set_all_files(v.all_files.into());
     s.set_since(v.since.into());
 }

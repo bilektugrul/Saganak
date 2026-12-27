@@ -166,7 +166,7 @@ private fun StatsSection(vm: MainViewModel) {
             Tile(stringResource(Res.string.stats_uploaded), Format.bytes(r.uploaded), Modifier.weight(1f))
             Tile(
                 stringResource(Res.string.stats_ratio),
-                if (r.ratioPercent > 0) String.format(locale(), "%.2f", r.ratioPercent / 100.0) else "—",
+                ratioText(r.ratioPercent),
                 Modifier.weight(1f),
             )
         }
@@ -211,7 +211,10 @@ private fun StatsSection(vm: MainViewModel) {
 
     StatsCard(stringResource(Res.string.stats_all_time)) {
         ValueRow(stringResource(Res.string.stats_total_downloaded), Format.bytes(r.allTimeBytes))
-        if (r.allTimeUploaded > 0) ValueRow(stringResource(Res.string.stats_total_uploaded), Format.bytes(r.allTimeUploaded))
+        if (r.allTimeUploaded > 0) {
+            ValueRow(stringResource(Res.string.stats_total_uploaded), Format.bytes(r.allTimeUploaded))
+            ValueRow(stringResource(Res.string.stats_ratio), ratioText(r.allTimeRatioPercent))
+        }
         ValueRow(stringResource(Res.string.stats_total_files), r.allTimeFiles.toString())
         ValueRow(
             stringResource(Res.string.stats_since),
@@ -275,6 +278,9 @@ private fun utcDate(millis: Long): LocalDate = Instant.ofEpochMilli(millis).atZo
 
 @Composable
 private fun dayLabel(day: LocalDate): String = day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale()))
+
+@Composable
+private fun ratioText(percent: Long): String = if (percent > 0) String.format(locale(), "%.2f", percent / 100.0) else "—"
 
 @Composable
 private fun spanLabel(from: LocalDate, to: LocalDate): String = if (from == to) dayLabel(from) else "${dayLabel(from)} – ${dayLabel(to)}"
