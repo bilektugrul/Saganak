@@ -608,6 +608,10 @@ async function init() {
     showAppStatus(s);
     if (s && Date.now() - s.at > 5000) browser.runtime.sendMessage({ type: "app-status", fresh: true }).then(showAppStatus, () => {});
   }, () => {});
+  browser.runtime.sendMessage({ type: "take-failure", tabId: state.tabId }).then((text) => {
+    $("failure").textContent = text || "";
+    $("failure").hidden = !text;
+  }, () => {});
   const android = await onAndroid;
   const settings = await loadSettings();
   state.minSize = SIZE_STEPS.includes(settings.popupMinSize) ? settings.popupMinSize : 0;

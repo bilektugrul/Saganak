@@ -15,6 +15,8 @@ function newTab(page = "", title = "") {
     streams: { manifests: new Map(), parents: new Map(), segmentIndex: new Map(), sources: new Map(), fetching: new Set(), appended: new Set(), last: null, aliases: new Map() },
     // Frame address → subtitles of the player in that frame.
     subtitles: new Map(),
+    // Why the last send from the context menu failed, until the popup shows it.
+    failure: null,
   };
 }
 
@@ -75,6 +77,7 @@ function serialize(t) {
       aliases: [...s.aliases],
     },
     subtitles: [...t.subtitles],
+    failure: t.failure,
   };
 }
 
@@ -90,6 +93,7 @@ function deserialize(data) {
   t.streams.last = s.last || null;
   t.streams.aliases = new Map(s.aliases || []);
   t.subtitles = new Map(data.subtitles || []);
+  t.failure = data.failure || null;
   return t;
 }
 
@@ -160,8 +164,22 @@ function upsert(tabId, item) {
 function updateBadge(tabId) {
   const t = tabs.get(tabId);
   const n = t ? [...t.items.values()].filter((i) => !i.resolved).length : 0;
-  browser.action.setBadgeText({ tabId, text: n ? String(n > 999 ? "999+" : n) : "" }).catch(() => {});
-  browser.action.setBadgeBackgroundColor({ tabId, color: "#3D6BFF" }).catch(() => {});
+  const failed = !!(t && t.failure);
+  browser.action.setBadgeText({ tabId, text: failed ? "!" : n ? String(n > 999 ? "999+" : n) : "" }).catch(() => {});
+  browser.action.setBadgeBackgroundColor({ tabId, color: failed ? "#BA1A1A" : "#3D6BFF" }).catch(() => {});
+}
+
+function setFailure(tabId, text) {
+  tabState(tabId).failure = text;
+  updateBadge(tabId);
+}
+
+/** The failure the badge stands for; it is told once. */
+function takeFailure(tabId) {
+  const t = tabs.get(tabId);
+  const text = t ? t.failure : null;
+  if (text) setFailure(tabId, null);
+  return text;
 }
 
 // --- Size queries (HEAD) ---
@@ -276,7 +294,8 @@ function onResponse(details) {
 
 browser.tabs.onUpdated.addListener((tabId, change, tab) => ready.then(() => {
   if (change.status === "loading" && change.url) {
-    tabs.set(tabId, newTab(change.url, tab.title || ""));
+    const old = tabs.get(tabId);
+    tabs.set(tabId, Object.assign(newTab(change.url, tab.title || ""), { failure: old ? old.failure : null }));
     markDirty(tabId);
     updateBadge(tabId);
   }
@@ -323,6 +342,8 @@ function onMessage(msg, sender) {
       return browser.tabs.sendMessage(msg.tabId, { type: "autoscroll" }, { frameId: 0 }).catch(() => ({ ok: false }));
     case "download":
       return download(msg.items, msg.folder, msg.tabId);
+    case "take-failure":
+      return Promise.resolve(takeFailure(msg.tabId));
     case "send-link":
       return sendLink(msg.url);
     case "send-phone":
@@ -1246,14 +1267,18 @@ function onMenuClicked(info, tab) {
     browser.action.openPopup().catch(() => {});
     return;
   }
-  ready.then(() => {
+  return ready.then(async () => {
     const ext = extensionOf(url);
     const item = { url, name: null, kind: kindOf(url), referer: info.frameUrl || info.pageUrl };
     if (ext === "m3u8") Object.assign(item, { kind: "stream", streamType: "HLS" });
     if (ext === "mpd") Object.assign(item, { kind: "stream", streamType: "DASH" });
     const t = tabs.get(tab.id);
     const title = (t && t.title) || tab.title;
-    return send ? sendToPhone([item], title, tab.id, send.device) : download([item], title, tab.id);
+    const device = send && send.device && ((await browser.storage.local.get("devices")).devices || []).find((d) => d.id === send.device);
+    const sent = send ? sendToPhone([item], title, tab.id, send.device) : download([item], title, tab.id);
+    const res = await sent.catch((e) => ({ via: send ? undefined : "none", error: (e && e.message) || String(e) }));
+    const failure = menuFailure(res, device && device.name);
+    setFailure(tab.id, failure && i18n(...failure));
   });
 }
 

@@ -21,4 +21,12 @@ function reachedApp(error) {
   return !!error && !UNREACHED.includes(error);
 }
 
-if (typeof module !== "undefined") module.exports = { keepsInBrowser, refusalKey, reachedApp };
+/** What to say when a download or send from the context menu came to nothing, as a message key and its parts; else null. */
+function menuFailure(res, device) {
+  if (res.ok || res.via === "saganak" || (res.via === "firefox" && res.started)) return null;
+  if (!res.via) return device ? ["deviceFailed", device, res.error] : ["phoneFailed", res.error];
+  if (res.error) return ["downloadFailedReason", res.error];
+  return [res.skipped ? "streamUnsupported" : "downloadFailed"];
+}
+
+if (typeof module !== "undefined") module.exports = { keepsInBrowser, refusalKey, reachedApp, menuFailure };

@@ -54,6 +54,7 @@ jobs:
           node browser/shared/test/magnet.test.js
           node browser/shared/test/keep.test.js
           node browser/shared/test/devices.test.js
+          node browser/shared/test/menu.test.js
 
   test:
     strategy:
