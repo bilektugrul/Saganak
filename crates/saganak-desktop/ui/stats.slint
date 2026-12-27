@@ -1,7 +1,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { Theme, Type } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, IconButton, Button, FilterChip, Spinner, DialogFrame } from "components.slint";
+import { Icon, IconButton, Button, ButtonKind, FilterChip, Spinner, DialogFrame } from "components.slint";
 import { Labels } from "downloads.slint";
 
 export struct ChartBar {
@@ -23,12 +23,15 @@ export struct DayCell {
     in-month: bool,
     enabled: bool,
     selected: bool,
+    // The band between the ends of a picked range covers this half of the cell.
+    band-left: bool,
+    band-right: bool,
     today: bool,
 }
 
 export global StatsState {
     in property <bool> loaded;
-    // Index into Today, Yesterday, 7 days, 30 days, 12 months, All, picked day.
+    // Index into Today, Yesterday, 7 days, 30 days, 12 months, All, picked days.
     in property <int> period: 2;
     in property <string> day-label;
     in property <string> bytes;
@@ -64,11 +67,19 @@ export global StatsState {
     in property <string> month-title;
     in property <[string]> weekdays;
     in property <[DayCell]> cells;
+    // The cell the arrow keys are on.
+    in property <int> cursor: -1;
+    in property <string> picked-label;
+    // 0 until the range has both ends.
+    in property <int> picked-days;
+    in property <bool> can-show;
 
     callback period-picked(int);
-    callback pick-day();
+    callback pick-dates();
     callback month-shift(int);
     callback day-picked(int);
+    callback move-cursor(int);
+    callback show-days();
     callback clear();
 }
 
@@ -217,8 +228,12 @@ export component MonthGrid inherits VerticalLayout {
     in property <string> title;
     in property <[string]> weekdays;
     in property <[DayCell]> cells;
+    /// The cell the arrow keys are on; -1 leaves the days to the mouse.
+    in property <int> cursor: -1;
     callback shift(int);
     callback picked(int);
+    callback moved(/* days */ int);
+    public function focus-days() { keys.focus(); }
     spacing: 8px;
     HorizontalLayout {
         IconButton { icon: Icons.chevron-left; tooltip: @tr("Previous month"); clicked => { root.shift(-1); } }
@@ -244,34 +259,69 @@ export component MonthGrid inherits VerticalLayout {
     grid := Rectangle {
         height: 6 * 44px;
         property <length> cell: self.width / 7;
-        for c[i] in root.cells: Rectangle {
-            x: Math.mod(i, 7) * grid.cell + (grid.cell - 40px) / 2;
-            y: Math.floor(i / 7) * 44px + 2px;
-            width: 40px;
-            height: 40px;
-            border-radius: 20px;
-            border-width: c.today && !c.selected ? 1px : 0;
-            border-color: Theme.primary;
-            background: c.selected ? Theme.primary : touch.has-hover && c.enabled ? Theme.on-surface.with-alpha(0.08) : transparent;
-            Text {
-                text: c.day;
-                color: c.selected ? Theme.on-primary
-                    : !c.enabled ? Theme.on-surface.with-alpha(0.3)
-                    : c.in-month ? Theme.on-surface : Theme.on-surface-variant.with-alpha(0.6);
-                font-size: Type.body-medium;
+        keys := FocusScope {
+            focus-on-click: false;
+            focus-on-tab-navigation: root.cursor >= 0;
+            key-pressed(e) => {
+                if (root.cursor < 0) { return EventResult.reject; }
+                if (e.text == Key.LeftArrow) { root.moved(-1); return EventResult.accept; }
+                if (e.text == Key.RightArrow) { root.moved(1); return EventResult.accept; }
+                if (e.text == Key.UpArrow) { root.moved(-7); return EventResult.accept; }
+                if (e.text == Key.DownArrow) { root.moved(7); return EventResult.accept; }
+                if (e.text == Key.PageUp) { root.shift(e.modifiers.shift ? -12 : -1); return EventResult.accept; }
+                if (e.text == Key.PageDown) { root.shift(e.modifiers.shift ? 12 : 1); return EventResult.accept; }
+                if (e.text == " ") { root.picked(root.cursor); return EventResult.accept; }
+                EventResult.reject
             }
-            touch := TouchArea {
-                enabled: c.enabled;
-                mouse-cursor: pointer;
-                clicked => { root.picked(i); }
+        }
+        for c[i] in root.cells: Rectangle {
+            x: Math.mod(i, 7) * grid.cell;
+            y: Math.floor(i / 7) * 44px + 2px;
+            width: grid.cell;
+            height: 40px;
+            if c.band-left: Rectangle { x: 0; width: 50%; background: Theme.primary.with-alpha(0.14); }
+            if c.band-right: Rectangle { x: parent.width / 2; width: 50%; background: Theme.primary.with-alpha(0.14); }
+            Rectangle {
+                width: 40px;
+                height: 40px;
+                border-radius: 20px;
+                border-width: c.today && !c.selected ? 1px : 0;
+                border-color: Theme.primary;
+                background: c.selected ? Theme.primary : touch.has-hover && c.enabled ? Theme.on-surface.with-alpha(0.08) : transparent;
+                accessible-role: button;
+                accessible-label: c.in-month ? "\{c.day} \{root.title}" : "\{c.day}";
+                accessible-enabled: c.enabled;
+                accessible-action-default => { if (c.enabled) { root.picked(i); } }
+                Text {
+                    text: c.day;
+                    color: c.selected ? Theme.on-primary
+                        : !c.enabled ? Theme.on-surface.with-alpha(0.3)
+                        : c.in-month ? Theme.on-surface : Theme.on-surface-variant.with-alpha(0.6);
+                    font-size: Type.body-medium;
+                }
+                touch := TouchArea {
+                    enabled: c.enabled;
+                    mouse-cursor: pointer;
+                    clicked => { root.picked(i); }
+                }
+            }
+            if keys.has-focus && root.cursor == i: Rectangle {
+                width: 46px;
+                height: 46px;
+                border-radius: 23px;
+                border-width: 2px;
+                border-color: Theme.primary;
             }
         }
     }
 }
 
-/// Picks a day for the statistics, the future greyed out.
+/// Picks a day or a range of days for the statistics, the future greyed out.
 export component CalendarDialog inherits DialogFrame {
+    can-accept: StatsState.can-show;
     cancel => { StatsState.picking = false; }
+    accept => { StatsState.show-days(); }
+    init => { days.focus-days(); }
     Rectangle {
         width: 360px;
         height: inner.preferred-height;
@@ -281,17 +331,34 @@ export component CalendarDialog inherits DialogFrame {
         inner := VerticalLayout {
             padding: 20px;
             spacing: 8px;
-            Text { text: @tr("Pick a day"); color: Theme.on-surface-variant; font-size: Type.label-large; }
-            MonthGrid {
+            Text { text: @tr("Pick dates"); color: Theme.on-surface-variant; font-size: Type.label-large; }
+            Text {
+                text: StatsState.picked-label == "" ? @tr("Pick a day, or the first and last day of a range")
+                    : StatsState.picked-days == 0 ? StatsState.picked-label
+                    : StatsState.picked-label + " · " + @tr("{n} day" | "{n} days" % StatsState.picked-days);
+                color: Theme.on-surface;
+                font-size: Type.body-medium;
+                wrap: word-wrap;
+            }
+            days := MonthGrid {
+                cursor: StatsState.cursor;
                 title: StatsState.month-title;
                 weekdays: StatsState.weekdays;
                 cells: StatsState.cells;
                 shift(by) => { StatsState.month-shift(by); }
                 picked(i) => { StatsState.day-picked(i); }
+                moved(by) => { StatsState.move-cursor(by); }
             }
             HorizontalLayout {
                 alignment: end;
+                spacing: 8px;
                 Button { text: @tr("Cancel"); clicked => { StatsState.picking = false; } }
+                Button {
+                    kind: ButtonKind.filled;
+                    text: @tr("Show");
+                    enabled: StatsState.can-show;
+                    clicked => { StatsState.show-days(); }
+                }
             }
         }
     }
@@ -336,11 +403,12 @@ export component StatsPane inherits Rectangle {
                     FilterChip { text: @tr("12 months"); selected: StatsState.period == 4; clicked => { StatsState.period-picked(4); } }
                     FilterChip { text: @tr("All"); selected: StatsState.period == 5; clicked => { StatsState.period-picked(5); } }
                     FilterChip {
-                        text: StatsState.period == 6 ? StatsState.day-label : @tr("Pick a day");
+                        // A long range would run out of a narrow row; it is under the total as well.
+                        text: StatsState.period == 6 && root.width >= 720px ? StatsState.day-label : @tr("Pick dates");
                         selected: StatsState.period == 6;
                         has-icon: true;
                         icon: Icons.calendar-month-o;
-                        clicked => { StatsState.pick-day(); }
+                        clicked => { StatsState.pick-dates(); }
                     }
                 }
                 if !StatsState.loaded: Rectangle { height: 96px; Spinner { } }

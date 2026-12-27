@@ -61,6 +61,24 @@ impl Names {
         }
     }
 
+    /// "3–12 Ara 2026", "28 Kas – 12 Ara 2026", or both dates whole across years.
+    pub fn span(&self, from: Date, to: Date) -> String {
+        if from == to {
+            return self.medium(from);
+        }
+        if from.year() != to.year() {
+            return format!("{} – {}", self.medium(from), self.medium(to));
+        }
+        let (a, b) = (self.month_short(from), self.month_short(to));
+        let (first, last, year) = (from.day(), to.day(), to.year());
+        match (from.month() == to.month(), self.day_first) {
+            (true, true) => format!("{first}–{last} {b} {year}"),
+            (true, false) => format!("{b} {first}–{last}, {year}"),
+            (false, true) => format!("{first} {a} – {last} {b} {year}"),
+            (false, false) => format!("{a} {first} – {b} {last}, {year}"),
+        }
+    }
+
     /// "16 Ara".
     pub fn day_month(&self, d: Date) -> String {
         format!("{} {}", d.day(), self.month_short(d))
@@ -134,11 +152,56 @@ pub fn shift_month(month: Date, by: i32) -> Date {
     month.first_of_month().checked_add(by.months()).unwrap_or(month)
 }
 
+/// The first and last day picked so far; a day before the first, or one after both are set, starts over.
+pub fn pick_range(chosen: Option<(Date, Option<Date>)>, day: Date) -> (Date, Option<Date>) {
+    match chosen {
+        Some((from, None)) if day >= from => (from, Some(day)),
+        _ => (day, None),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use jiff::civil::date;
 
     use super::*;
+
+    #[test]
+    fn two_days_make_a_range_and_a_third_starts_over() {
+        let (a, b) = (date(2026, 11, 28), date(2026, 12, 12));
+        let one = pick_range(None, b);
+        assert_eq!(one, (b, None));
+        assert_eq!(pick_range(Some(one), a), (a, None), "an earlier day starts over");
+        assert_eq!(pick_range(Some(one), b), (b, Some(b)));
+        let both = pick_range(Some((a, None)), b);
+        assert_eq!(both, (a, Some(b)));
+        assert_eq!(pick_range(Some(both), date(2026, 12, 20)), (date(2026, 12, 20), None));
+    }
+
+    #[test]
+    fn ranges_name_only_what_differs() {
+        let day = |m, d| date(2026, m, d);
+        let cases = [
+            (day(12, 3), day(12, 3), "3 Ara 2026", "Dec 3, 2026"),
+            (day(12, 3), day(12, 12), "3–12 Ara 2026", "Dec 3–12, 2026"),
+            (
+                day(11, 28),
+                day(12, 12),
+                "28 Kas – 12 Ara 2026",
+                "Nov 28 – Dec 12, 2026",
+            ),
+            (
+                date(2025, 12, 30),
+                day(1, 2),
+                "30 Ara 2025 – 2 Oca 2026",
+                "Dec 30, 2025 – Jan 2, 2026",
+            ),
+        ];
+        for (from, to, tr, en) in cases {
+            assert_eq!(Names::new(&Texts::new("tr")).span(from, to), tr);
+            assert_eq!(Names::new(&Texts::new("en")).span(from, to), en);
+        }
+    }
 
     #[test]
     fn grid_starts_on_monday_and_disables_the_future() {

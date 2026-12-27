@@ -81,6 +81,8 @@ impl Presenter {
                         in_month: c.in_month,
                         enabled: c.enabled,
                         selected: picked == Some(c.date),
+                        band_left: false,
+                        band_right: false,
                         today: c.date == today,
                     })
                     .collect(),

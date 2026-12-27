@@ -1619,9 +1619,11 @@ impl Presenter {
         });
         let ss = w.global::<crate::StatsState>();
         bind!(ss, on, on_period_picked, |p, i: i32| p.stats_period_picked(i));
-        bind!(ss, on, on_pick_day, |p| p.stats_pick_day());
+        bind!(ss, on, on_pick_dates, |p| p.stats_pick_dates());
         bind!(ss, on, on_month_shift, |p, by: i32| p.stats_month_shift(by));
         bind!(ss, on, on_day_picked, |p, i: i32| p.stats_day_picked(i));
+        bind!(ss, on, on_move_cursor, |p, days: i32| p.stats_move_cursor(days));
+        bind!(ss, on, on_show_days, |p| p.stats_show_days());
         bind!(ss, on, on_clear, |p| p.stats_clear());
         let st = w.global::<crate::StreamState>();
         bind!(st, on, on_back, |p| {

@@ -345,8 +345,22 @@ msgid "Next month"
 msgstr "Sonraki ay"
 
 msgctxt "CalendarDialog"
-msgid "Pick a day"
-msgstr "Gün seç"
+msgid "Pick a day, or the first and last day of a range"
+msgstr "Bir gün ya da aralığın ilk ve son gününü seçin"
+
+msgctxt "CalendarDialog"
+msgid "Pick dates"
+msgstr "Tarih seç"
+
+msgctxt "CalendarDialog"
+msgid "Show"
+msgstr "Göster"
+
+msgctxt "CalendarDialog"
+msgid "{n} day"
+msgid_plural "{n} days"
+msgstr[0] "{n} gün"
+msgstr[1] "{n} gün"
 
 msgctxt "CalendarDialog"
 msgid "Previous month"
@@ -1511,8 +1525,8 @@ msgid "Peak speed"
 msgstr "En yüksek hız"
 
 msgctxt "StatsPane"
-msgid "Pick a day"
-msgstr "Gün seç"
+msgid "Pick dates"
+msgstr "Tarih seç"
 
 msgctxt "StatsPane"
 msgid "Records"

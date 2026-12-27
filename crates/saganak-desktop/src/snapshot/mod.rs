@@ -699,6 +699,8 @@ fn render_schedule(app: &AppWindow, window: &MinimalSoftwareWindow) {
             in_month: c.in_month,
             enabled: c.enabled,
             selected: c.date == jiff::civil::date(2027, 1, 20),
+            band_left: false,
+            band_right: false,
             today: c.date == today,
         })
         .collect();
@@ -1900,7 +1902,61 @@ fn render_stats(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_section(1);
     crate::app::stats::fill(&app.global::<crate::StatsState>(), &report, &f, &names, None);
     save(window, "stats.png", 1180, 1500);
+    render_stats_days(app, window, report, &f, &names);
     app.set_section(0);
+}
+
+fn render_stats_days(
+    app: &AppWindow,
+    window: &MinimalSoftwareWindow,
+    report: saganak_domain::stats::StatsReport,
+    f: &Formats<'_>,
+    names: &crate::calendar::Names,
+) {
+    use saganak_domain::stats::{StatsBucket, StatsPeriod};
+    use slint::platform::Key;
+    use std::cell::RefCell;
+    let (from, to) = (jiff::civil::date(2026, 11, 28), jiff::civil::date(2026, 12, 12));
+    let buckets = (0..15)
+        .map(|i| StatsBucket {
+            start: report.buckets[0].start + (i - 12) * 86_400_000,
+            bytes: u64::try_from(i * 7 % 11).unwrap() << 28,
+        })
+        .collect();
+    let period = StatsPeriod::Days { from, to };
+    let report = saganak_domain::stats::StatsReport {
+        period,
+        buckets,
+        ..report
+    };
+    let st = app.global::<crate::StatsState>();
+    crate::app::stats::fill(&st, &report, f, names, Some(names.span(from, to)));
+    save(window, "stats-days.png", 1180, 900);
+    save(window, "stats-days-narrow.png", 720, 560);
+
+    let grid = crate::calendar::grid(to, Some(jiff::civil::date(2026, 12, 20)));
+    crate::app::stats::fill_calendar(&st, names, &grid, None, to);
+    st.set_picking(true);
+    save(window, "stats-calendar-empty.png", 1180, 760);
+    let calls = Rc::new(RefCell::new(Vec::new()));
+    let log = Rc::clone(&calls);
+    st.on_move_cursor(move |days| log.borrow_mut().push(format!("move {days}")));
+    let log = Rc::clone(&calls);
+    st.on_month_shift(move |by| log.borrow_mut().push(format!("month {by}")));
+    let log = Rc::clone(&calls);
+    st.on_day_picked(move |i| log.borrow_mut().push(format!("pick {i}")));
+    let log = Rc::clone(&calls);
+    st.on_show_days(move || log.borrow_mut().push("show".into()));
+    press(window, Key::Return);
+    assert_eq!(calls.borrow().len(), 0, "nothing is picked yet");
+    crate::app::stats::fill_calendar(&st, names, &grid, Some((from, Some(to))), to);
+    save(window, "stats-calendar.png", 1180, 760);
+    for key in [Key::RightArrow, Key::UpArrow, Key::PageDown, Key::Space, Key::Return] {
+        press(window, key);
+    }
+    assert_eq!(*calls.borrow(), ["move 1", "move -7", "month 1", "pick 12", "show"]);
+    press(window, Key::Escape);
+    assert!(!st.get_picking());
 }
 
 fn render_logs(app: &AppWindow, window: &MinimalSoftwareWindow) {
