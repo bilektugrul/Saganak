@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use saganak_domain::request::RequestOptions;
 use saganak_engine::{
-    DownloadSpec, DownloaderOptions, EngineEvent, Hooks, MemorySink, RefreshedLink, SAMPLE_LEN, SegmentedDownloader,
-    Source, check_same_file, fetch_sample, options_for,
+    DownloadSpec, DownloaderOptions, EngineEvent, Hooks, KnownLimit, MemorySink, RefreshedLink, SAMPLE_LEN,
+    SegmentedDownloader, Source, check_same_file, fetch_sample, options_for,
 };
 use saganak_net::{ClientConfig, HttpClient, Prober};
 use saganak_testkit::{Config, TestServer, sample_data};
@@ -356,7 +356,7 @@ async fn a_source_joins_and_leaves_a_running_download() {
     )
     .await;
     let mut spec = spec(&slow_link, Vec::new()).await;
-    spec.max_connections = Some(2);
+    spec.max_connections = Some(KnownLimit { most: 2, old: false });
     slow_link.wait_idle().await;
     let (downloader, sink, _) = run(spec, DownloaderOptions::default());
     let downloader = Arc::new(downloader);

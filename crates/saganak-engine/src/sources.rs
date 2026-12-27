@@ -12,6 +12,14 @@ pub const SAMPLE_LEN: u64 = 64 * 1024;
 const SAMPLE_RETRIES: u32 = 3;
 const SAMPLE_RETRY: Duration = Duration::from_millis(500);
 
+/// The most connections a server allowed before.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct KnownLimit {
+    pub most: u16,
+    /// Learned long ago: the server may allow more by now.
+    pub old: bool,
+}
+
 /// An address the file can come from: the link itself, a mirror, or a refreshed link.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Source {
@@ -20,7 +28,7 @@ pub struct Source {
     /// This address's own `If-Range` value: mirrors have their own `ETag`.
     pub validator: Option<String>,
     /// The most connections its server is known to allow.
-    pub max_connections: Option<u16>,
+    pub max_connections: Option<KnownLimit>,
     /// Where the address leads after redirects: the server whose limits count.
     pub served_from: Option<String>,
     /// It serves only slices of bounded size.

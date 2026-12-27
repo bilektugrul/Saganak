@@ -16,7 +16,7 @@ pub use host::{GatePermit, HostLimits, RateGate, now_ms};
 pub use meter::{SlowdownDetector, SpeedMeter, eta_seconds};
 pub use sink::{FileSink, MemorySink, Sink, mark_sparse, read_exact_at, write_all_at};
 pub use sources::{
-    LinkRefresher, RefreshedLink, SAMPLE_LEN, Sample, Source, check_same_file, fetch_sample, options_for,
+    KnownLimit, LinkRefresher, RefreshedLink, SAMPLE_LEN, Sample, Source, check_same_file, fetch_sample, options_for,
 };
 pub use space::{available_space, ensure_space};
 pub use throttle::Throttle;

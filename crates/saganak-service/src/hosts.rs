@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use saganak_engine::{HostLimits, RateGate, now_ms};
+use saganak_engine::{HostLimits, KnownLimit, RateGate, now_ms};
 use saganak_store::Database;
 
 /// What servers taught earlier downloads: request limits, connection limits and servers that serve only slices.
@@ -23,6 +23,16 @@ pub struct ServerRecord {
 }
 
 const PREFIXES: [&str; 3] = ["host_rate.", "host_conns.", "host_bounded."];
+/// A connection limit learned longer ago than this may have changed.
+const LIMIT_FRESH_MS: i64 = 24 * 3_600_000;
+
+/// A connection limit saved as `limit:at`, `at` in epoch milliseconds. Older versions wrote only the limit, which
+/// counts as learned long ago.
+fn decode_limit(text: &str) -> Option<(u16, i64)> {
+    let (limit, at) = text.split_once(':').unwrap_or((text, "0"));
+    let limit = limit.parse().ok().filter(|n| *n > 0)?;
+    Some((limit, at.parse().unwrap_or(0)))
+}
 
 pub(crate) fn host_of(url: &str) -> Option<String> {
     url::Url::parse(url).ok()?.host_str().map(str::to_ascii_lowercase)
@@ -94,11 +104,13 @@ impl Hosts {
     }
 
     /// The most connections the server allowed before.
-    pub fn known_limit(&self, url: &str) -> Option<u16> {
+    pub fn known_limit(&self, url: &str) -> Option<KnownLimit> {
         let host = host_of(url)?;
-        self.value(&format!("host_conns.{host}"))
-            .and_then(|v| v.parse().ok())
-            .filter(|n| *n > 0)
+        let (most, at) = decode_limit(&self.value(&format!("host_conns.{host}"))?)?;
+        Some(KnownLimit {
+            most,
+            old: !(0..LIMIT_FRESH_MS).contains(&(now_ms().saturating_sub(at))),
+        })
     }
 
     pub fn remember_limit(&self, url: &str, limit: u16) {
@@ -107,13 +119,20 @@ impl Hosts {
         }
     }
 
-    /// Keeps the latest limit seen: an earlier, lower one may have come from other downloads using the server too.
+    /// Keeps the latest limit seen and when it was.
     pub fn remember_host_limit(&self, host: &str, limit: u16) {
+        self.write_limit(host, limit, now_ms());
+    }
+
+    fn write_limit(&self, host: &str, limit: u16, at: i64) {
         let host = host.to_ascii_lowercase();
         if host.is_empty() || limit == 0 {
             return;
         }
-        let _ = self.db.values().set(&format!("host_conns.{host}"), &limit.to_string());
+        let _ = self
+            .db
+            .values()
+            .set(&format!("host_conns.{host}"), &format!("{limit}:{at}"));
     }
 
     /// Every server something is remembered about, by name.
@@ -129,7 +148,7 @@ impl Hosts {
                 });
                 match prefix {
                     "host_rate." => record.rate = HostLimits::decode(&value).map(|l| l.aged(now_ms())),
-                    "host_conns." => record.connections = value.parse().ok().filter(|n| *n > 0),
+                    "host_conns." => record.connections = decode_limit(&value).map(|(limit, _)| limit),
                     _ => record.bounded = true,
                 }
             }
@@ -192,7 +211,10 @@ mod tests {
         assert_eq!(hosts.known_limit("https://a.example/x"), None);
         hosts.remember_limit("https://a.example/x", 4);
         hosts.remember_limit("https://a.example/y", 6);
-        assert_eq!(hosts.known_limit("https://A.example/z"), Some(6));
+        assert_eq!(
+            hosts.known_limit("https://A.example/z"),
+            Some(KnownLimit { most: 6, old: false })
+        );
         assert!(!hosts.bounded("https://b.example/"));
         hosts.set_bounded("https://b.example/f");
         assert!(hosts.bounded("https://b.example/g"));
@@ -208,5 +230,27 @@ mod tests {
         assert_eq!(hosts.records().len(), 1);
         hosts.forget(None);
         assert_eq!(hosts.records(), Vec::<ServerRecord>::new());
+    }
+
+    #[test]
+    fn connection_limits_grow_old() {
+        let hosts = Hosts::new(Arc::new(Database::open_in_memory().unwrap()));
+        let day = LIMIT_FRESH_MS;
+        for (saved, known) in [
+            ("4".to_owned(), Some((4, true))),
+            (format!("4:{}", now_ms()), Some((4, false))),
+            (format!("4:{}", now_ms() - 2 * day), Some((4, true))),
+            (format!("4:{}", now_ms() + day), Some((4, true))),
+            ("0".to_owned(), None),
+            ("x:1".to_owned(), None),
+        ] {
+            hosts.db.values().set("host_conns.a.example", &saved).unwrap();
+            assert_eq!(
+                hosts.known_limit("https://a.example/f").map(|k| (k.most, k.old)),
+                known,
+                "{saved}"
+            );
+            assert_eq!(hosts.records()[0].connections, known.map(|(most, _)| most), "{saved}");
+        }
     }
 }

@@ -21,6 +21,7 @@ use tokio::sync::watch;
 
 use crate::checksum::compute;
 use crate::events::{ConnectionStats, LiveStats, MergeStage, SourceStats, ThreadState, ThreadStats, TrackParts};
+use crate::hosts::host_of;
 use crate::run::{AbortOnDrop, Active, EndMirrorChecks, MergeTracker, Run, StreamTracks};
 use crate::service::{Inner, stream_choice};
 
@@ -964,7 +965,11 @@ impl Inner {
                     &[limit],
                     Some(host),
                 );
-                if !is_stream {
+                // With another download on the server, the limit seen here is only this one's share.
+                let shared = self.repo.any(|o| {
+                    o.id != d.id && o.status.is_running() && host_of(o.request_url()).as_deref() == Some(host.as_str())
+                });
+                if !is_stream && !shared {
                     self.hosts
                         .remember_host_limit(host, u16::try_from(*limit).unwrap_or(u16::MAX));
                 }

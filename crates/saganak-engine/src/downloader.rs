@@ -15,7 +15,7 @@ use tokio::task::{JoinHandle, JoinSet};
 use crate::events::EngineEvent;
 use crate::plan::{Plan, Seg};
 use crate::sink::Sink;
-use crate::sources::{LinkRefresher, SAMPLE_LEN, Sample, Source};
+use crate::sources::{KnownLimit, LinkRefresher, SAMPLE_LEN, Sample, Source};
 use crate::throttle::Throttle;
 
 const MIN_BOUNDED_CHUNK: u64 = 1 << 20;
@@ -74,7 +74,7 @@ pub struct DownloadSpec {
     pub last_modified: Option<String>,
     pub connections: u16,
     /// The most connections the link's own server is known to allow.
-    pub max_connections: Option<u16>,
+    pub max_connections: Option<KnownLimit>,
     /// Where the link leads after redirects.
     pub served_from: Option<String>,
     /// Parts with less than twice this left aren't split.
@@ -371,7 +371,7 @@ impl State {
     /// The server an address is on, noted when new.
     fn host_of(&mut self, source: &Source) -> usize {
         let key = source.origin();
-        let known = source.max_connections.map(usize::from).filter(|k| *k > 0);
+        let known = source.max_connections.map(|k| usize::from(k.most)).filter(|k| *k > 0);
         if let Some(i) = self.hosts.iter().position(|h| h.key == key) {
             let slot = &mut self.hosts[i];
             slot.known = slot.known.into_iter().chain(known).min();
@@ -837,7 +837,8 @@ impl SegmentedDownloader {
             spec.resume_support,
             spec.can_segment(),
             if spec.mirrors.is_empty() {
-                spec.connections.min(spec.max_connections.unwrap_or(u16::MAX))
+                spec.connections
+                    .min(spec.max_connections.map_or(u16::MAX, |known| known.most))
             } else {
                 spec.connections
             },
