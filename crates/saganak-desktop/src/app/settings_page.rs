@@ -225,12 +225,7 @@ fn set_bool(s: &mut Settings, key: &str, v: bool) {
         "clipboard" => s.clipboard_detection = v,
         "close-to-tray" => s.close_to_tray = v,
         "prevent-sleep" => s.prevent_sleep = v,
-        "remote-control" => {
-            s.remote_control = v;
-            if v && s.remote_code.is_empty() {
-                s.remote_code = saganak_ipc::lan::new_code();
-            }
-        }
+        "remote-control" => s.remote_control = v,
         "accept-requests" => s.accept_requests = v,
         "avoid-metered" => s.network.avoid_metered = v,
         "http2" => s.use_http2 = v,

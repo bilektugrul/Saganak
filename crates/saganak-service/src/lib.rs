@@ -19,6 +19,7 @@ mod page;
 mod pages;
 mod ports;
 mod queue_order;
+mod receiver;
 pub mod remote;
 mod repo;
 pub mod requests;

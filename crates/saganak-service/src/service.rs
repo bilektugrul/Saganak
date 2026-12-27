@@ -99,6 +99,7 @@ pub(crate) struct Inner {
     pub(crate) requests_due: Arc<tokio::sync::Notify>,
     /// When the last notification about a request was shown.
     pub(crate) request_told: Mutex<Option<std::time::Instant>>,
+    pub(crate) receiver: crate::receiver::ReceiverSlot,
     #[cfg(feature = "torrent")]
     pub(crate) torrent: crate::torrent::TorrentHub,
 }
@@ -263,6 +264,7 @@ impl DownloadService {
             requests: Mutex::default(),
             requests_due: Arc::default(),
             request_told: Mutex::default(),
+            receiver: crate::receiver::ReceiverSlot::default(),
             #[cfg(feature = "torrent")]
             torrent: crate::torrent::TorrentHub::new(),
             log,
@@ -1489,6 +1491,7 @@ impl DownloadService {
     pub async fn shutdown(&self) {
         let inner = &self.inner;
         inner.closing.store(true, Ordering::SeqCst);
+        self.stop_receiver().await;
         let runs: Vec<Arc<Run>> = lock(&inner.running).values().cloned().collect();
         for run in &runs {
             run.stop(StopReason::Shutdown);
