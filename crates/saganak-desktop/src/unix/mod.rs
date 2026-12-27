@@ -24,6 +24,14 @@ pub fn hwnd(_window: &slint::Window) -> Option<isize> {
 
 pub fn raise(_hwnd: isize) {}
 
+pub fn is_active(_hwnd: isize) -> bool {
+    false
+}
+
+pub fn busy_full_screen() -> bool {
+    false
+}
+
 pub fn set_dark_title_bar(_hwnd: isize, _dark: bool, _caption: Option<u32>) {}
 
 pub fn on_a_screen(_x: i32, _y: i32) -> bool {

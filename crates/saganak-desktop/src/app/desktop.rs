@@ -118,33 +118,24 @@ impl Presenter {
         self.tray_hint_once();
     }
 
-    fn open_added(&self, add: &saganak_ipc::AddMessage) {
-        if let Some(request) = add.request() {
-            self.show_window();
-            self.adding.open(request.into(), self.decimal());
-        }
-    }
-
     pub fn handle_message(&self, message: Message) {
         match message {
             Message::Ping
             | Message::List
             | Message::Control { .. }
+            | Message::Add(_)
             | Message::VideoFormats { .. }
             | Message::VideoDownload { .. } => {}
             Message::Show => self.show_window(),
-            Message::Open { links } => self.open_added(&saganak_ipc::AddMessage::of_urls(links)),
-            Message::Add(add) => self.open_added(&add),
+            Message::Open { links } => {
+                if let Some(request) = saganak_ipc::AddMessage::of_urls(links).request() {
+                    self.show_window();
+                    self.adding.open(request.into(), self.decimal());
+                }
+            }
             Message::OpenPage(page) => {
                 self.show_window();
-                if page.focus.as_deref() == Some("links") {
-                    self.open_collector(Some(page.page));
-                    return;
-                }
-                let mut request: crate::adding::Request = page.add().request().unwrap_or_default().into();
-                request.page = Some(page.page.clone());
-                request.focus_clip = page.focus.as_deref() == Some("clip");
-                self.adding.open(request, self.decimal());
+                self.open_collector(Some(page.page));
             }
             Message::Verified {
                 token,

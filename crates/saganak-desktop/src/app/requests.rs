@@ -2,6 +2,7 @@
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::time::{Duration, Instant};
 
 use saganak_domain::download::StorageKind;
 use saganak_domain::files;
@@ -48,6 +49,18 @@ struct Page {
     unfolded: BTreeSet<RequestId>,
     /// The waiting requests in the order they are shown.
     order: Vec<RequestId>,
+    /// When the page opened by itself, or another key was pressed soon after that.
+    guard: Option<Instant>,
+    /// The page opened by itself, so the last answer goes back to the downloads.
+    go_back: bool,
+}
+
+/// How long Enter and Delete do nothing after the page opened by itself, as they may have been meant for what the person
+/// was typing.
+const GUARD: Duration = Duration::from_millis(500);
+
+fn guarded(since: Option<Instant>, now: Instant) -> bool {
+    since.is_some_and(|s| now.saturating_duration_since(s) < GUARD)
 }
 
 thread_local! {
@@ -153,6 +166,14 @@ fn next_focus(old: &[RequestId], new: &[RequestId], focused: Option<RequestId>) 
         .or_else(|| new.first().copied())
 }
 
+/// Whether something is open that a change of page would hide or break.
+fn dialog_open(w: &crate::AppWindow) -> bool {
+    w.get_modal_open()
+        || w.global::<crate::ShareAskState>().get_open()
+        || w.global::<crate::TorrentDialogState>().get_kind() != 0
+        || w.global::<crate::TorrentTabsState>().get_dialog()
+}
+
 /// Replaces the rows; the cards stay when they show the same requests.
 fn set_rows(st: &RequestsState<'_>, rows: Vec<RequestRow>, same: bool) {
     let shown = st.get_waiting();
@@ -207,13 +228,53 @@ impl Presenter {
         if !same && w.get_section() == 4 && !w.get_modal_open() {
             w.invoke_restore_focus();
         }
+        if order.is_empty() && PAGE.with_borrow_mut(|p| std::mem::take(&mut p.go_back)) && w.get_section() == 4 {
+            w.set_section(0);
+        }
     }
 
     /// Keeps the times and the Undo buttons right while the page is shown.
     pub(super) fn requests_tick(&self) {
         if self.window().is_some_and(|w| w.get_section() == 4) {
             self.requests_changed();
+        } else {
+            PAGE.with_borrow_mut(|p| p.go_back = false);
         }
+    }
+
+    pub(super) fn open_requests(&self, focus: Option<RequestId>) {
+        self.requests_changed();
+        let Some(w) = self.window() else { return };
+        w.set_section(4);
+        if let Some(id) = focus.filter(|id| PAGE.with_borrow(|p| p.order.contains(id))) {
+            RequestsState::get(&w).set_focused(ui_id(id));
+        }
+    }
+
+    /// Shows what the browser extension sent, unless that would get in the way.
+    pub fn request_arrived(&self, ids: &[RequestId]) {
+        let Some(w) = self.window() else { return };
+        let active = crate::os::hwnd(w.window()).is_some_and(crate::os::is_active);
+        if !active {
+            if crate::os::busy_full_screen() {
+                return;
+            }
+            self.show_window();
+        }
+        if dialog_open(&w) {
+            return;
+        }
+        let looking = w.get_section() == 4;
+        let focused = id_of(RequestsState::get(&w).get_focused());
+        let at_another = PAGE.with_borrow(|p| p.order.contains(&focused)) && !ids.contains(&focused);
+        if active && looking && at_another {
+            return;
+        }
+        self.open_requests(ids.last().copied());
+        PAGE.with_borrow_mut(|p| {
+            p.guard = Some(Instant::now());
+            p.go_back |= !looking;
+        });
     }
 
     pub(super) fn waiting_requests(&self) -> Vec<RequestId> {
@@ -235,6 +296,18 @@ impl Presenter {
     }
 
     pub(super) fn request_key(&self, key: &str) {
+        let answers = matches!(key, "accept" | "options" | "accept-all" | "reject");
+        let held = PAGE.with_borrow_mut(|p| {
+            let now = Instant::now();
+            let held = guarded(p.guard, now);
+            if held && !answers {
+                p.guard = Some(now);
+            }
+            held
+        });
+        if key == "other" || (held && answers) {
+            return;
+        }
         let Some(w) = self.window() else { return };
         let st = RequestsState::get(&w);
         let order = PAGE.with_borrow(|p| p.order.clone());
@@ -434,6 +507,15 @@ mod tests {
         r.state = RequestState::Rejected;
         assert!(undoable(&r, 1_000_001));
         assert!(!undoable(&r, 1_000_000 + UNDO_MS));
+    }
+
+    #[test]
+    fn enter_waits_a_moment_after_the_page_opened_by_itself() {
+        let now = Instant::now();
+        assert!(!guarded(None, now));
+        assert!(guarded(Some(now), now));
+        assert!(guarded(Some(now), now + GUARD.saturating_sub(Duration::from_millis(1))));
+        assert!(!guarded(Some(now), now + GUARD));
     }
 
     #[test]

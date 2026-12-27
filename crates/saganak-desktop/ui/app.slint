@@ -428,7 +428,10 @@ export component AppWindow inherits Window {
             }
             if (root.section == 4) {
                 let key = root.request-key(e.text, e.modifiers.control, e.modifiers.shift);
-                if (key == "") { return reject; }
+                if (key == "") {
+                    RequestsState.key("other");
+                    return reject;
+                }
                 keys.focus();
                 if (!e.repeat || key == "up" || key == "down") { RequestsState.key(key); }
                 return accept;

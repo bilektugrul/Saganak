@@ -81,6 +81,24 @@ pub fn on_a_screen(x: i32, y: i32) -> bool {
     !unsafe { MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONULL) }.is_null()
 }
 
+/// Whether the person works in this window now.
+pub fn is_active(hwnd: isize) -> bool {
+    // SAFETY: a plain call without arguments.
+    let front = unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow() };
+    front as isize == hwnd
+}
+
+/// Whether a full-screen app, a game or a presentation is on screen.
+pub fn busy_full_screen() -> bool {
+    use windows_sys::Win32::UI::Shell::{
+        QUNS_BUSY, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN, SHQueryUserNotificationState,
+    };
+    let mut state = 0;
+    // SAFETY: the pointer is to a live i32 that is only written during the call.
+    let result = unsafe { SHQueryUserNotificationState(&raw mut state) };
+    result >= 0 && matches!(state, QUNS_BUSY | QUNS_RUNNING_D3D_FULL_SCREEN | QUNS_PRESENTATION_MODE)
+}
+
 /// Brings the window in front of others, restoring it when minimized.
 pub fn raise(hwnd: isize) {
     let h = hwnd as windows_sys::Win32::Foundation::HWND;

@@ -13,6 +13,7 @@ mod cli;
 mod clipboard;
 mod detail;
 mod extension_install;
+mod incoming;
 mod list;
 mod notifier;
 #[cfg(windows)]
@@ -61,15 +62,6 @@ pub fn language(settings: &saganak_domain::settings::Settings) -> String {
         .or_else(sys_locale::get_locale)
         .unwrap_or_else(|| "en".to_owned());
     tag.split(['-', '_']).next().unwrap_or_default().to_ascii_lowercase()
-}
-
-fn ping_reply(service: &DownloadService) -> saganak_ipc::Reply {
-    let accent = theme::accent(service.settings().accent) & 0x00ff_ffff;
-    saganak_ipc::Reply {
-        capabilities: capabilities::for_settings(&service.settings()),
-        accent: Some(format!("#{accent:06x}")),
-        ..saganak_ipc::Reply::ok()
-    }
 }
 
 /// The installer runs this before it removes the app, so Windows doesn't keep pointing to it.
@@ -198,19 +190,7 @@ fn run(
     let pipe_rt = rt.handle().clone();
     let turkish = lang.starts_with("tr");
     rt.spawn(saganak_ipc::pipe::serve(server, pipe, move |message| {
-        if let Some(reply) = saganak_service::remote::answer(&pipe_service, &message, &pipe_rt) {
-            return reply;
-        }
-        if let Some(reply) = video_answer::answer(&pipe_service, &pipe_rt, &message, turkish) {
-            return reply;
-        }
-        let reply = match &message {
-            Message::Add(add) if add.request().is_none() => saganak_ipc::Reply::error("items"),
-            Message::Ping => ping_reply(&pipe_service),
-            _ => saganak_ipc::Reply::ok(),
-        };
-        app::later(move |p| p.handle_message(message));
-        reply
+        incoming::answer(&pipe_service, &pipe_rt, message, turkish)
     }));
     if !background {
         presenter.show_window();
