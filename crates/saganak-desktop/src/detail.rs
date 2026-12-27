@@ -539,6 +539,8 @@ pub fn build(d: &Download, live: Option<&LiveStats>, f: &Formats<'_>, now: Insta
             .collect()
     } else if done {
         vec![(0.0, 1.0, false)]
+    } else if d.torrent.is_some() {
+        vec![(0.0, fraction(downloaded.min(total), total), false)]
     } else {
         Vec::new()
     };
@@ -652,6 +654,18 @@ mod tests {
         assert_eq!(http_code_of("HTTP 403 Forbidden"), Some(403));
         assert_eq!(http_code_of("HTTP/1.1 429 Too Many Requests"), Some(429));
         assert_eq!(http_code_of("connection reset"), None);
+    }
+
+    #[test]
+    fn a_torrents_bar_is_filled_up_to_its_progress() {
+        let mut d = Download::new("magnet:?xt=urn:btih:x", "t", 0);
+        d.torrent = Some(saganak_domain::torrent::TorrentSpec::default());
+        d.total_bytes = Some(200);
+        d.downloaded_bytes = 150;
+        d.status = Status::Paused;
+        let detail = build(&d, None, &f(), Instant::now());
+        assert_eq!(detail.segments, vec![(0.0, 0.75, false)]);
+        assert_eq!(detail.percent, "75%");
     }
 
     #[test]

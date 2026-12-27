@@ -210,8 +210,6 @@ pub fn ui_row(d: &Download, live: Option<&LiveStats>, selected: bool, missing: b
         wait: -1,
         checking: -1,
         stalled: false,
-        pieces: SharedString::new(),
-        pieces_part: SharedString::new(),
         ratio: SharedString::new(),
         share_stop: -1,
         ratio_limit: SharedString::new(),

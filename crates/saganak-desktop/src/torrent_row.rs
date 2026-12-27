@@ -1,6 +1,4 @@
-//! A torrent's extra list card facts: peers, upload speed, why it waits, checking progress and its piece strip.
-
-use std::fmt::Write as _;
+//! A torrent's extra list card facts: peers, upload speed, why it waits and checking progress.
 
 use saganak_domain::download::{Download, Status};
 use saganak_domain::format;
@@ -25,34 +23,6 @@ pub fn wait_index(w: WaitReason) -> i32 {
         WaitReason::NeedsCertificate => 10,
         WaitReason::I2pMissing => 11,
     }
-}
-
-/// The strip's paths: one full-height rectangle per run of done buckets, and one per run of partly done ones.
-pub fn pieces_paths(buckets: &[u8]) -> (String, String) {
-    let (mut done, mut part) = (String::new(), String::new());
-    let kind = |v: u8| match v {
-        0 => 0,
-        255 => 2,
-        _ => 1,
-    };
-    let mut i = 0;
-    while i < buckets.len() {
-        let k = kind(buckets[i]);
-        let mut j = i + 1;
-        while j < buckets.len() && kind(buckets[j]) == k {
-            j += 1;
-        }
-        let out = match k {
-            2 => Some(&mut done),
-            1 => Some(&mut part),
-            _ => None,
-        };
-        if let Some(out) = out {
-            let _ = write!(out, "M {i} 0 L {j} 0 L {j} 1 L {i} 1 Z ");
-        }
-        i = j;
-    }
-    (done.trim_end().to_owned(), part.trim_end().to_owned())
 }
 
 /// Why a finished torrent isn't shared, as `Labels.share-stop` numbers it; -1 when that doesn't matter.
@@ -98,38 +68,7 @@ pub fn fill(row: &mut DownloadRow, d: &Download, live: Option<&TorrentLive>, f: 
         row.progress = f32::from(c) / 1000.0;
         row.indeterminate = false;
     }
-    if let Some(buckets) = l
-        .buckets
-        .as_deref()
-        .filter(|_| l.checking.is_none() && d.status != Status::Metadata)
-    {
-        let (done, part) = pieces_paths(buckets);
-        row.pieces = if done.is_empty() && !part.is_empty() {
-            "M 0 0 Z".to_owned()
-        } else {
-            done
-        }
-        .into();
-        row.pieces_part = part.into();
-    }
     row.ratio = format!("{}.{:02}", l.ratio_percent / 100, l.ratio_percent % 100)
         .replace('.', &f.decimal.to_string())
         .into();
-}
-
-#[cfg(test)]
-mod tests {
-    use super::pieces_paths;
-
-    #[test]
-    fn equal_buckets_share_one_rectangle() {
-        assert_eq!(pieces_paths(&[0, 0]), (String::new(), String::new()));
-        assert_eq!(
-            pieces_paths(&[255, 255, 0, 51, 40]),
-            (
-                "M 0 0 L 2 0 L 2 1 L 0 1 Z".to_owned(),
-                "M 3 0 L 5 0 L 5 1 L 3 1 Z".to_owned()
-            )
-        );
-    }
 }

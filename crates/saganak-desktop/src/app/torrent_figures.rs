@@ -124,7 +124,7 @@ impl Presenter {
         }
     }
 
-    /// The speeds, peers and pieces on the progress card, which come from the torrent engine.
+    /// The speeds and peers on the progress card, which come from the torrent engine.
     pub(super) fn fill_torrent_card(&self, w: &AppWindow, d: &Download, live: Option<&TorrentLive>, f: &Formats<'_>) {
         let st = w.global::<crate::DetailState>();
         let card = w.global::<crate::TorrentDetailState>();
@@ -141,20 +141,6 @@ impl Presenter {
         card.set_up_speed(format::speed(live.up, f.bits, f.decimal).into());
         st.set_eta(seconds.map_or_else(|| "—".into(), |s| format::duration(s, f.units).into()));
         st.set_connections(live.peers.to_string().into());
-        if let Some(buckets) = &live.buckets {
-            let count = buckets.len().max(1);
-            #[allow(clippy::cast_precision_loss)]
-            let at = |i: usize| i as f32 / count as f32;
-            let bars = (0..buckets.len())
-                .filter(|i| buckets[*i] > 0)
-                .map(|i| crate::SegmentBar {
-                    start: at(i),
-                    end: at(i) + f32::from(buckets[i]) / 255.0 * at(1),
-                    open: false,
-                })
-                .collect::<Vec<_>>();
-            st.set_segments(ModelRc::new(VecModel::from(bars)));
-        }
         let speeds = self.speeds.borrow();
         let list = speeds.get(&d.id);
         let top = list.and_then(|l| l.iter().map(|s| s.0).max()).unwrap_or(0).max(1);

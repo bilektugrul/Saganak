@@ -41,9 +41,6 @@ export struct DownloadRow {
     // Checking progress in thousandths; -1 when not checking.
     checking: int,
     stalled: bool,
-    // The piece strip as path commands in a 64 × 1 box: buckets that are done, then those partly done.
-    pieces: string,
-    pieces-part: string,
     ratio: string,
     // Why a finished torrent isn't shared, as `Labels.share-stop` numbers it; -1 when that doesn't matter.
     share-stop: int,
@@ -549,32 +546,7 @@ component DownloadCard inherits Rectangle {
         if !root.finished && !root.gone && root.show-map && !root.compact && root.item.segments.length > 1: SegmentMap {
             segments: root.item.segments;
         }
-        if !root.finished && !root.gone && root.item.pieces != "" && !root.compact: Rectangle {
-            height: 4px;
-            border-radius: 2px;
-            clip: true;
-            background: Theme.surface-container-highest;
-            accessible-role: none;
-            Path {
-                width: parent.width;
-                height: parent.width / 64;
-                y: (parent.height - self.height) / 2;
-                viewbox-width: 64;
-                viewbox-height: 1;
-                fill: Theme.primary.with-alpha(0.45);
-                commands: root.item.pieces-part;
-            }
-            Path {
-                width: parent.width;
-                height: parent.width / 64;
-                y: (parent.height - self.height) / 2;
-                viewbox-width: 64;
-                viewbox-height: 1;
-                fill: Theme.primary;
-                commands: root.item.pieces;
-            }
-        }
-        if !root.finished && !root.gone && !(root.item.pieces != "" && !root.compact) && !(root.show-map && !root.compact && root.item.segments.length > 1): LinearProgress {
+        if !root.finished && !root.gone && !(root.show-map && !root.compact && root.item.segments.length > 1): LinearProgress {
             progress: root.item.progress;
             indeterminate: root.item.indeterminate;
         }
