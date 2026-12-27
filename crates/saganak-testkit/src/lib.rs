@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
 
@@ -17,6 +17,15 @@ pub mod swarm;
 
 pub use files::{FileServer, Reply};
 pub use ftp::FtpServer;
+
+/// What goes wrong in one file reply.
+#[derive(Clone, Copy, Debug)]
+pub enum Fault {
+    /// Sends nothing more after this many body bytes, but keeps the connection open.
+    StallAfter(usize),
+    /// Waits this long after each 16 KB once this many body bytes are out.
+    SlowAfter(usize, Duration),
+}
 
 /// How the server behaves; change it while it runs with [`TestServer::set`].
 #[allow(clippy::struct_excessive_bools)]
@@ -62,6 +71,8 @@ pub struct Config {
     pub refuse_path: Option<String>,
     /// Ranged replies hold at most this many bytes.
     pub max_reply: Option<u64>,
+    /// Faults by reply: the n-th file reply since [`TestServer::restart_replies`], counted from 0.
+    pub faults: Vec<(usize, Fault)>,
 }
 
 impl Default for Config {
@@ -91,6 +102,7 @@ impl Default for Config {
             redirect: None,
             refuse_path: None,
             max_reply: None,
+            faults: Vec::new(),
         }
     }
 }
@@ -109,6 +121,7 @@ struct Counters {
     active: AtomicUsize,
     refused: AtomicUsize,
     peak: AtomicUsize,
+    replies: AtomicUsize,
 }
 
 struct Inner {
@@ -181,6 +194,11 @@ impl TestServer {
         self.inner.counters.peak.load(Ordering::SeqCst)
     }
 
+    /// Counts file replies from 0 again, for [`Config::faults`].
+    pub fn restart_replies(&self) {
+        self.inner.counters.replies.store(0, Ordering::SeqCst);
+    }
+
     pub fn active(&self) -> usize {
         self.inner.counters.active.load(Ordering::SeqCst)
     }
@@ -203,6 +221,21 @@ impl Inner {
     fn config(&self) -> Config {
         self.config.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
+
+    /// Counts a file reply and tells what goes wrong in it.
+    fn next_fault(&self) -> Option<Fault> {
+        let reply = self.counters.replies.fetch_add(1, Ordering::SeqCst);
+        let config = self.config.lock().unwrap_or_else(PoisonError::into_inner);
+        config.faults.iter().find(|(n, _)| *n == reply).map(|(_, f)| *f)
+    }
+}
+
+/// Keeps the connection open without sending until the client lets go.
+pub(crate) async fn stall(out: &mut TcpStream) -> std::io::Result<()> {
+    out.flush().await?;
+    let mut end = [0u8; 1];
+    let _ = out.read(&mut end).await;
+    Ok(())
 }
 
 #[allow(clippy::too_many_lines)]
@@ -348,6 +381,7 @@ async fn handle(inner: &Inner, socket: TcpStream, refuse: bool) -> std::io::Resu
         let _ = write!(head, "Content-Disposition: {cd}\r\n");
     }
     head.push_str("Connection: close\r\n\r\n");
+    let fault = inner.next_fault();
     out.write_all(head.as_bytes()).await?;
     let cut = config
         .cut_after_bytes
@@ -355,7 +389,13 @@ async fn handle(inner: &Inner, socket: TcpStream, refuse: bool) -> std::io::Resu
     let (mut pos, mut sent) = (usize::try_from(from).unwrap_or(0), 0usize);
     let end = usize::try_from(to).unwrap_or(0);
     while pos <= end && !data.is_empty() {
-        let n = (16 * 1024).min(end - pos + 1);
+        let mut n = (16 * 1024).min(end - pos + 1);
+        if let Some(Fault::StallAfter(most)) = fault {
+            n = n.min(most.saturating_sub(sent));
+            if n == 0 {
+                return stall(&mut out).await;
+            }
+        }
         let len = cut.map_or(n, |c| n.min(c.saturating_sub(sent)));
         if len == 0 {
             out.flush().await?;
@@ -364,7 +404,11 @@ async fn handle(inner: &Inner, socket: TcpStream, refuse: bool) -> std::io::Resu
         out.write_all(&data[pos..pos + len]).await?;
         pos += len;
         sent += len;
-        let delay = {
+        let delay = if let Some(Fault::SlowAfter(from, delay)) = fault
+            && sent >= from
+        {
+            delay
+        } else {
             let now = inner.config.lock().unwrap_or_else(PoisonError::into_inner);
             if partial && !now.ranged_chunk_delay.is_zero() {
                 now.ranged_chunk_delay
