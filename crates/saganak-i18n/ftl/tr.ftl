@@ -206,6 +206,17 @@ log_deleted_emptied = Silinenler boşaltıldı · { $a1 }
 snack_deleted = { $a1 } indirme silindi
 snack_undo = Geri al
 
+req_just_now = az önce
+req_accepted = { $a1 ->
+    [1] İstek kabul edildi
+   *[other] { $a1 } istek kabul edildi
+}
+req_accepted_choose = { $a1 } istek kabul edildi, { $a2 } istek seçiminizi bekliyor
+req_rejected = { $a1 ->
+    [1] İstek reddedildi
+   *[other] { $a1 } istek reddedildi
+}
+
 status_downloads = { $a1 } indirme
 status_active = { $a1 } etkin
 queue_main = Ana kuyruk

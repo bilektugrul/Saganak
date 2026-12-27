@@ -5564,3 +5564,123 @@ msgstr "Tıkladığınız .torrent dosyaları ve magnet bağlantıları Sağanak
 msgctxt "FilesTab"
 msgid "Open when done"
 msgstr "Bitince aç"
+
+msgctxt "RailItem"
+msgid "{}, {} waiting"
+msgstr "{}, {} bekliyor"
+
+msgctxt "AppWindow"
+msgid "Requests"
+msgstr "İstekler"
+
+msgctxt "AppWindow"
+msgid "Reject all requests?"
+msgstr "Tüm istekler reddedilsin mi?"
+
+msgctxt "AppWindow"
+msgid "Reject all"
+msgstr "Tümünü reddet"
+
+msgctxt "AppWindow"
+msgid "{n} request will be rejected. Nothing is downloaded."
+msgid_plural "{n} requests will be rejected. Nothing is downloaded."
+msgstr[0] "{n} istek reddedilecek. Hiçbir şey indirilmez."
+msgstr[1] "{n} istek reddedilecek. Hiçbir şey indirilmez."
+
+msgctxt "RequestCard"
+msgid "and {n} more link"
+msgid_plural "and {n} more links"
+msgstr[0] "ve {n} bağlantı daha"
+msgstr[1] "ve {n} bağlantı daha"
+
+msgctxt "RequestCard"
+msgid "Local address"
+msgstr "Yerel adres"
+
+msgctxt "RequestCard"
+msgid "Came with sign-in details"
+msgstr "Oturum bilgisiyle geldi"
+
+msgctxt "RequestCard"
+msgid "Already in your list"
+msgstr "Zaten listenizde"
+
+msgctxt "RequestCard"
+msgid "Reject"
+msgstr "Reddet"
+
+msgctxt "RequestCard"
+msgid "Options…"
+msgstr "Seçenekler…"
+
+msgctxt "RequestCard"
+msgid "Accept"
+msgstr "Kabul et"
+
+msgctxt "RequestCard"
+msgid "Choose files…"
+msgstr "Dosyaları seç…"
+
+msgctxt "RequestCard"
+msgid "Choose quality…"
+msgstr "Kaliteyi seç…"
+
+msgctxt "RequestCard"
+msgid "More ways to accept"
+msgstr "Diğer kabul seçenekleri"
+
+msgctxt "AnsweredItem"
+msgid "Accepted"
+msgstr "Kabul edildi"
+
+msgctxt "AnsweredItem"
+msgid "Rejected"
+msgstr "Reddedildi"
+
+msgctxt "AnsweredItem"
+msgid "Expired"
+msgstr "Süresi doldu"
+
+msgctxt "AnsweredItem"
+msgid "Undo"
+msgstr "Geri al"
+
+msgctxt "RequestsPane"
+msgid "Incoming download requests"
+msgstr "Gelen İndirme İstekleri"
+
+msgctxt "RequestsPane"
+msgid "Reject all"
+msgstr "Tümünü reddet"
+
+msgctxt "RequestsPane"
+msgid "Accept all"
+msgstr "Tümünü kabul et"
+
+msgctxt "RequestsPane"
+msgid "More ways to accept all"
+msgstr "Tümü için diğer kabul seçenekleri"
+
+msgctxt "RequestsPane"
+msgid "No requests waiting"
+msgstr "Bekleyen istek yok"
+
+msgctxt "RequestsPane"
+msgid "What you send from the browser extension and your devices arrives here first."
+msgstr "Tarayıcı eklentisinden ve cihazlarınızdan gönderilenler önce buraya gelir."
+
+msgctxt "RequestsPane"
+msgid "History"
+msgstr "Geçmiş"
+
+msgctxt "RequestsPane"
+msgid "Add paused"
+msgstr "Duraklatılmış ekle"
+
+msgctxt "RequestsPane"
+msgid "Add to queue"
+msgstr "Kuyruğa ekle"
+
+msgctxt "RequestsPane"
+msgid "Choose folder…"
+msgstr "Klasör seç…"

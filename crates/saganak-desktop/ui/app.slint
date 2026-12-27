@@ -11,6 +11,7 @@ import { DetailPane, DetailState, PartRow, SourceRow, SelectionSummary, Selectio
 import { StreamPane, SourcesPane, StreamDialogs, StreamState, SegmentRow, TimelineRun, SourceCard } from "stream.slint";
 import { StatsPane, StatsDialogs, StatsState, ChartBar, RankRow, DayCell } from "stats.slint";
 import { LogPane, LogDialogs, LogState, LogRow } from "logs.slint";
+import { RequestsPane, RequestsState, RequestRow, AnsweredRow } from "requests.slint";
 import { SettingsPane, SettingsDialogs, SettingsState, TorrentMore, AgentItem, LibraryItem, SearchEntry, SettingsIndex, SettingsJump } from "settings.slint";
 import { CollectorDialog, CollectorState, CollectedLink } from "collector.slint";
 export { MiniWindow } from "mini.slint";
@@ -20,17 +21,18 @@ import { ExtensionOffer, ExtensionState, OfferRow } from "extension_offer.slint"
 import { ShareAskDialog, ShareAskState, TorrentDialog, TorrentDialogState, TorrentLimitsDialog } from "torrent_dialogs.slint";
 import { TorrentTabsState, TrackerItem, PeerItem, SourceState } from "torrent_tabs.slint";
 
-export { DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, ShareAskState, TorrentDialogState, TorrentTabsState, TrackerItem, PeerItem, SourceState, Theme, ExtraColumn, SideFilter, Icons, Labels, DownloadRow, AddState, Pick, TorrentAddState, TorrentFileRow, TorrentDetailState, ListRow, ListNav, DetailState, PartRow, SourceRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, SettingsState, TorrentMore, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState, CollectedLink }
+export { DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, ShareAskState, TorrentDialogState, TorrentTabsState, TrackerItem, PeerItem, SourceState, Theme, ExtraColumn, SideFilter, Icons, Labels, DownloadRow, AddState, Pick, TorrentAddState, TorrentFileRow, TorrentDetailState, ListRow, ListNav, DetailState, PartRow, SourceRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, RequestsState, RequestRow, AnsweredRow, SettingsState, TorrentMore, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState, CollectedLink }
 
 component RailItem inherits Rectangle {
     in property <string> text;
     in property <image> icon;
     in property <bool> selected;
+    in property <int> badge;
     callback clicked();
     width: 88px;
     height: 56px;
     accessible-role: tab;
-    accessible-label: root.text;
+    accessible-label: root.badge > 0 ? @tr("{}, {} waiting", root.text, root.badge) : root.text;
     VerticalLayout {
         padding-top: 4px;
         spacing: 4px;
@@ -47,6 +49,20 @@ component RailItem inherits Rectangle {
             Icon {
                 source: root.icon;
                 colorize: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
+            }
+            if root.badge > 0: Rectangle {
+                x: parent.width / 2 + 2px;
+                y: 1px;
+                width: max(16px, count.preferred-width + 8px);
+                height: 16px;
+                border-radius: 8px;
+                background: Theme.error;
+                count := Text {
+                    text: root.badge > 99 ? "99+" : "" + root.badge;
+                    color: Theme.on-error;
+                    font-size: Type.label-small;
+                    font-weight: Type.medium;
+                }
             }
         }
         Text {
@@ -137,7 +153,7 @@ export component AppWindow inherits Window {
     out property <bool> system-dark: Palette.color-scheme == ColorScheme.dark;
     callback system-theme-changed();
     changed system-dark => { root.system-theme-changed(); }
-    // 0 downloads, 1 statistics, 2 logs, 3 settings.
+    // 0 downloads, 1 statistics, 2 logs, 3 settings, 4 requests.
     in-out property <int> section: 0;
     callback section-changed();
     changed section => {
@@ -355,7 +371,22 @@ export component AppWindow inherits Window {
         || DiagnoseState.open || ExtensionState.open || root.section-modal || root.quit-confirm > 0 || root.quit-sharing > 0 || root.firewall-ask || root.links-ask;
     property <bool> section-modal: SettingsState.editing-queue || SettingsState.deleting-queue || SettingsState.confirm-reset
         || SettingsState.showing-libraries || SettingsState.editing-agent || SettingsState.editing-rule
-        || StatsState.picking || StatsState.confirm-clear || LogState.confirm-clear || StreamState.confirm-merge;
+        || StatsState.picking || StatsState.confirm-clear || LogState.confirm-clear || StreamState.confirm-merge
+        || RequestsState.confirm-reject-all;
+
+    // The sections in the order the rail shows them, for Ctrl+Tab.
+    pure function rail-place(s: int) -> int { return s == 4 ? 1 : s == 0 ? 0 : s + 1; }
+    pure function rail-section(p: int) -> int { return p == 1 ? 4 : p == 0 ? 0 : p - 1; }
+    pure function request-key(text: string, ctrl: bool, shift: bool) -> string {
+        if (text == Key.UpArrow) { return "up"; }
+        if (text == Key.DownArrow) { return "down"; }
+        if (text == Key.Home) { return "home"; }
+        if (text == Key.End) { return "end"; }
+        if (text == Key.Return) { return !ctrl ? "accept" : shift ? "accept-all" : "options"; }
+        if (text == Key.Delete) { return "reject"; }
+        if (ctrl && (text == "z" || text == "Z")) { return "undo"; }
+        return "";
+    }
 
     property <bool> tab-back;
     forward-focus: keys;
@@ -383,8 +414,8 @@ export component AppWindow inherits Window {
             }
             if (e.modifiers.control) {
                 let k = e.text.to-lowercase();
-                if (k == "1" || k == "2" || k == "3" || k == "4") { root.section = k.to-float() - 1; return accept; }
-                if (e.text == Key.Tab) { root.section = mod(root.section + (e.modifiers.shift ? 3 : 1), 4); return accept; }
+                if (k == "1" || k == "2" || k == "3" || k == "4" || k == "5") { root.section = k.to-float() - 1; return accept; }
+                if (e.text == Key.Tab) { root.section = root.rail-section(mod(root.rail-place(root.section) + (e.modifiers.shift ? 4 : 1), 5)); return accept; }
                 if (k == ",") { root.section = 3; return accept; }
                 if (k == "=" || k == "+") { root.window-key("zoom-in"); return accept; }
                 if (k == "-") { root.window-key("zoom-out"); return accept; }
@@ -394,6 +425,13 @@ export component AppWindow inherits Window {
                 if (k == "q") { root.window-key("quit"); return accept; }
                 if (e.modifiers.shift && k == "p") { root.window-key("pause-all"); return accept; }
                 if (e.modifiers.shift && k == "r") { root.window-key("resume-all"); return accept; }
+            }
+            if (root.section == 4) {
+                let key = root.request-key(e.text, e.modifiers.control, e.modifiers.shift);
+                if (key == "") { return reject; }
+                keys.focus();
+                if (!e.repeat || key == "up" || key == "down") { RequestsState.key(key); }
+                return accept;
             }
             if (root.section != 0) { return reject; }
             if (e.modifiers.alt && !e.modifiers.control && (e.text == Key.UpArrow || e.text == Key.DownArrow)) {
@@ -421,6 +459,7 @@ export component AppWindow inherits Window {
                     alignment: start;
                     spacing: 4px;
                     RailItem { text: @tr("Downloads"); icon: Icons.download-o; selected: root.section == 0; clicked => { root.section = 0; } }
+                    RailItem { text: @tr("Requests"); icon: Icons.inbox-o; badge: RequestsState.count; selected: root.section == 4; clicked => { root.section = 4; } }
                     RailItem { text: @tr("Statistics"); icon: Icons.insights-o; selected: root.section == 1; clicked => { root.section = 1; } }
                     RailItem { text: @tr("Logs"); icon: Icons.receipt-long-o; selected: root.section == 2; clicked => { root.section = 2; } }
                     RailItem { text: @tr("Settings"); icon: Icons.settings; selected: root.section == 3; clicked => { root.section = 3; } }
@@ -437,6 +476,11 @@ export component AppWindow inherits Window {
                 width: parent.width;
                 height: parent.height;
                 leave-search => { keys.focus(); }
+            }
+            if root.section == 4: RequestsPane {
+                width: parent.width;
+                height: parent.height;
+                queues: root.queue-entries;
             }
             Rectangle {
                 visible: root.section == 0;
@@ -784,6 +828,23 @@ export component AppWindow inherits Window {
         }
         Text {
             text: @tr("All {n} record is deleted for good. Files are not touched." | "All {n} records are deleted for good. Files are not touched." % root.empty-count);
+            wrap: word-wrap;
+            color: Theme.on-surface-variant;
+            font-size: Type.body-medium;
+        }
+    }
+
+    if RequestsState.confirm-reject-all: Dialog {
+        icon: Icons.inbox-o;
+        title: @tr("Reject all requests?");
+        confirm-text: @tr("Reject all");
+        confirm => {
+            RequestsState.confirm-reject-all = false;
+            RequestsState.reject-all();
+        }
+        dismiss => { RequestsState.confirm-reject-all = false; }
+        Text {
+            text: @tr("{n} request will be rejected. Nothing is downloaded." | "{n} requests will be rejected. Nothing is downloaded." % RequestsState.count);
             wrap: word-wrap;
             color: Theme.on-surface-variant;
             font-size: Type.body-medium;

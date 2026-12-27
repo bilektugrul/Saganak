@@ -30,6 +30,7 @@ pub mod logs;
 mod queue_filter;
 pub mod queues_page;
 mod remote_server;
+pub mod requests;
 mod schedule;
 pub mod settings_page;
 pub mod settings_search;
@@ -329,6 +330,7 @@ impl Presenter {
             s.deleted = p.service.deleted();
         }
         p.refresh();
+        p.requests_changed();
         p.listen();
         p.check_missing();
         stats::watch(&p);
@@ -366,7 +368,8 @@ impl Presenter {
                     e = events.recv() => match e {
                         Ok(ServiceEvent::Changed(d)) => later(move |p| p.changed(&d)),
                         Ok(ServiceEvent::Removed(ids)) => later(move |p| p.removed(&ids)),
-                        Ok(ServiceEvent::DeleteFailed(_) | ServiceEvent::RequestsChanged) => {}
+                        Ok(ServiceEvent::DeleteFailed(_)) => {}
+                        Ok(ServiceEvent::RequestsChanged) => later(|p| p.requests_changed()),
                         Ok(ServiceEvent::DeletedChanged) => later(Presenter::deleted_changed),
                         Ok(ServiceEvent::AllDone(action)) => later(move |p| p.all_done(action)),
                         #[cfg(feature = "torrent")]
@@ -408,6 +411,7 @@ impl Presenter {
             s.items = self.service.downloads();
             s.deleted = self.service.deleted();
         }
+        self.requests_changed();
         self.queue_refresh();
     }
 
@@ -1150,6 +1154,7 @@ impl Presenter {
         };
         let on: On = Rc::new(on);
         Self::connect_list(w, &on);
+        Self::connect_requests(w, &on);
         let c = w.global::<crate::CollectorState>();
         bind!(c, &on, on_search, |p| p.collect_links());
         bind!(c, &on, on_toggle, |p, i: i32, v: bool, shift: bool| p.collector_toggle(
@@ -1238,6 +1243,23 @@ impl Presenter {
         Self::connect_dialogs(w, &on);
         bind!(w, &on, on_ending_cancel, |p| p.end_action(false));
         bind!(w, &on, on_ending_now, |p| p.end_action(true));
+    }
+
+    fn connect_requests(w: &AppWindow, on: &On) {
+        let st = w.global::<crate::RequestsState>();
+        bind!(st, on, on_accept, |p, id: i32| p.accept_request(requests::id_of(id)));
+        bind!(st, on, on_accept_how, |p, id: i32, how: SharedString| p
+            .accept_listed(vec![requests::id_of(id)], &how));
+        bind!(st, on, on_options, |p, id: i32| p.request_options(requests::id_of(id)));
+        bind!(st, on, on_reject, |p, id: i32| p.reject(vec![requests::id_of(id)]));
+        bind!(st, on, on_restore, |p, id: i32| p
+            .service
+            .restore_request(requests::id_of(id)));
+        bind!(st, on, on_accept_all, |p, how: SharedString| p
+            .accept_listed(p.waiting_requests(), &how));
+        bind!(st, on, on_reject_all, |p| p.reject(p.waiting_requests()));
+        bind!(st, on, on_expand, |p, id: i32| p.unfold_request(requests::id_of(id)));
+        bind!(st, on, on_key, |p, key: SharedString| p.request_key(&key));
     }
 
     fn connect_dialogs(w: &AppWindow, on: &On) {
@@ -1551,6 +1573,7 @@ impl Presenter {
         bind!(w, on, on_section_changed, |p| {
             p.refresh_stats();
             p.refresh_logs();
+            p.requests_tick();
         });
         Self::connect_settings(w, on);
         let ls = w.global::<crate::LogState>();

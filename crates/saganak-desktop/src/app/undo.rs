@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 use std::time::Duration;
 
 use saganak_domain::download::DownloadId;
+use saganak_domain::requests::RequestId;
 use saganak_domain::settings::DeleteMode;
 
 use super::Presenter;
@@ -13,11 +14,13 @@ use super::Presenter;
 const WAIT: Duration = Duration::from_secs(6);
 
 /// What the snackbar's Undo brings back.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum SnackAction {
     #[default]
     None,
     Delete,
+    /// These rejected requests wait again.
+    Requests(Vec<RequestId>),
 }
 
 #[derive(Default)]
@@ -108,10 +111,16 @@ impl Presenter {
     }
 
     pub(super) fn undo_snack(&self) {
-        let action = self.state.borrow().snack;
+        let action = self.state.borrow().snack.clone();
         match action {
             SnackAction::None => {}
             SnackAction::Delete => self.undo_delete(),
+            SnackAction::Requests(ids) => {
+                for id in ids {
+                    self.service.restore_request(id);
+                }
+                self.hide_snack();
+            }
         }
     }
 
@@ -136,7 +145,6 @@ impl Presenter {
         if action != SnackAction::Delete {
             self.finish_deletes();
         }
-        self.state.borrow_mut().snack = action;
         if let Some(w) = self.window() {
             w.set_snack_text(text.into());
             w.set_snack_action(if action == SnackAction::None {
@@ -146,6 +154,7 @@ impl Presenter {
             });
             w.set_snack_shown(true);
         }
+        self.state.borrow_mut().snack = action;
         TIMER.with_borrow_mut(|t| {
             let timer = slint::Timer::default();
             timer.start(slint::TimerMode::SingleShot, WAIT, || super::later(|p| p.snack_over()));

@@ -212,6 +212,17 @@ snack_deleted = { $a1 ->
 }
 snack_undo = Undo
 
+req_just_now = just now
+req_accepted = { $a1 ->
+    [1] Request accepted
+   *[other] { $a1 } requests accepted
+}
+req_accepted_choose = { $a1 } accepted, { $a2 } need your choice
+req_rejected = { $a1 ->
+    [1] Request rejected
+   *[other] { $a1 } requests rejected
+}
+
 status_downloads = { $a1 ->
     [1] 1 download
    *[other] { $a1 } downloads

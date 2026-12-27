@@ -154,6 +154,7 @@ export component Button inherits Rectangle {
     in property <bool> enabled: true;
     /// Only the icon, with the text as a tooltip; for a narrow row of actions.
     in property <bool> slim;
+    in property <bool> tab-stop: true;
     callback clicked();
     property <color> content: !root.enabled ? Theme.on-surface.with-alpha(0.38)
         : root.kind == ButtonKind.filled ? Theme.on-primary
@@ -204,6 +205,7 @@ export component Button inherits Rectangle {
     }
     KeyFocus {
         enabled: root.enabled;
+        tab-stop: root.tab-stop;
         radius: root.border-radius;
         pressed => { root.clicked(); }
     }

@@ -2,6 +2,7 @@
 
 #![allow(clippy::unwrap_used)]
 
+mod requests;
 mod torrent;
 
 use std::path::PathBuf;
@@ -270,6 +271,7 @@ fn renders_the_main_window() {
     render_stream(&app, &window);
     render_stats(&app, &window);
     render_logs(&app, &window);
+    requests::render(&app, &window);
     render_settings(&app, &window);
     render_collector(&app, &window);
     render_diagnose(&app, &window);
@@ -315,6 +317,7 @@ fn render_merging(app: &AppWindow, window: &MinimalSoftwareWindow) {
 
 fn check_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     check_root_keys(app, window);
+    requests::check_keys(app, window);
     check_dialog_keys(app, window);
     check_tooltip(app, window);
     check_list_tab_order(app, window);

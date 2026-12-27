@@ -1,0 +1,449 @@
+//! The incoming requests page: shows what waits and what was answered, and carries out the answers.
+
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet, HashSet};
+
+use saganak_domain::download::StorageKind;
+use saganak_domain::files;
+use saganak_domain::queues::Queue;
+use saganak_domain::requests::{IncomingRequest, RequestId, RequestKind, RequestState};
+use saganak_i18n::Texts;
+use saganak_service::requests::UNDO_MS;
+use saganak_service::{AcceptHow, AcceptQueue, Accepted, RequestPayload};
+use slint::{ComponentHandle, Global, Model, ModelRc, SharedString, VecModel};
+
+use super::undo::SnackAction;
+use super::{Presenter, later};
+use crate::adding::{Request, now_ms};
+use crate::calendar::{self, Names};
+use crate::{AnsweredRow, RequestRow, RequestsState, list};
+
+/// How many links of a request are named before and after it is unfolded.
+const FOLDED: usize = 3;
+const UNFOLDED: usize = 200;
+
+/// What a request carries, as far as its card tells.
+#[derive(Clone, Default)]
+pub struct Links {
+    pub received_at: i64,
+    pub names: Vec<String>,
+    /// The address of a single link.
+    pub url: Option<String>,
+}
+
+impl Links {
+    fn of(received_at: i64, payload: &RequestPayload) -> Self {
+        let single = payload.add.items.len() == 1;
+        Self {
+            received_at,
+            names: if single { Vec::new() } else { payload.names(UNFOLDED) },
+            url: single.then(|| payload.add.items[0].url.clone()),
+        }
+    }
+}
+
+#[derive(Default)]
+struct Page {
+    links: BTreeMap<RequestId, Links>,
+    unfolded: BTreeSet<RequestId>,
+    /// The waiting requests in the order they are shown.
+    order: Vec<RequestId>,
+}
+
+thread_local! {
+    static PAGE: RefCell<Page> = RefCell::default();
+}
+
+fn ui_id(id: RequestId) -> i32 {
+    i32::try_from(id.0).unwrap_or(-1)
+}
+
+pub(super) fn id_of(id: i32) -> RequestId {
+    RequestId(i64::from(id))
+}
+
+fn model<T: Clone + 'static>(items: Vec<T>) -> ModelRc<T> {
+    ModelRc::new(VecModel::from(items))
+}
+
+/// "just now", "14:32", or "16 Dec 14:32" for an earlier day.
+fn when(at: i64, now: i64, names: &Names, texts: &Texts) -> String {
+    if (0..60_000).contains(&(now - at)) {
+        return texts.get("req_just_now", &[]);
+    }
+    let (Some(at), Some(now)) = (calendar::local(at), calendar::local(now)) else {
+        return String::new();
+    };
+    let time = at.strftime("%H:%M");
+    if at.date() == now.date() {
+        time.to_string()
+    } else {
+        format!("{} {time}", names.day_month(at.date()))
+    }
+}
+
+pub struct RowTexts<'a> {
+    pub texts: &'a Texts,
+    pub names: &'a Names,
+    pub now: i64,
+}
+
+pub fn request_row(r: &IncomingRequest, links: &Links, unfolded: bool, listed: bool, t: &RowTexts<'_>) -> RequestRow {
+    let shown = links.names.len().min(if unfolded { UNFOLDED } else { FOLDED });
+    let total = usize::try_from(r.items).unwrap_or(usize::MAX);
+    RequestRow {
+        id: ui_id(r.id),
+        title: r.title.as_str().into(),
+        sender: r.sender.name.as_str().into(),
+        when: when(r.received_at, t.now, t.names, t.texts).into(),
+        hosts: r.hosts.as_str().into(),
+        category: if r.kind == RequestKind::Page {
+            0
+        } else {
+            list::category_index(files::category_of(&r.title, None))
+        },
+        cookies: r.cookies,
+        choose: r.choose,
+        listed,
+        local: r.local(),
+        torrent: r.kind == RequestKind::Torrent,
+        links: model(links.names[..shown].iter().map(SharedString::from).collect()),
+        more: if links.names.is_empty() {
+            0
+        } else {
+            i32::try_from(total.saturating_sub(shown)).unwrap_or(i32::MAX)
+        },
+    }
+}
+
+pub fn answered_row(r: &IncomingRequest, t: &RowTexts<'_>) -> AnsweredRow {
+    let at = r.answered_at.unwrap_or(r.received_at);
+    AnsweredRow {
+        id: ui_id(r.id),
+        title: r.title.as_str().into(),
+        sender: r.sender.name.as_str().into(),
+        when: when(at, t.now, t.names, t.texts).into(),
+        state: match r.state {
+            RequestState::Rejected => 2,
+            RequestState::Expired => 3,
+            RequestState::Waiting | RequestState::Accepted => 1,
+        },
+        undo: undoable(r, t.now),
+    }
+}
+
+fn undoable(r: &IncomingRequest, now: i64) -> bool {
+    matches!(r.state, RequestState::Rejected | RequestState::Expired)
+        && r.answered_at.is_some_and(|at| at + UNDO_MS > now)
+}
+
+/// The request to focus once the shown ones change: the same one, or the nearest that is left after it was answered.
+fn next_focus(old: &[RequestId], new: &[RequestId], focused: Option<RequestId>) -> Option<RequestId> {
+    let left = |id: &&RequestId| new.contains(id);
+    focused
+        .filter(|id| new.contains(id))
+        .or_else(|| {
+            let at = old.iter().position(|id| Some(*id) == focused)?;
+            old[at..]
+                .iter()
+                .find(left)
+                .or_else(|| old[..at].iter().rev().find(left))
+                .copied()
+        })
+        .or_else(|| new.first().copied())
+}
+
+/// Replaces the rows; the cards stay when they show the same requests.
+fn set_rows(st: &RequestsState<'_>, rows: Vec<RequestRow>, same: bool) {
+    let shown = st.get_waiting();
+    if same && shown.row_count() == rows.len() {
+        for (i, row) in rows.into_iter().enumerate() {
+            shown.set_row_data(i, row);
+        }
+    } else {
+        st.set_waiting(model(rows));
+    }
+}
+
+impl Presenter {
+    pub(super) fn requests_changed(&self) {
+        let list = self.service.requests();
+        let now = now_ms();
+        let names = Names::new(&self.texts);
+        let t = RowTexts {
+            texts: &self.texts,
+            names: &names,
+            now,
+        };
+        let (waiting, answered): (Vec<_>, Vec<_>) = list.iter().partition(|r| r.state == RequestState::Waiting);
+        let order: Vec<RequestId> = waiting.iter().map(|r| r.id).collect();
+        let (rows, old) = PAGE.with_borrow_mut(|page| {
+            page.links.retain(|id, _| order.contains(id));
+            page.unfolded.retain(|id| order.contains(id));
+            let state = self.state.borrow();
+            let known: HashSet<&str> = state.items.iter().map(|d| d.url.as_str()).collect();
+            let rows: Vec<RequestRow> = waiting
+                .iter()
+                .map(|r| {
+                    if page.links.get(&r.id).is_none_or(|l| l.received_at != r.received_at) {
+                        let payload = self.service.request_payload(r.id).unwrap_or_default();
+                        page.links.insert(r.id, Links::of(r.received_at, &payload));
+                    }
+                    let links = page.links.get(&r.id).cloned().unwrap_or_default();
+                    let listed = links.url.as_deref().is_some_and(|u| known.contains(u));
+                    request_row(r, &links, page.unfolded.contains(&r.id), listed, &t)
+                })
+                .collect();
+            (rows, std::mem::replace(&mut page.order, order.clone()))
+        });
+        let Some(w) = self.window() else { return };
+        let st = RequestsState::get(&w);
+        let focus = next_focus(&old, &order, Some(id_of(st.get_focused())));
+        let same = old == order;
+        set_rows(&st, rows, same);
+        st.set_answered(model(answered.iter().map(|r| answered_row(r, &t)).collect()));
+        st.set_count(i32::try_from(order.len()).unwrap_or(i32::MAX));
+        st.set_focused(focus.map_or(-1, ui_id));
+        if !same && w.get_section() == 4 && !w.get_modal_open() {
+            w.invoke_restore_focus();
+        }
+    }
+
+    /// Keeps the times and the Undo buttons right while the page is shown.
+    pub(super) fn requests_tick(&self) {
+        if self.window().is_some_and(|w| w.get_section() == 4) {
+            self.requests_changed();
+        }
+    }
+
+    pub(super) fn waiting_requests(&self) -> Vec<RequestId> {
+        self.service
+            .requests()
+            .iter()
+            .filter(|r| r.state == RequestState::Waiting)
+            .map(|r| r.id)
+            .collect()
+    }
+
+    pub(super) fn unfold_request(&self, id: RequestId) {
+        PAGE.with_borrow_mut(|p| {
+            if !p.unfolded.remove(&id) {
+                p.unfolded.insert(id);
+            }
+        });
+        self.requests_changed();
+    }
+
+    pub(super) fn request_key(&self, key: &str) {
+        let Some(w) = self.window() else { return };
+        let st = RequestsState::get(&w);
+        let order = PAGE.with_borrow(|p| p.order.clone());
+        let at = order.iter().position(|id| ui_id(*id) == st.get_focused());
+        let last = order.len().saturating_sub(1);
+        let to = match key {
+            "up" => at.map_or(0, |i| i.saturating_sub(1)),
+            "down" => at.map_or(0, |i| (i + 1).min(last)),
+            "home" => 0,
+            "end" => last,
+            "accept-all" => return self.accept_listed(order, ""),
+            "undo" => return self.undo_request(),
+            _ => {
+                if let Some(id) = at.map(|i| order[i]) {
+                    match key {
+                        "accept" => self.accept_request(id),
+                        "options" => self.request_options(id),
+                        "reject" => self.reject(vec![id]),
+                        _ => {}
+                    }
+                }
+                return;
+            }
+        };
+        if let Some(id) = order.get(to) {
+            st.set_focused(ui_id(*id));
+        }
+    }
+
+    pub(super) fn accept_request(&self, id: RequestId) {
+        if self.service.request(id).is_some_and(|r| r.choose) {
+            self.request_options(id);
+        } else {
+            self.accept_listed(vec![id], "");
+        }
+    }
+
+    /// Accepts the requests the way the menu entry `how` says, or with the usual settings.
+    pub(super) fn accept_listed(&self, ids: Vec<RequestId>, how: &str) {
+        let mut accept = AcceptHow::default();
+        if how == "paused" {
+            accept.paused = true;
+        } else if how == "folder" {
+            let Some(dir) = rfd::FileDialog::new()
+                .set_directory(self.adding.default_dir())
+                .pick_folder()
+            else {
+                return;
+            };
+            accept.folder = Some((StorageKind::Path, Some(dir.display().to_string())));
+        } else if let Some(i) = how.strip_prefix("queue:").and_then(|i| i.parse().ok()) {
+            let names: Vec<String> = self.settings.borrow().queues.iter().map(|q| q.name.clone()).collect();
+            accept.queue = match list::queue_at(i, &names) {
+                Some(Queue::Named(name)) => AcceptQueue::Named(name),
+                Some(Queue::Main) => AcceptQueue::Main,
+                None => return,
+            };
+        }
+        let service = self.service.clone();
+        self.rt.spawn_blocking(move || {
+            let one = ids.len() == 1;
+            let done = service.accept_requests(&ids, &accept);
+            later(move |p| p.accepted(&done, one));
+        });
+    }
+
+    fn accepted(&self, done: &Accepted, one: bool) {
+        if let (true, [id]) = (one, done.choose.as_slice()) {
+            self.request_options(*id);
+        } else if !done.choose.is_empty() {
+            let text = self
+                .texts
+                .get("req_accepted_choose", &[&done.accepted, &done.choose.len()]);
+            self.snack(&text, SnackAction::None);
+        } else if done.accepted > 0 {
+            self.snack(&self.texts.get("req_accepted", &[&done.accepted]), SnackAction::None);
+        }
+    }
+
+    /// Opens the add window with what the request carries; it is accepted once that is added.
+    pub(super) fn request_options(&self, id: RequestId) {
+        let waits = self
+            .service
+            .request(id)
+            .is_some_and(|r| r.state == RequestState::Waiting);
+        let Some(payload) = self.service.request_payload(id).filter(|_| waits) else {
+            return;
+        };
+        let mut request: Request = payload.add.request().unwrap_or_default().into();
+        request.page = payload.page;
+        request.focus_clip = payload.clip;
+        request.from_request = Some(id);
+        self.adding.open(request, self.decimal());
+    }
+
+    pub(super) fn reject(&self, ids: Vec<RequestId>) {
+        let rejected = self.service.reject_requests(&ids);
+        if rejected > 0 {
+            self.snack(
+                &self.texts.get("req_rejected", &[&rejected]),
+                SnackAction::Requests(ids),
+            );
+        }
+    }
+
+    /// Brings back what the snackbar offers, or the last request rejected a short while ago.
+    fn undo_request(&self) {
+        if self.state.borrow().snack != SnackAction::None {
+            self.undo_snack();
+            return;
+        }
+        let now = now_ms();
+        let last = self
+            .service
+            .requests()
+            .into_iter()
+            .filter(|r| r.state == RequestState::Rejected && undoable(r, now))
+            .max_by_key(|r| r.answered_at);
+        if let Some(r) = last {
+            self.service.restore_request(r.id);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use saganak_domain::requests::{Sender, SenderKind};
+
+    use super::*;
+
+    fn request(id: i64, title: &str, hosts: &str, items: u32) -> IncomingRequest {
+        IncomingRequest {
+            id: RequestId(id),
+            sender: Sender {
+                kind: SenderKind::Extension,
+                key: "ext:firefox".into(),
+                name: "Firefox".into(),
+            },
+            uid: None,
+            received_at: 1_000_000,
+            answered_at: None,
+            state: RequestState::Waiting,
+            kind: RequestKind::Links,
+            title: title.into(),
+            hosts: hosts.into(),
+            items,
+            cookies: false,
+            choose: false,
+        }
+    }
+
+    fn row(r: &IncomingRequest, links: &Links, unfolded: bool) -> RequestRow {
+        let texts = Texts::new("en");
+        let names = Names::new(&texts);
+        let t = RowTexts {
+            texts: &texts,
+            names: &names,
+            now: 1_030_000,
+        };
+        request_row(r, links, unfolded, false, &t)
+    }
+
+    #[test]
+    fn a_long_list_names_its_first_links_until_it_is_unfolded() {
+        let links = Links {
+            names: (0..200).map(|n| format!("{n}.jpg")).collect(),
+            ..Links::default()
+        };
+        let r = request(1, "Photos", "example.com", 250);
+        let folded = row(&r, &links, false);
+        assert_eq!((folded.links.row_count(), folded.more), (3, 247));
+        assert_eq!(folded.links.row_data(2).as_deref(), Some("2.jpg"));
+        let unfolded = row(&r, &links, true);
+        assert_eq!((unfolded.links.row_count(), unfolded.more), (200, 50));
+    }
+
+    #[test]
+    fn a_single_link_shows_its_name_and_where_it_leads() {
+        let long = format!("{}.zip", "x".repeat(150));
+        let r = row(&request(7, &long, "192.168.1.1", 1), &Links::default(), false);
+        assert_eq!(
+            (r.id, r.title.as_str(), r.when.as_str()),
+            (7, long.as_str(), "just now")
+        );
+        assert_eq!((r.links.row_count(), r.more), (0, 0));
+        assert!(r.local);
+        assert_eq!(r.category, list::category_index(files::category_of("a.zip", None)));
+        assert!(!row(&request(8, "a.zip", "example.com", 1), &Links::default(), false).local);
+    }
+
+    #[test]
+    fn only_a_recent_rejection_can_be_undone() {
+        let mut r = request(1, "a.zip", "example.com", 1);
+        r.answered_at = Some(1_000_000);
+        r.state = RequestState::Accepted;
+        assert!(!undoable(&r, 1_000_001));
+        r.state = RequestState::Rejected;
+        assert!(undoable(&r, 1_000_001));
+        assert!(!undoable(&r, 1_000_000 + UNDO_MS));
+    }
+
+    #[test]
+    fn the_focus_stays_or_moves_to_the_nearest_request() {
+        let ids = |v: &[i64]| v.iter().copied().map(RequestId).collect::<Vec<_>>();
+        let focus = |old: &[i64], new: &[i64], at: i64| next_focus(&ids(old), &ids(new), Some(RequestId(at)));
+        assert_eq!(focus(&[3, 2, 1], &[4, 3, 2, 1], 2), Some(RequestId(2)));
+        assert_eq!(focus(&[3, 2, 1], &[3, 1], 2), Some(RequestId(1)));
+        assert_eq!(focus(&[3, 2, 1], &[3, 2], 1), Some(RequestId(2)));
+        assert_eq!(focus(&[], &[5, 4], -1), Some(RequestId(5)));
+        assert_eq!(focus(&[5], &[], 5), None);
+    }
+}

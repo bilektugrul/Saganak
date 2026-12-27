@@ -45,6 +45,13 @@ pub struct RequestPayload {
     pub clip: bool,
 }
 
+impl RequestPayload {
+    /// The names of its first `max` links, for a request with several.
+    pub fn names(&self, max: usize) -> Vec<String> {
+        self.add.items.iter().take(max).map(intake::shown_name).collect()
+    }
+}
+
 /// Why nothing was kept; the text is what the sender gets.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum RefusedRequest {

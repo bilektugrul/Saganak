@@ -70,6 +70,7 @@ pub fn install(_p: &std::rc::Rc<Presenter>) {
             p.check_clipboard();
             if tick.is_multiple_of(15) && VISIBLE.get() {
                 p.check_missing();
+                p.requests_tick();
             }
         });
     });

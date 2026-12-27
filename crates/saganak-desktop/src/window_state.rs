@@ -138,7 +138,12 @@ pub fn install_layout(window: &crate::AppWindow, db: std::sync::Arc<saganak_stor
         .unwrap_or_default();
     window.set_list_width(layout.list_width.max(0.0));
     window.set_details_open(layout.details_open);
-    window.set_section(layout.section.clamp(0, 3));
+    let requests = window.global::<crate::RequestsState>().get_count();
+    window.set_section(if layout.section == 4 && requests == 0 {
+        0
+    } else {
+        layout.section.clamp(0, 4)
+    });
     if layout.status_filter != 0 {
         window.invoke_set_status(layout.status_filter);
     }

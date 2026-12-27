@@ -171,6 +171,14 @@ fn name_of(item: &Item) -> Option<String> {
     })
 }
 
+/// What a link among others is called.
+pub(super) fn shown_name(item: &Item) -> String {
+    name_of(item)
+        .map(|n| clean_text(&n, MAX_TITLE))
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| clean_text(&item.url, MAX_TITLE))
+}
+
 fn title(payload: &RequestPayload) -> String {
     let add = &payload.add;
     let message = nonblank(add.title.as_ref()).map(str::to_owned);
