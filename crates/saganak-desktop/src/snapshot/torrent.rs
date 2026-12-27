@@ -1,6 +1,5 @@
 //! Torrent screens drawn without a screen, beside the rest of the snapshots.
 
-use saganak_service::{Device, DeviceKind};
 use slint::platform::software_renderer::MinimalSoftwareWindow;
 use slint::{ComponentHandle, Global, Model, ModelRc, VecModel};
 
@@ -235,7 +234,7 @@ fn render_dialogs(app: &AppWindow, window: &MinimalSoftwareWindow) {
 
 #[cfg(feature = "torrent")]
 fn render_menu(app: &AppWindow, window: &MinimalSoftwareWindow) {
-    use slint::platform::Key;
+    use saganak_service::{Device, DeviceKind};
 
     let picked = std::rc::Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
     let log = std::rc::Rc::clone(&picked);
