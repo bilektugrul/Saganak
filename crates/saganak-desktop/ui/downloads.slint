@@ -1054,11 +1054,14 @@ export component DownloadsPane inherits Rectangle {
                     alignment: center;
                     padding: 32px;
                     spacing: 4px;
-                    Icon {
-                        x: (parent.width - self.width) / 2;
-                        size: 72px;
-                        source: root.status-filter == 5 ? Icons.delete-o : Icons.cloud-download-o;
-                        colorize: Theme.primary;
+                    // In a row of its own: the icon's fixed width would hold the whole column to it.
+                    HorizontalLayout {
+                        alignment: center;
+                        Icon {
+                            size: 72px;
+                            source: root.status-filter == 5 ? Icons.delete-o : Icons.cloud-download-o;
+                            colorize: Theme.primary;
+                        }
                     }
                     Rectangle { height: 12px; }
                     Text {
