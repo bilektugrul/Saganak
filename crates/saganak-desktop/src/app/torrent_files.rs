@@ -239,7 +239,7 @@ impl Presenter {
             let nodes = if chosen.contains(&node) { chosen } else { [node].into() };
             let tree = f.tree.borrow();
             for n in nodes {
-                tree.toggle(n, on, &mut f.prio.borrow_mut());
+                tree.toggle(n, on, &f.filter.borrow(), &mut f.prio.borrow_mut());
             }
         });
     }
@@ -278,7 +278,7 @@ impl Presenter {
         self.with_torrent_files(|f| {
             let tree = f.tree.borrow();
             for n in &f.selection.borrow().selected {
-                tree.set_priority(*n, *p, &mut f.prio.borrow_mut());
+                tree.set_priority(*n, *p, &f.filter.borrow(), &mut f.prio.borrow_mut());
             }
         });
     }
@@ -394,12 +394,13 @@ impl Presenter {
                 f.selection.borrow_mut().step(order, to, shift, ctrl);
             }),
             (6, _, Some(node)) => {
-                let on = self
-                    .tabs
-                    .borrow()
-                    .files
-                    .as_ref()
-                    .is_some_and(|t| t.files.tree.borrow().check_of(node, &t.files.prio.borrow()) != Check::On);
+                let on = self.tabs.borrow().files.as_ref().is_some_and(|t| {
+                    t.files
+                        .tree
+                        .borrow()
+                        .check_of(node, &t.files.filter.borrow(), &t.files.prio.borrow())
+                        != Check::On
+                });
                 self.torrent_file_toggle(super::int(node), on);
             }
             (7, _, Some(node)) => {

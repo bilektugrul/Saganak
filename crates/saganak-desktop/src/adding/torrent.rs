@@ -485,7 +485,11 @@ impl AddView {
 
     pub fn torrent_toggle(&self, node: i32, on: bool) {
         let Ok(node) = u32::try_from(node) else { return };
-        self.with_files(|f| f.tree.borrow().toggle(node, on, &mut f.prio.borrow_mut()));
+        self.with_files(|f| {
+            f.tree
+                .borrow()
+                .toggle(node, on, &f.filter.borrow(), &mut f.prio.borrow_mut())
+        });
     }
 
     pub fn torrent_priority(&self, node: i32, priority: i32) {
@@ -495,7 +499,11 @@ impl AddView {
         ) else {
             return;
         };
-        self.with_files(|f| f.tree.borrow().set_priority(node, *p, &mut f.prio.borrow_mut()));
+        self.with_files(|f| {
+            f.tree
+                .borrow()
+                .set_priority(node, *p, &f.filter.borrow(), &mut f.prio.borrow_mut())
+        });
     }
 
     pub fn torrent_expand(&self, node: i32, open: bool) {
