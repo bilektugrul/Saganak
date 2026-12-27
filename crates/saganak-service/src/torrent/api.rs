@@ -39,6 +39,8 @@ pub enum TorrentCallError {
     Busy,
     #[error("this name can't be used")]
     BadName,
+    #[error("the torrent has no folder of its own")]
+    NoFolder,
     #[error("{0} already exists")]
     Taken(String),
     #[error("{0}")]

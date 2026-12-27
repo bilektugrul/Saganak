@@ -45,7 +45,10 @@ export global TorrentDetailState {
     callback file-activated(int);
     callback file-priority(int);
     callback file-action(string);
-    /// 0 up, 1 down, 2 page up, 3 page down, 4 home, 5 end, 6 space, 7 left, 8 right, 9 enter, 10 all.
+    /// The row whose name is being changed; -1 for none.
+    in-out property <int> renaming: -1;
+    callback file-rename(int, string);
+    /// 0 up, 1 down, 2 page up, 3 page down, 4 home, 5 end, 6 space, 7 left, 8 right, 9 enter, 10 all, 11 rename.
     callback file-key(int, /* ctrl */ bool, /* shift */ bool);
 }
 
@@ -145,6 +148,7 @@ component FilesTab inherits VerticalLayout {
                 if (e.text == Key.RightArrow) { return self.key(8, e); }
                 if (e.text == Key.Return) { return self.key(9, e); }
                 if (e.modifiers.control && e.text == "a") { return self.key(10, e); }
+                if (e.text == Key.F2) { return self.key(11, e); }
                 EventResult.reject
             }
             list := ListView {
@@ -155,6 +159,15 @@ component FilesTab inherits VerticalLayout {
                 for r in TorrentDetailState.file-rows: line := FileLine {
                     item: r;
                     show-progress: true;
+                    editing: TorrentDetailState.renaming == r.node;
+                    renamed(name) => {
+                        TorrentDetailState.file-rename(r.node, name);
+                        keys.focus();
+                    }
+                    rename-cancelled => {
+                        TorrentDetailState.renaming = -1;
+                        keys.focus();
+                    }
                     show-focus: r.focused && keys.has-focus;
                     toggle(on) => { TorrentDetailState.file-toggle(r.node, on); }
                     expand(open) => { TorrentDetailState.file-expand(r.node, open); }
@@ -175,6 +188,12 @@ component FilesTab inherits VerticalLayout {
         font-size: Type.body-small;
         wrap: word-wrap;
     }
+    if TorrentDetailState.files-known: Text {
+        text: @tr("Files with a higher priority are downloaded first");
+        color: Theme.on-surface-variant;
+        font-size: Type.body-small;
+        wrap: word-wrap;
+    }
     menu := ContextMenu {
         x: min(root.menu-x, root.width - self.width);
         y: root.menu-y;
@@ -182,6 +201,7 @@ component FilesTab inherits VerticalLayout {
             { id: "open", text: TorrentDetailState.file-openable ? @tr("Open") : "", icon: Icons.folder-open-o },
             { id: "when-done", text: TorrentDetailState.file-can-wait ? @tr("Open when done") : "", icon: TorrentDetailState.file-opens-when-done ? Icons.check : Icons.folder-open-o },
             { id: "folder", text: @tr("Show in folder"), icon: Icons.folder-o },
+            { id: "rename", text: @tr("Rename…"), icon: Icons.edit-o },
             { separator: true },
             { id: "3", text: @tr("Maximum priority"), icon: Icons.keyboard-arrow-right },
             { id: "2", text: @tr("High priority"), icon: Icons.expand-less },
@@ -189,7 +209,7 @@ component FilesTab inherits VerticalLayout {
             { id: "0", text: @tr("Don't download"), icon: Icons.close },
         ];
         pick(id) => {
-            if (id == "open" || id == "folder" || id == "when-done") { TorrentDetailState.file-action(id); }
+            if (id == "open" || id == "folder" || id == "when-done" || id == "rename") { TorrentDetailState.file-action(id); }
             else { TorrentDetailState.file-priority(id.to-float()); }
         }
     }

@@ -94,7 +94,7 @@ impl Inner {
         let path = path
             .map(str::to_owned)
             .or_else(|| root.as_ref().map(|r| r.as_str().to_owned()));
-        let path = path.ok_or(TorrentCallError::BadName)?;
+        let path = path.ok_or(TorrentCallError::NoFolder)?;
         let names =
             layout::rename(&parts.meta, &parts.spec, &files.renamed, &path, name).ok_or(TorrentCallError::BadName)?;
         let spec = TorrentSpec {

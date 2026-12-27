@@ -119,7 +119,8 @@ export component ShareAskDialog inherits DialogFrame {
 
 /// The dialogs of a torrent's Trackers and Peers tabs.
 export global TorrentDialogState {
-    // 0 none, 1 edit trackers, 2 add trackers, 3 add peers, 4 remove a tracker, 5 ban a peer, 6 check files again.
+    // 0 none, 1 edit trackers, 2 add trackers, 3 add peers, 4 remove a tracker, 5 ban a peer, 6 check files again,
+    // 7 rename the torrent, 8 move its files to the folder in `text`.
     in-out property <int> kind;
     in-out property <string> text;
     /// The tracker or peer it is about.
@@ -130,13 +131,14 @@ export global TorrentDialogState {
 
 export component TorrentDialog inherits DialogFrame {
     property <int> kind: TorrentDialogState.kind;
-    property <bool> asks: root.kind >= 4;
+    property <bool> renames: root.kind == 7;
+    property <bool> asks: root.kind >= 4 && !root.renames;
     cancel => { TorrentDialogState.kind = 0; }
     can-accept: true;
-    ctrl-accept: !root.asks;
+    ctrl-accept: !root.asks && !root.renames;
     accept => { TorrentDialogState.apply(); }
     Rectangle {
-        width: min(parent.width - 48px, root.asks ? 440px : 600px);
+        width: min(parent.width - 48px, root.asks || root.renames ? 440px : 600px);
         height: inner.preferred-height;
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
@@ -148,7 +150,8 @@ export component TorrentDialog inherits DialogFrame {
             spacing: 12px;
             Text {
                 text: root.kind == 1 ? @tr("Edit trackers") : root.kind == 2 ? @tr("Add trackers") : root.kind == 3 ? @tr("Add peers")
-                    : root.kind == 4 ? @tr("Remove this tracker?") : root.kind == 5 ? @tr("Ban this peer?") : @tr("Check the files again?");
+                    : root.kind == 4 ? @tr("Remove this tracker?") : root.kind == 5 ? @tr("Ban this peer?")
+                    : root.renames ? @tr("Rename the torrent") : root.kind == 8 ? @tr("Move the files?") : @tr("Check the files again?");
                 color: Theme.on-surface;
                 font-size: 24px;
                 wrap: word-wrap;
@@ -159,6 +162,8 @@ export component TorrentDialog inherits DialogFrame {
                     : root.kind == 2 ? @tr("One address per line. They are added as tiers of their own.")
                     : root.kind == 3 ? @tr("One IP address and port per line, such as 203.0.113.5:6881.")
                     : root.kind == 4 ? @tr("The torrent no longer asks it for peers. You can add it again later.")
+                    : root.renames ? @tr("Its folder on the disk gets this name too, or its file when it has only one.")
+                    : root.kind == 8 ? @tr("They go to {}. The torrent stops meanwhile and goes on from there; pausing it brings the files back.", TorrentDialogState.text)
                     : root.kind == 6 ? @tr("Every file is read again, and parts that are damaged or missing are downloaded once more. That can take a while.")
                     : @tr("Sağanak never connects to this address again, for any torrent. You can lift the ban in the BitTorrent settings.");
                 color: Theme.on-surface-variant;
@@ -166,10 +171,11 @@ export component TorrentDialog inherits DialogFrame {
                 wrap: word-wrap;
             }
             if !root.asks: TextField {
-                label: root.kind == 3 ? @tr("Peers") : @tr("Trackers");
+                label: root.renames ? @tr("Name") : root.kind == 3 ? @tr("Peers") : @tr("Trackers");
                 text <=> TorrentDialogState.text;
-                multiline: true;
-                min-lines-height: root.kind == 1 ? 200px : 110px;
+                multiline: !root.renames;
+                min-lines-height: root.kind == 1 ? 200px : root.renames ? 24px : 110px;
+                accepted => { TorrentDialogState.apply(); }
                 error: TorrentDialogState.message != "";
             }
             if TorrentDialogState.message != "": Text { text: TorrentDialogState.message; color: Theme.error; font-size: Type.body-small; wrap: word-wrap; }
@@ -179,7 +185,7 @@ export component TorrentDialog inherits DialogFrame {
                 Button { text: @tr("Cancel"); clicked => { TorrentDialogState.kind = 0; } }
                 Button {
                     kind: ButtonKind.filled;
-                    text: root.kind == 4 ? @tr("Remove") : root.kind == 5 ? @tr("Ban") : root.kind == 6 ? @tr("Check") : root.kind == 1 ? @tr("Apply") : @tr("Add");
+                    text: root.kind == 4 ? @tr("Remove") : root.kind == 5 ? @tr("Ban") : root.kind == 6 ? @tr("Check") : root.renames ? @tr("Rename") : root.kind == 8 ? @tr("Move") : root.kind == 1 ? @tr("Apply") : @tr("Add");
                     clicked => { TorrentDialogState.apply(); }
                 }
             }

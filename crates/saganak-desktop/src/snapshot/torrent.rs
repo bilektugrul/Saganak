@@ -218,6 +218,14 @@ fn render_dialogs(app: &AppWindow, window: &MinimalSoftwareWindow) {
     dialog.set_detail("Open Movie Pack\nSintel".into());
     dialog.set_kind(6);
     save(window, "torrent-dialog-recheck.png", 1180, 800);
+    dialog.set_text(r"D:\Films".into());
+    dialog.set_kind(8);
+    save(window, "torrent-dialog-move.png", 1180, 800);
+    dialog.set_text("Sintel".into());
+    dialog.set_message("There is already something named Sintel".into());
+    dialog.set_kind(7);
+    save(window, "torrent-dialog-rename.png", 1180, 800);
+    dialog.set_message("".into());
     dialog.set_kind(0);
     st.set_dialog_title("Open Movie Pack".into());
     st.set_dialog(true);

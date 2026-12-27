@@ -59,6 +59,8 @@ impl Presenter {
                 self.rt.spawn(async move { service.reannounce(&ids).await });
             }
             "recheck" => self.ask_recheck(ids),
+            "rename" => self.ask_rename_torrent(ids[0]),
+            "move" => self.ask_move_torrents(ids),
             "limits" => self.open_torrent_limits(ids),
             "export" => self.export_torrent(&torrents[0], false),
             "export-private" => self.export_torrent(&torrents[0], true),

@@ -7,6 +7,7 @@ use std::sync::Arc;
 use saganak_domain::download::{Download, DownloadId, Status};
 use saganak_domain::format;
 use saganak_domain::torrent::filter::{Query, with_type};
+use saganak_domain::torrent::names::{NameProblemKind, NameRules};
 use saganak_domain::torrent::{FileDone, FilePriority, RelPath, TorrentFile};
 use saganak_i18n::texts;
 use saganak_service::torrent::FileRow;
@@ -80,6 +81,7 @@ impl Presenter {
     pub(super) fn load_torrent_files(&self, w: &AppWindow, d: &Download) {
         let st = w.global::<TorrentDetailState>();
         st.set_file_search(SharedString::new());
+        st.set_renaming(-1);
         let Ok(rows) = self.service.torrent_files(d.id) else {
             st.set_files_known(false);
             st.set_file_rows(ModelRc::default());
@@ -297,6 +299,29 @@ impl Presenter {
         Some((full, done))
     }
 
+    /// Gives a row another name; the path it had, `None` when the name is the one it has.
+    pub(super) fn rename_row(&self, node: u32, name: &str) -> Option<Result<String, NameProblemKind>> {
+        let mut tabs = self.tabs.borrow_mut();
+        let tab = tabs.files.as_mut()?;
+        let path = tab.files.tree.borrow().path_of(node)?;
+        if path.rsplit('/').next() == Some(name) {
+            return None;
+        }
+        let renamed = tab
+            .files
+            .tree
+            .borrow_mut()
+            .rename(node, name, &NameRules::for_this_system());
+        let renamed = renamed.map(|changed| {
+            for (file, path) in changed {
+                tab.paths[file as usize] = Some(path);
+            }
+            path
+        });
+        tab.files.changed();
+        Some(renamed)
+    }
+
     /// The focused file while it is still being downloaded.
     fn unfinished_file(&self) -> Option<(DownloadId, u32)> {
         let id = self.selected()?;
@@ -307,6 +332,18 @@ impl Presenter {
     }
 
     pub(super) fn torrent_file_action(&self, action: &str) {
+        if action == "rename" {
+            let focus = self
+                .tabs
+                .borrow()
+                .files
+                .as_ref()
+                .and_then(|t| t.files.selection.borrow().focus);
+            if let (Some(node), Some(w)) = (focus, self.window()) {
+                w.global::<TorrentDetailState>().set_renaming(super::int(node));
+            }
+            return;
+        }
         if action == "when-done" {
             if let Some((id, file)) = self.unfinished_file() {
                 let on = !self.service.opens_when_done(id, file);
@@ -377,6 +414,7 @@ impl Presenter {
             }
             (8, _, Some(node)) => self.torrent_file_expand(super::int(node), true),
             (9, _, Some(node)) => self.torrent_file_activated(super::int(node)),
+            (11, ..) => self.torrent_file_action("rename"),
             (10, ..) => self.with_torrent_files(|f| f.selection.borrow_mut().all(&f.order())),
             _ => {}
         }

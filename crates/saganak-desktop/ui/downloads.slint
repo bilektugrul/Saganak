@@ -407,6 +407,7 @@ component DownloadCard inherits Rectangle {
             return root.item.share-stop < 0 || root.item.file-missing ? ""
                 : root.item.sizes + " · " + Labels.share-stop(root.item.share-stop);
         }
+        if (root.item.checking >= 0 && root.item.status == 14) { return @tr("Moving {}%", floor(root.item.checking / 10)); }
         if (root.item.checking >= 0) { return @tr("Checking {}%", floor(root.item.checking / 10)); }
         if (root.item.status == 11) { return Labels.status(11) + " · " + @tr("{} peers", root.item.peers); }
         if (root.item.status == 12) { return @tr("Waiting to check"); }
@@ -1244,6 +1245,9 @@ export component DownloadsPane inherits Rectangle {
         { id: "t-announce", text: @tr("Ask trackers now"), icon: Icons.refresh },
         { id: "t-recheck", text: @tr("Check files again…"), icon: Icons.verified-user-o },
         { id: "t-limits", text: @tr("Sharing and speed limits…"), icon: Icons.speed-o },
+        { separator: true },
+        { id: "t-rename", text: root.menu-multi ? "" : @tr("Rename…"), icon: Icons.edit-o },
+        { id: "t-move", text: @tr("Move files…"), icon: Icons.folder-open-o },
         { separator: !root.menu-multi },
         { id: "t-export", text: root.menu-multi ? "" : @tr("Save .torrent file…"), icon: Icons.download-o },
         { id: "t-export-private", text: root.menu-multi ? "" : @tr("Save it with its trackers…"), icon: Icons.download-o },

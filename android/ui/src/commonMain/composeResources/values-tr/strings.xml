@@ -1132,6 +1132,15 @@
     <string name="torrent_invert">Tersine çevir</string>
     <string name="torrent_selection">%2$d dosyadan %1$d tanesi seçili · %3$s</string>
     <string name="torrent_peers">%1$d eş</string>
+    <string name="torrent_moving">Taşınıyor %%%1$d</string>
+    <string name="torrent_rename">Yeniden adlandır</string>
+    <string name="torrent_rename_folder">%1$s klasörünü yeniden adlandır</string>
+    <string name="torrent_move">Dosyaları taşı</string>
+    <string name="torrent_priority_order">Önceliği yüksek dosyalar önce indirilir</string>
+    <string name="torrent_error_busy">Dosyaları denetleniyor, yeniden adlandırılıyor ya da taşınıyor; bitince yeniden deneyin</string>
+    <string name="torrent_error_no_folder">Bu torrentin kendi klasörü yok; dosyalarının adı Dosyalar sekmesinde değiştirilebilir</string>
+    <string name="torrent_error_taken">Bu adda bir şey zaten var</string>
+    <string name="torrent_error_move_space">O klasörde yeterli boş yer yok</string>
     <string name="torrent_checking">Denetleniyor %%1$d</string>
     <string name="torrent_stalled">Takıldı</string>
     <string name="torrent_ratio">oran %1$s</string>

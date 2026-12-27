@@ -357,6 +357,19 @@ impl Tree {
         self.nodes.get(node as usize)?.file
     }
 
+    /// The node's name with its folders before it.
+    pub fn path_of(&self, node: u32) -> Option<String> {
+        let mut names = Vec::new();
+        let mut at = Some(node);
+        while let Some(i) = at {
+            let n = self.nodes.get(i as usize)?;
+            names.push(&*n.name);
+            at = n.parent;
+        }
+        names.reverse();
+        Some(names.join("/"))
+    }
+
     pub fn sum_under(&self, node: u32, per_file: &[u64]) -> u64 {
         self.files_under(node).filter_map(|f| per_file.get(f)).sum()
     }

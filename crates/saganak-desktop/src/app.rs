@@ -61,6 +61,8 @@ mod torrent_live;
 #[cfg(feature = "torrent")]
 mod torrent_menu;
 mod torrent_network;
+#[cfg(feature = "torrent")]
+mod torrent_places;
 pub mod torrent_settings;
 #[cfg(feature = "torrent")]
 mod torrent_tabs;
@@ -1371,6 +1373,8 @@ impl Presenter {
         bind!(t, on, on_file_activated, |p, n: i32| p.torrent_file_activated(n));
         bind!(t, on, on_file_priority, |p, v: i32| p.torrent_file_priority(v));
         bind!(t, on, on_file_action, |p, a: SharedString| p.torrent_file_action(&a));
+        bind!(t, on, on_file_rename, |p, n: i32, name: SharedString| p
+            .torrent_file_rename(n, &name));
         bind!(t, on, on_file_key, |p, k: i32, c: bool, s: bool| p
             .torrent_file_key(k, c, s));
         let t = w.global::<crate::TorrentTabsState>();

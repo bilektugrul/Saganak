@@ -408,7 +408,7 @@ fun TorrentAddSheet(vm: MainViewModel, request: AddRequest, onDismiss: () -> Uni
 }
 
 @Composable
-private fun RenameFileDialog(path: String, taken: (String) -> Boolean, onRename: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun RenameFileDialog(path: String, taken: (String) -> Boolean, onRename: (String) -> Unit, onDismiss: () -> Unit) {
     var name by remember { mutableStateOf(path.substringAfterLast('/')) }
     val new = renamedPath(path, name.trim())
     val ok = torrentNameAllowed(name.trim()) && !taken(new)

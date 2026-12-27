@@ -2641,6 +2641,11 @@ msgstr "Dosya bulunamadı"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadCard"
+msgid "Moving {}%"
+msgstr "Taşınıyor %{}"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadCard"
 msgid "Checking {}%"
 msgstr "Denetleniyor %{}"
 
@@ -2992,6 +2997,16 @@ msgstr "Dosyaları yeniden denetle…"
 msgctxt "desktop:DownloadsPane"
 msgid "Sharing and speed limits…"
 msgstr "Paylaşım ve hız sınırları…"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Rename…"
+msgstr "Yeniden adlandır…"
+
+#: crates/saganak-desktop/ui/downloads.slint
+msgctxt "desktop:DownloadsPane"
+msgid "Move files…"
+msgstr "Dosyaları taşı…"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:DownloadsPane"
@@ -7110,6 +7125,11 @@ msgstr "Dosya listesi henüz bilinmiyor."
 
 #: crates/saganak-desktop/ui/torrent_detail.slint
 msgctxt "desktop:FilesTab"
+msgid "Files with a higher priority are downloaded first"
+msgstr "Önceliği yüksek dosyalar önce indirilir"
+
+#: crates/saganak-desktop/ui/torrent_detail.slint
+msgctxt "desktop:FilesTab"
 msgid "Open"
 msgstr "Aç"
 
@@ -7122,6 +7142,11 @@ msgstr "Bitince aç"
 msgctxt "desktop:FilesTab"
 msgid "Show in folder"
 msgstr "Klasörde göster"
+
+#: crates/saganak-desktop/ui/torrent_detail.slint
+msgctxt "desktop:FilesTab"
+msgid "Rename…"
+msgstr "Yeniden adlandır…"
 
 #: crates/saganak-desktop/ui/torrent_detail.slint
 msgctxt "desktop:FilesTab"
@@ -7245,6 +7270,16 @@ msgstr "Bu eş yasaklansın mı?"
 
 #: crates/saganak-desktop/ui/torrent_dialogs.slint
 msgctxt "desktop:TorrentDialog"
+msgid "Rename the torrent"
+msgstr "Torrenti yeniden adlandır"
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
+msgid "Move the files?"
+msgstr "Dosyalar taşınsın mı?"
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
 msgid "Check the files again?"
 msgstr "Dosyalar yeniden denetlensin mi?"
 
@@ -7270,6 +7305,16 @@ msgstr "Torrent artık ona eş sormaz. Sonra yeniden ekleyebilirsiniz."
 
 #: crates/saganak-desktop/ui/torrent_dialogs.slint
 msgctxt "desktop:TorrentDialog"
+msgid "Its folder on the disk gets this name too, or its file when it has only one."
+msgstr "Diskteki klasörü de bu adı alır; tek dosyası varsa o dosya."
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
+msgid "They go to {}. The torrent stops meanwhile and goes on from there; pausing it brings the files back."
+msgstr "{} klasörüne giderler. Torrent bu sırada durur ve oradan devam eder; duraklatırsanız dosyalar geri getirilir."
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
 msgid "Every file is read again, and parts that are damaged or missing are downloaded once more. That can take a while."
 msgstr "Bütün dosyalar yeniden okunur; bozuk ya da eksik parçalar bir daha indirilir. Bu biraz sürebilir."
 
@@ -7277,6 +7322,11 @@ msgstr "Bütün dosyalar yeniden okunur; bozuk ya da eksik parçalar bir daha in
 msgctxt "desktop:TorrentDialog"
 msgid "Sağanak never connects to this address again, for any torrent. You can lift the ban in the BitTorrent settings."
 msgstr "Sağanak hiçbir torrent için bu adrese bir daha bağlanmaz. Yasağı BitTorrent ayarlarından kaldırabilirsiniz."
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
+msgid "Name"
+msgstr "Ad"
 
 #: crates/saganak-desktop/ui/torrent_dialogs.slint
 msgctxt "desktop:TorrentDialog"
@@ -7307,6 +7357,16 @@ msgstr "Yasakla"
 msgctxt "desktop:TorrentDialog"
 msgid "Check"
 msgstr "Denetle"
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
+msgid "Rename"
+msgstr "Yeniden adlandır"
+
+#: crates/saganak-desktop/ui/torrent_dialogs.slint
+msgctxt "desktop:TorrentDialog"
+msgid "Move"
+msgstr "Taşı"
 
 #: crates/saganak-desktop/ui/torrent_dialogs.slint
 msgctxt "desktop:TorrentDialog"
@@ -9413,6 +9473,31 @@ msgstr "{ $a1 } klasörünü başka bir torrent kullanıyor"
 msgctxt "core:torrent_err_not_writable"
 msgid "The folder can't be written: { $a1 }"
 msgstr "Klasöre yazılamıyor: { $a1 }"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_call_busy"
+msgid "Its files are being checked, renamed or moved; try again when that is over"
+msgstr "Dosyaları denetleniyor, yeniden adlandırılıyor ya da taşınıyor; bitince yeniden deneyin"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_call_no_folder"
+msgid "This torrent has no folder of its own; its files can be renamed in its Files tab"
+msgstr "Bu torrentin kendi klasörü yok; dosyalarının adı Dosyalar sekmesinde değiştirilebilir"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_call_no_list"
+msgid "Its file list isn't known yet"
+msgstr "Dosya listesi henüz bilinmiyor"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_call_taken"
+msgid "There is already something named { $a1 }"
+msgstr "{ $a1 } adında bir şey zaten var"
+
+#: crates/saganak-i18n/ftl/en.ftl
+msgctxt "core:torrent_call_disk"
+msgid "The disk refused: { $a1 }"
+msgstr "Disk izin vermedi: { $a1 }"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_err_other"
@@ -15187,6 +15272,51 @@ msgstr "%2$d dosyadan %1$d tanesi seçili · %3$s"
 msgctxt "android:torrent_peers"
 msgid "%1$d peers"
 msgstr "%1$d eş"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_moving"
+msgid "Moving %1$d%"
+msgstr "Taşınıyor %%%1$d"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_rename"
+msgid "Rename"
+msgstr "Yeniden adlandır"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_rename_folder"
+msgid "Rename the folder %1$s"
+msgstr "%1$s klasörünü yeniden adlandır"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_move"
+msgid "Move files"
+msgstr "Dosyaları taşı"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_priority_order"
+msgid "Files with a higher priority are downloaded first"
+msgstr "Önceliği yüksek dosyalar önce indirilir"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_error_busy"
+msgid "Its files are being checked, renamed or moved; try again when that is over"
+msgstr "Dosyaları denetleniyor, yeniden adlandırılıyor ya da taşınıyor; bitince yeniden deneyin"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_error_no_folder"
+msgid "This torrent has no folder of its own; its files can be renamed in its Files tab"
+msgstr "Bu torrentin kendi klasörü yok; dosyalarının adı Dosyalar sekmesinde değiştirilebilir"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_error_taken"
+msgid "There is already something with that name"
+msgstr "Bu adda bir şey zaten var"
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_error_move_space"
+msgid "There isn't enough free space in that folder"
+msgstr "O klasörde yeterli boş yer yok"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_checking"
