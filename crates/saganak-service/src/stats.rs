@@ -225,7 +225,9 @@ impl StatsRecorder {
         );
         let hour = |ms: i64| (ms + 3_599_999).div_euclid(3_600_000);
         let traffic = db.traffic(hour(start), hour(end)).unwrap_or_default();
-        let files = db.files(start, end).unwrap_or_default();
+        // Up to the end of the day, or a file that ended this very millisecond would be missing.
+        let day_end = range.chart_end.timestamp().as_millisecond();
+        let files = db.files(start, day_end).unwrap_or_default();
         stats::build(
             period,
             &range,
