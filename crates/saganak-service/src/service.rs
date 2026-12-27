@@ -896,6 +896,7 @@ impl DownloadService {
                     remote_control: current.remote_control,
                     remote_code: std::mem::take(&mut current.remote_code),
                     torrent_bind_adapter: current.torrent_bind_adapter.take(),
+                    torrent_ip_filter_path: current.torrent_ip_filter_path.take(),
                     ..s
                 };
             });

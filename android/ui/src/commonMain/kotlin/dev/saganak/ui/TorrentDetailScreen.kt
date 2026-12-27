@@ -168,7 +168,7 @@ internal fun steadyOrder(shown: List<FfiPeer>, now: List<FfiPeer>): List<FfiPeer
 
 /** What [read] gives, read again every two seconds while the screen is visible. [again] reads it at once. */
 @Composable
-private fun <T> refreshed(initial: T, vararg keys: Any?, read: suspend () -> T): State<T> {
+internal fun <T> refreshed(initial: T, vararg keys: Any?, read: suspend () -> T): State<T> {
     val state = remember(*keys) { mutableStateOf(initial) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(*keys, lifecycle) {

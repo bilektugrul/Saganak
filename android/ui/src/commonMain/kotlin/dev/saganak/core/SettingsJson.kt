@@ -175,6 +175,23 @@ object SettingsJson {
             torrentUploadLimit = (o["torrent_upload_limit"] as? JsonPrimitive)?.longOrNull,
             torrentProxy = o.enum("torrent_proxy", d.torrentProxy),
             torrentValidateHttps = o.bool("torrent_validate_https", d.torrentValidateHttps),
+            torrentNatpmp = o.bool("torrent_natpmp", d.torrentNatpmp),
+            torrentAnonymous = o.bool("torrent_anonymous", d.torrentAnonymous),
+            torrentAnnounceIp = o.text("torrent_announce_ip") ?: d.torrentAnnounceIp,
+            torrentExtraTrackers = o.text("torrent_extra_trackers") ?: d.torrentExtraTrackers,
+            torrentPublicTrackers = o.bool("torrent_public_trackers", d.torrentPublicTrackers),
+            torrentPublicTrackersUrl = o.text("torrent_public_trackers_url") ?: d.torrentPublicTrackersUrl,
+            torrentIpFilterUrl = o.text("torrent_ip_filter_url") ?: d.torrentIpFilterUrl,
+            torrentIpFilterDays = o.int("torrent_ip_filter_days", d.torrentIpFilterDays),
+            torrentIpFilterTrackers = o.bool("torrent_ip_filter_trackers", d.torrentIpFilterTrackers),
+            torrentOpenFiles = o.int("torrent_open_files", d.torrentOpenFiles),
+            torrentHashingThreads = o.int("torrent_hashing_threads", d.torrentHashingThreads),
+            torrentReleaseCache = o.bool("torrent_release_cache", d.torrentReleaseCache),
+            torrentFileLimitMib = o.int("torrent_file_limit_mib", d.torrentFileLimitMib),
+            torrentBdecodeDepth = o.int("torrent_bdecode_depth", d.torrentBdecodeDepth),
+            torrentBdecodeTokens = o.int("torrent_bdecode_tokens", d.torrentBdecodeTokens),
+            torrentMaxHttpAnnounces = o.int("torrent_max_http_announces", d.torrentMaxHttpAnnounces),
+            torrentStopTrackerTimeoutSecs = o.int("torrent_stop_tracker_timeout_secs", d.torrentStopTrackerTimeoutSecs),
         )
     }
 
@@ -331,6 +348,23 @@ object SettingsJson {
         o["torrent_upload_limit"] = JsonPrimitive(s.torrentUploadLimit)
         o["torrent_proxy"] = JsonPrimitive(s.torrentProxy.name)
         o["torrent_validate_https"] = JsonPrimitive(s.torrentValidateHttps)
+        o["torrent_natpmp"] = JsonPrimitive(s.torrentNatpmp)
+        o["torrent_anonymous"] = JsonPrimitive(s.torrentAnonymous)
+        o["torrent_announce_ip"] = JsonPrimitive(s.torrentAnnounceIp)
+        o["torrent_extra_trackers"] = JsonPrimitive(s.torrentExtraTrackers)
+        o["torrent_public_trackers"] = JsonPrimitive(s.torrentPublicTrackers)
+        o["torrent_public_trackers_url"] = JsonPrimitive(s.torrentPublicTrackersUrl)
+        o["torrent_ip_filter_url"] = JsonPrimitive(s.torrentIpFilterUrl)
+        o["torrent_ip_filter_days"] = JsonPrimitive(s.torrentIpFilterDays)
+        o["torrent_ip_filter_trackers"] = JsonPrimitive(s.torrentIpFilterTrackers)
+        o["torrent_open_files"] = JsonPrimitive(s.torrentOpenFiles)
+        o["torrent_hashing_threads"] = JsonPrimitive(s.torrentHashingThreads)
+        o["torrent_release_cache"] = JsonPrimitive(s.torrentReleaseCache)
+        o["torrent_file_limit_mib"] = JsonPrimitive(s.torrentFileLimitMib)
+        o["torrent_bdecode_depth"] = JsonPrimitive(s.torrentBdecodeDepth)
+        o["torrent_bdecode_tokens"] = JsonPrimitive(s.torrentBdecodeTokens)
+        o["torrent_max_http_announces"] = JsonPrimitive(s.torrentMaxHttpAnnounces)
+        o["torrent_stop_tracker_timeout_secs"] = JsonPrimitive(s.torrentStopTrackerTimeoutSecs)
         o["queues"] = JsonArray(s.queues.map { JsonObject(mapOf("name" to JsonPrimitive(it.name), "max_concurrent" to JsonPrimitive(it.maxConcurrent), "paused" to JsonPrimitive(it.paused))) })
         return JsonObject(o).toString()
     }

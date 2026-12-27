@@ -14894,7 +14894,7 @@ msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_torrent_upnp_desc"
-msgid "Asks the router to forward the torrent port"
+msgid "Any device on the network can answer the request, so turn it on only at home"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
@@ -15655,6 +15655,216 @@ msgstr ""
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_share_idle_minutes"
 msgid "After this many idle minutes"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_natpmp"
+msgid "Open the port on the router (NAT-PMP, PCP)"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_natpmp_desc"
+msgid "Lets peers behind other routers reach you. Newer routers understand this one, and it is safer than UPnP."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_port_open"
+msgid "The router opened the port"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_port_not_open"
+msgid "The router didn't open the port"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_anonymous"
+msgid "Anonymous mode"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_anonymous_desc"
+msgid "Hides which app you use, not your IP address. DHT, local peers and opening the port on the router are off, so magnet links need trackers."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_announce_ip"
+msgid "IP address told to trackers"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_announce_ip_desc"
+msgid "Only for HTTP trackers. Leave it empty unless you know why; with a wrong one peers can't reach you."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_announce_ip_wrong"
+msgid "Not an IP address or host name, so it isn't sent"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_extra_trackers"
+msgid "Trackers added to every torrent (one per line)"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_extra_trackers_desc"
+msgid "Private torrents never get them"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_public_trackers"
+msgid "Add trackers from a list on the web"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_public_trackers_desc"
+msgid "The list is downloaded once a day. Private torrents never get its trackers."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_public_url"
+msgid "Address of the list"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_filter"
+msgid "Block peers from a list"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_filter_desc"
+msgid "Addresses in the list can't connect and aren't connected to. Lists in the eMule (.dat), PeerGuardian (.p2p, .p2b) and CIDR formats can be read, also zipped."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_filter_file"
+msgid "Choose a file"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_filter_remove"
+msgid "Remove the file"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_filter_url"
+msgid "Address of a block list"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_filter_days"
+msgid "Days between downloads of the block list"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_filter_trackers"
+msgid "Block trackers in the list too"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_filter_read"
+msgid "%1$d address ranges, read on %2$s"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_filter_without"
+msgid "Torrents run without it for now."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_trackers_read"
+msgid "%1$d trackers, read on %2$s"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_trackers_without"
+msgid "No trackers are added from it for now."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_list_bad"
+msgid "%1$d lines couldn't be read"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_list_blocked"
+msgid "%1$d connections blocked"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_list_failed"
+msgid "The list couldn't be read: %1$s."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_list_kept"
+msgid "The one read before is still used."
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_list_unread"
+msgid "The file is too large or can't be read"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_list_update"
+msgid "Update now"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:torrent_list_updating"
+msgid "Updating…"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_zero_auto"
+msgid "0 lets Sağanak choose"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_open_files"
+msgid "Files open at once"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_hashing"
+msgid "Pieces checked at once"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_release_cache"
+msgid "Free memory after a file finishes"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_release_cache_desc"
+msgid "Large finished files leave the system's disk cache"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_file_limit"
+msgid "Largest .torrent file"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_items"
+msgid "Most items in a .torrent file (millions)"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_depth"
+msgid "Deepest nesting in a .torrent file"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_announces"
+msgid "Tracker requests at once"
+msgstr ""
+
+#: android/ui/src/commonMain/composeResources/values/strings.xml
+msgctxt "android:settings_torrent_stop_wait"
+msgid "Wait for trackers when a torrent stops (seconds)"
 msgstr ""
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
