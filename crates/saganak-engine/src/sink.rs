@@ -19,6 +19,10 @@ pub trait Sink: Send + Sync {
 
 pub struct FileSink {
     file: File,
+    /// Windows holds every write back while the handle it goes through is flushed, so flushing has a handle of its
+    /// own.
+    #[cfg(windows)]
+    flush: Option<File>,
 }
 
 impl FileSink {
@@ -43,14 +47,22 @@ impl FileSink {
         {
             file.set_len(size)?;
         }
-        Ok(Self { file })
+        Ok(Self {
+            file,
+            #[cfg(windows)]
+            flush: OpenOptions::new().write(true).open(path).ok(),
+        })
     }
 }
 
 impl FileSink {
     /// Writes into a file opened elsewhere, e.g. a document Android handed over.
     pub fn from_file(file: File) -> Self {
-        Self { file }
+        Self {
+            file,
+            #[cfg(windows)]
+            flush: None,
+        }
     }
 }
 
@@ -64,7 +76,11 @@ impl Sink for FileSink {
     }
 
     fn sync(&self) -> io::Result<()> {
-        self.file.sync_data()
+        #[cfg(windows)]
+        let file = self.flush.as_ref().unwrap_or(&self.file);
+        #[cfg(not(windows))]
+        let file = &self.file;
+        file.sync_data()
     }
 
     fn truncate(&self, size: u64) -> io::Result<()> {
@@ -242,6 +258,21 @@ mod tests {
         let meta = std::fs::metadata(&path).unwrap();
         assert_ne!(meta.file_attributes() & SPARSE, 0);
         assert_eq!(meta.len(), 1 << 20);
+    }
+
+    #[test]
+    fn synced_bytes_are_in_the_file_and_it_can_still_be_renamed() {
+        let dir = saganak_tempdir::tempdir().unwrap();
+        let path = dir.path().join("a.part");
+        let sink = FileSink::open(&path, Some(8)).unwrap();
+        sink.write_at(3, b"hello").unwrap();
+        sink.sync().unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"\0\0\0hello");
+        let renamed = dir.path().join("a.bin");
+        std::fs::rename(&path, &renamed).unwrap();
+        sink.write_at(0, b"abc").unwrap();
+        sink.sync().unwrap();
+        assert_eq!(std::fs::read(&renamed).unwrap(), b"abchello");
     }
 
     #[test]
