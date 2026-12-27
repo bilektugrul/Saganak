@@ -648,7 +648,7 @@ fn forward(
                 Ok(ServiceEvent::DeleteFailed(paths)) => to.delete_failed(paths),
                 Ok(ServiceEvent::AllDone(action)) => to.all_done(action.as_str().to_owned()),
                 Ok(ServiceEvent::DeletedChanged) => to.deleted_changed(),
-                Ok(ServiceEvent::OpenFile(_)) => {}
+                Ok(ServiceEvent::OpenFile(_) | ServiceEvent::RequestsChanged) => {}
                 Ok(ServiceEvent::ShareAsk(ids)) => to.share_ask(ids.iter().map(|i| i.0).collect()),
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => to.reload(),
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => break,

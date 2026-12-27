@@ -4,6 +4,7 @@
 #[path = "../common/mod.rs"]
 mod common;
 mod helpers;
+mod requests;
 #[cfg(unix)]
 mod script_helpers;
 mod service;

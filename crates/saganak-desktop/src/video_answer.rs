@@ -89,9 +89,9 @@ pub fn answer(service: &DownloadService, rt: &Handle, message: &Message, turkish
     let work = async {
         match message {
             Message::VideoFormats { url, cookies } => Some(formats(service, url, cookies.as_deref(), turkish).await),
-            Message::VideoDownload { url, quality, cookies } => {
-                Some(download(service, url, *quality, cookies.as_deref(), turkish).await)
-            }
+            Message::VideoDownload {
+                url, quality, cookies, ..
+            } => Some(download(service, url, *quality, cookies.as_deref(), turkish).await),
             _ => None,
         }
     };

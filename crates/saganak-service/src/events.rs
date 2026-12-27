@@ -19,6 +19,8 @@ pub enum ServiceEvent {
     ShareAsk(Vec<DownloadId>),
     /// A torrent's file the user wanted opened is finished.
     OpenFile(std::path::PathBuf),
+    /// The incoming requests changed; read them again with `requests()`.
+    RequestsChanged,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

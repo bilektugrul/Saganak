@@ -39,7 +39,7 @@ impl Platform for TestPlatform {
     }
 }
 
-const ONLINE: NetworkState = NetworkState {
+pub const ONLINE: NetworkState = NetworkState {
     connected: true,
     unmetered: true,
     kind: Some(NetType::Wired),
@@ -50,12 +50,12 @@ const OFFLINE: NetworkState = NetworkState {
     kind: None,
 };
 
-struct App {
-    service: DownloadService,
+pub struct App {
+    pub service: DownloadService,
     network: watch::Sender<NetworkState>,
 }
 
-fn start(dir: &Path, network: NetworkState, settings: impl FnOnce(&mut Settings)) -> App {
+pub fn start(dir: &Path, network: NetworkState, settings: impl FnOnce(&mut Settings)) -> App {
     start_with(dir, network, None, settings)
 }
 
@@ -90,7 +90,7 @@ fn item(url: &str, name: &str, out: &Path) -> Download {
     d
 }
 
-async fn wait_for(app: &App, id: DownloadId, what: &str, done: impl Fn(&Download) -> bool) -> Download {
+pub async fn wait_for(app: &App, id: DownloadId, what: &str, done: impl Fn(&Download) -> bool) -> Download {
     let deadline = Instant::now() + Duration::from_secs(30);
     loop {
         let d = app.service.download(id).unwrap();

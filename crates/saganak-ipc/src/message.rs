@@ -1,9 +1,10 @@
 //! The messages, as the Firefox extension sends them.
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use saganak_domain::output::OutputSpec;
-use saganak_domain::request::{RequestOptions, StreamChoice, Subtitle};
+use saganak_domain::request::{PageSource, RequestOptions, StreamChoice, Subtitle};
 use serde::{Deserialize, Deserializer, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -48,6 +49,8 @@ pub enum Message {
         quality: usize,
         #[serde(default)]
         cookies: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        browser: Option<String>,
     },
 }
 
@@ -114,6 +117,8 @@ pub struct PageMessage {
     pub items: Vec<Item>,
     #[serde(default)]
     pub focus: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub browser: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -128,6 +133,9 @@ pub struct AddMessage {
     pub user_agent: Option<String>,
     #[serde(default)]
     pub title: Option<String>,
+    /// The browser it came from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub browser: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -155,6 +163,23 @@ pub struct Item {
         serialize_with = "ms_seconds"
     )]
     pub duration_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub user_agent: Option<String>,
+    /// `user:password`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub basic_auth: Option<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub headers: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mirrors: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checksum: Option<String>,
+    /// The chosen quality of a video page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page: Option<PageSource>,
+    /// A torrent file, in Base64.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub torrent: Option<String>,
 }
 
 /// The extension's choice for a stream: the quality (a variant address), audio track names (none: all) and subtitles.
@@ -425,6 +450,7 @@ impl PageMessage {
             user_agent: self.user_agent.clone(),
             title: self.title.clone(),
             direct: false,
+            browser: self.browser.clone(),
         }
     }
 }
@@ -457,6 +483,13 @@ mod tests {
         ] {
             assert!(!web_link(other), "{other}");
         }
+    }
+
+    #[test]
+    fn older_messages_are_still_read_and_written_the_same() {
+        let text = r#"{"type":"videoDownload","url":"https://example.com/v","quality":1,"cookies":null}"#;
+        let message: Message = serde_json::from_str(text).unwrap();
+        assert_eq!(serde_json::to_string(&message).unwrap(), text);
     }
 
     #[test]

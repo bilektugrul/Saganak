@@ -9,6 +9,7 @@ use saganak_domain::log::{LogCategory, LogLevel};
 use saganak_domain::network::NetworkState;
 use saganak_domain::queues::WhenDone;
 use saganak_domain::request::RequestOptions;
+use saganak_domain::requests::IncomingRequest;
 use saganak_domain::settings::{DeleteMode, ProxyMode, Settings};
 use saganak_domain::site_rules;
 use saganak_engine::{Throttle, now_ms};
@@ -93,6 +94,9 @@ pub(crate) struct Inner {
     pub(crate) page_slots: tokio::sync::Semaphore,
     /// Held while yt-dlp is installed, updated or removed.
     pub(crate) installing: tokio::sync::Mutex<()>,
+    pub(crate) requests: Mutex<Vec<IncomingRequest>>,
+    /// Woken when the requests have something new to do on time.
+    pub(crate) requests_due: Arc<tokio::sync::Notify>,
     #[cfg(feature = "torrent")]
     pub(crate) torrent: crate::torrent::TorrentHub,
 }
@@ -254,6 +258,8 @@ impl DownloadService {
             extractor: Mutex::default(),
             page_slots,
             installing: tokio::sync::Mutex::new(()),
+            requests: Mutex::default(),
+            requests_due: Arc::default(),
             #[cfg(feature = "torrent")]
             torrent: crate::torrent::TorrentHub::new(),
             log,
@@ -270,6 +276,8 @@ impl DownloadService {
                 .update(id, |d| d.status = if resume { Status::Queued } else { Status::Paused });
         }
         inner.prune_deleted(now_ms());
+        inner.load_requests();
+        inner.watch_requests();
         inner.watch_network();
         inner.watch_ytdlp_updates();
         let service = Self { inner };

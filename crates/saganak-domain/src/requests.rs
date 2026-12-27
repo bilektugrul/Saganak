@@ -1,5 +1,7 @@
 //! Download requests from the browser extension, the local network and other devices, waiting for the person's answer.
 
+use std::net::IpAddr;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct RequestId(pub i64);
 
@@ -59,4 +61,83 @@ pub struct IncomingRequest {
     pub cookies: bool,
     /// Accepting it takes a choice, such as a torrent's files or a video's quality.
     pub choose: bool,
+}
+
+impl IncomingRequest {
+    /// Whether it leads to this computer or its network.
+    pub fn local(&self) -> bool {
+        self.hosts.split(", ").any(local_host)
+    }
+}
+
+/// Whether a server name, as an address writes it, is this computer or on its network. A public name that resolves to
+/// a local address isn't noticed.
+pub fn local_host(host: &str) -> bool {
+    let host = host.trim_end_matches('.').to_ascii_lowercase();
+    if host.is_empty() {
+        return false;
+    }
+    match host.trim_start_matches('[').trim_end_matches(']').parse::<IpAddr>() {
+        Ok(ip) => local_ip(ip),
+        Err(_) => {
+            !host.contains('.')
+                || [".local", ".localhost", ".lan", ".home", ".internal", ".home.arpa"]
+                    .iter()
+                    .any(|s| host.ends_with(s))
+        }
+    }
+}
+
+fn local_ip(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(ip) => {
+            let [a, b, ..] = ip.octets();
+            ip.is_private()
+                || ip.is_loopback()
+                || ip.is_link_local()
+                || ip.is_broadcast()
+                || a == 0
+                || (a == 100 && (64..128).contains(&b))
+        }
+        IpAddr::V6(ip) => ip.to_ipv4_mapped().map_or_else(
+            || ip.is_loopback() || ip.is_unspecified() || ip.is_unique_local() || ip.is_unicast_link_local(),
+            |v4| local_ip(IpAddr::V4(v4)),
+        ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::local_host;
+
+    #[test]
+    fn tells_local_servers_from_public_ones() {
+        for host in [
+            "localhost",
+            "nas",
+            "printer.local",
+            "router.lan.",
+            "127.0.0.1",
+            "192.168.1.1",
+            "10.0.0.5",
+            "169.254.1.1",
+            "100.64.0.1",
+            "[::1]",
+            "[fe80::1]",
+            "[fd00::1]",
+            "[::ffff:192.168.1.1]",
+        ] {
+            assert!(local_host(host), "{host}");
+        }
+        for host in [
+            "",
+            "example.com",
+            "local.example.com",
+            "8.8.8.8",
+            "100.128.0.1",
+            "[2606:4700::1111]",
+        ] {
+            assert!(!local_host(host), "{host}");
+        }
+    }
 }
