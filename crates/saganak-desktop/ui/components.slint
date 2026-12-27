@@ -722,7 +722,7 @@ export component SearchField inherits Rectangle {
             if !Locale.rtl: Icon { size: 20px; y: (parent.height - self.height) / 2; source: Icons.search; colorize: Theme.on-surface-variant; }
             if Locale.rtl && root.text != "": Rectangle {
                 width: 32px;
-                touch := TouchArea {
+                clear := TouchArea {
                     mouse-cursor: pointer;
                     clicked => {
                         root.text = "";
@@ -734,7 +734,7 @@ export component SearchField inherits Rectangle {
                     width: 28px;
                     height: 28px;
                     border-radius: 14px;
-                    background: touch.has-hover ? Theme.on-surface.with-alpha(0.08) : transparent;
+                    background: clear.has-hover ? Theme.on-surface.with-alpha(0.08) : transparent;
                     Icon { size: 18px; source: Icons.close; colorize: Theme.on-surface-variant; }
                 }
             }
