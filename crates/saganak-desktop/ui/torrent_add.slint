@@ -184,23 +184,17 @@ export component TorrentOptions inherits VerticalLayout {
 /// The file tree with search and selection buttons; it takes all the height it is given.
 export component TorrentFilesPane inherits VerticalLayout {
     spacing: 8px;
+    FileSearch {
+        text <=> TorrentAddState.search;
+        edited => { TorrentAddState.search-edited(); }
+        type-picked(kind) => { TorrentAddState.search-type(kind); }
+    }
     HorizontalLayout {
-        spacing: 8px;
-        FileSearch {
-            horizontal-stretch: 1;
-            text <=> TorrentAddState.search;
-            edited => { TorrentAddState.search-edited(); }
-            type-picked(kind) => { TorrentAddState.search-type(kind); }
-        }
-        VerticalLayout {
-            alignment: center;
-            HorizontalLayout {
-                spacing: 4px;
-                Button { text: @tr("All"); clicked => { TorrentAddState.select-shown(true); } }
-                Button { text: @tr("None"); clicked => { TorrentAddState.select-shown(false); } }
-                Button { text: @tr("Invert"); clicked => { TorrentAddState.invert(); } }
-            }
-        }
+        alignment: start;
+        spacing: 4px;
+        Button { text: @tr("All"); clicked => { TorrentAddState.select-shown(true); } }
+        Button { text: @tr("None"); clicked => { TorrentAddState.select-shown(false); } }
+        Button { text: @tr("Invert"); clicked => { TorrentAddState.invert(); } }
     }
     Rectangle {
         vertical-stretch: 1;
