@@ -37,6 +37,7 @@ jobs:
         run: |
           node browser/shared/test/group.test.js
           node browser/shared/test/magnet.test.js
+          node browser/shared/test/keep.test.js
 
   test:
     strategy:

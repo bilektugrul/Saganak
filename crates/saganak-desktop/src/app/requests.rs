@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use saganak_domain::download::StorageKind;
 use saganak_domain::files;
-use saganak_domain::requests::{IncomingRequest, RequestId, RequestKind, RequestState};
+use saganak_domain::requests::{IncomingRequest, RequestId, RequestKind, RequestState, SenderKind};
 use saganak_i18n::Texts;
 use saganak_service::requests::UNDO_MS;
 use saganak_service::{AcceptHow, AcceptQueue, Accepted, RequestPayload};
@@ -78,6 +78,13 @@ fn model<T: Clone + 'static>(items: Vec<T>) -> ModelRc<T> {
     ModelRc::new(VecModel::from(items))
 }
 
+/// The address that makes the extension leave the download to the browser; it knows the mark at the end.
+fn kept_address(url: &str) -> Option<String> {
+    let web = url.starts_with("http://") || url.starts_with("https://");
+    let base = url.split('#').next().unwrap_or(url);
+    web.then(|| format!("{base}#saganak-keep"))
+}
+
 /// "just now", "14:32", or "16 Dec 14:32" for an earlier day.
 fn when(at: i64, now: i64, names: &Names, texts: &Texts) -> String {
     if (0..60_000).contains(&(now - at)) {
@@ -119,6 +126,9 @@ pub fn request_row(r: &IncomingRequest, links: &Links, unfolded: bool, listed: b
         listed,
         local: r.local(),
         torrent: r.kind == RequestKind::Torrent,
+        browser: r.sender.kind == SenderKind::Extension
+            && matches!(r.kind, RequestKind::Links | RequestKind::Torrent)
+            && links.url.as_deref().and_then(kept_address).is_some(),
         links: model(links.names[..shown].iter().map(SharedString::from).collect()),
         more: if links.names.is_empty() {
             0
@@ -412,6 +422,20 @@ impl Presenter {
         }
     }
 
+    /// Rejects the request and lets the browser download it itself.
+    pub(super) fn reject_to_browser(&self, id: RequestId) {
+        let payload = self.service.request_payload(id);
+        let address = payload
+            .as_ref()
+            .and_then(|p| p.add.items.first())
+            .and_then(|i| kept_address(&i.url));
+        if let Some(address) = address
+            && self.service.reject_requests(&[id]) == 1
+        {
+            crate::platform::open_url(&address);
+        }
+    }
+
     /// Brings back what the snackbar offers, or the last request rejected a short while ago.
     fn undo_request(&self) {
         if self.state.borrow().snack != SnackAction::None {
@@ -433,7 +457,7 @@ impl Presenter {
 
 #[cfg(test)]
 mod tests {
-    use saganak_domain::requests::{Sender, SenderKind};
+    use saganak_domain::requests::Sender;
 
     use super::*;
 
@@ -495,6 +519,24 @@ mod tests {
         assert!(r.local);
         assert_eq!(r.category, list::category_index(files::category_of("a.zip", None)));
         assert!(!row(&request(8, "a.zip", "example.com", 1), &Links::default(), false).local);
+    }
+
+    #[test]
+    fn the_browser_can_download_only_a_single_link_of_its_own() {
+        let links = |url: &str| Links {
+            url: Some(url.into()),
+            ..Links::default()
+        };
+        let mut r = request(1, "a.zip", "example.com", 1);
+        assert!(row(&r, &links("https://example.com/a.zip"), false).browser);
+        assert!(!row(&r, &links("magnet:?xt=urn:btih:abc"), false).browser);
+        assert!(!row(&r, &Links::default(), false).browser);
+        r.sender.kind = SenderKind::Lan;
+        assert!(!row(&r, &links("https://example.com/a.zip"), false).browser);
+        assert_eq!(
+            kept_address("https://example.com/a.zip#part").as_deref(),
+            Some("https://example.com/a.zip#saganak-keep")
+        );
     }
 
     #[test]

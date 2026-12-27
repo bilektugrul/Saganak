@@ -1299,6 +1299,7 @@ let bypassUntil = 0;
 if (browser.downloads && browser.downloads.onCreated) browser.downloads.onCreated.addListener((d) => ready.then(() => takeOver(d)));
 
 async function takeOver(d) {
+  if (keepsInBrowser(d.url) || keepsInBrowser(d.finalUrl)) return;
   await verifyReady;
   // Firefox often reports the download before the tab's response event; the marker in the address means it's the check itself.
   const mark = d.url.match(VERIFY_MARK);

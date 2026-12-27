@@ -1252,6 +1252,8 @@ impl Presenter {
             .accept_listed(vec![requests::id_of(id)], &how));
         bind!(st, on, on_options, |p, id: i32| p.request_options(requests::id_of(id)));
         bind!(st, on, on_reject, |p, id: i32| p.reject(vec![requests::id_of(id)]));
+        bind!(st, on, on_reject_to_browser, |p, id: i32| p
+            .reject_to_browser(requests::id_of(id)));
         bind!(st, on, on_restore, |p, id: i32| p
             .service
             .restore_request(requests::id_of(id)));

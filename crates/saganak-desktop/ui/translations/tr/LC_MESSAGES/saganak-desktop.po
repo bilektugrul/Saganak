@@ -5692,3 +5692,7 @@ msgstr "Gelen istekleri doğrudan başlat"
 msgctxt "Remote"
 msgid "Downloads sent by the browser extension and paired devices start without asking. Those that need a choice, or lead to a local address, still wait in Requests."
 msgstr "Tarayıcı eklentisinden ve eşleştirilmiş cihazlardan gönderilen indirmeler sorulmadan başlar. Seçim gerektirenler ve yerel adrese gidenler yine İstekler'de bekler."
+
+msgctxt "RequestsPane"
+msgid "Reject and download in the browser"
+msgstr "Reddet, tarayıcıda indir"

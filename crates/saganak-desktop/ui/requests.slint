@@ -17,6 +17,8 @@ export struct RequestRow {
     listed: bool,
     local: bool,
     torrent: bool,
+    // A single file the browser can download itself.
+    browser: bool,
     // The first links of several, and how many more there are.
     links: [string],
     more: int,
@@ -44,6 +46,7 @@ export global RequestsState {
     callback accept-how(int, string);
     callback options(int);
     callback reject(int);
+    callback reject-to-browser(int);
     callback restore(int);
     callback accept-all(string);
     callback reject-all();
@@ -240,6 +243,7 @@ export component RequestsPane inherits Rectangle {
     property <bool> empty: RequestsState.count == 0 && RequestsState.answered.length == 0;
     // The request the open menu is for, or -1 for all of them.
     property <int> menu-id: -1;
+    property <bool> menu-browser;
     property <length> menu-x;
     property <length> menu-y;
     property <int> reveal-token;
@@ -304,6 +308,7 @@ export component RequestsPane inherits Rectangle {
                 icon: Icons.arrow-drop-down;
                 tooltip: @tr("More ways to accept all");
                 clicked => {
+                    root.menu-browser = false;
                     root.open-menu(-1, self.absolute-position.x - root.absolute-position.x + self.width, self.absolute-position.y - root.absolute-position.y + self.height);
                 }
             }
@@ -355,6 +360,7 @@ export component RequestsPane inherits Rectangle {
                         reveal-token: root.reveal-token;
                         reveal => { root.reveal(self.absolute-position.y - body.absolute-position.y, self.height); }
                         menu(x, y) => {
+                            root.menu-browser = row.browser;
                             root.open-menu(row.id, self.absolute-position.x - root.absolute-position.x + x, self.absolute-position.y - root.absolute-position.y + y);
                         }
                     }
@@ -373,16 +379,20 @@ export component RequestsPane inherits Rectangle {
     }
 
     accept-menu := ContextMenu {
+        width: 300px;
         x: max(0px, root.menu-x - self.width);
         y: root.menu-y;
         entries: [
             { id: "paused", text: @tr("Add paused"), icon: Icons.pause },
             { id: root.queues.length > 1 ? "queue" : "", text: root.queues.length > 1 ? @tr("Add to queue") : "", icon: Icons.list },
             { id: "folder", text: @tr("Choose folder…"), icon: Icons.folder-open-o },
+            { id: root.menu-browser ? "browser" : "", text: root.menu-browser ? @tr("Reject and download in the browser") : "", icon: Icons.open-in-new },
         ];
         pick(id) => {
             if (id == "queue") {
                 queue-menu.show();
+            } else if (id == "browser") {
+                RequestsState.reject-to-browser(root.menu-id);
             } else {
                 root.picked(id);
             }

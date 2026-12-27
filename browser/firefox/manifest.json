@@ -20,6 +20,7 @@
       "settings.js",
       "manifest.js",
       "magnet.js",
+      "keep.js",
       "background.js"
     ]
   }
