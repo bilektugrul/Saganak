@@ -340,3 +340,26 @@ async fn files_already_there_are_not_counted() {
     app.service.shutdown().await;
     swarm.stop();
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_finished_torrent_has_its_time() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let swarm = Swarm::with(&[("a.bin", 4_000_000)], 1, slow(300_000)).await;
+    let app = open(dir.path(), Some(&never_sharing()), true);
+    let id = app.run(&swarm).await;
+    app.wait_for(id, "a saved time", |d| d.active_ms >= 1000).await;
+    app.service.shutdown().await;
+    let before = app.get(id).unwrap().active_ms;
+    drop(app);
+
+    let app = open(dir.path(), None, true);
+    app.wait_for(id, "goes on", |d| d.status == Status::Downloading).await;
+    swarm.limit(None);
+    finished(&app, id).await;
+    let spent = app.get(id).unwrap().active_ms;
+    assert!(spent >= before, "{spent} after {before}");
+    let report = app.report();
+    assert_eq!((report.completed, report.active_ms), (1, spent));
+    app.service.shutdown().await;
+    swarm.stop();
+}

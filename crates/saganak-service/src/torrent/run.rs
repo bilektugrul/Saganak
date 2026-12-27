@@ -297,6 +297,7 @@ impl Inner {
             key,
         });
         run.begin(&d.url, Active::Torrent(Arc::clone(&progress)));
+        run.count_time(false);
         let lease = engine.lease(LeaseKind::Torrent(key));
         let placing = Placing {
             backend,
@@ -320,22 +321,23 @@ impl Inner {
             .call(|reply| Command::Add(Box::new(add), reply))
             .await
             .map_err(|e| DownloadError::Torrent(e.to_string()))?;
-        let mut finished = self.follow_torrent(&d, &engine, &progress).await?;
+        let mut finished = self.follow_torrent(run, &d, &engine, &progress).await?;
         if self.settings().torrent_recheck_on_finish {
             engine
                 .call(|reply| Command::Recheck(key, reply))
                 .await
                 .map_err(|e| DownloadError::Torrent(e.to_string()))?;
-            finished = self.follow_torrent(&d, &engine, &progress).await?;
+            finished = self.follow_torrent(run, &d, &engine, &progress).await?;
         }
         guard.armed = false;
         drop(guard);
-        self.finish_torrent(&finished, &meta, &spec, key);
+        self.finish_torrent(&finished, &meta, &spec, key, run.end_session());
         Ok(())
     }
 
     async fn follow_torrent(
         &self,
+        run: &Run,
         d: &Download,
         engine: &EngineHandle,
         progress: &TorrentProgress,
@@ -358,6 +360,7 @@ impl Inner {
                     return Ok(self.repo.get(d.id).unwrap_or_else(|| d.clone()));
                 }
                 let status = status_for(&snap);
+                run.count_time(status == Some(Status::Downloading) && self.network.borrow().connected);
                 if status.is_some() && status != shown {
                     self.log_check(d, shown, status, &snap);
                     let checked = shown == Some(Status::Checking);
@@ -365,9 +368,7 @@ impl Inner {
                     if let Some(status) = status {
                         self.set_status(d, status);
                     }
-                    if status == Some(Status::Downloading)
-                        && let Some(run) = self.running(d.id)
-                    {
+                    if status == Some(Status::Downloading) {
                         if self.pauses_after_check(d) {
                             run.stop(StopReason::UserPause);
                         } else if checked && !self.goes_on_after_check(d.id) {
@@ -407,7 +408,14 @@ impl Inner {
             .say(LogLevel::Info, LogCategory::Torrent, Some(d), key, args, None);
     }
 
-    fn finish_torrent(self: &Arc<Self>, d: &Download, meta: &TorrentMeta, spec: &TorrentSpec, key: HashKey) {
+    fn finish_torrent(
+        self: &Arc<Self>,
+        d: &Download,
+        meta: &TorrentMeta,
+        spec: &TorrentSpec,
+        key: HashKey,
+        active: u64,
+    ) {
         let root = layout::content_root(meta, spec).and_then(|r| {
             self.storage
                 .local_dir(&d.storage)
@@ -424,6 +432,7 @@ impl Inner {
                     d.finished_at = Some(now);
                 }
                 d.downloaded_bytes = d.total_bytes.unwrap_or(d.downloaded_bytes);
+                d.active_ms = active;
                 d.file_ref.clone_from(&root);
                 if let Some(t) = d.torrent.as_mut() {
                     t.pause_after_check = false;

@@ -253,7 +253,15 @@ impl Inner {
                 }
                 due
             };
-            if due && self.repo.update_quiet(id, |d| d.downloaded_bytes = have) == Some(true) {
+            if !due {
+                continue;
+            }
+            let active = self.running(id).map(|run| run.active_ms());
+            let changed = self.repo.update_quiet(id, |d| {
+                d.downloaded_bytes = have;
+                d.active_ms = active.unwrap_or(d.active_ms);
+            });
+            if changed == Some(true) {
                 self.torrent.dirty.mark(id);
             }
         }

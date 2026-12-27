@@ -224,7 +224,7 @@ pub fn build(period: StatsPeriod, day: Option<Date>, range: &StatsRange, input: 
     let active_ms: u64 = completed.iter().map(|f| f.active_ms).sum();
     let (uploaded, ratio_percent) = uploads(input.traffic);
     let (all_time_uploaded, all_time_ratio_percent) = uploads(input.all_traffic);
-    let completed_bytes: u64 = completed.iter().map(|f| f.size).sum();
+    let timed_bytes: u64 = completed.iter().filter(|f| f.active_ms > 0).map(|f| f.size).sum();
     StatsReport {
         period,
         day: if period == StatsPeriod::Day { day } else { None },
@@ -242,7 +242,7 @@ pub fn build(period: StatsPeriod, day: Option<Date>, range: &StatsRange, input: 
         ratio_percent,
         completed: completed.len(),
         failed: input.files.iter().filter(|f| !f.completed).count(),
-        average_speed: (completed_bytes * 1000).checked_div(active_ms).unwrap_or(0),
+        average_speed: (timed_bytes * 1000).checked_div(active_ms).unwrap_or(0),
         peak_speed: input.traffic.iter().map(|r| r.peak).max().unwrap_or(0),
         active_ms,
         busiest_day: busiest_day(input.traffic, &range.end),
@@ -424,6 +424,33 @@ mod tests {
                 files: 1
             }]
         );
+    }
+
+    #[test]
+    fn files_without_a_time_stay_out_of_the_average() {
+        let file = |size, active_ms| FileRow {
+            name: "f".into(),
+            domain: TORRENTS.into(),
+            category: "OTHER".into(),
+            size,
+            active_ms,
+            completed: true,
+            finished_at: 0,
+        };
+        let files = [file(40 << 30, 0), file(1 << 30, 100_000)];
+        let range = range(StatsPeriod::Today, &now(), None, None);
+        let report = build(
+            StatsPeriod::Today,
+            None,
+            &range,
+            StatsInput {
+                files: &files,
+                ..empty()
+            },
+        );
+        assert_eq!(report.average_speed, (1 << 30) / 100);
+        assert_eq!(report.completed, 2);
+        assert_eq!(report.largest.unwrap().size, 40 << 30);
     }
 
     #[test]

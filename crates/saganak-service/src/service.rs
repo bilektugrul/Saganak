@@ -1713,7 +1713,8 @@ impl Inner {
     }
 
     fn launch(self: &Arc<Self>, id: DownloadId) -> Arc<Run> {
-        let run = Arc::new(Run::new(id));
+        let spent = self.repo.with(id, |d| d.active_ms).unwrap_or_default();
+        let run = Arc::new(Run::new(id, spent));
         lock(&self.running).insert(id, Arc::clone(&run));
         let inner = Arc::clone(self);
         let task_run = Arc::clone(&run);

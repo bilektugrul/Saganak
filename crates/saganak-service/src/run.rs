@@ -274,6 +274,8 @@ pub(crate) struct RunState {
     pub last_downloaded: u64,
     pub base_active_ms: u64,
     pub session_start: Option<Instant>,
+    /// The clock is held although something is active: the network is away, or a torrent is being checked.
+    pub waiting: bool,
     pub merge: Option<Arc<MergeTracker>>,
     /// Keeps a stream's network watcher alive while its tracks download.
     pub network_gate: Option<AbortOnDrop>,
@@ -289,7 +291,8 @@ pub(crate) struct Run {
 }
 
 impl Run {
-    pub fn new(id: DownloadId) -> Self {
+    /// `active_ms` is the time spent downloading in earlier runs.
+    pub fn new(id: DownloadId, active_ms: u64) -> Self {
         Self {
             id,
             throttle: Arc::new(Throttle::new(0)),
@@ -307,8 +310,9 @@ impl Run {
                 mirrors: Vec::new(),
                 url: String::new(),
                 last_downloaded: 0,
-                base_active_ms: 0,
+                base_active_ms: active_ms,
                 session_start: None,
+                waiting: false,
                 merge: None,
                 network_gate: None,
             }),
@@ -383,17 +387,29 @@ impl Run {
         s.slowdown.reset();
         url.clone_into(&mut s.url);
         s.last_downloaded = downloaded;
-        s.session_start = Some(Instant::now());
+        s.session_start = (!s.waiting).then(Instant::now);
+    }
+
+    /// Runs or holds the clock of the time spent downloading.
+    pub fn count_time(&self, counting: bool) {
+        let mut s = self.lock();
+        s.waiting = !counting;
+        if counting {
+            if s.active.is_some() && s.session_start.is_none() {
+                s.session_start = Some(Instant::now());
+            }
+        } else if let Some(since) = s.session_start.take() {
+            s.base_active_ms += u64::try_from(since.elapsed().as_millis()).unwrap_or(0);
+        }
     }
 
     /// Ends the timed session and returns the time spent so far.
     pub fn end_session(&self) -> u64 {
-        let active = self.active_ms();
+        self.count_time(false);
         let mut s = self.lock();
-        s.base_active_ms = active;
-        s.session_start = None;
+        s.waiting = false;
         s.network_gate = None;
-        active
+        s.base_active_ms
     }
 }
 
@@ -413,5 +429,57 @@ pub(crate) struct AbortOnDrop(pub JoinHandle<()>);
 impl Drop for AbortOnDrop {
     fn drop(&mut self) {
         self.0.abort();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::AtomicU64;
+    use std::thread::sleep;
+    use std::time::Duration;
+
+    use super::*;
+    use crate::zip::ZipProgress;
+
+    fn begin(run: &Run) {
+        run.begin(
+            "https://a.com/f",
+            Active::Zip(Arc::new(ZipProgress {
+                downloaded: AtomicU64::new(0),
+                total: 1,
+            })),
+        );
+    }
+
+    #[test]
+    fn only_counted_time_is_download_time() {
+        let run = Run::new(DownloadId(1), 5000);
+        assert_eq!(run.active_ms(), 5000, "earlier runs count before this one begins");
+        begin(&run);
+        sleep(Duration::from_millis(30));
+        run.count_time(false);
+        let held = run.active_ms();
+        assert!(held >= 5020, "{held}");
+        sleep(Duration::from_millis(30));
+        run.count_time(false);
+        assert_eq!(run.active_ms(), held);
+        run.count_time(true);
+        sleep(Duration::from_millis(30));
+        let ended = run.end_session();
+        assert!(ended >= held + 20, "{ended} after {held}");
+        sleep(Duration::from_millis(30));
+        assert_eq!(run.end_session(), ended);
+    }
+
+    #[test]
+    fn a_download_that_begins_without_network_is_not_timed_yet() {
+        let run = Run::new(DownloadId(1), 0);
+        run.count_time(false);
+        begin(&run);
+        sleep(Duration::from_millis(30));
+        assert_eq!(run.active_ms(), 0);
+        run.count_time(true);
+        sleep(Duration::from_millis(30));
+        assert!(run.active_ms() >= 20);
     }
 }
