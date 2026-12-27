@@ -9,7 +9,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
 
-use crate::parse_range;
+use crate::{parse_range, stall};
 
 /// What a route answers.
 pub struct Reply {
@@ -22,6 +22,8 @@ pub struct Reply {
     pub encoding: Option<&'static str>,
     /// Sent whole even when a range is asked for.
     pub whole: bool,
+    /// Sends nothing more after this many body bytes, but keeps the connection open.
+    pub stall_after: Option<usize>,
 }
 
 impl Reply {
@@ -33,6 +35,7 @@ impl Reply {
             delay: Duration::ZERO,
             encoding: None,
             whole: false,
+            stall_after: None,
         }
     }
 
@@ -44,6 +47,7 @@ impl Reply {
             delay: Duration::ZERO,
             encoding: None,
             whole: false,
+            stall_after: None,
         }
     }
 }
@@ -224,6 +228,10 @@ async fn serve(inner: &Inner, socket: TcpStream) -> std::io::Result<()> {
     }
     let _ = write!(text, "Content-Length: {}\r\nConnection: close\r\n\r\n", body.len());
     out.write_all(text.as_bytes()).await?;
+    if let Some(sent) = reply.stall_after {
+        out.write_all(&body[..sent.min(body.len())]).await?;
+        return stall(&mut out).await;
+    }
     out.write_all(body).await?;
     out.flush().await
 }

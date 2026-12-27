@@ -15,6 +15,7 @@ tokio.workspace = true
 regex.workspace = true
 url.workspace = true
 roxmltree.workspace = true
+bytes.workspace = true
 aes.workspace = true
 cbc.workspace = true
 

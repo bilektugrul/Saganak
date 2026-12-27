@@ -14,7 +14,7 @@ use aes::Aes128;
 use aes::cipher::block_padding::Pkcs7;
 use aes::cipher::{BlockEncryptMut, KeyIvInit};
 use saganak_domain::request::RequestOptions;
-use saganak_engine::{EngineEvent, HostLimits, MemorySink, RateGate};
+use saganak_engine::{EngineEvent, HostLimits, MemorySink, Patience, RateGate};
 use saganak_net::{ClientConfig, DownloadError, HttpClient};
 use saganak_stream::hls::{self, Playlist};
 use saganak_stream::{
@@ -668,6 +668,40 @@ async fn ranges_are_cut_out_when_the_server_sends_the_whole_file() {
         .unwrap();
         assert!(sink.bytes() == f.joined(|_| true), "{from}");
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_segment_whose_connection_goes_quiet_is_asked_again() {
+    let f = Fixture::new().await;
+    f.publish_with_missing("quiet", &[]);
+    let media = f.media("/quiet/list.txt").await;
+    let quiet = AtomicUsize::new(0);
+    f.server.route("/quiet/", move |path, file| Reply {
+        stall_after: (path.ends_with("seg2.ts") && quiet.fetch_add(1, Ordering::SeqCst) == 0).then_some(20_000),
+        ..Reply::ok(file.unwrap())
+    });
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let sink = Arc::new(MemorySink::default());
+    let (hooks, events) = recording();
+    let options = StreamOptions {
+        patience: Patience {
+            among_others: Duration::from_secs(1),
+            alone: Duration::from_secs(2),
+        },
+        ..StreamOptions::new(3, dir.path().join("s"))
+    };
+    let started = Instant::now();
+    downloader(media, &sink, options, hooks).run().await.unwrap();
+    assert!(sink.bytes() == f.joined(|_| true));
+    let took = started.elapsed();
+    let events = events.lock().unwrap();
+    assert!(took < Duration::from_secs(9), "{took:?}: {events:?}");
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, EngineEvent::SegmentRetry { message, .. } if message.contains("quiet"))),
+        "{events:?}"
+    );
 }
 
 /// Some sites write "mp4a" for silent video too; separate audio tracks with their own playlists are used.

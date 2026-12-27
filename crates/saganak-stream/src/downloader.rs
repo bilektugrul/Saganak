@@ -6,11 +6,12 @@ use std::sync::atomic::{AtomicI64, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use bytes::Bytes;
 use saganak_domain::request::RequestOptions;
 use saganak_domain::segments::SegmentState;
-use saganak_engine::{EngineEvent, GatePermit, RateGate, SegmentInfo, Sink, Throttle};
+use saganak_engine::{EngineEvent, GatePermit, LOOK_EVERY, Patience, RateGate, SegmentInfo, Sink, Throttle};
 use saganak_net::headers;
-use saganak_net::{DownloadError, HttpClient, RangeRequest, Slice};
+use saganak_net::{DownloadError, HttpClient, NetCause, RangeRequest, Response, Slice};
 use tokio::sync::watch;
 use tokio::task::JoinSet;
 
@@ -96,6 +97,8 @@ pub struct StreamOptions {
     pub track: usize,
     /// Append segments to the main file as they arrive instead of all at the end.
     pub join_early: bool,
+    /// How long a quiet connection is waited for.
+    pub patience: Patience,
 }
 
 impl StreamOptions {
@@ -115,6 +118,7 @@ impl StreamOptions {
             pool: None,
             track: 0,
             join_early: false,
+            patience: Patience::default(),
         }
     }
 }
@@ -156,6 +160,9 @@ struct State {
     prefix: usize,
     finished: bool,
     last_progress: Instant,
+    last_data: Option<Instant>,
+    /// When a request was last given up although no other received anything either.
+    tried_alone_at: Option<Instant>,
     last_checkpoint: Instant,
     sources: BTreeMap<String, SourceCounter>,
     queue: VecDeque<usize>,
@@ -279,6 +286,8 @@ impl StreamDownloader {
             prefix: start_index,
             finished: false,
             last_progress: now,
+            last_data: None,
+            tried_alone_at: None,
             last_checkpoint: now,
             sources: BTreeMap::new(),
             queue: VecDeque::new(),
@@ -904,7 +913,7 @@ impl Inner {
                 host: host.clone(),
             };
             let mut received = 0u64;
-            let result = self.request(&url, range, &mut received, slot.as_ref()).await;
+            let result = self.request(&url, range, &mut received, slot.as_ref(), attempt).await;
             let retry_in = match result {
                 Ok(body) => {
                     if index.is_some() {
@@ -1029,18 +1038,57 @@ impl Inner {
         });
     }
 
+    /// Fails when a request quiet since `since` seems stuck rather than waiting with everyone else; `tries` failed
+    /// before it.
+    fn check_quiet(&self, since: Instant, waiting_reply: bool, tries: u32) -> Result<(), DownloadError> {
+        // Under a speed limit silence says nothing.
+        if self.options.throttles.iter().any(|t| t.rate() > 0) {
+            return Ok(());
+        }
+        let now = Instant::now();
+        let patience = &self.options.patience;
+        let mut st = self.lock();
+        let others = st
+            .last_data
+            .map_or(Duration::ZERO, |t| t.saturating_duration_since(since));
+        let alone = !waiting_reply
+            && st
+                .tried_alone_at
+                .is_none_or(|t| now.duration_since(t) >= patience.alone);
+        if !patience.is_over(
+            now.duration_since(since),
+            others,
+            alone,
+            tries + u32::from(waiting_reply),
+        ) {
+            return Ok(());
+        }
+        if others.is_zero() {
+            st.tried_alone_at = Some(now);
+        }
+        Err(DownloadError::network("The connection went quiet", NetCause::Timeout))
+    }
+
     async fn request(
         &self,
         url: &str,
         range: Option<ByteRange>,
         received: &mut u64,
         slot: Option<&Slot>,
+        tries: u32,
     ) -> Result<Vec<u8>, DownloadError> {
         let range = range.map(|(first, last)| RangeRequest::closed(first, last));
-        let mut response = self
-            .client
-            .send(self.client.get(url, &self.request, range.as_ref()))
-            .await?;
+        let mut response = {
+            let since = Instant::now();
+            let request = self.client.get(url, &self.request, range.as_ref());
+            let mut send = std::pin::pin!(self.client.send(request));
+            loop {
+                match tokio::time::timeout(LOOK_EVERY, send.as_mut()).await {
+                    Ok(response) => break response?,
+                    Err(_) => self.check_quiet(since, true, tries)?,
+                }
+            }
+        };
         if !response.status().is_success() {
             return Err(headers::error_from_response(response).await);
         }
@@ -1052,7 +1100,7 @@ impl Inner {
         let capacity = length.filter(|l| *l <= 64 << 20).unwrap_or(256 * 1024);
         let mut body = Vec::with_capacity(usize::try_from(capacity).unwrap_or(0));
         while !slice.is_full()
-            && let Some(chunk) = response.chunk().await?
+            && let Some(chunk) = self.next_chunk(&mut response, tries).await?
         {
             self.wait_for_network().await;
             for throttle in &self.options.throttles {
@@ -1061,6 +1109,7 @@ impl Inner {
             let wanted = slice.take(&chunk);
             body.extend_from_slice(wanted);
             *received += wanted.len() as u64;
+            self.lock().last_data = Some(Instant::now());
             self.pending.fetch_add(signed(wanted.len() as u64), Ordering::SeqCst);
             if let Some(slot) = slot {
                 slot.update(|s| {
@@ -1072,6 +1121,16 @@ impl Inner {
         }
         slice.end()?;
         Ok(body)
+    }
+
+    async fn next_chunk(&self, response: &mut Response, tries: u32) -> Result<Option<Bytes>, DownloadError> {
+        let since = Instant::now();
+        loop {
+            match tokio::time::timeout(LOOK_EVERY, response.chunk()).await {
+                Ok(chunk) => return chunk,
+                Err(_) => self.check_quiet(since, false, tries)?,
+            }
+        }
     }
 
     fn append(&self, file: &Path, buffer: &mut [u8]) -> Result<(), DownloadError> {
