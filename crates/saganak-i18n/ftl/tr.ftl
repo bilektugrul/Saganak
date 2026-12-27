@@ -60,6 +60,7 @@ log_limit_raised = Sunucu artık { $a1 } bağlantıya izin veriyor
 log_segment_retry = Parça hatası, yeniden deneniyor ({ $a1 }/{ $a2 })
 log_restart_zero = Sunucu kaldığı yerden devamı desteklemiyor; indirme baştan başlıyor
 log_checkpoint_failed = İlerleme diske yazılamadı
+log_stats_failed = İstatistikler kaydedilemedi; yeniden denenecek
 log_retry = İndirme kesildi, { $a1 } sonra yeniden denenecek ({ $a2 }/{ $a3 })
 log_failed = Başarısız: { $a1 }
 log_completed = Tamamlandı · { $a1 } · { $a2 } · ortalama { $a3 }/s

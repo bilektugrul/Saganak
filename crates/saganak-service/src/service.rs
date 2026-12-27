@@ -240,7 +240,7 @@ impl DownloadService {
         let devices = crate::devices::Hub::open(config.platform.devices_file(), &log);
         let inner = Arc::new(Inner {
             repo,
-            stats: StatsRecorder::start(Arc::clone(&config.db)),
+            stats: StatsRecorder::start(Arc::clone(&config.db), log.clone()),
             hosts: Hosts::new(Arc::clone(&config.db)),
             storage: config.storage,
             notifier: config.notifier,

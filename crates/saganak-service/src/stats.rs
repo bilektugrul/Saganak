@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -6,11 +7,13 @@ use jiff::Zoned;
 use jiff::civil::Date;
 use saganak_domain::download::Download;
 use saganak_domain::files::FileCategory;
+use saganak_domain::log::{LogCategory, LogLevel};
 use saganak_domain::stats::{self, FileRow, StatsInput, StatsPeriod, StatsReport, TrafficRow, domain_of};
 use saganak_engine::now_ms;
 use saganak_store::Database;
 use tokio::sync::watch;
 
+use crate::logger::Logger;
 use crate::service::lock;
 
 const FLUSH_INTERVAL: Duration = Duration::from_secs(10);
@@ -55,7 +58,14 @@ struct Inner {
     db: Arc<Database>,
     /// What moved per (UTC hour, domain) and isn't written yet.
     pending: Mutex<HashMap<(i64, String), Moved>>,
+    /// Files that ended and aren't written yet.
+    files: Mutex<Vec<FileRow>>,
     overall: Mutex<Overall>,
+    /// Held while the pending rows go to the database, so nobody reads in between.
+    writing: Mutex<()>,
+    /// The last write failed and was logged.
+    failing: AtomicBool,
+    log: Logger,
     version: watch::Sender<u64>,
 }
 
@@ -67,10 +77,14 @@ pub struct StatsRecorder {
 
 impl StatsRecorder {
     /// Must be called inside a Tokio runtime.
-    pub fn start(db: Arc<Database>) -> Self {
+    pub fn start(db: Arc<Database>, log: Logger) -> Self {
         let inner = Arc::new(Inner {
             db,
             pending: Mutex::default(),
+            files: Mutex::default(),
+            writing: Mutex::default(),
+            failing: AtomicBool::new(false),
+            log,
             overall: Mutex::new(Overall {
                 since: Instant::now(),
                 bytes: 0,
@@ -130,13 +144,14 @@ impl StatsRecorder {
             finished_at: now_ms(),
             download_id: Some(download.id.0),
         };
+        lock(&self.inner.files).push(row);
         flush(&self.inner);
-        let _ = self.inner.db.stats().record_file(&row);
-        self.inner.version.send_modify(|v| *v += 1);
     }
 
     pub fn clear(&self) {
+        let _writing = lock(&self.inner.writing);
         self.pending().clear();
+        lock(&self.inner.files).clear();
         let _ = self.inner.db.stats().clear();
         self.inner.version.send_modify(|v| *v += 1);
     }
@@ -188,7 +203,19 @@ fn this_hour(url: &str) -> (i64, String) {
     (now_ms() / 3_600_000, domain_of(url))
 }
 
+/// Puts rows that couldn't be written back with what came meanwhile.
+fn put_back(pending: &mut HashMap<(i64, String), Moved>, rows: Vec<TrafficRow>) {
+    for r in rows {
+        let moved = pending.entry((r.hour, r.domain)).or_default();
+        moved.down += r.bytes;
+        moved.up += r.uploaded;
+        moved.peak = moved.peak.max(r.peak);
+    }
+}
+
+/// Writes what is pending; what can't be written is kept for the next time.
 fn flush(inner: &Inner) {
+    let _writing = lock(&inner.writing);
     let rows: Vec<TrafficRow> = {
         let mut pending = lock(&inner.pending);
         pending
@@ -202,10 +229,39 @@ fn flush(inner: &Inner) {
             })
             .collect()
     };
-    if rows.is_empty() {
+    let mut files = std::mem::take(&mut *lock(&inner.files));
+    if rows.is_empty() && files.is_empty() {
         return;
     }
-    let _ = inner.db.stats().add_traffic(&rows);
+    let stats = inner.db.stats();
+    let mut error = stats.add_traffic(&rows).err();
+    if error.is_some() {
+        put_back(&mut lock(&inner.pending), rows);
+    }
+    let written = files
+        .iter()
+        .take_while(|file| match stats.record_file(file) {
+            Ok(()) => true,
+            Err(e) => {
+                error = Some(e);
+                false
+            }
+        })
+        .count();
+    files.drain(..written);
+    lock(&inner.files).splice(0..0, files);
+    match error {
+        Some(e) if !inner.failing.swap(true, Ordering::Relaxed) => inner.log.say(
+            LogLevel::Error,
+            LogCategory::Storage,
+            None,
+            "log_stats_failed",
+            &[],
+            Some(&e.to_string()),
+        ),
+        Some(_) => {}
+        None => inner.failing.store(false, Ordering::Relaxed),
+    }
     inner.version.send_modify(|v| *v += 1);
 }
 
@@ -240,6 +296,31 @@ mod tests {
         assert_eq!(all.add(50 * MB, start + Duration::from_millis(500)), 0);
         assert_eq!(all.add(50 * MB, start + Duration::from_millis(501)), 0);
         assert_eq!(all.add(0, start + Duration::from_secs(2)), 50 * MB);
+    }
+
+    #[test]
+    fn rows_put_back_join_what_came_meanwhile() {
+        let mut pending = HashMap::from([(
+            (7, "a.com".to_owned()),
+            Moved {
+                down: 10,
+                up: 1,
+                peak: 30,
+            },
+        )]);
+        let row = |domain: &str| TrafficRow {
+            hour: 7,
+            domain: domain.into(),
+            bytes: 100,
+            uploaded: 5,
+            peak: 20,
+        };
+        put_back(&mut pending, vec![row("a.com"), row("b.com")]);
+        let of = |domain: &str| {
+            let m = &pending[&(7, domain.to_owned())];
+            (m.down, m.up, m.peak)
+        };
+        assert_eq!((of("a.com"), of("b.com")), ((110, 6, 30), (100, 5, 20)));
     }
 
     #[test]

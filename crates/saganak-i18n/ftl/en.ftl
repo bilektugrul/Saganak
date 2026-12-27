@@ -60,6 +60,7 @@ log_limit_raised = The server now allows { $a1 } connections
 log_segment_retry = Part error, retrying ({ $a1 }/{ $a2 })
 log_restart_zero = Server can't resume; download restarts from the beginning
 log_checkpoint_failed = Could not save progress to disk
+log_stats_failed = The statistics could not be saved; it will be tried again
 log_retry = Download interrupted, retrying in { $a1 } ({ $a2 }/{ $a3 })
 log_failed = Failed: { $a1 }
 log_completed = Completed · { $a1 } · { $a2 } · average { $a3 }/s
