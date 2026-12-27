@@ -36,15 +36,12 @@ class Prefs(private val sp: KeyValueStore, private val source: SettingsSource) {
         get() = sp.getString("last_clip", null)
         set(value) = sp.edit { putString("last_clip", value) }
 
-    /** The pairing code the extension on the computer uses to send links; created when first asked. */
-    @Synchronized
-    fun linkCode(): String = sp.getString("lan_code", null) ?: renewLinkCode()
-
-    /** When the extension in Firefox for Android last sent a request with the code; 0 when never. */
-    fun extensionSeenAt(): Long = sp.getLong("extension_seen_at", 0L)
-
-    fun noteExtensionSeen() = sp.edit { putLong("extension_seen_at", System.currentTimeMillis()) }
-
-    @Synchronized
-    fun renewLinkCode(): String = dev.saganak.core.LinkReceiver.newCode().also { code -> sp.edit { putString("lan_code", code) } }
+    /**
+     * Hands over the pairing code kept here before 0.8.0, and when the extension was last seen; [adopt] returns the code
+     * now in use. It is forgotten here only once it is safely there, so that the extension keeps working.
+     */
+    fun handOverLinkCode(adopt: (code: String, seenAt: Long) -> String) {
+        val code = sp.getString("lan_code", null) ?: return
+        if (adopt(code, sp.getLong("extension_seen_at", 0L)) == code) sp.edit { putString("lan_code", null) }
+    }
 }

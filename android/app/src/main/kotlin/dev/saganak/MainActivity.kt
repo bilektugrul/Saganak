@@ -22,12 +22,8 @@ import androidx.core.content.IntentCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.repeatOnLifecycle
 import dev.saganak.engine.UrlPatterns
 import dev.saganak.service.LinkReceiverService
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.filterNotNull
 import dev.saganak.ui.TorrentText
 import dev.saganak.ui.TorrentAddSheet
 import dev.saganak.ui.AddRequest
@@ -71,18 +67,6 @@ class MainActivity : ComponentActivity() {
             val stack = rememberSaveable(
                 saver = listSaver<SnapshotStateList<Screen>, Screen>(save = { it.toList() }, restore = { it.toMutableStateList() }),
             ) { mutableStateListOf<Screen>(Screen.Main) }
-            // Links from the computer are shown if no add screen is open.
-            LaunchedEffect(Unit) {
-                lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                    combine(app.incoming, vm.addRequest) { incoming, open -> incoming.takeIf { open == null } }
-                        .filterNotNull()
-                        .collect { request ->
-                            app.incoming.value = null
-                            app.notifier.clearLinksReceived()
-                            vm.torrentQueue.open(TorrentText.split(request) ?: listOf(request))
-                        }
-                }
-            }
             LaunchedEffect(Unit) {
                 snapshotFlow { openDetail.toList() }.collect { ids ->
                     if (ids.isEmpty()) return@collect
@@ -158,6 +142,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         app.uiVisible = true
+        app.notifier.clearLinksReceived()
         vm.controller.setVisible(true)
     }
 

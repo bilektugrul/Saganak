@@ -282,6 +282,50 @@ fn a_request_is_answered_from_outside_the_runtime() {
 }
 
 #[test]
+fn the_receiver_turns_links_into_requests() {
+    use std::io::{Read as _, Write as _};
+
+    let dir = saganak_tempdir::tempdir().unwrap_or_else(|e| panic!("{e}"));
+    let quiet = Arc::new(Quiet::default());
+    let core = Core::start(config(dir.path()), quiet.clone(), quiet).unwrap_or_else(|e| panic!("{e}"));
+    let wait = tokio::runtime::Runtime::new().unwrap();
+    let begin = || {
+        wait.block_on(core.start_receiver("Phone".into(), "1.0.0".into()))
+            .unwrap()
+    };
+    assert_eq!(begin(), None, "off by default");
+    let mut settings: serde_json::Value = serde_json::from_str(&core.settings_json()).unwrap_or_default();
+    settings["receive_links"] = true.into();
+    core.update_settings_json(settings.to_string()).unwrap_or_default();
+    let old = core.adopt_receiver_code("482913".into(), 0);
+    assert_eq!(old, "482913");
+    let port = begin().unwrap();
+    assert_eq!(core.receiver_port(), Some(port));
+
+    let add = |code: &str| {
+        let body = r#"{"type":"add","items":[{"url":"https://example.com/a.zip"}]}"#;
+        let mut s = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+        let head = format!(
+            "POST /add HTTP/1.1\r\nX-Saganak-Code: {code}\r\nContent-Length: {}",
+            body.len()
+        );
+        s.write_all(format!("{head}\r\n\r\n{body}").as_bytes()).unwrap();
+        let mut out = String::new();
+        s.read_to_string(&mut out).unwrap_or_default();
+        out
+    };
+    assert!(add(&old).contains(r#""pending":true"#));
+    assert_eq!((core.requests().len(), core.downloads().len()), (1, 0));
+    let new = wait.block_on(core.renew_receiver_code()).unwrap();
+    assert_eq!(core.receiver_port(), Some(port));
+    assert!(add(&old).starts_with("HTTP/1.1 401"));
+    assert!(add(&new).starts_with("HTTP/1.1 200"));
+    wait.block_on(core.stop_receiver());
+    assert_eq!(core.receiver_port(), None);
+    core.rt.block_on(core.service.shutdown());
+}
+
+#[test]
 fn a_torrent_summary_carries_its_fixed_facts() {
     use saganak_domain::torrent::{InfoHash, TorrentSpec, WaitReason};
 

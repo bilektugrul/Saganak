@@ -10,31 +10,19 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import dev.saganak.BuildConfig
 import dev.saganak.app
-import dev.saganak.core.LinkReceiver
 
 /**
- * Receives links the extension on the computer sends over the local network. Runs as a `connectedDevice` foreground
+ * Keeps the core's receiver for the browser extension and other devices running. Runs as a `connectedDevice` foreground
  * service so the process stays alive while the setting is on.
  */
 class LinkReceiverService : Service() {
-
-    private val receiver by lazy {
-        LinkReceiver(
-            code = { app.prefs.linkCode() },
-            deviceName = "${Build.MANUFACTURER} ${Build.MODEL}",
-            version = BuildConfig.VERSION_NAME,
-            page = { app.controller.remotePage() },
-            onRemote = { app.controller.remoteAnswer(it) },
-            onSeen = { app.prefs.noteExtensionSeen() },
-        ) { app.deliverIncoming(it) }
-    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
         if (!goForeground()) return
-        port = runCatching { receiver.start() }.getOrDefault(0)
+        app.controller.startReceiver("${Build.MANUFACTURER} ${Build.MODEL}", BuildConfig.VERSION_NAME)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -54,17 +42,11 @@ class LinkReceiverService : Service() {
     }
 
     override fun onDestroy() {
-        receiver.stop()
-        port = 0
+        app.controller.stopReceiver()
         super.onDestroy()
     }
 
     companion object {
-        /** The port being listened on; 0 if the service isn't running. */
-        @Volatile
-        var port = 0
-            private set
-
         /** Starts or stops the service per the setting. If it can't start in the background, it's retried on the next launch. */
         fun sync(context: Context) {
             val intent = Intent(context, LinkReceiverService::class.java)

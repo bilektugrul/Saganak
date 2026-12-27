@@ -45,6 +45,8 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -378,6 +380,31 @@ class DownloadController private constructor() : Listener, SettingsSource {
     suspend fun diagnose(url: String, id: Long?): FfiDiagnosis = core.diagnose(url, id)
 
     suspend fun testConnection(): Result<Long> = runCatching { core.testConnection().toLong() }
+
+    /** Start and stop reach the core in the order they were asked for. */
+    private val receiverCalls = Dispatchers.IO.limitedParallelism(1)
+    private val receiverOrder = Mutex()
+
+    /** Listens for links from the local network if the settings say so. */
+    fun startReceiver(name: String, version: String) {
+        scope.launch(receiverCalls) { receiverOrder.withLock { runCatching { core.startReceiver(name, version) } } }
+    }
+
+    fun stopReceiver() {
+        scope.launch(receiverCalls) { receiverOrder.withLock { core.stopReceiver() } }
+    }
+
+    /** The port being listened on; null when links aren't received. */
+    fun receiverPort(): Int? = core.receiverPort()?.toInt()
+
+    fun receiverCode(): String = core.receiverCode()
+
+    suspend fun renewReceiverCode(): String = core.renewReceiverCode()
+
+    fun adoptReceiverCode(code: String, seenAt: Long): String = core.adoptReceiverCode(code, seenAt)
+
+    /** When the extension in Firefox for Android last reached the app; 0 when never. */
+    fun extensionSeenAt(): Long = core.extensionSeenAt()
 
     fun remoteAnswer(message: String): String = core.remoteAnswer(message)
 

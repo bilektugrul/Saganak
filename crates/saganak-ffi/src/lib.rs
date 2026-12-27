@@ -5,6 +5,7 @@
 
 mod host;
 mod list;
+mod receiver;
 mod records;
 mod reports;
 mod requests;

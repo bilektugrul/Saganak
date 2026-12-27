@@ -19,12 +19,9 @@ import dev.saganak.data.Prefs
 import dev.saganak.data.SharedPrefsStore
 import dev.saganak.service.LinkReceiverService
 import dev.saganak.service.Notifier
-import dev.saganak.ui.AddRequest
 import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import dev.saganak.storage.StorageManager
 import java.io.File
@@ -37,25 +34,15 @@ class SaganakApp : Application() {
             LogLevel.INFO, LogCategory.SYSTEM, Res.string.log_app_started,
             BuildConfig.VERSION_NAME, Build.VERSION.RELEASE, "${Build.MANUFACTURER} ${Build.MODEL}",
         )
+        prefs.handOverLinkCode(controller::adoptReceiverCode)
         MainScope().launch {
             prefs.settings.map { it.receiveLinks }.distinctUntilChanged().collect { LinkReceiverService.sync(this@SaganakApp) }
         }
     }
 
-    /** Links from the computer not yet shown in the add screen. */
-    val incoming = MutableStateFlow<AddRequest?>(null)
-
-    /** Whether the add screen is visible right now (the app is in front). */
+    /** Whether the app is in front. */
     @Volatile
     var uiVisible = false
-
-    fun deliverIncoming(request: AddRequest) {
-        val merged = incoming.updateAndGet { old ->
-            if (old == null) request else request.copy(text = old.text + "\n" + request.text, fileName = null)
-        }!!
-        if (!uiVisible) notifier.linksReceived(merged.text.lines().size)
-    }
-
 
     val platform by lazy { AndroidPlatform(this) }
     val python by lazy { PythonFiles(this) }

@@ -1,13 +1,17 @@
 //! The server on the local network that takes links for this device, and on the desktop the remote control.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU16, Ordering};
+use std::sync::atomic::{AtomicI64, AtomicU16, Ordering};
 
+use saganak_engine::now_ms;
 use saganak_ipc::{Message, Reply, lan};
 use tokio::task::JoinHandle;
 
 use crate::remote;
 use crate::service::DownloadService;
+
+const EXTENSION_SEEN: &str = "receiver.extension_seen";
+const SEEN_EVERY_MS: i64 = 10_000;
 
 struct Running {
     code: String,
@@ -51,6 +55,7 @@ impl DownloadService {
             version: version.to_owned(),
             control,
             on_message: self.answer_from_network(),
+            on_seen: self.note_extension(),
         };
         let (port, task) = lan::start(receiver, port)
             .await
@@ -101,6 +106,46 @@ impl DownloadService {
             let _ = self.start_receiver(&name, &version).await;
         }
         code
+    }
+
+    /// Takes over the pairing code Android kept outside the core before 0.8.0, and when the extension was last seen.
+    /// Returns the code in use from now on.
+    pub fn adopt_receiver_code(&self, code: &str, seen_at: i64) -> String {
+        if code.len() == 6 && code.bytes().all(|b| b.is_ascii_digit()) {
+            self.update_settings(|s| {
+                if s.remote_code.is_empty() {
+                    code.clone_into(&mut s.remote_code);
+                }
+            });
+        }
+        if seen_at > self.extension_seen_at() {
+            let _ = self.inner.db.values().set(EXTENSION_SEEN, &seen_at.to_string());
+        }
+        self.receiver_code()
+    }
+
+    /// When the extension in Firefox for Android last reached the receiver, epoch milliseconds; 0 when never.
+    pub fn extension_seen_at(&self) -> i64 {
+        let kept = self.inner.db.values().get(EXTENSION_SEEN).ok().flatten();
+        kept.and_then(|v| v.parse().ok()).unwrap_or(0)
+    }
+
+    fn note_extension(&self) -> Box<lan::Seen> {
+        let weak = Arc::downgrade(&self.inner);
+        let noted = AtomicI64::new(0);
+        Box::new(move |peer| {
+            let agent = peer.user_agent.as_deref().unwrap_or_default();
+            let now = now_ms();
+            // The only Android browser the extension runs in.
+            if agent.contains("Android")
+                && agent.contains("Firefox/")
+                && now - noted.load(Ordering::Relaxed) >= SEEN_EVERY_MS
+                && let Some(inner) = weak.upgrade()
+            {
+                noted.store(now, Ordering::Relaxed);
+                let _ = inner.db.values().set(EXTENSION_SEEN, &now.to_string());
+            }
+        })
     }
 
     fn receiver_failed(&self, e: &std::io::Error) {

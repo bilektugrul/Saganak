@@ -59,6 +59,7 @@ pub struct Peer {
 }
 
 pub type Answer = dyn Fn(Message, &Peer) -> Reply + Send + Sync;
+pub type Seen = dyn Fn(&Peer) + Send + Sync;
 
 pub struct Receiver {
     pub code: String,
@@ -68,6 +69,8 @@ pub struct Receiver {
     pub control: bool,
     /// Answers an `add`, `list` or `control` message.
     pub on_message: Box<Answer>,
+    /// Told of every request with the right code.
+    pub on_seen: Box<Seen>,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -296,6 +299,7 @@ async fn handle(socket: TcpStream, from: IpAddr, r: &Receiver, guard: &Mutex<Gua
             ip: from,
             user_agent: headers.get("user-agent").cloned(),
         };
+        (r.on_seen)(&peer);
         match (method, path) {
             (_, "/downloads" | "/control") if !r.control => (404, Some(json!({"ok": false, "error": "path"}))),
             ("GET", "/ping") => (200, Some(json!({"ok": true, "name": r.name, "version": r.version}))),
@@ -445,6 +449,7 @@ mod tests {
             version: "0.5.0".into(),
             control: true,
             on_message: Box::new(|_, _| Reply::ok()),
+            on_seen: Box::new(|_| {}),
         };
         let (port, task) = start(receiver, 0).await.unwrap_or_else(|e| panic!("{e}"));
         let mut idle = Vec::new();
@@ -495,6 +500,7 @@ mod tests {
             version: "0.5.0".into(),
             control: false,
             on_message: Box::new(|_, _| Reply::ok()),
+            on_seen: Box::new(|_| {}),
         };
         let (port, task) = start(receiver, 0).await.unwrap_or_else(|e| panic!("{e}"));
         let send = |first: &str, body: &str| {
@@ -551,6 +557,7 @@ mod tests {
                 let _ = tx.send(m);
                 reply
             }),
+            on_seen: Box::new(|_| {}),
         };
         let (port, task) = start(receiver, 0).await.unwrap_or_else(|e| panic!("{e}"));
         let ping = request(port, "GET /ping HTTP/1.1\r\nX-Saganak-Code: 123456\r\n\r\n".into()).await;

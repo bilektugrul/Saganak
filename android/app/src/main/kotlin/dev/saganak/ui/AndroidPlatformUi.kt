@@ -40,8 +40,6 @@ import androidx.core.content.FileProvider
 import dev.saganak.BuildConfig
 import dev.saganak.core.AlarmScheduler
 import dev.saganak.app
-import dev.saganak.core.LinkReceiver
-import dev.saganak.service.LinkReceiverService
 import dev.saganak.core.Logger
 import dev.saganak.core.str
 import dev.saganak.data.DownloadItem
@@ -50,6 +48,8 @@ import dev.saganak.resources.*
 import dev.saganak.resources.Res
 import dev.saganak.storage.StorageManager
 import java.io.File
+import java.net.Inet4Address
+import java.net.NetworkInterface
 
 class AndroidPlatformUi(
     private val activity: ComponentActivity,
@@ -90,15 +90,24 @@ class AndroidPlatformUi(
     override val linkReceiverSupported = true
 
     override fun linkReceiverAddress(): String? {
-        val port = LinkReceiverService.port.takeIf { it > 0 } ?: return null
-        return LinkReceiver.localAddress()?.let { "$it:$port" }
+        val port = activity.app.controller.receiverPort() ?: return null
+        return localAddress()?.let { "$it:$port" }
     }
 
-    override fun linkReceiverCode(): String = activity.app.prefs.linkCode()
+    /** The device's IPv4 address on the local network; the Wi-Fi interface first. */
+    private fun localAddress(): String? = runCatching {
+        NetworkInterface.getNetworkInterfaces().toList()
+            .filter { it.isUp && !it.isLoopback && !it.isVirtual }
+            .flatMap { i -> i.inetAddresses.toList().filterIsInstance<Inet4Address>().filter { it.isSiteLocalAddress }.map { i.name to it } }
+            .sortedBy { (name, _) -> if (name.startsWith("wlan")) 0 else 1 }
+            .firstOrNull()?.second?.hostAddress
+    }.getOrNull()
 
-    override fun extensionSeenAt(): Long = activity.app.prefs.extensionSeenAt()
+    override fun linkReceiverCode(): String = activity.app.controller.receiverCode()
 
-    override fun renewLinkReceiverCode(): String = activity.app.prefs.renewLinkCode()
+    override fun extensionSeenAt(): Long = activity.app.controller.extensionSeenAt()
+
+    override suspend fun renewLinkReceiverCode(): String = activity.app.controller.renewReceiverCode()
 
     override fun currentLanguage(): String {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return ""

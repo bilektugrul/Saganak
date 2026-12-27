@@ -16,6 +16,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import dev.saganak.MainActivity
 import dev.saganak.R
+import dev.saganak.app
 import dev.saganak.core.DownloadNotifier
 import dev.saganak.core.LiveStats
 import dev.saganak.core.errorText
@@ -280,7 +281,9 @@ class Notifier(
         nm.notify(ID_NOTICE, n)
     }
 
-    override fun requestWaiting(request: FfiRequest, waiting: Int) = Unit
+    override fun requestWaiting(request: FfiRequest, waiting: Int) {
+        if (!context.app.uiVisible) linksReceived(waiting)
+    }
 
     override fun cancel(id: Long) {
         synchronized(posted) { posted.remove(id) }

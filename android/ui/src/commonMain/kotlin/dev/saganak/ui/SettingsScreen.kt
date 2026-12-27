@@ -1645,6 +1645,7 @@ private fun LinkReceiverRows(s: Settings, update: Update) {
         update { it.copy(receiveLinks = v) }
     }
     if (!s.receiveLinks) return
+    val scope = rememberCoroutineScope()
     var code by remember { mutableStateOf(platform.linkReceiverCode()) }
     var address by remember { mutableStateOf(platform.linkReceiverAddress()) }
     // The address updates when the service starts and when the network changes.
@@ -1661,7 +1662,7 @@ private fun LinkReceiverRows(s: Settings, update: Update) {
         platform.copy(listOfNotNull(address, code).joinToString(" "))
     }
     NavRow(stringResource(Res.string.link_code_renew), stringResource(Res.string.link_code_renew_desc)) {
-        code = platform.renewLinkReceiverCode()
+        scope.launch { code = platform.renewLinkReceiverCode() }
     }
 }
 

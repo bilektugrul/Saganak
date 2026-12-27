@@ -90,7 +90,7 @@ interface PlatformUi {
 
     fun linkReceiverCode(): String = ""
 
-    fun renewLinkReceiverCode(): String = ""
+    suspend fun renewLinkReceiverCode(): String = ""
 
     /** When the extension in Firefox for Android last reached the app, epoch milliseconds; 0 when never. */
     fun extensionSeenAt(): Long = 0
