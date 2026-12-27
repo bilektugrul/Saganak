@@ -141,6 +141,10 @@ pub(super) fn render(app: &AppWindow, window: &MinimalSoftwareWindow) {
     st.set_confirm_reject_all(true);
     save(window, "requests-reject-all.png", 1180, 760);
     st.set_confirm_reject_all(false);
+    st.set_count(0);
+    st.set_focused(-1);
+    st.set_waiting(ModelRc::default());
+    st.set_answered(ModelRc::default());
     app.set_section(0);
     settle(window, 50);
 }
@@ -150,7 +154,11 @@ pub(super) fn check_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let calls = Rc::new(RefCell::new(Vec::<String>::new()));
     let st = app.global::<RequestsState>();
     let log = Rc::clone(&calls);
-    st.on_key(move |k| log.borrow_mut().push(k.into()));
+    st.on_key(move |k| {
+        if k != "other" {
+            log.borrow_mut().push(k.into());
+        }
+    });
     app.set_section(0);
     settle(window, 50);
     app.invoke_restore_focus();
