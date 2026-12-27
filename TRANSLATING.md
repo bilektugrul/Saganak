@@ -24,7 +24,7 @@ The desktop app reads translations from its data folder too, over the ones it co
    `~/.local/share/saganak/translations` on Linux, `~/Library/Application Support/Saganak/translations` on macOS.
 2. Restart Sağanak and choose the language in the settings under General. A language of your own shows however little of
    it is done.
-3. After a change, press "Reload translations" in that list. "Mark untranslated texts" puts what is missing in ⟦brackets⟧.
+3. After a change, press "Reload translations" in that list. "Mark untranslated texts" puts what is missing in [brackets].
 
 A line the app can't read is named in the log.
 

@@ -93,15 +93,15 @@ pub fn missing<'a>(language: &str, english: &'a str) -> Cow<'a, str> {
     if how == Missing::Pseudo as u8 {
         Cow::Owned(pseudo(english))
     } else if how == Missing::Marked as u8 && language != "en" {
-        Cow::Owned(format!("⟦{english}⟧"))
+        Cow::Owned(format!("[{english}]"))
     } else {
         Cow::Borrowed(english)
     }
 }
 
-/// "⟦Séttíng···⟧" for "Setting"; what is between braces stays.
+/// "[Séttíng···]" for "Setting"; what is between braces stays.
 fn pseudo(text: &str) -> String {
-    let mut out = String::from("⟦");
+    let mut out = String::from("[");
     let mut inside = false;
     let mut letters = 0;
     for c in text.chars() {
@@ -123,7 +123,7 @@ fn pseudo(text: &str) -> String {
         });
     }
     out.push_str(&"·".repeat((letters * 2).div_ceil(5)));
-    out.push('⟧');
+    out.push(']');
     out
 }
 
@@ -161,18 +161,18 @@ mod tests {
         let texts = Texts::new("fi");
         assert_eq!(texts.get("log_started", &[]), "Started");
         show_missing(Missing::Marked);
-        assert_eq!(texts.get("log_started", &[]), "⟦Started⟧");
+        assert_eq!(texts.get("log_started", &[]), "[Started]");
         assert_eq!(texts.get("unit_hour", &[]), "t");
         assert_eq!(Texts::new("en").get("log_started", &[]), "Started");
     }
 
     #[test]
     fn pseudo_texts_are_longer_and_keep_their_placeholders() {
-        assert_eq!(pseudo("Open {name}"), "⟦Ópén {name}··⟧");
+        assert_eq!(pseudo("Open {name}"), "[Ópén {name}··]");
         show_missing(Missing::Pseudo);
         assert_eq!(
             Texts::new("en").get("log_added", &[&8]),
-            "⟦Áddéd · 8 cónnéctíóns·······⟧"
+            "[Áddéd · 8 cónnéctíóns·······]"
         );
     }
 }
