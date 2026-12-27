@@ -242,7 +242,7 @@ impl Inner {
             &[&reason],
             message,
         );
-        self.stats.file_finished(&failed, false);
+        self.stats.file_finished(&failed, failed.category(), false);
         self.notifier.failed(&failed);
     }
 
@@ -924,7 +924,7 @@ impl Inner {
             self.log
                 .say(level, LogCategory::Storage, Some(&completed), key, &[kind], Some(a));
         }
-        self.stats.file_finished(&completed, true);
+        self.stats.file_finished(&completed, completed.category(), true);
         self.notifier.completed(&completed);
         Ok(())
     }

@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use jiff::Zoned;
 use jiff::civil::Date;
 use saganak_domain::download::Download;
+use saganak_domain::files::FileCategory;
 use saganak_domain::stats::{self, FileRow, StatsInput, StatsPeriod, StatsReport, TrafficRow, domain_of};
 use saganak_engine::now_ms;
 use saganak_store::Database;
@@ -114,11 +115,11 @@ impl StatsRecorder {
         flush(&self.inner);
     }
 
-    pub fn file_finished(&self, download: &Download, completed: bool) {
+    pub fn file_finished(&self, download: &Download, category: FileCategory, completed: bool) {
         let row = FileRow {
             name: download.file_name.clone(),
             domain: domain_of(&download.url),
-            category: download.category().to_string(),
+            category: category.to_string(),
             size: if completed {
                 download.total_bytes.unwrap_or(0)
             } else {

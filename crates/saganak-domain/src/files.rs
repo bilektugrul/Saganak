@@ -162,6 +162,13 @@ pub fn category_of(name: &str, mime: Option<&str>) -> FileCategory {
     }
 }
 
+/// The category of the largest of several files, given as names and sizes.
+pub fn category_of_largest<'a>(files: impl Iterator<Item = (&'a str, u64)>) -> Option<FileCategory> {
+    files
+        .max_by_key(|(_, size)| *size)
+        .map(|(name, _)| category_of(name, None))
+}
+
 /// A name valid on FAT, exFAT, NTFS and ext4 alike, at most [`MAX_NAME_BYTES`] long with its extension kept.
 pub fn sanitize(raw: &str, fallback: &str) -> String {
     let replaced = INVALID.replace_all(raw, "_");
@@ -411,6 +418,13 @@ mod tests {
             ),
             "r.pdf"
         );
+    }
+
+    #[test]
+    fn the_largest_file_gives_the_category() {
+        let files = [("show/info.nfo", 10), ("show/e1.mkv", 900), ("show/e1.srt", 20)];
+        assert_eq!(category_of_largest(files.into_iter()), Some(FileCategory::Video));
+        assert_eq!(category_of_largest(std::iter::empty()), None);
     }
 
     #[test]

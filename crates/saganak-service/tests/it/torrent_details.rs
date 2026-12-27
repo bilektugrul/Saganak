@@ -371,3 +371,18 @@ async fn a_finished_torrent_has_its_time() {
     app.service.shutdown().await;
     swarm.stop();
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_torrent_has_the_category_of_its_largest_file() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let app = open(dir.path(), Some(&never_sharing()), true);
+    let files = [("e1.mkv", 300_000), ("e1.nfo", 1_000), ("extras.zip", 400_000)];
+    let swarm = Swarm::with(&files, 1, SeederOptions::default()).await;
+    let mut add = item(TorrentSource::File(swarm.content.torrent.clone()), &app.out);
+    add.priorities = vec![NORMAL, NORMAL, SKIP];
+    let id = app.service.add_torrent(add).await.unwrap().id;
+    finished(&app, id).await;
+    app.service.shutdown().await;
+    assert_eq!(app.report().categories[0].category, "VIDEO");
+    swarm.stop();
+}

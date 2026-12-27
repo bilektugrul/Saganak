@@ -1531,7 +1531,7 @@ async fn lists_a_zip_and_unpacks_only_the_chosen_files() {
     let text = b"hello from inside the archive".repeat(500);
     let archive = make_zip(&[
         ("readme.txt", &text, true),
-        ("data/big.bin", &big, false),
+        ("data/big.mp4", &big, false),
         ("data/skip.bin", &sample_data(300_000), true),
         ("../evil.txt", b"no", false),
     ]);
@@ -1542,22 +1542,24 @@ async fn lists_a_zip_and_unpacks_only_the_chosen_files() {
     let app = start(dir.path(), ONLINE, |_| {});
     let entries = app.service.list_zip(&url, &RequestOptions::default()).await.unwrap();
     let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
-    assert_eq!(names, ["readme.txt", "data/big.bin", "data/skip.bin", "../evil.txt"]);
+    assert_eq!(names, ["readme.txt", "data/big.mp4", "data/skip.bin", "../evil.txt"]);
     assert_eq!(entries[1].size, 400_000);
     server.reset_hits();
     let mut d = item(&url, "pack.zip", &out);
-    d.zip_pick = vec!["readme.txt".into(), "data/big.bin".into(), "../evil.txt".into()];
+    d.zip_pick = vec!["readme.txt".into(), "data/big.mp4".into(), "../evil.txt".into()];
     let id = app.service.enqueue(vec![d])[0].id;
     let done = wait_status(&app, id, Status::Completed).await;
     assert_eq!(done.file_name, "pack");
     assert_eq!(std::fs::read(out.join("pack").join("readme.txt")).unwrap(), text);
     assert_eq!(
-        std::fs::read(out.join("pack").join("data").join("big.bin")).unwrap(),
+        std::fs::read(out.join("pack").join("data").join("big.mp4")).unwrap(),
         big
     );
     assert!(!out.join("pack").join("data").join("skip.bin").exists());
     assert!(!out.join("evil.txt").exists() && !dir.path().join("evil.txt").exists());
     assert!(log_text(&app).await.contains("its path leads outside"));
+    app.service.shutdown().await;
+    assert_eq!(report(&app).categories[0].category, "VIDEO");
 }
 
 #[tokio::test(flavor = "multi_thread")]

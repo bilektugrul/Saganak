@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use saganak_domain::download::{Download, Status};
-use saganak_domain::files;
+use saganak_domain::files::{self, FileCategory};
 use saganak_domain::log::{LogCategory, LogLevel};
 use saganak_domain::request::RequestOptions;
 use saganak_engine::now_ms;
@@ -139,7 +139,9 @@ impl Inner {
             &[&picked.len(), &self.log.bytes(unpacked), &self.log.duration(seconds)],
             None,
         );
-        self.stats.file_finished(&done, true);
+        let category = files::category_of_largest(picked.iter().map(|e| (e.name.as_str(), e.size)));
+        self.stats
+            .file_finished(&done, category.unwrap_or(FileCategory::Other), true);
         self.notifier.completed(&done);
         Ok(())
     }

@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
 use saganak_domain::download::{Download, Status};
+use saganak_domain::files;
 use saganak_domain::log::{LogCategory, LogLevel};
 use saganak_domain::torrent::{
     FilePriority, FileReceipt, RelPath, StopCondition, TorrentFiles, TorrentMeta, TorrentSpec, WaitReason, layout,
@@ -478,7 +479,11 @@ impl Inner {
                 // Part of it may have been here already, so its time says nothing about its speed.
                 completed.active_ms = 0;
             }
-            self.stats.file_finished(&completed, true);
+            let wanted = wanted_files(meta, &self.stored_files(d.id).priorities);
+            let files = wanted.iter().filter_map(|i| meta.files.get(*i as usize));
+            let category = files::category_of_largest(files.map(|f| (f.path.as_str(), f.size)));
+            self.stats
+                .file_finished(&completed, category.unwrap_or_else(|| completed.category()), true);
         }
     }
 

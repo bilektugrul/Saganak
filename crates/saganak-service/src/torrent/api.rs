@@ -180,7 +180,7 @@ impl Inner {
         })
     }
 
-    fn stored_files(&self, id: DownloadId) -> TorrentFiles {
+    pub(super) fn stored_files(&self, id: DownloadId) -> TorrentFiles {
         if let Some(files) = self.torrent.files_of(id) {
             return lock(&files).clone();
         }
