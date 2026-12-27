@@ -76,7 +76,8 @@ impl Inner {
 
     /// Stops what holds the torrent and waits until it is free.
     pub(crate) async fn wait_let_go(&self, id: DownloadId) {
-        while let Some(state) = lock(&self.torrent.held).get(&id).cloned() {
+        let held = || lock(&self.torrent.held).get(&id).cloned();
+        while let Some(state) = held() {
             state.cancelled.store(true, Ordering::Relaxed);
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
