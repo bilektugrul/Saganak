@@ -64,6 +64,7 @@ pub struct Peer {
 
 pub type Answer = dyn Fn(Message, &Peer) -> Reply + Send + Sync;
 pub type Seen = dyn Fn(&Peer) + Send + Sync;
+pub type Open = dyn Fn() -> bool + Send + Sync;
 
 pub struct Receiver {
     pub code: String,
@@ -77,6 +78,8 @@ pub struct Receiver {
     pub on_seen: Box<Seen>,
     /// Answers paired devices, over TLS on the same port.
     pub devices: Option<Arc<dyn Devices>>,
+    /// Whether anything but the devices is answered now.
+    pub open: Box<Open>,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -236,6 +239,9 @@ async fn serve(socket: TcpStream, from: IpAddr, r: &Receiver, guard: &Mutex<Guar
         return;
     }
     if first[0] != TLS_HANDSHAKE {
+        if !(r.open)() {
+            return;
+        }
         let _ = tokio::time::timeout(LIMIT, handle(socket, from, r, guard)).await;
     } else if let Some(devices) = &r.devices {
         device_server::serve(socket, from, devices.as_ref(), large).await;
@@ -426,6 +432,7 @@ mod tests {
             on_message: Box::new(|_, _| Reply::ok()),
             on_seen: Box::new(|_| {}),
             devices: None,
+            open: Box::new(|| true),
         };
         let (port, task) = start(receiver, 0).await.unwrap_or_else(|e| panic!("{e}"));
         let mut idle = Vec::new();
@@ -478,6 +485,7 @@ mod tests {
             on_message: Box::new(|_, _| Reply::ok()),
             on_seen: Box::new(|_| {}),
             devices: None,
+            open: Box::new(|| true),
         };
         let (port, task) = start(receiver, 0).await.unwrap_or_else(|e| panic!("{e}"));
         let send = |first: &str, body: &str| {
@@ -536,6 +544,7 @@ mod tests {
             }),
             on_seen: Box::new(|_| {}),
             devices: None,
+            open: Box::new(|| true),
         };
         let (port, task) = start(receiver, 0).await.unwrap_or_else(|e| panic!("{e}"));
         let ping = request(port, "GET /ping HTTP/1.1\r\nX-Saganak-Code: 123456\r\n\r\n".into()).await;

@@ -42,10 +42,7 @@ impl Platform for TestPlatform {
     }
 
     fn device_name(&self) -> String {
-        self.0
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default()
+        self.0.file_name().map_or_default(|n| n.to_string_lossy().into_owned())
     }
 }
 
@@ -596,4 +593,103 @@ impl DownloadService {
         let device = self.devices().into_iter().find(|d| d.id == id).unwrap();
         assert!(self.write(&device, self.hello()).await.is_ok());
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn pairing_lets_nothing_else_in() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let (a, b) = (app(dir.path(), "Desk"), app(dir.path(), "Pixel"));
+    let at_b = open_page(&b).await;
+    let ping = format!("GET /ping HTTP/1.1\r\nX-Saganak-Code: {}\r\n\r\n", b.receiver_code());
+    assert_eq!(plain(at_b.port(), &ping).await, "");
+    assert_eq!(plain(at_b.port(), "GET / HTTP/1.1\r\n\r\n").await, "");
+    pair(&a, &b).await;
+    assert!(b.settings().receive_links, "the person agreed to receive");
+    assert!(plain(at_b.port(), &ping).await.starts_with("HTTP/1.1 200"));
+    b.update_settings(|s| s.receive_links = false);
+    assert_eq!(plain(at_b.port(), &ping).await, "");
+}
+
+/// Someone between two devices with a key of their own, who passes on what each says with a commitment that holds for
+/// that key.
+async fn between(to: SocketAddrV4, to_id: String) -> SocketAddrV4 {
+    use saganak_ipc::device_server::{read_body, read_head};
+    let me = stranger();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let nonce = [9; 32];
+    let commit = pair::commitment(&from_hex(&me.id).unwrap(), &from_hex(&to_id).unwrap(), &nonce);
+    tokio::spawn(async move {
+        loop {
+            let (socket, _) = listener.accept().await.unwrap();
+            let me = me.clone();
+            tokio::spawn(async move {
+                let acceptor = tokio_rustls::TlsAcceptor::from(me.server().unwrap());
+                let mut tls = tokio::io::BufReader::new(acceptor.accept(socket).await.unwrap());
+                let (first, headers) = read_head(&mut tls).await.unwrap();
+                let path = first.split(' ').nth(1).unwrap().to_owned();
+                let body = read_body(&mut tls, &headers, 4096).await.ok().map(|body| {
+                    let mut step: serde_json::Value = serde_json::from_slice(&body).unwrap();
+                    if step["commit"].is_string() {
+                        step["commit"] = to_hex(&commit).into();
+                    }
+                    if step["nonce"].is_string() {
+                        step["nonce"] = to_hex(&nonce).into();
+                    }
+                    step.to_string()
+                });
+                let body = body.as_ref().map(String::as_bytes);
+                let wait = Duration::from_mins(1);
+                let Ok(told) = client::send(&me, to, None, &path, body, wait).await else {
+                    return;
+                };
+                let head = format!(
+                    "HTTP/1.1 {} x\r\nContent-Length: {}\r\n\r\n",
+                    told.status,
+                    told.body.len()
+                );
+                let _ = tls.write_all(&[head.as_bytes(), &told.body].concat()).await;
+                let _ = tls.shutdown().await;
+            });
+        }
+    });
+    SocketAddrV4::new(std::net::Ipv4Addr::LOCALHOST, port)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn someone_in_between_gives_two_different_numbers() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let (a, b) = (app(dir.path(), "Desk"), app(dir.path(), "Pixel"));
+    open_page(&a).await;
+    let at_b = open_page(&b).await;
+    let middle = between(at_b, id(&b)).await;
+    let pairing = start_pairing(&a, middle);
+    let (on_a, on_b) = (shown(&a).await, shown(&b).await);
+    assert_ne!(on_a, on_b);
+    b.answer_pairing(false);
+    a.answer_pairing(false);
+    assert_eq!(pairing.await.unwrap(), Err(PairError::Refused));
+    assert_eq!((a.devices().len(), b.devices().len()), (0, 0));
+    assert!(!a.settings().receive_links && !b.settings().receive_links);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_device_without_a_name_is_called_by_its_address() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let b = app(dir.path(), "Pixel");
+    let at_b = open_page(&b).await;
+    let me = stranger();
+    let nonce = [7; 32];
+    let mut start = start_step();
+    start["name"] = " ".into();
+    let commit = pair::commitment(&from_hex(&me.id).unwrap(), &from_hex(&id(&b)).unwrap(), &nonce);
+    start["commit"] = to_hex(&commit).into();
+    let sent = client::send(&me, at_b, None, PAIR, Some(start.to_string().as_bytes()), WAIT).await;
+    let told: serde_json::Value = serde_json::from_slice(&sent.unwrap().body).unwrap();
+    let open = json!({"step": "open", "session": told["session"], "nonce": to_hex(&nonce)});
+    let opening = tokio::spawn(async move { call(&me, at_b, PAIR, Some(open)).await });
+    shown(&b).await;
+    assert!(matches!(b.pair_view(), PairView::Number { name, .. } if name == "127.0.0.1"));
+    b.answer_pairing(false);
+    assert_eq!(opening.await.unwrap().1, "refused");
 }

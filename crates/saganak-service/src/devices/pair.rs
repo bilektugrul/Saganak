@@ -242,6 +242,12 @@ fn number(starting: &Value, asked: &Value, starting_nonce: &Value, asked_nonce: 
     u32::try_from(first % 1_000_000).unwrap_or_default()
 }
 
+/// What to call a device that didn't say its name.
+fn name_or_address(name: &str, ip: IpAddr) -> String {
+    let name = clean_text(name, MAX_NAME);
+    if name.is_empty() { ip.to_string() } else { name }
+}
+
 fn shown_number(n: u32) -> String {
     format!("{:03} {:03}", n / 1000, n % 1000)
 }
@@ -380,7 +386,7 @@ impl DownloadService {
             } => {
                 let device = Device {
                     id: from.to_owned(),
-                    name: clean_text(&name, MAX_NAME),
+                    name: name_or_address(&name, ip),
                     kind,
                     address: address_of(ip, port),
                     seen_at: now_ms(),
@@ -600,7 +606,7 @@ impl DownloadService {
         let there = told.session.ok_or(PairError::Refused)?;
         let theirs = told.nonce.as_deref().and_then(from_hex).ok_or(PairError::Refused)?;
         let agreed = {
-            let name = clean_text(&told.name.unwrap_or_default(), MAX_NAME);
+            let name = name_or_address(&told.name.unwrap_or_default(), IpAddr::V4(*address.ip()));
             let shown = PairView::Number {
                 name: name.clone(),
                 number: shown_number(number(&a, &b, nonce, &theirs)),

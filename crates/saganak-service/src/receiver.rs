@@ -60,6 +60,7 @@ impl DownloadService {
             on_message: self.answer_from_network(),
             on_seen: self.note_extension(),
             devices: devices.clone(),
+            open: self.links_wanted(),
         };
         let (port, task) = lan::start(receiver, port)
             .await
@@ -75,6 +76,17 @@ impl DownloadService {
             task,
         });
         Ok(Some(port))
+    }
+
+    /// Links and remote control are let in only by the settings, not by a pairing that needs the receiver as well.
+    fn links_wanted(&self) -> Box<lan::Open> {
+        let weak = Arc::downgrade(&self.inner);
+        Box::new(move || {
+            weak.upgrade().is_some_and(|inner| {
+                let s = inner.settings();
+                s.receive_links || s.remote_control
+            })
+        })
     }
 
     /// Whether the settings or a pairing under way need the receiver.
