@@ -1,4 +1,4 @@
-import { Text } from "locale.slint";
+import { Locale, Text } from "locale.slint";
 import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
 
@@ -180,14 +180,20 @@ export component Button inherits Rectangle {
         tint: root.content;
     }
     HorizontalLayout {
-        padding-left: root.slim && root.has-icon ? 15px : root.kind == ButtonKind.text ? 12px : (root.has-icon ? 16px : 24px);
-        padding-right: root.slim && root.has-icon ? 15px : root.kind == ButtonKind.text ? 12px : 24px;
+        padding-left: Locale.rtl ? (root.slim && root.has-icon ? 15px : root.kind == ButtonKind.text ? 12px : 24px) : (root.slim && root.has-icon ? 15px : root.kind == ButtonKind.text ? 12px : (root.has-icon ? 16px : 24px));
+        padding-right: Locale.rtl ? (root.slim && root.has-icon ? 15px : root.kind == ButtonKind.text ? 12px : (root.has-icon ? 16px : 24px)) : (root.slim && root.has-icon ? 15px : root.kind == ButtonKind.text ? 12px : 24px);
         spacing: 8px;
         alignment: center;
-        if root.has-icon: Icon {
+        if !Locale.rtl && root.has-icon: Icon {
             size: 18px;
             y: (parent.height - self.height) / 2;
             source: root.icon;
+            colorize: root.content;
+        }
+        if Locale.rtl && root.has-trailing: Icon {
+            size: 18px;
+            y: (parent.height - self.height) / 2;
+            source: root.trailing-icon;
             colorize: root.content;
         }
         if !(root.slim && root.has-icon): Text {
@@ -197,10 +203,16 @@ export component Button inherits Rectangle {
             font-weight: Type.medium;
             vertical-alignment: center;
         }
-        if root.has-trailing: Icon {
+        if !Locale.rtl && root.has-trailing: Icon {
             size: 18px;
             y: (parent.height - self.height) / 2;
             source: root.trailing-icon;
+            colorize: root.content;
+        }
+        if Locale.rtl && root.has-icon: Icon {
+            size: 18px;
+            y: (parent.height - self.height) / 2;
+            source: root.icon;
             colorize: root.content;
         }
     }
@@ -239,10 +251,10 @@ export component ExtendedFab inherits Rectangle {
         tint: Theme.on-primary-container;
     }
     HorizontalLayout {
-        padding-left: 16px;
-        padding-right: 20px;
+        padding-left: Locale.rtl ? 20px : 16px;
+        padding-right: Locale.rtl ? 16px : 20px;
         spacing: 12px;
-        Icon {
+        if !Locale.rtl: Icon {
             y: (parent.height - self.height) / 2;
             source: root.icon;
             colorize: Theme.on-primary-container;
@@ -253,6 +265,11 @@ export component ExtendedFab inherits Rectangle {
             font-size: Type.label-large;
             font-weight: Type.medium;
             vertical-alignment: center;
+        }
+        if Locale.rtl: Icon {
+            y: (parent.height - self.height) / 2;
+            source: root.icon;
+            colorize: Theme.on-primary-container;
         }
     }
     touch := TouchArea {
@@ -282,10 +299,10 @@ export component FilterChip inherits Rectangle {
         tint: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
     }
     HorizontalLayout {
-        padding-left: root.has-icon ? 8px : 16px;
-        padding-right: 16px;
+        padding-left: Locale.rtl ? 16px : (root.has-icon ? 8px : 16px);
+        padding-right: Locale.rtl ? (root.has-icon ? 8px : 16px) : 16px;
         spacing: 8px;
-        if root.has-icon: Icon {
+        if !Locale.rtl && root.has-icon: Icon {
             size: 18px;
             y: (parent.height - self.height) / 2;
             source: root.icon;
@@ -297,6 +314,12 @@ export component FilterChip inherits Rectangle {
             font-size: Type.label-large;
             font-weight: Type.medium;
             vertical-alignment: center;
+        }
+        if Locale.rtl && root.has-icon: Icon {
+            size: 18px;
+            y: (parent.height - self.height) / 2;
+            source: root.icon;
+            colorize: root.selected ? Theme.on-secondary-container : Theme.primary;
         }
     }
     KeyFocus {
@@ -322,7 +345,7 @@ export component Pill inherits Rectangle {
         padding-top: 2px;
         padding-bottom: 2px;
         spacing: 4px;
-        Icon {
+        if !Locale.rtl: Icon {
             size: 14px;
             y: (parent.height - self.height) / 2;
             source: root.icon;
@@ -334,6 +357,12 @@ export component Pill inherits Rectangle {
             font-size: Type.label-small;
             font-weight: Type.medium;
             vertical-alignment: center;
+        }
+        if Locale.rtl: Icon {
+            size: 14px;
+            y: (parent.height - self.height) / 2;
+            source: root.icon;
+            colorize: root.content;
         }
     }
 }
@@ -458,9 +487,14 @@ component MenuPanel inherits Rectangle {
                     padding-left: 12px;
                     padding-right: 12px;
                     spacing: 12px;
-                    Icon {
+                    if !Locale.rtl: Icon {
                         y: (parent.height - self.height) / 2;
                         source: e.check == 2 ? Icons.check-box : e.check == 1 ? Icons.check-box-outline-blank : e.icon;
+                        colorize: Theme.on-surface-variant;
+                    }
+                    if Locale.rtl && e.sub: Icon {
+                        y: (parent.height - self.height) / 2;
+                        source: Icons.chevron-right;
                         colorize: Theme.on-surface-variant;
                     }
                     Text {
@@ -470,9 +504,14 @@ component MenuPanel inherits Rectangle {
                         font-size: Type.label-large;
                         vertical-alignment: center;
                     }
-                    if e.sub: Icon {
+                    if !Locale.rtl && e.sub: Icon {
                         y: (parent.height - self.height) / 2;
                         source: Icons.chevron-right;
+                        colorize: Theme.on-surface-variant;
+                    }
+                    if Locale.rtl: Icon {
+                        y: (parent.height - self.height) / 2;
+                        source: e.check == 2 ? Icons.check-box : e.check == 1 ? Icons.check-box-outline-blank : e.icon;
                         colorize: Theme.on-surface-variant;
                     }
                 }
@@ -677,10 +716,28 @@ export component SearchField inherits Rectangle {
             accept
         }
         HorizontalLayout {
-            padding-left: 12px;
-            padding-right: 4px;
+            padding-left: Locale.rtl ? 4px : 12px;
+            padding-right: Locale.rtl ? 12px : 4px;
             spacing: 8px;
-            Icon { size: 20px; y: (parent.height - self.height) / 2; source: Icons.search; colorize: Theme.on-surface-variant; }
+            if !Locale.rtl: Icon { size: 20px; y: (parent.height - self.height) / 2; source: Icons.search; colorize: Theme.on-surface-variant; }
+            if Locale.rtl && root.text != "": Rectangle {
+                width: 32px;
+                touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.text = "";
+                        root.edited("");
+                        input.focus();
+                    }
+                }
+                Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    border-radius: 14px;
+                    background: touch.has-hover ? Theme.on-surface.with-alpha(0.08) : transparent;
+                    Icon { size: 18px; source: Icons.close; colorize: Theme.on-surface-variant; }
+                }
+            }
             Rectangle {
                 horizontal-stretch: 1;
                 input := TextInput {
@@ -705,7 +762,7 @@ export component SearchField inherits Rectangle {
                     overflow: elide;
                 }
             }
-            if root.text != "": Rectangle {
+            if !Locale.rtl && root.text != "": Rectangle {
                 width: 32px;
                 touch := TouchArea {
                     mouse-cursor: pointer;
@@ -723,6 +780,7 @@ export component SearchField inherits Rectangle {
                     Icon { size: 18px; source: Icons.close; colorize: Theme.on-surface-variant; }
                 }
             }
+            if Locale.rtl: Icon { size: 20px; y: (parent.height - self.height) / 2; source: Icons.search; colorize: Theme.on-surface-variant; }
         }
     }
 }
@@ -797,7 +855,7 @@ export component TextField inherits Rectangle {
                 }
             }
             input := TextInput {
-                x: 16px;
+                x: Locale.at(16px, self.width, parent.width);
                 y: root.multiline ? 16px : (parent.height - self.height) / 2;
                 width: parent.width - 32px - (root.has-trailing ? 40px : 0);
                 height: root.multiline ? max(root.min-lines-height, self.preferred-height) : self.preferred-height;
@@ -823,14 +881,14 @@ export component TextField inherits Rectangle {
             font-size: Type.body-large;
         }
         if root.has-trailing: IconButton {
-            x: parent.width - self.width - 4px;
+            x: Locale.at(parent.width - self.width - 4px, self.width, parent.width);
             y: (parent.height - self.height) / 2;
             icon: root.trailing-icon;
             tooltip: root.trailing-tooltip;
             clicked => { root.trailing-clicked(); }
         }
         if root.label != "": Rectangle {
-            x: 12px;
+            x: Locale.at(12px, self.width, parent.width);
             y: root.floated ? -self.height / 2 : (root.multiline ? 16px : (parent.height - self.height) / 2);
             width: label-text.preferred-width + 8px;
             height: label-text.preferred-height;
@@ -845,7 +903,7 @@ export component TextField inherits Rectangle {
         }
     }
     if root.supporting != "": Text {
-        x: 16px;
+        x: Locale.at(16px, self.width, parent.width);
         y: box.height + 4px;
         width: parent.width - 32px;
         text: root.supporting;
@@ -875,8 +933,9 @@ export component CheckRow inherits Rectangle {
     accessible-label: root.text;
     row := HorizontalLayout {
         spacing: 4px;
-        padding-right: 8px;
-        Rectangle {
+        padding-left: Locale.rtl ? 8px : 0px;
+        padding-right: Locale.rtl ? 0px : 8px;
+        if !Locale.rtl: Rectangle {
             width: 40px;
             StateLayer {
                 width: 40px;
@@ -910,6 +969,35 @@ export component CheckRow inherits Rectangle {
             color: root.enabled ? root.content : root.content.with-alpha(0.38);
             font-size: Type.body-medium;
             vertical-alignment: center;
+        }
+        if Locale.rtl: Rectangle {
+            width: 40px;
+            StateLayer {
+                width: 40px;
+                height: 40px;
+                border-radius: 20px;
+                hovered: touch.has-hover && root.enabled;
+                pressed: touch.pressed && root.enabled;
+                tint: root.checked ? Theme.primary : root.content;
+            }
+            Rectangle {
+                width: 18px;
+                height: 18px;
+                border-radius: 2px;
+                border-width: root.checked || root.partial ? 0 : 2px;
+                border-color: root.enabled ? root.content.with-alpha(0.7) : root.content.with-alpha(0.38);
+                background: root.checked || root.partial ? (root.enabled ? Theme.primary : root.content.with-alpha(0.38)) : transparent;
+                if root.checked: Icon {
+                    size: 18px;
+                    source: Icons.check;
+                    colorize: Theme.on-primary;
+                }
+                if !root.checked && root.partial: Rectangle {
+                    width: 10px;
+                    height: 2px;
+                    background: Theme.on-primary;
+                }
+            }
         }
     }
     KeyFocus {
@@ -1032,7 +1120,7 @@ export component Dropdown inherits Rectangle {
         border-width: 1px;
         border-color: touch.has-hover ? Theme.on-surface : Theme.outline;
         Text {
-            x: 16px;
+            x: Locale.at(16px, self.width, parent.width);
             width: parent.width - 56px;
             height: parent.height;
             text: root.options[root.current];
@@ -1042,12 +1130,12 @@ export component Dropdown inherits Rectangle {
             overflow: elide;
         }
         Icon {
-            x: parent.width - self.width - 12px;
+            x: Locale.at(parent.width - self.width - 12px, self.width, parent.width);
             source: Icons.arrow-drop-down;
             colorize: Theme.on-surface-variant;
         }
         Rectangle {
-            x: 12px;
+            x: Locale.at(12px, self.width, parent.width);
             y: -self.height / 2;
             width: label-text.preferred-width + 8px;
             height: label-text.preferred-height;
@@ -1083,7 +1171,7 @@ export component Dropdown inherits Rectangle {
                         pressed: option-touch.pressed;
                     }
                     Text {
-                        x: 12px;
+                        x: Locale.at(12px, self.width, parent.width);
                         text: option;
                         color: Theme.on-surface;
                         font-size: Type.label-large;

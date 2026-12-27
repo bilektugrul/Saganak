@@ -463,8 +463,9 @@ export component AppWindow inherits Window {
             if (e.text == Key.Escape && root.selected-count > 0) { root.clear-selection(); return accept; }
             reject
         }
-        HorizontalLayout {
+        Rectangle {
             Rectangle {
+                x: Locale.at(0px, self.width, parent.width);
                 width: 88px;
                 background: Theme.surface-container-low;
                 VerticalLayout {
@@ -479,9 +480,8 @@ export component AppWindow inherits Window {
                 }
             }
             Rectangle {
-                horizontal-stretch: 1;
-                max-width: 100000px;
-                max-height: 100000px;
+                x: Locale.at(88px, self.width, parent.width);
+                width: parent.width - 88px;
                 background: Theme.surface;
             if root.section == 1: StatsPane { width: parent.width; height: parent.height; }
             if root.section == 2: LogPane { width: parent.width; height: parent.height; }
@@ -967,7 +967,7 @@ export component AppWindow inherits Window {
         }
     }
     if root.snack-shown: Snackbar {
-        x: 88px + (parent.width - 88px - self.width) / 2;
+        x: Locale.at(88px + (parent.width - 88px - self.width) / 2, self.width, parent.width);
         y: parent.height - self.height - 16px;
         width: min(560px, parent.width - 88px - 32px);
         text: root.snack-text;
