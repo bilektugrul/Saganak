@@ -119,6 +119,15 @@ impl Active {
         matches!(self, Self::File(d) if d.range_throttled())
     }
 
+    /// Whether its traffic reaches the statistics with the engine's snapshots, as a torrent's does.
+    pub fn counted_by_engine(&self) -> bool {
+        match self {
+            Self::File(_) | Self::Stream(_) | Self::Zip(_) | Self::Live(_) => false,
+            #[cfg(feature = "torrent")]
+            Self::Torrent(_) => true,
+        }
+    }
+
     /// Parts, keyed for the per-connection speed meters.
     pub fn infos(&self) -> Vec<(u64, SegmentInfo)> {
         match self {

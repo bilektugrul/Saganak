@@ -1,5 +1,6 @@
 #![allow(clippy::unwrap_used)]
 
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use crate::common::{App, item, open, quiet_settings};
@@ -294,6 +295,48 @@ async fn deleting_takes_the_used_files_and_spares_the_skipped_ones() {
     assert!(!old.exists());
     assert!(!app.out.join("content").join("b.bin").exists());
     assert_eq!(std::fs::read(&skipped).unwrap(), b"mine");
+    app.service.shutdown().await;
+    swarm.stop();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_paused_torrent_is_counted_once() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let app = open(dir.path(), Some(&never_sharing()), true);
+    let swarm = Swarm::with(&[("a.bin", 8_000_000)], 1, slow(400_000)).await;
+    let id = app.run(&swarm).await;
+    until("some traffic", || app.report().bytes > 1_000_000).await;
+    app.service.pause(&[id]);
+    app.wait_for(id, "paused", |d| d.status == Status::Paused).await;
+    let counted = app.report().bytes;
+    let written = app.disk.quota.used.load(Ordering::SeqCst);
+    assert!(
+        counted <= written && counted * 2 > written,
+        "{counted} counted, {written} written"
+    );
+
+    swarm.limit(None);
+    app.service.resume(&[id]);
+    finished(&app, id).await;
+    until("the rest is counted", || app.report().bytes > 7_000_000).await;
+    assert!(app.report().bytes <= 8_000_000, "{}", app.report().bytes);
+    app.service.shutdown().await;
+    swarm.stop();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn files_already_there_are_not_counted() {
+    let dir = saganak_tempdir::tempdir().unwrap();
+    let app = open(dir.path(), Some(&never_sharing()), true);
+    let swarm = Swarm::new(&[("a.bin", 500_000)], 1).await;
+    let file = app.out.join("content").join("a.bin");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, swarm.content.bytes_of(0)).unwrap();
+    let mut add = item(TorrentSource::File(swarm.content.torrent.clone()), &app.out);
+    add.use_existing = true;
+    let id = app.service.add_torrent(add).await.unwrap().id;
+    finished(&app, id).await;
+    assert_eq!(app.report().bytes, 0);
     app.service.shutdown().await;
     swarm.stop();
 }

@@ -1129,7 +1129,7 @@ impl Inner {
         }
     }
 
-    /// Refreshes the running download's live figures; also adds its traffic to the statistics.
+    /// Refreshes the running download's live figures; also adds its traffic to the statistics, except a torrent's.
     pub fn publish_live(&self, run: &Run) {
         let Some(active) = run.active() else {
             self.publish_merge(run);
@@ -1192,7 +1192,9 @@ impl Inner {
             || infos.iter().any(|(_, i)| i.last_error.is_some());
         let slowdown = s.slowdown.sample(speed, now, excluded);
         drop(s);
-        self.stats.add_bytes(&url, delta, speed);
+        if !active.counted_by_engine() {
+            self.stats.add_bytes(&url, delta, speed);
+        }
         if let Some(slow) = slowdown {
             self.log_slowdown(run, &active, slow.peak, slow.current);
         }

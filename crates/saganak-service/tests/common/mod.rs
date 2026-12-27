@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use saganak_domain::download::{Download, DownloadId, StorageKind, StorageTarget};
 use saganak_domain::network::{NetType, NetworkState};
 use saganak_domain::settings::{ConflictPolicy, Settings};
+use saganak_domain::stats::{StatsPeriod, StatsReport};
 use saganak_domain::torrent::{ContentLayout, RelPath, StopCondition, TorrentOrigin};
 use saganak_engine::Sink;
 use saganak_service::torrent::{AddTorrent, TorrentSource};
@@ -329,6 +330,10 @@ impl App {
         let hash = self.get(id).unwrap().torrent.unwrap().hash.unwrap().key();
         let bytes = self.db.torrents().blob(&hash).unwrap().unwrap();
         String::from_utf8_lossy(&bytes).into_owned()
+    }
+
+    pub fn report(&self) -> StatsReport {
+        self.service.stats().report(StatsPeriod::All, None)
     }
 
     pub fn peers(&self, id: DownloadId) -> u32 {
