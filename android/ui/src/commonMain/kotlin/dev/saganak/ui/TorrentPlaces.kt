@@ -11,6 +11,7 @@ import dev.saganak.core.ffi.FfiTorrentCallException
 import dev.saganak.core.str
 import dev.saganak.resources.*
 import dev.saganak.resources.Res
+import dev.saganak.ui.theme.LocalSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext

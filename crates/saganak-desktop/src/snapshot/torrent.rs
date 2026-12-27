@@ -256,7 +256,8 @@ fn render_menu(app: &AppWindow, window: &MinimalSoftwareWindow) {
     super::click(window, 340.0, entry(3.0), 1);
     settle(window, 50);
     save(window, "menu-torrent-more.png", 1180, 800);
-    super::click(window, 600.0, entry(3.0), 1);
+    // It is too long to start at its entry.
+    super::click(window, 600.0, 400.0, 1);
     settle(window, 50);
     assert_eq!(*picked.borrow(), ["t-force"]);
 
