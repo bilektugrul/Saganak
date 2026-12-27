@@ -42,7 +42,7 @@ pub struct Config {
     pub chunk_delay: Duration,
     /// A wait after each 16 KB of a ranged reply, like servers that slow download managers down.
     pub ranged_chunk_delay: Duration,
-    /// Answer every request with this status.
+    /// Answer every request with this status, and `limit_retry_after_secs` when given.
     pub status: Option<u16>,
     pub send_length: bool,
     /// Serves ranges but ignores `bytes=0-` and sends `Accept-Ranges: none`.
@@ -273,6 +273,8 @@ async fn handle(inner: &Inner, socket: TcpStream, refuse: bool) -> std::io::Resu
     if let Some(target) = &config.redirect {
         return reply(&mut out, "302 Found", &[&format!("Location: {target}")], b"").await;
     }
+    let retry = config.limit_retry_after_secs.map(|s| format!("Retry-After: {s}"));
+    let extra: Vec<&str> = retry.iter().map(String::as_str).collect();
     let refuse = refuse || config.refuse_path.as_ref().is_some_and(|p| path.contains(p.as_str()));
     if config.drop_browser_agents && headers.get("user-agent").is_some_and(|a| a.starts_with("Mozilla/")) {
         return Ok(());
@@ -298,8 +300,6 @@ async fn handle(inner: &Inner, socket: TcpStream, refuse: bool) -> std::io::Resu
     }
     if refuse {
         inner.counters.refused.fetch_add(1, Ordering::SeqCst);
-        let retry = config.limit_retry_after_secs.map(|s| format!("Retry-After: {s}"));
-        let extra: Vec<&str> = retry.iter().map(String::as_str).collect();
         return reply(&mut out, &format!("{} Too Many", config.limit_status), &extra, b"").await;
     }
     if let Some(need) = &config.clearance_cookie {
@@ -318,7 +318,7 @@ async fn handle(inner: &Inner, socket: TcpStream, refuse: bool) -> std::io::Resu
         }
     }
     if let Some(status) = config.status {
-        return reply(&mut out, &format!("{status} Err"), &[], b"").await;
+        return reply(&mut out, &format!("{status} Err"), &extra, b"").await;
     }
     let data = &inner.data;
     let range = headers.get("range").cloned();

@@ -682,6 +682,32 @@ async fn saving_goes_on_beside_writing_and_never_gets_ahead_of_the_disk() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn waits_as_long_as_the_server_asks_before_trying_again() {
+    let s = server(Config::default()).await;
+    let p = probe(&s).await;
+    s.set(|c| {
+        c.status = Some(503);
+        c.limit_retry_after_secs = Some(3);
+    });
+    let sink = Arc::new(MemorySink::default());
+    let d = downloader(spec(&p, 1), &[], sink.clone());
+    let before = s.requests().len();
+    let task = tokio::spawn(async move { d.run().await });
+    while s.requests().len() == before {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    let asked = Instant::now();
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    s.set(|c| c.status = None);
+    while s.requests().len() == before + 1 {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    assert!(asked.elapsed() >= Duration::from_secs(2), "{:?}", asked.elapsed());
+    task.await.unwrap().unwrap();
+    assert_eq!(sink.bytes(), data());
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_non_resumable_download_restarts_after_a_drop() {
     let s = server(Config {
         support_range: false,

@@ -77,6 +77,14 @@ impl DownloadError {
         }
     }
 
+    /// The wait the server asked for.
+    pub const fn retry_after(&self) -> Option<Duration> {
+        match self {
+            Self::Network { retry_after, .. } => *retry_after,
+            _ => None,
+        }
+    }
+
     pub const fn is_link_expired(&self) -> bool {
         matches!(
             self,

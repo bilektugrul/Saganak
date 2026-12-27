@@ -1555,6 +1555,11 @@ impl Shared {
                 attempt: attempts,
                 max_attempts: self.spec.max_retries,
             });
+            let wait = error
+                .retry_after()
+                .unwrap_or_default()
+                .min(MAX_RETRY_AFTER)
+                .max(backoff(attempts));
             if attempts > self.spec.max_retries {
                 let st = self.lock();
                 return Err(if st.several() { st.last_failure() } else { error });
@@ -1572,7 +1577,10 @@ impl Shared {
                 self.reset_to_start(start);
             }
             if !self.lock().healthy_elsewhere() {
-                tokio::time::sleep(backoff(attempts)).await;
+                if let Some(seg) = self.lock().plan.get_mut(start) {
+                    seg.retry_at = Some(Instant::now() + wait);
+                }
+                tokio::time::sleep(wait).await;
             }
         }
         Ok(Outcome::Done)
