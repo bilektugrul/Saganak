@@ -186,8 +186,10 @@ pub(super) fn check_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_delete_count(1);
     settle(window, 50);
     app.invoke_restore_focus();
-    press(window, Key::Return);
     press(window, Key::Delete);
+    assert_eq!(app.get_delete_count(), 1);
+    press(window, Key::Return);
+    assert_eq!(app.get_delete_count(), 0, "Enter answers the dialog");
     assert_eq!(calls.borrow().len(), 0, "dialog: {:?}", calls.borrow());
     app.set_delete_count(0);
     app.set_section(0);
