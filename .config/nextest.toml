@@ -8,3 +8,8 @@ timing = { max-threads = 1 }
 [[profile.default.overrides]]
 filter = "binary(torrent_scale) | test(a_slow_mirror_costs) | test(commands_answer_at_once) | test(never_blocked)"
 test-group = "timing"
+
+# Compares how long two downloads take, so nothing else may run beside it.
+[[profile.default.overrides]]
+filter = 'test(=a_slow_mirror_costs_little_time)'
+threads-required = "num-test-threads"
