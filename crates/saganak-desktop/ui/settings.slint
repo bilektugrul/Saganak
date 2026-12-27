@@ -816,6 +816,32 @@ component SectionHeader inherits Text {
     font-weight: Type.medium;
 }
 
+component LinkRow inherits Rectangle {
+    in property <string> anchor;
+    in property <image> icon;
+    in property <string> title;
+    in property <string> description;
+    in property <bool> outward: true;
+    callback clicked();
+    height: max(56px, row.preferred-height);
+    Glow { anchor: root.anchor; x: -8px; y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
+    StateLayer { border-radius: 8px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
+    KeyFocus { radius: 8px; pressed => { root.clicked(); } }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    row := HorizontalLayout {
+        padding: 8px;
+        spacing: 16px;
+        Icon { y: (parent.height - self.height) / 2; source: root.icon; colorize: Theme.on-surface-variant; }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Text { text: root.title; color: Theme.on-surface; font-size: Type.body-large; }
+            if root.description != "": Text { text: root.description; color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
+        }
+        if root.outward: Icon { y: (parent.height - self.height) / 2; size: 18px; source: Icons.open-in-new; colorize: Theme.on-surface-variant; }
+    }
+}
+
 component General inherits VerticalLayout {
     spacing: 14px;
     LinkRow {
@@ -2689,32 +2715,6 @@ component Notifications inherits VerticalLayout {
         description: @tr("Show a notification when each download finishes or fails");
         checked: SettingsState.notify-each;
         toggled(v) => { SettingsState.set-bool("notify-each", v); }
-    }
-}
-
-component LinkRow inherits Rectangle {
-    in property <string> anchor;
-    in property <image> icon;
-    in property <string> title;
-    in property <string> description;
-    in property <bool> outward: true;
-    callback clicked();
-    height: max(56px, row.preferred-height);
-    Glow { anchor: root.anchor; x: -8px; y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
-    StateLayer { border-radius: 8px; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
-    KeyFocus { radius: 8px; pressed => { root.clicked(); } }
-    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
-    row := HorizontalLayout {
-        padding: 8px;
-        spacing: 16px;
-        Icon { y: (parent.height - self.height) / 2; source: root.icon; colorize: Theme.on-surface-variant; }
-        VerticalLayout {
-            horizontal-stretch: 1;
-            alignment: center;
-            Text { text: root.title; color: Theme.on-surface; font-size: Type.body-large; }
-            if root.description != "": Text { text: root.description; color: Theme.on-surface-variant; font-size: Type.body-small; wrap: word-wrap; }
-        }
-        if root.outward: Icon { y: (parent.height - self.height) / 2; size: 18px; source: Icons.open-in-new; colorize: Theme.on-surface-variant; }
     }
 }
 
