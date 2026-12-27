@@ -481,7 +481,7 @@ impl Actor {
         }
         let (session, handle) = self.handle_of(key)?;
         if handle.is_paused() {
-            session.unpause(&handle).await?;
+            crate::recheck::unpause(session, &handle).await?;
         }
         if let Some(known) = self.torrents.get_mut(&key) {
             known.paused_at = None;

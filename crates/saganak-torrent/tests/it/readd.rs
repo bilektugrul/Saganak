@@ -1,5 +1,9 @@
 use std::collections::BTreeSet;
+use std::fs::File;
+use std::io;
 use std::num::NonZeroU32;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
 
@@ -12,7 +16,9 @@ use saganak_torrent::meta::{Rewrite, rewrite};
 use saganak_torrent::readd::{Applied, Change};
 use saganak_torrent::snapshot::{EngineTorrentState, TorrentSnapshot};
 use saganak_torrent::status::HashKey;
-use saganak_torrent::storage::{HandleBudget, Parts, PathBackend, StorageRegistry, TorrentPlacement};
+use saganak_torrent::storage::{
+    FileBackend, HandleBudget, OpenMode, Parts, PathBackend, StorageRegistry, TorrentPlacement,
+};
 use saganak_torrent::{EngineHandle, LeaseKind};
 
 fn spec(swarm: &Swarm, root: &std::path::Path) -> AddSpec {
@@ -203,6 +209,95 @@ async fn a_paused_torrent_takes_changes_along() {
         })
         .await;
     assert!(unknown.is_err());
+    swarm.stop();
+}
+
+/// Files whose next read, once armed, waits to be let go.
+struct SlowRead {
+    files: PathBackend,
+    armed: AtomicBool,
+    reading: AtomicBool,
+    go_on: AtomicBool,
+}
+
+impl FileBackend for SlowRead {
+    fn open(&self, rel: &RelPath, mode: OpenMode) -> io::Result<File> {
+        self.files.open(rel, mode)
+    }
+    fn read(&self, file: &File, buf: &mut [u8], offset: u64) -> io::Result<()> {
+        if self.armed.swap(false, Ordering::SeqCst) {
+            self.reading.store(true, Ordering::SeqCst);
+            let started = Instant::now();
+            while !self.go_on.load(Ordering::SeqCst) && started.elapsed() < Duration::from_secs(20) {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        }
+        self.files.read(file, buf, offset)
+    }
+    fn exists(&self, rel: &RelPath) -> bool {
+        self.files.exists(rel)
+    }
+    fn len_and_modified(&self, rel: &RelPath) -> io::Result<(u64, i64)> {
+        self.files.len_and_modified(rel)
+    }
+    fn created(&self, rel: &RelPath) -> Option<i64> {
+        self.files.created(rel)
+    }
+    fn rename(&self, from: &RelPath, to: &RelPath) -> io::Result<()> {
+        self.files.rename(from, to)
+    }
+    fn remove(&self, rel: &RelPath) -> io::Result<()> {
+        self.files.remove(rel)
+    }
+    fn remove_dir_if_empty(&self, rel: &str) -> io::Result<()> {
+        self.files.remove_dir_if_empty(rel)
+    }
+    fn free_space(&self) -> Option<u64> {
+        self.files.free_space()
+    }
+    fn local_root(&self) -> Option<PathBuf> {
+        self.files.local_root()
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_piece_being_checked_at_the_pause_is_fetched_again() {
+    let swarm = Swarm::new(&[("a.bin", 400_000)], 1).await;
+    let (data, root) = (
+        saganak_tempdir::tempdir().expect("ok"),
+        saganak_tempdir::tempdir().expect("ok"),
+    );
+    let engine = engine(data.path());
+    let _lease = engine.lease(LeaseKind::Lookup(1));
+    let key = swarm.content.info_hash;
+    let disk = Arc::new(SlowRead {
+        files: PathBackend::new(root.path()),
+        armed: AtomicBool::new(false),
+        reading: AtomicBool::new(false),
+        go_on: AtomicBool::new(false),
+    });
+    let mut add = spec(&swarm, root.path());
+    add.placement.backend = Arc::clone(&disk) as Arc<dyn FileBackend>;
+    add.down_bps = NonZeroU32::new(100_000);
+    engine.call(|r| Command::Add(Box::new(add), r)).await.expect("added");
+    wait(&engine, key, |s| s.have > 0).await;
+    disk.armed.store(true, Ordering::SeqCst);
+    let checking = async {
+        while !disk.reading.load(Ordering::SeqCst) {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(20), checking)
+        .await
+        .expect("a piece is checked");
+    engine.call(|r| Command::Pause(key, r)).await.expect("paused");
+    disk.go_on.store(true, Ordering::SeqCst);
+    engine.call(|r| Command::Resume(key, r)).await.expect("resumed");
+    wait(&engine, key, |s| s.finished && s.state == EngineTorrentState::Live).await;
+    assert_eq!(
+        std::fs::read(root.path().join("Pack/a.bin")).expect("ok"),
+        swarm.content.bytes_of(0)
+    );
     swarm.stop();
 }
 
