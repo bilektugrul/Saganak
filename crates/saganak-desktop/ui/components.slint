@@ -409,55 +409,175 @@ export struct MenuEntry {
     separator: bool,
     // 1 for an empty check box, 2 for a ticked one.
     check: int,
+    // Opens the submenu of this entry instead of being picked.
+    sub: bool,
 }
 
-/// A context menu that opens where it is placed; `pick` gives the chosen entry's id.
-export component ContextMenu inherits PopupWindow {
+/// What opens beside a menu's entry.
+export struct SubMenu {
+    of: string,
+    width: length,
+    entries: [MenuEntry],
+}
+
+component MenuPanel inherits Rectangle {
     in property <[MenuEntry]> entries;
+    in property <length> least-width;
+    // The entry whose submenu is open.
+    in property <string> unfolded;
     callback pick(string);
-    width: 220px;
-    Rectangle {
-        background: Theme.surface-container;
-        border-radius: 4px;
-        drop-shadow-blur: 8px;
-        drop-shadow-offset-y: 2px;
-        drop-shadow-color: #00000040;
-        VerticalLayout {
-            padding-top: 8px;
-            padding-bottom: 8px;
-            // An entry without text is left out, so a menu can drop entries that don't apply.
-            for e in root.entries: Rectangle {
-                height: e.separator ? 17px : e.text == "" ? 0 : Metrics.menu-item;
-                if e.separator: Divider {
-                    y: 8px;
-                    background: Theme.outline-variant;
+    // The mouse came to an entry, and an entry with a submenu was clicked.
+    callback entered(string, length);
+    callback unfold(string, length);
+    background: Theme.surface-container;
+    border-radius: 4px;
+    drop-shadow-blur: 8px;
+    drop-shadow-offset-y: 2px;
+    drop-shadow-color: #00000040;
+    VerticalLayout {
+        padding-top: 8px;
+        padding-bottom: 8px;
+        Rectangle {
+            height: 0;
+            min-width: root.least-width;
+        }
+        // An entry without text is left out, so a menu can drop entries that don't apply.
+        for e in root.entries: row := Rectangle {
+            height: e.separator ? 17px : e.text == "" ? 0 : Metrics.menu-item;
+            if e.separator: Divider {
+                y: 8px;
+                background: Theme.outline-variant;
+            }
+            if !e.separator && e.text != "": Rectangle {
+                StateLayer {
+                    hovered: item-touch.has-hover || (e.sub && root.unfolded == e.id);
+                    pressed: item-touch.pressed;
                 }
-                if !e.separator && e.text != "": Rectangle {
-                    StateLayer {
-                        hovered: item-touch.has-hover;
-                        pressed: item-touch.pressed;
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    spacing: 12px;
+                    Icon {
+                        y: (parent.height - self.height) / 2;
+                        source: e.check == 2 ? Icons.check-box : e.check == 1 ? Icons.check-box-outline-blank : e.icon;
+                        colorize: Theme.on-surface-variant;
                     }
-                    HorizontalLayout {
-                        padding-left: 12px;
-                        padding-right: 12px;
-                        spacing: 12px;
-                        Icon {
-                            y: (parent.height - self.height) / 2;
-                            source: e.check == 2 ? Icons.check-box : e.check == 1 ? Icons.check-box-outline-blank : e.icon;
-                            colorize: Theme.on-surface-variant;
-                        }
-                        Text {
-                            text: e.text;
-                            color: Theme.on-surface;
-                            font-size: Type.label-large;
-                            vertical-alignment: center;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: e.text;
+                        color: Theme.on-surface;
+                        font-size: Type.label-large;
+                        vertical-alignment: center;
+                    }
+                    if e.sub: Icon {
+                        y: (parent.height - self.height) / 2;
+                        source: Icons.chevron-right;
+                        colorize: Theme.on-surface-variant;
+                    }
+                }
+                item-touch := TouchArea {
+                    changed has-hover => {
+                        if (self.has-hover) {
+                            root.entered(e.id, row.y);
                         }
                     }
-                    item-touch := TouchArea {
-                        clicked => { root.pick(e.id); }
+                    clicked => {
+                        if (e.sub) {
+                            root.unfold(e.id, row.y);
+                        } else {
+                            root.pick(e.id);
+                        }
                     }
                 }
             }
+        }
+    }
+}
+
+/// A context menu that opens where it is placed; `pick` gives the chosen entry's id, also one of a submenu.
+export component ContextMenu inherits PopupWindow {
+    in property <[MenuEntry]> entries;
+    in property <[SubMenu]> submenus;
+    // Part of the width that is kept free beside the menu for its submenus.
+    in property <length> sub-width;
+    // Submenus open on the left, where the free part is then as well.
+    in property <bool> leftwards;
+    // How far down the submenus may reach.
+    in property <length> room;
+    property <string> unfolded;
+    property <length> unfolded-y;
+    property <string> next;
+    property <length> next-y;
+    callback pick(string);
+    close-policy: PopupClosePolicy.close-on-click-outside;
+    width: 220px;
+
+    // The free part belongs to the popup, but a click there is one beside the menu.
+    TouchArea {
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) {
+                root.close();
+            }
+        }
+    }
+    // On the way into a submenu the mouse may cross other entries.
+    turn := Timer {
+        interval: 180ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.unfolded = root.next;
+            root.unfolded-y = root.next-y;
+        }
+    }
+    HorizontalLayout {
+        Rectangle { width: root.leftwards ? root.sub-width : 0; }
+        column := VerticalLayout {
+            alignment: LayoutAlignment.start;
+            panel := MenuPanel {
+                least-width: root.width - root.sub-width;
+                entries: root.entries;
+                unfolded: root.unfolded;
+                entered(id, y) => {
+                    root.next = id;
+                    root.next-y = y;
+                    turn.running = root.next != root.unfolded;
+                    if (turn.running) {
+                        turn.restart();
+                    }
+                }
+                unfold(id, y) => {
+                    turn.running = false;
+                    root.unfolded = id;
+                    root.unfolded-y = y;
+                }
+                pick(id) => {
+                    root.pick(id);
+                    root.close();
+                }
+            }
+        }
+        Rectangle {
+            width: root.leftwards ? 0 : root.sub-width;
+            min-height: root.submenus.length == 0 ? 0 : min(root.room, panel.preferred-height + 400px);
+        }
+        for s in root.submenus: Rectangle {
+            width: 0;
+            min-height: s.entries.length * Metrics.menu-item + 16px;
+        }
+    }
+    for s in root.submenus: MenuPanel {
+        visible: root.unfolded == s.of;
+        x: root.leftwards ? root.sub-width - self.width : column.x + column.width;
+        y: max(0px, min(root.unfolded-y - 8px, root.height - self.height));
+        width: self.preferred-width;
+        height: self.preferred-height;
+        least-width: s.width;
+        entries: s.entries;
+        entered => { turn.running = false; }
+        pick(id) => {
+            root.pick(id);
+            root.close();
         }
     }
 }

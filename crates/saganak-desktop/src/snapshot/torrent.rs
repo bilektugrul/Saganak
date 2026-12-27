@@ -243,14 +243,45 @@ fn render_menu(app: &AppWindow, window: &MinimalSoftwareWindow) {
     settle(window, 50);
     super::right_click(window, 300.0, 250.0);
     save(window, "menu-torrent.png", 1180, 800);
-    // The fourth entry opens the torrent's own menu.
-    super::click(window, 340.0, 250.0 + 8.0 + 48.0 * 3.0 + 24.0, 1);
+    // The fourth entry opens the torrent's own menu beside it.
+    let entry = |n: f32| 250.0 + 8.0 + 48.0 * n + 24.0;
+    super::click(window, 340.0, entry(3.0), 1);
     settle(window, 50);
     save(window, "menu-torrent-more.png", 1180, 800);
-    super::click(window, 340.0, 250.0 + 8.0 + 24.0, 1);
+    super::click(window, 600.0, entry(3.0), 1);
     settle(window, 50);
     assert_eq!(*picked.borrow(), ["t-force"]);
+
+    let devices = crate::DevicesState::get(app);
+    let device = |id: &str, name: &str| crate::MenuEntry {
+        id: id.into(),
+        text: name.into(),
+        ..crate::MenuEntry::default()
+    };
+    let targets = [device("send:a", "Pixel 9"), device("send:b", "Salon")];
+    devices.set_targets(slint::ModelRc::from(targets));
+    super::right_click(window, 300.0, 250.0);
+    super::hover(window, 340.0, entry(4.0));
+    save(window, "menu-send.png", 1180, 800);
+    // Crossing another entry on the way keeps the submenu open.
+    window.dispatch_event(slint::platform::WindowEvent::PointerMoved {
+        position: slint::LogicalPosition::new(500.0, entry(5.0)),
+    });
+    settle(window, 50);
+    super::click(window, 600.0, entry(5.0), 1);
+    settle(window, 50);
+    assert_eq!(*picked.borrow(), ["t-force", "send:b"]);
+    super::right_click(window, 300.0, 250.0);
+    super::hover(window, 340.0, entry(4.0));
+    super::hover(window, 340.0, entry(1.0));
+    super::click(window, 600.0, entry(4.0), 1);
+    settle(window, 50);
+    assert_eq!(picked.borrow().len(), 2, "the submenu closed when the mouse rested elsewhere");
+    super::right_click(window, 600.0, 250.0);
+    super::hover(window, 640.0, entry(4.0));
+    save(window, "menu-send-left.png", 1180, 800);
     super::press(window, Key::Escape);
+    devices.set_targets(slint::ModelRc::default());
     app.on_row_menu(|_, _| {});
 }
 

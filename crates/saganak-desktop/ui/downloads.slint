@@ -1223,9 +1223,55 @@ export component DownloadsPane inherits Rectangle {
             }
         }
     }
+    // The room a submenu may take beside the row's menu.
+    property <length> submenu-room: 380px;
+    property <bool> menu-leftwards: root.menu-x + 220px + root.submenu-room > root.width;
+    property <[MenuEntry]> torrent-entries: [
+        { id: "t-use-existing", text: root.menu-blocked && !root.menu-multi ? @tr("Use the existing files") : "", icon: Icons.play-arrow },
+        { id: "t-force", text: @tr("Start past the limits"), icon: Icons.play-arrow },
+        { id: "t-announce", text: @tr("Ask trackers now"), icon: Icons.refresh },
+        { id: "t-recheck", text: @tr("Check files again…"), icon: Icons.verified-user-o },
+        { id: "t-limits", text: @tr("Sharing and speed limits…"), icon: Icons.speed-o },
+        { separator: !root.menu-multi },
+        { id: "t-export", text: root.menu-multi ? "" : @tr("Save .torrent file…"), icon: Icons.download-o },
+        { id: "t-export-private", text: root.menu-multi ? "" : @tr("Save it with its trackers…"), icon: Icons.download-o },
+    ];
+    property <[MenuEntry]> copy-entries: [
+        { id: "t-magnet", text: @tr("Magnet link"), icon: Icons.magnet-o },
+        { id: "t-magnet-private", text: @tr("Magnet link with trackers (private keys too)"), icon: Icons.magnet-o },
+        { separator: true },
+        { id: "t-name", text: @tr("Name"), icon: Icons.content-copy-o },
+        { id: "t-hash1", text: @tr("Info hash v1"), icon: Icons.content-copy-o },
+        { id: "t-hash2", text: @tr("Info hash v2"), icon: Icons.content-copy-o },
+        { id: "t-comment", text: @tr("Comment"), icon: Icons.content-copy-o },
+    ];
+    property <[MenuEntry]> order-entries: [
+        { id: "order-top", text: @tr("To the top"), icon: Icons.expand-less },
+        { id: "order-up", text: @tr("Up"), icon: Icons.expand-less },
+        { id: "order-down", text: @tr("Down"), icon: Icons.expand-more },
+        { id: "order-bottom", text: @tr("To the bottom"), icon: Icons.expand-more },
+    ];
+    function menu-picked(id: string) {
+        if (root.menu-multi) {
+            root.selection-action(id);
+        } else {
+            root.row-menu(root.menu-row, id);
+        }
+    }
     row-menu := ContextMenu {
-        x: min(root.menu-x, root.width - self.width);
+        x: root.menu-leftwards ? min(root.menu-x, root.width - 220px) - self.sub-width : root.menu-x;
         y: root.menu-y;
+        width: 220px + self.sub-width;
+        sub-width: root.submenu-room;
+        leftwards: root.menu-leftwards;
+        room: root.height - root.menu-y;
+        submenus: [
+            { of: "t-copy-menu", width: 300px, entries: root.copy-entries },
+            { of: "t-menu", width: 260px, entries: root.torrent-entries },
+            { of: "send-menu", width: 220px, entries: DevicesState.targets },
+            { of: "order-menu", width: 220px, entries: root.order-entries },
+            { of: "queue", width: 220px, entries: root.queue-entries },
+        ];
         entries: root.menu-multi && root.menu-gone ? [
             { id: "restore", text: @tr("Restore"), icon: Icons.restore-from-trash-o },
             { id: "copy", text: @tr("Copy links"), icon: Icons.link-o },
@@ -1235,11 +1281,11 @@ export component DownloadsPane inherits Rectangle {
             { id: "resume", text: @tr("Resume"), icon: Icons.play-arrow },
             { id: "pause", text: @tr("Pause"), icon: Icons.pause },
             { id: "restart", text: @tr("Restart"), icon: Icons.refresh },
-            { id: root.menu-torrent ? "t-copy-menu" : "copy", text: root.menu-torrent ? @tr("Copy…") : @tr("Copy links"), icon: root.menu-torrent ? Icons.content-copy-o : Icons.link-o },
-            { id: root.menu-torrent ? "t-menu" : "", text: root.menu-torrent ? @tr("Torrent…") : "", icon: Icons.magnet-o },
-            { id: DevicesState.targets.length > 0 ? "send-menu" : "", text: DevicesState.targets.length > 0 ? @tr("Send to device") : "", icon: Icons.devices-o },
-            { id: root.menu-waiting ? "order-menu" : "", text: root.menu-waiting ? @tr("Move in the queue…") : "", icon: Icons.format-list-numbered },
-            { id: root.queue-names.length > 0 ? "queue" : "", text: root.queue-names.length > 0 ? @tr("Move to queue") : "", icon: Icons.list },
+            { id: root.menu-torrent ? "t-copy-menu" : "copy", text: root.menu-torrent ? @tr("Copy…") : @tr("Copy links"), icon: root.menu-torrent ? Icons.content-copy-o : Icons.link-o, sub: root.menu-torrent },
+            { id: root.menu-torrent ? "t-menu" : "", text: root.menu-torrent ? @tr("Torrent…") : "", icon: Icons.magnet-o, sub: true },
+            { id: DevicesState.targets.length > 0 ? "send-menu" : "", text: DevicesState.targets.length > 0 ? @tr("Send to device") : "", icon: Icons.devices-o, sub: true },
+            { id: root.menu-waiting ? "order-menu" : "", text: root.menu-waiting ? @tr("Move in the queue…") : "", icon: Icons.format-list-numbered, sub: true },
+            { id: root.queue-names.length > 0 ? "queue" : "", text: root.queue-names.length > 0 ? @tr("Move to queue") : "", icon: Icons.list, sub: true },
             { separator: true },
             { id: "delete", text: @tr("Delete"), icon: Icons.delete },
         ] : root.menu-gone ? [
@@ -1265,9 +1311,9 @@ export component DownloadsPane inherits Rectangle {
             { id: "open", text: @tr("Open"), icon: Icons.open-in-new },
             { id: "folder", text: @tr("Show in folder"), icon: Icons.folder-open-o },
             { id: "restart", text: @tr("Restart"), icon: Icons.refresh },
-            { id: root.menu-torrent ? "t-copy-menu" : "copy", text: root.menu-torrent ? @tr("Copy…") : @tr("Copy link"), icon: root.menu-torrent ? Icons.content-copy-o : Icons.link-o },
-            { id: root.menu-torrent ? "t-menu" : "", text: root.menu-torrent ? @tr("Torrent…") : "", icon: Icons.magnet-o },
-            { id: DevicesState.targets.length > 0 ? "send-menu" : "", text: DevicesState.targets.length > 0 ? @tr("Send to device") : "", icon: Icons.devices-o },
+            { id: root.menu-torrent ? "t-copy-menu" : "copy", text: root.menu-torrent ? @tr("Copy…") : @tr("Copy link"), icon: root.menu-torrent ? Icons.content-copy-o : Icons.link-o, sub: root.menu-torrent },
+            { id: root.menu-torrent ? "t-menu" : "", text: root.menu-torrent ? @tr("Torrent…") : "", icon: Icons.magnet-o, sub: true },
+            { id: DevicesState.targets.length > 0 ? "send-menu" : "", text: DevicesState.targets.length > 0 ? @tr("Send to device") : "", icon: Icons.devices-o, sub: true },
             { separator: true },
             { id: "details", text: @tr("Details"), icon: Icons.info-o },
             { id: "select", text: @tr("Select"), icon: Icons.check-box-o },
@@ -1276,99 +1322,16 @@ export component DownloadsPane inherits Rectangle {
         ] : [
             { id: root.menu-can-pause ? "pause" : "resume", text: root.menu-can-pause ? @tr("Pause") : @tr("Resume"), icon: root.menu-can-pause ? Icons.pause : Icons.play-arrow },
             { id: "restart", text: @tr("Restart"), icon: Icons.refresh },
-            { id: root.menu-torrent ? "t-copy-menu" : "copy", text: root.menu-torrent ? @tr("Copy…") : @tr("Copy link"), icon: root.menu-torrent ? Icons.content-copy-o : Icons.link-o },
-            { id: root.menu-torrent ? "t-menu" : "", text: root.menu-torrent ? @tr("Torrent…") : "", icon: Icons.magnet-o },
-            { id: DevicesState.targets.length > 0 ? "send-menu" : "", text: DevicesState.targets.length > 0 ? @tr("Send to device") : "", icon: Icons.devices-o },
-            { id: root.menu-waiting ? "order-menu" : "", text: root.menu-waiting ? @tr("Move in the queue…") : "", icon: Icons.format-list-numbered },
-            { id: root.queue-names.length > 0 ? "queue" : "", text: root.queue-names.length > 0 ? @tr("Move to queue") : "", icon: Icons.list },
+            { id: root.menu-torrent ? "t-copy-menu" : "copy", text: root.menu-torrent ? @tr("Copy…") : @tr("Copy link"), icon: root.menu-torrent ? Icons.content-copy-o : Icons.link-o, sub: root.menu-torrent },
+            { id: root.menu-torrent ? "t-menu" : "", text: root.menu-torrent ? @tr("Torrent…") : "", icon: Icons.magnet-o, sub: true },
+            { id: DevicesState.targets.length > 0 ? "send-menu" : "", text: DevicesState.targets.length > 0 ? @tr("Send to device") : "", icon: Icons.devices-o, sub: true },
+            { id: root.menu-waiting ? "order-menu" : "", text: root.menu-waiting ? @tr("Move in the queue…") : "", icon: Icons.format-list-numbered, sub: true },
+            { id: root.queue-names.length > 0 ? "queue" : "", text: root.queue-names.length > 0 ? @tr("Move to queue") : "", icon: Icons.list, sub: true },
             { separator: true },
             { id: "details", text: @tr("Details"), icon: Icons.info-o },
             { id: "select", text: @tr("Select"), icon: Icons.check-box-o },
             { separator: true },
             { id: "delete", text: @tr("Delete"), icon: Icons.delete },
-        ];
-        pick(id) => {
-            if (id == "queue") {
-                queue-menu.show();
-            } else if (id == "t-menu") {
-                torrent-menu.show();
-            } else if (id == "t-copy-menu") {
-                copy-menu.show();
-            } else if (id == "order-menu") {
-                order-menu.show();
-            } else if (id == "send-menu") {
-                send-menu.show();
-            } else if (root.menu-multi) {
-                root.selection-action(id);
-            } else {
-                root.row-menu(root.menu-row, id);
-            }
-        }
-    }
-    queue-menu := ContextMenu {
-        x: min(root.menu-x, root.width - self.width);
-        y: root.menu-y;
-        entries: root.queue-entries;
-        pick(id) => {
-            if (root.menu-multi) {
-                root.selection-action(id);
-            } else {
-                root.row-menu(root.menu-row, id);
-            }
-        }
-    }
-    function menu-picked(id: string) {
-        if (root.menu-multi) {
-            root.selection-action(id);
-        } else {
-            root.row-menu(root.menu-row, id);
-        }
-    }
-    send-menu := ContextMenu {
-        x: min(root.menu-x, root.width - self.width);
-        y: root.menu-y;
-        entries: DevicesState.targets;
-        pick(id) => { root.menu-picked(id); }
-    }
-    torrent-menu := ContextMenu {
-        x: min(root.menu-x, root.width - self.width);
-        y: root.menu-y;
-        width: 300px;
-        entries: [
-            { id: "t-use-existing", text: root.menu-blocked && !root.menu-multi ? @tr("Use the existing files") : "", icon: Icons.play-arrow },
-            { id: "t-force", text: @tr("Start past the limits"), icon: Icons.play-arrow },
-            { id: "t-announce", text: @tr("Ask trackers now"), icon: Icons.refresh },
-            { id: "t-recheck", text: @tr("Check files again…"), icon: Icons.verified-user-o },
-            { id: "t-limits", text: @tr("Sharing and speed limits…"), icon: Icons.speed-o },
-            { separator: !root.menu-multi },
-            { id: "t-export", text: root.menu-multi ? "" : @tr("Save .torrent file…"), icon: Icons.download-o },
-            { id: "t-export-private", text: root.menu-multi ? "" : @tr("Save it with its trackers…"), icon: Icons.download-o },
-        ];
-        pick(id) => { root.menu-picked(id); }
-    }
-    copy-menu := ContextMenu {
-        x: min(root.menu-x, root.width - self.width);
-        y: root.menu-y;
-        width: 340px;
-        entries: [
-            { id: "t-magnet", text: @tr("Magnet link"), icon: Icons.magnet-o },
-            { id: "t-magnet-private", text: @tr("Magnet link with trackers (private keys too)"), icon: Icons.magnet-o },
-            { separator: true },
-            { id: "t-name", text: @tr("Name"), icon: Icons.content-copy-o },
-            { id: "t-hash1", text: @tr("Info hash v1"), icon: Icons.content-copy-o },
-            { id: "t-hash2", text: @tr("Info hash v2"), icon: Icons.content-copy-o },
-            { id: "t-comment", text: @tr("Comment"), icon: Icons.content-copy-o },
-        ];
-        pick(id) => { root.menu-picked(id); }
-    }
-    order-menu := ContextMenu {
-        x: min(root.menu-x, root.width - self.width);
-        y: root.menu-y;
-        entries: [
-            { id: "order-top", text: @tr("To the top"), icon: Icons.expand-less },
-            { id: "order-up", text: @tr("Up"), icon: Icons.expand-less },
-            { id: "order-down", text: @tr("Down"), icon: Icons.expand-more },
-            { id: "order-bottom", text: @tr("To the bottom"), icon: Icons.expand-more },
         ];
         pick(id) => { root.menu-picked(id); }
     }
