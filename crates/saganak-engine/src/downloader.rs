@@ -10,7 +10,7 @@ use saganak_net::Response;
 use saganak_net::headers::{self, content_range};
 use saganak_net::{DownloadError, HttpClient, NetCause, Prober, RangeRequest};
 use tokio::sync::{Notify, watch};
-use tokio::task::JoinSet;
+use tokio::task::{JoinHandle, JoinSet};
 
 use crate::events::EngineEvent;
 use crate::plan::{Plan, Seg};
@@ -792,8 +792,11 @@ struct Shared {
     state: Mutex<State>,
     /// One link refresh at a time.
     refreshing: tokio::sync::Mutex<()>,
-    /// Writers hold it shared while they reserve and write; a checkpoint holds it alone, so saved positions are
-    /// always on disk.
+    /// One save at a time, held until the hook returned; `true` once the last one is done, so a late one changes
+    /// nothing. Taken before `io` and `state`.
+    saving: Mutex<bool>,
+    /// Writers hold it shared while they reserve and write; a save holds it alone while it copies the positions, so
+    /// they are all written.
     io: RwLock<()>,
     /// An address was added, so more connections may be useful.
     grown: Notify,
@@ -855,6 +858,7 @@ impl SegmentedDownloader {
                 hooks,
                 state: Mutex::new(state),
                 refreshing: tokio::sync::Mutex::new(()),
+                saving: Mutex::new(false),
                 io: RwLock::new(()),
                 grown: Notify::new(),
             }),
@@ -1031,6 +1035,7 @@ impl SegmentedDownloader {
         let mut ticker = tokio::time::interval(shared.options.checkpoint_interval);
         ticker.tick().await;
         let mut balance = tokio::time::interval(BALANCE_EVERY);
+        let mut saving: Option<JoinHandle<()>> = None;
         loop {
             tokio::select! {
                 joined = workers.join_next() => match joined {
@@ -1047,7 +1052,10 @@ impl SegmentedDownloader {
                     }
                 }
                 _ = ticker.tick() => {
-                    shared.checkpoint();
+                    if saving.as_ref().is_none_or(JoinHandle::is_finished) {
+                        let shared = Arc::clone(shared);
+                        saving = Some(tokio::task::spawn_blocking(move || shared.checkpoint(false)));
+                    }
                     shared.report_limits(false);
                 }
             }
@@ -1056,12 +1064,10 @@ impl SegmentedDownloader {
         if !shared.lock().plan.all_done() {
             return Err(DownloadError::Unknown("The download is incomplete".into()));
         }
-        shared
-            .sink
-            .sync()
-            .map_err(|e| DownloadError::Storage(format!("Could not write to disk: {e}")))?;
-        let result = shared.lock().plan.snapshot();
-        (shared.hooks.on_checkpoint)(&result);
+        let last = Arc::clone(shared);
+        let result = tokio::task::spawn_blocking(move || last.finish())
+            .await
+            .map_err(|e| DownloadError::Unknown(format!("Saving stopped: {e}")))??;
         guard.armed = false;
         Ok(result)
     }
@@ -1076,7 +1082,7 @@ struct CheckpointOnDrop {
 impl Drop for CheckpointOnDrop {
     fn drop(&mut self) {
         if self.armed {
-            self.shared.checkpoint();
+            self.shared.checkpoint(true);
         }
     }
 }
@@ -1210,20 +1216,38 @@ impl Shared {
         }
     }
 
-    fn checkpoint(&self) {
+    /// Saves how far each part is written; `last` is the final save, after which there are no more.
+    fn checkpoint(&self, last: bool) {
+        let mut closed = self.saving.lock().unwrap_or_else(PoisonError::into_inner);
+        if *closed {
+            return;
+        }
+        *closed = last;
         let snapshot = {
-            let io = self.io.write().unwrap_or_else(PoisonError::into_inner);
-            if self.lock().failed {
+            let _io = self.io.write().unwrap_or_else(PoisonError::into_inner);
+            let st = self.lock();
+            if st.failed {
                 return;
             }
-            if let Err(e) = self.sink.sync() {
-                drop(io);
-                self.emit(&EngineEvent::CheckpointFailed(e.to_string()));
-                return;
-            }
-            self.lock().plan.snapshot()
+            st.plan.snapshot()
         };
+        if let Err(e) = self.sink.sync() {
+            self.emit(&EngineEvent::CheckpointFailed(e.to_string()));
+            return;
+        }
         (self.hooks.on_checkpoint)(&snapshot);
+    }
+
+    /// The last save of a finished download.
+    fn finish(&self) -> Result<Vec<SegmentState>, DownloadError> {
+        let mut closed = self.saving.lock().unwrap_or_else(PoisonError::into_inner);
+        self.sink
+            .sync()
+            .map_err(|e| DownloadError::Storage(format!("Could not write to disk: {e}")))?;
+        let result = self.lock().plan.snapshot();
+        (self.hooks.on_checkpoint)(&result);
+        *closed = true;
+        Ok(result)
     }
 
     fn report_limits(&self, finished: bool) {
@@ -1615,12 +1639,21 @@ impl Shared {
     }
 
     fn reset_to_start(&self, start: u64) {
+        let closed = self.saving.lock().unwrap_or_else(PoisonError::into_inner);
+        if *closed {
+            return;
+        }
         let _io = self.io.write().unwrap_or_else(PoisonError::into_inner);
-        let mut st = self.lock();
-        let Some(seg) = st.plan.get_mut(start) else { return };
-        let undone = seg.pos - seg.start;
-        seg.pos = seg.start;
-        st.downloaded -= undone;
+        let snapshot = {
+            let mut st = self.lock();
+            let Some(seg) = st.plan.get_mut(start) else { return };
+            let undone = seg.pos - seg.start;
+            seg.pos = seg.start;
+            st.downloaded -= undone;
+            st.plan.snapshot()
+        };
+        // Saved before the bytes go, so a crash in between can't leave progress without them.
+        (self.hooks.on_checkpoint)(&snapshot);
         let _ = self.sink.truncate(0);
     }
 

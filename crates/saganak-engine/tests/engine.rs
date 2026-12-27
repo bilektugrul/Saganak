@@ -1,5 +1,6 @@
 #![allow(clippy::unwrap_used)]
 
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -521,6 +522,104 @@ async fn pauses_and_resumes_from_the_last_checkpoint() {
         .filter(|r| r.headers.get("range").is_some_and(|v| v.starts_with("bytes=0-")))
         .count();
     assert_eq!(from_zero, usize::from(saved[0].position == 0));
+}
+
+/// A disk that takes long to sync. It keeps the bytes that were there when the last sync began.
+#[derive(Default)]
+struct SlowSink {
+    memory: MemorySink,
+    synced: Mutex<Vec<u8>>,
+    syncing: AtomicBool,
+    written_meanwhile: AtomicUsize,
+}
+
+impl Sink for SlowSink {
+    fn write_at(&self, position: u64, data: &[u8]) -> std::io::Result<()> {
+        if self.syncing.load(Ordering::SeqCst) {
+            self.written_meanwhile.fetch_add(1, Ordering::SeqCst);
+        }
+        self.memory.write_at(position, data)
+    }
+
+    fn read_at(&self, position: u64, buf: &mut [u8]) -> std::io::Result<()> {
+        self.memory.read_at(position, buf)
+    }
+
+    fn sync(&self) -> std::io::Result<()> {
+        self.syncing.store(true, Ordering::SeqCst);
+        let bytes = self.memory.bytes();
+        std::thread::sleep(Duration::from_millis(300));
+        *self.synced.lock().unwrap() = bytes;
+        self.syncing.store(false, Ordering::SeqCst);
+        Ok(())
+    }
+
+    fn truncate(&self, size: u64) -> std::io::Result<()> {
+        self.memory.truncate(size)
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn saving_goes_on_beside_writing_and_never_gets_ahead_of_the_disk() {
+    let s = server(Config {
+        chunk_delay: Duration::from_millis(30),
+        ..Config::default()
+    })
+    .await;
+    let p = probe(&s).await;
+    let expected = data();
+    let sink = Arc::new(SlowSink::default());
+    let saves = Arc::new(AtomicUsize::new(0));
+    let ahead = Arc::new(AtomicUsize::new(0));
+    let hooks = || {
+        let (sink, saves, ahead, expected) = (
+            Arc::clone(&sink),
+            Arc::clone(&saves),
+            Arc::clone(&ahead),
+            expected.clone(),
+        );
+        Hooks {
+            on_checkpoint: Box::new(move |parts| {
+                saves.fetch_add(1, Ordering::SeqCst);
+                let synced = sink.synced.lock().unwrap();
+                for part in parts.iter().filter(|p| p.position > p.start) {
+                    let range = usize::try_from(part.start).unwrap()..usize::try_from(part.position).unwrap();
+                    if synced.get(range.clone()) != expected.get(range) {
+                        ahead.fetch_add(1, Ordering::SeqCst);
+                    }
+                }
+            }),
+            ..Hooks::default()
+        }
+    };
+    let options = || DownloaderOptions {
+        checkpoint_interval: Duration::from_millis(200),
+        ..DownloaderOptions::default()
+    };
+    let stopped = SegmentedDownloader::new(client(), spec(&p, 4), &[], sink.clone(), options(), hooks());
+    let task = tokio::spawn(async move { stopped.run().await });
+    while saves.load(Ordering::SeqCst) == 0 {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    task.abort();
+    assert!(task.await.unwrap_err().is_cancelled());
+    let saved = saves.load(Ordering::SeqCst);
+    tokio::time::sleep(Duration::from_millis(700)).await;
+    assert_eq!(
+        saves.load(Ordering::SeqCst),
+        saved,
+        "nothing is saved after the download stopped"
+    );
+    SegmentedDownloader::new(client(), spec(&p, 4), &[], sink.clone(), options(), hooks())
+        .run()
+        .await
+        .unwrap();
+    assert_eq!(sink.memory.bytes(), expected);
+    assert_eq!(ahead.load(Ordering::SeqCst), 0, "saved bytes that weren't synced");
+    assert!(
+        sink.written_meanwhile.load(Ordering::SeqCst) > 0,
+        "writing waited for the disk"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
