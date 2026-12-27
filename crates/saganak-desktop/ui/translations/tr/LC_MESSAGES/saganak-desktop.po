@@ -340,7 +340,7 @@ msgctxt "CalendarDialog"
 msgid "Cancel"
 msgstr "İptal"
 
-msgctxt "CalendarDialog"
+msgctxt "MonthGrid"
 msgid "Next month"
 msgstr "Sonraki ay"
 
@@ -362,7 +362,7 @@ msgid_plural "{n} days"
 msgstr[0] "{n} gün"
 msgstr[1] "{n} gün"
 
-msgctxt "CalendarDialog"
+msgctxt "MonthGrid"
 msgid "Previous month"
 msgstr "Önceki ay"
 
