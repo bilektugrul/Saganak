@@ -59,6 +59,8 @@ jobs:
           node browser/shared/test/keep.test.js
           node browser/shared/test/devices.test.js
           node browser/shared/test/menu.test.js
+      - name: Translation tool tests
+        run: node scripts/i18n/test.mjs
 
   test:
     strategy:

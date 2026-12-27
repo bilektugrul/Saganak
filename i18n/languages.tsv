@@ -78,7 +78,7 @@ ta	Tamil	தமிழ்	ltr		nplurals=2; plural=(n != 1);	.	{}%		ta	ta
 te	Telugu	తెలుగు	ltr		nplurals=2; plural=(n != 1);	.	{}%		te	te		
 th	Thai	ไทย	ltr		nplurals=1; plural=0;	.	{}%		th	th		
 tr	Turkish	Türkçe	ltr		nplurals=2; plural=(n != 1);	,	%{}		tr	tr		
-tt	Tatar	Татар	ltr		nplurals=2; plural=(n != 1);	,	{} %		tt	tt		
+tt	Tatar	Татар	ltr		nplurals=1; plural=0;	,	{} %		tt	tt		
 ug	Uyghur	ئۇيغۇرچە	rtl		nplurals=2; plural=(n != 1);	.	{}%		ug	ug		
 uk	Ukrainian	Українська	ltr		nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);	,	{}%		uk	uk		
 ur	Urdu	اردو	rtl		nplurals=2; plural=(n != 1);	.	{}%		ur	ur		
