@@ -57,8 +57,8 @@ class MainActivity : ComponentActivity() {
     }
     private val platformUi by lazy { AndroidPlatformUi(this, app.storage, app.scheduler, app.logger) }
     private val openDetail = mutableStateListOf<Long>()
-    /** The request to show, 0 for just the list. */
-    private val openRequests = MutableStateFlow<Long?>(null)
+    /** What a notification asked to show. */
+    private val openScreen = MutableStateFlow<Screen?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -79,10 +79,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
             LaunchedEffect(Unit) {
-                openRequests.filterNotNull().collect { id ->
-                    openRequests.value = null
-                    if (stack.last() is Screen.Requests) stack.removeAt(stack.lastIndex)
-                    stack.add(Screen.Requests(id.takeIf { it > 0 }))
+                openScreen.filterNotNull().collect { screen ->
+                    openScreen.value = null
+                    if (stack.last() == screen) return@collect
+                    if (stack.last() is Screen.Requests && screen is Screen.Requests) stack.removeAt(stack.lastIndex)
+                    stack.add(screen)
                 }
             }
 
@@ -177,7 +178,11 @@ class MainActivity : ComponentActivity() {
         }
         val request = intent.getLongExtra(EXTRA_OPEN_REQUEST, -1)
         if (request >= 0) {
-            openRequests.value = request
+            openScreen.value = Screen.Requests(request.takeIf { it > 0 })
+            return
+        }
+        if (intent.getBooleanExtra(EXTRA_OPEN_REMOTE, false)) {
+            openScreen.value = Screen.SettingsPage(SettingsCategory.REMOTE)
             return
         }
         val torrents = torrentFiles(intent)
@@ -245,7 +250,9 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_OPEN_ID = "open_id"
+        /** The request to show, 0 for just the list. */
         const val EXTRA_OPEN_REQUEST = "open_request"
+        const val EXTRA_OPEN_REMOTE = "open_remote"
         private const val MAX_TORRENT_BYTES = 32 * 1024 * 1024
     }
 }

@@ -1384,4 +1384,7 @@
     <string name="sent_version">Not sent: the device has another version of Sağanak</string>
     <string name="sent_failed">Not sent: the device didn't take it</string>
     <string name="sent_retry">Try now</string>
+    <string name="link_receiver_from">From your paired devices and the browser extension</string>
+    <string name="link_receiver_requests">Requests</string>
+    <string name="link_receiver_stop">Stop receiving</string>
 </resources>

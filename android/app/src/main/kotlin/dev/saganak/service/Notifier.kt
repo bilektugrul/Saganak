@@ -29,6 +29,7 @@ import dev.saganak.data.Prefs
 import dev.saganak.engine.Format
 import dev.saganak.engine.ResumeSupport
 import dev.saganak.storage.StorageManager
+import dev.saganak.ui.waiting
 import org.jetbrains.compose.resources.StringResource
 
 class Notifier(
@@ -73,14 +74,26 @@ class Notifier(
     private fun speedText(speed: Long) = Format.speed(speed, prefs.current.speedInBits)
 
     /** The link receiver's persistent notification. */
-    fun linkReceiver(): Notification =
-        NotificationCompat.Builder(context, CH_ACTIVE)
+    fun linkReceiver(): Notification {
+        val waiting = context.app.controller.requests.value.count { it.waiting }
+        return NotificationCompat.Builder(context, CH_ACTIVE)
             .setSmallIcon(R.drawable.ic_stat_download)
             .setContentTitle(str(Res.string.link_receiver_running))
-            .setContentIntent(openApp())
+            .setContentText(
+                if (waiting > 0) plural(Res.plurals.requests_banner, waiting, waiting) else str(Res.string.link_receiver_from),
+            )
+            .setContentIntent(openRemote())
+            .addAction(0, str(Res.string.link_receiver_requests), openRequests(0))
+            .addAction(0, str(Res.string.link_receiver_stop), action(NotificationActionReceiver.ACTION_STOP_RECEIVING, 0))
             .setOngoing(true)
             .setSilent(true)
             .build()
+    }
+
+    /** Shows how many requests wait now, while requests are received. */
+    fun refreshLinkReceiver() {
+        if (nm.activeNotifications.any { it.id == ID_LINK_RECEIVER }) nm.notify(ID_LINK_RECEIVER, linkReceiver())
+    }
 
     override fun requestWaiting(request: FfiRequest, waiting: Int) {
         if (!context.app.uiVisible) showRequests(request, waiting, alert = true)
@@ -133,6 +146,14 @@ class Notifier(
             .setAction("$action.$id")
             .putExtra(NotificationActionReceiver.EXTRA_ID, id)
         return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    private fun openRemote(): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java)
+            .setAction("dev.saganak.OPEN_REMOTE")
+            .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra(MainActivity.EXTRA_OPEN_REMOTE, true)
+        return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
     private fun openRequests(id: Long): PendingIntent {

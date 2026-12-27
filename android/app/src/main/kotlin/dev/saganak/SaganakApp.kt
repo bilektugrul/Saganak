@@ -42,7 +42,12 @@ class SaganakApp : Application() {
         }
         // Pairing turns receiving on in the core.
         MainScope().launch { controller.pairing.collect { if (it is FfiPairView.Done) prefs.reload() } }
-        MainScope().launch { controller.requests.collect { all -> notifier.refreshRequests(all.filter { it.waiting }) } }
+        MainScope().launch {
+            controller.requests.collect { all ->
+                notifier.refreshRequests(all.filter { it.waiting })
+                notifier.refreshLinkReceiver()
+            }
+        }
     }
 
     /** Whether the app is in front. */

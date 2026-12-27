@@ -1395,4 +1395,7 @@
     <string name="sent_version">Gönderilmedi: cihazdaki Sağanak sürümü farklı</string>
     <string name="sent_failed">Gönderilmedi: cihaz kabul etmedi</string>
     <string name="sent_retry">Şimdi dene</string>
+    <string name="link_receiver_from">Eşleştirilmiş cihazlarınızdan ve tarayıcı eklentisinden</string>
+    <string name="link_receiver_requests">İstekler</string>
+    <string name="link_receiver_stop">İstek almayı kapat</string>
 </resources>
