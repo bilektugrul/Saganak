@@ -1737,6 +1737,6 @@ mod tests {
         let mut d = Download::new("https://example.com/a.zip", "a.zip", 1);
         d.status = Status::Completed;
         d.total_bytes = Some(10);
-        assert!(ui_row(&d, None, false, false, &f) == ui_row(&d, None, false, false, &f));
+        assert_eq!(ui_row(&d, None, false, false, &f), ui_row(&d, None, false, false, &f));
     }
 }

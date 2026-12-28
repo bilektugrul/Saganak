@@ -395,18 +395,8 @@ fn fraction(v: u64, total: u64) -> f32 {
     (v as f64 / total as f64).clamp(0.0, 1.0) as f32
 }
 
-pub fn row(d: &Download, live: Option<&LiveStats>, f: &Formats<'_>) -> Row {
-    let downloaded = live.map_or(d.downloaded_bytes, |l| l.downloaded);
-    let total = live
-        .and_then(|l| l.total)
-        .filter(|t| *t > 0)
-        .or(d.total_bytes)
-        .unwrap_or(0);
-    let merge = live
-        .and_then(|l| l.merge.as_ref())
-        .filter(|_| d.status == Status::Merging)
-        .map(|m| crate::detail::merge(m, f));
-    let sizes = if let Some(m) = &merge {
+fn sizes(d: &Download, merge: Option<&crate::detail::Merge>, downloaded: u64, total: u64, f: &Formats<'_>) -> String {
+    if let Some(m) = merge {
         if m.amount.is_empty() {
             m.percent.clone()
         } else {
@@ -424,7 +414,21 @@ pub fn row(d: &Download, live: Option<&LiveStats>, f: &Formats<'_>) -> Row {
         )
     } else {
         format::bytes(downloaded, f.decimal)
-    };
+    }
+}
+
+pub fn row(d: &Download, live: Option<&LiveStats>, f: &Formats<'_>) -> Row {
+    let downloaded = live.map_or(d.downloaded_bytes, |l| l.downloaded);
+    let total = live
+        .and_then(|l| l.total)
+        .filter(|t| *t > 0)
+        .or(d.total_bytes)
+        .unwrap_or(0);
+    let merge = live
+        .and_then(|l| l.merge.as_ref())
+        .filter(|_| d.status == Status::Merging)
+        .map(|m| crate::detail::merge(m, f));
+    let sizes = sizes(d, merge.as_ref(), downloaded, total, f);
     let states: Vec<SegmentState> = live.map_or_else(
         || d.progress_state.as_deref().map_or_else(Vec::new, segments::decode_all),
         |l| l.segments.clone(),
