@@ -960,7 +960,7 @@ fn check_table_header(app: &AppWindow, window: &MinimalSoftwareWindow) {
     settle(window, 50);
     let y = row_at(0) - 30.0;
     // The name is as narrow as it gets here, and the size's 80 px follow it.
-    let size = 88.0 + 8.0 + 200.0;
+    let size = 88.0 + 8.0 + 240.0;
     click(window, size + 40.0, y, 1);
     let edge = size + 80.0 + 140.0;
     let at = |x: f32| slint::LogicalPosition::new(x, y);
@@ -977,7 +977,7 @@ fn check_table_header(app: &AppWindow, window: &MinimalSoftwareWindow) {
         button: PointerEventButton::Left,
     });
     settle(window, 600);
-    assert_eq!(*log.borrow(), ["sort 1", "2: 170 200", "keep"]);
+    assert_eq!(*log.borrow(), ["sort 1", "2: 170 240", "keep"]);
     log.borrow_mut().clear();
     click(window, size, y, 2);
     click(window, size, y, 2);
