@@ -114,11 +114,14 @@ jobs:
         run: |
           if [ "$SNAPSHOTS" = true ]; then unset CI; fi
           cargo nextest run $TESTS
+          if [ "$SNAPSHOTS" = true ]; then SAGANAK_SNAPSHOT_LANG=en cargo nextest run --no-fail-fast $TESTS || true; fi
       - uses: actions/upload-artifact@v4
         if: always() && inputs.snapshots && runner.os == 'Windows'
         with:
           name: snapshots
-          path: target/snapshots
+          path: |
+            target/snapshots
+            target/snapshots-en
           retention-days: 3
 
   android-check:
