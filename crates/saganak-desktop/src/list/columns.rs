@@ -1,4 +1,4 @@
-//! The compact list's extra columns, most of them for torrents. The five first ones are drawn by the list itself.
+//! The table's extra columns, most of them for torrents. The others are drawn from the download's own figures.
 
 use saganak_domain::download::{Download, Status};
 use saganak_domain::format;
@@ -12,7 +12,7 @@ use super::Formats;
 
 /// The columns that can be added, in the order they appear, with the name of their title and their width.
 pub const EXTRAS: [(ListColumn, &str, u16); 20] = [
-    (ListColumn::Upload, "column_upload", 80),
+    (ListColumn::Upload, "column_upload", 84),
     (ListColumn::Peers, "column_peers", 60),
     (ListColumn::Seeds, "column_seeds", 60),
     (ListColumn::Ratio, "column_ratio", 60),
@@ -33,32 +33,11 @@ pub const EXTRAS: [(ListColumn, &str, u16); 20] = [
     (ListColumn::InfoHash, "column_info_hash", 280),
     (ListColumn::Comment, "column_comment", 180),
 ];
-const GAP: u16 = 12;
 const DAY_MS: u64 = 86_400_000;
 
-/// The chosen extra columns in their order, each with the list width it needs to appear.
-pub fn chosen(columns: &[ListColumn]) -> Vec<(ListColumn, &'static str, u16, u16)> {
-    let fixed = [
-        (ListColumn::Size, 120),
-        (ListColumn::Speed, 80),
-        (ListColumn::TimeLeft, 70),
-        (ListColumn::Added, 90),
-        (ListColumn::Site, 130),
-    ];
-    let mut taken: u16 = fixed
-        .iter()
-        .filter(|(c, _)| columns.contains(c))
-        .map(|(_, w)| w + GAP)
-        .sum::<u16>()
-        + 270;
-    EXTRAS
-        .iter()
-        .filter(|(c, ..)| columns.contains(c))
-        .map(|&(c, title, width)| {
-            taken += width + GAP;
-            (c, title, width, taken)
-        })
-        .collect()
+/// The chosen extra columns in their order, each with the name of its title and its width.
+pub fn chosen(columns: &[ListColumn]) -> impl Iterator<Item = (ListColumn, &'static str, u16)> {
+    EXTRAS.iter().filter(|(c, ..)| columns.contains(c)).copied()
 }
 
 /// Whether the column needs the torrent's sharing counters.
@@ -177,13 +156,6 @@ mod tests {
             second: "s",
         },
     };
-
-    #[test]
-    fn columns_appear_one_after_another() {
-        let shown = chosen(&[ListColumn::Peers, ListColumn::Size, ListColumn::Upload]);
-        let wide: Vec<_> = shown.iter().map(|(c, _, _, from)| (*c, *from)).collect();
-        assert_eq!(wide, [(ListColumn::Upload, 494), (ListColumn::Peers, 566)]);
-    }
 
     #[test]
     fn a_torrent_fills_its_columns() {

@@ -114,6 +114,15 @@ text_enum! {
         Name = "NAME",
         Size = "SIZE",
         Progress = "PROGRESS",
+        Status = "STATUS",
+        Speed = "SPEED",
+        TimeLeft = "TIME_LEFT",
+        Site = "SITE",
+        Upload = "UPLOAD",
+        Ratio = "RATIO",
+        Seeds = "SEEDS",
+        Peers = "PEERS",
+        Completed = "COMPLETED",
     }
 }
 

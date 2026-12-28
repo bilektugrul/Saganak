@@ -3,6 +3,7 @@
 
 #[cfg(feature = "torrent")]
 pub mod columns;
+pub mod table;
 #[cfg(feature = "torrent")]
 pub mod torrent_filters;
 
@@ -106,12 +107,22 @@ pub fn category_at(i: i32) -> Option<FileCategory> {
     usize::try_from(i).ok().and_then(|i| CATEGORIES.get(i).copied())
 }
 
-pub const SORTS: [SortOrder; 5] = [
+/// The orders as the interface numbers them.
+pub const SORTS: [SortOrder; 14] = [
     SortOrder::DateDesc,
     SortOrder::DateAsc,
     SortOrder::Name,
     SortOrder::Size,
     SortOrder::Progress,
+    SortOrder::Status,
+    SortOrder::Speed,
+    SortOrder::TimeLeft,
+    SortOrder::Site,
+    SortOrder::Upload,
+    SortOrder::Ratio,
+    SortOrder::Seeds,
+    SortOrder::Peers,
+    SortOrder::Completed,
 ];
 
 pub fn sort_index(s: SortOrder) -> i32 {
@@ -144,27 +155,120 @@ pub fn categories_present(items: &[Download], chosen: Option<FileCategory>) -> V
         .collect()
 }
 
-/// The downloads to show, filtered and in the chosen order.
-/// The order after a click on a column header: the same column turns its order around, Added flips between newest
-/// and oldest first, another column starts in its usual direction.
-pub fn header_sort(now: SortOrder, reversed: bool, column: i32) -> (SortOrder, bool) {
+/// The order after a click on a column's title: the same column turns its order around, Added flips between newest and
+/// oldest first, another column starts in its usual direction.
+pub fn header_sort(now: SortOrder, reversed: bool, column: SortOrder) -> (SortOrder, bool) {
     match column {
-        2 => (
-            if now == SortOrder::DateDesc {
-                SortOrder::DateAsc
-            } else {
-                SortOrder::DateDesc
-            },
-            false,
-        ),
-        c => {
-            let order = if c == 1 { SortOrder::Size } else { SortOrder::Name };
-            (order, now == order && !reversed)
-        }
+        SortOrder::DateDesc if now == SortOrder::DateDesc => (SortOrder::DateAsc, false),
+        SortOrder::DateDesc => (SortOrder::DateDesc, false),
+        order => (order, now == order && !reversed),
     }
 }
 
-pub fn visible<'a>(items: &'a [Download], filter: &ListFilter, sort: SortOrder, reversed: bool) -> Vec<&'a Download> {
+/// Whether the largest comes first: that is the usual direction of sizes and speeds, not of names.
+fn descending(order: SortOrder, reversed: bool) -> bool {
+    match order {
+        SortOrder::DateDesc => true,
+        SortOrder::DateAsc => false,
+        SortOrder::Name | SortOrder::Status | SortOrder::TimeLeft | SortOrder::Site => reversed,
+        _ => !reversed,
+    }
+}
+
+/// How a column's title shows the order: 0 when the list isn't sorted by it, 1 for smallest first, 2 for largest first.
+pub fn sorted_by(column: Option<SortOrder>, now: SortOrder, reversed: bool) -> i32 {
+    let same = column.is_some_and(|c| c == now || (c == SortOrder::DateDesc && now == SortOrder::DateAsc));
+    match (same, descending(now, reversed)) {
+        (false, _) => 0,
+        (true, false) => 1,
+        (true, true) => 2,
+    }
+}
+
+/// Whether the order changes while downloads run.
+pub const fn is_live(order: SortOrder) -> bool {
+    matches!(
+        order,
+        SortOrder::Speed
+            | SortOrder::TimeLeft
+            | SortOrder::Upload
+            | SortOrder::Ratio
+            | SortOrder::Seeds
+            | SortOrder::Peers
+    )
+}
+
+/// What a download is sorted by when it isn't stored with it; nothing where there is no such figure.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Figures {
+    pub speed: Option<u64>,
+    pub up: Option<u64>,
+    pub eta: Option<u64>,
+    pub ratio: Option<u64>,
+    pub seeds: Option<u64>,
+    pub peers: Option<u64>,
+}
+
+const fn status_rank(s: Status) -> u8 {
+    match s {
+        Status::Failed | Status::Review => 0,
+        Status::Queued | Status::Scheduled => 2,
+        Status::Paused => 3,
+        Status::Seeding => 4,
+        Status::Completed => 5,
+        _ => 1,
+    }
+}
+
+fn added(d: &Download) -> (i64, DownloadId) {
+    (d.deleted_at.unwrap_or(d.created_at), d.id)
+}
+
+/// Sorts by a figure. A download without one comes last in both directions, equal ones the newest first.
+fn sort_by<K: Ord>(shown: &mut Vec<&Download>, descending: bool, key: impl Fn(&Download) -> Option<K>) {
+    let mut keyed: Vec<(Option<K>, &Download)> = shown.iter().map(|d| (key(d), *d)).collect();
+    keyed.sort_by(|(a, x), (b, y)| {
+        match (a, b) {
+            (Some(a), Some(b)) if descending => b.cmp(a),
+            (Some(a), Some(b)) => a.cmp(b),
+            (a, b) => a.is_none().cmp(&b.is_none()),
+        }
+        .then_with(|| added(y).cmp(&added(x)))
+    });
+    *shown = keyed.into_iter().map(|(_, d)| d).collect();
+}
+
+fn in_order(shown: &mut Vec<&Download>, order: SortOrder, reversed: bool, figures: &dyn Fn(DownloadId) -> Figures) {
+    let down = descending(order, reversed);
+    match order {
+        SortOrder::DateDesc => shown.sort_by_key(|d| std::cmp::Reverse(added(d))),
+        SortOrder::DateAsc => shown.sort_by_key(|d| added(d)),
+        SortOrder::Name => sort_by(shown, down, |d| Some(d.file_name.to_lowercase())),
+        SortOrder::Size => sort_by(shown, down, |d| d.total_bytes),
+        SortOrder::Progress => sort_by(shown, down, |d| {
+            let total = d.total_bytes.filter(|t| *t > 0)?;
+            Some(u128::from(d.downloaded_bytes.min(total)) * 1_000_000 / u128::from(total))
+        }),
+        SortOrder::Status => sort_by(shown, down, |d| Some(status_rank(d.status))),
+        SortOrder::Site => sort_by(shown, down, |d| Some(site_of(&d.url)).filter(|s| !s.is_empty())),
+        SortOrder::Completed => sort_by(shown, down, |d| d.finished_at),
+        SortOrder::Speed => sort_by(shown, down, |d| figures(d.id).speed),
+        SortOrder::TimeLeft => sort_by(shown, down, |d| figures(d.id).eta),
+        SortOrder::Upload => sort_by(shown, down, |d| figures(d.id).up),
+        SortOrder::Ratio => sort_by(shown, down, |d| figures(d.id).ratio),
+        SortOrder::Seeds => sort_by(shown, down, |d| figures(d.id).seeds),
+        SortOrder::Peers => sort_by(shown, down, |d| figures(d.id).peers),
+    }
+}
+
+/// The downloads to show, filtered and in the chosen order.
+pub fn visible<'a>(
+    items: &'a [Download],
+    filter: &ListFilter,
+    sort: SortOrder,
+    reversed: bool,
+    figures: &dyn Fn(DownloadId) -> Figures,
+) -> Vec<&'a Download> {
     let query = filter.query.trim().to_lowercase();
     let mut shown: Vec<&Download> = items
         .iter()
@@ -175,17 +279,7 @@ pub fn visible<'a>(items: &'a [Download], filter: &ListFilter, sort: SortOrder, 
             query.is_empty() || d.file_name.to_lowercase().contains(&query) || d.url.to_lowercase().contains(&query)
         })
         .collect();
-    let when = |d: &Download| d.deleted_at.unwrap_or(d.created_at);
-    match sort {
-        SortOrder::DateDesc => shown.sort_by_key(|d| std::cmp::Reverse((when(d), d.id))),
-        SortOrder::DateAsc => shown.sort_by_key(|d| (when(d), d.id)),
-        SortOrder::Name => shown.sort_by_cached_key(|d| d.file_name.to_lowercase()),
-        SortOrder::Size => shown.sort_by_key(|d| std::cmp::Reverse(d.total_bytes.unwrap_or(0))),
-        SortOrder::Progress => shown.sort_by(|a, b| b.fraction_done().total_cmp(&a.fraction_done())),
-    }
-    if reversed && !matches!(sort, SortOrder::DateDesc | SortOrder::DateAsc) {
-        shown.reverse();
-    }
+    in_order(&mut shown, sort, reversed, figures);
     shown
 }
 
@@ -244,6 +338,8 @@ pub struct Row {
     pub status: i32,
     pub error_kind: i32,
     pub sizes: String,
+    /// The whole size alone, or what has come while it isn't known.
+    pub total: String,
     pub speed: String,
     pub eta: String,
     pub connections: i32,
@@ -344,6 +440,11 @@ pub fn row(d: &Download, live: Option<&LiveStats>, f: &Formats<'_>) -> Row {
         status: status_index(d.status),
         error_kind: d.failure.as_ref().map_or(-1, |e| error_index(e.kind)),
         sizes,
+        total: if total == 0 && d.deleted_at.is_some() {
+            String::new()
+        } else {
+            format::bytes(if total > 0 { total } else { downloaded }, f.decimal)
+        },
         speed: live
             .filter(|_| d.status == Status::Downloading)
             .map_or_else(String::new, |l| format::speed(l.speed, f.bits, f.decimal)),
@@ -452,7 +553,7 @@ mod tests {
                 queue: q,
                 ..ListFilter::default()
             };
-            visible(&items, &filter, SortOrder::DateAsc, false)
+            visible(&items, &filter, SortOrder::DateAsc, false, &none)
                 .iter()
                 .map(|d| d.id.0)
                 .collect::<Vec<_>>()
@@ -482,32 +583,96 @@ mod tests {
             .map(|i| item(i, &format!("file {i}.zip"), Status::Completed, i * 7 % 1000, 100))
             .collect();
         let start = std::time::Instant::now();
-        let shown = visible(&items, &ListFilter::default(), SortOrder::Name, false);
+        let shown = visible(&items, &ListFilter::default(), SortOrder::Name, false, &none);
         let f = units();
         let rows: Vec<Row> = shown.iter().map(|d| row(d, None, &f)).collect();
         println!("10 000 rows in {:?}", start.elapsed());
         assert_eq!(rows.len(), 10_000);
     }
 
+    fn none(_: DownloadId) -> Figures {
+        Figures::default()
+    }
+
     #[test]
     fn column_headers_sort_and_turn_the_order_around() {
-        assert_eq!(header_sort(SortOrder::DateDesc, false, 0), (SortOrder::Name, false));
-        assert_eq!(header_sort(SortOrder::Name, false, 0), (SortOrder::Name, true));
-        assert_eq!(header_sort(SortOrder::Name, true, 0), (SortOrder::Name, false));
-        assert_eq!(header_sort(SortOrder::Name, true, 1), (SortOrder::Size, false));
-        assert_eq!(header_sort(SortOrder::DateDesc, false, 2), (SortOrder::DateAsc, false));
-        assert_eq!(header_sort(SortOrder::DateAsc, false, 2), (SortOrder::DateDesc, false));
+        use SortOrder::{DateAsc, DateDesc, Name, Size};
+        assert_eq!(header_sort(DateDesc, false, Name), (Name, false));
+        assert_eq!(header_sort(Name, false, Name), (Name, true));
+        assert_eq!(header_sort(Name, true, Name), (Name, false));
+        assert_eq!(header_sort(Name, true, Size), (Size, false));
+        assert_eq!(header_sort(DateDesc, false, DateDesc), (DateAsc, false));
+        assert_eq!(header_sort(DateAsc, false, DateDesc), (DateDesc, false));
+        let arrows = [
+            (Some(Name), Name, false, 1),
+            (Some(Name), Name, true, 2),
+            (Some(Size), Size, false, 2),
+            (Some(Size), Name, false, 0),
+            (Some(DateDesc), DateAsc, false, 1),
+            (Some(DateDesc), DateDesc, true, 2),
+            (None, Name, false, 0),
+        ];
+        for (column, now, reversed, arrow) in arrows {
+            assert_eq!(sorted_by(column, now, reversed), arrow, "{column:?} {now} {reversed}");
+        }
         let items = vec![
             item(1, "b.mp4", Status::Completed, 10, 300),
             item(2, "a.mp3", Status::Completed, 20, 100),
         ];
         let names = |r| {
-            visible(&items, &ListFilter::default(), SortOrder::Name, r)
+            visible(&items, &ListFilter::default(), SortOrder::Name, r, &none)
                 .iter()
                 .map(|d| d.id.0)
                 .collect::<Vec<_>>()
         };
         assert_eq!((names(false), names(true)), (vec![2, 1], vec![1, 2]));
+    }
+
+    #[test]
+    fn every_column_sorts_and_leaves_missing_figures_last() {
+        use SortOrder::{Completed, Peers, Ratio, Seeds, Site, Speed, Status as ByStatus, TimeLeft, Upload};
+        let mut items = vec![
+            item(1, "a", Status::Completed, 10, 300),
+            item(2, "b", Status::Downloading, 20, 100),
+            item(3, "c", Status::Failed, 30, 200),
+            item(4, "d", Status::Downloading, 40, 400),
+        ];
+        items[0].finished_at = Some(5);
+        for (i, host) in ["b", "c", "a", "b"].into_iter().enumerate() {
+            items[i].url = format!("https://www.{host}.example/x");
+        }
+        let figures = |id: DownloadId| {
+            let n = match id.0 {
+                2 => Some(5),
+                4 => Some(9),
+                _ => None,
+            };
+            Figures {
+                speed: n,
+                up: n,
+                eta: n,
+                ratio: n,
+                seeds: n,
+                peers: n,
+            }
+        };
+        let ids = |sort, reversed| -> Vec<i64> {
+            visible(&items, &ListFilter::default(), sort, reversed, &figures)
+                .iter()
+                .map(|d| d.id.0)
+                .collect()
+        };
+        for sort in [Speed, Upload, Ratio, Seeds, Peers] {
+            assert_eq!(ids(sort, false), [4, 2, 3, 1], "{sort}");
+            assert_eq!(ids(sort, true), [2, 4, 3, 1], "{sort} turned around");
+        }
+        assert_eq!(ids(TimeLeft, false), [2, 4, 3, 1]);
+        assert_eq!(ids(TimeLeft, true), [4, 2, 3, 1]);
+        assert_eq!(ids(ByStatus, false), [3, 4, 2, 1]);
+        assert_eq!(ids(ByStatus, true), [1, 4, 2, 3]);
+        assert_eq!(ids(Site, false), [3, 4, 1, 2]);
+        assert_eq!(ids(Completed, false), [1, 4, 3, 2]);
+        assert_eq!(ids(Completed, true), [1, 4, 3, 2]);
     }
 
     #[test]
@@ -520,32 +685,38 @@ mod tests {
         ];
         let ids = |v: Vec<&Download>| v.iter().map(|d| d.id.0).collect::<Vec<_>>();
         assert_eq!(
-            ids(visible(&items, &ListFilter::default(), SortOrder::DateDesc, false)),
+            ids(visible(
+                &items,
+                &ListFilter::default(),
+                SortOrder::DateDesc,
+                false,
+                &none
+            )),
             [4, 3, 2, 1]
         );
         assert_eq!(
-            ids(visible(&items, &ListFilter::default(), SortOrder::Name, false)),
+            ids(visible(&items, &ListFilter::default(), SortOrder::Name, false, &none)),
             [4, 1, 3, 2]
         );
         assert_eq!(
-            ids(visible(&items, &ListFilter::default(), SortOrder::Size, false)),
+            ids(visible(&items, &ListFilter::default(), SortOrder::Size, false, &none)),
             [4, 1, 3, 2]
         );
         let active = ListFilter {
             status: StatusFilter::Active,
             ..ListFilter::default()
         };
-        assert_eq!(ids(visible(&items, &active, SortOrder::DateAsc, false)), [2]);
+        assert_eq!(ids(visible(&items, &active, SortOrder::DateAsc, false, &none)), [2]);
         let video = ListFilter {
             category: Some(FileCategory::Video),
             ..ListFilter::default()
         };
-        assert_eq!(ids(visible(&items, &video, SortOrder::DateAsc, false)), [1]);
+        assert_eq!(ids(visible(&items, &video, SortOrder::DateAsc, false, &none)), [1]);
         let search = ListFilter {
             query: " SONG ".into(),
             ..ListFilter::default()
         };
-        assert_eq!(ids(visible(&items, &search, SortOrder::DateAsc, false)), [2]);
+        assert_eq!(ids(visible(&items, &search, SortOrder::DateAsc, false, &none)), [2]);
         let present = categories_present(&items, None);
         assert_eq!(
             present,
@@ -570,7 +741,7 @@ mod tests {
             ..ListFilter::default()
         };
         let both = [first.clone(), second.clone()];
-        let shown = visible(&both, &deleted, SortOrder::DateDesc, false);
+        let shown = visible(&both, &deleted, SortOrder::DateDesc, false, &none);
         assert_eq!(shown.iter().map(|d| d.id.0).collect::<Vec<_>>(), [1, 2]);
         let gone = row(&first, None, &units());
         assert!(gone.deleted.len() == 10 && gone.file_kept);
