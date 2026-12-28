@@ -395,6 +395,16 @@ msgid "Add the page's picture as the cover"
 msgstr "Sayfadaki resmi kapak olarak ekle"
 
 #: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:SpeedLine"
+msgid "Speed limit"
+msgstr "Hız sınırı"
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:SpeedLine"
+msgid "KB/s · 0 is unlimited"
+msgstr "KB/s · 0 sınırsız"
+
+#: crates/saganak-desktop/ui/add.slint
 msgctxt "desktop:Advanced"
 msgid "Network rule"
 msgstr "Ağ kuralı"
@@ -468,16 +478,6 @@ msgstr "Beklenen özet (MD5/SHA)"
 msgctxt "desktop:Advanced"
 msgid "The file is verified against it when done"
 msgstr "Bitince dosya bu özetle doğrulanır"
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:SpeedLine"
-msgid "Speed limit"
-msgstr "Hız sınırı"
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:SpeedLine"
-msgid "KB/s · 0 is unlimited"
-msgstr "KB/s · 0 sınırsız"
 
 #: crates/saganak-desktop/ui/add.slint
 msgctxt "desktop:AddTarget"

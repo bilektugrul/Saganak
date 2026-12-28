@@ -505,3 +505,17 @@ export component CheckDropdown inherits FieldBox {
         }
     }
 }
+
+/// A framed list inside a dialog; its rows draw their own lines between them.
+export component FramedList inherits Rectangle {
+    vertical-stretch: 0;
+    border-radius: Theme.radius-control;
+    border-width: 1px;
+    border-color: Theme.outline-variant;
+    background: Theme.surface;
+    clip: true;
+    VerticalLayout {
+        padding: 1px;
+        @children
+    }
+}

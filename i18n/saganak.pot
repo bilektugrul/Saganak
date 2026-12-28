@@ -391,6 +391,16 @@ msgid "Add the page's picture as the cover"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:SpeedLine"
+msgid "Speed limit"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
+msgctxt "desktop:SpeedLine"
+msgid "KB/s · 0 is unlimited"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add.slint
 msgctxt "desktop:Advanced"
 msgid "Network rule"
 msgstr ""
@@ -463,16 +473,6 @@ msgstr ""
 #: crates/saganak-desktop/ui/add.slint
 msgctxt "desktop:Advanced"
 msgid "The file is verified against it when done"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:SpeedLine"
-msgid "Speed limit"
-msgstr ""
-
-#: crates/saganak-desktop/ui/add.slint
-msgctxt "desktop:SpeedLine"
-msgid "KB/s · 0 is unlimited"
 msgstr ""
 
 #: crates/saganak-desktop/ui/add.slint

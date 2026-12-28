@@ -353,7 +353,8 @@ component ListPart inherits VerticalLayout {
             width: root.narrow ? 190px : 240px;
             placeholder: @tr("Search in the list");
             text <=> AddState.list-filter;
-            navigable: AddState.list-filter != "" || self.has-focus;
+            navigable: true;
+            released => { AddState.cancel(); }
             edited => { AddState.list-filter-edited(); table.focus-row(0); }
             moved(d) => { if (d > 0) { table.focus-table(); } }
         }
@@ -509,6 +510,8 @@ component ZipPart inherits VerticalLayout {
     }
 }
 
+component Tick inherits CheckRow { height: Metrics.line; }
+
 /// How the file comes out: container, audio bit rate, a part of the video, subtitles, chapters and a cover.
 component OutputPart inherits Rectangle {
     vertical-stretch: 0;
@@ -596,8 +599,15 @@ component OutputPart inherits Rectangle {
             checked <=> AddState.cover;
         }
     }
+}
 
-    component Tick inherits CheckRow { height: Metrics.line; }
+component SpeedLine inherits NumberLine {
+    label: @tr("Speed limit");
+    value: AddState.speed-limit == "" ? 0 : AddState.speed-limit.to-float();
+    maximum: 10000000;
+    step: 100;
+    hint: @tr("KB/s · 0 is unlimited");
+    edited(v) => { AddState.speed-limit = v <= 0 ? "" : "" + v; }
 }
 
 component Advanced inherits VerticalLayout {
@@ -685,15 +695,6 @@ component Advanced inherits VerticalLayout {
         edited => { AddState.checksum-edited(); }
         supporting: AddState.checksum-kind != "" ? AddState.checksum-kind : @tr("The file is verified against it when done");
     }
-}
-
-component SpeedLine inherits NumberLine {
-    label: @tr("Speed limit");
-    value: AddState.speed-limit == "" ? 0 : AddState.speed-limit.to-float();
-    maximum: 10000000;
-    step: 100;
-    hint: @tr("KB/s · 0 is unlimited");
-    edited(v) => { AddState.speed-limit = v <= 0 ? "" : "" + v; }
 }
 
 /// Where the downloads go and how they are fetched.
