@@ -148,6 +148,10 @@ export struct RuleItem {
 
 export global SettingsState {
     in-out property <int> category;
+    /// How far the open page and the category list are scrolled, kept while another part of the app is shown.
+    in-out property <length> page-scroll;
+    in-out property <int> page-scroll-of: -1;
+    in-out property <length> list-scroll;
     /// The open category's name, for the reset question.
     in-out property <string> category-title;
     in property <int> theme-mode;
@@ -3211,7 +3215,18 @@ export component SettingsPane inherits Rectangle {
     background: Theme.surface;
     property <int> shown: SettingsState.category;
     changed shown => {
+        root.scroll-back = 0px;
         flick.content-y = 0px;
+    }
+    // Set until the page has its height; before that its place would be cut to a shorter one.
+    property <length> scroll-back;
+    Timer {
+        interval: 32ms;
+        running: root.scroll-back != 0px;
+        triggered => {
+            flick.content-y = min(0px, max(root.scroll-back, flick.visible-height - flick.content-height));
+            root.scroll-back = 0px;
+        }
     }
     property <int> focus-asked: SettingsState.search-focus;
     changed focus-asked => {
@@ -3247,7 +3262,13 @@ export component SettingsPane inherits Rectangle {
         triggered => { SettingsJump.anchor = ""; }
     }
     property <string> category-title: root.title(SettingsState.category);
-    init => { SettingsState.category-title = self.category-title; }
+    init => {
+        SettingsState.category-title = self.category-title;
+        if (SettingsState.page-scroll-of == SettingsState.category && SettingsJump.pending == "") {
+            root.scroll-back = SettingsState.page-scroll;
+            flick.content-y = SettingsState.page-scroll;
+        }
+    }
     changed category-title => { SettingsState.category-title = self.category-title; }
     pure function title(i: int) -> string {
         if (i == Cat.general) { return @tr("General"); }
@@ -3350,6 +3371,12 @@ export component SettingsPane inherits Rectangle {
                 vertical-stretch: 1;
                 content-width: self.visible-width;
                 content-height: body.preferred-height;
+                changed content-y => {
+                    if (root.scroll-back == 0px) {
+                        SettingsState.page-scroll = self.content-y;
+                        SettingsState.page-scroll-of = SettingsState.category;
+                    }
+                }
                 body := VerticalLayout {
                     x: Locale.at(0px, self.width, parent.width);
                     width: min(flick.visible-width, 760px);
@@ -3463,6 +3490,8 @@ export component SettingsPane inherits Rectangle {
             vertical-stretch: 1;
             content-width: self.visible-width;
             content-height: list.preferred-height;
+            init => { self.content-y = SettingsState.list-scroll; }
+            changed content-y => { SettingsState.list-scroll = self.content-y; }
             list := VerticalLayout {
                 x: 0;
                 width: categories.visible-width;

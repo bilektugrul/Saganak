@@ -330,6 +330,52 @@ fn check_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     check_tooltip(app, window);
     check_list_tab_order(app, window);
     check_settings_tab_order(app, window);
+    check_settings_place(app, window);
+}
+
+/// Coming back to the settings finds the page and the category list where they were left.
+fn check_settings_place(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    let st = app.global::<crate::SettingsState>();
+    window.set_size(slint::PhysicalSize::new(1180, 500));
+    app.set_section(3);
+    st.set_category(cat::CONNECTION);
+    settle(window, 200);
+    wheel(window, 700.0, 300.0, -300.0);
+    wheel(window, 200.0, 300.0, -120.0);
+    let (page, list) = (st.get_page_scroll(), st.get_list_scroll());
+    assert!(page < -100.0 && list < -50.0, "scrolled to {page} and {list}");
+
+    app.set_section(0);
+    settle(window, 200);
+    app.set_section(3);
+    settle(window, 200);
+    wheel(window, 700.0, 300.0, -60.0);
+    wheel(window, 200.0, 300.0, 30.0);
+    let (page_now, list_now) = (st.get_page_scroll(), st.get_list_scroll());
+    assert!(
+        (page_now - (page - 60.0)).abs() < 1.0,
+        "the page went from {page} to {page_now}"
+    );
+    assert!(
+        (list_now - (list + 30.0)).abs() < 1.0,
+        "the list went from {list} to {list_now}"
+    );
+
+    st.set_category(cat::GENERAL);
+    settle(window, 200);
+    assert!(st.get_page_scroll().abs() < 1.0, "another page starts at its top");
+    st.set_list_scroll(0.0);
+    app.set_section(0);
+    settle(window, 200);
+}
+
+fn wheel(window: &MinimalSoftwareWindow, x: f32, y: f32, delta_y: f32) {
+    window.dispatch_event(slint::platform::WindowEvent::PointerScrolled {
+        position: slint::LogicalPosition::new(x, y),
+        delta_x: 0.0,
+        delta_y,
+    });
+    settle(window, 1000);
 }
 
 /// How many times Tab is pressed on each settings page before the focus ring shows in the category list.
