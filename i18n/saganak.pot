@@ -1266,32 +1266,32 @@ msgid "Cancel"
 msgstr ""
 
 #: crates/saganak-desktop/ui/components.slint
-msgctxt "desktop:TextField"
+msgctxt "desktop:TextBase"
 msgid "Undo"
 msgstr ""
 
 #: crates/saganak-desktop/ui/components.slint
-msgctxt "desktop:TextField"
+msgctxt "desktop:TextBase"
 msgid "Redo"
 msgstr ""
 
 #: crates/saganak-desktop/ui/components.slint
-msgctxt "desktop:TextField"
+msgctxt "desktop:TextBase"
 msgid "Cut"
 msgstr ""
 
 #: crates/saganak-desktop/ui/components.slint
-msgctxt "desktop:TextField"
+msgctxt "desktop:TextBase"
 msgid "Copy"
 msgstr ""
 
 #: crates/saganak-desktop/ui/components.slint
-msgctxt "desktop:TextField"
+msgctxt "desktop:TextBase"
 msgid "Paste"
 msgstr ""
 
 #: crates/saganak-desktop/ui/components.slint
-msgctxt "desktop:TextField"
+msgctxt "desktop:TextBase"
 msgid "Select all"
 msgstr ""
 
@@ -6303,6 +6303,21 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsDialogs"
+msgid "Connections"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:SettingsDialogs"
+msgid "Speed limit"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:SettingsDialogs"
+msgid "Folder"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:SettingsDialogs"
 msgid "This site already has a rule"
 msgstr ""
 
@@ -6313,22 +6328,12 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsDialogs"
-msgid "Connections"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:SettingsDialogs"
 msgid "Empty = default"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsDialogs"
-msgid "Speed limit (KB/s)"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:SettingsDialogs"
-msgid "Empty = unlimited"
+msgid "KB/s · Empty = unlimited"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -6338,22 +6343,17 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsDialogs"
-msgid "Folder"
-msgstr ""
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:SettingsDialogs"
 msgid "The default location"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsDialogs"
-msgid "Change"
+msgid "Use the default folder"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsDialogs"
-msgid "Use the default folder"
+msgid "Change…"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint

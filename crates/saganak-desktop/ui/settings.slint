@@ -7,6 +7,8 @@ import { ListView, ScrollView } from "std-widgets.slint";
 import { DevicesState, DeviceItem } from "devices.slint";
 import { BrowserRows, ExtensionState } from "extension_offer.slint";
 import { LanguageState } from "language_picker.slint";
+import { LabelColumn, FormRow, NumberLine } from "form.slint";
+import { TableColumn, TableRow, Cell } from "table.slint";
 
 export struct LibraryItem {
     name: string,
@@ -3540,12 +3542,13 @@ export component SettingsDialogs inherits Rectangle {
             edited => { SettingsState.queue-name-edited(); }
             accepted => { if (SettingsState.queue-name != "" && SettingsState.queue-name-problem == 0) { SettingsState.queue-save(); } }
         }
-        SliderRow {
-            title: @tr("At the same time");
+        NumberLine {
+            label: @tr("At the same time");
             minimum: 1;
             maximum: 10;
             value: SettingsState.queue-limit;
-            changed(v) => { SettingsState.queue-limit = v; }
+            edited(v) => { SettingsState.queue-limit = v; }
+            accepted => { if (SettingsState.queue-name != "" && SettingsState.queue-name-problem == 0) { SettingsState.queue-save(); } }
         }
     }
 
@@ -3599,25 +3602,25 @@ export component SettingsDialogs inherits Rectangle {
             font-size: Type.small;
             wrap: word-wrap;
         }
-        ListView {
-            min-height: 96px;
-            preferred-height: 480px;
+        libraries := ListView {
+            min-height: 4 * Metrics.line;
+            preferred-height: 16 * Metrics.line;
             vertical-stretch: 1;
-            for lib in SettingsState.libraries: Rectangle {
-                height: 48px;
-                StateLayer { border-radius: Theme.radius-control; hovered: lib-touch.has-hover; pressed: lib-touch.pressed; tint: Theme.on-surface; }
-                lib-touch := TouchArea { mouse-cursor: pointer; clicked => { SettingsState.open-url(lib.url); } }
-                HorizontalLayout {
-                    padding-left: 8px;
-                    padding-right: 8px;
-                    spacing: 12px;
-                    VerticalLayout {
-                        horizontal-stretch: 1;
-                        alignment: center;
-                        Text { text: lib.version == "" ? lib.name : lib.name + " " + lib.version; color: Theme.on-surface; font-size: Type.body; overflow: elide; }
-                        Text { text: lib.license; color: Theme.on-surface-variant; font-size: Type.small; overflow: elide; }
-                    }
-                }
+            property <length> name-width: self.visible-width * 0.6;
+            property <[TableColumn]> columns: [
+                { x: 0px, width: self.name-width },
+                { x: self.name-width, width: self.visible-width - self.name-width },
+            ];
+            for lib[i] in SettingsState.libraries: TableRow {
+                width: libraries.visible-width;
+                height: Metrics.line;
+                index: i;
+                accessible-role: button;
+                accessible-label: lib.name + " " + lib.version + ", " + lib.license;
+                accessible-action-default => { SettingsState.open-url(lib.url); }
+                clicked => { SettingsState.open-url(lib.url); }
+                Cell { column: libraries.columns[0]; text: lib.version == "" ? lib.name : lib.name + " " + lib.version; tint: Theme.on-surface; }
+                Cell { column: libraries.columns[1]; text: lib.license; tint: Theme.on-surface-variant; }
             }
         }
     }
@@ -3647,30 +3650,54 @@ export component SettingsDialogs inherits Rectangle {
         confirm-text: @tr("OK");
         can-confirm: SettingsState.rule-site != "" && !SettingsState.rule-site-taken;
         accept => { SettingsState.rule-save(); }
+        Rectangle {
+            height: 0px;
+            rule-labels := LabelColumn { labels: [@tr("Site"), @tr("Connections"), @tr("Speed limit"), "User-Agent", "Referer", @tr("Folder")]; room: parent.width; }
+        }
         TextField {
             label: @tr("Site");
+            label-width: rule-labels.label-width;
             placeholder: "example.com";
             text <=> SettingsState.rule-site;
             error: SettingsState.rule-site-taken;
             supporting: SettingsState.rule-site-taken ? @tr("This site already has a rule") : @tr("Also covers its subdomains");
             edited => { SettingsState.rule-site-edited(); }
         }
-        HorizontalLayout {
-            spacing: 8px;
-            TextField { label: @tr("Connections"); text <=> SettingsState.rule-connections; supporting: @tr("Empty = default"); }
-            TextField { label: @tr("Speed limit (KB/s)"); text <=> SettingsState.rule-speed; supporting: @tr("Empty = unlimited"); }
+        NumberLine {
+            label: @tr("Connections");
+            label-width: rule-labels.label-width;
+            value: SettingsState.rule-connections == "" ? -1 : SettingsState.rule-connections.to-float();
+            minimum: 1;
+            maximum: 32;
+            empty-allowed: true;
+            hint: @tr("Empty = default");
+            edited(v) => { SettingsState.rule-connections = v < 0 ? "" : "" + v; }
         }
-        TextField { label: "User-Agent"; text <=> SettingsState.rule-agent; supporting: @tr("Empty = default"); }
-        TextField { label: "Referer"; text <=> SettingsState.rule-referer; supporting: @tr("Sent when the download has none"); }
-        Group {
-            title: @tr("Folder");
-            Text { text: SettingsState.rule-folder != "" ? SettingsState.rule-folder : @tr("The default location"); color: Theme.on-surface-variant; font-size: Type.body; wrap: char-wrap; }
-            HorizontalLayout {
-                spacing: 8px;
-                alignment: start;
-                Button { kind: ButtonKind.tonal; has-icon: true; icon: Icons.folder-open-o; text: @tr("Change"); clicked => { SettingsState.rule-pick-folder(); } }
-                if SettingsState.rule-folder != "": Button { text: @tr("Use the default folder"); clicked => { SettingsState.rule-clear-folder(); } }
+        NumberLine {
+            label: @tr("Speed limit");
+            label-width: rule-labels.label-width;
+            value: SettingsState.rule-speed == "" ? -1 : SettingsState.rule-speed.to-float();
+            minimum: 1;
+            maximum: 10000000;
+            step: 100;
+            empty-allowed: true;
+            hint: @tr("KB/s · Empty = unlimited");
+            edited(v) => { SettingsState.rule-speed = v < 0 ? "" : "" + v; }
+        }
+        TextField { label: "User-Agent"; label-width: rule-labels.label-width; text <=> SettingsState.rule-agent; placeholder: @tr("Empty = default"); }
+        TextField { label: "Referer"; label-width: rule-labels.label-width; text <=> SettingsState.rule-referer; supporting: @tr("Sent when the download has none"); }
+        FormRow {
+            label: @tr("Folder");
+            label-width: rule-labels.label-width;
+            Text {
+                horizontal-stretch: 1;
+                text: SettingsState.rule-folder != "" ? SettingsState.rule-folder : @tr("The default location");
+                color: Theme.on-surface;
+                font-size: Type.body;
+                overflow: elide;
             }
+            if SettingsState.rule-folder != "": Button { text: @tr("Use the default folder"); clicked => { SettingsState.rule-clear-folder(); } }
+            Button { kind: ButtonKind.outlined; text: @tr("Change…"); clicked => { SettingsState.rule-pick-folder(); } }
         }
         ToggleRow {
             title: @tr("Connect like a browser");

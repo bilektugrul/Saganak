@@ -1283,32 +1283,32 @@ msgid "Cancel"
 msgstr "İptal"
 
 #: crates/saganak-desktop/ui/components.slint
-msgctxt "desktop:TextField"
+msgctxt "desktop:TextBase"
 msgid "Undo"
 msgstr "Geri al"
 
 #: crates/saganak-desktop/ui/components.slint
-msgctxt "desktop:TextField"
+msgctxt "desktop:TextBase"
 msgid "Redo"
 msgstr "Yinele"
 
 #: crates/saganak-desktop/ui/components.slint
-msgctxt "desktop:TextField"
+msgctxt "desktop:TextBase"
 msgid "Cut"
 msgstr "Kes"
 
 #: crates/saganak-desktop/ui/components.slint
-msgctxt "desktop:TextField"
+msgctxt "desktop:TextBase"
 msgid "Copy"
 msgstr "Kopyala"
 
 #: crates/saganak-desktop/ui/components.slint
-msgctxt "desktop:TextField"
+msgctxt "desktop:TextBase"
 msgid "Paste"
 msgstr "Yapıştır"
 
 #: crates/saganak-desktop/ui/components.slint
-msgctxt "desktop:TextField"
+msgctxt "desktop:TextBase"
 msgid "Select all"
 msgstr "Tümünü seç"
 
@@ -6337,6 +6337,21 @@ msgstr "Site"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsDialogs"
+msgid "Connections"
+msgstr "Bağlantı sayısı"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:SettingsDialogs"
+msgid "Speed limit"
+msgstr "Hız sınırı"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:SettingsDialogs"
+msgid "Folder"
+msgstr "Klasör"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:SettingsDialogs"
 msgid "This site already has a rule"
 msgstr "Bu sitenin zaten bir kuralı var"
 
@@ -6347,23 +6362,13 @@ msgstr "Alt alan adlarını da kapsar"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsDialogs"
-msgid "Connections"
-msgstr "Bağlantı sayısı"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:SettingsDialogs"
 msgid "Empty = default"
 msgstr "Boş = varsayılan"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsDialogs"
-msgid "Speed limit (KB/s)"
-msgstr "Hız sınırı (KB/s)"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:SettingsDialogs"
-msgid "Empty = unlimited"
-msgstr "Boş = sınırsız"
+msgid "KB/s · Empty = unlimited"
+msgstr "KB/s · Boş = sınırsız"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsDialogs"
@@ -6372,23 +6377,18 @@ msgstr "İndirmede yoksa gönderilir"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsDialogs"
-msgid "Folder"
-msgstr "Klasör"
-
-#: crates/saganak-desktop/ui/settings.slint
-msgctxt "desktop:SettingsDialogs"
 msgid "The default location"
 msgstr "Varsayılan konum"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsDialogs"
-msgid "Change"
-msgstr "Değiştir"
+msgid "Use the default folder"
+msgstr "Varsayılan klasörü kullan"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsDialogs"
-msgid "Use the default folder"
-msgstr "Varsayılan klasörü kullan"
+msgid "Change…"
+msgstr "Değiştir"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:SettingsDialogs"
@@ -18105,6 +18105,30 @@ msgstr "Bu sayfadaki video"
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "desktop:TextField"
+#~ msgid "Undo"
+#~ msgstr "Geri al"
+
+#~ msgctxt "desktop:TextField"
+#~ msgid "Redo"
+#~ msgstr "Yinele"
+
+#~ msgctxt "desktop:TextField"
+#~ msgid "Cut"
+#~ msgstr "Kes"
+
+#~ msgctxt "desktop:TextField"
+#~ msgid "Copy"
+#~ msgstr "Kopyala"
+
+#~ msgctxt "desktop:TextField"
+#~ msgid "Paste"
+#~ msgstr "Yapıştır"
+
+#~ msgctxt "desktop:TextField"
+#~ msgid "Select all"
+#~ msgstr "Tümünü seç"
 
 #~ msgctxt "desktop:ProbeCard"
 #~ msgid "Resuming is supported"
