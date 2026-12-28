@@ -824,6 +824,7 @@ fn check_list_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let log = Rc::clone(&done);
     app.on_list_key(move |action| log.borrow_mut().push(action.into()));
     app.invoke_restore_focus();
+    press(window, Key::DownArrow);
     for (mods, text, _) in keys {
         chord(window, mods, text);
     }
