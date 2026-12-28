@@ -743,7 +743,15 @@ export component AppWindow inherits Window {
             root.delete-count = 0;
             root.dialog-dismissed();
         }
-        init => { choices.focus-list(); }
+        // The frame takes the focus while the dialog is built, so the choices get it a frame later.
+        Timer {
+            interval: 16ms;
+            running: true;
+            triggered => {
+                self.running = false;
+                choices.focus-list();
+            }
+        }
         choices := RadioList {
             name: @tr("What to delete");
             options: [
