@@ -2410,7 +2410,7 @@ msgstr "Seçilen ağ bağdaştırıcısı yok"
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:Labels"
 msgid "The torrent port is in use"
-msgstr "Torrent bağlantı noktası kullanımda"
+msgstr "Torrent portu kullanımda"
 
 #: crates/saganak-desktop/ui/downloads.slint
 msgctxt "desktop:Labels"
@@ -4373,12 +4373,12 @@ msgstr "Windows Güvenlik Duvarı"
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Connection"
 msgid "Port"
-msgstr "Bağlantı noktası"
+msgstr "Port"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Connection"
 msgid "Open the port on the router (UPnP)"
-msgstr "Bağlantı noktasını yönlendiricide aç (UPnP)"
+msgstr "Portu yönlendiricide aç (UPnP)"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Connection"
@@ -5664,7 +5664,7 @@ msgstr "Gelişmiş"
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:BitTorrent"
 msgid "Frees the port and memory a while after the last torrent stops"
-msgstr "Son torrent durduktan bir süre sonra bağlantı noktasını ve belleği serbest bırakır"
+msgstr "Son torrent durduktan bir süre sonra portu ve belleği serbest bırakır"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:BitTorrent"
@@ -8967,7 +8967,7 @@ msgstr "Torrent motoru yeni ayarlarla yeniden başladı"
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_torrent_port_busy"
 msgid "Port { $a1 } is in use by another program; torrents can't accept incoming connections"
-msgstr "{ $a1 } numaralı bağlantı noktasını başka bir program kullanıyor; torrentler gelen bağlantı alamaz"
+msgstr "{ $a1 } portunu başka bir program kullanıyor; torrentler gelen bağlantı alamaz"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:log_torrent_added"
@@ -9142,12 +9142,12 @@ msgstr "Torrent motoru bir torrent başlayınca çalışır"
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_listening"
 msgid "Listening on port { $a1 }"
-msgstr "{ $a1 } numaralı bağlantı noktasında dinliyor"
+msgstr "{ $a1 } portu dinleniyor"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_listening_mapped"
 msgid "Listening on port { $a1 } · opened on the router"
-msgstr "{ $a1 } numaralı bağlantı noktasında dinliyor · yönlendiricide açıldı"
+msgstr "{ $a1 } portu dinleniyor · yönlendiricide açıldı"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_listening_unmapped"
@@ -9202,7 +9202,7 @@ msgstr "Daha önce okunan liste kullanılmaya devam ediyor."
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_port_busy"
 msgid "Port { $a1 } is in use by another program"
-msgstr "{ $a1 } numaralı bağlantı noktasını başka bir program kullanıyor"
+msgstr "{ $a1 } portunu başka bir program kullanıyor"
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_lookup_line"
@@ -9232,7 +9232,7 @@ msgstr "{ $a1 } ağ bağdaştırıcısı kapalı."
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_hint_no_incoming"
 msgid "No peer has reached Sağanak yet; opening the port on the router may help."
-msgstr "Henüz hiçbir eş Sağanak'a ulaşamadı; bağlantı noktasını yönlendiricide açmak yardımcı olabilir."
+msgstr "Henüz hiçbir eş Sağanak'a ulaşamadı; portu yönlendiricide açmak yardımcı olabilir."
 
 #: crates/saganak-i18n/ftl/en.ftl
 msgctxt "core:torrent_hint_blocked"
@@ -15181,7 +15181,7 @@ msgstr "Daha çok eş ve daha hızlı indirme"
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_torrent_upnp"
 msgid "Open the port on the router (UPnP)"
-msgstr "Bağlantı noktasını yönlendiricide aç (UPnP)"
+msgstr "Portu yönlendiricide aç (UPnP)"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:settings_torrent_upnp_desc"
@@ -16301,7 +16301,7 @@ msgstr "Seçilen ağ bağdaştırıcısı yok"
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_wait_port"
 msgid "The torrent port is in use"
-msgstr "Torrent bağlantı noktası kullanımda"
+msgstr "Torrent portu kullanımda"
 
 #: android/ui/src/commonMain/composeResources/values/strings.xml
 msgctxt "android:torrent_wait_disk_full"

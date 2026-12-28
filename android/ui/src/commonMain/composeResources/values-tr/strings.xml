@@ -1113,7 +1113,7 @@
     <string name="settings_torrent_utp_warning">µTP deneysel</string>
     <string name="settings_torrent_incoming">Gelen eş bağlantılarını kabul et</string>
     <string name="settings_torrent_incoming_desc">Daha çok eş ve daha hızlı indirme</string>
-    <string name="settings_torrent_upnp">Bağlantı noktasını yönlendiricide aç (UPnP)</string>
+    <string name="settings_torrent_upnp">Portu yönlendiricide aç (UPnP)</string>
     <string name="settings_torrent_upnp_desc">Ağdaki her cihaz bu isteği yanıtlayabilir; bu yüzden yalnızca evde açın</string>
     <string name="settings_torrent_peers">Torrent başına eş</string>
     <string name="torrent_add_title">Torrent ekle</string>
@@ -1337,7 +1337,7 @@
     <string name="torrent_wait_proxy_unsupported">Torrentler bu vekil sunucuyu kullanamıyor</string>
     <string name="torrent_wait_proxy_missing">Vekil sunucuya ulaşılamıyor</string>
     <string name="torrent_wait_adapter">Seçilen ağ bağdaştırıcısı yok</string>
-    <string name="torrent_wait_port">Torrent bağlantı noktası kullanımda</string>
+    <string name="torrent_wait_port">Torrent portu kullanımda</string>
     <string name="torrent_wait_disk_full">Depolama dolmak üzere</string>
     <string name="torrent_wait_disk_gone">Depolama bağlı değil</string>
     <string name="torrent_wait_no_files">Hiçbir dosya seçili değil</string>
