@@ -241,71 +241,96 @@ fn conditional_on_page(ui: &Ui, owner: &[Option<String>], page: &str, text: &str
     })
 }
 
+/// Fails with every row that breaks a rule, so that one run shows them all.
+fn report(mut wrong: Vec<(usize, String)>) {
+    wrong.sort();
+    let lines: Vec<String> = wrong
+        .into_iter()
+        .map(|(line, what)| format!("settings.slint:{line} {what}"))
+        .collect();
+    assert!(lines.is_empty(), "{} wrong:\n{}", lines.len(), lines.join("\n"));
+}
+
+/// What is wrong with an entry of the index.
+fn entry_faults(
+    ui: &Ui,
+    owner: &[Option<String>],
+    anchors: &HashMap<String, (String, usize)>,
+    page: &str,
+    e: &Entry,
+) -> Vec<String> {
+    let mut wrong = Vec::new();
+    let Some((_, title)) = e.titles.first() else {
+        return vec!["the title isn't a @tr(\"Page\" => \"…\")".to_owned()];
+    };
+    if e.titles
+        .iter()
+        .chain(&e.description)
+        .any(|(context, _)| context != page)
+    {
+        wrong.push(format!("the text's context should be the page {page}"));
+    }
+    if e.anchor.is_empty() {
+        if !conditional_on_page(ui, owner, page, title) {
+            wrong.push(format!("\"{title}\" has no anchor and isn't on {page}"));
+        }
+        return wrong;
+    }
+    let Some((on, element)) = anchors.get(&e.anchor) else {
+        wrong.push(format!("anchor \"{}\" is on no page", e.anchor));
+        return wrong;
+    };
+    if on != page {
+        wrong.push(format!("anchor \"{}\" is on {on}, not {page}", e.anchor));
+    }
+    let (names, description) = own_texts(ui, *element);
+    if e.titles.iter().all(|(_, t)| names.contains(t)) {
+        if let Some((_, d)) = &e.description
+            && Some(d) != description.as_ref()
+        {
+            wrong.push(format!("the description differs from the page: {d:?}, {description:?}"));
+        }
+    } else if e.description.is_some() || !conditional_on_page(ui, owner, page, title) {
+        wrong.push(format!(
+            "\"{title}\" is neither the name of the row with anchor \"{}\" nor shown under a condition on {page}",
+            e.anchor
+        ));
+    }
+    let conditions = ui.conditions(*element);
+    let section = conditions
+        .iter()
+        .find_map(|c| EXPANDERS.iter().find(|(x, _)| x == c).map(|(_, name)| *name));
+    if e.reveal != section.unwrap_or("") {
+        wrong.push(format!("reveal should name the section the row is in: {section:?}"));
+    }
+    wrong
+}
+
 #[test]
 fn every_index_entry_leads_to_its_setting() {
     let ui = Ui::load();
     let (cats, owner) = ui.pages();
     let anchors = anchors(&ui, &owner);
     let mut seen = HashSet::new();
+    let mut wrong = Vec::new();
     for e in ui.entries() {
-        let at = format!("settings.slint:{}", e.line);
-        let page = cats.iter().find(|(_, c)| **c == e.category).map(|(p, _)| p.clone());
-        let page = page.unwrap_or_else(|| panic!("{at} Cat.{} has no page", e.category));
-        assert!(!e.titles.is_empty(), "{at} the title isn't a @tr(\"Page\" => \"…\")");
-        for (context, _) in e.titles.iter().chain(&e.description) {
-            assert_eq!(*context, page, "{at} the text's context should be the page {page}");
-        }
-        let title = &e.titles[0].1;
-        assert!(
-            seen.insert((e.anchor.clone(), title.clone())),
-            "{at} \"{title}\" is in the index twice"
-        );
-        if e.anchor.is_empty() {
-            assert!(
-                conditional_on_page(&ui, &owner, &page, title),
-                "{at} \"{title}\" has no anchor and isn't on {page}"
-            );
+        let Some((page, _)) = cats.iter().find(|(_, c)| **c == e.category) else {
+            wrong.push((e.line, format!("Cat.{} has no page", e.category)));
             continue;
+        };
+        let faults = entry_faults(&ui, &owner, &anchors, page, &e);
+        wrong.extend(faults.into_iter().map(|what| (e.line, what)));
+        let title = e.titles.first().map_or_default(|(_, t)| t.clone());
+        if !seen.insert((e.anchor.clone(), title.clone())) {
+            wrong.push((e.line, format!("\"{title}\" is in the index twice")));
         }
-        let (on, element) = anchors
-            .get(&e.anchor)
-            .unwrap_or_else(|| panic!("{at} anchor \"{}\" is on no page", e.anchor));
-        assert_eq!(*on, page, "{at} anchor \"{}\" is on {on}, not {page}", e.anchor);
-        let (names, description) = own_texts(&ui, *element);
-        if e.titles.iter().all(|(_, t)| names.contains(t)) {
-            if let Some((_, d)) = &e.description {
-                assert_eq!(
-                    Some(d),
-                    description.as_ref(),
-                    "{at} the description differs from the page"
-                );
-            }
-        } else {
-            assert!(
-                e.description.is_none() && conditional_on_page(&ui, &owner, &page, title),
-                "{at} \"{title}\" is neither the name of the row with anchor \"{}\" nor shown under a condition on {page}",
-                e.anchor
-            );
-        }
-        let expanders: Vec<&str> = ui
-            .conditions(*element)
-            .iter()
-            .filter_map(|c| EXPANDERS.iter().find(|(x, _)| x == c).map(|(_, name)| *name))
-            .collect();
-        assert_eq!(
-            e.reveal,
-            expanders.first().copied().unwrap_or(""),
-            "{at} reveal should name the section the row is in"
-        );
     }
-    let indexed: HashSet<&str> = seen.iter().map(|(a, _)| a.as_str()).collect();
     for (anchor, (_, element)) in &anchors {
-        assert!(
-            indexed.contains(anchor.as_str()),
-            "settings.slint:{} anchor \"{anchor}\" isn't in the index",
-            element + 1
-        );
+        if !seen.iter().any(|(a, _)| a == anchor) {
+            wrong.push((element + 1, format!("anchor \"{anchor}\" isn't in the index")));
+        }
     }
+    report(wrong);
 }
 
 #[test]
@@ -313,6 +338,7 @@ fn every_setting_on_the_pages_has_an_anchor() {
     let ui = Ui::load();
     let (_, owner) = ui.pages();
     let element = Regex::new(r"^\s+(?:if .*?: )?(?:\w+ := )?(\w+) \{").unwrap();
+    let mut wrong = Vec::new();
     for (i, l) in ui.lines.iter().enumerate() {
         let (Some(page), Some(c)) = (&owner[i], element.captures(l)) else {
             continue;
@@ -328,22 +354,19 @@ fn every_setting_on_the_pages_has_an_anchor() {
         let conditions = ui.conditions(i);
         let anchored = has_anchor(&ui, i);
         if conditions.iter().any(|c| !EXPANDERS.iter().any(|(x, _)| x == c)) {
-            assert!(
-                !anchored,
-                "settings.slint:{} {kind} is shown only under a condition, so a search can't reach it; anchor the item above it",
-                i + 1
-            );
+            if anchored {
+                let what = "is shown only under a condition, so a search can't reach it; anchor the item above it";
+                wrong.push((i + 1, format!("{kind} {what}")));
+            }
             continue;
         }
         let (names, _) = own_texts(&ui, i);
         let skipped = UNINDEXED.iter().any(|(p, t)| p == page && names.contains(*t));
-        assert!(
-            anchored || skipped || within_anchor(&ui, i, option),
-            "settings.slint:{} {kind} {:?} ({page}) has no anchor",
-            i + 1,
-            names
-        );
+        if !(anchored || skipped || within_anchor(&ui, i, option)) {
+            wrong.push((i + 1, format!("{kind} {names:?} ({page}) has no anchor")));
+        }
     }
+    report(wrong);
 }
 
 #[test]
@@ -351,15 +374,15 @@ fn every_index_text_is_translated() {
     let ui = Ui::load();
     let po = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../i18n/tr.po")).unwrap();
     let translated = po_entries(&po);
+    let mut wrong = Vec::new();
     for e in ui.entries() {
         for (context, text) in e.titles.iter().chain(&e.description) {
-            assert!(
-                translated.contains(&(context.clone(), text.clone())),
-                "settings.slint:{} \"{text}\" ({context}) has no Turkish translation",
-                e.line
-            );
+            if !translated.contains(&(context.clone(), text.clone())) {
+                wrong.push((e.line, format!("\"{text}\" ({context}) has no Turkish translation")));
+            }
         }
     }
+    report(wrong);
 }
 
 /// The (context, text) pairs that have a non-empty translation.

@@ -787,7 +787,6 @@ fn check_list_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
     settle(window, 50);
 }
 
-/// Arrow keys, clicks, a double click and right clicks in the download list.
 /// Plain letters typed in the list go to the name search; shortcuts don't.
 fn check_list_typing(app: &AppWindow, window: &MinimalSoftwareWindow) {
     use slint::platform::Key;
@@ -832,6 +831,7 @@ fn check_list_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.on_list_key(|_| {});
 }
 
+/// Arrow keys, clicks, a double click and right clicks in the download list.
 fn check_list_input(app: &AppWindow, window: &MinimalSoftwareWindow) {
     use slint::platform::Key;
     let steps = Rc::new(std::cell::RefCell::new(Vec::<(i32, bool, bool)>::new()));
