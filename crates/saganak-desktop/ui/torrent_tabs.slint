@@ -222,24 +222,21 @@ component PeerLine inherits Rectangle {
             alignment: center;
             spacing: 2px;
             Text { text: root.item.addr; color: Theme.on-surface; font-size: Type.body; overflow: elide; }
-            HorizontalLayout {
-                spacing: 8px;
-                Small { text: root.item.client != "" ? root.item.client : @tr("Unknown client"); }
-                Small { text: root.item.kind; }
-                if root.item.incoming: Small { text: @tr("Connected to us"); }
-                if root.item.pieces != "": Small { text: root.item.pieces; }
-                Rectangle { horizontal-stretch: 1; }
+            Small {
+                text: (root.item.client != "" ? root.item.client : @tr("Unknown client")) + " · " + root.item.kind
+                    + (root.item.pieces != "" ? " · " + root.item.pieces : "")
+                    + (root.item.incoming ? " · " + @tr("Connected to us") : "");
             }
         }
         VerticalLayout {
-            width: 88px;
+            width: 76px;
             alignment: center;
             spacing: 2px;
             Small { text: "↓ " + root.item.down; horizontal-alignment: Locale.end; }
             Small { text: "↑ " + root.item.up; horizontal-alignment: Locale.end; }
         }
         VerticalLayout {
-            width: 80px;
+            width: 60px;
             alignment: center;
             spacing: 2px;
             Small { text: root.item.downloaded; horizontal-alignment: Locale.end; }
@@ -434,7 +431,7 @@ export component SpeedTab inherits VerticalLayout {
                 spacing: 16px;
                 Legend { text: @tr("Download {}", TorrentTabsState.down-now); tint: Theme.primary; }
                 Legend { text: @tr("Upload {}", TorrentTabsState.up-now); tint: Theme.tertiary; }
-                Small { horizontal-stretch: 1; horizontal-alignment: Locale.end; text: TorrentTabsState.speed-top; }
+                Rectangle { horizontal-stretch: 1; }
             }
             Rectangle {
                 height: 180px;
@@ -444,7 +441,11 @@ export component SpeedTab inherits VerticalLayout {
                 if TorrentTabsState.speed-points > 1: SpeedLine { stroke: Theme.primary; commands: TorrentTabsState.down-path; }
                 if TorrentTabsState.speed-points > 1: SpeedLine { stroke: Theme.tertiary; commands: TorrentTabsState.up-path; }
             }
-            Small { text: @tr("The last two minutes"); }
+            HorizontalLayout {
+                spacing: 16px;
+                Small { horizontal-stretch: 1; text: @tr("The last two minutes"); }
+                Small { horizontal-alignment: Locale.end; text: TorrentTabsState.speed-top; }
+            }
         }
     }
 }
