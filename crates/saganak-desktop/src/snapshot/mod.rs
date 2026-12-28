@@ -2357,10 +2357,18 @@ fn render_logs(app: &AppWindow, window: &MinimalSoftwareWindow) {
     save(window, "logs.png", 1180, 700);
     s.set_searching(true);
     let pixels = save(window, "logs-search.png", 1180, 700);
-    let field = app.global::<crate::Theme>().get_surface_container_high();
-    let height = column_run(&pixels, 1180, 1180 - 60, field);
+    let edge = app.global::<crate::Theme>().get_primary();
+    let same = |p: &Rgb8Pixel| p.r == edge.red() && p.g == edge.green() && p.b == edge.blue();
+    let column: Vec<bool> = pixels
+        .iter()
+        .skip(1180 - 60)
+        .step_by(1180)
+        .take(120)
+        .map(same)
+        .collect();
+    let height = column.iter().rposition(|e| *e).unwrap_or(0) + 1 - column.iter().position(|e| *e).unwrap_or(0);
     assert!(
-        MIRRORED.get() || (36..=42).contains(&height),
+        MIRRORED.get() || (30..=34).contains(&height),
         "the search field is one line high, not {height} px"
     );
     s.set_searching(false);
