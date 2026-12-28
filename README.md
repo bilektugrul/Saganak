@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  Segmented downloads that resume after anything · torrents and magnet links · HLS and DASH streams · video sites and playlists through yt-dlp<br>
+  Segmented downloads that resume after anything · torrents and magnet links · HLS and DASH streams · video sites and playlists through yt-dlp · send downloads between your devices<br>
   One Rust core · Slint on the desktop · Jetpack Compose on Android · extensions for Firefox, Chrome, Edge and Brave
 </p>
 
@@ -42,6 +42,8 @@
 - **Respecting servers.** The number of connections a server accepts is learned per host, `429` and `503` answers
   wait as long as `Retry-After` asks, and servers that refuse range requests fall back to a single stream. Each
   download's segment table shows what every connection is doing and why a segment is waiting.
+- **Stalled connections.** When a connection goes quiet, or crawls near the end of the file, its part is requested
+  again. The connection count of a running download can be changed on the spot.
 - **Sources (mirrors).** A file can have other addresses. Segments are taken from all of them once each is
   confirmed to serve the same bytes. Limits, errors and speed are followed per source, so a slow or failing one doesn't
   hold up the rest, and each connection shows the source it downloads from.
@@ -67,12 +69,18 @@
   where they are.
 - **In the same list.** Torrents share the list and the queues with other downloads, with columns for seeds, peers,
   ratio and upload speed. One that barely moves gives up its place in the queue.
+- **Files.** Search them by name, type and size; files with a higher priority download first. Rename files and folders,
+  move them to another folder, keep unfinished torrents in a folder of their own and leave out files by name.
 - **Details.** Files, trackers, peers, pieces, sharing and speed; edit trackers, add or ban peers, check the files
   again or save the `.torrent` file.
 - **Sharing on your terms.** Nothing is shared until you say so. Stop at a ratio, after a time or when nobody needs
   the files; the upload limit can be found automatically.
-- **Privacy.** A SOCKS5 proxy for torrent traffic; when the chosen network adapter or proxy can't be used, torrents
-  wait instead of connecting directly. Devices on the local network are left alone unless allowed.
+- **Privacy.** SOCKS5, SOCKS4 and HTTP proxies, an IP block list, and an anonymous mode that hides which app you use
+  (not your IP address). When the chosen proxy or network adapter can't be used, torrents wait instead of connecting
+  directly; holding torrents to an adapter works on Linux only for now. Devices on the local network are left alone
+  unless allowed.
+- **Finding peers.** DHT, your own trackers or a public tracker list for torrents that aren't private, and a port opened
+  on the router with NAT-PMP, PCP or UPnP. On Windows the port stays closed on networks marked as public.
 - **Opening.** Sağanak can take over `.torrent` files and magnet links, and asks before it does.
 
 ### Streams
@@ -137,21 +145,27 @@
   authentication and a browser identity per download.
 - **Link collector.** Lists every file a page links to by type, with a filter; the picked ones open in the add
   window together.
+- **Incoming requests.** What the browser extension, a paired device or the remote control page sends waits in Requests
+  until you accept it. *Start incoming requests right away*, off by default, skips that, except for torrents and videos
+  that need a choice and links to local addresses.
+- **Your devices.** Pair computers and phones on the same network by comparing a six-digit number, then send links,
+  torrents and downloads from one to the other. What goes between them is encrypted (TLS 1.3) and passes no server. If
+  the other device is off, the request waits for up to a week.
 - **Remote control.** A page served on the local network lists, pauses, resumes and removes downloads and takes new
-  links, behind a pairing code. Programs can use the same address as an HTTP API (`GET /downloads`,
+  links as requests, behind a pairing code. Programs can use the same address as an HTTP API (`GET /downloads`,
   `POST /control`, `POST /add`).
 - **Command line (desktop).** `saganak list`, `saganak pause <ids | all>`, `resume`, `retry`, `remove` and
   `saganak add <links>` talk to the running app.
 - **Statistics.** Amount and speed for today, yesterday, the last 7 and 30 days, 12 months, all time or any picked
-  day, by site and by category, with records.
+  day or range, by site and by category, with uploads, the share ratio and records. Can be turned off.
 - **Logs.** Each download's events, filterable and shareable; failed requests are logged with the headers sent.
 - **Settings search.** Searches titles, descriptions and keywords in English or Turkish, forgives a typo, and
   scrolls to the setting it finds. `Ctrl+F` on the desktop.
-- **Backup.** Settings and the download list export to one file and import on another install.
+- **Backup.** Settings, the download list and the statistics export to one file and import on another install.
 - **Updates.** New releases are found on GitHub and installed from the app: the MSI on Windows, the AppImage
   replaces itself on Linux, the disk image opens on macOS, and Android picks the APK that matches the device.
 - **Look.** Material 3, System / Light / Dark / AMOLED themes, accent colours, two list densities, an interface
-  size, English and Turkish.
+  size, and a language that changes without a restart (English and Turkish).
 - **Tray.** The tray menu pauses and resumes everything, sets a speed limit, chooses what happens when all
   downloads finish and turns the mini window on; hovering shows the live speed. The close button hides Sağanak to the
   tray or quits (your choice), and quitting asks first when running downloads can't resume. Clicking a notification
@@ -161,7 +175,7 @@
 - **Linux and macOS.** The tray icon, notifications, starting at sign-in, deleting to the trash and power actions.
   There is no taskbar progress yet.
 - **Android.** A foreground service keeps downloads going in the background; notifications with actions, sharing
-  links from any app, an in-app browser for bot checks and a remux-only ffmpeg built in.
+  links from any app, an in-app browser for bot checks, video sites through yt-dlp, and ffmpeg built in.
 
 ## Screenshots
 
@@ -202,8 +216,9 @@ On the desktop, merging streams and converting to other formats need **ffmpeg** 
 The extension finds the videos, audio, images, streams and files on a page, lists and filters them, and sends the
 picked ones to Sağanak with the page address, cookies and browser identity. It can take over the browser's own
 downloads, put a "Download with Sağanak" button over media with a menu of qualities, audio tracks and subtitles,
-scan linked pages, and send a pasted link with the browser's cookies for it. If the app is closed it is started; if
-it isn't installed, the browser downloads the files itself.
+scan linked pages, and send a pasted link with the browser's cookies for it. What it sends waits in Sağanak until you
+accept it. With a device paired in Sağanak, it can also send to that device. If the app is closed it is started; if it
+isn't installed, the browser downloads the files itself.
 
 - **Firefox 128 or newer:** install the signed `saganak-<version>.xpi` from an `ext-v` release. It updates itself from this
   repository. See [browser/firefox](browser/firefox/README.md).
@@ -216,8 +231,8 @@ finds the browsers on the computer (Firefox and its forks, Chrome, Edge, Brave, 
 none has the extension, offers to add it; Settings › Browser extension shows each browser's state and installs,
 updates or repairs it.
 
-On Android, the extension in Firefox for Android sends links to the app's link receiver on the same phone (Settings
-› Remote control). More in [browser/README.md](browser/README.md).
+On Android, the extension in Firefox for Android sends links to the app on the same phone, once receiving requests is
+turned on there (Settings › Remote control). More in [browser/README.md](browser/README.md).
 
 ## Video sites (yt-dlp)
 
@@ -225,8 +240,9 @@ Links to YouTube, TikTok, Facebook, Instagram, Vimeo, Twitch, X, Reddit, Bilibil
 addresses are read with [yt-dlp](https://github.com/yt-dlp/yt-dlp), and any other site yt-dlp supports can be
 pasted too.
 
-- **Its own yt-dlp.** Sağanak downloads yt-dlp and Node.js, checks them against their signed checksum lists and
-  keeps them up to date. Pick the release channel (stable, nightly or master), stay on a version, or use your own
+- **Its own yt-dlp.** Sağanak downloads yt-dlp, checks it against its signed checksum list and keeps it up to date. On
+  the desktop it does the same for Node.js; on Android, Python and QuickJS come with the app, and it asks before
+  installing yt-dlp. Pick the release channel (stable, nightly or master), stay on a version, or use your own
   yt-dlp. When a site stops working, yt-dlp is updated and the page is read again.
 - **Qualities with sizes,** sound language, subtitles and chapters. The file itself is downloaded by
   Sağanak's own engine over many connections.
@@ -288,7 +304,8 @@ cd android
 ./gradlew :app:assembleRelease -Psaganak.release   # all ABIs, fully optimised core
 ```
 
-The remux-only ffmpeg for Android is built by the script and workflow in `android/ffmpeg/`.
+The ffmpeg for Android (joining tracks and making sound files) is built by the script and workflow in
+`android/ffmpeg/`, and the Python and QuickJS that run yt-dlp by those in `android/python/`.
 
 </details>
 
@@ -341,14 +358,14 @@ Storage, notifications and platform features are small traits each app implement
 | `crates/saganak-net` | HTTP and FTP: the client (plain and browser-like), proxies, DNS, error kinds, the link probe, site handlers, ZIP listing and the connection check. |
 | `crates/saganak-engine` | One file over many connections: segments, work stealing, sources, sparse files, throttling. |
 | `crates/saganak-stream` | HLS and DASH: playlists, track choice and downloading segments. |
-| `crates/saganak-torrent` | Torrents on librqbit: the engine, storage, the tracker relay, the SOCKS5 bridge and the peer blocklist. |
+| `crates/saganak-torrent` | Torrents on librqbit: the engine, storage, the tracker relay, proxies and the peer block list. |
 | `crates/saganak-ytdlp` | Reading video pages and playlists with yt-dlp: formats, subtitles and chapters. |
-| `crates/saganak-helpers` | Finding, checking and installing the helper programs videos need (yt-dlp, Node.js), and running them. |
+| `crates/saganak-helpers` | Finding, checking and installing the helper programs videos need (yt-dlp, and Node.js on the desktop), and running them. |
 | `crates/saganak-media` | Merging and converting tracks with ffmpeg, and moving an MP4's index to the front. |
 | `crates/saganak-store` | Everything kept between runs, in one SQLite file with migrations. |
-| `crates/saganak-service` | The download service: queues, retries, network rules, scheduling, streams, the log, statistics, backups and updates. |
+| `crates/saganak-service` | The download service: queues, retries, network rules, scheduling, streams, incoming requests, paired devices, the log, statistics, backups and updates. |
 | `crates/saganak-i18n` | Texts shown in logs and notifications, from Fluent files built into the program. |
-| `crates/saganak-ipc` | How other programs reach the app: native messaging, a named pipe or Unix socket for later copies and the command line, and the local network server with the remote control page. |
+| `crates/saganak-ipc` | How other programs reach the app: native messaging, a named pipe or Unix socket for later copies and the command line, the local network server with the remote control page, and the encrypted connection between paired devices. |
 | `crates/saganak-nmhost` | The small native messaging host browsers start; it passes messages to the app. |
 | `crates/saganak-desktop` | The desktop app: Slint interface (`ui/`), presenters, and the Windows (`src/win`) and Linux/macOS (`src/unix`) integration. |
 | `crates/saganak-ffi` | The service for Android, exposed to Kotlin through UniFFI. |
@@ -357,7 +374,8 @@ Storage, notifications and platform features are small traits each app implement
 | `android/app` | The Android app: activity, foreground service, notifications, storage, the in-app browser. |
 | `android/ui` | The Android interface in Compose and the Kotlin side of the core. |
 | `android/model` | Small Kotlin helpers the interface uses. |
-| `android/ffmpeg` | The build of the remux-only ffmpeg for Android. |
+| `android/ffmpeg` | The build of ffmpeg for Android. |
+| `android/python` | The build of Python and QuickJS for Android, which run yt-dlp there. |
 | `browser/` | The browser extension: shared code, Firefox and Chromium parts, build and release scripts. |
 
 ## Translations
