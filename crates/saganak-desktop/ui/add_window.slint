@@ -1,0 +1,123 @@
+import { Palette } from "std-widgets.slint";
+import { Locale } from "locale.slint";
+import { Theme, Type, Metrics } from "theme.slint";
+import { MenuKeys, DropCover, Button, ButtonKind } from "components.slint";
+import { FormRow } from "form.slint";
+import { AddState, AddForm, ScheduleDialog } from "add.slint";
+import { CollectorForm, CollectorState } from "collector.slint";
+import { DiagnoseDialog, DiagnoseState } from "diagnose.slint";
+
+component CollectorPage inherits VerticalLayout {
+    in property <bool> narrow;
+    VerticalLayout {
+        vertical-stretch: 1;
+        padding: 16px;
+        padding-left: 20px;
+        padding-right: 20px;
+        CollectorForm {
+            vertical-stretch: 1;
+            narrow: root.narrow;
+        }
+    }
+    Rectangle {
+        height: Metrics.control + 28px;
+        Rectangle { y: 0; height: 1px; background: Theme.outline-variant; }
+        FormRow {
+            x: 20px;
+            y: (parent.height - self.height) / 2;
+            width: parent.width - 40px;
+            Rectangle { horizontal-stretch: 1; }
+            Button {
+                kind: ButtonKind.filled;
+                enabled: CollectorState.picked > 0;
+                text: @tr("Add {n} link" | "Add {n} links" % CollectorState.picked);
+                clicked => { CollectorState.add(); }
+            }
+            Button { kind: ButtonKind.outlined; text: @tr("Close"); clicked => { CollectorState.open = false; } }
+        }
+    }
+}
+
+/// The add form in a window of its own, or the link collector in its place.
+export component AddWindow inherits Window {
+    in property <bool> drop-hover;
+    /// The height the form would like to have.
+    out property <length> wanted;
+    /// Escape or the button to close.
+    callback cancelled();
+    callback collector-closed();
+    property <bool> boxed: AddState.scheduling || DiagnoseState.open;
+    property <bool> collecting: CollectorState.open;
+    title: root.collecting ? @tr("Link collector") : AddState.page != "" && !AddState.torrent-mode ? @tr("Download video from a page")
+        : AddState.file-name != "" ? @tr("New download: {}", AddState.file-name) : @tr("New download");
+    icon: @image-url("../assets/saganak.svg");
+    preferred-width: 640px;
+    preferred-height: 500px;
+    min-width: 520px;
+    min-height: 420px;
+    background: Theme.surface-container-low;
+    default-font-size: Type.body;
+    default-font-family: Locale.font;
+    /// Paints the scroll bars like the theme: 0 as the system, 1 light, 2 dark.
+    public function paint-widgets(scheme: int) {
+        Palette.color-scheme = scheme == 0 ? ColorScheme.unknown : scheme == 1 ? ColorScheme.light : ColorScheme.dark;
+    }
+    function close-page() {
+        if (root.collecting) { CollectorState.open = false; } else { root.cancelled(); }
+    }
+    init => { MenuKeys.window-height = root.height; }
+    changed height => { MenuKeys.window-height = root.height; }
+    changed collecting => { if (!root.collecting) { root.collector-closed(); } }
+    // The closed box had the focus and is removed after this runs, so the focus comes back a frame later.
+    changed boxed => { if (!root.boxed) { focus-later.running = true; } }
+    focus-later := Timer {
+        interval: 16ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            frame.focus();
+        }
+    }
+    forward-focus: frame;
+    frame := FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        key-pressed(e) => {
+            if (e.text == Key.Escape) {
+                root.close-page();
+                return accept;
+            }
+            if (e.text == Key.Return && e.modifiers.control) {
+                if (root.collecting) {
+                    if (CollectorState.picked > 0) { CollectorState.add(); }
+                } else {
+                    AddState.ask-submit += 1;
+                }
+                return accept;
+            }
+            reject
+        }
+        if !root.collecting: AddForm {
+            property <int> asked: AddState.ask-submit;
+            changed asked => { if (self.ready) { self.submit(); } }
+            changed wanted => { root.wanted = self.wanted; }
+            init => { root.wanted = self.wanted; }
+        }
+        if root.collecting: CollectorPage { narrow: root.width < 632px; }
+    }
+    if AddState.scheduling: ScheduleDialog {
+        date <=> AddState.schedule-date;
+        time <=> AddState.schedule-time;
+        invalid: AddState.schedule-invalid;
+        month-title: AddState.schedule-month-title;
+        weekdays: AddState.schedule-weekdays;
+        cells: AddState.schedule-cells;
+        month-shift(by) => { AddState.schedule-month-shift(by); }
+        day-picked(i) => { AddState.schedule-day-picked(i); }
+        picked => { AddState.schedule-picked(); }
+        cleared => { AddState.schedule-cleared(); }
+        dismissed => { AddState.scheduling = false; }
+    }
+    if DiagnoseState.open: DiagnoseDialog { }
+    if root.drop-hover: DropCover { }
+}

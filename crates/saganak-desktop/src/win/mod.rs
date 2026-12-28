@@ -3,6 +3,8 @@
 
 #![allow(unsafe_code)]
 
+#[cfg(test)]
+mod add_window_test;
 #[cfg(feature = "torrent")]
 pub mod associations;
 pub mod autostart;
@@ -96,6 +98,19 @@ pub fn busy_full_screen() -> bool {
     // SAFETY: the pointer is to a live i32 that is only written during the call.
     let result = unsafe { SHQueryUserNotificationState(&raw mut state) };
     result >= 0 && matches!(state, QUNS_BUSY | QUNS_RUNNING_D3D_FULL_SCREEN | QUNS_PRESENTATION_MODE)
+}
+
+/// Keeps a window above the one it belongs to; without an owner it stands on its own.
+pub fn set_owner(hwnd: isize, owner: Option<isize>) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GWLP_HWNDPARENT, SetWindowLongPtrW};
+    // SAFETY: both are handles of this process's own windows; a stale one makes the call fail without effect.
+    unsafe {
+        SetWindowLongPtrW(
+            hwnd as windows_sys::Win32::Foundation::HWND,
+            GWLP_HWNDPARENT,
+            owner.unwrap_or(0),
+        );
+    }
 }
 
 /// Brings the window in front of others, restoring it when minimized.

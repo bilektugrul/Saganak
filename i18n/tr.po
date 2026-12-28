@@ -775,6 +775,38 @@ msgctxt "desktop:ScheduleDialog"
 msgid "Time (HH:MM)"
 msgstr "Saat (SS:DD)"
 
+#: crates/saganak-desktop/ui/add_window.slint
+msgctxt "desktop:CollectorPage"
+msgid "Add {n} link"
+msgid_plural "Add {n} links"
+msgstr[0] "{n} bağlantıyı ekle"
+msgstr[1] "{n} bağlantıyı ekle"
+
+#: crates/saganak-desktop/ui/add_window.slint
+msgctxt "desktop:CollectorPage"
+msgid "Close"
+msgstr "Kapat"
+
+#: crates/saganak-desktop/ui/add_window.slint
+msgctxt "desktop:AddWindow"
+msgid "Link collector"
+msgstr "Bağlantı toplayıcı"
+
+#: crates/saganak-desktop/ui/add_window.slint
+msgctxt "desktop:AddWindow"
+msgid "Download video from a page"
+msgstr "Bir sayfadan video indir"
+
+#: crates/saganak-desktop/ui/add_window.slint
+msgctxt "desktop:AddWindow"
+msgid "New download: {}"
+msgstr "Yeni indirme: {}"
+
+#: crates/saganak-desktop/ui/add_window.slint
+msgctxt "desktop:AddWindow"
+msgid "New download"
+msgstr "Yeni indirme"
+
 #: crates/saganak-desktop/ui/app.slint
 msgctxt "desktop:AppWindow"
 msgid "{n} request is waiting"
@@ -1058,11 +1090,6 @@ msgid_plural "{n} running downloads can't resume and will start over next time."
 msgstr[0] "Çalışan {n} indirme kaldığı yerden devam edemez; bir dahaki sefere baştan başlar."
 msgstr[1] "Çalışan {n} indirme kaldığı yerden devam edemez; bir dahaki sefere baştan başlar."
 
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
-msgid "Drop links to download them"
-msgstr "İndirmek için bağlantıları bırakın"
-
 #: crates/saganak-desktop/ui/collector.slint
 msgctxt "desktop:CollectorForm"
 msgid "All"
@@ -1281,6 +1308,11 @@ msgstr "Bitenleri listeden kaldır"
 msgctxt "desktop:DialogBox"
 msgid "Cancel"
 msgstr "İptal"
+
+#: crates/saganak-desktop/ui/components.slint
+msgctxt "desktop:DropCover"
+msgid "Drop links to download them"
+msgstr "İndirmek için bağlantıları bırakın"
 
 #: crates/saganak-desktop/ui/components.slint
 msgctxt "desktop:ClearButton"
@@ -18307,6 +18339,10 @@ msgstr "Bu sayfadaki video"
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "desktop:AppWindow"
+#~ msgid "Drop links to download them"
+#~ msgstr "İndirmek için bağlantıları bırakın"
 
 #~ msgctxt "desktop:LogEntryItem"
 #~ msgid "Today"

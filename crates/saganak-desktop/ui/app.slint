@@ -2,7 +2,7 @@ import { Locale, Text } from "locale.slint";
 import { Palette } from "std-widgets.slint";
 import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, DialogBox, Snackbar, MenuEntry, MenuKeys, SubMenu } from "components.slint";
+import { DialogBox, Snackbar, MenuEntry, MenuKeys, SubMenu, DropCover } from "components.slint";
 import { RadioList } from "form.slint";
 import { DownloadsPane } from "downloads.slint";
 import { SideBar, SideFilter, SideFolds } from "sidebar.slint";
@@ -27,13 +27,14 @@ import { DeviceDialog, DevicesState, DeviceStage, DeviceSystem, DeviceRow, Found
 import { CollectorDialog, CollectorState } from "collector.slint";
 export { MiniWindow } from "mini.slint";
 export { TrayIcon, TrayEntry } from "tray.slint";
+import { AddWindow } from "add_window.slint";
 import { DiagnoseDialog, DiagnoseState, DiagnoseStep } from "diagnose.slint";
 import { LanguageDialog, LanguageState, LanguageRow } from "language_picker.slint";
 import { ExtensionOffer, ExtensionState, OfferRow } from "extension_offer.slint";
 import { ShareAskDialog, ShareAskState, TorrentDialog, TorrentDialogState, TorrentLimitsDialog } from "torrent_dialogs.slint";
 import { TorrentTabsState, TrackerItem, PeerItem, SourceState } from "torrent_tabs.slint";
 
-export { Locale, MenuKeys, MenuEntry, SubMenu, DevicesState, DeviceStage, DeviceSystem, DeviceRow, FoundRow, DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, LanguageState, LanguageRow, ShareAskState, TorrentDialogState, TorrentTabsState, TrackerItem, PeerItem, SourceState, Theme, SideFilter, SideFolds, Table, TableColumn, Icons, Labels, DownloadRow, AddState, Pick, TorrentAddState, TorrentFileRow, TorrentDetailState, TickRow, ListNav, DetailState, TotalState, PartRow, SourceRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, RequestsState, RequestRow, AnsweredRow, SentRow, SettingsState, TorrentMore, TorrentNetwork, TorrentLists, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState }
+export { AddWindow, Locale, MenuKeys, MenuEntry, SubMenu, DevicesState, DeviceStage, DeviceSystem, DeviceRow, FoundRow, DiagnoseState, DiagnoseStep, ExtensionState, OfferRow, LanguageState, LanguageRow, ShareAskState, TorrentDialogState, TorrentTabsState, TrackerItem, PeerItem, SourceState, Theme, SideFilter, SideFolds, Table, TableColumn, Icons, Labels, DownloadRow, AddState, Pick, TorrentAddState, TorrentFileRow, TorrentDetailState, TickRow, ListNav, DetailState, TotalState, PartRow, SourceRow, StreamState, SegmentRow, TimelineRun, SourceCard, StatsState, ChartBar, RankRow, DayCell, LogState, LogRow, RequestsState, RequestRow, AnsweredRow, SentRow, SettingsState, TorrentMore, TorrentNetwork, TorrentLists, SettingsIndex, SettingsJump, AgentItem, LibraryItem, SearchEntry, CollectorState }
 
 export component AppWindow inherits Window {
     title: "Sağanak";
@@ -941,32 +942,5 @@ export component AppWindow inherits Window {
         action: root.snack-action;
         action-clicked => { root.snack-clicked(); }
     }
-    if root.drop-hover: Rectangle {
-        background: #00000052;
-        Rectangle {
-            x: 24px;
-            y: 24px;
-            width: parent.width - 48px;
-            height: parent.height - 48px;
-            border-radius: Theme.radius-window;
-            border-width: 2px;
-            border-color: Theme.primary;
-            background: Theme.primary-container.with-alpha(0.85);
-            VerticalLayout {
-                alignment: center;
-                spacing: 12px;
-                HorizontalLayout {
-                    alignment: center;
-                    Icon { size: 48px; source: Icons.link; colorize: Theme.on-primary-container; }
-                }
-                Text {
-                    text: @tr("Drop links to download them");
-                    horizontal-alignment: center;
-                    color: Theme.on-primary-container;
-                    font-size: Type.title;
-                    font-weight: Type.semibold;
-                }
-            }
-        }
-    }
+    if root.drop-hover: DropCover { }
 }

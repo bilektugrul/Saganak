@@ -768,6 +768,37 @@ msgctxt "desktop:ScheduleDialog"
 msgid "Time (HH:MM)"
 msgstr ""
 
+#: crates/saganak-desktop/ui/add_window.slint
+msgctxt "desktop:CollectorPage"
+msgid "Add {n} link"
+msgid_plural "Add {n} links"
+msgstr[0] ""
+
+#: crates/saganak-desktop/ui/add_window.slint
+msgctxt "desktop:CollectorPage"
+msgid "Close"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add_window.slint
+msgctxt "desktop:AddWindow"
+msgid "Link collector"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add_window.slint
+msgctxt "desktop:AddWindow"
+msgid "Download video from a page"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add_window.slint
+msgctxt "desktop:AddWindow"
+msgid "New download: {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/add_window.slint
+msgctxt "desktop:AddWindow"
+msgid "New download"
+msgstr ""
+
 #: crates/saganak-desktop/ui/app.slint
 msgctxt "desktop:AppWindow"
 msgid "{n} request is waiting"
@@ -1042,11 +1073,6 @@ msgid "{n} running download can't resume and will start over next time."
 msgid_plural "{n} running downloads can't resume and will start over next time."
 msgstr[0] ""
 
-#: crates/saganak-desktop/ui/app.slint
-msgctxt "desktop:AppWindow"
-msgid "Drop links to download them"
-msgstr ""
-
 #: crates/saganak-desktop/ui/collector.slint
 msgctxt "desktop:CollectorForm"
 msgid "All"
@@ -1263,6 +1289,11 @@ msgstr ""
 #: crates/saganak-desktop/ui/devices.slint
 msgctxt "desktop:DialogBox"
 msgid "Cancel"
+msgstr ""
+
+#: crates/saganak-desktop/ui/components.slint
+msgctxt "desktop:DropCover"
+msgid "Drop links to download them"
 msgstr ""
 
 #: crates/saganak-desktop/ui/components.slint

@@ -67,6 +67,8 @@ export global AddState {
     in property <bool> queue-first;
     in property <string> schedule-label;
     in-out property <bool> adding;
+    /// Ctrl+Enter in the window around; the form answers when it is ready.
+    in-out property <int> ask-submit;
     in-out property <bool> scheduling;
     in-out property <string> schedule-date;
     in-out property <string> schedule-time;

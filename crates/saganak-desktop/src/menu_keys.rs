@@ -1,13 +1,12 @@
 //! Which entry of a menu the keyboard goes to; separators, left out and greyed out entries are passed over.
 
-use slint::{ComponentHandle, Model, ModelRc, SharedString};
+use slint::{Model, ModelRc, SharedString};
 
-use crate::{AppWindow, MenuEntry, MenuKeys, SubMenu};
+use crate::{MenuEntry, MenuKeys, SubMenu};
 
 const SEPARATOR: f32 = 9.0;
 
-pub fn install(w: &AppWindow) {
-    let keys = w.global::<MenuKeys>();
+pub fn install(keys: &MenuKeys<'_>) {
     keys.on_step(|entries, from, by| step(&all(&entries), from, by));
     keys.on_find(|entries, from, letter| find(&all(&entries), from, &letter));
     keys.on_find_text(|texts, from, letter| {

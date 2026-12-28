@@ -898,6 +898,36 @@ export component ContextMenu inherits PopupWindow {
     }
 }
 
+/// Laid over the window while links are dragged over it.
+export component DropCover inherits Rectangle {
+    background: #00000052;
+    Rectangle {
+        x: 24px;
+        y: 24px;
+        width: parent.width - 48px;
+        height: parent.height - 48px;
+        border-radius: Theme.radius-window;
+        border-width: 2px;
+        border-color: Theme.primary;
+        background: Theme.primary-container.with-alpha(0.85);
+        VerticalLayout {
+            alignment: center;
+            spacing: 12px;
+            HorizontalLayout {
+                alignment: center;
+                Icon { size: 48px; source: Icons.link; colorize: Theme.on-primary-container; }
+            }
+            Text {
+                text: @tr("Drop links to download them");
+                horizontal-alignment: center;
+                color: Theme.on-primary-container;
+                font-size: Type.title;
+                font-weight: Type.semibold;
+            }
+        }
+    }
+}
+
 /// A short message at the bottom of the window, with one optional action such as Undo.
 export component Snackbar inherits Rectangle {
     in property <string> text;

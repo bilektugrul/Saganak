@@ -1186,7 +1186,7 @@ impl Presenter {
             }
         };
         let on: On = Rc::new(on);
-        crate::menu_keys::install(w);
+        crate::menu_keys::install(&w.global());
         Self::connect_list(w, &on);
         Self::connect_requests(w, &on);
         let c = w.global::<crate::CollectorState>();

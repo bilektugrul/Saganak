@@ -218,7 +218,7 @@ pub(super) fn open() -> (Rc<MinimalSoftwareWindow>, AppWindow) {
     slint::platform::set_platform(Box::new(Headless(Rc::clone(&window)))).unwrap();
     let app = AppWindow::new().unwrap();
     app.show().unwrap();
-    crate::menu_keys::install(&app);
+    crate::menu_keys::install(&app.global());
     dress(&app, &desktop(ThemeMode::Dark));
     (window, app)
 }
