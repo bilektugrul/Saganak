@@ -1,6 +1,6 @@
 import { Text } from "locale.slint";
 import { ScrollView } from "std-widgets.slint";
-import { Theme, Type } from "theme.slint";
+import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Icon, IconButton, Button, ButtonKind, FilterChip, Spinner, DialogFrame } from "components.slint";
 import { Labels } from "downloads.slint";
@@ -536,7 +536,7 @@ export component StatsPane inherits Rectangle {
                         alignment: start;
                         Rectangle {
                             width: reset.preferred-width + 24px;
-                            height: 40px;
+                            height: Metrics.control;
                             border-radius: Theme.radius-control;
                             background: reset-touch.has-hover ? Theme.error.with-alpha(0.08) : transparent;
                             reset := Text { text: @tr("Reset statistics"); color: Theme.error; font-size: Type.body; font-weight: Type.medium; }

@@ -3,7 +3,7 @@ import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
 
 export component Icon inherits Image {
-    in property <length> size: 24px;
+    in property <length> size: Metrics.icon;
     width: self.size;
     height: self.size;
     colorize: Theme.on-surface;
@@ -23,6 +23,8 @@ export component StateLayer inherits Rectangle {
 /// focus, so a mouse click doesn't leave one behind.
 export component KeyFocus inherits FocusScope {
     in property <length> radius;
+    /// How far outside the control the ring lies, for controls as bright as the ring itself.
+    in property <length> gap;
     in property <bool> tab-stop: true;
     /// The arrow keys step: −1 for ← and ↑, 1 for → and ↓.
     in property <bool> arrows;
@@ -51,9 +53,13 @@ export component KeyFocus inherits FocusScope {
         EventResult.reject
     }
     if root.ring && root.has-focus: Rectangle {
+        x: -root.gap;
+        y: -root.gap;
+        width: parent.width + 2 * root.gap;
+        height: parent.height + 2 * root.gap;
         border-width: 2px;
         border-color: Theme.primary;
-        border-radius: root.radius;
+        border-radius: root.radius + root.gap;
     }
 }
 
@@ -67,6 +73,7 @@ export component IconButton inherits Rectangle {
     callback clicked();
     width: Metrics.control;
     height: Metrics.control;
+    opacity: root.enabled ? 1 : 0.42;
     accessible-role: button;
     accessible-label: root.tooltip;
     accessible-action-default => { root.clicked(); }
@@ -77,8 +84,6 @@ export component IconButton inherits Rectangle {
         pressed => { root.clicked(); }
     }
     StateLayer {
-        width: Metrics.control;
-        height: Metrics.control;
         border-radius: Theme.radius-control;
         hovered: touch.has-hover && root.enabled;
         pressed: touch.pressed && root.enabled;
@@ -86,7 +91,7 @@ export component IconButton inherits Rectangle {
     }
     Icon {
         source: root.icon;
-        colorize: root.enabled ? root.tint : root.tint.with-alpha(0.38);
+        colorize: root.tint;
     }
     touch := TouchArea {
         enabled: root.enabled;
@@ -157,20 +162,17 @@ export component Button inherits Rectangle {
     in property <bool> slim;
     in property <bool> tab-stop: true;
     callback clicked();
-    property <color> content: !root.enabled ? Theme.on-surface.with-alpha(0.38)
-        : root.kind == ButtonKind.filled ? Theme.on-primary
-        : root.kind == ButtonKind.danger ? Theme.on-error
-        : root.kind == ButtonKind.tonal ? Theme.on-secondary-container
-        : Theme.primary;
+    property <bool> strong: root.kind == ButtonKind.filled || root.kind == ButtonKind.danger;
+    property <color> content: root.kind == ButtonKind.filled ? Theme.on-primary
+        : root.kind == ButtonKind.danger ? Theme.on-error : Theme.on-surface;
+    property <length> side: root.slim && root.has-icon ? (Metrics.control - Metrics.icon) / 2 : 10px;
     height: Metrics.control;
-    min-width: 48px;
     border-radius: Theme.radius-control;
-    background: root.kind == ButtonKind.filled ? (root.enabled ? Theme.primary : Theme.on-surface.with-alpha(0.12))
-        : root.kind == ButtonKind.tonal ? (root.enabled ? Theme.secondary-container : Theme.on-surface.with-alpha(0.12))
-        : root.kind == ButtonKind.danger ? (root.enabled ? Theme.error : Theme.on-surface.with-alpha(0.12))
-        : transparent;
-    border-width: root.kind == ButtonKind.outlined ? 1px : 0;
-    border-color: Theme.outline;
+    background: root.kind == ButtonKind.filled ? Theme.primary
+        : root.kind == ButtonKind.danger ? Theme.error : transparent;
+    border-width: root.kind == ButtonKind.tonal || root.kind == ButtonKind.outlined ? 1px : 0;
+    border-color: Theme.outline-variant;
+    opacity: root.enabled ? 1 : 0.42;
     accessible-role: button;
     accessible-label: root.text;
     StateLayer {
@@ -180,18 +182,16 @@ export component Button inherits Rectangle {
         tint: root.content;
     }
     HorizontalLayout {
-        padding-left: Locale.rtl ? (root.slim && root.has-icon ? 15px : root.kind == ButtonKind.text ? 12px : 24px) : (root.slim && root.has-icon ? 15px : root.kind == ButtonKind.text ? 12px : (root.has-icon ? 16px : 24px));
-        padding-right: Locale.rtl ? (root.slim && root.has-icon ? 15px : root.kind == ButtonKind.text ? 12px : (root.has-icon ? 16px : 24px)) : (root.slim && root.has-icon ? 15px : root.kind == ButtonKind.text ? 12px : 24px);
-        spacing: 8px;
+        padding-left: root.side;
+        padding-right: root.side;
+        spacing: 7px;
         alignment: center;
         if !Locale.rtl && root.has-icon: Icon {
-            size: 18px;
             y: (parent.height - self.height) / 2;
             source: root.icon;
             colorize: root.content;
         }
         if Locale.rtl && root.has-trailing: Icon {
-            size: 18px;
             y: (parent.height - self.height) / 2;
             source: root.trailing-icon;
             colorize: root.content;
@@ -200,17 +200,15 @@ export component Button inherits Rectangle {
             text: root.text;
             color: root.content;
             font-size: Type.body;
-            font-weight: Type.medium;
+            font-weight: root.strong ? Type.semibold : 400;
             vertical-alignment: center;
         }
         if !Locale.rtl && root.has-trailing: Icon {
-            size: 18px;
             y: (parent.height - self.height) / 2;
             source: root.trailing-icon;
             colorize: root.content;
         }
         if Locale.rtl && root.has-icon: Icon {
-            size: 18px;
             y: (parent.height - self.height) / 2;
             source: root.icon;
             colorize: root.content;
@@ -220,6 +218,7 @@ export component Button inherits Rectangle {
         enabled: root.enabled;
         tab-stop: root.tab-stop;
         radius: root.border-radius;
+        gap: root.strong ? 4px : 0px;
         pressed => { root.clicked(); }
     }
     touch := TouchArea {
@@ -232,59 +231,13 @@ export component Button inherits Rectangle {
     }
 }
 
-export component ExtendedFab inherits Rectangle {
-    in property <string> text;
-    in property <image> icon;
-    callback clicked();
-    height: 56px;
-    border-radius: Theme.radius-window;
-    background: Theme.primary-container;
-    drop-shadow-blur: 6px;
-    drop-shadow-offset-y: 3px;
-    drop-shadow-color: #0000003a;
-    accessible-role: button;
-    accessible-label: root.text;
-    StateLayer {
-        border-radius: root.border-radius;
-        hovered: touch.has-hover;
-        pressed: touch.pressed;
-        tint: Theme.on-primary-container;
-    }
-    HorizontalLayout {
-        padding-left: Locale.rtl ? 20px : 16px;
-        padding-right: Locale.rtl ? 16px : 20px;
-        spacing: 12px;
-        if !Locale.rtl: Icon {
-            y: (parent.height - self.height) / 2;
-            source: root.icon;
-            colorize: Theme.on-primary-container;
-        }
-        Text {
-            text: root.text;
-            color: Theme.on-primary-container;
-            font-size: Type.body;
-            font-weight: Type.medium;
-            vertical-alignment: center;
-        }
-        if Locale.rtl: Icon {
-            y: (parent.height - self.height) / 2;
-            source: root.icon;
-            colorize: Theme.on-primary-container;
-        }
-    }
-    touch := TouchArea {
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
-    }
-}
-
 export component FilterChip inherits Rectangle {
     in property <string> text;
     in property <bool> selected;
     in property <image> icon;
     in property <bool> has-icon: false;
     callback clicked();
-    height: 32px;
+    height: 28px;
     border-radius: Theme.radius-control;
     background: root.selected ? Theme.secondary-container : transparent;
     border-width: root.selected ? 0 : 1px;
@@ -299,27 +252,24 @@ export component FilterChip inherits Rectangle {
         tint: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
     }
     HorizontalLayout {
-        padding-left: Locale.rtl ? 16px : (root.has-icon ? 8px : 16px);
-        padding-right: Locale.rtl ? (root.has-icon ? 8px : 16px) : 16px;
-        spacing: 8px;
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 6px;
         if !Locale.rtl && root.has-icon: Icon {
-            size: 18px;
             y: (parent.height - self.height) / 2;
             source: root.icon;
-            colorize: root.selected ? Theme.on-secondary-container : Theme.primary;
+            colorize: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
         }
         Text {
             text: root.text;
-            color: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
+            color: root.selected ? Theme.on-secondary-container : Theme.on-surface;
             font-size: Type.body;
-            font-weight: Type.medium;
             vertical-alignment: center;
         }
         if Locale.rtl && root.has-icon: Icon {
-            size: 18px;
             y: (parent.height - self.height) / 2;
             source: root.icon;
-            colorize: root.selected ? Theme.on-secondary-container : Theme.primary;
+            colorize: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
         }
     }
     KeyFocus {
@@ -627,7 +577,7 @@ export component Snackbar inherits Rectangle {
     in property <string> text;
     in property <string> action;
     callback action-clicked();
-    height: 48px;
+    height: 44px;
     border-radius: Theme.radius-window;
     background: Theme.inverse-surface;
     drop-shadow-blur: 8px;
@@ -649,7 +599,7 @@ export component Snackbar inherits Rectangle {
         if root.action != "": Rectangle {
             width: label.preferred-width + 24px;
             y: 6px;
-            height: 36px;
+            height: 32px;
             border-radius: Theme.radius-control;
             background: touch.has-hover ? Theme.inverse-primary.with-alpha(0.12) : transparent;
             label := Text {
@@ -688,11 +638,10 @@ export component SearchField inherits Rectangle {
         input.focus();
         input.select-all();
     }
-    height: 40px;
+    height: Metrics.control;
     border-radius: Theme.radius-control;
-    background: Theme.surface-container-high;
-    border-width: input.has-focus ? 2px : 0;
-    border-color: Theme.primary;
+    border-width: input.has-focus ? 2px : 1px;
+    border-color: input.has-focus ? Theme.primary : Theme.outline-variant;
     FocusScope {
         focus-on-click: false;
         focus-on-tab-navigation: false;
@@ -716,12 +665,12 @@ export component SearchField inherits Rectangle {
             accept
         }
         HorizontalLayout {
-            padding-left: Locale.rtl ? 4px : 12px;
-            padding-right: Locale.rtl ? 12px : 4px;
+            padding-left: Locale.rtl ? 4px : 10px;
+            padding-right: Locale.rtl ? 10px : 4px;
             spacing: 8px;
-            if !Locale.rtl: Icon { size: 20px; y: (parent.height - self.height) / 2; source: Icons.search; colorize: Theme.on-surface-variant; }
+            if !Locale.rtl: Icon { y: (parent.height - self.height) / 2; source: Icons.search; colorize: Theme.on-surface-variant; }
             if Locale.rtl && root.text != "": Rectangle {
-                width: 32px;
+                width: 28px;
                 clear := TouchArea {
                     mouse-cursor: pointer;
                     clicked => {
@@ -731,11 +680,11 @@ export component SearchField inherits Rectangle {
                     }
                 }
                 Rectangle {
-                    width: 28px;
-                    height: 28px;
+                    width: 24px;
+                    height: 24px;
                     border-radius: Theme.radius-control;
                     background: clear.has-hover ? Theme.on-surface.with-alpha(0.08) : transparent;
-                    Icon { size: 18px; source: Icons.close; colorize: Theme.on-surface-variant; }
+                    Icon { source: Icons.close; colorize: Theme.on-surface-variant; }
                 }
             }
             Rectangle {
@@ -763,7 +712,7 @@ export component SearchField inherits Rectangle {
                 }
             }
             if !Locale.rtl && root.text != "": Rectangle {
-                width: 32px;
+                width: 28px;
                 touch := TouchArea {
                     mouse-cursor: pointer;
                     clicked => {
@@ -773,14 +722,14 @@ export component SearchField inherits Rectangle {
                     }
                 }
                 Rectangle {
-                    width: 28px;
-                    height: 28px;
+                    width: 24px;
+                    height: 24px;
                     border-radius: Theme.radius-control;
                     background: touch.has-hover ? Theme.on-surface.with-alpha(0.08) : transparent;
-                    Icon { size: 18px; source: Icons.close; colorize: Theme.on-surface-variant; }
+                    Icon { source: Icons.close; colorize: Theme.on-surface-variant; }
                 }
             }
-            if Locale.rtl: Icon { size: 20px; y: (parent.height - self.height) / 2; source: Icons.search; colorize: Theme.on-surface-variant; }
+            if Locale.rtl: Icon { y: (parent.height - self.height) / 2; source: Icons.search; colorize: Theme.on-surface-variant; }
         }
     }
 }
@@ -913,6 +862,32 @@ export component TextField inherits Rectangle {
     }
 }
 
+component CheckMark inherits Rectangle {
+    in property <bool> checked;
+    in property <bool> partial;
+    in property <bool> enabled: true;
+    in property <bool> hovered;
+    in property <color> content;
+    property <bool> full: root.checked || root.partial;
+    width: 16px;
+    height: 16px;
+    border-radius: 3px;
+    border-width: root.full ? 0 : 1px;
+    border-color: root.hovered && root.enabled ? root.content : root.content.with-alpha(0.6);
+    background: root.full ? Theme.primary : transparent;
+    opacity: root.enabled ? 1 : 0.42;
+    if root.checked: Icon {
+        size: 14px;
+        source: Icons.check;
+        colorize: Theme.on-primary;
+    }
+    if !root.checked && root.partial: Rectangle {
+        width: 8px;
+        height: 2px;
+        background: Theme.on-primary;
+    }
+}
+
 /// A small check box with its label, as in desktop dialogs.
 export component CheckRow inherits Rectangle {
     in property <string> text;
@@ -941,72 +916,30 @@ export component CheckRow inherits Rectangle {
     accessible-checked: root.checked;
     accessible-label: root.text;
     row := HorizontalLayout {
-        spacing: 4px;
-        padding-left: Locale.rtl ? 8px : 0px;
-        padding-right: Locale.rtl ? 0px : 8px;
-        if !Locale.rtl: Rectangle {
-            width: 40px;
-            StateLayer {
-                width: 40px;
-                height: 40px;
-                border-radius: Theme.radius-control;
-                hovered: touch.has-hover && root.enabled;
-                pressed: touch.pressed && root.enabled;
-                tint: root.checked ? Theme.primary : root.content;
-            }
-            Rectangle {
-                width: 18px;
-                height: 18px;
-                border-radius: 2px;
-                border-width: root.checked || root.partial ? 0 : 2px;
-                border-color: root.enabled ? root.content.with-alpha(0.7) : root.content.with-alpha(0.38);
-                background: root.checked || root.partial ? (root.enabled ? Theme.primary : root.content.with-alpha(0.38)) : transparent;
-                if root.checked: Icon {
-                    size: 18px;
-                    source: Icons.check;
-                    colorize: Theme.on-primary;
-                }
-                if !root.checked && root.partial: Rectangle {
-                    width: 10px;
-                    height: 2px;
-                    background: Theme.on-primary;
-                }
-            }
+        spacing: root.text == "" ? 0px : 8px;
+        padding-left: 4px;
+        padding-right: 4px;
+        if !Locale.rtl: CheckMark {
+            y: (parent.height - self.height) / 2;
+            checked: root.checked;
+            partial: root.partial;
+            enabled: root.enabled;
+            hovered: touch.has-hover;
+            content: root.content;
         }
         Text {
             text: root.text;
-            color: root.enabled ? root.content : root.content.with-alpha(0.38);
+            color: root.enabled ? root.content : root.content.with-alpha(0.42);
             font-size: Type.body;
             vertical-alignment: center;
         }
-        if Locale.rtl: Rectangle {
-            width: 40px;
-            StateLayer {
-                width: 40px;
-                height: 40px;
-                border-radius: Theme.radius-control;
-                hovered: touch.has-hover && root.enabled;
-                pressed: touch.pressed && root.enabled;
-                tint: root.checked ? Theme.primary : root.content;
-            }
-            Rectangle {
-                width: 18px;
-                height: 18px;
-                border-radius: 2px;
-                border-width: root.checked || root.partial ? 0 : 2px;
-                border-color: root.enabled ? root.content.with-alpha(0.7) : root.content.with-alpha(0.38);
-                background: root.checked || root.partial ? (root.enabled ? Theme.primary : root.content.with-alpha(0.38)) : transparent;
-                if root.checked: Icon {
-                    size: 18px;
-                    source: Icons.check;
-                    colorize: Theme.on-primary;
-                }
-                if !root.checked && root.partial: Rectangle {
-                    width: 10px;
-                    height: 2px;
-                    background: Theme.on-primary;
-                }
-            }
+        if Locale.rtl: CheckMark {
+            y: (parent.height - self.height) / 2;
+            checked: root.checked;
+            partial: root.partial;
+            enabled: root.enabled;
+            hovered: touch.has-hover;
+            content: root.content;
         }
     }
     KeyFocus {
@@ -1038,9 +971,10 @@ export component Slider inherits Rectangle {
     in property <bool> enabled: true;
     callback changed(int);
     property <float> fraction: (root.value - root.minimum) / max(1, root.maximum - root.minimum);
-    property <length> track-width: root.width - 8px;
-    height: 44px;
+    property <length> track-width: root.width - 14px;
+    height: Metrics.control;
     min-width: 120px;
+    opacity: root.enabled ? 1 : 0.42;
     accessible-role: slider;
     accessible-value: root.value;
     accessible-value-minimum: root.minimum;
@@ -1058,34 +992,30 @@ export component Slider inherits Rectangle {
         }
     }
     Rectangle {
-        x: 4px;
-        y: (parent.height - self.height) / 2;
-        width: max(0px, root.track-width * root.fraction - 6px);
-        height: 16px;
-        border-radius: 8px;
-        background: root.enabled ? Theme.primary : Theme.on-surface.with-alpha(0.38);
-    }
-    Rectangle {
-        x: 4px + root.track-width * root.fraction + 6px;
-        y: (parent.height - self.height) / 2;
-        width: max(0px, root.track-width * (1 - root.fraction) - 6px);
-        height: 16px;
-        border-radius: 8px;
-        background: root.enabled ? Theme.secondary-container : Theme.on-surface.with-alpha(0.12);
-    }
-    Rectangle {
-        x: 4px + root.track-width * root.fraction - self.width / 2;
-        y: (parent.height - self.height) / 2;
-        width: 4px;
-        height: 44px;
+        x: 7px;
+        width: root.track-width;
+        height: 4px;
         border-radius: 2px;
-        background: root.enabled ? Theme.primary : Theme.on-surface.with-alpha(0.38);
+        background: Theme.surface-container-highest;
+        Rectangle {
+            x: 0;
+            width: parent.width * root.fraction;
+            border-radius: 2px;
+            background: Theme.primary;
+        }
+    }
+    Rectangle {
+        x: root.track-width * root.fraction;
+        width: 14px;
+        height: 14px;
+        border-radius: 7px;
+        background: Theme.primary;
     }
     touch := TouchArea {
         enabled: root.enabled;
         mouse-cursor: pointer;
         function set(x: length) {
-            let v = Math.round(root.minimum + clamp((x - 4px) / root.track-width, 0, 1) * (root.maximum - root.minimum));
+            let v = Math.round(root.minimum + clamp((x - 7px) / root.track-width, 0, 1) * (root.maximum - root.minimum));
             if (v != root.value) {
                 root.value = v;
                 root.changed(v);
@@ -1104,7 +1034,7 @@ export component Dropdown inherits Rectangle {
     in property <[string]> options;
     in-out property <int> current;
     callback picked(int);
-    height: 56px;
+    height: Metrics.field-h;
     accessible-role: combobox;
     accessible-label: root.label;
     accessible-value: root.options[root.current];
@@ -1125,8 +1055,8 @@ export component Dropdown inherits Rectangle {
         border-width: 1px;
         border-color: touch.has-hover ? Theme.on-surface : Theme.outline;
         Text {
-            x: Locale.at(16px, self.width, parent.width);
-            width: parent.width - 56px;
+            x: Locale.at(12px, self.width, parent.width);
+            width: parent.width - 44px;
             height: parent.height;
             text: root.options[root.current];
             color: Theme.on-surface;
@@ -1166,10 +1096,10 @@ export component Dropdown inherits Rectangle {
             drop-shadow-offset-y: 2px;
             drop-shadow-color: #00000040;
             VerticalLayout {
-                padding-top: 8px;
-                padding-bottom: 8px;
+                padding-top: 4px;
+                padding-bottom: 4px;
                 for option[i] in root.options: Rectangle {
-                    height: 48px;
+                    height: Metrics.line;
                     background: i == root.current ? Theme.on-surface.with-alpha(0.08) : transparent;
                     StateLayer {
                         hovered: option-touch.has-hover;
@@ -1215,11 +1145,11 @@ export component Segmented inherits HorizontalLayout {
     in property <[string]> options;
     in property <int> selected;
     callback picked(int);
-    height: 40px;
+    height: Metrics.control;
     for o[i] in root.options: Rectangle {
         horizontal-stretch: 1;
         border-width: 1px;
-        border-color: Theme.outline;
+        border-color: Theme.outline-variant;
         border-top-left-radius: i == 0 ? Theme.radius-control : 0px;
         border-bottom-left-radius: i == 0 ? Theme.radius-control : 0px;
         border-top-right-radius: i == root.options.length - 1 ? Theme.radius-control : 0px;
@@ -1228,12 +1158,11 @@ export component Segmented inherits HorizontalLayout {
         HorizontalLayout {
             alignment: center;
             spacing: 6px;
-            if i == root.selected: Icon { size: 16px; y: (parent.height - self.height) / 2; source: Icons.check; colorize: Theme.on-secondary-container; }
+            if i == root.selected: Icon { y: (parent.height - self.height) / 2; source: Icons.check; colorize: Theme.on-secondary-container; }
             Text {
                 text: o;
                 color: i == root.selected ? Theme.on-secondary-container : Theme.on-surface;
                 font-size: Type.body;
-                font-weight: Type.medium;
                 vertical-alignment: center;
             }
         }

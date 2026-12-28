@@ -465,7 +465,7 @@ component PartsCard inherits Section {
                     padding-left: 12px;
                     padding-right: 12px;
                     spacing: 10px;
-                    Icon { size: 20px; y: (parent.height - self.height) / 2; source: Icons.check-circle; colorize: Theme.primary; }
+                    Icon { y: (parent.height - self.height) / 2; source: Icons.check-circle; colorize: Theme.primary; }
                     Text {
                         horizontal-stretch: 1;
                         text: @tr("{n} part finished" | "{n} parts finished" % DetailState.parts-done);
@@ -546,7 +546,7 @@ component MergeCard inherits Section {
                     padding-left: 10px;
                     padding-right: 10px;
                     spacing: 6px;
-                    if step-chip.state == 2: Icon { size: 16px; y: (parent.height - self.height) / 2; source: Icons.check-circle; colorize: Theme.primary; }
+                    if step-chip.state == 2: Icon { y: (parent.height - self.height) / 2; source: Icons.check-circle; colorize: Theme.primary; }
                     if step-chip.state != 2: Text {
                         text: i + 1;
                         color: step-chip.state == 1 ? Theme.on-primary-container : Theme.on-surface-variant;
