@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use windows_sys::Win32::Foundation::{GlobalFree, HGLOBAL};
 use windows_sys::Win32::NetworkManagement::IpHelper::{
     GAA_FLAG_INCLUDE_GATEWAYS, GAA_FLAG_SKIP_ANYCAST, GAA_FLAG_SKIP_DNS_SERVER, GAA_FLAG_SKIP_MULTICAST,
-    GetAdaptersAddresses, IF_TYPE_SOFTWARE_LOOPBACK, IP_ADAPTER_ADDRESSES_LH,
+    GetAdaptersAddresses, IF_TYPE_SOFTWARE_LOOPBACK, IP_ADAPTER_ADDRESSES_LH, IP_ADAPTER_GATEWAY_ADDRESS_LH,
 };
 use windows_sys::Win32::NetworkManagement::Ndis::IfOperStatusUp;
 use windows_sys::Win32::Networking::WinHttp::{
@@ -256,8 +256,7 @@ pub struct WithRouter {
 pub fn adapters_with_router() -> Vec<WithRouter> {
     let mut out = Vec::new();
     each_adapter(GAA_FLAG_INCLUDE_GATEWAYS, |a| {
-        let gateway = unsafe { a.FirstGatewayAddress.as_ref() };
-        if let Some(IpAddr::V4(router)) = gateway.and_then(|g| socket_ip(g.Address.lpSockaddr.cast()))
+        if let Some(router) = first_v4_router(a.FirstGatewayAddress)
             && !a.AdapterName.is_null()
         {
             let id = unsafe { std::ffi::CStr::from_ptr(a.AdapterName.cast()) };
@@ -269,6 +268,17 @@ pub fn adapters_with_router() -> Vec<WithRouter> {
         }
     });
     out
+}
+
+/// The first IPv4 router of an adapter; Windows lists its IPv6 routers among them, often first.
+fn first_v4_router(mut gateway: *const IP_ADAPTER_GATEWAY_ADDRESS_LH) -> Option<Ipv4Addr> {
+    while let Some(g) = unsafe { gateway.as_ref() } {
+        if let Some(IpAddr::V4(router)) = socket_ip(g.Address.lpSockaddr.cast()) {
+            return Some(router);
+        }
+        gateway = g.Next;
+    }
+    None
 }
 
 /// Connected adapters with their addresses, IPv4 first.
@@ -387,6 +397,23 @@ mod tests {
         assert_eq!(pick("DIRECT", "https://a.test/"), None);
         assert_eq!(host_of("https://user:pw@Example.com:8443/a?b"), "Example.com");
         assert_eq!(host_of("http://[::1]:80/"), "::1");
+    }
+
+    #[test]
+    fn finds_the_ipv4_router_behind_an_ipv6_one() {
+        let mut v4: SOCKADDR_IN = unsafe { std::mem::zeroed() };
+        v4.sin_family = AF_INET;
+        v4.sin_addr.S_un.S_addr = u32::from(Ipv4Addr::new(192, 168, 0, 1)).to_be();
+        let mut v6: SOCKADDR_IN6 = unsafe { std::mem::zeroed() };
+        v6.sin6_family = AF_INET6;
+        let mut second: IP_ADAPTER_GATEWAY_ADDRESS_LH = unsafe { std::mem::zeroed() };
+        second.Address.lpSockaddr = (&raw mut v4).cast();
+        let mut first: IP_ADAPTER_GATEWAY_ADDRESS_LH = unsafe { std::mem::zeroed() };
+        first.Address.lpSockaddr = (&raw mut v6).cast();
+        assert_eq!(first_v4_router(&raw const first), None);
+        first.Next = &raw mut second;
+        assert_eq!(first_v4_router(&raw const first), Some(Ipv4Addr::new(192, 168, 0, 1)));
+        assert_eq!(first_v4_router(null()), None);
     }
 
     #[test]
