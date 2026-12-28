@@ -1058,8 +1058,7 @@ impl Presenter {
         {
             open_file(&path);
         } else if let Some(w) = self.window() {
-            w.set_selected_id(ui_id(id));
-            w.set_detail_stacked(true);
+            w.invoke_open_details(ui_id(id));
         }
     }
 

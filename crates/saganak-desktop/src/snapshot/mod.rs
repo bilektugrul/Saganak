@@ -569,7 +569,6 @@ fn check_list_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_status_filter(0);
     app.set_category_filter(-1);
     app.set_focused_row(-1);
-    app.set_list_width(1000.0);
     window.set_size(slint::PhysicalSize::new(1500, 760));
     settle(window, 50);
     let calls = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
@@ -641,7 +640,6 @@ fn check_list_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
         [format!("category {}", present.last().unwrap())],
         "Shift+Tab from the first row goes to the sidebar"
     );
-    app.set_list_width(0.0);
     window.set_size(slint::PhysicalSize::new(1180, 760));
     settle(window, 50);
 }
@@ -698,7 +696,7 @@ fn check_list_input(app: &AppWindow, window: &MinimalSoftwareWindow) {
     click(window, 300.0, row_at(0), 2);
     click(window, 300.0, row_at(0), 2);
     settle(window, 600);
-    click(window, 300.0, 600.0, 1);
+    click(window, 300.0, 470.0, 1);
     assert_eq!(
         *clicks.borrow(),
         [
@@ -718,7 +716,7 @@ fn check_list_input(app: &AppWindow, window: &MinimalSoftwareWindow) {
     save(window, "menu-row-multi.png", 1180, 760);
     press(window, Key::Escape);
     app.set_selected_count(0);
-    right_click(window, 300.0, 600.0);
+    right_click(window, 300.0, 470.0);
     save(window, "menu-empty.png", 1180, 760);
     press(window, Key::Escape);
     let undone = Rc::new(std::cell::Cell::new(false));
@@ -746,7 +744,7 @@ fn check_list_input(app: &AppWindow, window: &MinimalSoftwareWindow) {
     });
     save(window, "detail-multi.png", 1180, 760);
     app.set_summary(SelectionSummary::default());
-    click(window, 862.0, 722.0, 1);
+    click(window, 862.0, 486.0, 1);
     assert!(undone.get(), "the snackbar's Undo");
     app.set_snack_shown(false);
     let rows = app.get_rows();
@@ -823,7 +821,6 @@ fn check_menu_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_categories_present(present);
 }
 
-/// The splitter, a hidden detail pane and the narrow window where the details take the list's place.
 fn render_schedule(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let today = jiff::civil::date(2027, 1, 13);
     let cells: Vec<DayCell> = crate::calendar::grid_within(today.first_of_month(), Some(today), None)
@@ -856,35 +853,26 @@ fn render_schedule(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_drop_hover(false);
 }
 
+/// The details under the list at every size, dragged to another height and closed.
 fn check_layouts(app: &AppWindow, window: &MinimalSoftwareWindow) {
-    let pixels = save(window, "layout-wide.png", 1920, 1080);
-    let theme = app.global::<crate::Theme>();
-    let (line, under) = (theme.get_outline_variant(), theme.get_surface());
-    let mix = |a: u8, b: u8| (u16::from(a) + u16::from(b)).div_ceil(2);
-    let divider = [
-        mix(line.red(), under.red()),
-        mix(line.green(), under.green()),
-        mix(line.blue(), under.blue()),
-    ];
-    let near = |p: &Rgb8Pixel| {
-        [p.r, p.g, p.b]
-            .iter()
-            .zip(divider)
-            .all(|(c, d)| u16::from(*c).abs_diff(d) <= 2)
+    let line = app.global::<crate::Theme>().get_outline_variant();
+    let top = |pixels: &[Rgb8Pixel], width: usize| {
+        let same = |p: &&Rgb8Pixel| p.r == line.red() && p.g == line.green() && p.b == line.blue();
+        pixels
+            .chunks(width)
+            .position(|row| row[88..].iter().filter(same).count() > width - 100)
+            .unwrap()
     };
-    let x = (88..1920)
-        .find(|&x| pixels.iter().skip(x).step_by(1920).filter(|p| near(p)).count() > 900)
-        .unwrap();
-    assert!(
-        (1518..=1520).contains(&x),
-        "the details take 400 px of a wide window; the divider is at {x}"
-    );
-    app.set_list_width(380.0);
-    save(window, "layout-split.png", 1180, 760);
-    app.set_list_width(0.0);
+    assert_eq!(top(&save(window, "layout-wide.png", 1920, 1080), 1920), 1080 - 236);
+    check_splitter(app, window);
+    app.set_details_height(200.0);
+    assert_eq!(top(&save(window, "layout-split.png", 1180, 760), 1180), 760 - 200);
+    app.set_details_height(236.0);
     app.set_details_open(false);
     save(window, "layout-no-details.png", 1180, 760);
-    app.set_details_open(true);
+    app.invoke_open_details(-1);
+    assert!(app.get_details_open());
+    check_back_button(app, window);
     let mut compact = Settings {
         density: ListDensity::Compact,
         ..desktop(ThemeMode::Dark)
@@ -896,7 +884,6 @@ fn check_layouts(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_status_line("12 indirme · 3 etkin · 16,0 MB/s".into());
     save(window, "list-table.png", 1500, 760);
     app.set_status_line("".into());
-    app.set_list_width(1000.0);
     app.set_queue_names(ModelRc::new(VecModel::from(vec![SharedString::from("Gece")])));
     app.set_queue_filter(1);
     save(window, "list-sidebar.png", 1500, 760);
@@ -904,15 +891,60 @@ fn check_layouts(app: &AppWindow, window: &MinimalSoftwareWindow) {
     check_queue_drag(app, window);
     app.set_queue_filter(-1);
     app.set_queue_names(ModelRc::default());
-    app.set_list_width(0.0);
     dress(app, &desktop(ThemeMode::Dark));
-    window.set_size(slint::PhysicalSize::new(900, 760));
-    app.set_detail_stacked(false);
     save(window, "layout-narrow.png", 900, 760);
-    app.set_detail_stacked(true);
-    save(window, "layout-narrow-details.png", 900, 760);
-    app.set_detail_stacked(false);
+    assert_eq!(top(&save(window, "layout-small.png", 720, 480), 720), 480 - 160);
     window.set_size(slint::PhysicalSize::new(1180, 760));
+}
+
+fn check_splitter(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    use slint::platform::{PointerEventButton, WindowEvent};
+    let kept = Rc::new(std::cell::Cell::new(0));
+    let seen = Rc::clone(&kept);
+    app.on_layout_changed(move || seen.set(seen.get() + 1));
+    window.set_size(slint::PhysicalSize::new(1180, 760));
+    settle(window, 50);
+    let at = |y: f32| slint::LogicalPosition::new(700.0, y);
+    window.dispatch_event(WindowEvent::PointerMoved { position: at(524.0) });
+    window.dispatch_event(WindowEvent::PointerPressed {
+        position: at(524.0),
+        button: PointerEventButton::Left,
+    });
+    for y in [500.0, 480.0, 464.0] {
+        window.dispatch_event(WindowEvent::PointerMoved { position: at(y) });
+        settle(window, 20);
+    }
+    window.dispatch_event(WindowEvent::PointerReleased {
+        position: at(464.0),
+        button: PointerEventButton::Left,
+    });
+    settle(window, 600);
+    assert!(
+        (app.get_details_height() - 296.0).abs() < 1.0,
+        "{}",
+        app.get_details_height()
+    );
+    assert_eq!(kept.get(), 1, "the height is kept once the mouse lets go");
+    click(window, 700.0, 464.0, 2);
+    click(window, 700.0, 464.0, 2);
+    settle(window, 600);
+    assert!(
+        (app.get_details_height() - 236.0).abs() < 1.0,
+        "a double click puts it back"
+    );
+    app.on_layout_changed(|| {});
+}
+
+/// The mouse's back button leaves the other sections and does nothing in the downloads.
+fn check_back_button(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    app.set_section(2);
+    settle(window, 50);
+    app.invoke_go_back();
+    assert_eq!(app.get_section(), 0);
+    app.invoke_go_back();
+    settle(window, 50);
+    assert_eq!(app.get_section(), 0);
+    assert!(app.get_details_open());
 }
 
 /// The offers are thin bars over the whole list, above its titles.
@@ -942,10 +974,10 @@ fn check_offer_bar(pixels: &[Rgb8Pixel], bar: slint::Color) {
     );
     let column = pixels.iter().skip(from as usize + 2).step_by(1500);
     let top = column.clone().position(same).unwrap();
-    let row = &pixels[(top + 1) * 1500..(top + 1) * 1500 + 88 + 1000];
+    let row = &pixels[(top + 1) * 1500..(top + 2) * 1500];
     assert_eq!(
         (row.iter().position(same), row.iter().rposition(same)),
-        (Some(88 + 200), Some(88 + 1000 - 1)),
+        (Some(88 + 200), Some(1499)),
         "the list's width"
     );
 }
@@ -967,8 +999,11 @@ fn check_table_header(app: &AppWindow, window: &MinimalSoftwareWindow) {
     window.set_size(slint::PhysicalSize::new(1180, 760));
     settle(window, 50);
     let y = row_at(0) - 30.0;
-    // The name is as narrow as it gets here, and the size's 80 px follow it.
-    let size = 88.0 + 8.0 + 240.0;
+    let table = app.global::<crate::Table>();
+    let last = table.get_columns().iter().last().unwrap();
+    // The name takes what the others leave of the list, and the size's 80 px follow it.
+    let name = 1180.0 - 88.0 - 200.0 - 2.0 * 8.0 - last.x - last.width;
+    let size = 88.0 + 200.0 + 8.0 + name;
     click(window, size + 40.0, y, 1);
     let edge = size + 80.0 + 140.0;
     let at = |x: f32| slint::LogicalPosition::new(x, y);
@@ -985,7 +1020,10 @@ fn check_table_header(app: &AppWindow, window: &MinimalSoftwareWindow) {
         button: PointerEventButton::Left,
     });
     settle(window, 600);
-    assert_eq!(*log.borrow(), ["sort 1", "2: 170 240", "keep"]);
+    assert_eq!(
+        *log.borrow(),
+        ["sort 1".to_owned(), format!("2: 170 {name}"), "keep".to_owned()]
+    );
     log.borrow_mut().clear();
     click(window, size, y, 2);
     click(window, size, y, 2);
@@ -1028,7 +1066,10 @@ fn check_long_list(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.invoke_ensure_row_visible(9_999);
     let pixels = save(window, "list-long.png", 1180, 760);
     let chosen = app.global::<crate::Theme>().get_secondary_container();
-    assert!(column_run(&pixels, 1180, 92, chosen) >= 24, "the last row is on screen");
+    assert!(
+        column_run(&pixels, 1180, 294, chosen) >= 24,
+        "the last row is on screen"
+    );
     app.invoke_ensure_row_visible(0);
     app.set_rows(rows);
     app.set_categories_present(present);
@@ -1070,12 +1111,12 @@ fn check_queue_drag(app: &AppWindow, window: &MinimalSoftwareWindow) {
     assert_eq!(moved.get(), 1, "the row dropped on the named queue");
 }
 
-/// The bar above the list and the first rows of a narrow list, in the Normal density.
+/// The bar above the list in the Normal density.
 const BAR: f32 = 48.0;
 
-/// The middle of a row, below the actions, two rows of chips and the header.
+/// The middle of a row, below the actions and the header.
 pub(super) fn row_at(i: u8) -> f32 {
-    BAR + 40.0 + 2.0 * 36.0 + 28.0 + 32.0 * f32::from(i) + 16.0
+    BAR + 40.0 + 28.0 + 32.0 * f32::from(i) + 16.0
 }
 
 fn right_click(window: &MinimalSoftwareWindow, x: f32, y: f32) {
@@ -1122,8 +1163,7 @@ fn check_tooltip(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_selected_id(-1);
     window.set_size(slint::PhysicalSize::new(1180, 760));
     settle(window, 100);
-    app.set_list_width(0.0);
-    hover(window, 719.0, BAR / 2.0);
+    hover(window, 1120.0, BAR / 2.0);
     save(window, "tooltip-icon.png", 1180, 760);
     hover(window, 1000.0, 600.0);
 }

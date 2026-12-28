@@ -59,7 +59,7 @@ impl Presenter {
             }
             "details" => {
                 if let (Some(id), Some(w)) = (focus, self.window()) {
-                    w.set_selected_id(ui_id(id));
+                    w.invoke_open_details(ui_id(id));
                 }
             }
             "toggle" if !deleted => {

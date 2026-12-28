@@ -73,6 +73,11 @@ impl Presenter {
     /// Refills the pane for the selected download; called on selection, changes and live updates.
     pub(super) fn show_detail(&self) {
         let Some(window) = self.window() else { return };
+        if !window.get_details_open() {
+            #[cfg(feature = "torrent")]
+            self.leave_torrent_tab();
+            return;
+        }
         let state = window.global::<DetailState>();
         let Some(id) = self.selected() else { return };
         self.refresh_detail_logs(false);

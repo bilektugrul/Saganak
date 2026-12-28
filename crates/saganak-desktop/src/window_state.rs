@@ -136,11 +136,10 @@ pub fn normal_density_once(db: &Database) -> saganak_store::Result<()> {
 
 const LAYOUT_KEY: &str = "desktop.layout";
 
-/// How the main window is split: the list's width (0 follows the window) and whether the detail pane shows.
+/// Whether the details show under the list, and where the window was left.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Layout {
-    pub list_width: f32,
     pub details_open: bool,
     /// The section, status filter and category filter shown when the app was closed.
     pub section: i32,
@@ -151,7 +150,6 @@ pub struct Layout {
 impl Default for Layout {
     fn default() -> Self {
         Self {
-            list_width: 0.0,
             details_open: true,
             section: 0,
             status_filter: 0,
@@ -185,7 +183,6 @@ pub fn install_layout(window: &crate::AppWindow, db: std::sync::Arc<Database>) {
         .flatten()
         .and_then(|t| serde_json::from_str::<Layout>(&t).ok())
         .unwrap_or_default();
-    window.set_list_width(layout.list_width.max(0.0));
     window.set_details_open(layout.details_open);
     let requests = window.global::<crate::RequestsState>().get_count();
     window.set_section(if layout.section == 4 && requests == 0 {
@@ -203,7 +200,6 @@ pub fn install_layout(window: &crate::AppWindow, db: std::sync::Arc<Database>) {
     window.on_layout_changed(move || {
         let Some(w) = weak.upgrade() else { return };
         let layout = Layout {
-            list_width: w.get_list_width(),
             details_open: w.get_details_open(),
             section: w.get_section(),
             status_filter: w.get_status_filter(),

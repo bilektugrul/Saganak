@@ -208,6 +208,45 @@ component OfferBar inherits Rectangle {
     }
 }
 
+/// The line under everything: how much is going on, and the torrent engine's port, DHT and free space.
+export component StatusLine inherits Rectangle {
+    in property <string> text;
+    in property <string> engine-line;
+    /// Something is wrong with the engine.
+    in property <bool> engine-warns;
+    /// Our address outside.
+    in property <string> engine-tip;
+    visible: root.text != "";
+    height: root.text != "" ? 26px : 0px;
+    background: Theme.background;
+    Rectangle {
+        y: 0;
+        height: 1px;
+        background: Theme.outline-variant.with-alpha(0.5);
+    }
+    Text {
+        x: Locale.at(16px, self.width, parent.width);
+        width: parent.width - 48px - engine.width;
+        text: root.text;
+        color: Theme.on-surface-variant;
+        font-size: Type.small;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    engine := Text {
+        x: Locale.at(parent.width - self.width - 16px, self.width, parent.width);
+        width: min(self.preferred-width, parent.width * 0.6);
+        text: root.engine-line;
+        color: root.engine-warns ? Theme.error : Theme.on-surface-variant;
+        font-size: Type.small;
+        vertical-alignment: center;
+        overflow: elide;
+        if root.engine-tip != "": Tooltip {
+            text: @markdown("\{root.engine-tip}");
+        }
+    }
+}
+
 export component DownloadsPane inherits Rectangle {
     in property <[DownloadRow]> rows;
     /// The row with the keyboard focus, or -1; screen readers follow it.
@@ -225,9 +264,10 @@ export component DownloadsPane inherits Rectangle {
     in property <[MenuEntry]> queue-entries;
     // From this pane's left edge to the window's right one; menus may reach over the details.
     in property <length> menu-span: root.width;
+    // From its top edge to the window's bottom one.
+    in property <length> menu-room: root.height;
     /// Marks a drag of the chosen downloads; set once by the presenter.
     in property <data-transfer> drag-data;
-    in property <string> status-line;
     in property <[SideFilter]> torrent-filters;
     in property <[SideFilter]> tracker-filters;
     in property <string> torrent-filter;
@@ -243,12 +283,10 @@ export component DownloadsPane inherits Rectangle {
     // The mouse holds a row down.
     property <bool> row-held;
     out property <bool> list-busy: root.row-held || row-menu.is-open || empty-menu.is-open || column-menu.is-open;
-    /// The torrent engine's port, DHT and free space, whether something is wrong, and our address outside.
-    in property <string> engine-line;
-    in property <bool> engine-warns;
-    in property <string> engine-tip;
     /// A wide list shows the filters in a column on the left instead of rows of chips.
-    property <bool> wide: root.width >= 900px;
+    out property <bool> wide: root.width >= 900px;
+    // Little room for the empty list under its bars.
+    property <bool> low: root.height < 380px;
     property <length> list-room: root.width - (root.wide ? 200px : 0px);
     property <length> name-width: Table.name-width(list.visible-width);
     callback sort-header(/* kind */ int);
@@ -546,9 +584,9 @@ export component DownloadsPane inherits Rectangle {
                 if root.rows.length == 0: VerticalLayout {
                     vertical-stretch: 1;
                     alignment: center;
-                    padding: 32px;
+                    padding: root.low ? 8px : 32px;
                     // In a row of its own: the icon's fixed width would hold the whole column to it.
-                    HorizontalLayout {
+                    if !root.low: HorizontalLayout {
                         alignment: center;
                         Icon {
                             size: 40px;
@@ -556,7 +594,7 @@ export component DownloadsPane inherits Rectangle {
                             colorize: Theme.on-surface-variant;
                         }
                     }
-                    Rectangle { height: 12px; }
+                    if !root.low: Rectangle { height: 12px; }
                     Text {
                         text: root.hides-some ? @tr("No matching downloads")
                             : root.status-filter == 5 ? @tr("Nothing deleted") : @tr("No downloads yet");
@@ -736,35 +774,6 @@ export component DownloadsPane inherits Rectangle {
                 }
             }
         }
-        if root.status-line != "": Rectangle {
-            height: 26px;
-            Rectangle {
-                y: 0;
-                height: 1px;
-                background: Theme.outline-variant.with-alpha(0.5);
-            }
-            Text {
-                x: 16px;
-                width: parent.width - 48px - engine.preferred-width;
-                text: root.status-line;
-                color: Theme.on-surface-variant;
-                font-size: Type.small;
-                vertical-alignment: center;
-                overflow: elide;
-            }
-            engine := Text {
-                x: parent.width - self.width - 16px;
-                width: min(self.preferred-width, parent.width * 0.6);
-                text: root.engine-line;
-                color: root.engine-warns ? Theme.error : Theme.on-surface-variant;
-                font-size: Type.small;
-                vertical-alignment: center;
-                overflow: elide;
-                if root.engine-tip != "": Tooltip {
-                    text: @markdown("\{root.engine-tip}");
-                }
-            }
-        }
     }
     // The room a submenu may take beside the row's menu.
     property <length> submenu-room: 380px;
@@ -855,7 +864,7 @@ export component DownloadsPane inherits Rectangle {
         sub-width: root.submenu-room;
         leftwards: root.menu-leftwards;
         by-keys: root.menu-by-keys;
-        room: root.height - root.menu-y;
+        room: root.menu-room - root.menu-y;
         submenus: [
             { of: "download-menu", width: 260px, entries: root.download-entries },
             { of: "t-copy-menu", width: 300px, entries: root.copy-entries },
@@ -932,7 +941,7 @@ export component DownloadsPane inherits Rectangle {
         width: 200px + self.sub-width;
         sub-width: 240px;
         leftwards: root.column-menu-leftwards;
-        room: root.height - root.menu-y;
+        room: root.menu-room - root.menu-y;
         submenus: [{ of: "more", width: 200px, entries: root.more-column-entries }];
         entries: root.column-entries;
         pick(id) => { root.column-picked(id); }
@@ -970,7 +979,7 @@ export component DownloadsPane inherits Rectangle {
         width: 300px + self.sub-width;
         sub-width: 210px;
         leftwards: true;
-        room: root.height - self.y;
+        room: root.menu-room - self.y;
         submenus: [{ of: "sort", width: 200px, entries: root.sort-entries }];
         entries: [
             { id: "resume-all", text: @tr("Resume all"), icon: Icons.play-arrow, shortcut: "Ctrl+Shift+R" },
