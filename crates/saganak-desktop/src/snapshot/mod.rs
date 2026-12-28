@@ -999,6 +999,19 @@ fn check_dialog_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     assert_eq!(submitted.get(), 2, "a part with right times");
     add.set_clip_on(false);
     add.set_formats(before);
+    let nothing_to_add = [(true, 2, false), (false, 7, true)];
+    for (video, probe, none_chosen) in nothing_to_add {
+        add.set_video_link(video);
+        add.set_probe_state(probe);
+        add.set_list_none_chosen(none_chosen);
+        settle(window, 50);
+        chord(window, &[Key::Control], &slint::SharedString::from(Key::Return));
+        assert_eq!(submitted.get(), 2, "nothing to add in state {probe}");
+    }
+    add.set_video_link(false);
+    add.set_list_none_chosen(false);
+    add.set_probe_state(0);
+    settle(window, 50);
     press(window, Key::Escape);
     assert_eq!(cancelled.get(), 1);
     add.set_waiting(2);

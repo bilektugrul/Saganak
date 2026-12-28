@@ -275,6 +275,7 @@ impl AddView {
         } else {
             t.get("list_chosen", &[&chosen])
         };
+        a.set_list_none_chosen(chosen == 0);
         a.set_list_chosen_text(chosen_text.into());
         let filtering = !p.filter().is_empty() || p.hides_unavailable();
         let all_label = if filtering {

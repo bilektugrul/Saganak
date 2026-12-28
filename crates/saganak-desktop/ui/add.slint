@@ -147,6 +147,7 @@ export global AddState {
     in property <int> list-page;
     in property <string> list-page-label;
     in property <int> list-page-check;
+    in property <bool> list-none-chosen;
     in property <string> list-chosen-text;
     in property <string> list-all-label;
     in property <bool> list-loading;
@@ -934,7 +935,7 @@ export component AddDialog inherits DialogFrame {
     height: 100%;
     property <bool> blocked: AddState.torrent-mode ? (TorrentAddState.phase != 2 || TorrentAddState.nothing-selected || TorrentAddState.name-problem != "" || TorrentAddState.duplicate == 1)
         : AddState.link-count == 1 && ((AddState.probe-state == 3 && AddState.resume == 1 && !AddState.accept-no-resume) || AddState.probe-state == 6
-        || (AddState.video-link && AddState.probe-state <= 1) || root.part-wrong);
+        || (AddState.video-link && AddState.probe-state <= 2) || (AddState.probe-state == 7 && AddState.list-none-chosen) || root.part-wrong);
     property <bool> part-wrong: AddState.link-count == 1 && AddState.formats.length > 1 && !AddState.zip-available && AddState.clip-on && AddState.clip-error;
     panel := Rectangle {
         width: AddState.torrent-mode ? max(min(920px, root.width * 0.94), min(760px, root.width - 16px)) : min(600px, root.width * 0.92);

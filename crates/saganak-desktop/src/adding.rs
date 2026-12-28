@@ -54,6 +54,17 @@ enum Found {
     Playlist(saganak_ytdlp::Playlist),
 }
 
+impl Found {
+    /// Whether the link can only be added as a video; `now` is what was thought before it was checked.
+    const fn needs_video(&self, now: bool) -> bool {
+        match self {
+            Self::File(_) | Self::Stream(..) => false,
+            Self::VideoFailed(_) => true,
+            _ => now,
+        }
+    }
+}
+
 /// A download offered from outside the window: the browser extension or a dropped link.
 #[derive(Default)]
 pub struct Request {
@@ -526,6 +537,7 @@ impl AddView {
         }
         let Some(w) = self.window.upgrade() else { return };
         let a = w.global::<AddState>();
+        a.set_video_link(found.needs_video(a.get_video_link()));
         match found {
             Found::Failed(e) => {
                 let (kind, code) = match &e {
@@ -1002,7 +1014,36 @@ fn parse_schedule(date: &str, time: &str) -> Option<i64> {
 
 #[cfg(test)]
 mod tests {
-    use super::parse_schedule;
+    use saganak_domain::download::ResumeSupport;
+    use saganak_net::ProbeResult;
+    use saganak_ytdlp::ExtractError;
+
+    use super::{Found, parse_schedule};
+
+    #[test]
+    fn a_plain_file_on_a_video_site_is_no_video() {
+        let picture = ProbeResult {
+            request_url: "https://www.instagram.com/a.jpg".into(),
+            final_url: "https://www.instagram.com/a.jpg".into(),
+            http_code: 200,
+            content_length: Some(1),
+            resume_support: ResumeSupport::Supported,
+            file_name: "a.jpg".into(),
+            mime_type: Some("image/jpeg".into()),
+            etag: None,
+            last_modified: None,
+            content_encoding: None,
+            decoded: false,
+            user_agent: None,
+            bounded_ranges: false,
+            dropped_referer: false,
+            added_referer: None,
+            browser_tls: false,
+        };
+        assert!(!Found::File(picture).needs_video(true));
+        assert!(Found::VideoFailed(ExtractError::Private).needs_video(false));
+        assert!(Found::NeedsYtdlp.needs_video(true));
+    }
 
     #[test]
     fn schedule_times_parse_in_local_time() {
