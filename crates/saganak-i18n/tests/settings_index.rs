@@ -6,7 +6,9 @@ use std::collections::{HashMap, HashSet};
 
 use regex::Regex;
 
-const ROWS: [&str; 4] = ["ToggleRow", "SliderRow", "Group", "LinkRow"];
+const ROWS: [&str; 4] = ["SettingRow", "ToggleRow", "NumberRow", "LinkRow"];
+/// The choices of a setting, found through the anchor of the group or row they are in.
+const OPTIONS: [&str; 2] = ["RadioRow", "CheckLine"];
 const LABELLED: [&str; 2] = ["TextField", "Dropdown"];
 const EXPANDERS: [(&str, &str); 1] = [("SettingsState.ytdlp-advanced", "ytdlp-advanced")];
 /// Android index titles whose rows get their titles at run time: the proxy modes and the permissions go through
@@ -22,7 +24,10 @@ const ANDROID_RUNTIME_ROWS: [&str; 8] = [
     "settings_ytdlp",
 ];
 /// Settings deliberately left out of the index, as (page, title).
-const UNINDEXED: [(&str, &str); 0] = [];
+const UNINDEXED: [(&str, &str); 2] = [
+    ("Ytdlp", "Sağanak's helper programs take {} on disk."),
+    ("About", "Made with Slint"),
+];
 
 struct Entry {
     line: usize,
@@ -194,15 +199,17 @@ fn anchors(ui: &Ui, owner: &[Option<String>]) -> HashMap<String, (String, usize)
     out
 }
 
-/// The texts an element shows as its own name: its title, label or text lines (any depth for `Anchored`).
+/// The texts an element shows as its own name: its title, label or text lines (any depth for `PlainRow` and `Anchored`).
 fn own_texts(ui: &Ui, element: usize) -> (HashSet<String>, Option<String>) {
-    let whole = ui.lines[element].contains("Anchored {");
+    let whole = ["PlainRow {", "Anchored {"]
+        .iter()
+        .any(|k| ui.lines[element].contains(k));
     let d = ui.indent(element);
     let mut names = HashSet::new();
     let mut description = None;
     for k in element..=ui.end(element) {
         let line = ui.lines[k].trim_start();
-        let direct = ui.indent(k) == d + 4;
+        let direct = k == element || ui.indent(k) == d + 4;
         if (direct || whole)
             && ["title:", "label:", "text:"]
                 .iter()
@@ -215,6 +222,14 @@ fn own_texts(ui: &Ui, element: usize) -> (HashSet<String>, Option<String>) {
         }
     }
     (names, description)
+}
+
+fn within_anchor(ui: &Ui, i: usize) -> bool {
+    std::iter::successors(ui.parent(i), |&p| ui.parent(p)).any(|p| has_anchor(ui, p))
+}
+
+fn has_anchor(ui: &Ui, i: usize) -> bool {
+    (i..=ui.end(i)).any(|k| ui.indent(k) == ui.indent(i) + 4 && ui.lines[k].trim_start().starts_with("anchor:"))
 }
 
 /// Whether `text` is the title, label or text of something shown only under a condition on `page`.
@@ -304,13 +319,12 @@ fn every_setting_on_the_pages_has_an_anchor() {
         let labelled = LABELLED.contains(&kind)
             && (i..=ui.end(i))
                 .any(|k| ui.indent(k) == ui.indent(i) + 4 && ui.lines[k].trim_start().starts_with("label:"));
-        if !ROWS.contains(&kind) && !labelled {
+        let option = labelled || OPTIONS.contains(&kind);
+        if !ROWS.contains(&kind) && !option {
             continue;
         }
         let conditions = ui.conditions(i);
-        let anchored = (i..=ui.end(i))
-            .any(|k| ui.indent(k) == ui.indent(i) + 4 && ui.lines[k].trim_start().starts_with("anchor:"))
-            || ui.parent(i).is_some_and(|p| ui.lines[p].contains("Anchored {"));
+        let anchored = has_anchor(&ui, i);
         if conditions.iter().any(|c| !EXPANDERS.iter().any(|(x, _)| x == c)) {
             assert!(
                 !anchored,
@@ -322,7 +336,7 @@ fn every_setting_on_the_pages_has_an_anchor() {
         let (names, _) = own_texts(&ui, i);
         let skipped = UNINDEXED.iter().any(|(p, t)| p == page && names.contains(*t));
         assert!(
-            anchored || skipped,
+            anchored || skipped || (option && within_anchor(&ui, i)),
             "settings.slint:{} {kind} {:?} ({page}) has no anchor",
             i + 1,
             names
