@@ -1,7 +1,5 @@
 //! The open window after its language changes.
 
-use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
-
 use super::*;
 
 fn first_setting(app: &AppWindow) -> SharedString {
@@ -11,10 +9,7 @@ fn first_setting(app: &AppWindow) -> SharedString {
 
 #[test]
 fn an_open_window_follows_the_language() {
-    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
-    slint::platform::set_platform(Box::new(Headless(Rc::clone(&window)))).unwrap();
-    let app = AppWindow::new().unwrap();
-    app.show().unwrap();
+    let (window, app) = open();
     app.set_section(3);
     apply_settings(&app, &super::desktop(ThemeMode::System));
 
@@ -53,10 +48,7 @@ fn language_row(code: &str, name: &str, english: &str, share: i32, machine: bool
 
 #[test]
 fn renders_the_language_list() {
-    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
-    slint::platform::set_platform(Box::new(Headless(Rc::clone(&window)))).unwrap();
-    let app = AppWindow::new().unwrap();
-    app.show().unwrap();
+    let (window, app) = open();
     app.set_section(3);
     apply_settings(&app, &super::desktop(ThemeMode::System));
     language("tr");

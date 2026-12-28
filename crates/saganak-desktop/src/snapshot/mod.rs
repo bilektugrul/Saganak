@@ -197,12 +197,19 @@ pub(super) fn show(
     window.set_categories_present(ModelRc::new(VecModel::from(present)));
 }
 
-#[test]
-fn renders_the_main_window() {
+/// The main window without a presenter behind it.
+pub(super) fn open() -> (Rc<MinimalSoftwareWindow>, AppWindow) {
     let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
     slint::platform::set_platform(Box::new(Headless(Rc::clone(&window)))).unwrap();
     let app = AppWindow::new().unwrap();
     app.show().unwrap();
+    crate::menu_keys::install(&app);
+    (window, app)
+}
+
+#[test]
+fn renders_the_main_window() {
+    let (window, app) = open();
 
     language("tr");
     apply_settings(&app, &desktop(ThemeMode::Dark));
@@ -745,6 +752,62 @@ fn check_list_input(app: &AppWindow, window: &MinimalSoftwareWindow) {
     }
 }
 
+/// The row menu opened and used without the mouse.
+fn check_menu_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    use slint::platform::Key;
+    let (rows, present) = (app.get_rows(), app.get_categories_present());
+    let paused = item(41, "ubuntu.iso", Status::Paused, 4 << 30, 1 << 30);
+    show(app, &[(paused, None)], comma(), tr_units());
+    app.set_selected_count(0);
+    app.set_focused_row(0);
+    app.set_queue_names(ModelRc::new(VecModel::from(vec![SharedString::from("Gece")])));
+    let queue = |id: &str, text: &str| crate::MenuEntry {
+        id: id.into(),
+        text: text.into(),
+        ..crate::MenuEntry::default()
+    };
+    app.set_queue_entries(ModelRc::new(VecModel::from(vec![
+        queue("queue:0", "Ana kuyruk"),
+        queue("queue:1", "Gece"),
+    ])));
+    let picked = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let log = Rc::clone(&picked);
+    app.on_row_menu(move |id, action| log.borrow_mut().push(format!("{id} {action}")));
+    let steps = Rc::new(std::cell::Cell::new(0));
+    let log = Rc::clone(&steps);
+    app.on_list_step(move |_, _, _, _| log.set(log.get() + 1));
+    let f10 = SharedString::from(Key::F10);
+    app.invoke_restore_focus();
+    chord(window, &[Key::Shift], &f10);
+    save(window, "menu-keys.png", 1180, 760);
+    press(window, Key::DownArrow);
+    press(window, Key::Return);
+    assert_eq!(*picked.borrow(), ["41 restart"], "Pause is greyed out and passed over");
+    press(window, Key::Menu);
+    press(window, Key::End);
+    press(window, Key::UpArrow);
+    press(window, Key::UpArrow);
+    press(window, Key::RightArrow);
+    press(window, Key::DownArrow);
+    save(window, "menu-keys-sub.png", 1180, 760);
+    press(window, Key::LeftArrow);
+    press(window, Key::RightArrow);
+    press(window, Key::DownArrow);
+    press(window, Key::Return);
+    assert_eq!(*picked.borrow(), ["41 restart", "41 queue:1"]);
+    assert_eq!(steps.get(), 0, "the list stays where it is under the menu");
+    press(window, Key::Menu);
+    press(window, Key::Escape);
+    press(window, Key::DownArrow);
+    assert_eq!(steps.get(), 1, "the focus is back in the list");
+    app.on_row_menu(|_, _| {});
+    app.set_queue_names(ModelRc::default());
+    app.set_queue_entries(ModelRc::default());
+    app.set_focused_row(-1);
+    app.set_rows(rows);
+    app.set_categories_present(present);
+}
+
 /// The splitter, a hidden detail pane and the narrow window where the details take the list's place.
 fn render_schedule(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let today = jiff::civil::date(2027, 1, 13);
@@ -1162,6 +1225,7 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let log = Rc::clone(&calls);
     app.on_list_key(move |a| log.borrow_mut().push(if a == "delete" { "delete" } else { "other" }));
     check_list_input(app, window);
+    check_menu_keys(app, window);
     check_layouts(app, window);
     settle(window, 50);
     calls.borrow_mut().clear();

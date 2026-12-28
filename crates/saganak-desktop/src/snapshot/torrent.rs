@@ -249,15 +249,15 @@ fn render_menu(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.on_row_menu(move |_, action| log.borrow_mut().push(action.into()));
     window.set_size(slint::PhysicalSize::new(1180, 800));
     settle(window, 50);
-    super::right_click(window, 300.0, 250.0);
+    let y = super::row_at(0);
+    super::right_click(window, 300.0, y);
     save(window, "menu-torrent.png", 1180, 800);
-    // The fourth entry opens the torrent's own menu beside it.
-    let entry = |n: f32| 250.0 + 8.0 + 48.0 * n + 24.0;
-    super::click(window, 340.0, entry(3.0), 1);
+    // The fifth entry opens the torrent's own menu beside it.
+    let entry = |n: f32| y + 4.0 + 28.0 * n + 14.0;
+    super::click(window, 340.0, entry(4.0), 1);
     settle(window, 50);
     save(window, "menu-torrent-more.png", 1180, 800);
-    // It is too long to start at its entry.
-    super::click(window, 600.0, 400.0, 1);
+    super::click(window, 600.0, entry(4.0), 1);
     settle(window, 50);
     assert_eq!(*picked.borrow(), ["t-force"]);
 
@@ -275,21 +275,21 @@ fn render_menu(app: &AppWindow, window: &MinimalSoftwareWindow) {
         device("b", "Salon", DeviceKind::Windows),
     ]);
     devices.set_targets(ModelRc::new(VecModel::from(targets)));
-    super::right_click(window, 300.0, 250.0);
-    super::hover(window, 340.0, entry(4.0));
+    super::right_click(window, 300.0, y);
+    super::hover(window, 340.0, entry(5.0));
     save(window, "menu-send.png", 1180, 800);
     // Crossing another entry on the way keeps the submenu open.
     window.dispatch_event(slint::platform::WindowEvent::PointerMoved {
-        position: slint::LogicalPosition::new(500.0, entry(5.0)),
+        position: slint::LogicalPosition::new(500.0, entry(6.0)),
     });
     settle(window, 50);
-    super::click(window, 600.0, entry(5.0), 1);
+    super::click(window, 600.0, entry(6.0), 1);
     settle(window, 50);
     assert_eq!(*picked.borrow(), ["t-force", "send:b"]);
-    super::right_click(window, 300.0, 250.0);
-    super::hover(window, 340.0, entry(4.0));
+    super::right_click(window, 300.0, y);
+    super::hover(window, 340.0, entry(5.0));
     super::hover(window, 340.0, entry(1.0));
-    super::click(window, 600.0, entry(4.0), 1);
+    super::click(window, 600.0, entry(5.0), 1);
     settle(window, 50);
     assert_eq!(
         picked.borrow().len(),
@@ -297,10 +297,10 @@ fn render_menu(app: &AppWindow, window: &MinimalSoftwareWindow) {
         "the submenu closed when the mouse rested elsewhere"
     );
     // Too little room on the right.
-    super::right_click(window, 614.0, 250.0);
-    super::hover(window, 640.0, entry(4.0));
+    super::right_click(window, 614.0, y);
+    super::hover(window, 640.0, entry(5.0));
     save(window, "menu-send-left.png", 1180, 800);
-    super::click(window, 500.0, entry(4.0), 1);
+    super::click(window, 500.0, entry(5.0), 1);
     settle(window, 50);
     assert_eq!(*picked.borrow(), ["t-force", "send:b", "send:a"]);
     devices.set_targets(slint::ModelRc::default());

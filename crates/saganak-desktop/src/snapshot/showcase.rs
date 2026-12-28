@@ -4,10 +4,9 @@ use saganak_domain::download::{Download, ErrorKind, Failure, Status};
 use saganak_domain::segments::SegmentState;
 use saganak_domain::settings::{ListDensity, Settings, ThemeMode};
 use saganak_service::{LiveStats, ThreadState, ThreadStats};
-use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
-use super::{Headless, Rc, comma, item, language, save, show, tr_units};
+use super::{comma, item, language, open, save, show, tr_units};
 use crate::app::{apply_settings, ui_row};
 use crate::list::Formats;
 use crate::{AppWindow, DetailState};
@@ -116,10 +115,7 @@ fn fill(app: &AppWindow, decimal: char) {
 
 #[test]
 fn renders_the_showcase() {
-    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
-    slint::platform::set_platform(Box::new(Headless(Rc::clone(&window)))).unwrap();
-    let app = AppWindow::new().unwrap();
-    app.show().unwrap();
+    let (window, app) = open();
     language("tr");
     fill(&app, comma());
     for (name, theme_mode) in [("dark", ThemeMode::Dark), ("light", ThemeMode::Light)] {
