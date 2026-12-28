@@ -250,7 +250,7 @@ component ProgressCell inherits Rectangle {
         x: Locale.at(parent.width - Table.pad - self.width, self.width, parent.width);
         width: 36px;
         height: 100%;
-        text: @tr("Percent" => "{}%", round(root.item.progress * 100));
+        text: @tr("Percent" => "{}%", floor(root.item.progress * 100 + 0.001));
         color: Theme.on-surface;
         font-size: Type.body;
         horizontal-alignment: Locale.end;
@@ -307,7 +307,7 @@ export component DownloadLine inherits TableRow {
     accessible-label: root.item.name;
     accessible-description: root.gone ? root.gone-state
         : Labels.status(root.item.status)
-            + (root.item.indeterminate || root.finished ? "" : " · " + @tr("Percent" => "{}%", round(root.item.progress * 100)))
+            + (root.item.indeterminate || root.finished ? "" : " · " + @tr("Percent" => "{}%", floor(root.item.progress * 100 + 0.001)))
             + (root.item.speed != "" ? " · " + root.item.speed : "")
             + (root.item.eta != "" ? " · " + root.item.eta : "");
     accessible-item-selectable: true;

@@ -48,7 +48,7 @@ component SummaryTab inherits VerticalLayout {
             progress: root.summary.progress;
         }
         Text {
-            text: root.summary.size + " · " + @tr("Percent" => "{}%", Math.round(root.summary.progress * 100));
+            text: root.summary.size + " · " + @tr("Percent" => "{}%", Math.floor(root.summary.progress * 100 + 0.001));
             color: Theme.on-surface;
             font-size: Type.body;
         }
