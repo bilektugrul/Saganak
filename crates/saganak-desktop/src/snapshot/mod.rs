@@ -257,8 +257,128 @@ pub(super) fn dress(app: &AppWindow, s: &Settings) {
     app.set_status_up("0 KB/s".into());
 }
 
+/// The dark window with one download in its list, the start of most tests.
+pub(super) fn open_dark() -> (Rc<MinimalSoftwareWindow>, AppWindow) {
+    let (window, app) = open();
+    language("tr");
+    dress(&app, &desktop(ThemeMode::Dark));
+    let name = pick("Bones 4.Sezon 14.Bölüm (1080p).mp4", "Bones S04E14 (1080p).mp4");
+    show(
+        &app,
+        &[(item(3, name, Status::Review, 0, 0), None)],
+        comma(),
+        tr_units(),
+    );
+    app.set_selected_id(-1);
+    (window, app)
+}
+
 #[test]
-fn renders_the_main_window() {
+fn renders_the_details() {
+    let (window, app) = open_dark();
+    render_details(&app, &window);
+    render_stream(&app, &window);
+    render_merging(&app, &window);
+}
+
+#[test]
+fn renders_the_statistics() {
+    let (window, app) = open_dark();
+    render_stats(&app, &window);
+}
+
+#[test]
+fn renders_the_log() {
+    let (window, app) = open_dark();
+    render_logs(&app, &window);
+}
+
+#[test]
+fn renders_the_settings() {
+    let (window, app) = open_dark();
+    dress(&app, &desktop(ThemeMode::Light));
+    render_settings(&app, &window);
+    dress(&app, &desktop(ThemeMode::Dark));
+    fill_offer(&app);
+    check_settings_tab_order(&app, &window);
+}
+
+#[test]
+fn settings_come_back_to_their_place() {
+    let (window, app) = open_dark();
+    fill_settings(&app);
+    app.global::<crate::SettingsState>().set_platform("Windows".into());
+    check_settings_place(&app, &window);
+}
+
+#[test]
+fn renders_the_dialogs() {
+    let (window, app) = open_dark();
+    dress(&app, &desktop(ThemeMode::Light));
+    render_collector();
+    render_diagnose(&app, &window);
+    render_extension_offer(&app, &window);
+}
+
+#[test]
+fn renders_the_add_window() {
+    let (window, app) = open_dark();
+    render_add(&app);
+    render_schedule(&app, &window);
+}
+
+#[test]
+fn the_add_window_answers_keys() {
+    let _main = open_dark();
+    check_add_keys();
+}
+
+#[test]
+fn shortcuts_reach_their_section() {
+    let (window, app) = open_dark();
+    check_root_keys(&app, &window);
+}
+
+#[test]
+fn dialogs_answer_keys() {
+    let (window, app) = open_dark();
+    check_dialog_keys(&app, &window);
+    check_tooltip(&app, &window);
+}
+
+#[test]
+fn the_list_answers_keys_and_the_mouse() {
+    let (window, app) = open_dark();
+    check_list_input(&app, &window);
+    check_long_list(&app, &window);
+}
+
+#[test]
+fn the_row_menu_answers_keys() {
+    let (window, app) = open_dark();
+    check_menu_keys(&app, &window);
+}
+
+#[test]
+fn the_table_header_sorts_and_resizes() {
+    let (window, app) = open_dark();
+    check_table_header(&app, &window);
+}
+
+#[test]
+fn renders_the_layouts() {
+    let (window, app) = open_dark();
+    check_layouts(&app, &window);
+}
+
+#[test]
+fn tab_reaches_the_list() {
+    let (window, app) = open_dark();
+    check_list_tab_order(&app, &window);
+}
+
+#[test]
+fn renders_the_list() {
     let (window, app) = open();
 
     language("tr");
@@ -332,20 +452,6 @@ fn renders_the_main_window() {
     );
     save(&window, "list-light.png", 1180, 760);
     render_compact(&app, &window);
-    render_details(&app, &window);
-    render_stream(&app, &window);
-    render_stats(&app, &window);
-    render_logs(&app, &window);
-    requests::render(&app, &window);
-    render_settings(&app, &window);
-    render_collector();
-    render_diagnose(&app, &window);
-    render_extension_offer(&app, &window);
-    render_add(&app);
-    render_schedule(&app, &window);
-    check_keys(&app, &window);
-    render_merging(&app, &window);
-    torrent::render_all(&app, &window);
 }
 
 /// A stream joining its parts at the end: its card shows how far the joining got.
@@ -378,17 +484,6 @@ fn render_merging(app: &AppWindow, window: &MinimalSoftwareWindow) {
         tr_units(),
     );
     save(window, "list-merging.png", 1180, 760);
-}
-
-fn check_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
-    check_root_keys(app, window);
-    requests::check_keys(app, window);
-    check_dialog_keys(app, window);
-    check_add_keys();
-    check_tooltip(app, window);
-    check_list_tab_order(app, window);
-    check_settings_tab_order(app, window);
-    check_settings_place(app, window);
 }
 
 /// Coming back to the settings finds the page and the category list where they were left.
@@ -470,17 +565,9 @@ fn settings_tab_stops(app: &AppWindow, window: &MinimalSoftwareWindow) -> Vec<i3
 fn check_settings_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
     use slint::platform::Key;
     let st = app.global::<crate::SettingsState>();
-    let s = sample_settings();
-    crate::app::settings_page::fill(
-        &st,
-        &s,
-        saganak_domain::agents::WINDOWS_USER_AGENT,
-        r"C:\Users\User\Downloads\Sağanak",
-    );
+    fill_settings(app);
     // Some settings aren't there on every system.
     st.set_platform("Windows".into());
-    crate::app::site_rules_page::fill(&st, &s, comma());
-    crate::app::queues_page::fill(&st, &s, &queue_downloads(), "Ana kuyruk".into());
     app.set_section(3);
     window.set_size(slint::PhysicalSize::new(1180, 760));
     let calls = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
@@ -1698,11 +1785,6 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     assert_eq!(*moves.borrow(), ["order-up", "order-down"]);
     let log = Rc::clone(&calls);
     app.on_list_key(move |a| log.borrow_mut().push(if a == "delete" { "delete" } else { "other" }));
-    check_list_input(app, window);
-    check_menu_keys(app, window);
-    check_table_header(app, window);
-    check_long_list(app, window);
-    check_layouts(app, window);
     settle(window, 50);
     calls.borrow_mut().clear();
     app.set_selected_count(0);
@@ -1861,7 +1943,7 @@ fn render_diagnose(app: &AppWindow, window: &MinimalSoftwareWindow) {
     d.set_open(false);
 }
 
-fn render_extension_offer(app: &AppWindow, window: &MinimalSoftwareWindow) {
+fn fill_offer(app: &AppWindow) {
     let e = app.global::<crate::ExtensionState>();
     let row = |name: &str, gecko, state, detail: &str, busy, error: &str, manual| crate::OfferRow {
         name: name.into(),
@@ -1889,6 +1971,11 @@ fn render_extension_offer(app: &AppWindow, window: &MinimalSoftwareWindow) {
         row("Firefox", true, 1, "0.3.0 → 0.3.1", false, "", false),
         row("Zen", true, 0, "Sürüm 0.3.1", false, "", false),
     ])));
+}
+
+fn render_extension_offer(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    let e = app.global::<crate::ExtensionState>();
+    fill_offer(app);
     e.set_connected("Zen".into());
     e.set_page(0);
     e.set_open(true);
@@ -2892,7 +2979,7 @@ fn render_queue_pages(st: &crate::SettingsState<'_>, window: &MinimalSoftwareWin
     st.set_queues(all);
 }
 
-fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
+pub(super) fn fill_settings(app: &AppWindow) {
     let s = sample_settings();
     let st = app.global::<crate::SettingsState>();
     crate::app::settings_page::fill(
@@ -2903,6 +2990,11 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
     );
     crate::app::site_rules_page::fill(&st, &s, comma());
     crate::app::queues_page::fill(&st, &s, &queue_downloads(), "Ana kuyruk".into());
+}
+
+fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    let st = app.global::<crate::SettingsState>();
+    fill_settings(app);
     app.set_section(3);
     let server = |host: &str, connections, pace: &str, banned: &str, bounded| crate::ServerItem {
         host: host.into(),
@@ -2977,7 +3069,6 @@ fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {
     render_settings_search(app, window);
     st.set_category(cat::GENERAL);
     app.set_section(0);
-    devices::render(app, window);
 }
 
 /// A search whose first result was opened: the query and the results stay, the opened one selected.

@@ -3,18 +3,37 @@
 use slint::platform::software_renderer::MinimalSoftwareWindow;
 use slint::{ComponentHandle, Global, Model, ModelRc, VecModel};
 
-use super::{open_add, save, settle};
+use super::{open_add, open_dark, save, settle};
 use crate::app::settings_page::cat;
 use crate::{AddState, AppWindow, SettingsState, ShareAskState, TorrentAddState, TorrentFileRow};
 
-pub(super) fn render_all(app: &AppWindow, window: &MinimalSoftwareWindow) {
-    render_settings(app, window);
+#[test]
+fn renders_the_torrent_settings() {
+    let (window, app) = open_dark();
+    super::fill_settings(&app);
+    app.global::<SettingsState>().set_platform("Windows".into());
+    render_settings(&app, &window);
+}
+
+#[test]
+fn renders_the_torrent_form_and_question() {
+    let (window, app) = open_dark();
     render_add();
-    render_share_ask(app, window);
-    #[cfg(feature = "torrent")]
-    render_list(app, window);
-    #[cfg(feature = "torrent")]
-    render_detail(app, window);
+    render_share_ask(&app, &window);
+}
+
+#[cfg(feature = "torrent")]
+#[test]
+fn renders_the_torrent_list() {
+    let (window, app) = open_dark();
+    render_list(&app, &window);
+}
+
+#[cfg(feature = "torrent")]
+#[test]
+fn renders_the_torrent_details() {
+    let (window, app) = open_dark();
+    render_detail(&app, &window);
 }
 
 #[cfg(feature = "torrent")]

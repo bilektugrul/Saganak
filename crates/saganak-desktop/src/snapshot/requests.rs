@@ -9,7 +9,7 @@ use slint::platform::Key;
 use slint::platform::software_renderer::MinimalSoftwareWindow;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
-use super::{chord, forced_language, press, save, settle};
+use super::{chord, forced_language, open_dark, press, save, settle};
 use crate::app::requests::{Links, RowTexts, answered_row, request_row};
 use crate::calendar::Names;
 use crate::{AppWindow, RequestRow, RequestsState};
@@ -117,7 +117,19 @@ fn theme(app: &AppWindow, theme_mode: ThemeMode) {
     super::dress(app, &super::desktop(theme_mode));
 }
 
-pub(super) fn render(app: &AppWindow, window: &MinimalSoftwareWindow) {
+#[test]
+fn renders_the_requests() {
+    let (window, app) = open_dark();
+    render(&app, &window);
+}
+
+#[test]
+fn the_requests_answer_keys() {
+    let (window, app) = open_dark();
+    check_keys(&app, &window);
+}
+
+fn render(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_section(4);
     let empty = save(window, "requests-empty.png", 1180, 760);
     fill(app);
@@ -153,7 +165,7 @@ pub(super) fn render(app: &AppWindow, window: &MinimalSoftwareWindow) {
 }
 
 /// The keys act on the requests only on their page, and none does while a dialog is open.
-pub(super) fn check_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
+fn check_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let calls = Rc::new(RefCell::new(Vec::<String>::new()));
     let st = app.global::<RequestsState>();
     let log = Rc::clone(&calls);

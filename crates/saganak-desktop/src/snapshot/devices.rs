@@ -4,12 +4,13 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use saganak_domain::requests::{SentRequest, SentState};
+use saganak_domain::settings::ThemeMode;
 use saganak_service::{Device, DeviceKind, PairError, PairView};
 use slint::platform::Key;
 use slint::platform::software_renderer::MinimalSoftwareWindow;
 use slint::{ComponentHandle, ModelRc, VecModel};
 
-use super::{click, open_add, pick, press, save, settle};
+use super::{click, open_add, open_dark, pick, press, save, settle};
 use crate::app::devices::{sent_row, show_pairing, targets};
 use crate::app::requests::RowTexts;
 use crate::app::settings_page::cat;
@@ -34,7 +35,7 @@ fn number(confirmed: bool) -> PairView {
 
 /// The add window asks where to send, also with a single paired device.
 fn check_send_menu(phone: Device) {
-    let (window, w) = open_add(saganak_domain::settings::ThemeMode::Dark);
+    let (window, w) = open_add(ThemeMode::Dark);
     let window = &window;
     let add = w.global::<crate::AddState>();
     w.global::<DevicesState>()
@@ -69,7 +70,7 @@ fn render_sending(app: &AppWindow, window: &MinimalSoftwareWindow) {
         device("c", pick("Sunucu", "Server"), DeviceKind::Linux),
         device("d", "MacBook", DeviceKind::Mac),
     ]);
-    let (surface, add) = open_add(saganak_domain::settings::ThemeMode::Dark);
+    let (surface, add) = open_add(ThemeMode::Dark);
     add.global::<DevicesState>()
         .set_targets(ModelRc::new(VecModel::from(targets)));
     save(&surface, "add-send.png", 640, 500);
@@ -110,7 +111,15 @@ fn render_sending(app: &AppWindow, window: &MinimalSoftwareWindow) {
     requests.set_sent(ModelRc::default());
 }
 
-pub(super) fn render(app: &AppWindow, window: &MinimalSoftwareWindow) {
+#[test]
+fn renders_the_devices() {
+    let (window, app) = open_dark();
+    super::dress(&app, &super::desktop(ThemeMode::Light));
+    super::fill_settings(&app);
+    render(&app, &window);
+}
+
+fn render(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_section(3);
     app.global::<crate::SettingsState>().set_category(cat::REMOTE);
     let st = app.global::<DevicesState>();
