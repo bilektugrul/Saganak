@@ -482,9 +482,9 @@ fn check_settings_tab_order(app: &AppWindow, window: &MinimalSoftwareWindow) {
     assert_eq!(
         settings_tab_stops(app, window),
         [
-            12, 33, 3, 3, 6, 10, 6, 8, 8, 4, 27, 10, 22, 38, 36, 8, 8, 8, 1, 10, 8, 5
+            17, 38, 8, 8, 11, 15, 11, 13, 13, 9, 32, 15, 27, 43, 41, 13, 13, 13, 6, 15, 13, 10
         ],
-        "Tab stops from the window to the category list: the search and each page's settings"
+        "Tab stops from the window to the category list: the five pages in the sidebar, the search and each page's settings"
     );
 
     st.set_category(cat::GENERAL);
