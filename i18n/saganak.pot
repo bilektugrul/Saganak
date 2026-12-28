@@ -2328,7 +2328,7 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/devices.slint
 msgctxt "desktop:DeviceDialog"
-msgid "Or enter its address"
+msgid "Or its address"
 msgstr ""
 
 #: crates/saganak-desktop/ui/devices.slint
@@ -3354,53 +3354,78 @@ msgid "System"
 msgstr ""
 
 #: crates/saganak-desktop/ui/logs.slint
-msgctxt "desktop:LogEntryItem"
+msgctxt "desktop:PageLine"
 msgid "Today"
 msgstr ""
 
 #: crates/saganak-desktop/ui/logs.slint
-msgctxt "desktop:LogEntryItem"
+msgctxt "desktop:PageLine"
 msgid "Yesterday"
 msgstr ""
 
 #: crates/saganak-desktop/ui/logs.slint
-msgctxt "desktop:LogPane"
+msgctxt "desktop:PageLine"
+msgid "The last 7 days are kept, up to 5,000 entries. Signatures and tokens in links are masked."
+msgstr ""
+
+#: crates/saganak-desktop/ui/logs.slint
+msgctxt "desktop:LogBar"
 msgid "Log"
 msgstr ""
 
 #: crates/saganak-desktop/ui/logs.slint
-msgctxt "desktop:LogPane"
+msgctxt "desktop:LogBar"
+msgid "All"
+msgstr ""
+
+#: crates/saganak-desktop/ui/logs.slint
+msgctxt "desktop:LogBar"
+msgid "Info"
+msgstr ""
+
+#: crates/saganak-desktop/ui/logs.slint
+msgctxt "desktop:LogBar"
+msgid "Warning"
+msgstr ""
+
+#: crates/saganak-desktop/ui/logs.slint
+msgctxt "desktop:LogBar"
+msgid "Error"
+msgstr ""
+
+#: crates/saganak-desktop/ui/logs.slint
+msgctxt "desktop:LogBar"
 msgid "Search log"
 msgstr ""
 
 #: crates/saganak-desktop/ui/logs.slint
-msgctxt "desktop:LogPane"
+msgctxt "desktop:LogBar"
 msgid "Export…"
 msgstr ""
 
 #: crates/saganak-desktop/ui/logs.slint
-msgctxt "desktop:LogPane"
+msgctxt "desktop:LogBar"
 msgid "More"
 msgstr ""
 
 #: crates/saganak-desktop/ui/logs.slint
 msgctxt "desktop:LogPane"
-msgid "All"
+msgid "Time"
 msgstr ""
 
 #: crates/saganak-desktop/ui/logs.slint
 msgctxt "desktop:LogPane"
-msgid "Info"
+msgid "Topic"
 msgstr ""
 
 #: crates/saganak-desktop/ui/logs.slint
 msgctxt "desktop:LogPane"
-msgid "Warning"
+msgid "Download"
 msgstr ""
 
 #: crates/saganak-desktop/ui/logs.slint
 msgctxt "desktop:LogPane"
-msgid "Error"
+msgid "Message"
 msgstr ""
 
 #: crates/saganak-desktop/ui/logs.slint
@@ -3421,6 +3446,26 @@ msgstr ""
 #: crates/saganak-desktop/ui/logs.slint
 msgctxt "desktop:LogPane"
 msgid "Clear log"
+msgstr ""
+
+#: crates/saganak-desktop/ui/logs.slint
+msgctxt "desktop:LogMenu"
+msgid "Copy message"
+msgstr ""
+
+#: crates/saganak-desktop/ui/logs.slint
+msgctxt "desktop:LogMenu"
+msgid "Copy with details"
+msgstr ""
+
+#: crates/saganak-desktop/ui/logs.slint
+msgctxt "desktop:LogMenu"
+msgid "Show the download"
+msgstr ""
+
+#: crates/saganak-desktop/ui/logs.slint
+msgctxt "desktop:LogMenu"
+msgid "Only this download"
 msgstr ""
 
 #: crates/saganak-desktop/ui/logs.slint
@@ -5945,7 +5990,17 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Remote"
-msgid "Devices"
+msgid "This computer"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Remote"
+msgid "Paired devices"
+msgstr ""
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Remote"
+msgid "Add device…"
 msgstr ""
 
 #: crates/saganak-desktop/ui/settings.slint
@@ -6655,33 +6710,143 @@ msgid_plural "{n} days"
 msgstr[0] ""
 
 #: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
+msgctxt "desktop:StatsBar"
 msgid "Today"
 msgstr ""
 
 #: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
+msgctxt "desktop:StatsBar"
 msgid "Yesterday"
 msgstr ""
 
 #: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
+msgctxt "desktop:StatsBar"
 msgid "7 days"
 msgstr ""
 
 #: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
+msgctxt "desktop:StatsBar"
 msgid "30 days"
 msgstr ""
 
 #: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
+msgctxt "desktop:StatsBar"
 msgid "12 months"
 msgstr ""
 
 #: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
+msgctxt "desktop:StatsBar"
 msgid "All"
+msgstr ""
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:StatsBar"
+msgid "Statistics"
+msgstr ""
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:StatsBar"
+msgid "Pick dates"
+msgstr ""
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:StatsBar"
+msgid "More"
+msgstr ""
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Totals"
+msgid "Completed"
+msgstr ""
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Totals"
+msgid "{} failed"
+msgstr ""
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Totals"
+msgid "Average speed"
+msgstr ""
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Totals"
+msgid "Peak {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Totals"
+msgid "Download time"
+msgstr ""
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Totals"
+msgid "Busiest day {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Totals"
+msgid "Uploaded"
+msgstr ""
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Totals"
+msgid "Share ratio {}"
+msgstr ""
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Cards"
+msgid "Over time"
+msgstr ""
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Cards"
+msgid "Most downloaded domains"
+msgstr ""
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Cards"
+msgid "Categories"
+msgstr ""
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Cards"
+msgid "Records and totals"
+msgstr ""
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Cards"
+msgid "Largest file"
+msgstr ""
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Cards"
+msgid "Fastest download"
+msgstr ""
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Cards"
+msgid "Total downloaded"
+msgstr ""
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Cards"
+msgid "Total uploaded"
+msgstr ""
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Cards"
+msgid "Share ratio"
+msgstr ""
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Cards"
+msgid "Total files"
+msgstr ""
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Cards"
+msgid "First record"
 msgstr ""
 
 #: crates/saganak-desktop/ui/stats.slint
@@ -6721,112 +6886,7 @@ msgstr ""
 
 #: crates/saganak-desktop/ui/stats.slint
 msgctxt "desktop:StatsPane"
-msgid "Statistics"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Pick dates"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
 msgid "Statistics are turned off in the settings; nothing new is recorded."
-msgstr ""
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Completed"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Failed"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Average speed"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Peak speed"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Download time"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Busiest day"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Uploaded"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Share ratio"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Over time"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Most downloaded domains"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Categories"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Records"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Largest file"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Fastest download"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "All time"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Total downloaded"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Total uploaded"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Total files"
-msgstr ""
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "First record"
 msgstr ""
 
 #: crates/saganak-desktop/ui/stats.slint

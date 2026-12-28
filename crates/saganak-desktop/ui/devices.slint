@@ -1,8 +1,9 @@
-import { Text } from "locale.slint";
+import { Locale, Text } from "locale.slint";
 import { ScrollView } from "std-widgets.slint";
-import { Theme, Type } from "theme.slint";
+import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, IconButton, KeyFocus, TextField, StateLayer, Spinner, DialogBox, MenuEntry } from "components.slint";
+import { FramedList, FormRow } from "form.slint";
+import { Icon, IconButton, KeyFocus, LineField, StateLayer, Spinner, DialogBox, MenuEntry } from "components.slint";
 
 export enum DeviceSystem { computer, phone, windows, linux, mac }
 
@@ -71,35 +72,34 @@ export global DevicesState {
 
 export component DeviceItem inherits Rectangle {
     in property <DeviceRow> device;
-    height: max(56px, row.preferred-height);
-    border-radius: Theme.radius-window;
-    background: Theme.surface-container-low;
-    row := HorizontalLayout {
-        padding-left: 14px;
-        padding-right: 6px;
-        padding-top: 8px;
-        padding-bottom: 8px;
-        spacing: 12px;
-        DeviceIcon { y: (parent.height - self.height) / 2; system: root.device.system; colorize: Theme.primary; }
-        VerticalLayout {
-            horizontal-stretch: 1;
-            min-width: 0px;
-            alignment: center;
-            Text { text: root.device.name; color: Theme.on-surface; font-size: Type.body; overflow: elide; }
-            Text { text: @tr("Last seen: {}", root.device.seen); color: Theme.on-surface-variant; font-size: Type.small; overflow: elide; }
-        }
-        IconButton { y: (parent.height - self.height) / 2; icon: Icons.edit-o; tooltip: @tr("Rename"); clicked => { DevicesState.rename(root.device.id); } }
-        IconButton { y: (parent.height - self.height) / 2; icon: Icons.delete-o; tooltip: @tr("Remove"); clicked => { DevicesState.remove(root.device.id); } }
+    height: 44px;
+    Rectangle { y: 0; height: 1px; background: Theme.outline-variant.with-alpha(0.6); }
+    DeviceIcon { x: Locale.at(14px, self.width, parent.width); system: root.device.system; colorize: Theme.primary; }
+    VerticalLayout {
+        x: Locale.at(42px, self.width, parent.width);
+        width: parent.width - 42px - buttons.width - 16px;
+        alignment: center;
+        spacing: 1px;
+        Text { text: root.device.name; horizontal-alignment: Locale.start; color: Theme.on-surface; font-size: Type.body; overflow: elide; }
+        Text { text: @tr("Last seen: {}", root.device.seen); horizontal-alignment: Locale.start; color: Theme.on-surface-variant; font-size: Type.small; overflow: elide; }
+    }
+    buttons := HorizontalLayout {
+        x: Locale.at(parent.width - self.width - 6px, self.width, parent.width);
+        y: (parent.height - self.height) / 2;
+        width: self.preferred-width;
+        height: self.preferred-height;
+        spacing: 8px;
+        IconButton { icon: Icons.edit-o; tooltip: @tr("Rename"); clicked => { DevicesState.rename(root.device.id); } }
+        IconButton { icon: Icons.delete-o; tooltip: @tr("Remove"); clicked => { DevicesState.remove(root.device.id); } }
     }
 }
 
 component FoundItem inherits Rectangle {
     in property <FoundRow> device;
     property <bool> open: root.device.name != "";
-    height: 56px;
-    border-radius: Theme.radius-control;
+    height: Metrics.control;
     accessible-role: button;
-    accessible-label: root.open ? root.device.name : root.device.address;
+    accessible-label: root.open ? root.device.name + ", " + root.device.address : root.device.address + ", " + note.text;
     accessible-enabled: root.open;
     accessible-action-default => { root.picked(); }
     function picked() {
@@ -108,23 +108,21 @@ component FoundItem inherits Rectangle {
     StateLayer { border-radius: Theme.radius-control; hovered: touch.has-hover && root.open; pressed: touch.pressed && root.open; tint: Theme.on-surface; }
     KeyFocus { enabled: root.open; radius: Theme.radius-control; pressed => { root.picked(); } }
     touch := TouchArea { enabled: root.open; clicked => { root.picked(); } }
-    HorizontalLayout {
-        padding-left: 8px;
-        padding-right: 8px;
-        spacing: 12px;
-        DeviceIcon { y: (parent.height - self.height) / 2; system: root.device.system; colorize: root.open ? Theme.primary : Theme.outline; }
-        VerticalLayout {
-            horizontal-stretch: 1;
-            min-width: 0px;
-            alignment: center;
-            Text { text: root.open ? root.device.name : root.device.address; color: root.open ? Theme.on-surface : Theme.on-surface-variant; font-size: Type.body; overflow: elide; }
-            Text {
-                text: root.open ? root.device.address : @tr("Its Remote Control settings aren't open");
-                color: Theme.on-surface-variant;
-                font-size: Type.small;
-                overflow: elide;
-            }
-        }
+    DeviceIcon { x: Locale.at(8px, self.width, parent.width); system: root.device.system; colorize: root.open ? Theme.on-surface : Theme.outline; }
+    Text {
+        x: Locale.at(34px, self.width, parent.width);
+        width: parent.width - 34px - note.width - 20px;
+        text: root.open ? root.device.name : root.device.address;
+        horizontal-alignment: Locale.start;
+        color: root.open ? Theme.on-surface : Theme.on-surface-variant;
+        font-size: Type.body;
+        overflow: elide;
+    }
+    note := Text {
+        x: Locale.at(parent.width - self.width - 8px, self.width, parent.width);
+        text: root.open ? root.device.address : @tr("Its Remote Control settings aren't open");
+        color: root.open ? Theme.on-surface : Theme.on-surface-variant;
+        font-size: Type.small;
     }
 }
 
@@ -164,7 +162,7 @@ export component DeviceDialog inherits DialogBox {
         : root.stage == DeviceStage.done ? @tr("Paired with {}", DevicesState.other-name)
         : root.stage == DeviceStage.failed ? @tr("Not paired")
         : @tr("Add a device");
-    box-width: 460px;
+    box-width: 440px;
     confirm-text: root.stage == DeviceStage.find ? @tr("Connect")
         : root.asking ? @tr("Same number")
         : root.stage == DeviceStage.rename ? @tr("OK")
@@ -192,42 +190,49 @@ export component DeviceDialog inherits DialogBox {
             font-size: Type.body;
             wrap: word-wrap;
         }
-        Rectangle {
-            height: 180px;
-            if DevicesState.found.length == 0: VerticalLayout {
-                alignment: center;
-                spacing: 8px;
-                if DevicesState.searching: HorizontalLayout { alignment: center; Spinner { size: 28px; } }
-                Text {
-                    text: DevicesState.searching ? @tr("Searching the network…")
-                        : DevicesState.no-network ? @tr("This computer isn't on a local network.")
-                        : @tr("No device found");
-                    horizontal-alignment: center;
-                    color: Theme.on-surface-variant;
-                    font-size: Type.body;
+        FramedList {
+            Rectangle {
+                height: 4 * Metrics.control + 8px;
+                if DevicesState.found.length == 0: VerticalLayout {
+                    alignment: center;
+                    spacing: 8px;
+                    if DevicesState.searching: HorizontalLayout { alignment: center; Spinner { size: 28px; } }
+                    Text {
+                        text: DevicesState.searching ? @tr("Searching the network…")
+                            : DevicesState.no-network ? @tr("This computer isn't on a local network.")
+                            : @tr("No device found");
+                        horizontal-alignment: center;
+                        color: Theme.on-surface-variant;
+                        font-size: Type.body;
+                    }
                 }
-            }
-            if DevicesState.found.length > 0: list := ScrollView {
-                width: 100%;
-                height: 100%;
-                content-width: self.visible-width;
-                content-height: rows.preferred-height;
-                rows := VerticalLayout {
-                    width: list.visible-width;
-                    alignment: start;
-                    for f in DevicesState.found: FoundItem { device: f; }
+                if DevicesState.found.length > 0: list := ScrollView {
+                    width: 100%;
+                    height: 100%;
+                    content-width: self.visible-width;
+                    content-height: rows.preferred-height;
+                    rows := VerticalLayout {
+                        width: list.visible-width;
+                        padding: 4px;
+                        alignment: start;
+                        for f in DevicesState.found: FoundItem { device: f; }
+                    }
                 }
             }
         }
-        TextField {
-            label: @tr("Or enter its address");
-            placeholder: "192.168.1.20";
-            text <=> DevicesState.address;
-            error: DevicesState.address-wrong;
-            supporting: DevicesState.address-wrong ? @tr("Not an address on the local network") : "";
-            edited => { DevicesState.address-wrong = false; }
-            accepted => { if (DevicesState.address != "") { DevicesState.pair(DevicesState.address); } }
+        FormRow {
+            Text { text: @tr("Or its address"); color: Theme.on-surface-variant; font-size: Type.body; }
+            LineField {
+                horizontal-stretch: 1;
+                name: @tr("Or its address");
+                placeholder: "192.168.1.20";
+                text <=> DevicesState.address;
+                error: DevicesState.address-wrong;
+                edited => { DevicesState.address-wrong = false; }
+                accepted => { if (DevicesState.address != "") { DevicesState.pair(DevicesState.address); } }
+            }
         }
+        if DevicesState.address-wrong: Text { text: @tr("Not an address on the local network"); color: Theme.error; font-size: Type.small; }
     }
     if root.stage == DeviceStage.waiting: HorizontalLayout {
         spacing: 16px;
@@ -276,7 +281,7 @@ export component DeviceDialog inherits DialogBox {
         font-size: Type.body;
         wrap: word-wrap;
     }
-    if root.stage == DeviceStage.rename: TextField {
+    if root.stage == DeviceStage.rename: LineField {
         label: @tr("Name");
         text <=> DevicesState.new-name;
         accepted => { if (DevicesState.new-name != "") { DevicesState.rename-confirmed(); } }

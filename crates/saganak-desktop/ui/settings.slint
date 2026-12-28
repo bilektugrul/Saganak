@@ -2895,6 +2895,7 @@ component Remote inherits VerticalLayout {
     }
 
     Group {
+        title: @tr("This computer");
         SettingRow {
             anchor: "remote-device-name";
             title: @tr("This device's name");
@@ -2906,16 +2907,6 @@ component Remote inherits VerticalLayout {
                 changed has-focus => { if (!self.has-focus) { DevicesState.save-name(); } }
             }
         }
-        SettingRow {
-            anchor: "remote-add-device";
-            title: @tr("Devices");
-            description: DevicesState.findable ? @tr("Your other devices can find this one while this page is open, for five minutes.") : @tr("Your other devices can't find this one now.");
-            if !DevicesState.findable: Button { kind: ButtonKind.outlined; text: @tr("Let others find this device"); clicked => { DevicesState.be-findable(); } }
-            Button { kind: ButtonKind.filled; text: @tr("Add a device"); clicked => { DevicesState.find(); } }
-        }
-    }
-    for device in DevicesState.devices: DeviceItem { device: device; }
-    Group {
         ToggleRow {
             anchor: "remote-receive-requests";
             title: @tr("Receive requests");
@@ -2924,18 +2915,35 @@ component Remote inherits VerticalLayout {
             toggled(v) => { SettingsState.set-bool("receive-links", v); }
         }
         ToggleRow {
-            anchor: "remote-remote-control";
-            title: @tr("Remote Control");
-            description: @tr("Control downloads from a phone or another computer on the same network: open the address in a browser and enter the code. Programs can use the same address as an API.");
-            checked: SettingsState.remote-control;
-            toggled(v) => { SettingsState.set-bool("remote-control", v); }
-        }
-        ToggleRow {
             anchor: "remote-accept-requests";
             title: @tr("Start incoming requests right away");
             description: @tr("Downloads sent by the browser extension and paired devices start without asking. Those that need a choice, or lead to a local address, still wait in Requests.");
             checked: SettingsState.accept-requests;
             toggled(v) => { SettingsState.set-bool("accept-requests", v); }
+        }
+    }
+    VerticalLayout {
+        spacing: 6px;
+        FormRow {
+            Text { horizontal-stretch: 1; text: @tr("Paired devices"); color: Theme.on-surface; font-size: Type.body; font-weight: Type.semibold; }
+            Button { kind: ButtonKind.outlined; has-icon: true; icon: Icons.add; text: @tr("Add device…"); clicked => { DevicesState.find(); } }
+        }
+        Group {
+            for device in DevicesState.devices: DeviceItem { device: device; }
+            SettingRow {
+                anchor: "remote-add-device";
+                title: DevicesState.findable ? @tr("Your other devices can find this one while this page is open, for five minutes.") : @tr("Your other devices can't find this one now.");
+                if !DevicesState.findable: Button { kind: ButtonKind.outlined; text: @tr("Let others find this device"); clicked => { DevicesState.be-findable(); } }
+            }
+        }
+    }
+    Group {
+        ToggleRow {
+            anchor: "remote-remote-control";
+            title: @tr("Remote Control");
+            description: @tr("Control downloads from a phone or another computer on the same network: open the address in a browser and enter the code. Programs can use the same address as an API.");
+            checked: SettingsState.remote-control;
+            toggled(v) => { SettingsState.set-bool("remote-control", v); }
         }
     }
     if SettingsState.remote-control || SettingsState.receive-links: Group {

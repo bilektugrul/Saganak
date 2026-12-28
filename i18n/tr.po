@@ -2352,8 +2352,8 @@ msgstr "Cihaz bulunamadı"
 
 #: crates/saganak-desktop/ui/devices.slint
 msgctxt "desktop:DeviceDialog"
-msgid "Or enter its address"
-msgstr "Ya da adresini girin"
+msgid "Or its address"
+msgstr "Ya da adresi"
 
 #: crates/saganak-desktop/ui/devices.slint
 msgctxt "desktop:DeviceDialog"
@@ -3380,54 +3380,79 @@ msgid "System"
 msgstr "Sistem"
 
 #: crates/saganak-desktop/ui/logs.slint
-msgctxt "desktop:LogEntryItem"
+msgctxt "desktop:PageLine"
 msgid "Today"
 msgstr "Bugün"
 
 #: crates/saganak-desktop/ui/logs.slint
-msgctxt "desktop:LogEntryItem"
+msgctxt "desktop:PageLine"
 msgid "Yesterday"
 msgstr "Dün"
 
 #: crates/saganak-desktop/ui/logs.slint
-msgctxt "desktop:LogPane"
+msgctxt "desktop:PageLine"
+msgid "The last 7 days are kept, up to 5,000 entries. Signatures and tokens in links are masked."
+msgstr "Son 7 günün en çok 5.000 kaydı tutulur. Bağlantılardaki imza ve token'lar maskelenir."
+
+#: crates/saganak-desktop/ui/logs.slint
+msgctxt "desktop:LogBar"
 msgid "Log"
 msgstr "Günlük"
 
 #: crates/saganak-desktop/ui/logs.slint
-msgctxt "desktop:LogPane"
+msgctxt "desktop:LogBar"
+msgid "All"
+msgstr "Tümü"
+
+#: crates/saganak-desktop/ui/logs.slint
+msgctxt "desktop:LogBar"
+msgid "Info"
+msgstr "Bilgi"
+
+#: crates/saganak-desktop/ui/logs.slint
+msgctxt "desktop:LogBar"
+msgid "Warning"
+msgstr "Uyarı"
+
+#: crates/saganak-desktop/ui/logs.slint
+msgctxt "desktop:LogBar"
+msgid "Error"
+msgstr "Hata"
+
+#: crates/saganak-desktop/ui/logs.slint
+msgctxt "desktop:LogBar"
 msgid "Search log"
 msgstr "Günlükte ara"
 
 #: crates/saganak-desktop/ui/logs.slint
-msgctxt "desktop:LogPane"
+msgctxt "desktop:LogBar"
 msgid "Export…"
 msgstr "Dışa aktar…"
 
 #: crates/saganak-desktop/ui/logs.slint
-msgctxt "desktop:LogPane"
+msgctxt "desktop:LogBar"
 msgid "More"
 msgstr "Diğer"
 
 #: crates/saganak-desktop/ui/logs.slint
 msgctxt "desktop:LogPane"
-msgid "All"
-msgstr "Tümü"
+msgid "Time"
+msgstr "Saat"
 
 #: crates/saganak-desktop/ui/logs.slint
 msgctxt "desktop:LogPane"
-msgid "Info"
-msgstr "Bilgi"
+msgid "Topic"
+msgstr "Konu"
 
 #: crates/saganak-desktop/ui/logs.slint
 msgctxt "desktop:LogPane"
-msgid "Warning"
-msgstr "Uyarı"
+msgid "Download"
+msgstr "İndirme"
 
 #: crates/saganak-desktop/ui/logs.slint
 msgctxt "desktop:LogPane"
-msgid "Error"
-msgstr "Hata"
+msgid "Message"
+msgstr "İleti"
 
 #: crates/saganak-desktop/ui/logs.slint
 msgctxt "desktop:LogPane"
@@ -3448,6 +3473,26 @@ msgstr "Ayrıntılı günlük"
 msgctxt "desktop:LogPane"
 msgid "Clear log"
 msgstr "Günlüğü temizle"
+
+#: crates/saganak-desktop/ui/logs.slint
+msgctxt "desktop:LogMenu"
+msgid "Copy message"
+msgstr "İletiyi kopyala"
+
+#: crates/saganak-desktop/ui/logs.slint
+msgctxt "desktop:LogMenu"
+msgid "Copy with details"
+msgstr "Ayrıntısıyla kopyala"
+
+#: crates/saganak-desktop/ui/logs.slint
+msgctxt "desktop:LogMenu"
+msgid "Show the download"
+msgstr "İndirmeyi göster"
+
+#: crates/saganak-desktop/ui/logs.slint
+msgctxt "desktop:LogMenu"
+msgid "Only this download"
+msgstr "Yalnız bu indirme"
 
 #: crates/saganak-desktop/ui/logs.slint
 msgctxt "desktop:LogDialogs"
@@ -5976,8 +6021,18 @@ msgstr "Bilgisayarlarınızı ve telefonlarınızı eşleştirip birinden diğer
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Remote"
-msgid "Devices"
-msgstr "Cihazlar"
+msgid "This computer"
+msgstr "Bu bilgisayar"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Remote"
+msgid "Paired devices"
+msgstr "Eşleştirilmiş cihazlar"
+
+#: crates/saganak-desktop/ui/settings.slint
+msgctxt "desktop:Remote"
+msgid "Add device…"
+msgstr "Cihaz ekle…"
 
 #: crates/saganak-desktop/ui/settings.slint
 msgctxt "desktop:Remote"
@@ -6692,34 +6747,144 @@ msgstr[0] "{n} gün"
 msgstr[1] "{n} gün"
 
 #: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
+msgctxt "desktop:StatsBar"
 msgid "Today"
 msgstr "Bugün"
 
 #: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
+msgctxt "desktop:StatsBar"
 msgid "Yesterday"
 msgstr "Dün"
 
 #: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
+msgctxt "desktop:StatsBar"
 msgid "7 days"
 msgstr "7 gün"
 
 #: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
+msgctxt "desktop:StatsBar"
 msgid "30 days"
 msgstr "30 gün"
 
 #: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
+msgctxt "desktop:StatsBar"
 msgid "12 months"
 msgstr "12 ay"
 
 #: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
+msgctxt "desktop:StatsBar"
 msgid "All"
 msgstr "Tümü"
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:StatsBar"
+msgid "Statistics"
+msgstr "İstatistikler"
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:StatsBar"
+msgid "Pick dates"
+msgstr "Tarih seç"
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:StatsBar"
+msgid "More"
+msgstr "Diğer"
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Totals"
+msgid "Completed"
+msgstr "Tamamlanan"
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Totals"
+msgid "{} failed"
+msgstr "{} hatalı"
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Totals"
+msgid "Average speed"
+msgstr "Ortalama hız"
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Totals"
+msgid "Peak {}"
+msgstr "En yüksek {}"
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Totals"
+msgid "Download time"
+msgstr "İndirme süresi"
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Totals"
+msgid "Busiest day {}"
+msgstr "En yoğun gün {}"
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Totals"
+msgid "Uploaded"
+msgstr "Yüklenen"
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Totals"
+msgid "Share ratio {}"
+msgstr "Paylaşım oranı {}"
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Cards"
+msgid "Over time"
+msgstr "Zaman içinde"
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Cards"
+msgid "Most downloaded domains"
+msgstr "En çok indirilen alan adları"
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Cards"
+msgid "Categories"
+msgstr "Kategoriler"
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Cards"
+msgid "Records and totals"
+msgstr "Rekorlar ve toplam"
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Cards"
+msgid "Largest file"
+msgstr "En büyük dosya"
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Cards"
+msgid "Fastest download"
+msgstr "En hızlı indirme"
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Cards"
+msgid "Total downloaded"
+msgstr "Toplam indirilen"
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Cards"
+msgid "Total uploaded"
+msgstr "Toplam yüklenen"
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Cards"
+msgid "Share ratio"
+msgstr "Paylaşım oranı"
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Cards"
+msgid "Total files"
+msgstr "Toplam dosya"
+
+#: crates/saganak-desktop/ui/stats.slint
+msgctxt "desktop:Cards"
+msgid "First record"
+msgstr "İlk kayıt"
 
 #: crates/saganak-desktop/ui/stats.slint
 msgctxt "desktop:StatsPane"
@@ -6758,113 +6923,8 @@ msgstr "indirildi (tümü)"
 
 #: crates/saganak-desktop/ui/stats.slint
 msgctxt "desktop:StatsPane"
-msgid "Statistics"
-msgstr "İstatistikler"
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Pick dates"
-msgstr "Tarih seç"
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
 msgid "Statistics are turned off in the settings; nothing new is recorded."
 msgstr "İstatistikler ayarlardan kapatıldı; yeni kayıt tutulmuyor."
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Completed"
-msgstr "Tamamlanan"
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Failed"
-msgstr "Başarısız"
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Average speed"
-msgstr "Ortalama hız"
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Peak speed"
-msgstr "En yüksek hız"
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Download time"
-msgstr "İndirme süresi"
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Busiest day"
-msgstr "En yoğun gün"
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Uploaded"
-msgstr "Yüklenen"
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Share ratio"
-msgstr "Paylaşım oranı"
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Over time"
-msgstr "Zaman içinde"
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Most downloaded domains"
-msgstr "En çok indirilen alan adları"
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Categories"
-msgstr "Kategoriler"
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Records"
-msgstr "Rekorlar"
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Largest file"
-msgstr "En büyük dosya"
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Fastest download"
-msgstr "En hızlı indirme"
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "All time"
-msgstr "Tüm zamanlar"
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Total downloaded"
-msgstr "Toplam indirilen"
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Total uploaded"
-msgstr "Toplam yüklenen"
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "Total files"
-msgstr "Toplam dosya"
-
-#: crates/saganak-desktop/ui/stats.slint
-msgctxt "desktop:StatsPane"
-msgid "First record"
-msgstr "İlk kayıt"
 
 #: crates/saganak-desktop/ui/stats.slint
 msgctxt "desktop:StatsPane"
@@ -18237,6 +18297,154 @@ msgstr "Bu sayfadaki video"
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "desktop:LogEntryItem"
+#~ msgid "Today"
+#~ msgstr "Bugün"
+
+#~ msgctxt "desktop:LogEntryItem"
+#~ msgid "Yesterday"
+#~ msgstr "Dün"
+
+#~ msgctxt "desktop:LogPane"
+#~ msgid "Log"
+#~ msgstr "Günlük"
+
+#~ msgctxt "desktop:LogPane"
+#~ msgid "Search log"
+#~ msgstr "Günlükte ara"
+
+#~ msgctxt "desktop:LogPane"
+#~ msgid "Export…"
+#~ msgstr "Dışa aktar…"
+
+#~ msgctxt "desktop:LogPane"
+#~ msgid "More"
+#~ msgstr "Diğer"
+
+#~ msgctxt "desktop:LogPane"
+#~ msgid "All"
+#~ msgstr "Tümü"
+
+#~ msgctxt "desktop:LogPane"
+#~ msgid "Info"
+#~ msgstr "Bilgi"
+
+#~ msgctxt "desktop:LogPane"
+#~ msgid "Warning"
+#~ msgstr "Uyarı"
+
+#~ msgctxt "desktop:LogPane"
+#~ msgid "Error"
+#~ msgstr "Hata"
+
+#~ msgctxt "desktop:StatsPane"
+#~ msgid "Today"
+#~ msgstr "Bugün"
+
+#~ msgctxt "desktop:StatsPane"
+#~ msgid "Yesterday"
+#~ msgstr "Dün"
+
+#~ msgctxt "desktop:StatsPane"
+#~ msgid "7 days"
+#~ msgstr "7 gün"
+
+#~ msgctxt "desktop:StatsPane"
+#~ msgid "30 days"
+#~ msgstr "30 gün"
+
+#~ msgctxt "desktop:StatsPane"
+#~ msgid "12 months"
+#~ msgstr "12 ay"
+
+#~ msgctxt "desktop:StatsPane"
+#~ msgid "All"
+#~ msgstr "Tümü"
+
+#~ msgctxt "desktop:StatsPane"
+#~ msgid "Statistics"
+#~ msgstr "İstatistikler"
+
+#~ msgctxt "desktop:StatsPane"
+#~ msgid "Pick dates"
+#~ msgstr "Tarih seç"
+
+#~ msgctxt "desktop:StatsPane"
+#~ msgid "Completed"
+#~ msgstr "Tamamlanan"
+
+#~ msgctxt "desktop:StatsPane"
+#~ msgid "Failed"
+#~ msgstr "Başarısız"
+
+#~ msgctxt "desktop:StatsPane"
+#~ msgid "Average speed"
+#~ msgstr "Ortalama hız"
+
+#~ msgctxt "desktop:StatsPane"
+#~ msgid "Peak speed"
+#~ msgstr "En yüksek hız"
+
+#~ msgctxt "desktop:StatsPane"
+#~ msgid "Download time"
+#~ msgstr "İndirme süresi"
+
+#~ msgctxt "desktop:StatsPane"
+#~ msgid "Busiest day"
+#~ msgstr "En yoğun gün"
+
+#~ msgctxt "desktop:StatsPane"
+#~ msgid "Uploaded"
+#~ msgstr "Yüklenen"
+
+#~ msgctxt "desktop:StatsPane"
+#~ msgid "Share ratio"
+#~ msgstr "Paylaşım oranı"
+
+#~ msgctxt "desktop:StatsPane"
+#~ msgid "Over time"
+#~ msgstr "Zaman içinde"
+
+#~ msgctxt "desktop:StatsPane"
+#~ msgid "Most downloaded domains"
+#~ msgstr "En çok indirilen alan adları"
+
+#~ msgctxt "desktop:StatsPane"
+#~ msgid "Categories"
+#~ msgstr "Kategoriler"
+
+#~ msgctxt "desktop:StatsPane"
+#~ msgid "Records"
+#~ msgstr "Rekorlar"
+
+#~ msgctxt "desktop:StatsPane"
+#~ msgid "Largest file"
+#~ msgstr "En büyük dosya"
+
+#~ msgctxt "desktop:StatsPane"
+#~ msgid "Fastest download"
+#~ msgstr "En hızlı indirme"
+
+#~ msgctxt "desktop:StatsPane"
+#~ msgid "All time"
+#~ msgstr "Tüm zamanlar"
+
+#~ msgctxt "desktop:StatsPane"
+#~ msgid "Total downloaded"
+#~ msgstr "Toplam indirilen"
+
+#~ msgctxt "desktop:StatsPane"
+#~ msgid "Total uploaded"
+#~ msgstr "Toplam yüklenen"
+
+#~ msgctxt "desktop:StatsPane"
+#~ msgid "Total files"
+#~ msgstr "Toplam dosya"
+
+#~ msgctxt "desktop:StatsPane"
+#~ msgid "First record"
+#~ msgstr "İlk kayıt"
 
 #~ msgctxt "desktop:RequestCard"
 #~ msgid "and {n} more link"
