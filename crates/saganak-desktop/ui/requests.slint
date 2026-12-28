@@ -132,8 +132,12 @@ component RequestFacts inherits Rectangle {
             if root.item.url != "": FactLine { label: @tr("Link"); label-width: column.label-width; value: root.item.url; tint: Theme.primary; }
             FactLine { label: @tr("Sender"); label-width: column.label-width; value: root.item.sender + " · " + root.item.when; }
             if root.item.local: FactLine { label: @tr("Note"); label-width: column.label-width; value: @tr("Local address"); tint: Theme.error; }
-            if root.item.cookies: FactLine { label: @tr("Note"); label-width: column.label-width; value: @tr("Came with sign-in details"); }
-            if root.item.listed: FactLine { label: @tr("Note"); label-width: column.label-width; value: @tr("Already in your list"); }
+            if root.item.cookies || root.item.listed: FactLine {
+                label: root.item.local ? "" : @tr("Note");
+                label-width: column.label-width;
+                value: (root.item.cookies ? @tr("Came with sign-in details") : "") + (root.item.cookies && root.item.listed ? " · " : "")
+                    + (root.item.listed ? @tr("Already in your list") : "");
+            }
             for link in root.item.links: Text { text: link; color: Theme.on-surface-variant; font-size: Type.body; overflow: elide; }
             if root.item.more > 0: HorizontalLayout {
                 alignment: start;
