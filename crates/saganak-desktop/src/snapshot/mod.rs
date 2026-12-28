@@ -217,6 +217,7 @@ pub(super) fn show(
 /// The main window without a presenter behind it.
 pub(super) fn open() -> (Rc<MinimalSoftwareWindow>, AppWindow) {
     let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    window.set_size(slint::PhysicalSize::new(1180, 760));
     slint::platform::set_platform(Box::new(Headless(Rc::clone(&window)))).unwrap();
     let app = AppWindow::new().unwrap();
     app.show().unwrap();
@@ -1636,6 +1637,7 @@ fn check_ticks(add: &AddState<'_>, window: &MinimalSoftwareWindow) {
     let rows = |on: bool| -> Vec<TickRow> { (0..3).map(|i| tick_row(i, "Video", "1 dk", on && i == 0)).collect() };
     let model = ModelRc::new(VecModel::from(rows(false)));
     add.set_list_rows(model.clone());
+    add.set_probe_state(7);
     window.set_size(slint::PhysicalSize::new(1180, 1600));
     let ticks = Rc::new(std::cell::RefCell::new(Vec::<bool>::new()));
     let log = Rc::clone(&ticks);
