@@ -34,6 +34,56 @@ pub struct Part {
     pub parts: i32,
     /// The server it comes from, when the file has several sources.
     pub source: String,
+    /// The bytes received and the speed as numbers, for sorting.
+    pub got: u64,
+    pub speed: u64,
+}
+
+/// What the connections are sorted by.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PartSort {
+    #[default]
+    Number,
+    Downloaded,
+    Progress,
+    Speed,
+}
+
+impl PartSort {
+    /// The order a click on the table's `column` asks for.
+    pub const fn of(column: i32) -> Option<Self> {
+        match column {
+            0 => Some(Self::Number),
+            1 => Some(Self::Downloaded),
+            2 => Some(Self::Progress),
+            4 => Some(Self::Speed),
+            _ => None,
+        }
+    }
+
+    /// Whether the order changes while downloading; those start with the largest.
+    pub fn is_live(self) -> bool {
+        self != Self::Number
+    }
+
+    fn key(self, p: &Part) -> Option<u64> {
+        match self {
+            Self::Number => u64::try_from(p.index).ok(),
+            Self::Downloaded => (p.state != 7).then_some(p.got),
+            // The bits of floats that aren't negative are in the same order as the floats.
+            Self::Progress => (p.known && p.state != 7).then(|| p.fraction.to_bits().into()),
+            Self::Speed => (p.state == 0).then_some(p.speed),
+        }
+    }
+}
+
+/// Sorts connections; one without the figure comes last in both directions.
+pub fn sort_parts(rows: &mut [Part], by: PartSort, descending: bool) {
+    rows.sort_by(|a, b| {
+        let (x, y) = (by.key(a), by.key(b));
+        let figures = if descending { y.cmp(&x) } else { x.cmp(&y) };
+        x.is_none().cmp(&y.is_none()).then(figures).then(a.index.cmp(&b.index))
+    });
 }
 
 /// One of the servers a file comes from.
@@ -248,6 +298,8 @@ fn part(index: usize, t: &ThreadStats, running: bool, now: Instant, f: &Formats<
         worker: t.worker.map_or(0, |w| i32::try_from(w + 1).unwrap_or(0)),
         bytes,
         track: 0,
+        got,
+        speed: t.speed,
         ..Part::default()
     }
 }
@@ -293,6 +345,8 @@ fn connection_part(number: usize, c: &ConnectionStats, tracks: usize, f: &Format
         },
         segments: i32::try_from(c.segments).unwrap_or(0),
         parts: i32::try_from(c.parts).unwrap_or(0),
+        got: c.received,
+        speed: c.speed,
         ..Part::default()
     }
 }
@@ -761,6 +815,38 @@ mod tests {
         live.sources[2].removed = true;
         let p = build(&d, Some(&live), &f(), Instant::now()).parts.unwrap_or_default();
         assert!(p.sources.is_empty() && p.working[0].source.is_empty());
+    }
+
+    #[test]
+    fn connections_are_sorted_by_what_they_show() {
+        let part = |index, got, fraction, speed, state| Part {
+            index,
+            got,
+            fraction,
+            speed,
+            state,
+            known: true,
+            ..Part::default()
+        };
+        let mut rows = [
+            part(1, 500, 0.25, 0, 1),
+            part(2, 900, 0.1, 70, 0),
+            part(3, 20, 0.9, 90, 0),
+            part(4, 0, 0.0, 0, 7),
+            part(5, 20, 0.5, 80, 0),
+        ];
+        let mut order = |by, descending| {
+            sort_parts(&mut rows, by, descending);
+            rows.iter().map(|p| p.index).collect::<Vec<_>>()
+        };
+        assert_eq!(order(PartSort::Speed, true), [3, 5, 2, 1, 4]);
+        assert_eq!(order(PartSort::Speed, false), [2, 5, 3, 1, 4]);
+        assert_eq!(order(PartSort::Downloaded, true), [2, 1, 3, 5, 4]);
+        assert_eq!(order(PartSort::Downloaded, false), [3, 5, 1, 2, 4]);
+        assert_eq!(order(PartSort::Progress, true), [3, 5, 1, 2, 4]);
+        assert_eq!(order(PartSort::Progress, false), [2, 1, 5, 3, 4]);
+        assert_eq!(order(PartSort::Number, true), [5, 4, 3, 2, 1]);
+        assert_eq!(order(PartSort::Number, false), [1, 2, 3, 4, 5]);
     }
 
     #[test]

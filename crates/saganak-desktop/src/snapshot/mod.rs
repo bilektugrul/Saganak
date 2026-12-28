@@ -2425,6 +2425,42 @@ fn render_stream_connections(app: &AppWindow, window: &MinimalSoftwareWindow, f:
     app.global::<DetailState>().set_tab(0);
 }
 
+fn check_connection_order(
+    app: &AppWindow,
+    window: &MinimalSoftwareWindow,
+    running: &Download,
+    live: &LiveStats,
+    f: &Formats<'_>,
+) {
+    let state = app.global::<DetailState>();
+    let order = |column, descending| {
+        state.set_parts_sort(column);
+        state.set_parts_descending(descending);
+        fill(&state, running, Some(live), f, r"C:\Users\User\Downloads\Sağanak");
+        state.get_parts_rows().iter().map(|p| p.index).collect::<Vec<_>>()
+    };
+    state.set_tab(1);
+    assert_eq!(order(2, false), [3, 2, 1, 4], "the waiting part stays last");
+    state.set_parts_hold(true);
+    assert_eq!(order(2, true), [3, 2, 1, 4], "the rows keep their places");
+    state.set_parts_hold(false);
+    assert_eq!(order(2, true), [1, 2, 3, 4]);
+    save(window, "details-connections-sorted.png", 1180, 760);
+
+    let asked = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let seen = Rc::clone(&asked);
+    state.on_sort_parts(move |column| seen.borrow_mut().push(column));
+    // From above the status bar up to the titles, over the speeds at the end of the rows.
+    let mut y = 720.0;
+    while asked.borrow().is_empty() && y > 400.0 {
+        click(window, 1127.0, y, 2);
+        y -= 10.0;
+    }
+    assert_eq!(*asked.borrow(), [4]);
+    order(0, false);
+    state.set_tab(0);
+}
+
 fn render_sources(
     app: &AppWindow,
     window: &MinimalSoftwareWindow,
@@ -2554,6 +2590,7 @@ fn render_details(app: &AppWindow, window: &MinimalSoftwareWindow) {
         save(window, &format!("details-{name}.png"), 1180, 760);
     }
     state.set_tab(0);
+    check_connection_order(app, window, &running, &live, &f);
     app.set_details_right(true);
     save(window, "details-right.png", 1500, 760);
     app.set_details_right(false);

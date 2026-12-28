@@ -105,6 +105,11 @@ export global DetailState {
     /// The rows are a stream's tracks and connections rather than numbered parts.
     in property <bool> parts-connections-view;
     in property <[PartRow]> parts-rows;
+    /// The column the connections are sorted by.
+    in property <int> parts-sort;
+    in property <bool> parts-descending;
+    /// The connections keep their places although their figures changed.
+    in property <bool> parts-hold;
     in property <[SourceRow]> parts-sources;
     in property <int> parts-waiting-total;
     in property <string> parts-retry-in;
@@ -140,6 +145,7 @@ export global DetailState {
 
     callback act(string);
     callback copy(string);
+    callback sort-parts(/* column */ int);
 }
 
 /// What an HTTP status usually means, in plain words.

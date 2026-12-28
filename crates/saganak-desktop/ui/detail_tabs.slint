@@ -295,12 +295,15 @@ export component ConnectionsTab inherits PanelBody {
     property <length> state: root.small ? 100px : root.visible-width < 900px ? 130px : 220px;
     property <length> speed: 90px;
     property <length> rest: max(60px, root.visible-width - 16px - root.number - root.bar - root.state - root.speed);
+    pure function sorted(column: int) -> int {
+        DetailState.parts-sort != column ? 0 : DetailState.parts-descending ? 2 : 1
+    }
     property <[TableColumn]> columns: [
-        { title: "#", x: 8px, width: root.number },
-        { title: @tr("Downloaded"), x: 8px + root.number, width: root.rest },
-        { title: @tr("Progress"), x: 8px + root.number + root.rest, width: root.bar },
+        { title: "#", x: 8px, width: root.number, sortable: true, sorted: root.sorted(0) },
+        { title: @tr("Downloaded"), x: 8px + root.number, width: root.rest, sortable: true, sorted: root.sorted(1) },
+        { title: @tr("Progress"), x: 8px + root.number + root.rest, width: root.bar, sortable: true, sorted: root.sorted(2) },
         { title: @tr("Status"), x: 8px + root.number + root.rest + root.bar, width: root.state },
-        { title: @tr("Speed"), x: 8px + root.number + root.rest + root.bar + root.state, width: root.speed, at-end: true },
+        { title: @tr("Speed"), x: 8px + root.number + root.rest + root.bar + root.state, width: root.speed, at-end: true, sortable: true, sorted: root.sorted(4) },
     ];
     property <string> note: DetailState.range-throttled
             ? @tr("The server throttles segmented downloads, so a single connection is faster. The rest of the file is downloaded over one connection.")
@@ -334,7 +337,7 @@ export component ConnectionsTab inherits PanelBody {
             wrap: char-wrap;
         }
     }
-    PlainHeader { columns: root.columns; }
+    PlainHeader { columns: root.columns; sort(column) => { DetailState.sort-parts(column); } }
     if !root.known: EmptyNote { text: @tr("No connections"); }
     if root.known: list := ListView {
         vertical-stretch: 1;

@@ -214,11 +214,12 @@ export component TableRow inherits Rectangle {
     }
 }
 
-/// The titles of a small table whose columns keep their places.
+/// The titles of a small table whose columns keep their places; a click on a sortable one asks for its order.
 export component PlainHeader inherits Rectangle {
     in property <[TableColumn]> columns;
     in property <length> content-x;
     in property <length> content-width: root.width;
+    callback sort(/* column */ int);
     height: Metrics.header;
     vertical-stretch: 0;
     clip: true;
@@ -228,13 +229,28 @@ export component PlainHeader inherits Rectangle {
         for c[i] in root.columns: Rectangle {
             x: Locale.at(c.x, c.width, strip.width);
             width: c.width;
-            Text {
-                x: Table.pad;
-                width: max(0px, parent.width - 2 * Table.pad);
+            if c.sortable: Rectangle {
+                accessible-role: button;
+                accessible-label: c.title;
+                accessible-action-default => { root.sort(i); }
+                background: touch.has-hover ? Theme.on-surface.with-alpha(0.08) : transparent;
+                touch := TouchArea { clicked => { root.sort(i); } }
+            }
+            if c.sorted != 0: Icon {
+                property <length> title-width: min(label.preferred-width, label.width);
+                x: Locale.at(c.at-end ? parent.width - Table.pad - self.title-width - 16px : Table.pad + self.title-width + 2px, self.width, parent.width);
+                size: 14px;
+                source: c.sorted == 1 ? Icons.expand-less : Icons.expand-more;
+                colorize: Theme.on-surface;
+            }
+            label := Text {
+                x: Locale.at(c.at-end && c.sorted != 0 ? Table.pad + 16px : Table.pad, self.width, parent.width);
+                width: max(0px, parent.width - 2 * Table.pad - (c.sorted != 0 ? 16px : 0px));
                 height: 100%;
                 text: c.title;
-                color: Theme.on-surface-variant;
+                color: c.sorted != 0 ? Theme.on-surface : Theme.on-surface-variant;
                 font-size: Type.small;
+                font-weight: c.sorted != 0 ? Type.semibold : 400;
                 horizontal-alignment: c.at-end ? Locale.end : Locale.start;
                 vertical-alignment: center;
                 overflow: elide;

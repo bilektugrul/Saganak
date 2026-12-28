@@ -1,6 +1,6 @@
 //! The presenter: turns the service's state into the window's models and the window's callbacks into commands.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -163,6 +163,8 @@ pub struct Presenter {
     rows: Rc<VecModel<DownloadRow>>,
     settings: RefCell<Settings>,
     table: RefCell<TableLayout>,
+    /// The download whose connections were last put in order, and when.
+    parts_sorted: Cell<Option<(DownloadId, Instant)>>,
     adding: AddView,
     totals: RefCell<totals::Totals>,
     #[cfg(feature = "torrent")]
@@ -401,6 +403,7 @@ impl Presenter {
             rows,
             settings: RefCell::new(settings),
             table: RefCell::default(),
+            parts_sorted: Cell::default(),
             adding: AddView::new(service_for_add, rt_for_add, default_dir),
             totals: RefCell::default(),
             #[cfg(feature = "torrent")]
@@ -1663,6 +1666,7 @@ impl Presenter {
     fn connect_detail(w: &AppWindow, d: &DetailState<'_>, on: &On) {
         bind!(d, on, on_act, |p, action: SharedString| p.detail_action(&action));
         bind!(d, on, on_tab_picked, |p| p.show_detail());
+        bind!(d, on, on_sort_parts, |p, column: i32| p.sort_parts(column));
         bind!(d, on, on_copy, |_p, value: SharedString| crate::clipboard::set_text(
             &value
         ));

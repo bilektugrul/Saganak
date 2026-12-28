@@ -8,10 +8,11 @@ use saganak_domain::download::{Download, DownloadId, Status, StorageKind};
 use saganak_domain::format;
 use saganak_i18n::texts;
 use saganak_service::{LiveStats, RefreshResult};
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
+use super::table::RESORT_EVERY;
 use super::{Presenter, id_of, keep_rows, later};
-use crate::detail::{self, Part, SourceLine};
+use crate::detail::{self, Part, PartSort, Parts, SourceLine};
 use crate::list::{self, Formats};
 use crate::platform::{open_file, show_in_folder};
 use crate::{DetailState, PartRow, SegmentBar, SourceRow};
@@ -104,6 +105,7 @@ impl Presenter {
                 second: &units[3],
             },
         };
+        state.set_parts_hold(self.holds_parts(id, state.get_parts_sort()));
         fill(&state, &download, live.as_ref(), &formats, &self.location_of(&download));
         let missing = download.status == Status::Completed && self.is_missing(id);
         state.set_file_missing(missing);
@@ -112,6 +114,37 @@ impl Presenter {
         self.refresh_detail_logs(false);
         let watched = detail::is_stream(&download) && matches!(state.get_tab(), SOURCES | SEGMENTS);
         self.follow_stream(watched.then_some(id));
+    }
+
+    /// Whether the connections keep their places: ones sorted by a live figure move only every so often.
+    fn holds_parts(&self, id: DownloadId, column: i32) -> bool {
+        let now = Instant::now();
+        let holds = PartSort::of(column).is_some_and(PartSort::is_live)
+            && self
+                .parts_sorted
+                .get()
+                .is_some_and(|(sorted, at)| sorted == id && now.duration_since(at) < RESORT_EVERY);
+        if !holds {
+            self.parts_sorted.set(Some((id, now)));
+        }
+        holds
+    }
+
+    /// A click on a title of the connections: the same one turns the order around.
+    pub(super) fn sort_parts(&self, column: i32) {
+        let (Some(by), Some(w)) = (PartSort::of(column), self.window()) else {
+            return;
+        };
+        let state = w.global::<DetailState>();
+        let same = state.get_parts_sort() == column;
+        state.set_parts_descending(if same {
+            !state.get_parts_descending()
+        } else {
+            by.is_live()
+        });
+        state.set_parts_sort(column);
+        self.parts_sorted.set(None);
+        self.show_detail();
     }
 
     fn deleted_record(&self, id: DownloadId) -> Option<Download> {
@@ -382,9 +415,32 @@ impl Presenter {
     }
 }
 
+/// The connections in the order picked with the table's titles: a stream's tracks first, waiting parts last.
+fn fill_parts(s: &DetailState<'_>, p: &mut Parts) {
+    let by = PartSort::of(s.get_parts_sort()).unwrap_or_default();
+    let shown: Vec<(i32, i32)> = if s.get_parts_hold() {
+        s.get_parts_rows().iter().map(|r| (r.track, r.index)).collect()
+    } else {
+        Vec::new()
+    };
+    for rows in [&mut p.working, &mut p.waiting] {
+        detail::sort_parts(rows, by, s.get_parts_descending());
+        if !shown.is_empty() {
+            rows.sort_by_key(|r| {
+                let row = (r.track, i32::try_from(r.index).unwrap_or(0));
+                shown.iter().position(|x| *x == row).unwrap_or(usize::MAX)
+            });
+        }
+    }
+    let parts = p.tracks.iter().chain(&p.working).chain(&p.waiting);
+    keep_rows(&s.get_parts_rows(), parts.map(part_row).collect(), |m| {
+        s.set_parts_rows(m);
+    });
+}
+
 /// Puts a download's details into the pane's properties.
 pub fn fill(s: &DetailState<'_>, d: &Download, live: Option<&LiveStats>, f: &Formats<'_>, location: &str) {
-    let x = detail::build(d, live, f, Instant::now());
+    let mut x = detail::build(d, live, f, Instant::now());
     let retrying = d.status == Status::Connecting && d.failure.is_some();
     s.set_found(true);
     s.set_name(text(&d.file_name));
@@ -433,13 +489,10 @@ pub fn fill(s: &DetailState<'_>, d: &Download, live: Option<&LiveStats>, f: &For
     }
 
     s.set_has_parts(x.parts.is_some());
-    if let Some(p) = &x.parts {
+    if let Some(p) = &mut x.parts {
         s.set_parts_connections_view(p.connections_view);
         if s.get_tab() == CONNECTIONS {
-            let parts = p.tracks.iter().chain(&p.working).chain(&p.waiting);
-            keep_rows(&s.get_parts_rows(), parts.map(part_row).collect(), |m| {
-                s.set_parts_rows(m);
-            });
+            fill_parts(s, p);
         }
         s.set_parts_waiting_total(i32::try_from(p.waiting_total).unwrap_or(0));
         s.set_parts_retry_in(text(&p.retry_in));

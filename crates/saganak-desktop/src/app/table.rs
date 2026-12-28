@@ -14,7 +14,7 @@ use crate::list::{self, Figures, SORTS};
 use crate::{AppWindow, MenuEntry, Table, TableColumn};
 
 /// How often a list sorted by speed or another live figure is put in order again.
-const RESORT_EVERY: Duration = Duration::from_secs(2);
+pub(super) const RESORT_EVERY: Duration = Duration::from_secs(2);
 /// The columns the menu offers at once; the others are one step further.
 const OFFERED: &[(ListColumn, &str)] = &[
     (ListColumn::Size, "column_size"),
