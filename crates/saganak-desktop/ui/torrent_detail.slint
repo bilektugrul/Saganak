@@ -201,7 +201,7 @@ component FilesTab inherits VerticalLayout {
             { id: "open", text: TorrentDetailState.file-openable ? @tr("Open") : "", icon: Icons.folder-open-o },
             { id: "when-done", text: TorrentDetailState.file-can-wait ? @tr("Open when done") : "", icon: TorrentDetailState.file-opens-when-done ? Icons.check : Icons.folder-open-o },
             { id: "folder", text: @tr("Show in folder"), icon: Icons.folder-o },
-            { id: "rename", text: @tr("Rename…"), icon: Icons.edit-o },
+            { id: "rename", text: @tr("Rename…"), icon: Icons.edit-o, shortcut: "F2" },
             { separator: true },
             { id: "3", text: @tr("Maximum priority"), icon: Icons.keyboard-arrow-right },
             { id: "2", text: @tr("High priority"), icon: Icons.expand-less },

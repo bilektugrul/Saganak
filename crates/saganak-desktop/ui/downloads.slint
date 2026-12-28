@@ -1287,64 +1287,65 @@ export component DownloadsPane inherits Rectangle {
         ];
         entries: root.menu-multi && root.menu-gone ? [
             { id: "restore", text: @tr("Restore"), icon: Icons.restore-from-trash-o },
-            { id: "copy", text: @tr("Copy links"), icon: Icons.link-o },
+            { id: "copy", text: @tr("Copy links"), icon: Icons.link-o, shortcut: "Ctrl+C" },
             { separator: true },
-            { id: "purge", text: @tr("Delete for good"), icon: Icons.delete-forever-o },
+            { id: "purge", text: @tr("Delete for good"), icon: Icons.delete-forever-o, shortcut: "Del" },
         ] : root.menu-multi ? [
-            { id: "resume", text: @tr("Resume"), icon: Icons.play-arrow },
-            { id: "pause", text: @tr("Pause"), icon: Icons.pause },
+            { id: "resume", text: @tr("Resume"), icon: Icons.play-arrow, shortcut: "Ctrl+R" },
+            { id: "pause", text: @tr("Pause"), icon: Icons.pause, shortcut: "Ctrl+P" },
             { id: "restart", text: @tr("Restart"), icon: Icons.refresh },
-            { id: root.menu-torrent ? "t-copy-menu" : "copy", text: root.menu-torrent ? @tr("Copy…") : @tr("Copy links"), icon: root.menu-torrent ? Icons.content-copy-o : Icons.link-o, sub: root.menu-torrent },
+            { id: root.menu-torrent ? "t-copy-menu" : "copy", text: root.menu-torrent ? @tr("Copy…") : @tr("Copy links"), icon: root.menu-torrent ? Icons.content-copy-o : Icons.link-o, sub: root.menu-torrent, shortcut: root.menu-torrent ? "" : "Ctrl+C" },
             { id: root.menu-torrent ? "t-menu" : "", text: root.menu-torrent ? @tr("Torrent…") : "", icon: Icons.magnet-o, sub: true },
             { id: DevicesState.targets.length > 0 ? "send-menu" : "", text: DevicesState.targets.length > 0 ? @tr("Send to device") : "", icon: Icons.devices-o, sub: true },
             { id: root.menu-waiting ? "order-menu" : "", text: root.menu-waiting ? @tr("Move in the queue…") : "", icon: Icons.format-list-numbered, sub: true },
             { id: root.queue-names.length > 0 ? "queue" : "", text: root.queue-names.length > 0 ? @tr("Move to queue") : "", icon: Icons.list, sub: true },
             { separator: true },
-            { id: "delete", text: @tr("Delete"), icon: Icons.delete },
+            { id: "delete", text: @tr("Delete"), icon: Icons.delete, shortcut: "Del" },
         ] : root.menu-gone ? [
             { id: "restore", text: @tr("Restore"), icon: Icons.restore-from-trash-o },
             { id: "again", text: @tr("Download again"), icon: Icons.refresh },
-            { id: "copy", text: @tr("Copy link"), icon: Icons.link-o },
+            { id: "copy", text: @tr("Copy link"), icon: Icons.link-o, shortcut: "Ctrl+C" },
             { id: root.menu-has-page ? "source" : "", text: root.menu-has-page ? @tr("Open source page") : "", icon: Icons.open-in-new },
             { id: root.menu-file-kept ? "folder" : "", text: root.menu-file-kept ? @tr("Show in folder") : "", icon: Icons.folder-open-o },
             { separator: true },
             { id: "select", text: @tr("Select"), icon: Icons.check-box-o },
             { separator: true },
-            { id: "purge", text: @tr("Delete for good"), icon: Icons.delete-forever-o },
+            { id: "purge", text: @tr("Delete for good"), icon: Icons.delete-forever-o, shortcut: "Del" },
         ] : root.menu-missing ? [
             { id: "locate", text: @tr("Find the file"), icon: Icons.search },
             { id: "restart", text: @tr("Download again"), icon: Icons.refresh },
-            { id: "copy", text: @tr("Copy link"), icon: Icons.link-o },
+            { id: "copy", text: @tr("Copy link"), icon: Icons.link-o, shortcut: "Ctrl+C" },
             { separator: true },
-            { id: "details", text: @tr("Details"), icon: Icons.info-o },
+            { id: "details", text: @tr("Details"), icon: Icons.info-o, shortcut: "Alt+Enter" },
             { id: "select", text: @tr("Select"), icon: Icons.check-box-o },
             { separator: true },
-            { id: "delete", text: @tr("Delete"), icon: Icons.delete },
+            { id: "delete", text: @tr("Delete"), icon: Icons.delete, shortcut: "Del" },
         ] : root.menu-finished ? [
-            { id: "open", text: @tr("Open"), icon: Icons.open-in-new },
-            { id: "folder", text: @tr("Show in folder"), icon: Icons.folder-open-o },
+            { id: "open", text: @tr("Open"), icon: Icons.open-in-new, shortcut: "Enter" },
+            { id: "folder", text: @tr("Show in folder"), icon: Icons.folder-open-o, shortcut: "Ctrl+Shift+O" },
             { id: "restart", text: @tr("Restart"), icon: Icons.refresh },
-            { id: root.menu-torrent ? "t-copy-menu" : "copy", text: root.menu-torrent ? @tr("Copy…") : @tr("Copy link"), icon: root.menu-torrent ? Icons.content-copy-o : Icons.link-o, sub: root.menu-torrent },
+            { id: root.menu-torrent ? "t-copy-menu" : "copy", text: root.menu-torrent ? @tr("Copy…") : @tr("Copy link"), icon: root.menu-torrent ? Icons.content-copy-o : Icons.link-o, sub: root.menu-torrent, shortcut: root.menu-torrent ? "" : "Ctrl+C" },
             { id: root.menu-torrent ? "t-menu" : "", text: root.menu-torrent ? @tr("Torrent…") : "", icon: Icons.magnet-o, sub: true },
             { id: DevicesState.targets.length > 0 ? "send-menu" : "", text: DevicesState.targets.length > 0 ? @tr("Send to device") : "", icon: Icons.devices-o, sub: true },
             { separator: true },
-            { id: "details", text: @tr("Details"), icon: Icons.info-o },
+            { id: "details", text: @tr("Details"), icon: Icons.info-o, shortcut: "Alt+Enter" },
             { id: "select", text: @tr("Select"), icon: Icons.check-box-o },
             { separator: true },
-            { id: "delete", text: @tr("Delete"), icon: Icons.delete },
+            { id: "delete", text: @tr("Delete"), icon: Icons.delete, shortcut: "Del" },
         ] : [
-            { id: root.menu-can-pause ? "pause" : "resume", text: root.menu-can-pause ? @tr("Pause") : @tr("Resume"), icon: root.menu-can-pause ? Icons.pause : Icons.play-arrow },
+            { id: "resume", text: @tr("Resume"), icon: Icons.play-arrow, shortcut: "Ctrl+R", off: root.menu-can-pause },
+            { id: "pause", text: @tr("Pause"), icon: Icons.pause, shortcut: "Ctrl+P", off: !root.menu-can-pause },
             { id: "restart", text: @tr("Restart"), icon: Icons.refresh },
-            { id: root.menu-torrent ? "t-copy-menu" : "copy", text: root.menu-torrent ? @tr("Copy…") : @tr("Copy link"), icon: root.menu-torrent ? Icons.content-copy-o : Icons.link-o, sub: root.menu-torrent },
+            { id: root.menu-torrent ? "t-copy-menu" : "copy", text: root.menu-torrent ? @tr("Copy…") : @tr("Copy link"), icon: root.menu-torrent ? Icons.content-copy-o : Icons.link-o, sub: root.menu-torrent, shortcut: root.menu-torrent ? "" : "Ctrl+C" },
             { id: root.menu-torrent ? "t-menu" : "", text: root.menu-torrent ? @tr("Torrent…") : "", icon: Icons.magnet-o, sub: true },
             { id: DevicesState.targets.length > 0 ? "send-menu" : "", text: DevicesState.targets.length > 0 ? @tr("Send to device") : "", icon: Icons.devices-o, sub: true },
             { id: root.menu-waiting ? "order-menu" : "", text: root.menu-waiting ? @tr("Move in the queue…") : "", icon: Icons.format-list-numbered, sub: true },
             { id: root.queue-names.length > 0 ? "queue" : "", text: root.queue-names.length > 0 ? @tr("Move to queue") : "", icon: Icons.list, sub: true },
             { separator: true },
-            { id: "details", text: @tr("Details"), icon: Icons.info-o },
+            { id: "details", text: @tr("Details"), icon: Icons.info-o, shortcut: "Alt+Enter" },
             { id: "select", text: @tr("Select"), icon: Icons.check-box-o },
             { separator: true },
-            { id: "delete", text: @tr("Delete"), icon: Icons.delete },
+            { id: "delete", text: @tr("Delete"), icon: Icons.delete, shortcut: "Del" },
         ];
         pick(id) => { root.menu-picked(id); }
     }
@@ -1376,11 +1377,11 @@ export component DownloadsPane inherits Rectangle {
         x: min(root.menu-x, root.width - self.width);
         y: root.menu-y;
         entries: root.status-filter == 5 ? [
-            { id: "select-all", text: @tr("Select all"), icon: Icons.select-all },
+            { id: "select-all", text: @tr("Select all"), icon: Icons.select-all, shortcut: "Ctrl+A" },
         ] : [
-            { id: "add", text: @tr("New download…"), icon: Icons.add },
-            { id: "paste", text: @tr("Paste link"), icon: Icons.content-paste },
-            { id: "select-all", text: @tr("Select all"), icon: Icons.select-all },
+            { id: "add", text: @tr("New download…"), icon: Icons.add, shortcut: "Ctrl+N" },
+            { id: "paste", text: @tr("Paste link"), icon: Icons.content-paste, shortcut: "Ctrl+V" },
+            { id: "select-all", text: @tr("Select all"), icon: Icons.select-all, shortcut: "Ctrl+A" },
             { separator: true },
             { id: "clear-completed", text: @tr("Remove completed from list"), icon: Icons.delete },
         ];
@@ -1409,8 +1410,8 @@ export component DownloadsPane inherits Rectangle {
         y: Metrics.bar + 4px;
         width: 300px;
         entries: [
-            { id: "resume-all", text: @tr("Resume all"), icon: Icons.play-arrow },
-            { id: "pause-all", text: @tr("Pause all"), icon: Icons.pause },
+            { id: "resume-all", text: @tr("Resume all"), icon: Icons.play-arrow, shortcut: "Ctrl+Shift+R" },
+            { id: "pause-all", text: @tr("Pause all"), icon: Icons.pause, shortcut: "Ctrl+Shift+P" },
             { id: "clear-completed", text: @tr("Remove completed from list"), icon: Icons.delete },
             { id: "collect", text: @tr("Link collector…"), icon: Icons.search },
             { separator: true },
@@ -1420,8 +1421,8 @@ export component DownloadsPane inherits Rectangle {
             { id: "done-3", text: @tr("When all finish: hibernate"), icon: root.when-done == 3 ? Icons.radio-button-checked : Icons.radio-button-unchecked },
             { id: "done-4", text: @tr("When all finish: shut down"), icon: root.when-done == 4 ? Icons.radio-button-checked : Icons.radio-button-unchecked },
             { separator: true },
-            { id: "stats", text: @tr("Statistics"), icon: Icons.insights-o },
-            { id: "settings", text: @tr("Settings"), icon: Icons.settings },
+            { id: "stats", text: @tr("Statistics"), icon: Icons.insights-o, shortcut: "Ctrl+2" },
+            { id: "settings", text: @tr("Settings"), icon: Icons.settings, shortcut: "Ctrl+," },
         ];
         pick(id) => { root.more-action(id); }
     }
