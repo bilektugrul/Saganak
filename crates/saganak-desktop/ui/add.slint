@@ -485,7 +485,7 @@ component ZipPart inherits VerticalLayout {
     vertical-stretch: 1;
     FormRow {
         Text { horizontal-stretch: 1; text: @tr("Archive contents"); color: Theme.on-surface; font-size: Type.body; font-weight: Type.semibold; }
-        if AddState.zip-state == 1: Note { text: @tr("Reading the list…"); }
+        if AddState.zip-state == 1: Text { text: @tr("Reading the list…"); color: Theme.on-surface-variant; font-size: Type.small; }
         if AddState.zip-state == 0 || AddState.zip-state == 3: Button { kind: ButtonKind.outlined; text: @tr("Show the files"); clicked => { AddState.list-zip(); } }
         if AddState.zip-state == 2: Button { text: @tr("All"); clicked => { AddState.zip-all(true); } }
         if AddState.zip-state == 2: Button { text: @tr("None"); clicked => { AddState.zip-all(false); } }
@@ -874,8 +874,8 @@ export component AddForm inherits Rectangle {
                         font-size: Type.title;
                         font-weight: Type.semibold;
                     }
-                    if AddState.waiting > 0 && !root.torrent: Note { text: @tr("{n} more waiting" | "{n} more waiting" % AddState.waiting); wrap: no-wrap; }
-                    if AddState.queue-place != "" && root.torrent: Note { text: AddState.queue-place; wrap: no-wrap; }
+                    if AddState.waiting > 0 && !root.torrent: Text { text: @tr("{n} more waiting" | "{n} more waiting" % AddState.waiting); color: Theme.on-surface-variant; font-size: Type.small; }
+                    if AddState.queue-place != "" && root.torrent: Text { text: AddState.queue-place; color: Theme.on-surface-variant; font-size: Type.small; }
                 }
                 if AddState.page != "" && !root.torrent: FormRow {
                     label: @tr("Page address");
