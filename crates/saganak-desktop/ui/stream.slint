@@ -214,7 +214,6 @@ component Summary inherits Rectangle {
                 background: SegmentColors.of(run.status);
             }
             TouchArea {
-                mouse-cursor: pointer;
                 clicked => { StreamState.timeline-picked(self.mouse-x / self.width); }
             }
         }
@@ -312,7 +311,7 @@ export component StreamPane inherits Rectangle {
                         font-weight: Type.medium;
                         overflow: elide;
                     }
-                    TouchArea { mouse-cursor: pointer; clicked => { StreamState.track-picked(i); } }
+                    TouchArea { clicked => { StreamState.track-picked(i); } }
                 }
             }
             Summary { }

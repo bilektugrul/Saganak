@@ -43,7 +43,7 @@ component AnswerCard inherits Rectangle {
         Text { text: root.title; color: Theme.on-surface; font-size: Type.group; font-weight: Type.semibold; }
         Text { text: root.detail; color: Theme.on-surface-variant; font-size: Type.body; wrap: word-wrap; }
     }
-    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    touch := TouchArea { clicked => { root.clicked(); } }
 }
 
 /// Asked when torrents finish and the user hasn't said yet whether to share them.

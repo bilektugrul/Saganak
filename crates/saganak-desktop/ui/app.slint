@@ -78,7 +78,6 @@ component RailItem inherits Rectangle {
         }
     }
     touch := TouchArea {
-        mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
 }
@@ -786,7 +785,6 @@ export component AppWindow inherits Window {
             border-radius: Theme.radius-control;
             background: choice-touch.has-hover ? Theme.on-surface.with-alpha(0.06) : transparent;
             choice-touch := TouchArea {
-                mouse-cursor: pointer;
                 clicked => { root.delete-mode = i; }
             }
             choice-row := HorizontalLayout {

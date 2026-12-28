@@ -78,7 +78,7 @@ component TabItem inherits Rectangle {
         border-radius: self.height / 2;
         background: root.current ? Theme.primary : Theme.outline-variant;
     }
-    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    touch := TouchArea { clicked => { root.clicked(); } }
 }
 
 /// The tabs of a torrent's details, in two rows when the pane is narrow.

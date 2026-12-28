@@ -239,7 +239,6 @@ component Chart inherits VerticalLayout {
         }
         Rectangle { y: parent.height - 1px; height: 1px; background: Theme.outline-variant; }
         touch := TouchArea {
-            mouse-cursor: pointer;
             clicked => {
                 if (root.bars.length > 0) {
                     let i = Math.clamp(Math.floor(self.mouse-x / area.slot), 0, root.bars.length - 1);
@@ -338,7 +337,6 @@ export component MonthGrid inherits VerticalLayout {
                 }
                 touch := TouchArea {
                     enabled: c.enabled;
-                    mouse-cursor: pointer;
                     clicked => { root.picked(i); }
                 }
             }
@@ -540,7 +538,7 @@ export component StatsPane inherits Rectangle {
                             border-radius: Theme.radius-control;
                             background: reset-touch.has-hover ? Theme.error.with-alpha(0.08) : transparent;
                             reset := Text { text: @tr("Reset statistics"); color: Theme.error; font-size: Type.body; font-weight: Type.medium; }
-                            reset-touch := TouchArea { mouse-cursor: pointer; clicked => { StatsState.confirm-clear = true; } }
+                            reset-touch := TouchArea { clicked => { StatsState.confirm-clear = true; } }
                         }
                     }
                 }

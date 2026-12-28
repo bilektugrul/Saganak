@@ -452,7 +452,6 @@ component Switch inherits Rectangle {
     }
     TouchArea {
         enabled: root.enabled;
-        mouse-cursor: pointer;
         clicked => { root.toggled(!root.checked); }
     }
 }
@@ -520,7 +519,6 @@ component ToggleRow inherits Rectangle {
     }
     touch := TouchArea {
         enabled: root.enabled;
-        mouse-cursor: pointer;
         clicked => { root.toggled(!root.checked); }
     }
     row := HorizontalLayout {
@@ -599,7 +597,7 @@ component RadioRow inherits Rectangle {
     Glow { anchor: root.anchor; x: -8px; y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
     StateLayer { border-radius: Theme.radius-control; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
     KeyFocus { radius: Theme.radius-control; pressed => { root.picked(); } }
-    touch := TouchArea { mouse-cursor: pointer; clicked => { root.picked(); } }
+    touch := TouchArea { clicked => { root.picked(); } }
     row := HorizontalLayout {
         padding: 6px;
         spacing: 12px;
@@ -630,7 +628,7 @@ component CheckLine inherits Rectangle {
     height: 40px;
     StateLayer { border-radius: Theme.radius-control; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
     KeyFocus { radius: Theme.radius-control; pressed => { root.toggled(!root.checked); } }
-    touch := TouchArea { mouse-cursor: pointer; clicked => { root.toggled(!root.checked); } }
+    touch := TouchArea { clicked => { root.toggled(!root.checked); } }
     HorizontalLayout {
         padding-left: Locale.rtl ? 0px : 6px;
         padding-right: Locale.rtl ? 6px : 0px;
@@ -686,7 +684,7 @@ component CategoryItem inherits Rectangle {
     background: root.selected ? Theme.secondary-container : transparent;
     StateLayer { border-radius: Theme.radius-control; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
     KeyFocus { radius: root.border-radius; pressed => { root.clicked(); } }
-    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    touch := TouchArea { clicked => { root.clicked(); } }
     HorizontalLayout {
         padding-left: Locale.rtl ? 0px : 16px;
         padding-right: Locale.rtl ? 16px : 0px;
@@ -921,7 +919,7 @@ component LinkRow inherits Rectangle {
     Glow { anchor: root.anchor; x: -8px; y: -6px; width: parent.width + 16px; height: parent.height + 12px; }
     StateLayer { border-radius: Theme.radius-control; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
     KeyFocus { radius: Theme.radius-control; pressed => { root.clicked(); } }
-    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    touch := TouchArea { clicked => { root.clicked(); } }
     row := HorizontalLayout {
         padding: 8px;
         spacing: 16px;
@@ -1041,7 +1039,7 @@ component Appearance inherits VerticalLayout {
                 border-color: Theme.on-surface;
                 if SettingsState.accent == i: Icon { source: Icons.check; colorize: white; }
                 KeyFocus { radius: 20px; pressed => { SettingsState.set-int("accent", i); } }
-                TouchArea { mouse-cursor: pointer; clicked => { SettingsState.set-int("accent", i); } }
+                TouchArea { clicked => { SettingsState.set-int("accent", i); } }
             }
         }
     }
@@ -1184,7 +1182,7 @@ component Queues inherits VerticalLayout {
         height: max(56px, row.preferred-height);
         StateLayer { border-radius: Theme.radius-control; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
         KeyFocus { radius: Theme.radius-control; pressed => { SettingsState.queue-edit(i); } }
-        touch := TouchArea { mouse-cursor: pointer; clicked => { SettingsState.queue-edit(i); } }
+        touch := TouchArea { clicked => { SettingsState.queue-edit(i); } }
         row := HorizontalLayout {
             padding: 8px;
             spacing: 12px;
@@ -1739,7 +1737,7 @@ component Ytdlp inherits VerticalLayout {
             height: 40px;
             StateLayer { border-radius: Theme.radius-control; hovered: adv.has-hover; pressed: adv.pressed; tint: Theme.on-surface; }
             KeyFocus { radius: Theme.radius-control; pressed => { SettingsState.ytdlp-advanced = !SettingsState.ytdlp-advanced; } }
-            adv := TouchArea { mouse-cursor: pointer; clicked => { SettingsState.ytdlp-advanced = !SettingsState.ytdlp-advanced; } }
+            adv := TouchArea { clicked => { SettingsState.ytdlp-advanced = !SettingsState.ytdlp-advanced; } }
             HorizontalLayout {
                 padding-left: 8px;
                 spacing: 8px;
@@ -3027,7 +3025,7 @@ component SiteRules inherits VerticalLayout {
         height: max(56px, row.preferred-height);
         StateLayer { border-radius: Theme.radius-control; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
         KeyFocus { radius: Theme.radius-control; pressed => { SettingsState.rule-edit(i); } }
-        touch := TouchArea { mouse-cursor: pointer; clicked => { SettingsState.rule-edit(i); } }
+        touch := TouchArea { clicked => { SettingsState.rule-edit(i); } }
         row := HorizontalLayout {
             padding: 8px;
             spacing: 12px;
@@ -3182,7 +3180,7 @@ component SearchResultItem inherits Rectangle {
     border-radius: Theme.radius-control;
     background: root.selected ? Theme.secondary-container : transparent;
     StateLayer { border-radius: root.border-radius; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
-    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    touch := TouchArea { clicked => { root.clicked(); } }
     row := HorizontalLayout {
         padding-top: 8px;
         padding-bottom: 8px;

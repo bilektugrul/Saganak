@@ -95,7 +95,6 @@ export component IconButton inherits Rectangle {
     }
     touch := TouchArea {
         enabled: root.enabled;
-        mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
     if root.tooltip != "": Tooltip {
@@ -223,7 +222,6 @@ export component Button inherits Rectangle {
     }
     touch := TouchArea {
         enabled: root.enabled;
-        mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
     if root.slim && root.has-icon: Tooltip {
@@ -277,7 +275,6 @@ export component FilterChip inherits Rectangle {
         pressed => { root.clicked(); }
     }
     touch := TouchArea {
-        mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
 }
@@ -610,7 +607,6 @@ export component Snackbar inherits Rectangle {
                 vertical-alignment: center;
             }
             touch := TouchArea {
-                mouse-cursor: pointer;
                 clicked => { root.action-clicked(); }
             }
         }
@@ -672,7 +668,6 @@ export component SearchField inherits Rectangle {
             if Locale.rtl && root.text != "": Rectangle {
                 width: 28px;
                 clear := TouchArea {
-                    mouse-cursor: pointer;
                     clicked => {
                         root.text = "";
                         root.edited("");
@@ -714,7 +709,6 @@ export component SearchField inherits Rectangle {
             if !Locale.rtl && root.text != "": Rectangle {
                 width: 28px;
                 touch := TouchArea {
-                    mouse-cursor: pointer;
                     clicked => {
                         root.text = "";
                         root.edited("");
@@ -953,7 +947,6 @@ export component CheckRow inherits Rectangle {
     }
     touch := TouchArea {
         enabled: root.enabled;
-        mouse-cursor: pointer;
         pointer-event(e) => {
             if e.kind == PointerEventKind.down {
                 root.shift = e.modifiers.shift;
@@ -1013,7 +1006,6 @@ export component Slider inherits Rectangle {
     }
     touch := TouchArea {
         enabled: root.enabled;
-        mouse-cursor: pointer;
         function set(x: length) {
             let v = Math.round(root.minimum + clamp((x - 7px) / root.track-width, 0, 1) * (root.maximum - root.minimum));
             if (v != root.value) {
@@ -1083,7 +1075,6 @@ export component Dropdown inherits Rectangle {
         }
     }
     touch := TouchArea {
-        mouse-cursor: pointer;
         clicked => { menu.show(); }
     }
     menu := PopupWindow {
@@ -1170,6 +1161,6 @@ export component Segmented inherits HorizontalLayout {
             radius: Theme.radius-control;
             pressed => { root.picked(i); }
         }
-        TouchArea { mouse-cursor: pointer; clicked => { root.picked(i); } }
+        TouchArea { clicked => { root.picked(i); } }
     }
 }

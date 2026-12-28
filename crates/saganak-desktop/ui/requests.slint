@@ -137,7 +137,6 @@ component RequestCard inherits Rectangle {
         if root.item.links.length > 0: Rectangle {
             height: links.preferred-height;
             TouchArea {
-                mouse-cursor: pointer;
                 clicked => {
                     RequestsState.focused = root.item.id;
                     RequestsState.expand(root.item.id);

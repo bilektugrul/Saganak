@@ -227,7 +227,6 @@ component FilterItem inherits Rectangle {
         pressed => { root.clicked(); }
     }
     touch := TouchArea {
-        mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
     drop := DropArea {
@@ -350,7 +349,6 @@ component HeaderCell inherits Rectangle {
         }
     }
     if root.sortable: TouchArea {
-        mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
 }
@@ -462,7 +460,6 @@ component DownloadCard inherits Rectangle {
     property <bool> ctrl-down;
     property <bool> shift-down;
     touch := TouchArea {
-        mouse-cursor: pointer;
         clicked => { root.clicked(root.ctrl-down, root.shift-down); }
         double-clicked => { root.activated(); }
         pointer-event(e) => {
@@ -494,7 +491,6 @@ component DownloadCard inherits Rectangle {
                 border-radius: Theme.radius-control;
                 background: root.item.selected ? Theme.primary : Theme.primary-container;
                 TouchArea {
-                    mouse-cursor: pointer;
                     clicked => { root.clicked(true, false); }
                 }
                 Icon {

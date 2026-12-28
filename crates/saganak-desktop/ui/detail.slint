@@ -250,7 +250,7 @@ component LogCard inherits Section {
                     colorize: Theme.on-surface-variant;
                 }
             }
-            TouchArea { mouse-cursor: pointer; clicked => { DetailState.log-open = !DetailState.log-open; } }
+            TouchArea { clicked => { DetailState.log-open = !DetailState.log-open; } }
         }
         if DetailState.log-open: VerticalLayout {
             for row in DetailState.log-rows: LogEntryItem { item: row; }
@@ -487,7 +487,7 @@ component PartsCard inherits Section {
                     font-weight: Type.medium;
                     vertical-alignment: center;
                 }
-                TouchArea { mouse-cursor: pointer; clicked => { DetailState.parts-open = true; } }
+                TouchArea { clicked => { DetailState.parts-open = true; } }
             }
         }
     }
@@ -1047,7 +1047,7 @@ export component ChecksumDialog inherits DialogFrame {
                         font-size: Type.small;
                         font-weight: Type.medium;
                     }
-                    TouchArea { mouse-cursor: pointer; clicked => { root.kind = i; } }
+                    TouchArea { clicked => { root.kind = i; } }
                 }
             }
             TextField { label: @tr("Expected checksum (MD5/SHA)"); text <=> root.expected; edited => { root.expected-edited(); } }

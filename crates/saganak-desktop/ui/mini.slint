@@ -80,7 +80,6 @@ export component MiniWindow inherits Window {
                 background: close-touch.has-hover ? Theme.on-surface.with-alpha(0.08) : transparent;
                 Icon { source: Icons.close; width: 16px; height: 16px; colorize: Theme.on-surface-variant; }
                 close-touch := TouchArea {
-                    mouse-cursor: pointer;
                     clicked => { root.turn-off(); }
                 }
             }

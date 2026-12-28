@@ -517,7 +517,6 @@ component ListCard inherits Rectangle {
                             accessible-role: none;
                             TouchArea {
                                 enabled: r.available;
-                                mouse-cursor: pointer;
                                 property <bool> shift;
                                 pointer-event(e) => {
                                     if e.kind == PointerEventKind.down {
@@ -574,7 +573,6 @@ component ListCard inherits Rectangle {
                             font-size: Type.body;
                         }
                         page-touch := TouchArea {
-                            mouse-cursor: pointer;
                             clicked => { AddState.list-go(n.page); }
                         }
                     }
