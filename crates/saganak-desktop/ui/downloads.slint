@@ -632,6 +632,8 @@ export component DownloadsPane inherits Rectangle {
                 }
                 list-keys := FocusScope {
                     vertical-stretch: 1;
+                    min-height: 0px;
+                    max-height: root.rows.length > 0 ? 100000px : 0px;
                     accessible-role: AccessibleRole.list;
                     accessible-label: @tr("Downloads");
                     accessible-delegate-focus: root.focused-row;

@@ -149,7 +149,7 @@ export component TableRow inherits Rectangle {
     callback clicked(/* ctrl */ bool, /* shift */ bool);
     callback activated();
     callback context-menu(length, length);
-    /// A mouse button went down on it or was let go.
+    /// The mouse holds it down or let it go.
     callback held(bool);
     property <bool> ctrl-down;
     property <bool> shift-down;
@@ -162,12 +162,12 @@ export component TableRow inherits Rectangle {
             if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
                 root.ctrl-down = e.modifiers.control;
                 root.shift-down = e.modifiers.shift;
+                root.held(true);
             }
             if (e.button == PointerEventButton.right && e.kind == PointerEventKind.down) {
                 root.context-menu(self.mouse-x, self.mouse-y);
             }
-            if (e.kind == PointerEventKind.down) { root.held(true); }
-            if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) { root.held(false); }
+            if ((e.button == PointerEventButton.left && e.kind == PointerEventKind.up) || e.kind == PointerEventKind.cancel) { root.held(false); }
         }
     }
     @children
