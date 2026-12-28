@@ -20,7 +20,7 @@ use saganak_torrent::meta::{Rewrite, rewrite};
 use saganak_torrent::relay::Relay;
 use saganak_torrent::snapshot::{EngineTorrentState, TorrentSnapshot};
 use saganak_torrent::status::HashKey;
-use saganak_torrent::storage::{FileBackend, Parts, TorrentPlacement};
+use saganak_torrent::storage::{FileBackend, Parts, TorrentPlacement, part_name};
 use saganak_torrent::{EngineHandle, Lease, LeaseKind};
 
 use super::checks::foreign_files;
@@ -81,7 +81,7 @@ fn full_path(dir: &Path, path: &RelPath) -> PathBuf {
 }
 
 pub(super) fn on_disk(backend: &dyn FileBackend, path: &RelPath) -> bool {
-    backend.exists(path) || backend.exists(&saganak_torrent::storage::part_name(path))
+    backend.exists(path) || backend.exists(&part_name(path))
 }
 
 pub(crate) fn wanted_files(meta: &TorrentMeta, priorities: &[FilePriority]) -> BTreeSet<u32> {
@@ -198,6 +198,27 @@ impl Inner {
         Ok(bytes)
     }
 
+    /// A torrent keeps the working names it started with when the setting changes.
+    fn names_with_part(&self, id: DownloadId, spec: &TorrentSpec, placing: &Placing) -> bool {
+        if let Some(part_ext) = spec.part_ext {
+            return part_ext;
+        }
+        let started = || {
+            let mut paths = placing
+                .wanted
+                .iter()
+                .filter_map(|i| placing.paths.get(*i as usize)?.as_ref());
+            paths.any(|p| placing.backend.exists(&part_name(p)))
+        };
+        let part_ext = self.settings().torrent_part_extension || started();
+        self.repo.update(id, |d| {
+            if let Some(t) = d.torrent.as_mut() {
+                t.part_ext = Some(part_ext);
+            }
+        });
+        part_ext
+    }
+
     pub(crate) fn add_spec(
         &self,
         d: &Download,
@@ -207,6 +228,7 @@ impl Inner {
         placing: Placing,
     ) -> AddSpec {
         let settings = self.settings();
+        let part_ext = self.names_with_part(d.id, spec, &placing);
         AddSpec {
             key,
             bytes: Arc::new(bytes),
@@ -216,7 +238,7 @@ impl Inner {
                 wanted: Arc::new(RwLock::new(placing.wanted.clone())),
                 files: placing.files,
                 parts: Parts::new(self.torrent_parts_dir(&saganak_torrent::bitv::hex(&key))),
-                part_ext: settings.torrent_part_extension,
+                part_ext,
                 use_existing: spec.use_existing,
                 preallocate: settings.torrent_preallocate,
             },

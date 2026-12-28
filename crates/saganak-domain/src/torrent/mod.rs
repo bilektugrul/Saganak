@@ -288,6 +288,8 @@ pub struct TorrentSpec {
     pub creation_date: Option<i64>,
     /// The user accepted files already on disk as the torrent's.
     pub use_existing: bool,
+    /// Whether its unfinished files end with `.part`; set when it first starts.
+    pub part_ext: Option<bool>,
     /// Added with "Skip hash check".
     pub assume_complete: bool,
     pub super_seed: bool,
