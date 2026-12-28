@@ -3,7 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-val releasedVersion = "0.7.1"
+val releasedVersion = "0.8.0"
 
 fun git(vararg args: String) = runCatching {
     providers.exec { commandLine("git", *args) }.standardOutput.asText.get().trim()
@@ -24,7 +24,7 @@ android {
         applicationId = "dev.saganak"
         minSdk = 26
         targetSdk = 36
-        versionCode = 16
+        versionCode = 17
         versionName = if (commit.isEmpty()) releasedVersion else "dev-$commit"
         buildConfigField("String", "RELEASED_VERSION", "\"$releasedVersion\"")
         buildConfigField("String", "COMMIT", "\"$commit\"")
