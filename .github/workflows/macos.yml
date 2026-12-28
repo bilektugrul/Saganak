@@ -7,6 +7,10 @@ on:
         description: Name the build after the version instead of the commit
         type: boolean
         default: false
+      ref:
+        description: Build this tag or commit instead of the branch
+        type: string
+        default: ''
   release:
     types: [published]
 
@@ -17,45 +21,24 @@ env:
   SAGANAK_RELEASE: ${{ (github.event_name == 'release' || inputs.release) && '1' || '' }}
 
 jobs:
-  macos-build:
-    if: github.event_name != 'release' || !startsWith(github.event.release.tag_name, 'ext-')
-    strategy:
-      matrix:
-        target: [aarch64-apple-darwin, x86_64-apple-darwin]
-    runs-on: macos-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install the Rust target
-        run: |
-          rustup toolchain install
-          rustup target add ${{ matrix.target }}
-      - name: Install build tools
-        run: brew install cmake
-      - name: Build
-        run: bash scripts/macos.sh build ${{ matrix.target }}
-      - uses: actions/upload-artifact@v4
-        with:
-          name: macos-${{ matrix.target }}
-          path: target/macos-bins/${{ matrix.target }}
-
   macos:
     if: github.event_name != 'release' || !startsWith(github.event.release.tag_name, 'ext-')
-    needs: macos-build
     runs-on: macos-latest
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
-      - name: Install build tools
-        run: brew install librsvg
-      - uses: actions/download-artifact@v4
         with:
-          pattern: macos-*-apple-darwin
-          path: target/macos-bins
-      - name: Name the downloaded programs
+          ref: ${{ inputs.ref }}
+      - name: Install the Rust targets
         run: |
-          cd target/macos-bins
-          for d in macos-*-apple-darwin; do mv "$d" "${d#macos-}"; done
-          chmod +x */saganak */saganak-nmhost
+          rustup toolchain install
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - name: Install build tools
+        run: brew install cmake librsvg
+      - name: Build for Apple silicon
+        run: bash scripts/macos.sh build aarch64-apple-darwin
+      - name: Build for Intel
+        run: bash scripts/macos.sh build x86_64-apple-darwin
       - name: Package
         run: bash scripts/macos.sh package
       - uses: actions/upload-artifact@v4
