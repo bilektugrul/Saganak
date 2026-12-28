@@ -1,8 +1,9 @@
-import { Text } from "locale.slint";
-import { Theme, Type } from "theme.slint";
+import { Locale, Text } from "locale.slint";
+import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
-import { Icon, KeyFocus, CheckRow, SearchField, StateLayer, DialogBox, Button, ButtonKind } from "components.slint";
+import { Icon, CheckRow, SearchField, DialogBox, Button, ButtonKind } from "components.slint";
 import { ListView } from "std-widgets.slint";
+import { TableRow } from "table.slint";
 
 export struct LanguageRow {
     // Empty for the system's language.
@@ -43,12 +44,24 @@ export component LanguageDialog inherits DialogBox {
     dismiss-text: @tr("Close");
     extra-text: @tr("Help translate");
     extra-clicked => { LanguageState.help(); }
+    property <int> focused;
+    /// Changes when the list is to take the focus.
+    property <int> asked;
     SearchField {
         init => { self.focus-input(); }
         placeholder: @tr("Search languages");
         navigable: true;
-        edited(t) => { LanguageState.search(t); }
+        edited(t) => {
+            root.focused = 0;
+            LanguageState.search(t);
+        }
         released => { LanguageState.open = false; }
+        moved(d) => {
+            if (LanguageState.rows.length > 0) {
+                root.focused = d > 0 ? 0 : LanguageState.rows.length - 1;
+                root.asked += 1;
+            }
+        }
         chosen => {
             if (self.text != "" && LanguageState.rows.length > 0) {
                 LanguageState.pick(LanguageState.rows[0].code);
@@ -64,41 +77,74 @@ export component LanguageDialog inherits DialogBox {
         horizontal-alignment: center;
         vertical-alignment: center;
     }
-    if LanguageState.rows.length > 0: ListView {
-        min-height: 112px;
-        preferred-height: 392px;
+    if LanguageState.rows.length > 0: keys := FocusScope {
+        min-height: 5 * Metrics.line;
+        preferred-height: 14 * Metrics.line;
         vertical-stretch: 1;
-        for row in LanguageState.rows: Rectangle {
-            height: 56px;
-            accessible-role: list-item;
-            accessible-label: row.name;
-            accessible-item-selected: row.selected;
-            StateLayer { border-radius: Theme.radius-control; hovered: touch.has-hover; pressed: touch.pressed; tint: Theme.on-surface; }
-            KeyFocus { radius: Theme.radius-control; pressed => { LanguageState.pick(row.code); } }
-            touch := TouchArea { clicked => { LanguageState.pick(row.code); } }
-            HorizontalLayout {
-                padding-left: 8px;
-                padding-right: 8px;
-                spacing: 12px;
-                VerticalLayout {
-                    horizontal-stretch: 1;
-                    alignment: center;
-                    Text {
-                        text: row.code == "" ? @tr("System ({})", row.name) : row.name;
-                        color: Theme.on-surface;
-                        font-size: Type.body;
-                        overflow: elide;
-                    }
-                    if row.code != "" && (row.english != row.name || !row.complete): Text {
-                        text: row.complete ? row.english
-                            : row.machine ? row.english + " · " + @tr("machine translation, {}% done", row.share)
-                            : row.english + " · " + @tr("{}% done", row.share);
-                        color: Theme.on-surface-variant;
-                        font-size: Type.small;
-                        overflow: elide;
-                    }
+        focus-on-click: false;
+        accessible-role: AccessibleRole.list;
+        accessible-label: @tr("Choose a language");
+        accessible-delegate-focus: root.focused;
+        property <int> asked: root.asked;
+        changed asked => {
+            self.focus();
+            self.go(root.focused);
+        }
+        function go(i: int) {
+            root.focused = max(0, min(LanguageState.rows.length - 1, i));
+            list.ensure-row-visible(root.focused, ScrollBehavior.instant);
+        }
+        key-pressed(e) => {
+            let page = max(1, floor(list.visible-height / Metrics.line) - 1);
+            if (e.text == Key.UpArrow) { self.go(root.focused - 1); return accept; }
+            if (e.text == Key.DownArrow) { self.go(root.focused + 1); return accept; }
+            if (e.text == Key.PageUp) { self.go(root.focused - page); return accept; }
+            if (e.text == Key.PageDown) { self.go(root.focused + page); return accept; }
+            if (e.text == Key.Home) { self.go(0); return accept; }
+            if (e.text == Key.End) { self.go(LanguageState.rows.length - 1); return accept; }
+            if (e.text == Key.Return || e.text == " ") {
+                LanguageState.pick(LanguageState.rows[root.focused].code);
+                return accept;
+            }
+            reject
+        }
+        list := ListView {
+            for row[i] in LanguageState.rows: TableRow {
+                width: list.visible-width;
+                height: Metrics.line;
+                index: i;
+                selected: row.selected;
+                show-focus: keys.has-focus && i == root.focused;
+                accessible-role: list-item;
+                accessible-label: row.name + (more.text != "" ? ", " + more.text : "");
+                accessible-item-selected: row.selected;
+                accessible-action-default => { LanguageState.pick(row.code); }
+                clicked => { LanguageState.pick(row.code); }
+                name := Text {
+                    x: Locale.at(10px, self.width, parent.width);
+                    width: min(self.preferred-width, parent.width - 44px);
+                    text: row.code == "" ? @tr("System ({})", row.name) : row.name;
+                    color: row.selected ? Theme.on-secondary-container : Theme.on-surface;
+                    font-size: Type.body;
+                    overflow: elide;
                 }
-                if row.selected: Icon { y: (parent.height - self.height) / 2; source: Icons.check; colorize: Theme.primary; }
+                more := Text {
+                    x: Locale.at(18px + name.width, self.width, parent.width);
+                    width: max(0px, parent.width - name.width - 52px);
+                    text: row.code == "" || (row.english == row.name && row.complete) ? ""
+                        : row.complete ? row.english
+                        : row.machine ? row.english + " · " + @tr("machine translation, {}% done", row.share)
+                        : row.english + " · " + @tr("{}% done", row.share);
+                    color: row.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
+                    font-size: Type.small;
+                    overflow: elide;
+                }
+                if row.selected: Icon {
+                    x: Locale.at(parent.width - self.width - 10px, self.width, parent.width);
+                    size: 16px;
+                    source: Icons.check;
+                    colorize: Theme.on-secondary-container;
+                }
             }
         }
     }
