@@ -172,17 +172,18 @@ export component DeviceDialog inherits DialogBox {
     can-confirm: root.stage == DeviceStage.find ? DevicesState.address != ""
         : root.stage != DeviceStage.rename || DevicesState.new-name != "";
     danger: root.stage == DeviceStage.remove;
-    dismiss-text: root.asking ? @tr("Not the same")
+    // Among the numbers the keyboard comes to the answer that pairs nothing first.
+    dismiss-text: root.asking ? ""
         : root.can-accept ? @tr("Close") : @tr("DialogBox" => "Cancel");
-    dismiss-clicked => {
+    dismiss-clicked => { DevicesState.close(); }
+    extra-text: root.asking ? @tr("Not the same") : root.stage == DeviceStage.find && !DevicesState.searching ? @tr("Search again") : "";
+    extra-clicked => {
         if (root.asking) {
             DevicesState.answer(false);
         } else {
-            DevicesState.close();
+            DevicesState.find();
         }
     }
-    extra-text: root.stage == DeviceStage.find && !DevicesState.searching ? @tr("Search again") : "";
-    extra-clicked => { DevicesState.find(); }
     if root.stage == DeviceStage.find: VerticalLayout {
         spacing: 12px;
         Text {
