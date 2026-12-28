@@ -401,7 +401,7 @@ export component StatsPane inherits Rectangle {
     }
     VerticalLayout {
         HorizontalLayout {
-            height: 64px;
+            height: Metrics.bar + 4px;
             padding-left: 24px;
             Text { text: @tr("Statistics"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; vertical-alignment: center; }
         }

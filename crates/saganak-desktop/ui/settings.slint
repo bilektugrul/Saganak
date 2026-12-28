@@ -1,5 +1,5 @@
 import { Locale, Text } from "locale.slint";
-import { Theme, Type } from "theme.slint";
+import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Icon, IconButton, KeyFocus, Button, ButtonKind, Slider, TextField, SearchField, StateLayer, Dropdown, Segmented, CheckRow, Spinner, LinearProgress, DialogBox } from "components.slint";
 import { ListView, ScrollView } from "std-widgets.slint";
@@ -3355,7 +3355,7 @@ export component SettingsPane inherits Rectangle {
         VerticalLayout {
             horizontal-stretch: 1;
             HorizontalLayout {
-                height: 64px;
+                height: Metrics.bar + 4px;
                 padding-left: 24px;
                 padding-right: 24px;
                 Text { text: root.title(SettingsState.category); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; vertical-alignment: center; }
@@ -3422,7 +3422,7 @@ export component SettingsPane inherits Rectangle {
         y: 0;
         width: 260px;
         height: parent.height;
-        HorizontalLayout { padding-left: 24px; padding-right: 24px; height: 64px; Text { text: @tr("Settings"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; vertical-alignment: center; } }
+        HorizontalLayout { padding-left: 24px; padding-right: 24px; height: Metrics.bar + 4px; Text { text: @tr("Settings"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; vertical-alignment: center; } }
         Rectangle { height: 52px; }
         if SettingsState.search-text != "": results-scroll := ScrollView {
             vertical-stretch: 1;

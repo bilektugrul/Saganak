@@ -1,6 +1,6 @@
 import { Text } from "locale.slint";
 import { ScrollView } from "std-widgets.slint";
-import { Theme, Type } from "theme.slint";
+import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Icon, IconButton, Button, ButtonKind, Pill, ContextMenu, MenuEntry } from "components.slint";
 import { Labels } from "downloads.slint";
@@ -343,7 +343,7 @@ export component RequestsPane inherits Rectangle {
     }
     VerticalLayout {
         HorizontalLayout {
-            height: 64px;
+            height: Metrics.bar + 4px;
             padding-left: 24px;
             padding-right: 12px;
             spacing: 4px;

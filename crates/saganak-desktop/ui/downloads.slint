@@ -593,7 +593,7 @@ component ChipRow inherits Rectangle {
     in property <bool> last-chosen;
     property <length> overflow: max(0px, row.preferred-width - root.width);
     property <length> offset: root.last-chosen ? root.overflow : 0;
-    height: 48px;
+    height: 36px;
     clip: true;
     TouchArea {
         scroll-event(e) => {
@@ -814,7 +814,7 @@ export component DownloadsPane inherits Rectangle {
     VerticalLayout {
         // The title or how many are chosen, the search, sorting and more.
         HorizontalLayout {
-            height: 64px;
+            height: Metrics.bar + 4px;
             padding-left: 16px;
             padding-right: 4px;
             spacing: 8px;
@@ -824,7 +824,6 @@ export component DownloadsPane inherits Rectangle {
                 color: Theme.on-surface;
                 font-size: Type.title;
                 font-weight: Type.semibold;
-                font-weight: root.selected-count > 0 ? Type.medium : Type.semibold;
                 vertical-alignment: center;
             }
             VerticalLayout {
@@ -861,7 +860,7 @@ export component DownloadsPane inherits Rectangle {
         }
         // Actions for the chosen downloads; always in place so nothing shifts when the choice changes.
         HorizontalLayout {
-            height: 48px;
+            height: Metrics.control + 8px;
             padding-left: 12px;
             padding-right: 4px;
             spacing: 0;
@@ -872,7 +871,7 @@ export component DownloadsPane inherits Rectangle {
                     text: @tr("Add");
                     icon: Icons.add;
                     has-icon: true;
-                    kind: ButtonKind.tonal;
+                    kind: ButtonKind.filled;
                     clicked => { root.add(); }
                 }
             }
@@ -910,13 +909,13 @@ export component DownloadsPane inherits Rectangle {
                 // Category and status filters.
                 if !root.wide: ChipRow {
                     FilterChip {
-                        y: 8px;
+                        y: 4px;
                         text: Labels.category(-1);
                         selected: root.category-filter == -1;
                         clicked => { root.set-category(-1); }
                     }
                     for c in root.categories-present: FilterChip {
-                        y: 8px;
+                        y: 4px;
                         text: Labels.category(c);
                         icon: Labels.category-icon(c);
                         has-icon: true;
@@ -926,13 +925,13 @@ export component DownloadsPane inherits Rectangle {
                 }
                 if !root.wide: ChipRow {
                     last-chosen: root.status-filter == 5;
-                    FilterChip { y: 8px; text: @tr("All"); selected: root.status-filter == 0; clicked => { root.set-status(0); } }
-                    FilterChip { y: 8px; text: @tr("Active"); selected: root.status-filter == 1; clicked => { root.set-status(1); } }
-                    FilterChip { y: 8px; text: @tr("Completed"); selected: root.status-filter == 2; clicked => { root.set-status(2); } }
-                    FilterChip { y: 8px; text: @tr("Paused"); selected: root.status-filter == 3; clicked => { root.set-status(3); } }
-                    FilterChip { y: 8px; text: @tr("Failed"); selected: root.status-filter == 4; clicked => { root.set-status(4); } }
+                    FilterChip { y: 4px; text: @tr("All"); selected: root.status-filter == 0; clicked => { root.set-status(0); } }
+                    FilterChip { y: 4px; text: @tr("Active"); selected: root.status-filter == 1; clicked => { root.set-status(1); } }
+                    FilterChip { y: 4px; text: @tr("Completed"); selected: root.status-filter == 2; clicked => { root.set-status(2); } }
+                    FilterChip { y: 4px; text: @tr("Paused"); selected: root.status-filter == 3; clicked => { root.set-status(3); } }
+                    FilterChip { y: 4px; text: @tr("Failed"); selected: root.status-filter == 4; clicked => { root.set-status(4); } }
                     if root.show-deleted: FilterChip {
-                        y: 8px;
+                        y: 4px;
                         text: @tr("Deleted");
                         icon: Icons.delete-o;
                         has-icon: true;
@@ -941,7 +940,7 @@ export component DownloadsPane inherits Rectangle {
                     }
                 }
                 if root.status-filter == 5 && root.deleted-count > 0: HorizontalLayout {
-                    height: 48px;
+                    height: Metrics.control + 8px;
                     padding-left: 20px;
                     padding-right: 12px;
                     spacing: 8px;
@@ -1204,7 +1203,7 @@ export component DownloadsPane inherits Rectangle {
             }
         }
         if root.status-line != "": Rectangle {
-            height: 28px;
+            height: 26px;
             Rectangle {
                 y: 0;
                 height: 1px;
@@ -1393,8 +1392,8 @@ export component DownloadsPane inherits Rectangle {
         }
     }
     sort-menu := ContextMenu {
-        x: parent.width - self.width - 48px;
-        y: 56px;
+        x: parent.width - self.width - Metrics.control - 12px;
+        y: Metrics.bar + 4px;
         width: 200px;
         entries: [
             { id: "0", text: @tr("Newest"), icon: root.sort-order == 0 ? Icons.radio-button-checked : Icons.radio-button-unchecked },
@@ -1407,7 +1406,7 @@ export component DownloadsPane inherits Rectangle {
     }
     more-menu := ContextMenu {
         x: parent.width - self.width - 8px;
-        y: 56px;
+        y: Metrics.bar + 4px;
         width: 300px;
         entries: [
             { id: "resume-all", text: @tr("Resume all"), icon: Icons.play-arrow },

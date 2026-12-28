@@ -1,6 +1,6 @@
 import { Text } from "locale.slint";
 import { ListView } from "std-widgets.slint";
-import { Theme, Type } from "theme.slint";
+import { Theme, Type, Metrics } from "theme.slint";
 import { Icons } from "icons.slint";
 import { IconButton, FilterChip, SearchField, ContextMenu, DialogBox } from "components.slint";
 
@@ -165,12 +165,12 @@ export component LogPane inherits Rectangle {
     background: Theme.surface;
     VerticalLayout {
         HorizontalLayout {
-            height: 64px;
+            height: Metrics.bar + 4px;
             padding-left: 24px;
             padding-right: 8px;
             Text { horizontal-stretch: 1; text: @tr("Log"); color: Theme.on-surface; font-size: Type.title; font-weight: Type.semibold; vertical-alignment: center; }
             IconButton {
-                y: 8px;
+                y: (parent.height - self.height) / 2;
                 icon: Icons.search;
                 tooltip: @tr("Search log");
                 clicked => {
@@ -178,8 +178,8 @@ export component LogPane inherits Rectangle {
                     if (!LogState.searching) { LogState.search-edited(""); }
                 }
             }
-            IconButton { y: (64px - self.height) / 2; icon: Icons.share; tooltip: @tr("Export…"); clicked => { LogState.export(); } }
-            more := IconButton { y: (64px - self.height) / 2; icon: Icons.more-vert; tooltip: @tr("More"); clicked => { log-menu.show(); } }
+            IconButton { y: (parent.height - self.height) / 2; icon: Icons.share; tooltip: @tr("Export…"); clicked => { LogState.export(); } }
+            more := IconButton { y: (parent.height - self.height) / 2; icon: Icons.more-vert; tooltip: @tr("More"); clicked => { log-menu.show(); } }
         }
         if LogState.searching: HorizontalLayout {
             padding-left: 16px;
@@ -200,7 +200,7 @@ export component LogPane inherits Rectangle {
             padding-left: 16px;
             spacing: 8px;
             alignment: start;
-            height: 40px;
+            height: 36px;
             FilterChip { y: 4px; text: @tr("All"); selected: LogState.level == 0; clicked => { LogState.level-picked(0); } }
             FilterChip { y: 4px; text: @tr("Info"); selected: LogState.level == 1; clicked => { LogState.level-picked(1); } }
             FilterChip { y: 4px; text: @tr("Warning"); selected: LogState.level == 2; clicked => { LogState.level-picked(2); } }
@@ -243,7 +243,7 @@ export component LogPane inherits Rectangle {
 
     log-menu := ContextMenu {
         x: parent.width - self.width - 8px;
-        y: 56px;
+        y: Metrics.bar + 4px;
         width: 240px;
         entries: [
             { id: "verbose", text: @tr("Verbose log"), icon: LogState.verbose ? Icons.check-box : Icons.check-box-outline-blank },

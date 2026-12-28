@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use saganak_domain::requests::{IncomingRequest, RequestId, RequestKind, RequestState, Sender, SenderKind};
-use saganak_domain::settings::{Settings, ThemeMode};
+use saganak_domain::settings::ThemeMode;
 use slint::platform::Key;
 use slint::platform::software_renderer::MinimalSoftwareWindow;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
@@ -112,13 +112,7 @@ fn fill(app: &AppWindow) {
 }
 
 fn theme(app: &AppWindow, theme_mode: ThemeMode) {
-    apply_settings(
-        app,
-        &Settings {
-            theme_mode,
-            ..Settings::default()
-        },
-    );
+    apply_settings(app, &super::desktop(theme_mode));
 }
 
 pub(super) fn render(app: &AppWindow, window: &MinimalSoftwareWindow) {

@@ -16,7 +16,7 @@ fn an_open_window_follows_the_language() {
     let app = AppWindow::new().unwrap();
     app.show().unwrap();
     app.set_section(3);
-    apply_settings(&app, &Settings::default());
+    apply_settings(&app, &super::desktop(ThemeMode::System));
 
     crate::locale::select("tr");
     assert_eq!(first_setting(&app), "Dil");
@@ -58,7 +58,7 @@ fn renders_the_language_list() {
     let app = AppWindow::new().unwrap();
     app.show().unwrap();
     app.set_section(3);
-    apply_settings(&app, &Settings::default());
+    apply_settings(&app, &super::desktop(ThemeMode::System));
     language("tr");
     let st = app.global::<crate::LanguageState>();
     st.set_name("Türkçe".into());
@@ -89,7 +89,7 @@ fn renders_mirrored_screens() {
     let app = AppWindow::new().unwrap();
     app.show().unwrap();
     language("en");
-    apply_settings(&app, &Settings::default());
+    apply_settings(&app, &super::desktop(ThemeMode::System));
     app.set_section(3);
     let left_to_right = save(&window, "settings-ltr.png", 1180, 760);
     saganak_i18n::own::show_missing(saganak_i18n::own::Missing::Pseudo);

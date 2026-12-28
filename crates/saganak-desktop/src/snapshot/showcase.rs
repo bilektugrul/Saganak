@@ -1,0 +1,146 @@
+//! The download list with a bit of everything in it, in every size, theme and density.
+
+use saganak_domain::download::{Download, ErrorKind, Failure, Status};
+use saganak_domain::segments::SegmentState;
+use saganak_domain::settings::{ListDensity, Settings, ThemeMode};
+use saganak_service::{LiveStats, ThreadState, ThreadStats};
+use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
+use slint::{ComponentHandle, Model, ModelRc, VecModel};
+
+use super::{Headless, Rc, comma, item, language, save, show, tr_units};
+use crate::app::{apply_settings, ui_row};
+use crate::list::Formats;
+use crate::{AppWindow, DetailState};
+
+const MB: u64 = 1 << 20;
+
+fn live(d: &Download, speed: u64, eta: i64, parts: u64) -> LiveStats {
+    let total = d.total_bytes.unwrap_or_default();
+    let part = total / parts;
+    let threads: Vec<ThreadStats> = (0..parts)
+        .map(|i| ThreadStats {
+            segment: SegmentState {
+                start: i * part,
+                end: Some((i + 1) * part - 1),
+                position: i * part + part * (90 - i * 8) / 100,
+            },
+            speed: speed / parts,
+            state: ThreadState::Receiving,
+            error: None,
+            retry_at: None,
+            worker: usize::try_from(i).ok(),
+            source: Some(0),
+        })
+        .collect();
+    LiveStats {
+        downloaded: d.downloaded_bytes,
+        total: Some(total),
+        speed,
+        eta: Some(eta),
+        connections: i32::try_from(parts).unwrap(),
+        segments: threads.iter().map(|t| t.segment).collect(),
+        history: (0..40u64).map(|i| (9 + (i * 7) % 9) * MB).collect(),
+        threads,
+        ..LiveStats::default()
+    }
+}
+
+fn downloads() -> Vec<(Download, Option<LiveStats>)> {
+    let running = |id, name: &str, total: u64, percent: u64, speed, eta, parts| {
+        let d = item(id, name, Status::Downloading, total * MB, total * MB * percent / 100);
+        let live = live(&d, speed, eta, parts);
+        (d, Some(live))
+    };
+    let resting = |id, name: &str, status, total: u64, percent: u64| {
+        (item(id, name, status, total * MB, total * MB * percent / 100), None)
+    };
+    let mut failed = item(5, "yazi-tipleri-tam-paket.7z", Status::Failed, 214 * MB, 66 * MB);
+    failed.failure = Some(Failure {
+        kind: ErrorKind::LinkExpired,
+        message: None,
+    });
+    vec![
+        running(1, "Gökyüzü belgeseli 1. bölüm (1080p).mp4", 1403, 62, 16 * MB, 35, 7),
+        running(2, "Açık film arşivi 2026", 18_842, 50, 8 * MB, 1080, 5),
+        running(3, "ornek-linux-26.10-masaustu-amd64.iso", 6052, 88, 2 * MB, 330, 4),
+        running(4, "harita-verisi-turkiye.zip", 842, 12, 940 << 10, 780, 1),
+        (failed, None),
+        resting(6, "Konferans kaydı - açılış oturumu.mkv", Status::Queued, 3277, 0),
+        resting(7, "Oda müziği kayıtları.flac", Status::Queued, 486, 0),
+        resting(8, "Dağ yürüyüşü 4K.mp4", Status::Paused, 7936, 54),
+        resting(9, "yedek-fotograflar-2025.tar.gz", Status::Paused, 12_390, 91),
+        resting(10, "Ders notları 2026.pdf", Status::Completed, 24, 100),
+        resting(11, "saganak-kaynak.tar.zst", Status::Completed, 61, 100),
+        resting(12, "Şehir planı.dwg", Status::Completed, 118, 100),
+    ]
+}
+
+fn dress(app: &AppWindow, theme_mode: ThemeMode, density: ListDensity) {
+    apply_settings(
+        app,
+        &Settings {
+            density,
+            ..super::desktop(theme_mode)
+        },
+    );
+}
+
+fn fill(app: &AppWindow, decimal: char) {
+    let units = tr_units();
+    let all = downloads();
+    show(app, &all, decimal, units);
+    let f = Formats {
+        decimal,
+        bits: false,
+        units,
+    };
+    let rows = app.get_rows();
+    let (d, live) = &all[0];
+    rows.set_row_data(0, ui_row(d, live.as_ref(), true, false, &f));
+    let mut torrent = rows.row_data(1).unwrap();
+    torrent.torrent = true;
+    torrent.up_speed = "1.2 MB/s".into();
+    torrent.peers = 24;
+    rows.set_row_data(1, torrent);
+    app.set_selected_count(1);
+    app.set_selected_id(1);
+    app.set_status_line("24 indirme · 6 etkin · 27,4 MB/s · ↑ 1,6 MB/s".into());
+    crate::app::details::fill(
+        &app.global::<DetailState>(),
+        d,
+        live.as_ref(),
+        &f,
+        r"D:\İndirilenler\Video",
+    );
+}
+
+#[test]
+fn renders_the_showcase() {
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Headless(Rc::clone(&window)))).unwrap();
+    let app = AppWindow::new().unwrap();
+    app.show().unwrap();
+    language("tr");
+    fill(&app, comma());
+    for (name, theme_mode) in [("dark", ThemeMode::Dark), ("light", ThemeMode::Light)] {
+        dress(&app, theme_mode, ListDensity::Normal);
+        for (width, height) in [(720, 480), (900, 760), (1180, 760), (1920, 1080)] {
+            save(&window, &format!("show-{name}-{width}.png"), width, height);
+        }
+    }
+    dress(&app, ThemeMode::Dark, ListDensity::Compact);
+    save(&window, "show-tight.png", 1180, 760);
+    dress(&app, ThemeMode::Dark, ListDensity::Comfortable);
+    save(&window, "show-roomy.png", 1180, 760);
+    dress(&app, ThemeMode::Dark, ListDensity::Normal);
+    app.set_details_open(false);
+    save(&window, "show-list-only.png", 1180, 760);
+    app.global::<crate::Locale>().set_rtl(true);
+    save(&window, "show-rtl-list-only.png", 1180, 760);
+    app.set_details_open(true);
+    save(&window, "show-rtl.png", 1180, 760);
+    app.global::<crate::Locale>().set_rtl(false);
+    app.set_rows(ModelRc::new(VecModel::default()));
+    app.set_selected_id(-1);
+    save(&window, "show-empty.png", 1180, 760);
+}

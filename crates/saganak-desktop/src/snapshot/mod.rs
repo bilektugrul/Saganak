@@ -5,6 +5,7 @@
 mod devices;
 mod language;
 mod requests;
+mod showcase;
 mod torrent;
 mod trials;
 
@@ -14,7 +15,7 @@ use std::rc::Rc;
 use saganak_domain::download::{Download, DownloadId, ErrorKind, Failure, ResumeSupport, Status};
 use saganak_domain::format::DurationUnits;
 use saganak_domain::segments::SegmentState;
-use saganak_domain::settings::{Settings, ThemeMode};
+use saganak_domain::settings::{ListColumn, ListDensity, Settings, ThemeMode};
 use saganak_service::LiveStats;
 use slint::Rgb8Pixel;
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
@@ -151,6 +152,16 @@ fn column_run(pixels: &[Rgb8Pixel], width: u32, x: u32, color: slint::Color) -> 
     best
 }
 
+/// What a new install on the desktop looks like.
+pub(super) fn desktop(theme_mode: ThemeMode) -> Settings {
+    let mut s = Settings {
+        theme_mode,
+        ..Settings::default()
+    };
+    crate::window_state::desktop_defaults(&mut s);
+    s
+}
+
 pub(super) fn item(id: i64, name: &str, status: Status, total: u64, downloaded: u64) -> Download {
     let mut d = Download::new(format!("https://example.com/{name}"), name, id);
     d.id = DownloadId(id);
@@ -194,13 +205,7 @@ fn renders_the_main_window() {
     app.show().unwrap();
 
     language("tr");
-    apply_settings(
-        &app,
-        &Settings {
-            theme_mode: ThemeMode::Dark,
-            ..Settings::default()
-        },
-    );
+    apply_settings(&app, &desktop(ThemeMode::Dark));
     let tr = tr_units();
     show(
         &app,
@@ -211,13 +216,7 @@ fn renders_the_main_window() {
     save(&window, "desktop.png", 1180, 760);
 
     crate::locale::select("en");
-    apply_settings(
-        &app,
-        &Settings {
-            theme_mode: ThemeMode::Light,
-            ..Settings::default()
-        },
-    );
+    apply_settings(&app, &desktop(ThemeMode::Light));
     let live = LiveStats {
         downloaded: 1_350 << 20,
         total: Some(4_200 << 20),
@@ -681,9 +680,9 @@ fn check_list_input(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_selected_count(0);
     window.set_size(slint::PhysicalSize::new(1180, 760));
     settle(window, 50);
-    click(window, 300.0, 250.0, 1);
-    click(window, 300.0, 250.0, 2);
-    click(window, 300.0, 250.0, 2);
+    click(window, 300.0, row_at(0), 1);
+    click(window, 300.0, row_at(0), 2);
+    click(window, 300.0, row_at(0), 2);
     settle(window, 600);
     click(window, 300.0, 600.0, 1);
     assert_eq!(
@@ -700,7 +699,7 @@ fn check_list_input(app: &AppWindow, window: &MinimalSoftwareWindow) {
     let log = Rc::clone(&right);
     app.on_row_right_clicked(move |_| log.set(log.get() + 1));
     app.set_selected_count(2);
-    right_click(window, 300.0, 250.0);
+    right_click(window, 300.0, row_at(0));
     assert_eq!(right.get(), 1);
     save(window, "menu-row-multi.png", 1180, 760);
     press(window, Key::Escape);
@@ -733,7 +732,7 @@ fn check_list_input(app: &AppWindow, window: &MinimalSoftwareWindow) {
     });
     save(window, "detail-multi.png", 1180, 760);
     app.set_summary(SelectionSummary::default());
-    click(window, 862.0, 720.0, 1);
+    click(window, 862.0, 722.0, 1);
     assert!(undone.get(), "the snackbar's Undo");
     app.set_snack_shown(false);
     let rows = app.get_rows();
@@ -826,7 +825,7 @@ fn check_layouts(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_list_width(0.0);
     app.set_sort_order(0);
     app.set_sort_reversed(false);
-    app.global::<crate::Theme>().set_density(2);
+    app.global::<crate::Theme>().set_density(1);
     window.set_size(slint::PhysicalSize::new(900, 760));
     app.set_detail_stacked(false);
     save(window, "layout-narrow.png", 900, 760);
@@ -884,24 +883,32 @@ fn check_queue_drag(app: &AppWindow, window: &MinimalSoftwareWindow) {
         });
         settle(window, 20);
     };
-    at(600.0, 175.0);
+    at(600.0, 141.0);
     window.dispatch_event(WindowEvent::PointerPressed {
-        position: slint::LogicalPosition::new(600.0, 175.0),
+        position: slint::LogicalPosition::new(600.0, 141.0),
         button: PointerEventButton::Left,
     });
     for x in [580.0, 500.0, 400.0, 300.0, 200.0] {
-        at(x, 175.0);
+        at(x, 141.0);
     }
-    for y in [250.0, 350.0, 450.0, 520.0] {
+    for y in [200.0, 300.0, 400.0, 450.0] {
         at(190.0, y);
     }
-    at(190.0, 527.0);
+    at(190.0, 460.0);
     window.dispatch_event(WindowEvent::PointerReleased {
-        position: slint::LogicalPosition::new(190.0, 527.0),
+        position: slint::LogicalPosition::new(190.0, 460.0),
         button: PointerEventButton::Left,
     });
     settle(window, 100);
     assert_eq!(moved.get(), 1, "the row dropped on the named queue");
+}
+
+/// The bar above the list and the first rows of a narrow list, in the Normal density.
+const BAR: f32 = 48.0;
+
+/// The middle of a finished download's row, below the actions, two rows of chips and the header.
+pub(super) fn row_at(i: u8) -> f32 {
+    BAR + 40.0 + 2.0 * 36.0 + 28.0 + 8.0 + 25.0 + 58.0 * f32::from(i)
 }
 
 fn right_click(window: &MinimalSoftwareWindow, x: f32, y: f32) {
@@ -948,7 +955,8 @@ fn check_tooltip(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_selected_id(-1);
     window.set_size(slint::PhysicalSize::new(1180, 760));
     settle(window, 100);
-    hover(window, 471.0, 32.0);
+    app.set_list_width(0.0);
+    hover(window, 574.0, BAR / 2.0);
     save(window, "tooltip-icon.png", 1180, 760);
     hover(window, 1000.0, 600.0);
 }
@@ -1239,20 +1247,18 @@ fn render_deleted(app: &AppWindow, window: &MinimalSoftwareWindow, units: Durati
 
 /// The add window opened for a page, with qualities and the output section.
 fn render_compact(app: &AppWindow, window: &MinimalSoftwareWindow) {
-    let compact = |on: bool| Settings {
+    let all = |density| Settings {
         theme_mode: ThemeMode::Light,
-        density: if on {
-            saganak_domain::settings::ListDensity::Compact
-        } else {
-            saganak_domain::settings::ListDensity::Comfortable
-        },
-        list_columns: saganak_domain::settings::ListColumn::ALL.to_vec(),
+        density,
+        list_columns: ListColumn::ALL.to_vec(),
         ..Settings::default()
     };
-    apply_settings(app, &compact(true));
+    apply_settings(app, &all(ListDensity::Compact));
     save(window, "list-compact.png", 1180, 760);
     save(window, "list-wide.png", 1920, 900);
-    apply_settings(app, &compact(false));
+    apply_settings(app, &all(ListDensity::Comfortable));
+    save(window, "list-roomy.png", 1180, 760);
+    apply_settings(app, &desktop(ThemeMode::Light));
     render_deleted(
         app,
         window,
@@ -1399,13 +1405,7 @@ fn render_page(a: &AddState<'_>, window: &MinimalSoftwareWindow) {
 
 fn render_add(app: &AppWindow, window: &MinimalSoftwareWindow) {
     language("tr");
-    apply_settings(
-        app,
-        &Settings {
-            theme_mode: ThemeMode::Dark,
-            ..Settings::default()
-        },
-    );
+    apply_settings(app, &desktop(ThemeMode::Dark));
     let a = app.global::<AddState>();
     a.set_text("http://127.0.0.1:8099/master.m3u8".into());
     a.set_link_count(1);
@@ -1790,13 +1790,7 @@ fn render_sources(
 
 fn render_details(app: &AppWindow, window: &MinimalSoftwareWindow) {
     language("tr");
-    apply_settings(
-        app,
-        &Settings {
-            theme_mode: ThemeMode::Dark,
-            ..Settings::default()
-        },
-    );
+    apply_settings(app, &desktop(ThemeMode::Dark));
     let tr = tr_units();
     let f = Formats {
         decimal: comma(),
@@ -2070,13 +2064,7 @@ fn render_stats_light(
     f: &Formats<'_>,
 ) {
     let theme = |theme_mode| {
-        apply_settings(
-            app,
-            &Settings {
-                theme_mode,
-                ..Settings::default()
-            },
-        );
+        apply_settings(app, &desktop(theme_mode));
     };
     theme(ThemeMode::Light);
     language("en");
