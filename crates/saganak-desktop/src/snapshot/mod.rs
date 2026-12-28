@@ -7,7 +7,6 @@ mod language;
 mod requests;
 mod showcase;
 mod torrent;
-mod trials;
 
 use std::path::PathBuf;
 use std::rc::Rc;
