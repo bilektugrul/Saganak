@@ -4,7 +4,7 @@
 use slint::ComponentHandle;
 
 use super::{AddView, Request};
-use crate::{AddState, AppWindow};
+use crate::{AddState, AddWindow};
 
 /// What pasted text offers: torrents with its links, or its links alone.
 pub fn pasted(text: &str) -> String {
@@ -17,7 +17,7 @@ pub fn pasted(text: &str) -> String {
 
 impl AddView {
     /// "2 / 4" and how many of the waiting requests are torrents.
-    pub(super) fn show_waiting(&self, w: &AppWindow) {
+    pub(super) fn show_waiting(&self, w: &AddWindow) {
         let waiting = self.waiting.borrow();
         let a = w.global::<AddState>();
         a.set_waiting(i32::try_from(waiting.len()).unwrap_or(i32::MAX));
@@ -81,7 +81,7 @@ mod torrents {
     use super::super::{AddView, Request};
     use super::is_torrent;
     use crate::app::later;
-    use crate::{AddState, AppWindow};
+    use crate::{AddState, AddWindow};
 
     /// The torrents among the text's lines, each once, and the other links in it; `None` without a torrent.
     fn split(text: &str) -> Option<(Vec<String>, Vec<String>)> {
@@ -202,7 +202,7 @@ mod torrents {
         }
 
         /// The form's text; of several torrents pasted into it only the first stays, the rest waits.
-        pub(in crate::adding) fn first_torrent(&self, w: &AppWindow, settings: &Settings, decimal: char) -> String {
+        pub(in crate::adding) fn first_torrent(&self, w: &AddWindow, settings: &Settings, decimal: char) -> String {
             let a = w.global::<AddState>();
             let text = a.get_text().to_string();
             if !settings.torrent_enabled || !text.trim().contains('\n') || !has_torrent(&text) {

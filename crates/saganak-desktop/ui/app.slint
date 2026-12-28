@@ -10,7 +10,7 @@ import { CommandBar } from "command_bar.slint";
 import { StatusBar } from "status_bar.slint";
 import { DownloadRow, Labels } from "download_row.slint";
 import { Table, TableColumn } from "table.slint";
-import { AddDialog, AddState, ListNav, ScheduleDialog } from "add.slint";
+import { AddState, ListNav } from "add.slint";
 import { Pick } from "form.slint";
 import { TickRow } from "tick_table.slint";
 import { TorrentAddState } from "torrent_add.slint";
@@ -24,7 +24,7 @@ import { LogPane, LogDialogs, LogMenu, LogState, LogRow } from "logs.slint";
 import { RequestsPane, RequestsState, RequestRow, AnsweredRow, SentRow } from "requests.slint";
 import { SettingsPane, SettingsDialogs, SettingsState, TorrentMore, TorrentNetwork, TorrentLists, AgentItem, LibraryItem, SearchEntry, SettingsIndex, SettingsJump, Cat } from "settings.slint";
 import { DeviceDialog, DevicesState, DeviceStage, DeviceSystem, DeviceRow, FoundRow } from "devices.slint";
-import { CollectorDialog, CollectorState } from "collector.slint";
+import { CollectorState } from "collector.slint";
 export { MiniWindow } from "mini.slint";
 export { TrayIcon, TrayEntry } from "tray.slint";
 import { AddWindow } from "add_window.slint";
@@ -311,10 +311,10 @@ export component AppWindow inherits Window {
         root.delete-count = count;
     }
 
-    out property <bool> modal-open: AddState.adding || root.refreshing || root.editing-mirrors || root.ending > 0
-        || root.limiting || root.checking || AddState.scheduling || root.delete-count > 0 || root.purge-count > 0
-        || root.empty-count > 0 || root.restart-count > 0 || root.pause-confirm || CollectorState.open
-        || DiagnoseState.open || ExtensionState.open || LanguageState.open || (ShareAskState.open && !AddState.adding)
+    out property <bool> modal-open: root.refreshing || root.editing-mirrors || root.ending > 0
+        || root.limiting || root.checking || root.delete-count > 0 || root.purge-count > 0
+        || root.empty-count > 0 || root.restart-count > 0 || root.pause-confirm
+        || DiagnoseState.open || ExtensionState.open || LanguageState.open || ShareAskState.open
         || TorrentDialogState.kind != 0 || TorrentTabsState.dialog || root.section-modal || root.quit-confirm > 0 || root.quit-sharing > 0 || root.firewall-ask || root.links-ask;
     property <bool> section-modal: SettingsState.editing-queue || SettingsState.deleting-queue || SettingsState.confirm-reset || SettingsState.confirm-stats
         || SettingsState.showing-libraries || SettingsState.editing-agent || SettingsState.editing-rule
@@ -673,15 +673,12 @@ export component AppWindow inherits Window {
     if root.section == 3: SettingsDialogs { }
     if DevicesState.stage != DeviceStage.none: DeviceDialog { }
     if root.section == 0: StreamDialogs { }
-    if CollectorState.open: CollectorDialog { }
     if DiagnoseState.open: DiagnoseDialog { }
     if ExtensionState.open: ExtensionOffer { }
     if LanguageState.open: LanguageDialog { }
-    if ShareAskState.open && !AddState.adding: ShareAskDialog { }
+    if ShareAskState.open: ShareAskDialog { }
     if TorrentDialogState.kind != 0: TorrentDialog { }
     if TorrentTabsState.dialog: TorrentLimitsDialog { }
-
-    if AddState.adding: AddDialog { }
 
     if root.refreshing: RefreshDialog {
         url <=> root.refresh-url;
@@ -731,20 +728,6 @@ export component AppWindow inherits Window {
         calculate => { root.checksum-calculate(); }
         expected-edited => { root.checksum-expected-edited(); }
         dismissed => { root.checking = false; }
-    }
-
-    if AddState.scheduling: ScheduleDialog {
-        date <=> AddState.schedule-date;
-        time <=> AddState.schedule-time;
-        invalid: AddState.schedule-invalid;
-        month-title: AddState.schedule-month-title;
-        weekdays: AddState.schedule-weekdays;
-        cells: AddState.schedule-cells;
-        month-shift(by) => { AddState.schedule-month-shift(by); }
-        day-picked(i) => { AddState.schedule-day-picked(i); }
-        picked => { AddState.schedule-picked(); }
-        cleared => { AddState.schedule-cleared(); }
-        dismissed => { AddState.scheduling = false; }
     }
 
     if root.delete-count > 0: DialogBox {
@@ -882,7 +865,7 @@ export component AppWindow inherits Window {
             font-size: Type.body;
         }
     }
-    if root.firewall-ask && !AddState.adding && !ShareAskState.open: DialogBox {
+    if root.firewall-ask && !ShareAskState.open: DialogBox {
         title: root.firewall-devices ? @tr("Let your devices reach this computer?") : @tr("Let others connect to you?");
         confirm-text: @tr("Allow");
         dismiss-text: @tr("Not now");
@@ -895,7 +878,7 @@ export component AppWindow inherits Window {
             font-size: Type.body;
         }
     }
-    if root.links-ask && !root.firewall-ask && !AddState.adding && !ShareAskState.open: DialogBox {
+    if root.links-ask && !root.firewall-ask && !ShareAskState.open: DialogBox {
         title: @tr("Open torrents with Sağanak?");
         confirm-text: @tr("Yes, open them");
         dismiss-text: @tr("No");

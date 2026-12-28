@@ -148,7 +148,7 @@ impl AddView {
     }
 
     pub fn video_quality_picked(&self) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         let a = w.global::<AddState>();
         self.state.borrow_mut().video_pick = usize::try_from(a.get_video_quality()).unwrap_or(0);
         self.show_video_pick(&a);
@@ -166,7 +166,7 @@ impl AddView {
 
     /// Installs Sağanak's own yt-dlp, then reads the link again.
     pub fn install_ytdlp(&self, decimal: char) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         let a = w.global::<AddState>();
         a.set_helper_busy(true);
         a.set_helper_progress(SharedString::new());
@@ -181,14 +181,14 @@ impl AddView {
                         format::bytes(done, decimal)
                     };
                     later(move |app| {
-                        if let Some(w) = app.adding().window.upgrade() {
+                        if let Some(w) = app.adding().window() {
                             w.global::<AddState>().set_helper_progress(text.into());
                         }
                     });
                 })
                 .await;
             later(move |app| {
-                let Some(w) = app.adding().window.upgrade() else { return };
+                let Some(w) = app.adding().window() else { return };
                 let a = w.global::<AddState>();
                 a.set_helper_busy(false);
                 match result {

@@ -130,6 +130,7 @@ impl Presenter {
         crate::locale::select(tag);
         self.show_language();
         self.paint_mini();
+        self.repaint_add_window();
         self.requests_changed();
         self.devices_changed();
         self.refresh_extension_rows();

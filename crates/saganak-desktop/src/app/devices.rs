@@ -178,6 +178,7 @@ impl Presenter {
         st.set_starts(settings.accept_requests);
         show_pairing(&w, self.service.pair_view());
         st.set_targets(ModelRc::new(VecModel::from(targets(&self.service.devices()))));
+        self.repaint_add_window();
         self.paint_sent(&w, &names, now);
     }
 

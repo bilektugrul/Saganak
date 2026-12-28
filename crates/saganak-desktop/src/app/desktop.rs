@@ -104,6 +104,7 @@ impl Presenter {
             #[cfg(not(windows))]
             let _ = first;
         }
+        self.own_add_window();
         self.paint_title_bars();
         self.update_taskbar();
         self.check_clipboard();
@@ -112,6 +113,7 @@ impl Presenter {
     }
 
     pub fn hide_window(&self) {
+        self.set_add_owner(None);
         if let Some(w) = self.window() {
             let _ = w.hide();
         }
@@ -132,14 +134,10 @@ impl Presenter {
             Message::Show => self.show_window(),
             Message::Open { links } => {
                 if let Some(request) = saganak_ipc::AddMessage::of_urls(links).request() {
-                    self.show_window();
                     self.adding.open(request.into(), self.decimal());
                 }
             }
-            Message::OpenPage(page) => {
-                self.show_window();
-                self.open_collector(Some(page.page));
-            }
+            Message::OpenPage(page) => self.open_collector(Some(page.page)),
             Message::Verified {
                 token,
                 url,
@@ -147,15 +145,13 @@ impl Presenter {
                 user_agent,
             } => {
                 let decimal = self.decimal();
-                if self.adding.verified(
+                self.adding.verified(
                     &token,
                     url.as_deref(),
                     cookies.as_deref(),
                     user_agent.as_deref(),
                     decimal,
-                ) {
-                    self.show_window();
-                }
+                );
             }
         }
     }
@@ -235,17 +231,26 @@ impl Presenter {
         self.update_mini();
     }
 
-    /// Scales the windows to the interface size setting right away.
-    pub(super) fn apply_ui_scale(&self) {
+    /// The main screen's scale with the interface size setting on top of it.
+    pub(super) fn ui_factor(&self) -> f32 {
         let ui = f32::from(self.settings.borrow().ui_scale) / 100.0;
         #[allow(clippy::cast_possible_truncation)]
-        let factor = crate::os::dpi::system_scale() as f32 * ui;
+        let system = crate::os::dpi::system_scale() as f32;
+        system * ui
+    }
+
+    /// Scales the windows to the interface size setting right away.
+    pub(super) fn apply_ui_scale(&self) {
+        let factor = self.ui_factor();
         let rescale = |window: &slint::Window| {
             if (window.scale_factor() - factor).abs() > 0.001 {
                 window.dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged { scale_factor: factor });
             }
         };
         if let Some(w) = self.window() {
+            rescale(w.window());
+        }
+        if let Some(w) = self.adding.window() {
             rescale(w.window());
         }
         DESKTOP.with_borrow(|d| {
@@ -264,7 +269,9 @@ impl Presenter {
             let c = scheme.surface;
             (scheme.dark, u32::from(c.2) << 16 | u32::from(c.1) << 8 | u32::from(c.0))
         };
-        if let Some(hwnd) = self.window().and_then(|w| crate::os::hwnd(w.window())) {
+        let main = self.window().and_then(|w| crate::os::hwnd(w.window()));
+        let add = self.adding.window().and_then(|w| crate::os::hwnd(w.window()));
+        for hwnd in [main, add].into_iter().flatten() {
             crate::os::set_dark_title_bar(hwnd, dark, Some(caption));
         }
     }
@@ -447,6 +454,23 @@ fn install_drop(w: &crate::AppWindow, hwnd: isize) {
                     }
                 });
             }),
+        },
+    );
+}
+
+/// Links dropped on the add window open after the form in it, like others that come while it is open.
+#[cfg(windows)]
+pub(super) fn install_add_drop(w: &crate::AddWindow, hwnd: isize) {
+    let hover = w.as_weak();
+    crate::os::drop::install(
+        hwnd,
+        crate::os::drop::Handlers {
+            hover: Box::new(move |on| {
+                if let Some(w) = hover.upgrade() {
+                    w.set_drop_hover(on);
+                }
+            }),
+            dropped: Box::new(|text| super::later(move |p| p.open_links(text))),
         },
     );
 }

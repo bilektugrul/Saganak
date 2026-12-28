@@ -40,7 +40,7 @@ impl Presenter {
     /// Opens the dialog on the month of the date it shows.
     pub(super) fn schedule_open(&self) {
         self.adding.open_schedule();
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.adding.window() else { return };
         let a = w.global::<AddState>();
         let day = parse_day(&a.get_schedule_date()).unwrap_or_else(calendar::today);
         PAGE.with_borrow_mut(|p| p.month = Some(day.first_of_month()));
@@ -48,14 +48,14 @@ impl Presenter {
     }
 
     pub(super) fn schedule_month_shift(&self, by: i32) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.adding.window() else { return };
         let a = w.global::<AddState>();
         PAGE.with_borrow_mut(|p| p.month = p.month.map(|m| calendar::shift_month(m, by)));
         Self::paint_schedule_month(&a);
     }
 
     pub(super) fn schedule_day_picked(&self, index: i32) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.adding.window() else { return };
         let a = w.global::<AddState>();
         let Some(date) = PAGE.with_borrow(|p| usize::try_from(index).ok().and_then(|i| p.grid.get(i)).map(|c| c.date))
         else {

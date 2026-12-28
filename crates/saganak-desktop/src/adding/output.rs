@@ -113,7 +113,7 @@ impl AddView {
 
     /// The format changed: the file name takes the new extension.
     pub fn format_picked(&self) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         let a = w.global::<AddState>();
         self.show_format(&a);
         let name = a.get_file_name().to_string();
@@ -130,7 +130,7 @@ impl AddView {
 
     /// Checks the part's times and says how long it is.
     pub fn clip_edited(&self) {
-        if let Some(w) = self.window.upgrade() {
+        if let Some(w) = self.window() {
             self.check_clip(&w.global::<AddState>());
         }
     }
@@ -232,7 +232,7 @@ impl AddView {
 
     /// Another quality was picked: the stream is checked again with it.
     pub fn quality_picked(&self, decimal: char) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         let a = w.global::<AddState>();
         let picked = usize::try_from(a.get_quality())
             .ok()
@@ -250,7 +250,7 @@ impl AddView {
 
     /// Looks for video and audio links in the page; the first one is checked.
     pub fn search_page(&self, decimal: char) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         let a = w.global::<AddState>();
         let page = a.get_page().trim().to_owned();
         if page.is_empty() {
@@ -266,7 +266,7 @@ impl AddView {
     }
 
     fn page_searched(&self, found: Result<Vec<String>, saganak_net::DownloadError>, decimal: char) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         let a = w.global::<AddState>();
         a.set_searching(false);
         match found {
@@ -287,7 +287,7 @@ impl AddView {
     }
 
     pub fn page_link_picked(&self, decimal: char) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         let a = w.global::<AddState>();
         let link = usize::try_from(a.get_page_link())
             .ok()

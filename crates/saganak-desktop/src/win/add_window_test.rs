@@ -55,6 +55,11 @@ fn open() -> AddWindow {
     let queues = ["Main queue", "Night"].map(SharedString::from).to_vec();
     add.global::<AddState>()
         .set_queues(ModelRc::new(VecModel::from(queues)));
+    add.global::<AddState>().set_adding(true);
+    let screen = super::work_area(None).unwrap();
+    let (x, y) = screen.place(screen, (640, 500));
+    add.window().set_size(slint::LogicalSize::new(640.0, 500.0));
+    add.window().set_position(slint::PhysicalPosition::new(x, y));
     add.show().unwrap();
     add
 }
@@ -90,7 +95,13 @@ fn steps(main: Rc<AppWindow>) -> Vec<Box<dyn Fn()>> {
         let hwnd = super::hwnd(add.window()).unwrap();
         assert_ne!(unsafe { IsWindowVisible(hwnd as HWND) }, 0);
         assert!(!m.window().is_visible(), "the main window stays hidden");
-        println!("scale {}, size {:?}", add.window().scale_factor(), add.window().size());
+        let (scale, size) = (add.window().scale_factor(), add.window().size());
+        println!("scale {scale}, size {size:?}, at {:?}", add.window().position());
+        let logical = size.to_logical(scale);
+        assert!(
+            (logical.width - 640.0).abs() < 2.0 && (logical.height - 500.0).abs() < 2.0,
+            "it opens at the size it was given"
+        );
         add.window().dispatch_event(WindowEvent::WindowActiveChanged(true));
         press(add, "h");
         press(add, "i");

@@ -1175,23 +1175,6 @@ msgctxt "desktop:CollectorForm"
 msgid "Address"
 msgstr "Adres"
 
-#: crates/saganak-desktop/ui/collector.slint
-msgctxt "desktop:CollectorDialog"
-msgid "Link collector"
-msgstr "Bağlantı toplayıcı"
-
-#: crates/saganak-desktop/ui/collector.slint
-msgctxt "desktop:CollectorDialog"
-msgid "Add {n} link"
-msgid_plural "Add {n} links"
-msgstr[0] "{n} bağlantıyı ekle"
-msgstr[1] "{n} bağlantıyı ekle"
-
-#: crates/saganak-desktop/ui/collector.slint
-msgctxt "desktop:CollectorDialog"
-msgid "Close"
-msgstr "Kapat"
-
 #: crates/saganak-desktop/ui/command_bar.slint
 msgctxt "desktop:AddButton"
 msgid "Add"
@@ -18339,6 +18322,20 @@ msgstr "Bu sayfadaki video"
 msgctxt "ext:ovNeedsYtdlp"
 msgid "Install yt-dlp in Sağanak to download from this site"
 msgstr "Bu siteden indirmek için Sağanak'ta yt-dlp'yi kurun"
+
+#~ msgctxt "desktop:CollectorDialog"
+#~ msgid "Link collector"
+#~ msgstr "Bağlantı toplayıcı"
+
+#~ msgctxt "desktop:CollectorDialog"
+#~ msgid "Add {n} link"
+#~ msgid_plural "Add {n} links"
+#~ msgstr[0] "{n} bağlantıyı ekle"
+#~ msgstr[1] "{n} bağlantıyı ekle"
+
+#~ msgctxt "desktop:CollectorDialog"
+#~ msgid "Close"
+#~ msgstr "Kapat"
 
 #~ msgctxt "desktop:AppWindow"
 #~ msgid "Drop links to download them"

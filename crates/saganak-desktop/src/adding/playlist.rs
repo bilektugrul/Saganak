@@ -136,7 +136,7 @@ impl AddView {
         if generation != self.generation.get() {
             return;
         }
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         let a = w.global::<AddState>();
         {
             let mut s = self.state.borrow_mut();
@@ -307,7 +307,7 @@ impl AddView {
     }
 
     fn with_list(&self, f: impl FnOnce(&mut ListMode)) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         {
             let mut s = self.state.borrow_mut();
             let Some(list) = s.list.as_mut() else { return };
@@ -339,19 +339,19 @@ impl AddView {
     }
 
     pub fn list_filter_edited(&self) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         let filter = w.global::<AddState>().get_list_filter();
         self.with_list(|l| l.picker.set_filter(&filter));
     }
 
     pub fn list_hide_edited(&self) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         let hide = w.global::<AddState>().get_list_hide_unavailable();
         self.with_list(|l| l.picker.set_hide_unavailable(hide));
     }
 
     pub fn list_range_applied(&self) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         let a = w.global::<AddState>();
         let text = a.get_list_range();
         let mut result = Ok(0);
@@ -372,18 +372,15 @@ impl AddView {
             let Some(list) = &s.list else { return };
             list.picker.items().iter().map(|i| i.number).max().unwrap_or(0) + 1
         };
-        let cookies = self
-            .window
-            .upgrade()
-            .map(|w| w.global::<AddState>().get_cookies().to_string());
+        let cookies = self.window().map(|w| w.global::<AddState>().get_cookies().to_string());
         self.read_list_from(next, cookies.filter(|c| !c.trim().is_empty()));
-        if let Some(w) = self.window.upgrade() {
+        if let Some(w) = self.window() {
             self.refresh_list(&w.global::<AddState>());
         }
     }
 
     pub fn list_template_edited(&self) {
-        if let Some(w) = self.window.upgrade() {
+        if let Some(w) = self.window() {
             self.refresh_list(&w.global::<AddState>());
         }
     }
@@ -408,7 +405,7 @@ impl AddView {
     }
 
     pub fn list_confirm(&self, yes: bool) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         {
             let mut s = self.state.borrow_mut();
             let Some(list) = s.list.as_mut() else { return };

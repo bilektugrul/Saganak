@@ -22,8 +22,9 @@ use crate::platform::{open_file, show_in_folder};
 use crate::selection::{self, Move, Pick, Selection};
 use crate::theme::{self, Rgb};
 use crate::tray_menu::Command;
-use crate::{AddState, AppWindow, DetailState, DownloadRow, SegmentBar, SelectionSummary, Theme};
+use crate::{AddState, AddWindow, AppWindow, DetailState, DownloadRow, SegmentBar, SelectionSummary, Theme};
 
+pub mod add_window;
 pub mod collector;
 pub mod desktop;
 pub mod details;
@@ -292,15 +293,20 @@ pub fn ui_row(d: &Download, live: Option<&LiveStats>, selected: bool, missing: b
 }
 
 /// Colours, shapes and list options from the settings.
+/// How `paint-widgets` calls a theme.
+const fn widget_scheme(theme: ThemeMode) -> i32 {
+    match theme {
+        ThemeMode::System => 0,
+        ThemeMode::Light => 1,
+        ThemeMode::Dark | ThemeMode::Amoled => 2,
+    }
+}
+
 pub fn apply_settings(w: &AppWindow, s: &Settings) {
     crate::os::trash::set_enabled(s.recycle_deleted);
     w.global::<crate::LogState>().set_verbose(s.verbose_log);
     w.global::<crate::StatsState>().set_recording(s.stats_record);
-    w.invoke_paint_widgets(match s.theme_mode {
-        ThemeMode::System => 0,
-        ThemeMode::Light => 1,
-        ThemeMode::Dark | ThemeMode::Amoled => 2,
-    });
+    w.invoke_paint_widgets(widget_scheme(s.theme_mode));
     let scheme = theme::scheme(s.theme_mode, s.accent, w.get_system_dark());
     let t = w.global::<Theme>();
     paint_theme(&t, &scheme, s);
@@ -395,7 +401,7 @@ impl Presenter {
             rows,
             settings: RefCell::new(settings),
             table: RefCell::default(),
-            adding: AddView::new(window, service_for_add, rt_for_add, default_dir),
+            adding: AddView::new(service_for_add, rt_for_add, default_dir),
             totals: RefCell::default(),
             #[cfg(feature = "torrent")]
             tabs: RefCell::default(),
@@ -757,9 +763,18 @@ impl Presenter {
         }
         self.apply_mini();
         self.paint_mini();
+        self.repaint_add_window();
         self.paint_title_bars();
         self.apply_ui_scale();
         self.apply_remote();
+    }
+
+    pub(super) fn open_links(&self, text: String) {
+        let request = Request {
+            text,
+            ..Request::default()
+        };
+        self.adding.open(request, self.decimal());
     }
 
     // --- Commands ---------------------------------------------------------------------------------------------
@@ -1178,28 +1193,45 @@ impl Presenter {
         bind!(w, on, on_clear_selection, |p| p.clear_selection());
     }
 
-    fn connect(self: &Rc<Self>, w: &AppWindow) {
+    /// What the callbacks of a window reach the presenter through.
+    fn on(self: &Rc<Self>) -> On {
         let weak = Rc::downgrade(self);
-        let on = move |f: &dyn Fn(&Rc<Presenter>)| {
+        Rc::new(move |f: &dyn Fn(&Rc<Self>)| {
             if let Some(p) = weak.upgrade() {
                 f(&p);
             }
-        };
-        let on: On = Rc::new(on);
-        crate::menu_keys::install(&w.global());
-        Self::connect_list(w, &on);
-        Self::connect_requests(w, &on);
+        })
+    }
+
+    pub(crate) fn connect_add_window(self: &Rc<Self>, w: &AddWindow) {
+        let on = &self.on();
+        let a = w.global::<AddState>();
+        bind!(a, on, on_schedule_picked, |p| p.adding.schedule_picked());
+        bind!(a, on, on_schedule_cleared, |p| p.adding.schedule_cleared());
+        bind!(a, on, on_schedule_month_shift, |p, by: i32| p.schedule_month_shift(by));
+        bind!(a, on, on_schedule_day_picked, |p, i: i32| p.schedule_day_picked(i));
+        Self::connect_add(&a, on);
+        #[cfg(feature = "torrent")]
+        Self::connect_torrents(w, on);
+        bind!(w.global::<crate::DiagnoseState>(), on, on_again, |p| p.run_diagnose());
         let c = w.global::<crate::CollectorState>();
-        bind!(c, &on, on_search, |p| p.collect_links());
-        bind!(c, &on, on_toggle, |p, i: i32, v: bool, shift: bool| p.collector_toggle(
+        bind!(c, on, on_search, |p| p.collect_links());
+        bind!(c, on, on_toggle, |p, i: i32, v: bool, shift: bool| p.collector_toggle(
             usize::try_from(i).unwrap_or(0),
             v,
             shift
         ));
-        bind!(c, &on, on_all, |p, v: bool| p.collector_all(v));
-        bind!(c, &on, on_pick_category, |p, i: i32| p.collector_category(i));
-        bind!(c, &on, on_filter_edited, |p, t: SharedString| p.collector_filter(&t));
-        bind!(c, &on, on_add, |p| p.collector_add());
+        bind!(c, on, on_all, |p, v: bool| p.collector_all(v));
+        bind!(c, on, on_pick_category, |p, i: i32| p.collector_category(i));
+        bind!(c, on, on_filter_edited, |p, t: SharedString| p.collector_filter(&t));
+        bind!(c, on, on_add, |p| p.collector_add());
+    }
+
+    fn connect(self: &Rc<Self>, w: &AppWindow) {
+        let on = self.on();
+        crate::menu_keys::install(&w.global());
+        Self::connect_list(w, &on);
+        Self::connect_requests(w, &on);
         bind!(w, &on, on_primary_action, |p, id: i32| p.primary_action(id_of(id)));
         bind!(w, &on, on_row_menu, |p, id: i32, action: SharedString| p
             .row_menu(id_of(id), &action));
@@ -1347,13 +1379,7 @@ impl Presenter {
             p.service.pause(&ids);
         });
         bind!(w, on, on_dialog_dismissed, |p| drop(p.take_pending()));
-        bind!(w, on, on_add, |p, text: SharedString| p.adding.open(
-            Request {
-                text: text.to_string(),
-                ..Request::default()
-            },
-            p.decimal()
-        ));
+        bind!(w, on, on_add, |p, text: SharedString| p.open_links(text.to_string()));
         bind!(w, on, on_paste_shortcut, |p| {
             let text = crate::clipboard::text().unwrap_or_default();
             p.adding.open(
@@ -1368,21 +1394,11 @@ impl Presenter {
         bind!(w, on, on_update_install, |p| p.update_install());
         bind!(w, on, on_update_later, |p| p.update_later());
         bind!(w, on, on_clipboard_ignore, |p| p.clipboard_ignore());
-        bind!(w.global::<AddState>(), on, on_schedule_picked, |p| p
-            .adding
-            .schedule_picked());
-        bind!(w.global::<AddState>(), on, on_schedule_cleared, |p| p
-            .adding
-            .schedule_cleared());
-        bind!(w.global::<AddState>(), on, on_schedule_month_shift, |p, by: i32| p
-            .schedule_month_shift(by));
-        bind!(w.global::<AddState>(), on, on_schedule_day_picked, |p, i: i32| p
-            .schedule_day_picked(i));
-        Self::connect_add(&w.global::<AddState>(), on);
-        #[cfg(feature = "torrent")]
-        Self::connect_torrents(w, on);
         #[cfg(feature = "torrent")]
         Self::connect_torrent_tabs(w, on);
+        #[cfg(feature = "torrent")]
+        bind!(w.global::<crate::ShareAskState>(), on, on_answer, |p, i: i32| p
+            .answer_share(i));
         bind!(w.global::<crate::DiagnoseState>(), on, on_again, |p| p.run_diagnose());
         let ext = w.global::<crate::ExtensionState>();
         bind!(ext, on, on_act, |p, i: i32| p.extension_act(i));
@@ -1436,7 +1452,7 @@ impl Presenter {
     }
 
     #[cfg(feature = "torrent")]
-    fn connect_torrents(w: &AppWindow, on: &On) {
+    fn connect_torrents(w: &AddWindow, on: &On) {
         let t = w.global::<crate::TorrentAddState>();
         bind!(t, on, on_toggle, |p, n: i32, v: bool| p.adding.torrent_toggle(n, v));
         bind!(t, on, on_expand, |p, n: i32, v: bool| p.adding.torrent_expand(n, v));
@@ -1469,8 +1485,6 @@ impl Presenter {
             .adding
             .torrent_submit_all());
         bind!(t, on, on_pick_recent, |p, i: i32| p.adding.torrent_pick_recent(i));
-        bind!(w.global::<crate::ShareAskState>(), on, on_answer, |p, i: i32| p
-            .answer_share(i));
     }
 
     fn connect_add(a: &AddState<'_>, on: &On) {
@@ -1500,7 +1514,7 @@ impl Presenter {
         bind!(a, on, on_list_confirm_no, |p| p.adding.list_confirm(false));
         bind!(a, on, on_diagnose, |p| {
             if let Some((url, options)) = p.adding.probe_target() {
-                p.open_diagnose(url, options);
+                p.open_diagnose(url, options, true);
             }
         });
         bind!(a, on, on_verify, |p| {

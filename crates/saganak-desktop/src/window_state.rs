@@ -183,6 +183,19 @@ pub fn install_table(window: &crate::AppWindow, presenter: &Rc<crate::app::Prese
     });
 }
 
+const ADD_KEY: &str = "desktop.add";
+
+/// Puts back the sizes somebody gave the add window and keeps new ones.
+pub fn install_add_sizes(db: std::sync::Arc<Database>) {
+    let kept = db.values().get(ADD_KEY).ok().flatten();
+    let sizes = kept.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    crate::app::add_window::keep_sizes(sizes, move |sizes| {
+        if let Ok(text) = serde_json::to_string(&sizes) {
+            let _ = db.values().set(ADD_KEY, &text);
+        }
+    });
+}
+
 fn closed_groups(w: &crate::AppWindow) -> u32 {
     let g = w.global::<crate::SideFolds>();
     [

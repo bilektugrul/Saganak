@@ -65,6 +65,17 @@ fn renders_the_language_list() {
     st.set_rows(ModelRc::new(VecModel::from(rows.to_vec())));
     st.set_open(true);
     save(&window, "language-dialog.png", 1180, 760);
+    let picked = std::rc::Rc::new(std::cell::RefCell::new(String::new()));
+    let log = std::rc::Rc::clone(&picked);
+    st.on_pick(move |code| *log.borrow_mut() = code.into());
+    for key in [
+        slint::platform::Key::DownArrow,
+        slint::platform::Key::DownArrow,
+        slint::platform::Key::Return,
+    ] {
+        super::press(&window, key);
+    }
+    assert_eq!(*picked.borrow(), "xa", "the arrows go from the search into the list");
     st.set_own(true);
     st.set_marking(true);
     save(&window, "language-dialog-translator.png", 720, 600);
@@ -114,7 +125,7 @@ fn renders_mirrored_screens() {
     render_compact(&app, &window);
     render_details(&app, &window);
     render_logs(&app, &window);
-    render_collector(&app, &window);
+    render_collector();
     render_extension_offer(&app, &window);
-    render_add(&app, &window);
+    render_add(&app);
 }

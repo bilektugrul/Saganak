@@ -37,8 +37,9 @@ mod zip;
 use output::strings;
 
 use crate::add::{self, Form, SingleReason};
-use crate::app::{keep_rows, later};
-use crate::{AddState, AppWindow, Pick};
+use crate::add_window::Shape;
+use crate::app::{Presenter, keep_rows, later};
+use crate::{AddState, AddWindow, CollectorState, Pick};
 
 /// What a link check found.
 enum Found {
@@ -175,7 +176,8 @@ impl Default for State {
 }
 
 pub struct AddView {
-    window: slint::Weak<AppWindow>,
+    /// Open only while there is something in it.
+    window: RefCell<Option<AddWindow>>,
     service: DownloadService,
     rt: tokio::runtime::Handle,
     default_dir: PathBuf,
@@ -219,9 +221,9 @@ fn spoken(cells: &[&str]) -> SharedString {
 }
 
 impl AddView {
-    pub fn new(window: &AppWindow, service: DownloadService, rt: tokio::runtime::Handle, default_dir: PathBuf) -> Self {
+    pub fn new(service: DownloadService, rt: tokio::runtime::Handle, default_dir: PathBuf) -> Self {
         Self {
-            window: window.as_weak(),
+            window: RefCell::default(),
             service,
             rt,
             default_dir,
@@ -241,14 +243,58 @@ impl AddView {
         &self.default_dir
     }
 
+    pub(crate) fn window(&self) -> Option<AddWindow> {
+        self.window.borrow().as_ref().map(ComponentHandle::clone_strong)
+    }
+
+    /// The open window, or a new one that isn't shown yet.
+    pub(crate) fn ready_window(&self) -> Option<AddWindow> {
+        if let Some(w) = self.window() {
+            return Some(w);
+        }
+        crate::app::with_presenter(|p| {
+            if let Some(w) = p.make_add_window() {
+                self.window.replace(Some(w));
+            }
+        });
+        self.window()
+    }
+
+    fn show(w: &AddWindow) {
+        let a = w.global::<AddState>();
+        let shape = if a.get_torrent_mode() {
+            Shape::Torrent
+        } else if a.get_page().is_empty() {
+            Shape::File
+        } else {
+            Shape::Page
+        };
+        crate::app::with_presenter(|p| p.show_add_window(w, shape));
+    }
+
+    /// Closes the window once neither the form nor the link collector is in it.
+    pub(crate) fn let_go_if_empty(&self) {
+        let empty = |w: &AddWindow| !w.global::<AddState>().get_adding() && !w.global::<CollectorState>().get_open();
+        if !self.window().is_some_and(|w| empty(&w)) {
+            return;
+        }
+        if let Some(w) = self.window.take() {
+            Presenter::remember_add_window(&w);
+            let _ = w.hide();
+            // This may run in one of its own callbacks.
+            slint::Timer::single_shot(Duration::ZERO, move || drop(w));
+        }
+    }
+
     fn settings(&self) -> Settings {
         self.service.settings()
     }
 
     pub fn open(&self, request: Request, decimal: char) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.ready_window() else { return };
         let a = w.global::<AddState>();
         if a.get_adding() && request.incoming.is_some_and(|id| self.answering(id)) {
+            Self::show(&w);
             return;
         }
         let mut requests = self.split_request(request);
@@ -257,6 +303,7 @@ impl AddView {
                 .borrow_mut()
                 .extend(requests.into_iter().map(|r| (r, decimal)));
             self.show_waiting(&w);
+            Self::show(&w);
             return;
         }
         let request = requests.remove(0);
@@ -331,6 +378,7 @@ impl AddView {
         if empty && request.page.is_some() {
             self.search_page(decimal);
         }
+        Self::show(&w);
     }
 
     /// Whether the form shows this request or will after the one it shows.
@@ -354,7 +402,7 @@ impl AddView {
         saganak_i18n::texts().get("add_queue_custom", &[]).into()
     }
 
-    fn show_location(&self, w: &AppWindow) {
+    fn show_location(&self, w: &AddWindow) {
         let s = self.state.borrow();
         let dir = match (s.kind, &s.dir_ref) {
             (StorageKind::Path, Some(dir)) => dir.clone(),
@@ -363,7 +411,7 @@ impl AddView {
         w.global::<AddState>().set_location(dir.into());
     }
 
-    fn clear_probe(&self, w: &AppWindow) {
+    fn clear_probe(&self, w: &AddWindow) {
         let a = w.global::<AddState>();
         a.set_probe_state(0);
         a.set_single_reason(0);
@@ -383,14 +431,13 @@ impl AddView {
     }
 
     fn links(&self) -> Vec<String> {
-        self.window
-            .upgrade()
+        self.window()
             .map_or_else(Default::default, |w| add::links(&w.global::<AddState>().get_text()))
     }
 
     /// The links changed: the count is shown and a single link is checked after a pause in typing.
     pub fn text_edited(&self, decimal: char) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         #[cfg(feature = "torrent")]
         if self.torrent_text_edited(&w, decimal) {
             return;
@@ -425,7 +472,7 @@ impl AddView {
         }
     }
 
-    fn form(&self, w: &AppWindow) -> Form {
+    fn form(&self, w: &AddWindow) -> Form {
         let a = w.global::<AddState>();
         let settings = self.settings();
         let s = self.state.borrow();
@@ -475,7 +522,7 @@ impl AddView {
 
     /// The single link and its request options, for the connection check.
     pub fn probe_target(&self) -> Option<(String, saganak_domain::request::RequestOptions)> {
-        let w = self.window.upgrade()?;
+        let w = self.window()?;
         let links = self.links();
         let [url] = links.as_slice() else { return None };
         let options = self.form(&w).options(&self.settings().user_agents);
@@ -483,7 +530,7 @@ impl AddView {
     }
 
     fn probe(&self, decimal: char) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         let links = self.links();
         let [url] = links.as_slice() else { return };
         let form = self.form(&w);
@@ -550,7 +597,7 @@ impl AddView {
         if generation != self.generation.get() {
             return;
         }
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         let a = w.global::<AddState>();
         a.set_video_link(found.needs_video(a.get_video_link()));
         match found {
@@ -723,7 +770,7 @@ impl AddView {
     }
 
     pub fn toggle_audio(&self, index: usize, on: bool, decimal: char) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         let Some(stream) = self.state.borrow().stream.clone() else {
             return;
         };
@@ -755,7 +802,7 @@ impl AddView {
     }
 
     pub fn toggle_subtitle(&self, index: usize, on: bool) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         {
             let mut s = self.state.borrow_mut();
             let Some(sub) = s.subtitle_options.get(index).cloned() else {
@@ -782,14 +829,14 @@ impl AddView {
     }
 
     pub fn checksum_edited(&self) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         let a = w.global::<AddState>();
         let kind = ChecksumType::guess(&a.get_checksum()).map_or_else(Default::default, |k| k.as_str().to_owned());
         a.set_checksum_kind(kind.into());
     }
 
     pub fn paste(&self, decimal: char) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         if let Some(text) = crate::clipboard::text() {
             w.global::<AddState>().set_text(text.into());
             self.text_edited(decimal);
@@ -797,7 +844,7 @@ impl AddView {
     }
 
     pub fn change_location(&self) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         let start = w.global::<AddState>().get_location().to_string();
         let picked = rfd::FileDialog::new().set_directory(start).pick_folder();
         if let Some(dir) = picked {
@@ -812,7 +859,7 @@ impl AddView {
     }
 
     pub fn open_schedule(&self) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         let a = w.global::<AddState>();
         let tz = jiff::tz::TimeZone::system();
         let at = self
@@ -841,7 +888,7 @@ impl AddView {
     }
 
     pub fn schedule_picked(&self) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         let a = w.global::<AddState>();
         match parse_schedule(&a.get_schedule_date(), &a.get_schedule_time()) {
             Some(ms) => {
@@ -854,7 +901,7 @@ impl AddView {
     }
 
     pub fn schedule_cleared(&self) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         let a = w.global::<AddState>();
         self.state.borrow_mut().schedule_at = None;
         a.set_schedule_label(SharedString::new());
@@ -886,7 +933,7 @@ impl AddView {
             return false;
         }
         self.state.borrow_mut().verifying = None;
-        let Some(w) = self.window.upgrade() else { return false };
+        let Some(w) = self.window() else { return false };
         let a = w.global::<AddState>();
         if let Some(url) = url.filter(|u| !u.is_empty()) {
             a.set_text(url.into());
@@ -900,6 +947,7 @@ impl AddView {
         }
         a.set_advanced(true);
         self.text_edited(decimal);
+        Self::show(&w);
         true
     }
 
@@ -908,7 +956,7 @@ impl AddView {
         if self.torrent_submit() {
             return;
         }
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         let form = self.form(&w);
         let settings = self.settings();
         let items = self.list_items(&w.global::<AddState>());
@@ -940,7 +988,7 @@ impl AddView {
     }
 
     /// What the form would add, to send it to another device; `None` while there is nothing.
-    fn message(&self, w: &AppWindow) -> Option<AddMessage> {
+    fn message(&self, w: &AddWindow) -> Option<AddMessage> {
         #[cfg(feature = "torrent")]
         if w.global::<AddState>().get_torrent_mode() {
             return self.torrent_message();
@@ -968,7 +1016,7 @@ impl AddView {
 
     /// Sends what the form shows to a paired device. An incoming request it was opened for keeps waiting.
     pub fn send_to(&self, device: &str) -> Option<Result<(), RefusedRequest>> {
-        let w = self.window.upgrade()?;
+        let w = self.window()?;
         let message = self.message(&w)?;
         let sent = self.service.send_to_device(device, message).map(|_| ());
         if sent.is_ok() {
@@ -1000,7 +1048,7 @@ impl AddView {
             s.list = None;
             s.incoming = None;
         }
-        if let Some(w) = self.window.upgrade() {
+        if let Some(w) = self.window() {
             let a = w.global::<AddState>();
             a.set_torrent_mode(false);
             a.set_adding(false);
@@ -1009,6 +1057,8 @@ impl AddView {
             self.show_waiting(&w);
             if let Some((request, decimal)) = next {
                 crate::app::later(move |p| p.adding().open(request, decimal));
+            } else {
+                self.let_go_if_empty();
             }
         }
     }

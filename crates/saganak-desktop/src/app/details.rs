@@ -221,7 +221,7 @@ impl Presenter {
                 w.invoke_open_details(super::ui_id(id));
                 self.show_detail();
             }
-            "diagnose" => self.open_diagnose(d.url.clone(), d.options.clone()),
+            "diagnose" => self.open_diagnose(d.url.clone(), d.options.clone(), false),
             "refresh" => {
                 self.state.borrow_mut().refresh_request = None;
                 w.set_refresh_url(SharedString::new());

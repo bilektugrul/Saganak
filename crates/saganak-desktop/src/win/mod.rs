@@ -82,6 +82,33 @@ pub fn on_a_screen(x: i32, y: i32) -> bool {
     !unsafe { MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONULL) }.is_null()
 }
 
+/// The part of the screen at this point (physical pixels), or of the main one, that the taskbar leaves free.
+pub fn work_area(at: Option<(i32, i32)>) -> Option<crate::add_window::Rect> {
+    use windows_sys::Win32::Foundation::POINT;
+    use windows_sys::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTOPRIMARY, MONITORINFO, MonitorFromPoint,
+    };
+    let (x, y) = at.unwrap_or_default();
+    let which = if at.is_some() {
+        MONITOR_DEFAULTTONEAREST
+    } else {
+        MONITOR_DEFAULTTOPRIMARY
+    };
+    let mut info = MONITORINFO {
+        cbSize: u32::try_from(std::mem::size_of::<MONITORINFO>()).unwrap_or(0),
+        ..Default::default()
+    };
+    // SAFETY: a point passed by value, and a live struct whose size is written in it.
+    let known = unsafe { GetMonitorInfoW(MonitorFromPoint(POINT { x, y }, which), &raw mut info) };
+    let r = info.rcWork;
+    (known != 0).then(|| crate::add_window::Rect {
+        x: r.left,
+        y: r.top,
+        width: r.right - r.left,
+        height: r.bottom - r.top,
+    })
+}
+
 /// Whether the person works in this window now.
 pub fn is_active(hwnd: isize) -> bool {
     // SAFETY: a plain call without arguments.

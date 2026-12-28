@@ -9,6 +9,7 @@ use saganak_service::PageLink;
 use slint::{ComponentHandle, SharedString};
 
 use super::{Presenter, keep_rows, later};
+use crate::add_window::Shape;
 use crate::{CollectorState, TickRow};
 
 const CATEGORIES: [FileCategory; 6] = [
@@ -54,17 +55,18 @@ impl Found {
 
 impl Presenter {
     pub(super) fn open_collector(&self, page: Option<String>) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.adding.ready_window() else { return };
         let c = w.global::<CollectorState>();
         c.set_open(true);
         if let Some(page) = page {
             c.set_page(page.into());
             self.collect_links();
         }
+        self.show_add_window(&w, Shape::List);
     }
 
     pub(super) fn collect_links(&self) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.adding.window() else { return };
         let c = w.global::<CollectorState>();
         let page = c.get_page().trim().to_owned();
         if page.is_empty() {
@@ -79,7 +81,7 @@ impl Presenter {
     }
 
     fn links_collected(&self, page: String, found: Result<Vec<PageLink>, saganak_net::DownloadError>) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.adding.window() else { return };
         let c = w.global::<CollectorState>();
         match found {
             Ok(links) if links.is_empty() => {
@@ -108,7 +110,7 @@ impl Presenter {
     }
 
     fn show_collected(&self) {
-        let Some(w) = self.window() else { return };
+        let Some(w) = self.adding.window() else { return };
         let c = w.global::<CollectorState>();
         FOUND.with_borrow_mut(|f| {
             f.shown = (0..f.links.len()).filter(|i| f.matches(&f.links[*i])).collect();
@@ -179,7 +181,7 @@ impl Presenter {
         FOUND.with_borrow_mut(|f| {
             f.category = usize::try_from(index).ok().and_then(|i| CATEGORIES.get(i).copied());
         });
-        if let Some(w) = self.window() {
+        if let Some(w) = self.adding.window() {
             w.global::<CollectorState>().set_category(index);
         }
         self.show_collected();
@@ -205,7 +207,7 @@ impl Presenter {
         if links.is_empty() {
             return;
         }
-        if let Some(w) = self.window() {
+        if let Some(w) = self.adding.window() {
             w.global::<CollectorState>().set_open(false);
         }
         let request = crate::adding::Request {

@@ -1,6 +1,6 @@
 import { Text, Locale } from "locale.slint";
 import { Theme, Type, Metrics } from "theme.slint";
-import { DialogBox, Button, ButtonKind, Dropdown, SearchField, Segmented, LineField } from "components.slint";
+import { Button, ButtonKind, Dropdown, SearchField, Segmented, LineField } from "components.slint";
 import { FormRow, StatusRow } from "form.slint";
 import { TickTable, TickRow } from "tick_table.slint";
 
@@ -103,20 +103,5 @@ export component CollectorForm inherits VerticalLayout {
         second-width: root.narrow ? 150px : 260px;
         toggled(i, on, shift) => { CollectorState.toggle(i, on, shift); }
         check-all => { CollectorState.all(true); }
-    }
-}
-
-export component CollectorDialog inherits DialogBox {
-    cancel => { CollectorState.open = false; }
-    title: @tr("Link collector");
-    box-width: 760px;
-    confirm-text: @tr("Add {n} link" | "Add {n} links" % CollectorState.picked);
-    can-confirm: CollectorState.picked > 0;
-    ctrl-accept: true;
-    dismiss-text: @tr("Close");
-    accept => { CollectorState.add(); }
-    CollectorForm {
-        vertical-stretch: 1;
-        narrow: root.width < 632px;
     }
 }

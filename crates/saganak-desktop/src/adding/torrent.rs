@@ -25,7 +25,7 @@ use super::waiting::Same;
 use crate::app::later;
 use crate::app::torrent_files::PAGE;
 use crate::selection::{Move, Pick};
-use crate::{AddState, AppWindow, TorrentAddState, TorrentFileRow};
+use crate::{AddState, AddWindow, TorrentAddState, TorrentFileRow};
 
 const LAYOUTS: [ContentLayout; 3] = [
     ContentLayout::Original,
@@ -153,7 +153,7 @@ impl AddView {
     }
 
     /// Switches the form to torrent mode when its text is a torrent; true while it is.
-    pub(super) fn torrent_text_edited(&self, w: &AppWindow, decimal: char) -> bool {
+    pub(super) fn torrent_text_edited(&self, w: &AddWindow, decimal: char) -> bool {
         let a = w.global::<AddState>();
         let settings = self.settings();
         let text = self.first_torrent(w, &settings, decimal);
@@ -268,7 +268,7 @@ impl AddView {
                     t.lookup = Some(handle.request);
                     t.progress = Some(handle.progress);
                 }
-                if let Some(w) = self.window.upgrade() {
+                if let Some(w) = self.window() {
                     w.global::<TorrentAddState>().set_phase(1);
                 }
                 self.torrent_tick();
@@ -287,7 +287,7 @@ impl AddView {
     }
 
     fn torrent_tick(&self) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         let Some(p) = self
             .torrent
             .borrow()
@@ -334,7 +334,7 @@ impl AddView {
                 return;
             }
         };
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         let texts = saganak_i18n::texts();
         let meta = Arc::clone(&preview.meta);
         let files = Rc::new(Files::new(&meta.files, preview.priorities.clone(), decimal));
@@ -385,7 +385,7 @@ impl AddView {
 
     fn torrent_failed(&self, e: &TorrentAddError, decimal: char) {
         self.torrent_timer.stop();
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         let (text, duplicate, existing, missing) = error_text(&saganak_i18n::texts(), e, decimal);
         let st = w.global::<TorrentAddState>();
         st.set_error(text.into());
@@ -419,7 +419,7 @@ impl AddView {
 
     /// The selection line, the free space, "Files go to" and the name check.
     fn torrent_refresh(&self) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         let st = w.global::<TorrentAddState>();
         let texts = saganak_i18n::texts();
         let tor = self.torrent.borrow();
@@ -462,7 +462,7 @@ impl AddView {
     }
 
     pub fn torrent_shorten(&self) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         let st = w.global::<TorrentAddState>();
         let base = self.base_dir();
         let found = self.torrent.borrow().as_ref().and_then(|t| {
@@ -532,7 +532,7 @@ impl AddView {
     /// Changes which rows are chosen, and says where the focused one is.
     fn torrent_select(&self, change: impl FnOnce(&Files, &[u32])) {
         let files = self.torrent.borrow().as_ref().and_then(|t| t.files.clone());
-        let (Some(files), Some(w)) = (files, self.window.upgrade()) else {
+        let (Some(files), Some(w)) = (files, self.window()) else {
             return;
         };
         let order = files.order();
@@ -547,7 +547,7 @@ impl AddView {
 
     pub fn torrent_file_key(&self, key: i32, ctrl: bool, shift: bool) {
         let files = self.torrent.borrow().as_ref().and_then(|t| t.files.clone());
-        let (Some(files), Some(w)) = (files, self.window.upgrade()) else {
+        let (Some(files), Some(w)) = (files, self.window()) else {
             return;
         };
         let to = match key {
@@ -597,13 +597,13 @@ impl AddView {
     }
 
     pub fn torrent_search(&self) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         let query = Query::parse(&w.global::<TorrentAddState>().get_search());
         self.with_files(|f| *f.filter.borrow_mut() = query);
     }
 
     pub fn torrent_search_type(&self, kind: &str) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         let st = w.global::<TorrentAddState>();
         st.set_search(with_type(&st.get_search(), kind).into());
         self.torrent_search();
@@ -621,7 +621,7 @@ impl AddView {
     }
 
     pub fn torrent_rename(&self, node: i32, name: &str) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         let st = w.global::<TorrentAddState>();
         st.set_renaming(-1);
         let Ok(node) = u32::try_from(node) else { return };
@@ -655,7 +655,7 @@ impl AddView {
             s.kind = StorageKind::Path;
             s.dir_ref = Some(dir);
         }
-        if let Some(w) = self.window.upgrade() {
+        if let Some(w) = self.window() {
             self.show_location(&w);
         }
         self.torrent_refresh();
@@ -670,7 +670,7 @@ impl AddView {
                 .spawn(async move { service.cancel_torrent_lookup(request).await });
         }
         let texts = saganak_i18n::texts();
-        if let Some(w) = self.window.upgrade() {
+        if let Some(w) = self.window() {
             let st = w.global::<TorrentAddState>();
             st.set_error(texts.get("torrent_lookup_stopped", &[]).into());
             st.set_phase(3);
@@ -717,7 +717,7 @@ impl AddView {
 
     /// Sends the torrent when the form is in torrent mode; true if it was.
     pub(super) fn torrent_submit(&self) -> bool {
-        let Some(w) = self.window.upgrade() else { return false };
+        let Some(w) = self.window() else { return false };
         if !w.global::<AddState>().get_torrent_mode() {
             return false;
         }
@@ -752,7 +752,7 @@ impl AddView {
     }
 
     fn torrent_send(&self, without_waiting: bool) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         let a = w.global::<AddState>();
         let st = w.global::<TorrentAddState>();
         let settings = self.settings();

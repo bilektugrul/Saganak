@@ -4,6 +4,7 @@
 use saganak_torrent as _;
 
 mod add;
+mod add_window;
 mod adding;
 mod app;
 mod browsers;
@@ -193,6 +194,7 @@ fn run(
     hide_on_close(&window, placement.clone());
     window_state::install_layout(&window, Arc::clone(&db));
     window_state::install_table(&window, &presenter, Arc::clone(&db));
+    window_state::install_add_sizes(Arc::clone(&db));
     window_state::install_mouse_back(&window);
     rt.spawn(async {
         capabilities::detect().await;

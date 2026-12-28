@@ -3,13 +3,13 @@
 use slint::platform::software_renderer::MinimalSoftwareWindow;
 use slint::{ComponentHandle, Global, Model, ModelRc, VecModel};
 
-use super::{save, settle};
+use super::{open_add, save, settle};
 use crate::app::settings_page::cat;
 use crate::{AddState, AppWindow, SettingsState, ShareAskState, TorrentAddState, TorrentFileRow};
 
 pub(super) fn render_all(app: &AppWindow, window: &MinimalSoftwareWindow) {
     render_settings(app, window);
-    render_add(app, window);
+    render_add();
     render_share_ask(app, window);
     #[cfg(feature = "torrent")]
     render_list(app, window);
@@ -609,19 +609,19 @@ fn row(node: i32, depth: i32, name: &str, size: &str, folder: bool, check: i32, 
     }
 }
 
-fn render_add(app: &AppWindow, window: &MinimalSoftwareWindow) {
-    let a = AddState::get(app);
-    let t = TorrentAddState::get(app);
-    app.set_section(0);
+fn render_add() {
+    let (window, add) = open_add(saganak_domain::settings::ThemeMode::Dark);
+    let window = &window;
+    let a = AddState::get(&add);
+    let t = TorrentAddState::get(&add);
     a.set_text("magnet:?xt=urn:btih:c12fe1c06bba254a9dc9f519b335aa7c1367a88a&dn=Open+Movie+Pack".into());
     a.set_link_count(1);
     a.set_torrent_mode(true);
     a.set_location(r"C:\Users\User\Downloads\Sağanak".into());
-    app.global::<crate::AddState>().set_adding(true);
     t.set_phase(1);
     t.set_lookup_line("34 s · 3 trackers · 212 DHT nodes · 0 peers seen".into());
     t.set_lookup_hint("No peer has reached Sağanak yet; opening the port on the router may help.".into());
-    save(window, "torrent-add-lookup.png", 1180, 760);
+    save(window, "torrent-add-lookup.png", 960, 620);
     t.set_lookup_hint("".into());
     t.set_phase(2);
     t.set_name("Open Movie Pack".into());
@@ -647,31 +647,32 @@ fn render_add(app: &AppWindow, window: &MinimalSoftwareWindow) {
     t.set_recent(ModelRc::new(VecModel::from(vec![slint::SharedString::from(
         r"D:\Movies",
     )])));
-    save(window, "torrent-add-tree.png", 1180, 900);
+    save(window, "torrent-add-tree.png", 960, 620);
+    let keys = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let log = std::rc::Rc::clone(&keys);
+    t.on_file_key(move |key, _, _| log.borrow_mut().push(key));
+    super::tab_until(window, slint::platform::Key::DownArrow, || !keys.borrow().is_empty());
+    super::press(window, slint::platform::Key::Space);
+    assert_eq!(*keys.borrow(), [1, 6], "the arrows and Space reach the files");
     t.set_long_paths(true);
     t.set_can_shorten(true);
     t.set_apart(true);
     t.set_apart_dir(r"D:\Unfinished".into());
-    save(window, "torrent-add-longpath.png", 1180, 900);
+    save(window, "torrent-add-longpath.png", 960, 620);
     t.set_long_paths(false);
     a.set_queue_place("1 / 4".into());
     a.set_waiting_torrents(3);
-    save(window, "torrent-add-queue.png", 1180, 760);
+    save(window, "torrent-add-queue.png", 960, 620);
     t.set_error("Not enough free space: 18.1 GB needed, 2.0 GB free".into());
     t.set_no_room(true);
-    save(window, "torrent-add-errors.png", 1180, 900);
+    save(window, "torrent-add-errors.png", 960, 620);
     t.set_no_room(false);
     t.set_error("This torrent is already in the list".into());
     t.set_duplicate(1);
-    save(window, "torrent-add-duplicate.png", 1180, 900);
+    save(window, "torrent-add-duplicate.png", 960, 620);
     t.set_error("".into());
     t.set_duplicate(0);
-    save(window, "torrent-add-small.png", 760, 520);
-    a.set_queue_place("".into());
-    a.set_waiting_torrents(0);
-    a.set_torrent_mode(false);
-    app.global::<crate::AddState>().set_adding(false);
-    settle(window, 50);
+    save(window, "torrent-add-small.png", 520, 420);
 }
 
 fn render_settings(app: &AppWindow, window: &MinimalSoftwareWindow) {

@@ -32,7 +32,7 @@ impl AddView {
     }
 
     pub fn list_zip(&self, decimal: char) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         let a = w.global::<AddState>();
         let Some(url) = super::add::links(&a.get_text()).into_iter().next() else {
             return;
@@ -47,7 +47,7 @@ impl AddView {
     }
 
     fn zip_listed(&self, listed: Result<Vec<ZipEntry>, saganak_net::DownloadError>, decimal: char) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         let a = w.global::<AddState>();
         match listed {
             Ok(entries) => {
@@ -106,7 +106,7 @@ impl AddView {
     }
 
     pub fn toggle_zip(&self, index: usize, on: bool, shift: bool, decimal: char) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         {
             let mut s = self.state.borrow_mut();
             let from = s.zip_anchor.filter(|_| shift).unwrap_or(index);
@@ -121,7 +121,7 @@ impl AddView {
     }
 
     pub fn zip_all(&self, on: bool, decimal: char) {
-        let Some(w) = self.window.upgrade() else { return };
+        let Some(w) = self.window() else { return };
         self.state.borrow_mut().zip_on.iter_mut().for_each(|x| *x = on);
         self.show_zip(&w.global::<AddState>(), decimal);
     }

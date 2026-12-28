@@ -28,19 +28,21 @@ use crate::app::settings_page::cat;
 use crate::app::ui_row;
 use crate::list::table::TableLayout;
 use crate::list::{self, Formats};
-use crate::{AddState, AppWindow, DayCell, DetailState, Pick, SelectionSummary, StreamState, TickRow};
+use crate::{AddState, AddWindow, AppWindow, DayCell, DetailState, Pick, SelectionSummary, StreamState, TickRow};
 
 struct Headless(Rc<MinimalSoftwareWindow>);
 
 thread_local! {
     /// Drawn from right to left with the pseudo language's long texts.
     static MIRRORED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// What the next window draws on instead of the main window's surface.
+    static SECOND: std::cell::RefCell<Option<Rc<MinimalSoftwareWindow>>> = const { std::cell::RefCell::new(None) };
     static CLOCK: std::cell::Cell<std::time::Duration> = const { std::cell::Cell::new(std::time::Duration::ZERO) };
 }
 
 impl Platform for Headless {
     fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, slint::PlatformError> {
-        Ok(Rc::clone(&self.0) as Rc<dyn WindowAdapter>)
+        Ok(SECOND.take().unwrap_or_else(|| Rc::clone(&self.0)) as Rc<dyn WindowAdapter>)
     }
 
     fn duration_since_start(&self) -> std::time::Duration {
@@ -223,6 +225,28 @@ pub(super) fn open() -> (Rc<MinimalSoftwareWindow>, AppWindow) {
     (window, app)
 }
 
+/// The add window without a presenter behind it, with the form open in it.
+pub(super) fn open_add(theme_mode: ThemeMode) -> (Rc<MinimalSoftwareWindow>, AddWindow) {
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    SECOND.set(Some(Rc::clone(&window)));
+    let add = AddWindow::new().unwrap();
+    add.show().unwrap();
+    crate::menu_keys::install(&add.global());
+    let locale = add.global::<crate::Locale>();
+    crate::locale::dress(&locale);
+    if MIRRORED.get() {
+        locale.set_rtl(true);
+    }
+    let s = desktop(theme_mode);
+    let scheme = crate::theme::scheme(s.theme_mode, s.accent, false);
+    crate::app::paint_theme(&add.global(), &scheme, &s);
+    add.invoke_paint_widgets(if theme_mode == ThemeMode::Light { 1 } else { 2 });
+    add.global::<AddState>().set_adding(true);
+    window.set_size(slint::PhysicalSize::new(640, 500));
+    settle(&window, 50);
+    (window, add)
+}
+
 /// The window with these settings, as the presenter paints it.
 pub(super) fn dress(app: &AppWindow, s: &Settings) {
     crate::app::apply_settings(app, s);
@@ -314,10 +338,10 @@ fn renders_the_main_window() {
     render_logs(&app, &window);
     requests::render(&app, &window);
     render_settings(&app, &window);
-    render_collector(&app, &window);
+    render_collector();
     render_diagnose(&app, &window);
     render_extension_offer(&app, &window);
-    render_add(&app, &window);
+    render_add(&app);
     render_schedule(&app, &window);
     check_keys(&app, &window);
     render_merging(&app, &window);
@@ -360,6 +384,7 @@ fn check_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     check_root_keys(app, window);
     requests::check_keys(app, window);
     check_dialog_keys(app, window);
+    check_add_keys();
     check_tooltip(app, window);
     check_list_tab_order(app, window);
     check_settings_tab_order(app, window);
@@ -775,6 +800,11 @@ fn check_list_input(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_summary(SelectionSummary::default());
     click(window, 922.0, 460.0, 1);
     assert!(undone.get(), "the snackbar's Undo");
+    undone.set(false);
+    app.invoke_restore_focus();
+    press(window, slint::platform::Key::Backtab);
+    press(window, slint::platform::Key::Return);
+    assert!(undone.get(), "Undo is the last Tab stop");
     app.set_snack_shown(false);
     let rows = app.get_rows();
     if let Some(mut first) = rows.row_data(0) {
@@ -864,22 +894,24 @@ fn render_schedule(app: &AppWindow, window: &MinimalSoftwareWindow) {
             today: c.date == today,
         })
         .collect();
+    let (add_surface, add) = open_add(ThemeMode::Light);
+    let a = add.global::<AddState>();
+    a.set_schedule_date("20.01.2027".into());
+    a.set_schedule_time("23:00".into());
+    a.set_schedule_month_title("Ocak 2027".into());
+    a.set_schedule_weekdays(ModelRc::new(VecModel::from(
+        ["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz"]
+            .map(SharedString::from)
+            .to_vec(),
+    )));
+    a.set_schedule_cells(ModelRc::new(VecModel::from(cells)));
+    a.set_scheduling(true);
+    save(&add_surface, "schedule.png", 640, 500);
+    save(&add_surface, "schedule-small.png", 520, 420);
+    a.set_scheduling(false);
+    add.set_drop_hover(true);
+    save(&add_surface, "add-drop.png", 640, 500);
     app.set_section(0);
-    app.global::<crate::AddState>().set_schedule_date("20.01.2027".into());
-    app.global::<crate::AddState>().set_schedule_time("23:00".into());
-    app.global::<crate::AddState>()
-        .set_schedule_month_title("Ocak 2027".into());
-    app.global::<crate::AddState>()
-        .set_schedule_weekdays(ModelRc::new(VecModel::from(
-            ["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz"]
-                .map(SharedString::from)
-                .to_vec(),
-        )));
-    app.global::<crate::AddState>()
-        .set_schedule_cells(ModelRc::new(VecModel::from(cells)));
-    app.global::<crate::AddState>().set_scheduling(true);
-    save(window, "schedule.png", 1180, 760);
-    app.global::<crate::AddState>().set_scheduling(false);
     app.set_drop_hover(true);
     save(window, "drop-overlay.png", 1180, 760);
     app.set_drop_hover(false);
@@ -1317,7 +1349,7 @@ fn check_tooltip(app: &AppWindow, window: &MinimalSoftwareWindow) {
     hover(window, 1000.0, 600.0);
 }
 
-/// Escape cancels a dialog and Enter confirms it; the add form downloads only with Ctrl+Enter.
+/// Escape cancels a dialog and Enter confirms it.
 fn check_dialog_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     use slint::platform::Key;
     let confirmed = Rc::new(std::cell::Cell::new(0));
@@ -1334,7 +1366,22 @@ fn check_dialog_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     assert_eq!(app.get_delete_count(), 0);
     assert_eq!(confirmed.get(), 1);
 
-    let add = app.global::<AddState>();
+    let modes = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let log = Rc::clone(&modes);
+    app.on_delete_confirmed(move |mode| log.borrow_mut().push(mode));
+    app.invoke_open_delete(1, 0);
+    settle(window, 50);
+    press(window, Key::DownArrow);
+    press(window, Key::Return);
+    assert_eq!(*modes.borrow(), [1], "the arrows choose what is deleted, Enter answers");
+}
+
+/// The add window's keys: only Ctrl+Enter downloads, and Escape closes it.
+fn check_add_keys() {
+    use slint::platform::Key;
+    let (window, w) = open_add(ThemeMode::Dark);
+    let window = &window;
+    let add = w.global::<AddState>();
     let submitted = Rc::new(std::cell::Cell::new(0));
     let cancelled = Rc::new(std::cell::Cell::new(0));
     let s = Rc::clone(&submitted);
@@ -1344,7 +1391,6 @@ fn check_dialog_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     add.set_link_count(1);
     add.set_probe_state(0);
     add.set_video_link(false);
-    app.global::<crate::AddState>().set_adding(true);
     settle(window, 100);
     press(window, Key::Return);
     assert_eq!(submitted.get(), 0, "plain Enter in the links field");
@@ -1375,15 +1421,125 @@ fn check_dialog_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     }
     add.set_video_link(false);
     add.set_list_none_chosen(false);
+    check_footer();
+    check_number_field(&add, window);
+    check_dropdown_keys(&add, window);
     check_ticks(&add, window);
     check_list_picker_keys(&add, window);
     press(window, Key::Escape);
     assert_eq!(cancelled.get(), 1, "Escape on a ticked row");
     add.set_probe_state(0);
     add.set_waiting(2);
-    save(window, "add-waiting.png", 1180, 760);
+    save(window, "add-waiting.png", 640, 500);
     add.set_waiting(0);
-    app.global::<crate::AddState>().set_adding(false);
+}
+
+/// Presses Tab until `key` does something, which is when `there` says so.
+fn tab_until(window: &MinimalSoftwareWindow, key: slint::platform::Key, there: impl Fn() -> bool) {
+    for _ in 0..40 {
+        press(window, slint::platform::Key::Tab);
+        press(window, key);
+        if there() {
+            return;
+        }
+    }
+    panic!("no Tab stop answers the key");
+}
+
+/// The last buttons of the form: from its first field they are the nearest ones backwards.
+fn check_footer() {
+    use slint::platform::Key;
+    let (surface, add) = open_add(ThemeMode::Dark);
+    let a = add.global::<AddState>();
+    a.set_link_count(1);
+    let sent = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let (log, weak) = (Rc::clone(&sent), add.as_weak());
+    a.on_submit(move || {
+        let w = weak.unwrap();
+        log.borrow_mut().push(w.global::<AddState>().get_start_paused());
+    });
+    settle(&surface, 50);
+    for _ in 0..2 {
+        press(&surface, Key::Backtab);
+    }
+    press(&surface, Key::Return);
+    press(&surface, Key::Backtab);
+    press(&surface, Key::Return);
+    chord(&surface, &[Key::Control], &SharedString::from(Key::Return));
+    assert_eq!(
+        *sent.borrow(),
+        [true, false, false],
+        "Add to queue, Download, Ctrl+Enter"
+    );
+}
+
+/// The number of connections: the arrows step, a typed number counts at once and is brought back to its limits.
+fn check_number_field(add: &AddState<'_>, window: &MinimalSoftwareWindow) {
+    use slint::platform::Key;
+    add.set_probe_state(3);
+    add.set_connections(8);
+    settle(window, 50);
+    tab_until(window, Key::UpArrow, || add.get_connections() == 9);
+    press(window, Key::DownArrow);
+    assert_eq!(add.get_connections(), 8);
+    press(window, Key::PageDown);
+    assert_eq!(add.get_connections(), 1, "no lower than the least");
+    chord(window, &[Key::Control], "a");
+    chord(window, &[], "7");
+    assert_eq!(add.get_connections(), 7, "counts while it is typed");
+    chord(window, &[], "7");
+    chord(window, &[], "7");
+    press(window, Key::Return);
+    assert_eq!(add.get_connections(), 32, "777 becomes the most there can be");
+    chord(window, &[Key::Control], "a");
+    press(window, Key::Delete);
+    press(window, Key::Return);
+    assert_eq!(add.get_connections(), 32, "an empty box keeps the number");
+    add.set_connections(8);
+    tab_until(window, Key::UpArrow, || add.get_speed_limit() == "100");
+    chord(window, &[Key::Control], "a");
+    chord(window, &[], "0");
+    press(window, Key::Return);
+    assert_eq!(add.get_speed_limit(), "", "0 is no limit");
+    add.set_probe_state(0);
+    settle(window, 50);
+}
+
+/// A list of ticks is one Tab stop: Space opens it and ticks, and Escape closes only the list.
+fn check_dropdown_keys(add: &AddState<'_>, window: &MinimalSoftwareWindow) {
+    use slint::platform::Key;
+    let picks: Vec<Pick> = ["English", "Deutsch", "Turkish"]
+        .map(|t| Pick {
+            text: t.into(),
+            checked: false,
+        })
+        .to_vec();
+    add.set_can_mux(true);
+    add.set_subtitles(ModelRc::new(VecModel::from(picks)));
+    add.set_probe_state(5);
+    let log = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let seen = Rc::clone(&log);
+    add.on_toggle_subtitle(move |i, on| seen.borrow_mut().push((i, on)));
+    settle(window, 50);
+    for _ in 0..40 {
+        press(window, Key::Tab);
+        press(window, Key::DownArrow);
+        press(window, Key::DownArrow);
+        press(window, Key::Space);
+        if !log.borrow().is_empty() {
+            break;
+        }
+        press(window, Key::Escape);
+    }
+    assert_eq!(*log.borrow(), [(1, true)]);
+    save(window, "add-ticks.png", 640, 736);
+    press(window, Key::End);
+    press(window, Key::Space);
+    assert_eq!(log.borrow()[1..], [(2, true)]);
+    press(window, Key::Escape);
+    add.set_subtitles(ModelRc::default());
+    add.set_advanced(false);
+    add.set_probe_state(0);
     settle(window, 50);
 }
 
@@ -1500,7 +1656,6 @@ fn check_root_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
             _ => "window",
         });
     });
-    app.global::<crate::AddState>().set_adding(false);
     app.set_selected_count(1);
     app.set_section(3);
     settle(window, 50);
@@ -1656,8 +1811,10 @@ fn render_compact(app: &AppWindow, window: &MinimalSoftwareWindow) {
     );
 }
 
-fn render_collector(app: &AppWindow, window: &MinimalSoftwareWindow) {
-    let c = app.global::<crate::CollectorState>();
+fn render_collector() {
+    let (window, add) = open_add(ThemeMode::Dark);
+    add.global::<AddState>().set_adding(false);
+    let c = add.global::<crate::CollectorState>();
     c.set_open(true);
     c.set_page("https://example.com/downloads/".into());
     c.set_state(2);
@@ -1672,8 +1829,15 @@ fn render_collector(app: &AppWindow, window: &MinimalSoftwareWindow) {
         link("trailer.mp4", "cdn.example.com", false),
         link("source.tar.gz", "example.com", false),
     ])));
-    save(window, "collector.png", 900, 760);
-    c.set_open(false);
+    save(&window, "collector.png", 800, 800);
+    save(&window, "collector-narrow.png", 520, 420);
+    let ticks = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let log = Rc::clone(&ticks);
+    c.on_toggle(move |_, on, shift| log.borrow_mut().push((on, shift)));
+    tab_until(&window, slint::platform::Key::Space, || !ticks.borrow().is_empty());
+    press(&window, slint::platform::Key::DownArrow);
+    chord(&window, &[slint::platform::Key::Shift], " ");
+    assert_eq!(*ticks.borrow(), [(false, false), (true, true)], "Shift ticks a range");
 }
 
 fn render_diagnose(app: &AppWindow, window: &MinimalSoftwareWindow) {
@@ -1784,10 +1948,12 @@ fn render_page(a: &AddState<'_>, window: &MinimalSoftwareWindow) {
     a.set_clip_on(false);
 }
 
-fn render_add(app: &AppWindow, window: &MinimalSoftwareWindow) {
+fn render_add(app: &AppWindow) {
     language("tr");
     dress(app, &desktop(ThemeMode::Dark));
-    let a = app.global::<AddState>();
+    let (window, add) = open_add(ThemeMode::Dark);
+    let window = &window;
+    let a = add.global::<AddState>();
     a.set_text("http://127.0.0.1:8099/master.m3u8".into());
     a.set_link_count(1);
     a.set_probe_state(4);
@@ -1811,13 +1977,14 @@ fn render_add(app: &AppWindow, window: &MinimalSoftwareWindow) {
     };
     a.set_audio(picks(&[("Turkish", true), ("Original", true)]));
     a.set_subtitles(picks(&[("Turkish", true), ("English", false)]));
+    a.set_audio_summary("Turkish, Original".into());
+    a.set_subtitle_summary("Turkish".into());
     a.set_file_name("master.mp4".into());
     a.set_connections(8);
     a.set_location(r"C:\Users\User\Downloads\Sağanak".into());
     let agents: Vec<slint::SharedString> = ["Windows (Chrome)".into(), "Özel".into()].into();
     a.set_agents(ModelRc::new(VecModel::from(agents)));
-    app.global::<crate::AddState>().set_adding(true);
-    save(window, "add-stream.png", 640, 900);
+    save(window, "add-stream.png", 640, 800);
 
     render_page(&a, window);
 
@@ -1841,7 +2008,7 @@ fn render_add(app: &AppWindow, window: &MinimalSoftwareWindow) {
         tick_row(1, "data/big.bin", "400 KB", true),
         tick_row(2, "data/skip.bin", "300 KB", false),
     ])));
-    save(window, "add-zip.png", 640, 1000);
+    save(window, "add-zip.png", 640, 700);
     a.set_zip_available(false);
     a.set_advanced(true);
     a.set_refresh_name("ubuntu-26.04-desktop-amd64.iso".into());
@@ -1862,7 +2029,7 @@ fn render_add(app: &AppWindow, window: &MinimalSoftwareWindow) {
         ))
         .into(),
     );
-    save(window, "add-error-small.png", 700, 760);
+    save(window, "add-error-small.png", 640, 500);
     render_video(&a, window);
 }
 
@@ -1910,7 +2077,8 @@ fn render_video(a: &AddState<'_>, window: &MinimalSoftwareWindow) {
         (pick("Türkçe (otomatik)", "Turkish (automatic)"), false),
     ]));
     a.set_file_name("Me at the zoo.mp4".into());
-    save(window, "add-video.png", 640, 900);
+    save(window, "add-video.png", 640, 736);
+    save(window, "add-video-small.png", 520, 420);
     a.set_probe_state(6);
     a.set_helper_busy(true);
     a.set_helper_progress("7,2 MB / 18,1 MB".into());
@@ -1982,7 +2150,7 @@ fn render_add_list(a: &AddState<'_>, window: &MinimalSoftwareWindow) {
     );
     a.set_list_template("{number} - {title}".into());
     a.set_list_preview("0001 - Every creator in YouTube's GTAVI Livestream!".into());
-    save(window, "add-list.png", 640, 1000);
+    save(window, "add-list.png", 800, 800);
     a.set_list_rows(ModelRc::new(VecModel::from(rows(101))));
     a.set_list_nav(nav(&[0, -1, 1, 2, 3, -1, 19], 2));
     a.set_list_page(2);
@@ -2004,7 +2172,10 @@ fn render_add_list(a: &AddState<'_>, window: &MinimalSoftwareWindow) {
     a.set_list_all_label(pick("Yüklenenlerin tümü (20)", "All loaded (20)").into());
     a.set_list_chosen_text(pick("17 seçili", "17 chosen").into());
     save(window, "add-list-loading.png", 640, 1000);
-    save(window, "add-list-narrow.png", 460, 1000);
+    save(window, "add-list-narrow.png", 520, 800);
+    add.set_list_confirm("480 video eklensin mi?".into());
+    save(window, "add-list-confirm.png", 800, 800);
+    add.set_list_confirm(SharedString::new());
     a.set_list_loading(false);
 }
 
@@ -2436,6 +2607,13 @@ fn render_stats(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_section(1);
     crate::app::stats::fill(&app.global::<crate::StatsState>(), &report, &f, &names, None);
     let downloads = save(window, "stats.png", 1180, 1500);
+    let chosen = || app.global::<crate::StatsState>().get_selected_bar();
+    app.invoke_restore_focus();
+    tab_until(window, slint::platform::Key::RightArrow, || chosen() == 0);
+    press(window, slint::platform::Key::End);
+    assert_eq!(chosen(), 6, "the last day of the chart");
+    press(window, slint::platform::Key::Escape);
+    assert_eq!(chosen(), -1);
     save(window, "stats-1180.png", 1180, 760);
     app.global::<crate::StatsState>().set_show_uploads(true);
     assert_ne!(downloads, save(window, "stats-uploads.png", 1180, 1500));

@@ -9,7 +9,7 @@ use slint::platform::Key;
 use slint::platform::software_renderer::MinimalSoftwareWindow;
 use slint::{ComponentHandle, ModelRc, VecModel};
 
-use super::{click, pick, press, save, settle};
+use super::{click, open_add, pick, press, save, settle};
 use crate::app::devices::{sent_row, show_pairing, targets};
 use crate::app::requests::RowTexts;
 use crate::app::settings_page::cat;
@@ -33,9 +33,11 @@ fn number(confirmed: bool) -> PairView {
 }
 
 /// The add window asks where to send, also with a single paired device.
-fn check_send_menu(app: &AppWindow, window: &MinimalSoftwareWindow, phone: Device) {
-    let add = app.global::<crate::AddState>();
-    app.global::<DevicesState>()
+fn check_send_menu(phone: Device) {
+    let (window, w) = open_add(saganak_domain::settings::ThemeMode::Dark);
+    let window = &window;
+    let add = w.global::<crate::AddState>();
+    w.global::<DevicesState>()
         .set_targets(ModelRc::new(VecModel::from(targets(&[phone]))));
     let sent = Rc::new(RefCell::new(Vec::<String>::new()));
     let log = Rc::clone(&sent);
@@ -43,16 +45,12 @@ fn check_send_menu(app: &AppWindow, window: &MinimalSoftwareWindow, phone: Devic
     add.set_probe_state(0);
     add.set_video_link(false);
     add.set_link_count(1);
-    app.global::<crate::AddState>().set_adding(true);
     settle(window, 400);
-    click(window, 453.0, 535.0, 1);
-    save(window, "add-send-menu.png", 1180, 760);
+    click(window, 183.0, 470.0, 1);
+    save(window, "add-send-menu.png", 640, 500);
     assert!(sent.borrow().is_empty(), "sent without asking");
-    click(window, 370.0, 487.0, 1);
+    click(window, 100.0, 422.0, 1);
     assert_eq!(*sent.borrow(), ["send:a"]);
-    app.global::<crate::AddState>().set_adding(false);
-    add.set_link_count(0);
-    settle(window, 400);
 }
 
 fn render_sending(app: &AppWindow, window: &MinimalSoftwareWindow) {
@@ -64,18 +62,18 @@ fn render_sending(app: &AppWindow, window: &MinimalSoftwareWindow) {
         seen_at: 0,
         renamed: false,
     };
-    check_send_menu(app, window, device("a", "Pixel 9", DeviceKind::Phone));
+    check_send_menu(device("a", "Pixel 9", DeviceKind::Phone));
     let targets = targets(&[
         device("a", "Pixel 9", DeviceKind::Phone),
         device("b", pick("Dizüstü", "Laptop"), DeviceKind::Windows),
         device("c", pick("Sunucu", "Server"), DeviceKind::Linux),
         device("d", "MacBook", DeviceKind::Mac),
     ]);
-    app.global::<DevicesState>()
+    let (surface, add) = open_add(saganak_domain::settings::ThemeMode::Dark);
+    add.global::<DevicesState>()
         .set_targets(ModelRc::new(VecModel::from(targets)));
-    app.global::<crate::AddState>().set_adding(true);
-    save(window, "add-send.png", 1180, 760);
-    app.global::<crate::AddState>().set_adding(false);
+    save(&surface, "add-send.png", 640, 500);
+    drop(add);
 
     let texts = saganak_i18n::Texts::new("tr");
     let names = Names::new(&texts);
@@ -110,7 +108,6 @@ fn render_sending(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_section(4);
     save(window, "requests-sent.png", 1180, 760);
     requests.set_sent(ModelRc::default());
-    app.global::<DevicesState>().set_targets(ModelRc::default());
 }
 
 pub(super) fn render(app: &AppWindow, window: &MinimalSoftwareWindow) {

@@ -24,6 +24,12 @@ pub fn hwnd(_window: &slint::Window) -> Option<isize> {
 
 pub fn raise(_hwnd: isize) {}
 
+pub fn set_owner(_hwnd: isize, _owner: Option<isize>) {}
+
+pub fn work_area(_at: Option<(i32, i32)>) -> Option<crate::add_window::Rect> {
+    None
+}
+
 pub fn is_active(_hwnd: isize) -> bool {
     false
 }

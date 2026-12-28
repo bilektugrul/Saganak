@@ -41,8 +41,12 @@ component CollectorPage inherits VerticalLayout {
 /// The add form in a window of its own, or the link collector in its place.
 export component AddWindow inherits Window {
     in property <bool> drop-hover;
-    /// The height the form would like to have.
-    out property <length> wanted;
+    /// What it shows now: 0 a file, 1 a video, 2 a page or a stream, 3 a ZIP, 4 a list, 5 a torrent.
+    callback shape-changed(int);
+    property <int> shape: root.collecting ? 4 : AddState.torrent-mode ? 5 : AddState.link-count == 1 && AddState.probe-state == 7 ? 4
+        : AddState.page != "" || (AddState.link-count == 1 && AddState.probe-state == 4) ? 2
+        : AddState.link-count == 1 && AddState.probe-state == 5 ? 1 : AddState.zip-available ? 3 : 0;
+    changed shape => { root.shape-changed(root.shape); }
     /// Escape or the button to close.
     callback cancelled();
     callback collector-closed();
@@ -97,11 +101,9 @@ export component AddWindow inherits Window {
             }
             reject
         }
-        if !root.collecting: AddForm {
+        if !root.collecting && AddState.adding: AddForm {
             property <int> asked: AddState.ask-submit;
             changed asked => { if (self.ready) { self.submit(); } }
-            changed wanted => { root.wanted = self.wanted; }
-            init => { root.wanted = self.wanted; }
         }
         if root.collecting: CollectorPage { narrow: root.width < 632px; }
     }

@@ -4,7 +4,7 @@ import { Icons } from "icons.slint";
 import { ScrollView } from "std-widgets.slint";
 import { MonthGrid, DayCell } from "stats.slint";
 import { TorrentStatus, TorrentForm, TorrentAddState } from "torrent_add.slint";
-import { Icon, DialogFrame, DialogBox, IconButton, Button, ButtonKind, KeyFocus, TextField, LineField, CheckRow, Dropdown, Segmented, SearchField, LinearProgress, ContextMenu } from "components.slint";
+import { Icon, DialogBox, IconButton, Button, ButtonKind, KeyFocus, TextField, LineField, CheckRow, Dropdown, Segmented, SearchField, LinearProgress, ContextMenu } from "components.slint";
 import { Pick, LabelColumn, FormRow, NumberField, NumberLine, StatusRow, CheckDropdown, Fold } from "form.slint";
 import { TickTable, TickRow } from "tick_table.slint";
 import { Labels } from "download_row.slint";
@@ -1043,29 +1043,6 @@ export component AddForm inherits Rectangle {
         }
     }
     init => { links.focus-input(); }
-}
-
-/// The add form as a centred box over the window.
-export component AddDialog inherits DialogFrame {
-    cancel => { AddState.cancel(); }
-    can-accept: form.ready;
-    ctrl-accept: true;
-    accept => { form.submit(); }
-    property <length> wide: AddState.torrent-mode ? 960px : AddState.link-count == 1 && AddState.probe-state == 7 ? 760px : 640px;
-    Rectangle {
-        width: min(root.wide, root.width - 32px);
-        height: min(form.wanted, root.height - 32px);
-        border-radius: Theme.radius-window;
-        border-width: 1px;
-        border-color: Theme.outline-variant;
-        background: Theme.surface-container-high;
-        clip: true;
-        drop-shadow-blur: 24px;
-        drop-shadow-color: #00000060;
-        TouchArea { }
-        form := AddForm { titled: true; }
-    }
-    init => { form.focus-links(); }
 }
 
 /// Picks a start time: date and time fields.
