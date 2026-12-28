@@ -65,6 +65,8 @@ export global RequestsState {
     in-out property <bool> confirm-reject-all;
     /// What was sent and answered is on show instead of what waits.
     in-out property <bool> history;
+    /// Goes up when a key asks for the menu of the chosen ones.
+    in-out property <int> menu-asked;
 
     callback clicked(int, /* ctrl */ bool, /* shift */ bool);
     /// Does something with the chosen ones: accept, reject, options, browser, or the way to accept them.
@@ -248,7 +250,7 @@ component EmptyRequests inherits VerticalLayout {
 }
 
 component RequestTable inherits VerticalLayout {
-    callback menu(length, length);
+    callback menu(length, length, /* by keys */ bool);
     property <bool> small: root.width < 640px;
     property <bool> tight: root.width < 860px;
     property <length> sender: root.tight ? 100px : 150px;
@@ -266,6 +268,19 @@ component RequestTable inherits VerticalLayout {
     pure function noted(r: RequestRow) -> string {
         return r.local ? @tr("Local address") : r.listed ? @tr("Already in your list") : r.choose ? (r.torrent ? @tr("Files to choose") : @tr("Quality to choose"))
             : r.cookies ? @tr("Came with sign-in details") : "";
+    }
+    property <int> asked: RequestsState.menu-asked;
+    changed asked => {
+        let i = RequestsState.focused-row;
+        if (i >= 0 && i < RequestsState.waiting.length) {
+            list.ensure-row-visible(i, ScrollBehavior.instant);
+            root.open-menu(RequestsState.waiting[i], list.absolute-position.x - root.absolute-position.x + 24px,
+                list.absolute-position.y - root.absolute-position.y + list.content-y + (i + 1) * Metrics.row, true);
+        }
+    }
+    function open-menu(row: RequestRow, x: length, y: length, by-keys: bool) {
+        if (!row.selected) { RequestsState.clicked(row.id, false, false); }
+        root.menu(x, y, by-keys);
     }
     property <int> watched: RequestsState.focused-row;
     changed watched => { later.running = true; }
@@ -295,8 +310,7 @@ component RequestTable inherits VerticalLayout {
             clicked(ctrl, shift) => { RequestsState.clicked(row.id, ctrl, shift); }
             activated => { RequestsState.act("accept"); }
             context-menu(x, y) => {
-                if (!row.selected) { RequestsState.clicked(row.id, false, false); }
-                root.menu(line.absolute-position.x - root.absolute-position.x + x, line.absolute-position.y - root.absolute-position.y + y);
+                root.open-menu(row, line.absolute-position.x - root.absolute-position.x + x, line.absolute-position.y - root.absolute-position.y + y, false);
             }
             property <color> ink: row.selected ? Theme.on-secondary-container : Theme.on-surface;
             property <color> soft: row.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
@@ -399,6 +413,9 @@ export component RequestsPane inherits Rectangle {
     property <bool> has-queues: root.queues.length > 1;
     // Whether the open menu is about every request.
     property <bool> of-all;
+    // The menu is that of a row, which has the bar's buttons as well.
+    property <bool> of-row;
+    property <bool> menu-by-keys;
     function show-menu(x: length, y: length) {
         root.menu-x = x;
         root.menu-y = y;
@@ -413,7 +430,11 @@ export component RequestsPane inherits Rectangle {
                 root.menu-y = bar.height;
                 queue-menu.show();
             }
-            more-menu => { root.show-menu(Locale.rtl ? 8px : root.width, bar.height); }
+            more-menu => {
+                root.of-row = false;
+                root.menu-by-keys = false;
+                root.show-menu(Locale.rtl ? 8px : root.width, bar.height);
+            }
         }
         Rectangle {
             vertical-stretch: 1;
@@ -428,7 +449,11 @@ export component RequestsPane inherits Rectangle {
             if !RequestsState.history && RequestsState.count > 0: RequestTable {
                 y: 0;
                 height: parent.height - facts.height;
-                menu(x, y) => { root.show-menu(x, y + bar.height); }
+                menu(x, y, by-keys) => {
+                    root.of-row = true;
+                    root.menu-by-keys = by-keys;
+                    root.show-menu(x, y + bar.height);
+                }
             }
             facts := RequestFacts {
                 y: parent.height - self.height;
@@ -442,8 +467,13 @@ export component RequestsPane inherits Rectangle {
         x: max(0px, min(root.menu-x, root.width - self.width - 8px));
         y: root.menu-y;
         width: 300px;
+        by-keys: root.menu-by-keys;
         property <bool> any: RequestsState.selected-count > 0;
+        property <bool> choose: RequestsState.selected-count == 1 && RequestsState.shown.choose;
         entries: [
+            { id: "accept", text: !root.of-row ? "" : self.choose ? (RequestsState.shown.torrent ? @tr("RequestBar" => "Choose files…") : @tr("RequestBar" => "Choose quality…")) : @tr("RequestBar" => "Accept"), icon: Icons.check, shortcut: "Enter", off: !self.any },
+            { id: "reject", text: root.of-row ? @tr("RequestBar" => "Reject") : "", icon: Icons.close, shortcut: "Del", off: !self.any },
+            { separator: root.of-row },
             { id: "paused", text: @tr("Add paused"), icon: Icons.pause, off: !self.any },
             { id: root.has-queues ? "queue" : "", text: root.has-queues ? @tr("Accept into queue") : "", icon: Icons.list, off: !self.any },
             { id: "folder", text: @tr("Choose folder…"), icon: Icons.folder-open-o, off: !self.any },

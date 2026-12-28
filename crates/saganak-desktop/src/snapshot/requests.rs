@@ -9,7 +9,7 @@ use slint::platform::Key;
 use slint::platform::software_renderer::MinimalSoftwareWindow;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
-use super::{chord, forced_language, open_dark, press, save, settle};
+use super::{chord, forced_language, open_dark, press, right_click, row_at, save, settle};
 use crate::app::requests::{Links, RowTexts, answered_row, request_row};
 use crate::calendar::Names;
 use crate::{AppWindow, RequestRow, RequestsState};
@@ -127,6 +127,7 @@ fn renders_the_requests() {
 fn the_requests_answer_keys() {
     let (window, app) = open_dark();
     check_keys(&app, &window);
+    check_menu(&app, &window);
 }
 
 fn render(app: &AppWindow, window: &MinimalSoftwareWindow) {
@@ -220,4 +221,42 @@ fn check_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     app.set_section(0);
     settle(window, 50);
     app.invoke_restore_focus();
+}
+
+/// The menu of a request starts with the bar's Accept and Reject, for the keys as for the mouse.
+fn check_menu(app: &AppWindow, window: &MinimalSoftwareWindow) {
+    fill(app);
+    app.set_section(4);
+    settle(window, 50);
+    app.invoke_restore_focus();
+    let st = app.global::<RequestsState>();
+    st.set_focused_row(0);
+    let calls = Rc::new(RefCell::new(Vec::<String>::new()));
+    let log = Rc::clone(&calls);
+    st.on_act(move |what| log.borrow_mut().push(what.into()));
+    let log = Rc::clone(&calls);
+    st.on_clicked(move |id, _, _| log.borrow_mut().push(format!("click {id}")));
+    press(window, Key::Menu);
+    save(window, "requests-menu.png", 1180, 760);
+    press(window, Key::Return);
+    chord(window, &[Key::Shift], &SharedString::from(Key::F10));
+    press(window, Key::DownArrow);
+    press(window, Key::Return);
+    let by_keys = std::mem::take(&mut *calls.borrow_mut());
+    right_click(window, 500.0, row_at(0));
+    press(window, Key::Home);
+    press(window, Key::Return);
+    let on_chosen = std::mem::take(&mut *calls.borrow_mut());
+    right_click(window, 500.0, row_at(1));
+    press(window, Key::End);
+    press(window, Key::Escape);
+    assert_eq!(
+        (by_keys, on_chosen, calls.borrow().clone()),
+        (
+            vec!["accept".to_owned(), "reject".to_owned()],
+            vec!["accept".to_owned()],
+            vec!["click 3".to_owned()]
+        ),
+        "by the keys, on the chosen request, on another one"
+    );
 }

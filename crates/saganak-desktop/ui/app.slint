@@ -386,6 +386,11 @@ export component AppWindow inherits Window {
                 if (e.modifiers.shift && k == "r") { root.window-key("resume-all"); return accept; }
             }
             if (root.section == 4) {
+                if (e.text == Key.Menu || (e.text == Key.F10 && e.modifiers.shift)) {
+                    keys.focus();
+                    RequestsState.menu-asked += 1;
+                    return accept;
+                }
                 let key = root.request-key(e.text, e.modifiers.control, e.modifiers.shift);
                 if (key == "") {
                     RequestsState.key("other");
