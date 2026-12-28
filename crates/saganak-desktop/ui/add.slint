@@ -222,6 +222,7 @@ component PickRow inherits HorizontalLayout {
     for p[i] in root.picks: CheckRow {
         text: p.text;
         checked: p.checked;
+        controlled: true;
         content: root.content;
         toggled(on) => { root.toggled(i, on); }
     }
@@ -455,6 +456,7 @@ component ListCard inherits Rectangle {
                     text: @tr("This page");
                     content: Theme.on-primary-container;
                     checked: AddState.list-page-check == 2;
+                    controlled: true;
                     partial: AddState.list-page-check == 1;
                     toggled(v) => { AddState.list-page-checked(AddState.list-page-check != 2); }
                 }
@@ -498,6 +500,7 @@ component ListCard inherits Rectangle {
                             width: 40px;
                             horizontal-stretch: 0;
                             checked: r.checked;
+                            controlled: true;
                             enabled: r.available;
                             accessible-label: r.number + ". " + r.title + (r.duration != "" ? ", " + r.duration : "") + (r.available ? "" : ", " + @tr("unavailable"));
                             toggled(v) => { AddState.list-toggle(r.index, v, self.shift); }
@@ -757,6 +760,7 @@ component ZipCard inherits Rectangle {
             for e[i] in AddState.zip-entries: CheckRow {
                 text: e.text;
                 checked: e.checked;
+                controlled: true;
                 toggled(on) => { AddState.toggle-zip(i, on); }
             }
         }

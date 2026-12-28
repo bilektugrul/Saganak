@@ -109,6 +109,7 @@ export component FileLine inherits Rectangle {
             y: (parent.height - self.height) / 2;
             text: "";
             checked: root.item.check == 1;
+            controlled: true;
             partial: root.item.check == 2;
             tab-stop: false;
             toggled(v) => { root.toggle(root.item.check != 1); }

@@ -6,11 +6,11 @@ use saganak_i18n::texts;
 use saganak_service::ListUpdate;
 use saganak_service::list_picker::{DEFAULT_TEMPLATE, ListPicker, Nav, PageCheck, RangeError};
 use saganak_ytdlp::{ExtractError, Playlist};
-use slint::{ComponentHandle, ModelRc, VecModel};
+use slint::ComponentHandle;
 
 use super::AddView;
 use super::video::{duration, video_error};
-use crate::app::later;
+use crate::app::{keep_rows, later};
 use crate::{AddState, ListNav, ListRow};
 
 /// Heights the quality list offers after "Best"; then comes "Sound only".
@@ -224,7 +224,7 @@ impl AddView {
                 checked: r.checked,
             })
             .collect();
-        a.set_list_rows(ModelRc::new(VecModel::from(rows)));
+        keep_rows(&a.get_list_rows(), rows, |m| a.set_list_rows(m));
         let page = p.page();
         let nav: Vec<ListNav> = p
             .nav()
@@ -240,7 +240,7 @@ impl AddView {
                 },
             })
             .collect();
-        a.set_list_nav(ModelRc::new(VecModel::from(nav)));
+        keep_rows(&a.get_list_nav(), nav, |m| a.set_list_nav(m));
         a.set_list_page(i32::try_from(page).unwrap_or(0));
         let (from, to) = p.page_span();
         let shown = p.visible().len();

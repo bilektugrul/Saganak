@@ -1010,6 +1010,7 @@ fn check_dialog_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     }
     add.set_video_link(false);
     add.set_list_none_chosen(false);
+    check_ticks(&add, window);
     add.set_probe_state(0);
     settle(window, 50);
     press(window, Key::Escape);
@@ -1019,6 +1020,55 @@ fn check_dialog_keys(app: &AppWindow, window: &MinimalSoftwareWindow) {
     add.set_waiting(0);
     app.set_adding(false);
     settle(window, 50);
+}
+
+/// A list's row ticked with Space keeps the focus, and its box still follows the list afterwards.
+fn check_ticks(add: &AddState<'_>, window: &MinimalSoftwareWindow) {
+    use slint::platform::Key;
+    let rows = |on: bool| -> Vec<crate::ListRow> {
+        (0..3)
+            .map(|i| crate::ListRow {
+                index: i,
+                number: (i + 1).to_string().into(),
+                title: "Video".into(),
+                duration: "1 dk".into(),
+                available: true,
+                checked: on && i == 0,
+            })
+            .collect()
+    };
+    let before = add.get_list_rows();
+    let model = ModelRc::new(VecModel::from(rows(false)));
+    add.set_list_rows(model.clone());
+    window.set_size(slint::PhysicalSize::new(1180, 1600));
+    let ticks = Rc::new(std::cell::RefCell::new(Vec::<bool>::new()));
+    let log = Rc::clone(&ticks);
+    add.on_list_toggle(move |_, on, _| {
+        log.borrow_mut().push(on);
+        crate::app::keep_rows(&model, rows(on), |_| {});
+    });
+    settle(window, 50);
+    for _ in 0..40 {
+        press(window, Key::Tab);
+        press(window, Key::Space);
+        if !ticks.borrow().is_empty() {
+            break;
+        }
+    }
+    let draw = || {
+        settle(window, 400);
+        render(window, 1180, 1600)
+    };
+    let ticked = draw();
+    press(window, Key::Space);
+    assert_eq!(*ticks.borrow(), [true, false], "the second Space reaches the same row");
+    let clear = draw();
+    assert!(clear != ticked, "the row is in view");
+    press(window, Key::Space);
+    assert!(draw() == ticked, "ticked again");
+    crate::app::keep_rows(&add.get_list_rows(), rows(false), |_| {});
+    assert!(draw() == clear, "the box follows the list");
+    add.set_list_rows(before);
 }
 
 pub(super) fn press(window: &MinimalSoftwareWindow, key: slint::platform::Key) {

@@ -6,9 +6,9 @@ use saganak_domain::files::FileCategory;
 use saganak_domain::request::RequestOptions;
 use saganak_i18n::texts;
 use saganak_service::PageLink;
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, SharedString};
 
-use super::{Presenter, later};
+use super::{Presenter, keep_rows, later};
 use crate::{CollectedLink, CollectorState};
 
 const CATEGORIES: [FileCategory; 6] = [
@@ -129,14 +129,14 @@ impl Presenter {
                     }
                 })
                 .collect();
-            c.set_links(ModelRc::new(VecModel::from(rows)));
+            keep_rows(&c.get_links(), rows, |m| c.set_links(m));
             let mut counts = vec![i32::try_from(f.links.len()).unwrap_or(i32::MAX)];
             counts.extend(
                 CATEGORIES.iter().map(|cat| {
                     i32::try_from(f.links.iter().filter(|l| l.category == *cat).count()).unwrap_or(i32::MAX)
                 }),
             );
-            c.set_counts(ModelRc::new(VecModel::from(counts)));
+            keep_rows(&c.get_counts(), counts, |m| c.set_counts(m));
             let picked = f.on.iter().filter(|o| **o).count();
             c.set_picked(i32::try_from(picked).unwrap_or(i32::MAX));
             c.set_note(

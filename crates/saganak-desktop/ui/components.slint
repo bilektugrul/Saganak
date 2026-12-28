@@ -922,9 +922,18 @@ export component CheckRow inherits Rectangle {
     in property <bool> enabled: true;
     in property <color> content: Theme.on-surface;
     in property <bool> tab-stop: true;
+    /// `checked` follows its binding: a click only asks for the change, as setting it here would end the binding.
+    in property <bool> controlled;
     callback toggled(bool);
     /// Shift was held for the last click, to tick a range.
     out property <bool> shift;
+    function toggle() {
+        let on = !root.checked;
+        if (!root.controlled) {
+            root.checked = on;
+        }
+        root.toggled(on);
+    }
     height: Metrics.check-h;
     min-width: row.preferred-width;
     preferred-width: row.preferred-width;
@@ -1006,8 +1015,7 @@ export component CheckRow inherits Rectangle {
         radius: 8px;
         pressed => {
             root.shift = false;
-            root.checked = !root.checked;
-            root.toggled(root.checked);
+            root.toggle();
         }
     }
     touch := TouchArea {
@@ -1018,10 +1026,7 @@ export component CheckRow inherits Rectangle {
                 root.shift = e.modifiers.shift;
             }
         }
-        clicked => {
-            root.checked = !root.checked;
-            root.toggled(root.checked);
-        }
+        clicked => { root.toggle(); }
     }
 }
 

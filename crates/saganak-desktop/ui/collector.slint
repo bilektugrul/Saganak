@@ -120,6 +120,7 @@ export component CollectorDialog inherits DialogFrame {
                             text: "";
                             width: 48px;
                             checked: link.checked;
+                            controlled: true;
                             toggled(on) => { CollectorState.toggle(i, on, self.shift); }
                         }
                         VerticalLayout {

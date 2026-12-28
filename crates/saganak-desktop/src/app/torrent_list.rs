@@ -227,8 +227,8 @@ impl Presenter {
                 .collect();
             rows
         };
-        super::torrent_figures::replace(&w.get_torrent_filters(), shown(states), |m| w.set_torrent_filters(m));
-        super::torrent_figures::replace(&w.get_tracker_filters(), shown(trackers), |m| w.set_tracker_filters(m));
+        super::keep_rows(&w.get_torrent_filters(), shown(states), |m| w.set_torrent_filters(m));
+        super::keep_rows(&w.get_tracker_filters(), shown(trackers), |m| w.set_tracker_filters(m));
         w.set_torrent_filter(chosen.into());
     }
 

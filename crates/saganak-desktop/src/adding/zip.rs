@@ -3,10 +3,10 @@
 use saganak_domain::format;
 use saganak_net::ProbeResult;
 use saganak_net::zip::ZipEntry;
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, ModelRc, SharedString};
 
 use super::AddView;
-use crate::app::later;
+use crate::app::{keep_rows, later};
 use crate::{AddState, Pick};
 
 /// Whether the probed file is a ZIP the server serves in parts.
@@ -23,7 +23,7 @@ impl AddView {
     pub(super) fn reset_zip(&self, a: &AddState<'_>, available: bool) {
         a.set_zip_available(available);
         a.set_zip_state(0);
-        a.set_zip_entries(ModelRc::new(VecModel::from(Vec::<Pick>::new())));
+        a.set_zip_entries(ModelRc::default());
         a.set_zip_note(SharedString::new());
         let mut s = self.state.borrow_mut();
         s.zip_entries.clear();
@@ -76,7 +76,7 @@ impl AddView {
                 checked: *on,
             })
             .collect();
-        a.set_zip_entries(ModelRc::new(VecModel::from(picks)));
+        keep_rows(&a.get_zip_entries(), picks, |m| a.set_zip_entries(m));
         let picked: Vec<&ZipEntry> = s
             .zip_entries
             .iter()

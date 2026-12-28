@@ -251,6 +251,24 @@ pub fn apply_settings(w: &AppWindow, s: &Settings) {
     w.set_sort_reversed(s.sort_reversed);
 }
 
+/// Changes the rows in place, so the focus, a menu or a scroll isn't lost; a new model would build every row again.
+pub fn keep_rows<T: Clone + PartialEq + 'static>(model: &ModelRc<T>, rows: Vec<T>, set: impl FnOnce(ModelRc<T>)) {
+    let Some(kept) = model.as_any().downcast_ref::<VecModel<T>>() else {
+        set(ModelRc::new(VecModel::from(rows)));
+        return;
+    };
+    while kept.row_count() > rows.len() {
+        kept.remove(kept.row_count() - 1);
+    }
+    for (i, row) in rows.into_iter().enumerate() {
+        match kept.row_data(i) {
+            Some(now) if now == row => {}
+            Some(_) => kept.set_row_data(i, row),
+            None => kept.push(row),
+        }
+    }
+}
+
 /// The colour scheme and shapes, on any window's copy of the theme.
 pub fn paint_theme(t: &Theme<'_>, scheme: &theme::Scheme, s: &Settings) {
     t.set_dark(scheme.dark);

@@ -11,12 +11,12 @@ use saganak_i18n::texts;
 use saganak_service::torrent::{LiveMap, SharingState, TorrentCallError, TorrentLive, TrackerRow, TrackerState};
 use saganak_torrent::details::{PeerRow, PieceMap};
 use saganak_torrent::relay::DropReason;
-use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, ModelRc, SharedString};
 
 use super::piece_image::{self, Colors};
 use super::torrent_settings::{ratio_from, ratio_shown};
 use super::torrent_tabs::{GENERAL, PEERS, PIECES, SPEED, TRACKERS};
-use super::{Presenter, later};
+use super::{Presenter, keep_rows, later};
 use crate::adding::now_ms;
 use crate::list::Formats;
 use crate::{AppWindow, PeerItem, SourceState, Theme, TorrentDialogState, TorrentTabsState, TrackerItem};
@@ -258,7 +258,7 @@ impl Presenter {
                 }
             })
             .collect();
-        replace(&st.get_trackers(), items, |m| st.set_trackers(m));
+        keep_rows(&st.get_trackers(), items, |m| st.set_trackers(m));
         self.tabs.borrow_mut().asking.trackers = rows.iter().map(|r| r.url.clone()).collect();
         let private = self
             .download(id)
@@ -282,7 +282,7 @@ impl Presenter {
             source("torrent_source_pex", true),
             source("torrent_source_lsd", s.torrent_lsd),
         ];
-        replace(&st.get_other_sources(), sources, |m| st.set_other_sources(m));
+        keep_rows(&st.get_other_sources(), sources, |m| st.set_other_sources(m));
     }
 
     fn show_peers(&self, st: &TorrentTabsState<'_>, rows: &[PeerRow]) {
@@ -307,7 +307,7 @@ impl Presenter {
                 .collect()
         });
         st.set_peers_line(texts().get("torrent_peers_line", &[&rows.len()]).into());
-        replace(&st.get_peers(), items, |m| st.set_peers(m));
+        keep_rows(&st.get_peers(), items, |m| st.set_peers(m));
         self.tabs.borrow_mut().asking.peers = rows.iter().map(|r| r.addr.clone()).collect();
     }
 
@@ -642,19 +642,6 @@ pub(super) fn fill_choices(w: &AppWindow, d: &Download, decimal: char) {
     st.set_max_down(kib(d.speed_limit));
     st.set_max_up(kib(spec.upload_limit));
     st.set_max_peers(shown(Some(spec.peer_limit).filter(|p| *p > 0)));
-}
-
-/// Changes the rows in place when there are as many as before, so a menu or a scroll isn't lost.
-pub(super) fn replace<T: Clone + PartialEq + 'static>(model: &ModelRc<T>, rows: Vec<T>, set: impl FnOnce(ModelRc<T>)) {
-    if model.row_count() != rows.len() {
-        set(ModelRc::new(VecModel::from(rows)));
-        return;
-    }
-    for (i, row) in rows.into_iter().enumerate() {
-        if model.row_data(i).as_ref() != Some(&row) {
-            model.set_row_data(i, row);
-        }
-    }
 }
 
 #[cfg(test)]

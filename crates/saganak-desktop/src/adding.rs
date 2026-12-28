@@ -37,7 +37,7 @@ mod zip;
 use output::strings;
 
 use crate::add::{self, Form, SingleReason};
-use crate::app::later;
+use crate::app::{keep_rows, later};
 use crate::{AddState, AppWindow, Pick};
 
 /// What a link check found.
@@ -194,15 +194,13 @@ pub fn now_ms() -> i64 {
     jiff::Timestamp::now().as_millisecond()
 }
 
-fn picks(items: impl Iterator<Item = (String, bool)>) -> ModelRc<Pick> {
-    ModelRc::new(VecModel::from(
-        items
-            .map(|(text, checked)| Pick {
-                text: text.into(),
-                checked,
-            })
-            .collect::<Vec<_>>(),
-    ))
+fn picks(items: impl Iterator<Item = (String, bool)>) -> Vec<Pick> {
+    items
+        .map(|(text, checked)| Pick {
+            text: text.into(),
+            checked,
+        })
+        .collect()
 }
 
 impl AddView {
@@ -353,8 +351,8 @@ impl AddView {
         a.set_probe_state(0);
         a.set_single_reason(0);
         a.set_accept_no_resume(false);
-        a.set_audio(picks(std::iter::empty()));
-        a.set_subtitles(picks(std::iter::empty()));
+        a.set_audio(ModelRc::default());
+        a.set_subtitles(ModelRc::default());
         a.set_refresh_name(SharedString::new());
         a.set_qualities(ModelRc::new(VecModel::from(Vec::<SharedString>::new())));
         self.reset_zip(&a, false);
@@ -682,21 +680,23 @@ impl AddView {
         {
             let s = self.state.borrow();
             let audio_on = |name: &String| s.audio.as_ref().is_none_or(|on| on.contains(name));
-            a.set_audio(picks(stream.audio_options.iter().map(|n| (n.clone(), audio_on(n)))));
+            let audio = picks(stream.audio_options.iter().map(|n| (n.clone(), audio_on(n))));
+            keep_rows(&a.get_audio(), audio, |m| a.set_audio(m));
         }
         self.refresh_subtitle_picks(a);
     }
 
     fn refresh_subtitle_picks(&self, a: &AddState<'_>) {
         let s = self.state.borrow();
-        a.set_subtitles(picks(s.subtitle_options.iter().enumerate().map(|(i, sub)| {
+        let subtitles = picks(s.subtitle_options.iter().enumerate().map(|(i, sub)| {
             let label = sub
                 .label
                 .clone()
                 .or_else(|| sub.language.clone())
                 .unwrap_or_else(|| format!("#{}", i + 1));
             (label, s.subtitles.contains(sub))
-        })));
+        }));
+        keep_rows(&a.get_subtitles(), subtitles, |m| a.set_subtitles(m));
     }
 
     pub fn toggle_audio(&self, index: usize, on: bool, decimal: char) {
